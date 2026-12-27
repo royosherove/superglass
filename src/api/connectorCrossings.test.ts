@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { createDocument, createEdge, createLayer, createNode } from '../../../model/defaults'
-import type { ArchDocument } from '../../../model/types'
-import { countCrossings, cutsBetween, drawnConnectors, legsCut, planLegs } from './crossings'
+import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
+import type { ArchDocument } from '../model/types'
+import { countCrossings, cutsBetween, drawnConnectors, legsCut, planLegs } from './connectorCrossings'
 
 const leg = (ax: number, az: number, bx: number, bz: number) => ({ ax, az, bx, bz })
 

@@ -1,9 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { nodeBaseY } from '../../model/geometry'
 import type { ID, NodeItem } from '../../model/types'
-import { canvasToolsFilmed } from '../../store/canvasToolsHidden'
 import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
-import { useUI } from '../../store/uiStore'
 import type { Ray3 } from './axisMath'
 import { rayEntry } from './dropTarget'
 import { draggedHandle, handleFamily } from './handleStore'
@@ -29,14 +27,13 @@ export interface SeveralHandlesProps {
  * controls grab only on what is drawn of them, as those of a single shape do (crowding.ts): a press on the
  * shape next to an arrow moves the selection freely, it does not lift it or hold it to one axis.
  *
- * In the film of a recording that asked to show the tools of the canvas the move arrows stand alone, at rest
- * (handsDrawn.ts): the handle of the heights stands beside one shape and changes its corner as the camera
- * turns, so it would jump in a film.
+ * In the film of a recording that asked to show the tools of the canvas both stand at rest (handsDrawn.ts):
+ * the handle of the heights at the shape that the recording selected last among those that have a height, at
+ * the corner that the camera of each picture gives, with no plate.
  */
 export function SeveralHandles({ nodeIds }: SeveralHandlesProps) {
   // The drawing as the stage draws it: the handles stand of the shapes as the phase shown has them.
   const doc = useDocWithShapesOnStage()
-  const filmed = useUI(canvasToolsFilmed)
   const dragging = useHandsDrawn((s) => handleFamily(draggedHandle(s)))
   const key = nodeIds.join(' ')
   const nodes = useMemo(
@@ -57,7 +54,7 @@ export function SeveralHandles({ nodeIds }: SeveralHandlesProps) {
   const [bearer] = tall
   return (
     <>
-      {!filmed && bearer && (dragging === null || dragging === 'height') && (
+      {bearer && (dragging === null || dragging === 'height') && (
         <HeightHandle key={bearer.id} nodeIds={tall.map((node) => node.id)} node={bearer} dragged={dragging === 'height'} />
       )}
       <MoveGizmo nodeIds={nodeIds} anchor={origin} offset={NO_OFFSET} axes overBody={overBody} dragging={dragging} />

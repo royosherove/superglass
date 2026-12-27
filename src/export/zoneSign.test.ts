@@ -19,7 +19,7 @@ import { curvesIn, drawnInPdf } from './testing/pdfDrawn'
  */
 
 /** The shipped picture, as its file says it. */
-const [FILE] = Object.values(import.meta.glob('../art/official/aws/resources/aws-res-organizations-account.svg', { query: '?raw', import: 'default', eager: true }) as Record<string, string>)
+const [FILE] = Object.values(import.meta.glob('../../builtin/aws/official/resources/aws-res-organizations-account.svg', { query: '?raw', import: 'default', eager: true }) as Record<string, string>)
 const PICTURE = 'aws-res-organizations-account'
 /** The space between a sign and the first letter of the title, and how far both stand in from the corner. */
 const GAP = 6

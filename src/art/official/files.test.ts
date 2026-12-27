@@ -13,7 +13,7 @@ import type { OfficialIndex } from './loader'
  * Every picture is read once here, not once a theme.
  */
 
-const at = (name: string) => fileURLToPath(new URL(`./aws/${name}`, import.meta.url))
+const at = (name: string) => fileURLToPath(new URL(`../../../builtin/aws/official/${name}`, import.meta.url))
 const index = JSON.parse(readFileSync(at('index.json'), 'utf8')) as OfficialIndex
 const filesOf = (set: 'first' | 'rest') => readdirSync(at(set)).filter((name) => name.endsWith('.svg')).sort()
 const ids = Object.keys(index.pictures)

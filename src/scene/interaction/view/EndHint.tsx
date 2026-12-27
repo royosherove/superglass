@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useRef } from 'react'
 import * as THREE from 'three'
+import { backgroundOf } from '../../../model/backgroundOf'
 import { selectionColor } from '../../../model/colors'
 import { dragOfShapes } from '../../../geometry/routing'
 import { getDoc, useDoc } from '../../../store/docStore'
@@ -18,7 +19,7 @@ const HOLE_RADIUS_PX = 4
  */
 export function EndHint() {
   const hot = useVisuals((s) => s.hotEnd)
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   const group = useRef<THREE.Group>(null)
 
   // Placed every frame from the route and the camera, like the connection dots: the ring keeps its size on

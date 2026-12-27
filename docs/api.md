@@ -618,7 +618,8 @@ their count and nothing else of them; undo brings them back.
 With `?dryRun=1` (or `"dryRun": true` in the body) the operations are tried and answered the same way, with
 `"dryRun": true`, and nothing is changed: the revision in the answer is the one the diagram still has, and the
 files that a warning says left the drawing are still in it. A batch
-that changes nothing (a `layout` that left a tidy diagram alone) is not a new revision either. A batch that would
+that changes nothing (a `layout` that left a tidy diagram alone) is not a new revision either, but for a `null`
+for `bow` of `updateConnector` that clears a bend from the file. A batch that would
 leave the drawing longer than a drawing file may be (104,857,600 characters as it is written) is refused whole and
 changes nothing: the message says how long the drawing would be and what to do. A batch whose answers together
 (the entries of `results` as JSON, with the `warnings`) would be longer than 100,000,000 characters is refused whole
@@ -1651,6 +1652,14 @@ that goes back in its ring, and `false` or `null` takes the mark off; `bow` bend
 40000 that says how far the middle of the band is pulled across the flow (above 0 toward +z), kept as you send it.
 `0` or `null` straightens the band. A band that has no room for its bend keeps the number and is drawn straight.
 On a connector that no Sankey draws, `null` takes off a bend that it still says, and the result says so of the connector.
+Where the file of a drawing says, in its main diagram, a bend that the app did not read (a number outside those
+bounds, a text, or a bend on a connector that no Sankey draws), `null` on that connector clears it from the file
+when writing the drawing again takes nothing but such bends out of the file, and the batch takes each of them
+off, 12 at the most: the result says so, the revision counts one, and no step to undo is kept. A dry run says
+that the bend would be cleared. Otherwise the bend stays, no file is written, and the result says that: where
+the file says anything else that the app did not read as written, or that it would write in other words (a
+comment inside a shape's own SVG art, a key that says `null`). Where the diagram of a shape says such a bend,
+it stays too, and the result says nothing of it.
 A connector that is no band takes no bend), and `from` / `to`: **re-attach** that end to another shape. An end that is re-attached lets go of
 the side and the place it had on the old shape (unless the same operation names a side for it), and of bend
 points drawn for the old route. Where a later phase draws a shape at an end of the connector elsewhere, the

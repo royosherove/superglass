@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { backgroundOf } from '../../../model/backgroundOf'
 import { selectionColor } from '../../../model/colors'
 import { nodeTopY } from '../../../model/geometry'
 import type { ID, Vec3 } from '../../../model/types'
@@ -65,7 +66,7 @@ function Pulled({ edge, route }: PulledConnector) {
     <EdgeMesh
       edge={edge}
       route={route}
-      background={doc.settings.background}
+      background={backgroundOf(doc)}
       sheets={visibleElevations(doc)}
       sourceLayerId={layers.source}
       targetLayerId={layers.target}
@@ -85,7 +86,7 @@ function Pulled({ edge, route }: PulledConnector) {
 export function ConnectionPreview() {
   const connection = useVisuals((s) => s.connection)
   const pulled = useVisuals((s) => s.pulled)
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   const points = useMemo(
     () =>
       connection

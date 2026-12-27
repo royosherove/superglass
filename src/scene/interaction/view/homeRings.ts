@@ -1,3 +1,4 @@
+import { backgroundOf } from '../../../model/backgroundOf'
 import { homeLoopsOf } from '../../../model/homeLoop'
 import type { ArchDocument, Color, ID } from '../../../model/types'
 import { laidHomeLoops } from '../../../sim/loopsPlay'
@@ -43,6 +44,6 @@ export function homeRings({ doc, shown, picked, lit, presenting, dragged }: Home
   const all = homeLoopsOf(doc)
   return asked.flatMap((id) => {
     const found = laid.get(id)?.unseen === false ? all.find((one) => one.id === id) : undefined
-    return found && doc.nodes[found.home] ? [{ homeLoopId: id, homeId: found.home, color: tintOn(found.color, doc.settings.background) }] : []
+    return found && doc.nodes[found.home] ? [{ homeLoopId: id, homeId: found.home, color: tintOn(found.color, backgroundOf(doc)) }] : []
   })
 }

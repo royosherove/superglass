@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { Suspense, useEffect, useLayoutEffect, useRef } from 'react'
 import { BufferAttribute, DoubleSide, Vector3 } from 'three'
 import type { Camera, Group, Mesh, Object3D } from 'three'
+import { backgroundOf } from '../../model/backgroundOf'
 import { inkFor, selectionColor } from '../../model/colors'
 import { amountSaid, readSankeys } from '../../model/sankey'
 import { SANKEY_PICTURE } from '../../model/sankeyStyle'
@@ -72,7 +73,7 @@ export function BandPicked() {
   if (toRoom || picked.length === 0) return null
   const read = readSankeys(doc)
   const standing = bandsStanding(doc, off)
-  const canvas = doc.settings.background
+  const canvas = backgroundOf(doc)
   return (
     <group name="sankey-picked">
       {picked.map((id) => {

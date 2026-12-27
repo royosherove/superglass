@@ -2,6 +2,7 @@ import { Suspense, useLayoutEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import type { Group } from 'three'
 import { sankeyLaid } from '../../geometry/sankeyLaid'
+import { backgroundOf } from '../../model/backgroundOf'
 import { sankeyColours } from '../../model/sankeyColours'
 import { SANKEY_PICTURE } from '../../model/sankeyStyle'
 import type { Color, ID, NodeStyle } from '../../model/types'
@@ -68,7 +69,7 @@ export function SankeyLabels({ id }: { id: ID }) {
   useUI((s) => s.shownNodeIds)
   const laid = sankeyLaid(doc, id)
   if (!laid) return null
-  const canvas = doc.settings.background
+  const canvas = backgroundOf(doc)
   const drawn = barWords(doc, id).filter((words) => isNodeShown(words.id) && (words.fits || words.id === pointed || picked.includes(words.id)))
   return (
     <group name={`sankey-words:${id}`}>

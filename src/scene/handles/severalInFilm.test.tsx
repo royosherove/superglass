@@ -7,19 +7,21 @@ import type { WebGLRenderer } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument, createLayer, createNode } from '../../model/defaults'
 import { group } from '../../model/group'
+import { nodeTopY } from '../../model/geometry'
 import type { ArchDocument, NodeItem, Vec3 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { bridge } from '../bridge'
 import { Handles } from './Handles'
 import { FRAME, IDLE, useHandleState } from './handleStore'
-import { ORDER, SHAFT_RADIUS } from './metrics'
+import { heightHandleAt } from './heightStand'
+import { HEIGHT_SIZE, ORDER, SHAFT_RADIUS } from './metrics'
 import { centreOfSeveral } from './moveSet'
 import { registerHandle, visibleHandles } from './registry'
 
 /**
- * The move arrows of several shapes in the film of a recording that asked to show the tools of the canvas: the
- * real handles in a react-three-fiber scene with no graphics card behind it. The pictures of a film are stood in
+ * The move arrows of several shapes and the one handle of their heights in the film of a recording that asked to
+ * show the tools of the canvas: the real handles in a react-three-fiber scene with no graphics card behind it. The pictures of a film are stood in
  * for by laying what the film lays (the tick, the selection of the picture and its view) straight into the store.
  */
 vi.mock('./hover', async (original) => ({ ...(await original<typeof import('./hover')>()), refreshHoverSoon: vi.fn() }))
@@ -65,7 +67,7 @@ function cameraAt(x: number, y: number, z: number): void {
   camera.updateMatrixWorld()
 }
 
-/** Five cranes on a quay: the first three stand free, the last two are one whole group; a hoist stands on a deck above them. */
+/** Five cranes on a quay: the first three stand free, the last two are one whole group; two chalk marks of free text lie flat; a hoist stands on a deck above them. */
 function quay(): ArchDocument {
   const doc = createDocument('Quay')
   const layerId = doc.layers[0].id
@@ -78,6 +80,8 @@ function quay(): ArchDocument {
   ] as const
   for (const [id, x, z] of cranes) doc.nodes[id] = createNode({ id, layerId, kind: 'box', x, z })
   group(doc, ['crane-4', 'crane-5'], 'berth')
+  doc.nodes['mark-1'] = createNode({ id: 'mark-1', layerId, kind: 'text', x: -420, z: 260 })
+  doc.nodes['mark-2'] = createNode({ id: 'mark-2', layerId, kind: 'text', x: -180, z: 300 })
   doc.layers.push(createLayer('Deck', 1, 'deck'))
   doc.nodes.hoist = createNode({ id: 'hoist', layerId: 'deck', kind: 'box', x: -300, z: 200 })
   return doc
@@ -119,6 +123,13 @@ function lies(id: string): { a: Vec3; b?: Vec3 } {
 }
 /** Where the move arrows stand: the arrow along x starts on the line through that place, and so does the one along z. */
 const arrowsStand = (): Vec3 => ({ x: lies('axis:z').a.x, y: lies('axis:x').a.y, z: lies('axis:x').a.z })
+/** Where the camera that stands now gives the lower end of the handle of the heights beside this shape: half its height up the screen from its foot. */
+function heightsBeside(id: string): Vec3 {
+  const { camera, size } = state()
+  const doc = useDoc.getState().doc
+  const at = heightHandleAt(doc.nodes[id], nodeTopY(doc, doc.nodes[id]), { camera, viewportHeight: size.height })!
+  return new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).multiplyScalar((HEIGHT_SIZE / 2) * at.scale).add(new THREE.Vector3(at.foot.x, at.foot.y, at.foot.z))
+}
 function expectAt(at: Vec3, place: Vec3): void {
   expect(at.x).toBeCloseTo(place.x, 6)
   expect(at.y).toBeCloseTo(place.y, 6)
@@ -156,6 +167,8 @@ const mounts = (): string[] =>
     .sort()
 
 const ARROWS = ['axis:plane', 'axis:x', 'axis:z', 'lift']
+/** The move arrows with the one handle of the heights, as the stage lists them. */
+const WITH_HEIGHTS = [...ARROWS, 'height'].sort()
 const CORNERS = ['ne', 'nw', 'se', 'sw'].map((corner) => `${FRAME}:${corner}`)
 const PAIR = ['crane-1', 'crane-2']
 const BERTH = ['crane-4', 'crane-5']
@@ -207,19 +220,35 @@ describe('the move arrows of several shapes in the film of a recording that aske
   it.each([
     ['on', true],
     ['off', false],
-  ] as const)('two laid shapes in the 3D view have the four move arrows and no handle of the heights, with the switch of the person %s', (_, gizmo) => {
+  ] as const)('two laid shapes in the 3D view have the four move arrows and the handle of the heights with no plate, with the switch of the person %s', (_, gizmo) => {
     show(quay())
     view('3d', gizmo)
+    plates.drawn.length = 0
     laid(PAIR)
+    expect(onStage()).toEqual(WITH_HEIGHTS)
+    expect(plates.drawn).toEqual([])
+  })
+
+  it('the handle of the heights stands at the shape laid last that has a height, and at the other one when the order of the laid ids is turned', () => {
+    show(quay())
+    laid(['crane-1', 'crane-2', 'mark-1'])
+    expectAt(lies('height').a, heightsBeside('crane-2'))
+    laid(['crane-2', 'crane-1', 'mark-1'])
+    expectAt(lies('height').a, heightsBeside('crane-1'))
+  })
+
+  it('two laid free texts have the four move arrows alone', () => {
+    show(quay())
+    laid(['mark-1', 'mark-2'])
     expect(onStage()).toEqual(ARROWS)
     expect(plates.drawn).toEqual([])
   })
 
-  it('a laid whole group in the 3D view has its four corners and the four move arrows', () => {
+  it('a laid whole group in the 3D view has its four corners, the four move arrows and the handle of the heights', () => {
     show(quay())
     view('3d', false)
     laid(BERTH)
-    expect(onStage()).toEqual([...ARROWS.slice(0, 3), ...CORNERS, 'lift'])
+    expect(onStage()).toEqual([...WITH_HEIGHTS, ...CORNERS].sort())
   })
 
   it('in the flat view neither has an arrow: two laid shapes have no handle and a laid whole group its four corners', () => {
@@ -251,13 +280,13 @@ describe('the move arrows of several shapes in the film of a recording that aske
     doc.layers.find((layer) => layer.id === 'deck')!.visible = false
     show(doc)
     laid([...PAIR, 'crane-3', 'hoist', 'removed-since'])
-    expect(onStage()).toEqual(ARROWS)
+    expect(onStage()).toEqual(WITH_HEIGHTS)
     expectAt(arrowsStand(), middleOf(...PAIR))
     laid(['crane-3', 'hoist', 'removed-since'])
     expect(onStage()).toEqual([])
   })
 
-  it('a handle that the person left lit does not show: the four stand, none in the order or the weight of a lit one', () => {
+  it('a handle that the person left lit does not show: the arrows and the handle of the heights stand, none in the order or the weight of a lit one', () => {
     show(quay())
     view('3d', true)
     person(PAIR)
@@ -267,7 +296,7 @@ describe('the move arrows of several shapes in the film of a recording that aske
     expect(shafts().length).toBe(2)
 
     laid(PAIR)
-    expect(onStage()).toEqual(ARROWS)
+    expect(onStage()).toEqual(WITH_HEIGHTS)
     expect(lit()).toBe(0)
     expect(shafts()).toEqual([SHAFT_RADIUS])
     // The square between the arrows: lit at work, at rest in the film.
@@ -279,7 +308,7 @@ describe('the move arrows of several shapes in the film of a recording that aske
     expect(lit()).toBe(1)
   })
 
-  it('a handle that the person left in a drag takes no arrow away: at work the others step back, in the film the four stand', () => {
+  it('a handle that the person left in a drag takes no handle away: at work the others step back, in the film the arrows and the handle of the heights stand', () => {
     show(quay())
     view('3d', true)
     person(PAIR)
@@ -287,7 +316,7 @@ describe('the move arrows of several shapes in the film of a recording that aske
     frame()
     expect(onStage()).toEqual(['height'])
     laid(PAIR)
-    expect(onStage()).toEqual(ARROWS)
+    expect(onStage()).toEqual(WITH_HEIGHTS)
   })
 
   it('take no pointer: a ray onto an arrow finds a handle at work and none in the film', () => {
@@ -305,7 +334,7 @@ describe('the move arrows of several shapes in the film of a recording that aske
     person(['crane-3'])
     vi.mocked(registerHandle).mockClear()
     laid(PAIR)
-    expect(mounts()).toEqual(ARROWS)
+    expect(mounts()).toEqual(WITH_HEIGHTS)
 
     let writes = 0
     const stops = [
@@ -318,27 +347,27 @@ describe('the move arrows of several shapes in the film of a recording that aske
       const turn = (picture / 60) * Math.PI
       cameraAt(800 * Math.cos(turn), 600, 800 * Math.sin(turn))
       laid([...PAIR])
-      expect(onStage()).toEqual(ARROWS)
+      expect(onStage()).toEqual(WITH_HEIGHTS)
     }
     stops.forEach((stop) => stop())
-    expect(mounts()).toEqual(ARROWS)
+    expect(mounts()).toEqual(WITH_HEIGHTS)
     expect(writes).toBe(0)
     expect(useUI.getState().selection.nodeIds).toEqual(['crane-3'])
     expect(useUI.getState().gizmo).toBe(false)
   })
 
-  it('come and go with the look of a take that turns between the flat view and the 3D view: four mounts for each look of the 3D view', () => {
+  it('come and go with the look of a take that turns between the flat view and the 3D view: five mounts for each look of the 3D view', () => {
     show(quay())
     vi.mocked(registerHandle).mockClear()
     for (let look = 0; look < 10; look++) {
       view(look % 2 === 0 ? '3d' : '2d')
       laid(PAIR)
-      expect(onStage()).toEqual(look % 2 === 0 ? ARROWS : [])
+      expect(onStage()).toEqual(look % 2 === 0 ? WITH_HEIGHTS : [])
     }
-    expect(mounts()).toHaveLength(5 * ARROWS.length)
+    expect(mounts()).toHaveLength(5 * WITH_HEIGHTS.length)
   })
 
-  it('an arrow seen end on and the square seen edge on step aside as at work, and the others stand', () => {
+  it('an arrow seen end on, the handle of the heights seen from straight above and the square seen edge on step aside as at work, and the others stand', () => {
     show(quay())
     laid(PAIR)
     const { y } = middleOf(...PAIR)
@@ -349,23 +378,24 @@ describe('the move arrows of several shapes in the film of a recording that aske
     state().camera.lookAt(0, y, 0)
     state().camera.updateMatrixWorld()
     frame()
-    expect(onStage()).toEqual(['axis:z', 'lift'])
+    expect(onStage()).toEqual(['axis:z', 'height', 'lift'])
   })
 
-  it('one set of arrows a picture where every picture lays other shapes', () => {
+  it('one set of arrows over ninety pictures that each lay other shapes, and one handle of the heights for each shape that comes to bear it', () => {
     show(quay())
     const free = ['crane-1', 'crane-2', 'crane-3']
     vi.mocked(registerHandle).mockClear()
     for (let picture = 0; picture < 90; picture++) {
       const pair = [free[picture % 3], free[(picture + 1) % 3]]
       laid(pair)
-      expect(onStage()).toEqual(ARROWS)
+      expect(onStage()).toEqual(WITH_HEIGHTS)
       expectAt(arrowsStand(), middleOf(...pair))
     }
-    expect(mounts()).toEqual(ARROWS)
+    // Every picture lays another shape last: the handle of the heights is mounted anew at each.
+    expect(mounts()).toEqual([...ARROWS, ...Array.from({ length: 90 }, () => 'height')].sort())
   })
 
-  it('a laid selection of 2,000 shapes has one set of arrows, and a picture in which nothing moved asks no shape again', () => {
+  it('a laid selection of 2,000 shapes has one set of arrows and one handle of the heights, and a picture in which nothing moved asks no shape again', () => {
     const doc = createDocument('Yard of containers')
     const layerId = doc.layers[0].id
     const ids = Array.from({ length: 2000 }, (_, at) => `box-${at}`)
@@ -373,13 +403,13 @@ describe('the move arrows of several shapes in the film of a recording that aske
     show(doc)
     vi.mocked(registerHandle).mockClear()
     laid(ids)
-    expect(mounts()).toEqual(ARROWS)
-    expect(onStage()).toEqual(ARROWS)
+    expect(mounts()).toEqual(WITH_HEIGHTS)
+    expect(onStage()).toEqual(WITH_HEIGHTS)
 
     const asked = vi.mocked(centreOfSeveral).mock.calls.length
     for (let picture = 0; picture < 5; picture++) frame()
     laid([...ids])
     expect(vi.mocked(centreOfSeveral).mock.calls.length).toBe(asked)
-    expect(mounts()).toEqual(ARROWS)
+    expect(mounts()).toEqual(WITH_HEIGHTS)
   })
 })

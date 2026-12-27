@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { settledInto } from '../../../geometry/testing/sankeys'
-import { createEdge, createNode } from '../../../model/defaults'
-import { budget } from '../../../model/testing/sankeys'
-import type { ArchDocument } from '../../../model/types'
-import { planTidy, tidied } from './tidy'
+import { settledInto } from '../geometry/testing/sankeys'
+import { createEdge, createNode } from '../model/defaults'
+import { budget } from '../model/testing/sankeys'
+import type { ArchDocument } from '../model/types'
+import { planTidy, tidied } from './connectorTidy'
 
 /** A tidy passes the bands of a Sankey over: a band lies where its Sankey lays it, whatever its sides say. */
 

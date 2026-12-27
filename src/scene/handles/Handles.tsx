@@ -55,10 +55,12 @@ function cameraChanged(camera: THREE.Camera, seen: Float64Array): boolean {
  *                    outside each arch (drag it for the width)
  *
  * In the film of a recording that asked to show the tools of the canvas they are those of what the film laid as
- * selected, as it wears them at rest: one shape on its top face alone, one connector with its ends and bends
- * (no dot of a band), one whole group with its frame and four corners; nothing stands beside one shape. In a
- * picture of the 3D view several shapes, and a whole group beside its frame, wear the move arrows at the middle
- * of the shapes, whatever the switch of the person says, and no handle of the heights. Where it laid nothing that takes them, they are those of the loop that it laid as picked: its
+ * selected, as it wears them at rest: one shape with the handles of its top face, one connector with its ends
+ * and bends (no dot of a band), one whole group with its frame and four corners. In a picture of the 3D view one
+ * shape also wears the handle of its height, the arrow that lifts and the move arrows beside it, and several
+ * shapes, and a whole group beside its frame, wear the move arrows at the middle of the shapes and the one
+ * handle of their heights, whatever the switch of the person says; no plate of words stands by any of them.
+ * Where it laid nothing that takes them, they are those of the loop that it laid as picked: its
  * two ends, and in the flat view its squares and the dots of its points. They are a picture: none is lit,
  * takes the pointer or sets a cursor, and none reads or writes what a person has in hand (targets.ts,
  * HitArea.tsx, handsDrawn.ts).

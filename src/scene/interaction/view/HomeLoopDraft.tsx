@@ -2,6 +2,7 @@ import { Line } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import type { BufferGeometry, Mesh, MeshBasicMaterial } from 'three'
+import { backgroundOf } from '../../../model/backgroundOf'
 import { selectionColor } from '../../../model/colors'
 import { nodeBaseY, nodeTopY } from '../../../model/geometry'
 import type { NodeItem } from '../../../model/types'
@@ -129,7 +130,7 @@ function DraftLine({ drawn }: { drawn: DrawnHomeLoop }) {
  */
 export function HomeLoopDraft() {
   const draft = useVisuals((s) => s.homeLoopDraft)
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   if (!draft) return null
   const { drawn, over, adds } = draft
   return (

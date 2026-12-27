@@ -7,7 +7,7 @@
 // <package folder> is AWS's "Asset Package" as unpacked (it holds Architecture-Service-Icons_<release>/ and
 // Resource-Icons_<release>/ ...). It is
 // read as text and nothing else is done with it: no XML library, nothing evaluated, no shell. The package is
-// never committed; see src/art/official/aws/NOTICE.md for where it comes from and how a later release is taken in.
+// never committed; see builtin/aws/official/NOTICE.md for where it comes from and how a later release is taken in.
 //
 // The table beside this script (aws-icons.table.json) names every picture: its id, AWS's file, the colour of its
 // square and whether it is in the first download; every concept that carries another's picture; and every resource
@@ -16,7 +16,7 @@
 // a folder of its own: its row says "given": true and names the file under the folder of --given, which is read
 // exactly as the package is. Without --given the converter stops at that row.
 //
-// With no option it writes src/art/official/aws/first/<id>.svg, .../rest/<id>.svg, .../resources/<id>.svg and
+// With no option it writes builtin/aws/official/first/<id>.svg, .../rest/<id>.svg, .../resources/<id>.svg and
 // .../index.json, and nothing else; the same bytes on every run.
 //   --given     the folder that holds what AWS gave apart from the package (AWS-Context_Architecture-Icon/).
 //   --check     converts in memory and compares with what is committed; exit code 1 when anything differs.
@@ -40,7 +40,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const TABLE = path.join(ROOT, 'scripts', 'aws-icons.table.json')
-const OUT = path.join(ROOT, 'src', 'art', 'official', 'aws')
+const OUT = path.join(ROOT, 'builtin', 'aws', 'official')
 
 /** AWS draws a service icon at 64 on a square of 80 units; the app's square is 100 (an Icon tiles square). */
 const SOURCE_SIDE = 80
@@ -477,8 +477,10 @@ export function readTable(file = TABLE) {
 const SERVICE_FOLDER = /^Architecture-Service-Icons_\d+$/
 /** And its resource icons: "Resource-Icons_". */
 const RESOURCE_FOLDER = /^Resource-Icons_\d+$/
-/** The folders the converter writes pictures into, under src/art/official/aws. */
+/** The folders the converter writes pictures into, under builtin/aws/official. */
 const SETS = ['first', 'rest', 'resources']
+/** Where the converter writes: the folder of the pictures, and the folders of its sets inside it. */
+export const WRITES = { folder: OUT, sets: SETS }
 
 const byId = (a, b) => (a.id < b.id ? -1 : 1)
 
@@ -502,7 +504,7 @@ function folderOf(row, folder, given) {
   return given
 }
 
-/** Everything the converter writes, in memory: Map of path under src/art/official/aws → text. */
+/** Everything the converter writes, in memory: Map of path under builtin/aws/official → text. */
 export function convertAll(folder, table, given) {
   const out = new Map()
   for (const row of [...table.pictures].sort(byId)) {
@@ -735,7 +737,7 @@ function main() {
     if (flags.has('--check')) {
       const wrong = check(made)
       for (const line of wrong) console.log(line)
-      console.log(`${made.size - 1} pictures and the index compared with src/art/official/aws: ${wrong.length} difference(s)`)
+      console.log(`${made.size - 1} pictures and the index compared with ${path.relative(ROOT, OUT)}: ${wrong.length} difference(s)`)
       process.exit(wrong.length ? 1 : 0)
     }
     if (!flags.size && !sheetFolder) {

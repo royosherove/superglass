@@ -1,5 +1,5 @@
-import { getRoutes } from '../../../geometry/routing'
-import type { ArchDocument, EdgeItem, Vec3 } from '../../../model/types'
+import { getRoutes } from '../geometry/routing'
+import type { ArchDocument, EdgeItem, Vec3 } from '../model/types'
 
 /**
  * How often connectors cross.

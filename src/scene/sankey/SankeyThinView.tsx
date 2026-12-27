@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { useLayoutEffect, useRef } from 'react'
 import { BufferAttribute, DoubleSide } from 'three'
 import type { Mesh, MeshBasicMaterial } from 'three'
+import { backgroundOf } from '../../model/backgroundOf'
 import { inkFor } from '../../model/colors'
 import type { ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -31,7 +32,7 @@ function laidInto(held: Float32Array | Uint32Array, now: Float32Array | Uint32Ar
  * numbers were handed to the card since it was mounted).
  */
 export function SankeyThinView({ id, lines, layer, order }: { id: ID; lines: readonly ThinBand[]; layer: ID | undefined; order: number }) {
-  const canvas = useDoc((s) => s.doc.settings.background)
+  const canvas = useDoc((s) => backgroundOf(s.doc))
   const mesh = useRef<Mesh>(null)
   const material = useRef<MeshBasicMaterial>(null)
   const written = useRef(0)

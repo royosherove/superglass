@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import official from '../art/official/aws/index.json'
+import official from '../../builtin/aws/official/index.json'
 import { isAccountZone } from '../model/accountId'
 import { conceptById } from '../model/defaults'
 import { signedConcepts, signOf } from './signs'

@@ -4,6 +4,7 @@ import { BufferAttribute, DoubleSide, Sphere } from 'three'
 import type { Mesh, MeshBasicMaterial } from 'three'
 import { sankeyLaid, type SankeyLaid } from '../../geometry/sankeyLaid'
 import { sankeyReach } from '../../geometry/sankeyReach'
+import { backgroundOf } from '../../model/backgroundOf'
 import { bandStrengthOn } from '../../model/sankeyColours'
 import { sankeyStyleOf } from '../../model/sankeyStyle'
 import type { ID } from '../../model/types'
@@ -51,7 +52,7 @@ export function SankeyBandsView({ id }: { id: ID }) {
   const gaps = gapsDrawn(doc, id, off)
   const thin = thinBands(doc, id, off)
   const laid = sankeyLaid(doc, id)
-  const strength = bandStrengthOn(sankeyStyleOf(laid?.sankey.style), doc.settings.background)
+  const strength = bandStrengthOn(sankeyStyleOf(laid?.sankey.style), backgroundOf(doc))
   const layer = laid?.bars[0]?.layerId
   const plain = useUI((s) => s.exporting)
   const reach = useReach(laid, plain)

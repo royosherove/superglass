@@ -9,6 +9,7 @@ import { isatty } from 'node:tty'
 import { DEFAULT_MAX_BODY } from '../server'
 import { DIAGRAM_FILE_BYTES } from '../server/workspace'
 import { drawingTooLong, notWritten } from '../src/api/tooLongSaid'
+import type { FileAsRead } from '../src/api/unreadBend'
 import { flattenToRoot } from '../src/model/diagrams'
 import type { ArchDocument } from '../src/model/types'
 import { DocumentError, keptNamed, parseDocument, serializeDocument, writtenTooLong } from '../src/model/validate'
@@ -367,12 +368,12 @@ export async function bytesStillOpen(file: string, taken: Taken): Promise<BytesS
 export class TooLargeToOpen extends CliError {}
 
 /** @throws CliError (exit 3) when there is no such file, (exit 4) when it is too large (`TooLargeToOpen` where the reader of a drawing says so) or not a Superglass diagram */
-export async function readDiagramFile(file: string): Promise<{ document: ArchDocument; warnings: string[]; kept: KeptNamed; written: () => unknown }> {
+export async function readDiagramFile(file: string): Promise<{ document: ArchDocument; warnings: string[]; asRead: FileAsRead; kept: KeptNamed; written: () => unknown }> {
   const text = await textOf(file, DIAGRAM_FILE)
   try {
     const parsed = parseDocument(text)
     // The text was read as JSON a moment ago, without the byte-order mark that an editor may lead it with.
-    return { document: parsed.doc, warnings: parsed.warnings, kept: keptNamed(parsed.kept), written: () => JSON.parse(text.replace(/^\uFEFF/, '')) }
+    return { document: parsed.doc, warnings: parsed.warnings, asRead: parsed, kept: keptNamed(parsed.kept), written: () => JSON.parse(text.replace(/^\uFEFF/, '')) }
   } catch (error) {
     const said = `${pathSaid(file)} cannot be opened: ${parserSaid(error)}`
     throw error instanceof DocumentError && error.kind === 'too-large' ? new TooLargeToOpen(said, EXIT.refused) : new CliError(said, EXIT.refused)

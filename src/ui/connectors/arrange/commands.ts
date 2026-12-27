@@ -1,3 +1,4 @@
+import { connectorsThrough, isHandMade, planTidy, writeRoute } from '../../../api/connectorTidy'
 import type { LayoutDirection } from '../../../api/layout'
 import { currentDoc, phaseForNew, reachableEdges, reachableNodes, toast } from '../../../commands/context'
 import type { CommandDef } from '../../../commands/meta'
@@ -48,12 +49,11 @@ import {
   tooLong,
 } from './sentences'
 import type { ArrangeFacts, HeldBy } from './sentences'
-import { connectorsThrough, isHandMade, planTidy } from './tidy'
 
 /**
  * "Tidy the connectors" and "Arrange the shapes": the two things that "auto arrange" can mean. The shapes are
  * arranged all of them, a selection among themselves, or those of the layer in hand ("Arrange this layer"). None
- * ever runs by itself; each is one undo step, says what it did and names the way back. The plans are pure (./tidy.ts,
+ * ever runs by itself; each is one undo step, says what it did and names the way back. The plans are pure (api/connectorTidy.ts,
  * ./arrangeShapes.ts); this file asks what a person can reach, writes the plan in one step and says the toasts.
  * It is the same in the flat view and in 3D, in Basic and in AI factory.
  *
@@ -75,17 +75,6 @@ function tidySet(): { ids: ID[]; whole: boolean; left: number } {
   const reach = new Set(reachableEdges().map((edge) => edge.id))
   const ids = asked.filter((edge) => reach.has(edge.id)).map((edge) => edge.id)
   return { ids, whole, left: asked.length - ids.length }
-}
-
-/** Writes the route a plan gives a connector: its bend points, its two sides and their places. Nothing else of it. */
-function writeRoute(edge: EdgeItem, planned: EdgeItem): void {
-  if (planned.waypoints === undefined) delete edge.waypoints
-  else edge.waypoints = planned.waypoints.map((point) => ({ ...point }))
-  for (const end of ['source', 'target'] as const) {
-    edge[end].side = planned[end].side
-    if (planned[end].offset === undefined) delete edge[end].offset
-    else edge[end].offset = planned[end].offset
-  }
 }
 
 export function tidyConnectors(): void {

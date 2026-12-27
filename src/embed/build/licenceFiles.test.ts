@@ -84,7 +84,7 @@ describe('the notices file of a made-up repository', () => {
   const PUTTY_TAKEN = '`putty` (the Glass licence, or the Putty licence): under the Glass licence.'
   const PAGE = `# Notices\n\n## In this repository\n\n- ${NAMES}\n- ${LOGOS}\n\n### A licence\n\n- A bullet of another part: \`builtin/azure/\`.\n\n### The other packages\n\n- ${PUTTY_TAKEN}\n`
   folderOf('repo', { 'THIRD-PARTY-NOTICES.md': PAGE, 'src/openFactory/schema/spec-0.1/LICENSE': SCHEMAS })
-  folderOf('repo', { LICENSE: 'The Glasswork licence\n\nCopyright (c) 2031 The Glasswork makers\n', 'src/art/official/aws/NOTICE.md': AWS, 'src/assets/fonts/dejavu-sans-mono/SUBSET.txt': `${PART}\n\n${MADE}\n`, 'src/assets/fonts/dejavu-sans-mono/LICENSE.txt': FONT })
+  folderOf('repo', { LICENSE: 'The Glasswork licence\n\nCopyright (c) 2031 The Glasswork makers\n', 'builtin/aws/official/NOTICE.md': AWS, 'src/assets/fonts/dejavu-sans-mono/SUBSET.txt': `${PART}\n\n${MADE}\n`, 'src/assets/fonts/dejavu-sans-mono/LICENSE.txt': FONT })
   const found = (name: string, version: string, folder: string, files: Record<string, string>): PackageFound => ({ name, version, declares: 'Glass-2.0', folder: folderOf(`repo/${folder}`, { 'package.json': '{}', ...files }) })
   const core = found('glasswork-core', '2.0.1', 'node_modules/glasswork-core', { LICENSE: 'Cut it as you like.\n' })
   const coreInside = found('glasswork-core', '1.9.0', 'node_modules/@panes/frame/node_modules/glasswork-core', { LICENSE: 'Cut it as you liked.\n' })
@@ -92,7 +92,7 @@ describe('the notices file of a made-up repository', () => {
   const drawings = found('lucide-react', '4.4.0', 'node_modules/lucide-react', { LICENSE: DRAWINGS })
   const from = { top: join(top, 'repo'), name: 'Glasswork', version: '7.1.3', kept: join(top, 'repo/no-such-folder') }
   const list = keptList('glasswork-core: Glass-2.0\n@panes/frame: Glass-2.0; no licence file\nlucide-react: Glass-2.0')
-  const THREE = ['src/art/official/aws/first/a.ts', 'src/assets/fonts/dejavu-sans-mono/a.ttf', 'src/glyphs/data.ts']
+  const THREE = ['builtin/aws/official/first/a.svg', 'src/assets/fonts/dejavu-sans-mono/a.ttf', 'src/glyphs/data.ts']
 
   it('reads each package from its own folder and says of the one without a licence file that it brings none', () => {
     const notices = noticesOfTheViewer(from, [core, coreInside, frame], [], list)

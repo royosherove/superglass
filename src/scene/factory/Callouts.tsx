@@ -5,6 +5,7 @@ import type { Camera, Group, WebGLRenderer } from 'three'
 import { stagePicture, stationLook, useRun } from '../../factory'
 import type { Callout } from '../../factory'
 import { runHidden } from '../../factory/stage'
+import { backgroundOf } from '../../model/backgroundOf'
 import { footprintCorners, nodeBaseY, nodeStandingTopY } from '../../model/geometry'
 import { isLayerVisible } from '../../model/layers'
 import type { ArchDocument, Color, ID } from '../../model/types'
@@ -431,7 +432,7 @@ export function Callouts() {
       return
     }
     const doc = diagramAsDrawn()
-    hand.background = doc.settings.background
+    hand.background = backgroundOf(doc)
     hand.resolution = Math.max(1, Math.min(4, Math.ceil(stageFrame.pixelRatio.value)))
     // In their order, those whose pin is on the stage: the first five of them that are seen in the frame are
     // drawn (`layOut`).

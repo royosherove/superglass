@@ -350,7 +350,18 @@ export interface ParsedDocument {
    * is looked at once and nothing of it is kept. Absent everywhere else.
    */
   oldQuietKey?: true
+  /** The connectors of the main diagram whose bend the reading left out (`readBand`), by their ids: `BENDS_CLEARED_AT_MOST` and one more at the most, absent where none. */
+  bendsLeftOut?: ID[]
+  /**
+   * How many things the file says that a write of the drawing as it was read would not say to the letter, beside
+   * the bends left out (`saidAndNotLaid`). Counted only where the bends left out are few enough to be cleared and
+   * nothing else was repaired: only then is it asked. Absent everywhere else, and where the count is nought.
+   */
+  notLaidAsSaid?: number
 }
+
+/** How many bends that a reading left out one batch clears from the file; a reading names one more, so that more is known as more. */
+export const BENDS_CLEARED_AT_MOST = 12
 
 /** How many of the names that a reading kept a door says, in a line or in the list of an answer: the first ones in their order. The rest are counted. */
 export const KEPT_NAMED = 50
@@ -442,11 +453,18 @@ class Report {
    * `Shape "n_a"` alone would not say which shape is meant.
    */
   within = ''
+  /** The connectors of the main diagram whose bend was left out (`ParsedDocument.bendsLeftOut`). */
+  readonly bendsLeftOut: ID[] = []
   private readonly seen = new Set<string>()
 
   add(message: string): void {
     this.repairs++
     if (this.warnings.length < LIMITS.warnings) this.warnings.push(message)
+  }
+
+  /** A bend of this connector was left out: named where the main diagram is being read and the list has room. */
+  bendLeftOut(connector: ID): void {
+    if (this.within === '' && this.bendsLeftOut.length <= BENDS_CLEARED_AT_MOST) this.bendsLeftOut.push(connector)
   }
 
   /** For a problem that would otherwise be reported on every item (the same unknown property on 500 shapes). */
@@ -2117,7 +2135,7 @@ export function documentAnswered(doc: ArchDocument): ArchDocument {
  * names a Sankey; where a rule of the Sankeys then makes that connector a plain one, the bend goes with the name
  * (`asPlainConnector`).
  */
-function readBand(r: Reader, edge: EdgeItem): void {
+function readBand(report: Report, r: Reader, edge: EdgeItem): void {
   const sankey = r.peek('sankey')
   if (typeof sankey === 'string' && isUsableId(sankey)) edge.sankey = sankey
   else if (sankey !== undefined) r.warn(`"sankey" was ${describe(sankey)}, not the id of a Sankey; ignored.`)
@@ -2132,6 +2150,7 @@ function readBand(r: Reader, edge: EdgeItem): void {
   if (!isBandBow(bow)) r.warn(`"bow" was ${describe(bow)}, not a number from ${SANKEY_LIMITS.bowLeast} to ${SANKEY_LIMITS.frameMost} either way; ignored.`)
   else if (edge.sankey === undefined) r.warn('"bow" was said by a connector that names no Sankey; ignored.')
   else edge.bow = bow
+  if (edge.bow === undefined) report.bendLeftOut(edge.id)
 }
 
 /** Null when the connector cannot be kept: an end is missing. Both ends may be the same shape: a loop. */
@@ -2220,7 +2239,7 @@ function buildEdge(
   const shows = explanations.namedBy(r)
   if (shows !== undefined) edge.explainedBy = shows
   readItemPhases(r, edge)
-  readBand(r, edge)
+  readBand(report, r, edge)
   if (r.optional(SIDES_KEY, choice([SIDES_OF_STAGE])) === undefined && saved) {
     edge.source = tiedToStage(nodes[edge.source.nodeId], edge.source)
     edge.target = tiedToStage(nodes[edge.target.nodeId], edge.target)
@@ -4504,7 +4523,57 @@ function parse(input: unknown): ParsedDocument {
   const shown = withShownExplanations(report, doc, explanations.read)
   const read: ParsedDocument = { doc: shown, warnings: report.warnings, repairs: report.repairs, kept: [...report.kept].sort() }
   if (report.oldQuietKey) read.oldQuietKey = true
+  if (report.bendsLeftOut.length > 0) {
+    read.bendsLeftOut = report.bendsLeftOut
+    if (report.bendsLeftOut.length <= BENDS_CLEARED_AT_MOST && report.repairs === report.bendsLeftOut.length) {
+      const notLaid = saidAndNotLaid(value, shown, new Set(report.bendsLeftOut))
+      if (notLaid > 0) read.notLaidAsSaid = notLaid
+    }
+  }
   return read
+}
+
+/** The marks of a file's form: a write lays those of today, whatever the file said. */
+const FORM_MARKS: readonly string[] = ['format', 'version']
+
+/** Where a walk of a file stands: at its top, at the connectors of its main diagram, in one of them whose bend was left out, or anywhere else. */
+type FilePlace = 'file' | 'connectors' | 'bent' | 'else'
+
+const entryOfWritten = (holder: unknown, key: string): unknown =>
+  Array.isArray(holder) ? holder[Number(key)] : isRecord(holder) && Object.hasOwn(holder, key) ? holder[key] : undefined
+
+/**
+ * How many things `file` says that the file of `doc`, as `serializeDocument` writes it, would not say to the
+ * letter; the bends of the connectors `bent` of the main diagram and the marks of the form apart. A thing is a
+ * value that is no list and no record, or a list or a record where the written file holds none. What the written
+ * file says more is not counted, and neither is the order of keys. Walked without recursion: a file may be as
+ * deep as its length allows. A drawing too deep to be written out is one thing that a write would not say.
+ */
+function saidAndNotLaid(file: Raw, doc: ArchDocument, bent: ReadonlySet<ID>): number {
+  let written: unknown
+  try {
+    written = JSON.parse(serializeDocument(doc, { compact: true }))
+  } catch {
+    return 1
+  }
+  let count = 0
+  const open: Array<[said: unknown, laid: unknown, place: FilePlace]> = [[file, written, 'file']]
+  for (let next = open.pop(); next !== undefined; next = open.pop()) {
+    const [said, laid, place] = next
+    const list = Array.isArray(said)
+    if (!list && !isRecord(said)) {
+      if (!Object.is(said, laid)) count++
+    } else if (list ? !Array.isArray(laid) : !isRecord(laid)) {
+      count++
+    } else {
+      for (const [key, value] of Object.entries(said)) {
+        if ((place === 'file' && FORM_MARKS.includes(key)) || (place === 'bent' && key === 'bow')) continue
+        const inside: FilePlace = place === 'file' && key === 'edges' ? 'connectors' : place === 'connectors' && bent.has(key) ? 'bent' : 'else'
+        open.push([value, entryOfWritten(laid, key), inside])
+      }
+    }
+  }
+  return count
 }
 
 /**

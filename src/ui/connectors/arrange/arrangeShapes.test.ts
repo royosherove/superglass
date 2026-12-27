@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkContent } from '../../../api/check'
+import { connectorsThrough, givenUp, planTidy, tidied } from '../../../api/connectorTidy'
 import { layoutDiagram } from '../../../api/layout'
 import { atTheEdge, deepOnOneSpot, nested, zoneOfTwoLarge } from '../../../api/testing/pastAFile'
 import { readFactory, simulate } from '../../../factory/engine'
@@ -12,7 +13,6 @@ import { ticketToPullRequest } from '../../../samples/factory/ticketToPullReques
 import { tiny } from '../../../samples/testing'
 import { planArrangement } from './arrangeShapes'
 import type { ArrangePlan, ArrangeRequest } from './arrangeShapes'
-import { connectorsThrough, givenUp, planTidy, tidied } from './tidy'
 
 /** What a person can reach and move in a document with nothing dimmed and no "show only": the layers' own flags. */
 function request(doc: ArchDocument, direction: 'right' | 'down', selection: readonly ID[] | null = null): ArrangeRequest {

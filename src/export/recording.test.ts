@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { PerspectiveCamera } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FIND_A_COMMAND } from '../commands/defs/help'
 import { registerCommands, unregisterCommands } from '../commands/registry'
@@ -14,6 +15,7 @@ import { hoverAt, NOTHING_HOVERED, TAKE_HOVER_MOST } from '../record/takeHover'
 import { NOTHING_SELECTED, selectedAt } from '../record/takeSelected'
 import { bridge } from '../scene/bridge'
 import type { CameraApi } from '../scene/bridge'
+import { standCorner } from '../scene/handles/crowding'
 import { cubeDrawn } from '../scene/stage/cubeShown'
 import type { FlowPacket } from '../sim/engine'
 import { advanceFlow, flowEngine, snapshotFlow } from '../sim/simStore'
@@ -808,6 +810,73 @@ describe.each(TAKE_KINDS)('the tools of the canvas in the film of a take, as %s'
     const more = made.renders - 2 * plain
     expect(more).toBeGreaterThan(0)
     expect(more).toBeLessThanOrEqual(pictures)
+  })
+
+  /** A camera that looks at the middle of the stage from this side: from the south-east, as the 3D view opens, and from the north-west it gives another corner beside a shape. */
+  const from = (x: number, z: number): CameraPose => ({ position: [x, 500, z], target: [0, 0, 0], projection: 'perspective', zoom: 1 })
+  const SOUTH_EAST = from(600, 600)
+  const NORTH_WEST = from(-600, -600)
+  /** The stage gets a camera that stands and looks as the pose that was laid last, and the person stands in the south-east: a film begins there and gives the stage back there. */
+  const stageWithCamera = (): void => {
+    const camera = new PerspectiveCamera()
+    const stage = bridge.store!.getState()
+    bridge.store = { getState: () => ({ ...stage, camera }) } as never
+    const player = bridge.camera!
+    bridge.camera = {
+      ...player,
+      setPose: (to: CameraPose) => {
+        camera.position.set(...to.position)
+        camera.lookAt(...to.target)
+        return player.setPose(to)
+      },
+    } as unknown as CameraApi
+    void bridge.camera.setPose(SOUTH_EAST)
+  }
+  /** The corner beside a shape that the camera of the stage gives where it stands as this pose. */
+  const cornerFrom = (pose: CameraPose): string => (void bridge.camera!.setPose(pose), standCorner())
+  /** How many pictures of the film of this take, in the order in which they are drawn, stand under another pose than the picture before; the first is held against the pose at the press. */
+  const posesCome = (take: Take): number => {
+    const plan = planTakeFilm(take.length, CANVAS, asked)
+    const samples = kind === 'gif' ? made.gifLearns : 0
+    const times = [...Array.from({ length: samples }, (_, moment) => learnMs(take.length, moment, samples)), ...Array.from({ length: plan.frames }, (_, index) => frameMs(plan, index))]
+    return times.filter((ms, at) => stateAt(take, ms).pose !== (at === 0 ? take.pose : stateAt(take, times[at - 1]).pose)).length
+  }
+  /** A take with one shape selected from the press to the end, under a camera that stands in the south-east, and the same take whose camera goes to the north-west at its middle. */
+  const oneSelected = (bare: Take, look: Take['look']): { stands: Take; turns: Take } => {
+    const stands: Take = { ...bare, look, looks: [], pose: SOUTH_EAST, poses: [], selection: [{ ms: 0, is: { nodeIds: ['crane'], edgeIds: [] } }] }
+    return { stands, turns: { ...stands, poses: [{ ms: Math.floor(bare.length / 2), is: NORTH_WEST }] } }
+  }
+
+  it('draws the stage once more in each picture of the 3D view at which the camera comes to another corner beside the selected shape, and in no other', async () => {
+    stageWithCamera()
+    expect(cornerFrom(NORTH_WEST)).not.toBe(cornerFrom(SOUTH_EAST))
+    const { stands, turns } = oneSelected(personOnStage('changed'), IN_3D)
+    await filmTake(stands, asked)
+    const still = made.renders
+    await filmTake(turns, asked)
+    expect(posesCome(turns)).toBeGreaterThan(0)
+    expect(made.renders - 2 * still).toBe(posesCome(turns))
+    // The drawings that came with the corner let no time of the data flow pass.
+    const flowed = (drawings: number[]): number[] => drawings.filter((seconds) => seconds > 0)
+    expect(flowed(made.passed.slice(still))).toEqual(flowed(made.passed.slice(0, still)))
+  })
+
+  it('draws the stage as often as for a camera that stands where the camera comes to another corner in a film without the tools, in a take of the flat view and in a take that holds no selection', async () => {
+    stageWithCamera()
+    const drawn = async (take: Take, choice: TakeFilmChoice): Promise<number> => {
+      const before = made.renders
+      await filmTake(take, choice)
+      return made.renders - before
+    }
+    const bare = personOnStage('changed')
+    const in3d = oneSelected(bare, IN_3D)
+    const flat = oneSelected(bare, FLAT)
+    /** The same camera and the same way of looking on the take of the rows as it is: it holds no track of a selection. */
+    const unselected = ({ look, looks, pose, poses }: Take): Take => ({ ...bare, look, looks, pose, poses })
+    const plain: TakeFilmChoice = { kind, size: 'recorded' }
+    expect(await drawn(in3d.turns, plain)).toBe(await drawn(in3d.stands, plain))
+    expect(await drawn(flat.turns, asked)).toBe(await drawn(flat.stands, asked))
+    expect(await drawn(unselected(in3d.turns), asked)).toBe(await drawn(unselected(in3d.stands), asked))
   })
 
   it.each<[string, (cancel: AbortController) => void, boolean]>([

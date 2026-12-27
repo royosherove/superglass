@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- A saved recording of the 3D view can show the arrows and the height handle beside a single
+  selected shape. Turn on Handles in the Export window: where you had one shape selected, the
+  video draws the green, red and blue arrows with the small square between them beside the
+  shape, and the upright handle of its height on its thin post, at the corners where the canvas
+  showed them as you turned the view. Where you had two or more shapes selected it also draws
+  the one handle that changes the height of them all, beside the shape you selected last. The
+  arrows are drawn even where Show the move arrows was off while you recorded. The small label
+  that says the height is not in the video.
+- Clearing a bend that only the file of a drawing says is more careful. A dry run says that the
+  bend would be cleared, since nothing is written. And the bend stays, with the answer saying
+  so, when writing the file again would drop or reword anything else in it, such as a comment
+  in a shape's own SVG art or a key that says `null`.
+- An agent can clear a bend that only the file of a drawing says. Where a file says a `bow` that
+  the app did not read, `null` for `bow` of `updateConnector` on that connector takes it out of
+  the file when such bends are all that the app did not read as written, and the answer says
+  that it is cleared; otherwise the answer says that the bend stays and that nothing was written.
+  This works through the server, the MCP tools and `superglass apply`.
 - You can set by hand how strong the floor and the frame of a zone are drawn. Select a zone and
   open Look in the Design tab: the row Opacity has a small arrow at its end. Press it and two
   sliders unfold, Floor and Frame. Remove takes both settings off again, and Undo takes back each

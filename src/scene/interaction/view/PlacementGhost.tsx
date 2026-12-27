@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
 import { buildRelief, paintedArtwork } from '../../../art'
+import { backgroundOf } from '../../../model/backgroundOf'
 import { selectionColor } from '../../../model/colors'
 import { layerElevation } from '../../../model/layers'
 import { shapeThemeOf } from '../../../model/themes'
@@ -110,7 +111,7 @@ function useImageFootprint(src: string | undefined): Footprint | undefined {
 }
 
 function Ghost({ node }: { node: NodeItem }) {
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   const outline = useMemo(() => outlineOf(node), [node])
   const { slabs, marks } = useMemo(() => partsOf(node, outline, background), [node, outline, background])
   useEffect(

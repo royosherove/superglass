@@ -6,7 +6,7 @@ import type { ArchDocument } from '../../model/types'
  * what a text holds of the picture.
  */
 
-const [FILE] = Object.values(import.meta.glob('../../art/official/aws/resources/aws-res-organizations-account.svg', { query: '?raw', import: 'default', eager: true }) as Record<string, string>)
+const [FILE] = Object.values(import.meta.glob('../../../builtin/aws/official/resources/aws-res-organizations-account.svg', { query: '?raw', import: 'default', eager: true }) as Record<string, string>)
 /** The outline of the shipped picture, as its file says it. */
 const OUTLINE = / d="([^"]+)"/.exec(FILE)?.[1] ?? ''
 /** What stands where a picture has not come: a square of the picture's side in its colour. */

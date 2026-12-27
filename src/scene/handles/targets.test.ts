@@ -443,6 +443,8 @@ describe('the handles in the film of a recording', () => {
   /** The film laid `laid`, and the person has in hand what `over` says. */
   const film = (laid: Selection, over: Partial<HandleContext> = {}) => resolveHandleTargets(doc, ctx({ exporting: true, filmed: true, selection: laid, ...over }))
   const frameOfA = { kind: 'node', nodeId: 'a', vertical: false, gizmo: false }
+  /** The same shape in a picture of the 3D view: with what stands beside it, the handle of its height, the arrow that lifts and the move arrows. */
+  const besideA = { kind: 'node', nodeId: 'a', vertical: true, gizmo: true }
   /**
    * What a person can have in hand while a film is drawn. What they hold selected is not among it: a film is
    * handed what it laid in the place of their selection (Handles.tsx, whose rows hold that).
@@ -463,17 +465,33 @@ describe('the handles in the film of a recording', () => {
     ['a connector that is being drawn', { gesture: 'connect' }],
     ['a handle in a drag', { gesture: 'resize', ownDrag: true }],
   ]
+  /** A picture of the 3D view: the view that the film laid for the picture, with whatever the person has as their switch of the move arrows. */
+  const in3d = ([, person]: [string, Partial<HandleContext>]) => person.viewMode === '3d'
 
-  it.each(IN_HAND)('are those of the one shape that the film laid, on its top face alone, whatever the person has in hand: %s', (_, person) => {
-    expect(film(one, person)).toEqual(frameOfA)
+  it.each(IN_HAND)('are those of the one shape that the film laid, on its top face alone in a picture of the flat view and with what stands beside it in one of the 3D view, whatever the person has in hand: %s', (name, person) => {
+    expect(film(one, person)).toEqual(in3d([name, person]) ? besideA : frameOfA)
+  })
+
+  it.each(IN_HAND)('one laid shape in a picture of the 3D view has the handle of its height and the move arrows beside it, whatever the person has in hand: %s', (_, person) => {
+    expect(film(one, { ...person, viewMode: '3d' })).toEqual(besideA)
+  })
+
+  it.each(IN_HAND)('one laid shape in a picture of the flat view has nothing beside it, whatever the person has in hand: %s', (_, person) => {
+    expect(film(one, { ...person, viewMode: '2d' })).toEqual(frameOfA)
+  })
+
+  it('one laid shape in a picture of the 3D view has no handle where it is locked, off the stage, on a layer out of focus or not held by the drawing', () => {
+    const locked = sample()
+    locked.nodes.a.locked = true
+    expect(resolveHandleTargets(locked, ctx({ exporting: true, filmed: true, viewMode: '3d', selection: one }))).toEqual({ kind: 'none' })
+    expect(film(one, { viewMode: '3d', shown: (id) => id !== 'a' })).toEqual({ kind: 'none' })
+    expect(film(one, { viewMode: '3d', layerInert: (layer) => layer === 'base' })).toEqual({ kind: 'none' })
+    expect(film({ nodeIds: ['gone'], edgeIds: [] }, { viewMode: '3d' })).toEqual({ kind: 'none' })
   })
 
   it.each(IN_HAND)('are those of the one connector that the film laid, whatever the person has in hand: %s', (_, person) => {
     expect(film(edge, person)).toEqual({ kind: 'edge', edgeId: 'ab' })
   })
-
-  /** A picture of the 3D view: the view that the film laid for the picture, with whatever the person has as their switch of the move arrows. */
-  const in3d = ([, person]: [string, Partial<HandleContext>]) => person.viewMode === '3d'
 
   it.each(IN_HAND.filter((row) => !in3d(row)))('are the frame of the one whole group that the film laid, with no gizmo, whatever the person has in hand: %s', (_, person) => {
     expect(film(two, { wholeGroup: true, ...person })).toEqual({ kind: 'group', nodeIds: ['a', 'b'], several: false })
@@ -525,8 +543,8 @@ describe('the handles in the film of a recording', () => {
     expect(film(two, { wholeGroup: true, viewMode: '2d', gizmo })).toEqual({ kind: 'group', nodeIds: ['a', 'b'], several: false })
   })
 
-  it.each(SWITCH)('one laid shape in a picture of the 3D view has nothing beside it and no move arrows, with the switch of the person %s', (_, gizmo) => {
-    expect(film(one, { viewMode: '3d', gizmo })).toEqual(frameOfA)
+  it.each(SWITCH)('one laid shape in a picture of the 3D view has the handle of its height and the move arrows beside it, with the switch of the person %s', (_, gizmo) => {
+    expect(film(one, { viewMode: '3d', gizmo })).toEqual(besideA)
   })
 
   it('the move arrows of two laid shapes are of the one that takes handles: the other is locked, on a layer out of focus or off the stage', () => {

@@ -348,10 +348,10 @@ describe('what the table costs', () => {
     // its index (the 76 that come with the first paint; the other 227 are a later download).
     const packed = (bytes: Buffer) => gzipSync(bytes, { level: 9 }).length
     const table = packed(Buffer.from(SERVICES))
-    const folder = new URL('../art/official/aws/first/', import.meta.url)
+    const folder = new URL('../../builtin/aws/official/first/', import.meta.url)
     const files = readdirSync(folder).sort()
     expect(files).toHaveLength(76)
-    const pictures = packed(Buffer.concat(files.map((file) => readFileSync(new URL(file, folder))))) + packed(readFileSync(new URL('../art/official/aws/index.json', import.meta.url)))
+    const pictures = packed(Buffer.concat(files.map((file) => readFileSync(new URL(file, folder))))) + packed(readFileSync(new URL('../../builtin/aws/official/index.json', import.meta.url)))
     expect(table).toBeLessThanOrEqual(24_000)
     expect(pictures).toBeLessThanOrEqual(72_000)
     expect(table + pictures).toBeLessThanOrEqual(96_000)

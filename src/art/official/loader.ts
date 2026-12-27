@@ -3,18 +3,20 @@ import type { Artwork } from '../parse'
 
 /**
  * Official pictures: the icons a maker publishes for its own services, drawn with form and colours unchanged
- * (today AWS's; see ./aws/NOTICE.md for whose they are, where they come from and what "unchanged" means).
+ * (today AWS's; see builtin/aws/official/NOTICE.md for whose they are, where they come from and what "unchanged"
+ * means).
  *
- * They are not a shape theme and do not live under ../packs: ONE picture serves a concept in every shape theme
- * that has pictures (the rule is in ../registry.ts, `textOf`). The files are written by scripts/aws-icons.mjs
- * and by nothing else:
+ * They are not a shape theme: ONE picture serves a concept in every shape theme that has pictures (the rule is in
+ * ../registry.ts, `textOf`). The files lie in the folder of their maker's pack, builtin/aws/official, beside their
+ * notice, and this folder holds the code that hands them out. They are written by scripts/aws-icons.mjs and by
+ * nothing else:
  *
- * - ./aws/index.json: every picture with the colour of its square and whether it is of the first set, and
+ * - index.json: every picture with the colour of its square and whether it is of the first set, and
  *   every concept that carries another's picture (a part of a service carries its service's).
- * - ./aws/first/<id>.svg: the pictures the first paint waits for, in the bundle like the themes' own.
- * - ./aws/rest/<id>.svg: the others, ONE chunk of their own (./rest.ts), fetched the first time one of them
+ * - first/<id>.svg: the pictures the first paint waits for, in the bundle like the themes' own.
+ * - rest/<id>.svg: the others, ONE chunk of their own (./rest.ts), fetched the first time one of them
  *   is asked for, and by `loadOfficialArt`.
- * - ./aws/resources/<id>.svg: AWS's resource icons (a bucket, a Lambda function: a sign alone, on no square),
+ * - resources/<id>.svg: AWS's resource icons (a bucket, a Lambda function: a sign alone, on no square),
  *   ONE more chunk of their own (./resources.ts), fetched the first time one of THEM is asked for: a service of
  *   the rest does not fetch them, and they do not fetch the rest.
  *
@@ -50,14 +52,15 @@ export const OFFICIAL_ART_FAILED = 'The AWS pictures could not be loaded. Try ag
  */
 export const RETRY_AFTER = 5000
 
-const indexes = import.meta.glob('./aws/index.json', { import: 'default', eager: true }) as Record<string, OfficialIndex>
-const firstFiles = import.meta.glob('./aws/first/*.svg', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+const indexes = import.meta.glob('../../../builtin/aws/official/index.json', { import: 'default', eager: true }) as Record<string, OfficialIndex>
+const firstFiles = import.meta.glob('../../../builtin/aws/official/first/*.svg', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 
-const index: OfficialIndex = indexes['./aws/index.json'] ?? { release: '', pictures: {}, carries: {}, resources: { side: 0, pictures: {} } }
+/** The one file that the pattern names, under whatever key it comes; with no such file there is no picture and nothing throws. */
+const index: OfficialIndex = Object.values(indexes)[0] ?? { release: '', pictures: {}, carries: {}, resources: { side: 0, pictures: {} } }
 /** The side of a service's picture (scripts/aws-icons.mjs writes every one at this size). */
 const SERVICE_SIDE = 100
 
-/** Picture id from the path of its file ("./aws/first/bedrock.svg"). */
+/** Picture id from the path of its file ("../../../builtin/aws/official/first/bedrock.svg"). */
 export function pictureIdOf(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1, -'.svg'.length)
 }

@@ -1,15 +1,17 @@
-import { bodyOf, hasCaption, labelBox, legsOf, segmentHits, SHARED_MIN, sharedLength, shrink, SLACK } from '../../../api/check'
-import type { Leg } from '../../../api/check'
-import type { RoutedEdge } from '../../../geometry/routeTypes'
-import { getRoutes, routeEdge } from '../../../geometry/routing'
-import { footprintBounds } from '../../../model/geometry'
-import type { Rect2 } from '../../../model/geometry'
-import { isLoop } from '../../../model/loopLogic'
-import { readSankeys } from '../../../model/sankey'
-import { connectorTextSize } from '../../../model/textSize'
-import type { AnchorSide, ArchDocument, EdgeEnd, EdgeItem, ID, Vec3 } from '../../../model/types'
-import { cutsBetween, drawnConnectors, planLegs } from './crossings'
-import type { PlanLeg } from './crossings'
+import { bodyOf, hasCaption, labelBox, legsOf, segmentHits, SHARED_MIN, sharedLength, shrink, SIDE_STEP_WORK, SLACK } from './check'
+import type { Leg } from './check'
+import { searchSteps } from '../geometry/path'
+import type { RoutedEdge } from '../geometry/routeTypes'
+import { getRoutes, routeEdge } from '../geometry/routing'
+import { footprintBounds } from '../model/geometry'
+import type { Rect2 } from '../model/geometry'
+import { isLoop } from '../model/loopLogic'
+import { readSankeys } from '../model/sankey'
+import { connectorTextSize } from '../model/textSize'
+import type { AnchorSide, ArchDocument, EdgeEnd, EdgeItem, ID, Vec3 } from '../model/types'
+import { cutsBetween, drawnConnectors, planLegs } from './connectorCrossings'
+import type { PlanLeg } from './connectorCrossings'
+import type { Count } from './layoutShapes'
 
 /**
  * "Tidy the connectors": the plan of one press. Pure: the document is read and never written.
@@ -18,7 +20,7 @@ import type { PlanLeg } from './crossings'
  * automatic and loses its place along that side with it. An end on a top or bottom face stays: which face is a
  * thing the app cannot guess. Then, for a right-angled connector, the best of the 25 pairs of automatic and
  * the four sides is its CANDIDATE: each pair is routed alone by the app's own router and rated as
- * `chooseSides` (api/reroute.ts) rates one, plus a price for every crossing with another connector. A straight
+ * `chooseSides` (./reroute.ts) rates one, plus a price for every crossing with another connector. A straight
  * or curved connector's candidate is the connector given up and no more: a straight line is straight whatever
  * stands on it.
  *
@@ -78,7 +80,7 @@ export interface TidyMeasure {
   shared: number
   /** Connectors whose label lies on a shape. */
   label: number
-  /** Crossings on the plan (./crossings.ts). */
+  /** Crossings on the plan (./connectorCrossings.ts). */
   crossings: number
   cost: number
 }
@@ -182,16 +184,39 @@ interface Ground {
   lines: WeakMap<RoutedEdge, Line>
   /** The pairs of sides rated so far. */
   rated: number
+  /** The steps of the router's searches when work was last told: what a route took is their count before and after. */
+  steps: number
+  /** The work told so far: `workAtMost` is held against it. */
+  work: number
+  told?: Count
+  workAtMost: number
 }
 
-function groundOf(doc: ArchDocument, weights: TidyWeights): Ground {
+function groundOf(doc: ArchDocument, weights: TidyWeights, told?: Count, workAtMost = Infinity): Ground {
   const hidden = new Set(doc.layers.filter((layer) => !layer.visible).map((layer) => layer.id))
   const bodies: Body[] = []
   for (const node of Object.values(doc.nodes)) {
     if (node.kind === 'zone' || node.kind === 'text' || hidden.has(node.layerId)) continue
     bodies.push({ id: node.id, body: shrink(bodyOf(node), SLACK + 2), face: shrink(footprintBounds(node), SLACK) })
   }
-  return { bodies, weights, lines: new WeakMap(), rated: 0 }
+  return { bodies, weights, lines: new WeakMap(), rated: 0, steps: searchSteps(), work: 0, told, workAtMost }
+}
+
+/**
+ * Tells the work done since the last telling, in the unit of a layout's budget: the steps that the router's
+ * searches took (`SIDE_STEP_WORK` each) and `held`, how many things were held against another.
+ */
+function tell(ground: Ground, held: number): void {
+  const steps = searchSteps()
+  const work = (steps - ground.steps) * SIDE_STEP_WORK + held
+  ground.steps = steps
+  ground.work += work
+  ground.told?.(work)
+}
+
+/** Whether the work told has reached the bound. A bound that is no number counts as reached. */
+function atBound(ground: Ground): boolean {
+  return !(ground.work < ground.workAtMost)
 }
 
 function boundsOf(points: readonly Vec3[]): Rect2 {
@@ -254,12 +279,17 @@ function sharesShape(a: EdgeItem, b: EdgeItem): boolean {
   return a.source.nodeId === b.source.nodeId || a.source.nodeId === b.target.nodeId || a.target.nodeId === b.source.nodeId || a.target.nodeId === b.target.nodeId
 }
 
-/** The whole drawing as the document's own router draws it, measured as the check and the crossings count it. */
+/**
+ * The whole drawing as the document's own router draws it, measured as the check and the crossings count it.
+ * It tells the steps of the routes worked out for it, the shapes for each route that it measures anew, and its
+ * pairs of connectors.
+ */
 function read(doc: ArchDocument, ground: Ground): Reading {
   const routes = getRoutes(doc)
   const lines: Line[] = []
   let through = 0
   let label = 0
+  let measured = 0
   for (const edge of drawnConnectors(doc)) {
     const route = routes.get(edge.id)
     if (!route) continue
@@ -267,6 +297,7 @@ function read(doc: ArchDocument, ground: Ground): Reading {
     if (!line || line.edge !== edge) {
       line = lineOf(doc, edge, route, ground)
       ground.lines.set(route, line)
+      measured++
     }
     lines.push(line)
     if (line.through) through++
@@ -284,6 +315,7 @@ function read(doc: ArchDocument, ground: Ground): Reading {
       if (!sharesShape(a.edge, b.edge) && sharedLength(a.legs, b.legs) >= SHARED_MIN) pairs.push([a.edge.id, b.edge.id])
     }
   }
+  tell(ground, measured * ground.bodies.length + (lines.length * (lines.length - 1)) / 2)
   const { weights } = ground
   const shared = pairs.length
   return { lines, pairs, through, shared, label, crossings, cost: through * weights.through + shared * weights.shared + label * weights.label + crossings * weights.crossing }
@@ -324,6 +356,7 @@ function rate(doc: ArchDocument, base: EdgeItem, source: AnchorSide, target: Anc
   ground.rated++
   // A connector object that is not the document's own is routed afresh, on its own.
   const route = routeEdge(doc, { ...base, source: { ...base.source, side: source }, target: { ...base.target, side: target } })
+  tell(ground, ground.bodies.length + others.length)
   if (!route) return null
   const { bodies } = ground
   const bounds = boundsOf(route.points)
@@ -450,7 +483,8 @@ function pairsFirst(weights: TidyWeights): TidyWeights {
  * the two drawings the cheaper is taken (a tie goes to the connector that comes first in the document),
  * where it has fewer pairs and no more connectors through a shape. A pair that neither can leave stays.
  * `careful`: the drawing as it was before a press with nothing selected, whose mend may leave no more labels
- * on a shape than there are, and no more crossings than that drawing had.
+ * on a shape than there are, and no more crossings than that drawing had. At the bound of the work no further
+ * connector is asked, and the mend ends with what it took.
  */
 function mended(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, careful?: TidyMeasure): Drawing {
   const weights = pairsFirst(ground.weights)
@@ -462,6 +496,7 @@ function mended(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, careful?
     let best: Drawing | null = null
     for (const id of pair) {
       if (!may.has(id)) continue
+      if (atBound(ground)) return best ?? { now, reading }
       const next = candidate(now, now.edges[id], reading, ground, weights)
       if (sameRoute(next, now.edges[id])) continue
       const tried = withEdges(now, [next])
@@ -481,11 +516,28 @@ function mended(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, careful?
  * A loop among them is passed over: it stands on one shape, so there is no pair of sides to choose for it, and
  * the dot it leaves by or the bend points it has are a person's own. The band of a Sankey is passed over too: it
  * lies where its Sankey lays it, whatever its sides say. The drawing is still read with them in it.
+ *
+ * `told` hears the work as it is done, in the unit of a layout's budget: for each route worked out the steps
+ * that the router's searches took (`SIDE_STEP_WORK` each) and what the route is held against, and for each
+ * reading of the whole drawing its pairs of connectors. `workAtMost` ends the plan: it is asked before each
+ * connector is asked, so a connector is asked whole, its candidate and the reading that judges it, or not at
+ * all. At the bound the plan ends with what it took: no further round, no second try and no mend begins, and a
+ * selection is given up whole all the same. `left` hears how many connectors were due an asking in the round
+ * that the bound cut and did not get it: 0 where no round was cut. Without a bound the plan is the same with a
+ * hearer and without.
  */
-export function planTidy(doc: ArchDocument, ids: readonly ID[], whole: boolean, weights: TidyWeights = TIDY_WEIGHTS): TidyPlan {
+export function planTidy(
+  doc: ArchDocument,
+  ids: readonly ID[],
+  whole: boolean,
+  weights: TidyWeights = TIDY_WEIGHTS,
+  told?: Count,
+  workAtMost = Infinity,
+  left?: (connectors: number) => void,
+): TidyPlan {
   const { isBand } = readSankeys(doc)
   const set = [...new Set(ids)].filter((id) => !!doc.edges[id] && !isLoop(doc.edges[id]) && !isBand(doc.edges[id])).sort()
-  const ground = groundOf(doc, weights)
+  const ground = groundOf(doc, weights, told, workAtMost)
   const before = read(doc, ground)
 
   let start = doc
@@ -498,6 +550,8 @@ export function planTidy(doc: ArchDocument, ids: readonly ID[], whole: boolean, 
   // connector, of whatever kind, whether the drawing is no worse without what was made by hand.
   const order = whole ? set.filter((id) => start.edges[id].routing === 'orthogonal') : nearestFirst(doc, set)
 
+  /** The connectors that were due an asking in the round that the bound cut. */
+  let notAsked = 0
   /** One try: in rounds, each connector of `asking` takes its candidate where the drawing gains by it. */
   const settle = (asking: readonly ID[], from: Drawing = { now: start, reading: startReading }): Drawing & { rounds: number } => {
     let { now, reading } = from
@@ -507,8 +561,12 @@ export function planTidy(doc: ArchDocument, ids: readonly ID[], whole: boolean, 
     while (rounds < TIDY_ROUNDS) {
       rounds++
       let taken = 0
-      for (const id of asking) {
+      for (const [at, id] of asking.entries()) {
         if (asked.get(id) === now) continue
+        if (atBound(ground)) {
+          notAsked = asking.slice(at).filter((due) => asked.get(due) !== now).length
+          return { now, reading, rounds }
+        }
         asked.set(id, now)
         const edge = now.edges[id]
         const next = candidate(now, edge, reading, ground)
@@ -534,7 +592,7 @@ export function planTidy(doc: ArchDocument, ids: readonly ID[], whole: boolean, 
   // and the cheaper drawing is kept (a tie goes to the first try). Where one order ends on a pair of
   // connectors on one line the other often does not, or ends on less: the reference ends with 59 crossings, a
   // pair on one line and a label on a shape one way, with 56 crossings and a pair on one line the other.
-  if (whole && settled.reading.through + settled.reading.shared + settled.reading.label > 0) {
+  if (whole && !atBound(ground) && settled.reading.through + settled.reading.shared + settled.reading.label > 0) {
     const other = settle([...order].reverse())
     if (other.reading.cost < settled.reading.cost) settled = other
   }
@@ -544,7 +602,7 @@ export function planTidy(doc: ArchDocument, ids: readonly ID[], whole: boolean, 
   /** The careful way settles once more after a mend, until there is nothing to mend: a second press finds nothing to do. */
   const mendedWithCare = (from: Drawing & { rounds: number }): Drawing & { rounds: number } => {
     const next = mended(from, may, ground, before)
-    if (next.now === from.now) return from
+    if (next.now === from.now || atBound(ground)) return { ...next, rounds: from.rounds }
     const again = settle(order, next)
     return mendedWithCare({ ...again, rounds: Math.max(from.rounds, again.rounds) })
   }
@@ -567,10 +625,22 @@ export function planTidy(doc: ArchDocument, ids: readonly ID[], whole: boolean, 
   }
   const inSet = new Set(set)
   const through = reading.lines.filter((line) => line.through && inSet.has(line.edge.id)).length
+  left?.(notAsked)
   return { edges, handMadeGone, handMadeKept, freedOnly, through, before: measureOf(before), after: measureOf(reading), rounds, rated: ground.rated }
 }
 
 /** The document a plan leaves: for tests and for whoever goes on from a tidy. The document itself when nothing changes. */
 export function tidied(doc: ArchDocument, plan: TidyPlan): ArchDocument {
   return withEdges(doc, Object.values(plan.edges))
+}
+
+/** Writes the route a plan gives a connector: its bend points, its two sides and their places. Nothing else of it. */
+export function writeRoute(edge: EdgeItem, planned: EdgeItem): void {
+  if (planned.waypoints === undefined) delete edge.waypoints
+  else edge.waypoints = planned.waypoints.map((point) => ({ ...point }))
+  for (const end of ['source', 'target'] as const) {
+    edge[end].side = planned[end].side
+    if (planned[end].offset === undefined) delete edge[end].offset
+    else edge[end].offset = planned[end].offset
+  }
 }

@@ -1,6 +1,7 @@
 import { Color as Paint } from 'three'
 import { bandBetween, bandCuts, bandMiddle, bandPoint, type Band, type BandCourse, type BandMiddle } from '../../geometry/sankeyBand'
 import { bandHeightAt, sankeyLaid, type SankeyLaid } from '../../geometry/sankeyLaid'
+import { backgroundOf } from '../../model/backgroundOf'
 import { sankeyColours } from '../../model/sankeyColours'
 import { SANKEY_PICTURE, sankeyStyleOf } from '../../model/sankeyStyle'
 import type { ArchDocument, Color, ID, Vec2, Vec3 } from '../../model/types'
@@ -146,7 +147,7 @@ function answeredFor(off: ReadonlySet<ID> | undefined): Answered {
 export function bandsDrawn(doc: ArchDocument, id: ID, off?: ReadonlySet<ID>): readonly BandDrawn[] {
   const laid = sankeyLaid(doc, id)
   if (!laid) return []
-  const canvas = doc.settings.background
+  const canvas = backgroundOf(doc)
   const shown = new Set(doc.layers.filter((layer) => layer.visible).map((layer) => layer.id))
   const heights = new Map(laid.bars.map((bar) => [bar.id, shown.has(bar.layerId) ? bandHeightAt(doc, bar) : null]))
   const hues = laid.bars.map((bar) => barHue(doc, bar))

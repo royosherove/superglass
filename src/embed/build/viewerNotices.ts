@@ -38,7 +38,7 @@ export interface OfOthers {
  * for each bullet of the page of notices on what lies in the repository, and a row holds the two together.
  */
 export const OF_OTHERS_IN_THE_REPOSITORY: readonly OfOthers[] = [
-  { what: 'AWS Architecture Icons', inside: ['src/art/official/aws/'], texts: [{ file: 'src/art/official/aws/NOTICE.md' }] },
+  { what: 'AWS Architecture Icons', inside: ['builtin/aws/official/'], texts: [{ file: 'builtin/aws/official/NOTICE.md' }] },
   {
     what: 'The font DejaVu Sans Mono',
     inside: ['src/assets/fonts/dejavu-sans-mono/'],

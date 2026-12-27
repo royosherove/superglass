@@ -186,7 +186,7 @@ const RULES: Readonly<Record<string, MarkRule>> = {
  * does not say its mark itself. What a picture SAYS comes first; a picture a person brought in is asked by its
  * file, as an Icon tile is. A MAKER'S OFFICIAL PICTURE HAS ONE: it is drawn in its maker's colours until a
  * person gives it a mark colour (./painted.ts) and may then be drawn
- * in one colour, as this project decided (./official/aws/NOTICE.md).
+ * in one colour, as this project decided (builtin/aws/official/NOTICE.md).
  */
 export function markOf(node: Pick<NodeItem, 'kind' | 'art' | 'artSvg'>, artwork: Artwork | null): ArtMark | null {
   if (node.kind !== 'art' || !artwork) return null

@@ -1,3 +1,4 @@
+import { backgroundOf } from '../../../model/backgroundOf'
 import { selectionColor } from '../../../model/colors'
 import { layerElevation } from '../../../model/layers'
 import { useDoc } from '../../../store/docStore'
@@ -25,7 +26,7 @@ export function DropSpot() {
   const at = useDropSpot((s) => s.at)
   const layerId = useUI((s) => s.activeLayerId)
   const elevation = useDoc((s) => layerElevation(s.doc, layerId))
-  const color = useDoc((s) => selectionColor(s.doc.settings.background))
+  const color = useDoc((s) => selectionColor(backgroundOf(s.doc)))
   if (!at) return null
   return (
     <group name="drop-spot" position={[at.x, elevation, at.z]}>

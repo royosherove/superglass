@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { backgroundOf } from '../../../model/backgroundOf'
 import { selectionColor } from '../../../model/colors'
 import { isNodeEditable } from '../../../model/layers'
 import type { ID } from '../../../model/types'
@@ -143,7 +144,7 @@ function ShapeDots({ nodeId }: { nodeId: ID }) {
     const node = s.doc.nodes[nodeId]
     return !!node && isNodeEditable(s.doc, node)
   })
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   // Nor does a shape that "show only" has taken off the stage, selected though it may still be.
   const shown = useNodeShown(nodeId)
   // The dot that stands out: the one that has hold of a carried end, else the one under the pointer.

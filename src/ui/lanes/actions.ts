@@ -1,3 +1,4 @@
+import { connectorsThrough, planTidy } from '../../api/connectorTidy'
 import { currentDoc, reachableEdges, reachableNodes, toast } from '../../commands/context'
 import { runCommand, shortcutLabel } from '../../commands/registry'
 import { factoryGraph, stageScope } from '../../factory/runStore'
@@ -10,7 +11,6 @@ import { arrangedSays, BACK_GONE, BACK_NOT_HERE, BACK_NOTHING, IN_LANES_ALREADY,
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { arrangedFacts } from '../connectors/arrange/sentences'
-import { connectorsThrough, planTidy } from '../connectors/arrange/tidy'
 import { legendTitle } from '../factory/legendContent'
 import { fitBesideLegend } from './fit'
 import { laidHere, memoryId, placesFor, remember } from './memory'

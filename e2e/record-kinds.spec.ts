@@ -24,7 +24,8 @@ import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
  * or a loop was picked, the tick Handles is offered too: a film then holds the highlight of what was under the
  * pointer and the picked loop in the ink of a selection, in the pictures of those moments. For a take in the 3D
  * view in which several shapes were selected a film with the tick Handles holds the move arrows at the middle of
- * those shapes, turned as the view turned.
+ * those shapes, turned as the view turned, and the one handle of their heights; one selected shape wears its move
+ * arrows and the handle of its height beside it, at the corner that the view of each picture gives.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -1255,7 +1256,7 @@ function inkMiddle(picture: Picture, ink: string, at: { x: number; y: number }, 
   return { x: pixels ? sumX / pixels : 0, y: pixels ? sumY / pixels : 0, pixels }
 }
 
-test('Handles shows the move arrows of several selected shapes for a take in the 3D view: a GIF saved with the tick holds the red and the green of the arrows at the middle of the two shapes in every picture from the second selection on, turned as the view turned, and none before it; a GIF saved without the tick holds none (the case reads the take, the palette of the handles and the middle of several shapes from the sources in the page)', async ({ page }) => {
+test('Handles shows the move arrows of several selected shapes for a take in the 3D view: a GIF saved with the tick holds the red and the green of the arrows at the middle of the two shapes in every picture from the second selection on, turned as the view turned, and none before the first selection; a GIF saved without the tick holds none (the case reads the take, the palette of the handles and the middle of several shapes from the sources in the page)', async ({ page }) => {
   const errors = await openApp(page, 'app=basic&sample=tiny&mode=3d&shell=lean')
   await page.evaluate((drawing) => window.__app.useDoc.getState().setDocument(drawing as never), pressShop())
   await expect.poll(() => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes))).toEqual(Object.keys(MACHINES))
@@ -1327,8 +1328,9 @@ test('Handles shows the move arrows of several selected shapes for a take in the
   const said = gifSaid(shown.bytes)
   expect(gifSaid(without.bytes)).toEqual(said)
   const last = said.pictures - 1
-  const several = Math.ceil((track[1].ms * 15) / 1000)
-  expect(several).toBeGreaterThan(1)
+  const [one, several] = track.map((entry) => Math.ceil((entry.ms * 15) / 1000))
+  expect(one).toBeGreaterThan(1)
+  expect(several).toBeGreaterThan(one)
   expect(several).toBeLessThan(last)
   // An arrow reaches 56 pixels from the middle of the shapes, and the middle travels as the view turns: one box holds every place of it.
   const centre = { x: (atFirst.x + atLast.x) / 2, y: (atFirst.y + atLast.y) / 2 }
@@ -1348,10 +1350,10 @@ test('Handles shows the move arrows of several selected shapes for a take in the
   const read = { ...said, track, stage, ink, atFirst, atLast, several, arrows, bare, redAt, greenAt }
   keepForALook(without.path, 'several-off.gif', read)
   keepForALook(shown.path, 'several-on.gif', read)
-  // The red arrow and the green arrow stand in every picture from the second selection on, and in none before it: one shape alone wears no arrow.
+  // The red arrow and the green arrow stand in every picture from the second selection on, and in none before the first: between the two the one shape wears its own arrows beside it.
   expect(Math.min(...arrows.red.slice(several))).toBeGreaterThan(30)
   expect(Math.min(...arrows.green.slice(several))).toBeGreaterThan(30)
-  expect(Math.max(...arrows.red.slice(0, several), ...arrows.green.slice(0, several))).toBe(0)
+  expect(Math.max(...arrows.red.slice(0, one), ...arrows.green.slice(0, one))).toBe(0)
   // The film without the tick holds none.
   expect(Math.max(...bare.red, ...bare.green)).toBe(0)
   // The arrows stand at the middle of the two shapes in the first such picture and in the last, and the red arrow has turned with the view between them.
@@ -1361,5 +1363,174 @@ test('Handles shows the move arrows of several selected shapes for a take in the
   for (const [green, at] of [[greenAt.first, atFirst], [greenAt.last, atLast]] as const) expect([Math.abs(green.x - at.x) < 12, at.y - green.y > 15, at.y - green.y < 56]).toEqual([true, true, true])
   const turned = Math.hypot(redAt.last.x - atLast.x - (redAt.first.x - atFirst.x), redAt.last.y - atLast.y - (redAt.first.y - atFirst.y))
   expect(turned).toBeGreaterThan(10)
+  expect(errors).toEqual([])
+})
+
+/** A print room: a plotter and a cutter on one pale floor that shows no grid, in no group. */
+const printRoom = () => ({
+  format: 'superglass',
+  version: 1,
+  id: 'd_print_room',
+  name: 'The print room',
+  settings: { background: '#eef1f5', layerSpacing: 240, showLayerPlanes: true, showGrid: false, showShadows: false, gridSize: 20, snapToGrid: true, labelMode: 'flat', shapeTheme: 'tiles', sim: { speed: 1, maxPackets: 400, seed: 1, showCounters: false } },
+  layers: [{ id: 'l_room', name: 'Room', visible: true, locked: false, color: '#8a8f98' }],
+  groundLayerId: 'l_room',
+  views: [],
+  nodes: Object.fromEntries(
+    (
+      [
+        ['plotter', 'Plotter', -170, 40],
+        ['cutter', 'Cutter', 190, -70],
+      ] as const
+    ).map(([id, label, x, z]) => [
+      id,
+      { id, layerId: 'l_room', kind: 'box', label, position: { x, z }, lift: 0, size: { width: 150, depth: 100, height: 70 }, rotation: 0, style: { fill: '#8a8f98', stroke: 'auto', strokeWidth: 2, textColor: 'auto', fontSize: 15, bold: true, italic: false, opacity: 1 } },
+    ]),
+  ),
+  edges: {},
+})
+
+test('Handles shows the move arrows and the handle of the height beside one selected shape for a take in the 3D view, at the corner that the view of each picture gives, and the handle of the heights of two: a GIF saved with the tick holds their ink beside the shape before the view turns past a corner and at the other corner after it, and beside the shape selected last from the second selection on; a GIF saved without the tick holds none (the case reads the take, the palette of the handles and where the handles stand from the sources in the page)', async ({ page }) => {
+  const errors = await openApp(page, 'app=basic&sample=tiny&mode=3d&shell=lean')
+  await page.evaluate((drawing) => window.__app.useDoc.getState().setDocument(drawing as never), printRoom())
+  await expect.poll(() => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes))).toEqual(['plotter', 'cutter'])
+  await page.evaluate(() => window.__app.bridge.camera.fit('all'))
+  await viewAtRest(page)
+  const stage = (await page.locator('canvas').first().boundingBox())!
+  const ink: { red: string; green: string; line: string } = await page.evaluate(async () => {
+    const { handlePalette } = await import('/src/scene/handles/palette.ts' as string)
+    const { x, y, line } = handlePalette(window.__app.useDoc.getState().doc.settings.background)
+    return { red: x, green: y, line }
+  })
+  type OnPicture = { x: number; y: number }
+  /**
+   * Where the camera of the page gives what stands beside a shape now, in a picture of a film as recorded (the
+   * canvas is the picture): the corner as two letters, the place of the move arrows outside it, and the foot of
+   * the upright handle outside the corner opposite.
+   */
+  const beside = (id: string): Promise<{ corner: string; arrows: OnPicture; foot: OnPicture }> =>
+    page.evaluate(async (shape) => {
+      const { gizmoStand, standCorner } = await import('/src/scene/handles/crowding.ts' as string)
+      const { heightHandleAt } = await import('/src/scene/handles/heightStand.ts' as string)
+      const { offsetPoint } = await import('/src/scene/handles/pointer.ts' as string)
+      const { footprintBounds, nodeTopY } = await import('/src/model/geometry.ts' as string)
+      const { doc } = window.__app.useDoc.getState()
+      const node = doc.nodes[shape]
+      const { camera, gl, size } = window.__app.bridge.root!
+      camera.updateMatrixWorld()
+      const rect = gl.domElement.getBoundingClientRect()
+      const onPicture = (at: { x: number; y: number; z: number }) => {
+        const on = camera.position.clone().set(at.x, at.y, at.z).project(camera)
+        return { x: ((on.x + 1) / 2) * rect.width, y: ((1 - on.y) / 2) * rect.height }
+      }
+      const top = nodeTopY(doc, node)
+      const stand = gizmoStand(footprintBounds(node))
+      const arrows = offsetPoint({ x: stand.corner.x, y: top, z: stand.corner.z }, { x: stand.outset.x, y: 0, z: stand.outset.z })
+      const upright = heightHandleAt(node, top, { camera, viewportHeight: size.height })
+      return { corner: standCorner(), arrows: onPicture(arrows), foot: onPicture(upright.foot) }
+    }, id)
+  /** The middle of the two shapes as the camera of the page shows it now. */
+  const middle = (): Promise<OnPicture> =>
+    page.evaluate(async () => {
+      const { centreOfSeveral } = await import('/src/scene/handles/moveSet.ts' as string)
+      const { doc } = window.__app.useDoc.getState()
+      const at = centreOfSeveral(doc, Object.values(doc.nodes))
+      const { camera, gl } = window.__app.bridge.root!
+      camera.updateMatrixWorld()
+      const rect = gl.domElement.getBoundingClientRect()
+      const on = camera.position.clone().set(at.x, at.y, at.z).project(camera)
+      return { x: ((on.x + 1) / 2) * rect.width, y: ((1 - on.y) / 2) * rect.height }
+    })
+  const plotter = await shapeOnPage(page, 'plotter')
+  const before = await beside('plotter')
+  let after = before
+
+  // The take: a click selects the plotter, a drag with the right button turns the view past a corner, and a click with Shift adds the cutter.
+  await recorded(page, async () => {
+    await page.waitForTimeout(400)
+    await page.mouse.click(plotter.x, plotter.y)
+    await page.waitForTimeout(600)
+    const from = { x: stage.x + 80, y: stage.y + stage.height - 40 }
+    await page.mouse.move(from.x, from.y, { steps: 3 })
+    await page.mouse.down({ button: 'right' })
+    for (let step = 1; step <= 4; step += 1) await page.mouse.move(from.x + step * 90, from.y - step * 5, { steps: 6 })
+    await page.mouse.up({ button: 'right' })
+    await page.waitForTimeout(400)
+    await viewAtRest(page)
+    after = await beside('plotter')
+    const cutter = await shapeOnPage(page, 'cutter')
+    await page.keyboard.down('Shift')
+    await page.mouse.click(cutter.x, cutter.y)
+    await page.keyboard.up('Shift')
+    await page.waitForTimeout(600)
+  })
+  // The view came to another corner beside the plotter: else the case holds nothing of the corner.
+  expect(after.corner).not.toBe(before.corner)
+  const held: { selected: Array<{ ms: number; shapes: string[] }>; posed: number[] } = await page.evaluate(async () => {
+    const { useTake } = await import('/src/record/takeSession.ts' as string)
+    const take = useTake.getState().take as { selection?: Array<{ ms: number; is: { nodeIds: string[] } }>; poses: Array<{ ms: number }> } | null
+    return { selected: (take?.selection ?? []).map((entry) => ({ ms: entry.ms, shapes: entry.is.nodeIds })), posed: (take?.poses ?? []).map((entry) => entry.ms) }
+  })
+  expect(held.selected.map((entry) => entry.shapes)).toEqual([['plotter'], ['plotter', 'cutter']])
+  // The view rests where the take ended: what stands beside the cutter and the middle of the two on the page are those of the last picture.
+  const [pair, last] = [await middle(), await beside('cutter')]
+
+  const tick = exportWindow(page).getByRole('switch', { name: 'Handles', exact: true })
+  await openOnTake(page)
+  await kind(page, 'gif').click()
+  await expect(tick).not.toBeChecked()
+  const without = await savedFilm(page)
+  await openOnTake(page)
+  await tick.focus()
+  await page.keyboard.press('Space')
+  await expect(tick).toBeChecked()
+  const shown = await savedFilm(page)
+
+  const said = gifSaid(shown.bytes)
+  expect(gifSaid(without.bytes)).toEqual(said)
+  /** The first picture of a film that shows what stood from `ms` of the take on: fifteen pictures a second. */
+  const pictureFrom = (ms: number): number => Math.ceil((ms * 15) / 1000)
+  const [one, two] = held.selected.map((entry) => pictureFrom(entry.ms))
+  const turned = held.posed.filter((ms) => ms > held.selected[0].ms && ms < held.selected[1].ms)
+  expect(turned.length).toBeGreaterThan(0)
+  // The pictures in which the one shape is selected: before the view turns, while it turns, and after it has come to rest.
+  const [turnsFrom, restsFrom] = [Math.floor((turned[0] * 15) / 1000), pictureFrom(turned[turned.length - 1]) + 1]
+  expect([one > 1, turnsFrom > one, restsFrom < two, two < said.pictures - 1]).toEqual([true, true, true, true])
+  /** The upright handle stands on its foot, 14 pixels tall above it. */
+  const upright = (foot: OnPicture): OnPicture => ({ x: foot.x, y: foot.y - 14 })
+  /** What a picture holds of the tools: the green arrow near where the arrows stand, the red one, and the ink of the upright handle in its box. */
+  const tools = (picture: Picture, at: { arrows: OnPicture; foot: OnPicture }) => {
+    const green = inkMiddle(picture, ink.green, at.arrows, 64)
+    return { green: green.pixels, red: inkNear(picture, ink.red, at.arrows, 64), upright: inkNear(picture, ink.line, upright(at.foot), 16), greenStandsUp: green.pixels > 0 && Math.abs(green.x - at.arrows.x) < 12 && at.arrows.y - green.y > 15 && at.arrows.y - green.y < 56 }
+  }
+  const twoAt = { arrows: pair, foot: last.foot }
+  const read: Array<{ index: number; stretch: string; on: ReturnType<typeof tools>; off: ReturnType<typeof tools> }> = []
+  /** While the view turns the plotter travels across the picture, and nothing but its arrows is green: the whole picture is read. */
+  const anywhere = { x: said.width / 2, y: said.height / 2 }
+  const whileItTurns: number[] = []
+  for (let index = 0; index < said.pictures; index += 1) {
+    const [on, off] = [await pictureOf(page, shown.bytes, index), await pictureOf(page, without.bytes, index)]
+    const stretch = index < one ? 'nothing selected' : index < turnsFrom ? 'before the turn' : index < restsFrom ? 'the turn' : index < two ? 'after the turn' : 'two selected'
+    const at = stretch === 'two selected' ? twoAt : stretch === 'after the turn' ? after : before
+    read.push({ index, stretch, on: tools(on, at), off: tools(off, at) })
+    // The arrow that points up is seen from every side; an arrow along the floor steps aside where the view looks along it, as at work.
+    if (stretch === 'the turn') whileItTurns.push(inkNear(on, ink.green, anywhere, said.width))
+  }
+  keepForALook(without.path, 'beside-off.gif', { ...said, held, stage, ink, before, after, pair, last, one, two, turnsFrom, restsFrom, whileItTurns, read })
+  keepForALook(shown.path, 'beside-on.gif', { ...said, held, stage, ink, before, after, pair, last, one, two, turnsFrom, restsFrom, whileItTurns, read })
+  const of = (stretch: string) => read.filter((picture) => picture.stretch === stretch)
+  // Before anything is selected the film holds no arrow, and the film without the tick holds none of the tools in any picture.
+  expect(Math.max(...of('nothing selected').map(({ on }) => on.green + on.red))).toBe(0)
+  expect(Math.max(...read.map(({ off }) => off.green + off.red + off.upright))).toBe(0)
+  // The one shape wears its arrows and its upright handle in every picture: at the corner before the turn, and at the other corner after it.
+  for (const stretch of ['before the turn', 'after the turn', 'two selected']) {
+    expect(of(stretch).length).toBeGreaterThan(1)
+    expect(Math.min(...of(stretch).map(({ on }) => on.green))).toBeGreaterThan(30)
+    expect(Math.min(...of(stretch).map(({ on }) => on.red))).toBeGreaterThan(20)
+    expect(Math.min(...of(stretch).map(({ on }) => on.upright))).toBeGreaterThan(20)
+    expect(of(stretch).filter(({ on }) => !on.greenStandsUp)).toEqual([])
+  }
+  // While the view turns the green arrow stands in every picture.
+  expect(Math.min(...whileItTurns)).toBeGreaterThan(30)
   expect(errors).toEqual([])
 })

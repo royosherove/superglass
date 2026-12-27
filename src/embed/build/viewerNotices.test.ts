@@ -40,12 +40,12 @@ describe('the things of others in the repository', () => {
     expect(whats(['src/openFactory/schema/spec-0.1/factory.schema.json'])).toEqual([SCHEMAS])
     expect(whats(['src/openFactory/keptPath.ts', 'src/openFactory/schema/spec-0.2/factory.schema.json', 'src/openFactory/schema/spec-0.1'])).toEqual([])
     expect(whats([])).toEqual([])
-    expect(whats(['src/art/official/awsome.ts', 'src/glyphs/data.tsx', 'builtin/hand-drawn/iconSet/a.json', 'src/assets/fonts/other/a.ttf'])).toEqual([])
-    expect(whats(['src/art/official/aws/first/a.ts'])).toEqual([AWS])
+    expect(whats(['builtin/aws/officially/a.svg', 'builtin/aws/service-rows.json', 'src/glyphs/data.tsx', 'builtin/hand-drawn/iconSet/a.json', 'src/assets/fonts/other/a.ttf'])).toEqual([])
+    expect(whats(['builtin/aws/official/first/a.svg'])).toEqual([AWS])
     expect(whats(['src/assets/fonts/dejavu-sans-mono/a.ttf'])).toEqual([FONT])
     for (const file of ['src/glyphs/data.ts', 'src/art/signGlyphs.ts', 'builtin/notation/iconSet/a.json', 'builtin/schematic/iconSet/a.json', 'builtin/slate/iconSet/a.json']) expect(whats([file]), file).toEqual([LUCIDE])
     expect(whats(['builtin/tiles/iconSet/a.json'])).toEqual([LUCIDE, LOGOS])
-    expect(whats(['builtin/tiles/iconSet/a.json', 'src/assets/fonts/dejavu-sans-mono/a.ttf', 'src/art/official/aws/a.ts'])).toEqual([AWS, FONT, LUCIDE, LOGOS])
+    expect(whats(['builtin/tiles/iconSet/a.json', 'src/assets/fonts/dejavu-sans-mono/a.ttf', 'builtin/aws/official/a.svg'])).toEqual([AWS, FONT, LUCIDE, LOGOS])
   })
 
   it('hold six whose notice is their bullet of the page of notices, each inside only where a file of its folder is', () => {

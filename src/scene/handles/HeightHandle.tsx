@@ -4,14 +4,17 @@ import * as THREE from 'three'
 import { HEIGHT_ROW, heightUnderPointer, heightWhileDragged, layerReached } from '../../commands/heightSays'
 import { nodeBaseY, nodeTopY } from '../../model/geometry'
 import type { ID, NodeItem, Vec3 } from '../../model/types'
+import { canvasToolsFilmed } from '../../store/canvasToolsHidden'
 import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
+import { useUI } from '../../store/uiStore'
 import { showPropertiesRow } from '../overlay/showProperties'
 import type { Ray3 } from './axisMath'
 import { dotQuadSize, UNIT_QUAD } from './dotMaterial'
 import type { DotLook } from './dotMaterial'
 import { pickDropTarget } from './dropTarget'
 import { HandleLine } from './HandleLine'
-import { hotHandle, useHandleState } from './handleStore'
+import { hotHandle } from './handleStore'
+import { useHandsDrawn } from './handsDrawn'
 import { heightHandleAt, plateRise, plateSide } from './heightStand'
 import { HitArea } from './HitArea'
 import { BORDER, HEIGHT_SIZE, ORDER, PRIORITY } from './metrics'
@@ -80,6 +83,9 @@ function upTheScreen(camera: THREE.Camera, pixels: number, scale: number): THREE
  * shape's height, and while it is dragged by how much each of them has changed. A double click on it is its
  * own too, never the shape's or the connector's that lies under it: it brings the Design tab's field "Height"
  * into sight with the keyboard in it, for a number that is typed.
+ *
+ * In the film of a recording that asked to show the tools of the canvas it stands at rest (handsDrawn.ts), with
+ * its post and without its plate: a plate is of the page and in no picture of the stage.
  */
 export function HeightHandle({ nodeIds, node, dragged }: HeightHandleProps) {
   // The drawing as the stage draws it: the handles stand at the shape as the phase shown has them.
@@ -87,11 +93,12 @@ export function HeightHandle({ nodeIds, node, dragged }: HeightHandleProps) {
   const palette = useHandlePalette()
   const get = useThree((s) => s.get)
   const invalidate = useThree((s) => s.invalidate)
-  const hot = useHandleState((s) => hotHandle(s) === 'height')
+  const filmed = useUI(canvasToolsFilmed)
+  const hot = useHandsDrawn((s) => hotHandle(s) === 'height')
   // While the pointer is on another handle that one speaks: two plates side by side would lie on each other.
   // The lift arrow's sentence names this handle and keeps clear of it and of this plate (heightStand.ts
   // `liftSaysSide`): there the plate stays, as the name of the handle the sentence points to.
-  const otherSpeaks = useHandleState((s) => !['height', 'lift', null].includes(hotHandle(s)))
+  const otherSpeaks = useHandsDrawn((s) => !['height', 'lift', null].includes(hotHandle(s)))
   const post = useRef<THREE.Group>(null)
   const capsule = useRef<THREE.Group>(null)
   const plate = useRef<THREE.Group>(null)
@@ -158,7 +165,7 @@ export function HeightHandle({ nodeIds, node, dragged }: HeightHandleProps) {
     ? heightWhileDragged(height, through, together)
     : hot
       ? heightUnderPointer(height, through)
-      : stance?.roomy && !otherSpeaks
+      : stance?.roomy && !otherSpeaks && !filmed
         ? heightText(height)
         : null
 

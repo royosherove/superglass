@@ -1,3 +1,4 @@
+import { backgroundOf } from '../../model/backgroundOf'
 import { selectionColor } from '../../model/colors'
 import { useDoc } from '../../store/docStore'
 import { useVisuals } from './visuals'
@@ -8,7 +9,7 @@ import { useVisuals } from './visuals'
  */
 export function InteractionOverlay() {
   const box = useVisuals((s) => s.marquee)
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   if (!box) return null
   const color = selectionColor(background)
   return (

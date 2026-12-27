@@ -20,7 +20,8 @@ A pack here brings one of two kinds:
   [The packs](#the-packs) lists them, and [A pack of shapes](#a-pack-of-shapes) says what a file holds.
   One folder holds no file a shape: `aws/` holds AWS's services and the parts of those services as the rows of one
   table, `service-rows.json`, and its page says how many. It also holds the list of CloudFormation's resource
-  types, `resource-types.json`, which `scripts/cfn-types.mjs` writes.
+  types, `resource-types.json`, which `scripts/cfn-types.mjs` writes, and AWS's own icons under `official/`, with
+  the notice of whose they are.
 - **An icon set** (the other folders): [An icon set](#an-icon-set), [What a set does](#what-a-set-does),
   [A picture](#a-picture), [The sets that a script writes](#the-sets-that-a-script-writes) and
   [Adding a set](#adding-a-set).
@@ -329,8 +330,8 @@ of it, and it wears none.
 
 One exception to "concepts that have a file in that set are drawn with it": a concept that has an official
 picture is drawn with that picture in every theme here, whatever the set holds. Official pictures are the icons a
-maker publishes for its own services (today AWS's: `src/art/official/`, with a notice of whose they are): a
-product's mark is not restyled, so they are no theme and do not live in this folder. The shape still names its
+maker publishes for its own services (today AWS's: `aws/official/`, with a notice of whose they are): a
+product's mark is not restyled, so they are no theme and lie in no icon set. The shape still names its
 picture in its own theme, and in `classic` it is its basic shape. So no theme draws a picture for such a concept,
 and `node scripts/art-check.mjs builtin/<set>/iconSet` refuses one. Four such concepts do have files here
 (`aws-context`, `bedrock`, `codepipeline`, `sagemaker-endpoint`): their files are kept in every set and

@@ -17,7 +17,8 @@ import { rayEntry } from './dropTarget'
 import { faceRoom } from './faceRoom'
 import { Grip } from './Grip'
 import { HandleLine } from './HandleLine'
-import { draggedHandle, handleFamily, hotHandle, useHandleState } from './handleStore'
+import { draggedHandle, handleFamily, hotHandle } from './handleStore'
+import { useHandsDrawn } from './handsDrawn'
 import { HeightHandle } from './HeightHandle'
 import { heightHandleAt, knobSaysSide } from './heightStand'
 import { CORNER_SIZE, KNOB_EAST, KNOB_NORTH, KNOB_SIZE, PLANE_BLIND_SINE, PRIORITY, SIDE_SIZE } from './metrics'
@@ -80,9 +81,10 @@ export function NodeHandles({ nodeId, vertical, gizmo }: NodeHandlesProps) {
   const bar = useDoc((s) => isSankeyBar(s.doc, nodeId))
   const palette = useHandlePalette()
   const get = useThree((s) => s.get)
-  const dragging = useHandleState((s) => handleFamily(draggedHandle(s)))
-  const dragged = useHandleState(draggedHandle)
-  const hot = useHandleState(hotHandle)
+  // In a film the hands at rest (handsDrawn.ts): nothing steps back for a drag and no plate says a size or an angle.
+  const dragging = useHandsDrawn((s) => handleFamily(draggedHandle(s)))
+  const dragged = useHandsDrawn(draggedHandle)
+  const hot = useHandsDrawn(hotHandle)
 
   // Everything sits on the top face, so the same handles work looking straight down (2D) and from any angle (3D).
   const top = node ? elevation + node.lift + node.size.height : 0

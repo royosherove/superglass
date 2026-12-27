@@ -7,6 +7,7 @@ import type { ExportedFile, ExportRequestOptions } from '../server'
 import { applyOps, checkReport, factoryReport, runScenario, scenarioList, summarize, withKeptRun, withKeptRunsOf, withLucks } from '../src/api'
 import type { CheckAsked, CheckReport, DocumentSummary, FactoryAsked, FactoryPart, OpResult, RunReport, RunRequest, ScenarioInfo } from '../src/api'
 import { showId } from '../src/api/fields'
+import { unreadBendAnswer } from '../src/api/unreadBend'
 import { variableSet, variableValue, variableWritten } from '../src/api/variables.mjs'
 import { fileNameParts } from '../src/model/fileEnds'
 import { serializeDocument } from '../src/model/validate'
@@ -395,10 +396,11 @@ function fileHandle(file: string, cwd: string): DiagramHandle {
     read: async () => ({ ...(await readFile(file)), revision: null }),
     apply: async (ops, options = {}) => {
       noRevisions(options.ifRevision)
-      const { document, warnings, kept } = await readFile(file)
+      const { document, warnings, asRead, kept } = await readFile(file)
       const applied = applyOps(document, ops)
       // Operations that changed nothing (a layout that left a tidy diagram alone) are not written, and not a step to undo.
       const changed = serializeDocument(applied.doc) !== serializeDocument(document)
+      const bend = changed ? undefined : unreadBendAnswer(ops, applied.results, asRead, options)
       if (changed) {
         // Both refusals come before anything is kept or written, and a dry run asks them as the call in earnest does:
         // it is refused with the same sentence. A drawing that is refused leaves no step to undo.
@@ -409,8 +411,14 @@ function fileHandle(file: string, cwd: string): DiagramHandle {
           await remember(path.dirname(file), historyName(file), serializeDocument(document))
           await writeDiagramText(file, text)
         }
+      } else if (bend?.cleared) {
+        // A bend that only the file says is not in the drawing: the drawing is written as it was read, behind the
+        // refusal that every write by a path asks, in a dry run too. The state before would be the same drawing,
+        // so no step to undo is kept.
+        refuseTwin(file)
+        if (!options.dryRun) await writeDiagramText(file, diagramFileText(document))
       }
-      return { results: applied.results, warnings: [...warnings, ...applied.warnings], kept, revision: null, summary: summarize(applied.doc) }
+      return { results: bend?.results ?? applied.results, warnings: [...warnings, ...applied.warnings], kept, revision: null, summary: summarize(applied.doc) }
     },
     check: async (asked) => {
       const { document, kept } = await readFile(file)

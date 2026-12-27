@@ -16,7 +16,7 @@ import { REST } from './rest'
  * and all of them are ONE chunk of their own, which nothing fetches until one of them is asked for.
  */
 
-const at = (name: string) => fileURLToPath(new URL(`./aws/${name}`, import.meta.url))
+const at = (name: string) => fileURLToPath(new URL(`../../../builtin/aws/official/${name}`, import.meta.url))
 const index = JSON.parse(readFileSync(at('index.json'), 'utf8')) as OfficialIndex
 const table = JSON.parse(readFileSync(fileURLToPath(new URL('../../../scripts/aws-icons.table.json', import.meta.url)), 'utf8')) as {
   resources: { id: string; file: string; colour: string }[]

@@ -3,6 +3,7 @@ import { archHeights } from '../../../geometry/homeLoopArch'
 import { crowdedHomeLoops, HOME_LOOP_DRAFT, homeLoopByHand, layoutHomeLoops } from '../../../geometry/homeLoopLayout'
 import type { HomeLoopByHand, LaidHomeLoop } from '../../../geometry/homeLoopLayout'
 import type { HomeLoopRoom } from '../../../geometry/homeLoopRoom'
+import { backgroundOf } from '../../../model/backgroundOf'
 import { nextHomeLoopColor } from '../../../model/homeLoop'
 import { layerElevation } from '../../../model/layers'
 import type { ArchDocument, Color, ID, NodeItem, Vec2 } from '../../../model/types'
@@ -142,7 +143,7 @@ export function createHomeLoopGesture(press: PressInfo, source: { nodeId: ID; si
 
   const draw = ({ color, level, arched }: Read, doc: ArchDocument, home: NodeItem, laid: LaidHomeLoop | undefined, end: NodeItem | null): DrawnHomeLoop | null => {
     if (!laid || laid.unseen) return null
-    const { background } = doc.settings
+    const background = backgroundOf(doc)
     // An arch stands on two shapes: out to a place the ghost lies on the floor.
     if (!end) return drawnHomeLoop(laid, home, null, color, background, level)
     return drawLoop({ laid, home, end, color, background, level, arch: arched ? archHeights(doc, laid) : null })
@@ -220,7 +221,7 @@ export function createHomeLoopGesture(press: PressInfo, source: { nodeId: ID; si
     // What was read stands no more (the drawing is another, or what is shown): the room is asked anew after a rest.
     if (read !== was) leaveEnd()
     const { shown, level, color } = read
-    const { background } = doc.settings
+    const background = backgroundOf(doc)
 
     let laidOutNow = false
     if (under && (asked?.read !== read || asked.endId !== under.id)) {

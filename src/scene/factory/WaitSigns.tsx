@@ -8,6 +8,7 @@ import { runHidden } from '../../factory/stage'
 import type { WaitCard } from '../../factory/waits'
 import { getRoutes } from '../../geometry/routing'
 import type { RoutedEdge } from '../../geometry/routeTypes'
+import { backgroundOf } from '../../model/backgroundOf'
 import { nodeBaseY, nodeStandingTopY, rotateLocal } from '../../model/geometry'
 import { isLayerVisible } from '../../model/layers'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
@@ -709,7 +710,7 @@ export function WaitSigns() {
     // Off is today's stage; a picture without the run has none; nothing while one diagram opens into another.
     const on = ui.waits && !runHidden() && ui.diagramTransition === null
     const read = waitSource()
-    const background = doc.settings.background
+    const background = backgroundOf(doc)
     const resolution = Math.max(1, Math.min(4, Math.ceil(stageFrame.pixelRatio.value)))
     const wearers: Array<{ id: ID; sign: WaitSign }> = []
     if (on) {

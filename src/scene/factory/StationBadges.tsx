@@ -4,6 +4,7 @@ import { BufferAttribute, BufferGeometry, Mesh, MeshBasicMaterial, Vector3 } fro
 import type { Camera, Group, WebGLRenderer } from 'three'
 import { runReader, stageScope, stationLook, useRun } from '../../factory'
 import type { Badge } from '../../factory'
+import { backgroundOf } from '../../model/backgroundOf'
 import { outcomeTone, TONE_COLORS } from '../../model/factory'
 import type { Tone } from '../../model/factory'
 import { nodeBaseY, nodeStandingTopY, rotateLocal } from '../../model/geometry'
@@ -428,7 +429,7 @@ export function StationBadges() {
       }
     }
     const overlay = ui.lens[ui.factoryView]
-    const background = doc.settings.background
+    const background = backgroundOf(doc)
     const resolution = Math.max(1, Math.min(4, Math.ceil(stageFrame.pixelRatio.value)))
     // The rule of `NodeLabel`: a name under its shape lies there unless the view is low, whatever `labelMode` says.
     const nameLies = !(ui.viewMode === '3d' && lowView.current)

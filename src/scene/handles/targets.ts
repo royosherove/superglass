@@ -30,7 +30,7 @@ export interface HandleContext {
   /** What the canvas draws as selected (`selectionDrawn` of store/canvasToolsHidden.ts): at work the selection of the person, in a film what the film laid. */
   selection: Selection
   viewMode: ViewMode
-  /** The 3ds Max-style axis gizmo is switched on: the switch of the person, asked at work alone. */
+  /** The 3ds Max-style axis gizmo is switched on: the switch of the person, asked at work alone (a film draws the move arrows whatever it says). */
   gizmo: boolean
   layerInert: InertTest
   /**
@@ -67,7 +67,7 @@ export type HandleTargets =
   | { kind: 'none' }
   /** One shape: resize + rotate, plus height / lift (`vertical`) and the axis gizmo (`gizmo`) in the 3D view. */
   | { kind: 'node'; nodeId: ID; vertical: boolean; gizmo: boolean }
-  /** Several shapes in the 3D view, at work with the gizmo on: one gizmo that moves the editable ones together. */
+  /** Several shapes in the 3D view, at work with the gizmo on and in every such picture of a film: one gizmo that moves the editable ones together. */
   | { kind: 'several'; nodeIds: ID[] }
   /**
    * One whole group: one frame with four corners round those of its shapes that can be changed. `several`: what
@@ -136,29 +136,28 @@ function handsHide(ctx: HandleContext): boolean {
  * The handles of a selection: of one shape, of several shapes, of one whole group, of one connector.
  *
  * In a film they are those of what the film laid, where it takes handles on the drawing that stands on the
- * stage, and the same recording gives the same film whatever the person has in hand: none of it is asked. A
- * shape wears its handles on its top face alone, in the 3D view too: what stands beside a shape there follows
- * the camera from corner to corner and would jump in a film whose camera turns. Several shapes wear the move
- * arrows in every picture of the 3D view, and a whole group wears them beside its frame: they stand at the middle
- * of the shapes, where no camera moves them, and a recording does not hold whether the person had switched them
- * off, so the switch is not asked. In a picture of the flat view several shapes wear their outlines and no
- * handle, and a whole group its frame alone. The loop is the one that the film laid as picked (`filmLoopId`),
- * after a shape and a connector as at work: the loop that the person picked is in no film.
+ * stage, and the same recording gives the same film whatever the person has in hand: none of it is asked. In
+ * every picture of the 3D view one shape wears what stands beside it as well as the handles of its top face:
+ * the handle of its height, the arrow that lifts and the move arrows, each at the corner that the camera of
+ * that picture gives, as the canvas showed them. Several shapes wear the move arrows there, and a whole group
+ * wears them beside its frame. A recording does not hold whether the person had switched the move arrows off,
+ * so the switch is not asked. In a picture of the flat view one shape wears the handles of its top face alone,
+ * several shapes their outlines and no handle, and a whole group its frame alone. The loop is the one that the
+ * film laid as picked (`filmLoopId`), after a shape and a connector as at work: the loop that the person picked
+ * is in no film.
  */
 export function resolveHandleTargets(doc: ArchDocument, ctx: HandleContext): HandleTargets {
   const atWork = !ctx.filmed
   if (atWork && handsHide(ctx)) return NONE
 
   const in3d = ctx.viewMode === '3d'
-  const beside = atWork && in3d
-  const gizmo = beside && ctx.gizmo
-  const moveArrows = atWork ? gizmo : in3d
+  const moveArrows = in3d && (ctx.gizmo || !atWork)
   const nodes = shapesOf(doc, ctx.selection)
 
   if (nodes.length === 1) {
     const node = nodes[0]
     if (!nodeTakesHandles(doc, ctx, node)) return NONE
-    return { kind: 'node', nodeId: node.id, vertical: beside, gizmo }
+    return { kind: 'node', nodeId: node.id, vertical: in3d, gizmo: moveArrows }
   }
 
   if (nodes.length > 1) {

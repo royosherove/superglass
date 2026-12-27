@@ -4,6 +4,7 @@ import { THRESHOLDS } from '../../factory/findings'
 import { stageTies } from '../../factory/stage'
 import type { StageTie } from '../../factory/stage'
 import { getRoutes } from '../../geometry/routing'
+import { backgroundOf } from '../../model/backgroundOf'
 import type { ArchDocument, Color, ID, Vec3 } from '../../model/types'
 import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
@@ -205,7 +206,7 @@ export function WaitTies() {
     held.current = key
     setTies(now.length === 0 ? NO_TIES : now.slice())
   })
-  const background = doc.settings.background
+  const background = backgroundOf(doc)
   const ink = useMemo(() => ({ ink: tieInk(background, false), never: tieInk(background, true) }), [background])
   const ways = useMemo(
     () => (ties.length === 0 ? [] : tieWays(ties, doc, flat, (id) => shownOnly === null || shownOnly.includes(id), (from, to) => connectorWay(doc, from, to))),

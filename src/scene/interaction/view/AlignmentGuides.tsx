@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { backgroundOf } from '../../../model/backgroundOf'
 import { selectionColor } from '../../../model/colors'
 import { useDoc } from '../../../store/docStore'
 import type { GuideLine } from '../snapping'
@@ -25,7 +26,7 @@ function Guide({ guide, y, color }: { guide: GuideLine; y: number; color: string
 export function AlignmentGuides() {
   const guides = useVisuals((s) => s.guides)
   const y = useVisuals((s) => s.guidesY)
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   if (guides.length === 0) return null
   const color = selectionColor(background)
   return (

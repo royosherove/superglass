@@ -8,6 +8,8 @@ import { applyOps, checkReport, createFromOps, summarize, withKeptRun, withKeptR
 import type { CheckAsked, CheckReport, OpResult } from '../src/api'
 import { isFoundId, isPlainId, LONGEST_ID, show, showId, showLines } from '../src/api/fields'
 import { drawingTooLong, notWritten } from '../src/api/tooLongSaid'
+import { unreadBendAnswer } from '../src/api/unreadBend'
+import type { FileAsRead } from '../src/api/unreadBend'
 import { flattenToRoot } from '../src/model/diagrams'
 import { fileNameParts, fileNameWritten, fileNamesRead } from '../src/model/fileEnds'
 import { cutTo, nameTyped } from '../src/model/line'
@@ -137,6 +139,8 @@ interface Entry {
   mtimeMs: number
   size: number
   warnings: string[]
+  /** What the reading of the file as it lies did not read as written: asked where a batch that changes nothing takes a bend off. */
+  asRead: FileAsRead
   kept: string[]
 }
 
@@ -421,6 +425,7 @@ export class Workspace {
       mtimeMs: info.mtimeMs,
       size: info.size,
       warnings: parsed.warnings,
+      asRead: parsed,
       kept: parsed.kept,
     }
     this.entries.set(id, entry)
@@ -455,7 +460,7 @@ export class Workspace {
     }
     const info = await stat(file)
     // What is kept is what a fresh read of the file would give: memory and disk never disagree.
-    const entry: Entry = { doc: reread.doc, revision, mtimeMs: info.mtimeMs, size: info.size, warnings: [...warnings, ...reread.warnings], kept: reread.kept }
+    const entry: Entry = { doc: reread.doc, revision, mtimeMs: info.mtimeMs, size: info.size, warnings: [...warnings, ...reread.warnings], asRead: reread, kept: reread.kept }
     this.entries.set(id, entry)
     this.refusals.delete(id)
     return entry
@@ -655,7 +660,15 @@ export class Workspace {
       // not a step to undo.
       const text = serializeDocument(flattenToRoot(applied.doc))
       if (text === serializeDocument(flattenToRoot(current.doc))) {
-        return { ...Workspace.stored(id, current), warnings: applied.warnings, results: applied.results, ...tried }
+        // A bend that only the file says is not in the drawing. Where the batch clears it, the drawing is written
+        // as it was read, once; the state before would be the same drawing, so no step to undo is kept.
+        const bend = unreadBendAnswer(ops, applied.results, current.asRead, options)
+        if (bend?.cleared && !options.dryRun) {
+          const entry = await this.store(id, current.doc, current.revision + 1, applied.warnings)
+          this.emit({ id, kind: 'updated', revision: entry.revision, by: options.by ?? 'api', modified: Workspace.stamp(entry) })
+          return { ...Workspace.stored(id, entry), results: bend.results }
+        }
+        return { ...Workspace.stored(id, current), warnings: applied.warnings, results: bend?.results ?? applied.results, ...tried }
       }
       // A dry run answers with the document as it would be, and leaves the file and the revision alone. It is
       // refused where the call in earnest would be: the reader of a file is asked of the text here too.

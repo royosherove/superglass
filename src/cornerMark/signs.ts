@@ -3,8 +3,8 @@ import type { NodeItem } from '../model/types'
 /**
  * The picture that a zone wears before its title: the row that says which zone wears which picture, by the
  * concept of the zone. A picture is named by the id of a picture of its maker that the app ships
- * (src/art/official), and is drawn exactly as that file draws it. Nothing here reads the list of concepts: the
- * pictures of the app ask this row while that list is still being laid.
+ * (builtin/aws/official, handed out by src/art/official), and is drawn exactly as that file draws it. Nothing
+ * here reads the list of concepts: the pictures of the app ask this row while that list is still being laid.
  */
 
 /** The sign of a zone: the id of its picture, and what it says to whoever rests the pointer on it (the name of its concept). */

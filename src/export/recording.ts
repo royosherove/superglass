@@ -9,6 +9,7 @@ import { hoverAt } from '../record/takeHover'
 import { selectedAt } from '../record/takeSelected'
 import { bridge } from '../scene/bridge'
 import { loadPlateFonts } from '../scene/factory/plate'
+import { standCorner } from '../scene/handles/crowding'
 import { picturesOnTheirWay } from '../scene/nodes/imageTextures'
 import type { Hover } from '../store/canvasToolsHidden'
 import { useUI } from '../store/uiStore'
@@ -38,6 +39,9 @@ import type { VideoFormat, VideoPlan } from './video'
  * and the handles read: the selection of the person is never written by a film and is in no picture of it.
  * The handles of the loop that the film laid as picked read the same store at rest, and the view cube reads it
  * for the pictures of the 3D view (../scene/stage/cubeShown.ts): the film lays nothing more for either.
+ * In a picture of the 3D view a laid shape wears what stands beside it, the move arrows and the handle of its
+ * height, at the corner that the camera of that picture gives: where the camera comes to another corner than at
+ * the picture before, the page takes a turn and the stage is drawn once more for that picture (`besideStands`).
  *
  * THE POINTER AND THE LABEL ARE DRAWN ON A COPY. Where the pointer is asked for and the take holds where a hand
  * moved it, or labels are asked for and the take says one (./filmLabel.ts), each picture is copied to a canvas
@@ -353,6 +357,25 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
           let lastHover: Hover | null = null
           /** Whether this film still waits for pictures: no longer once one did not come in its time. */
           let patient = true
+          /** The corner beside a shape that the camera of the stage gives now (../scene/handles/crowding.ts); none on a stage with no camera. */
+          const cornerNow = (): string => (bridge.root?.camera ? standCorner() : '')
+          /** The corner that the camera gave after the last drawing of the picture before, and before the first picture as the stage stands. */
+          let lastCorner = cornerNow()
+          /**
+           * What stands beside a laid shape stands at the corner that the camera gives. The handles learn a new
+           * corner in a frame and stand at it once React has drawn again, so where the camera of this picture gives
+           * another corner than that of the picture before, in a picture of the 3D view that lays a shape as
+           * selected, the page takes a turn and the stage is drawn once more. No time of the flow passes.
+           */
+          const besideStands = async (selected: Selection | null): Promise<void> => {
+            const corner = cornerNow()
+            const passed = corner !== lastCorner
+            lastCorner = corner
+            if (!passed || !selected?.nodeIds.length || useUI.getState().viewMode !== '3d') return
+            await video.breathe()
+            over.signal.throwIfAborted()
+            stage.render(0)
+          }
           /**
            * Resolves once no shape of the stage waits for a picture that it will draw: at once where none does,
            * which is nearly always. At each look the stage is drawn, since it answers a shape and gives a picture
@@ -374,7 +397,7 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
           }
           /**
            * The stage shows the take at `ms` and is drawn, and `seconds` of the data flow pass with the picture;
-           * with `anew` the flow starts at the press again first. Nothing is awaited after the drawing: the
+           * with `anew` the flow starts at the press again first. No task is awaited after the last drawing: the
            * canvas keeps its picture only until the task ends, and whoever asked takes the picture in the same task.
            */
           const draw = async (ms: number, seconds: number, anew = false): Promise<void> => {
@@ -395,7 +418,7 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
             over.signal.throwIfAborted()
             // The one step of the data flow for this picture; the pictures below that wait for names step nothing.
             stage.render(seconds)
-            if (!came) return
+            if (!came) return besideStands(selected)
             // A state or a way of looking came with this picture: the camera follows a way of looking a frame
             // later, and the pictures and the names of the shapes that came are there before the picture is kept.
             loan.at(ms)
@@ -408,6 +431,7 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
             }
             over.signal.throwIfAborted()
             stage.render(0)
+            await besideStands(selected)
           }
           for (let moment = 0; moment < sink.samples; moment++) {
             const ms = learnMs(take.length, moment, sink.samples)

@@ -6,6 +6,7 @@ import { connectorLook } from '../../factory'
 import type { Badge, ConnectorLook } from '../../factory'
 import type { KindSign, WhenSign } from '../../factory/words/lineSigns'
 import type { RoutedEdge } from '../../geometry/routeTypes'
+import { backgroundOf } from '../../model/backgroundOf'
 import type { ArchDocument, Color, EdgeItem, ID } from '../../model/types'
 import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
@@ -385,7 +386,7 @@ export function ConnectorTags() {
       // From where the point of the line is seen to the middle of the sign.
       uniforms.shiftPixels.value.set(box.x + box.width / 2 - at.x, at.y - (box.y + box.height / 2))
       setPlate(entry.plate, { opacity })
-      const background = doc.settings.background
+      const background = backgroundOf(doc)
       const resolution = paintResolution()
       // The painting it is drawn from: the usual one where it stands as it was asked, the small one where it is
       // left smaller; at 100 per cent each as large as it is painted, zoomed out that much smaller.
@@ -597,7 +598,7 @@ export function ConnectorTags() {
     const drawn = tagsToDraw(asks, words.length > 0 ? [...textBoxes(), ...words] : textBoxes())
     const kept = new Map<ID, TagAsk>()
     for (const ask of asks) if (drawn.has(ask.id)) kept.set(ask.id, ask)
-    showTags(hand.tags, drawn, hand.signs.length > 0 ? layOutSigns(hand.signs, seen, camera, doc, words, discs, kept) : NONE_PRINTED, doc.settings.background)
+    showTags(hand.tags, drawn, hand.signs.length > 0 ? layOutSigns(hand.signs, seen, camera, doc, words, discs, kept) : NONE_PRINTED, backgroundOf(doc))
   }
 
   /** A plate that is laid out as the scene is drawn, whichever of them is drawn first. */
@@ -630,7 +631,7 @@ export function ConnectorTags() {
       for (const id of [...worn.tags.keys()]) if (!doc.edges[id]) takeOff(worn.tags, id, root)
       for (const [name, sign] of [...worn.signs]) if (!doc.edges[sign.id]) takeOff(worn.signs, name, root)
     }
-    const background = doc.settings.background
+    const background = backgroundOf(doc)
     const resolution = paintResolution()
     const size = signPx(stageFrame.height)
     /** A connector's sign as it is worn from frame to frame: put on with a plate of its own where it was not worn yet. */

@@ -16,9 +16,9 @@ const HERE = 'src/packs'
  */
 const BY_THE_BUNDLER: Record<string, Record<string, Record<string, string>>> = {
   'src/art/registry.ts': { '../../builtin/*/iconSet/*.svg': import.meta.glob('../../builtin/*/iconSet/*.svg', { query: '?raw', import: 'default', eager: true }) },
-  'src/art/official/loader.ts': { './aws/first/*.svg': import.meta.glob('../art/official/aws/first/*.svg', { query: '?raw', import: 'default', eager: true }) },
-  'src/art/official/rest.ts': { './aws/rest/*.svg': import.meta.glob('../art/official/aws/rest/*.svg', { query: '?raw', import: 'default', eager: true }) },
-  'src/art/official/resources.ts': { './aws/resources/*.svg': import.meta.glob('../art/official/aws/resources/*.svg', { query: '?raw', import: 'default', eager: true }) },
+  'src/art/official/loader.ts': { '../../../builtin/aws/official/first/*.svg': import.meta.glob('../../builtin/aws/official/first/*.svg', { query: '?raw', import: 'default', eager: true }) },
+  'src/art/official/rest.ts': { '../../../builtin/aws/official/rest/*.svg': import.meta.glob('../../builtin/aws/official/rest/*.svg', { query: '?raw', import: 'default', eager: true }) },
+  'src/art/official/resources.ts': { '../../../builtin/aws/official/resources/*.svg': import.meta.glob('../../builtin/aws/official/resources/*.svg', { query: '?raw', import: 'default', eager: true }) },
 }
 
 /** Two folders of which one's name begins the other's, with a hyphen after it (whole paths and folders sort them differently), and a file whose name begins with a dot. */

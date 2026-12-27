@@ -7,6 +7,7 @@ import { connectorLook, graphOfRun, playhead, runReader, stagePicture, stageScop
 import { stationIdOf } from '../../factory/engine/stationId'
 import { setPointedWork } from '../../commands/pointedWork'
 import type { RoutedEdge } from '../../geometry/routeTypes'
+import { backgroundOf } from '../../model/backgroundOf'
 import { isDark } from '../../model/colors'
 import { workKind } from '../../model/factory'
 import { isLayerVisible } from '../../model/layers'
@@ -265,7 +266,7 @@ export function RunItems() {
     const ui = useUI.getState()
     const routes = routesOf(doc)
     if (arrivals.current.doc !== doc) arrivals.current = { doc, of: arrivalsOf(doc, isHandOff) }
-    const background = doc.settings.background
+    const background = backgroundOf(doc)
     const dark = isDark(background)
     if (ring.current !== background) {
       ring.current = background

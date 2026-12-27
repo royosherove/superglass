@@ -1,4 +1,5 @@
 import { leftToFixIn } from '../../../api/arrangedLeaves'
+import { connectorsThrough, planTidy, tidied } from '../../../api/connectorTidy'
 import { layoutDiagram, pastAFile, ZonesTooDeep } from '../../../api/layout'
 import type { LayoutDirection, LeftToFix, PastAFile } from '../../../api/layout'
 import { liesOn, placeShapes, shownShapes } from '../../../api/layoutShapes'
@@ -6,7 +7,6 @@ import { tidy as toThreeDecimals } from '../../../commands/arrange'
 import { zoneOfNode } from '../../../model/factory'
 import { isLoop } from '../../../model/loopLogic'
 import type { ArchDocument, EdgeItem, ID, NodeItem } from '../../../model/types'
-import { connectorsThrough, planTidy, tidied } from './tidy'
 
 /**
  * "Arrange the shapes": the plan of one press. Pure: the document is read and never written.
@@ -27,7 +27,7 @@ import { connectorsThrough, planTidy, tidied } from './tidy'
  *    stays, each in the zone it stood in, as the operation `layout` arranges the shapes it is given
  *    (`placeShapes`, api/layoutShapes.ts). A selection never moves or resizes a zone.
  * Every connector within reach that has a moved shape at an end is then given up (its bend points describe the
- * old arrangement) and tidied as a selection is (./tidy.ts). Connectors between shapes that did not move keep
+ * old arrangement) and tidied as a selection is (api/connectorTidy.ts). Connectors between shapes that did not move keep
  * every hand-made thing, also where a moved shape now stands on their line: the plan counts every connector of
  * the drawing that runs through a shape afterwards and did not before, so that the press can say so.
  * Nothing is planned where a shape would stand outside the drawing or a zone would be fitted too large
