@@ -48,6 +48,7 @@ forProduction()
 const sourceOf = async (file) => (await runnerImport(from(file), { root: ROOT, configFile: false, logLevel: 'error' })).module
 
 const { latePart, CUT_PART, SWAPPED_OUT } = await sourceOf('src/embed/build/viewerCuts.ts')
+const { packWordsLeftOut } = await sourceOf('src/embed/build/packWordsLeftOut.ts')
 const { styleModule } = await sourceOf('src/embed/build/styleText.ts')
 const { weightsOf, weightLines, filesHead, WEIGHTS_HEAD } = await sourceOf('src/embed/build/weights.ts')
 const { writtenForAScript, asciiWhole, singleQuoted, refusedIn, notForHandingOut, VIEWER_BUDGET } = await sourceOf('src/embed/build/stageText.ts')
@@ -75,7 +76,21 @@ const orStop = (answer) => {
   }
 }
 
-/** Cuts the late parts, lays the stand-ins and turns each style sheet into a module, by the tables of src/embed/build. */
+/**
+ * A file of a pack without the words that the viewer never says, as Vite answers it: a module of the text where the
+ * text is asked for, and the JSON itself where the object is. Null for every file that is loaded as it is.
+ */
+function packLoaded(id) {
+  const file = named(id)
+  if (!file.startsWith('builtin/') || !file.endsWith('.json')) return null
+  const asText = id.endsWith('?raw')
+  const text = readFileSync(from(file), 'utf8')
+  const shorter = packWordsLeftOut(file, text, asText ? 'text' : 'object')
+  if (shorter === text) return null
+  return asText ? { code: `export default ${JSON.stringify(shorter)}`, moduleType: 'js' } : shorter
+}
+
+/** Cuts the late parts, lays the stand-ins, leaves the words of the packs out and turns each style sheet into a module, by the tables of src/embed/build. */
 function cutsOfTheViewer() {
   return {
     name: 'cuts-of-the-viewer',
@@ -94,11 +109,15 @@ function cutsOfTheViewer() {
       if (kept === undefined) this.error(`${named(asks)} asks late for ${typeof part === 'string' ? part : 'a part that it works out'}, which src/embed/build/viewerCuts.ts does not name.`)
       return kept === 'cut' ? CUT : null
     },
-    load(id) {
-      if (id === CUT) return CUT_PART
-      if (!id.startsWith(LAID)) return null
-      const sheet = id.slice(LAID.length, -'.js'.length)
-      return styleModule(readFileSync(sheet, 'utf8'), (address) => readFileSync(resolve(dirname(sheet), address)).toString('base64'), from('src/embed/build/laidStyles.ts'))
+    load: {
+      // Before the step of the app's own build that loads the texts of the packs (vite.config.ts).
+      order: 'pre',
+      handler(id) {
+        if (id === CUT) return CUT_PART
+        if (!id.startsWith(LAID)) return packLoaded(id)
+        const sheet = id.slice(LAID.length, -'.js'.length)
+        return styleModule(readFileSync(sheet, 'utf8'), (address) => readFileSync(resolve(dirname(sheet), address)).toString('base64'), from('src/embed/build/laidStyles.ts'))
+      },
     },
   }
 }

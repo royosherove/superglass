@@ -352,12 +352,14 @@ describe('what a stranger writes into a definition file', () => {
     expect(shapes(made)[2]).toMatchObject({ concept: 'abstract-slot', layer: 'Platform', factory: { facts: { is: 'standing-desk' } } })
   })
 
-  it('keeps a used path that has no shape of its own in the fact, behind the connectors', () => {
+  it('keeps a used path that has no shape of its own in the fact, behind the connectors; the drawing of a slot that names its own path keeps it too, and the file written of it leaves that one use out and says so', () => {
     const text = lines('definition: 1', 'factory: made', 'map: made-up', 'revision: 1', 'line: []', 'platform: { desk: { is: agent-workspace } }', 'product:', '  uploads:', '    is: durable-store', '    parts: { files: { is: object-storage } }', '    uses: [platform.desk, product.uploads.files, product.uploads]')
     const { made } = drawn(text)
     expect(connectors(made)).toEqual(['product.uploads > platform.desk uses'])
     expect(shapes(made)[2].factory?.facts.uses).toBe('[product.uploads.files, product.uploads]')
-    expect(writtenAgain(text).text).toBe(text)
+    const again = writtenAgain(text)
+    expect(again.text).toBe(text.replace('product.uploads.files, product.uploads]', 'product.uploads.files]'))
+    expect(again.leftOut).toEqual(['"Uploads" uses "product.uploads": a slot cannot use itself.'])
   })
 })
 

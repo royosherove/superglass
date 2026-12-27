@@ -55,7 +55,8 @@ import { idsIn, TAKE_SELECTED_IDS_MOST, TAKE_SELECTED_MOST } from './takeSelecte
  * Where something came under the pointer or a loop was picked while the take was made, the track of the hover
  * stands last as `hover`, a list of its own: a row `[ms, shape, connector, loop]` with a whole millisecond and
  * the ids of the shape and of the connector under the pointer and of the picked loop, the empty text where
- * there is none, and `[ms]` where there is nothing. A take with no such track is written without the key, as
+ * there is none, and `[ms]` where there is nothing. Where a loop lit up under the resting pointer its id is the
+ * fifth of the row, and a row with no lit loop has no fifth. A take with no such track is written without the key, as
  * before there was one, and so is a take whose track the reader does not take or the text has no room for: a
  * take is never refused for this track either.
  * Nothing but these is written, whatever else the take in memory carries.
@@ -74,7 +75,7 @@ import { idsIn, TAKE_SELECTED_IDS_MOST, TAKE_SELECTED_MOST } from './takeSelecte
  * row is read: the id of a row is held to what an id may be (one that no command of this app bears is kept), its
  * third is 0 or 1, and what it holds after its three is passed over; so are the rows of the hover, of which a
  * take holds no more than `TAKE_HOVER_MOST`, a count that is asked before a row is read: each id of a row is
- * held to what an id may be (one that the drawing does not hold is kept), and what it holds after its four is
+ * held to what an id may be (one that the drawing does not hold is kept), and what it holds after its five is
  * passed over; a key of the text that this version does
  * not know is passed over; a newer version is refused. The answer is a take of plain data or one sentence, never a throw.
  *
@@ -670,31 +671,35 @@ function commandsRead(value: unknown, length: number, counted?: Counted): Array<
 
 /* ------------------------------------------------------------------ the hover */
 
-/** What a row of the hover holds: its time and the ids of the shape, of the connector and of the loop. */
+/** What a row of the hover holds: its time and the ids of the shape, of the connector and of the picked loop. The id of a lit loop stands after them. */
 const HOVER_ROW = 4
 
 /** An id of a row of the hover: the empty text where there is none. */
 const idOrEmpty: Read<ID | null> = (value) => (value === '' ? null : id(value))
 
-/** An entry of the hover as its row: its time alone where it names nothing. */
+/** An entry of the hover as its row: its time alone where it names nothing, and a fifth place for its lit loop only where one is lit. */
 function hoverWritten({ ms, is }: At<Hover>): unknown[] {
-  return holdsHover(is) ? [ms, is.nodeId ?? '', is.edgeId ?? '', is.loopId ?? ''] : [ms]
+  if (!holdsHover(is)) return [ms]
+  const row = [ms, is.nodeId ?? '', is.edgeId ?? '', is.loopId ?? '']
+  return is.litLoopId === undefined ? row : [...row, is.litLoopId]
 }
 
 /**
  * The entry of a row of the hover. Its time is a whole millisecond, not before the row before it and not after
- * the end of the take. Each of its three ids is held to what an id may be and to nothing else: one that the
- * drawing does not hold is kept. The entry is made here, so nothing of the text is kept as it came. What a row
- * holds after its four is passed over.
+ * the end of the take. Each of its ids is held to what an id may be and to nothing else: one that the drawing
+ * does not hold is kept. A row of five names a lit loop in its fifth place, read as the three before it; the
+ * entry of a row that names none has no key of it. The entry is made here, so nothing of the text is kept as it
+ * came. What a row holds after its five is passed over.
  */
 function hoverEntryRead(row: unknown, last: number, length: number, at: number): At<Hover> {
   const part = hoverSaid(at)
   if (!Array.isArray(row) || (row.length !== 1 && row.length < HOVER_ROW)) throw new Refusal(SAYS.damaged(part))
-  const [time, shape, connector, loop] = row as unknown[]
+  const [time, shape, connector, loop, lit] = row as unknown[]
   // A text may write nought with a minus sign: it is the nought of a take.
   const ms = rowTime(time, last, length, part, wholeFrom) + 0
   if (row.length === 1) return { ms, is: { nodeId: null, edgeId: null, loopId: null } }
-  return { ms, is: { nodeId: need(idOrEmpty(shape), part), edgeId: need(idOrEmpty(connector), part), loopId: need(idOrEmpty(loop), part) } }
+  const litLoopId = row.length > HOVER_ROW ? need(idOrEmpty(lit), part) : null
+  return { ms, is: { nodeId: need(idOrEmpty(shape), part), edgeId: need(idOrEmpty(connector), part), loopId: need(idOrEmpty(loop), part), ...(litLoopId !== null && { litLoopId }) } }
 }
 
 /** The track of the hover of a text: a list of no more rows than a take holds entries, which is asked before a row is read; each row read as `hoverEntryRead` reads it. */

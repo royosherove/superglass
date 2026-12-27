@@ -2,7 +2,7 @@ import { isHexColor } from '../model/colors'
 import { TEXT_SIZE_FIELD } from '../model/textSize'
 import type { ArrowHead, ShapeKind } from '../model/types'
 import { DRAWIO_LIMITS, LOOKS_NOT_CARRIED } from './limits'
-import { ourShapeOf } from './ours'
+import { iconShapeOf } from './ours'
 import { NORTH, softShapeOf, threatShapeOf } from './threat'
 
 /**
@@ -230,6 +230,12 @@ const ICON_SET = 'mxgraph.'
 /** The keys by which a style names the icon of a service, where its shape is the frame that such icons share. */
 const ICON_KEYS = ['resIcon', 'prIcon'] as const
 
+/** The frame that names its icon with no set before the name (`prIcon=compute_engine`), and the set that the name is of. */
+const BARE = { frame: 'mxgraph.gcp2.hexIcon', key: 'prIcon', set: 'mxgraph.gcp2.' }
+
+/** The outline of a style that is a picture and nothing else. */
+const PICTURE = 'image'
+
 /**
  * The outlines that a diagram has a shape for, by the name that a style gives each. A map, since a name is a word
  * of the file.
@@ -272,14 +278,14 @@ function pieceOf(name: string, { openLeft, openRight, openTop, openBottom }: Sty
 }
 
 function outlineOf(name: string, picture: boolean): Outline {
-  if (picture || name === 'image') return 'picture'
+  if (picture || name === PICTURE) return 'picture'
   return OUTLINES.get(name) ?? (name.startsWith(ICON_SET) ? 'icon' : 'other')
 }
 
 /**
  * A style, which is words and `key=value` pairs between semicolons. The outline is what `shape` names, or else the
- * first word. Of a picture nothing but that it is one is read. `whole` false: the text was cut or lost a reference,
- * and is read up to its last whole key; no colour, no size of words, no turn, no width of its line and no see-through of it is kept, since a value that
+ * first word. Of a picture its path alone is read, as the name of an icon, and no picture is opened. `whole` false:
+ * the text was cut or lost a reference, and is read up to its last whole key; no colour, no size of words, no turn, no width of its line and no see-through of it is kept, since a value that
  * lost a reference reads as its two halves joined. Of a key that is written twice the last holds.
  */
 export function styleOf(text: string, whole: boolean): Style {
@@ -287,7 +293,10 @@ export function styleOf(text: string, whole: boolean): Style {
   let word = ''
   let shape = ''
   let picture = false
+  let path = ''
   let icon = ''
+  /** The name of an icon that a key says with no point in it, and so with no set. */
+  let bare = ''
   let rotation = ''
   let lineWidth = ''
   let opacity = ''
@@ -322,8 +331,13 @@ export function styleOf(text: string, whole: boolean): Style {
     const value = cut < 0 ? '' : entry.slice(cut + 1).trim()
     if (cut < 0) word ||= key
     else if (key === 'shape') shape = value
-    else if (key === 'image') picture = true
-    else if ((ICON_KEYS as readonly string[]).includes(key)) icon ||= value
+    else if (key === PICTURE) {
+      picture = true
+      path = value
+    } else if ((ICON_KEYS as readonly string[]).includes(key)) {
+      icon ||= value
+      if (key === BARE.key && !value.includes('.')) bare ||= value
+    }
     else if (key === 'rounded') style.rounded = value === '1'
     else if (key === 'html') style.html = value === '1'
     else if (key === 'locked') style.locked = value === '1'
@@ -382,6 +396,11 @@ export function styleOf(text: string, whole: boolean): Style {
     style.piece = pieceOf(shape || word, style)
   }
   // The icon of a service that a style names by a key is that service, whatever sign its outline is: else the sign, else the icon that the outline names.
-  if (style.outline === 'icon') style.ours = ourShapeOf(icon) ?? (style.ours || ourShapeOf(shape) || '')
+  if (style.outline === 'icon') {
+    const word = shape === BARE.frame && icon === bare ? BARE.set + bare : icon
+    style.ours = iconShapeOf({ word }) ?? (style.ours || iconShapeOf({ word: shape }) || '')
+  }
+  // A picture and nothing else, by a whole style, may be the icon of a service: a box that wears a picture stays a box.
+  if (whole && (shape || word) === PICTURE) style.ours = iconShapeOf({ path }) ?? ''
   return style
 }

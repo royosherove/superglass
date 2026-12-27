@@ -35,6 +35,13 @@ const A_LINK_POINTS_AWAY = 'a pack brings its own files, and a link points at an
 /** How many of the pictures that an install leaves are named. */
 const NAMED_OF_LEFT = 3
 
+/**
+ * The letters that a word in a picture takes, as the layer of the letters holds them (`LETTERS_LIMITS` of
+ * src/art/lettersPath.ts). They stand here as numbers because a page reads this file, and that one brings the
+ * table of the letters; a row holds the two equal.
+ */
+export const WORD_BOUNDS = { element: 40, picture: 200 } as const
+
 /** Why an install writes nothing of a picture, as the words after the picture's file: one for each thing that the walk of a picture names (./writtenByInstall.ts). */
 const PICTURE_LEFT: Readonly<Record<PictureLeft, string>> = {
   script: 'holds a script',
@@ -60,6 +67,7 @@ const PICTURE_LEFT: Readonly<Record<PictureLeft, string>> = {
   unread: 'cannot be read to its end as plain SVG',
   bare: 'has no xmlns="http://www.w3.org/2000/svg" on its svg element',
   heavy: `is more than ${formatCount(PACK_LIMITS.svgBytes)} bytes as it is written`,
+  words: `holds a word that cannot be kept: one line of plain letters, in no group, ${WORD_BOUNDS.element} at most, ${WORD_BOUNDS.picture} a picture`,
 }
 
 /** Where a person sees what came of a picture that only a look in the app can judge. */
@@ -106,6 +114,8 @@ export const LEFT_SAYS = {
   textCut: (key: string, had: number, kept: number): string => `"${key}" has ${formatCount(had)} characters and was cut to the first ${formatCount(kept)}.`,
   /** Of a picture of which the app makes no shape, where a look without a browser is sure of it: `where` is its file, said in quotation marks, `why` a sentence of this table. */
   notDrawn: (where: string, why: string): string => `${where} is not drawn: ${why}`,
+  /** Of a picture with a word that is not kept whole as paths of its letters, so that it is drawn as it came, without its words: `where` as above, `walked` the fixed sentence about the word. */
+  wordsNotKept: (where: string, walked: string): string => `${where} is drawn without its words: a picture keeps a word only as paths of its letters. ${walked}`,
   /** `tags` are the elements that a shape is made of. */
   drawsNothing: (tags: readonly string[]): string => `It has no element that draws: no ${tags.slice(0, -1).join(', ')} or ${tags.at(-1)}.`,
   /** `bound` ends a sentence about the file: which bound of a picture's text it is past. */

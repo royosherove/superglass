@@ -454,10 +454,17 @@ export async function setExtension(port: ExtensionsPort, ask: SetExtension, voic
   // Whether the id was on the shelf before: a new offer and a changed one are both answered "offered".
   const id = idOf(ask.extension)
   const before = id === null ? null : await port.read(id)
-  const kept = await port.put(ask.extension, { accept: ask.accept, merge: ask.merge })
+  return putSaid(await port.put(ask.extension, { accept: ask.accept, merge: ask.merge }), before !== null && !('ok' in before), voice)
+}
+
+/**
+ * What is said of the answer of a put: a refusal as a refusal is said, else the one sentence of what the shelf
+ * answered, with the notes of the door under it. `wasThere`: whether the id was on the shelf before the put,
+ * which tells a changed offer from a new one.
+ */
+export function putSaid(kept: ShelfAnswer, wasThere: boolean, voice: Voice): Said {
   if (!kept.ok) return refused(kept)
   const { name } = kept.extension
-  const wasThere = before !== null && !('ok' in before)
   const sentence =
     kept.what === 'changed'
       ? EXTENSION_WORDS.changed(kept.extension)

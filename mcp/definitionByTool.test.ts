@@ -71,7 +71,7 @@ const SIX = [
   '{ when: change-risk, at-least: medium }',
   '{ when: touches, areas: [clay, glaze, racks] }',
   '{ when: change-size, above: 60 lines }',
-  '{ when: service-tier, in: [bronze, silver] }',
+  '{ when: service-tier, any-of: [bronze, silver] }',
   '{ when: widens-agent-rights }',
   '{ when: other, about: "the glaze was mixed by eye" }',
 ]

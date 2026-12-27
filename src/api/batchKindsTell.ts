@@ -44,6 +44,21 @@ export const RULE_THING_WORK = 2
 export const MARKING_THING_WORK = 466
 
 /**
+ * A picture or a file that an operation brings as a card is held against the table of files of the drawing: by
+ * measure each entry that the table holds stands for so many units, for a card that the table has not.
+ */
+export const CARD_ENTRY_WORK = 7
+
+/** A card whose file the table holds already is found there: so many units for each entry that the table holds. */
+export const CARD_HELD_ENTRY_WORK = 2
+
+/**
+ * Where the table cannot take a card as it stands, the entries that no shape names are let go: by measure each
+ * entry of the table and each shape of every diagram stands for so many units.
+ */
+export const CARD_ROOM_WORK = 3
+
+/**
  * Every kind of operation with what it tells: a kind that is added says here what it walks. The weights are laid by
  * measure on a drawing of 19,900 shapes and 39,000 connectors, over what the longest batches that the pages and
  * the examples show tell.
@@ -54,9 +69,11 @@ export const BATCH_KINDS_TELL: Readonly<Record<OpName, KindTells>> = {
   removeLayer: NOTHING_MORE,
   mergeLayers: NOTHING_MORE,
   splitLayer: NOTHING_MORE,
-  addShape: NOTHING_MORE,
-  updateShape: NOTHING_MORE,
-  // Each shape or connector of each diagram that its rule is held against, as `RULE_THING_WORK`.
+  // A card that it brings as its `file` or as the picture of its style, as `CARD_ENTRY_WORK`: told before the card is held against the table.
+  addShape: tells(0, 0, true),
+  // A card that it brings as the picture of its style.
+  updateShape: tells(0, 0, true),
+  // Each shape or connector of each diagram that its rule is held against, as `RULE_THING_WORK`, and a card that it brings as the picture of its style.
   updateWhere: tells(0, 0, true),
   // The connectors of its diagram are sought for those at the shape.
   removeShape: tells(0, 3),
@@ -73,7 +90,8 @@ export const BATCH_KINDS_TELL: Readonly<Record<OpName, KindTells>> = {
   // Its diagram is read for the Sankeys that stand in it, their bars and their bands, whatever the operation sends.
   setSankey: tells(5, 5),
   removeSankey: NOTHING_MORE,
-  setSettings: NOTHING_MORE,
+  // A card that it brings as the picture of the canvas.
+  setSettings: tells(0, 0, true),
   rename: NOTHING_MORE,
   createSubDiagram: NOTHING_MORE,
   linkSubDiagram: NOTHING_MORE,

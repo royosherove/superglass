@@ -5,7 +5,7 @@ import { TAKE_MOST_MS } from './take'
 import type { At, Take } from './take'
 import { hoverAt, TAKE_HOVER_MOST } from './takeHover'
 import { bytesOfTake, takeOfBytes } from './takesKept'
-import { readTake, writeTake } from './takeWritten'
+import { readTake, TAKE_MOST_BYTES, writeTake } from './takeWritten'
 import { filmOf, MADE, PROTO, refusal, richTake, stillTake, taken, turned, written } from './takeWrittenTestkit'
 import type { Raw } from './takeWrittenTestkit'
 
@@ -27,6 +27,18 @@ const pointing = (hover: Track = POINTED, bare: Take = STILL): Take => ({ ...bar
 /** A written take whose track of the hover is these rows. */
 const withRows = (rows: unknown, bare: Take = STILL): string => turned(pointing(POINTED, bare), (raw) => void (raw.hover = rows))
 const LONGEST: Take = { ...STILL, length: TAKE_MOST_MS }
+/** The pointer rests on the line of the loop of the reprint and the loop lights; it moves onto the press with the loop of the proof picked while the light stands; it leaves; it comes back to the press. */
+const LIT: Track = [
+  { ms: 120, is: { ...NOTHING, litLoopId: 'reprint' } },
+  { ms: 400, is: { nodeId: 'press', edgeId: null, loopId: 'proof', litLoopId: 'reprint' } },
+  { ms: 610, is: NOTHING },
+  { ms: 700, is: { nodeId: 'press', edgeId: null, loopId: null } },
+]
+const LIT_ROWS = '[[120,"","","","reprint"],[400,"press","","proof","reprint"],[610],[700,"press","",""]]'
+/** A take of a print shop as it was written before an entry could name a lit loop: rows of one place and of four. */
+const WRITTEN_BEFORE = `{"format":"${NAME.command}-recording","version":1,"head":{"name":"Print shop","made":1936776600000,"length":1000,"full":false,"look":{"flat":true,"projection":"perspective"}},"start":{"drawing":{"format":"${NAME.command}","version":1,"id":"d_h1taiesa","name":"Print shop","settings":{"background":"#0f2440","layerSpacing":240,"showLayerPlanes":true,"showGrid":true,"showShadows":false,"gridSize":20,"snapToGrid":true,"labelMode":"flat","shapeTheme":"tiles","sim":{"speed":1,"maxPackets":400,"seed":1,"showCounters":false}},"layers":[{"id":"l_a72astxe","name":"Layer 1","visible":true,"locked":false,"color":"#5b8cff"}],"groundLayerId":"l_a72astxe","views":[],"nodes":{"press":{"id":"press","layerId":"l_a72astxe","kind":"box","label":"Press","position":{"x":0,"z":0},"lift":0,"size":{"width":160,"depth":80,"height":28},"rotation":0,"style":{"fill":"#dfe5ee","stroke":"auto","strokeWidth":2,"textColor":"auto","fontSize":15,"bold":true,"italic":false,"opacity":1}},"bindery":{"id":"bindery","layerId":"l_a72astxe","kind":"box","label":"Bindery","position":{"x":220,"z":0},"lift":0,"size":{"width":160,"depth":80,"height":28},"rotation":0,"style":{"fill":"#dfe5ee","stroke":"auto","strokeWidth":2,"textColor":"auto","fontSize":15,"bold":true,"italic":false,"opacity":1}}},"edges":{}},"way":[],"pose":null},"events":[],"hover":[[40,"press","",""],[210],[480,"","belt","reprint"]]}`
+/** The rows of the hover of a written text. */
+const rowsIn = (text: string): unknown[][] => ((JSON.parse(text) as Raw).hover ?? []) as unknown[][]
 /** A take of one second with every other track: events, a pointer, a selection and a command. */
 const full = (): Take => ({
   ...richTake(),
@@ -95,9 +107,11 @@ describe('the hover of a take as it is written', () => {
     }
   })
 
-  it('holds of an entry its time and its three ids alone: never a name, a place or a text that an entry carries', () => {
+  it('holds of an entry its time and its ids alone, with its lit loop where one is lit: never a name, a place or a text that an entry carries', () => {
     const more = POINTED.map((entry) => ({ ...entry, name: 'Winch', is: { ...entry.is, label: 'Winch', x: 0.5, y: 0.25, typed: 'a text of a field' } }))
     expect(written(pointing(more))).toBe(written(pointing()))
+    const lit = LIT.map((entry) => ({ ...entry, name: 'Reprint', is: { ...entry.is, label: 'Reprint', x: 0.5, typed: 'a text of a field' } }))
+    expect(written(pointing(lit))).toBe(written(pointing(LIT)))
   })
 
   it('adds 4,640,897 bytes where a take holds as many entries as it may and every id is of 80 letters: under a tenth of what a take may weigh', () => {
@@ -129,8 +143,8 @@ describe('the hover of a take read back', () => {
     expect(filmOf(back)).toEqual(filmOf(take))
   })
 
-  it('passes over what a row holds after its four, and reads a row of three empty texts as an entry of nothing', () => {
-    expect(taken(withRows([[40, 'winch', '', '', 'Winch', { x: 1 }], [50, '', '', '', 9], [60, '', 'cable', 'recheck']])).hover).toEqual([
+  it('passes over what a row holds after its five, and reads a row of three empty texts as an entry of nothing', () => {
+    expect(taken(withRows([[40, 'winch', '', '', '', 'Winch', { x: 1 }], [50, '', '', '', '', 9], [60, '', 'cable', 'recheck']])).hover).toEqual([
       { ms: 40, is: { nodeId: 'winch', edgeId: null, loopId: null } },
       { ms: 50, is: NOTHING },
       { ms: 60, is: { nodeId: null, edgeId: 'cable', loopId: 'recheck' } },
@@ -190,6 +204,119 @@ describe('the hover of a take read back', () => {
 
   it('holds a number that JSON reads past every number for no time', () => {
     expect(refusal(withRows([[40, 'winch', '', '']]).replace('[40,"winch","",""]', '[1e999,"winch","",""]'))).toBe(damaged(1))
+  })
+})
+
+describe('the lit loop of a take as it is written', () => {
+  const lit = (litLoopId: string): Hover => ({ ...NOTHING, litLoopId })
+  /** A written take whose one row of the hover names nothing but this in its fifth place. */
+  const fifth = (place: unknown): string => withRows([[40, '', '', '', place]])
+
+  it('is the fifth place of a row, only where a loop is lit: an entry that names a lit loop alone is a row of five with three empty texts, in version 1 and under no new key', () => {
+    const text = written(pointing(LIT))
+    expect(text.endsWith(`],"hover":${LIT_ROWS}}`)).toBe(true)
+    expect(Object.keys(JSON.parse(text) as object)).toEqual(['format', 'version', 'head', 'start', 'events', 'hover'])
+    expect((JSON.parse(text) as Raw).version).toBe(1)
+    expect(text.slice(0, text.indexOf(',"hover"')) + '}').toBe(written(STILL))
+  })
+
+  it('is read back to the same entry, and the entry of a row of one or of four bears no key of it', () => {
+    const back = taken(written(pointing(LIT))).hover ?? []
+    expect(back).toEqual(LIT)
+    expect(back.map((entry) => 'litLoopId' in entry.is)).toEqual([true, true, false, false])
+  })
+
+  it('is written to the same letters by a take that was written, read, written again and read again', () => {
+    for (const bare of [STILL, full()]) {
+      const first = written(pointing(LIT, bare))
+      const second = written(taken(first))
+      expect(second).toBe(first)
+      expect(written(taken(second))).toBe(first)
+    }
+  })
+
+  it('leaves the writer with rows of one place and of four alone where no loop is lit: 0 rows of another length in the standing takes and in a text of before', () => {
+    const rows = [written(pointing()), written(pointing(POINTED, full())), WRITTEN_BEFORE].flatMap(rowsIn)
+    expect(rows).toHaveLength(11)
+    expect(rows.filter((row) => row.length !== 1 && row.length !== 4)).toHaveLength(0)
+  })
+
+  it('reads a text of before, with rows of one and of four, to the take that it was, and writes it again to the same letters', () => {
+    const back = taken(WRITTEN_BEFORE)
+    expect(back.hover).toEqual([
+      { ms: 40, is: { nodeId: 'press', edgeId: null, loopId: null } },
+      { ms: 210, is: NOTHING },
+      { ms: 480, is: { nodeId: null, edgeId: 'belt', loopId: 'reprint' } },
+    ])
+    expect(Object.keys(back.drawing.nodes)).toEqual(['press', 'bindery'])
+    expect(written(back)).toBe(WRITTEN_BEFORE)
+  })
+
+  it('is passed over by a reader that takes the first four places of a row and no more: that reader finds the same take without the light, and nothing to refuse', () => {
+    /** The rule of a reader of before, laid on the rows: a row of one, or of at least four of which the first four are read. */
+    const firstFour = (row: unknown[]): unknown[] => (row.length === 1 ? row : row.slice(0, 4))
+    const rows = rowsIn(written(pointing(LIT)))
+    expect(rows.every((row) => row.length === 1 || row.length >= 4)).toBe(true)
+    const without = taken(withRows(rows.map(firstFour))).hover ?? []
+    expect(without).toEqual([
+      { ms: 120, is: NOTHING },
+      { ms: 400, is: { nodeId: 'press', edgeId: null, loopId: 'proof' } },
+      { ms: 610, is: NOTHING },
+      { ms: 700, is: { nodeId: 'press', edgeId: null, loopId: null } },
+    ])
+    expect(rowsIn(written(pointing(without))).map((row) => row.length)).toEqual([1, 4, 1, 4])
+  })
+
+  it.each<[string, unknown, Hover]>([
+    ['an id of 80 letters', idOf(80), lit(idOf(80))],
+    ['an id that the drawing does not hold', 'never-drawn', lit('never-drawn')],
+    ['the empty text, which is none', '', NOTHING],
+  ])('keeps in the fifth place %s', (_, place, entry) => {
+    expect(taken(fifth(place)).hover).toEqual([{ ms: 40, is: entry }])
+  })
+
+  it.each<[string, unknown]>([
+    ['an id of 81 letters', 'k'.repeat(81)],
+    ['a number', 7],
+    ['a list', ['reprint']],
+    ['an object', { id: 'reprint' }],
+    ['the word null', null],
+    ['the word true', true],
+    ['a text with a space', String.fromCodePoint(107, 32, 110)],
+    ['a text with a line break', String.fromCodePoint(107, 10, 110)],
+    ['markup', String.fromCodePoint(60, 98, 62)],
+    ['a path', String.fromCodePoint(46, 46, 47, 101, 116, 99)],
+    ['what every object has for what it was made from', PROTO],
+    ['the id constructor', 'constructor'],
+    ['the id toString', 'toString'],
+  ])('refuses the take as damaged where the fifth place of a row is %s', (_, place) => {
+    expect(refusal(fifth(place))).toBe(damaged(1))
+  })
+
+  it('refuses the take at the row whose fifth place is no id, after the rows before it were read: one is counted a row', () => {
+    expect(workOf(withRows([[40, '', '', '', 'reprint'], [50], [60, 'press', '', '', 7]]))).toEqual({ counted: 3, said: damaged(3) })
+  })
+
+  it('is written without the track, to the letter, where an entry in memory names a lit loop that is no id', () => {
+    for (const bad of ['k'.repeat(81), String.fromCodePoint(107, 32, 110), 7 as unknown as string]) expect(writeTake(pointing([{ ms: 10, is: lit(bad) }]), { made: MADE })).toEqual({ ok: true, text: written(STILL) })
+  })
+
+  it('adds 6,134,980 bytes where a take holds as many entries as it may, every entry lit and every id of 80 letters: read back entry for entry, twice, and under the bound of a take', { timeout: 120_000 }, () => {
+    const track: Track = Array.from({ length: TAKE_HOVER_MOST }, (_, at) => ({ ms: at * 33, is: { nodeId: idOf(80, at), edgeId: idOf(80, at + 1), loopId: idOf(80, at + 2), litLoopId: idOf(80, at + 3) } }))
+    const text = written(pointing(track, LONGEST))
+    const back = taken(text)
+    expect(back.hover).toEqual(track)
+    const again = written(back)
+    expect(again).toBe(text)
+    expect(taken(again).hover).toEqual(track)
+    expect(weighs(text) - weighs(written(LONGEST))).toBe(6_134_980)
+    expect(weighs(text)).toBeLessThan(TAKE_MOST_BYTES)
+  })
+
+  it('comes back through the doors of the kept recordings', () => {
+    const read = takeOfBytes(bytesOfTake({ take: pointing(LIT), made: MADE }) as Uint8Array<ArrayBuffer>)
+    expect(read.ok && read.take.hover).toEqual(LIT)
+    expect(read.ok && hoverAt(read.take, 500)).toEqual({ nodeId: 'press', edgeId: null, loopId: 'proof', litLoopId: 'reprint' })
   })
 })
 

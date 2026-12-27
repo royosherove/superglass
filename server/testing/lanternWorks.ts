@@ -10,7 +10,7 @@ const SIX = [
   '{ when: change-risk, at-least: medium }',
   '{ when: touches, areas: [frames, paper, wicks] }',
   '{ when: change-size, above: 80 lines }',
-  '{ when: service-tier, in: [bronze, silver] }',
+  '{ when: service-tier, any-of: [bronze, silver] }',
   '{ when: widens-agent-rights }',
   '{ when: other, about: "the paper was cut by eye" }',
 ]

@@ -1,9 +1,11 @@
 import { asData, asText, unitsTaken } from '../../definition/kinds'
 import type { Units } from '../../definition/kinds'
-import { NEED_TYPE, PART, allowedNeeds, entryOf, sharedNeeds } from '../../definition/map'
+import { NEED_TYPE, PART, allowedNeeds, entryOf, isOfShape, sharedNeeds } from '../../definition/map'
 import type { AllowedNeeds, DefinitionMap, MapEntry, Need } from '../../definition/map'
-import { FACT, GATE_NEED, MODE, isSlot, needFact, needOf, slotIs } from '../../definition/words'
-import type { NodeItem } from '../../model/types'
+import { AXIS, FACT, GATE_NEED, MODE, isCard, isSlot, needFact, needOf, slotIs } from '../../definition/words'
+import { flattenToRoot } from '../../model/diagrams'
+import type { ArchDocument, NodeItem } from '../../model/types'
+import { FACTORY_LIMITS } from '../../model/validate'
 import { common, isMixed } from '../inspector/mixed'
 import { conditionsShown } from './gateConditions'
 import type { ConditionsShown } from './gateConditions'
@@ -278,9 +280,83 @@ export function allSlots(nodes: readonly NodeItem[]): boolean {
   return nodes.length > 0 && nodes.every(isSlot)
 }
 
-/** Whether the part has a row for a fact of these shapes: for a need and for how many, where every shape is a slot. */
+/** The drawings whose shapes were walked for the card, by their list of shapes: a list is walked once, however often a part is drawn. */
+const cardAmong = new WeakMap<ArchDocument['nodes'], boolean>()
+
+/** The main diagram is in sight and holds the card of a definition: there a slot has the row of what it is. */
+export function holdsCard(doc: ArchDocument): boolean {
+  if (flattenToRoot(doc) !== doc) return false
+  const known = cardAmong.get(doc.nodes)
+  if (known !== undefined) return known
+  const held = Object.values(doc.nodes).some(isCard)
+  cardAmong.set(doc.nodes, held)
+  return held
+}
+
+/** Whether a shape says what it is by its fact. */
+const saysIs = (node: NodeItem): boolean => (factsOf(node)[FACT.is] ?? '').trim() !== ''
+
+/** Where the row of what a shape is stands: first in the part, or behind the word that opens the rarer rows. */
+export const IT_IS_PLACE = { first: 'first', behind: 'behind' } as const
+export type ItIsPlace = (typeof IT_IS_PLACE)[keyof typeof IT_IS_PLACE]
+
+/**
+ * Where the row of what these slots are stands, while the drawing holds the card (`held`): first where none of
+ * them says it, behind the word where one says it by its fact. Nothing where a shape of the pack stands for one
+ * thing and says no fact: its shape says it. Nothing until the map has come for a slot that says no fact, and
+ * nothing on a drawing with no card.
+ */
+export function itIsPlace(nodes: readonly NodeItem[], map: DefinitionMap | undefined, held: boolean): ItIsPlace | undefined {
+  if (!held || nodes.length === 0) return undefined
+  const saidByShape = (node: NodeItem): boolean => !saysIs(node) && (map === undefined || isOfShape(map, node.concept) !== undefined)
+  if (nodes.some(saidByShape)) return undefined
+  return nodes.some(saysIs) ? IT_IS_PLACE.behind : IT_IS_PLACE.first
+}
+
+/** What the shapes say they are, by their fact: '' where none says it. */
+export const isSaid = (nodes: readonly NodeItem[]): MaybeMixed<string> => said(nodes, FACT.is)
+
+/** The order of the parts in the list of what a shape can be. */
+const PART_ORDER: readonly string[] = Object.values(PART)
+
+/** Every entry of the map once under its name: by part in the order of a definition, from A to Z inside a part. */
+export function itIsNames(map: DefinitionMap): Array<{ value: string; label: string }> {
+  const letters = (name: string) => name.toLowerCase()
+  return Object.entries(map.is)
+    .map(([is, entry]) => ({ value: is, label: entry.name, part: PART_ORDER.indexOf(entry.part) }))
+    .sort((a, b) => a.part - b.part || (letters(a.label) < letters(b.label) ? -1 : letters(a.label) > letters(b.label) ? 1 : 0))
+    .map(({ value, label }) => ({ value, label }))
+}
+
+/** The entries of a list that picks a word of the file: the list's own, and one more for a word that is none of them, as written. */
+export function entriesWith(words: ReadonlyArray<{ value: string; label: string }>, saidNow: MaybeMixed<string>): Array<{ value: string; label: string }> {
+  const other = isMixed(saidNow) || saidNow === '' || words.some((each) => each.value === saidNow) ? [] : [{ value: saidNow, label: saidNow }]
+  return [...words, ...other]
+}
+
+/** One line of text as a fact keeps it, by the reckoning of "About it" (../factory/build/panel/AboutSection.tsx). */
+export const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim().slice(0, FACTORY_LIMITS.factValue)
+
+/** The axes along which what fills a slot may differ, as a list that a row enters: each axis as a file writes it. */
+const FOR_EACH: Need = { key: FACT.per, name: FACT.per, stated: '', type: NEED_TYPE.list, words: Object.values(AXIS) }
+
+/** How the axes of these slots are entered, by what each says of them. Nothing where a slot says what is no list of axes: that shows as written. */
+export function forEachEntry(nodes: readonly NodeItem[], map: DefinitionMap): ListEntry | undefined {
+  return listEntry(FOR_EACH, nodes.map((node) => factsOf(node)[FACT.per] ?? ''), map.form.units)
+}
+
+/** Whether the row of a slot's name in the file stands: for one slot alone, since no two slots bear one name. */
+export const hasNameInFile = (nodes: readonly NodeItem[]): boolean => nodes.length === 1
+
+/** Whether these slots say a fact whose row stands behind the word that opens the rarer rows: what they are is none. */
+export function saysRarer(nodes: readonly NodeItem[]): boolean {
+  const says = (fact: string): boolean => nodes.some((node) => Object.hasOwn(factsOf(node), fact))
+  return says(FACT.per) || (hasNameInFile(nodes) && says(FACT.key))
+}
+
+/** Whether the part has a row for a fact of these shapes, where every shape is a slot: for a need, for how many, for each of which axes, and for one slot its name in the file. */
 export function needsHasRow(nodes: readonly NodeItem[], fact: string): boolean {
-  return allSlots(nodes) && (fact === FACT.arity || needOf(fact) !== undefined)
+  return allSlots(nodes) && (fact === FACT.arity || fact === FACT.per || (fact === FACT.key && hasNameInFile(nodes)) || needOf(fact) !== undefined)
 }
 
 /**

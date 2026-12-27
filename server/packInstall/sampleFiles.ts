@@ -17,6 +17,9 @@ import type { Planned } from './write'
  *   the first picture that does not fit, that picture and every picture after it are left out, and at the first
  *   file of a shape that does not fit, so is every text after it. Such a sample comes with what is left of it,
  *   down to its id alone.
+ * - A PICTURE WHOSE WORDS THE LOOK LAID AS PATHS IS HANDED AS AN INSTALL WRITES IT (`LookedFile.writes`), held to
+ *   the same bounds as counted on what is handed: the page leaves the words of a picture out, so the sample
+ *   shows them as the installed pack will.
  */
 
 /** What the samples of one answer may still take: so many bytes, and whether a picture is still handed. */
@@ -34,6 +37,12 @@ const inAnswer = (text: string): number => Buffer.byteLength(JSON.stringify(text
 function textOf(file: SampleEntry | undefined, most: number): string | null {
   const bytes = file ? bytesOfEntry(file.entry, most) : null
   return bytes === null ? null : textIn(bytes)
+}
+
+/** The picture of a sample: what an install writes of it where the look laid its words as paths, else the bytes that the look holds; null where there is none within the bytes of a sample's picture. */
+function pictureOf(file: SampleEntry | undefined): string | null {
+  if (!file?.worded || file.writes === undefined) return textOf(file, SAMPLE_LIMITS.pictureBytes)
+  return Buffer.byteLength(file.writes) <= SAMPLE_LIMITS.pictureBytes ? file.writes : null
 }
 
 /** Whether the answer has room for a text; the room is taken where it has. */
@@ -55,7 +64,7 @@ function sampleOf(room: Room, id: string, { card, files }: MemoryPack): SampleFi
     // A small text after one that did not fit stays out too: nothing more is handed in this answer.
     else Object.assign(room, { bytes: 0, pictures: false })
   }
-  const picture = room.pictures ? textOf(ofShape ? named('shapePicture') : named('icon', 'loosePicture'), SAMPLE_LIMITS.pictureBytes) : null
+  const picture = room.pictures ? pictureOf(ofShape ? named('shapePicture') : named('icon', 'loosePicture')) : null
   if (picture !== null) {
     if (fits(room, picture)) sample.picture = picture
     else room.pictures = false

@@ -72,6 +72,23 @@ const DRAWINGS: ReadonlyArray<readonly [what: string, drawing: (slots: number) =
     (slots) => copied([['card', '', { 'scopes.environment.dev': '{}' }, 'abstract-definition'], ...each(slots, (n): Slot => [`s${n}`, '', { is: 'durable-store', per: 'environment', 'scopes.environment.dev': '{ needs: { retention: 7 d } }' }])], []),
     (slots) => ({ slots, forms: 0, leftOut: [], text: expect.stringContaining(`\n        product.slot-s${slots - 1}: { needs: { retention: "7 d" } }\n`) }),
   ],
+  [
+    'gates whose rules each say a condition for each reason that a file leaves one out',
+    (slots) => copied(each(slots, (n): Slot => [`g${n}`, '', { is: 'gate-merge', 'needs.mode': 'human-on-exception', 'needs.exception-rule': '[{ when: open-incident }, { when: fog }, { when: no-way-back }, { when: change-risk }]' }]), []),
+    (slots) => ({
+      slots,
+      forms: 0,
+      text: expect.stringContaining(`\n  slot-g${slots - 1}:\n    is: gate-merge\n    needs: { mode: human-on-exception, exception-rule: [{ when: open-incident }] }\n`),
+      leftOut: [
+        ...each(slots, (n) => `"Slot g${n}" is not joined into the line.`),
+        ...each(slots, (n) => [
+          `"Slot g${n}": "exception-rule" leaves out "fog": a file knows no such condition.`,
+          `"Slot g${n}": "exception-rule" leaves out "no-way-back": a "Merge gate" does not read it.`,
+          `"Slot g${n}": "exception-rule" leaves out "change-risk": it takes the key "at-least" alone.`,
+        ]).flat(),
+      ],
+    }),
+  ],
 ]
 
 const FEW = 120

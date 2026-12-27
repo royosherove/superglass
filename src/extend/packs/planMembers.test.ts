@@ -4,10 +4,11 @@ import type { Extension } from '../format'
 import { registerBuiltInKinds } from '../builtInKinds'
 import { kinds } from '../kinds'
 import { CARD_SAYS } from './card'
+import { nameDrawn } from './drawAlike'
 import { LETTERS_DRAWN_AS_LATIN } from './drawnAsLatin'
 import { PACK_LIMITS } from './manifest'
 import type { PackMember } from './packExtensions'
-import { PLAN_SAYS, planMembers } from './planMembers'
+import { PLAN_SAYS, planMembers, planMembersOfInstall } from './planMembers'
 import type { MemberPlanned } from './planMembers'
 
 /**
@@ -19,6 +20,7 @@ const MOST = EXTENSION_LIMITS.extensions
 const MOST_OF_A_PACK = PACK_LIMITS.extensionFiles
 const CONTENT = { title: 'Costs', columns: ['step', 'cost'], order: { by: 'cost', down: true } }
 const mark = (number: number): string => String.fromCodePoint(number)
+const written = (numbers: readonly number[]): string => numbers.map(mark).join('')
 
 /** An extension as the door makes one of a file that anyone sends: the plain stamps. */
 function made(id: string, over: Partial<Extension> = {}): Extension {
@@ -299,7 +301,7 @@ describe('the plan of what an install does with each view and rule of a pack', (
 
   it('says the note of the card beside a member whose name has letters that can look like other letters', () => {
     const alike = `C${mark(0x43e)}sts`
-    expect(planMembers([member('x-a', { name: alike }), member('x-b')], listing(), [], false)).toStrictEqual([{ id: 'x-a', does: 'add', note: CARD_SAYS.lookAlike }, { id: 'x-b', does: 'add' }])
+    expect(planMembers([member('x-a', { name: alike }), member('x-b', { name: 'Sums' })], listing(), [], false)).toStrictEqual([{ id: 'x-a', does: 'add', note: CARD_SAYS.lookAlike }, { id: 'x-b', does: 'add' }])
     expect(planMembers([member('x-a', { name: alike })], listing({ takenOut: [gone('x-a')] }), [], false)).toStrictEqual([{ ...left('x-a', PLAN_SAYS.takenOut), note: CARD_SAYS.lookAlike }])
   })
 
@@ -367,7 +369,6 @@ describe('the plan, where the workspace holds the id of a member as a disk compa
 })
 
 describe('the plan, where the name of a member only draws as a name that ships', () => {
-  const written = (numbers: readonly number[]): string => numbers.map(mark).join('')
   /** "Story" in letters of Cyrillic alone, "Build" in letters of Cyrillic and of Armenian, and "Build" in capitals of both. */
   const STORY = written([0x405, 0x442, 0x43e, 0x433, 0x443])
   const BUILD = written([0x412, 0x57d, 0x456, 0x4cf, 0x501])
@@ -406,5 +407,198 @@ describe('the plan, where the name of a member only draws as a name that ships',
     ['Armenian', [0x53e, 0x561, 0x56d, 0x57d, 0x565, 0x580]],
   ])('adds a member under a true word of %s that draws as no name that ships, with no note', (_script, numbers) => {
     expect(planMembers([member('x-a', { name: written(numbers) })], listing(), [], false)).toStrictEqual([{ id: 'x-a', does: 'add' }])
+  })
+})
+
+describe('the plan, where the name of a member draws as a name that the workspace keeps', () => {
+  /** "Kiln" in small capitals of Latin, and "Tar" in letters of Cyrillic alone. */
+  const KILN = written([0x1d0b, 0x026a, 0x029f, 0x0274])
+  const TAR = written([0x422, 0x430, 0x433])
+  const alike = (id: string): MemberPlanned => left(id, PLAN_SAYS.keptNameDrawn)
+  const adds = (id: string): MemberPlanned => ({ id, does: 'add' })
+  const named = (name: string, id = 'x-a'): PackMember => member(id, { name })
+  const keeps = (...rows: Row[]): Row => listing({ extensions: rows })
+  const planOf = (one: PackMember, stands: Row, replace: boolean, read: unknown = []): MemberPlanned => planMembers([one], stands, read, replace)[0]
+
+  it.each<[string, string, string]>([
+    ['small capitals of Latin', KILN, 'Kiln'],
+    ['letters of Cherokee', written([0x13da, 0x13a2, 0x13aa, 0x13a1, 0x13a2]), 'Start'],
+    ['letters of Lisu', written([0xa4d6, 0xa4e1, 0xa4ee, 0xa4dc, 0xa4f0]), 'Glaze'],
+    ['letters of Cyrillic', TAR, 'Tar'],
+    ['plain letters with one that draws nothing between them', `Ki${mark(0x3164)}ln`, 'Kiln'],
+  ])('leaves a new member where one of the two names is in %s and the other in plain ones, with replace and without', (_letters, name, plain) => {
+    for (const replace of EITHER) {
+      expect(planOf(named(name), keeps(row('x-old', { name: plain })), replace)).toMatchObject(alike('x-a'))
+      expect(planOf(named(plain), keeps(row('x-old', { name })), replace)).toStrictEqual(alike('x-a'))
+    }
+  })
+
+  it.each<[string, Row]>([
+    ['an offer', { accepted: false }],
+    ['a rule', { kind: 'rule' }],
+    ['one that is switched off', { on: false }],
+  ])('leaves it where the name is kept by %s', (_what, over) => {
+    for (const replace of EITHER) expect(planOf(named(KILN), keeps(row('x-old', { name: 'Kiln', ...over })), replace)).toStrictEqual(alike('x-a'))
+  })
+
+  it('says the note of the card beside the sentence where the name mixes letters of two scripts, and none for small capitals', () => {
+    const mixed = `K${mark(0x456)}ln`
+    expect(planOf(named(mixed), keeps(row('x-old', { name: 'Kiln' })), false)).toStrictEqual({ ...alike('x-a'), note: CARD_SAYS.lookAlike })
+    expect(planOf(named(KILN), keeps(row('x-old', { name: 'Kiln' })), false)).toStrictEqual(alike('x-a'))
+  })
+
+  it('says the first rule that holds: a name that ships, what was taken out, the name that is kept, then a full workspace', () => {
+    const full = [...standing(MOST - 1), row('x-old', { name: 'Kiln' })]
+    const story = written([0xa731, 0x1d1b, 0x1d0f, 0x0280, 0x028f])
+    for (const replace of EITHER) {
+      expect(planOf(named(story), keeps(row('x-old', { name: 'Story' })), replace)).toStrictEqual(left('x-a', PLAN_SAYS.shipsNameDrawn))
+      expect(planOf(named(KILN), listing({ extensions: full, takenOut: [gone('x-a')] }), replace)).toStrictEqual(left('x-a', PLAN_SAYS.takenOut))
+      expect(planOf(named(KILN), keeps(...full), replace)).toStrictEqual(alike('x-a'))
+      expect(planOf(named('Bisque'), keeps(...full), replace)).toStrictEqual(left('x-a', PLAN_SAYS.full))
+    }
+  })
+
+  it('takes no place of the workspace for a member that it leaves', () => {
+    const stands = keeps(...standing(MOST - 2), row('x-old', { name: 'Kiln' }))
+    expect(planMembers([named(KILN), named('Bisque', 'x-b'), named('Slip', 'x-c')], stands, [], false)).toStrictEqual([alike('x-a'), adds('x-b'), left('x-c', PLAN_SAYS.full)])
+  })
+
+  describe('of a member whose id stands', () => {
+    const twin = row('x-twin', { name: 'Kiln' })
+
+    it('the same stays the same beside a twin', () => {
+      const stands = keeps(row('x-a', { name: KILN }), twin)
+      for (const replace of EITHER) expect(planOf(named(KILN), stands, replace, [kept('x-a', { name: KILN })])).toStrictEqual({ id: 'x-a', does: 'same' })
+    })
+
+    it('without replace the sentence of what stands is said', () => {
+      expect(planOf(named(KILN), keeps(row('x-a'), twin), false, [kept('x-a')])).toStrictEqual(left('x-a', PLAN_SAYS.added))
+      expect(planOf(named(KILN), keeps(row('x-a', { accepted: false }), twin), false)).toStrictEqual(left('x-a', PLAN_SAYS.offered))
+    })
+
+    it('with replace it is left where it brings a name that its row does not have and that another row is drawn as', () => {
+      expect(planOf(named(KILN), keeps(row('x-a'), twin), true, [kept('x-a')])).toStrictEqual(alike('x-a'))
+      expect(planOf(named(KILN), keeps(row('x-a', { accepted: false }), twin), true)).toStrictEqual(alike('x-a'))
+      expect(planOf(named(KILN), keeps(row('x-a', { name: 7 }), twin), true, [kept('x-a')])).toStrictEqual(alike('x-a'))
+    })
+
+    it('with replace it is changed where its row has the name already, or where its own row alone is drawn so', () => {
+      const other = { content: { title: 'Kilns' } }
+      expect(planOf(named(KILN), keeps(row('x-a', { name: KILN }), twin), true, [kept('x-a', { name: KILN, ...other })])).toStrictEqual({ id: 'x-a', does: 'change' })
+      expect(planOf(named(KILN), keeps(row('x-a', { name: 'Kiln' })), true, [kept('x-a', { name: 'Kiln' })])).toStrictEqual({ id: 'x-a', does: 'change' })
+    })
+
+    it('with replace it is left where its own row and another have one spelling and it brings the other spelling', () => {
+      expect(planOf(named(KILN), keeps(row('x-a', { name: 'Kiln' }), twin), true, [kept('x-a', { name: 'Kiln' })])).toStrictEqual(alike('x-a'))
+    })
+  })
+
+  it('adds a member with the same letters as one that is kept under another id, and leaves it where a third is written in other letters', () => {
+    const same = row('x-same', { name: 'kiln!' })
+    const third = row('x-third', { name: KILN })
+    for (const replace of EITHER) {
+      expect(planOf(named('Kiln'), keeps(same), replace)).toStrictEqual(adds('x-a'))
+      for (const rows of [[same, third], [third, same]]) expect(planOf(named('Kiln'), keeps(...rows), replace)).toStrictEqual(alike('x-a'))
+    }
+  })
+
+  it('adds a member named with letters that draw nothing beside a kept name of signs alone, and the other way round', () => {
+    const fillers = written([0x115f, 0x1160, 0x3164])
+    expect(planOf(named(fillers), keeps(row('x-old', { name: '--- !!!' })), false)).toStrictEqual(adds('x-a'))
+    expect(planOf(named('--- !!!'), keeps(row('x-old', { name: fillers })), false)).toStrictEqual(adds('x-a'))
+  })
+
+  it.each<[string, Row]>([
+    ['a name that is no text', row('x-old', { name: ['Kiln'] })],
+    ['no name', row('x-old', { name: undefined })],
+    ['a fault beside its kind', row('x-old', { name: 'Kiln', fault: 'It has a fault.' })],
+    ['no kind, since its file is not read', { ...faultRow('x-old'), name: 'Kiln' }],
+  ])('reads a listing where a row has %s, and takes no name from that row', (_what, odd) => {
+    expect(planOf(named(KILN), keeps(odd), false)).toStrictEqual(adds('x-a'))
+    expect(planOf(named(KILN), keeps(odd, row('x-older', { name: 'Kiln' })), false)).toStrictEqual(alike('x-a'))
+  })
+
+  it('takes no name from what was taken out', () => {
+    expect(planOf(named(KILN), listing({ takenOut: [{ ...gone('x-old'), name: 'Kiln' }] }), false)).toStrictEqual(adds('x-a'))
+  })
+
+  it.each<[string, readonly number[], readonly (readonly number[])[]]>([
+    ['Greek', [0x3c4, 0x3c3, 0x3c0], [[0x3c4, 0x3bf, 0x3c0], [0x39a, 0x3cc, 0x3c3, 0x3c4, 0x3bf, 0x3c2]]],
+    ['Cherokee', [0x13a0, 0x13b3, 0x13a5], [[0x13a0, 0x13d4, 0x13a5], [0x13e3, 0x13b3, 0x13a9]]],
+    ['Cyrillic', [0x43c, 0x435, 0x43b], [[0x43c, 0x451, 0x43b], [0x420, 0x430, 0x441, 0x445, 0x43e, 0x434]]],
+    ['Cyrillic with a raised comma', [0x43c, 0x2bc, 0x435, 0x43b], [[0x43c, 0x2bc, 0x451, 0x43b]]],
+    ['Armenian', [0x561, 0x563, 0x561], [[0x561, 0x566, 0x561], [0x53e, 0x561, 0x56d, 0x57d]]],
+    ['Lisu', [0xa4d0, 0xa4ee, 0xa4f2], [[0xa4d1, 0xa4ee, 0xa4f2]]],
+    ['Coptic', [0x2c94, 0x2c9e], [[0x2c98, 0x2c9e]]],
+  ])('adds a member under a true word of %s beside others of that script and beside plain names, with no sentence and no note', (_script, word, others) => {
+    const rows = [...others.map(written), 'Kiln', 'Costs', 'Glaze times'].map((name, index) => row(`x-old-${index}`, { name }))
+    for (const replace of EITHER) expect(planOf(named(written(word)), keeps(...rows), replace)).toStrictEqual(adds('x-a'))
+  })
+
+  it('leaves a Turkish word with a dotless i beside the same word with dotted ones, and adds it beside no such word, each with the note of the card', () => {
+    const kilim = `K${mark(0x131)}l${mark(0x131)}m`
+    for (const replace of EITHER) {
+      expect(planOf(named(kilim), keeps(row('x-old', { name: 'Kilim' })), replace)).toStrictEqual({ ...alike('x-a'), note: CARD_SAYS.lookAlike })
+      expect(planOf(named(kilim), keeps(row('x-old', { name: 'Kiln' })), replace)).toStrictEqual({ ...adds('x-a'), note: CARD_SAYS.lookAlike })
+    }
+  })
+
+  it('every name that the app ships is drawn as its own letters', () => {
+    registerBuiltInKinds()
+    const names = kinds().flatMap((kind) => kind.builtIn().map(({ name }) => name))
+    expect(names.length).toBeGreaterThan(3)
+    expect(names.map((name) => nameDrawn(name).drawn)).toEqual(names.map((name) => nameDrawn(name).letters))
+  })
+
+  it.each([1, 12])('reads the name of each of 40 rows once, for %i packs of twelve members', (packs) => {
+    let reads = 0
+    const rows = standing(MOST).map((one, index) => Object.defineProperty({ ...one }, 'name', { enumerable: true, get: () => ((reads += 1), index % 2 ? 'Kiln' : `Kiln ${index}`) }))
+    const brought = Array.from({ length: packs }, (_, pack) => Array.from({ length: MOST_OF_A_PACK }, (_member, index) => named(KILN, `x-p-${pack}-${index}`)))
+    const plans = planMembersOfInstall(brought, keeps(...rows), [], false)
+    expect(plans.flat().map((one) => one.why)).toEqual(Array.from({ length: packs * MOST_OF_A_PACK }, () => PLAN_SAYS.keptNameDrawn))
+    expect(reads).toBe(MOST)
+  })
+})
+
+describe('the plan, where the names of two members of one install draw alike', () => {
+  const KILN = written([0x1d0b, 0x026a, 0x029f, 0x0274])
+  const second = (id: string): MemberPlanned => left(id, PLAN_SAYS.earlierNameDrawn)
+  const adds = (id: string): MemberPlanned => ({ id, does: 'add' })
+  const named = (id: string, name: string): PackMember => member(id, { name })
+
+  it.each<[string, string, string]>([['the plain one first', 'Kiln', KILN], ['the one in small capitals first', KILN, 'Kiln']])('adds the first and leaves the second, in one pack and in two: %s', (_which, one, other) => {
+    for (const replace of EITHER) {
+      expect(planMembers([named('x-a', one), named('x-b', other)], listing(), [], replace)).toStrictEqual([adds('x-a'), second('x-b')])
+      expect(planMembersOfInstall([[named('x-a', one)], [named('x-b', other)]], listing(), [], replace)).toStrictEqual([[adds('x-a')], [second('x-b')]])
+    }
+  })
+
+  it('adds both where they have the same letters, and leaves a third that is written in others', () => {
+    expect(planMembers([named('x-a', 'Kiln'), named('x-b', 'kiln!'), named('x-c', KILN)], listing(), [], false)).toStrictEqual([adds('x-a'), adds('x-b'), second('x-c')])
+  })
+
+  it('adds both where they are two words of one script', () => {
+    const [plain, dotted] = [[0x43c, 0x435, 0x43b], [0x43c, 0x451, 0x43b]].map(written)
+    expect(planMembers([named('x-a', plain), named('x-b', dotted)], listing(), [], false)).toStrictEqual([adds('x-a'), adds('x-b')])
+  })
+
+  it('adds the second where the first is left', () => {
+    expect(planMembers([named('x-a', 'Kiln'), named('x-b', KILN)], listing({ takenOut: [gone('x-a')] }), [], false)).toStrictEqual([left('x-a', PLAN_SAYS.takenOut), adds('x-b')])
+  })
+
+  it('says a name that is kept before one of the install, and one of the install before a full workspace', () => {
+    const stands = (...rows: Row[]): Row => listing({ extensions: rows })
+    const cyrillic = `${mark(0x43a)}${mark(0x456)}ln`
+    expect(planMembers([named('x-a', 'Kiln'), named('x-b', KILN)], stands(row('x-old', { name: 'KILN' })), [], false)).toStrictEqual([adds('x-a'), left('x-b', PLAN_SAYS.keptNameDrawn)])
+    expect(planMembers([named('x-a', 'Kiln'), named('x-b', KILN), named('x-c', 'Slip')], stands(...standing(MOST - 1)), [], false)).toStrictEqual([adds('x-a'), second('x-b'), left('x-c', PLAN_SAYS.full)])
+    expect(planMembers([named('x-a', KILN), named('x-b', cyrillic)], stands(), [], false)).toStrictEqual([adds('x-a'), { ...second('x-b'), note: CARD_SAYS.lookAlike }])
+  })
+
+  it('counts the name that a changed member brings, and asks a member that would be changed too', () => {
+    const stands = listing({ extensions: [row('x-a'), row('x-b')] })
+    const read = [kept('x-a'), kept('x-b')]
+    expect(planMembers([named('x-a', 'Kiln'), named('x-new', KILN)], stands, read, true)).toStrictEqual([{ id: 'x-a', does: 'change' }, second('x-new')])
+    expect(planMembers([named('x-new', 'Kiln'), named('x-b', KILN)], stands, read, true)).toStrictEqual([adds('x-new'), second('x-b')])
+    expect(planMembers([named('x-new', 'Kiln'), named('x-b', KILN)], stands, read, false)).toStrictEqual([adds('x-new'), left('x-b', PLAN_SAYS.added)])
   })
 })

@@ -760,7 +760,10 @@ browser if it can: open the pack in My shapes to see it. A picture that is writt
 line `To look at:` too when it may not show as it is written. When its `svg` element sets more than the
 format reads, such as a fill or a style, the app redraws it. When it holds another `svg` element or a CDATA
 section, the app reads it its own way: what stands inside may be drawn or left out, and a picture with a CDATA
-section and nothing else may give no shape.
+section and nothing else may give no shape. The picture of a shape or a picture to place that holds a short
+word is checked with the word as the outlines of its letters, and the line `Words in pictures:` under
+`Brings` says how many words were laid; where a word cannot be kept whole or stands in a group, the picture
+gets a line `To look at:` and is drawn without its words.
 That line does not turn the exit code, so exit code
 0 means that the app takes everything of the pack that the check can judge. The check also says when a
 shape's name, hint or label was cut. Where something was left out
@@ -784,8 +787,10 @@ two counts: its list counts links and such names in lines of its own. There each
 one sentence more, which says what the workspace keeps under that id today:
 `In this workspace today: Nothing is kept under this id.`, or that the same one is added, that one of this id
 is added and differs, or what else is kept under that id or that name. Where several packs are installed at
-once, it may say that a pack before this one brings one of this id. Where the workspace's `extensions` folder
-cannot be read, it says that instead. `--json` has the sentence in `says`.
+once, it may say that a pack before this one brings one of this id. A view or a rule whose name is drawn like
+the name of one that the app ships, that the workspace keeps or that comes before it in the install, but
+written in letters of another alphabet or in small capitals, is said to be so. Where the workspace's
+`extensions` folder cannot be read, it says that instead. `--json` has the sentence in `says`.
 An install from a GitHub address prints the same lines as an install from a folder.
 `pack check` knows no workspace and says no such sentence.
 Under `extensions` in `brings` the app reads `contract` and nothing else. A pack that says another key there
@@ -830,8 +835,10 @@ Where there is no workspace folder, the command still prints the folder and each
 An install writes each picture as Superglass writes pictures out: its shapes and their colours, and nothing
 else that stood in the file. A picture that is not in the artwork format is written as it is when it is a
 drawing and nothing more: shapes, groups, gradients, clips, masks and parts that are used again, with a
-title, comments and plain attributes. Any other picture is left out. The card says how many were left, names
-the first three and says why:
+title, comments and plain attributes. A short word in the picture of a shape or in a picture to place, a
+`<text>` element of plain letters on one line and in no group, is written as the outlines of its letters,
+and the line `Words in pictures:` of the card says how many words were laid. Any other picture is left out.
+The card says how many were left, names the first three and says why:
 
     Left out: 1 picture was left: "icons/badge.svg" holds a style element. …
 

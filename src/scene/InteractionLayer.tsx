@@ -60,7 +60,7 @@ export function InteractionLayer() {
           <DropIntoPlate />
         </>
       )}
-      {/* The film of a recording that asked for the tools of the canvas shows the ring of the loop that it laid as picked and the connection dots of the shapes that it laid, and no other of these. */}
+      {/* The film of a recording that asked for the tools of the canvas shows the ring of the loop that it laid as picked or as lit and the connection dots of the shapes that it laid, and no other of these. */}
       {filmed && (
         <>
           <HomeRings />

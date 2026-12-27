@@ -1,5 +1,5 @@
-import { PART } from './map'
-import type { DefinitionMap } from './map'
+import { NEED_TYPE, PART } from './map'
+import type { DefinitionMap, Need } from './map'
 import type { Line, Pair } from './oneLine'
 import { BLOCK, OPEN } from './words'
 
@@ -16,6 +16,12 @@ export const UNSEEN_LETTER = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u
 export const noSuchValueSaid = (label: string, value: string, one = 'environment', many = 'environments'): string => `"${label}": ${value} is no ${one} of this definition: the card names its ${many}.`
 export const notAlongSaid = (label: string, place: string, word: string): string => `"${label}" says what differs in the ${place}: add "${word}" to its fact "per".`
 export const standsElsewhereSaid = (name: string, is: string): string => `${name} says it is "${is}", which belongs in another part of the file: draw it as a slot of its own.`
+
+/** The two needs of a gate of the made-up map: who decides, and the rule that says when a person is asked. */
+const GATE_NEEDS: readonly Need[] = [
+  { key: 'mode', name: 'Who decides', stated: 'a person, a person on exception, or a rule' },
+  { key: 'exception-rule', name: 'When a person is asked', stated: 'a list of named conditions', type: NEED_TYPE.conditions },
+]
 
 /** A small made-up map for the tests of this folder: a station with a form, two gates, a part of the platform, and one of the product that is made of a capability; the station and the gates with a shape; and a standing check for each kind of value. */
 export const MADE_UP_MAP: DefinitionMap = {
@@ -50,8 +56,8 @@ export const MADE_UP_MAP: DefinitionMap = {
   is: {
     'station-intake': { name: 'Intake station', part: PART.station, block: BLOCK.line, shape: 'abstract-station-intake', forms: ['intake-schedule'] },
     'intake-schedule': { name: 'Intake: schedule', part: PART.form, of: 'station-intake' },
-    'gate-merge': { name: 'Merge gate', part: PART.gate, block: BLOCK.gates, shape: 'abstract-gate-merge', needs: [{ key: 'mode', name: 'Who decides', stated: 'a person, a person on exception, or a rule' }] },
-    'gate-binding-change': { name: 'Binding-change gate', part: PART.gate, block: BLOCK.gates, shape: 'abstract-gate-binding-change', needs: [{ key: 'mode', name: 'Who decides', stated: 'a person, a person on exception, or a rule' }] },
+    'gate-merge': { name: 'Merge gate', part: PART.gate, block: BLOCK.gates, shape: 'abstract-gate-merge', needs: GATE_NEEDS },
+    'gate-binding-change': { name: 'Binding-change gate', part: PART.gate, block: BLOCK.gates, shape: 'abstract-gate-binding-change', needs: GATE_NEEDS },
     'agent-workspace': { name: 'Agent workspace', part: PART.abstraction, block: BLOCK.platform },
     'durable-store': {
       name: 'Durable store',

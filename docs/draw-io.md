@@ -65,8 +65,10 @@ The command line and the MCP tool do not open such a picture.
   itself, such as the date or the page, is left out. A file whose labels show more than 4 MB of values in all
   keeps the placeholders after them as written.
 - An icon of an AWS, Azure or Google Cloud service opens as Superglass's own shape of that service, when
-  Superglass has one with the same name. A cloud icon with a general name, such as a database or a queue, opens
-  as Superglass's general shape of that name. The frame of a cloud group opens as a zone.
+  Superglass has one with the same name. This also holds for an icon that the file draws as a picture from
+  draw.io's Azure or Google Cloud library, and for the names that those libraries use for a service that
+  Superglass has: `Function Apps` opens as Azure Functions. A cloud icon with a general name, such as a database
+  or a queue, opens as Superglass's general shape of that name. The frame of a cloud group opens as a zone.
 - Shapes keep their fill, line and text colours, bold and italic text, and a text size of 8 or more. Connectors
   keep their label with its text colour and background, their colour and their arrowheads, and stay dashed if
   they were dashed. A thick connector

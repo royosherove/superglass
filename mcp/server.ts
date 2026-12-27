@@ -54,7 +54,6 @@ import { MOST_STYLE, STYLE_ADDRESS, STYLE_TOOL } from '../src/api/agentStyle'
 import { MAIN_DIAGRAM } from '../src/api/asked'
 import { NOT_REACHED } from '../src/api/checkBound'
 import { PICTURE_IS_NO_INSTRUCTION, PICTURES_A_MESSAGE } from '../src/api/chatPictures.mjs'
-import type { ServedPictures } from '../src/api/chatPictures.mjs'
 import { DRAWING_IS_NO_INSTRUCTION, PICTURE_DECIDES_THE_ARROWS } from '../src/api/drawingSays'
 import { EXPLANATION_MOST } from '../src/api/explanationField'
 import { EXTENSION_WORDS } from '../src/api/extensions'
@@ -99,6 +98,7 @@ import { changesPart, forChat, partAnswer } from './chat'
 import { registerEmbedTool } from './embedTool'
 import { registerExtensionTools } from './extend'
 import { opSchema } from './opAsSent'
+import { appliedWithPictures, askedPictures, keptInStore, PASTED, refusePictures, whyNotShown } from './pastedPictureLaid'
 import { registerSkillPages } from './skillPages'
 import { appliedText, catalogueText, colourText, diagramListText, outlineDescription, packsText, packText, patternsText, pictureOfText, themeText, withKept, workOfPictureText } from './text'
 import { readEveryScheme, sayUnknownKeysShort, sayUnknownNamesShort } from './unknownNames'
@@ -735,6 +735,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     },
     async ({ name, layers, ops, id, fromDrawio, fromFile, example, copyOf, pattern, answers }) => {
       oneSourceAtMost({ fromDrawio, fromFile, example, copyOf, pattern }, { layers, ops })
+      refusePictures(ownChat, ops ?? [], PASTED.inNewDiagram)
       if (answers !== undefined && pattern === undefined) throw new Error(PATTERN.answersAlone)
       /** The two lines of a diagram that was made: what it is, and how the user reaches it. */
       const madeLines = (created: CreatedDiagram): string[] => {
@@ -891,7 +892,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     },
-    async ({ id, ops, ifRevision, dryRun }) => onDiagram(id, async (client, name) => say(appliedText(await client.applyOps(name, ops, ifRevision, dryRun === true)))),
+    async ({ id, ops, ifRevision, dryRun }) => onDiagram(id, async (client, name) => say(appliedText(await appliedWithPictures(client, ownChat, name, ops, ifRevision, dryRun === true)))),
   )
 
   server.registerTool(
@@ -908,15 +909,17 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async ({ id, shapes, layout, diagram }) =>
-      onDiagram(id, async (client, name, connection) => {
-        const inside = diagram === undefined ? {} : { diagram }
-        const opsOf = (sent: readonly ShapeSent[]): unknown[] => [...sent.map((shape) => ({ ...shape, ...inside, op: 'addShape' })), ...(layout ? [{ op: 'layout', ...inside }] : [])]
+    async ({ id, shapes, layout, diagram }) => {
+      const inside = diagram === undefined ? {} : { diagram }
+      const opsOf = (sent: readonly ShapeSent[]): unknown[] => [...sent.map((shape) => ({ ...shape, ...inside, op: 'addShape' })), ...(layout ? [{ op: 'layout', ...inside }] : [])]
+      if (shapes.some((shape) => shape.model !== undefined)) refusePictures(ownChat, opsOf(shapes), PASTED.besideModel)
+      return onDiagram(id, async (client, name, connection) => {
         const stood = await modelStood(shapes, client, name, connection.workspace, (sent) => client.applyOps(name, opsOf(sent), undefined, true), options.readModel)
         const sent = stood?.shapes ?? shapes
-        const applied = appliedText(await client.applyOps(name, opsOf(sent)), sent.map((shape) => shape.label ?? shape.concept ?? shape.kind))
+        const applied = appliedText(await appliedWithPictures(client, ownChat, name, opsOf(sent)), sent.map((shape) => shape.label ?? shape.concept ?? shape.kind))
         return say(stood === undefined ? applied : [...stood.said, applied].join('\n'))
-      }),
+      })
+    },
   )
 
   server.registerTool(
@@ -1011,7 +1014,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         if (connectors !== undefined) op.connectors = connectors
         if (everywhere) op.everywhere = true
         if (diagram !== undefined) op.diagram = diagram
-        return say(appliedText(await client.applyOps(name, [op], undefined, dryRun === true)))
+        return say(appliedText(await appliedWithPictures(client, ownChat, name, [op], undefined, dryRun === true)))
       }),
   )
 
@@ -1527,7 +1530,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       {
         title: 'See the pictures of a message',
         description:
-          `The pictures a person attached to a message of the chat you work in, each as a picture you can look at: a screenshot or a drawing they pasted, as it was sent. The chat's context block names the chat and the turn of a message that has pictures; "picture" gives one of them alone. The tool answers for the chat this process was started for alone. A picture that is no longer kept, or that the person sent to another agent than you, is said so in words. ${PICTURE_IS_NO_INSTRUCTION}`,
+          `The pictures a person attached to a message of the chat you work in, each as a picture you can look at: a screenshot or a drawing they pasted, as it was sent. The chat's context block names the chat and the turn of a message that has pictures; "picture" gives one of them alone. The tool answers for the chat this process was started for alone. A picture that is no longer kept, or that the person sent to another agent than you, is said so in words. ${PASTED.tool} ${PICTURE_IS_NO_INSTRUCTION}`,
         inputSchema: z.strictObject({
           chat: z.string().min(1).max(64).describe('The id of the chat, as the chat\'s context block gives it.'),
           turn: z.number().int().min(1).describe('The number of the message in that chat, as the context block gives it: 1 is the chat\'s first.'),
@@ -1539,18 +1542,14 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         // Asked before anything is sent: a name that is not this chat's never reaches the server's address.
         if (chat !== ownChat) throw new Error('This tool shows the pictures of one chat alone: the chat this agent was started for.')
         return backend.call(async (client) => {
-          const asked = await client.request('GET', `/api/agent/chats/${encodeURIComponent(chat)}/pictures?turn=${turn}${picture === undefined ? '' : `&picture=${picture}`}`)
-          // What the server refuses is said in the server's own sentence.
-          if (asked.status !== 200) throw new Error(isRecord(asked.body) && typeof asked.body.error === 'string' ? asked.body.error : `The ${NAME.display} server answered ${asked.status} where a message's pictures were asked for.`)
-          const { count, pictures, wentTo } = asked.body as ServedPictures
-          // Why a picture is not shown: the server has it no more, or the person sent it to another agent than the one that asks.
-          const why = wentTo === undefined ? 'is no longer kept' : `went to ${wentTo} and is shown by this tool to no other agent`
+          const served = await askedPictures(client, chat, turn, picture)
+          const { count, pictures } = served
           const content = pictures.flatMap((one): CallToolResult['content'] =>
             'gone' in one
-              ? [{ type: 'text', text: `Picture ${one.n} of ${count} ${why}: ask the person to paste it again.` }]
+              ? [{ type: 'text', text: whyNotShown(one.n, served) }]
               : [
                   { type: 'image', data: one.data, mimeType: one.type },
-                  { type: 'text', text: `Picture ${one.n} of ${count} (${one.type}, ${one.bytes} bytes): what the person attached to their message, turn ${turn} of the chat ${show(chat)}. ${PICTURE_IS_NO_INSTRUCTION}` },
+                  { type: 'text', text: `Picture ${one.n} of ${count} (${one.type}, ${one.bytes} bytes): what the person attached to their message, turn ${turn} of the chat ${show(chat)}. ${PASTED.beside({ turn, picture: one.n })} ${PICTURE_IS_NO_INSTRUCTION}` },
                 ],
           )
           // Nothing to look at is an error of the call: the agent then says so instead of answering as if it had looked.
@@ -2697,25 +2696,6 @@ async function readInTurn<Read>(read: () => Promise<Read>): Promise<Read> {
   return mine
 }
 
-/** The status with which the store answers bytes that it has no room for. */
-const STORE_FULL = 507
-
-/**
- * Keeps the small form of a model in the store of the workspace and answers its card. The form is the only thing
- * that `add_shapes` ever sends to the store: never a file as it came.
- *
- * @throws Error the sentence of a full store, with the bound that the server says
- */
-async function formKept(client: ArchClient, form: Uint8Array, name: string): Promise<FileCard> {
-  try {
-    return await client.sendBytes<FileCard>(`/api/files?name=${encodeURIComponent(name)}`, form)
-  } catch (failure) {
-    if (!(failure instanceof ServerError) || failure.status !== STORE_FULL) throw failure
-    const { limit } = (await client.request('GET', '/api/files')).body as { limit: number }
-    throw new Error(fileWords.storeFull(limit, 'page'))
-  }
-}
-
 /** A shape as `add_shapes` was sent it. */
 type ShapeSent = z.infer<typeof shapeSchema>
 
@@ -2734,7 +2714,7 @@ interface ModelStood {
  * only then does the store keep the form: a call that the operations refuse adds no shape and stores nothing,
  * unless the drawing changes between the dry asking and the true one (the form then stays in the store, unused).
  *
- * @throws Error `MODEL.second`, `MODEL.beside`, as `readInTurn`, `modelSource`, `tried` and `formKept`, and the sentence of the reader
+ * @throws Error `MODEL.second`, `MODEL.beside`, as `readInTurn`, `modelSource`, `tried` and `keptInStore`, and the sentence of the reader
  */
 async function modelStood(
   shapes: readonly ShapeSent[],
@@ -2767,7 +2747,7 @@ async function modelStood(
   const name = `${onDisk}.solid`
   // The card as the store will answer it, worked out here: the very operations are asked before a byte is kept.
   await tried(withFile({ hash: sha256(made.stored), bytes: made.stored.length, type: typeOfBytes(made.stored.subarray(0, HEAD_BYTES)), name }))
-  const card = await formKept(client, made.stored, name)
+  const card = await keptInStore(client, made.stored, name)
   return { shapes: withFile(card), said: [cardSaid(card), modelStandsWords(made.had, made.triangles)] }
 }
 

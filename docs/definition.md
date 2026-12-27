@@ -21,7 +21,7 @@ To draw your own, press / on the drawing and type `abstract`. The list shows the
 
 - "Factory definition" is the card. It names the factory.
 - A station is a step of the work, a gate a check between steps. Join them by connectors in that order.
-- "Slot" is a place for a product that you choose later.
+- "Slot" is a place for a product that you choose later. Beside the card, pick what it is under "It is".
 
 Select a station, a gate or a slot. The part "What it needs" lists its needs, and "Add a need" adds one.
 
@@ -57,8 +57,8 @@ From a terminal:
 superglass new --from one-station.definition.yaml
 ```
 
-The file opens as a new drawing. Saving that drawing writes the same file again.
-[import.md](import.md#factory-definition) says how large a file may be and what opens with it.
+The file opens as a new drawing. Saving that drawing writes the same file again, without what the save says
+it left out. [import.md](import.md#factory-definition) says how large a file may be and what opens with it.
 
 ## What the file leaves out
 

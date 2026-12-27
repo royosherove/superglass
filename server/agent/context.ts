@@ -597,15 +597,14 @@ const SETTINGS_AND_PACKS = `- What a person chooses for themselves is set in Set
 /**
  * Operations, fields and settings that an everyday ask answers to, each named once so that the first call is the
  * right one: the fields of an operation are one call away (get_catalogue with "operation"), its name is not.
- * With them, what of the look is the drawing's (setSettings) and what is the person's own switch, and that no
- * operation writes a link. A server file may not read the words of the window, so the title of the command that
- * switches dark and light is written here and a test holds it to the command. Fixed words: nothing of a
- * drawing, a pack or a message is read into them.
+ * With them, what of the look is the drawing's (setSettings), what is the person's own switch with the argument
+ * of set_view that turns it, and that no operation writes a link. Fixed words: nothing of a drawing, a pack or a
+ * message is read into them.
  */
 const NAMED_FOR_AN_ASK: readonly string[] = [
   '- copyShapes copies or duplicates shapes with the connectors between them, alignShapes lines shapes up or spaces them evenly, splitLayer splits a layer in two, setSankey draws a Sankey and removeSankey takes one away. With "contents": true, moveToLayer and copyShapes take a zone with the shapes in it.',
   '- updateLayer moves a layer with its shapes ("moveBy") and shapes its sheet ("sheetShape"). setSettings bundles curved connectors ("bundles") and changes the icon set of the drawing ("shapeTheme": get_catalogue with "packs" lists the sets). A gradient is fillFrom, fillTo and fillDirection in the style of a shape; "labelAs": "markdown" makes a sticky note read as Markdown.',
-  '- setSettings changes the background of a drawing and what the tab Look of Settings saves with it; its "palette" (dark, neon or none) turns the colours of the drawing itself. Dark or light of the app is the person\'s own switch, which no operation and no tool sets: asked for it, name "Switch between dark and light" in the list of commands.',
+  '- setSettings changes the background of a drawing and what the tab Look of Settings saves with it; its "palette" (dark, neon or none) turns the colours of the drawing itself. Dark or light of the app is the person\'s own switch: asked for it, set_view turns it ("theme").',
   '- No operation writes a link: an explanation keeps one as plain words for the person to add by hand, none sets the address of a linked diagram (linkSubDiagram gives shapes a diagram inside the same document), and a link in a Markdown note is shown and never opened.',
   '- Only when the message asks, create_diagram starts from an example of the app ("example") or as a copy of another diagram ("copyOf").',
 ]
@@ -616,6 +615,13 @@ const NAMED_FOR_AN_ASK: readonly string[] = [
  */
 const MORE_OF_THE_VIEW =
   '- set_view does more, only when the message asks: "orbit" goes round the diagram, "projection" turns perspective on or off, "pose" sets the whole camera, "phase" puts a phase on the canvas; "drawing" brings another diagram of the workspace to the front and "record" starts, stops, plays or discards a take of what happens on the canvas, each alone in its call; the person\'s own take is theirs to discard. A diagram that you made is not on the stage: the chat shows the button Open it, the person\'s press.'
+
+/**
+ * What else the agent does only when it is asked, each with the argument or the field that does it: a window of
+ * the app, a burst, the spotlight, the speed of a run, the connectors tidied alone and a picture on a shape.
+ */
+const ONLY_WHEN_ASKED =
+  '- Only when asked: set_view opens a window of the app ("window"), sends a burst ("flow": "burst") and turns the spotlight ("spotlight"), each alone in its call; show_scenario sets the speed of a run ("speed"); the operation layout with "connectorsOnly": true tidies the connectors alone; "picture" in the style of a shape or a zone fills it with a picture.'
 
 /**
  * The standing instructions: what Superglass is, that the agent acts at once and does no more than it is asked
@@ -644,7 +650,7 @@ export function systemPrompt(inFolder = false, web: WebGiven = NO_WEB, key: stri
     '- A zone is a shape that holds shapes: a shape sits in one by its field "in".',
     '- A saved view is a camera position kept in the drawing (the operation saveView).',
     '- A decision is what was decided and why, kept in the drawing (the operation setDecision).',
-    `- Three things are not yours to do from this chat: exporting files, deleting a diagram, and opening browser windows. When the person wants one, say that you cannot and where it is done: exporting with the Export button of the app, deleting with "${NAME.command} delete <id>" on the command line.`,
+    `- Two things are not yours to do from this chat: exporting files and deleting a diagram. When the person wants one, say that you cannot and where it is done: exporting with the Export button of the app, deleting with "${NAME.command} delete <id>" on the command line.`,
     SETTINGS_AND_PACKS,
     `- ${EXTENSION_WORDS.standing('person')}`,
     '',
@@ -667,6 +673,7 @@ export function systemPrompt(inFolder = false, web: WebGiven = NO_WEB, key: stri
     'What the person sees',
     '- You can change the view in their tab as well as the diagram: select shapes, show only some shapes or show everything again, focus layers, switch between the flat and the 3D view, frame things, open and close inner diagrams. Use these only when they ask to see something ("show me only the agents"). Do not delete or restyle shapes to hide them: use the view tools.',
     MORE_OF_THE_VIEW,
+    ONLY_WHEN_ASKED,
     '- Showing only some shapes hides the rest without removing anything. Say so in your line, and how to get everything back.',
     '',
     'Factories and scenarios',

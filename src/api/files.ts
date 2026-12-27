@@ -8,12 +8,13 @@
 import { brokenAddress, notRead } from '../art/imageText'
 import { isPicture } from '../files/kinds'
 import { FILE_LIMITS } from '../files/limits'
-import { SHAPE_WANTS, withRoom } from '../files/refs'
-import { addEntry, entryOf, pastInside, readFiles, tableThatTakes } from '../files/table'
+import { everyDiagram, SHAPE_WANTS, withRoom } from '../files/refs'
+import { addEntry, entryOf, idOfHash, pastInside, readFiles, tableThatTakes } from '../files/table'
 import type { DocFile, FileTable } from '../files/table'
 import { canvasPictureSent, fileWords } from '../files/words'
 import type { ArchDocument, NodeItem, Size3 } from '../model/types'
 import { bodyModel } from '../solid/body'
+import { CARD_ENTRY_WORK, CARD_HELD_ENTRY_WORK, CARD_ROOM_WORK } from './batchKindsTell'
 import { baseOf, boxOfModel } from '../solid/solid'
 
 /** What an operation's `file` may be: an id of the document's table, or the card an upload answered (with `preview` and `solid` where the sender made them, and `data` where the bytes travel inside it). */
@@ -21,11 +22,20 @@ export type SentFile = string | (Pick<DocFile, 'hash' | 'bytes' | 'name'> & Part
 
 export type JudgedFile = { ok: true; files: FileTable | undefined; id: string } | { ok: false; refusal: string }
 
-/** The table with the card's entry in it, where the card may be laid there; bytes inside it are held to a drawing's own bounds. `noCard`: what is said of a map that is no card. */
-function judgeCard(card: unknown, own: FileTable | undefined, roomy: () => FileTable | undefined, noCard: string): JudgedFile {
+/** Tells the count of a batch so many units of its work, and asks the count: the operation in hand is refused there where its batch is past its bound. */
+type Tells = (units: number) => void
+
+/**
+ * The table with the card's entry in it, where the card may be laid there; bytes inside it are held to a drawing's
+ * own bounds. `noCard`: what is said of a map that is no card. `tell`: the card is read, the table is asked once
+ * whether it holds the card's file, and the card tells what each entry of the table stands for before it is held
+ * against the table.
+ */
+function judgeCard(card: unknown, own: FileTable | undefined, roomy: () => FileTable | undefined, noCard: string, tell: Tells): JudgedFile {
   const read = readFiles({ card }, () => undefined)?.card
   if (!read) return { ok: false, refusal: noCard }
   if (read.data !== undefined && read.bytes > FILE_LIMITS.inside) return { ok: false, refusal: fileWords.tooLargeInside(read.name, read.bytes) }
+  tell((idOfHash(own, read.hash) === undefined ? CARD_ENTRY_WORK : CARD_HELD_ENTRY_WORK) * Object.keys(own ?? {}).length)
   const files = tableThatTakes(own, read, read.data !== undefined, roomy)
   if (read.data !== undefined && pastInside(files, read)) return { ok: false, refusal: fileWords.insideFullNamed(read.name) }
   const laid = addEntry(files, read, own)
@@ -35,17 +45,42 @@ function judgeCard(card: unknown, own: FileTable | undefined, roomy: () => FileT
 /**
  * What a sent `file` names in a document with this table: the entry's id, and the table as it then is. `roomy`:
  * the same table with room made (src/files/refs.ts `withRoom`), which takes a card that the full table has not.
- * `noCard`: what is said of whatever is neither an id nor a card, where the field is not `file`.
+ * `noCard`: what is said of whatever is neither an id nor a card, where the field is not `file`. `tell`: what a
+ * card tells the count of its batch; an id tells nothing.
  */
-export function judgeSentFile(sent: unknown, files: FileTable | undefined, roomy: () => FileTable | undefined = () => files, noCard: string = fileWords.sentNoCard): JudgedFile {
+export function judgeSentFile(sent: unknown, files: FileTable | undefined, roomy: () => FileTable | undefined = () => files, noCard: string = fileWords.sentNoCard, tell: Tells = () => undefined): JudgedFile {
   if (typeof sent === 'string') {
     return entryOf({ files }, sent) ? { ok: true, files, id: sent } : { ok: false, refusal: fileWords.sentNoSuchEntry(sent, Object.keys(files ?? {})) }
   }
-  return typeof sent === 'object' && sent !== null && !Array.isArray(sent) ? judgeCard(sent, files, roomy, noCard) : { ok: false, refusal: noCard }
+  return typeof sent === 'object' && sent !== null && !Array.isArray(sent) ? judgeCard(sent, files, roomy, noCard, tell) : { ok: false, refusal: noCard }
 }
 
-/** What an operation hands a judge that lays a file: its document, its refusal and its warning. */
-type Hands = { doc: ArchDocument; fail: (message: string) => never; warn: (message: string) => void }
+/** The count of the work of a batch, as its operations hand it to a judge: what they have told so far, and the asking that refuses the operation in hand past the bound. */
+export interface BatchCount {
+  walking: { work: number }
+  askTheCount: () => void
+}
+
+/** What an operation hands a judge that lays a file: its document, its refusal and its warning, and the count of its batch; a judge that is asked outside a batch is handed no count. */
+type Hands = { doc: ArchDocument; fail: (message: string) => never; warn: (message: string) => void } & Partial<BatchCount>
+
+/**
+ * A sent file judged for an operation, against its drawing as it stands (`judgeSentFile`). A card tells the count
+ * of its batch before each walk that its judging makes: the entries of the table before it is held against the
+ * table, and each entry and each shape of every diagram before room is made in a table that cannot take it.
+ */
+function judgedFor(c: Pick<Hands, 'doc' | 'walking' | 'askTheCount'>, sent: unknown, noCard?: string): JudgedFile {
+  const tell: Tells = (units) => {
+    if (c.walking === undefined || c.askTheCount === undefined) return
+    c.walking.work += units
+    c.askTheCount()
+  }
+  const roomy = (): FileTable | undefined => {
+    tell(CARD_ROOM_WORK * everyDiagram(c.doc).reduce((things, diagram) => things + Object.keys(diagram.nodes).length, Object.keys(c.doc.files ?? {}).length))
+    return withRoom(c.doc)
+  }
+  return judgeSentFile(sent, c.doc.files, roomy, noCard, tell)
+}
 
 /** Lays the table of a judged file in the document. Where entries were let go to make room, the answer warns of how many, and of nothing else of them. */
 export function layFiles(c: Pick<Hands, 'doc' | 'warn'>, files: FileTable | undefined): void {
@@ -92,7 +127,7 @@ export function keptFile(c: Hands, sent: unknown, beside: SentBesideFile): strin
   if (wanted === undefined) return c.fail(fileWords.sentForPicture)
   const clash = wanted === 'model' ? secondBody(beside) : beside.image === undefined ? null : fileWords.sentTwice
   if (clash) return c.fail(clash)
-  const judged = judgeSentFile(sent, c.doc.files, () => withRoom(c.doc))
+  const judged = judgedFor(c, sent)
   if (!judged.ok) return c.fail(judged.refusal)
   const plain = wanted === 'model' ? noModel(sent, judged, c.doc.files) : null
   if (plain) return c.fail(plain)
@@ -125,13 +160,13 @@ export interface SentPicture {
  * is drawn, as the `image` of a new shape is; an entry that stood in the table is not asked again. Nothing is
  * laid: `layFiles` lays the table once the operation refuses nothing more.
  */
-export function sentPicture(c: Pick<Hands, 'doc' | 'fail'>, sent: unknown, field: string): SentPicture {
+export function sentPicture(c: Pick<Hands, 'doc' | 'fail' | 'walking' | 'askTheCount'>, sent: unknown, field: string): SentPicture {
   if (typeof sent === 'string') {
     const named = entryOf(c.doc, sent)
     if (named === undefined) return c.fail(canvasPictureSent.noSuchEntry(field, sent, Object.keys(c.doc.files ?? {})))
     return isPicture(named.type) ? { id: sent, name: named.name, files: c.doc.files } : c.fail(canvasPictureSent.noPictureId(field, sent, named.name))
   }
-  const judged = judgeSentFile(sent, c.doc.files, () => withRoom(c.doc), canvasPictureSent.noCard(field, sent))
+  const judged = judgedFor(c, sent, canvasPictureSent.noCard(field, sent))
   if (!judged.ok) return c.fail(judged.refusal)
   const made = entryOf(judged, judged.id)
   if (made === undefined || !isPicture(made.type)) return c.fail(canvasPictureSent.noPictureCard(field, made?.name ?? ''))

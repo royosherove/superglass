@@ -1,14 +1,17 @@
 import { chordThatRuns, getCommand, onCommandRan } from '../commands/registry'
 import type { ArchDocument, CameraPose, Selection } from '../model/types'
 import { bridge } from '../scene/bridge'
+import { useVisuals } from '../scene/interaction/visuals'
+import type { Hover } from '../store/canvasToolsHidden'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
+import type { UIState } from '../store/uiStore'
 import { MODES, RECORD_TAKE, RECORDINGS_COMMAND } from '../ui/modes/words'
 import { sameLook, samePose, TAKE_GAP_MS, TAKE_MOST_MS, TAKE_POINTER_MOST } from './take'
 import type { At, PointerPlace, Take, TakeCommand, TakeLook } from './take'
 import { noteCommands, typesASign } from './takeCommands'
 import { hearFlow } from './takeFlow'
-import { hoverOf, noteHover } from './takeHover'
+import { hoverOf, noteHover, withLitLoop } from './takeHover'
 import { headOf, restOf } from './takeLooking'
 import { idsIn, NOTHING_SELECTED, sameSelected, TAKE_SELECTED_IDS_MOST, TAKE_SELECTED_MOST } from './takeSelected'
 
@@ -23,10 +26,16 @@ import { idsIn, NOTHING_SELECTED, sameSelected, TAKE_SELECTED_IDS_MOST, TAKE_SEL
  * bar or a window. Of the selection it notes the shapes and the connectors that the store holds selected, as the
  * object of the store itself, where they differ from the last that were noted. Of the commands it notes which
  * were chosen, by their ids, and whether a key ran each; none that a key ran which types a sign. Of what a hand
- * points at it notes the shape and the connector under the pointer and the picked loop, by their ids, where one
- * of the three differs from the last that were noted (./takeHover.ts). Nothing else is copied. Nothing listens
+ * points at it notes the shape and the connector under the pointer, the picked loop and the loop that the
+ * resting pointer lights, by their ids, where one of them differs from the last that were noted
+ * (./takeHover.ts). Nothing else is copied. Nothing listens
  * before the press or after Stop.
  */
+
+/** What a hand points at now: the hover of this store, with the loop that the resting pointer lights, which the store of the interaction holds. */
+function hoverNow(ui: UIState): Hover {
+  return withLitLoop(hoverOf(ui), useVisuals.getState().litHomeLoopId)
+}
 
 /** The way of looking that the stage has now. */
 export function lookNow(): TakeLook {
@@ -176,7 +185,7 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
   }
   // What stands selected at the press is the first entry.
   if (idsIn(selected) > 0) noteSelected(0, selected)
-  const hover = noteHover(hoverOf(useUI.getState()))
+  const hover = noteHover(hoverNow(useUI.getState()))
 
   const elapsed = (): number => Math.min(now() - began, TAKE_MOST_MS)
   const flow = hearFlow(elapsed)
@@ -210,7 +219,7 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
     const ui = useUI.getState()
     const held = ui.selection
     if (!closed && !sameSelected(held, selected) && (last || ms - selectedAt >= TAKE_GAP_MS)) noteSelected(ms, held)
-    hover.looked(ms, hoverOf(ui), last)
+    hover.looked(ms, hoverNow(ui), last)
     commands.looked()
   }
   return {

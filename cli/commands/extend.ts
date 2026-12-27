@@ -64,7 +64,7 @@ async function folderPort(where: Extract<Where, { kind: 'folder' }>): Promise<Ex
   }
 }
 
-function portOf(where: Where): Promise<ExtensionsPort> {
+export function portOf(where: Where): Promise<ExtensionsPort> {
   return where.kind === 'server' ? Promise.resolve(extensionsOn(where.client)) : folderPort(where)
 }
 

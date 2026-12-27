@@ -7,6 +7,7 @@ export const NO_THREAT_MODEL = 'none'
  * named holds none. A figure moves only where a row is added, or where a page is read as something else.
  */
 export const THREAT_FIGURES: Readonly<Record<string, string>> = {
+  'fileIconNames.test.ts': '2 pages: azure-key-vault 4, threat-data-store 2, zone 6',
   'filled.test.ts': '1 pages: threat-asset 1, threat-data-store 1, threat-trust-boundary 1',
   'legend.test.ts': '48 pages: box 44, text 304, threat-actor 22, threat-asset 25, threat-control 8, threat-data-store 48, threat-external-entity 1, threat-legend 45, threat-process 999, zone 37',
   'loosePieces.test.ts': '13 pages: threat-data-store 44, threat-external-entity 15, threat-process 1, threat-trust-boundary 1, threat-trust-line 1, zone 1',

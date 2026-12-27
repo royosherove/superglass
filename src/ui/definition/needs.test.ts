@@ -305,12 +305,14 @@ describe('until the map has come', () => {
 })
 
 describe('the facts that the part has a row for', () => {
-  it('are every need and how many, where every shape is a slot; what the slot is and every other fact are not; none where a shape is no slot', () => {
+  it('are every need, how many, for each of which and, for one slot, its name in the file, where every shape is a slot; what the slot is and every other fact are not; none where a shape is no slot', () => {
     const slots = [store('a', { 'needs.egress-cost': 'none', arity: 'set' })]
     expect(['needs.egress-cost', 'needs.never-heard-of', 'arity'].map((fact) => needsHasRow(slots, fact))).toEqual([true, true, true])
     expect(['is', 'kind', 'team', 'needs', 'needs.', 'rule'].map((fact) => needsHasRow(slots, fact))).toEqual([false, false, false, false, false, false])
     expect(['needs.egress-cost', 'arity'].map((fact) => needsHasRow([shape('plain', { 'needs.egress-cost': 'none', arity: 'set' })], fact))).toEqual([false, false])
     expect(needsHasRow([...slots, shape('plain')], 'arity')).toBe(false)
+    expect([needsHasRow(slots, 'per'), needsHasRow(slots, 'key'), needsHasRow([...slots, store('b')], 'per'), needsHasRow([...slots, store('b')], 'key')]).toEqual([true, true, true, false])
+    expect(['per', 'key', 'is'].map((fact) => needsHasRow([shape('plain', { per: 'tenant', key: 'k', is: '' })], fact))).toEqual([false, false, false])
   })
 })
 

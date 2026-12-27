@@ -1,6 +1,8 @@
 import { parseArtwork, serializeArtwork } from '../../art/parse'
 import type { ArtTag } from '../../art/parse'
 import { brokenBound } from '../../art/textCount'
+import type { WordsLaid } from './packIconSet'
+import { pictureWorded } from './wordedPictures'
 
 /**
  * What an install writes of a picture of a pack: never the text as it came unless every part of it is a part of
@@ -14,18 +16,21 @@ import { brokenBound } from '../../art/textCount'
  *   the same file; titles and comments of plain words; attributes of listed names with plain values. Such a
  *   picture is left out where the walk finds anything else, or cannot read the text to its end, and the walk
  *   says which (`PictureLeft`).
+ * - The words of its `<text>` elements are laid as paths of their letters first (./wordedPictures.ts), and the
+ *   picture is judged and held to its bytes with them. A picture with a word that is not kept whole is left out.
  *
  * Pure: it reads no file. Whoever read the picture hands its text.
  */
 
 /**
  * Why an install writes nothing of a picture: what the walk met first; `bare` for one that holds nothing to leave
- * but whose root does not say the namespace of SVG; or `heavy` for one that is past its bound as it would be written.
+ * but whose root does not say the namespace of SVG; `heavy` for one that is past its bound as it would be written;
+ * or `words` for one with a `<text>` element that is not kept whole as paths of its letters.
  */
 export type PictureLeft =
   | 'script' | 'style' | 'foreign' | 'frame' | 'image' | 'anchor' | 'text' | 'animation' | 'second'
   | 'event' | 'reference' | 'prefix' | 'namespace' | 'unknown' | 'value' | 'entity'
-  | 'doctype' | 'instruction' | 'comment' | 'deep' | 'unread' | 'bare' | 'heavy'
+  | 'doctype' | 'instruction' | 'comment' | 'deep' | 'unread' | 'bare' | 'heavy' | 'words'
 
 /** The elements that draw, each by its tag: all that the app redraws of any picture. */
 const DRAWS: Readonly<Record<ArtTag, true>> = { path: true, rect: true, circle: true, ellipse: true, line: true, polyline: true, polygon: true }
@@ -285,13 +290,17 @@ function elementLeft(name: string, attributes: string, open: readonly Open[], ro
 /**
  * What an install writes of a picture, `most` bytes at the most, or why it writes nothing of it. A picture that
  * the app keeps as it is goes as the app writes it out, and any other as it came where it is a drawing and
- * nothing more.
+ * nothing more. Both are judged with the words of the picture as paths, and `laid` says how many were laid.
  */
-export function pictureToWrite(text: string, most: number): { writes: string } | { left: PictureLeft } {
-  const { artwork, problems } = parseArtwork(text)
-  const kept = artwork !== null && problems.length === 0 && brokenBound(text) === null
-  const left = kept ? null : moreThanADrawing(text)
+export function pictureToWrite(text: string, most: number): { writes: string; laid?: WordsLaid } | { left: PictureLeft } {
+  const worded = pictureWorded(text)
+  if (worded.words === 'notKept') return { left: 'words' }
+  const read = worded.text
+  const { artwork, problems } = parseArtwork(read)
+  const kept = artwork !== null && problems.length === 0 && brokenBound(read) === null
+  const left = kept ? null : moreThanADrawing(read)
   if (left !== null) return { left }
-  const writes = kept ? serializeArtwork(artwork) : text
-  return new TextEncoder().encode(writes).length <= most ? { writes } : { left: 'heavy' }
+  const writes = kept ? serializeArtwork(artwork) : read
+  if (new TextEncoder().encode(writes).length > most) return { left: 'heavy' }
+  return worded.words === 'laid' ? { writes, laid: worded.laid } : { writes }
 }

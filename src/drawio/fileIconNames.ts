@@ -1,0 +1,55 @@
+/**
+ * Names that the icons of Azure and Google Cloud have in the makers' own files and in the files of draw.io, for
+ * services whose shape the catalogue names otherwise. The match of each name with a shape is Superglass's own. A
+ * name stands whole, in small letters, with one blank between its words and with the word of the maker.
+ */
+export const AZURE_FILE_NAMES: ReadonlyMap<string, string> = new Map([
+  ['virtual machine', 'azure-virtual-machines'],
+  ['vm scale sets', 'azure-virtual-machine-scale-sets'],
+  ['app services', 'azure-app-service'],
+  ['function apps', 'azure-functions'],
+  ['static apps', 'azure-static-web-apps'],
+  ['kubernetes services', 'azure-kubernetes-service'],
+  ['container apps environments', 'azure-container-apps'],
+  ['worker container app', 'azure-container-apps'],
+  ['container registries', 'azure-container-registry'],
+  ['batch accounts', 'azure-batch'],
+  ['storage accounts', 'azure-blob-storage'],
+  ['blob block', 'azure-blob-storage'],
+  ['blob page', 'azure-blob-storage'],
+  ['storage container', 'azure-blob-storage'],
+  ['disks', 'azure-disk-storage'],
+  ['storage azure files', 'azure-files'],
+  ['azure fileshares', 'azure-files'],
+  ['azure database postgresql server', 'azure-database-for-postgresql'],
+  ['azure database mysql server', 'azure-database-for-mysql'],
+  ['cache redis', 'azure-managed-redis'],
+  ['event grid topics', 'azure-event-grid'],
+  ['event grid domains', 'azure-event-grid'],
+  ['event grid subscriptions', 'azure-event-grid'],
+  ['api management services', 'azure-api-management'],
+  ['virtual networks', 'azure-virtual-network'],
+  ['load balancers', 'azure-load-balancer'],
+  ['application gateways', 'azure-application-gateway'],
+  ['front door and cdn profiles', 'azure-front-door'],
+  ['front doors', 'azure-front-door'],
+  ['dns zones', 'azure-dns'],
+  ['firewalls', 'azure-firewall'],
+  ['virtual network gateways', 'azure-vpn-gateway'],
+  ['expressroute circuits', 'azure-expressroute'],
+  ['key vaults', 'azure-key-vault'],
+  ['log analytics workspaces', 'azure-log-analytics'],
+  ['ai foundry', 'azure-foundry'],
+  ['ai studio', 'azure-foundry'],
+  ['entra managed identities', 'azure-managed-identities'],
+  ['azure active directory', 'azure-entra-id'],
+  ['azure data explorer clusters', 'azure-data-explorer'],
+  ['azure databricks', 'databricks'],
+])
+
+export const GOOGLE_FILE_NAMES: ReadonlyMap<string, string> = new Map([
+  ['cloud functions', 'gcp-cloud-run-functions'],
+  ['key management service', 'gcp-cloud-kms'],
+  ['datastore', 'gcp-firestore'],
+  ['apigee api platform', 'gcp-apigee'],
+])

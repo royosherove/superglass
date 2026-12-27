@@ -20,7 +20,7 @@ const OPERATIONS =
 const FIELDS =
   '- updateLayer moves a layer with its shapes ("moveBy") and shapes its sheet ("sheetShape"). setSettings bundles curved connectors ("bundles") and changes the icon set of the drawing ("shapeTheme": get_catalogue with "packs" lists the sets). A gradient is fillFrom, fillTo and fillDirection in the style of a shape; "labelAs": "markdown" makes a sticky note read as Markdown.'
 const CANVAS =
-  '- setSettings changes the background of a drawing and what the tab Look of Settings saves with it; its "palette" (dark, neon or none) turns the colours of the drawing itself. Dark or light of the app is the person\'s own switch, which no operation and no tool sets: asked for it, name "Switch between dark and light" in the list of commands.'
+  '- setSettings changes the background of a drawing and what the tab Look of Settings saves with it; its "palette" (dark, neon or none) turns the colours of the drawing itself. Dark or light of the app is the person\'s own switch: asked for it, set_view turns it ("theme").'
 const LINKS =
   '- No operation writes a link: an explanation keeps one as plain words for the person to add by hand, none sets the address of a linked diagram (linkSubDiagram gives shapes a diagram inside the same document), and a link in a Markdown note is shown and never opened.'
 const STARTS_FROM = '- Only when the message asks, create_diagram starts from an example of the app ("example") or as a copy of another diagram ("copyOf").'
@@ -159,14 +159,13 @@ describe('the names that those lines give', () => {
 })
 
 describe('the standing instructions, asked for dark or light', () => {
-  it('name the command that switches the app by its title, and the dialog and its tab by the words of the screen', () => {
-    expect(source('src/commands/defs/view.ts')).toMatch(/id: 'view\.theme',\s+title: 'Switch between dark and light',/)
-    expect(CANVAS).toContain('asked for it, name "Switch between dark and light" in the list of commands.')
+  it('name the argument of set_view that switches the app, and the dialog and its tab by the words of the screen', () => {
+    expect(CANVAS.endsWith(' asked for it, set_view turns it ("theme").')).toBe(true)
     expect(CANVAS).toContain(`what the tab ${SETTINGS_TABS.find((tab) => tab.id === 'look')!.title} of ${SETTINGS} saves with it`)
   })
 
-  it('give the agent no way to switch it: the lines name no tool of the view for it and no operation sets a theme of the app', () => {
-    expect(toolsNamed(CANVAS)).toEqual([])
+  it('give the agent one way to switch it: the point names the one tool set_view, and no operation sets a theme of the app', () => {
+    expect(toolsNamed(CANVAS)).toEqual(['set_view'])
     expect(OPS.flatMap((doc) => doc.fields).filter((field) => /^theme$|appTheme|darkMode/.test(field))).toEqual(['theme'])
     expect(OPS.filter((doc) => doc.fields.includes('theme')).map((doc) => doc.op)).toEqual(['setSankey'])
   })

@@ -1280,9 +1280,10 @@ A batch may add thousands of shapes with no `position`: each one lands where it 
 One batch can only search so much for free spots. Past that the batch is refused at the operation that
 searches ("this batch asks for more searching for free spots than one batch may do. Give the shapes a
 "position", or send the operations before this one as one batch and the rest after it.").
-One batch can only do so much work: past that it is refused at the operation that took it past ("this
-batch asks for more work than one batch may do. Send the operations before this one as one batch, and the
-rest after it."). Each part sent so is a batch of its own and ends as a batch ends.
+One batch can only do so much work, and a picture or a file that an operation brings as a card counts
+toward it: past that it is refused at the operation that took it past ("this batch asks for more work than
+one batch may do. Send the operations before this one as one batch, and the rest after it."). Each part
+sent so is a batch of its own and ends as a batch ends.
 
 `in` puts the shape inside a zone (the zone's id or label): on the zone's layer, in the next free spot inside it
 (or at `position`), and the zone grows when the shape does not fit. The zones around it grow with it, and what
@@ -4263,7 +4264,9 @@ would be installed and installs the packs you tick. In the list of commands, Ctr
   `font-size`, a hex `fill`, `text-anchor`, `font-weight`, `data-role` or `data-raise` and nothing else:
   plain letters on one line, 40 at the most and 200 in a picture. Superglass keeps the word as the outlines
   of its letters in its own monospace font, not as text, and the card of the pack says so. A word that it
-  cannot keep whole leaves the picture out, and the set with it, in a line that says why.
+  cannot keep whole leaves the picture out, and the set with it, in a line that says why. The picture of a shape
+  and a picture in `icons/` may hold such a word too, in no group; there a word that cannot be kept leaves that
+  one picture out of an install, and a pack that you copied by hand is drawn without it.
   `superglass pack check <folder>` reads the set. Its card then says `Brings 2 shapes, 3 pictures and an icon
   set.` and what the set holds: `Icon set: 12 pictures of its own, 342 from its grammar.` A pack with an icon
   set and nothing else is a pack.
@@ -4362,9 +4365,9 @@ the commit and what it said of each pack: 8 answers at the most, each for 10 min
   at. Each of `packs` is the card of a pack as `superglass pack install --json` prints it (`id`, `name`,
   `about`, `release`, `shapes` and `icons` as counts, `samples`, `left`, `notes`, `faults`, `iconSet` with
   what its icon set holds where an install writes one, `iconSetWords` with what became of the words in the
-  set's pictures where one holds a word, and `author`, `license`, `use` and `together` where
-  the pack says them), with `does`: `install`; `replace`, with
-  `replaces`, the id of the pack that stands under that name; `same`, where the pack is installed as it is;
+  set's pictures where one holds a word, `picturesWords` with the same for the pictures of its shapes and in
+  `icons/`, and `author`, `license`, `use` and `together` where the pack says them), with `does`: `install`;
+  `replace`, with `replaces`, the id of the pack that stands under that name; `same`, where the pack is installed as it is;
   or `left-out`, with `why` in one sentence. A pack whose id a pack of Superglass also has is left out here;
   `superglass pack install` installs it beside that one. If that pack is already installed and the same, it
   is answered `same`. No field of a pack holds a path. For a pack that would be installed or replaced,

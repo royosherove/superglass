@@ -1,11 +1,15 @@
 import type { ID, Selection } from '../model/types'
 import type { UIState } from './uiStore'
 
-/** What is under the pointer and which loop is picked: the id of a shape, of a connector and of a loop, each or none. */
+/**
+ * What is under the pointer and which loop is picked: the id of a shape, of a connector and of a loop, each or
+ * none. And the loop that lit up where the pointer rested on its line: its id, and no key where none is lit.
+ */
 export interface Hover {
   readonly nodeId: ID | null
   readonly edgeId: ID | null
   readonly loopId: ID | null
+  readonly litLoopId?: ID
 }
 
 type CaptureFlags = Pick<UIState, 'exporting' | 'filmShowsTools'>
@@ -75,9 +79,10 @@ type HoverFlags = CaptureFlags & Pick<UIState, 'hoveredNodeId' | 'hoveredEdgeId'
 const NOTHING_HOVERED: Hover = { nodeId: null, edgeId: null, loopId: null }
 
 /**
- * What a capture draws as under the pointer and as the picked loop: in the film that asked to show the tools of
- * the canvas, what the film laid for the picture it draws (`filmHover`), and else nothing. What the person
- * points at and the loop that they picked are in no capture: their pointer rests on the window that saves.
+ * What a capture draws as under the pointer, as the picked loop and as the lit one: in the film that asked to
+ * show the tools of the canvas, what the film laid for the picture it draws (`filmHover`), and else nothing.
+ * What the person points at, the loop that they picked and the one that their pointer lights are in no capture:
+ * their pointer rests on the window that saves.
  */
 function hoverFilmed(ui: HoverFlags): Hover {
   return (ui.filmShowsTools && ui.filmHover) || NOTHING_HOVERED
@@ -101,4 +106,13 @@ export function connectorDrawnHovered(ui: HoverFlags, id: ID): boolean {
 /** The loop that the canvas draws as picked now, or none: at work the one that the person picked, in a capture as `hoverFilmed` says. */
 export function loopDrawnPicked(ui: HoverFlags): ID | null {
   return ui.exporting ? hoverFilmed(ui).loopId : ui.pickedHomeLoopId
+}
+
+/**
+ * The loop that the canvas draws as lit now, or none: at work the one that the pointer of the person lights
+ * (`ofThePerson`: the store of the interaction holds it, and whoever asks hands it in), in a capture as
+ * `hoverFilmed` says.
+ */
+export function loopDrawnLit(ui: HoverFlags, ofThePerson: ID | null): ID | null {
+  return ui.exporting ? (hoverFilmed(ui).litLoopId ?? null) : ofThePerson
 }

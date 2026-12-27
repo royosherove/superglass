@@ -1,3 +1,4 @@
+import type { ID } from '../model/types'
 import type { Hover } from '../store/canvasToolsHidden'
 import type { UIState } from '../store/uiStore'
 import { countAt, TAKE_GAP_MS, TAKE_POINTER_MOST } from './take'
@@ -6,8 +7,9 @@ import type { At, Take } from './take'
 /**
  * The hover of a take: which shape and which connector were under the pointer at each moment, and which loop
  * was picked (the track `hover` of ./take.ts, which the recorder notes). The picked loop rides in the same
- * entry: one track holds the three, since a film shows them on one tick. An entry is three ids or none: no
- * name, no text, no place and no key. The loop that a resting pointer lights before a press is not in it. Pure.
+ * entry: one track holds the three, since a film shows them on one tick. The loop that lit up where the pointer
+ * rested on its line rides there too, as a fourth id that an entry bears only while one is lit. An entry is
+ * these ids or none: no name, no text, no place and no key. Pure.
  */
 
 /** At the most this many entries of the hover are in one take: as many as the track of the pointer may hold. */
@@ -21,14 +23,19 @@ export function hoverOf(ui: Pick<UIState, 'hoveredNodeId' | 'hoveredEdgeId' | 'p
   return { nodeId: ui.hoveredNodeId, edgeId: ui.hoveredEdgeId, loopId: ui.pickedHomeLoopId }
 }
 
-/** Whether an entry names a shape, a connector or a loop. */
-export function holdsHover(hover: Hover): boolean {
-  return hover.nodeId !== null || hover.edgeId !== null || hover.loopId !== null
+/** That hover with the loop that the pointer lights: the very object where none is lit, so an entry bears no key of it. */
+export function withLitLoop(hover: Hover, lit: ID | null): Hover {
+  return lit === null ? hover : { ...hover, litLoopId: lit }
 }
 
-/** Whether two entries say the same: by the object first, then by their three ids. */
+/** Whether an entry names a shape, a connector, a picked loop or a lit one. */
+export function holdsHover(hover: Hover): boolean {
+  return hover.nodeId !== null || hover.edgeId !== null || hover.loopId !== null || hover.litLoopId !== undefined
+}
+
+/** Whether two entries say the same: by the object first, then by their ids. */
 export function sameHover(a: Hover, b: Hover): boolean {
-  return a === b || (a.nodeId === b.nodeId && a.edgeId === b.edgeId && a.loopId === b.loopId)
+  return a === b || (a.nodeId === b.nodeId && a.edgeId === b.edgeId && a.loopId === b.loopId && a.litLoopId === b.litLoopId)
 }
 
 /**
@@ -47,8 +54,8 @@ export function hoverAt(take: Take, ms: number, looked?: () => void): Hover {
 const found = new WeakMap<Take, boolean>()
 
 /**
- * True where a film of this take can show something of its hover: some entry names a shape, a connector or a
- * loop. Read from the take once; asked again, the answer is the one that was found.
+ * True where a film of this take can show something of its hover: some entry names a shape, a connector, a
+ * picked loop or a lit one. Read from the take once; asked again, the answer is the one that was found.
  */
 export function takeShowsHover(take: Take): boolean {
   let shows = found.get(take)

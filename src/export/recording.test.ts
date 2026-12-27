@@ -749,6 +749,48 @@ describe.each(TAKE_KINDS)('the tools of the canvas in the film of a take, as %s'
     expect(useUI.getState().filmHover).toBeNull()
   })
 
+  /** The take of the rows with a loop lit from 60 to 210 and nothing else pointed at; `withShape`: the same take with the crane under the pointer in the place of the lit loop. */
+  const resting = (take: Take, withShape = false): Take => ({
+    ...take,
+    hover: [
+      { ms: 60, is: withShape ? { nodeId: 'crane', edgeId: null, loopId: null } : { ...NOTHING_HOVERED, litLoopId: 'reweigh' } },
+      { ms: 210, is: NOTHING_HOVERED },
+    ],
+  })
+
+  it('lays for each picture the very entry that a take with a lit loop holds at its millisecond, and nothing after the last', async () => {
+    const take = resting(personOnStage('changed'))
+    await filmTake(take, asked)
+    const plan = planTakeFilm(take.length, CANVAS, asked)
+    const held = Array.from({ length: plan.frames }, (_, index) => hoverAt(take, frameMs(plan, index)))
+    expect(held.filter((entry) => entry.litLoopId === 'reweigh').length).toBeGreaterThan(0)
+    expect(new Set(held).size).toBe(2)
+    expect(made.keptHover.map((laid, index) => laid === held[index])).toEqual(held.map(() => true))
+    expect(useUI.getState().filmHover).toBeNull()
+  })
+
+  it('draws the stage for a take with a lit loop exactly as often as for the same take with a shape under the pointer in its place', async () => {
+    const bare = personOnStage('changed')
+    await filmTake(bare, asked)
+    const plain = made.renders
+    await filmTake(resting(bare), asked)
+    const lit = made.renders - plain
+    await filmTake(resting(bare, true), asked)
+    const pointed = made.renders - plain - lit
+    // The light that came and the light that went each cost one drawing, as a shape that came under the pointer and left; a GIF learns its colours at one of them too.
+    expect([plain, lit, pointed]).toEqual(kind === 'gif' ? [19, 22, 22] : [13, 15, 15])
+  })
+
+  it('makes of a take with a lit loop, where the tools of the canvas are not asked for, the film of the take without its hover, drawing for drawing, with 0 writes of the hover of the film', async () => {
+    const writes = writesOf('filmHover')
+    const bare = personOnStage('changed')
+    await filmTake(bare, { kind })
+    const [plain, plainKept] = [made.renders, made.kept.splice(0)]
+    await filmTake(resting(bare), { kind })
+    expect([made.renders - plain, made.kept.splice(0)]).toEqual([plain, plainKept])
+    expect(writes.count()).toBe(0)
+  })
+
   it.each(endings)('lays no hover after %s ends a film that asked', async (_, does, after) => {
     const cancel = new AbortController()
     const take = pointing(personOnStage('changed'))

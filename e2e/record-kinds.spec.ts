@@ -27,7 +27,9 @@ import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
  * those shapes, turned as the view turned, and the one handle of their heights; one selected shape wears its move
  * arrows and the handle of its height beside it, at the corner that the view of each picture gives. And a film
  * with that tick holds the four connection dots round the shape that the pointer rested on and round the one
- * shape that was selected, in the pictures of those moments.
+ * shape that was selected, in the pictures of those moments. For a take in which a loop lit up where the pointer
+ * rested on its line, a film with that tick holds that loop in the ink of the highlight and the dashed ring
+ * round the shape that it starts from, in the pictures of that rest.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -1665,5 +1667,121 @@ test('Handles shows the four connection dots round the shape that the pointer re
   expect(Math.max(...of('the rest').flatMap(({ on }) => on.vat))).toBe(0)
   expect(Math.min(...of('selected').map(({ on }) => on.vat[0]))).toBeGreaterThan(20)
   expect(Math.max(...of('selected').flatMap(({ on }) => on.churn))).toBe(0)
+  expect(errors).toEqual([])
+})
+
+/** A tannery on the floor of the dairy: the soak and the drum side by side, with room between them for a loop. */
+const tannery = () => {
+  const { churn, vat } = dairy().nodes
+  return {
+    ...dairy(),
+    id: 'd_tannery',
+    name: 'The tannery',
+    nodes: { soak: { ...churn, id: 'soak', label: 'Soak', position: { x: -210, z: 0 } }, drum: { ...vat, id: 'drum', label: 'Drum', position: { x: 230, z: 0 } } },
+  }
+}
+/** The colour of the loop of the tannery: far from the ink of the highlight on a pale and on a dark drawing. */
+const RETAN = '#b3261e'
+
+test('Handles is offered for a take in which a loop lit up where the pointer rested on its line with no press, and nothing else was pointed at, picked or selected: a GIF saved with it holds that line in the ink of the highlight and the dashed ring round the shape that the loop starts from in every picture of that rest, and none before the light came or after it went; a GIF saved without it holds none in any picture', async ({ page }) => {
+  const errors = await openApp(page, 'app=basic&sample=tiny&mode=2d&shell=lean')
+  await page.evaluate((drawing) => window.__app.useDoc.getState().setDocument(drawing as never), tannery())
+  await expect.poll(() => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes))).toEqual(['soak', 'drum'])
+  const loop = await page.evaluate((color) => window.__app.useDoc.getState().addHomeLoop({ home: 'soak', end: 'drum', color }), RETAN)
+  expect(loop).not.toBeNull()
+  await page.evaluate(() => window.__app.bridge.camera.fit('all'))
+  await viewAtRest(page)
+  await expect.poll(() => homeLoopCount(page)).toBe(1)
+  const inks: { highlight: string; ring: string } = await page.evaluate(async (color) => {
+    const { hoverColor } = await import('/src/model/colors.ts' as string)
+    const { tintOn } = await import('/src/scene/edges/tint.ts' as string)
+    const background = window.__app.useDoc.getState().doc.settings.background
+    return { highlight: hoverColor(background), ring: tintOn(color, background) }
+  }, RETAN)
+  const stage = (await page.locator('canvas').first().boundingBox())!
+  const inPicture = (on: { x: number; y: number }) => ({ x: on.x - stage.x, y: on.y - stage.y })
+
+  // The way of the pointer: from the button Record straight to the nearest place of the line that is seen clear of every shape, and from there back along that way onto the empty canvas. It crosses no shape.
+  await tab(page, RECORD).click()
+  const button = (await corner(page).getByRole('button', { name: RECORD }).boundingBox())!
+  const from = { x: button.x + button.width / 2, y: button.y + button.height / 2 }
+  const far = (on: { x: number; y: number }): number => Math.hypot(on.x - from.x, on.y - from.y)
+  const [onLoop] = (await homeLoopSeenClear(page, loop!, 'line')).sort((a, b) => far(a) - far(b))
+  expect(onLoop).toBeDefined()
+  const BACK = 90
+  const away = { x: onLoop.x + ((from.x - onLoop.x) * BACK) / far(onLoop), y: onLoop.y + ((from.y - onLoop.y) * BACK) / far(onLoop) }
+  expect(far(onLoop)).toBeGreaterThan(2 * BACK)
+  expect([away.x > stage.x + 10, away.x < stage.x + stage.width - 10, away.y > stage.y + 10, away.y < stage.y + stage.height - 10]).toEqual([true, true, true, true])
+  // The ring stands a little outside the soak: a box round the soak that holds it whole.
+  const home = await shapeOnPage(page, 'soak')
+  const edge = await onPage(page, { x: -210 - 70, z: -45 })
+  const REACH = { line: 12, ring: Math.max(home.x - edge.x, home.y - edge.y) + 24 }
+
+  // The take: the pointer comes to rest on the line of the loop with no press, the loop lights, and the pointer moves on to the empty canvas.
+  let atWork = 0
+  await recorded(page, async () => {
+    await page.waitForTimeout(500)
+    await page.mouse.move(onLoop.x, onLoop.y, { steps: 4 })
+    await page.waitForTimeout(500)
+    // The page at work while the loop is lit: the line under the pointer is in the ink of the highlight.
+    atWork = inkNear(await pictureOfPage(page, { x: stage.x, y: stage.y, width: stage.width, height: stage.height }, 'lit-at-work.png'), inks.highlight, inPicture(onLoop), REACH.line)
+    await page.waitForTimeout(300)
+    await page.mouse.move(away.x, away.y, { steps: 4 })
+    await page.waitForTimeout(700)
+  })
+  expect(atWork).toBeGreaterThan(8)
+  const track: Array<{ ms: number; lit: string | null; other: boolean }> = await page.evaluate(async () => {
+    const { useTake } = await import('/src/record/takeSession.ts' as string)
+    const take = useTake.getState().take as { hover?: Array<{ ms: number; is: { nodeId: string | null; edgeId: string | null; loopId: string | null; litLoopId?: string } }>; selection?: unknown[] } | null
+    if (take?.selection) throw new Error('something was selected in the take')
+    return (take?.hover ?? []).map((entry) => ({ ms: entry.ms, lit: entry.is.litLoopId ?? null, other: entry.is.nodeId !== null || entry.is.edgeId !== null || entry.is.loopId !== null }))
+  })
+  // The track names a lit loop and nothing else: the light that came and the light that went, and 0 entries of a shape, a connector or a picked loop.
+  expect(track.map((entry) => [entry.lit, entry.other])).toEqual([
+    [loop, false],
+    [null, false],
+  ])
+
+  // The tick is offered though nothing was selected, no shape and no connector was under the pointer and no loop was picked.
+  const tick = exportWindow(page).getByRole('switch', { name: 'Handles', exact: true })
+  await openOnTake(page)
+  await kind(page, 'gif').click()
+  await expect(tick).not.toBeChecked()
+  await expect(exportWindow(page).getByText('Draws the highlight and handles of what you pointed at or selected.')).toBeVisible()
+  const without = await savedFilm(page)
+  await openOnTake(page)
+  await tick.focus()
+  await page.keyboard.press('Space')
+  await expect(tick).toBeChecked()
+  const shown = await savedFilm(page)
+  const said = gifSaid(shown.bytes)
+  expect(gifSaid(without.bytes)).toEqual(said)
+
+  // Fifteen pictures a second: the first picture that shows the light, and the first that shows it gone.
+  const [came, gone] = track.map((entry) => Math.ceil((entry.ms * 15) / 1000))
+  expect([came > 2, gone > came + 2, gone < said.pictures - 2]).toEqual([true, true, true])
+  /**
+   * A line is thin, and the ring is in the colour that the line of its loop bears where it is not lit: both are read
+   * against a picture of the film without the tick. On the line the pixels that went toward the ink of the highlight;
+   * in the box round the soak the pixels that went toward the colour of the loop, which the line there left.
+   */
+  const marks = (picture: Picture, bare: Picture) => ({ line: inkedBeside(picture, bare, inks.highlight, inPicture(onLoop), REACH.line), ring: inkedBeside(picture, bare, inks.ring, inPicture(home), REACH.ring) })
+  const first = await pictureOf(page, without.bytes, 0)
+  const read: Array<{ index: number; lit: boolean; on: { line: number; ring: number }; off: { line: number; ring: number } }> = []
+  for (let index = 0; index < said.pictures; index += 1) {
+    const bare = await pictureOf(page, without.bytes, index)
+    read.push({ index, lit: index >= came && index < gone, on: marks(await pictureOf(page, shown.bytes, index), bare), off: marks(bare, first) })
+  }
+  const counted = { ...said, track, loop, inks, onLoop: inPicture(onLoop), home: inPicture(home), reach: REACH, came, gone, atWork, read }
+  keepForALook(without.path, 'lit-off.gif', counted)
+  keepForALook(shown.path, 'lit-on.gif', counted)
+  const dark = read.filter((picture) => !picture.lit)
+  const lit = read.filter((picture) => picture.lit)
+  // The film without the tick holds no light and no ring in any picture; the film with it none before the light came and none after it went.
+  expect(Math.max(...read.flatMap(({ off }) => [off.line, off.ring]))).toBe(0)
+  expect(Math.max(...dark.flatMap(({ on }) => [on.line, on.ring]))).toBe(0)
+  // In every picture of the rest the line is lit and the ring stands round the soak.
+  expect(Math.min(...lit.map(({ on }) => on.line))).toBeGreaterThan(8)
+  expect(Math.min(...lit.map(({ on }) => on.ring))).toBeGreaterThan(40)
   expect(errors).toEqual([])
 })

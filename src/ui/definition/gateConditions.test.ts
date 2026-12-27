@@ -281,7 +281,7 @@ describe('what a drawing says is kept', () => {
 
 describe('the definition file', () => {
   const HANDED = { say: quoted, inReadingOrder }
-  const THREE = ['{ when: widens-agent-rights }', '{ when: other, about: "the felt was changed" }', '{ when: other, about: "a second reason" }']
+  const THREE = ['{ when: other, about: damp }', '{ when: other, about: "the felt was changed" }', '{ when: other, about: "a second reason" }']
   /** The file of a made-up mill with one gate that says these facts; nothing where the writer leaves the gate out whole. */
   function file(is: string, facts: Facts): string | undefined {
     const ops = [
@@ -341,7 +341,7 @@ describe('the definition file', () => {
     '{ when: change-risk, at-least: high }',
     '{ when: touches, areas: [pulper, dryer, winder, calender, coater] }',
     '{ when: change-size, above: 250 lines }',
-    '{ when: service-tier, in: [gold, silver, bronze] }',
+    '{ when: service-tier, any-of: [gold, silver, bronze] }',
     '{ when: widens-agent-rights }',
     '{ when: other, about: "the felt was changed on a night shift" }',
   ]
@@ -349,16 +349,20 @@ describe('the definition file', () => {
   const onOneLine = (rows: readonly string[]): string => `[${rows.join(', ')}]`
 
   it('(xi) written from the rows, opened and written again is itself to the byte at each gate that the writer writes, and its rows read the same conditions', async () => {
+    let walked = 0
     for (const is of GATES) {
       const first = file(is, changed(gate('g', MODE, is), THREE))
       if (first === undefined) continue
       const { node, leftOut, again } = await opened(first)
       expect([shown(node).rows.map((row) => row.written), leftOut, again === first], is).toEqual([THREE, [], true])
+      walked += 1
     }
+    // Every gate but the one that is written with its standing check alone.
+    expect(walked).toBe(GATES.length - 1)
   })
 
   it('(xii) a rule of six and of twenty-two conditions that the rows wrote opens with a fact a condition, none lost, and is written again the same to the byte', async () => {
-    expect([onOneLine(SIX).length, onOneLine(MANY).length > FACTORY_LIMITS.factValue]).toEqual([297, true])
+    expect([onOneLine(SIX).length, onOneLine(MANY).length > FACTORY_LIMITS.factValue]).toEqual([301, true])
     for (const rows of [SIX, MANY]) {
       const first = file('gate-merge', changed(gate('g', MODE), rows))!
       const { node, leftOut, again } = await opened(first)

@@ -29,7 +29,7 @@ const PAGE_BEFORE = 'layers.md'
 const FOR_THE_REST = ['cli.md', 'mcp.md']
 
 /** The most lines the page has, the most letters of one line, and the most lines of the README. */
-const MOST_LINES = 70
+const MOST_LINES = 76
 const MOST_LETTERS = 110
 const README_MOST_LINES = 130
 
@@ -100,6 +100,11 @@ describe('the page on Record', () => {
     expect(page).toContain(`- "${tools[0]}", "${tools[1]}", "${tools[2]}" or "${tools[3]}" `)
     expect(page).toContain(`- "${labels[0]}", "${labels[1]}" or "${labels[2]}" `)
     expect(page).toContain(`The app calls them ticks, and says under them: "${VIDEO_HOLDS.everyTick}"`)
+  })
+
+  it('says what no video shows: the box that selects several shapes, a pulled connector, a typed name, and the bars and menus of the app', () => {
+    const said = 'No video shows the box that you drag to select several shapes, a connector while you pull it, a name while you type it, or the bars and menus of the app.'
+    expect(onOneLine(read(PAGE))).toContain(said)
   })
 
   it('says each figure as the code holds it, and no other number of megabytes', () => {

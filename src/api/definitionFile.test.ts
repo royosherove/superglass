@@ -12,6 +12,7 @@ import { importer } from '../import/definition'
 import { createDocument } from '../model/defaults'
 import { contentOf, flattenToRoot, subDiagramsOf } from '../model/diagrams'
 import type { ArchDocument } from '../model/types'
+import { SAMPLES, loadSample } from '../samples'
 import { abstractFactory } from '../samples/abstract/abstractFactory'
 import { oneStation } from '../samples/abstract/oneStation'
 import { definitionFileName } from '../ui/definition/save'
@@ -34,7 +35,7 @@ const SIX = [
   '{ when: change-risk, at-least: high }',
   '{ when: touches, areas: [spars, sails, lines] }',
   '{ when: change-size, above: 120 lines }',
-  '{ when: service-tier, in: [gold, silver] }',
+  '{ when: service-tier, any-of: [gold, silver] }',
   '{ when: widens-agent-rights }',
   '{ when: other, about: "the wind was measured by hand" }',
 ]
@@ -229,3 +230,78 @@ describe('what a door says with the file', () => {
     }
   })
 })
+
+describe('the rule of a gate in the definition file of a drawing', () => {
+  const SEAM = '"Seam gate": "exception-rule"'
+  /** The gate of the kite workshop in a drawing. */
+  const seam = (doc: ArchDocument) => Object.values(doc.nodes).find((node) => node.label === 'Seam gate')!
+  const ruleFacts = (doc: ArchDocument): string[] => Object.entries(seam(doc).factory?.facts ?? {}).flatMap(([fact, text]) => (fact.startsWith('needs.exception-rule') ? text : []))
+  async function opened(text: string, factory: string): Promise<ArchDocument> {
+    const read = await importer.read(new TextEncoder().encode(text), definitionFileName(factory))
+    if ('refused' in read) throw new Error(JSON.stringify(read.refused))
+    return read.doc
+  }
+
+  it('of a file that says a condition with a key that the list does not give it: the file opens with every condition as a fact, six of six; saving that drawing leaves the one out and says so, and the drawing keeps its facts', async () => {
+    const whole = fileOf(drawn(KITES))
+    const typed = whole.text.replace('{ when: service-tier, any-of: [gold, silver] }', '{ when: service-tier, in: [gold, silver] }')
+    expect(typed).not.toBe(whole.text)
+    const doc = await opened(typed, whole.factory)
+    expect(ruleFacts(doc)).toEqual(SIX.map((condition) => condition.replace('any-of:', 'in:')))
+    const before = { ...seam(doc).factory?.facts }
+    const again = fileOf(doc)
+    expect(again.leftOut).toEqual([`${SEAM} leaves out "service-tier": it takes the key "any-of" alone.`])
+    expect(again.text).toBe(whole.text.split(BREAK).filter((line) => !line.includes('service-tier')).join(BREAK))
+    expect(seam(doc).factory?.facts).toEqual(before)
+  })
+
+  it('of a gate whose rule lost two conditions, opened by the importer under its name and written again, is the same to the byte and says no sentence of the rule', async () => {
+    const more = { ...SEAM_FACTS, 'needs.exception-rule.7': '{ when: gust, above: 30 knots }', 'needs.exception-rule.8': '{ when: first-exposure }' }
+    const doc = drawn(KITES.map((op) => (op === KITES[3] ? shape('seam', 'abstract-gate-merge', 'Seam gate', 600, 0, more) : op)))
+    const first = fileOf(doc)
+    expect(first.leftOut).toEqual([`${SEAM} leaves out "gust": a file knows no such condition. Use "other" with a sentence under "about".`, `${SEAM} leaves out "first-exposure": a "Merge gate" does not read it.`])
+    expect(first.text).toBe(fileOf(drawn(KITES)).text)
+    const again = fileOf(await opened(first.text, first.factory))
+    expect([again.text === first.text, again.leftOut]).toEqual([true, []])
+  })
+
+  it('says a sentence about a rule whose words are marks that nobody sees by their numbers, as long as it is, and a door still says what the file holds', () => {
+    const mark = sign(8238)
+    const names = [0, 1, 2, 3].map((at) => `{ when: "${mark.repeat(47)}${at}" }`)
+    const doc = drawn(KITES)
+    const laid = { ...doc, nodes: { ...doc.nodes, seam: { ...doc.nodes.seam, label: mark.repeat(48), factory: { facts: { 'needs.mode': 'human-on-exception', 'needs.exception-rule': `[${names.join(', ')}]` } } } } }
+    const written = fileOf(laid)
+    expect(written.leftOut.map((sentence) => sentence.length)).toEqual([1272])
+    expect(UNSEEN_LETTER.test(written.leftOut[0])).toBe(false)
+    const lines = saidWithFile(written)
+    expect(lines).toEqual([HOLDS_KITES, 'Not in the file:', written.leftOut[0]])
+    expect(carried(lines)).toBeLessThanOrEqual(SAID_WITH_FILE.letters)
+  })
+
+  /** How many conditions the rules of a drawing say: each names itself by `when`. A standing check says its conditions as a list of names, and counts none here. */
+  const conditions = (text: string): number => text.match(/\bwhen: [^[]/g)?.length ?? 0
+  const OF_THE_RULE = /" (?:leaves out|is left out with) "/
+  const USES_ITSELF = 'a slot cannot use itself'
+
+  it('of every example and both kept drawings that write a file holds each condition and each use that the drawing says, and says no sentence of a rule and none of a slot that uses itself', () => {
+    const drawings: ReadonlyArray<readonly [string, ArchDocument | null]> = [...SAMPLES.map((sample): [string, ArchDocument | null] => [sample.id, loadSample(sample.id)]), ['first', drawn(FIRST_DRAWING)], ['second', drawn(SECOND_DRAWING)]]
+    let examples = 0
+    let said = 0
+    for (const [name, doc] of drawings) {
+      if (doc === null) continue
+      const written = definitionFileOf(doc, map)
+      if ('refused' in written) continue
+      if (name !== 'first' && name !== 'second') examples += 1
+      const facts = Object.values(flattenToRoot(doc).nodes).flatMap((node) => Object.entries(node.factory?.facts ?? {}))
+      const stated = facts.reduce((sum, [fact, text]) => sum + (fact.startsWith('with.') ? 0 : conditions(String(text))), 0)
+      said += stated
+      expect(conditions(written.text), name).toBe(stated)
+      for (const [fact, text] of facts) if (fact === 'uses') for (const path of String(text).replace(/[[\]]/g, '').split(',')) expect(written.text, `${name}: ${path}`).toContain(path.trim())
+      expect(written.leftOut.filter((sentence) => OF_THE_RULE.test(sentence) || sentence.includes(USES_ITSELF)), name).toEqual([])
+    }
+    // The examples of the list that write a file: an example that is added with slots of the pack turns this count by one.
+    expect(examples).toBe(2)
+    expect(said).toBeGreaterThan(0)
+  }, 60_000)
+})
+

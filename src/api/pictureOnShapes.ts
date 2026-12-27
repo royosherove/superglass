@@ -14,10 +14,10 @@ import { PICTURE_TILE, PICTURE_WORDS, shapePictureId, wearsPicture, withShapePic
 import type { ArchDocument, NodeItem } from '../model/types'
 import type { Fail, Fields } from './fields'
 import { layFiles, sentPicture } from './files'
-import type { SentPicture } from './files'
+import type { BatchCount, SentPicture } from './files'
 
-/** What an operation hands the asker: its document, its refusal and its warning. */
-type Hands = { doc: ArchDocument; fail: Fail; warn: (message: string) => void }
+/** What an operation hands the asker: its document, its refusal and its warning, and the count of its batch for the judge of a card. */
+type Hands = { doc: ArchDocument; fail: Fail; warn: (message: string) => void } & Partial<BatchCount>
 
 /** What a sent style asked for: a picture, the width of its tiles alone, or the picture taken off. */
 type Asked = { picture: SentPicture; tile: number | undefined } | { picture?: undefined; tile: number } | 'off'

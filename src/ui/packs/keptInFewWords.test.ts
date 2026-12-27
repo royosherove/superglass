@@ -24,6 +24,7 @@ const RULED: Readonly<Record<'add' | 'same' | keyof typeof PLAN_SAYS, string>> =
   same: 'The same one is added',
   added: 'A different one is added',
   offered: 'One is offered, not added',
+  keptNameDrawn: 'Reads as one you have',
   takenOut: 'One was taken out',
   unread: 'An unread file is kept',
   otherKind: 'Another kind is kept',
@@ -33,6 +34,7 @@ const RULED: Readonly<Record<'add' | 'same' | keyof typeof PLAN_SAYS, string>> =
   full: 'Your workspace is full',
   second: 'Twice in this pack',
   earlierPack: 'Also in an earlier pack',
+  earlierNameDrawn: 'Reads as one before it',
   pastTheMost: 'Past the most of a pack',
   unknown: 'Workspace not read',
   notAMember: 'Not a view or a rule',
@@ -77,10 +79,10 @@ describe('the few words of what a workspace keeps under the id of a view or a ru
     expect(made.filter(({ says }) => keptInFewWords(says) === READ_IT)).toEqual([])
   })
 
-  it(`says each of its seventeen texts in ${FEW_WORDS_MOST} letters at the most, with a capital first and no full stop, and none of them says what an install does`, () => {
+  it(`says each of its nineteen texts in ${FEW_WORDS_MOST} letters at the most, with a capital first and no full stop, and none of them says what an install does`, () => {
     const texts = [...new Set([...made.map(({ says }) => keptInFewWords(says)), keptInFewWords('')])]
     expect(texts.toSorted()).toEqual([...Object.values(RULED), READ_IT].toSorted())
-    expect(texts.length).toBe(17)
+    expect(texts.length).toBe(19)
     expect(texts.filter((text) => text.length > FEW_WORDS_MOST)).toEqual([])
     expect(Math.max(...texts.map((text) => text.length))).toBe(26)
     expect(texts.filter((text) => !/^[A-Z][^.]*$/.test(text))).toEqual([])

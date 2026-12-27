@@ -1,8 +1,10 @@
 import { asData, asText } from './kinds'
-import { allowedNeeds, entryOf } from './map'
+import type { Value } from './kinds'
+import { NEED_TYPE, allowedNeeds, entryOf } from './map'
 import type { DefinitionMap, Need } from './map'
 import { isPlainWord, readLine } from './oneLine'
 import type { Line, Pair } from './oneLine'
+import { keysListed, ownCondition, ruleHeld } from './ruleByList'
 import { MOST } from './said'
 import type { Sentences } from './said'
 import { ARITY, AXIS, FACT, OPEN, SLOT, asKey, conditionOf, needOf, partOf } from './words'
@@ -89,10 +91,29 @@ function statedNeeds(facts: Facts): [string, string][] {
 }
 
 /**
- * The needs as the file writes them, each by the kind that the map gives it. `allowed` are the needs that may be
- * stated at this place and `clause` ends the sentence for one that may not; `into` takes the sentences.
+ * The rule of a gate with the conditions that the form lists for what the slot `is`: a condition that the list
+ * does not name, that is read at other gates or that says other keys is left out, and one sentence a reason says
+ * which. Nothing where no condition is left of a rule that said some: the need is then not written. Any other
+ * value, and a rule that says no condition, is as it came.
  */
-export function needsWritten(label: string, facts: Facts, allowed: ReadonlyMap<string, Need>, clause: string, around: Around, into: string[]): Pair[] {
+function ruleWritten(label: string, key: string, value: Value, is: string | undefined, { map, said }: Around, into: string[]): Value | undefined {
+  if (value.kind !== NEED_TYPE.conditions || value.rows.length === 0) return value
+  const { kept, left } = ruleHeld(value.rows, is, map)
+  const none = kept.length === 0
+  const once = (names: readonly string[]): string[] => [...new Set(names)]
+  if (left.name.length > 0) into.push(said.conditionsNotListed(label, key, once(left.name), none, ownCondition(map)))
+  if (left.gate.length > 0) into.push(said.conditionsOfOtherGates(label, key, once(left.gate), none, entryOf(map, is ?? '')?.name ?? is ?? ''))
+  if (left.keys.length > 0) into.push(said.conditionsWithOtherKeys(label, key, once(left.keys), none, keysListed(map, left.keys[0])))
+  if (none) return undefined
+  return kept.length === value.rows.length ? value : { kind: NEED_TYPE.conditions, rows: kept }
+}
+
+/**
+ * The needs as the file writes them, each by the kind that the map gives it. `allowed` are the needs that may be
+ * stated at this place and `clause` ends the sentence for one that may not; `into` takes the sentences. `is` is
+ * what the slot is, where a slot says the needs: the rule of a gate is held against the form's list for it.
+ */
+export function needsWritten(label: string, facts: Facts, allowed: ReadonlyMap<string, Need>, clause: string, around: Around, into: string[], is?: string): Pair[] {
   const { map, said } = around
   const pairs: Pair[] = []
   for (const [key, text] of statedNeeds(facts)) {
@@ -105,7 +126,9 @@ export function needsWritten(label: string, facts: Facts, allowed: ReadonlyMap<s
     if ('refused' in taken) into.push(said.notTaken(label, key, text, taken.refused))
     else if (taken.value.kind === 'nothing' && !around.there) into.push(said.noValue(label, key))
     else {
-      const written = asText(taken.value)
+      const value = ruleWritten(label, key, taken.value, is, around, into)
+      if (value === undefined) continue
+      const written = asText(value)
       const forAll = around.forAll.get(key)
       const read = readLine(written)
       if (forAll !== undefined && forAll !== written) into.push(said.againstAll(label, key, text, forAll))
@@ -150,7 +173,7 @@ export function slotPairs(label: string, is: string, facts: Facts, around: Aroun
   if (entry === undefined && about !== undefined) pairs.push([SLOT.about, sentence(about)])
   else never(FACT.about)
 
-  const stated = needsWritten(label, facts, needs, `which is no need of "${entry?.name ?? is}"`, around, around.keys)
+  const stated = needsWritten(label, facts, needs, `which is no need of "${entry?.name ?? is}"`, around, around.keys, is)
   if (stated.length > 0) pairs.push([SLOT.needs, { kind: 'mapping', pairs: stated }])
   pairs.push(...listed(facts, FACT.prefer, label, around, (item) => (needs.has(item) ? undefined : said.noSuchNeed(label, item, `which is no need of "${entry?.name ?? is}"`, [...needs.keys()]))))
 

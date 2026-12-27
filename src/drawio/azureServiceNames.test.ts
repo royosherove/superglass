@@ -84,7 +84,7 @@ describe('an icon of draw.io’s Azure set that is named by a service of the pac
     expect(azure('express_route')).toBe('azure-expressroute')
   })
 
-  it('finds no shape of the later set by a short word or by a label that is spelled otherwise', () => {
+  it('finds no shape of the later set, among the names of the catalogue, by a short word or by a label that is spelled otherwise', () => {
     expect(['vnet', 'event_hub', 'logic_app', 'app_gateway', 'vpn'].map(azure).filter((shape) => shape?.startsWith('azure-'))).toEqual([])
   })
 
@@ -122,7 +122,7 @@ describe('an icon of draw.io’s Azure set that is named by a service of the pac
     ])
   })
 
-  it('finds no shape of the pack by a label with a word left out or in another number, and none in the set of another cloud', () => {
+  it('finds no shape of the pack, among the names of the catalogue, by a label with a word left out or in another number, and none in the set of another cloud', () => {
     expect(['virtual_machine', 'scale_sets', 'static_web_app', 'container_instance', 'registry', 'postgresql', 'mysql', 'managed_disks'].map(azure).filter((shape) => shape?.startsWith('azure-'))).toEqual([])
     expect(['mxgraph.aws4.virtual_machines', 'mxgraph.gcp2.container_registry', 'mxgraph.aws4.queue_storage'].map(ourShapeOf).filter((shape) => shape?.startsWith('azure-'))).toEqual([])
   })

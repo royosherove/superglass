@@ -228,7 +228,7 @@ export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Ha
     if (parts?.kind === 'mapping') for (const [part] of parts.pairs) paths.add(`${pathOf(slot)}.${part}`)
   }
   for (const slot of oneByOne(written.values(), idOfSlot)) {
-    for (const path of usesWritten(slot.shape.label, told(slot.facts, SLOT.uses), paths, around)) slot.uses.add(path)
+    for (const path of usesWritten(slot.shape.label, told(slot.facts, SLOT.uses), paths, around, pathOf(slot))) slot.uses.add(path)
     if (slot.uses.size > 0) slot.pairs.push([SLOT.uses, listOf([...slot.uses])])
     slot.pairs.sort(inSlotOrder)
   }
@@ -357,7 +357,7 @@ const textsOf = (line: Line | undefined): string[] => (line?.kind === 'list' ? l
 /** A text of the file as it stands there; an empty text for what is no text. */
 const lineText = (line: Line): string => (line.kind === 'text' ? line.text : '')
 
-/** The whole paths that a fact `uses` names and that the file writes: a sentence says each that it does not. `itself` is the slot's own path where the fact says what differs in a place: a slot cannot use itself there, and a sentence of its own says so. */
+/** The whole paths that a fact `uses` names and that the file writes: a sentence says each that it does not. `itself` is the slot's own path: a slot cannot use itself, and a sentence of its own says so. */
 function usesWritten(label: string, stated: string | undefined, paths: ReadonlySet<string>, { said, gone }: Around, itself?: string): string[] {
   return (itemsOf(stated ?? '') ?? []).filter((path) => {
     const why = path === itself ? said.usesItself(label, path) : paths.has(path) ? undefined : said.usesGone(label, path)

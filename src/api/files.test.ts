@@ -178,6 +178,17 @@ describe('addShape with a card whose bytes are inside it, where the document kee
     expect(() => applyOps(keeps([]), [adds])).toThrow(fileWords.insideFullNamed('small.png'))
   })
 
+  it('is refused with that sentence as the picture of a shape too, a card of 2 MB: the document stays as it was', () => {
+    const bytes = new Uint8Array(FILE_LIMITS.inside)
+    bytes.set(PNG)
+    const document = keeps([])
+    document.nodes.shelf = createNode({ id: 'shelf', kind: 'box', layerId: document.groundLayerId, x: 0, z: 0 })
+    const before = structuredClone(document)
+    const wears = { op: 'updateShape', shape: 'shelf', style: { picture: { name: 'wide.png', data: dataUrl('image/png', bytes) } } }
+    expect(() => applyOps(document, [wears])).toThrow(fileWords.insideFullNamed('wide.png'))
+    expect(document).toEqual(before)
+  })
+
   it('lays the card in the room of the bytes that nothing names, under an id above theirs', () => {
     const { doc: document } = applyOps(keeps(['f1']), [adds])
     expect(document.nodes.small.file).toBe('f2')

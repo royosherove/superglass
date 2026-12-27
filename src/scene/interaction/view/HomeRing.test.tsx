@@ -137,6 +137,33 @@ describe('the dashed ring round the home of a loop', () => {
     expect(rings()).toEqual([])
   })
 
+  it('in that film stands round the home of the loop that the film laid as lit, once and in the colour of that loop; a picked one beside it brings a second, and the same loop laid as both has one', () => {
+    act(() => useVisuals.setState({ litHomeLoopId: 'toRoute' }))
+    const lays = (loopId: string | null, litLoopId: string) => act(() => useUI.setState({ exporting: true, filmShowsTools: true, filmHover: { nodeId: null, edgeId: null, loopId, litLoopId } }))
+    lays(null, 'onward')
+    const [ring, ...more] = rings()
+    expect(more).toEqual([])
+    const { doc } = useDoc.getState()
+    expect(`#${ring.material.color.getHexString()}`).toBe(tintOn('#41e0ff', doc.settings.background))
+    ring.geometry.computeBoundingBox()
+    const { min, max } = ring.geometry.boundingBox as THREE.Box3
+    expect([Math.round((min.x + max.x) / 2), Math.round((min.z + max.z) / 2)]).toEqual([doc.nodes.route.position.x, doc.nodes.route.position.z])
+    lays('toRoute', 'onward')
+    expect(rings()).toHaveLength(2)
+    lays('onward', 'onward')
+    expect(rings()).toHaveLength(1)
+  })
+
+  it.each([
+    ['a loop that the drawing does not hold', 'never-drawn', false],
+    ['a word that every object has', 'constructor', false],
+    ['a loop of the drawing while a stage is presented', 'onward', true],
+  ])('in that film there is none, and nothing is thrown, where the film laid as lit %s', (_, litLoopId, presenting) => {
+    act(() => useUI.setState({ exporting: true, filmShowsTools: true, presenting, filmHover: { nodeId: null, edgeId: null, loopId: null, litLoopId } }))
+    expect(rings()).toEqual([])
+    act(() => useUI.setState({ presenting: false }))
+  })
+
   it('in a capture that did not ask there is none, though a loop is picked and one lies laid', () => {
     act(() => useUI.getState().pickHomeLoop('toRoute'))
     act(() => useUI.setState({ exporting: true, filmHover: { nodeId: null, edgeId: null, loopId: 'onward' } }))

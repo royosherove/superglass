@@ -68,10 +68,10 @@ describe('the standing instructions of the chat\'s agent, in fixed words of thei
 })
 
 describe('the standing instructions, asked where a setting or a pack is', () => {
-  it('say it in one point under "How you work", after the three things that are not the agent\'s and before the next heading', () => {
+  it('say it in one point under "How you work", after the two things that are not the agent\'s and before the next heading', () => {
     const all = lines()
     const at = all.indexOf(SETTINGS_POINT)
-    expect(all[at - 1].startsWith('- Three things are not yours to do from this chat')).toBe(true)
+    expect(all[at - 1].startsWith('- Two things are not yours to do from this chat')).toBe(true)
     expect(all.lastIndexOf('How you work', at)).toBeGreaterThan(0)
     expect(all.indexOf('Drawing well')).toBeGreaterThan(at)
     expect(all.slice(all.indexOf('How you work') + 1, at).every((line) => line.startsWith('- '))).toBe(true)
@@ -143,7 +143,7 @@ describe('the standing instructions, on four words of the app', () => {
     expect(all.slice(at, at + WORDS.length)).toEqual(WORDS)
     expect(all[at - 1].startsWith('- Work on the diagram on the stage unless the person names another.')).toBe(true)
     expect(all[at - 1].endsWith('("in" is something else: the zone a shape sits inside.)')).toBe(true)
-    expect(all[at + WORDS.length].startsWith('- Three things are not yours to do from this chat')).toBe(true)
+    expect(all[at + WORDS.length].startsWith('- Two things are not yours to do from this chat')).toBe(true)
   })
 
   it('begin each with the word that it says, and no other line begins so', () => {

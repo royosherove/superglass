@@ -165,7 +165,7 @@ interface Checked {
  */
 function checked(pack: ReadPack, held: ExtensionsHeld | undefined): Checked {
   const card = cardOf(pack)
-  const { icons, shapes, left, redrawn } = picturesNotDrawn(pack)
+  const { icons, shapes, left, redrawn, words } = picturesNotDrawn(pack)
   const members = held && card.faults.length === 0 ? membersOfPack(held) : null
   const countLine = held && members?.moved ? LEFT_SAYS.extensionsNotAdded(held.counted().files.length) : null
   const ownPictures = [...pack.shapes.files.values()].filter(({ picture }) => picture !== null).length - shapes.length
@@ -174,6 +174,7 @@ function checked(pack: ReadPack, held: ExtensionsHeld | undefined): Checked {
       ...card,
       icons: card.icons - icons.length,
       ...(ownPictures > 0 && { ownPictures }),
+      ...(words !== undefined && { picturesWords: words }),
       // Of a pack with no shape the samples are its pictures: one that is not drawn is no sample.
       samples: card.samples.filter(({ id }) => card.shapes > 0 || !icons.includes(id)),
       ...(members && { extensions: members.members.map(({ member }) => cardMember(member)) }),
@@ -817,8 +818,8 @@ named packs; 5 when this copy of ${PRODUCT_NAME.display} has no starter pack.
 Exit code of check: 0 when the app takes everything of every pack that the check can judge, 1 when one has a
 fault or something was left out, when packs of the folder were not looked at, or when the folder is a link or a
 file, 3 when the folder is not there. A line that begins with To look at names a picture that the check cannot
-judge: one that the app redraws, or one written in the artwork format that says more than the format reads,
-which the app reads its own way. It does not turn the exit code.
+judge: one that the app redraws, one written in the artwork format that says more than the format reads, which
+the app reads its own way, or one that is drawn without a word that it holds. It does not turn the exit code.
 Exit code of install: 0 when every pack you asked for is installed, and after a dry run; 1 when a write failed,
 or the folder is a link or a file; 2 when the command line is wrong; 3 when the folder, the workspace or a pack
 of --only is not there, GitHub has no such repository, branch or folder, or the repository holds no pack; 4

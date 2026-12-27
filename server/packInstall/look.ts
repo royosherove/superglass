@@ -14,6 +14,7 @@ import { setCheckedInSteps, setLeftSaid, setListed } from '../../src/extend/pack
 import { BYTES_MOST, EXTENSIONS, ICON_SET, onADisk, readPackPath, SHAPES } from '../../src/extend/packs/packPath'
 import { judgeEntries, leftSaid, smallFileOf, withoutExtensionFiles } from '../../src/extend/packs/tree'
 import type { JudgedFile, TreeCounts } from '../../src/extend/packs/tree'
+import { laidSaid, wordsOfBoth } from '../../src/extend/packs/wordedPictures'
 import { pictureToWrite } from '../../src/extend/packs/writtenByInstall'
 import { formatCount } from '../../src/factory/words'
 import { readCopiedShape } from '../../src/packs/copied'
@@ -81,6 +82,8 @@ export type LookedFile<E extends LookEntry = FolderEntry> = JudgedFile<E> & {
   sha256: string
   /** The text that an install writes of the file: of a picture, and of a file of an icon set, the form that the app keeps of it. Not there for a file that is written as the look read it. */
   writes?: string
+  /** Of a picture: the words of its `<text>` elements were laid as paths, so `writes` holds no word and is what a sample of it shows. */
+  worded?: true
 }
 
 /**
@@ -314,6 +317,7 @@ function* packRead<E extends LookEntry, F extends string | null>(folder: F, id: 
   let stray = 0
   const ownPictures: string[] = []
   const unwritten: Parameters<typeof LEFT_SAYS.notWritten>[0][number][] = []
+  let laid: ReturnType<typeof wordsOfBoth> | undefined
   for (const file of files.filter(({ kind }) => kind !== 'shape')) {
     yield
     const shape = file.kind === 'shapePicture' ? shapes.get(file.name) : undefined
@@ -336,7 +340,8 @@ function* packRead<E extends LookEntry, F extends string | null>(folder: F, id: 
       shape.picture = pictureOf(file)
       ownPictures.push(...ownPictureLine(file.name, shape.shape))
     }
-    written.push({ ...file, sha256: hashOf(bytes), writes: form.writes })
+    if (form.laid) laid = wordsOfBoth(laid, form.laid)
+    written.push({ ...file, sha256: hashOf(bytes), writes: form.writes, ...(form.laid && { worded: true as const }) })
   }
   if (unwritten.length > 0) notes.push(LEFT_SAYS.notWritten(unwritten))
   notes.push(...ownPictures)
@@ -348,8 +353,10 @@ function* packRead<E extends LookEntry, F extends string | null>(folder: F, id: 
   // A folder with a picture that was left as not written is told that fault and not where its files of extensions go: the reader of a standing pack takes that picture.
   const forFault = unwritten.length > 0 ? undefined : extensionFiles
   const taking = { folder: lies, pictures, shapes: { folder: lies, files: shapes } }
+  // The look opened every picture, so its card says what became of their words: of a pack that is taken alone.
+  const worded = (pack: LookedOf<E, F>): LookedOf<E, F> => (laid && pack.row.faults.length === 0 ? { ...pack, card: { ...pack.card, picturesWords: laidSaid(laid) } } : pack)
   const packWith = (ofSet: Pick<ReadPack, 'iconSet' | 'setLeft'>, files: LookedFile<E>[]): LookedOf<E, F> =>
-    made((counts) => packOf(id, { ...said, left: [...(counts ? notAdded : []), ...aboutWith(left)] }, infoOf(small), { ...taking, ...ofSet }, [], forFault), files)
+    worded(made((counts) => packOf(id, { ...said, left: [...(counts ? notAdded : []), ...aboutWith(left)] }, infoOf(small), { ...taking, ...ofSet }, [], forFault), files))
   if (set === null) return packWith({}, written)
   if ('left' in set) return packWith({ setLeft: set.left }, written)
   const kept = yield* setReadOf(set.files)

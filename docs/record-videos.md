@@ -34,7 +34,13 @@ tick is as you last saved it.
 
 - "Pointer" draws an arrow where the pointer was, with a ring at each press.
 - "Grid", "Handles", "Handles and grid" or "View cube" draws those tools as they looked in the recording.
+  "Handles" draws the highlight and handles of what you selected or pointed at, the four connection dots
+  and, in the 3D view, the move arrows and the height handle. A loop that lit up while the pointer rested
+  on its line is drawn lit, with the dashed ring round the shape it starts from.
 - "Phase name", "Commands" or "Phase name and commands" draws the phase you were on and your commands.
+
+No video shows the box that you drag to select several shapes, a connector while you pull it, a name
+while you type it, or the bars and menus of the app.
 
 ## Where recordings are kept
 

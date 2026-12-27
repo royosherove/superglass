@@ -1303,3 +1303,58 @@ describe('the loops while it plays', () => {
     }
   })
 })
+
+describe('a loop that the film of a recording laid as lit', () => {
+  const film = { exporting: true, filmShowsTools: true }
+  const laid = (litLoopId: string, loopId: string | null = null) => ({ nodeId: null, edgeId: null, loopId, litLoopId })
+  const ALL = ['h_east', 'h_north', 'h_southwest']
+  afterEach(() => act(() => useUI.setState({ exporting: false, filmShowsTools: false, filmHover: null, presenting: false })))
+
+  it('is written in the hover colour, that loop alone of three, and is as every loop again where the film lays an entry without it', () => {
+    mount()
+    act(() => useUI.setState({ ...film, filmHover: laid('h_north') }))
+    expect(ALL.map(lineColourOf)).toEqual([ownColour('h_east'), lightColour(), ownColour('h_southwest')])
+    expect(ALL.filter((id) => String(lineColourOf(id)) !== String(ownColour(id)))).toHaveLength(1)
+    act(() => useUI.setState({ filmHover: { nodeId: null, edgeId: null, loopId: null } }))
+    expect(ALL.map(lineColourOf)).toEqual(ALL.map(ownColour))
+  })
+
+  it('is drawn as picked where the film laid the same loop as picked, and beside the picked one where it laid another', () => {
+    mount()
+    act(() => useUI.setState({ ...film, filmHover: laid('h_east', 'h_east') }))
+    expect(ALL.map(lineColourOf)).toEqual([markColour(), ownColour('h_north'), ownColour('h_southwest')])
+    act(() => useUI.setState({ filmHover: laid('h_north', 'h_east') }))
+    expect(ALL.map(lineColourOf)).toEqual([markColour(), lightColour(), ownColour('h_southwest')])
+  })
+
+  it('lays out nothing anew, makes no mesh and no material, and writes nothing into the store of the person: 0 writes', () => {
+    mount()
+    const laidOut = vi.mocked(layoutHomeLoops).mock.calls.length
+    const before = held()
+    let writes = 0
+    const unheard = useVisuals.subscribe(() => void (writes += 1))
+    act(() => useUI.setState({ ...film, filmHover: laid('h_east') }))
+    unheard()
+    const after = held()
+    expect(lineColourOf('h_east')).toEqual(lightColour())
+    expect(layoutHomeLoops).toHaveBeenCalledTimes(laidOut)
+    expect(after.meshes).toBe(before.meshes)
+    expect([...after.materials].every((material) => before.materials.has(material))).toBe(true)
+    expect([...after.geometries].every((geometry) => before.geometries.has(geometry))).toBe(true)
+    expect([writes, useVisuals.getState().litHomeLoopId]).toEqual([0, null])
+  })
+
+  it('draws every loop as it is, and throws nothing, where the laid lit loop is one that the drawing does not hold', () => {
+    mount()
+    act(() => useUI.setState({ ...film, filmHover: laid('never-drawn') }))
+    expect(ALL.map(lineColourOf)).toEqual(ALL.map(ownColour))
+  })
+
+  it('is as every loop in front of a room and in a capture that did not ask', () => {
+    mount()
+    act(() => useUI.setState({ ...film, filmHover: laid('h_east'), presenting: true }))
+    expect(lineColourOf('h_east')).toEqual(ownColour('h_east'))
+    act(() => useUI.setState({ presenting: false, filmShowsTools: false }))
+    expect(lineColourOf('h_east')).toEqual(ownColour('h_east'))
+  })
+})

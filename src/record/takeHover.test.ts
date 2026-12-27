@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { Hover } from '../store/canvasToolsHidden'
 import type { At, Take } from './take'
-import { holdsHover, hoverAt, hoverOf, NOTHING_HOVERED, noteHover, sameHover, TAKE_HOVER_MOST, takeShowsHover } from './takeHover'
+import { holdsHover, hoverAt, hoverOf, NOTHING_HOVERED, noteHover, sameHover, TAKE_HOVER_MOST, takeShowsHover, withLitLoop } from './takeHover'
 import { stillTake } from './takeWrittenTestkit'
 
 const shape = (nodeId: string): Hover => ({ nodeId, edgeId: null, loopId: null })
 const line = (edgeId: string): Hover => ({ nodeId: null, edgeId, loopId: null })
 const loop = (loopId: string): Hover => ({ nodeId: null, edgeId: null, loopId })
+/** Nothing under the pointer and no loop picked, and this loop lit. */
+const lit = (litLoopId: string): Hover => ({ ...NOTHING_HOVERED, litLoopId })
 /** A take of the still drawing with this track of the hover. */
 const hovering = (track: ReadonlyArray<At<Hover>>): Take => ({ ...stillTake(), hover: track })
 
@@ -60,12 +62,29 @@ describe('two entries of the hover', () => {
     ['another loop', loop('retry'), loop('rework'), false],
     ['a shape and a connector of one id', shape('oven'), line('oven'), false],
     ['a shape and nothing', shape('oven'), NOTHING_HOVERED, false],
+    ['the same lit loop', lit('reheat'), lit('reheat'), true],
+    ['another lit loop', lit('reheat'), lit('rework'), false],
+    ['a lit loop and nothing', lit('reheat'), NOTHING_HOVERED, false],
+    ['a shape with a lit loop and the same shape without it', withLitLoop(shape('oven'), 'reheat'), shape('oven'), false],
+    ['a loop that is lit and the same loop picked', lit('reheat'), loop('reheat'), false],
   ])('say the same or not: %s', (_, a, b, same) => {
     expect(sameHover(a, b ?? a)).toBe(same)
   })
 
   it('hold something where a shape, a connector or a loop is named, and nothing else', () => {
     expect([shape('oven'), line('chute'), loop('retry'), NOTHING_HOVERED].map(holdsHover)).toEqual([true, true, true, false])
+  })
+
+  it('hold something where a lit loop alone is named', () => {
+    expect(holdsHover(lit('reheat'))).toBe(true)
+  })
+
+  it('bear the loop that is lit as a fourth id, and no key of it where none is lit: then the entry is the very object that it was', () => {
+    const held = shape('oven')
+    expect(withLitLoop(held, null)).toBe(held)
+    expect('litLoopId' in withLitLoop(held, null)).toBe(false)
+    expect(withLitLoop(held, 'reheat')).toEqual({ nodeId: 'oven', edgeId: null, loopId: null, litLoopId: 'reheat' })
+    expect(held).toEqual({ nodeId: 'oven', edgeId: null, loopId: null })
   })
 
   it('are read from the three fields of the store, and from nothing else', () => {
@@ -85,6 +104,7 @@ describe('whether a film of a take can show its hover', () => {
     ['a shape', [{ ms: 5, is: shape('oven') }], true],
     ['a connector', [{ ms: 5, is: line('chute') }], true],
     ['a loop after an entry of nothing', [{ ms: 0, is: NOTHING_HOVERED }, { ms: 5, is: loop('retry') }], true],
+    ['a lit loop and nothing else', [{ ms: 5, is: lit('reheat') }, { ms: 9, is: NOTHING_HOVERED }], true],
   ])('%s', (_, track, shows) => {
     expect(takeShowsHover(track ? hovering(track) : stillTake())).toBe(shows)
   })
@@ -137,6 +157,21 @@ describe('the track of the hover while a take is made', () => {
     expect(noted.track).toEqual([
       { ms: 100, is: shape('oven') },
       { ms: 125, is: loop('rework') },
+    ])
+  })
+
+  it('notes a loop that lit up as the three are noted: once a whole gap has passed, its going as an entry of nothing, and the same again not at all', () => {
+    const noted = noteHover(lit('reheat'))
+    noted.looked(10, NOTHING_HOVERED, false)
+    noted.looked(100, NOTHING_HOVERED, false)
+    noted.looked(150, lit('rework'), false)
+    noted.looked(190, lit('rework'), false)
+    noted.looked(191.4, withLitLoop(shape('oven'), 'rework'), true)
+    expect(noted.track).toEqual([
+      { ms: 0, is: lit('reheat') },
+      { ms: 100, is: NOTHING_HOVERED },
+      { ms: 150, is: lit('rework') },
+      { ms: 191, is: { nodeId: 'oven', edgeId: null, loopId: null, litLoopId: 'rework' } },
     ])
   })
 

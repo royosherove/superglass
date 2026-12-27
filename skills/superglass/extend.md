@@ -82,12 +82,12 @@ A pack is a folder: one small file that says what the pack is, a `.json` file fo
    `Access and safety`, `Flow` and `Architecture`. No fit: `Flow`.
    `kind` is the outline, such as `box`, `roundedBox`, `hexagon`, `cylinder`, `diamond` and `person`. The
    check names every one when a file says another.
-4. **Draw a picture for a shape**: `my-pack/shapes/<id>.svg`, beside the `.json`. Without one the `.json`
-   is enough: the shape is its outline in its colour, as the starter's `shapes/crate.json`. The root has
-   `xmlns` and `viewBox="0 0 W D"`. Inside it: up to 60 of `rect`, `circle`, `ellipse`, `line`, `polyline`,
-   `polygon` and `path`, each with `fill` (black if left out), `stroke` or both, as a hex colour or `none`.
-   No groups, text, images, gradients, styles or transforms. Draw every picture yourself: copy no icon and
-   no logo of a product. This is the starter's `shapes/router.svg`:
+4. **Draw a picture for a shape**: `my-pack/shapes/<id>.svg`. Without one the shape is its outline in its colour, as
+   the starter's `shapes/crate.json`. The root has `xmlns` and `viewBox="0 0 W D"`. Inside: up to 60 of `rect`,
+   `circle`, `ellipse`, `line`, `polyline`, `polygon` and `path`, each with `fill` (black if left out), `stroke` or
+   both, as a hex colour or `none`. No groups, images, gradients, styles or transforms. A `<text>` with `x`, `y`,
+   `font-size` and `fill` holds a word (at most 40 plain letters, one line), kept as outlines. Draw every picture
+   yourself: copy no icon and no logo of a product. The starter's `shapes/router.svg`:
 
 ```svg
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
@@ -106,17 +106,17 @@ A pack is a folder: one small file that says what the pack is, a `.json` file fo
 </svg>
 ```
 
-5. **Pictures to place by themselves** go into `my-pack/icons/<name>.svg`, by the same rules, with `icons`
-   in `brings`. The starter has three: `icons/crate.svg`, `icons/lighthouse.svg` and `icons/router.svg`.
+5. **Pictures to place by themselves** go into `my-pack/icons/<name>.svg`, by the same rules, with `icons` in
+   `brings`. The starter has `icons/crate.svg`, `icons/lighthouse.svg` and `icons/router.svg`.
 6. **An icon set** is `my-pack/iconSet/grammar.json`, `iconSet/<concept id>.svg` or both, with `iconSet` in
    `brings`: `superglass extension contract icons` says the rules.
-7. **Check the pack**: `superglass pack check my-pack`. It writes nothing. Mend what it says and check again
-   until the last line is `Superglass takes this pack.` and no line says `Left out:` or `Fault:`. The exit
-   code is then 0. With `--json`: `taken` is `true` and every `left` is empty.
+7. **Check the pack**: `superglass pack check my-pack`. Mend what it says and check again until the last line is
+   `Superglass takes this pack.` and no line says `Left out:` or `Fault:`. The exit code is then 0. With
+   `--json`: `taken` is `true` and every `left` is empty.
 8. **Write the page of the pack**, only after step 7 ends as said:
    `superglass pack check my-pack --page > my-pack/README.md`. The starter's `README.md` is such a page.
-9. **Look at the pictures.** `Left out:` names one the app draws nothing of, `To look at:` one the check
-   cannot judge. Look at each one if your tools show pictures, and ask the person to look once it is installed.
+9. **Look at the pictures.** `Left out:` names one the app draws nothing of, `To look at:` one the check cannot
+   judge. Look at each if your tools can; ask the person to look after the install.
 
 More that a shape's file may say: `builtin/README.md`, "A pack of shapes".
 

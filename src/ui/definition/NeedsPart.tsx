@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import type { Need } from '../../definition/map'
 import { FACT, GATE_NEED, asKey, needFact } from '../../definition/words'
@@ -7,23 +7,27 @@ import type { NodeItem } from '../../model/types'
 import { FACTORY_LIMITS } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
 import { MIXED_WORD } from '../factory/build/panel/fields'
+import { setFact } from '../factory/build/panel/shapeRows'
 import { isMixed, unmix } from '../inspector/mixed'
 import type { MaybeMixed } from '../inspector/mixed'
 import { Button, Field, IconButton, MenuButton, NumberField, Segmented, Select, TextField } from '../kit'
-import type { MenuItem, SelectOption } from '../kit'
+import type { MenuItem } from '../kit'
 import { HOW_MANY_ANSWERS, WHO_DECIDES_ANSWERS } from './answers'
 import { Conditions } from './Conditions'
 import { ListField } from './ListField'
-import { FLAG, MOST_COUNT, countSaid, needsShown } from './needs'
+import { FLAG, IT_IS_PLACE, MOST_COUNT, countSaid, entriesWith, hasNameInFile, holdsCard, isSaid, itIsNames, itIsPlace, needsShown, oneLine, saysRarer } from './needs'
 import type { AmountEntry, NeedRow } from './needs'
 import { inOpenListOf, noFraction, pasteCount, useLeft } from './rowKeyboard'
 import { isToSay, sayAllToSlots, sayToSlots } from './say'
+import { ForEach, ItIs, NameInTheFile, Rarer } from './SlotRows'
 import { useMap } from './useMap'
-import { ADD, ADD_A_NEED, ANOTHER_NEED, DO_NOT_ADD, HOW_MANY, KEY, KEY_NAME, MORE_NEEDS, NO, VALUE, VALUE_NAME, WHO_DECIDES_MEANS, YES, fullSays, removeNeed, unitWord } from './words'
+import { ADD, ADD_A_NEED, ANOTHER_NEED, DO_NOT_ADD, HOW_MANY, KEY, KEY_NAME, MORE_NEEDS, NO, VALUE, VALUE_NAME, WHO_DECIDES_MEANS, YES, fullSays, noRoomToSay, removeNeed, unitWord } from './words'
 
 /**
  * THE FIELDS OF THE PART "What it needs" (the list of what a shape has: ../inspector/shapeParts.tsx), for slots
- * alone: who decides at a gate, a row for each need, "Add a need" and how many. What stands in which row is
+ * alone: who decides at a gate, a row for each need, "Add a need", how many, and one word that opens the rarer
+ * rows (./SlotRows.tsx). While the drawing holds the card of a definition a slot says what it is in a row of the
+ * part. What stands in which row is
  * ./needs.ts's; a row writes a fact of the slots as "About it" writes one (./say.ts): every other fact stays.
  * Every row stands under its name: the longest word of a list, and most of what a field says in grey of how a
  * value is stated, are then read whole in the right bar. A need is entered by its kind: a flag and a word are
@@ -59,9 +63,6 @@ const FLAG_ANSWERS = [
 
 /** An entry of a list that reads as a file writes it. */
 const asWritten = (word: string) => ({ value: word, label: word })
-
-/** One line of text as a fact keeps it, by the reckoning of "About it" (../factory/build/panel/AboutSection.tsx). */
-const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim().slice(0, FACTORY_LIMITS.factValue)
 
 /** Says a fact to the selected slots; an empty text takes it back. */
 type Say = (fact: string, text: string) => void
@@ -116,12 +117,6 @@ function NeedText({ say, row, picked, onSettled, onKeyboard }: NeedTextProps) {
       }}
     />
   )
-}
-
-/** The entries of a list that picks a word of the file: the list's own, and one more for a word that is none of them, as written. */
-function entriesWith(words: ReadonlyArray<{ value: string; label: string }>, said: MaybeMixed<string>): Array<SelectOption<string>> {
-  const other = isMixed(said) || said === '' || words.some((each) => each.value === said) ? [] : [{ value: said, label: said }]
-  return [...words, ...other]
 }
 
 interface PickProps {
@@ -381,8 +376,31 @@ function listRows(list: { own: readonly Need[]; more: readonly Need[] }, pick: (
   return list.own.length > 0 ? [...list.own.map(row), { type: 'separator', pin: true }, ...last] : last
 }
 
+/** What the part keeps of a selection while the same shapes stay selected. */
+interface Kept {
+  /** The selected shapes, by their ids. */
+  selected: string
+  /** What the shapes are was picked in the first row: the row keeps that place. */
+  first?: boolean
+  /** The rarer rows are open, or were closed by a press; nothing while neither happened. */
+  open?: boolean
+}
+
 export function NeedsBody({ nodes }: { nodes: NodeItem[] }) {
   const map = useMap()
+  const held = useDoc((state) => holdsCard(state.doc))
+  const ids = nodes.map((node) => node.id)
+  const selected = JSON.stringify(ids)
+  const [kept, setKept] = useState<Kept>({ selected })
+  const now: Kept = kept.selected === selected ? kept : { selected }
+  /** The rarer rows come open by themselves where a slot says one of them, and stay open until a press closes them. */
+  const open = now.open ?? saysRarer(nodes)
+  if (kept !== now || (open && now.open === undefined)) setKept({ ...now, open: open || now.open })
+  const place = itIsPlace(nodes, map, held)
+  const itIsFirst = place === IT_IS_PLACE.first || (place !== undefined && now.first === true)
+  const names = useMemo(() => (map ? itIsNames(map) : []), [map])
+  /** The cross of what the shapes are was pressed with the keyboard on it. */
+  const toItIs = useRef(false)
   const say: Say = (fact, text) => sayToSlots(nodes, map, fact, text)
   const sayEach: SayEach = (fact, next) => {
     const says = nodes.flatMap((node) => {
@@ -415,8 +433,30 @@ export function NeedsBody({ nodes }: { nodes: NodeItem[] }) {
     left.current = true
     setTyping(false)
   }
+  const is = isSaid(nodes)
+  const itIs = (
+    <ItIs
+      picked={isMixed(is) || is === '' ? undefined : (names.find((each) => each.value === is)?.label ?? is)}
+      said={is !== ''}
+      onRemove={() => setFact(ids, FACT.is, '')}
+      note={rests(FACT.is) ? noRoomToSay(nodes.length, FACTORY_LIMITS.facts) : undefined}
+      keyboardRef={toItIs}
+    >
+      <Pick
+        say={(fact, text) => {
+          if (itIsFirst) setKept({ ...now, first: true })
+          setFact(ids, fact, text)
+        }}
+        fact={FACT.is}
+        words={names}
+        said={is}
+        rests={rests(FACT.is)}
+      />
+    </ItIs>
+  )
   return (
     <>
+      {itIsFirst && itIs}
       {decides && (
         <Field label={decides.name} hint={WHO_DECIDES_MEANS} stack>
           <div className="bf-fact">
@@ -455,6 +495,11 @@ export function NeedsBody({ nodes }: { nodes: NodeItem[] }) {
       <Field label={HOW_MANY} stack>
         <Pick say={say} fact={FACT.arity} words={HOW_MANY_ANSWERS} said={howMany} rests={rests(FACT.arity)} />
       </Field>
+      <Rarer open={open} onPress={() => setKept({ ...now, open: !open })}>
+        {!itIsFirst && place !== undefined && itIs}
+        {hasNameInFile(nodes) && <NameInTheFile nodes={nodes} say={say} rests={rests(FACT.key)} map={map} />}
+        <ForEach nodes={nodes} say={say} rests={rests(FACT.per)} map={map} sayEach={sayEach} />
+      </Rarer>
     </>
   )
 }

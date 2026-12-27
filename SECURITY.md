@@ -473,8 +473,8 @@ read as a stranger's file.
   itself: no file beside it is read. The MCP tool reads a file on the MCP server's own computer, at a path that
   an agent wrote, under the same rule and one more: the path must end as a model file ends, and it is judged
   under the workspace folder before the file is opened and again on the open file before a byte is read. The
-  tool stores no file as it came: the store gets the small form that the reader made, and nothing where the
-  reader made none.
+  tool stores no model file as it came: the store gets the small form that the reader made, and nothing where
+  the reader made none.
 - **Where.** In a worker of the page, and for the command line and the MCP tool in a thread of its own, one at a time in the MCP server, that is handed the bytes
   of the one file, no arguments and an empty environment: never on the page's own thread, never on the thread
   of a command and never on the server. Whoever asked ends the worker or the thread when reading a file takes
@@ -675,8 +675,10 @@ never written.
   canvas for free text and a connector, is dropped too, and so is a text size that is too small to read or not
   written in plain digits: Superglass then draws the text in its own ink and size. A style that was cut or damaged keeps no
   colour, no text size, no width of a line and no see-through. Of an icon only the name is read, to find Superglass's own shape of the same AWS,
-  Azure or Google Cloud service, or its general shape of that name. Pictures and links are not read. Of the other data of a shape or a connector, only the values that
-  its label names between percent signs are read, as words of that label or, for a layer, of its name: its own,
+  Azure or Google Cloud service, or its general shape of that name. Of a picture only its path is
+  looked at: where it names an icon of draw.io's own Azure or Google Cloud libraries, the last name in it is read
+  as the name of that icon. No picture is opened or fetched, and links are not read. Of the other data of a shape
+  or a connector, only the values that its label names between percent signs are read, as words of that label or, for a layer, of its name: its own,
   or those of a shape, a layer or the root cell of the page that it stands in and that the file writes
   before it. One more value is read: the Mermaid text that draw.io keeps with a picture that it drew from
   such a text. It is read as data, only when it is no longer than what is read of a label, and it is used only

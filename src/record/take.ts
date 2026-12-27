@@ -24,8 +24,9 @@ import type { LookRest, TakeHead } from './takeLooking'
  * ran it (./takeCommands.ts). It holds no title, not the key, and nothing of the menu or the bar it was chosen
  * in. A take that is kept writes them as a track of its own (./takeWritten.ts).
  *
- * Of what a hand points at a take holds which shape and which connector were under the pointer and which loop
- * was picked: three ids at each change, or none (./takeHover.ts). It holds no name, no text and no place.
+ * Of what a hand points at a take holds which shape and which connector were under the pointer, which loop was
+ * picked and which loop the resting pointer lit: their ids at each change, or none (./takeHover.ts). It holds
+ * no name, no text and no place.
  *
  * Pure: `stateAt` is the one place that says what a take shows at a time.
  */
@@ -127,9 +128,9 @@ export interface Take {
    */
   readonly commands?: ReadonlyArray<At<TakeCommand>>
   /**
-   * The shape and the connector under the pointer and the picked loop, in the order of their time, in whole
-   * milliseconds (./takeHover.ts reads it). None in a take in which nothing came under the pointer and no loop
-   * was picked, and in one that was made before they were noted.
+   * The shape and the connector under the pointer, the picked loop and the loop that the resting pointer lit,
+   * in the order of their time, in whole milliseconds (./takeHover.ts reads it). None in a take in which nothing
+   * came under the pointer and no loop was picked or lit, and in one that was made before they were noted.
    */
   readonly hover?: ReadonlyArray<At<Hover>>
   /** From the press to Stop, in milliseconds. */

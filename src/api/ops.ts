@@ -1800,7 +1800,11 @@ export const TOO_MUCH_ARRANGING = 'this batch asks for more arranging than one b
  * tells each shape and connector of its diagram and of the document and, as 16 units (`ROOM_HELD_WORK`), each room
  * that its search for a place past what stands holds against a place, and an updateWhere each thing that its rule
  * is held against: at the door of the walk, asked after the operation. A markIntended tells each thing that it
- * reads, behind the bound of marking (`INTENDED_WORK_AT_MOST`).
+ * reads, behind the bound of marking (`INTENDED_WORK_AT_MOST`). A picture or a file that an operation brings as a
+ * card tells 7 units (`CARD_ENTRY_WORK`) for each entry that the table of files holds, 2 where the table holds its
+ * file already, and 3 for each entry and each shape of every diagram where room is made in a table that cannot
+ * take it: told and asked at the judge of the card (./files), before the table and the shapes are walked for it.
+ * 2,000 new pictures that each bring another card tell 14 million between them.
  * By measure a unit takes about 200 nanoseconds where the layers and the copies are told (160 to 460 on a busy
  * machine of 2026). The dearest
  * batch found that somebody would send, 1,700 shapes with no place on a drawing of 2,000, a shape that stood

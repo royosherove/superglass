@@ -124,6 +124,16 @@ describe(`${NAME.command} pack install of a folder says what the workspace keeps
     ])
   })
 
+  it('leaves a view whose name in small capitals draws as the name of a view that the workspace keeps under another id, and writes nothing', async () => {
+    const smallCapitals = [0xa730, 0x026a, 0x0280, 0x026a, 0x0274, 0x0262, 0xa731].map(mark).join('')
+    const workspace = workspaceWith((shelf) => added(shelf, firings()))
+    const before = everyName(workspace)
+    const { code, members } = await install(pottery([firings('x-kiln-runs', smallCapitals)]), workspace, '--dry-run')
+    expect(members).toEqual([`  View "${smallCapitals}" (x-kiln-runs): ${NOT_ADDED_FIRST} ${VIEW_SAYS} ${IN_WORKSPACE_FIRST} ${PLAN_SAYS.keptNameDrawn}`])
+    expect(code).toBe(EXIT.ok)
+    expect(everyName(workspace)).toEqual(before)
+  })
+
   it('asks the shelf once for two packs of one folder, and says the plan of each', async () => {
     const folder = fresh()
     pottery([firings()], path.join(folder, 'pottery'))

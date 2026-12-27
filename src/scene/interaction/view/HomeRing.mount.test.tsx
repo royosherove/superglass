@@ -69,6 +69,13 @@ describe('the ring of a home on the stage', () => {
     expect(marks()).toEqual([0, 0])
   })
 
+  it('stands in that film where the film laid the loop as lit alone: once, and no other mark of the editor with it', () => {
+    act(() => useUI.setState({ exporting: true, filmShowsTools: true, filmHover: { nodeId: null, edgeId: null, loopId: null, litLoopId: 'rinse' } }))
+    expect(marks()).toEqual([1, 0])
+    act(() => useUI.setState({ filmHover: { nodeId: null, edgeId: null, loopId: null } }))
+    expect(marks()).toEqual([0, 0])
+  })
+
   it('is not in that film for the loop that the person picked', () => {
     act(() => useUI.getState().pickHomeLoop('rinse'))
     act(() => useUI.setState({ exporting: true, filmShowsTools: true }))

@@ -122,7 +122,7 @@ describe('an icon of draw.io’s Google Cloud set that is named by a service of 
     expect(['cloud_kms', 'google_cloud_kms', 'KMS.cloud'].map(gcp)).toEqual(Array(3).fill('gcp-cloud-kms'))
   })
 
-  it('finds no shape where an icon says kms alone or the long name of the service, and none for cloud_kms in the set of another cloud or in no set', () => {
+  it('finds no shape by a name of the catalogue where an icon says kms alone or the long name of the service, and none for cloud_kms in the set of another cloud or in no set', () => {
     expect(['kms', 'kms_key', 'key_management', 'key_management_service', 'cloud_key_management_service'].map(gcp).filter((shape) => shape !== undefined)).toEqual([])
     expect(['mxgraph.aws4.cloud_kms', 'mxgraph.azure.cloud_kms', 'cloud_kms'].map(ourShapeOf).filter((shape) => shape !== undefined)).toEqual([])
   })
@@ -184,7 +184,7 @@ describe('an icon of draw.io’s Google Cloud set that is named by a service of 
     expect(['data_flow', 'big_table'].map(gcp)).toEqual(['gcp-dataflow', 'gcp-bigtable'])
   })
 
-  it('finds no shape of the later set by a name that the pack does not say, and none in the set of another cloud', () => {
+  it('finds no shape of the later set, among the names of the catalogue, by a name that the pack does not say, and none in the set of another cloud', () => {
     expect(['persistent_disk', 'alloydb_for_postgresql', 'gae'].map(gcp).filter((shape) => BY_LABEL.some(([, later]) => later === shape))).toEqual([])
     expect(['mxgraph.azure.spanner', 'mxgraph.aws4.bigtable', 'mxgraph.azure.app_engine'].map(ourShapeOf).filter((shape) => shape?.startsWith('gcp-'))).toEqual([])
   })

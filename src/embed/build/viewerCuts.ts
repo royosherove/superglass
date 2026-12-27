@@ -55,9 +55,10 @@ export const CUT_PART = `throw new Error('This part of the app is not in the vie
  * stand-in that starts none, the one that writes a style element while the page runs, the one that takes
  * the window to another address, and what a still drawing never opens or calls: the examples of the app, its
  * talk with a server and with an agent, the engine of the runs with the reading of a run, the controller
- * of the editor's stage, of which a still stage keeps the claim of a press and the hover, and the table of the
- * outlines of the monospace font, read only where a picture with words is sent. A file is named from the top
- * of the repository, a package by its name.
+ * of the editor's stage, of which a still stage keeps the claim of a press and the hover, the table of the
+ * outlines of the monospace font, read only where a picture with words is sent, and the buttons at the end of the
+ * name of a layer, which a stage that presents never draws. A file is named from the top of the repository, a
+ * package by its name.
  */
 export const SWAPPED_OUT: Readonly<Record<string, string>> = {
   'troika-worker-utils': 'src/embed/build/pageThreadModules.ts',
@@ -74,4 +75,7 @@ export const SWAPPED_OUT: Readonly<Record<string, string>> = {
   'src/factory/waits/chain.ts': 'src/embed/build/noWaitChain.ts',
   'src/scene/interaction/controller.ts': 'src/embed/build/noStageHands.ts',
   'src/assets/fonts/dejavu-sans-mono/monoOutlines.ts': 'src/embed/build/noMonoOutlines.ts',
+  'src/scene/stage/sheets/TabEye.tsx': 'src/embed/build/noTabEye.ts',
+  'src/scene/stage/sheets/TabPin.tsx': 'src/embed/build/noTabPin.ts',
+  'src/scene/stage/sheets/TabTick.tsx': 'src/embed/build/noTabTick.ts',
 }

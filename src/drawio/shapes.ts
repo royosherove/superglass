@@ -82,9 +82,9 @@ const within = (value: number, bound: number): number => Math.max(-bound, Math.m
 
 /**
  * What a shape of this style is drawn as: its kind, the shape of the catalogue where its icon names a service that
- * we have a shape of or its style is a sure sign of a threat model (`style.ours`, asked before an icon or another
- * shape is counted), and what is counted where it is a plain box in place of something else. An icon whose name
- * is that of a zone of ours is the frame of a group: a zone in the colours of its file. `holds`: other shapes
+ * we have a shape of or its style is a sure sign of a threat model (`style.ours`, asked before a picture, an icon or
+ * another shape is counted), and what is counted where it is a plain box in place of something else. An icon whose
+ * name in its set is that of a zone of ours is the frame of a group: a zone in the colours of its file. `holds`: other shapes
  * stand on it, so it is a zone, which shows them, whatever its outline: one whose outline is a drawing of its
  * own, which a zone does not keep, is counted. A plain outline that is drawn as its dashed line alone is a frame
  * around what stands in it: a zone, whether or not anything lies on it. A text that is drawn with a fill or a

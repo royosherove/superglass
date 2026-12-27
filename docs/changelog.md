@@ -2,6 +2,65 @@
 
 ## Unreleased
 
+- The agent in the chat now has a way to put a picture that you pasted into the drawing: on a shape
+  or a zone, behind the drawing, or as a picture shape of its own. The picture is stored with the
+  files of the workspace when it goes into the drawing, not when the agent looks at it, and it stays
+  there when you delete the chat.
+- The file that a web page loads to show a diagram, `viewer.min.js`, is smaller: about 47 kB less to
+  download, 170 kB less when unpacked. It leaves out parts that only the editor uses. The diagram
+  in the page is the same.
+- A draw.io file with Azure or Google Cloud icons opens with more of Superglass's own shapes: also for
+  icons that the file draws as pictures from draw.io's own libraries, and for services that those
+  libraries name otherwise. `Function Apps` opens as Azure Functions, `Key Vaults` as Azure Key Vault
+  and `cloud_functions` as Cloud Run functions. Before, such an icon opened as a plain box. No picture
+  is fetched, and a picture that names no service with a shape in Superglass stays a plain box.
+- Before you install a pack, the list now says when the name of a view or a rule only looks like a
+  name that your workspace keeps or that comes with the app, written in small capitals or in letters
+  of another alphabet, such as Greek, Cyrillic, Cherokee or Lisu. For a name that is kept, the line
+  of `superglass pack install` ends with `Its name reads as the name of one that is kept here,
+  written in other letters, and a pack adds nothing under such a name.`, and the window that installs
+  packs says `Reads as one you have`. Of two such names in one install, the second is said to read as
+  the one before it. A name in another alphabet that looks like none of these is listed like any
+  other. An install still adds no view and no rule.
+- A pack of your own can hold a short word in the picture of a shape, or in a picture to place by
+  itself: a `<text>` element, in no group, with one line of plain letters, 40 at most, and at most
+  200 letters in a picture. Superglass draws the word as the outlines of its letters, flat and
+  raised in 3D, whether you installed the pack with `superglass pack install` or copied its folder
+  into `packs`. `superglass pack check` and the list of `superglass pack install` say how many words
+  were laid. Where a word cannot be kept whole, an install leaves that picture out and says why; in
+  a pack that you copied by hand the picture is drawn without its words, and `superglass pack check`
+  says so.
+- One batch of operations now counts the pictures and files that its operations bring toward the
+  work that one batch may do. A batch that brings very many different pictures or files is refused
+  at the operation that took it past, nothing of it is carried out, and the answer says what to
+  send instead: the operations before that one as one batch, and the rest after it. Two thousand
+  different pictures on new shapes of an empty drawing, or the same picture sent thousands of
+  times, still go through in one batch.
+- On a drawing that holds the card Factory definition, a Slot now says what it is with nothing typed:
+  select it and pick a name under `It is`, the first row of `What it needs`. The cross at the end of
+  the row takes the pick back. Under `How many products`, a station, a gate or a slot has the word
+  `More`. It opens the rows that few drawings need: `Name in the file` and `For each`, with
+  environment, kind of change, tenant and region to add. A slot that says one of the two already
+  comes with these rows open. Beside the card, `It is` moves there once the slot says what it is and
+  is selected again. A shape that is no slot shows nothing new.
+- A definition file that you save now holds, in the rule of a gate, only the conditions that a
+  definition file can name at that kind of gate, each with the keys that belong to it. A
+  condition that it cannot name there is left out of the file, and a sentence says which one and
+  why: in the message of the save, in the note under the gate's rows in **What it needs**, and in
+  what `superglass export --what definition` or an agent's tool says with the file. A shape that
+  names itself under `uses` is saved without that use, and a sentence says so. The drawing keeps
+  everything: the row still shows the condition as it was written.
+- A saved recording with Handles turned on in the Export window now shows the loop that lit up
+  while the pointer rested on its line, with the dashed ring round the shape that it starts from.
+  A recording made before holds none of it. A video still does not show the box that you drag to
+  select, a connector while you pull it, a name while you type it, the heavier frame of the layer
+  that you work on, the card with the name of a shape, or the bars and menus of the app.
+- The instructions that the agent in the chat starts with now name what it can do when you ask:
+  open a window of the app (the shortcuts, the tutorials, Settings, the roadmap, the factory
+  folders, the picture of an explanation), switch the app between dark and light, send one burst,
+  turn the spotlight, set the speed of a run, tidy the connectors alone, and fill a shape or a
+  zone with a picture. Before, they told it that opening browser windows was not its to do and
+  that nothing of its own switched dark and light, and they did not name the rest.
 - While a step of a story, a spotlight or a presented slide dims the rest of a drawing, connectors
   that share a stretch of line are as strong there as one connector, in the colour of the one that
   lies on top when nothing is dimmed, on the stage and in a saved picture. Before, the stretch was
@@ -92,8 +151,8 @@
   its left, where it would come too near the arrows. A saved recording with Handles turned on in
   the Export window draws it there too, and now draws the four connection dots round the shape
   that the pointer rested on and round the one shape that you had selected. A video still does
-  not show the loop that lights up while the pointer rests on its line, the heavier frame of the
-  layer that you work on, the card with the name of a shape, or the bars and menus of the app.
+  not show the heavier frame of the layer that you work on, the card with the name of a shape,
+  or the bars and menus of the app.
 - An agent that gives a story step a look for that one step reads it back. The answers of
   `setStep` and `addStep` say how many looks of the step hold at that step alone, and so does the
   line under the step in the text of a scenario and in the outline. A look that is sent again with

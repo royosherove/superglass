@@ -47,6 +47,19 @@ export const NOT_A_LIST = 'Not taken: write a list, such as [docs, billing].'
 
 export const HOW_MANY = 'How many products'
 
+/** The row in which a slot says what it is, and the cross that takes it back. The list's grey word where nothing is picked is the kit's. */
+export const IT_IS = 'It is'
+export const REMOVE_IT_IS = 'Remove what it is'
+/** Under that list where it rests: why no shape can say what it is. `most`: the most facts that a shape keeps. */
+export const noRoomToSay = (shapes: number, most: number): string =>
+  `${shapes === 1 ? 'This shape has' : 'Each of these shapes has'} no room to say what it is: a shape can have ${most} facts. Remove one first.`
+
+/** The word under the last row that opens the rarer rows of a slot, and the word that closes them. */
+export const MORE = 'More'
+export const LESS = 'Less'
+export const NAME_IN_THE_FILE = 'Name in the file'
+export const FOR_EACH = 'For each'
+
 /** Under the last row: the line over the sentences of what the definition file leaves out of the selected slots, and the line that counts the sentences past those that are shown. */
 export const NOT_IN_THE_FILE = 'Not in the definition file:'
 export const andMore = (sentences: number): string => `and ${sentences.toLocaleString('en-US')} more`

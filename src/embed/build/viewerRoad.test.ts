@@ -48,6 +48,9 @@ const OF_A_RUN = ['src/factory/engine/simulate.ts', 'src/factory/engine/reader.t
 /** The files that a still drawing never calls: the talk with a server and with an agent, and the reading of a run. Each has a stand-in whose functions say so. */
 const NEVER_CALLED = ['src/remote/sync.ts', 'src/remote/viewReach.ts', 'src/ui/agent/asking.ts', ...OF_A_RUN]
 
+/** The files among them that nothing on the road asks for: their stand-ins wait for the day when something does. */
+const ASKED_BY_NOBODY = ['src/ui/agent/asking.ts']
+
 /** A value that the app works out anew in every window: its stand-in gives one of the same form. */
 const OF_ONE_FORM: Readonly<Record<string, RegExp | undefined>> = { clientId: /^browser-[a-z0-9]*$/ }
 
@@ -106,9 +109,17 @@ describe('the road of the viewer through the sources', () => {
     expect(untrue).toEqual([])
   })
 
-  it('takes the stand-ins of the talk with a server and with an agent, and neither the connection, the chat nor the commands of the view that only that talk asks for', () => {
-    expect(road).toEqual(expect.arrayContaining(NEVER_CALLED.map((file) => SWAPPED_OUT[file])))
+  it('takes the stand-ins of the talk with a server and of the reach into the view, asks for no question to an agent, and takes neither the connection, the chat nor the commands of the view that only that talk asks for', () => {
+    expect(road).toEqual(expect.arrayContaining(NEVER_CALLED.filter((file) => !ASKED_BY_NOBODY.includes(file)).map((file) => SWAPPED_OUT[file])))
+    expect(road.filter((file) => ASKED_BY_NOBODY.some((asked) => [asked, SWAPPED_OUT[asked]].includes(file)))).toEqual([])
     const left = ['src/remote/live.ts', 'src/remote/uiActions.ts', 'src/remote/agent.ts', 'src/ui/agent/agent.ts', 'src/ui/agent/store.ts', 'src/commands/defs/view.ts']
+    expect(road.filter((file) => left.includes(file))).toEqual([])
+  })
+
+  it('takes the id of the command that finds a command, and neither the commands of help nor the tutorials that they list', () => {
+    expect(road).toEqual(expect.arrayContaining(['src/ui/lanes/onOpen.ts', 'src/commands/defs/findACommandId.ts']))
+    expect(importsOf('src/commands/defs/findACommandId.ts')).toEqual([])
+    const left = ['src/commands/defs/help.ts', 'src/ui/tutorials/commands.ts', 'src/tutorials/doors.ts', 'src/ui/extendGuide/guideCommand.ts']
     expect(road.filter((file) => left.includes(file))).toEqual([])
   })
 
@@ -130,6 +141,13 @@ describe('the road of the viewer through the sources', () => {
   it('takes the stand-ins of the engine of the runs, of the reader of a run and of its waits, and none of the three files', () => {
     expect(road).toEqual(expect.arrayContaining(OF_A_RUN.map((file) => SWAPPED_OUT[file])))
     expect(road.filter((file) => OF_A_RUN.includes(file))).toEqual([])
+  })
+
+  it('takes the stand-ins of the buttons at the end of the name of a layer, and neither the buttons of the interface nor the menus that only they bring', () => {
+    const buttons = ['src/scene/stage/sheets/TabEye.tsx', 'src/scene/stage/sheets/TabPin.tsx', 'src/scene/stage/sheets/TabTick.tsx']
+    expect(road).toEqual(expect.arrayContaining(['src/scene/stage/sheets/NameTab.tsx', ...buttons.map((file) => SWAPPED_OUT[file])]))
+    const left = [...buttons, 'src/ui/kit/index.ts', 'src/ui/kit/Menu.tsx', 'src/ui/layers/tagMenu.ts', 'src/ui/layers/layerMenu.ts', 'src/ui/layers/CutPin.tsx', 'src/scene/overlay/menuRows.ts']
+    expect(road.filter((file) => left.includes(file))).toEqual([])
   })
 
   it('takes no source file of the folder of the monospace font: the table of the outlines of its signs is no part of a viewer', () => {

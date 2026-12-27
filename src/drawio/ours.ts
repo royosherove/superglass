@@ -1,21 +1,27 @@
-import { AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS, CONCEPTS, SHIPPED_PACKS } from '../model/defaults'
+import { AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS, conceptById, CONCEPTS, SHIPPED_PACKS } from '../model/defaults'
 import type { ConceptSpec } from '../model/defaults'
+import { AZURE_FILE_NAMES, GOOGLE_FILE_NAMES } from './fileIconNames'
 
 /**
  * The clouds whose services a draw.io file draws as icons that the catalogue has shapes of its own for: the sets of
- * icons that a style names such an icon in, the words that the ids of our shapes of that cloud begin with, and the
- * words of the maker, which either name may leave out.
+ * icons that a style names such an icon in, those of them that write a group before the name (`grouped`), the folders
+ * of the libraries whose icons a file draws as pictures, the words that the ids of our shapes of that cloud begin
+ * with, the words of the maker, which either name may leave out, and the names that the files write for services
+ * whose shape the catalogue names otherwise.
  */
 const CLOUDS = [
-  { sets: ['mxgraph.aws4.', 'mxgraph.aws3.', 'mxgraph.aws3d.'], ours: 'aws-', maker: ['amazon', 'aws'] },
-  { sets: ['mxgraph.azure.'], ours: 'azure-', maker: ['microsoft', 'azure'] },
-  { sets: ['mxgraph.gcp2.'], ours: 'gcp-', maker: ['google', 'gcp'] },
-] as const
+  { sets: ['mxgraph.aws4.', 'mxgraph.aws3.', 'mxgraph.aws3d.'], grouped: [], folders: [], ours: 'aws-', maker: ['amazon', 'aws'], fileNames: new Map<string, string>() },
+  { sets: ['mxgraph.azure.'], grouped: ['mxgraph.mscae.'], folders: ['azure2', 'mscae'], ours: 'azure-', maker: ['microsoft', 'azure'], fileNames: AZURE_FILE_NAMES },
+  { sets: ['mxgraph.gcp2.'], grouped: ['mxgraph.gcp.'], folders: ['gcp', 'gcp2'], ours: 'gcp-', maker: ['google', 'gcp'], fileNames: GOOGLE_FILE_NAMES },
+] as const satisfies ReadonlyArray<Record<'sets' | 'grouped' | 'folders' | 'maker', readonly string[]> & { ours: string; fileNames: ReadonlyMap<string, string> }>
 
 type Cloud = (typeof CLOUDS)[number]
 
 /** Characters of the name of an icon that are read. */
 const MOST = 80
+
+/** The words of a name, in small letters, whatever stands between them. */
+const wordsOf = (name: string): string[] => name.toLowerCase().match(/[a-z0-9]+/g) ?? []
 
 /**
  * The keys that a name is found by, whatever its case and the marks between its words, without the words of the
@@ -23,8 +29,7 @@ const MOST = 80
  * no mark between its words (`elasticLoadBalancing`). None for a name of no words.
  */
 function keysOf(name: string, { maker }: Cloud): string[] {
-  const all: string[] = name.slice(0, MOST).toLowerCase().match(/[a-z0-9]+/g) ?? []
-  const words = all.filter((word) => !(maker as readonly string[]).includes(word))
+  const words = wordsOf(name.slice(0, MOST)).filter((word) => !(maker as readonly string[]).includes(word))
   return words.length === 0 ? [] : [[...words].sort().join(' '), words.join('')]
 }
 
@@ -80,6 +85,59 @@ interface Names {
 /** The names of each cloud, made when the first icon of it is met. */
 const names = new Map<Cloud, Names>()
 
+/** The name of an icon as a file writes it, and the cloud that it is of. */
+interface Named {
+  cloud: Cloud
+  name: string
+}
+
+/** The name of an icon that a style names by the word of its set: what follows the set, or the last word where the set writes a group before it. */
+function namedInSet(icon: string): Named | undefined {
+  for (const cloud of CLOUDS) {
+    const set = cloud.sets.find((one) => icon.startsWith(one))
+    if (set) return { cloud, name: icon.slice(set.length) }
+    if (cloud.grouped.some((one) => icon.startsWith(one))) return { cloud, name: icon.slice(icon.lastIndexOf('.') + 1) }
+  }
+  return undefined
+}
+
+/** The folder of draw.io's own libraries of pictures, with the most characters of a path in it and the most parts after it that are read. */
+const LIBRARIES = { folder: 'img/lib/', characters: 200, parts: 6 }
+
+const PICTURE_ENDINGS: readonly string[] = ['.svg', '.png']
+
+/** Marks of a path that no icon of these libraries has. */
+const NO_ICON = /[\\%]/
+
+/**
+ * The name of an icon that a file draws as a picture out of a library of draw.io
+ * (`img/lib/azure2/compute/Function_Apps.svg`): the last part of the path without its ending. The path is read as a
+ * name alone: no picture is opened or fetched. Any other path or address names nothing.
+ */
+function namedByPath(path: string): Named | undefined {
+  if (path.length > LIBRARIES.characters || !path.startsWith(LIBRARIES.folder) || NO_ICON.test(path)) return undefined
+  const parts = path.slice(LIBRARIES.folder.length).split('/')
+  if (parts.length > LIBRARIES.parts || parts.some((part) => part === '' || part === '.' || part === '..')) return undefined
+  const cloud = CLOUDS.find(({ folders }) => (folders as readonly string[]).includes(parts[0]))
+  const file = parts[parts.length - 1]
+  const point = file.lastIndexOf('.')
+  if (!cloud || point < 1 || point > MOST || !PICTURE_ENDINGS.includes(file.slice(point))) return undefined
+  return { cloud, name: file.slice(0, point) }
+}
+
+/** The id of the shape that has a name in the catalogue. */
+function inCatalogue({ cloud, name }: Named): string | undefined {
+  let known = names.get(cloud)
+  if (!known) names.set(cloud, (known = namesOf(cloud)))
+  for (const spelling of [name, unnumbered(name)]) {
+    for (const key of keysOf(spelling, cloud)) {
+      const id = known.ids.get(key)
+      if (id && (spelling === name || !known.parts.has(id))) return id
+    }
+  }
+  return undefined
+}
+
 /**
  * The id of our own shape that the icon of a draw.io style names (`mxgraph.aws4.lambda`), found by the name alone:
  * the shape of that service, or the general shape where the name is a general one (`mxgraph.aws4.database`). The
@@ -87,19 +145,20 @@ const names = new Map<Cloud, Names>()
  * cloud here, or no shape of ours has it.
  */
 export function ourShapeOf(icon: string): string | undefined {
-  for (const cloud of CLOUDS) {
-    const set = cloud.sets.find((one) => icon.startsWith(one))
-    if (!set) continue
-    let known = names.get(cloud)
-    if (!known) names.set(cloud, (known = namesOf(cloud)))
-    const name = icon.slice(set.length)
-    for (const spelling of [name, unnumbered(name)]) {
-      for (const key of keysOf(spelling, cloud)) {
-        const id = known.ids.get(key)
-        if (id && (spelling === name || !known.parts.has(id))) return id
-      }
-    }
-    return undefined
-  }
-  return undefined
+  const named = namedInSet(icon)
+  return named && inCatalogue(named)
+}
+
+/** The id of the shape that a name of the files is laid to: the whole name, its words in their order. */
+const inFiles = ({ cloud, name }: Named): string | undefined => (name.length > MOST ? undefined : cloud.fileNames.get(wordsOf(name).join(' ')))
+
+/**
+ * The id of our own shape for an icon as a file writes it: by the word of its set, or by the path of the picture
+ * that it is drawn as. The names of the catalogue are asked first, then those of the files. A picture is never a
+ * zone, which is the frame of a group.
+ */
+export function iconShapeOf(icon: { word: string } | { path: string }): string | undefined {
+  const named = 'word' in icon ? namedInSet(icon.word) : namedByPath(icon.path)
+  const shape = conceptById(named && (inCatalogue(named) ?? inFiles(named)))
+  return 'path' in icon && shape?.kind === 'zone' ? undefined : shape?.id
 }

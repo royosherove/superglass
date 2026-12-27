@@ -8,7 +8,7 @@ import { homeLoopsOf } from '../../model/homeLoop'
 import type { Color, ID } from '../../model/types'
 import { getDoc, useDoc } from '../../store/docStore'
 import { useShapesShown } from '../../store/selectors'
-import { loopDrawnPicked } from '../../store/canvasToolsHidden'
+import { loopDrawnLit, loopDrawnPicked } from '../../store/canvasToolsHidden'
 import { useUI } from '../../store/uiStore'
 import { useLoopArch } from '../../ui/settings/loopArchChoices'
 import { PICK_MARGIN, PICK_PX } from '../edges/EdgeHit'
@@ -43,7 +43,8 @@ import { createTravelClock } from './travelClock'
  * under a press (homeLoopAt.ts, and textAt.ts for its texts), and a click on its line picks it, on the floor or on its arch. The picked loop
  * is drawn in the colour of the selection, its arch, its arrowheads and what travels on it too, and the loop that
  * a click would pick where the pointer rests in the hover colour; in a picture and in front of a room each is
- * drawn as every loop.
+ * drawn as every loop, but in the film of a recording that asked for the tools of the canvas, which shows the
+ * picked and the lit loop that it laid.
  *
  * However many they are, the loops are drawn by a few meshes (sheaves.ts). They are laid out whenever the document
  * changes; a loop that lies as it lay is not worked out or written again.
@@ -120,19 +121,18 @@ export function HomeLoopsView() {
     })
     return () => interaction.setHomeLoopProbe(null)
   }, [drawn, texts, get])
-  // Picked as the canvas draws it now: at work by the person, in a capture only where the film of a recording
-  // laid it. In front of a room no loop is the mark of a pick.
+  // Picked and lit as the canvas draws them now: at work by the person, in a capture only where the film of a
+  // recording laid them. In front of a room the stage is for an audience: no loop is marked.
   const picked = useUI((s) => (s.presenting ? null : loopDrawnPicked(s)))
-  const lit = useVisuals((s) => s.litHomeLoopId)
-  // While presenting the stage is for an audience, as a capture is: the loop that the pointer lights is not marked.
-  const plain = useUI((s) => s.presenting || s.exporting)
+  const litByThePerson = useVisuals((s) => s.litHomeLoopId)
+  const lit = useUI((s) => (s.presenting ? null : loopDrawnLit(s, litByThePerson)))
   // The loop whose end is carried away by its handle is drawn by the ghost of that drag alone; the others stay as they lie.
   const carried = useVisuals((s) => (s.homeLoopDraft?.carried?.at ? s.homeLoopDraft.carried.loopId : null))
   // Kept while the document and what is shown stand: a pick lays out nothing anew.
   const toDraw = useMemo(() => loopsToDraw(doc, laidHomeLoops(doc, shown), DEPTH_SLOTS, arched).filter((one) => one.id !== carried), [doc, shown, arched, carried])
   // The one writer of the arrays: taking the same loops and the same mark a second time writes nothing.
   const marked = (id: ID | null, colorOn: (background: string) => Color) => (id === null ? null : { id, color: colorOn(doc.settings.background) })
-  drawn.take(toDraw, marked(picked, selectionColor), marked(plain ? null : lit, hoverColor))
+  drawn.take(toDraw, marked(picked, selectionColor), marked(lit, hoverColor))
   return (
     // Where each drawn loop stands hangs on the group, for whoever asks the scene what it draws.
     <group name="home-loops" userData={{ homeLoopsDrawn: drawn.standing }}>

@@ -103,7 +103,7 @@ async function add(ctx: Context, bytes: Buffer, name: string, said: Io['err'] = 
  * Holds a picture that comes by its path to the bounds of a picture in a document's table, before anything is
  * stored, and answers its size in pixels where its header says it; null for a file that is no picture.
  */
-function pictureHeld(bytes: Buffer, name: string): PictureSize | null {
+export function pictureHeld(bytes: Buffer, name: string): PictureSize | null {
   if (!isPicture(typeOfBytes(bytes.subarray(0, HEAD_BYTES)))) return null
   if (bytes.length > FILE_LIMITS.pictureBytes) throw new CliError(fileWords.pictureTooLarge(name, bytes.length), EXIT.refused)
   const size = pictureSize(bytes)

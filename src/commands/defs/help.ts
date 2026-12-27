@@ -8,9 +8,9 @@ import type { LetterDoes } from '../../ui/chrome/leanPlace'
 import { BY_NAME_DIALOG } from '../../ui/connectTo/words'
 import { extendGuideCommands } from '../../ui/extendGuide/guideCommand'
 import { tutorialCommands } from '../../ui/tutorials/commands'
+import { FIND_A_COMMAND } from './findACommandId'
 
-/** The command that opens the list of every command ("Find a command"): what names it in a sentence reads its title and its key from it. */
-export const FIND_A_COMMAND = 'help.palette'
+export { FIND_A_COMMAND }
 
 /** Opens a dialog, or closes it when it is the one that is open. */
 function toggleDialog(dialog: DialogId): void {

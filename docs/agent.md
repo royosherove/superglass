@@ -248,7 +248,9 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   git). Nothing is taken out of a message: a key you paste into a chat is in its file until the chat is deleted.
   Of a picture that went with a message the file keeps a card, its kind and its size, and neither the picture
   nor a path: the picture is in the chat's working folder for as long as the server runs (safety rule 5). A
-  picture is not looked through for a key either: what it shows goes to the agent as it is.
+  picture is not looked through for a key either: what it shows goes to the agent as it is. A picture that the
+  agent put into a diagram is kept among the files of the workspace, as every picture of a diagram is, and
+  deleting the chat does not take it away.
   Deleting a chat removes what Superglass kept of it, and so does removing the folder while the server is stopped
   (a running server still holds the chats that had a message or were open in a tab since it started: it lists
   them, and writes such a chat whole again at its next message); neither removes what your harness keeps for
@@ -277,8 +279,8 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   `superglass delete <id>` on the command line). The settings that your browser keeps and your packs stay with
   you as well: asked where one is, it names Settings and the tab, and opens Settings there when you ask it to; it
   installs no pack. Two things in Settings
-  it does change when you ask: the style guide, and what the Look tab saves with a drawing. It cannot switch the
-  app between dark and light: asked for that, it names the command "Switch between dark and light". The dark or
+  it does change when you ask: the style guide, and what the Look tab saves with a drawing. It switches the
+  app between dark and light when you ask, held the same way as a window of the app. The dark or
   neon look of a drawing is another thing, saved with the drawing, and that it sets when you ask. It can take the last
   change to a diagram back, whoever made it, and has no redo: asked to redo, it says so and makes the change again
   when you ask.
@@ -1523,6 +1525,16 @@ Not tried. TWO things are the same for every harness, and nothing is done for on
   messages alone; an MCP client you connect yourself has no tool that reaches a chat. It answers with a picture as
   an image, the way `screenshot_diagram` does, and is asked once for each picture. It is the one tool this
   feature adds to the chat's allow-list; no harness is given a file tool for it, and safety rules 2 and 4 hold.
+- **How a picture gets into the diagram.** Beside each picture the tool says a card: the number of the message
+  and the picture's place in it, `{ "turn": 3, "picture": 1 }`. In that process `apply_ops`, `add_shapes` and
+  `update_where` take the card as the picture on a shape or a zone, as the picture behind the diagram, or as a
+  new picture shape, which has the proportions of the picture where no size is sent. The card names a picture of
+  this chat and no other. A picture that is gone, or that went to another agent, is refused in the words of the
+  tool. The process asks the server for the picture, tries the operations with it, and stores it among the files
+  of the workspace only when they are taken. The agent is still given no file tool. The picture is laid whole,
+  with everything it shows, a key or a password too; the block above your message still tells the agent to copy
+  no key, password or token that a picture shows into a diagram. The page sends a pasted picture as a JPEG on
+  white, so a see-through ground is not kept.
 
 | Agent | The path in the prompt | The tool |
 | --- | --- | --- |

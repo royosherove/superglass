@@ -1,5 +1,5 @@
 import { currentDoc, toast } from '../../commands/context'
-import { FIND_A_COMMAND } from '../../commands/defs/help'
+import { FIND_A_COMMAND } from '../../commands/defs/findACommandId'
 import { shortcutLabel } from '../../commands/registry'
 import { stageScope } from '../../factory/runStore'
 import { standsInLanes } from '../../lanes/words'

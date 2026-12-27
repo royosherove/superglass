@@ -53,6 +53,8 @@ const NO_LETTERS = /[\ufffe\uffff]/g
 export function sentences(handed: Say) {
   const say: Say = (word) => handed(word).replace(NO_LETTERS, (mark) => byNumber(mark.charCodeAt(0)))
   const notOf = (label: string, value: string, thing: string): string => `${say(label)}: ${say(value)} is no ${thing} of this definition.`
+  /** How a sentence about the conditions of a rule begins: the slot, the need, and the first three names with how many more. */
+  const ruleLeaves = (label: string, need: string, names: readonly string[], none: boolean): string => `${say(label)}: ${say(need)} ${none ? 'is left out with' : 'leaves out'} ${firstOf(names, say)}: `
   return {
     /* How a word of the drawing is said: for the reader of a value, whose sentence stands beside these. */
     say,
@@ -93,6 +95,15 @@ export function sentences(handed: Say) {
       return `${say(label)} says it is ${say(is)}, which cannot have ${joined(keys.map((key) => say(key)))}: the slot says ${them}, and a file keeps ${them} there.`
     },
     shortNames: `A name in it holds ${MOST.key} letters at the most.`,
+
+    /* The conditions of a gate's rule that are left out, one sentence a reason: `none` where no condition of the rule is left, so that the rule is not written. */
+    conditionsNotListed: (label: string, need: string, names: readonly string[], none: boolean, own?: { readonly when: string; readonly key: string }): string =>
+      `${ruleLeaves(label, need, names, none)}a file knows no such condition.${own ? ` Use ${say(own.when)} with a sentence under ${say(own.key)}.` : ''}`,
+    conditionsOfOtherGates: (label: string, need: string, names: readonly string[], none: boolean, gate: string): string => `${ruleLeaves(label, need, names, none)}a ${say(gate)} does not read ${names.length === 1 ? 'it' : 'them'}.`,
+    conditionsWithOtherKeys: (label: string, need: string, names: readonly string[], none: boolean, keys: readonly string[]): string => {
+      const takes = keys.length === 0 ? 'no key beside its name' : `the key${keys.length === 1 ? '' : 's'} ${joined(keys.map((key) => say(key)))} alone`
+      return `${ruleLeaves(label, need, names, none)}${names.length === 1 ? 'it takes' : 'each takes the keys of its kind: the first takes'} ${takes}.`
+    },
     nothingToDoWithout: 'The map names nothing that it could do without.',
     nameNotWritten: (name: string): string => `The name ${say(name)} is not in the file: a file may read such a word as yes or no.`,
     aWholeNumber: 'It takes a whole number from 1 to 999,999,999,999,999.',

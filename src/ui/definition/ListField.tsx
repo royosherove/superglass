@@ -28,9 +28,14 @@ interface ListFieldProps {
   rests: boolean
   /** The cross of the last word was pressed with the keyboard on it: the row goes, and the keyboard must go on to a place that stays. */
   onGone: () => void
+  /** What the screen says for a word of the file, on its chip and in the list of "Add"; as written where nothing is handed. */
+  wordOf?: (word: string) => string
 }
 
-export function ListField({ list, stated, sayEach, rests, onGone }: ListFieldProps) {
+/** A word as a file writes it. */
+const asWritten = (word: string): string => word
+
+export function ListField({ list, stated, sayEach, rests, onGone, wordOf = asWritten }: ListFieldProps) {
   const row = useRef<HTMLDivElement>(null)
   /** Why the last words were not added: they would have made a fact longer than a value holds, or a definition file cannot say them. */
   const [notAdded, setNotAdded] = useState<string>()
@@ -85,8 +90,8 @@ export function ListField({ list, stated, sayEach, rests, onGone }: ListFieldPro
         {list.items.map((word, place) => (
           // By its place: a word may stand twice, and the cross that follows a crossed chip keeps the keyboard.
           <span key={place} className="bf-chip">
-            <span title={word}>{word}</span>
-            <IconButton size="sm" icon={<X />} label={removeWord(word)} onClick={(event) => cross(place, document.activeElement === event.currentTarget)} />
+            <span title={wordOf(word)}>{wordOf(word)}</span>
+            <IconButton size="sm" icon={<X />} label={removeWord(wordOf(word))} onClick={(event) => cross(place, document.activeElement === event.currentTarget)} />
           </span>
         ))}
         {list.open ? (
@@ -115,7 +120,7 @@ export function ListField({ list, stated, sayEach, rests, onGone }: ListFieldPro
             </Button>
           </>
         ) : (
-          <MenuButton className="bf-another" label={ADD} size="sm" disabled={rests || list.unsaid.length === 0} items={() => list.unsaid.map((word) => ({ id: word, label: word, onSelect: () => add([word]) }))} />
+          <MenuButton className="bf-another" label={ADD} size="sm" disabled={rests || list.unsaid.length === 0} items={() => list.unsaid.map((word) => ({ id: word, label: wordOf(word), onSelect: () => add([word]) }))} />
         )}
       </div>
       {notAdded !== undefined && (

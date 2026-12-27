@@ -6,6 +6,7 @@ import { createDocument } from '../model/defaults'
 import type { ArchDocument, CameraPose } from '../model/types'
 import { bridge } from '../scene/bridge'
 import type { CameraApi } from '../scene/bridge'
+import { useVisuals } from '../scene/interaction/visuals'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import type { UIState } from '../store/uiStore'
@@ -470,6 +471,8 @@ describe('the hover in a take', () => {
   let clock = 0
   const point = (hoveredNodeId: string | null, hoveredEdgeId: string | null = null): void => useUI.setState({ hoveredNodeId, hoveredEdgeId })
   const pick = (pickedHomeLoopId: string | null): void => useUI.setState({ pickedHomeLoopId })
+  /** The loop that the resting pointer lights: the store of the interaction holds it. */
+  const light = (litHomeLoopId: string | null): void => useVisuals.setState({ litHomeLoopId })
   /** A look `ms` after the press. */
   const lookAt = (taking: ReturnType<typeof beginTake>, ms: number): void => {
     clock = ms
@@ -480,6 +483,7 @@ describe('the hover in a take', () => {
     clock = 0
     point(null)
     pick(null)
+    light(null)
     useUI.setState({ selection: NOTHING_SELECTED })
   })
 
@@ -535,6 +539,39 @@ describe('the hover in a take', () => {
       { ms: 100, is: { nodeId: 'dock', edgeId: null, loopId: 'retry' } },
       { ms: 200, is: { nodeId: 'dock', edgeId: null, loopId: null } },
     ])
+  })
+
+  it('holds a loop that lit up with its time, the light that went as an entry without it, and one that stood lit at the press at 0', () => {
+    light('reload')
+    const taking = beginTake(() => clock)
+    light(null)
+    lookAt(taking, 90.2)
+    light('reweigh')
+    point('crane')
+    lookAt(taking, 180)
+    light(null)
+    lookAt(taking, 270)
+    clock = 400
+    expect(taking.end().hover).toEqual([
+      { ms: 0, is: { nodeId: null, edgeId: null, loopId: null, litLoopId: 'reload' } },
+      { ms: 90, is: { nodeId: null, edgeId: null, loopId: null } },
+      { ms: 180, is: { nodeId: 'crane', edgeId: null, loopId: null, litLoopId: 'reweigh' } },
+      { ms: 270, is: { nodeId: 'crane', edgeId: null, loopId: null } },
+    ])
+  })
+
+  it('bears the key of a lit loop in 0 entries of a take in which none was lit', () => {
+    const taking = beginTake(() => clock)
+    point('crane')
+    lookAt(taking, 100)
+    pick('retry')
+    lookAt(taking, 200)
+    point(null)
+    lookAt(taking, 300)
+    clock = 400
+    const track = taking.end().hover ?? []
+    expect(track).toHaveLength(3)
+    expect(track.filter((entry) => 'litLoopId' in entry.is)).toHaveLength(0)
   })
 
   it('holds what stood at the press as its first entry, at 0', () => {

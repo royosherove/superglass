@@ -654,6 +654,8 @@ what it is, else to the product.
 **Who decides at a gate.** A gate says who decides in `needs.mode`: `human-approves`, `human-on-exception` or
 `automated`. A gate that does not say it is left out of the file. Each condition for asking a person is a fact
 by its number, from 1: `needs.exception-rule.1` with a value such as `{ when: change-size, above: 400 lines }`.
+A condition that the map does not list for that gate, or that says other keys than the list gives it, is left out
+of the file, and a sentence says which.
 
 **The file.** A person saves it in the app with the command "Save the definition as a file", and its name ends
 `.definition.yaml`. `export <drawing> --what definition --out <file.yaml|.yml>` writes the same file, and so

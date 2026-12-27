@@ -247,12 +247,42 @@ describe('a slot', () => {
     expect(file.leftOut).toEqual([`"Intake": "event-feed" is "{ ${'a'.repeat(46)}…". A name in it holds 80 letters at the most.`])
   })
 
-  it('leaves out a need of a gate whose condition has a key of more than 80 letters, and says so', () => {
+  it('leaves out a condition of a gate that says a key which the list does not give it, whatever the length of that key, and says which key it takes', () => {
     const gate = (key: string): object => shape('merge', 'abstract-gate-merge', 'Merge gate', { 'needs.mode': 'automated', 'needs.exception-rule': `[{ when: change-risk, ${key}: low }]` })
-    expect(written([gate('a'.repeat(80))], map)).toMatchObject({ text: expect.stringContaining(`\n          ${'a'.repeat(80)}: low\n`), leftOut: ['"Merge gate" is not joined into the line.'] })
-    const file = written([gate('a'.repeat(81))], map)
-    expect(body(file)).toEqual(['line: []', 'gates: { merge: { is: gate-merge, needs: { mode: automated } } }'])
-    expect(file.leftOut).toEqual(['"Merge gate" is not joined into the line.', `"Merge gate": "exception-rule" is "[{ when: change-risk, ${'a'.repeat(26)}…". A name in it holds 80 letters at the most.`])
+    for (const letters of [80, 81]) {
+      const file = written([gate('a'.repeat(letters))], map)
+      expect(body(file), String(letters)).toEqual(['line: []', 'gates: { merge: { is: gate-merge, needs: { mode: automated } } }'])
+      expect(file.leftOut, String(letters)).toEqual(['"Merge gate" is not joined into the line.', '"Merge gate": "exception-rule" is left out with "change-risk": it takes the key "at-least" alone.'])
+    }
+  })
+
+  describe('that names its own path under uses', () => {
+    const ITSELF = (label: string, path: string): string => `"${label}" uses "${path}": a slot cannot use itself.`
+    const desk = slot('ws', 'Workspace', { is: 'agent-workspace' })
+
+    it('is written with its other uses in their order, and a sentence says the one that is left out', () => {
+      const file = written([intake(), store({ uses: '[platform.workspace, product.uploads, line.intake]' }), desk])
+      expect(body(file)).toEqual(['line: [{ station: intake, is: station-intake }]', 'platform: { workspace: { is: agent-workspace } }', 'product: { uploads: { is: durable-store, uses: [platform.workspace, line.intake] } }'])
+      expect(file.leftOut).toEqual([ITSELF('Uploads', 'product.uploads')])
+    })
+
+    it('is written with no uses at all where it uses nothing else', () => {
+      const file = written([store({ uses: 'product.uploads' })])
+      expect(body(file)).toEqual(['line: []', 'product: { uploads: { is: durable-store } }'])
+      expect(file.leftOut).toEqual([ITSELF('Uploads', 'product.uploads')])
+    })
+
+    it('is so for a station on the line and for a gate', () => {
+      const file = written([intake({ uses: '[line.intake, platform.workspace]' }), shape('merge', 'abstract-gate-merge', 'Merge gate', { 'needs.mode': 'automated', uses: '[gates.merge]' }), desk, connect('intake', 'merge')])
+      expect(body(file)).toEqual(['line: [{ station: intake, is: station-intake, uses: [platform.workspace] }, { gate: merge }]', 'gates: { merge: { is: gate-merge, needs: { mode: automated } } }', 'platform: { workspace: { is: agent-workspace } }'])
+      expect(file.leftOut).toEqual([ITSELF('Intake', 'line.intake'), ITSELF('Merge gate', 'gates.merge')])
+    })
+
+    it('keeps the path of one of its parts, which is another path', () => {
+      const file = written([store({ 'parts.files.is': 'object-storage', uses: '[product.uploads.files]' })])
+      expect(body(file)).toEqual(['line: []', 'product:', '  uploads:', '    is: durable-store', '    parts: { files: { is: object-storage } }', '    uses: [product.uploads.files]'])
+      expect(file.leftOut).toEqual([])
+    })
   })
 
   it('leaves out a part whose name has more than 80 letters, and says so', () => {

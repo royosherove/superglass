@@ -23,9 +23,10 @@ import type { PackIcons, PackIconSet, PackListing, PackRow, PackSaid, PackShapes
 import { ORIGIN_FOLDER, ORIGIN_LIMITS, originFile, partsOf, readOrigin } from '../src/extend/packs/origin'
 import type { OriginFile, PackOrigin } from '../src/extend/packs/origin'
 import { packOfSetId, packSetId, setChecked, setFileMost, setLeftSaid, setListed, setNameTaken } from '../src/extend/packs/packIconSet'
-import type { SetChecked, SetLeft } from '../src/extend/packs/packIconSet'
+import type { SetChecked, SetLeft, WordsLaid } from '../src/extend/packs/packIconSet'
 import { EXTENSIONS, ICON_SET, ICONS, SHAPES } from '../src/extend/packs/packPath'
 import { extensionFilesCounted, leftSaid, namesAnExtensionFile } from '../src/extend/packs/tree'
+import { laidSaid, pictureWorded, wordsOfBoth } from '../src/extend/packs/wordedPictures'
 import type { ExtensionName, TreeCounts } from '../src/extend/packs/tree'
 import { boundedTo } from '../src/extend/packs/sentence'
 import { formatCount } from '../src/factory/words'
@@ -336,6 +337,8 @@ export interface NotDrawn {
   shapes: string[]
   left: string[]
   redrawn: string[]
+  /** What became of the words of the pictures that are handed with them as paths, in a sentence; not there where none holds a word. */
+  words?: string
 }
 
 /** The elements that a shape is made of, each by its tag: what the format keeps, and all that the app redraws of any picture. */
@@ -357,15 +360,46 @@ const BEGINS_WHAT_DRAWS = new RegExp(`[<:](?:${DRAWN_TAGS.join('|')})(?![\\w.:-]
  * The bytes are read as the text that the app is handed of them, and nothing else is done with them. No word of
  * the picture itself is in a sentence.
  */
-function judged(bytes: Buffer | null): { not: string } | 'redrawn' | SaysPastFormat | null {
-  if (bytes === null) return { not: LEFT_SAYS.unread('It') }
-  const text = textIn(bytes)
-  const bound = brokenBound(text)
+function judged(bytes: Buffer | null): { picture: { not: string } | 'redrawn' | SaysPastFormat | null } & Pick<PictureHanded, 'laid' | 'notKept'> {
+  if (bytes === null) return { picture: { not: LEFT_SAYS.unread('It') } }
+  const { text, bound, laid, notKept } = pictureHanded(textIn(bytes))
   const { artwork, problems } = parseArtwork(text)
-  if (artwork !== null && problems.length === 0) return bound === null ? saysPastFormat(text) : 'redrawn'
-  if (bound !== null) return { not: LEFT_SAYS.pastBound(BOUND_BROKEN[bound]) }
-  return BEGINS_WHAT_DRAWS.test(text) ? 'redrawn' : { not: LEFT_SAYS.drawsNothing(DRAWN_TAGS) }
+  const picture = ((): { not: string } | 'redrawn' | SaysPastFormat | null => {
+    if (artwork !== null && problems.length === 0) return bound === null ? saysPastFormat(text) : 'redrawn'
+    if (bound !== null) return { not: LEFT_SAYS.pastBound(BOUND_BROKEN[bound]) }
+    return BEGINS_WHAT_DRAWS.test(text) ? 'redrawn' : { not: LEFT_SAYS.drawsNothing(DRAWN_TAGS) }
+  })()
+  return { picture, laid, notKept }
 }
+
+/** The text of a picture of a pack that stands, as it is handed and judged. */
+interface PictureHanded {
+  text: string
+  /** The bound that the text as it came breaks, of those that the app holds a text to before any parser is asked. */
+  bound: ReturnType<typeof brokenBound>
+  /** How many words were laid as paths, where `text` holds them so. */
+  laid?: WordsLaid
+  /** The fixed sentence of the walk about a word that is not kept whole: `text` is the picture as it came. */
+  notKept?: string
+}
+
+/**
+ * A picture of a pack that stands, as it is handed: with the words of its `<text>` elements as paths of their
+ * letters (src/extend/packs/wordedPictures.ts) where every word is kept whole and the picture with its paths is
+ * still within the bytes of a picture and the count of a text. Every other picture is handed as it came and
+ * drawn without its words. The count of the text as it came is asked first: what it refuses is not walked.
+ */
+function pictureHanded(came: string): PictureHanded {
+  const bound = brokenBound(came)
+  const worded = bound === null ? pictureWorded(came) : null
+  if (worded?.words === 'notKept') return { text: came, bound, notKept: worded.says }
+  if (worded?.words !== 'laid') return { text: came, bound }
+  const fits = Buffer.byteLength(worded.text) <= PACK_LIMITS.svgBytes && brokenBound(worded.text) === null
+  return fits ? { text: worded.text, bound, laid: worded.laid } : { text: came, bound }
+}
+
+/** The text of a picture's file as it is handed to a page or to a batch; null where there is none. */
+const handedText = (came: string | null): string | null => (came === null ? null : pictureHanded(came).text)
 
 /**
  * A look at every picture that was taken of a pack: each is opened once, within the bound of a pack's picture.
@@ -374,12 +408,15 @@ function judged(bytes: Buffer | null): { not: string } | 'redrawn' | SaysPastFor
  */
 export function picturesNotDrawn({ small, folder, pictures, shapes }: Pick<ReadPack, 'small' | 'folder' | 'pictures' | 'shapes'>, bytesAt: BytesAt = bytesOf): NotDrawn {
   const found: NotDrawn = { icons: [], shapes: [], left: [], redrawn: [] }
+  let laidOfAll: WordsLaid | undefined
   const look = (kind: 'icons' | 'shapes', name: string, file: string, shown: string): void => {
-    const picture = judged(bytesAt(file, PACK_LIMITS.svgBytes))
+    const { picture, laid, notKept } = judged(bytesAt(file, PACK_LIMITS.svgBytes))
+    if (laid) laidOfAll = wordsOfBoth(laidOfAll, laid)
     if (picture === null) return
     const where = byNumber(inMarks(shown))
     if (typeof picture === 'string') {
-      found.redrawn.push(picture === 'redrawn' ? LEFT_SAYS.redrawn(where) : LEFT_SAYS.saysMore(where, picture))
+      // A picture with a word that is not kept whole is still drawn, as it came: one line says so, with the sentence of the walk.
+      found.redrawn.push(notKept !== undefined ? LEFT_SAYS.wordsNotKept(where, notKept) : picture === 'redrawn' ? LEFT_SAYS.redrawn(where) : LEFT_SAYS.saysMore(where, picture))
       return
     }
     found[kind].push(name)
@@ -388,7 +425,7 @@ export function picturesNotDrawn({ small, folder, pictures, shapes }: Pick<ReadP
   // A folder with no small file keeps its pictures in itself; a pack with one, in its folder of pictures.
   for (const [name, { file }] of pictures) look('icons', name, path.join(folder, file), small ? `${ICONS}/${file}` : file)
   for (const [id, { picture }] of shapes.files) if (picture) look('shapes', id, path.join(shapes.folder, picture.file), `${SHAPES}/${picture.file}`)
-  return found
+  return laidOfAll ? { ...found, words: laidSaid(laidOfAll) } : found
 }
 
 /** Moves when a file of the pack changes: the small file, or a picture, a shape or a file of an icon set that is taken, comes, goes or is written again. */
@@ -1176,7 +1213,7 @@ function pictureReadOf(packs: readonly ReadPack[], bytesAt: BytesAt): PictureRea
   return (folder, file) => {
     const picture = listed.get(folder)?.get(file)
     const bytes = picture ? bytesAt(picture.at, PACK_LIMITS.svgBytes, picture.seen) : null
-    return bytes !== null && isUtf8(bytes) ? textIn(bytes) : null
+    return bytes !== null && isUtf8(bytes) ? handedText(textIn(bytes)) : null
   }
 }
 
@@ -1231,7 +1268,7 @@ function iconsOf(pack: ReadPack, names: readonly string[]): PackIcons {
   const icons: PackIcons['icons'] = []
   for (const name of names) {
     const picture = pack.pictures.get(name)
-    const svg = picture ? textOf(path.join(pack.folder, picture.file), PACK_LIMITS.svgBytes) : null
+    const svg = picture ? handedText(textOf(path.join(pack.folder, picture.file), PACK_LIMITS.svgBytes)) : null
     if (svg !== null) icons.push({ name, svg })
   }
   return { icons }
@@ -1250,7 +1287,7 @@ function shapesOf(pack: ReadPack, ids: readonly string[], withPictures: boolean)
     const { text, picture } = shape
     if (!picture) shapes.push({ id, text, picture: false, svg: null })
     else if (!withPictures) shapes.push({ id, text, picture: true })
-    else shapes.push({ id, text, picture: true, svg: textOf(path.join(pack.shapes.folder, picture.file), PACK_LIMITS.svgBytes) })
+    else shapes.push({ id, text, picture: true, svg: handedText(textOf(path.join(pack.shapes.folder, picture.file), PACK_LIMITS.svgBytes)) })
   }
   return { shapes }
 }

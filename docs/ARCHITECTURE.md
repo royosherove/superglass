@@ -602,8 +602,10 @@ for no frame itself.
   and one handle of their heights (`resolveHandleTargets` of `scene/handles/targets.ts`): at rest, with no plate.
   The one handle of the heights of several stands beside their move arrows, at the right of its bearer or at its
   left (`heightOfSeveralAt`). The connection dots stand at rest round the one shape that the film laid as selected
-  and round the shape that it laid as under the pointer; the loop that a resting pointer lit is not held by a take
-  and not drawn.
+  and round the shape that it laid as under the pointer; an entry of the hover names the loop that a resting
+  pointer lit as a fourth id (`litLoopId`, no key where none is lit; the fifth place of its written row). The loops
+  and the ring of a home ask `loopDrawnLit` of `store/canvasToolsHidden.ts`: at work the loop of the person, in the
+  film that shows the tools the one that the film laid.
 - Visibility: render only nodes on visible layers (`visibleNodes`). An edge whose two ends are on visible
   layers is drawn whole (`visibleEdges`); one with one end on a layer that is not shown is drawn from the
   shape that is seen and fades (`halfShownEdges` of `model/halfShown.ts`; §4.4, "Ghost lines, the connectors").
@@ -2525,7 +2527,9 @@ stage ◀── the diagram's own event stream: document changes (they animate i
   the chat's alone: only a process that was told its chat registers it (`--chat-id`, in the one start line
   `MCP_SERVER` of harnesses.ts, which also names the chat's tools: `--chat` with `CHAT_TOOLS`, so the process
   lists those alone, described for the chat, and sends no instructions of its own) and it answers for that chat
-  and no other. The
+  and no other. The place of a picture in that chat (`turn`, `picture`), which the tool says beside each, is what
+  that process takes where an operation takes a picture (`mcp/pastedPictureLaid.ts`): it asks the server for the
+  picture again, tries the operations dry with its card, and only then stores it and applies them. The
   working folder holds the person's pictures, so no line the server makes of what an agent did names it:
   `run` takes the folder off each line, as the disk really names it and as it was made, and `end` off the
   sentence a turn fails with. Where an agent whose

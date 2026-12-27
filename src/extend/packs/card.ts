@@ -59,6 +59,8 @@ export interface PackCard {
   iconSetWords?: string
   /** How many of its shapes bring a picture of their own that the app draws. Only a check of a folder opens the pictures and says it; not there where none does. */
   ownPictures?: number
+  /** What became of the words in the pictures of its shapes and in its pictures to place, in a sentence. Only a look before an install and a check of a folder open the pictures and say it; not there where they hold none. */
+  picturesWords?: string
   samples: CardSample[]
   /** The views and rules in its folder of extensions, as their files were read. Only a check of a folder opens them and says it; not there where the pack does not say that it brings extensions, or has a fault. */
   extensions?: CardMember[]
@@ -263,6 +265,7 @@ function linesOf(card: PackCard, toInstall: boolean): string[] {
     ...labelled('When to use it:', card.use),
     ...labelled('How its shapes go together:', card.together),
     `  ${bringsLine(card)}`,
+    ...(card.picturesWords ? [`  Words in pictures: ${card.picturesWords}`] : []),
     ...(card.iconSet ? [`  Icon set: ${setSaid(card.iconSet, card.iconSetWords)}${toInstall ? ` ${SET_WAITS}` : ''}`] : []),
     ...(card.samples.length > 0 ? [`  Samples: ${card.samples.map((sample) => describe(sample.name)).join(', ')}.`] : []),
     ...card.notes.map((note) => `  ${note}`),
