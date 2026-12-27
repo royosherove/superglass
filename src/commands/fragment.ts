@@ -56,8 +56,7 @@ import { isLoop, isLoopLogic } from '../model/loopLogic'
 import { readShapePictureWords, shapePictureLanded } from '../model/pictureFill'
 import { isPrompt } from '../model/prompt'
 import { readRadiusWord } from '../model/radiusWord'
-import { animateWord, cornerWord, DOCUMENT_FORMAT, inksWord, isEmbeddedImage, parseDocument, readAccountId, readLater, readState, textPlateWord, zoneFrameWord, zoneTitleWord } from '../model/validate'
-import { ZONE_STRENGTH_BOUNDS } from '../model/zoneStrengths'
+import { animateWord, cornerWord, DOCUMENT_FORMAT, inksWord, isEmbeddedImage, parseDocument, readAccountId, readLater, readState, textPlateWord, zoneFrameWord, zoneStrengthWord, zoneTitleWord } from '../model/validate'
 import type { Fragment } from '../store/docStore'
 
 /**
@@ -272,6 +271,12 @@ function finite(value: unknown, min = -1e7, max = 1e7): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : undefined
 }
 
+/** A strength of a zone as a file reads it: none where a file would leave the word out. A paste says no sentence. */
+function zoneStrength(value: unknown): number | undefined {
+  const read = zoneStrengthWord(value)
+  return read.ok ? read.value : undefined
+}
+
 function flag(value: unknown): boolean | undefined {
   return typeof value === 'boolean' ? value : undefined
 }
@@ -343,10 +348,10 @@ function nodeStyle(raw: unknown): Partial<NodeStyle> {
     prompt: isPrompt(raw.prompt) ? raw.prompt : undefined,
     // The inks of that label: the word goes with the copy where a file would take it, and as a file would read it.
     inks: inks.ok ? inks.value : undefined,
-    // The strengths of a zone: each goes with the copy within the bounds that a file holds it to, a nought too.
-    fillOpacity: finite(raw.fillOpacity, ZONE_STRENGTH_BOUNDS.least, ZONE_STRENGTH_BOUNDS.most),
-    labelOpacity: finite(raw.labelOpacity, ZONE_STRENGTH_BOUNDS.least, ZONE_STRENGTH_BOUNDS.most),
-    strokeOpacity: finite(raw.strokeOpacity, ZONE_STRENGTH_BOUNDS.least, ZONE_STRENGTH_BOUNDS.most),
+    // The strengths of a zone: each goes with the copy as a file reads it, a nought and a text that says a number too.
+    fillOpacity: zoneStrength(raw.fillOpacity),
+    labelOpacity: zoneStrength(raw.labelOpacity),
+    strokeOpacity: zoneStrength(raw.strokeOpacity),
   })
 }
 

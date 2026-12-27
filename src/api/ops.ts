@@ -92,6 +92,7 @@ import type { SheetBox, SheetShape } from '../model/layerSheet'
 import { keptSheetMargin, rectSheetBox, sheetBoxRect } from '../model/sheetPlace'
 import { dropWhatItsKindHad } from '../model/wentWithKind'
 import { applyWrap, planWrap, wrapShape } from '../model/wrap'
+import { ZONE_STRENGTH_BOUNDS, ZONE_STRENGTHS_SET, zoneStrengthSent } from '../model/zoneStrengths'
 import { homeLoopsLetGoSentence, homeLoopsUnwrappedSentence } from '../model/homeLoopTravel'
 import { homeLoopsCopied, layCopies, sankeysCopied, shiftOnto, storeysLacking } from '../model/copy'
 import { applyUnwrap, planUnwrap, unwrapRefusal, wayOutFor } from '../model/unwrap'
@@ -366,6 +367,10 @@ export interface ShapeStyleInput {
   frame?: 'brackets' | 'whole' | null
   /** "tab" lays the title of a zone on a tab in its corner; "corner" or null takes the tab off. Any other shape keeps the word. */
   titleAs?: 'tab' | 'corner' | null
+  /** How strong the floor of a zone is drawn, from 0 (no floor) to 1, in the place of `opacity`; null takes the word off. A number is refused on a shape that is no zone. */
+  fillOpacity?: number | null
+  /** The share of its strength at which the frame of a zone is drawn, from 0 (no frame) to 1; null takes the word off. A number is refused on a shape that is no zone. */
+  strokeOpacity?: number | null
   textColor?: ColorInput | 'auto'
   /**
    * The colour of the mark drawn on the shape (the sign of an icon tile, a picture's own drawing): a colour, "auto"
@@ -2457,6 +2462,7 @@ function readShapeStyle(f: Fields | undefined, fail: Fail): Partial<NodeStyle> |
   readIconMode(f, style)
   const opacity = f.number('opacity', 0, 1)
   if (opacity !== undefined) style.opacity = opacity
+  readZoneStrengths(f, style, fail)
   readGlow(f, style)
   readRadius(f, style)
   readCorner(f, style)
@@ -2465,6 +2471,39 @@ function readShapeStyle(f: Fields | undefined, fail: Fail): Partial<NodeStyle> |
   readInks(f, style)
   f.finish()
   return style
+}
+
+/**
+ * The strengths of a zone as an operation writes them: a number inside the bounds is laid, a nought too, and null
+ * takes the word off. Anything else is refused by one sentence that names the field and shows nothing of what
+ * was sent. The share of the title is drawn by no build yet: whatever stands under it is refused.
+ */
+function readZoneStrengths(f: Fields, style: Partial<NodeStyle>, fail: Fail): void {
+  for (const { word } of ZONE_STRENGTHS_SET) {
+    if (f.isNull(word)) style[word] = undefined
+    else {
+      const strength = f.taken(word, zoneStrengthSent, `"${f.path(word)}" must be a number from ${ZONE_STRENGTH_BOUNDS.least} to ${ZONE_STRENGTH_BOUNDS.most}, or null to take it off.`)
+      if (strength !== undefined) style[word] = strength
+    }
+  }
+  // Read past the list of the fields of a style: the word is no field that an operation takes, and no answer offers it.
+  const sent = f.source()
+  if (Object.hasOwn(sent, 'labelOpacity') && sent.labelOpacity !== undefined) {
+    fail(`"${f.path('labelOpacity')}" is not taken yet: the title of a zone is not drawn by it. ${ZONE_STRENGTHS_SET.map(({ word }) => `"${word}"`).join(' and ')} set the ${ZONE_STRENGTHS_SET.map(({ part }) => part).join(' and the ')} of a zone.`)
+  }
+}
+
+/**
+ * A strength that this operation lays stands on a zone alone: on any other shape it would draw nothing, and the
+ * operation is refused. `path`: the style as the operation names it. A null takes a word off whatever keeps it.
+ */
+function strengthsOnAZoneAlone(c: Context, node: NodeItem, style: Partial<NodeStyle> | undefined, path: string): void {
+  if (style === undefined || node.kind === 'zone') return
+  for (const { word, part } of ZONE_STRENGTHS_SET) {
+    if (style[word] !== undefined) {
+      c.fail(`"${path}.${word}" is for a zone (a shape of kind "zone"): it says how strong the ${part} of a zone is drawn, and would draw nothing on another shape. Leave it out, or name zones alone; null takes it off any shape.`)
+    }
+  }
 }
 
 function readSize(f: Fields | undefined): Partial<Size3> | undefined {
@@ -3925,6 +3964,7 @@ const addShape: Handler = (c, f, scope) => {
   sayCornerKept(c, node, style)
   layFrame(c, node, style)
   layTitleAs(c, node, style)
+  strengthsOnAZoneAlone(c, node, style, f.path('style'))
   sayColumns(c, node)
   takeFile(node, file, c.doc.files, size)
   layLabelAs(c, node, labelAs, 'this shape is not: leave "labelAs" out')
@@ -4280,6 +4320,7 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
     sayCornerKept(c, node, style)
     layFrame(c, node, style)
     layTitleAs(c, node, style)
+    strengthsOnAZoneAlone(c, node, style, f.path('style'))
     // The style of this operation is on the shape as drawn when it goes into the look again: it is the hand's, and what the batch writes after it is too.
     if (sort) {
       node.style = shapeIntoLook(node, c.doc.settings).style

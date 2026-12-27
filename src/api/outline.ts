@@ -36,7 +36,7 @@ import { markSaid } from '../workMark/words'
 import { QUIET_LINE, quietWithShapes } from '../factory/whileQuiet'
 import { readsAsMarkdown } from '../model/noteDoc'
 import { decisionOutline } from './decisions'
-import { canvasGradientSaid, CONNECTOR_STYLE_WORDS, movementSaid, SHAPE_FILE_WORDS, SHAPE_STYLE_WORDS, textPlateSaid } from './diff'
+import { canvasGradientSaid, CONNECTOR_STYLE_WORDS, movementSaid, SHAPE_FILE_WORDS, SHAPE_STYLE_WORDS, textPlateSaid, ZONE_STRENGTHS_SAID } from './diff'
 import { connectorRunNotes, scenarioOutline, shapeRunNotes } from './factoryText'
 import { idToCopy, MOST_IDS_SHOWN, show, showWhole } from './fields'
 import { colourSaid, homeLoopLine } from './homeLoopSaid'
@@ -260,9 +260,9 @@ function shapeLooks(doc: ArchDocument, style: NodeStyle, usual: NodeStyle): stri
   })
 }
 
-/** The looks that the file of a shape alone says, each after its word: for every shape whose style says one, whatever its kind. */
-function fileLooks(style: NodeStyle): string[] {
-  return SHAPE_FILE_WORDS.flatMap(({ key, word, said }) => {
+/** The looks of a table that the style of a shape says, each after its word: for every shape whose style says one, whatever its kind. */
+function fileLooks(style: NodeStyle, looks: typeof SHAPE_FILE_WORDS = SHAPE_FILE_WORDS): string[] {
+  return looks.flatMap(({ key, word, said }) => {
     const value: unknown = style[key]
     return value === undefined || value === null ? [] : [`${word} ${said(value)}`]
   })
@@ -452,6 +452,8 @@ function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, i
   if (zoneFrame('zone', node.style) === BRACKETS) parts.push('corner brackets')
   // The title on a tab (style.titleAs), behind the frame, asked as the brackets are: a shape that is no zone keeps the word and says it too.
   if (titleOnTab('zone', node.style)) parts.push('title on a tab')
+  // How strong the floor and the frame of a zone are drawn (style.fillOpacity, style.strokeOpacity), behind the tab: a shape that is no zone keeps a word and says it too.
+  parts.push(...fileLooks(node.style, ZONE_STRENGTHS_SAID))
   // A picture that names no concept is made as its kind is, not as a plain box: its looks are held against that.
   parts.push(...shapeLooks(doc, node.style, node.kind === 'art' && concept === undefined ? createNode({ kind: 'art', layerId: node.layerId }).style : fresh.style))
   // How the name of this one shape is shown where its style says so (style.labelMode): absent, as the drawing has it.

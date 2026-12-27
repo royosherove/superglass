@@ -134,6 +134,7 @@ addShape style.dash: refused
 addShape style.fill: refused
 addShape style.fillDirection: refused
 addShape style.fillFrom: refused
+addShape style.fillOpacity: refused
 addShape style.fillTo: refused
 addShape style.font: refused
 addShape style.fontSize: refused
@@ -148,6 +149,7 @@ addShape style.opacity: refused
 addShape style.prompt: refused
 addShape style.radius: refused
 addShape style.stroke: refused
+addShape style.strokeOpacity: refused
 addShape style.strokeWidth: refused
 addShape style.textColor: refused
 addShape style.titleAs: refused
@@ -951,6 +953,7 @@ updateShape style.dash: refused
 updateShape style.fill: refused
 updateShape style.fillDirection: refused
 updateShape style.fillFrom: refused
+updateShape style.fillOpacity: refused
 updateShape style.fillTo: refused
 updateShape style.font: refused
 updateShape style.fontSize: refused
@@ -965,6 +968,7 @@ updateShape style.opacity: refused
 updateShape style.prompt: refused
 updateShape style.radius: refused
 updateShape style.stroke: refused
+updateShape style.strokeOpacity: refused
 updateShape style.strokeWidth: refused
 updateShape style.textColor: refused
 updateShape style.titleAs: refused
@@ -1029,6 +1033,7 @@ updateWhere set.style.dash: refused
 updateWhere set.style.fill: refused
 updateWhere set.style.fillDirection: refused
 updateWhere set.style.fillFrom: refused
+updateWhere set.style.fillOpacity: refused
 updateWhere set.style.fillTo: refused
 updateWhere set.style.font: refused
 updateWhere set.style.fontSize: refused
@@ -1043,6 +1048,7 @@ updateWhere set.style.opacity: refused
 updateWhere set.style.prompt: refused
 updateWhere set.style.radius: refused
 updateWhere set.style.stroke: refused
+updateWhere set.style.strokeOpacity: refused
 updateWhere set.style.strokeWidth: refused
 updateWhere set.style.textColor: refused
 updateWhere set.style.titleAs: refused

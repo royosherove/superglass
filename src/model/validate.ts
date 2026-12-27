@@ -487,8 +487,10 @@ function number(min: number, max: number): Coerce<number> {
     // Negative zero is written as "0" (JSON has no other way), so it is read as zero: what is kept in memory is
     // then exactly what a file gives back.
     if (n === 0) n = 0
-    if (n < min) return { ok: true, value: min, note: `was ${n}, raised to ${min}` }
-    if (n > max) return { ok: true, value: max, note: `was ${n}, limited to ${max}` }
+    // A text is said as it was written: the number that it reads as (16 for "0x10") is not what the file says.
+    const was = typeof value === 'string' ? `the text ${quote(value)}` : String(n)
+    if (n < min) return { ok: true, value: min, note: `was ${was}, raised to ${min}` }
+    if (n > max) return { ok: true, value: max, note: `was ${was}, limited to ${max}` }
     return { ok: true, value: n, note }
   }
 }
@@ -1267,6 +1269,9 @@ export const zoneFrameWord: Coerce<string> = (value) =>
     ? { ok: true, value }
     : { ok: false, note: `was ${describe(value)}, not a word for the frame of a zone like "${BRACKETS}"` }
 
+/** A strength of a zone as a file says it: a number held to the bounds, a text that says a number read as that number. A paste reads the words by it too. */
+export const zoneStrengthWord: Coerce<number> = number(ZONE_STRENGTH_BOUNDS.least, ZONE_STRENGTH_BOUNDS.most)
+
 /** How a zone lays its title: a short plain word, as the word for its frame is. Whether this build draws such a word is not asked. */
 export const zoneTitleWord: Coerce<string> = (value) =>
   typeof value === 'string' && isThemeId(value)
@@ -1735,7 +1740,7 @@ function buildNode(
   if (titleAs !== undefined) node.style.titleAs = titleAs
   // A strength of 0 is a word, no floor or no frame: the style keeps it.
   for (const word of ZONE_STRENGTH_WORDS) {
-    const strength = style?.optional(word, number(ZONE_STRENGTH_BOUNDS.least, ZONE_STRENGTH_BOUNDS.most))
+    const strength = style?.optional(word, zoneStrengthWord)
     if (strength !== undefined) node.style[word] = strength
   }
   // A solid outline is no dash: the style then has no such property.

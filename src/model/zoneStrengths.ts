@@ -16,6 +16,17 @@ export const ZONE_STRENGTH_BOUNDS = { least: 0, most: 1 } as const
 /** The three words, in the order in which a file writes them: the order of their names. */
 export const ZONE_STRENGTH_WORDS = ['fillOpacity', 'labelOpacity', 'strokeOpacity'] as const satisfies readonly (keyof NodeStyle)[]
 
+/** The words that an operation sets, each with the part of a zone that it draws: the share of the title waits until a build draws it. */
+export const ZONE_STRENGTHS_SET = [
+  { word: 'fillOpacity', part: 'floor' },
+  { word: 'strokeOpacity', part: 'frame' },
+] as const satisfies ReadonlyArray<{ word: (typeof ZONE_STRENGTH_WORDS)[number]; part: string }>
+
+/** A strength as an operation writes it: a number inside the bounds, a minus nought as the nought that a file gives back. Anything else is none. */
+export function zoneStrengthSent(sent: unknown): number | undefined {
+  return typeof sent === 'number' && sent >= ZONE_STRENGTH_BOUNDS.least && sent <= ZONE_STRENGTH_BOUNDS.most ? sent + 0 : undefined
+}
+
 /** A style as far as the strengths of a zone go. */
 export type SaysZoneStrengths = Pick<NodeStyle, 'opacity' | (typeof ZONE_STRENGTH_WORDS)[number]>
 

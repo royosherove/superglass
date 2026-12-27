@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- An agent can set how strong the floor and the frame of a zone are drawn. `addShape`, `updateShape`
+  and `updateWhere` take `fillOpacity` and `strokeOpacity` in the style of a zone, each a number from
+  0 to 1; `null` takes the word off. A number on a shape that is no zone is refused, and so is
+  `labelOpacity`, which is not drawn yet. The outline says `floor opacity 0.6` and `frame opacity 0.3`
+  on the line of the zone, and the list of what changed between two drawings names them. A pasted
+  zone whose copy says a strength as a text, such as "0.4", now keeps it, as an opened file does. A
+  copied style from a shape that says no strength takes the words off the zone it is pasted on.
 - Cloud KMS of Google Cloud services wears a new sign: one key that stands upright, with a ring at
   its top and two teeth to the right, which reads as a key on a small tile. A drawing saved before
   opens with the new sign, and its file stays as it is.
@@ -39,8 +46,8 @@
   3D. 0 is no floor, or no frame; a selected zone with no frame still shows its outline. A floor
   that runs from one colour into another stays at half strength at the least. A third word,
   `labelOpacity`, is kept and written and not drawn yet. A copy, a paste and a copied style bring
-  the three words. No command, no row of the Design tab and no agent sets them yet: they are typed
-  into the file. A saved SVG, PDF, deck and 3D model file draw the zone as without the words. An
+  the three words. No command and no row of the Design tab sets them yet: an agent does, or they
+  are typed into the file. A saved SVG, PDF, deck and 3D model file draw the zone as without the words. An
   older copy of the app keeps the words and draws the zone by its one opacity. A shape that is no
   zone keeps the words and draws nothing by them. A number outside 0 to 1 is held to that bound
   when the file opens.

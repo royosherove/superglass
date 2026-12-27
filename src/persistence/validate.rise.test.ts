@@ -71,7 +71,7 @@ describe('parseDocument reads how high on its shape a connector end meets it (ri
     [1.0001, 1, 'was 1.0001, limited to 1'],
     [1e300, 1, 'was 1e+300, limited to 1'],
     ['0.5', 0.5, 'was the text "0.5", read as a number'],
-    ['7', 1, 'was 7, limited to 1'],
+    ['7', 1, 'was the text "7", limited to 1'],
   ]
   it.each(held)('holds a rise of %j to its bounds: %j', (rise, expected, note) => {
     for (const [key, where] of PLACES) {
@@ -82,7 +82,7 @@ describe('parseDocument reads how high on its shape a connector end meets it (ri
     expect(withRise(rise).warnings).toEqual([`Connector "e_ab": "source.rise" ${note}.`])
   })
 
-  it.each([[-1, 'was -1, raised to 0'], ['-0.5', 'was -0.5, raised to 0']])('raises a rise of %j to 0, which is no rise, and says so once', (rise, note) => {
+  it.each([[-1, 'was -1, raised to 0'], ['-0.5', 'was the text "-0.5", raised to 0']])('raises a rise of %j to 0, which is no rise, and says so once', (rise, note) => {
     for (const [key, where] of PLACES) {
       const { end, warnings } = withRise(rise, key, where)
       expect(end).not.toHaveProperty('rise')

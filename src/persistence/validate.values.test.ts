@@ -212,7 +212,7 @@ describe('parseDocument reads where along its side a connector end attaches (off
     [-7, -1, 'was -7, raised to -1'],
     [1e300, 1, 'was 1e+300, limited to 1'],
     ['0.25', 0.25, 'was the text "0.25", read as a number'],
-    ['-3', -1, 'was -3, raised to -1'],
+    ['-3', -1, 'was the text "-3", raised to -1'],
   ]
   it.each(clamped)('holds an offset of %j to -1 … 1: %j', (offset, expected, note) => {
     expect(withEnd({ nodeId: 'n_a', side: 'e', offset })).toEqual({

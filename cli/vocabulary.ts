@@ -60,6 +60,9 @@ export const TITLE_AS_IS = 'tab|corner (tab: a zone lays its title on a tab in i
 /** What the inks of the label of one shape are, said after their name. */
 export const INKS_WORD_IS = 'shell|code|none (shell: the label is coloured like the lines of a shell: the first line and every line that begins with the prompt of the shape is a command, in the text colour with its prompt in green; every other line is an answer, in grey; with no prompt the first line alone is a command; code: each comment, each quoted text and each number of the label in a colour of its own, picked by one fixed rule that knows no programming language; none or null gives one colour back)'
 
+/** What the two strengths of a zone do in the style of a shape, said after their names. */
+export const ZONE_STRENGTHS_ARE = '0 to 1 each, on a zone alone (how strong its floor is drawn, in place of opacity, and the share of its frame; null takes a word off; a number on another kind is refused)'
+
 /** What the three words of a gradient do in the style of a shape, said after their names: the directions and what each word lays. */
 export const SHAPE_GRADIENT_IS = `${FILL_DIRECTIONS.join('|')} (a gradient from fillFrom into fillTo, each a colour as fill takes it; fillTo alone starts at the colour the shape has, fillTo: null makes one colour again; ${FILL_OF_A_GRADIENT})`
 
@@ -92,6 +95,7 @@ export const shapeStyleWords = (join: string, fontSaid: string): string =>
     'dash: dashed|dotted|solid (the outline in dashes or in dots: a zone is then a frame of dashes with no wall, any other shape keeps the word and draws its solid outline; solid takes the word off)',
     'frame: ' + FRAME_IS,
     'titleAs: ' + TITLE_AS_IS,
+    'fillOpacity, strokeOpacity: ' + ZONE_STRENGTHS_ARE,
   ].join(join)
 
 const SHAPE_STYLE = 'style {' + shapeStyleWords(', ', 'font: mono|none (mono: ' + FONT_MONO_IS + '; none: ' + FONT_NONE_IS + ')') + '}'
