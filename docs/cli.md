@@ -780,6 +780,10 @@ One more `Left out:` line counts the files and says how to add each, because a c
 of them yet. The exit code is then 1. `--json` lists them for each such pack under `extensions`, with `id`,
 `kind`, `name` and `says`. `superglass pack install <folder>` prints the same lines in its list, except those
 two counts: its list counts links and such names in lines of its own.
+Under `extensions` in `brings` the app reads `contract` and nothing else. A pack that says another key there
+is still taken, and one `Left out:` line names the first such key and counts the others. In the folder
+`extensions/` at most 12 names that cannot be read as files are tried: one `Left out:` line counts the names
+after them that were not looked at.
 
     superglass pack check examples/packs/hello
 

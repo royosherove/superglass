@@ -86,5 +86,64 @@ export async function openedUntil<T>(run: () => Promise<T>): Promise<{ files: Op
   }
 }
 
+/** What a reading did with files and folders: each opening that answered, each folder that was listed, and how many openings were closed. */
+export interface Seen {
+  opened: Opened[]
+  listed: string[]
+  closed: number
+}
+
+/** Writes down every opening, listing and closing from now on; `before` is told each path that is about to be opened. `stop` puts the three back as they were. */
+function watchingAll(before?: (file: string) => void): { seen: Seen; stop: () => void } {
+  const real = { openSync: fs.openSync, opendirSync: fs.opendirSync, closeSync: fs.closeSync }
+  const seen: Seen = { opened: [], listed: [], closed: 0 }
+  fs.openSync = ((...asked: Parameters<typeof fs.openSync>) => {
+    before?.(String(asked[0]))
+    const answered = real.openSync(...asked)
+    seen.opened.push({ file: String(asked[0]), flags: asked[1] })
+    return answered
+  }) as typeof fs.openSync
+  fs.opendirSync = ((...asked: Parameters<typeof fs.opendirSync>) => (seen.listed.push(String(asked[0])), real.opendirSync(...asked))) as typeof fs.opendirSync
+  fs.closeSync = ((held: number) => {
+    seen.closed += 1
+    real.closeSync(held)
+  }) as typeof fs.closeSync
+  syncBuiltinESMExports()
+  return {
+    seen,
+    stop: () => {
+      Object.assign(fs, real)
+      syncBuiltinESMExports()
+    },
+  }
+}
+
+/** What is opened, listed and closed while `run` runs, also where it throws; `before` is told each path that is about to be opened, so that a case lays something else under a name at an exact step. */
+export function seenIn(run: () => unknown, before?: (file: string) => void): Seen & { threw: boolean } {
+  const { seen, stop } = watchingAll(before)
+  try {
+    run()
+    return { ...seen, threw: false }
+  } catch {
+    return { ...seen, threw: true }
+  } finally {
+    stop()
+  }
+}
+
+/** What is opened, listed and closed until a `run` that waits has ended, with what it answered. */
+export async function seenUntil<T>(run: () => Promise<T>, before?: (file: string) => void): Promise<Seen & { answer: T }> {
+  const { seen, stop } = watchingAll(before)
+  try {
+    const answer = await run()
+    return { ...seen, answer }
+  } finally {
+    stop()
+  }
+}
+
+/** The openings of a folder among what was opened: those that ask for a folder and nothing else. */
+export const foldersOpened = (files: readonly Opened[]): Opened[] => files.filter(({ flags }) => (Number(flags) & fs.constants.O_DIRECTORY) !== 0)
+
 /** Whoever runs as root reads every folder, so a folder without rights shows nothing there. */
 export const readsEverything = process.getuid?.() === 0

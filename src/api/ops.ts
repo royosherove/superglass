@@ -218,6 +218,7 @@ import {
   backNeedsBand,
   bandBendsSaid,
   bandStraightSaid,
+  bendOffConnectorSaid,
   bowNeedsBand,
   barCarriedSaid,
   barHeldSaid,
@@ -800,6 +801,9 @@ export interface AddHomeLoopOp extends Targeted {
   wide?: number
   /** The trip that is not drawn. Left out or "none": both are drawn. */
   hidden?: HomeLoopPatch['hidden']
+  /** The points that bend the way out and the way back of the new loop, as `updateLoop` takes them; null or an empty list: a plain side. */
+  outBends?: HomeLoopBendPoint[] | null
+  backBends?: HomeLoopBendPoint[] | null
   id?: string
 }
 
@@ -5584,12 +5588,15 @@ const addLoop: Handler = (c, f, scope) => {
   const hidden = hiddenSent(c, f)
   const said = loopLabelsSent(f, false)
   const wide = wideSent(c, f)
+  const points = { outBends: bendsSent(c, f, 'out'), backBends: bendsSent(c, f, 'back') }
   const id = idFor(c, f, 'h')
   f.finish()
   // The model decides, and answers no loop without a reason: it is asked why only then.
   const bare = createHomeLoop(scope.content, { id, home: home.id, end: end.id, color, hidden, wide, ...said }, c.doc, c.loopCounts)
   if (!bare) return c.fail(homeLoopRefused(whyNoHomeLoop(scope.content, home.id, end.id, undefined, c.doc, c.loopCounts), loopShapes(home, end)))
-  const loop = homeLoopThrough(c, scope, bare, lists)
+  const plain = homeLoopThrough(c, scope, bare, lists)
+  // The points are laid as `updateLoop` lays them, before the loop is put: the model patches it in a diagram that holds this loop alone, so the loops that stand are not walked again.
+  const loop = patchedHomeLoop({ nodes: scope.content.nodes, loops: { [id]: plain } }, id, points) ?? plain
   putHomeLoop(scope.content, loop, c.loopCounts)
   return { op: 'addLoop', id, say: homeLoopAdded(loop, saidIn(scope)) }
 }
@@ -6785,7 +6792,7 @@ function changeBand(c: Context, scope: Scope, edge: EdgeItem, asked: BandAsked):
     if (edge.bow !== asked.bow) said.push(bandBendsSaid(edge.id, asked.bow, edge.bow))
     edge.bow = asked.bow
   } else if (asked.bow !== undefined && edge.bow !== undefined) {
-    said.push(bandStraightSaid(edge.id, edge.bow))
+    said.push(sankey ? bandStraightSaid(edge.id, edge.bow) : bendOffConnectorSaid(edge.id, edge.bow))
     delete edge.bow
   }
   return said

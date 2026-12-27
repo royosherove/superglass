@@ -94,6 +94,7 @@ export type TreeLeft =
   | 'many-shapes'
   | 'many-extensions'
   | 'heavy-extensions'
+  | 'unasked-extensions'
   | 'full'
   | 'past'
 
@@ -140,6 +141,7 @@ const TREE_SAYS: Record<TreeLeft, (many: number) => string> = {
   'many-shapes': LEFT_SAYS.manyShapes,
   'many-extensions': LEFT_SAYS.manyExtensions,
   'heavy-extensions': LEFT_SAYS.heavyExtensions,
+  'unasked-extensions': LEFT_SAYS.unaskedExtensions,
   full: LEFT_SAYS.full,
   past: () => `The repository holds more than ${formatCount(TREE_LIMITS.entries)} files: what is past them was not looked at.`,
 }
@@ -166,7 +168,8 @@ const IN_EXTENSIONS = `${EXTENSIONS}/`
  * the same file on a disk. Such a name is asked its bytes through `bytesOf` before it takes one of the
  * `PACK_LIMITS.extensionFiles` places: one that has no size to say is a name of a kind that is no file, takes no
  * place and is no twin of a later name; one past `PACK_LIMITS.extensionBytes` is left, in its place. Once the
- * places are taken no name is asked. `counted` are the names that count, as they were handed and in their order:
+ * places are taken no name is asked. No more names that have no size to say are asked than there are places:
+ * the names behind them that would have been asked are left as not asked, by their count. `counted` are the names that count, as they were handed and in their order:
  * who reads the files of a pack's extensions reads these and no other. Whoever counts the files of such a folder
  * asks here, so no two readers count apart.
  */
@@ -175,6 +178,7 @@ export function extensionFilesCounted<N extends ExtensionName>(names: readonly N
   const held = new Set<string>()
   const counted: N[] = []
   let placed = 0
+  let withoutSize = 0
   for (const entry of names) {
     const { name, kind } = entry
     const stem = kind === 'file' && !name.includes('/') && namesAnExtensionFile(name) ? fileNameParts('extension', name)?.stem : undefined
@@ -184,10 +188,12 @@ export function extensionFilesCounted<N extends ExtensionName>(names: readonly N
     else if (unkept !== null) oneMore(left, LEFT_AS[unkept])
     else if (held.has(onADisk(name))) oneMore(left, 'twins')
     else if (placed >= PACK_LIMITS.extensionFiles) oneMore(left, 'many-extensions')
+    else if (withoutSize >= PACK_LIMITS.extensionFiles) oneMore(left, 'unasked-extensions')
     else {
       const bytes = bytesOf(entry)
       if (bytes === null) {
         oneMore(left, 'unknown')
+        withoutSize += 1
         continue
       }
       held.add(onADisk(name))

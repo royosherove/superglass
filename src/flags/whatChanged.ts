@@ -5,7 +5,7 @@ import { flattenToRoot, subDiagramsOf } from '../model/diagrams'
 import { factoryOf, withoutRefs } from '../model/factory'
 import { CANVAS_RUN_WORDS } from '../model/fillRun'
 import type { CanvasSaid } from '../model/fillRun'
-import { hiddenHomeLoopTrip, HOME_LOOP_TRIPS, homeLoopLabel, homeLoopsOf, homeLoopWide, patchedHomeLoop, putHomeLoop, trueHomeLoop } from '../model/homeLoop'
+import { hiddenHomeLoopTrip, HOME_LOOP_TRIPS, homeLoopBends, homeLoopLabel, homeLoopsOf, homeLoopWide, patchedHomeLoop, putHomeLoop, sameBendPoints, trueHomeLoop } from '../model/homeLoop'
 import type { HomeLoopTrip } from '../model/homeLoop'
 import { phasesOf } from '../model/phases'
 import { readSankeys } from '../model/sankey'
@@ -192,6 +192,8 @@ export interface HomeLoopParts {
   /** The trips on which it says another text, or one where it said none. */
   texts: HomeLoopTrip[]
   wide: boolean
+  /** The trips whose side is bent by other points, or plain where it was bent. */
+  bends: HomeLoopTrip[]
   /** Another trip of it is not drawn, or none. */
   hidden: boolean
   /** Anything else that it holds: a property that this build does not know. */
@@ -199,9 +201,9 @@ export interface HomeLoopParts {
 }
 
 /** The fields of a loop that `homeLoopParts` tells by a part of their own. */
-const LOOP_TOLD = ['home', 'end', 'out', 'back', 'color', 'outLabel', 'backLabel', 'wide', 'hidden']
+const LOOP_TOLD = ['home', 'end', 'out', 'back', 'color', 'outLabel', 'backLabel', 'wide', 'outBends', 'backBends', 'hidden']
 
-/** A loop as the model turns it round (`patchedHomeLoop`: its lists, its texts and its hidden trip change places); null where the model turns none of it. `nodes`: the shapes of its diagram. */
+/** A loop as the model turns it round (`patchedHomeLoop`: its lists, its texts, its points and its hidden trip change places); null where the model turns none of it. `nodes`: the shapes of its diagram. */
 function turnedRound(loop: HomeLoop, nodes: DiagramContent['nodes']): HomeLoop | null {
   const alone: Pick<DiagramContent, 'nodes' | 'loops'> = { nodes }
   putHomeLoop(alone, loop)
@@ -223,10 +225,11 @@ function homeLoopParts(old: HomeLoop, now: HomeLoop, nodes: DiagramContent['node
     colour: !alike(from.color, now.color, true),
     texts: HOME_LOOP_TRIPS.filter((trip) => homeLoopLabel(from, trip) !== homeLoopLabel(now, trip)),
     wide: !alike(homeLoopWide(from), homeLoopWide(now)),
+    bends: HOME_LOOP_TRIPS.filter((trip) => !sameBendPoints(homeLoopBends(from, trip), homeLoopBends(now, trip))),
     hidden: hiddenHomeLoopTrip(from) !== hiddenHomeLoopTrip(now),
     other: !alike(without(from, LOOP_TOLD), without(now, LOOP_TOLD), true),
   }
-  return parts.turned || parts.trip || parts.colour || parts.texts.length > 0 || parts.wide || parts.hidden || parts.other ? parts : null
+  return parts.turned || parts.trip || parts.colour || parts.texts.length > 0 || parts.wide || parts.bends.length > 0 || parts.hidden || parts.other ? parts : null
 }
 
 /** The loops of one diagram that differ between two versions of it. */
@@ -268,7 +271,7 @@ export function homeLoopsCompared(was: DiagramContent, is: DiagramContent, left 
 
 /** What of a loop differs, by the words of the flags: other shapes or a turn is its route, a colour its style, the rest has no word of its own. */
 function loopWhich(parts: HomeLoopParts): Which[] {
-  return [...(parts.turned || parts.trip ? (['route'] as const) : []), ...(parts.colour ? (['restyled'] as const) : []), ...(parts.texts.length > 0 || parts.wide || parts.hidden || parts.other ? (['other'] as const) : [])]
+  return [...(parts.turned || parts.trip ? (['route'] as const) : []), ...(parts.colour ? (['restyled'] as const) : []), ...(parts.texts.length > 0 || parts.wide || parts.bends.length > 0 || parts.hidden || parts.other ? (['other'] as const) : [])]
 }
 
 /** The loops of one diagram that differ, each named by its two shapes: as they are called now, or as they were called when the loop was removed. */

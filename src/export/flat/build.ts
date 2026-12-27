@@ -15,7 +15,6 @@ import { exactRoutes } from '../../geometry/routing'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { zoneSignSide } from '../../geometry/zoneTitle'
 import { zoneDashPaint, zoneWallStrength } from '../../geometry/zoneWall'
-import { labelInks } from '../../look/labelInks'
 import { edgeTextColors, inkFor, isHexColor, labelOnBackground, luminance, mix, parseHex, resolveEdgeColor, resolveTextColor, toHex } from '../../model/colors'
 import { KINDS, nodeLabelPlacement } from '../../model/defaults'
 import type { LabelPlacement } from '../../model/defaults'
@@ -25,7 +24,6 @@ import { floorOpacity } from '../../model/floorOpacity'
 import { halfShownEdges } from '../../model/halfShown'
 import { ownWidth, strokeWidth, twoLines } from '../../model/lineAtRest'
 import type { TwoLines } from '../../model/lineAtRest'
-import { readsAsMarkdown } from '../../model/noteDoc'
 import { labelWords } from '../../model/noteDocPlain'
 import { cornerHanded, radiusDrawn } from '../../model/radiusWord'
 import type { CornerHanded } from '../../model/radiusWord'
@@ -37,10 +35,10 @@ import { stillEnds } from '../../scene/edges/layout'
 import { EDGE_LABEL } from '../../scene/edges/look'
 import { homeLoopTextSize } from '../../scene/homeLoops/labelPlace'
 import { nameBlock } from '../../scene/nodes/freehandLine'
-import { displayText, needsSystemFont } from '../../scene/nodes/labelText'
 import { artFaceSpot, nameOnStage, standingFaceSpot, standingSize } from '../../scene/nodes/labelLayout'
 import { lineHeightOf } from '../../scene/nodes/textFit'
 import { lineInMono, measureMono, monoNameWords } from '../monoWords'
+import { inksOf } from '../savedInks'
 import { blockWidth, fitText, keepsWordsWhole, measureText, tidyLabel, wrapText } from '../text'
 import {
   barFacings,
@@ -263,21 +261,6 @@ function signWritten(node: NodeItem, worn: readonly WornMark[]): FlatZoneSign | 
   return seatedSign(sign, art, stands.width, stands.depth, zoneSignSide(node.style.fontSize * lineOf(nameOf(node))), cornerDrawn(node), node.style.fontSize)
 }
 
-/**
- * The inks of the words of a shape, where the stage draws them in more than one: asked of the one place for
- * them with what the stage asks it with, the words as the stage draws them and the colour that they lie on
- * (the canvas under free text, a caption and a title; the fill of the shape under a name on its face). Nothing
- * where the stage draws one ink: a note that is a small document, words that the system's fonts paint, and
- * whatever that place answers with no runs.
- */
-function inksOf(node: NodeItem, color: Color, inkBackground: Color): Pick<FlatLabel, 'inks'> | null {
-  if (readsAsMarkdown(node)) return null
-  const words = displayText(node.label, node.style.font)
-  if (needsSystemFont(words, node.style.font)) return null
-  const runs = labelInks(words, node.style, color, labelOnBackground(node) ? inkBackground : node.style.fill)
-  return runs?.some((run) => run.colour !== color) ? { inks: { words, runs } } : null
-}
-
 function shapeLabel(node: NodeItem, inkBackground: Color, art: Artwork | null, signWidth: number): FlatLabel | null {
   const name = nameOf(node)
   const { mono, text } = name
@@ -293,6 +276,7 @@ function shapeLabel(node: NodeItem, inkBackground: Color, art: Artwork | null, s
   const { fontSize, lines } = fitText(text, node.style.fontSize, box.width, box.height, bold, { italic, measure, wholeWords })
   // Ink for whatever the name is drawn on: the page under a caption or a title, the shape's fill on its face.
   const color = resolveTextColor(node, inkBackground)
+  const inks = inksOf(node, color, labelOnBackground(node) ? inkBackground : node.style.fill)
   const lineHeight = fontSize * lineOf(name)
   let y = box.y
   let width = blockWidth(lines, fontSize, bold, italic, measure)
@@ -323,7 +307,7 @@ function shapeLabel(node: NodeItem, inkBackground: Color, art: Artwork | null, s
     bold,
     italic,
     color,
-    ...inksOf(node, color, inkBackground),
+    ...(inks ? { inks } : null),
     width,
     height,
   }

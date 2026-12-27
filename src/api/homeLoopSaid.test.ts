@@ -105,7 +105,7 @@ describe('how wide a loop is, as it is said', () => {
 describe('a loop in the check and in the list of what changed', () => {
   const name = (shape: string): string => `${shape} "${shape.toUpperCase()}"`
   const loop: HomeLoop = { id: 'h1', home: 'a', end: 'b', color: '#ff8fb1', outLabel: 'retry', hidden: 'back' }
-  const NOTHING: HomeLoopParts = { turned: false, trip: false, colour: false, texts: [], wide: false, hidden: false, other: false }
+  const NOTHING: HomeLoopParts = { turned: false, trip: false, colour: false, texts: [], wide: false, bends: [], hidden: false, other: false }
 
   it('the check says two shapes that lie on each other in the words a hand reads', () => {
     const shared = 'two shapes lie on each other'

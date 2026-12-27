@@ -40,6 +40,8 @@ addLegend state: refused
 addLegend style: refused
 addLegend until: refused
 addLoop back: refused
+addLoop backBends: refused
+addLoop backBends[] (a name): refused
 addLoop backLabel: kept
 addLoop color: refused
 addLoop diagram: refused
@@ -49,6 +51,8 @@ addLoop home: refused
 addLoop id: refused
 addLoop op: refused
 addLoop out: refused
+addLoop outBends: refused
+addLoop outBends[] (a name): refused
 addLoop outLabel: kept
 addLoop out[]: refused
 addLoop wide: refused

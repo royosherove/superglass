@@ -375,7 +375,8 @@ A pack can also bring views and rules. Its `superglass-pack.json` says
 `"brings": { "extensions": { "contract": 1 } }`, and its folder `extensions/` holds one file for each, the
 same file that `superglass extension add` takes, named by its id: `extensions/x-costs.superglass-ext.json`.
 A pack brings up to 12 such files, each up to 200,000 bytes. An icon set does not go there: it has its own
-folder, `iconSet/`.
+folder, `iconSet/`. Under `extensions` the pack file says `contract` and nothing else: the app reads no other
+key there, and `superglass pack check` says so in one line when it finds one.
 
 `superglass pack check <folder>` reads each file and prints a line for each view and rule, or says why a file
 was left out. Each line says first that the view or rule is in the pack and not added, then what it does once

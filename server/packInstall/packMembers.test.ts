@@ -14,8 +14,8 @@ import { sha256Of } from '../linkedCopies'
 import { bytesOf, readPack } from '../packs'
 import { lookAt } from './look'
 import type { Looked } from './look'
-import { membersOfPack } from './packMembers'
-import { lay, opened, smallFile } from './testing/laid'
+import { extensionsHeld, membersOfPack } from './packMembers'
+import { foldersOpened, lay, opened, smallFile } from './testing/laid'
 import type { Laid } from './testing/laid'
 
 /**
@@ -35,6 +35,9 @@ const NOT_STAYED = '"extensions" of this pack did not stay the folder that was l
 let root: string
 let made = 0
 
+/** The members of the pack in a folder, by a holding of its folder of extensions that is made for the one reading. */
+const membersIn = (folder: string, bytesAt?: typeof bytesOf): ReturnType<typeof membersOfPack> => membersOfPack(extensionsHeld(folder), bytesAt)
+
 beforeAll(async () => {
   root = fs.mkdtempSync(path.join(tmpdir(), 'pack-members-'))
   registerBuiltInKinds()
@@ -51,13 +54,16 @@ function pottery(extensions: Laid | null): string {
   return lay(path.join(root, `case-${made}`, 'pottery'), { [PACK_FILE]: smallFile('Pottery', 'shapes', 'extensions'), shapes: { 'kiln.json': KILN }, ...(extensions !== null && { extensions }) })
 }
 
+/** What was opened that is no opening of a folder: the folder of the pack and its folder of extensions are held, the rest are files. */
+const filesOpened = (files: readonly { file: string; flags: unknown }[]): { file: string; flags: unknown }[] => files.filter((one) => !foldersOpened([one]).length)
+
 /** The names of the files that were opened, without the folder that each was opened through. */
-const namesOpened = (files: readonly { file: string }[]): string[] => files.map(({ file }) => path.basename(file)).filter((name) => name !== 'extensions').sort()
+const namesOpened = (files: readonly { file: string; flags: unknown }[]): string[] => filesOpened(files).map(({ file }) => path.basename(file)).sort()
 
 describe('the members of a pack in a folder of this computer', () => {
   it('a view, a rule and a file that the door refuses: two members, each with the SHA-256 of its bytes, and one sentence', () => {
     const folder = pottery({ [VIEW_FILE]: VIEW, [RULE_FILE]: RULE, [`x-glazes${END}`]: '{ not json' })
-    const { members, left } = membersOfPack(folder)
+    const { members, left } = membersIn(folder)
     expect(members.map(({ member, sha256 }) => [member.extension.id, member.extension.kind, sha256])).toEqual([
       ['x-checked-first', 'rule', sha256Of(RULE)],
       ['x-firings', 'view', sha256Of(VIEW)],
@@ -77,10 +83,13 @@ describe('the members of a pack in a folder of this computer', () => {
       [`x-heavy${END}`]: PACK_LIMITS.extensionBytes + 1,
     })
     const asked: number[] = []
-    const files = opened(() => membersOfPack(folder, (file, most, seen) => (asked.push(most), bytesOf(file, most, seen))))
+    const files = opened(() => membersIn(folder, (file, most, seen) => (asked.push(most), bytesOf(file, most, seen))))
     expect(namesOpened(files)).toEqual([RULE_FILE, VIEW_FILE])
     expect(asked).toEqual([PACK_LIMITS.extensionBytes, PACK_LIMITS.extensionBytes])
-    for (const { file, flags } of files.filter(({ file }) => path.basename(file) !== 'extensions')) {
+    // The two folders are opened too, each once: the pack's under its own name, and "extensions" through it, never by a name joined to the pack's.
+    expect(foldersOpened(files).map(({ file }) => (file === folder ? 'the pack' : path.basename(file)))).toEqual(['the pack', 'extensions'])
+    expect(foldersOpened(files).every(({ file, flags }) => file !== path.join(folder, 'extensions') && (Number(flags) & fs.constants.O_NOFOLLOW) !== 0)).toBe(true)
+    for (const { file, flags } of filesOpened(files)) {
       expect(file.startsWith(path.join(folder, 'extensions'))).toBe(false)
       expect(Number(flags) & fs.constants.O_NOFOLLOW).toBe(fs.constants.O_NOFOLLOW)
       expect(Number(flags) & fs.constants.O_NONBLOCK).toBe(fs.constants.O_NONBLOCK)
@@ -89,19 +98,19 @@ describe('the members of a pack in a folder of this computer', () => {
 
   it('hands how many names of the folder are a link and how many are no plain file otherwise, by the one listing, and opens none of them', () => {
     const folder = pottery({ [VIEW_FILE]: VIEW, [`x-away${END}`]: { link: VIEW_FILE }, [`x-pipe${END}`]: 'fifo', inner: { [RULE_FILE]: RULE } })
-    const read = membersOfPack(folder)
+    const read = membersIn(folder)
     expect(read.notFiles).toEqual({ links: 1, others: 2 })
     expect(read.members.map(({ member }) => member.extension.id)).toEqual(['x-firings'])
-    expect(namesOpened(opened(() => membersOfPack(folder)))).toEqual([VIEW_FILE])
-    expect(membersOfPack(pottery({ [`x-pipe${END}`]: 'fifo' }))).toEqual({ members: [], left: [MEMBER_LEFT.none], notFiles: { links: 0, others: 1 } })
-    expect(membersOfPack(pottery({ [VIEW_FILE]: VIEW })).notFiles).toBeUndefined()
+    expect(namesOpened(opened(() => membersIn(folder)))).toEqual([VIEW_FILE])
+    expect(membersIn(pottery({ [`x-pipe${END}`]: 'fifo' }))).toEqual({ members: [], left: [MEMBER_LEFT.none], notFiles: { links: 0, others: 1 } })
+    expect(membersIn(pottery({ [VIEW_FILE]: VIEW })).notFiles).toBeUndefined()
   })
 
   it('13 files: twelve are opened and twelve are members, never a thirteenth', () => {
     const folder = pottery(Object.fromEntries(Array.from({ length: 13 }, (_, at) => [`x-kiln-${String(at).padStart(2, '0')}${END}`, JSON.stringify(firings(`x-kiln-${String(at).padStart(2, '0')}`))])))
     let members = 0
     const files = opened(() => {
-      members = membersOfPack(folder).members.length
+      members = membersIn(folder).members.length
     })
     expect([namesOpened(files).length, members]).toEqual([12, 12])
     expect(namesOpened(files)).not.toContain(`x-kiln-12${END}`)
@@ -113,7 +122,7 @@ describe('the members of a pack in a folder of this computer', () => {
       fs.appendFileSync(path.join(folder, 'extensions', path.basename(file)), ' ')
       return bytesOf(file, most, seen)
     }
-    expect(membersOfPack(folder, written)).toEqual({ members: [], left: [LEFT_SAYS.unread(`"extensions/${VIEW_FILE}"`)] })
+    expect(membersIn(folder, written)).toEqual({ members: [], left: [LEFT_SAYS.unread(`"extensions/${VIEW_FILE}"`)] })
   })
 
   it('the folder is moved away and another laid under its name while it is read: no member, and one sentence says so', () => {
@@ -127,17 +136,18 @@ describe('the members of a pack in a folder of this computer', () => {
       }
       return bytesOf(file, most, seen)
     }
-    expect(membersOfPack(folder, swapping)).toEqual({ members: [], left: [NOT_STAYED] })
+    expect(membersIn(folder, swapping)).toEqual({ members: [], left: [NOT_STAYED], moved: true })
   })
 
   it('a link to a folder of such files under the name: nothing is opened, and one sentence says what stands there', () => {
     const folder = pottery({ link: '../elsewhere' })
     lay(path.join(folder, '..', 'elsewhere'), { [VIEW_FILE]: VIEW })
-    let read = membersOfPack(folder)
+    let read = membersIn(folder)
     const files = opened(() => {
-      read = membersOfPack(folder)
+      read = membersIn(folder)
     })
-    expect(files).toEqual([])
+    // The folder of the pack is opened to look at the name through it; nothing is opened under the link.
+    expect(files.map(({ file }) => file)).toEqual([folder])
     expect(read).toEqual({ members: [], left: ['"extensions" of this pack is a link, not a folder of its own: it was passed over.'] })
   })
 
@@ -147,16 +157,16 @@ describe('the members of a pack in a folder of this computer', () => {
     ['an empty folder', {}, MEMBER_LEFT.none],
     ['only names that were left', { 'notes.txt': VIEW, [`x-linked${END}`]: { link: `../${PACK_FILE}` }, [`X-LOUD${END.toUpperCase()}`]: VIEW }, MEMBER_LEFT.none],
   ])('a pack that says the key and holds no file that counts (%s): one sentence, in fixed words', (_what, extensions, sentence) => {
-    const { members, left } = membersOfPack(pottery(extensions))
+    const { members, left } = membersIn(pottery(extensions))
     expect({ members, left }).toEqual({ members: [], left: [sentence] })
     expect(sentence).not.toMatch(/notes|linked|loud/i)
   })
 
   it('where the only file is past its bytes, the reader of the pack has said so: no second sentence, and the file is not opened', () => {
     const folder = pottery({ [`x-heavy${END}`]: PACK_LIMITS.extensionBytes + 1 })
-    let read = membersOfPack(folder)
+    let read = membersIn(folder)
     const files = opened(() => {
-      read = membersOfPack(folder)
+      read = membersIn(folder)
     })
     expect(namesOpened(files)).toEqual([])
     expect(read).toEqual({ members: [], left: [] })
@@ -165,7 +175,7 @@ describe('the members of a pack in a folder of this computer', () => {
   it('the examples of a view and of a rule that ship are members where they lie under their ids', () => {
     const shipped = (file: string): string => fs.readFileSync(fileURLToPath(new URL(`../../src/extend/${file}`, import.meta.url)), 'utf8')
     const folder = pottery({ [`x-costs${END}`]: shipped(`view/examples/costs${END}`), [`x-gate-before-prod${END}`]: shipped(`rule/examples/gate-before-production${END}`) })
-    const { members, left } = membersOfPack(folder)
+    const { members, left } = membersIn(folder)
     expect(members.map(({ member }) => [member.extension.kind, member.extension.name])).toEqual([['view', 'Costs'], ['rule', 'Gate before production']])
     expect(left).toEqual([])
   })

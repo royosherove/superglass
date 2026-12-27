@@ -88,6 +88,8 @@ export const LEFT_SAYS = {
   extensionsNotAdded: (count: number): string => `${counted(count, 'extension file')} in its folder "${EXTENSIONS}" ${was(count)} not added: ${addFromAFile(count)}`,
   manyExtensions: (many: number): string => `${counted(many, 'extension file')} more ${was(many)} left: ${PACK_LIMITS.extensionFiles} is the most a pack brings.`,
   heavyExtensions: (many: number): string => `${counted(many, 'extension file')} ${was(many)} left: an extension file of a pack may be ${formatCount(PACK_LIMITS.extensionBytes)} bytes.`,
+  /** Of the names of a pack's folder of extensions that were not asked what they are, by their count alone: as many names before them as a pack brings files had no size to say. */
+  unaskedExtensions: (many: number): string => `${counted(many, 'name')} in its folder "${EXTENSIONS}" ${was(many)} not looked at: ${PACK_LIMITS.extensionFiles} names before ${many === 1 ? 'it' : 'them'} could not be read as files, and no more are tried.`,
   manyShapes: (many: number): string => `${counted(many, 'shape')} more ${was(many)} left: ${PACK_LIMITS.shapes} is the most a pack brings.`,
   stray: (many: number): string => `${counted(many, 'picture')} in "${SHAPES}" ${was(many)} passed over: ${many === 1 ? 'it goes' : 'they go'} with no shape that was taken.`,
   smallFile: (file: string, link: boolean): string => `${file} is ${link ? 'a link' : 'no file'}: a pack's small file is a plain file of its own.`,

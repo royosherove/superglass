@@ -1049,8 +1049,8 @@ colour. A new Code block says `"code"`; a Code block that was saved before says 
 on the fill of the shape, or on the canvas for free text, a caption and a title. A label with a tab, or with
 letters that the label font does not have, stays one colour. So does a label that would change colour too
 often: more than 400 stretches of one colour, such as 201 lines that begin with the prompt. So does a sticky
-note whose label is a small document. An SVG, a PDF and a PowerPoint file show the colours as the
-diagram does:
+note whose label is a small document. An SVG, a PDF, a PowerPoint file and a 3D model file show the
+colours as the diagram does:
 `{ "op": "updateShape", "shape": "n1", "style": { "inks": "shell" } }`;
 `markColor`, the colour of the mark drawn on the shape, which is the sign of an icon tile or a picture's own
 drawing, as the toolbar's "Mark colour" sets it: a colour, `"auto"` for the ink that reads on the fill, `null`
@@ -1635,6 +1635,7 @@ Sankey that is left with no band is removed while its bars stay as shapes; `back
 that goes back in its ring, and `false` or `null` takes the mark off; `bow` bends a band: a number from -40000 to
 40000 that says how far the middle of the band is pulled across the flow (above 0 toward +z), kept as you send it.
 `0` or `null` straightens the band. A band that has no room for its bend keeps the number and is drawn straight.
+On a connector that no Sankey draws, `null` takes off a bend that it still says, and the result says so of the connector.
 A connector that is no band takes no bend), and `from` / `to`: **re-attach** that end to another shape. An end that is re-attached lets go of
 the side and the place it had on the old shape (unless the same operation names a side for it), and of bend
 points drawn for the old route. Where a later phase draws a shape at an end of the connector elsewhere, the
@@ -1730,6 +1731,9 @@ by id or label, 6 at the most in all; they may stand on any layer of the diagram
 trip: `Added a loop from "Coding agent" by "Lint", "Build" to "Tests" and back by "Review" (h1).` Refused in
 `out` and `back`: a zone, the home or the end, a shape named twice, and more than 6 shapes. A refusal names
 the place (`"out[1]"`), the shape and why, and changes nothing.
+
+Optional too: `outBends` and `backBends`, the points that bend the way out and the way back from the first
+operation on: each is a list as [`updateLoop`](#updateloop) takes it, and `null` or an empty list is a plain side.
 
 ```json
 { "op": "addLoop", "home": "Coding agent", "end": "Tests" }

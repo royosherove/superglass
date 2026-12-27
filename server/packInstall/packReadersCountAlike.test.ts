@@ -54,6 +54,18 @@ describe('the two readers of one folder "extensions" on a disk', () => {
     expect(counts(folder)).toEqual([LEFT_SAYS.extensionsNotAdded(2), LEFT_SAYS.extensionsNotAdded(2)])
   })
 
+  it('thirteen names that are no UTF-8 before two files: both count none and say that three names were not looked at', () => {
+    const { folder, extensions } = pottery('no-text-thirteen')
+    for (let at = 0; at < 13; at += 1) fs.writeFileSync(Buffer.concat([Buffer.from(extensions + path.sep), noText(`a${String(at).padStart(2, '0')}`)]), NEVER_READ)
+    lay(extensions, { [`glaze${END}`]: NEVER_READ, [`wheel${END}`]: NEVER_READ })
+    expect(fs.readdirSync(extensions)).toHaveLength(15)
+    expect(counts(folder)).toEqual([undefined, undefined])
+    const look = lookAt(folder)
+    if ('refused' in look) throw new Error(`refused: ${look.refused}`)
+    const unasked = LEFT_SAYS.unaskedExtensions(3)
+    expect([readPack(folder, 'pottery').row.left.includes(unasked), look.packs[0].row.left.includes(unasked)]).toEqual([true, true])
+  })
+
   it.skipIf(readsEverything)('a folder that may be listed and not entered: both count none', () => {
     const { folder, extensions } = pottery('not-entered')
     lay(extensions, { [`glaze${END}`]: NEVER_READ, [`wheel${END}`]: NEVER_READ })

@@ -5,7 +5,8 @@ import type { Looked } from '../../server/packInstall/look'
 import { NOT_TRIED, TOP, addressOf, lookAtAddress, namedIn } from '../../server/packInstall/lookAddress'
 import type { DownloadRefusal } from '../../server/packInstall/lookAddress'
 import { packOfTheApp } from '../../server/packInstall/ownPack'
-import { membersOfPack } from '../../server/packInstall/packMembers'
+import { extensionFilesHeld, extensionsHeld, membersOfPack } from '../../server/packInstall/packMembers'
+import type { ExtensionsHeld } from '../../server/packInstall/packMembers'
 import type { MembersOfPack } from '../../server/packInstall/packMembers'
 import { planInstall, removePack, startInstall, writePack } from '../../server/packInstall/write'
 import type { CameFrom, Planned, ShownPack } from '../../server/packInstall/write'
@@ -20,7 +21,7 @@ import { workOf } from '../../src/extend/kinds'
 import { ADDRESS_SAYS as FOLDER_SAYS, readPackAddress } from '../../src/extend/packs/address'
 import { asideLines, cardLines, cardLinesToInstall, idSaid } from '../../src/extend/packs/card'
 import type { PackCard } from '../../src/extend/packs/card'
-import { counted, foldersPassedSaid, MEMBER_LEFT } from '../../src/extend/packs/leftSays'
+import { counted, foldersPassedSaid, LEFT_SAYS, MEMBER_LEFT } from '../../src/extend/packs/leftSays'
 import { PACK_FILE, PACK_LIMITS, PACK_ROWS_MOST } from '../../src/extend/packs/manifest'
 import type { PackRow } from '../../src/extend/packs/manifest'
 import { cardMember } from '../../src/extend/packs/memberOnCard'
@@ -123,11 +124,11 @@ const SAYS = {
  * The packs in a folder, as the app's list reads `packs/` of a workspace: the first by name are read, a link and
  * a name that the list refuses are packs with that fault, and a sentence each says what the list has no row for.
  */
-function packsInside(folder: string): { packs: ReadPack[]; loose: number; more: number; said: string[] } {
+function packsInside(folder: string, extensionsAt: Parameters<typeof readPack>[4]): { packs: ReadPack[]; loose: number; more: number; said: string[] } {
   const { packs, left, loose, passed, beyond } = standingIn(folder)
   const looked = packs.filter((standing) => !standing.past)
   const more = packs.length - looked.length + beyond
-  return { packs: looked.map((standing) => readStanding(folder, standing)), loose, more, said: [...left, ...(more > 0 ? [SAYS.more(more)] : []), ...(passed > 0 ? [foldersPassedSaid(passed)] : [])] }
+  return { packs: looked.map((standing) => readStanding(folder, standing, undefined, undefined, extensionsAt)), loose, more, said: [...left, ...(more > 0 ? [SAYS.more(more)] : []), ...(passed > 0 ? [foldersPassedSaid(passed)] : [])] }
 }
 
 /** The file of the drawing that a pack may bring as its example, by the name the page says. */
@@ -153,15 +154,17 @@ interface Checked {
  * surely makes no shape is said as left out and is not counted. One that the look cannot judge is counted and
  * said apart: it is not left out.
  *
- * Of a pack that is taken and says that it brings extensions, the files of its folder of them are read too
- * (`folder` is the pack's own): the card names each view and rule, and what was left of them stands first in
- * what was left out, then how many names of that folder are no plain file. Nothing of a pack with a fault is
- * opened.
+ * Of a pack that is taken and says that it brings extensions, the files of its folder of them are read too,
+ * through `held`, the one holding of that folder that the pack's reader counted by: the card names each view
+ * and rule, and what was left of them stands first in what was left out, then how many names of that folder
+ * are no plain file. Nothing of a pack with a fault is opened. Where the folder did not stay the one that was
+ * held, the count of its files is not said either.
  */
-function checked(pack: ReadPack, folder: string): Checked {
+function checked(pack: ReadPack, held: ExtensionsHeld | undefined): Checked {
   const card = cardOf(pack)
   const { icons, shapes, left, redrawn } = picturesNotDrawn(pack)
-  const members = pack.bringsExtensions && card.faults.length === 0 ? membersOfPack(folder) : null
+  const members = held && card.faults.length === 0 ? membersOfPack(held) : null
+  const countLine = held && members?.moved ? LEFT_SAYS.extensionsNotAdded(held.counted().files.length) : null
   const ownPictures = [...pack.shapes.files.values()].filter(({ picture }) => picture !== null).length - shapes.length
   return {
     card: {
@@ -171,7 +174,7 @@ function checked(pack: ReadPack, folder: string): Checked {
       // Of a pack with no shape the samples are its pictures: one that is not drawn is no sample.
       samples: card.samples.filter(({ id }) => card.shapes > 0 || !icons.includes(id)),
       ...(members && { extensions: members.members.map(({ member }) => cardMember(member)) }),
-      left: [...(members?.left ?? []), ...notFilesSaid(members?.notFiles), ...card.left, ...capProblems(left)],
+      left: [...(members?.left ?? []), ...notFilesSaid(members?.notFiles), ...card.left.filter((line) => line !== countLine), ...capProblems(left)],
       ...(redrawn.length > 0 && { redrawn: capProblems(redrawn) }),
     },
     icons: pack.row.icons.filter((name) => !icons.includes(name)),
@@ -644,19 +647,37 @@ function makeNew(ctx: Context, typed: string | undefined): Outcome {
   return { json: made, text: [NEW_SAYS.wrote(made.files.length, made.folder), NEW_SAYS.next].join('\n') }
 }
 
+/**
+ * The packs of a folder as a check reads them. The folder of extensions of a pack that says that it brings them
+ * is held once, from the count in the pack's row to the last file that is read of it, and every holding is let
+ * go on every road.
+ */
+function packsChecked(folder: string): { several: boolean; packs: ReadPack[]; looked: Checked[]; said: string[]; more: number } {
+  const holdings = new Map<string, ExtensionsHeld>()
+  const extensionsAt = (packFolder: string): ReturnType<typeof extensionFilesHeld> => {
+    const held = extensionsHeld(packFolder)
+    holdings.set(packFolder, held)
+    return extensionFilesHeld(held)
+  }
+  try {
+    const own = readPack(folder, path.basename(folder), undefined, undefined, extensionsAt)
+    // A folder with a pack file is one pack. Without one it is a folder of packs where a folder inside holds a pack file,
+    // or brings a picture while no picture lies at the top; in every other case it is one pack, as the app reads a folder in packs/.
+    const inside = own.small ? null : packsInside(folder, extensionsAt)
+    const several = inside !== null && inside.packs.some((pack) => pack.small || (inside.loose === 0 && pack.pictures.size > 0))
+    const packs = several ? inside.packs : [own]
+    const looked = packs.map((pack) => checked(pack, holdings.get(several ? path.join(folder, pack.row.id) : folder)))
+    return { several, packs, looked, said: several ? inside.said : [], more: several ? inside.more : 0 }
+  } finally {
+    for (const held of holdings.values()) held.close()
+  }
+}
+
 function check(ctx: Context, args: Parsed, typed: string | undefined): Outcome {
   if (typed === undefined) usage(`"pack check" needs the folder of a pack, or a folder of packs: ${PRODUCT_NAME.command} pack check ./my-pack`)
   const folder = folderTyped(typed, ctx.io.cwd)
-  const own = readPack(folder, path.basename(folder))
-  // A folder with a pack file is one pack. Without one it is a folder of packs where a folder inside holds a pack file,
-  // or brings a picture while no picture lies at the top; in every other case it is one pack, as the app reads a folder in packs/.
-  const inside = own.small ? null : packsInside(folder)
-  const several = inside !== null && inside.packs.some((pack) => pack.small || (inside.loose === 0 && pack.pictures.size > 0))
-  const packs = several ? inside.packs : [own]
-  const looked = packs.map((pack) => checked(pack, several ? path.join(folder, pack.row.id) : folder))
+  const { several, packs, looked, said, more } = packsChecked(folder)
   const cards = looked.map(({ card }) => card)
-  const said = several ? inside.said : []
-  const more = several ? inside.more : 0
   const taken = more === 0 && cards.every((card) => card.faults.length === 0)
   // The exit code is 0 for what the app takes whole, as far as a look without a browser can judge: a pack of which
   // something was left out is taken, and is not done.

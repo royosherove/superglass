@@ -332,6 +332,25 @@ const ADDED_FROM_A_FILE: readonly string[] = ['views', 'rules']
 /** Said once of a file that names such a key, in fixed words: the two ways to add a file are worded as the card words them for a folder of extension files. */
 const NOT_IN_A_PACK = `Views and rules do not come in a pack: add each of their files with File, Extensions, "Add from a file", or with ${NAME.command} extension add <file>.`
 
+/**
+ * What a word under "brings" says beside its contract: its first such key, and how many more there are. The keys
+ * are walked once, and nothing under a key is read. Null where the word says its contract alone.
+ */
+export function saidBesideContract(said: Record<string, unknown>): { first: string; others: number } | null {
+  let first: string | undefined
+  let others = 0
+  for (const key of Object.keys(said)) {
+    if (key === 'contract') continue
+    if (first === undefined) first = key
+    else others += 1
+  }
+  return first === undefined ? null : { first, others }
+}
+
+/** Said once of a pack whose word under "extensions" holds more than its contract, in fixed words: the first such key as a stranger's text is shown (`describe`), and the others by their count. */
+const besideContract = ({ first, others }: { first: string; others: number }): string =>
+  `Beside "contract", "brings.extensions" says ${describe(first)}${others > 0 ? ` and ${others.toLocaleString('en-US')} other key${others === 1 ? '' : 's'}` : ''}: this app reads the contract alone there, and the rest was left.`
+
 /** The kinds the file names that this app takes; what it leaves is said in `left`, what is written wrongly in `faults`. */
 function bringsOf(raw: unknown, kinds: readonly PackKind[], shipped: boolean, faults: string[], left: string[]): PackKind[] {
   if (!isRecord(raw)) {
@@ -357,6 +376,8 @@ function bringsOf(raw: unknown, kinds: readonly PackKind[], shipped: boolean, fa
       left.push(`The ${kind} of this pack were written for contract ${contract}; this app reads contract ${BRINGS[kind]} of a pack's ${kind}: they were left. Update ${NAME.display} to take them.`)
     } else {
       taken.push(kind)
+      const beside = kind === 'extensions' && isRecord(said) ? saidBesideContract(said) : null
+      if (beside) left.push(besideContract(beside))
       if (kind === 'iconSet' && !shipped && isRecord(said)) {
         for (const key of SAID_OF_SHIPPED_SET.filter((key) => Object.hasOwn(said, key))) left.push(`"brings.${kind}" says "${key}": only an icon set that comes with ${NAME.display} says it. It was left.`)
       }

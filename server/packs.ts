@@ -26,7 +26,7 @@ import { packOfSetId, packSetId, setChecked, setFileMost, setLeftSaid, setListed
 import type { SetChecked, SetLeft } from '../src/extend/packs/packIconSet'
 import { EXTENSIONS, ICON_SET, ICONS, SHAPES } from '../src/extend/packs/packPath'
 import { extensionFilesCounted, leftSaid, namesAnExtensionFile } from '../src/extend/packs/tree'
-import type { TreeCounts } from '../src/extend/packs/tree'
+import type { ExtensionName, TreeCounts } from '../src/extend/packs/tree'
 import { boundedTo } from '../src/extend/packs/sentence'
 import { formatCount } from '../src/factory/words'
 import { jsonOf } from '../src/model/line'
@@ -266,7 +266,7 @@ export interface ExtensionFilesBeside {
   left: string[]
 }
 
-const NO_EXTENSION_FILES: ExtensionFilesBeside = { count: 0, left: [] }
+export const NO_EXTENSION_FILES: ExtensionFilesBeside = { count: 0, left: [] }
 
 /**
  * The pictures a folder brings: its own plain `.svg` files, within the bounds, each under its file's name
@@ -555,6 +555,74 @@ function inFolder<T>(folder: string, looked: Stats, read: (through: string) => T
   }
 }
 
+/** What is said of the folder of a kind that is not read: something else stands under its name, or it did not stay the folder that was held. */
+export const KIND_FOLDER_SAYS = {
+  notOwn: (kind: string, link: boolean): string => `"${kind}" of this pack is ${link ? 'a link' : 'a file'}, not a folder of its own: it was passed over.`,
+  moved: (kind: string): string => `"${kind}" of this pack did not stay the folder that was looked at while it was read: it was passed over.`,
+} as const
+
+/** A folder inside another, as a reading of several steps holds it. */
+export interface HeldInside {
+  /** The name to list the folder by and to look at its files through. */
+  through: string
+  /** Looks at both names again: whether each is still the folder that is held. */
+  stayed: () => boolean
+  /** Lets both folders go. A second call does nothing. */
+  close: () => void
+}
+
+/** Why a folder inside another is not held: nothing stands under its name, a link does, something that is no folder does, or the folder around it is not the one that was reached. */
+export type NotHeld = 'missing' | 'link' | 'file' | 'moved'
+
+const stays = (folder: string, looked: Stats): boolean => {
+  const now = standingAt(folder)
+  return now !== null && sameFolder(now, looked)
+}
+
+/**
+ * The folder `name` of the folder `outer`, held until `close`: `outer` is opened under its own name and `name`
+ * through it as this process holds it, no link followed at either, so that nothing is reached by a name joined
+ * to the name of `outer`. `stayed` looks at both names again, as `inFolder` does for one. On a system that
+ * names nothing that a process holds (`heldOpen` is null) both are reached by their names, and `stayed` is what
+ * holds. Nothing is held where the answer says why not.
+ */
+export function heldInside(outer: string, name: string, heldOpen: string | null = HELD_OPEN): HeldInside | { not: NotHeld } {
+  const whyNot = (inside: Stats | null): NotHeld => (inside === null ? 'missing' : inside.isSymbolicLink() ? 'link' : 'file')
+  if (heldOpen === null) {
+    const inner = path.join(outer, name)
+    const [around, inside] = [standingAt(outer), standingAt(inner)]
+    if (!around?.isDirectory()) return { not: 'moved' }
+    if (!inside?.isDirectory()) return { not: whyNot(inside) }
+    return { through: inner, stayed: () => stays(outer, around) && stays(inner, inside), close: () => {} }
+  }
+  const opened: number[] = []
+  const close = (): void => {
+    for (const one of opened.splice(0)) closeSync(one)
+  }
+  const reach = (): HeldInside | { not: NotHeld } => {
+    const above = folderOpened(outer)
+    if (above === null) return { not: 'moved' }
+    opened.push(above)
+    const around = fstatSync(above)
+    const reached = `${heldOpen}/${above}/${name}`
+    const inside = standingAt(reached)
+    if (!inside?.isDirectory()) return { not: whyNot(inside) }
+    const held = folderOpened(reached)
+    if (held === null) return { not: 'moved' }
+    opened.push(held)
+    if (!sameFolder(fstatSync(held), inside)) return { not: 'moved' }
+    return { through: `${heldOpen}/${held}`, stayed: () => stays(outer, around) && stays(reached, inside), close }
+  }
+  try {
+    const held = reach()
+    if ('not' in held) close()
+    return held
+  } catch {
+    close()
+    return { not: 'moved' }
+  }
+}
+
 /**
  * What `read` makes of the folder of a kind in a pack with the small file: of how it was listed, and of the name
  * to look at its files through (`inFolder`). Null, with the reason in `left`, where the pack has no such folder
@@ -563,15 +631,11 @@ function inFolder<T>(folder: string, looked: Stats, read: (through: string) => T
 export function kindFolder<T>(folder: string, kind: string, holds: string, left: string[], read: (held: Held, through: string) => T): T | null {
   const inside = standingAt(folder)
   if (!inside?.isDirectory()) {
-    left.push(
-      inside
-        ? `"${kind}" of this pack is ${inside.isSymbolicLink() ? 'a link' : 'a file'}, not a folder of its own: it was passed over.`
-        : LEFT_SAYS.noFolder(kind, holds),
-    )
+    left.push(inside ? KIND_FOLDER_SAYS.notOwn(kind, inside.isSymbolicLink()) : LEFT_SAYS.noFolder(kind, holds))
     return null
   }
   const made = inFolder(folder, inside, (through) => read(entriesOf(through), through))
-  if (made === null) left.push(`"${kind}" of this pack did not stay the folder that was looked at while it was read: it was passed over.`)
+  if (made === null) left.push(KIND_FOLDER_SAYS.moved(kind))
   return made
 }
 
@@ -645,6 +709,33 @@ function setOf(folder: string, id: string, name: string, bytesAt: BytesAt, works
   return 'why' in set ? { left: setLeftSaid(set) } : set
 }
 
+/** The names of a folder of extensions as its listing says each, with the way to ask one its size and what was seen of each that answered. */
+export interface ExtensionNamesAsked {
+  names: ExtensionName[]
+  /** The bytes of the plain file under a name, itself and not what a link points at; null where none answers. A name that answered is not asked again. */
+  sizeOf: (one: { name: string }) => number | null
+  seen: ReadonlyMap<string, Stats>
+}
+
+/** The names of a folder of extensions that was listed, as the one counter is handed them (`extensionFilesCounted`). `through` is the name that the folder was listed by. No file is opened. */
+export function extensionNamesAsked(through: string, entries: readonly Dirent[]): ExtensionNamesAsked {
+  const seen = new Map<string, Stats>()
+  const names = entries.map((entry) => ({ name: entry.name, kind: entry.isFile() ? ('file' as const) : entry.isSymbolicLink() ? ('link' as const) : ('other' as const) }))
+  const sizeOf = ({ name }: { name: string }): number | null => {
+    const info = seen.get(name) ?? standingAt(path.join(through, name))
+    if (!info?.isFile()) return null
+    seen.set(name, info)
+    return info.size
+  }
+  return { names, sizeOf, seen }
+}
+
+/** How many files of a folder of extensions are counted, with the sentences of their bounds, as the row of a pack carries them. */
+export function extensionFilesSaid(count: number, left: TreeCounts): ExtensionFilesBeside {
+  const { 'many-extensions': many, 'heavy-extensions': heavy, 'unasked-extensions': unasked } = left
+  return { count, left: leftSaid({ ...(many !== undefined && { 'many-extensions': many }), ...(heavy !== undefined && { 'heavy-extensions': heavy }), ...(unasked !== undefined && { 'unasked-extensions': unasked }) }) }
+}
+
 /**
  * The files that count among the names of a folder of extensions that was listed (`extensionFilesCounted`), each
  * with what was seen of it when it was asked its size, and how many names were left for each reason. `through`
@@ -652,14 +743,7 @@ function setOf(folder: string, id: string, name: string, bytesAt: BytesAt, works
  * its size, itself and not what a link points at, until as many answered as a pack may bring.
  */
 export function extensionFilesIn(through: string, entries: readonly Dirent[]): { files: { name: string; seen: Stats }[]; left: TreeCounts } {
-  const seen = new Map<string, Stats>()
-  const names = entries.map((entry) => ({ name: entry.name, kind: entry.isFile() ? ('file' as const) : entry.isSymbolicLink() ? ('link' as const) : ('other' as const) }))
-  const sizeOf = ({ name }: { name: string }): number | null => {
-    const info = standingAt(path.join(through, name))
-    if (!info?.isFile()) return null
-    seen.set(name, info)
-    return info.size
-  }
+  const { names, sizeOf, seen } = extensionNamesAsked(through, entries)
   const { counted, left } = extensionFilesCounted(names, sizeOf)
   return { files: counted.map(({ name }) => ({ name, seen: seen.get(name)! })), left }
 }
@@ -679,8 +763,7 @@ function extensionsIn(folder: string): ExtensionFilesBeside {
     const { entries, cut } = entriesOf(through)
     if (cut) return { count: 0, left: [LEFT_SAYS.cut] }
     const { files, left } = extensionFilesIn(through, entries)
-    const { 'many-extensions': many, 'heavy-extensions': heavy } = left
-    return { count: files.length, left: leftSaid({ ...(many !== undefined && { 'many-extensions': many }), ...(heavy !== undefined && { 'heavy-extensions': heavy }) }) }
+    return extensionFilesSaid(files.length, left)
   })
   return counted ?? NO_EXTENSION_FILES
 }
@@ -691,8 +774,10 @@ function extensionsIn(folder: string): ExtensionFilesBeside {
  * first of its names under which something stands in the folder, whatever stands there: no later name is asked.
  * The small file and the shapes' files are read through `bytesAt`. `workspace` is the workspace that the pack
  * stands in: a folder that is read by itself (a check, a look before an install) has none, and no shelf is asked.
+ * `extensionsAt` counts the files of the folder of extensions of a pack that says that it brings them: a check
+ * hands the one holding of that folder, so that its count and the files it reads are of one listing.
  */
-export function readPack(folder: string, id: string, bytesAt: BytesAt = bytesOf, workspace?: string): ReadPack {
+export function readPack(folder: string, id: string, bytesAt: BytesAt = bytesOf, workspace?: string, extensionsAt: (folder: string) => ExtensionFilesBeside = extensionsIn): ReadPack {
   let small: { name: string; info: Stats } | undefined
   for (const name of PACK_FILES_READ) {
     const info = standingAt(path.join(folder, name))
@@ -715,7 +800,7 @@ export function readPack(folder: string, id: string, bytesAt: BytesAt = bytesOf,
   if (!read.ok) return leftWhole(id, folder, info, ...read.faults)
 
   const { said } = read
-  const extensions = said.brings.includes('extensions') ? extensionsIn(folder) : NO_EXTENSION_FILES
+  const extensions = said.brings.includes('extensions') ? extensionsAt(folder) : NO_EXTENSION_FILES
   const left = [...said.left]
   const taken = nothingOf(folder)
   if (said.brings.includes('icons')) {
@@ -829,9 +914,9 @@ export function standingIn(packsFolder: string): Stands {
  * A pack that stands in a folder of packs, read anew: nothing of it is taken where it stands with a fault.
  * `workspace` is the workspace whose `packs/` the folder is; a folder of packs that lies anywhere else has none.
  */
-export function readStanding(packsFolder: string, { id, fault }: Standing, bytesAt: BytesAt = bytesOf, workspace?: string): ReadPack {
+export function readStanding(packsFolder: string, { id, fault }: Standing, bytesAt: BytesAt = bytesOf, workspace?: string, extensionsAt?: Parameters<typeof readPack>[4]): ReadPack {
   const folder = path.join(packsFolder, id)
-  return fault === null ? readPack(folder, id, bytesAt, workspace) : leftWhole(id, folder, null, fault)
+  return fault === null ? readPack(folder, id, bytesAt, workspace, extensionsAt) : leftWhole(id, folder, null, fault)
 }
 
 /**

@@ -97,6 +97,7 @@ import type { Backend, Connection } from './backend'
 import { changesPart, forChat, partAnswer } from './chat'
 import { registerEmbedTool } from './embedTool'
 import { registerExtensionTools } from './extend'
+import { opSchema } from './opAsSent'
 import { registerSkillPages } from './skillPages'
 import { appliedText, catalogueText, colourText, diagramListText, outlineDescription, packsText, packText, patternsText, pictureOfText, themeText, withKept, workOfPictureText } from './text'
 import { readEveryScheme, sayUnknownKeysShort, sayUnknownNamesShort } from './unknownNames'
@@ -372,10 +373,6 @@ const FIELDS_OF_ONE = 'get_catalogue with "operation": "<its name>" gives what i
  */
 const [NAMED_BY, , WHOLE_OR_NOT, INSIDE] = OPS_RULES
 const RULES_FIRST = [NAMED_BY, WHOLE_OR_NOT, INSIDE]
-
-const opSchema = z.looseObject({
-  op: z.enum([...OP_NAMES] as [string, ...string[]]).describe('Which operation; the other fields depend on it (get_catalogue with "operation" gives them).'),
-})
 
 /** The keys of a shape that say what it is made of: none of them goes with "model", and a kind only where it is "art". */
 const MADE_OF = ['concept', 'parts', 'file', 'image', 'artSvg'] as const

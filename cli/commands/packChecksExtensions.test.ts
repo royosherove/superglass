@@ -151,12 +151,14 @@ describe(`${NAME.command} pack check of a pack that says that it brings extensio
     expect(jsonOf(await ran(['check', folder, '--json'])).packs[0]).not.toHaveProperty('extensions')
   })
 
-  it('what else stands under the key names no file: with "files", "run" and "order" there the check says and opens the same', async () => {
+  it('what else stands under the key names no file: with "files", "run" and "order" there the check opens the same, and says one line more that names the first of them', async () => {
     const plain = await ranCounting(['check', pack(path.join(fresh('from'), 'pottery'))])
     const outside = path.join(fresh('outside'), VIEW_FILE)
     fs.writeFileSync(outside, JSON.stringify(firings()))
     const wordy = await ranCounting(['check', pack(path.join(fresh('from'), 'pottery'), { key: { contract: 1, files: [outside, `../${PACK_FILE}`], run: outside, order: [REFUSED_FILE] } })])
-    expect(wordy.out).toEqual(plain.out)
+    const BESIDE = '  Left out: Beside "contract", "brings.extensions" says "files" and 2 other keys: this app reads the contract alone there, and the rest was left.'
+    expect(wordy.out).toEqual([...plain.out.slice(0, -1), BESIDE, plain.out.at(-1)!.replace('the 2 lines', 'the 3 lines')])
+    expect(wordy.out.join('\n')).not.toContain(path.basename(path.dirname(outside)))
     expect(wordy.openedOfExtensions).toEqual(plain.openedOfExtensions)
   })
 

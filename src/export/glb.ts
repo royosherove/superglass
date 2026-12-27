@@ -14,7 +14,8 @@ import { CANVAS_TOLD_AS, canvasRunForAFile, fillRunForAFile, pictureInOneColour 
 import { sankeyBandsOnPage, sankeyMembers } from './flat/sankey'
 import { soundHomeLoopColor } from './flat/sound'
 import { marksWritten, tabUnderTitle } from './flat/symbols'
-import type { FlatBand } from './flat/types'
+import type { FlatBand, FlatInks } from './flat/types'
+import { lineStretches } from './flat/labelStretches'
 import { modelMesh, solidMesh } from './glbModel'
 import { modelsInHand } from './modelsInHand'
 import { lineInMono, measureMono, monoFontCss, monoNameWords } from './monoWords'
@@ -22,6 +23,7 @@ import type { ModelsInHand } from './modelsInHand'
 import { pairInSpace, pairReach, pulledBack } from './pairInSpace'
 import type { PairEnd } from './pairInSpace'
 import { paneCutBy } from './sheetGlass'
+import { inksOf, writeStretches } from './savedInks'
 import type { Artwork } from '../art'
 import type { LoopTrip } from '../geometry/homeLoopArch'
 import { layoutHomeLoops } from '../geometry/homeLoopLayout'
@@ -189,6 +191,11 @@ export interface LabelSpec {
    * advance of the font. Absent: the usual font.
    */
   font?: ShapeFont
+  /**
+   * Said where the words wear more than one ink: the runs of colour and the words that their starts count in.
+   * Absent: every letter is written in `color`.
+   */
+  inks?: FlatInks
 }
 
 export interface PaintedLabel {
@@ -337,9 +344,20 @@ export function createLabelPainter(): LabelPainter {
     context.textAlign = spec.align
     context.textBaseline = 'alphabetic'
     const x = spec.align === 'center' ? box.width / 2 : box.padX
+    const inked = spec.inks ? lineStretches({ inks: spec.inks, color: spec.color }, box.lines) : null
+    // The place of a stretch in the monospace font is reckoned as the room of the label is.
+    const widthOf = (letters: string) => (mono ? measureMono(letters, box.fontPixels, spec.bold, false) : context.measureText(letters).width)
     box.lines.forEach((line, index) => {
       const middle = box.padY + (index + 0.5) * box.lineHeight
-      context.fillText(line, x, middle + (LABEL_CAP_HEIGHT * box.fontPixels) / 2)
+      const baseline = middle + (LABEL_CAP_HEIGHT * box.fontPixels) / 2
+      const stretches = inked?.[index]
+      if (!stretches) {
+        context.fillText(line, x, baseline)
+        return
+      }
+      writeStretches(context, stretches, spec.align === 'center' ? x - widthOf(line) / 2 : x, baseline, widthOf)
+      context.fillStyle = spec.color
+      context.textAlign = spec.align
     })
     return {
       image,
@@ -681,7 +699,7 @@ interface BuiltLabel {
 function labelMesh(kit: Kit, spec: LabelSpec, name: string, standing = false): BuiltLabel | null {
   if (!kit.paint) return null
   // Labels with the same words and the same look are one picture in the file, however many shapes carry them.
-  const key = JSON.stringify([spec.text, spec.fontSize, spec.bold, spec.italic, spec.color, String(spec.maxWidth), spec.align, spec.plate, spec.plateEdge, spec.plateShape, standing, spec.font])
+  const key = JSON.stringify([spec.text, spec.fontSize, spec.bold, spec.italic, spec.color, String(spec.maxWidth), spec.align, spec.plate, spec.plateEdge, spec.plateShape, standing, spec.font, spec.inks])
   let shared = kit.labels.get(key)
   if (shared === undefined) {
     const painted = kit.paint(spec)
@@ -935,16 +953,21 @@ function buildLabel(
   const align = mono === null ? 'center' : 'left'
   const labelName = `${name} label`
   const placement = kind === 'text' || face ? 'face' : KINDS[kind].labelPlacement
+  /** The inks of the words on the colour that they lie on here, where the stage draws them in more than one. */
+  const inksOn = (ground: string): Pick<LabelSpec, 'inks'> | null => {
+    const inks = inksOf(node, color, ground)
+    return inks ? { inks } : null
+  }
 
   if (placement === 'below') {
-    const label = labelMesh(kit, { ...text, fontSize, maxWidth: captionWidth(size), align }, labelName)
+    const label = labelMesh(kit, { ...text, ...inksOn(kit.background), fontSize, maxWidth: captionWidth(size), align }, labelName)
     if (!label) return []
     at(label.mesh, 0, LIFT, depth / 2 + CAPTION_GAP - label.padY + label.depth / 2)
     return [label.mesh]
   }
   if (placement === 'corner') {
     const title = zoneTitle({ width, fontSize, radius: radiusDrawn(kind, size, style) }, signSide)
-    const label = labelMesh(kit, { ...text, fontSize, maxWidth: title.width, align: 'left' }, labelName)
+    const label = labelMesh(kit, { ...text, ...inksOn(kit.background), fontSize, maxWidth: title.width, align: 'left' }, labelName)
     if (!label) return []
     at(
       label.mesh,
@@ -960,6 +983,7 @@ function buildLabel(
     const edge = style.strokeWidth > 0 ? Math.max(1, Math.min(style.strokeWidth, 2)) * 0.6 : 0
     const spec: LabelSpec = {
       ...text,
+      ...inksOn(style.fill),
       fontSize,
       maxWidth: floatingLabelWidth(size, fontSize),
       align,
@@ -979,8 +1003,9 @@ function buildLabel(
 
   // On the top face (free text: on the sheet), shrunk to fit the room the shape leaves, never below 60%.
   const box = face ?? faceLabelBox(kind, size, fontSize)
+  const inks = inksOn(kind === 'text' ? kit.background : style.fill)
   const paint = (scale: number) =>
-    labelMesh(kit, { ...text, fontSize: fontSize * scale, maxWidth: box.maxWidth, align }, labelName)
+    labelMesh(kit, { ...text, ...inks, fontSize: fontSize * scale, maxWidth: box.maxWidth, align }, labelName)
   let scale = fitScale(text.text, fontSize, box.maxWidth, box.maxHeight, fontVariant(bold, text.italic), text.font)
   let label = paint(scale)
   // The estimate does not know the real letter widths; when the painted text still comes out too tall, step down once more.

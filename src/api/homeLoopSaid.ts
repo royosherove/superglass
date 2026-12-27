@@ -374,7 +374,7 @@ export const homeLoopListedChange = (how: 'added' | 'removed', loop: HomeLoop, n
 export function homeLoopChangedLine(loop: HomeLoop, parts: HomeLoopParts, name: ShapeSaid): string {
   const said = [
     ...(parts.turned ? ['turned round'] : []),
-    ...homeLoopNow(loop, parts.turned || parts.trip ? name : undefined, parts.colour ? loop.color : undefined, parts.hidden, parts.texts, parts.wide),
+    ...homeLoopNow(loop, parts.turned || parts.trip ? name : undefined, parts.colour ? loop.color : undefined, parts.hidden, parts.texts, parts.wide, parts.bends),
     ...(parts.other ? ['other properties'] : []),
   ]
   return `changed loop ${loop.id}: ${said.join(', ')}`

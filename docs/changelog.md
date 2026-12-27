@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- `superglass pack check`, `superglass pack install` and `superglass pack list` say two more things about
+  a pack that brings views and rules. A pack that says another key beside `contract` under `extensions`
+  in `superglass-pack.json` is still taken, and one `Left out:` line names the first such key and counts
+  the others. And when 12 names in its folder `extensions/` cannot be read as files, the names after them
+  are not looked at: one `Left out:` line counts them.
+- An agent can make a loop with its bends in one step: `addLoop` takes `outBends` and
+  `backBends`, the lists of points that `updateLoop` takes. The list of what changed between two
+  drawings names the side of a loop whose points differ, with the points that stand there now.
+- A drawing saved as a 3D model file (.glb) now shows a Code block and a Terminal in their colours,
+  as the app does: in a Code block comments in grey, quoted text in green and numbers in amber; in
+  a Terminal the sign in green, a command in the text colour and its answer in grey. The colours
+  are picked for a pale fill and for a dark one, as in the app. A block that shows one colour in
+  the app is saved in one colour.
 - A zone can say how strong its floor and its frame are, each on its own. In the file of a drawing,
   on the style of a zone, `fillOpacity` (0 to 1) is how strong the floor is drawn, in the place of
   `opacity`, and `strokeOpacity` (0 to 1) is the share of their strength at which the wall, the line,

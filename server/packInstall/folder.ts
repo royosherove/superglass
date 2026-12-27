@@ -4,6 +4,8 @@ import { PACK_FILES_READ } from '../../src/extend/packs/manifest'
 import { EXTENSIONS, ICON_SET, ICONS, SHAPES } from '../../src/extend/packs/packPath'
 import type { PackEntry } from '../../src/extend/packs/tree'
 import { entriesOf, standingAt } from '../packs'
+import { extensionsHeld } from './packMembers'
+import type { ExtensionsHeld as Holding } from './packMembers'
 
 /**
  * A folder of this computer as the judge of a pack is handed it (`judgeEntries`): its own names and the names
@@ -21,8 +23,9 @@ import { entriesOf, standingAt } from '../packs'
  * - ONLY `icons`, `shapes` AND `iconSet` ARE ENTERED, where each is a folder of its own. Every other folder at the top is
  *   handed back by its name: a pack may lie in it. A folder under a name of the small file is no such folder:
  *   it stands where the small file should, and is said as that.
- * - `extensions` IS LISTED APART (`extensionsOfFolder`), for a pack whose small file says that it brings
- *   extensions, and by whoever read that file: its names are asked what they are, and none is opened.
+ * - `extensions` IS HELD AND LISTED APART (`extensionsOfFolder`), for a pack whose small file says that it
+ *   brings extensions, and by whoever read that file: its names are as that one listing says them, a name is
+ *   asked its bytes through the held folder when the judge asks, and none is opened here.
  */
 
 /** One name of the folder, with where it lies. */
@@ -61,18 +64,30 @@ function entryOf(folder: string, name: string, inside: string): FolderEntry {
 export interface ExtensionsHeld {
   entries: FolderEntry[]
   cut: boolean
+  /** The folder as it is held, where the names are of a folder of this computer: whoever lists it reads its files through this or closes it. */
+  held?: Holding
 }
 
 /**
- * What the folder `extensions` of a pack's folder holds. Nothing where no folder of the pack's own stands under
- * that name, or it cannot be listed. Where it holds more names than are looked at, none is handed: a count of a
- * part of a folder is no count.
+ * What the folder `extensions` of a pack's folder holds, by the one holding of that folder (`extensionsHeld`).
+ * Nothing where no folder of the pack's own stands under that name, or it cannot be listed. Where it holds more
+ * names than are looked at, none is handed: a count of a part of a folder is no count.
  */
-export function extensionsOfFolder(folder: string): ExtensionsHeld {
-  const file = path.join(folder, EXTENSIONS)
-  if (!standingAt(file)?.isDirectory()) return { entries: [], cut: false }
-  const inside = entriesOf(file)
-  return { entries: inside.cut ? [] : inside.entries.map((listed) => entryOf(file, listed.name, `${EXTENSIONS}/`)), cut: inside.cut }
+export function extensionsOfFolder(folder: string): Required<ExtensionsHeld> {
+  const held = extensionsHeld(folder)
+  const inside = path.join(folder, EXTENSIONS)
+  const entries = held.names.map(({ name, kind }): FolderEntry => ({
+    path: `${EXTENSIONS}/${name}`,
+    kind,
+    name,
+    file: path.join(inside, name),
+    // Nothing of the name was asked yet. Its bytes are asked through the held folder, when the judge asks.
+    info: null,
+    get bytes() {
+      return kind === 'file' ? held.sizeOf({ name }) : null
+    },
+  }))
+  return { entries, cut: held.cut, held }
 }
 
 /** What a folder holds for the judge of a pack, in the order of the names: its top first, then `icons`, `shapes` and `iconSet`. */

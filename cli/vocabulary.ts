@@ -240,8 +240,8 @@ export const OPS: readonly OpDoc[] = [
   {
     op: 'addLoop',
     does: 'add a loop: a thing of its own that runs from one shape (its home) out to another (its end) and back; it is not a connector',
-    fields: ['home', 'end', 'out', 'back', 'color', 'outLabel', 'backLabel', 'wide', 'hidden', 'id'],
-    signature: `home!, end! (two different shapes, each by id or label), out, back (lists of the shapes passed on the trip out and on the trip back, in order, each by id or label; ${LIMITS.loopMembers} at the most in all), color (left out: the next colour that no loop at the home wears), outLabel, backLabel (the text on the way out and on the way back), wide (how wide it is: above 0 and at most 1; 1 is a full circle), hidden: "out" or "back" (the trip that is not drawn), id`,
+    fields: ['home', 'end', 'out', 'back', 'color', 'outLabel', 'backLabel', 'wide', 'hidden', 'outBends', 'backBends', 'id'],
+    signature: `home!, end! (two different shapes, each by id or label), out, back (lists of the shapes passed on the trip out and on the trip back, in order, each by id or label; ${LIMITS.loopMembers} at the most in all), color (left out: the next colour that no loop at the home wears), outLabel, backLabel (the text on the way out and on the way back), wide (how wide it is: above 0 and at most 1; 1 is a full circle), hidden: "out" or "back" (the trip that is not drawn), outBends, backBends (the points that bend the way out and the way back: a list of {at, by} for each side, as updateLoop takes it and holds it to its bounds), id`,
     example: { op: 'addLoop', home: 'Orders', end: 'Shipping' },
   },
   {

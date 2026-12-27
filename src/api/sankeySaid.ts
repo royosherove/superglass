@@ -447,3 +447,6 @@ export function bandBendsSaid(connector: ID, now: number, was: number | undefine
 
 /** `updateConnector` took the bend off a band: what it was. */
 export const bandStraightSaid = (connector: ID, was: number): string => `The band ${connector} is straight again: its bend of ${hundredth(was)} is taken off.`
+
+/** `updateConnector` took off a bend that a connector still said which no Sankey draws: what it was. */
+export const bendOffConnectorSaid = (connector: ID, was: number): string => `Took the bend of ${hundredth(was)} off the connector ${connector}: no Sankey draws this connector, so the bend was not drawn.`
