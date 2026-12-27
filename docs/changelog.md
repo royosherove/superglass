@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- A pack can say that it brings views and rules. Put each in the pack's folder `extensions/` as
+  `<id>.superglass-ext.json`, and add `"extensions": { "contract": 1 }` to `brings` in
+  `superglass-pack.json`. `superglass pack check` reads up to 12 such files and prints a line for each
+  view and rule, or says why a file was left out. `superglass pack install` prints the same lines
+  before it asks. Neither adds them yet: each of those lines begins `In this pack, not added.`, and one
+  more line counts the files and says how to add each, with File, Extensions, "Add from a file", or
+  with `superglass extension add <file>`. `pack check` also counts the links, folders and pipes that
+  it passed over in that folder. This is for a pack in a folder of this computer.
 - The three options of the video of a kept recording, `pointer`, `canvasTools` and `labels`, are named
   where an agent looks: in the tool `export_diagram`, in `superglass export --help`, in `docs/mcp.md`,
   `docs/cli.md` and the skill. An export that cannot show one of them says so by its name where it

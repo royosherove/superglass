@@ -369,6 +369,21 @@ may also hold a short word, which is kept as the outlines of its letters), and t
 `superglass-pack.json` says `"brings": { "iconSet": { "contract": 1 } }`. `superglass pack check <folder>`
 checks it. `examples/packs/chalk` is such a pack to copy. More: [api.md](api.md#packs), "An icon set".
 
+### Views and rules in a pack
+
+A pack can also bring views and rules. Its `superglass-pack.json` says
+`"brings": { "extensions": { "contract": 1 } }`, and its folder `extensions/` holds one file for each, the
+same file that `superglass extension add` takes, named by its id: `extensions/x-costs.superglass-ext.json`.
+A pack brings up to 12 such files, each up to 200,000 bytes. An icon set does not go there: it has its own
+folder, `iconSet/`.
+
+`superglass pack check <folder>` reads each file and prints a line for each view and rule, or says why a file
+was left out. Each line says first that the view or rule is in the pack and not added, then what it does once
+you add it. `superglass pack install <folder>` lists them the same way and counts them. It adds none of them
+yet: add each with File, Extensions, "Add from a file", or with `superglass extension add <file>`. All of this
+is for a pack in a folder of this computer. An install from a GitHub address leaves the files of `extensions/`
+out.
+
 <!-- contract:rule:start -->
 ## A rule
 

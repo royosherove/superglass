@@ -44,19 +44,46 @@ export function lay(folder: string, holds: { [name: string]: Laid }): string {
   return folder
 }
 
-/** What is opened while `run` runs: each path with the flags it was opened by. */
-export function opened(run: () => unknown): { file: string; flags: unknown }[] {
+/** One file that was opened: its path, with the flags it was opened by. */
+export interface Opened {
+  file: string
+  flags: unknown
+}
+
+/** Writes down every file that is opened from now on; `stop` ends it and puts the opening back as it was. */
+function watching(): { files: Opened[]; stop: () => void } {
   const real = fs.openSync
-  const files: { file: string; flags: unknown }[] = []
+  const files: Opened[] = []
   fs.openSync = ((...asked: Parameters<typeof fs.openSync>) => (files.push({ file: String(asked[0]), flags: asked[1] }), real(...asked))) as typeof fs.openSync
   syncBuiltinESMExports()
+  return {
+    files,
+    stop: () => {
+      fs.openSync = real
+      syncBuiltinESMExports()
+    },
+  }
+}
+
+/** What is opened while `run` runs: each path with the flags it was opened by. */
+export function opened(run: () => unknown): Opened[] {
+  const { files, stop } = watching()
   try {
     run()
   } finally {
-    fs.openSync = real
-    syncBuiltinESMExports()
+    stop()
   }
   return files
+}
+
+/** What is opened until a `run` that waits has ended, with what it answered. */
+export async function openedUntil<T>(run: () => Promise<T>): Promise<{ files: Opened[]; answer: T }> {
+  const { files, stop } = watching()
+  try {
+    return { files, answer: await run() }
+  } finally {
+    stop()
+  }
 }
 
 /** Whoever runs as root reads every folder, so a folder without rights shows nothing there. */

@@ -1,7 +1,8 @@
 import type { SaysPastFormat } from '../../art/hidesItself'
 import { formatCount } from '../../factory/words'
+import { fileEndWritten } from '../../model/fileEnds'
 import { NAME } from '../../name.mjs'
-import { PACK_FILE, PACK_LIMITS } from './manifest'
+import { AN_ICON_SET, PACK_FILE, PACK_LIMITS } from './manifest'
 import { EXTENSIONS, ICON_SET, ICONS, SET_BYTES_MOST, SET_GRAMMAR, SHAPES } from './packPath'
 import type { PictureLeft } from './writtenByInstall'
 
@@ -120,6 +121,29 @@ export const LEFT_SAYS = {
   /** Of a pack that brings shapes in a folder whose name a drawing cannot keep them under (`canNameShapes`). */
   nameKeepsNoShape: `The shapes of this pack were left: a drawing keeps a shape under its pack's folder's name, and ${NOT_A_NAME_TO_KEEP}`,
   loose: (many: number, file: string = PACK_FILE): string => `${counted(many, '.svg file')} beside ${file} ${was(many)} passed over: a pack with the small file keeps its pictures in its folder "${ICONS}".`,
+} as const
+
+/** The file of an extension in a pack, as a sentence names one that is not there: by its id and the ending that is written. */
+const AN_EXTENSION_FILE = `<id>${fileEndWritten('extension')}`
+
+/**
+ * What a check says of the folder of extensions of a pack that says that it brings them, and of a file of it
+ * that is left: each of a file as the end of the sentence that names the file (`LEFT_SAYS.shapeLeft`).
+ */
+export const MEMBER_LEFT = {
+  /** What lies in such a folder, for the sentence of a pack that says it brings extensions and has no such folder. */
+  holds: `an extension is a file ${AN_EXTENSION_FILE} in that folder`,
+  /** Of a pack whose folder of extensions holds no file that counts. */
+  none: `No file in the folder "${EXTENSIONS}" of this pack is an extension file: one is a plain file ${AN_EXTENSION_FILE}.`,
+  /** Of the links in that folder, by their count alone: none is followed, and none is named. */
+  links: (many: number): string => `${counted(many, 'link')} in its folder "${EXTENSIONS}" ${was(many)} passed over: ${A_LINK_POINTS_AWAY}`,
+  /** Of the other names in that folder that are no plain file (a folder, a pipe, a socket), by their count alone: none is opened, and none is named. */
+  notPlain: (many: number): string => `${counted(many, 'name')} in its folder "${EXTENSIONS}" that ${many === 1 ? 'is' : 'are'} no plain file ${was(many)} passed over: an extension is a plain file ${AN_EXTENSION_FILE}.`,
+  /** `id` is the id that the file says: the door checked it. */
+  otherId: (id: string): string => `its "id" is "${id}", and an extension file of a pack is named by its id.`,
+  secondOfId: (id: string): string => `another extension file of this pack has the id "${id}".`,
+  /** Of a file of a kind that a pack brings in a folder of its own. */
+  ownFolder: `a pack brings ${AN_ICON_SET} in its folder "${ICON_SET}", not as an extension file.`,
 } as const
 
 /**

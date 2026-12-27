@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { describe, expect, it, vi } from 'vitest'
 import { FIRST_RUN_SAMPLE } from '../../samples'
-import { fileOf, importsOf } from '../../testing/imports'
+import { fileOf, importsIn, importsOf } from '../../testing/imports'
 import { refusedIn } from './stageText.ts'
 import { latePart, SWAPPED_OUT } from './viewerCuts.ts'
 
@@ -25,6 +26,20 @@ function roadOf(entry: string): string[] {
     }
   }
   return [...taken].sort()
+}
+
+/** Whether a text holds a statement that only loads a file (`import './sheet.css'`): it takes nothing, as a late asking does, and is none. */
+const onlyLoads = (text: string, from: string): boolean => text.split('\n').some((line) => /^\s*import\s+['"]/.test(line) && line.includes(`'${from}'`))
+
+/**
+ * What a source file of the repository asks for late, each part as the file writes it: `import('./part')`. The
+ * type of a part (`typeof import('./part')`) asks for nothing when the code runs.
+ */
+function askedLateBy(file: string): string[] {
+  const text = readFileSync(new URL(`../../../${file}`, import.meta.url), 'utf8').replace(/\btypeof\s+import\(/g, 'typeof (')
+  return importsIn(text)
+    .filter(({ from, runs, takes }) => runs && takes === '' && !onlyLoads(text, from))
+    .map(({ from }) => from)
 }
 
 /** The files that work out a run and read its record: a still drawing has no run. */
@@ -63,6 +78,11 @@ describe('the road of the viewer through the sources', () => {
   it('takes with the 3D export no font of the flat files, no painter of their pictures and no data of a font', () => {
     const ofFonts = ['src/export/glbMonoFonts.ts', 'src/export/flat/raster.ts', 'src/export/flat/fonts.ts', 'src/export/flat/fontData.ts']
     expect(road.filter((file) => ofFonts.includes(file))).toEqual([])
+  })
+
+  it('asks late, in each of its files, only for a part that the tables of the build name', () => {
+    const notNamed = road.flatMap((file) => askedLateBy(file).filter((part) => latePart(file, part) === undefined).map((part) => `${file} -> ${part}`))
+    expect(notNamed).toEqual([])
   })
 
   it('leaves out a late part that the build cuts and every file that a stand-in stands for', () => {

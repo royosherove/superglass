@@ -103,7 +103,7 @@ describe('a pack of a folder of this computer that says that it brings extension
     }
   })
 
-  it('both readers count the same of a folder of hostile names, open no file of it and wait on no pipe', () => {
+  it('both readers count the same of a folder of hostile names and wait on no pipe; the look opens the three files that count, and the reader of a pack that stands none', () => {
     const hostile: { [name: string]: Laid } = {
       [`__proto__${END}`]: NEVER_READ,
       [`constructor${END}`]: NEVER_READ,
@@ -123,13 +123,18 @@ describe('a pack of a folder of this computer that says that it brings extension
     const folder = folderOf(withShape(hostile, 'extensions'))
     const asked: string[] = []
     const counting = (file: string, most: number): Buffer | null => (asked.push(file), bytesOf(file, most))
-    let rows: Said[] = []
-    const files = opened(() => {
-      rows = [said(readPack(folder, 'pottery', counting).row), atInstall(folder)]
+    const rows: Said[] = []
+    const byTheReader = opened(() => {
+      rows.push(said(readPack(folder, 'pottery', counting).row))
+    })
+    const byTheLook = opened(() => {
+      rows.push(atInstall(folder))
     })
     const [stands, looked] = rows
-    const under = path.join(folder, 'extensions') + path.sep
-    expect([...asked, ...files.map(({ file }) => file)].filter((file) => file.startsWith(under))).toEqual([])
+    // Every name of the folder holds the letters zq or is a name of every object: a file is opened through the folder as it is held, so it is known by its name.
+    const ofTheFolder = (files: readonly string[]): string[] => files.map((file) => path.basename(file)).filter((name) => /zq|__proto__|constructor/i.test(name)).sort()
+    expect(ofTheFolder([...asked, ...byTheReader.map(({ file }) => file)])).toEqual([])
+    expect(ofTheFolder(byTheLook.map(({ file }) => file))).toEqual([`Zq-twin${END}`, `__proto__${END}`, `constructor${END}`])
     expect(stands.left).toEqual([notAdded(3)])
     expect(looked.left).toEqual([notAdded(3), ...leftSaid({ links: 1, unknown: 2, elsewhere: 3, long: 1, unseen: 3, twins: 1 })])
     // Every made-up name holds the letters zq, in some capitals: no sentence says a name.

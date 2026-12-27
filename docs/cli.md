@@ -770,6 +770,17 @@ and one last line for all of them, such as "Superglass takes these 3 packs." Of 
 the others by their own folders. A folder that is not there
 ends with exit code 3. `--json` prints the same as JSON. Nothing is installed and nothing is written.
 
+A pack can bring views and rules ([extensions.md](extensions.md), "Views and rules in a pack"). `pack check`
+reads up to 12 files in the pack's folder `extensions/`, each up to 200,000 bytes, and prints a line for each
+view and rule after the card: its kind, its name and its id, then `In this pack, not added. Once you add it:`
+and what it does. A file that is not a view or a rule gets a `Left out:` line that says why. So does a pack
+that says it brings extensions and has no such file. Links in that folder are counted in one `Left out:` line,
+and folders, pipes and other names that are no plain file in another: none of them is opened or named.
+One more `Left out:` line counts the files and says how to add each, because a check and an install add none
+of them yet. The exit code is then 1. `--json` lists them for each such pack under `extensions`, with `id`,
+`kind`, `name` and `says`. `superglass pack install <folder>` prints the same lines in its list, except those
+two counts: its list counts links and such names in lines of its own.
+
     superglass pack check examples/packs/hello
 
 A pack can also bring an icon set, in its folder `iconSet/` ([api.md](api.md), "Packs").

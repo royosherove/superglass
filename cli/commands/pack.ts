@@ -5,23 +5,29 @@ import type { Looked } from '../../server/packInstall/look'
 import { NOT_TRIED, TOP, addressOf, lookAtAddress, namedIn } from '../../server/packInstall/lookAddress'
 import type { DownloadRefusal } from '../../server/packInstall/lookAddress'
 import { packOfTheApp } from '../../server/packInstall/ownPack'
+import { membersOfPack } from '../../server/packInstall/packMembers'
+import type { MembersOfPack } from '../../server/packInstall/packMembers'
 import { planInstall, removePack, startInstall, writePack } from '../../server/packInstall/write'
 import type { CameFrom, Planned, ShownPack } from '../../server/packInstall/write'
 import { packNamed, pageOf, PACKS_FOLDER, picturesNotDrawn, readListed, readPack, readStanding, standingIn } from '../../server/packs'
 import type { ReadPack } from '../../server/packs'
 import { copiedPackPage, setThemeSaid } from '../../src/api/copiedPackPage'
 import { show } from '../../src/api/fields'
+import { registerBuiltInKinds } from '../../src/extend/builtInKinds'
 import { EXTRA_SHAPES_TYPED } from '../../src/extend/exampleTable'
 import { capProblems, describe } from '../../src/extend/format'
+import { workOf } from '../../src/extend/kinds'
 import { ADDRESS_SAYS as FOLDER_SAYS, readPackAddress } from '../../src/extend/packs/address'
 import { asideLines, cardLines, cardLinesToInstall, idSaid } from '../../src/extend/packs/card'
 import type { PackCard } from '../../src/extend/packs/card'
-import { counted, foldersPassedSaid } from '../../src/extend/packs/leftSays'
+import { counted, foldersPassedSaid, MEMBER_LEFT } from '../../src/extend/packs/leftSays'
 import { PACK_FILE, PACK_LIMITS, PACK_ROWS_MOST } from '../../src/extend/packs/manifest'
 import type { PackRow } from '../../src/extend/packs/manifest'
+import { cardMember } from '../../src/extend/packs/memberOnCard'
 import { originSaid } from '../../src/extend/packs/origin'
 import { readPackAddresses, sourceSaid } from '../../src/extend/packs/source'
 import type { AddressRule } from '../../src/extend/packs/source'
+import { kindsWithRow } from '../../src/extend/ways'
 import { formatCount } from '../../src/factory/words'
 import { fileEndWritten } from '../../src/model/fileEnds'
 import { NAME as PRODUCT_NAME } from '../../src/name.mjs'
@@ -146,10 +152,16 @@ interface Checked {
  * A pack's card as a check says it: with what a look at each of its pictures found. A picture of which the app
  * surely makes no shape is said as left out and is not counted. One that the look cannot judge is counted and
  * said apart: it is not left out.
+ *
+ * Of a pack that is taken and says that it brings extensions, the files of its folder of them are read too
+ * (`folder` is the pack's own): the card names each view and rule, and what was left of them stands first in
+ * what was left out, then how many names of that folder are no plain file. Nothing of a pack with a fault is
+ * opened.
  */
-function checked(pack: ReadPack): Checked {
+function checked(pack: ReadPack, folder: string): Checked {
   const card = cardOf(pack)
   const { icons, shapes, left, redrawn } = picturesNotDrawn(pack)
+  const members = pack.bringsExtensions && card.faults.length === 0 ? membersOfPack(folder) : null
   const ownPictures = [...pack.shapes.files.values()].filter(({ picture }) => picture !== null).length - shapes.length
   return {
     card: {
@@ -158,12 +170,21 @@ function checked(pack: ReadPack): Checked {
       ...(ownPictures > 0 && { ownPictures }),
       // Of a pack with no shape the samples are its pictures: one that is not drawn is no sample.
       samples: card.samples.filter(({ id }) => card.shapes > 0 || !icons.includes(id)),
-      left: [...card.left, ...capProblems(left)],
+      ...(members && { extensions: members.members.map(({ member }) => cardMember(member)) }),
+      left: [...(members?.left ?? []), ...notFilesSaid(members?.notFiles), ...card.left, ...capProblems(left)],
       ...(redrawn.length > 0 && { redrawn: capProblems(redrawn) }),
     },
     icons: pack.row.icons.filter((name) => !icons.includes(name)),
   }
 }
+
+/** What a check says of the names of a pack's folder of extensions that are no plain file: the links, then the others, each by its count. */
+function notFilesSaid({ links, others }: NonNullable<MembersOfPack['notFiles']> = { links: 0, others: 0 }): string[] {
+  return [...(links > 0 ? [MEMBER_LEFT.links(links)] : []), ...(others > 0 ? [MEMBER_LEFT.notPlain(others)] : [])]
+}
+
+/** The card of a pack as an install shows it: with the views and rules that the look read of its folder of extensions, where it read them. */
+const cardShown = ({ card, members }: Pick<ShownPack, 'card' | 'members'>): PackCard => (members ? { ...card, extensions: members.map(({ member }) => cardMember(member)) } : card)
 
 /** How many lines of these cards say that something was left out. */
 const leftOutIn = (cards: readonly PackCard[]): number => cards.reduce((sum, card) => sum + card.left.length, 0)
@@ -433,7 +454,7 @@ async function install(ctx: Context, args: Parsed, words: readonly string[]): Pr
   if ('missing' in here) {
     // Outside a workspace the list still stands on the screen before the sentence that ends the command: each pack
     // by its card alone, since what an install does with a pack is said of a workspace.
-    if (!ctx.json) ctx.io.out(listSaid(source.head, source.parts, (pack) => (asked.includes(pack) ? cardLinesToInstall(pack.card) : [])))
+    if (!ctx.json) ctx.io.out(listSaid(source.head, source.parts, (pack) => (asked.includes(pack) ? cardLinesToInstall(cardShown(pack)) : [])))
     throw noWorkspace(here.missing)
   }
   const workspace = here.dir
@@ -459,7 +480,7 @@ async function install(ctx: Context, args: Parsed, words: readonly string[]): Pr
   // The files that an install of a pack writes are those that the writer is handed; none of a pack that is not written.
   const written = new Map(offered.map(({ pack }) => [pack, pack.files.length]))
   const answer = (asked: 'yes' | 'no' | 'no-terminal' | 'dry-run', last: readonly string[], exit: Outcome['exit']): Outcome => ({
-    json: { ...source.from, folder: into, asked, said, packs: packs.map((pack, at) => ({ ...pack.card, ...does[at], files: written.get(pack) ?? 0 })), installed, replaced, notInstalled, originNotKept },
+    json: { ...source.from, folder: into, asked, said, packs: packs.map((pack, at) => ({ ...cardShown(pack), ...does[at], files: written.get(pack) ?? 0 })), installed, replaced, notInstalled, originNotKept },
     text: last.join('\n'),
     exit,
   })
@@ -469,7 +490,7 @@ async function install(ctx: Context, args: Parsed, words: readonly string[]): Pr
     const files = written.get(pack)
     // The packs that come with the app are read only where a pack is written.
     const own = files === undefined ? undefined : packOfTheApp(pack.row.id)
-    const [head, ...under] = cardLinesToInstall(pack.card)
+    const [head, ...under] = cardLinesToInstall(cardShown(pack))
     const number = numbered && files !== undefined ? `${numberSaid(offered.findIndex((offer) => offer.pack === pack))}. ` : ''
     return [`${number}${head}`, ...under, ...planned.map((line) => `  ${line}`), ...(files === undefined ? [] : [`  ${INSTALL_SAYS.writes(files, pack.row.id)}`]), ...(own === undefined ? [] : [`  ${INSTALL_SAYS.besideOwn(own)}`])]
   }
@@ -632,7 +653,7 @@ function check(ctx: Context, args: Parsed, typed: string | undefined): Outcome {
   const inside = own.small ? null : packsInside(folder)
   const several = inside !== null && inside.packs.some((pack) => pack.small || (inside.loose === 0 && pack.pictures.size > 0))
   const packs = several ? inside.packs : [own]
-  const looked = packs.map(checked)
+  const looked = packs.map((pack) => checked(pack, several ? path.join(folder, pack.row.id) : folder))
   const cards = looked.map(({ card }) => card)
   const said = several ? inside.said : []
   const more = several ? inside.more : 0
@@ -667,6 +688,11 @@ async function run(ctx: Context, args: Parsed): Promise<Outcome> {
   if (!VERBS.some((known) => known === verb)) usage(`"pack" needs ${VERBS.join(', ')}, not ${show(verb)}.`)
   const other = Object.keys(GOES_WITH).find((option) => args.values[option] !== undefined && !GOES_WITH[option].some((goes) => goes === verb))
   if (other !== undefined) usage(`"--${other}" goes with ${GOES_WITH[other].map((goes) => `"pack ${goes}"`).join(' and ')}.`)
+  // A check and the list before an install read the views and rules of a pack by the door of an extension: the kinds with a row and their work stand before either.
+  if (verb === 'check' || verb === 'install') {
+    registerBuiltInKinds()
+    await Promise.all(kindsWithRow().map((kind) => workOf(kind.id)))
+  }
   if (verb === 'install') return install(ctx, args, words)
   if (verb === 'list') return list(ctx, typed)
   if (words.length > 1) usage(`"pack ${verb}" takes one ${verb === 'remove' ? 'id' : 'folder'}: ${shown(words[1])} is one too many.`)

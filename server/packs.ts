@@ -26,6 +26,7 @@ import { packOfSetId, packSetId, setChecked, setFileMost, setLeftSaid, setListed
 import type { SetChecked, SetLeft } from '../src/extend/packs/packIconSet'
 import { EXTENSIONS, ICON_SET, ICONS, SHAPES } from '../src/extend/packs/packPath'
 import { extensionFilesCounted, leftSaid, namesAnExtensionFile } from '../src/extend/packs/tree'
+import type { TreeCounts } from '../src/extend/packs/tree'
 import { boundedTo } from '../src/extend/packs/sentence'
 import { formatCount } from '../src/factory/words'
 import { jsonOf } from '../src/model/line'
@@ -153,6 +154,8 @@ export interface ReadPack {
   iconSet?: SetKept
   /** What is said of an icon set that was left: why, then the sentences of its check, a line each. */
   setLeft?: string[]
+  /** True where its small file was read and says that the pack brings extensions: a check then reads the files of its folder of them. */
+  bringsExtensions?: true
 }
 
 /** What of a pack is taken. */
@@ -557,7 +560,7 @@ function inFolder<T>(folder: string, looked: Stats, read: (through: string) => T
  * to look at its files through (`inFolder`). Null, with the reason in `left`, where the pack has no such folder
  * of its own, or the folder did not stay the one that was looked at. `holds` says what lies in one.
  */
-function kindFolder<T>(folder: string, kind: string, holds: string, left: string[], read: (held: Held, through: string) => T): T | null {
+export function kindFolder<T>(folder: string, kind: string, holds: string, left: string[], read: (held: Held, through: string) => T): T | null {
   const inside = standingAt(folder)
   if (!inside?.isDirectory()) {
     left.push(
@@ -643,24 +646,43 @@ function setOf(folder: string, id: string, name: string, bytesAt: BytesAt, works
 }
 
 /**
+ * The files that count among the names of a folder of extensions that was listed (`extensionFilesCounted`), each
+ * with what was seen of it when it was asked its size, and how many names were left for each reason. `through`
+ * is the name that the folder was listed by. No file is opened: a name that the listing calls a file is asked
+ * its size, itself and not what a link points at, until as many answered as a pack may bring.
+ */
+export function extensionFilesIn(through: string, entries: readonly Dirent[]): { files: { name: string; seen: Stats }[]; left: TreeCounts } {
+  const seen = new Map<string, Stats>()
+  const names = entries.map((entry) => ({ name: entry.name, kind: entry.isFile() ? ('file' as const) : entry.isSymbolicLink() ? ('link' as const) : ('other' as const) }))
+  const sizeOf = ({ name }: { name: string }): number | null => {
+    const info = standingAt(path.join(through, name))
+    if (!info?.isFile()) return null
+    seen.set(name, info)
+    return info.size
+  }
+  const { counted, left } = extensionFilesCounted(names, sizeOf)
+  return { files: counted.map(({ name }) => ({ name, seen: seen.get(name)! })), left }
+}
+
+/**
  * The files of extensions in the folder `extensions` of a pack that says that it brings them: how many are
- * counted, and the sentences of their two bounds. The folder is listed and no file of it is opened; the names
- * that count are asked their size, as many as a pack may have at the most. Nothing where no folder of the
- * pack's own stands under that name. Where the folder holds more names than are looked at, no count is made.
+ * counted, and the sentences of their two bounds. The folder is listed through the folder as it is held
+ * (`inFolder`) and no file of it is opened. Nothing where no folder of the pack's own stands under that name,
+ * or it did not stay the folder that was looked at. Where the folder holds more names than are looked at, no
+ * count is made.
  */
 function extensionsIn(folder: string): ExtensionFilesBeside {
   const inside = path.join(folder, EXTENSIONS)
-  if (!standingAt(inside)?.isDirectory()) return NO_EXTENSION_FILES
-  const { entries, cut } = entriesOf(inside)
-  if (cut) return { count: 0, left: [LEFT_SAYS.cut] }
-  const names = entries.map((entry) => ({ name: entry.name, kind: entry.isFile() ? ('file' as const) : entry.isSymbolicLink() ? ('link' as const) : ('other' as const) }))
-  const sizeOf = ({ name }: { name: string }): number | null => {
-    const info = standingAt(path.join(inside, name))
-    return info?.isFile() ? info.size : null
-  }
-  const { count, left } = extensionFilesCounted(names, sizeOf)
-  const { 'many-extensions': many, 'heavy-extensions': heavy } = left
-  return { count, left: leftSaid({ ...(many !== undefined && { 'many-extensions': many }), ...(heavy !== undefined && { 'heavy-extensions': heavy }) }) }
+  const looked = standingAt(inside)
+  if (!looked?.isDirectory()) return NO_EXTENSION_FILES
+  const counted = inFolder(inside, looked, (through): ExtensionFilesBeside => {
+    const { entries, cut } = entriesOf(through)
+    if (cut) return { count: 0, left: [LEFT_SAYS.cut] }
+    const { files, left } = extensionFilesIn(through, entries)
+    const { 'many-extensions': many, 'heavy-extensions': heavy } = left
+    return { count: files.length, left: leftSaid({ ...(many !== undefined && { 'many-extensions': many }), ...(heavy !== undefined && { 'heavy-extensions': heavy }) }) }
+  })
+  return counted ?? NO_EXTENSION_FILES
 }
 
 /**
@@ -726,7 +748,8 @@ export function readPack(folder: string, id: string, bytesAt: BytesAt = bytesOf,
   left.push(...extensions.left)
   // The files of extensions that the pack says it brings stand first in what was left, as a look before an install says them.
   const notAdded = extensions.count > 0 ? [LEFT_SAYS.extensionsNotAdded(extensions.count)] : []
-  return packOf(id, { ...said, left: [...notAdded, ...left] }, info, taken, [], { count: extensions.count, left })
+  const pack = packOf(id, { ...said, left: [...notAdded, ...left] }, info, taken, [], { count: extensions.count, left })
+  return said.brings.includes('extensions') ? { ...pack, bringsExtensions: true } : pack
 }
 
 /** What stands in `packs/` as a pack, by its folder's name, with why it is not read where it is not. */

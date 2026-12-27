@@ -58,9 +58,10 @@ export type JudgedFile<E extends PackEntry = PackEntry> = PackPath & { entry: E 
  * `extensionFiles`: how many plain files at the top of a folder with no small file bear the name of an extension's
  * file (`namesAnExtensionFile`). Each is also counted in `left`, as one more file elsewhere.
  * `extensionsOfPack`: how many files of the folder of extensions of a pack that says that it brings them were
- * counted (`extensionFilesCounted`). None of them is among `files`.
+ * counted (`extensionFilesCounted`), and `extensionEntries`: those files as they were handed, in their order.
+ * None of them is among `files`: a look asks their bytes of its bound, and nothing of them is written.
  */
-export type Judged<E extends PackEntry = PackEntry> = { ok: true; files: JudgedFile<E>[]; set: E[]; left: TreeCounts; extensionFiles: number; extensionsOfPack: number } | { ok: false; fault: string }
+export type Judged<E extends PackEntry = PackEntry> = { ok: true; files: JudgedFile<E>[]; set: E[]; left: TreeCounts; extensionFiles: number; extensionsOfPack: number; extensionEntries: E[] } | { ok: false; fault: string }
 
 /** A file of a listing that the app would write. */
 export interface TreeFile extends PackPath {
@@ -162,15 +163,18 @@ const IN_EXTENSIONS = `${EXTENSIONS}/`
  * The files of extensions of a pack that says that it brings them, by the names of its folder of them alone: how
  * many are counted, and how many names were left for each reason. A name counts where a plain file stands under
  * it, it names the file of an extension (`namesAnExtensionFile`), every disk can keep it and no name before it is
- * the same file on a disk. The first `PACK_LIMITS.extensionFiles` such names are asked their bytes through
- * `bytesOf`, and no other name is: one past `PACK_LIMITS.extensionBytes` is left, in its place. Whoever counts
- * the files of such a folder asks here, so no two readers count apart.
+ * the same file on a disk. Such a name is asked its bytes through `bytesOf` before it takes one of the
+ * `PACK_LIMITS.extensionFiles` places: one that has no size to say is a name of a kind that is no file, takes no
+ * place and is no twin of a later name; one past `PACK_LIMITS.extensionBytes` is left, in its place. Once the
+ * places are taken no name is asked. `counted` are the names that count, as they were handed and in their order:
+ * who reads the files of a pack's extensions reads these and no other. Whoever counts the files of such a folder
+ * asks here, so no two readers count apart.
  */
-export function extensionFilesCounted<N extends ExtensionName>(names: readonly N[], bytesOf: (name: N) => number | null): { count: number; left: TreeCounts } {
+export function extensionFilesCounted<N extends ExtensionName>(names: readonly N[], bytesOf: (name: N) => number | null): { count: number; left: TreeCounts; counted: N[] } {
   const left: TreeCounts = {}
   const held = new Set<string>()
-  let count = 0
-  let asked = 0
+  const counted: N[] = []
+  let placed = 0
   for (const entry of names) {
     const { name, kind } = entry
     const stem = kind === 'file' && !name.includes('/') && namesAnExtensionFile(name) ? fileNameParts('extension', name)?.stem : undefined
@@ -179,16 +183,20 @@ export function extensionFilesCounted<N extends ExtensionName>(names: readonly N
     else if (stem === undefined) oneMore(left, 'elsewhere')
     else if (unkept !== null) oneMore(left, LEFT_AS[unkept])
     else if (held.has(onADisk(name))) oneMore(left, 'twins')
-    else if (asked >= PACK_LIMITS.extensionFiles) oneMore(left, 'many-extensions')
+    else if (placed >= PACK_LIMITS.extensionFiles) oneMore(left, 'many-extensions')
     else {
-      held.add(onADisk(name))
-      asked += 1
       const bytes = bytesOf(entry)
-      if (bytes !== null && bytes > PACK_LIMITS.extensionBytes) oneMore(left, 'heavy-extensions')
-      else count += 1
+      if (bytes === null) {
+        oneMore(left, 'unknown')
+        continue
+      }
+      held.add(onADisk(name))
+      placed += 1
+      if (bytes > PACK_LIMITS.extensionBytes) oneMore(left, 'heavy-extensions')
+      else counted.push(entry)
     }
   }
-  return { count, left }
+  return { count: counted.length, left, counted }
 }
 
 /** What was left as it reads without the files of extensions at the top: each of them is one file elsewhere. */
@@ -404,9 +412,9 @@ export function judgeEntries<E extends PackEntry>(entries: readonly E[], brings:
     else if (small !== null && needs !== null && !brings.includes(needs)) oneMore(left, 'not-brought')
     else found.push({ ...file, entry })
   }
-  const extensions = extensionFilesCounted(aside.map(({ path, kind, bytes }) => ({ name: path.slice(IN_EXTENSIONS.length), kind, bytes })), ({ bytes }) => bytes)
+  const extensions = extensionFilesCounted(aside.map((entry) => ({ name: entry.path.slice(IN_EXTENSIONS.length), kind: entry.kind, entry })), ({ entry }) => entry.bytes)
   for (const [reason, many] of Object.entries(extensions.left)) left[reason as TreeLeft] = (left[reason as TreeLeft] ?? 0) + many
-  return { ok: true, files: taken(found, small !== null, left), set, left, extensionFiles, extensionsOfPack: extensions.count }
+  return { ok: true, files: taken(found, small !== null, left), set, left, extensionFiles, extensionsOfPack: extensions.count, extensionEntries: extensions.counted.map(({ entry }) => entry) }
 }
 
 /** What of a listing would be written, and what is left; or why nothing of it is read. */

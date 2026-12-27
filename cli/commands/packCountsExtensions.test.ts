@@ -82,8 +82,9 @@ function filesUnder(folder: string, inside = ''): string[] {
 describe(`${NAME.command} pack of a pack that says that it brings extensions`, () => {
   it('check says the count in one line of what was left and ends with exit 1: not everything of the pack is taken', async () => {
     const checked = await ran(['check', pack(path.join(fresh('from'), 'pottery')), '--dir', fresh('ws')])
-    expect(checked.out.filter((line) => line.includes('extension'))).toEqual([LEFT_OUT])
-    expect(checked.out.at(-1)).toBe(`${NAME.display} takes this pack, but not everything in it: see the 1 line that begins with Left out.`)
+    // A check also reads the two files, which are no extensions: each is one more line, over the line with the count.
+    expect(checked.out.filter((line) => line.includes('not added'))).toEqual([LEFT_OUT])
+    expect(checked.out.at(-1)).toBe(`${NAME.display} takes this pack, but not everything in it: see the 3 lines that begin with Left out.`)
     expect(checked.code).toBe(EXIT.failed)
   })
 
@@ -97,7 +98,7 @@ describe(`${NAME.command} pack of a pack that says that it brings extensions`, (
   it('the list before an install says the same line, and a dry run writes nothing', async () => {
     const workspace = fresh('ws')
     const listed = await ran(['install', pack(path.join(fresh('from'), 'pottery')), '--dir', workspace, '--dry-run'])
-    expect(listed.out.filter((line) => line.includes('extension'))).toEqual([LEFT_OUT])
+    expect(listed.out.filter((line) => line.includes('not added'))).toEqual([LEFT_OUT])
     expect(fs.existsSync(path.join(workspace, 'packs', 'pottery'))).toBe(false)
   })
 

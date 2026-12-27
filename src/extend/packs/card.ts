@@ -2,11 +2,12 @@ import { formatCount } from '../../factory/words'
 import { NAME } from '../../name.mjs'
 import { breaksALine, describe, inMarks } from '../format'
 import { SET_WAITS } from '../icons/kind'
+import { kindOf } from '../kinds'
 import { addFromAFile, counted } from './leftSays'
 import { AN_ICON_SET, NO_MANIFEST, PACK_FILE, PACK_LIMITS } from './manifest'
 import type { PackRow, PackSaid } from './manifest'
 import { isDevice, nameLeft, UNWRITABLE } from './packPath'
-import { setSaid } from './sentence'
+import { boundedTo, setSaid } from './sentence'
 
 /**
  * The card of a pack: what a person reads of it before they take it. One place for its facts and its words,
@@ -31,6 +32,14 @@ export interface CardSample {
   name: string
 }
 
+/** A view or a rule that a pack brings, as its card says it: what its file says of it, then that it is not added and what it does once it is, in the words of its kind. */
+export interface CardMember {
+  id: string
+  kind: string
+  name: string
+  says: string
+}
+
 export interface PackCard {
   id: string
   name: string
@@ -51,6 +60,8 @@ export interface PackCard {
   /** How many of its shapes bring a picture of their own that the app draws. Only a check of a folder opens the pictures and says it; not there where none does. */
   ownPictures?: number
   samples: CardSample[]
+  /** The views and rules in its folder of extensions, as their files were read. Only a check of a folder opens them and says it; not there where the pack does not say that it brings extensions, or has a fault. */
+  extensions?: CardMember[]
   /** What was left out, and why: a sentence each. */
   left: string[]
   /** The pictures that the check cannot judge (the app redraws them or reads them its own way), so that only a look in the app shows what comes of them: a sentence each. Only a check of a folder opens the pictures and says it; not there where it has none. */
@@ -213,6 +224,15 @@ export function asideLines({ left, redrawn = [] }: Pick<PackCard, 'left' | 'redr
   return [...left.map((sentence) => `Left out: ${sentence}`), ...redrawn.map((sentence) => `To look at: ${sentence}`)].map(byNumber)
 }
 
+/**
+ * The line of a member: the word of its kind, its name in quotation marks that it cannot close, its id, and
+ * what the card says of it. On one line, as long as a sentence of a pack may be, and what a terminal draws as nothing by
+ * its number: the one maker, whoever shows a member.
+ */
+export function memberLine({ id, kind, name, says }: CardMember): string {
+  return byNumber(boundedTo(`${kindOf(kind)?.name ?? kind} ${inMarks(name)} (${id}): ${says}`, PACK_LIMITS.sentence))
+}
+
 /** A line with each mark that is drawn as nothing written by its number: the one writer, for a card and for every sentence that says a name of a stranger's file. */
 export const byNumber = (line: string): string => line.replace(DRAWN_AS_NOTHING, (mark) => `\\u${mark.charCodeAt(0).toString(16).padStart(4, '0')}`)
 
@@ -246,6 +266,7 @@ function linesOf(card: PackCard, toInstall: boolean): string[] {
     ...(card.iconSet ? [`  Icon set: ${setSaid(card.iconSet, card.iconSetWords)}${toInstall ? ` ${SET_WAITS}` : ''}`] : []),
     ...(card.samples.length > 0 ? [`  Samples: ${card.samples.map((sample) => describe(sample.name)).join(', ')}.`] : []),
     ...card.notes.map((note) => `  ${note}`),
+    ...(card.extensions ?? []).map((member) => `  ${memberLine(member)}`),
     ...asides,
   ]
 }

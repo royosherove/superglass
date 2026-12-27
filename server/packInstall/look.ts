@@ -22,6 +22,8 @@ import { bytesOf, leftWhole, packOf, setGoesBy, shapeIn, standingAt, textIn } fr
 import type { ReadPack } from '../packs'
 import { entriesOfFolder, extensionsOfFolder } from './folder'
 import type { ExtensionsHeld, FolderEntry, FolderHeld } from './folder'
+import { membersOfPack } from './packMembers'
+import type { MemberRead, MembersOfPack } from './packMembers'
 
 /**
  * A look at a folder of this computer: the packs it holds, each with its row as the app's list would say it once
@@ -107,6 +109,12 @@ interface LookedOf<E extends LookEntry, F extends string | null> {
   small: boolean
   /** The files that would be written; none where the pack has a fault. */
   files: LookedFile<E>[]
+  /**
+   * The views and rules of its folder of extensions, each with the SHA-256 of the bytes that were read: beside
+   * the files, never among them, since nothing of them is written. Only of a pack of a folder of this computer
+   * that is taken and says that it brings extensions; what was left of them stands first in what its card left out.
+   */
+  members?: MemberRead[]
   /**
    * Of a pack whose icon set is taken: its row, its card and its files where the set is left because the shelf
    * of a workspace's extensions holds the id of the set (`inWorkspace`). A look knows no workspace.
@@ -217,7 +225,17 @@ function refusedPack<E extends LookEntry, F extends string | null>(id: string, f
  */
 function* packIn<E extends LookEntry, F extends string | null>(folder: F, id: string, held: Handed<E>, taken: Taken): InSteps<LookedOf<E, F> | null> {
   const small = smallFileOf(held.entries)
-  const made = (read: ReadPack, files: LookedFile<E>[]): LookedOf<E, F> => ({ row: read.row, card: cardOf(read), folder, small: small !== null, files: read.row.faults.length > 0 ? [] : files })
+  // The files of extensions that count, once the judge has said them, and what was read of them: each is opened once, whichever card of the pack is made first.
+  let counted = 0
+  let members: MembersOfPack | undefined
+  const made = (read: ReadPack, files: LookedFile<E>[]): LookedOf<E, F> => {
+    const card = cardOf(read)
+    if (read.row.faults.length > 0) return { row: read.row, card, folder, small: small !== null, files: [] }
+    if (!held.extensions || !brings.includes('extensions') || folder === null) return { row: read.row, card, folder, small: small !== null, files }
+    // With no file that counts nothing is opened: what the folder holds instead is said by the judge's own lines.
+    members ??= counted > 0 ? membersOfPack(folder) : { members: [], left: [] }
+    return { row: read.row, card: { ...card, left: [...members.left, ...card.left] }, folder, small: small !== null, files, members: members.members }
+  }
   const refused = (...faults: string[]): LookedOf<E, F> => refusedPack(id, folder, small, ...faults)
   const unwritable = notWrittenAs(id)
   if (unwritable !== null) return refused(unwritable)
@@ -245,8 +263,9 @@ function* packIn<E extends LookEntry, F extends string | null>(folder: F, id: st
   const files = judged.files.filter((file) => file.kind !== 'manifest' && !(nameless && (file.kind === 'shape' || file.kind === 'shapePicture'))).sort(byWrittenName)
   // A folder with no small file says nothing of a set: it is a folder of icons.
   const set = small !== null && brings.includes('iconSet') ? setListedOf(id, nameOf(said, id), judged.set, held.cut) : null
-  const read = [...files, ...(set && 'files' in set ? set.files : [])]
-  if (!within(taken, read.reduce((sum, file) => sum + (file.entry.bytes ?? 0), 0))) return null
+  const read = [...files.map(({ entry }) => entry), ...(set && 'files' in set ? set.files.map(({ entry }) => entry) : []), ...judged.extensionEntries]
+  if (!within(taken, read.reduce((sum, entry) => sum + (entry.bytes ?? 0), 0))) return null
+  counted = judged.extensionEntries.length
 
   const lies = folder ?? NO_FOLDER
   const pictures = new Map<string, { file: string; bytes: number; changed: number }>()
