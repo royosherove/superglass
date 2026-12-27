@@ -7,9 +7,9 @@ import { conceptById, conceptLook } from '../../model/defaults'
  * wears in the drawing's icon set, by its id in the registry of pictures. The row then shows what a click
  * places, where a chip says only the colour of the plain shape.
  *
- * Null, and the row keeps its chip, for a concept that wears no picture of AWS's, in an icon set with no
- * pictures (the shape placed there is the plain one), and for a picture the page does not start with: drawing
- * that one would fetch its whole set, and typing into the list fetches nothing.
+ * Null for a concept that wears no picture of AWS's (the row then asks `productRowArt` and else keeps its
+ * chip), in an icon set with no pictures (the shape placed there is the plain one), and for a picture the page
+ * does not start with: drawing that one would fetch its whole set, and typing into the list fetches nothing.
  */
 export function awsRowArt(conceptId: string | undefined, themeId: string): string | null {
   const concept = conceptId === undefined ? undefined : conceptById(conceptId)

@@ -32,6 +32,7 @@ import { formatCount } from '../src/factory/words'
 import { jsonOf } from '../src/model/line'
 import { NAME } from '../src/name.mjs'
 import { readCopiedShape } from '../src/packs/copied'
+import { ownPictureSays } from '../src/packs/shape'
 import { canNameShapes } from '../src/packs/id'
 import { keepShapesOfWorkspace } from '../src/packs/shapesHere'
 import type { PackHanded, PackShape, PictureRead } from '../src/packs/shapesHere'
@@ -476,6 +477,15 @@ export function shapeIn(id: string, bytes: Buffer | null): ShapeTaken {
 }
 
 /**
+ * What is said of the shape `id` once a picture of its own is laid on it: the line under the name of its file
+ * for the words of its label that its style says, or nothing where it says none.
+ */
+export function ownPictureLine(id: string, shape: PackShape): string[] {
+  const note = ownPictureSays(shape.style)
+  return note === undefined ? [] : [LEFT_SAYS.shapeNote(describe(`${SHAPES}/${id}.json`), note)]
+}
+
+/**
  * The shapes a folder `shapes` brings: its own plain `.json` files, `PACK_LIMITS.shapes` of them at the most,
  * each read by the app's own reader before it counts. A file's name without ".json" is the shape's id, and the
  * `.svg` file of the same name is that shape's own picture, within the bounds of a pack's pictures. A file that
@@ -504,13 +514,17 @@ function shapesIn(folder: string, held: Held, bytesAt: BytesAt): { files: Map<st
 
   const pictures = picturesIn(folder, { ...held, entries: drawings })
   let stray = 0
+  const ownPictures: string[] = []
   for (const [name, picture] of pictures.pictures) {
     const shape = files.get(name)
-    if (shape) shape.picture = picture
-    else stray += 1
+    if (!shape) stray += 1
+    else {
+      shape.picture = picture
+      ownPictures.push(...ownPictureLine(name, shape.shape))
+    }
   }
   if (stray > 0) left.push(LEFT_SAYS.stray(stray))
-  return { files, left: [...left, ...pictures.left] }
+  return { files, left: [...left, ...pictures.left, ...ownPictures] }
 }
 
 /**

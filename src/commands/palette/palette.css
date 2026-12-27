@@ -161,6 +161,13 @@
   border-radius: 3px;
 }
 
+/* The drawing that recalls a product's logo: it fills the slot, and the chip's edge lies over its outermost pixel. */
+.palette__mark {
+  display: flex;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 28%, transparent);
+}
+
 .palette__title {
   flex: 0 1 auto;
   min-width: 0;

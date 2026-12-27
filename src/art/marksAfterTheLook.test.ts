@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { conceptById, createNode } from '../model/defaults'
-import { flattenElement, type Point } from './flatten'
+import { conceptById, conceptLook, createNode } from '../model/defaults'
+import { flattenElement, type Point, type Ring } from './flatten'
 import { paintedArtwork } from './painted'
 import { parseArtwork, type ArtElement, type Artwork } from './parse'
 import { CLASSIC_THEME, packArtwork, shapeThemes } from './registry'
@@ -11,7 +11,9 @@ import { fallbackTile, tileLine } from './tile'
  * The tiles of Icon tiles whose mark is a drawing of our own that recalls a logo and that stand on the tile the app
  * made for their shape: everything but the mark is that tile, and the mark is a few plain strokes in its one ink.
  * Under them, in a table of its own, a tile that was drawn with its shape and bore a general sign: the tile is what
- * it was and its last element alone, the sign, gave way to the mark.
+ * it was and its last element alone, the sign, gave way to the mark. Last, in a third table, the marks that were drawn
+ * bolder so that each is told where its tile is small: the same drawing in a heavier line and a wider room, each
+ * with a room and floors of its own.
  */
 interface DrawnMark {
   id: string
@@ -270,5 +272,204 @@ describe('what makes the mark of a turned sign the drawing that it is', () => {
     // The two other faces stay open: nothing of the mark is filled left of the middle or above the upper right corner.
     expect(Math.min(...faceCorners.map((corner) => corner.x))).toBe(middle.x)
     expect(Math.min(...faceCorners.map((corner) => corner.y))).toBe(Math.min(...toTheRight.map((corner) => corner.y)))
+  })
+})
+
+/** A mark of Icon tiles drawn bolder: the drawing that it was, in a heavier line and a wider room. */
+interface BolderMark {
+  id: string
+  /** The fill of the body, as the tile had it before. */
+  body: string
+  /** A tile of the same outline, which has every element before the mark but for its colours. */
+  like: string
+  /** Where the mark stands, in the units of the tile. */
+  room: { left: number; top: number; right: number; bottom: number }
+  /** The thinnest line of a stroked form and the narrowest side of a filled form. */
+  thinnest: number
+  /** The least clear gap between two forms; null where the forms meet in one middle. */
+  gap: number | null
+  /** How wide and how high the mark was before, with half its line: the bolder mark is no smaller. */
+  was: { width: number; height: number }
+}
+
+const BOLDER: readonly BolderMark[] = [
+  // A burst: rays from one middle, long and short in turn, uneven like a spark drawn by hand.
+  { id: 'claude-code', body: '#d97757', like: 'gemini-cli', room: { left: 17, top: 13, right: 127, bottom: 69 }, thinnest: 9, gap: null, was: { width: 53.5, height: 51.13 } },
+  // The same drawing on the screen of Claude Platform.
+  { id: 'claude-platform', body: '#d97757', like: 'gemini-cli', room: { left: 17, top: 13, right: 127, bottom: 69 }, thinnest: 9, gap: null, was: { width: 53.5, height: 51.13 } },
+  // A pinwheel: four pills round an open middle, two upright and two level, each with a dot beside its outer end.
+  { id: 'slack', body: '#7b2a86', like: 'teams', room: { left: 20, top: 20, right: 80, bottom: 80 }, thinnest: 10, gap: 5, was: { width: 48, height: 48 } },
+  // Four upright bars of one height and, right of them at half height, one short bar.
+  { id: 'clickhouse', body: '#faff69', like: 'databricks', room: { left: 13, top: 36, right: 75, bottom: 90 }, thinnest: 6.5, gap: 5.5, was: { width: 44, height: 38 } },
+]
+
+/** A fill and a mark colour that no tile of the app has. */
+const WINE = '#6a1f4b'
+const LIME = '#c9f27b'
+
+/** One form of a mark: a ring of its element, and how far its line reaches past it. */
+interface MarkForm {
+  ring: Ring
+  reach: number
+  stroked: boolean
+}
+const formsOf = (tile: Artwork): MarkForm[] =>
+  marksOf(tile).flatMap((mark) => flattenElement(mark.tag, mark.geometry).map((ring) => ({ ring, reach: mark.stroke === null ? 0 : mark.strokeWidth / 2, stroked: mark.stroke !== null })))
+const toSegment = (point: Point, from: Point, to: Point): number => {
+  const [dx, dy] = [to.x - from.x, to.y - from.y]
+  const along = dx === 0 && dy === 0 ? 0 : Math.max(0, Math.min(1, ((point.x - from.x) * dx + (point.y - from.y) * dy) / (dx * dx + dy * dy)))
+  return far(point, { x: from.x + along * dx, y: from.y + along * dy })
+}
+const segmentsOf = ({ points, closed }: Ring): [Point, Point][] => points.map((point, at): [Point, Point] => [point, points[(at + 1) % points.length]]).slice(0, closed ? points.length : -1)
+const pointsToRing = (points: readonly Point[], ring: Ring): number => Math.min(...points.flatMap((point) => segmentsOf(ring).map(([from, to]) => toSegment(point, from, to))))
+/** The clear room between two forms that do not cross, each with half its line. */
+const clearBetween = (a: MarkForm, b: MarkForm): number => Math.min(pointsToRing(a.ring.points, b.ring), pointsToRing(b.ring.points, a.ring)) - a.reach - b.reach
+/** Where the lines through two strokes cross. */
+const crossing = ([a, b]: Point[], [c, d]: Point[]): Point => {
+  const along = ((c.x - a.x) * (d.y - c.y) - (c.y - a.y) * (d.x - c.x)) / ((b.x - a.x) * (d.y - c.y) - (b.y - a.y) * (d.x - c.x))
+  return { x: a.x + along * (b.x - a.x), y: a.y + along * (b.y - a.y) }
+}
+/** How far a point lies off the line through two others. */
+const offLine = (point: Point, from: Point, to: Point): number => Math.abs((to.x - from.x) * (point.y - from.y) - (to.y - from.y) * (point.x - from.x)) / far(from, to)
+
+
+describe('a mark of Icon tiles drawn bolder so that it is told where its tile is small', () => {
+  it.each(BOLDER)('$id: the file is read with nothing wrong, and before its one mark stands the tile that it was, with the body in its fill', ({ id, body, like }) => {
+    const { artwork, problems } = parseArtwork(fileOf(id))
+    expect(problems).toEqual([])
+    const tile = artwork as Artwork
+    const before = beforeMark(tile)
+    expect(marksOf(tile)).toHaveLength(1)
+    expect(tile.elements.slice(0, before.length)).toEqual(before)
+    expect(before.map((element) => [element.tag, element.geometry])).toEqual(beforeMark(tileOf(like)).map((element) => [element.tag, element.geometry]))
+    expect(before[0]).toMatchObject({ role: 'body', fill: body })
+    expect(tile.bodyFill).toBe(body)
+  })
+
+  it.each(BOLDER)('$id: a stroked form has a line of $thinnest units or more with round ends and joins, and a filled form is that much or more across its narrow side', ({ id, thinnest }) => {
+    const tile = tileOf(id)
+    for (const mark of marksOf(tile)) {
+      expect(mark.opacity).toBe(1)
+      if (mark.stroke === null) continue
+      expect(mark).toMatchObject({ fill: null, lineCap: 'round', lineJoin: 'round' })
+      expect(mark.strokeWidth).toBeGreaterThanOrEqual(thinnest)
+    }
+    for (const { ring, stroked } of formsOf(tile)) {
+      if (stroked) continue
+      const box = boxOf(ring.points)
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(thinnest)
+    }
+  })
+
+  it.each(BOLDER.filter(({ gap }) => gap !== null))('$id: between any two forms of the mark stand $gap clear units or more', ({ id, gap }) => {
+    const forms = formsOf(tileOf(id))
+    expect(forms.length).toBeGreaterThan(1)
+    forms.forEach((form, at) => {
+      for (const other of forms.slice(at + 1)) expect(clearBetween(form, other)).toBeGreaterThanOrEqual(gap as number)
+    })
+  })
+
+  it.each(BOLDER)('$id: every point of the mark with half its line lies inside its room, and the mark is no smaller across or down than it was', ({ id, room, was }) => {
+    const forms = formsOf(tileOf(id))
+    const boxes = forms.map(({ ring, reach }) => {
+      const box = boxOf(ring.points)
+      return { left: box.left - reach, top: box.top - reach, right: box.right + reach, bottom: box.bottom + reach }
+    })
+    const whole = { left: Math.min(...boxes.map((box) => box.left)), top: Math.min(...boxes.map((box) => box.top)), right: Math.max(...boxes.map((box) => box.right)), bottom: Math.max(...boxes.map((box) => box.bottom)) }
+    expect(whole.left).toBeGreaterThanOrEqual(room.left)
+    expect(whole.top).toBeGreaterThanOrEqual(room.top)
+    expect(whole.right).toBeLessThanOrEqual(room.right)
+    expect(whole.bottom).toBeLessThanOrEqual(room.bottom)
+    expect(whole.right - whole.left).toBeGreaterThanOrEqual(was.width)
+    expect(whole.bottom - whole.top).toBeGreaterThanOrEqual(was.height)
+  })
+
+  it.each(BOLDER)('$id: with a fill and a mark colour of a person the body is painted in the fill and every form of the mark, as it is drawn, in the mark colour', ({ id }) => {
+    const painted = paintedArtwork(createNode({ concept: id, theme: ICON_TILES, layerId: 'a-layer', style: { fill: WINE, markColor: LIME } })) as Artwork
+    expect(painted.bodyFill).toBe(WINE)
+    expect(painted.elements.find((element) => element.role === 'body')).toMatchObject({ fill: WINE })
+    const source = marksOf(tileOf(id))
+    expect(marksOf(painted).map((mark) => [mark.fill, mark.stroke])).toEqual(source.map((mark) => (mark.stroke === null ? [LIME, null] : [null, LIME])))
+    expect(marksOf(painted).map((mark) => mark.geometry)).toEqual(source.map((mark) => mark.geometry))
+  })
+
+  it.each(BOLDER)('$id: the tile has the size of a new shape of its product, so a laid shape keeps its size', ({ id }) => {
+    const drawn = tileOf(id)
+    expect(createNode({ concept: id, theme: ICON_TILES, layerId: 'a-layer' }).size).toEqual({ width: drawn.width, depth: drawn.depth, height: drawn.height })
+  })
+
+  it.each(BOLDER)('$id: every icon set but Icon tiles and Classic shapes shows a picture that holds no form of the mark', ({ id }) => {
+    const sets = shapeThemes().filter((set) => set.id !== CLASSIC_THEME && set.id !== ICON_TILES)
+    expect(sets.length).toBeGreaterThan(1)
+    const ofIconTiles = marksOf(tileOf(id)).map((mark) => mark.geometry)
+    expect(ofIconTiles.length).toBeGreaterThan(0)
+    for (const set of sets) {
+      const look = conceptLook(conceptById(id)!, set.id)
+      const picture = look.kind === 'art' ? packArtwork(look.art) : null
+      expect(picture, set.id).not.toBeNull()
+      for (const element of (picture as Artwork).elements) expect(ofIconTiles, set.id).not.toContainEqual(element.geometry)
+    }
+  })
+})
+
+describe('what makes each bolder mark the drawing that it is', () => {
+  it.each([
+    { id: 'claude-code', rays: 6 },
+    { id: 'claude-platform', rays: 6 },
+  ])('$id: $rays rays, each one straight stroke that begins at the hub and points away from one middle, long and short in turn', ({ id, rays }) => {
+    const [mark] = marksOf(tileOf(id))
+    const strokes = flattenElement(mark.tag, mark.geometry)
+    expect(strokes).toHaveLength(rays)
+    for (const stroke of strokes) expect([stroke.closed, stroke.points.length]).toEqual([false, 2])
+    const middle = crossing(strokes[0].points, strokes[1].points)
+    const reaches = strokes.map(({ points: [from, to] }) => {
+      expect(offLine(middle, from, to)).toBeLessThan(0.05)
+      expect(far(from, middle)).toBeLessThan(mark.strokeWidth / 2)
+      expect(far(to, middle)).toBeGreaterThan(mark.strokeWidth)
+      return far(to, middle)
+    })
+    reaches.forEach((reach, at) => {
+      const beside = [reaches[(at + 1) % rays], reaches[(at + rays - 1) % rays]]
+      if (at % 2 === 0) expect(reach).toBeGreaterThan(Math.max(...beside))
+      else expect(reach).toBeLessThan(Math.min(...beside))
+    })
+  })
+
+  it('Slack: four forms at least twice as long as across, two upright and two level, and four round forms, none on the middle of the room, each long form with a round form beside it the same way round', () => {
+    const { room } = BOLDER.find(({ id }) => id === 'slack')!
+    const [mark] = marksOf(tileOf('slack'))
+    expect(mark.stroke).toBeNull()
+    const rings = flattenElement(mark.tag, mark.geometry)
+    expect(rings.map((ring) => ring.closed)).toEqual(Array.from({ length: 8 }, () => true))
+    const boxes = rings.map((ring) => boxOf(ring.points))
+    const upright = boxes.filter((box) => box.height >= 2 * box.width)
+    const level = boxes.filter((box) => box.width >= 2 * box.height)
+    const round = boxes.filter((box) => Math.abs(box.width - box.height) < 0.1)
+    expect([upright.length, level.length, round.length]).toEqual([2, 2, 4])
+    const middle = { x: (room.left + room.right) / 2, y: (room.top + room.bottom) / 2 }
+    for (const box of boxes) expect(box.left <= middle.x && middle.x <= box.right && box.top <= middle.y && middle.y <= box.bottom).toBe(false)
+    const centre = (box: (typeof boxes)[number]): Point => ({ x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 })
+    const dots = round.map(centre)
+    const turns = [...upright, ...level].map(centre).map((arm) => {
+      const [dot] = [...dots].sort((a, b) => far(a, arm) - far(b, arm))
+      return Math.sign((arm.x - middle.x) * (dot.y - middle.y) - (arm.y - middle.y) * (dot.x - middle.x))
+    })
+    expect(turns).toEqual([turns[0], turns[0], turns[0], turns[0]])
+    expect(turns[0]).not.toBe(0)
+  })
+
+  it('ClickHouse: four upright strokes of one height at one pitch and, right of them at the same pitch and at half their height, one stroke a third as high at the most', () => {
+    const [mark] = marksOf(tileOf('clickhouse'))
+    const strokes = flattenElement(mark.tag, mark.geometry)
+    expect(strokes).toHaveLength(5)
+    for (const stroke of strokes) expect([stroke.closed, stroke.points.length, stroke.points[0].x]).toEqual([false, 2, stroke.points[1].x])
+    const bars = strokes.map(({ points: [from, to] }) => ({ x: from.x, top: Math.min(from.y, to.y), foot: Math.max(from.y, to.y) }))
+    const [first, short] = [bars[0], bars[4]]
+    for (const bar of bars.slice(0, 4)) expect([bar.top, bar.foot]).toEqual([first.top, first.foot])
+    const pitch = bars[1].x - first.x
+    expect(pitch).toBeGreaterThan(0)
+    bars.slice(1).forEach((bar, at) => expect(bar.x - bars[at].x).toBeCloseTo(pitch, 6))
+    expect(short.foot - short.top).toBeLessThanOrEqual((first.foot - first.top) / 3)
+    expect((short.top + short.foot) / 2).toBeCloseTo((first.top + first.foot) / 2, 6)
   })
 })

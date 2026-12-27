@@ -31,16 +31,16 @@ dev-workflow/inside/g_inside_agent 43999 676b6fd2ec9cf6d4
 dev-workflow/inside/g_inside_ci 17916 36974d533f30c041
 dev-workflow/inside/g_inside_pipeline 21528 eb43cd5f4b4366d6
 dev-workflow/slides 9 280929 0ce9ed614fada5cd
-factory-pack/drawing 330742 ef831c7f365243f3
+factory-pack/drawing 330694 41bff81425b95c3e
 factory-pack/slides 12 733289 81c2c89f6433512e
-ai-software-factory/drawing 116907 ec1e94a27b215c15
+ai-software-factory/drawing 116952 57327978bf638c3c
 ai-software-factory/inside/g_inside_agent 43999 902c2d8e3545aa7b
 ai-software-factory/inside/g_inside_ci 17916 85a443cf2e1f9d5e
 ai-software-factory/inside/g_inside_pipeline 21528 53ed2e8fd3101eb4
 ai-software-factory/slides 15 626027 07328b2eb0e19ef3
-abstract-one-station/drawing 26385 90ba769d236a0af2
+abstract-one-station/drawing 26199 4a4f83f10c449acb
 abstract-one-station/slides 5 67215 4053cf868d72b2b6
-abstract-factory/drawing 114432 d01fbd43a8e5148c
+abstract-factory/drawing 114246 64cc78c1b9aba215
 abstract-factory/slides 5 237585 d68997405fb8b1c7
 open-factory-ticket-line/drawing 35351 f804bda96976e3df
 open-factory-ticket-line/slides 6 84697 eff61d3f6b578c3b

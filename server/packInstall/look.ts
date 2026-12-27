@@ -18,7 +18,7 @@ import { formatCount } from '../../src/factory/words'
 import { readCopiedShape } from '../../src/packs/copied'
 import { canNameShapes } from '../../src/packs/id'
 import { sha256Of } from '../linkedCopies'
-import { bytesOf, KIND_FOLDER_SAYS, leftWhole, packOf, setGoesBy, shapeIn, standingAt, textIn } from '../packs'
+import { bytesOf, KIND_FOLDER_SAYS, leftWhole, ownPictureLine, packOf, setGoesBy, shapeIn, standingAt, textIn } from '../packs'
 import type { ReadPack } from '../packs'
 import { entriesOfFolder, extensionsOfFolder } from './folder'
 import type { ExtensionsHeld, FolderEntry, FolderHeld } from './folder'
@@ -301,6 +301,7 @@ function* packRead<E extends LookEntry, F extends string | null>(folder: F, id: 
     }
   }
   let stray = 0
+  const ownPictures: string[] = []
   const unwritten: Parameters<typeof LEFT_SAYS.notWritten>[0][number][] = []
   for (const file of files.filter(({ kind }) => kind !== 'shape')) {
     yield
@@ -319,11 +320,15 @@ function* packRead<E extends LookEntry, F extends string | null>(folder: F, id: 
       unwritten.push({ file: describe(file.as), why: form.left })
       continue
     }
-    if (shape) shape.picture = pictureOf(file)
-    else pictures.set(file.name, pictureOf(file))
+    if (!shape) pictures.set(file.name, pictureOf(file))
+    else {
+      shape.picture = pictureOf(file)
+      ownPictures.push(...ownPictureLine(file.name, shape.shape))
+    }
     written.push({ ...file, sha256: hashOf(bytes), writes: form.writes })
   }
   if (unwritten.length > 0) notes.push(LEFT_SAYS.notWritten(unwritten))
+  notes.push(...ownPictures)
   const left = { ...judged.left, ...(stray > 0 && { stray: (judged.left.stray ?? 0) + stray }) }
   const aboutWith = (counts: TreeCounts): string[] => [...said.left, ...(held.unlisted ? [LEFT_SAYS.unlisted] : []), ...(held.cut || beside.cut ? [LEFT_SAYS.cut] : []), ...notes, ...leftSaid(counts)]
   // The files of extensions that the pack says it brings stand first in what was left, as the reader of a standing pack says them.

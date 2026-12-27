@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- In the list of commands the row that adds a product such as Jira, Linear or Telegram now shows the
+  small drawing that recalls its logo, where it showed a square of colour. Slack, ClickHouse, Iceberg
+  table, Claude Code and Claude Platform keep the square: their drawing is too fine for so small a
+  picture. Every row keeps the square in the Classic shapes set, and so does a product in an icon set
+  that draws it its own way.
+- If you make a pack and give a shape a picture of its own, you are now told when that shape's file
+  also sets the monospace font, a prompt or the label colours (`style.font`, `style.prompt`,
+  `style.inks`). Those settings are for the shape drawn as its outline: a shape placed with its own
+  picture comes without them. You read this as a "Left out" line under the file's name in
+  `superglass pack check`, in the list before `superglass pack install`, in `superglass pack list`
+  and in `superglass catalogue --pack`. Such a pack still installs, and its shapes can be placed.
+  `superglass pack check` ends with exit code 1 for such a pack, as it does for every "Left out"
+  line.
+- Claude Code, Claude Platform, Slack and ClickHouse are drawn bolder in the Icon tiles set, so that
+  you can tell each one where its tile is small, down to 24 pixels across. Each still shows the
+  drawing of ours that recalls its logo: a burst of six white rays for the two of Claude, a
+  pinwheel of four pills and dots, four upright bars and one short bar. The other icon sets keep
+  their own pictures. Your saved drawings are not changed: a drawing saved before opens with the
+  new pictures.
+- A new page, `docs/definition.md`, shows how to try a factory definition: the commands that copy an
+  example, save its definition file, open that file again as a drawing and ask the server for the
+  file, and the list of what a file does not keep.
 - A saved recording of the 3D view can show the arrows and the height handle beside a single
   selected shape. Turn on Handles in the Export window: where you had one shape selected, the
   video draws the green, red and blue arrows with the small square between them beside the

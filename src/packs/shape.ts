@@ -204,6 +204,20 @@ function fontOf(value: unknown, kind: string | undefined, faults: string[], left
   return undefined
 }
 
+/**
+ * Of a shape that has a picture of its own: the one sentence for the words of the look of its label that its
+ * style says, as the reader took it, in the order of `STYLE`; nothing where the style says none of them. A shape
+ * that is placed as that picture is artwork and wears none of the style of its file, and these are the words that
+ * a pack says for a label alone. The sentence is fixed: nothing of the file stands in it.
+ */
+export function ownPictureSays(style: ShapeSaid<string, string>['style']): string | undefined {
+  const said = (['font', 'prompt', 'inks'] as const).filter((word) => style?.[word] !== undefined).map((word) => `"style.${word}"`)
+  if (said.length === 0) return undefined
+  const one = said.length === 1
+  const named = one ? said[0] : `${said.slice(0, -1).join(', ')} and ${said.at(-1)}`
+  return `${named} ${one ? 'is' : 'are'} for the shape as its outline: a shape placed with its own picture comes without ${one ? 'it' : 'them'}.`
+}
+
 /** How the name of the shape is shown, where the style says it: a word of the list, on every outline. */
 function labelModeOf(value: unknown, faults: string[]): LabelMode | undefined {
   const mode = STYLE_LABEL_MODES.find((one) => one === value)
