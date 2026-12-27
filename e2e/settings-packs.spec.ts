@@ -267,32 +267,85 @@ async function leftWithAddress(page: Page): Promise<void> {
   await expect(installer(page)).toBeHidden()
 }
 
-/** A sentence about a view or a rule of exactly as many letters as the page takes of one. */
-const MEMBER_SENTENCE = 'In this pack, not added. Once you add it: It adds a tab beside Bottleneck. It reads your run and changes nothing in your drawing. '.repeat(4).slice(0, 499) + '.'
-/** Twelve views and rules of a pack, as many as a pack brings: each with a name and an id of the most letters that one has, and a sentence of the most that the page takes; the last sentence is one word. */
+/** What the maker of a card says of a view of a pack, up to the words after which it says what the workspace keeps: to the letter. */
+const MEMBER_FIRST = 'In this pack, not added. Once you add it: It adds a tab beside Bottleneck. It reads your run and changes nothing in your drawing. In this workspace today:'
+/** Two of the standing sentences of what a workspace keeps, each after those words: the line of the first reads “Not in your workspace”, and the line of the second the longest few words that a line has. */
+const KEPT_NOTHING = `${MEMBER_FIRST} Nothing is kept under this id.`
+const KEPT_UNDER_A_DRAWN_NAME = `${MEMBER_FIRST} Its name reads as the name of one that the app ships, written in other letters, and a pack adds nothing under such a name.`
+const LONGEST_FEW_WORDS = 'Reads as a name of the app'
+/** The note that ends the sentence of a member whose name has letters that can look like others: to the letter. */
+const LOOK_ALIKE = 'The name or the author has letters that can look like other letters. Check where the pack comes from.'
+/** The sentences of three of the twelve below, by their place: the longest few words, the note of the card at the end, and one word of the most letters that the page takes of a sentence. */
+const TWELVE_SAY: Readonly<Record<number, string>> = { 0: KEPT_UNDER_A_DRAWN_NAME, 1: `${KEPT_NOTHING} ${LOOK_ALIKE}`, 11: 'm'.repeat(500) }
+/** Twelve views and rules of a pack, as many as a pack brings: each with a name and an id of the most letters that one has. */
 const TWELVE_MEMBERS = Array.from({ length: 12 }, (_, at) => ({
   id: `x-${`kiln-yard-firing-${at}-`.padEnd(30, 'z')}`,
   kind: at % 2 === 0 ? 'view' : 'rule',
   name: `${'W'.repeat(22)}${String(at).padStart(2, '0')}`,
-  says: at === 11 ? 'm'.repeat(500) : MEMBER_SENTENCE,
+  says: TWELVE_SAY[at] ?? KEPT_NOTHING,
 }))
+/** A view and a rule with names as a person gives them. */
+const TWO_MEMBERS = [
+  { id: 'x-salt-kiln', kind: 'view', name: 'Salt kiln', says: KEPT_NOTHING },
+  { id: 'x-cooled-first', kind: 'rule', name: 'Cooled first', says: KEPT_UNDER_A_DRAWN_NAME },
+]
 const KILN_YARD = (extensions?: unknown[]) => planned('kiln-yard', 'Kiln yard', 'install', extensions ? { extensions } : {})
 
-/** How the lines of the views and rules of a pack lie in the dialog, in px: how far the widest line, chip, id or sentence reaches past the right edge of the body, how much wider the body is inside than it shows, whether its list scrolls, and whether every button of the foot is whole in the window. */
+/**
+ * How the lines of the views and rules of a pack lie in the dialog: how far the widest line, chip, button, id or
+ * sentence reaches past the right edge of the body, in px; how much wider the body is inside than it shows; how
+ * many lines of text the tallest button of a few words is high; and whether every button of the foot is whole in
+ * the window.
+ */
 const memberLinesFit = (page: Page) =>
   installer(page).evaluate((root) => {
     const body = root.querySelector('.k-dialog__body')!
-    const parts = [...root.querySelectorAll('.pack-install__member, .pack-install__member .k-namechip, .pack-install__member-id, .pack-install__member .pack-install__why')]
+    const parts = [...root.querySelectorAll('.pack-install__members-say, .pack-install__member, .pack-install__member .k-namechip, .pack-install__member-kept, .pack-install__member-id, .pack-install__member .pack-install__why')]
     const foot = [...root.querySelectorAll('.k-dialog__foot button')].map((button) => button.getBoundingClientRect())
+    const few = [...root.querySelectorAll('.pack-install__member-kept')]
     return {
       lines: root.querySelectorAll('.pack-install__member').length,
       pastTheEdge: Math.max(0, Math.round(Math.max(...parts.map((part) => part.getBoundingClientRect().right)) - body.getBoundingClientRect().right)),
       widerInside: body.scrollWidth - body.clientWidth,
-      scrolls: body.scrollHeight > body.clientHeight,
+      fewWordsLinesHigh: Math.max(...few.map((button) => Math.round(button.getBoundingClientRect().height / parseFloat(getComputedStyle(button).lineHeight)))),
       footInWindow: foot.length === 3 && foot.every((box) => box.left >= 0 && box.top >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight),
     }
   })
-const LINES_FIT = { lines: 12, pastTheEdge: 0, widerInside: 0, scrolls: true, footInWindow: true }
+const LINES_FIT = { lines: 12, pastTheEdge: 0, widerInside: 0, fewWordsLinesHigh: 1, footInWindow: true }
+/** On how many lines of text the word of the kind, the chip and the few words of each line stand: one where they stand side by side. */
+const memberLinesHigh = (page: Page): Promise<number[]> =>
+  installer(page)
+    .locator('.pack-install__member')
+    .evaluateAll((all) =>
+      all.map((line) => {
+        const word = document.createRange()
+        word.selectNodeContents(line.firstChild!)
+        const middles = [word, line.querySelector('.k-namechip')!, line.querySelector('.pack-install__member-kept')!].map((part) => part.getBoundingClientRect()).map((box) => (box.top + box.bottom) / 2)
+        const half = parseFloat(getComputedStyle(line).lineHeight) / 2
+        return middles.filter((middle, at) => at === 0 || middle - middles[at - 1] > half).length
+      }),
+    )
+/** How high the dialog's body is inside, with all that scrolls in it, in px. */
+const bodyInside = (page: Page): Promise<number> => installer(page).evaluate((root) => root.querySelector('.k-dialog__body')!.scrollHeight)
+/** The most that the body holds inside over twelve folded lines of the longest names, in px, by the width of the window: at the usual and at the largest text. */
+const FOLDED_AT_MOST = { usual: { 1280: 520, 360: 1020 }, largest: { 1280: 1040, 360: 1580 } } as const
+/**
+ * How a line of a view or a rule lies in the part of the body that shows, with what stands under it: whole; or,
+ * where it is higher than that part, from its top, so that the sentence runs on under the line that was pressed.
+ */
+const liesInBody = (line: Locator): Promise<'whole' | 'from its top' | 'cut'> =>
+  line.evaluate((member) => {
+    const [box, body] = [member.getBoundingClientRect(), member.closest('.k-dialog__body')!.getBoundingClientRect()]
+    if (box.top >= body.top - 1 && box.bottom <= body.bottom + 1) return 'whole'
+    return box.height > body.height && Math.abs(box.top - body.top) <= 1 ? 'from its top' : 'cut'
+  })
+/** On how many lines of text a folded line of the longest name stands, by the width of the window: at the usual and at the largest text. */
+const LONGEST_ON_LINES = { usual: { 1280: 1, 360: 3 }, largest: { 1280: 2, 360: 3 } } as const
+/** Which lines of the views and rules are unfolded, in their order. */
+const unfoldedLines = (page: Page): Promise<boolean[]> =>
+  installer(page)
+    .locator('.pack-install__member-kept')
+    .evaluateAll((all) => all.map((button) => button.getAttribute('aria-expanded') === 'true'))
 
 /** Where the keyboard stands in the dialog: the name of a button, of a tick box or of the field; “a line” inside the lines of the views and rules of a pack. */
 const stopOf = (page: Page): Promise<string> =>
@@ -301,16 +354,6 @@ const stopOf = (page: Page): Promise<string> =>
     if (at?.closest('.pack-install__members')) return 'a line'
     return at?.closest('.k-dialog.pack-install') ? `${at.tagName.toLowerCase()} ${at.getAttribute('aria-label') ?? at.closest('label')?.textContent ?? at.textContent}` : 'outside the dialog'
   })
-/** The stops of the keyboard that follow the one it stands on, for so many presses of Tab. */
-async function stopsAfter(page: Page, presses: number): Promise<string[]> {
-  const stops: string[] = []
-  for (let press = 0; press < presses; press++) {
-    await page.keyboard.press('Tab')
-    stops.push(await stopOf(page))
-  }
-  return stops
-}
-
 for (const [name, query] of Object.entries(INTERFACES)) {
   test.describe(`in the ${name} interface`, () => {
     test('by keys alone to “Packs”: the icon sets that come with the app, each by its name and its folder’s name, “Done” alone in the foot, and no request for the packs; the last line of “Add more” leads to the dialog that says how the app is extended', async ({ page }) => {
@@ -951,15 +994,30 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       expect(line && dialog && line.x >= dialog.x && line.x + line.width <= dialog.x + dialog.width).toBe(true)
     })
 
-    for (const [text, step] of [['the usual text', null], ['the largest text', '150']] as const) {
-      test(`twelve views and rules of a pack, each with the longest name, id and sentence, lie inside the dialog at ${text}, in the usual window and in one 360 px wide: the list scrolls and the foot stays`, async ({ page }) => {
+    for (const [text, step] of [['usual', null], ['largest', '150']] as const) {
+      test(`twelve views and rules of a pack, each with the longest name and id, lie folded inside the dialog at the ${text} text, in the usual window and in one 360 px wide: each few words on one line, the foot whole, and the last line unfolded in the body with its sentence`, async ({ page }) => {
         if (step) await page.addInitScript((size) => window.localStorage.setItem('superglass.textSize', JSON.stringify({ step: size })), step)
         await openInstaller(page, query, { packs: [] }, installsOf(planOf([KILN_YARD(TWELVE_MEMBERS)])))
         await lookAt(page, 'octo/shapes/sets')
         await expect(ticks(page).first()).toBeFocused()
-        await expect.poll(() => memberLinesFit(page)).toEqual(LINES_FIT)
-        await page.setViewportSize({ width: 360, height: 720 })
-        await expect.poll(() => memberLinesFit(page)).toEqual(LINES_FIT)
+        const lines = installer(page).locator('.pack-install__member')
+        await expect(lines.getByRole('button')).toHaveText([LONGEST_FEW_WORDS, ...Array.from({ length: 10 }, () => 'Not in your workspace'), 'Read what it says'])
+        for (const width of [1280, 360] as const) {
+          await page.setViewportSize({ width, height: 720 })
+          await expect.poll(() => memberLinesFit(page)).toEqual(LINES_FIT)
+          expect(await bodyInside(page)).toBeLessThanOrEqual(FOLDED_AT_MOST[text][width])
+          expect(await memberLinesHigh(page)).toEqual(Array.from({ length: 12 }, () => LONGEST_ON_LINES[text][width]))
+          // The note of a card stays in sight under its folded line, once.
+          await expect(lines.nth(1)).toHaveText(`Rule “${TWELVE_MEMBERS[1].name}” Not in your workspace${LOOK_ALIKE}`)
+
+          await lines.last().getByRole('button').click()
+          await expect(lines.last().locator('.pack-install__why')).toHaveText('m'.repeat(500))
+          // One word of the most letters is higher than the body at the largest text: the pressed line then stands at the body's top.
+          await expect.poll(() => liesInBody(lines.last())).toBe(text === 'usual' ? 'whole' : 'from its top')
+          expect(await memberLinesFit(page)).toEqual(LINES_FIT)
+          await lines.last().getByRole('button').click()
+          await expect.poll(() => unfoldedLines(page)).toEqual(Array.from({ length: 12 }, () => false))
+        }
       })
     }
 
@@ -984,31 +1042,65 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       expect(await page.evaluate(() => (window as unknown as { hits: number }).hits)).toBe(0)
       const lines = installer(page).locator('.pack-install__member')
       expect(await lines.locator('.k-namechip').allTextContents()).toEqual([picture, 'Install', fromTheRight])
-      await expect(lines.nth(0)).toHaveText(`View “${picture}” (x-pictured) ${link}`)
-      await expect(installer(page).getByRole('button')).toHaveCount(4)
-      // The word of the app, the chip and the id stand from the left in that order, whatever way the name is written.
-      const [line, chip, id] = await Promise.all([lines.nth(2).boundingBox(), lines.nth(2).locator('.k-namechip').boundingBox(), lines.nth(2).locator('.pack-install__member-id').boundingBox()])
-      expect(line && chip && id && chip.x > line.x + 10 && id.x >= chip.x + chip.width).toBe(true)
+      // No sentence here is one of the app's: each line says that its sentence is to be read, and a name that reads as a button is a chip.
+      await expect(lines.nth(0)).toHaveText(`View “${picture}” Read what it says`)
+      await expect(lines.getByRole('button')).toHaveText(['Read what it says', 'Read what it says', 'Read what it says'])
+      await expect(installer(page).getByRole('button')).toHaveCount(7)
+      await expect(installer(page).getByRole('button', { name: 'Install', exact: true })).toHaveCount(1)
+      // The word of the app, the chip and the few words stand from the left in that order, whatever way the name is written.
+      const [line, chip, few] = await Promise.all([lines.nth(2).boundingBox(), lines.nth(2).locator('.k-namechip').boundingBox(), lines.nth(2).getByRole('button').boundingBox()])
+      expect(line && chip && few && chip.x > line.x + 10 && few.x >= chip.x + chip.width).toBe(true)
+
+      // Unfolded, the id and the sentence are text too, and an id stands at the left under a sentence written from the right.
+      await lines.nth(0).getByRole('button').click()
+      await expect(lines.nth(0)).toHaveText(`View “${picture}” Read what it says(x-pictured) ${link}`)
+      await lines.nth(2).getByRole('button').click()
+      await expect.poll(() => unfoldedLines(page)).toEqual([false, false, true])
+      const id = await lines.nth(2).locator('.pack-install__member-id').boundingBox()
+      expect(line && id && Math.abs(id.x - line.x) <= 1).toBe(true)
+      expect(await made(installer(page))).toEqual([0, []])
+      expect(await page.evaluate(() => (window as unknown as { hits: number }).hits)).toBe(0)
     })
 
-    test('by keys alone past the views and rules of a pack: Tab stops where it stops without them and on no line, and Install sends the word and the ticked pack', async ({ page }) => {
-      const installs = installsOf(planOf([KILN_YARD()]), planOf([KILN_YARD(TWELVE_MEMBERS.slice(0, 2))]), { status: 200, json: didOf(['kiln-yard']) })
+    test('by keys alone through the views and rules of a pack: the lines are one stop of Tab after the tick box, and Down and Up move from line to line; Enter and the blank key unfold and fold a line, one at a time; and Install sends the word and the ticked pack', async ({ page }) => {
+      const installs = installsOf(planOf([KILN_YARD(TWO_MEMBERS)]), { status: 200, json: didOf(['kiln-yard']) })
       await openInstaller(page, query, { packs: [] }, installs)
       await lookAt(page, 'octo/shapes/sets')
       await expect(ticks(page).first()).toBeFocused()
-      const without = await stopsAfter(page, 6)
-      await addressField(page).focus()
-      await lookAt(page, 'octo/shapes/sets')
-      await expect(installer(page).locator('.pack-install__member')).toHaveCount(2)
-      await expect(ticks(page).first()).toBeFocused()
-      const withThem = await stopsAfter(page, 6)
-      expect(withThem).toEqual(without)
-      expect(withThem).not.toContain('a line')
-      expect(withThem.slice(0, 3)).toEqual(['button Not now', 'button Look', 'button Install'])
+      const lines = installer(page).locator('.pack-install__member')
+      await expect(lines).toHaveText(['View “Salt kiln” Not in your workspace', `Rule “Cooled first” ${LONGEST_FEW_WORDS}`])
+      // A line with a name as a person gives one is one line of text high.
+      expect(await memberLinesHigh(page)).toEqual([1, 1])
+
+      await page.keyboard.press('Tab')
+      await expect(lines.nth(0).getByRole('button')).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect.poll(() => unfoldedLines(page)).toEqual([true, false])
+      await expect(lines.nth(0)).toHaveText(`View “Salt kiln” Not in your workspace(x-salt-kiln) ${KEPT_NOTHING}`)
+      await page.keyboard.press('ArrowDown')
+      await expect(lines.nth(1).getByRole('button')).toBeFocused()
+      await page.keyboard.press('ArrowDown')
+      await expect(lines.nth(1).getByRole('button')).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect.poll(() => unfoldedLines(page)).toEqual([false, true])
+      await page.keyboard.press('Enter')
+      await expect.poll(() => unfoldedLines(page)).toEqual([false, false])
+      await page.keyboard.press('Space')
+      await expect.poll(() => unfoldedLines(page)).toEqual([false, true])
+      await page.keyboard.press('ArrowUp')
+      await expect(lines.nth(0).getByRole('button')).toBeFocused()
+      await page.keyboard.press('Tab')
+      expect(await stopOf(page)).toBe('button Not now')
+      // Back from the foot, the keyboard is on the line that it left.
+      await page.keyboard.press('Shift+Tab')
+      await expect(lines.nth(0).getByRole('button')).toBeFocused()
+      await page.keyboard.press('Tab')
+      // No key on a line turned the tick of its pack.
+      await expect(ticks(page).first()).toBeChecked()
 
       await footButton(page, 'Install').press('Enter')
-      await expect.poll(() => installs.sent.length).toBe(3)
-      expect(installs.sent[2]).toEqual({ word: WORD, write: [{ id: 'kiln-yard', does: 'install' }] })
+      await expect.poll(() => installs.sent.length).toBe(2)
+      expect(installs.sent[1]).toEqual({ word: WORD, write: [{ id: 'kiln-yard', does: 'install' }] })
     })
 
     test('a pack that brings an icon set shows six shapes drawn in the set before “Install”, on one line under what the set holds, from the one answer; of a set that holds more than drawings nothing is drawn and nothing runs', async ({ page }) => {

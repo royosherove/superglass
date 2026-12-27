@@ -41,6 +41,9 @@ export const SET_DRAWN = 'Shapes in its icon set'
 /** What a listener hears the lines called that say the views and rules of a pack. */
 export const MEMBERS = 'Views and rules'
 
+/** What stands once over those lines of a pack. */
+export const MEMBERS_SAY = `${MEMBERS} in this pack. ${INSTALL} adds none of them.`
+
 /** What stands before the name of a pack in a row that has no tick box. */
 export const PACK = 'Pack '
 

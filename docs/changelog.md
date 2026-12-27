@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- In Settings, Packs, the window Install packs from GitHub shows each view and rule of a pack as
+  one short line: its kind, its name and a few words about what your workspace keeps under its id,
+  such as "Not in your workspace". Press the few words to unfold the id and the whole sentence
+  under the line, and press them again to fold it; one line is unfolded at a time. With the
+  keyboard, Tab stops once at the lines of a pack, Down, Up, Home and End move between them, and
+  Enter or Space unfolds and folds a line.
 - An agent can tidy the connectors of a drawing and move no shape. It sends the operation `layout`
   with `"connectorsOnly": true` through `apply_ops`, `superglass apply` or the API, and the connectors
   are tidied as Tidy the connectors does in the app with nothing selected. The answer names the

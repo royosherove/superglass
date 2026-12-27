@@ -10,12 +10,14 @@ import blueprint from '../../extend/icons/examples/blueprint.superglass-ext.json
 import withImage from '../../extend/icons/examples/hostile/image.superglass-ext.json'
 import withScript from '../../extend/icons/examples/hostile/script-element.superglass-ext.json'
 import { kindOf, registerKind } from '../../extend/kinds'
+import { CARD_SAYS } from '../../extend/packs/card'
 import { kindsWithRow } from '../../extend/ways'
 import { useUI } from '../../store/uiStore'
 import InstallDialog from './InstallDialog'
 import { openInstall, openInstallWith, useInstallOpen } from './installOpen'
 import { leave, useInstall } from './installStore'
-import { MEMBERS } from './installWords'
+import { MEMBERS, MEMBERS_SAY } from './installWords'
+import { keptInFewWords } from './keptInFewWords'
 
 /**
  * The dialog "Install packs from GitHub" as the app draws it, with the server stood in: what is asked and when,
@@ -708,35 +710,74 @@ describe('the icon set of a pack in the list of the dialog', () => {
 describe('the views and rules that a pack brings, under its row in the list', () => {
   const VIEW_SAYS = 'In this pack, not added. Once you add it: It adds a tab beside Bottleneck. In this workspace today: Nothing is kept under this id.'
   const RULE_SAYS = 'In this pack, not added. Once you add it: It adds a rule to the list of Build. In this workspace today: The same one is added.'
+  /** What the buttons of the two lines read: the few words of those two sentences, and of a sentence that is none of the standing ones. */
+  const VIEW_KEPT = 'Not in your workspace'
+  const RULE_KEPT = 'The same one is added'
+  const READ_IT = 'Read what it says'
   const member = (id: string, kind: string, name: string, says: string) => ({ id, kind, name, says })
   const TWO = [member('x-glaze-runs', 'view', 'Glaze runs', VIEW_SAYS), member('x-fired-once', 'rule', 'Fired once', RULE_SAYS)]
+  /** Twelve of a pack, each with a sentence of its own. */
+  const TWELVE = Array.from({ length: 12 }, (_, at) => member(`x-kiln-${at}`, at % 2 ? 'rule' : 'view', `Kiln ${at}`, `In this pack, not added. Once you add it: It fires kiln ${at}. In this workspace today: Nothing is kept under this id.`))
   const LEFT = 'One picture is left: it is no SVG.'
   const pottery = (extensions?: unknown, does = 'install') => card('pottery', 'Pottery', does, { left: [LEFT], ...(does === 'replace' && { replaces: 'pottery' }), ...(extensions !== undefined && { extensions }) })
+  const wheel = (extensions: unknown) => card('wheel', 'Wheel', 'install', { extensions })
   const lines = () => [...dialog()!.querySelectorAll('.pack-install__member')]
-  /** Of each line the three texts that are a stranger's or the server's: the whole text of its chip, its id as it stands, and its sentence. */
+  /** The button of each line, in the order of the dialog: what the workspace keeps, in a few words. */
+  const kept = () => [...dialog()!.querySelectorAll<HTMLButtonElement>('.pack-install__member button')]
+  /** Which lines are unfolded, by their place in the dialog. */
+  const unfolded = () => kept().flatMap((one, at) => (one.getAttribute('aria-expanded') === 'true' ? [at] : []))
+  /** Of each line the three texts that are a stranger's or the server's: the whole text of its chip, and its id and its sentence as they stand, which a folded line does not hold. */
   const parts = () => lines().map((line) => ['.k-namechip', '.pack-install__member-id', '.pack-install__why'].map((part) => line.querySelector(part)?.textContent))
-  /** Everything in the dialog that takes a press or a stop of the keyboard. */
-  const controls = () => dialog()!.querySelectorAll('button, input, select, textarea, a, summary, [tabindex], [contenteditable], [role="button"]').length
-
-  beforeAll(registerBuiltInKinds)
-
-  it('lays one line for each in the order of the answer, after what the pack replaces and before what was left: the word of the app for its kind, its name as the whole text of a chip, its id in round marks and its sentence', async () => {
-    await looked(planOf([pottery(TWO, 'replace')]))
-    expect(kindsWithRow().map(({ name }) => name)).toEqual(['View', 'Rule'])
-    expect(lines().map((line) => line.textContent)).toEqual([`View “Glaze runs” (x-glaze-runs) ${VIEW_SAYS}`, `Rule “Fired once” (x-fired-once) ${RULE_SAYS}`])
-    expect(parts()).toEqual([['Glaze runs', '(x-glaze-runs)', VIEW_SAYS], ['Fired once', '(x-fired-once)', RULE_SAYS]])
-    const row = [...dialog()!.querySelector('.pack-install__row')!.children]
-    expect(row.slice(-3).map((part) => [part.className, part.textContent?.slice(0, 12)])).toEqual([['pack-install__why', 'Replaces the'], ['pack-install__members', 'View “Glaze '], ['pack-install__why', 'One picture ']])
+  /** The lines whose button is a stop of the Tab key, and the line that has the keyboard: each by its place in the dialog. */
+  const stops = () => kept().flatMap((one, at) => (one.tabIndex === 0 ? [at] : []))
+  const onLine = () => kept().indexOf(document.activeElement as HTMLButtonElement)
+  /** A key pressed where the keyboard is: whether the dialog took it. */
+  const key = (name: string, held: KeyboardEventInit = {}): boolean => {
+    let taken = false
+    act(() => void (taken = !document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...held }))))
+    return taken
+  }
+  /** How often a text stands in the dialog. */
+  const times = (text: string): number => (dialog()!.textContent ?? '').split(text).length - 1
+  /** The buttons and the fields of the dialog, and the stops of the Tab key among them. */
+  const controls = () => ({
+    buttons: dialog()!.querySelectorAll('button').length,
+    fields: dialog()!.querySelectorAll('input, select, textarea').length,
+    stops: [...dialog()!.querySelectorAll<HTMLButtonElement>('button, input, select, textarea, a[href], summary, [tabindex], [contenteditable]')].filter((el) => el.tabIndex >= 0 && !el.disabled).length,
   })
 
-  it('names the lines of one pack as one group to a listener, in a word of the app', async () => {
+  beforeAll(() => {
+    registerBuiltInKinds()
+    // jsdom lays nothing out and has no way to bring an element into sight.
+    Element.prototype.scrollIntoView ??= () => {}
+  })
+
+  it('lays one line for each in the order of the answer, after what the pack replaces and before what was left: the word of the app for its kind, its name as the whole text of a chip and one button of a few words; no id and no sentence is in the page', async () => {
+    await looked(planOf([pottery(TWO, 'replace')]))
+    expect(kindsWithRow().map(({ name }) => name)).toEqual(['View', 'Rule'])
+    expect(lines().map((line) => line.textContent)).toEqual([`View “Glaze runs” ${VIEW_KEPT}`, `Rule “Fired once” ${RULE_KEPT}`])
+    expect(lines().map((line) => ['.k-namechip', 'button', ':is(input, a, [title], [role="button"], [tabindex]:not(button))'].map((part) => line.querySelectorAll(part).length))).toEqual([[1, 1, 0], [1, 1, 0]])
+    expect(parts()).toEqual([['Glaze runs', undefined, undefined], ['Fired once', undefined, undefined]])
+    expect(['x-glaze-runs', 'x-fired-once', 'In this workspace today', 'Once you add it'].map(times)).toEqual([0, 0, 0, 0])
+    const row = [...dialog()!.querySelector('.pack-install__row')!.children]
+    expect(row.slice(-3).map((part) => [part.className, part.textContent?.slice(0, 12)])).toEqual([['pack-install__why', 'Replaces the'], ['pack-install__members', 'Views and ru'], ['pack-install__why', 'One picture ']])
+  })
+
+  it('names the lines of one pack as one group to a listener, in a word of the app, with the sentence over the lines first in it', async () => {
     await looked(planOf([pottery(TWO)]))
     const groups = [...dialog()!.querySelectorAll('.pack-install__members')]
-    expect(groups.map((group) => [group.getAttribute('role'), group.getAttribute('aria-label'), group.children.length])).toEqual([['group', MEMBERS, 2]])
+    expect(groups.map((group) => [group.getAttribute('role'), group.getAttribute('aria-label'), group.children.length, group.firstElementChild?.textContent])).toEqual([['group', MEMBERS, 3, MEMBERS_SAY]])
+  })
+
+  it('says once over the lines of each pack, for one line and for twelve, that they are its views and rules and that an install adds none; and nothing over a pack that has no line', async () => {
+    await looked(planOf([pottery([TWO[0]]), wheel(TWELVE), card('slip', 'Slip', 'install', { extensions: [member('x-gauge', 'gauge', 'Gauge', VIEW_SAYS)] }), card('bare', 'Bare', 'install')]))
+    const over = [...dialog()!.querySelectorAll('.pack-install__row')].map((row) => [...row.querySelectorAll('.pack-install__members-say')].map((one) => one.textContent))
+    expect(over).toEqual([[MEMBERS_SAY], [MEMBERS_SAY], [], []])
+    expect([lines().length, times(MEMBERS_SAY)]).toEqual([13, 2])
   })
 
   it('lays twelve lines for twelve', async () => {
-    await looked(planOf([pottery(Array.from({ length: 12 }, (_, at) => member(`x-kiln-${at}`, at % 2 ? 'rule' : 'view', `Kiln ${at}`, VIEW_SAYS)))]))
+    await looked(planOf([pottery(TWELVE)]))
     expect(lines().length).toBe(12)
   })
 
@@ -748,7 +789,7 @@ describe('the views and rules that a pack brings, under its row in the list', ()
 
   it('lays no line for a kind that has no row among the kinds of the app, and the row of the pack stands: a word of an answer is no word of the app', async () => {
     await looked(planOf([pottery([member('x-gauge', 'gauge', 'Gauge', VIEW_SAYS), member('x-set', 'icons', 'Slip set', VIEW_SAYS), TWO[1]])]))
-    expect(lines().map((line) => line.textContent)).toEqual([`Rule “Fired once” (x-fired-once) ${RULE_SAYS}`])
+    expect(lines().map((line) => line.textContent)).toEqual([`Rule “Fired once” ${RULE_KEPT}`])
     await looked(planOf([pottery([member('x-gauge', 'gauge', 'Gauge', VIEW_SAYS)])]))
     expect(rows()).toEqual([`“Pottery” | 3 pictures, 2 shapes | ${LEFT}`])
   })
@@ -772,34 +813,150 @@ describe('the views and rules that a pack brings, under its row in the list', ()
     expect(dialog()!.querySelectorAll('.pack-install__members').length).toBe(0)
   })
 
-  it('adds no button, no field and no stop of the keyboard, keeps the keyboard on the first tick box when the list comes, and sends at “Install” what it sends without them', async () => {
-    await looked(planOf([pottery()]))
-    const without = { controls: controls(), ticks: ticks().map((tick) => tick.checked), onFirstTick: document.activeElement === ticks()[0], foot: foot() }
+  it('makes of the few words a button that says whether its line is unfolded, with a mark before them that no listener is told of; a press unfolds the id in round marks and the sentence under the line, to the letter, and a second press folds them', async () => {
     await looked(planOf([pottery(TWO)]))
-    expect(lines().length).toBe(2)
-    expect({ controls: controls(), ticks: ticks().map((tick) => tick.checked), onFirstTick: document.activeElement === ticks()[0], foot: foot() }).toEqual(without)
-    expect(dialog()!.querySelectorAll('.pack-install__members :is(button, input, a, [tabindex], [title], [role="button"])').length).toBe(0)
+    const said = () => kept().map((one) => [one.type, one.textContent, one.getAttribute('aria-expanded'), one.hasAttribute('aria-controls'), one.hasAttribute('aria-label') || one.hasAttribute('title')])
+    expect(said()).toEqual([['button', VIEW_KEPT, 'false', false, false], ['button', RULE_KEPT, 'false', false, false]])
+    expect(kept().map((one) => [one.firstElementChild?.getAttribute('aria-hidden'), one.firstElementChild?.textContent, one.children.length])).toEqual([['true', '', 1], ['true', '', 1]])
+
+    press(kept()[1])
+    expect(said()).toEqual([['button', VIEW_KEPT, 'false', false, false], ['button', RULE_KEPT, 'true', true, false]])
+    expect(parts()).toEqual([['Glaze runs', undefined, undefined], ['Fired once', '(x-fired-once)', RULE_SAYS]])
+    const under = document.getElementById(kept()[1].getAttribute('aria-controls')!)
+    expect([under?.textContent, lines()[1].contains(under), kept()[1].contains(under)]).toEqual([`(x-fired-once) ${RULE_SAYS}`, true, false])
+
+    press(kept()[1])
+    expect(said()).toEqual([['button', VIEW_KEPT, 'false', false, false], ['button', RULE_KEPT, 'false', false, false]])
+    expect([times('x-fired-once'), times('In this workspace today')]).toEqual([0, 0])
+  })
+
+  it('unfolds one line at a time in the whole dialog: a press on a line of another pack folds the first; a new look brings every line folded, and so does the dialog opened again', async () => {
+    const twoPacks = planOf([pottery(TWO), wheel(TWELVE)])
+    await looked(twoPacks)
+    expect([kept().length, unfolded()]).toEqual([14, []])
+    for (const at of [0, 5, 1, 13]) {
+      press(kept()[at])
+      expect([unfolded(), dialog()!.querySelectorAll('.pack-install__member-id').length]).toEqual([[at], 1])
+    }
+    await looked(twoPacks)
+    expect([kept().length, unfolded(), dialog()!.querySelectorAll('.pack-install__member-id').length]).toEqual([14, [], 0])
+
+    press(kept()[3])
+    expect(unfolded()).toEqual([3])
+    act(leave)
+    act(openInstall)
+    await looked(twoPacks)
+    expect([kept().length, unfolded()]).toEqual([14, []])
+  })
+
+  it('shows, as each of twelve lines is unfolded in turn, its id and its sentence to the letter, once: the fold takes no letter out of reach', async () => {
+    await looked(planOf([pottery(TWELVE)]))
+    for (const [at, { id, says }] of TWELVE.entries()) {
+      press(kept()[at])
+      expect([unfolded(), times(`(${id})`), times(says)]).toEqual([[at], 1, 1])
+    }
+  })
+
+  it('keeps the note about letters that can look like others in sight under a folded line, and says it once where the line is unfolded', async () => {
+    const noted = `${VIEW_SAYS} ${CARD_SAYS.lookAlike}`
+    await looked(planOf([pottery([member('x-noted', 'view', 'Glaze runs', noted), TWO[1]])]))
+    expect([kept()[0].textContent, lines()[0].textContent, times(CARD_SAYS.lookAlike)]).toEqual([VIEW_KEPT, `View “Glaze runs” ${VIEW_KEPT}${CARD_SAYS.lookAlike}`, 1])
+    press(kept()[0])
+    expect([parts()[0][2], times(CARD_SAYS.lookAlike)]).toEqual([noted, 1])
+    press(kept()[1])
+    expect([unfolded(), times(CARD_SAYS.lookAlike), times('In this workspace today')]).toEqual([[1], 1, 1])
+  })
+
+  it('brings a line that is unfolded into sight with what stands under it, by the least move; a line that is folded moves nothing', async () => {
+    await looked(planOf([pottery(TWO)]))
+    const intoSight = vi.spyOn(Element.prototype, 'scrollIntoView')
+    try {
+      press(kept()[1])
+      expect([intoSight.mock.contexts, intoSight.mock.calls]).toEqual([[lines()[1]], [[{ block: 'nearest' }]]])
+      press(kept()[1])
+      expect(intoSight.mock.calls.length).toBe(1)
+      press(kept()[0])
+      expect(intoSight.mock.contexts).toEqual([lines()[1], lines()[0]])
+    } finally {
+      intoSight.mockRestore()
+    }
+  })
+
+  it('adds one button for each line, one stop of the Tab key for the lines of a pack and no field, keeps the keyboard on the first tick box when the list comes, unfolds at a press while it installs, and sends at “Install” what it sends without the lines', async () => {
+    await looked(planOf([pottery()]))
+    expect(controls()).toEqual({ buttons: 4, fields: 2, stops: 6 })
+    const without = { ticks: ticks().map((tick) => tick.checked), onFirstTick: document.activeElement === ticks()[0], foot: foot() }
+    await looked(planOf([pottery(TWELVE)]))
+    expect(controls()).toEqual({ buttons: 16, fields: 2, stops: 7 })
+    expect({ ticks: ticks().map((tick) => tick.checked), onFirstTick: document.activeElement === ticks()[0], foot: foot() }).toEqual(without)
+    expect(dialog()!.querySelectorAll('.pack-install__members :is(input, a, [title], [role="button"], [tabindex]:not(button))').length).toBe(0)
     sent = []
+    holds = true
     answers.push({ status: 200, body: did(['pottery']) })
     press(button('Install'))
-    await settle()
+    press(kept()[2])
+    expect([unfolded(), times('(x-kiln-2)')]).toEqual([[2], 1])
+    await letGo()
     expect(sent.map(({ body }) => body)).toEqual([{ word: 'the-word-of-this-plan', write: [{ id: 'pottery', does: 'install' }] }])
   })
 
-  it('lays a name and a sentence of a stranger as text: no element, no attribute and no address is made of one, and a name that reads as a button of the app is the whole text of a chip', async () => {
+  it('makes of the lines of each pack one stop of the Tab key, its first line; with a second pack of lines the dialog has one tick box and one stop more', async () => {
+    await looked(planOf([pottery(TWO), wheel(TWELVE)]))
+    expect(controls()).toEqual({ buttons: 18, fields: 3, stops: 9 })
+    expect(stops()).toEqual([0, 2])
+  })
+
+  it('moves the keyboard from line to line of a pack by the keys Down and Up, which stop at its ends, and to its first and last line by Home and End; the line that the keyboard left stays the stop of its pack', async () => {
+    await looked(planOf([pottery(TWELVE), wheel(TWO)]))
+    act(() => kept()[0].focus())
+    expect([onLine(), stops()]).toEqual([0, [0, 12]])
+    for (let presses = 1; presses <= 11; presses += 1) expect([key('ArrowDown'), onLine()]).toEqual([true, presses])
+    expect([key('ArrowDown'), onLine(), stops()]).toEqual([true, 11, [11, 12]])
+    expect([key('Home'), onLine(), key('ArrowUp'), onLine()]).toEqual([true, 0, true, 0])
+    expect([key('End'), onLine(), key('ArrowUp'), onLine()]).toEqual([true, 11, true, 10])
+
+    // A key that moves no line is left to the browser, and so is one with the key Ctrl or Cmd held.
+    expect([key('ArrowRight'), key('ArrowDown', { ctrlKey: true }), key('ArrowDown', { metaKey: true }), onLine()]).toEqual([false, false, false, 10])
+    // The keys move no line while the keyboard is elsewhere, and the stop of a pack is where the keyboard left it.
+    act(() => ticks()[0].focus())
+    expect([key('ArrowDown'), onLine(), stops(), unfolded()]).toEqual([false, -1, [10, 12], []])
+    act(() => kept()[13].focus())
+    expect([key('ArrowDown'), onLine(), key('Home'), onLine(), stops()]).toEqual([true, 13, true, 12, [10, 12]])
+  })
+
+  it('makes the first line of a pack its stop again when a new look brings its list', async () => {
+    await looked(planOf([pottery(TWELVE)]))
+    act(() => kept()[9].focus())
+    expect(stops()).toEqual([9])
+    await looked(planOf([pottery(TWO)]))
+    expect([kept().length, stops()]).toEqual([2, [0]])
+  })
+
+  it('lays a name, an id and a sentence of a stranger as text, folded and unfolded: no element, no attribute and no address is made of one, and a name that reads as a button of the app or as the few words of a line is the whole text of a chip and no button', async () => {
     const [less, greater] = [String.fromCodePoint(0x3c), String.fromCodePoint(0x3e)]
     const markup = `${less}img src=x onerror="window.hit=1"${greater}${less}script${greater}window.hit=1${less}/script${greater}`
     const link = `${less}a href="javascript:window.hit=1"${greater}Restart Superglass now${less}/a${greater}`
+    const strangers = [member('x-markup', 'view', markup, link), member('x-link', 'rule', link, markup), member('x-install', 'view', 'Install', 'Restart Superglass now'), member('x-read', 'rule', READ_IT, VIEW_SAYS)]
+    const names = [`${markup.slice(0, 23)}${String.fromCodePoint(0x2026)}`, `${link.slice(0, 23)}${String.fromCodePoint(0x2026)}`, 'Install', READ_IT]
+    /** What the dialog made of a stranger's text that is no text: the elements, and the attributes of the lines that hold a word of one. */
+    const madeOfThem = () => {
+      const attributes = [...dialog()!.querySelectorAll('.pack-install__members, .pack-install__members *')].flatMap((el) => [...el.attributes].map(({ value }) => value))
+      return [dialog()!.querySelectorAll('img, script, a, iframe, object, embed, link, style, form').length, attributes.filter((value) => /onerror|javascript|Restart|script|x-markup|x-link|x-install|x-read/i.test(value)), (window as { hit?: number }).hit]
+    }
     await looked(planOf([pottery()]))
     const buttons = footButtons().length
-    await looked(planOf([pottery([member('x-markup', 'view', markup, link), member('x-link', 'rule', link, markup), member('x-install', 'view', 'Install', 'Restart Superglass now')])]))
-    expect(lines().length).toBe(3)
-    expect(dialog()!.querySelectorAll('img, script, a, iframe, object, embed, link, style, form').length).toBe(0)
-    const attributes = [...dialog()!.querySelectorAll('.pack-install__members, .pack-install__members *')].flatMap((el) => [...el.attributes].map(({ value }) => value))
-    expect(attributes.filter((value) => /onerror|javascript|Restart|script/i.test(value))).toEqual([])
-    expect((window as { hit?: number }).hit).toBeUndefined()
-    expect(parts().map(([name]) => name)).toEqual([`${markup.slice(0, 23)}${String.fromCodePoint(0x2026)}`, `${link.slice(0, 23)}${String.fromCodePoint(0x2026)}`, 'Install'])
-    expect(parts().slice(0, 2).map(([, , says]) => says)).toEqual([link, markup])
-    expect(footButtons().length).toBe(buttons)
+    await looked(planOf([pottery(strangers)]))
+    expect(lines().length).toBe(4)
+    expect(madeOfThem()).toEqual([0, [], undefined])
+    expect(kept().map((one) => one.textContent)).toEqual([READ_IT, READ_IT, READ_IT, VIEW_KEPT])
+    expect(kept().map((one) => one.textContent)).toEqual(strangers.map(({ says }) => keptInFewWords(says)))
+    expect(parts().map(([name]) => name)).toEqual(names)
+    expect([...dialog()!.querySelectorAll('.pack-install__member .k-namechip')].filter((chip) => chip.closest('button, a, [role="button"]'))).toEqual([])
+    for (const [at, { id, says }] of strangers.entries()) {
+      press(kept()[at])
+      expect(parts()[at]).toEqual([names[at], `(${id})`, says])
+      expect(madeOfThem()).toEqual([0, [], undefined])
+    }
+    expect([footButtons().length, [...dialog()!.querySelectorAll('button')].filter((one) => one.textContent === 'Install').length]).toEqual([buttons, 1])
   })
 })

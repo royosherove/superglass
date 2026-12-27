@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { ruleKind } from '../../extend/rule/kind'
 import { viewKind } from '../../extend/view/kind'
-import { MEMBERS, REPLACES, SAME, stoppedSays } from './installWords'
+import { INSTALL, MEMBERS, MEMBERS_SAY, REPLACES, SAME, stoppedSays } from './installWords'
 
 /** The dialog says two things that the command says too. The page cannot read the command, so these rows hold the two together from the command's own text. */
 describe('the words of the dialog that installs packs', () => {
@@ -33,5 +33,10 @@ describe('the words of the dialog that installs packs', () => {
   it('call the lines of the views and rules of a pack by the words of the app for several of each kind', () => {
     expect(MEMBERS).toBe('Views and rules')
     expect(MEMBERS).toBe(`${viewKind.plural} and ${ruleKind.plural.toLowerCase()}`)
+  })
+
+  it('say once over those lines what they are and that an install adds none of them, by the name of the group and of the button', () => {
+    expect(MEMBERS_SAY).toBe('Views and rules in this pack. Install adds none of them.')
+    expect(MEMBERS_SAY).toBe(`${MEMBERS} in this pack. ${INSTALL} adds none of them.`)
   })
 })

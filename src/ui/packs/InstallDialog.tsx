@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
-import type { PlannedMember, PlannedPack } from '../../extend/packs/install'
+import { CARD_SAYS } from '../../extend/packs/card'
+import type { Plan, PlannedMember, PlannedPack } from '../../extend/packs/install'
 import type { Sample } from '../../extend/packs/sampleFiles'
 import { kindsWithRow } from '../../extend/ways'
 import { insideCurlyMarks } from '../../model/line'
@@ -14,7 +15,8 @@ import './installDialog.css'
 import { useInstallOpen } from './installOpen'
 import { canBeTicked, install, leave, look, tick, useInstall } from './installStore'
 import type { Outcome } from './installStore'
-import { ADDRESS, CAME_FROM, HOW_TO_WRITE, ICON_SET, INSTALL, INSTALLED, INSTALLING, INSTALLING_SAYS, LOOK, LOOKING, LOOKING_SAYS, MEMBERS, NOT_INSTALLED, NOT_NOW, PACK, REPLACES, replacedSays, SAME, SAMPLES, SET_DRAWN, TITLE } from './installWords'
+import { ADDRESS, CAME_FROM, HOW_TO_WRITE, ICON_SET, INSTALL, INSTALLED, INSTALLING, INSTALLING_SAYS, LOOK, LOOKING, LOOKING_SAYS, MEMBERS, MEMBERS_SAY, NOT_INSTALLED, NOT_NOW, PACK, REPLACES, replacedSays, SAME, SAMPLES, SET_DRAWN, TITLE } from './installWords'
+import { cardNoteEnds, keptInFewWords } from './keptInFewWords'
 import { useSamplesDrawn } from './samplesDrawn'
 
 /**
@@ -99,29 +101,105 @@ function SetDrawn({ pack }: { pack: string }) {
   )
 }
 
+interface MemberLineProps {
+  /** The app's word for the kind of the member. */
+  word: string
+  member: PlannedMember
+  unfolded: boolean
+  /** Its button is the stop of the Tab key among the lines of its pack. */
+  stop: boolean
+  onPress: () => void
+  /** Its button took the keyboard. */
+  onKeyboard: () => void
+}
+
 /**
- * The views and rules that a pack brings, one line each in the order of the answer: the app's word for its kind,
- * its name in a chip, its id in round marks and the server's sentence about it. The word is the name of the row
- * of its kind among the kinds of the app, and one of a kind that has no row there has no line: a word of an
- * answer is never shown as a word of the app. The name, the id and the sentence are laid as text. A line takes
- * no press and no stop of the keyboard, and a listener hears the lines of a pack as one group.
+ * One view or rule of a pack: the app's word for its kind, its name in a chip, and what the workspace keeps
+ * under its id in a few words of the app. The few words are a button: a press unfolds, under the line, the id in
+ * round marks and the server's sentence, whole, and a second press folds them. The name, the id and the
+ * sentence are laid as text, outside the button. A sentence that ends with the note about letters that can look
+ * like others keeps that note in sight under a folded line.
  */
-function Members({ members }: { members: readonly PlannedMember[] }) {
-  const words = new Map(kindsWithRow().map(({ id, name }) => [id, name]))
-  const lines = members.filter(({ kind }) => words.has(kind))
-  if (lines.length === 0) return null
+function MemberLine({ word, member: { id, name, says }, unfolded, stop, onPress, onKeyboard }: MemberLineProps) {
+  const under = useId()
+  const line = useRef<HTMLSpanElement>(null)
+  // What a press unfolds may lie under the foot of the dialog: the line comes into sight with it.
+  useEffect(() => {
+    if (unfolded) line.current?.scrollIntoView({ block: 'nearest' })
+  }, [unfolded])
   return (
-    <span className="pack-install__members" role="group" aria-label={MEMBERS}>
-      {lines.map(({ id, kind, name, says }) => (
-        <span key={id} className="pack-install__member">
-          {words.get(kind)} <NameChip name={insideCurlyMarks(name)} /> <span className="pack-install__member-id">({id})</span> <Why>{says}</Why>
+    <span ref={line} className="pack-install__member">
+      {word} <NameChip name={insideCurlyMarks(name)} />{' '}
+      <button type="button" className="pack-install__member-kept" tabIndex={stop ? 0 : -1} aria-expanded={unfolded} aria-controls={unfolded ? under : undefined} onClick={onPress} onFocus={onKeyboard}>
+        <span className="pack-install__member-mark" aria-hidden="true" />
+        {keptInFewWords(says)}
+      </button>
+      {unfolded ? (
+        <span id={under} className="pack-install__member-whole">
+          <span className="pack-install__member-id">({id})</span> <Why>{says}</Why>
         </span>
+      ) : (
+        cardNoteEnds(says) && (
+          <span className="pack-install__member-whole">
+            <Why>{CARD_SAYS.lookAlike}</Why>
+          </span>
+        )
+      )}
+    </span>
+  )
+}
+
+/** Where a key leads among the lines of a pack, from a line to a line, each by its place; the last place is handed too. Down and Up stop at the ends. */
+const LINE_KEYS: Readonly<Record<string, (from: number, last: number) => number>> = {
+  ArrowDown: (from, last) => Math.min(from + 1, last),
+  ArrowUp: (from) => Math.max(from - 1, 0),
+  Home: () => 0,
+  End: (_from, last) => last,
+}
+
+interface MembersProps {
+  members: readonly PlannedMember[]
+  /** The place of the line that is unfolded among the lines of this pack, or null. */
+  unfolded: number | null
+  onPress: (line: number) => void
+}
+
+/**
+ * The views and rules that a pack brings: once, that an install adds none of them, then one line each in the
+ * order of the answer. The word of a line is the name of the row of its kind among the kinds of the app, and one
+ * of a kind that has no row there has no line: a word of an answer is never shown as a word of the app. A
+ * listener hears the lines of a pack as one group. The lines of a pack are one stop of the Tab key, the first
+ * line or the one that the keyboard left; the keys Down, Up, Home and End move from line to line. A list that
+ * comes later begins at its first line again: a look takes the list away first.
+ */
+function Members({ members, unfolded, onPress }: MembersProps) {
+  const [left, setLeft] = useState(0)
+  const group = useRef<HTMLSpanElement>(null)
+  const words = new Map(kindsWithRow().map(({ id, name }) => [id, name]))
+  const lines = members.flatMap((member) => {
+    const word = words.get(member.kind)
+    return word === undefined ? [] : [{ word, member }]
+  })
+  if (lines.length === 0) return null
+  const moveByKey = (event: KeyboardEvent<HTMLSpanElement>): void => {
+    if (!Object.hasOwn(LINE_KEYS, event.key) || event.ctrlKey || event.metaKey || event.altKey) return
+    const buttons = [...(group.current?.querySelectorAll<HTMLElement>('.pack-install__member-kept') ?? [])]
+    const from = buttons.findIndex((button) => button === document.activeElement)
+    if (from < 0) return
+    event.preventDefault()
+    buttons[LINE_KEYS[event.key](from, buttons.length - 1)].focus()
+  }
+  return (
+    <span ref={group} className="pack-install__members" role="group" aria-label={MEMBERS} onKeyDown={moveByKey}>
+      <span className="pack-install__members-say">{MEMBERS_SAY}</span>
+      {lines.map(({ word, member }, at) => (
+        <MemberLine key={at} word={word} member={member} unfolded={unfolded === at} stop={left === at} onPress={() => onPress(at)} onKeyboard={() => setLeft(at)} />
       ))}
     </span>
   )
 }
 
-interface PlanRowProps {
+interface PlanRowProps extends Pick<MembersProps, 'unfolded' | 'onPress'> {
   pack: PlannedPack
   ticked: boolean
   /** The ticks cannot be turned: it installs. */
@@ -135,7 +213,7 @@ interface PlanRowProps {
  * that is installed already or left out has no tick box, no samples, no shape drawn in its set and no such line,
  * and says why.
  */
-function PlanRow({ pack, ticked, held }: PlanRowProps) {
+function PlanRow({ pack, ticked, held, unfolded, onPress }: PlanRowProps) {
   return (
     <li className="pack-install__row">
       {canBeTicked(pack) ? (
@@ -167,7 +245,7 @@ function PlanRow({ pack, ticked, held }: PlanRowProps) {
       )}
       {pack.does === 'same' && <Why>{SAME}</Why>}
       {pack.why !== null && <Why>{pack.why}</Why>}
-      <Members members={pack.members} />
+      <Members members={pack.members} unfolded={unfolded} onPress={onPress} />
       {canBeTicked(pack) && pack.left.map((sentence, at) => <Why key={at}>{sentence}</Why>)}
     </li>
   )
@@ -234,6 +312,9 @@ const pressesLook = (click: Pick<MouseEvent, 'detail' | 'timeStamp'>, came: numb
 export default function InstallDialog() {
   const [address, setAddress] = useState(() => useInstallOpen.getState().address)
   const { looking, installing, refusal, plan, ticked, outcome } = useInstall()
+  /** The one line of a view or a rule that is unfolded: the list that it was pressed in, its pack, and its place among the lines of that pack. A list that came later has none. */
+  const [pressed, setPressed] = useState<{ of: Plan; pack: string; line: number } | null>(null)
+  const unfolded = pressed !== null && pressed.of === plan ? pressed : null
   const hint = useId()
   const field = useRef<HTMLInputElement>(null)
   const rows = useRef<HTMLUListElement>(null)
@@ -309,7 +390,14 @@ export default function InstallDialog() {
           </p>
           <ul ref={rows} className="pack-install__rows" onKeyDownCapture={newLineTicksNothing}>
             {plan.packs.map((pack) => (
-              <PlanRow key={pack.id} pack={pack} ticked={ticked.has(pack.id)} held={installing} />
+              <PlanRow
+                key={pack.id}
+                pack={pack}
+                ticked={ticked.has(pack.id)}
+                held={installing}
+                unfolded={unfolded?.pack === pack.id ? unfolded.line : null}
+                onPress={(line) => setPressed(unfolded?.pack === pack.id && unfolded.line === line ? null : { of: plan, pack: pack.id, line })}
+              />
             ))}
           </ul>
           {plan.said.map((sentence, at) => (
