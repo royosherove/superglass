@@ -8,7 +8,7 @@ import { extensionFilesCounted } from '../../src/extend/packs/tree'
 import type { ExtensionName, TreeCounts } from '../../src/extend/packs/tree'
 import { sha256Of } from '../linkedCopies'
 import { bytesOf, entriesOf, extensionFilesSaid, extensionNamesAsked, heldInside, KIND_FOLDER_SAYS, NO_EXTENSION_FILES, textIn } from '../packs'
-import type { ExtensionFilesBeside, NotHeld } from '../packs'
+import type { ExtensionFilesBeside, HeldFolder, NotHeld } from '../packs'
 
 /**
  * The views and rules that a pack in a folder of this computer brings in its folder `extensions`, read for a
@@ -79,11 +79,13 @@ const NOT_HELD = { names: [], cut: false, sizeOf: () => null, counted: () => ({ 
 /**
  * Holds the folder `extensions` of the pack in `folder` and lists it, once. Whoever asks reads or closes it on
  * every road. `heldOpen` is where the system names what this process holds open, null on a system with no such
- * place (`heldInside`).
+ * place (`heldInside`). Of a pack whose folder a look holds, `extensions` is opened through that holding, and
+ * the name of the pack's folder is opened no second time.
  */
-export function extensionsHeld(folder: string, heldOpen?: string | null): ExtensionsHeld {
-  const held = heldInside(folder, EXTENSIONS, heldOpen)
-  if ('not' in held) return { ...NOT_HELD, not: held.not }
+export function extensionsHeld(folder: string | HeldFolder, heldOpen?: string | null): ExtensionsHeld {
+  const held = typeof folder === 'string' ? heldInside(folder, EXTENSIONS, heldOpen) : folder.enter(EXTENSIONS)
+  // A folder that this user may not open is said as one that is not the folder that was reached, as `heldInside` says it.
+  if ('not' in held) return { ...NOT_HELD, not: held.not === 'shut' ? 'moved' : held.not }
   const { entries, cut } = entriesOf(held.through)
   const { names, sizeOf, seen } = extensionNamesAsked(held.through, cut ? [] : entries)
   let counted: ReturnType<ExtensionsHeld['counted']> | undefined

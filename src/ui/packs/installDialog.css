@@ -90,6 +90,27 @@
   overflow-wrap: anywhere;
 }
 
+/* The views and rules of a pack: one line each across its row, the sentence of each after the words of the app. A line breaks anywhere inside a long word, and the chip of a name is cut inside itself: the lines take the width of their row and give it none, so a long name widens no dialog. */
+.pack-install__members {
+  flex-basis: 100%;
+  contain: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.pack-install__member {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The id and the sentence of such a line are written by others: one written from the right turns none of the words around it. */
+.pack-install__member-id,
+.pack-install__member > .pack-install__why {
+  unicode-bidi: isolate;
+}
+
 .pack-install__came > .pack-install__why {
   display: block;
 }

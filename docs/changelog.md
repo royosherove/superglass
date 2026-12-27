@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `superglass pack install` of a folder of this computer opens the folder of each pack once and reads
+  its list and its files through it, from the list that it shows to the files that it writes: the pack
+  that it showed is the pack that it installs. A pack whose folder changed while it was read, or
+  between the list and the install, is not installed, and the command says to run it again.
+- In Settings, Packs, the window Install packs from GitHub lists under a pack each view and rule
+  that the pack brings: its kind, its name, its id and what your workspace keeps under that id
+  today. The install adds none of them.
 - When an agent or another program writes a drawing that you have open in a tab and leaves the
   drawing as it was, no step is added to Undo, unless a change of yours was still on its way to
   the file. A change that moves the drawing is one step of Undo.

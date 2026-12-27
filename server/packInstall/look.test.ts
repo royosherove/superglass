@@ -14,7 +14,7 @@ import type { ReadPack } from '../packs'
 import { entriesOfFolder } from './folder'
 import { bytesOfEntry, lookAt, LOOK_LIMITS } from './look'
 import type { Looked, LookedPack } from './look'
-import { HELLO, lay, opened, readsEverything, smallFile, SVG } from './testing/laid'
+import { filesRead, HELLO, lay, readsEverything, smallFile, SVG } from './testing/laid'
 import type { Laid } from './testing/laid'
 
 /** A shape's file that the app's reader takes, under any id. */
@@ -131,7 +131,7 @@ describe('a look at a folder and the reader of a pack that stands are one', () =
       shapes: { 'heavy.json': PACK_LIMITS.shapeBytes + 1, 'router.json': SHAPE, 'router.svg': PACK_LIMITS.svgBytes + 1 },
     })
     let pack: LookedPack | undefined
-    const files = opened(() => (pack = packOf(folder)))
+    const files = filesRead(() => (pack = packOf(folder)))
     if (!pack) throw new Error('no pack')
     expect(shown(pack.row)).toMatchObject({ icons: ['full', 'ok'], shapes: ['router'] })
     expect(pack.row.left).toEqual(['3 files were left: a picture may be 200,000 bytes and a shape\'s file 8,000.'])
@@ -167,7 +167,7 @@ describe('a look at a folder and the reader of a pack that stands are one', () =
       shapes: { 'router.json': SHAPE, 'Router.JSON': SHAPE, 'broken.json': '{', 'broken.svg': SVG, 'link.json': { link: path.join(far, 'far.json') }, 'pipe.json': 'fifo', 'lone.svg': SVG },
     })
     let pack: LookedPack | undefined
-    const files = opened(() => (pack = packOf(folder)))
+    const files = filesRead(() => (pack = packOf(folder)))
     if (!pack) throw new Error('no pack')
     expect(shown(pack.row)).toMatchObject({ name: 'Hostile', icons: ['Twin', 'ok'], shapes: ['router'], faults: [] })
     expect(pack.files.map((file) => file.as)).toEqual([SMALL, 'shapes/router.json', 'icons/Twin.svg', 'icons/ok.svg'])
@@ -267,7 +267,7 @@ describe('a look at a folder and the reader of a pack that stands are one', () =
 
   it('keeps the SHA-256 of the bytes that it read of every file that would be written, and reads each of them once', () => {
     let pack: LookedPack | undefined
-    const files = opened(() => (pack = packOf(HELLO)))
+    const files = filesRead(() => (pack = packOf(HELLO)))
     expect(pack?.files.map(({ as, sha256 }) => [as, sha256])).toEqual(pack?.files.map(({ as, entry }) => [as, sha256Of(fs.readFileSync(entry.file))]))
     expect(files.map(({ file }) => file).sort()).toEqual(pack?.files.map(({ entry }) => entry.file).sort())
   })
@@ -356,7 +356,7 @@ describe('a look at a folder of packs', () => {
     const refused: [string, string][] = [['a*b', CARD_SAYS.signs], ['a:b', CARD_SAYS.signs], ['a?b', CARD_SAYS.signs], ['p ', CARD_SAYS.ending], ['p.', CARD_SAYS.ending]]
     const folder = folderOf('some', { good: pack('Good'), ...Object.fromEntries(refused.map(([name]) => [name, pack(name)])) })
     let inside: Looked | undefined
-    const files = opened(() => (inside = looked(folder)))
+    const files = filesRead(() => (inside = looked(folder)))
     expect(inside?.packs.map(({ row, files: written }) => [row.id, row.faults, written.length])).toEqual([...refused.slice(0, 3).map(([name, fault]) => [name, [fault], 0]), ['good', [], 2], ...refused.slice(3).map(([name, fault]) => [name, [fault], 0])])
     expect(files.map(({ file }) => path.relative(folder, file))).toEqual([path.join('good', SMALL), path.join('good', 'icons', 'a.svg')])
     for (const [name, fault] of refused) {
@@ -384,7 +384,7 @@ describe('a look at a folder of packs', () => {
     const others = Object.fromEntries(Array.from({ length: PACK_LIMITS.names + 1 }, (_, at) => [`n${at}.txt`, '']))
     const folder = folderOf('vast', { ...pack('Vast'), 'loose.svg': SVG, ...others })
     let look: Looked | undefined
-    const files = opened(() => (look = looked(folder)))
+    const files = filesRead(() => (look = looked(folder)))
     expect(look).toMatchObject({ several: false, packs: [{ row: { id: 'vast', icons: [], shapes: [], faults: ['This folder holds more than 10,000 names at its top, so it was not looked at.'] }, files: [] }] })
     expect(files).toEqual([])
   })
@@ -394,7 +394,7 @@ describe('a look at a folder of packs', () => {
     const twins = { Pack: pack('Upper'), pack: pack('Lower'), [`cafe${accent}`]: pack('Two forms'), [`caf${accented}`]: pack('One form'), mass: pack('Round s'), [`ma${longS}s`]: pack('Long s') }
     const folder = folderOf('twins', twins)
     let look: Looked | undefined
-    const files = opened(() => (look = looked(folder)))
+    const files = filesRead(() => (look = looked(folder)))
     expect(look?.packs.map(({ row, files: written }) => [row.name, row.faults.length, written.length])).toEqual([['Upper', 0, 2], ['Two forms', 0, 2], [`caf${accented}`, 1, 0], ['Round s', 0, 2], [`ma${longS}s`, 1, 0], ['pack', 1, 0]])
     expect(look?.packs.at(-1)?.row.faults).toEqual(['Another pack of this folder, "Pack", has the same name on a disk that does not tell capitals or two forms of a letter apart, so this pack is not taken.'])
     expect(files.map(({ file }) => path.relative(folder, file))).toEqual(['Pack', `cafe${accent}`, 'mass'].flatMap((name) => [path.join(name, SMALL), path.join(name, 'icons', 'a.svg')]))
@@ -411,7 +411,7 @@ describe('a look at a folder of packs', () => {
     const full = (name: string): { [name: string]: Laid } => ({ [SMALL]: smallFile(name, 'icons'), icons: Object.fromEntries(Array.from({ length: 40 }, (_, at) => [`i${at}.svg`, PACK_LIMITS.svgBytes])) })
     const folder = folderOf('full', { a: full('A'), b: full('B'), c: full('C'), d: pack('D') })
     let look: Looked | undefined
-    const files = opened(() => (look = looked(folder)))
+    const files = filesRead(() => (look = looked(folder)))
     expect(look?.packs.map(({ row }) => row.id)).toEqual(['a', 'b'])
     expect({ notLookedAt: look?.notLookedAt, said: look?.said }).toEqual({ notLookedAt: 2, said: ['One install reads 16 MB: 2 folders were not read.'] })
     expect(files.map(({ file }) => path.relative(folder, file))).not.toContain(path.join('d', SMALL))

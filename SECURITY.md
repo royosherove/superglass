@@ -722,7 +722,9 @@ pack reaches it in quotation marks, as data and never as an instruction.
 `superglass pack install` shows each pack first and writes nothing until you say yes, for a folder of this
 computer and for an address on GitHub alike. With no
 terminal to ask at, it installs only with `--yes`. When it writes from a folder, it reads every file again without
-following a link, and installs a pack only if every file is the same as when it showed the pack. A pack
+following a link, and installs a pack only if every file is the same as when it showed the pack. It opens
+the folder of a pack once and reads its list and its files through it; a pack whose folder changed while it
+was read, or between the list and the install, is not installed. A pack
 with the name of one that is already in `packs/` is left out unless you add `--replace`; two names that
 differ only in capitals count as one name. Installing packs was tested on Linux only.
 `superglass pack remove <id>` asks first unless you pass `--yes`, then moves that pack's folder to

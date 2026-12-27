@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, readdirSync, realpathSync, renameSync, rmdirSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { lookAt } from '../server/packInstall/look'
+import { lookHeld } from '../server/packInstall/look'
 import { again, takeAway } from '../server/packInstall/write'
 import { PACKS_FOLDER, standingAt } from '../server/packs'
 import { notWrittenAs, passedOver, refusedByFolder } from '../src/extend/packs/card'
@@ -66,12 +66,17 @@ export const packStarterIn = (root: string): string => path.join(root, 'examples
  * out because it is a link or cannot be read as what it is), or a file is no longer the one that the look read.
  */
 function packStarterFiles(starter: string): PackStarterFile[] | null {
-  const looked = lookAt(starter)
-  if ('refused' in looked || looked.several || looked.packs.length !== 1) return null
-  const listed = looked.packs[0].files
-  if (listed.length !== PACK_STARTER_FILES.length || !PACK_STARTER_FILES.every((name) => listed.some((file) => file.as === name))) return null
-  const files = listed.map((file) => ({ path: file.as, bytes: again(file) }))
-  return files.every((file): file is PackStarterFile => file.bytes !== null) ? files : null
+  // The folders that the look opened are held until each file was read again through them.
+  const { look: looked, close } = lookHeld(starter)
+  try {
+    if ('refused' in looked || looked.several || looked.packs.length !== 1) return null
+    const listed = looked.packs[0].files
+    if (listed.length !== PACK_STARTER_FILES.length || !PACK_STARTER_FILES.every((name) => listed.some((file) => file.as === name))) return null
+    const files = listed.map((file) => ({ path: file.as, bytes: again(file) }))
+    return files.every((file): file is PackStarterFile => file.bytes !== null) ? files : null
+  } finally {
+    close()
+  }
 }
 
 /** Why no pack with shapes goes by a folder's name, in the sentence of the first judge that refuses it; null where one can. */

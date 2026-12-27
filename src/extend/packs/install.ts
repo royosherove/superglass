@@ -4,15 +4,19 @@
  *
  * The browser says who asks, and the route trusts nothing else: no header is written here but the type of the
  * body. Every word of an answer is a stranger's or the server's. Each field is read for what it must be, a text
- * is cut to a length, and of a pack only texts, counts, what an install would do and its samples are taken. The
- * file of a sample's shape is read by the reader of a copied shape and its text is not kept; the text of a
- * sample's picture is handed on beside the plan, for the reader of a pack's picture.
+ * is cut to a length, and of a pack only texts, counts, what an install would do, its samples and the views and
+ * rules that it brings are taken. The file of a sample's shape is read by the reader of a copied shape and its
+ * text is not kept; the text of a sample's picture is handed on beside the plan, for the reader of a pack's
+ * picture. Of a view or a rule the kind is kept as the answer says it: the page that shows one asks its own
+ * registry for the word, and this file holds none.
  */
 import { readCopiedShape } from '../../packs/copied'
+import { EXTENSION_LIMITS } from '../format'
+import { isExtensionId } from '../id'
 import { isRaw, sentences, texts } from './client'
 import type { Raw } from './client'
 import { COPIED_SHAPE_LISTS } from './lists'
-import { PACK_LIMITS, PACK_ROWS_MOST } from './manifest'
+import { PACK_LIMITS, PACK_ROWS_MOST, wordsShown } from './manifest'
 import type { PackSetFiles } from './manifest'
 import { packsAreMarked } from './marked'
 import { SAMPLE_LIMITS, SAMPLE_PICTURES_MOST, SET_SHOWN_LIMITS } from './sampleFiles'
@@ -24,6 +28,18 @@ const INSTALL_ADDRESS = '/api/pack-install'
 /** What an install would do with a pack, in the route's four words. */
 const DOES = ['install', 'replace', 'same', 'left-out'] as const
 type Does = (typeof DOES)[number]
+
+/** A view or a rule that a pack brings, as much as the list shows of it under the row of its pack. */
+export interface PlannedMember {
+  /** Its id, as the door of extensions makes one. */
+  id: string
+  /** The id of its kind, as the answer said it. */
+  kind: string
+  /** Its name: one line of what draws. */
+  name: string
+  /** What the server says of it: one line of what draws. */
+  says: string
+}
 
 /** A pack of the plan, as much as the list shows of it. */
 export interface PlannedPack {
@@ -43,6 +59,8 @@ export interface PlannedPack {
   why: string | null
   /** Its samples in the order of the answer: only of a pack that an install would write. */
   samples: Sample[]
+  /** The views and rules that it brings, in the order of the answer: only of a pack that an install would write. */
+  members: PlannedMember[]
 }
 
 /** What an install of the packs of one folder would do. */
@@ -90,6 +108,12 @@ export interface Refused {
 /** How many characters of one sentence of the route the page takes. */
 export const SAYS_MOST = 400
 
+/** How many characters of the sentence of one view or rule of a pack the page takes: the longest that the card of a pack makes of one is within it. */
+export const MEMBER_SAYS_MOST = 500
+
+/** The id of a kind as an answer may say it: lower-case letters, digits and hyphens, 32 at the most. */
+const KIND_ID = /^[a-z0-9-]{1,32}$/
+
 const said = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? boundedTo(value, SAYS_MOST) : null)
 const count = (value: unknown): number => (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0)
 const isDoes = (value: unknown): value is Does => DOES.some((word) => word === value)
@@ -136,6 +160,35 @@ function setFilesOf(value: unknown): PackSetFiles | null {
   return (grammar === null && value.grammar !== null) || pictures.length < value.pictures.length ? null : { grammar, pictures }
 }
 
+/** What an entry of an answer holds under a key of its own: nothing under a key that only its prototype has. */
+const own = (entry: Raw, key: string): unknown => (Object.hasOwn(entry, key) ? entry[key] : undefined)
+
+/** A text of an answer as one line of what draws, `most` characters at the most, a longer one cut; null where it is no text, or nothing of it shows. */
+const lineOf = (value: unknown, most: number): string | null => (typeof value === 'string' ? wordsShown(value, most, boundedTo) || null : null)
+
+/** A view or a rule of an answer; null where one of its four fields is not what it must be. */
+function readMember(value: unknown): PlannedMember | null {
+  if (!isRaw(value)) return null
+  const id = own(value, 'id')
+  const kind = own(value, 'kind')
+  const name = lineOf(own(value, 'name'), EXTENSION_LIMITS.name)
+  const says = lineOf(own(value, 'says'), MEMBER_SAYS_MOST)
+  return isExtensionId(id) && typeof kind === 'string' && KIND_ID.test(kind) && name !== null && says !== null ? { id, kind, name, says } : null
+}
+
+/**
+ * The views and rules that an answer names for a pack: of its first `PACK_LIMITS.extensionFiles` entries those
+ * that read as one, a second one under one id passed over. No entry after those is looked at.
+ */
+function readMembers(value: unknown): PlannedMember[] {
+  const members: PlannedMember[] = []
+  for (const one of Array.isArray(value) ? value.slice(0, PACK_LIMITS.extensionFiles) : []) {
+    const member = readMember(one)
+    if (member && !members.some(({ id }) => id === member.id)) members.push(member)
+  }
+  return members
+}
+
 function readPlanned(value: unknown, pictures: SamplePicture[]): PlannedPack | null {
   const id = idOf(value)
   if (id === null || !isRaw(value) || !isDoes(value.does)) return null
@@ -153,6 +206,7 @@ function readPlanned(value: unknown, pictures: SamplePicture[]): PlannedPack | n
     replaces: does === 'replace' && typeof value.replaces === 'string' ? value.replaces : null,
     why: does === 'left-out' ? said(value.why) : null,
     samples: isWritten(does) ? readSamples(value.sampleFiles, pictures) : [],
+    members: isWritten(does) ? readMembers(value.extensions) : [],
   }
 }
 

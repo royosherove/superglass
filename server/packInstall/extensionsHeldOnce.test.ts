@@ -31,6 +31,7 @@ const MEMBERS: { [name: string]: Laid } = { [`x-threads${END}`]: THREADS, [`x-wa
 /** The views of another place: no id and no name of them may be said of the pack. */
 const AWAY: { [name: string]: Laid } = { [`x-far-one${END}`]: JSON.stringify(firings('x-far-one', 'Far one')), [`x-far-two${END}`]: JSON.stringify(firings('x-far-two', 'Far two')) }
 const NOT_STAYED = KIND_FOLDER_SAYS.moved('extensions')
+const LONG_BEFORE = new Date('2024-05-01T00:00:00Z')
 const COUNT = LEFT_SAYS.extensionsNotAdded(2)
 
 let root: string
@@ -105,11 +106,15 @@ describe('one look at a pack that says that it brings extensions', () => {
   it('lists its folder of extensions one time and opens it as a folder one time, through the folder of the pack', () => {
     const folder = weaving()
     const seen = seenIn(() => lookAt(folder))
-    expect(listings(seen, folder)).toBe(1)
+    // The folder of the pack, its shapes and its extensions: each is listed one time, through its own opening.
+    expect(seen.listed).toHaveLength(3)
+    expect(new Set(seen.listed).size).toBe(3)
+    expect(seen.listed.every((file) => file.startsWith('/proc/self/fd/'))).toBe(true)
     const folders = foldersOpened(seen.opened).map(({ file }) => file)
-    expect(folders).toHaveLength(2)
+    expect(folders).toHaveLength(3)
     expect(folders[0]).toBe(folder)
-    expect(folders[1]).toMatch(/^\/proc\/self\/fd\/\d+\/extensions$/)
+    expect(folders[1]).toMatch(/^\/proc\/self\/fd\/\d+\/shapes$/)
+    expect(folders[2]).toMatch(/^\/proc\/self\/fd\/\d+\/extensions$/)
     expect(seen.opened.filter(({ file }) => isExtensionFile(file))).toHaveLength(2)
   })
 
@@ -120,11 +125,11 @@ describe('one look at a pack that says that it brings extensions', () => {
     expect(pack.card.left).toEqual([COUNT])
   })
 
-  it.each<[string, (folder: string) => () => void]>([
-    ['a link to the views of another place is laid under "extensions"', swapsExtensions],
-    ['a link to the pack of another place is laid under the name of its folder', swapsThePack],
-  ])('%s between the listing and the first file: no member, no count, and one sentence says so', (_what, swaps) => {
+  /** One look at the pack "weaving" with a link laid by `swaps` before its first file of extensions is opened; every opening is let go. */
+  function lookedWithLinkLaid(swaps: (folder: string) => () => void): LookedPack[] {
     const folder = weaving()
+    // The folder says a time of change long before the look: a name that moves inside it says a later one on every disk.
+    fs.utimesSync(folder, LONG_BEFORE, LONG_BEFORE)
     const swap = swaps(folder)
     let packs: LookedPack[] = []
     const seen = seenIn(
@@ -134,12 +139,24 @@ describe('one look at a pack that says that it brings extensions', () => {
       },
     )
     expect(seen.threw).toBe(false)
-    const [pack] = packs
+    expect(JSON.stringify(packs)).not.toMatch(/x-far|Far one|Far two/)
+    expect(seen.closed).toBe(seen.opened.length)
+    return packs
+  }
+
+  it('a link to the views of another place is laid under "extensions" between the listing and the first file: a name moved inside the folder of the pack, so nothing of the pack is taken', () => {
+    const [pack] = lookedWithLinkLaid(swapsExtensions)
+    expect(pack.row.faults).toEqual([KIND_FOLDER_SAYS.packMoved])
+    expect(pack.files).toEqual([])
+    expect(idsOf(pack.members)).toEqual([])
+    expect(pack.card.left).toEqual([])
+  })
+
+  it('a link to the pack of another place is laid under the name of its folder between the listing and the first file: no member, no count, and one sentence says so', () => {
+    const [pack] = lookedWithLinkLaid(swapsThePack)
     expect(pack.members).toEqual([])
     expect(pack.card.left).toEqual([NOT_STAYED])
     expect(pack.row.left).toEqual([])
-    expect(JSON.stringify(packs)).not.toMatch(/x-far|Far one|Far two/)
-    expect(seen.closed).toBe(seen.opened.length)
   })
 
   it('a link under "extensions" before the folder is held: no member, and nothing of the other place', () => {
@@ -149,20 +166,19 @@ describe('one look at a pack that says that it brings extensions', () => {
     expect(JSON.stringify(pack)).not.toMatch(/x-far|Far one|Far two|not added/)
   })
 
-  it('a link under the name of the pack before the folder is held: no member of the other place, and no count', () => {
+  it('a link under the name of the pack when its folder is opened: the look is refused as for a link, and nothing of the other place is said', () => {
     const folder = weaving()
     const swap = swapsThePack(folder)
-    let packs: LookedPack[] = []
+    let look: ReturnType<typeof lookAt> | undefined
     const seen = seenIn(
-      () => (packs = looked(folder)),
+      () => (look = lookAt(folder)),
       (file) => {
         if (file === folder) swap()
       },
     )
-    expect(packs[0].members).toEqual([])
-    expect(packs[0].card.left[0]).toBe(NOT_STAYED)
-    expect(JSON.stringify(packs)).not.toMatch(/x-far|Far one|Far two|not added/)
-    expect(seen.closed).toBe(seen.opened.length)
+    expect(look).toEqual({ refused: 'link' })
+    expect(seen.opened).toEqual([])
+    expect(seen.closed).toBe(0)
   })
 
   it.each<[string, () => string]>([
@@ -174,15 +190,17 @@ describe('one look at a pack that says that it brings extensions', () => {
     const folder = lays()
     const seen = seenIn(() => lookAt(folder))
     expect(seen.threw).toBe(false)
-    expect(foldersOpened(seen.opened)).toHaveLength(2)
+    // The folder of the pack by its name, one time; every folder inside through an opening that is held.
+    expect(foldersOpened(seen.opened).map(({ file }) => file).filter((file) => !file.startsWith('/proc/self/fd/'))).toEqual([folder])
+    expect(foldersOpened(seen.opened).filter(({ file }) => path.basename(file) === 'extensions')).toHaveLength(1)
     expect(seen.closed).toBe(seen.opened.length)
   })
 
-  it('opens no folder and no file more for a pack that does not say the key', () => {
+  it('opens no folder of extensions and no file more for a pack that does not say the key', () => {
     const folder = weaving(MEMBERS, ['shapes'])
     const seen = seenIn(() => lookAt(folder))
-    expect(foldersOpened(seen.opened)).toEqual([])
-    expect(listings(seen, folder)).toBe(0)
+    expect(foldersOpened(seen.opened).map(({ file }) => path.basename(file))).toEqual(['weaving', 'shapes'])
+    expect(seen.listed).toHaveLength(2)
     expect(seen.opened.filter(({ file }) => isExtensionFile(file))).toEqual([])
   })
 

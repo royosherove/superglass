@@ -4342,8 +4342,12 @@ the commit and what it said of each pack: 8 answers at the most, each for 10 min
   its `svg`. Each text is the one that an install would write, after the check of an icon set, not the file
   as it came. A picture has at most 12,000 bytes and the grammar 8,000. The sets of one answer take at most
   400,000 bytes of it, counted as the answer writes them: the first set that does not fit and the sets
-  after it are left out. A pack with no icon set has no `iconSetFiles`. `word` is a random word of 22 letters that
-  names this answer in the second request.
+  after it are left out. A pack with no icon set has no `iconSetFiles`. For a pack that would be installed or
+  replaced and that says that it brings views or rules, `extensions` lists them as
+  `superglass pack install --json` does: twelve at the most, each with its `id`, its `kind`, its `name` and
+  `says`, one text that says that it is in the pack and not added, what it does once you add it, and what
+  the workspace keeps under its id today. An install adds none of them. Any other pack has no `extensions`.
+  `word` is a random word of 22 letters that names this answer in the second request.
 
 **The second request** is `{ "word": "...", "write": [{ "id": "uml", "does": "install" }] }` and no other
 field. `word` is the word of a first answer. `write` lists 1 to 12 packs of that answer, each once, with

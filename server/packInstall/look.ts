@@ -1,3 +1,4 @@
+import type { Stats } from 'node:fs'
 import path from 'node:path'
 import { describe } from '../../src/extend/format'
 import { CARD_SAYS, notWrittenAs, packCard, passedOver } from '../../src/extend/packs/card'
@@ -18,9 +19,9 @@ import { formatCount } from '../../src/factory/words'
 import { readCopiedShape } from '../../src/packs/copied'
 import { canNameShapes } from '../../src/packs/id'
 import { sha256Of } from '../linkedCopies'
-import { bytesOf, KIND_FOLDER_SAYS, leftWhole, ownPictureLine, packOf, setGoesBy, shapeIn, standingAt, textIn } from '../packs'
-import type { ReadPack } from '../packs'
-import { entriesOfFolder, extensionsOfFolder } from './folder'
+import { bytesOf, heldFolder, KIND_FOLDER_SAYS, leftWhole, ownPictureLine, packOf, setGoesBy, shapeIn, textIn } from '../packs'
+import type { FolderNotHeld, HeldFolder, ReadPack } from '../packs'
+import { enteredAsListed, entriesOfFolder, extensionsOfFolder, listedOf } from './folder'
 import type { ExtensionsHeld, FolderEntry, FolderHeld } from './folder'
 import type { MemberRead, MembersRead } from './packMembers'
 
@@ -84,14 +85,16 @@ export type LookedFile<E extends LookEntry = FolderEntry> = JudgedFile<E> & {
 
 /**
  * The bytes of one name of a look, no more of them than `most`; null where there are none to take.
- * - Of a folder of this computer: the file, opened as the reader of a pack opens one; `asListed` holds it to
- *   what its listing said, so that another file under its name, or one written since, is not read.
+ * - Of a folder of this computer: the file, opened as the reader of a pack opens one, through its folder as a
+ *   look holds it, and by its names once that folder is let go; `asListed` holds it to what its listing said,
+ *   so that another file under its name, or one written since, is not read.
  * - Of memory: a copy of the bytes in hand. A file that was not unpacked, or is past its bound, has none.
  */
 export function bytesOfEntry(entry: LookEntry, most: number, asListed = false): Buffer | null {
   if ('data' in entry) return entry.data !== null && entry.data.length <= most ? Buffer.from(entry.data) : null
-  if (!asListed) return bytesOf(entry.file, most)
-  return entry.info ? bytesOf(entry.file, most, entry.info) : null
+  const file = entry.through?.() ?? entry.file
+  if (!asListed) return bytesOf(file, most)
+  return entry.info ? bytesOf(file, most, entry.info) : null
 }
 
 /** The bytes of a file as its listing said it; null where it is another file now, or was written or changed since. */
@@ -120,6 +123,12 @@ interface LookedOf<E extends LookEntry, F extends string | null> {
    * of a workspace's extensions holds the id of the set (`inWorkspace`). A look knows no workspace.
    */
   ifSetHeld?: Pick<LookedOf<E, F>, 'row' | 'card' | 'files'>
+  /**
+   * Of a pack whose folder a look reaches by its names: whether that folder and the folders of it that were
+   * read are still the folders that the look first saw. The writer asks it before it writes the pack. True
+   * once the look let them go.
+   */
+  stayed?: () => boolean
 }
 
 /** A pack of a folder of this computer. */
@@ -179,7 +188,7 @@ function within(taken: Taken, more: number): boolean {
  * asked only once the small file says that the pack brings them. Which kinds are read of a pack follows from
  * the road it came by: where a road hands none, the key is a kind that is not known there.
  */
-type Handed<E extends LookEntry> = Pick<FolderHeld, 'unlisted' | 'cut' | 'cutAtTop'> & { entries: E[]; extensions?: () => Omit<ExtensionsHeld, 'entries'> & { entries: E[] } }
+type Handed<E extends LookEntry> = Pick<FolderHeld, 'unlisted' | 'cut' | 'cutAtTop' | 'moved' | 'notAsListed'> & { entries: E[]; extensions?: () => Omit<ExtensionsHeld, 'entries'> & { entries: E[] } }
 
 const NO_EXTENSIONS: ExtensionsHeld & { entries: never[] } = { entries: [], cut: false }
 
@@ -255,6 +264,7 @@ function* packRead<E extends LookEntry, F extends string | null>(folder: F, id: 
   const refused = (...faults: string[]): LookedOf<E, F> => refusedPack(id, folder, small, ...faults)
   const unwritable = notWrittenAs(id)
   if (unwritable !== null) return refused(unwritable)
+  if (held.notAsListed) return refused(KIND_FOLDER_SAYS.packMoved)
   if (held.cutAtTop) return refused(SAYS.cutAtTop)
   if (small && 'data' in small && small.bytes !== null && small.bytes > PACK_LIMITS.manifestBytes) return refused(SAYS.smallHeavy(small.path))
 
@@ -331,7 +341,7 @@ function* packRead<E extends LookEntry, F extends string | null>(folder: F, id: 
   if (unwritten.length > 0) notes.push(LEFT_SAYS.notWritten(unwritten))
   notes.push(...ownPictures)
   const left = { ...judged.left, ...(stray > 0 && { stray: (judged.left.stray ?? 0) + stray }) }
-  const aboutWith = (counts: TreeCounts): string[] => [...said.left, ...(held.unlisted ? [LEFT_SAYS.unlisted] : []), ...(held.cut || beside.cut ? [LEFT_SAYS.cut] : []), ...notes, ...leftSaid(counts)]
+  const aboutWith = (counts: TreeCounts): string[] => [...said.left, ...(held.moved ?? []).map((name) => KIND_FOLDER_SAYS.moved(name)), ...(held.unlisted ? [LEFT_SAYS.unlisted] : []), ...(held.cut || beside.cut ? [LEFT_SAYS.cut] : []), ...notes, ...leftSaid(counts)]
   // The files of extensions that the pack says it brings stand first in what was left, as the reader of a standing pack says them.
   const notAdded = judged.extensionsOfPack > 0 ? [LEFT_SAYS.extensionsNotAdded(judged.extensionsOfPack)] : []
   const extensionFiles = small === null ? { count: judged.extensionFiles, left: aboutWith(withoutExtensionFiles(left, judged.extensionFiles)) } : { count: judged.extensionsOfPack, left: aboutWith(left) }
@@ -483,23 +493,80 @@ export function* packsOfTop<E extends LookEntry>(inside: Entered<E, null>['insid
   return { several: true, ...packs }
 }
 
-/** A folder of this computer as a look enters it. */
-function onDisk(folder: string): Entered<FolderEntry, string> {
-  const held = heldOnDisk(folder)
-  return { ...held, folder, inside: held.folders.map(({ name, file }) => ({ name, folder: file, enter: () => heldOnDisk(file) })) }
+/** A folder that a look holds, or why it holds none there. */
+type HeldOrNot = HeldFolder | { not: FolderNotHeld }
+
+/** The folders that one look holds, each by where it lies. */
+type Holdings = Map<string, HeldFolder>
+
+/**
+ * A folder of this computer as a look enters it: each folder inside that may hold a pack is opened one time, through
+ * `held`, when the look enters it, and as the folder that the listing saw under its name (`enteredAsListed`):
+ * where another folder was opened, nothing of it is handed and the pack is said as one whose folder did not stay.
+ */
+function onDisk(folder: string, held: HeldOrNot, holdings: Holdings): Entered<FolderEntry, string> {
+  const handed = heldOnDisk(folder, held, holdings)
+  const enter = (name: string, file: string, listed: Stats | null | undefined): ReturnType<typeof heldOnDisk> => {
+    if ('not' in held || !listed) return heldOnDisk(file, 'not' in held ? held : held.enter(name), holdings)
+    const within = enteredAsListed(held, name, listed)
+    return 'not' in within && within.not === 'moved' ? { ...NOT_OPENED, unlisted: false, notAsListed: true, extensions: () => NO_EXTENSIONS } : heldOnDisk(file, within, holdings)
+  }
+  return { ...handed, folder, inside: handed.folders.map((one) => ({ name: one.name, folder: one.file, enter: () => enter(one.name, one.file, listedOf(one)) })) }
 }
 
-/** What a folder of this computer hands a look: its listing, and the way to list its folder of extensions. */
-function heldOnDisk(folder: string): FolderHeld & Required<Pick<Handed<FolderEntry>, 'extensions'>> {
-  return { ...entriesOfFolder(folder), extensions: () => extensionsOfFolder(folder) }
+/** What a look is handed of a folder that it could not open: nothing of it, as of a folder that cannot be listed. */
+const NOT_OPENED: FolderHeld = { entries: [], folders: [], unlisted: true, cut: false, cutAtTop: false }
+
+/** What a folder of this computer hands a look, through its one holding: its listing, and the way to list its folder of extensions. */
+function heldOnDisk(folder: string, held: HeldOrNot, holdings: Holdings): FolderHeld & Required<Pick<Handed<FolderEntry>, 'extensions'>> {
+  if ('not' in held) return { ...NOT_OPENED, extensions: () => NO_EXTENSIONS }
+  holdings.set(folder, held)
+  const listed = entriesOfFolder(folder, held)
+  const beside = listed.folders.find(({ name }) => name === EXTENSIONS)
+  return { ...listed, extensions: () => extensionsOfFolder(folder, held, beside && listedOf(beside)) }
 }
 
-/** What a folder of this computer holds for an install. */
-export function lookAt(typed: string): Look {
+/**
+ * A pack of a look, looked at again once the last file of the look was read: where its folder (`held`) did not
+ * stay as it was, nothing of the pack is taken. A folder that is held open is asked whether a name moved inside
+ * it, or inside a folder of it that is still held, since it was opened (`untouched`); a folder that is reached
+ * by its names, whether it and each folder of it that was read is the folder that was first seen
+ * (`wholeStayed`). A pack that stayed carries the way to look once more before it is written.
+ */
+function lookedAgain(pack: LookedPack, held: HeldFolder | undefined): LookedPack {
+  if (!held || pack.row.faults.length > 0) return pack
+  const stayed = (): boolean => !held.held() || (held.byNames ? held.wholeStayed() : held.untouched())
+  if (stayed()) return { ...pack, stayed }
+  const small = pack.files.find(({ kind }) => kind === 'manifest')?.entry ?? null
+  return refusedPack(pack.row.id, pack.folder, small, KIND_FOLDER_SAYS.packMoved)
+}
+
+/**
+ * What a folder of this computer holds for an install, with the folders that the look opened still held: the
+ * typed folder is opened one time, and every folder that the look enters one time through the folder around it.
+ * `close` lets all of them go. `heldOpen` is where the system names what this process holds open, null on a
+ * system with no such place (`heldFolder`): there the folders are reached by their names. Each pack is looked
+ * at again when the look is done (`lookedAgain`).
+ */
+export function lookHeld(typed: string, heldOpen?: string | null): { look: Look; close: () => void } {
   // The folder by its own name: asked with a slash at its end a link answers as the folder it points at, and "." is no folder's name.
   const folder = path.resolve(typed)
-  const there = standingAt(folder)
-  if (!there) return { refused: 'missing' }
-  if (!there.isDirectory()) return { refused: there.isSymbolicLink() ? 'link' : 'file' }
-  return atOnce(lookIn(onDisk(folder), path.basename(folder), LOOK_LIMITS.packs, nothingTaken()))
+  const held = heldFolder(folder, heldOpen)
+  if ('not' in held && held.not !== 'shut' && held.not !== 'moved') return { look: { refused: held.not }, close: () => {} }
+  const close = 'not' in held ? () => {} : held.close
+  const holdings: Holdings = new Map()
+  try {
+    const look = atOnce(lookIn(onDisk(folder, held, holdings), path.basename(folder), LOOK_LIMITS.packs, nothingTaken()))
+    return { look: { ...look, packs: look.packs.map((pack) => lookedAgain(pack, holdings.get(pack.folder))) }, close }
+  } catch (error) {
+    close()
+    throw error
+  }
+}
+
+/** What a folder of this computer holds for an install. Every folder that the look opened is let go: what it hands is read again by its names. */
+export function lookAt(typed: string, heldOpen?: string | null): Look {
+  const { look, close } = lookHeld(typed, heldOpen)
+  close()
+  return look
 }

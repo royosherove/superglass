@@ -1,5 +1,8 @@
 import path from 'node:path'
 import { describe } from '../../src/extend/format'
+import type { CardMember } from '../../src/extend/packs/card'
+import { cardMember } from '../../src/extend/packs/memberOnCard'
+import { planMembers } from '../../src/extend/packs/planMembers'
 import { readPackAddresses, sourceSaid } from '../../src/extend/packs/source'
 import type { PackDownload } from '../../src/extend/packs/source'
 import { NAME } from '../../src/name.mjs'
@@ -8,6 +11,7 @@ import { AT_MOST, CUT_SHORT, ENDED_EARLY, MOST_REQUEST, bodyOf, saysJson } from 
 import type { LinkedRequest } from '../linked'
 import { pressRefusal } from '../ownPage'
 import { JSON_AND_NOTHING_ELSE, PACKS_FOLDER } from '../packs'
+import { heldForPlan } from './heldForPlan'
 import { SHOWN_FOR_MS, forget, install, installSent, keepShown, offeredTo, offersOf, shownFor, stillAsShown } from './installShown'
 import type { Offered, Shown } from './installShown'
 import { inWorkspace, LOOK_LIMITS } from './look'
@@ -33,8 +37,9 @@ import type { Planned } from './write'
  * where it names the repository alone), the commit that
  * the zip says, the full path of the workspace's folder of packs, what the look says beside the packs, how
  * many folders it did not look at, for each pack its card with what an install would do with it (`does`) and,
- * where an install would write it, the files of its samples as text (`sampleFiles`, ./sampleFiles.ts) and a few
- * files of its icon set as the check of a set wrote them out (`iconSetFiles`, ./setShown.ts), and a
+ * where an install would write it, the files of its samples as text (`sampleFiles`, ./sampleFiles.ts), a few
+ * files of its icon set as the check of a set wrote them out (`iconSetFiles`, ./setShown.ts) and the views and
+ * rules that it brings as the command names them (`extensions`, `membersShown`: an install adds none), and a
  * random word under which the server keeps what this answer showed (./installShown.ts).
  *
  * THE SECOND REQUEST is `{ "word": "<the word of an answer>", "write": [{ "id", "does" }] }` and no other
@@ -160,13 +165,16 @@ interface Found {
   plan: Planned[]
 }
 
+/** True where an install would write the pack. */
+const isWritten = ({ does }: Planned): boolean => does === 'install' || does === 'replace'
+
 /**
  * The plan of the command, but for a pack that it would write under an id that a pack of the app has: the
  * command installs such a pack beside the app's own and says so, and this route leaves it out.
  */
 const withoutOwn = (packs: readonly MemoryPack[], plan: readonly Planned[]): Planned[] =>
   plan.map((planned, at) => {
-    const own = planned.does === 'install' || planned.does === 'replace' ? packOfTheApp(packs[at].row.id) : undefined
+    const own = isWritten(planned) ? packOfTheApp(packs[at].row.id) : undefined
     return own === undefined ? planned : { does: 'left-out', why: OWN_PACK(own) }
   })
 
@@ -221,12 +229,29 @@ function atCommit(download: PackDownload, commit: string): PackDownload {
   return pinned
 }
 
+/**
+ * The views and rules of each pack that an install would write, as `superglass pack install --json` names
+ * them: made by the maker of its card, each with what the workspace keeps under its id today. Undefined for a
+ * pack that an install would not write and for one whose look read no folder of extensions. The shelf of the
+ * workspace is read once, and not at all where no such pack has a member. Nothing is added by an install, so
+ * the plan is asked with no replace. They stand beside the card that the look made, never in it: what the
+ * server keeps for the word and what the writer compares do not hold them.
+ */
+async function membersShown(dir: string, packs: readonly MemoryPack[], plan: readonly Planned[]): Promise<(CardMember[] | undefined)[]> {
+  const brought = packs.map((pack, at) => (isWritten(plan[at]) ? pack.members?.map(({ member }) => member) : undefined))
+  const ids = brought.flatMap((members) => members?.map((member) => member.extension.id) ?? [])
+  if (ids.length === 0) return brought.map((members) => members && [])
+  const { listing, read } = await heldForPlan(dir, ids)
+  return brought.map((members) => members && planMembers(members, listing, read, false).map((planned, at) => cardMember(members[at], planned)))
+}
+
 /** The answer of the first form: what an install would do, and a word under which what it showed is kept. */
-const planFor = (download: PackDownload, dir: string): AnswerOf => ({ commit, look, plan }) => {
+const planFor = (download: PackDownload, dir: string): AnswerOf => async ({ commit, look, plan }) => {
   const from = sourceSaid(download)
   const samples = sampleFilesOf(look.packs, plan)
   const sets = setShownOf(look.packs, plan)
-  const packs = look.packs.map((pack, at) => ({ ...pack.card, ...plan[at], ...(samples[at] && { sampleFiles: samples[at] }), ...(sets[at] && { iconSetFiles: sets[at] }) }))
+  const members = await membersShown(dir, look.packs, plan)
+  const packs = look.packs.map((pack, at) => ({ ...pack.card, ...plan[at], ...(samples[at] && { sampleFiles: samples[at] }), ...(sets[at] && { iconSetFiles: sets[at] }), ...(members[at] && { extensions: members[at] }) }))
   const offered = offersOf(look.packs, plan).map(({ said }) => said)
   const word = keepShown({ workspace: dir, download: atCommit(download, commit), from, offered }, Date.now())
   const body = { from, folder: folderOf(download), commit, into: path.join(dir, PACKS_FOLDER), said: look.said, notLookedAt: look.notLookedAt, packs, word }

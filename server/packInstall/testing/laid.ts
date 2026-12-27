@@ -86,6 +86,34 @@ export async function openedUntil<T>(run: () => Promise<T>): Promise<{ files: Op
   }
 }
 
+/**
+ * The files that are opened while `run` runs, each by the names of its folders: a file that is opened through a
+ * folder that is held open is said under the name that the folder was opened by, and the opening of a folder to
+ * be held is none of them.
+ */
+export function filesRead(run: () => unknown): Opened[] {
+  const real = fs.openSync
+  const files: Opened[] = []
+  const folders = new Map<number, string>()
+  fs.openSync = ((...asked: Parameters<typeof fs.openSync>) => {
+    const [, held, rest = ''] = /^\/proc\/self\/fd\/(\d+)(\/.*)?$/.exec(String(asked[0])) ?? []
+    const file = folders.has(Number(held)) ? `${folders.get(Number(held))}${rest}` : String(asked[0])
+    const folder = (Number(asked[1]) & fs.constants.O_DIRECTORY) !== 0
+    if (!folder) files.push({ file, flags: asked[1] })
+    const answered = real(...asked)
+    if (folder) folders.set(answered, file)
+    return answered
+  }) as typeof fs.openSync
+  syncBuiltinESMExports()
+  try {
+    run()
+  } finally {
+    fs.openSync = real
+    syncBuiltinESMExports()
+  }
+  return files
+}
+
 /** What a reading did with files and folders: each opening that answered, each folder that was listed, and how many openings were closed. */
 export interface Seen {
   opened: Opened[]

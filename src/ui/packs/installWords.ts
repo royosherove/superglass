@@ -38,6 +38,9 @@ export const SAMPLES = 'Samples'
 /** What a listener hears the line called on which a few shapes are drawn in the icon set of a pack. */
 export const SET_DRAWN = 'Shapes in its icon set'
 
+/** What a listener hears the lines called that say the views and rules of a pack. */
+export const MEMBERS = 'Views and rules'
+
 /** What stands before the name of a pack in a row that has no tick box. */
 export const PACK = 'Pack '
 

@@ -1,7 +1,7 @@
 import { lstatSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { heldForPlan } from '../../server/packInstall/heldForPlan'
-import { cardOf, inWorkspace, lookAt } from '../../server/packInstall/look'
+import { cardOf, inWorkspace, lookHeld } from '../../server/packInstall/look'
 import type { Looked } from '../../server/packInstall/look'
 import { NOT_TRIED, TOP, addressOf, lookAtAddress, namedIn } from '../../server/packInstall/lookAddress'
 import type { DownloadRefusal } from '../../server/packInstall/lookAddress'
@@ -382,10 +382,11 @@ function listSaid(head: string, parts: Source['parts'], lines: (pack: ShownPack)
   return [head, ...parts.flatMap(of)].join('\n')
 }
 
-/** The packs of a folder of this computer. */
-function fromFolder(typed: string, folder: string, io: Context['io']): Source {
+/** The packs of a folder of this computer. The folders that the look opened stay held, so that what is written is read through them: `holds` is handed what lets them go. */
+function fromFolder(typed: string, folder: string, io: Context['io'], holds: (close: () => void) => void): Source {
   const from = folderTyped(expandHome(folder, io.home), io.cwd)
-  const look = lookAt(from)
+  const { look, close } = lookHeld(from)
+  holds(close)
   if ('refused' in look) throw new CliError(`There is no folder ${shown(typed)}.`, EXIT.notFound)
   return { parts: [{ look }], head: INSTALL_SAYS.from(from), from: { from } }
 }
@@ -452,7 +453,17 @@ async function fromAddress(ctx: Context, typed: readonly string[]): Promise<Sour
   }
 }
 
+/** `pack install`: the folders that its look of a folder holds are let go when the command ends, on every road out of it. */
 async function install(ctx: Context, args: Parsed, words: readonly string[]): Promise<Outcome> {
+  const held: (() => void)[] = []
+  try {
+    return await installHolding(ctx, args, words, (close) => held.push(close))
+  } finally {
+    for (const close of held) close()
+  }
+}
+
+async function installHolding(ctx: Context, args: Parsed, words: readonly string[], holds: (close: () => void) => void): Promise<Outcome> {
   const [typed] = words
   if (typed === undefined) usage(`"pack install" needs the folder of a pack, a folder of packs, or the address of a folder or a repository on GitHub: ${PRODUCT_NAME.command} pack install ./my-pack`)
   const [dryRun, yes, replace] = [args.values['dry-run'] === true, args.values.yes === true, args.values.replace === true]
@@ -465,7 +476,7 @@ async function install(ctx: Context, args: Parsed, words: readonly string[]): Pr
   if (folders.length > 1) usage(INSTALL_SAYS.twoFolders(folders[0], folders[1]))
   if (folders.length === 1 && words.length > 1) usage(INSTALL_SAYS.folderBeside(folders[0]))
   const [address] = read
-  const source = 'folder' in address ? fromFolder(typed, address.folder, ctx.io) : await fromAddress(ctx, words)
+  const source = 'folder' in address ? fromFolder(typed, address.folder, ctx.io, holds) : await fromAddress(ctx, words)
   const said = source.parts.flatMap(({ look }) => look.said)
   const asked = packsAsked({ packs: source.parts.flatMap(({ look }) => look.packs), said }, args.values.only, source.top === true ? 'repository' : source.parts.length > 1 ? 'folders' : 'folder')
   // Every pack that was asked for: with no `--only`, the packs of every folder, also those that one look does not

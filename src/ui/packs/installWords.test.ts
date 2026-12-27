@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { REPLACES, SAME, stoppedSays } from './installWords'
+import { ruleKind } from '../../extend/rule/kind'
+import { viewKind } from '../../extend/view/kind'
+import { MEMBERS, REPLACES, SAME, stoppedSays } from './installWords'
 
 /** The dialog says two things that the command says too. The page cannot read the command, so these rows hold the two together from the command's own text. */
 describe('the words of the dialog that installs packs', () => {
@@ -26,5 +28,10 @@ describe('the words of the dialog that installs packs', () => {
     ])
     // An answer that names no pack that was not installed: the route never gives one.
     expect([stoppedSays(2, 0), stoppedSays(0, 0)]).toEqual(['The install stopped: 2 packs were installed.', 'The install stopped.'])
+  })
+
+  it('call the lines of the views and rules of a pack by the words of the app for several of each kind', () => {
+    expect(MEMBERS).toBe('Views and rules')
+    expect(MEMBERS).toBe(`${viewKind.plural} and ${ruleKind.plural.toLowerCase()}`)
   })
 })

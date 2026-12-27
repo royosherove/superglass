@@ -573,6 +573,8 @@ function inFolder<T>(folder: string, looked: Stats, read: (through: string) => T
 export const KIND_FOLDER_SAYS = {
   notOwn: (kind: string, link: boolean): string => `"${kind}" of this pack is ${link ? 'a link' : 'a file'}, not a folder of its own: it was passed over.`,
   moved: (kind: string): string => `"${kind}" of this pack did not stay the folder that was looked at while it was read: it was passed over.`,
+  /** Of a pack that is reached by the names of its folders: its own folder, or a folder of it that was read. */
+  packMoved: 'The folder of this pack did not stay the folder that was looked at while it was read: nothing of it is taken. Run the command again.',
 } as const
 
 /** A folder inside another, as a reading of several steps holds it. */
@@ -636,6 +638,68 @@ export function heldInside(outer: string, name: string, heldOpen: string | null 
     return { not: 'moved' }
   }
 }
+
+/** Why a folder is not held: as for a folder inside another, or `shut` where a folder of its own stands under the name and this user may not open it. */
+export type FolderNotHeld = NotHeld | 'shut'
+
+/** A folder as a reading of several steps holds it, with the folders inside it that the reading enters. */
+export interface HeldFolder extends HeldInside {
+  /** Whether the folder is still held. `through` is asked only while it is: once it is let go, the system may name another opening so. */
+  held: () => boolean
+  /** The two numbers by which the system names the folder that is held, as it said them when the folder was opened: whoever listed the name before holds them against what the listing said. */
+  saw: { dev: number; ino: number }
+  /** The folder `name` inside, held until it or this folder is let go; nothing where this folder is let go already. */
+  enter: (name: string) => HeldFolder | { not: FolderNotHeld }
+  /** True where the folder is reached by its name: on a system that names nothing that a process holds open. */
+  byNames: boolean
+  /** Whether this folder, and each folder inside it that is still held, is the folder that was first seen under its name. */
+  wholeStayed: () => boolean
+  /** Whether no name was laid in, taken out of or exchanged inside this folder, and inside each folder of it that is still held, since it was opened: by the time of change that the system says of the opening itself. True of a folder that is reached by its name. */
+  untouched: () => boolean
+}
+
+/**
+ * The folder under the name `reached`, held until `close`. Where the system names what a process holds
+ * (`heldOpen`), the folder is opened one time under that name, a folder alone and no link followed, and
+ * `through` is that opening: what is listed and read through it is of the folder that was opened, whatever
+ * stands under its name afterwards. A folder inside is reached by a name of this opening, so by no name joined
+ * to the folder's own. On a system with no such place both are reached by their names. `stayed` looks at the
+ * name again, and at the name of the folder around it (`aroundStayed`), as `heldInside` looks at its two names.
+ * `close` lets the folder go with every folder inside; a second call does nothing.
+ */
+function folderHeldAt(reached: string, heldOpen: string | null, aroundStayed: () => boolean): HeldFolder | { not: FolderNotHeld } {
+  const opened = heldOpen === null ? undefined : folderOpened(reached)
+  const seen = typeof opened === 'number' ? fstatSync(opened) : standingAt(reached)
+  if (opened === null || !seen?.isDirectory()) return { not: seen === null ? 'missing' : seen.isSymbolicLink() ? 'link' : seen.isDirectory() ? 'shut' : 'file' }
+  const through = opened === undefined ? reached : `${heldOpen}/${opened}`
+  const inside: HeldFolder[] = []
+  let open = true
+  const itselfStayed = (): boolean => open && stays(reached, seen)
+  return {
+    through,
+    held: () => open,
+    saw: { dev: seen.dev, ino: seen.ino },
+    stayed: () => itselfStayed() && aroundStayed(),
+    byNames: opened === undefined,
+    wholeStayed: () => itselfStayed() && inside.every((one) => !one.held() || one.wholeStayed()),
+    untouched: () => open && (opened === undefined || fstatSync(opened).mtimeMs === seen.mtimeMs) && inside.every((one) => !one.held() || one.untouched()),
+    enter: (name) => {
+      if (!open) return { not: 'moved' }
+      const held = folderHeldAt(path.join(through, name), heldOpen, itselfStayed)
+      if (!('not' in held)) inside.push(held)
+      return held
+    },
+    close: () => {
+      if (!open) return
+      open = false
+      for (const one of inside.splice(0)) one.close()
+      if (opened !== undefined) closeSync(opened)
+    },
+  }
+}
+
+/** The folder `folder`, held for a reading of several steps (`folderHeldAt`); why not, where nothing is held. */
+export const heldFolder = (folder: string, heldOpen: string | null = HELD_OPEN): HeldFolder | { not: FolderNotHeld } => folderHeldAt(folder, heldOpen, () => true)
 
 /**
  * What `read` makes of the folder of a kind in a pack with the small file: of how it was listed, and of the name

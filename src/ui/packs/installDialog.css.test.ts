@@ -19,4 +19,13 @@ describe('the style of the dialog that installs packs', () => {
     expect(declarations(rules, '.pack-install__sample').get('flex')).toBe('none')
     expect(declarations(rules, '.pack-install__sample:empty').get('border')).toBe('1px dashed var(--line-strong)')
   })
+
+  it('gives the views and rules of a pack lines of their own across its row, breaks a long word of a line anywhere, and keeps an id and a sentence from turning the words around them', () => {
+    expect(declarations(rules, '.pack-install__members').get('flex-basis')).toBe('100%')
+    // The lines take the width of their row and give it none: a name of the most letters, which its chip does not break, widens no dialog.
+    expect(declarations(rules, '.pack-install__members').get('contain')).toBe('inline-size')
+    expect(declarations(rules, '.pack-install__member').get('overflow-wrap')).toBe('anywhere')
+    expect(declarations(rules, '.pack-install__member-id').get('unicode-bidi')).toBe('isolate')
+    expect(declarations(rules, '.pack-install__member > .pack-install__why').get('unicode-bidi')).toBe('isolate')
+  })
 })

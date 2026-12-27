@@ -3,15 +3,19 @@ import { readFileSync } from 'node:fs'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { drawableConcepts } from '../../art/grammar'
+import { registerBuiltInKinds } from '../../extend/builtInKinds'
 import blueprint from '../../extend/icons/examples/blueprint.superglass-ext.json'
 import withImage from '../../extend/icons/examples/hostile/image.superglass-ext.json'
 import withScript from '../../extend/icons/examples/hostile/script-element.superglass-ext.json'
+import { kindOf, registerKind } from '../../extend/kinds'
+import { kindsWithRow } from '../../extend/ways'
 import { useUI } from '../../store/uiStore'
 import InstallDialog from './InstallDialog'
 import { openInstall, openInstallWith, useInstallOpen } from './installOpen'
 import { leave, useInstall } from './installStore'
+import { MEMBERS } from './installWords'
 
 /**
  * The dialog "Install packs from GitHub" as the app draws it, with the server stood in: what is asked and when,
@@ -698,5 +702,104 @@ describe('the icon set of a pack in the list of the dialog', () => {
     await looked(planOf([withSet('new', 'install', GOOD)]))
     press(button('Not now'))
     expect(await setsKept()).toBe(0)
+  })
+})
+
+describe('the views and rules that a pack brings, under its row in the list', () => {
+  const VIEW_SAYS = 'In this pack, not added. Once you add it: It adds a tab beside Bottleneck. In this workspace today: Nothing is kept under this id.'
+  const RULE_SAYS = 'In this pack, not added. Once you add it: It adds a rule to the list of Build. In this workspace today: The same one is added.'
+  const member = (id: string, kind: string, name: string, says: string) => ({ id, kind, name, says })
+  const TWO = [member('x-glaze-runs', 'view', 'Glaze runs', VIEW_SAYS), member('x-fired-once', 'rule', 'Fired once', RULE_SAYS)]
+  const LEFT = 'One picture is left: it is no SVG.'
+  const pottery = (extensions?: unknown, does = 'install') => card('pottery', 'Pottery', does, { left: [LEFT], ...(does === 'replace' && { replaces: 'pottery' }), ...(extensions !== undefined && { extensions }) })
+  const lines = () => [...dialog()!.querySelectorAll('.pack-install__member')]
+  /** Of each line the three texts that are a stranger's or the server's: the whole text of its chip, its id as it stands, and its sentence. */
+  const parts = () => lines().map((line) => ['.k-namechip', '.pack-install__member-id', '.pack-install__why'].map((part) => line.querySelector(part)?.textContent))
+  /** Everything in the dialog that takes a press or a stop of the keyboard. */
+  const controls = () => dialog()!.querySelectorAll('button, input, select, textarea, a, summary, [tabindex], [contenteditable], [role="button"]').length
+
+  beforeAll(registerBuiltInKinds)
+
+  it('lays one line for each in the order of the answer, after what the pack replaces and before what was left: the word of the app for its kind, its name as the whole text of a chip, its id in round marks and its sentence', async () => {
+    await looked(planOf([pottery(TWO, 'replace')]))
+    expect(kindsWithRow().map(({ name }) => name)).toEqual(['View', 'Rule'])
+    expect(lines().map((line) => line.textContent)).toEqual([`View “Glaze runs” (x-glaze-runs) ${VIEW_SAYS}`, `Rule “Fired once” (x-fired-once) ${RULE_SAYS}`])
+    expect(parts()).toEqual([['Glaze runs', '(x-glaze-runs)', VIEW_SAYS], ['Fired once', '(x-fired-once)', RULE_SAYS]])
+    const row = [...dialog()!.querySelector('.pack-install__row')!.children]
+    expect(row.slice(-3).map((part) => [part.className, part.textContent?.slice(0, 12)])).toEqual([['pack-install__why', 'Replaces the'], ['pack-install__members', 'View “Glaze '], ['pack-install__why', 'One picture ']])
+  })
+
+  it('names the lines of one pack as one group to a listener, in a word of the app', async () => {
+    await looked(planOf([pottery(TWO)]))
+    const groups = [...dialog()!.querySelectorAll('.pack-install__members')]
+    expect(groups.map((group) => [group.getAttribute('role'), group.getAttribute('aria-label'), group.children.length])).toEqual([['group', MEMBERS, 2]])
+  })
+
+  it('lays twelve lines for twelve', async () => {
+    await looked(planOf([pottery(Array.from({ length: 12 }, (_, at) => member(`x-kiln-${at}`, at % 2 ? 'rule' : 'view', `Kiln ${at}`, VIEW_SAYS)))]))
+    expect(lines().length).toBe(12)
+  })
+
+  it('lays none under a pack that is installed already or left out, whatever the answer holds', async () => {
+    await looked(planOf([pottery(TWO, 'same'), card('c4', 'C4', 'left-out', { why: OWN, extensions: TWO })]))
+    expect(lines()).toEqual([])
+    expect(rows()).toEqual(['Pack “Pottery” | 3 pictures, 2 shapes | Installed already: nothing would change.', `Pack “C4” | 3 pictures, 2 shapes | ${OWN}`])
+  })
+
+  it('lays no line for a kind that has no row among the kinds of the app, and the row of the pack stands: a word of an answer is no word of the app', async () => {
+    await looked(planOf([pottery([member('x-gauge', 'gauge', 'Gauge', VIEW_SAYS), member('x-set', 'icons', 'Slip set', VIEW_SAYS), TWO[1]])]))
+    expect(lines().map((line) => line.textContent)).toEqual([`Rule “Fired once” (x-fired-once) ${RULE_SAYS}`])
+    await looked(planOf([pottery([member('x-gauge', 'gauge', 'Gauge', VIEW_SAYS)])]))
+    expect(rows()).toEqual([`“Pottery” | 3 pictures, 2 shapes | ${LEFT}`])
+  })
+
+  it('lays no line and throws nothing where no kind is registered', async () => {
+    const back = kindsWithRow().map((row) => registerKind(row, () => Promise.reject(new Error('never asked'))))
+    for (const takeBack of back) takeBack()
+    try {
+      expect(kindsWithRow()).toEqual([])
+      await looked(planOf([pottery(TWO)]))
+      expect(rows()).toEqual([`“Pottery” | 3 pictures, 2 shapes | ${LEFT}`])
+    } finally {
+      registerBuiltInKinds()
+    }
+    expect([kindOf('view')?.name, kindOf('rule')?.name]).toEqual(['View', 'Rule'])
+  })
+
+  it('reads to the letter as it does today where a pack brings none', async () => {
+    await looked(planOf([pottery(), card('wheel', 'Wheel', 'install', { extensions: [] })]))
+    expect(rows()).toEqual([`“Pottery” | 3 pictures, 2 shapes | ${LEFT}`, '“Wheel” | 3 pictures, 2 shapes'])
+    expect(dialog()!.querySelectorAll('.pack-install__members').length).toBe(0)
+  })
+
+  it('adds no button, no field and no stop of the keyboard, keeps the keyboard on the first tick box when the list comes, and sends at “Install” what it sends without them', async () => {
+    await looked(planOf([pottery()]))
+    const without = { controls: controls(), ticks: ticks().map((tick) => tick.checked), onFirstTick: document.activeElement === ticks()[0], foot: foot() }
+    await looked(planOf([pottery(TWO)]))
+    expect(lines().length).toBe(2)
+    expect({ controls: controls(), ticks: ticks().map((tick) => tick.checked), onFirstTick: document.activeElement === ticks()[0], foot: foot() }).toEqual(without)
+    expect(dialog()!.querySelectorAll('.pack-install__members :is(button, input, a, [tabindex], [title], [role="button"])').length).toBe(0)
+    sent = []
+    answers.push({ status: 200, body: did(['pottery']) })
+    press(button('Install'))
+    await settle()
+    expect(sent.map(({ body }) => body)).toEqual([{ word: 'the-word-of-this-plan', write: [{ id: 'pottery', does: 'install' }] }])
+  })
+
+  it('lays a name and a sentence of a stranger as text: no element, no attribute and no address is made of one, and a name that reads as a button of the app is the whole text of a chip', async () => {
+    const [less, greater] = [String.fromCodePoint(0x3c), String.fromCodePoint(0x3e)]
+    const markup = `${less}img src=x onerror="window.hit=1"${greater}${less}script${greater}window.hit=1${less}/script${greater}`
+    const link = `${less}a href="javascript:window.hit=1"${greater}Restart Superglass now${less}/a${greater}`
+    await looked(planOf([pottery()]))
+    const buttons = footButtons().length
+    await looked(planOf([pottery([member('x-markup', 'view', markup, link), member('x-link', 'rule', link, markup), member('x-install', 'view', 'Install', 'Restart Superglass now')])]))
+    expect(lines().length).toBe(3)
+    expect(dialog()!.querySelectorAll('img, script, a, iframe, object, embed, link, style, form').length).toBe(0)
+    const attributes = [...dialog()!.querySelectorAll('.pack-install__members, .pack-install__members *')].flatMap((el) => [...el.attributes].map(({ value }) => value))
+    expect(attributes.filter((value) => /onerror|javascript|Restart|script/i.test(value))).toEqual([])
+    expect((window as { hit?: number }).hit).toBeUndefined()
+    expect(parts().map(([name]) => name)).toEqual([`${markup.slice(0, 23)}${String.fromCodePoint(0x2026)}`, `${link.slice(0, 23)}${String.fromCodePoint(0x2026)}`, 'Install'])
+    expect(parts().slice(0, 2).map(([, , says]) => says)).toEqual([link, markup])
+    expect(footButtons().length).toBe(buttons)
   })
 })

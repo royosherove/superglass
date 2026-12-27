@@ -255,7 +255,7 @@ function writeFiles(into: Installing, packs: string, pack: ShownPack, made: stri
   const { folder } = pack
   if (folder !== null) {
     const from = [folder, ...[ICONS, SHAPES, ICON_SET].filter((kind) => files.some(({ as }) => as.startsWith(`${kind}/`))).map((kind) => path.join(folder, kind))]
-    if (from.some((held) => whatIs(held) !== 'folder')) throw new Stopped(WRITE_SAYS.changed)
+    if (from.some((held) => whatIs(held) !== 'folder') || pack.stayed?.() === false) throw new Stopped(WRITE_SAYS.changed)
   }
   const incoming = make(path.join(packs, `.incoming-${randomBytes(6).toString('hex')}`))
   made.push(incoming)

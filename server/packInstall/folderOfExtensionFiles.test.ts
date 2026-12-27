@@ -14,7 +14,7 @@ import type { Held } from '../../src/solid/model/testing/repositoryZip'
 import { bytesOf, readPack } from '../packs'
 import { lookAt } from './look'
 import { lookAtZip } from './lookZip'
-import { lay, opened, smallFile, SVG } from './testing/laid'
+import { filesRead, lay, smallFile, SVG } from './testing/laid'
 import type { Laid } from './testing/laid'
 
 /**
@@ -91,7 +91,7 @@ describe('a folder that holds only the files of extensions', () => {
   it('no byte of such a file is asked for, by either reader', () => {
     const folder = folderOf('views', { [`costs${END}`]: VIEW, [`reviews${END}`]: VIEW, 'README.md': 'a page' })
     const asked: string[] = []
-    const through = opened(() => {
+    const through = filesRead(() => {
       readPack(folder, 'views', (file, most, seen) => (asked.push(file), bytesOf(file, most, seen)))
       lookAt(folder)
     })

@@ -1,9 +1,21 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { askInstall, askPlan, refusesTheAddress } from './install'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fileEndsRead } from '../../model/fileEnds'
+import { registerBuiltInKinds } from '../builtInKinds'
+import { EXTENSION_LIMITS } from '../format'
+import { workOf } from '../kinds'
+import { RULE_LEVELS } from '../rule/vocabulary'
+import { kindsWithRow } from '../ways'
+import { CARD_SAYS } from './card'
+import { askInstall, askPlan, MEMBER_SAYS_MOST, refusesTheAddress } from './install'
 import { PACK_LIMITS } from './manifest'
+import { cardMember } from './memberOnCard'
+import { packExtensions } from './packExtensions'
+import { PLAN_SAYS } from './planMembers'
 import { SAMPLE_PICTURES_MOST } from './sampleFiles'
-import type { Refused } from './install'
+import { checkedFirst, firings } from './testing/potteryMembers'
+import type { PlannedMember, Refused } from './install'
+import type { MemberPlanned } from './planMembers'
 
 /** The page's asker of an install of packs from GitHub, with the server stood in. */
 
@@ -58,10 +70,10 @@ describe('asking what an install would do', () => {
       pictures: [],
       sets: [],
       packs: [
-        { id: 'new', name: 'new pack', icons: 3, shapes: 2, left: ['One picture is left.'], does: 'install', replaces: null, why: null, samples: [] },
-        { id: 'old', name: 'old pack', icons: 3, shapes: 2, left: [], does: 'replace', replaces: 'old', why: null, samples: [] },
-        { id: 'here', name: 'here pack', icons: 3, shapes: 2, left: [], does: 'same', replaces: null, why: null, samples: [] },
-        { id: 'c4', name: 'c4 pack', icons: 3, shapes: 2, left: [], does: 'left-out', replaces: null, why: 'Left out.', samples: [] },
+        { id: 'new', name: 'new pack', icons: 3, shapes: 2, left: ['One picture is left.'], does: 'install', replaces: null, why: null, samples: [], members: [] },
+        { id: 'old', name: 'old pack', icons: 3, shapes: 2, left: [], does: 'replace', replaces: 'old', why: null, samples: [], members: [] },
+        { id: 'here', name: 'here pack', icons: 3, shapes: 2, left: [], does: 'same', replaces: null, why: null, samples: [], members: [] },
+        { id: 'c4', name: 'c4 pack', icons: 3, shapes: 2, left: [], does: 'left-out', replaces: null, why: 'Left out.', samples: [], members: [] },
       ],
     })
   })
@@ -254,5 +266,153 @@ describe('the samples of the packs of a plan', () => {
     const { packs, pictures } = await planWith(['a text', [null, 7, { id: 7 }, { id: '' }, { id: 'kept', shape: 9, picture: ['x'] }, { id: '__proto__', shape: {}, picture: 'P' }]])
     expect(packs.map(({ id, samples }) => [id, samples])).toEqual([['pack-0', []], ['pack-1', [{ name: 'kept', ...NO_SHAPE }, { name: '__proto__', ...NO_SHAPE }]]])
     expect(pictures).toEqual([{ of: packs[1].samples[1], text: 'P' }])
+  })
+})
+
+describe('the views and rules that an answer names under a pack', () => {
+  const sign = (number: number): string => String.fromCodePoint(number)
+  const SAYS = 'In this pack, not added. Once you add it: It adds a tab beside Bottleneck.'
+  const member = (id: string, more: object = {}) => ({ id, kind: 'view', name: 'Glaze runs', says: SAYS, ...more })
+  /** The members that the reader takes of one pack whose answer holds `extensions` under that key. */
+  const membersOf = async (extensions: unknown, does = 'install'): Promise<PlannedMember[]> => {
+    answer = { status: 200, body: planOf([card('pottery', does, { extensions })]) }
+    const plan = await ask()
+    if (plan === null || 'refused' in plan) throw new Error('no plan')
+    return plan.packs[0].members
+  }
+  const idsOf = async (extensions: unknown): Promise<string[]> => (await membersOf(extensions)).map(({ id }) => id)
+
+  it('reads a view and a rule in the order of the answer, each as its id, the id of its kind, its name and its sentence, and no key more', async () => {
+    const rule = { id: 'x-checked-first', kind: 'rule', name: 'Checked first', says: 'In this pack, not added. Once you add it: It adds a rule.', adds: true, file: 'x-checked-first.json' }
+    expect(await membersOf([member('x-glaze-runs'), rule])).toEqual([
+      { id: 'x-glaze-runs', kind: 'view', name: 'Glaze runs', says: SAYS },
+      { id: 'x-checked-first', kind: 'rule', name: 'Checked first', says: 'In this pack, not added. Once you add it: It adds a rule.' },
+    ])
+  })
+
+  it('reads the first twelve entries of thirteen', async () => {
+    const thirteen = Array.from({ length: 13 }, (_, at) => member(`x-kiln-${at}`))
+    expect(await idsOf(thirteen)).toEqual(thirteen.slice(0, 12).map(({ id }) => id))
+    expect(PACK_LIMITS.extensionFiles).toBe(12)
+  })
+
+  it('looks at twelve entries of a list of 100,000: the others are never read', async () => {
+    const read = new Set<string>()
+    const many = new Proxy(Array.from({ length: 100_000 }, (_, at) => member(`x-kiln-${at}`)), {
+      get(list, key, receiver) {
+        if (typeof key === 'string' && /^\d+$/.test(key)) read.add(key)
+        return Reflect.get(list, key, receiver)
+      },
+    })
+    expect((await membersOf(many)).length).toBe(12)
+    expect(read.size).toBe(12)
+  })
+
+  it('passes over a second entry of one id', async () => {
+    expect(await membersOf([member('x-kiln'), member('x-kiln', { name: 'Second' }), member('x-wheel')])).toEqual([member('x-kiln'), member('x-wheel')])
+  })
+
+  it('passes over an entry whose id is no id of an extension, and lays nothing on the prototype of every object', async () => {
+    const before = Object.getOwnPropertyNames(Object.prototype).length
+    const ids = ['__proto__', 'constructor', 'X-KILN', `x-${'k'.repeat(31)}`, 'kiln', '', 7, { id: 'x-kiln' }, ['x-kiln'], null]
+    const noEntries = [JSON.parse('{ "__proto__": { "id": "x-from-above", "kind": "view", "name": "Above", "says": "Said." } }'), Object.create(member('x-inherited')), [member('x-in-a-list')], 'x-kiln', 7, null]
+    expect(await idsOf([...ids.map((id) => ({ ...member('x-kiln'), id })), member(`x-${'k'.repeat(30)}`)])).toEqual([`x-${'k'.repeat(30)}`])
+    expect(await idsOf([...noEntries, member('x-kiln')])).toEqual(['x-kiln'])
+    expect(Object.getOwnPropertyNames(Object.prototype).length).toBe(before)
+    expect(({} as Record<string, unknown>).id).toBeUndefined()
+  })
+
+  it('passes over an entry whose kind is no text of 32 small letters, digits and hyphens at the most', async () => {
+    const kinds = [7, 'k'.repeat(33), 'a view', 'View', '', null, ['view'], { id: 'view' }]
+    const entries = [...kinds.map((kind, at) => member(`x-odd-${at}`, { kind })), member('x-long-kind', { kind: 'k'.repeat(32) }), member('x-new-kind', { kind: 'gauge-2' })]
+    expect((await membersOf(entries)).map(({ id, kind }) => [id, kind])).toEqual([['x-long-kind', 'k'.repeat(32)], ['x-new-kind', 'gauge-2']])
+  })
+
+  it('keeps a name of 24 letters whole and cuts one of 25, with the sign of a cut as its last', async () => {
+    const [fits, cut] = await membersOf([member('x-fits', { name: 'N'.repeat(24) }), member('x-cut', { name: 'N'.repeat(25) })])
+    expect(EXTENSION_LIMITS.name).toBe(24)
+    expect(fits.name).toBe('N'.repeat(24))
+    expect(cut.name).toBe(`${'N'.repeat(23)}${sign(0x2026)}`)
+  })
+
+  it('shows a name with a line break, a mark that turns the direction of text and a zero-width blank as one line of what draws', async () => {
+    const names = [`Glaze${sign(0x0a)}runs`, `Glaze ${sign(0x202e)}runs`, `Glaze ${sign(0x200b)}runs`, `Glaze${sign(0x2028)}runs`]
+    const read = await membersOf(names.map((name, at) => member(`x-marked-${at}`, { name })))
+    expect(read.map(({ name }) => name)).toEqual(['Glaze runs', 'Glaze runs', 'Glaze runs', 'Glazeruns'])
+  })
+
+  it('passes over an entry of whose name nothing shows, and one whose name is no text', async () => {
+    const names = [`${sign(0x200b)}${sign(0x202e)}${sign(0x0a)} `, '', 7, null, ['Glaze runs'], { name: 'Glaze runs' }]
+    expect(await idsOf([...names.map((name, at) => member(`x-unnamed-${at}`, { name })), member('x-named')])).toEqual(['x-named'])
+  })
+
+  it('shows whole, on one line, a name written from the right and a name with signs joined to one picture', async () => {
+    const fromTheRight = [0x5db, 0x5d1, 0x5e9, 0x5df].map(sign).join('')
+    const family = [0x1f469, 0x200d, 0x1f467].map(sign).join('')
+    const read = await membersOf([member('x-right', { name: fromTheRight }), member('x-joined', { name: `Kiln ${family}` })])
+    expect(read.map(({ name }) => name)).toEqual([fromTheRight, `Kiln ${family}`])
+  })
+
+  it('keeps a sentence of the room of a member sentence whole and cuts one of a letter more, with the sign of a cut as its last', async () => {
+    const [fits, cut, lines] = await membersOf([member('x-fits', { says: 's'.repeat(MEMBER_SAYS_MOST) }), member('x-cut', { says: 's'.repeat(MEMBER_SAYS_MOST + 1) }), member('x-lines', { says: `Said${sign(0x0a)}on two${sign(0x202e)} lines.` })])
+    expect(MEMBER_SAYS_MOST).toBe(500)
+    expect(fits.says).toBe('s'.repeat(500))
+    expect(cut.says).toBe(`${'s'.repeat(499)}${sign(0x2026)}`)
+    expect(lines.says).toBe('Said on two lines.')
+  })
+
+  it('passes over an entry whose sentence is no text, or a text of which nothing shows', async () => {
+    const said = [['Said.'], 7, null, { says: 'Said.' }, '', ` ${sign(0x200b)}`]
+    expect(await idsOf([...said.map((says, at) => member(`x-unsaid-${at}`, { says })), member('x-said')])).toEqual(['x-said'])
+  })
+
+  it('reads no member where the key is no list, and the row of the pack stands', async () => {
+    for (const extensions of [{ 0: member('x-kiln'), length: 1 }, 'x-kiln', 7, null, true]) {
+      answer = { status: 200, body: planOf([card('pottery', 'install', { extensions })]) }
+      expect(await ask()).toMatchObject({ packs: [{ id: 'pottery', does: 'install', members: [] }] })
+    }
+  })
+
+  it('reads an empty list as it reads an answer with no key: no member, and the row of the pack stands', async () => {
+    expect(await membersOf([])).toEqual([])
+    answer = { status: 200, body: planOf([card('pottery', 'install', { extensions: [] })]) }
+    expect(await ask()).toMatchObject({ packs: [{ id: 'pottery', does: 'install', members: [] }] })
+  })
+
+  it('reads no member of a pack that is installed already or left out, whatever the answer holds', async () => {
+    const read = []
+    for (const does of ['install', 'replace', 'same', 'left-out']) read.push((await membersOf([member('x-kiln'), member('x-wheel')], does)).length)
+    expect(read).toEqual([2, 2, 0, 0])
+  })
+
+  it('reads the answer of a server that names no member as the plan of today, with an empty list', async () => {
+    answer = { status: 200, body: planOf([card('pottery', 'install', { left: ['One picture is left.'] })], { said: ['One folder is no pack.'] }) }
+    expect(JSON.stringify(await ask())).toBe(
+      '{"from":"github.com/octo/shapes@main","folder":"sets","said":["One folder is no pack."],"packs":[{"id":"pottery","name":"pottery pack","icons":3,"shapes":2,"left":["One picture is left."],"does":"install","replaces":null,"why":null,"samples":[],"members":[]}],"word":"wwwwwwwwwwwwwwwwwwwwww","pictures":[],"sets":[]}',
+    )
+  })
+
+  describe('the room of a member sentence', () => {
+    beforeAll(async () => {
+      registerBuiltInKinds()
+      await Promise.all(kindsWithRow().map((kind) => workOf(kind.id)))
+    })
+
+    it('holds the longest sentence that the maker of a card makes: the sentence alone, without the word of the kind, the name and the id of its line', async () => {
+      const [end] = fileEndsRead('extension')
+      const longestId = `x-${'i'.repeat(30)}`
+      const longestName = 'N'.repeat(EXTENSION_LIMITS.name)
+      const files = [firings(longestId, longestName), ...RULE_LEVELS.map((level) => ({ ...checkedFirst(longestId, level), name: longestName }))]
+      const made = files.flatMap((extension) => {
+        const [judged] = packExtensions([{ name: `${longestId}${end}`, text: JSON.stringify(extension) }])
+        if ('left' in judged) throw new Error(judged.left)
+        return Object.values(PLAN_SAYS).map((why) => cardMember(judged.member, { id: longestId, does: 'left', why, note: CARD_SAYS.lookAlike } satisfies MemberPlanned))
+      })
+      const longest = made.toSorted((a, b) => b.says.length - a.says.length)[0]
+      expect(made.length).toBe(3 * Object.keys(PLAN_SAYS).length)
+      expect(longest.says.length).toBe(445)
+      expect(longest.says.length).toBeLessThanOrEqual(MEMBER_SAYS_MOST)
+      expect(await membersOf([longest])).toEqual([longest])
+    })
   })
 })

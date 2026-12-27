@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
-import type { PlannedPack } from '../../extend/packs/install'
+import type { PlannedMember, PlannedPack } from '../../extend/packs/install'
 import type { Sample } from '../../extend/packs/sampleFiles'
+import { kindsWithRow } from '../../extend/ways'
 import { insideCurlyMarks } from '../../model/line'
 import { Button, Checkbox, Dialog, TextField, Tooltip } from '../kit'
 import { isImeKey } from '../kit/chord'
@@ -13,7 +14,7 @@ import './installDialog.css'
 import { useInstallOpen } from './installOpen'
 import { canBeTicked, install, leave, look, tick, useInstall } from './installStore'
 import type { Outcome } from './installStore'
-import { ADDRESS, CAME_FROM, HOW_TO_WRITE, ICON_SET, INSTALL, INSTALLED, INSTALLING, INSTALLING_SAYS, LOOK, LOOKING, LOOKING_SAYS, NOT_INSTALLED, NOT_NOW, PACK, REPLACES, replacedSays, SAME, SAMPLES, SET_DRAWN, TITLE } from './installWords'
+import { ADDRESS, CAME_FROM, HOW_TO_WRITE, ICON_SET, INSTALL, INSTALLED, INSTALLING, INSTALLING_SAYS, LOOK, LOOKING, LOOKING_SAYS, MEMBERS, NOT_INSTALLED, NOT_NOW, PACK, REPLACES, replacedSays, SAME, SAMPLES, SET_DRAWN, TITLE } from './installWords'
 import { useSamplesDrawn } from './samplesDrawn'
 
 /**
@@ -98,6 +99,28 @@ function SetDrawn({ pack }: { pack: string }) {
   )
 }
 
+/**
+ * The views and rules that a pack brings, one line each in the order of the answer: the app's word for its kind,
+ * its name in a chip, its id in round marks and the server's sentence about it. The word is the name of the row
+ * of its kind among the kinds of the app, and one of a kind that has no row there has no line: a word of an
+ * answer is never shown as a word of the app. The name, the id and the sentence are laid as text. A line takes
+ * no press and no stop of the keyboard, and a listener hears the lines of a pack as one group.
+ */
+function Members({ members }: { members: readonly PlannedMember[] }) {
+  const words = new Map(kindsWithRow().map(({ id, name }) => [id, name]))
+  const lines = members.filter(({ kind }) => words.has(kind))
+  if (lines.length === 0) return null
+  return (
+    <span className="pack-install__members" role="group" aria-label={MEMBERS}>
+      {lines.map(({ id, kind, name, says }) => (
+        <span key={id} className="pack-install__member">
+          {words.get(kind)} <NameChip name={insideCurlyMarks(name)} /> <span className="pack-install__member-id">({id})</span> <Why>{says}</Why>
+        </span>
+      ))}
+    </span>
+  )
+}
+
 interface PlanRowProps {
   pack: PlannedPack
   ticked: boolean
@@ -108,8 +131,9 @@ interface PlanRowProps {
 /**
  * A pack of the plan: a tick box named by the pack where an install would write it, what it brings, its samples
  * where the answer hands some, what its icon set holds with a few shapes drawn in it, and under them what the
- * server says of it. A pack that is installed already or left out has no tick box, no samples and no shape drawn
- * in its set, and says why.
+ * server says of it, with a line for each view and rule that it brings before what would be left of it. A pack
+ * that is installed already or left out has no tick box, no samples, no shape drawn in its set and no such line,
+ * and says why.
  */
 function PlanRow({ pack, ticked, held }: PlanRowProps) {
   return (
@@ -143,6 +167,7 @@ function PlanRow({ pack, ticked, held }: PlanRowProps) {
       )}
       {pack.does === 'same' && <Why>{SAME}</Why>}
       {pack.why !== null && <Why>{pack.why}</Why>}
+      <Members members={pack.members} />
       {canBeTicked(pack) && pack.left.map((sentence, at) => <Why key={at}>{sentence}</Why>)}
     </li>
   )
