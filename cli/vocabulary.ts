@@ -72,6 +72,11 @@ const FOUND_BY_THE_MIDDLE = 'a shape with a gradient is found by the middle of i
 /** What the two values of the word font of a shape's style do; each sentence writes the names of the two its own way. */
 export const FONT_MONO_IS = 'the words of a text shape or a note in a monospace font, so that columns line up'
 export const FONT_NONE_IS = 'the usual font again'
+/** What "mono" does where the word font stands in the style of a connector, and which connector takes no font. */
+export const LABEL_FONT_MONO_IS = 'the label of the connector in a monospace font, where every letter is as wide as the next'
+export const BAND_TAKES_NO_FONT = 'a band of a Sankey bears no label and takes no font'
+/** What null does where the word font stands in the style of a connector. */
+export const LABEL_FONT_NULL_IS = 'null does the same on a connector that stands'
 
 /**
  * The words that the style of a shape takes, each with what it says, typed once for the help of the command and
@@ -110,7 +115,7 @@ const SHAPE_MARK = 'mark {color, glyph (an icon in place of its kind\'s), form: 
 /** How the line of a connector moves, said after its name: the three words of an operation and what each does. */
 export const MOVEMENT_IS = 'march, pulse or still (how its line moves while the drawing is open in the app: march makes the dashes of a dashed or dotted line travel, pulse makes the glow of a line that has one breathe, still or null takes the word off; a picture and a saved file show every line still)'
 
-const LINE_STYLE = 'style {color, width, dash: solid|dashed|dotted, arrowStart, arrowEnd: none|arrow|dot|bar (a short line across the end) or null (on a connector that stands: the head goes back to the app), opacity, glow: ' + GLOW_IS + ', animate: ' + MOVEMENT_IS + ', fontSize: 1 to 1000 (the size of the label; null goes back to the size of the drawing), textColor, textBackground: #rgb or #rrggbb (the colour of the label and of the plate under it; null goes back to the usual colour), textPlate: none (no plate under the label; null draws the plate again)}'
+const LINE_STYLE = 'style {color, width, dash: solid|dashed|dotted, arrowStart, arrowEnd: none|arrow|dot|bar (a short line across the end) or null (on a connector that stands: the head goes back to the app), opacity, glow: ' + GLOW_IS + ', animate: ' + MOVEMENT_IS + ', fontSize: 1 to 1000 (the size of the label; null goes back to the size of the drawing), textColor, textBackground: #rgb or #rrggbb (the colour of the label and of the plate under it; null goes back to the usual colour), textPlate: none (no plate under the label; null draws the plate again), font: mono|none (mono: ' + LABEL_FONT_MONO_IS + '; none: ' + FONT_NONE_IS + '; ' + LABEL_FONT_NULL_IS + '; ' + BAND_TAKES_NO_FONT + ')}'
 const LINE_FLOW = 'flow {enabled, speed, weight, color, size}'
 const SHAPE_FACTORY =
   'factory {role: source|work|wait|none, by: agent|code|person|system, workers (at once; 0 = no limit), takes (seconds), varies: 0..1, hours: always|office|closed (closed: it does no work), holds, patience, gathers, joins, outcomes {name: share}, sends: one|all, laps, makes (a kind of work), every (a source: seconds between arrivals), cost, costPerHour, tokens, fails: 0..1, resumes, flaws: 0..1 (the share of visits that leave the work flawed with nobody knowing), catches: 0..1 (the chance that flawed work is caught here), budget, facts {key: text; "intended.<code>": "yes" marks a finding of that code as intended}} (what it does in a run; null for a field puts it back to its concept\'s default)'

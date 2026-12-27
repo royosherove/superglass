@@ -22,7 +22,9 @@ import type { LookOf } from './palette'
 import {
   cameInLookSays,
   fillBesideGradientSays,
+  fontNotOnBandsSays,
   fontNotSetSays,
+  fontOffBandsSays,
   fontWrapsSays,
   gradientFromLookSays,
   gradientLaidSays,
@@ -69,7 +71,7 @@ interface WrittenColours extends Written {
   path(key: string): string
 }
 
-export function readFont(f: Written, style: Partial<NodeStyle>): void {
+export function readFont(f: Written, style: Partial<Pick<NodeStyle, 'font'>>): void {
   const font = f.oneOf<WrittenFont>('font', [...SHAPE_FONTS, NONE])
   if (font !== undefined) style.font = font === NONE ? undefined : font
 }
@@ -312,6 +314,19 @@ export function sayCounted(to: Answer, which: string, shape: ID, says: Counted['
 
 /** True where a counted line of this batch has counted the shape. */
 const counted = (to: Answer, which: string, shape: ID): boolean => COUNTED.get(to.warnings)?.get(which)?.shapes.has(shape) ?? false
+
+/** A band of a Sankey as a counted line counts it: by its diagram and its id, so that two diagrams that name a band alike count two. */
+const bandOf = (diagram: ID | null, band: ID): string => `${diagram ?? ''} ${band}`
+
+/** Counts a band of a Sankey whose font an operation took off, in ONE line of the batch. */
+export function sayFontOffBand(to: Answer, diagram: ID | null, band: ID): void {
+  sayCounted(to, 'font off bands', bandOf(diagram, band), fontOffBandsSays)
+}
+
+/** Counts a band of a Sankey that a rule matched and whose font was left as it was, in ONE line of the batch: a band that several operations left is counted once. */
+export function sayFontLeftOnBand(to: Answer, diagram: ID | null, band: ID): void {
+  sayCounted(to, 'font left on bands', bandOf(diagram, band), fontNotOnBandsSays)
+}
 
 /** Takes a font that an operation wrote off a shape that is no text and no note, and says so. */
 export function keepFont(to: Answer, node: NodeItem, written: Partial<NodeStyle> | undefined): void {

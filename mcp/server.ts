@@ -24,6 +24,7 @@ import { pathSaid } from '../cli/pathSaid'
 import { packageVersion } from '../cli/paths'
 import { isReadAsInstructions } from '../cli/readAsInstructions'
 import { ACCOUNT_ID_IS, FONT_MONO_IS, FONT_NONE_IS, GLOW_IS, LABEL_AS_IS, MOVEMENT_IS, OPS_RULES, opsAsked, shapeStyleWords, STATE_KEPT_AND_DRAWN } from '../cli/vocabulary'
+import { BAND_TAKES_NO_FONT, LABEL_FONT_MONO_IS } from '../cli/vocabulary'
 import { expandHome, forgivingId } from '../cli/where'
 import { diagramsAmong, EXPORT_FORMATS, EXPORT_WHATS, refuseSecondFile } from '../server'
 import { pathUnder } from '../server/agent/file'
@@ -491,6 +492,7 @@ const connectionSchema = z.looseObject({
       glow: z.number().nullable().optional().describe('A number ' + GLOW_IS + '.'),
       animate: z.unknown().optional().describe('One of ' + MOVEMENT_IS + '.'),
       textPlate: z.unknown().optional().describe('The word "none": no plate is drawn under the label, and the line still stops at the label. null draws the plate again, and so does textBackground sent without textPlate.'),
+      font: z.unknown().optional().describe('"mono": ' + LABEL_FONT_MONO_IS + '. "none": ' + FONT_NONE_IS + '. A connector that says a value is a band: ' + BAND_TAKES_NO_FONT + '.'),
     })
     .optional(),
   factory: z
@@ -975,7 +977,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           .describe('The rule for connectors.'),
         set: z
           .looseObject({})
-          .describe('What to change on everything that matches. Shapes: style {fill, fillFrom, fillTo, fillDirection (a gradient, as add_shapes lays it), stroke, strokeWidth, dash, frame (corner brackets on a zone, as add_shapes lays them), textColor, markColor, fontSize, bold, italic, opacity, font, iconMode, titleAs (the title of a zone on a tab, as add_shapes lays it), prompt (the sign that each first line begins with, as add_shapes lays it; null takes it off), inks (two colours for commands and their answers, or colours for the comments, quoted text and numbers of code, as add_shapes lays them; none or null takes them off), glow (a halo, as add_shapes lays it), radius (round corners, as add_shapes lays them), corner (cut corners, as add_shapes lays them), labelMode (how each name is shown)}, size {width, depth, height}, concept (becomes that concept, as the shape theme draws it), kind, layer, lift, rotation, flow, locked, state (a short word on where the shape stands; null takes it off), accountId (the id of an account zone, as text in quotes; null takes it off), startPoint and endPoint (true: a run starts, or ends, at the shape; false: none does, whatever the drawing reads; null takes the word off; a text or a note is left), factory (run properties: { "workers": 6 }; null for a field goes back to the default), mark ({ color, glyph, form }: how what leaves the shape is drawn from there on; null takes the mark away). Connectors: style {color, width, dash, arrowStart, arrowEnd (null gives that arrowhead back to the app), opacity, fontSize, textColor, textBackground, glow (a halo, as connect_shapes lays it), animate (how the lines move, as connect_shapes lays it), textPlate}, routing, label, means (what the connector says of its two shapes, such as "trusts"; null takes it off), fromSide, toSide, fromOffset, toOffset, flow, factory (what it is in a run: { "role": "call", "times": 8 }).'),
+          .describe('What to change on everything that matches. Shapes: style {fill, fillFrom, fillTo, fillDirection (a gradient, as add_shapes lays it), stroke, strokeWidth, dash, frame (corner brackets on a zone, as add_shapes lays them), textColor, markColor, fontSize, bold, italic, opacity, font, iconMode, titleAs (the title of a zone on a tab, as add_shapes lays it), prompt (the sign that each first line begins with, as add_shapes lays it; null takes it off), inks (two colours for commands and their answers, or colours for the comments, quoted text and numbers of code, as add_shapes lays them; none or null takes them off), glow (a halo, as add_shapes lays it), radius (round corners, as add_shapes lays them), corner (cut corners, as add_shapes lays them), labelMode (how each name is shown)}, size {width, depth, height}, concept (becomes that concept, as the shape theme draws it), kind, layer, lift, rotation, flow, locked, state (a short word on where the shape stands; null takes it off), accountId (the id of an account zone, as text in quotes; null takes it off), startPoint and endPoint (true: a run starts, or ends, at the shape; false: none does, whatever the drawing reads; null takes the word off; a text or a note is left), factory (run properties: { "workers": 6 }; null for a field goes back to the default), mark ({ color, glyph, form }: how what leaves the shape is drawn from there on; null takes the mark away). Connectors: style {color, width, dash, arrowStart, arrowEnd (null gives that arrowhead back to the app), opacity, fontSize, textColor, textBackground, glow (a halo, as connect_shapes lays it), animate (how the lines move, as connect_shapes lays it), textPlate, font (mono, or none or null for the usual font; a band of a Sankey keeps the font it had, but one that bears a font loses it at none or null)}, routing, label, means (what the connector says of its two shapes, such as "trusts"; null takes it off), fromSide, toSide, fromOffset, toOffset, flow, factory (what it is in a run: { "role": "call", "times": 8 }).'),
         everywhere: z.boolean().optional().describe('true: in the main diagram and every diagram inside a shape, not just one. Default false.'),
         dryRun: z.boolean().optional().describe('true: say what would match, without changing anything. Default false.'),
         diagram: insideOf,
@@ -1319,13 +1321,16 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       }),
   )
 
+  /** One of the three options of the film of a kept recording, said by what it draws when it is true. */
+  const inTheFilm = (draws: string): string => `With "what": "recording" as mp4, gif or webm and no "script": true ${draws}. Off where it is left out.`
+
   server.registerTool(
     'export_diagram',
     {
       title: 'Export to a file',
       description:
         `Export a diagram to a file and return its path. Formats: svg (vector, the flat view from above), pptx (an editable PowerPoint: the whole diagram, then a slide per layer), pdf, png / jpeg / webp (a picture of the 3D or 2D view), gif / mp4 / webm (a clip of the data flow), glb (the 3D model), json (the ${NAME.display} document), md (Markdown: text). ` +
-        '"what" chooses what of an AI factory is exported instead of the diagram: the "story" of a scenario (mp4, webm, gif, pptx, pdf, md), the "results" of a run (png, mp4, md), the "trace" of a piece of work (md), a "movie" (its film as mp4, webm or gif, as the Movie view plays it; as png with "second" in "options", ONE picture of the film), the "factory" as text (md), the "bottleneck" of its load with the things to try and what was tried (md, as text for a person), the "document" (md: the design document of the whole drawing as text, with every scenario run as the document runs it, eight at the most; no option goes with it) or "recording" (md: the list of the recordings that the server keeps of the drawing, the one made last first, with no option; mp4, gif or webm: the film of ONE as it was recorded, the one made last or the one that "take" in "options" names, or in its place the film of the timed view steps that "script" in "options" lists; it needs a server on this computer); "scenario", "part" and "whatIf" in "options" say which run. Every "what" that is exported as md is written by the server with no browser. ' +
+        '"what" chooses what of an AI factory is exported instead of the diagram: the "story" of a scenario (mp4, webm, gif, pptx, pdf, md), the "results" of a run (png, mp4, md), the "trace" of a piece of work (md), a "movie" (its film as mp4, webm or gif, as the Movie view plays it; as png with "second" in "options", ONE picture of the film), the "factory" as text (md), the "bottleneck" of its load with the things to try and what was tried (md, as text for a person), the "document" (md: the design document of the whole drawing as text, with every scenario run as the document runs it, eight at the most; no option goes with it) or "recording" (md: the list of the recordings that the server keeps of the drawing, the one made last first, with no option; mp4, gif or webm: the film of ONE as it was recorded, the one made last or the one that "take" in "options" names, or in its place the film of the timed view steps that "script" in "options" lists; it needs a server on this computer); the film of a kept recording shows the canvas alone unless "pointer", "canvasTools" or "labels" in "options" is true; "scenario", "part" and "whatIf" in "options" say which run. Every "what" that is exported as md is written by the server with no browser. ' +
         'The file goes into the "exports" folder of the workspace unless "path" says otherwise. For svg, json and md the text is returned too when it is small. To look at the diagram yourself, use screenshot_diagram.',
       inputSchema: z.strictObject({
         id: diagramId,
@@ -1338,6 +1343,15 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
             movie: z.string().optional().describe('With "what": "movie": the movie, by its name or id. Default: the document\'s first movie.'),
             second: z.number().min(0).optional().describe('With "what": "movie" and the format png: the second of the film to make ONE picture of.'),
             take: z.string().optional().describe('With "what": "recording" as mp4, gif or webm: the recording to film, by the name that the list gives it. Default: the one made last.'),
+            pointer: z.boolean().optional().describe(inTheFilm('draws an arrow where the pointer was, with a ring at each press')),
+            canvasTools: z
+              .boolean()
+              .optional()
+              .describe(inTheFilm('draws the tools of the canvas: the grid of the drawing, the outline and the handles of what was selected, the highlight of what was under the pointer, and the view cube in the 3D view')),
+            labels: z
+              .boolean()
+              .optional()
+              .describe(`${inTheFilm('writes, on a panel at the bottom, the name of the phase that was in hand and the title of a command that was chosen')} Beside a 3D model (glb) it is the text of the model, true where it is left out.`),
             // Read as it comes: the server reads a script whole and says what it refuses.
             script: z.unknown().optional().describe('With "what": "recording" as mp4, gif or webm, in place of "take": the film is of this script, a list of steps [{ "at": seconds from the start, "actions": [view commands] }]; the picture cuts from step to step and nothing is kept.'),
             part: z.enum(['lead', 'load']).optional().describe('The part of the scenario: "lead" or "load". Default: the lead for a story, the load (when the scenario has one) for results, a trace and the bottleneck.'),

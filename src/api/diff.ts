@@ -525,6 +525,7 @@ export const CONNECTOR_STYLE_WORDS: Array<[keyof EdgeStyle, string]> = [
   ['arrowEnd', 'end arrowhead'],
   ['opacity', 'opacity'],
   ['fontSize', 'text size'],
+  ['font', 'font'],
   ['textColor', 'text colour'],
   ['textBackground', 'text background'],
   ['glow', 'glow'],

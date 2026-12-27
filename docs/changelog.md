@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- The three options of the video of a kept recording, `pointer`, `canvasTools` and `labels`, are named
+  where an agent looks: in the tool `export_diagram`, in `superglass export --help`, in `docs/mcp.md`,
+  `docs/cli.md` and the skill. An export that cannot show one of them says so by its name where it
+  passed the option over before:
+  `superglass export glassworks --what story --format md --out story.md --option pointer=true` ends with
+  `--option pointer goes with the film of a kept recording alone: leave it out.` and writes no file. A
+  value that is neither `true` nor `false` is refused by its name as well. An option that is `false`
+  asks nothing, and `labels` is also the text of a 3D model.
+- An agent or a script can set the font of the label of a connector. `font` in the `style` of
+  `connect`, `updateConnector` and the `set` of `updateWhere` takes `"mono"` for the monospace
+  font and `"none"` for the usual one, and the outline says `font mono` back on the line of the
+  connector. A band of a Sankey has no label and takes no font.
 - Google Cloud services has one more shape, thirty-two in all: Security Command Center, which
   checks the security of everything that runs on Google Cloud, with a sign of its own: a
   watchtower. In the Library type Security Command Center whole, or type "/" and Google Cloud

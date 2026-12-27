@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { bakery, cut, HEADING, headingStands, jsonBlocksOf, kindsNamed, lengthAndSteps, SAID_OF_BOUNDS, TAKEN } from '../server/testing/scriptOfPage'
 import { readScript } from '../src/api/takeScript'
+import { FILM_TICKS } from '../src/export/keptRecordingFilm'
 import type { TakeScript } from '../src/api/takeScript'
 import { videoOf } from '../src/export/testing/videoOfViewport'
 import { read } from '../src/testing/pages'
@@ -46,5 +47,19 @@ describe('the size of a video made by a script in the paragraph of the skill', (
     const [, wide, high] = PART.match(/`--option viewport\.width=(\d+) --option viewport\.height=(\d+)`/) ?? []
     const viewport = { width: Number(wide), height: Number(high) }
     expect(PART).toContain(`For a video in the size of a slide, ${videoOf(viewport)} pixels, add \`--option viewport.width=${wide} --option viewport.height=${high}\` / \`viewport: { width: ${wide}, height: ${high} }\` in \`options\`, beside \`script\`.`)
+  })
+})
+
+describe('the paragraph of the skill on the video of a kept recording', () => {
+  /** The paragraph, which ends where the one on a video made by a script begins. */
+  const FILM = cut(PAGE, '\n**The video of a kept recording.**', '\n**A video made by a script.**')
+
+  it('stands before the paragraph on a video made by a script, with the command and the tool side by side', () => {
+    expect(FILM).not.toBe('')
+    expect(FILM).toContain('`superglass export <diagram> --what recording --out take.mp4` / tool `export_diagram { id, format: "mp4", what: "recording" }`')
+  })
+
+  it('names the three options that add to the video, each as the command types it and as the tool takes it', () => {
+    for (const tick of FILM_TICKS) expect(FILM).toContain(`\`--option ${tick}=true\` (\`${tick}: true\`)`)
   })
 })

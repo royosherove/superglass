@@ -155,7 +155,10 @@ function isOrAre(what: ExportWhat): string {
 /**
  * Options of an export. Beyond the ones listed, everything is passed on to the app's exporter untouched
  * (`ExportOptions` in src/export/index.ts): width, height, scale, quality, background, framing, fps, duration,
- * motion, perLayer, pageSize, embedFont, sheets, labels, base.
+ * motion, perLayer, pageSize, embedFont, sheets, labels, base. Three are not passed on where they ask for
+ * something: `pointer`, `canvasTools` and `labels` go with the film of a kept recording, `labels` with a 3D model
+ * of the diagram as well, and beside any other export each is refused by its name unless it is false
+ * (`noTickBeside`).
  */
 export interface ExportRequestOptions {
   /** Export the diagram inside a shape instead of the root: a sub-diagram id. */
@@ -1029,8 +1032,33 @@ const FILM_OF_RECORDING_TAKES: readonly string[] = ['take', 'timeout', ...FILM_T
  */
 function ticksAsked(options: ExportRequestOptions): FilmTick[] {
   const wrong = FILM_TICK_NAMES.find((tick) => options[tick] !== undefined && typeof options[tick] !== 'boolean')
-  if (wrong !== undefined) throw new ExportError(`${show(`options.${wrong}`)} must be true or false.`)
+  if (wrong !== undefined) throw new ExportError(tickIsTrueOrFalse(wrong))
   return FILM_TICK_NAMES.filter((tick) => options[tick] === true)
+}
+
+/** What a tick that holds neither true nor false is refused with, by its name: nothing of what was sent is said back. */
+const tickIsTrueOrFalse = (tick: FilmTick): string => `${show(`options.${tick}`)} must be true or false.`
+
+/** The option that says how the labels of a picture are drawn, by the name that a drawing keeps it under. */
+const LABELS_OF_A_PICTURE = 'labelMode' satisfies keyof ArchDocument['settings']
+
+/**
+ * The ticks beside an export that is no film of a kept recording, which has nothing to show for them. One that is
+ * false asks nothing, as one left out. The first of the list that holds anything else is refused by its name: one
+ * that is true in a sentence that says what it goes with, any other value as the film refuses it. `labels` is also
+ * the text of a 3D model of the diagram: true is left to the model there; a picture that the page draws (of the
+ * diagram, of the results or of a movie) is told the option that it takes for its labels (a picture as svg is
+ * written the same however they are asked).
+ * @throws ExportError: nothing of what was sent is said back.
+ */
+function noTickBeside(what: ExportWhat, format: ExportFormat, options: ExportRequestOptions): void {
+  const model = what === 'diagram' && format === 'glb'
+  const stray = FILM_TICK_NAMES.find((tick) => options[tick] !== undefined && options[tick] !== false && !(model && tick === 'labels' && options[tick] === true))
+  if (stray === undefined) return
+  if (options[stray] !== true) throw new ExportError(tickIsTrueOrFalse(stray))
+  const alsoWith = stray === 'labels' ? ' and with a 3D model of the diagram' : ''
+  const instead = stray === 'labels' && PICTURES.includes(format) ? `, or say how the labels of a picture are drawn with ${show(`options.${LABELS_OF_A_PICTURE}`)}` : ''
+  throw new ExportError(`${show(`options.${stray}`)} goes with the film of a kept recording${alsoWith} alone: leave it out${instead}.`)
 }
 
 /** Words as a list in a sentence: "a", "a or b", "a, b or c". */
@@ -1663,6 +1691,8 @@ export class Exporter {
     // A script is read for the film of a recording alone: beside anything else the file would be of something that the script did not make.
     if (what !== 'recording' && options.script !== undefined) throw new ExportError('A script ("options.script") goes with the export of a recording: send "what": "recording" in "options" with it, or leave the script out.')
     if (!EXPORT_WHATS[what].formats.includes(format)) throw new ExportError(notExportedAs(what, format))
+    // The design document and a kept recording say what goes with them in their own sentences.
+    if (what !== 'document' && what !== 'recording') noTickBeside(what, format, options)
     const given = RUN_OPTIONS.find((key) => options[key] !== undefined)
     const only = onlyAsked(doc, format, options, what, given, phase)
     const filmed = what === 'movie' ? filmAsked(doc, format, options) : null
@@ -1859,7 +1889,7 @@ export class Exporter {
     // A script goes to the page in the job, as it was read: what was sent as the script and as its length stays here.
     const { script: _script, duration: _duration, ...besideScript } = passed
     // The ticks of the film of a kept recording go to the page in the job as well, those that are on alone.
-    const { pointer: _pointer, canvasTools: _canvasTools, labels: _labels, ...besideTicks } = passed
+    const besideTicks = Object.fromEntries(Object.entries(passed).filter(([key]) => !FILM_TICK_NAMES.some((tick) => tick === key)))
     const kept = recording && 'take' in recording ? recording : null
     const exportOptions: Record<string, unknown> = { framing: focus ? 'view' : 'fit', ...(recording === null ? passed : 'script' in recording ? besideScript : besideTicks), ...frame, layerIds: layersAsked(doc, options) }
 

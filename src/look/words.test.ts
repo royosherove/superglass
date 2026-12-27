@@ -1,11 +1,34 @@
 import { describe, expect, it } from 'vitest'
 import type { LookCount } from './palette'
-import { cameInLookSays, fontNotSetSays, fontWrapsSays, iconModeNotSetSays, iconModeTakenOffSays, leftToTheme, lookLaidSays, SUITS_A_DARK_CANVAS } from './words'
+import { cameInLookSays, FONT_NOT_ON_A_BAND, FONT_WENT_WITH_THE_BAND, fontNotOnBandsSays, fontNotSetSays, fontOffBandsSays, fontWrapsSays, iconModeNotSetSays, iconModeTakenOffSays, leftToTheme, lookLaidSays, SUITS_A_DARK_CANVAS } from './words'
 
 describe('a font given to a shape that is no text and no note', () => {
   it('is counted in one sentence', () => {
     expect(fontNotSetSays(1)).toBe('"font" is drawn on a text shape and a note: it was not set on 1 other shape.')
     expect(fontNotSetSays(3)).toContain('3 other shapes')
+  })
+})
+
+describe('a font said of a band of a Sankey', () => {
+  const HEAD = '"font" is for the label of a connector, and a band of a Sankey bears no label'
+
+  it('is refused in one fixed sentence of 146 letters', () => {
+    expect(FONT_NOT_ON_A_BAND).toBe(`${HEAD}: nothing was changed. A connector that says no "value" takes "font".`)
+    expect(FONT_NOT_ON_A_BAND).toHaveLength(146)
+  })
+
+  it('is counted in one sentence where a rule said it of several connectors', () => {
+    expect(fontNotOnBandsSays(1)).toBe(`${HEAD}: the font of 1 band was left as it was.`)
+    expect(fontNotOnBandsSays(3)).toBe(`${HEAD}: the font of 3 bands was left as it was.`)
+  })
+
+  it('is counted in another where "none" took off the font that a band bore', () => {
+    expect(fontOffBandsSays(1)).toBe(`${HEAD}: the font was taken off 1 band that bore one.`)
+    expect(fontOffBandsSays(3)).toBe(`${HEAD}: the font was taken off 3 bands that bore one.`)
+  })
+
+  it('is said in one short sentence where a connector with a font became a band', () => {
+    expect(FONT_WENT_WITH_THE_BAND).toBe('The font of its label was taken off: a band bears no label.')
   })
 })
 

@@ -195,3 +195,15 @@ describe('what docs/api.md says of the size of a video made by a script', () => 
     expect(row).not.toContain(`It is ${width} × ${height} pixels`)
   })
 })
+
+describe('the row of docs/api.md on a kept recording, of its three options beside another export', () => {
+  it('quotes the sentence that the server answers a picture with', async () => {
+    const row = read(PAGE).split('\n').find((line) => line.startsWith('| `recording` |')) ?? ''
+    const quoted = row.match(/Beside any other export each of the three is refused by its name unless it is `false`, as in `([^`]+)`/)?.[1]
+    const answer = await exported({ format: 'svg', options: { pointer: true } })
+    expect({ status: answer.status, says: ((await answer.json()) as { error?: unknown }).error }).toEqual({ status: 400, says: quoted })
+    const unasked = await exported({ format: 'svg', options: { pointer: false } })
+    expect(unasked.status).toBe(200)
+    expect((await unasked.text()).startsWith('<')).toBe(true)
+  })
+})

@@ -49,6 +49,7 @@ import { withBarsInHand, withSankeysSettled } from '../geometry/sankeySettle'
 import { glyphIds, hasGlyph } from '../glyphs'
 import { keepFont, keepIconMode, layFillRun, layFrame, layTitleAs, lookLinesAtEnd, movementLinesAtEnd, noteMovement, present, readCorner, readFillRun, readFont, readFrame, readGlow, readIconMode, readInks, readLabelMode, readPrompt, readMovement, readRadius, readTitleAs, sayCameInLook, sayCornerKept, sayCounted, sayFontWraps, sayRadiusKept } from '../look/fields'
 import type { WrittenFont, WrittenIconMode } from '../look/fields'
+import { connectorsTakingFont, sayFontLeftOnBand, sayFontOffBand } from '../look/fields'
 import { takesPoint } from '../startEnd/points'
 import { POINT_WORDS } from './pointWords'
 import type { PointKey } from './pointWords'
@@ -59,6 +60,7 @@ import { keptOf, LOOKS_ASKED, withKept } from '../look/kept'
 import { applyLook, lookOfTheCanvas, shapeIntoLook, shapeOutOfLook } from '../look/palette'
 import type { LookAsked } from '../look/palette'
 import { canvasGradientSays, leftToTheme, lookLaidSays } from '../look/words'
+import { FONT_NOT_ON_A_BAND, FONT_WENT_WITH_THE_BAND } from '../look/words'
 import { GRID_STYLES, MARK_FORMS } from '../model/choices'
 import { isHexColor, NO_TEXT_PLATE } from '../model/colors'
 import { nameIn } from '../model/decisions'
@@ -405,6 +407,8 @@ export interface ConnectorStyleInput {
   textBackground?: string | null
   /** The word none: no plate is drawn under the connector's text, and the line still stops at the text. null draws the plate again. */
   textPlate?: typeof NO_TEXT_PLATE | null
+  /** "mono" sets the label of the connector in the monospace font, where every letter is as wide as the next; "none" gives it the usual font back, and so does null on a connector that stands. A band of a Sankey bears no label and takes none. */
+  font?: WrittenFont | null
 }
 
 /** What ends the sentence that refuses a `textPlate` that is neither the word nor null. */
@@ -2516,6 +2520,9 @@ function readConnectorStyle(f: Fields | undefined): Partial<EdgeStyle> | undefin
   const noPlate = f.theWord('textPlate', NO_TEXT_PLATE, TEXT_PLATE_MUST_BE)
   if (noPlate !== undefined) style.textPlate = noPlate
   else if (f.isNull('textPlate') || 'textBackground' in style) style.textPlate = undefined
+  // null gives the label the usual font back, as "none" does: the word is taken away.
+  if (f.isNull('font')) style.font = undefined
+  else readFont(f, style)
   f.finish()
   return style
 }
@@ -4553,10 +4560,16 @@ const updateWhere: Handler = (c, f, scope) => {
     if (!change && !marks) return c.fail(`"set" changes nothing. For connectors it takes: ${CONNECTOR_CHANGE_FIELDS}.`)
     // For each connector that gives heads back: how many of them somebody had chosen.
     const chose: number[] = []
+    // The bands of a Sankey among the matches of every diagram: each keeps the font that it had, but for one that bore
+    // a font where the change takes the font back. Both are counted, each in one line of the batch.
     for (const each of scopes) {
       const matches = Object.values(each.content.edges).filter(connectorTest(each.content, rule, everywhere ? undefined : strictIn(c, each, 'connectors.'), patterns))
+      const bands = change?.font ? bandsAmong(c, each.content, matches) : undefined
       for (const edge of matches) {
-        change?.lay(edge, each.content)
+        const givesBack = bands?.has(edge) === true && change?.fontOff === true && edge.style.font !== undefined
+        if (givesBack) sayFontOffBand(c, each.diagramId, edge.id)
+        else if (bands?.has(edge)) sayFontLeftOnBand(c, each.diagramId, edge.id)
+        change?.lay(edge, each.content, bands?.has(edge) === true && !givesBack)
         ids.push(edge.id)
       }
       if (change && change.headsBack.length > 0) {
@@ -4789,8 +4802,25 @@ const CONNECTOR_CHANGE_FIELDS = 'label, means, routing, fromSide, toSide, fromOf
  * back to the app (`giveHeadsBack`, after the fields are laid on every connector of the change).
  */
 interface ConnectorChange {
-  lay: (edge: EdgeItem, content: DiagramContent) => void
+  /** Lays the change on a connector; one whose `fontStays` takes every word of it but the font. */
+  lay: (edge: EdgeItem, content: DiagramContent, fontStays?: boolean) => void
   headsBack: readonly HeadField[]
+  /** True where the change says a font, to set or to take back. */
+  font: boolean
+  /** True where the font that the change says is "none" or null: the usual font back. */
+  fontOff: boolean
+}
+
+/**
+ * Those of the connectors of one diagram that are bands of a Sankey and so take no font. A diagram that holds
+ * no Sankey has none and is not read; elsewhere the diagram is read once for all of them, and the reading is
+ * told to the budget of arranging of the batch.
+ */
+function bandsAmong(c: Context, content: DiagramContent, edges: readonly EdgeItem[]): ReadonlySet<EdgeItem> {
+  if (edges.length === 0 || sankeysHeld(content) === 0) return new Set()
+  tellSankeyWork(c, content, 1)
+  const taking = new Set(connectorsTakingFont(content, edges))
+  return new Set(edges.filter((edge) => !taking.has(edge)))
 }
 
 /** The fields of an updateConnector that says no more than a look: the connector, its diagram and a style. */
@@ -4893,7 +4923,9 @@ function readConnectorChange(c: Context, f: Fields): ConnectorChange | null {
   const factory = readEdgeFactory(c, factoryFields)
   const given = [label, means, routing, sourceSide, targetSide, sourceOffset, targetOffset, style, flow, factory].some((value) => value !== undefined) || clearSourceOffset || clearTargetOffset || clearFactory
   if (!given) return null
-  const lay: ConnectorChange['lay'] = (edge, content) => {
+  const font = style !== undefined && 'font' in style
+  const fontOff = font && style.font === undefined
+  const lay: ConnectorChange['lay'] = (edge, content, fontStays = false) => {
     if (label !== undefined) edge.label = label
     // An emptied text forgets where a person put it along the line, as in the app (`setEdgeLabel`): one set later stands where the router puts it.
     // Spaces alone are no text either: the app cleans a text before it asks, and the stage draws none of them.
@@ -4914,7 +4946,7 @@ function readConnectorChange(c: Context, f: Fields): ConnectorChange | null {
     // An offset is a place along a compass side: it goes when asked to, and with the side it belonged to.
     if (clearSourceOffset || !isCompass(edge.source.side)) delete edge.source.offset
     if (clearTargetOffset || !isCompass(edge.target.side)) delete edge.target.offset
-    if (style) layStyle(edge.style, style)
+    if (style) layStyle(edge.style, fontStays ? withoutFont(style) : style)
     noteHeadsSaid(edge, style)
     noteMovement(c, edge.id, style)
     if (flow) edge.flow = { ...edge.flow, ...flow }
@@ -4923,7 +4955,13 @@ function readConnectorChange(c: Context, f: Fields): ConnectorChange | null {
     // A share or a role that was written is held against what the connector now is.
     if (factory && factoryFields && ('share' in factory || 'role' in factory)) shareFits(c, content, edge, edge.factory?.share, undefined, factoryFields.path('share'))
   }
-  return { lay, headsBack }
+  return { lay, headsBack, font, fontOff }
+}
+
+/** A written style of a connector without its word of the font: what a band of a Sankey is laid with. */
+function withoutFont(style: Partial<EdgeStyle>): Partial<EdgeStyle> {
+  const { font: _stays, ...rest } = style
+  return rest
 }
 
 /* ----------------------------------------- the shape inside that an end says */
@@ -5202,9 +5240,12 @@ const connect: Handler = (c, f, scope) => {
   const targetOffset = f.number('toOffset', -1, 1)
   if (sourceOffset !== undefined && !isCompass(sourceSide)) c.fail(offsetNeedsSide('fromOffset', 'fromSide', sourceSide ?? 'auto'))
   if (targetOffset !== undefined && !isCompass(targetSide)) c.fail(offsetNeedsSide('toOffset', 'toSide', targetSide ?? 'auto'))
-  const written = readConnectorStyle(f.object('style'))
-  // A new connector has no size, no colour of its text, no glow, no movement and no word for its plate to give back: null says nothing there.
-  if (written) for (const key of ['fontSize', ...CONNECTOR_TEXT_COLOURS, 'glow', 'animate', 'textPlate'] as const) if (written[key] === undefined) delete written[key]
+  const styleFields = f.object('style')
+  const written = readConnectorStyle(styleFields)
+  // A font that the operation says by a word: null says nothing on a new connector.
+  const fontSaid = written !== undefined && 'font' in written && styleFields?.isNull('font') !== true
+  // A new connector has no size, no colour of its text, no glow, no movement, no word for its plate and no font to give back: null says nothing there.
+  if (written) for (const key of ['fontSize', ...CONNECTOR_TEXT_COLOURS, 'glow', 'animate', 'textPlate', 'font'] as const) if (written[key] === undefined) delete written[key]
   const flow = readConnectorFlow(f.object('flow'))
   const factoryFields = f.object('factory')
   const factory = readEdgeFactory(c, factoryFields)
@@ -5226,6 +5267,8 @@ const connect: Handler = (c, f, scope) => {
   const phases = readPhases(c, f, scope)
   f.finish()
   if (back && amount === undefined) c.fail(BACK_NEEDS_VALUE)
+  // A connector that says a value is made a band or not made at all, and a band takes no font.
+  if (fontSaid && amount !== undefined) c.fail(FONT_NOT_ON_A_BAND)
   if (amount !== undefined) tellSankeyWork(c, scope.content, 1)
   const sankey = amount === undefined ? undefined : sankeyForBand(c, readSankeys(scope.content), from, to, back)
   const twin = Object.values(scope.content.edges).find((e) => e.source.nodeId === from.id && e.target.nodeId === to.id)
@@ -5328,6 +5371,7 @@ const updateConnector: Handler = (c, f, scope) => {
     if (said !== undefined || logic === null) delete edge.logic
   }
   if (reattached && waypoints === undefined) delete edge.waypoints
+  const boreFont = edge.style.font !== undefined
   change?.lay(edge, scope.content)
   const chosen = change ? chosenAmong(edge, change.headsBack) : []
   if (change) giveHeadsBack(c, scope.content, [edge], change.headsBack)
@@ -5347,6 +5391,12 @@ const updateConnector: Handler = (c, f, scope) => {
   }
   // What the operation says of a band is laid on the connector between the shapes that it joins now.
   const ofTheBand = asksTheBand(edge, band) ? changeBand(c, scope, edge, band) : []
+  // A font is said of a connector that is no band once the operation has laid what it says of the band. "none"
+  // or null alone is taken of a band, where the connector bore a font: it takes that font off.
+  if (change?.font && bandsAmong(c, scope.content, [edge]).size > 0) {
+    if (!change.fontOff || !boreFont) c.fail(FONT_NOT_ON_A_BAND)
+    sayFontOffBand(c, scope.diagramId, edge.id)
+  }
   explain?.([], [edge.id])
   phases?.([], [edge.id])
   const ofARun = reverse ? turnRound(c, scope, edge) : ''
@@ -6686,8 +6736,8 @@ function sankeyForBand(c: Context, read: SankeysRead, from: NodeItem, to: NodeIt
 /**
  * Lays what `updateConnector` says of a band on a connector: null for its amount makes it a plain connector
  * that says no amount; an amount is the amount of a band, and makes a connector between two bars of one Sankey
- * a band of it; `back` marks a band of a ring, or takes the mark off; `bow` bends a band as the connector stands
- * after those, or straightens it. Answers what it did, a sentence each.
+ * a band of it, without the font that it had; `back` marks a band of a ring, or takes the mark off; `bow` bends a
+ * band as the connector stands after those, or straightens it. Answers what it did, a sentence each.
  */
 function changeBand(c: Context, scope: Scope, edge: EdgeItem, asked: BandAsked): string[] {
   tellSankeyWork(c, scope.content, 1)
@@ -6715,6 +6765,11 @@ function changeBand(c: Context, scope: Scope, edge: EdgeItem, asked: BandAsked):
     sankey = sankeyForBand(c, read, from, to, false)
     Object.assign(edge, { value: asked.amount, sankey: sankey.id })
     said.push(connectorIsBandSaid(edge.id, sankey, asked.amount))
+    // A band bears no label: the font of the connector goes with the change.
+    if (edge.style.font !== undefined) {
+      delete edge.style.font
+      said.push(FONT_WENT_WITH_THE_BAND)
+    }
   }
   if (asked.back === true) {
     if (!sankey) return c.fail(backNeedsBand(edge.id))

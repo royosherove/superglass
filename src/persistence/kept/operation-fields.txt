@@ -191,6 +191,7 @@ connect style.arrowEnd: refused
 connect style.arrowStart: refused
 connect style.color: refused
 connect style.dash: refused
+connect style.font: refused
 connect style.fontSize: refused
 connect style.glow: refused
 connect style.opacity: refused
@@ -806,6 +807,7 @@ updateConnector style.arrowEnd: refused
 updateConnector style.arrowStart: refused
 updateConnector style.color: refused
 updateConnector style.dash: refused
+updateConnector style.font: refused
 updateConnector style.fontSize: refused
 updateConnector style.glow: refused
 updateConnector style.opacity: refused

@@ -123,18 +123,22 @@ export function exportOptions(args: Parsed, command: string): ExportRequestOptio
 
 /**
  * The options that put a run in a picture or a file, those that say which layer, which shapes or which phase a
- * picture shows, the two of a deck that do not go together, and the recording or the script that a film is of, as a
- * refusal names them, by the flags they are typed as in `command`. The shapes to close in on have a flag in
- * `screenshot`; `export` takes them by their key, as it takes the titles of a deck and the name of a recording. A
- * script has a flag in `export` alone.
+ * picture shows, the two of a deck that do not go together, the recording or the script that a film is of, and what
+ * the film of a kept recording shows, as a refusal names them, by the flags they are typed as in `command`. The
+ * shapes to close in on and the way of the labels have a flag in `screenshot`; `export` takes them by their key, as
+ * it takes the titles of a deck, the name of a recording and what its film shows. A script has a flag in `export`
+ * alone.
  */
+/** What the film of a kept recording shows where it is asked: three options of an export, typed by their keys. */
+const SHOWN_IN_THE_FILM = ['pointer', 'canvasTools', 'labels']
+
 /** Whether `command` takes an option of an export by its key alone, with no flag of its own. */
 const byKeyAlone = (field: string, command: string): boolean =>
-  field === 'slideTitles' || field === 'take' || (field === 'shapes' && command !== 'screenshot') || (field === 'script' && command !== 'export')
+  field === 'slideTitles' || field === 'take' || SHOWN_IN_THE_FILM.includes(field) || ((field === 'shapes' || field === 'labelMode') && command !== 'screenshot') || (field === 'script' && command !== 'export')
 
 export function optionsInFlags(message: string, command: string): string {
-  return message.replace(/"options\.(scenario|part|whatIf|lens|work|beat|time|what|movie|second|layer|shapes|only|phase|slideTitles|includeView|take|script)"/g, (_all, field: string) =>
-    field === 'whatIf' ? '--what-if' : field === 'includeView' ? '--include-view' : byKeyAlone(field, command) ? `--option ${field}` : `--${field}`,
+  return message.replace(/"options\.(scenario|part|whatIf|lens|work|beat|time|what|movie|second|layer|shapes|only|phase|slideTitles|includeView|take|script|pointer|canvasTools|labels|labelMode)"/g, (_all, field: string) =>
+    field === 'whatIf' ? '--what-if' : field === 'includeView' ? '--include-view' : byKeyAlone(field, command) ? `--option ${field}` : field === 'labelMode' ? '--labels' : `--${field}`,
   )
 }
 
@@ -398,6 +402,9 @@ ${SCRIPT_ROW}
                          --option slideTitles=false (pptx: no title slide and no titles on the slides)
                          --option projection=orthographic (a 3D picture without perspective)
                          --option layerNames=false (a 3D picture with the sheets hidden: no layer names)
+                         ${SHOWN_IN_THE_FILM.map((key) => `--option ${key}=true`).join(' ')}
+                         (the film of a kept recording: an arrow at the pointer, the tools of the
+                         canvas, the phase and the command; each is off where it is left out)
                          others by key: ${MORE_OPTIONS.join(', ')}
                          and for a 3D model: ${MODEL_OPTIONS.join(', ')}
 

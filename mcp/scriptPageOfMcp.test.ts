@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { RunningServer } from '../server/app'
 import { ADDRESS, bakery, contexts, cut, handed, headingStands, jsonBlocksOf, kindsNamed, lengthAndSteps, SAID_OF_BOUNDS, serverWithBakery, TAKEN } from '../server/testing/scriptOfPage'
 import { readScript } from '../src/api/takeScript'
+import { FILM_TICKS } from '../src/export/keptRecordingFilm'
 import type { TakeScript } from '../src/api/takeScript'
 import { videoOf } from '../src/export/testing/videoOfViewport'
 import { onOneLine, read } from '../src/testing/pages'
@@ -102,5 +103,17 @@ describe('what docs/mcp.md says of the size of a video made by a script', () => 
     expect(answer.isError).toBeFalsy()
     expect(contexts).toEqual([{ viewport, deviceScaleFactor: 1 }])
     expect(handed).toEqual([script()])
+  })
+})
+
+describe('what docs/mcp.md says of the film of a kept recording', () => {
+  it('names the three options that add to the film in the row of the tool, each of which the tool has a field for', async () => {
+    const tool = (await client.listTools()).tools.find(({ name }) => name === 'export_diagram')
+    const fields = (tool?.inputSchema.properties as Record<string, { properties?: Record<string, unknown> }> | undefined)?.options?.properties ?? {}
+    for (const tick of FILM_TICKS) {
+      expect(ROW).toContain(`\`${tick}\` (`)
+      expect(fields).toHaveProperty(tick)
+    }
+    expect(ROW).toContain('in the options is `true`, and each is off where it is left out')
   })
 })

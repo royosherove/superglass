@@ -17,6 +17,25 @@ export function fontNotSetSays(shapes: number): string {
   return `"font" is drawn on a text shape and a note: it was not set on ${shapes} other ${noun(shapes)}.`
 }
 
+/** What the sentences of a font and a band of a Sankey begin with: a band is drawn as no line and bears no label. */
+const FONT_IS_FOR_A_LABEL = '"font" is for the label of a connector, and a band of a Sankey bears no label'
+
+/** What refuses an operation that says a font of one connector that is a band of a Sankey: the same for every such operation, with nothing of what was sent. */
+export const FONT_NOT_ON_A_BAND = `${FONT_IS_FOR_A_LABEL}: nothing was changed. A connector that says no "value" takes "font".`
+
+/** For the bands of a Sankey among the connectors that a rule gave a font, or took one from. */
+export function fontNotOnBandsSays(bands: number): string {
+  return `${FONT_IS_FOR_A_LABEL}: the font of ${bands} ${bands === 1 ? 'band' : 'bands'} was left as it was.`
+}
+
+/** For the bands of a Sankey that bore a font, among the connectors whose font an operation took back. */
+export function fontOffBandsSays(bands: number): string {
+  return `${FONT_IS_FOR_A_LABEL}: the font was taken off ${bands} ${bands === 1 ? 'band' : 'bands'} that bore one.`
+}
+
+/** What an operation that makes a connector with a font a band says after what it says of the band. */
+export const FONT_WENT_WITH_THE_BAND = 'The font of its label was taken off: a band bears no label.'
+
 /** What both sentences of a way to draw an icon begin with: the shapes that are not drawn as an icon, counted. */
 const iconModeNotSetOn = (shapes: number): string =>
   `"iconMode" is for a shape that is drawn as an icon (a tile of the shape theme, a maker's picture, a picture of its own): it was not set on ${shapes} other ${noun(shapes)}`

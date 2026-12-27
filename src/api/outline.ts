@@ -284,6 +284,8 @@ function connectorLooks(content: DiagramContent, edge: EdgeItem): string[] {
     width: style.width === made ? null : amountSet(style.width, DEFAULT_EDGE_STYLE.width),
     opacity: amountSet(style.opacity, DEFAULT_EDGE_STYLE.opacity),
     fontSize: style.fontSize === undefined ? null : amount(style.fontSize),
+    // Said as the file says it: the reader of a file lets no font through but the ones that can be chosen.
+    font: style.font ?? null,
     textColor: style.textColor === undefined ? null : colour(style.textColor),
     textBackground: style.textBackground === undefined ? null : colour(style.textBackground),
     glow: glowSet(style),

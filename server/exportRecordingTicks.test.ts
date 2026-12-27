@@ -281,8 +281,15 @@ describe('a page of a build from before the ticks', () => {
 
 describe('the same words beside another export', () => {
   it.each([
-    ['a picture of the diagram', 'png', { pointer: true, canvasTools: false, labels: 'on' }],
-    ['a clip of the diagram', 'webm', { pointer: 'x', canvasTools: true, labels: true }],
+    ['a picture of the diagram', 'png', { pointer: true, canvasTools: false, labels: 'on' }, '"options.pointer" goes with the film of a kept recording alone: leave it out.'],
+    ['a clip of the diagram', 'webm', { pointer: 'x', canvasTools: true, labels: true }, '"options.pointer" must be true or false.'],
+  ] as const)('are refused by the name of the first that is not false, with no page and no look at the folder: %s', async (_what, format, options, says) => {
+    expect(await asked(format, options)).toEqual({ status: 400, says })
+    expect(page.opened).toBe(0)
+    expect(folder.lookedAt).toBe(0)
+  })
+
+  it.each([
     ['a 3D model with its labels', 'glb', { labels: true }],
     ['a 3D model without its labels', 'glb', { labels: false }],
   ] as const)('are passed on to the page as they were sent, and no folder is looked at: %s', async (_what, format, options) => {

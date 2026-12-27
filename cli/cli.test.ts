@@ -299,7 +299,7 @@ describe('on a file, with no server', () => {
     const part = (heading: string): string => api.slice(api.indexOf(`\n## ${heading}\n`)).split('\n## ')[1]
     const page = part('Exports') + part('Looking at part of a diagram')
     const shown = [...row.matchAll(/--option (\w+)[=.]/g)].map((found) => found[1])
-    expect(shown).toHaveLength(8)
+    expect(shown).toHaveLength(11)
     for (const key of [...shown, ...OPTIONS_BY_KEY_ALONE]) {
       expect(row).toContain(key)
       expect(page).toContain(`\`${key}\``)

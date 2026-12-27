@@ -5,10 +5,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { RunningServer } from '../server/app'
 import { ADDRESS, bakery, contexts, cut, handed, headingStands, jsonBlocksOf, kindsNamed, lengthAndSteps, SAID_OF_BOUNDS, serverWithBakery, TAKEN } from '../server/testing/scriptOfPage'
 import { readScript } from '../src/api/takeScript'
+import { FILM_TICKS } from '../src/export/keptRecordingFilm'
 import type { TakeScript } from '../src/api/takeScript'
 import { videoOf } from '../src/export/testing/videoOfViewport'
 import { NAME } from '../src/name.mjs'
 import { read } from '../src/testing/pages'
+import { exportOptions } from './commands/output'
 import { EXIT } from './errors'
 import type { Io } from './io'
 import { run } from './run'
@@ -129,5 +131,16 @@ describe('the size of a video made by a script in docs/cli.md', () => {
     expect(exit).toBe(EXIT.refused)
     expect(printed.join(' ')).toContain('send the size of the video as "options.viewport" with "width" and "height"')
     expect(contexts).toEqual([])
+  })
+})
+
+describe('what docs/cli.md says of the film of a kept recording', () => {
+  /** The row of the command in the table of Output. */
+  const FILM_ROW = ROWS.find((row) => row.startsWith(`| \`${NAME.command} export <diagram> --what recording --out `)) ?? ''
+
+  it('types the three options that add to the film, and the command reads each as true', () => {
+    const typed = [...FILM_ROW.matchAll(/`--option (\w+=true)`/g)].map(([, pair]) => pair)
+    expect(typed).toEqual(FILM_TICKS.map((tick) => `${tick}=true`))
+    expect(exportOptions({ values: { option: typed }, positionals: [] }, 'export')).toEqual(Object.fromEntries(FILM_TICKS.map((tick) => [tick, true])))
   })
 })
