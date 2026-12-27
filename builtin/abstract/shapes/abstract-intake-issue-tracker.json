@@ -1,0 +1,10 @@
+{
+  "name": "Issue tracker intake",
+  "label": "Issue tracker",
+  "hint": "Takes in tickets that were assigned or labelled for the factory, each one only once",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings backlog board story kanban bug task",
+  "order": 3341
+}

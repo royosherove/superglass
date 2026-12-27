@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs'
 import path from 'node:path'
 import { listingOf } from '../../src/api/extensions'
 import type { Extension } from '../../src/extend/format'
@@ -6,7 +7,7 @@ import { onADisk } from '../../src/extend/packs/packPath'
 import { fileNameParts } from '../../src/model/fileEnds'
 import { ExtensionShelf } from '../extensions'
 import { HISTORY_FOLDER } from '../history'
-import { EXTENSIONS_FOLDER, namesIn } from '../shelfFiles'
+import { EXTENSIONS_FOLDER } from '../shelfFiles'
 
 /**
  * What the shelf of a workspace holds, as the plan of a pack's members asks it (`planMembers`), for the list
@@ -22,6 +23,9 @@ import { EXTENSIONS_FOLDER, namesIn } from '../shelfFiles'
  *   any capitals, whose stem is the id of no row is handed as a file that is not read; and a folder of earlier
  *   states that belongs to no row and is not listed as taken out is handed as taken out. A row keeps its own
  *   earlier states in such a folder: that one is never handed.
+ * - A FOLDER THAT CANNOT BE LISTED IS NOT A FOLDER WITH NO NAMES. Where the folder of extensions, or its folder
+ *   of earlier states, is there and its names cannot be listed, the listing that is handed is none: the plan
+ *   then leaves every member (`PLAN_SAYS.unknown`), and the shelf is not asked.
  */
 
 /** What this file asks of a shelf. */
@@ -33,21 +37,42 @@ export interface HeldForPlan {
   read: Extension[]
 }
 
+/** The names in a folder as the disk lists them: it throws where the disk refuses. */
+export type NamesOf = (folder: string) => string[]
+
+/** The names in a folder: none where it is not there, and null where it is there and cannot be listed. */
+function namesListed(folder: string, namesOf: NamesOf): string[] | null {
+  try {
+    return namesOf(folder)
+  } catch (error) {
+    return (error as { code?: unknown } | null)?.code === 'ENOENT' ? [] : null
+  }
+}
+
 /** What the workspace holds for the plan of members of these ids. */
-export async function heldForPlan(workspace: string, ids: readonly string[], shelfOf: (workspace: string) => ShelfAsked = (dir) => new ExtensionShelf(dir)): Promise<HeldForPlan> {
+export async function heldForPlan(
+  workspace: string,
+  ids: readonly string[],
+  shelfOf: (workspace: string) => ShelfAsked = (dir) => new ExtensionShelf(dir),
+  namesOf: NamesOf = (folder) => readdirSync(folder),
+): Promise<HeldForPlan> {
+  const folder = path.join(path.resolve(workspace), EXTENSIONS_FOLDER)
+  const names = namesListed(folder, namesOf)
+  const states = names && namesListed(path.join(folder, HISTORY_FOLDER), namesOf)
+  if (!names || !states) return { listing: null, read: [] }
+
   // The door lists a kept file of a kind whose work is not at hand as a file that is not read.
   await Promise.all(kinds().map((kind) => workOf(kind.id)))
   const shelf = shelfOf(workspace)
   const listing = listingOf(shelf.list(), shelf.takenOut())
-  const folder = path.join(path.resolve(workspace), EXTENSIONS_FOLDER)
 
   const rows = new Set(listing.extensions.map((row) => row.id))
-  const stems = new Set(namesIn(folder).flatMap((name) => fileNameParts('extension', name, 'in any capitals')?.stem ?? []))
+  const stems = new Set(names.flatMap((name) => fileNameParts('extension', name, 'in any capitals')?.stem ?? []))
   const notRead = [...stems].filter((stem) => !rows.has(stem)).map((id) => ({ id, kind: null }))
 
   const rowsOnADisk = new Set(listing.extensions.map((row) => onADisk(row.id)))
   const out = new Set(listing.takenOut.map((one) => one.id))
-  const statesOfNone = namesIn(path.join(folder, HISTORY_FOLDER)).filter((name) => !rowsOnADisk.has(onADisk(name)) && !out.has(name)).map((id) => ({ id }))
+  const statesOfNone = states.filter((name) => !rowsOnADisk.has(onADisk(name)) && !out.has(name)).map((id) => ({ id }))
 
   const read = [...new Set(ids)].flatMap((id) => (listing.extensions.some((row) => row.id === id && row.kind !== null) ? (shelf.read(id) ?? []) : []))
   return { listing: { ...listing, extensions: [...listing.extensions, ...notRead], takenOut: [...listing.takenOut, ...statesOfNone] }, read }

@@ -45,6 +45,7 @@ curl -X POST http://127.0.0.1:4317/api/diagrams/one-station-filled-two-ways/expo
 
 The header `X-Superglass-Said` of the answer carries the same lines, percent-encoded. Every flag of the
 command is in [cli.md](cli.md#output), and every option of the route is in [api.md](api.md#exports).
+An agent calls `export_diagram` with `format` set to `yaml` and `what` to `definition`.
 
 ## Open the file again
 

@@ -16,7 +16,7 @@ import { headOf } from '../cli/commands/newFromFile'
 import { isNone } from '../cli/commands/view'
 import { readModelInThread } from '../cli/modelThread'
 import { CliError } from '../cli/errors'
-import { NotAPlainFile, openPlain, writeOutput } from '../cli/files'
+import { NotAPlainFile, openPlain, stoodAt, takenAway, writeOutput } from '../cli/files'
 import { bytes as sizeOf, counts, keptSaid, noSuchStep } from '../cli/format'
 import { ADDED_AS_TAB, toldATab } from '../cli/newDiagram'
 import { openOnce } from '../cli/openOnce'
@@ -612,10 +612,11 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
   const exportWritten = async <Made extends { bytes: Uint8Array }>(connection: Connection, { filename, asked }: ExportPlace, make: () => Promise<Made>): Promise<{ target: string; made: Made }> => {
     const wanted = asked?.path
     // The name is written only where no path was given, and is then joined to a folder as it comes: asked before anything is judged or made.
-    if ((wanted ?? '').trim() === '' && !isOneFileName(filename)) throw new Error(EXPORT_NAME_NOT_ONE_FILE)
+    const atAPath = (wanted ?? '').trim() !== ''
+    if (!atAPath && !isOneFileName(filename)) throw new Error(EXPORT_NAME_NOT_ONE_FILE)
     const pathIn = (folder: string): string => (asked === undefined ? inExports(folder, filename) : exportPath(folder, asked.path, filename, asked.format))
     // A file that a person keeps and edits by hand is only ever made new at a path that was given.
-    const neverOver = asked?.neverOver === true && (wanted ?? '').trim() !== ''
+    const neverOver = asked?.neverOver === true && atAPath
     const standsIn = !isHere(connection.workspace) && !isWhole(wanted ?? '')
     const judged = async (): Promise<{ own: string | undefined; where: string }> => {
       if (!standsIn) {
@@ -630,14 +631,16 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     if (standsIn) ownExportPath(judgedIn, pathIn(judgedIn))
     if (asked !== undefined) refuseAgentInstructions(judgedIn, asked.path, asked.format)
     // With no path the file is written to `exports` in the workspace folder: a link is asked for on the way to that file.
-    // With a path the file itself is asked, for every format. A file in the folder of this server's own is not asked here: the writing makes
+    // With a path the file itself is asked, for every format, and the folders on the way to it for a link that leads out of the workspace folder.
+    // A file in the folder of this server's own is not asked here: the writing makes
     // it new, whatever stood at its name, or, where the file is never written over what stands, in one step that fails where a name stands.
     const refuseWhatStands = async (): Promise<void> => {
       if (asked !== undefined) await refuseThroughALink(judgedIn, asked.path, asked.format)
       if (standsIn) return
       const where = pathIn(judgedIn)
-      if ((wanted ?? '').trim() !== '') {
+      if (atAPath) {
         if (await isALink(where)) throw new Error(EXPORT_NOT_THROUGH_A_LINK_AT_ITS_FILE)
+        await refuseThroughALinkOut(judgedIn, where)
       } else if (await aLinkStandsOn(judgedIn, where)) throw new Error(EXPORT_NOT_THROUGH_A_LINK_AT_EXPORTS)
       if (await isNoFile(where)) throw new Error(EXPORT_ONLY_TO_A_PLAIN_FILE)
       // A file that is there is replaced, but never a diagram of the workspace.
@@ -645,20 +648,30 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       if (diagram !== undefined) throw new Error(exportNotOverADiagram(diagram))
       if (neverOver && (await standsAt(where))) throw new Error(DEFINITION_NOT_OVER_WHAT_STANDS)
     }
-    await refuseWhatStands()
-    const first = await judged()
-    // Asked here and not again before the writing: nothing is asked between the look at the folder and the first thing made in it.
-    if (first.own !== undefined) await refuseTooLong(first.own, first.where)
+    // A file at a path is named by its real path where a link stands on the way to it; in the folder of this server's own, and with no path, by its letters.
+    const named = (written: string): Promise<string> => (atAPath && !standsIn ? namedWhereItStands(judgedIn, written) : Promise.resolve(written))
+    // What the system refuses at a look, at a folder or at the file is said in one sentence of the tool. The drawing is asked outside it: what the app's server answers is handed on as it came.
+    const onDisk = <Got>(step: () => Promise<Got>): Promise<Got> => step().catch((error: unknown) => Promise.reject(saidOfARefusedWriting(error, wanted)))
+    // A refusal of the writer of the command line names the whole path: the tool says it in a sentence of its own.
+    const refusedAs = (sentence: string) => (error: unknown): Promise<never> => Promise.reject(error instanceof CliError ? new Error(sentence) : error)
+    await onDisk(async () => {
+      await refuseWhatStands()
+      const first = await judged()
+      // Asked here and not again before the writing: nothing is asked between the look at the folder and the first thing made in it.
+      if (first.own !== undefined) await refuseTooLong(first.own, first.where)
+    })
     const made = await make()
-    const { own, where } = await judged()
-    await refuseWhatStands()
-    // Asked before anything is written: a file that would be a diagram's second one in the workspace's folder.
-    refuseSecondFile(connection.workspace, where, 'agentExport')
-    // Never over what stands: made in one step that fails where a name stands, so a file that came to the name after the last look keeps what it holds.
-    if (own !== undefined) return { target: await writeAnew(own, where, made.bytes, { neverOver }), made }
-    if (neverOver) return { target: await writeOutput(where, made.bytes, { replace: false }).catch((error: unknown) => Promise.reject(error instanceof CliError ? new Error(DEFINITION_NOT_OVER_WHAT_STANDS) : error)), made }
-    // A file that another name shares is not written into: the other name keeps what it held.
-    return { target: (await hasASecondName(where)) ? await madeNew(path.resolve(where), made.bytes) : await writeOutput(where, made.bytes), made }
+    return onDisk(async () => {
+      const { own, where } = await judged()
+      await refuseWhatStands()
+      // Asked before anything is written: a file that would be a diagram's second one in the workspace's folder.
+      refuseSecondFile(connection.workspace, where, 'agentExport')
+      // Never over what stands: made in one step that fails where a name stands, so a file that came to the name after the last look keeps what it holds.
+      if (own !== undefined) return { target: await named(await writeAnew(own, where, made.bytes, { neverOver })), made }
+      if (neverOver) return { target: await named(await writeOutput(where, made.bytes, { replace: false }).catch(refusedAs(DEFINITION_NOT_OVER_WHAT_STANDS))), made }
+      // A file that another name shares is not written into: the other name keeps what it held. A link that came to the name after the last look is refused by the writer.
+      return { target: await named((await hasASecondName(where)) ? await madeNew(path.resolve(where), made.bytes) : await writeOutput(where, made.bytes).catch(refusedAs(EXPORT_NOT_THROUGH_A_LINK_AT_ITS_FILE))), made }
+    })
   }
 
   server.registerTool(
@@ -984,7 +997,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           .describe('The rule for connectors.'),
         set: z
           .looseObject({})
-          .describe('What to change on everything that matches. Shapes: style {fill, fillFrom, fillTo, fillDirection (a gradient, as add_shapes lays it), stroke, strokeWidth, dash, frame (corner brackets on a zone, as add_shapes lays them), textColor, markColor, fontSize, bold, italic, opacity, font, iconMode, titleAs (the title of a zone on a tab, as add_shapes lays it), fillOpacity, strokeOpacity, labelOpacity (how strong the floor, the frame and the title of a zone are drawn, as add_shapes lays them: name zones alone), prompt (the sign that each first line begins with, as add_shapes lays it; null takes it off), inks (two colours for commands and their answers, or colours for the comments, quoted text and numbers of code, as add_shapes lays them; none or null takes them off), glow (a halo, as add_shapes lays it), radius (round corners, as add_shapes lays them), corner (cut corners, as add_shapes lays them), labelMode (how each name is shown)}, size {width, depth, height}, concept (becomes that concept, as the shape theme draws it), kind, layer, lift, rotation, flow, locked, state (a short word on where the shape stands; null takes it off), accountId (the id of an account zone, as text in quotes; null takes it off), startPoint and endPoint (true: a run starts, or ends, at the shape; false: none does, whatever the drawing reads; null takes the word off; a text or a note is left), factory (run properties: { "workers": 6 }; null for a field goes back to the default), mark ({ color, glyph, form }: how what leaves the shape is drawn from there on; null takes the mark away). Connectors: style {color, width, dash, arrowStart, arrowEnd (null gives that arrowhead back to the app), opacity, fontSize, textColor, textBackground, glow (a halo, as connect_shapes lays it), animate (how the lines move, as connect_shapes lays it), textPlate, font (mono, or none or null for the usual font; a band of a Sankey keeps the font it had, but one that bears a font loses it at none or null)}, routing, label, means (what the connector says of its two shapes, such as "trusts"; null takes it off), fromSide, toSide, fromOffset, toOffset, flow, factory (what it is in a run: { "role": "call", "times": 8 }).'),
+          .describe('What to change on everything that matches. Shapes: style {fill, fillFrom, fillTo, fillDirection (a gradient, as add_shapes lays it), picture, pictureTile (a picture that repeats on a plain shape or on the floor of a zone, as add_shapes lays it; picture null takes it off), stroke, strokeWidth, dash, frame (corner brackets on a zone, as add_shapes lays them), textColor, markColor, fontSize, bold, italic, opacity, font, iconMode, titleAs (the title of a zone on a tab, as add_shapes lays it), fillOpacity, strokeOpacity, labelOpacity (how strong the floor, the frame and the title of a zone are drawn, as add_shapes lays them: name zones alone), prompt (the sign that each first line begins with, as add_shapes lays it; null takes it off), inks (two colours for commands and their answers, or colours for the comments, quoted text and numbers of code, as add_shapes lays them; none or null takes them off), glow (a halo, as add_shapes lays it), radius (round corners, as add_shapes lays them), corner (cut corners, as add_shapes lays them), labelMode (how each name is shown)}, size {width, depth, height}, concept (becomes that concept, as the shape theme draws it), kind, layer, lift, rotation, flow, locked, state (a short word on where the shape stands; null takes it off), accountId (the id of an account zone, as text in quotes; null takes it off), startPoint and endPoint (true: a run starts, or ends, at the shape; false: none does, whatever the drawing reads; null takes the word off; a text or a note is left), factory (run properties: { "workers": 6 }; null for a field goes back to the default), mark ({ color, glyph, form }: how what leaves the shape is drawn from there on; null takes the mark away). Connectors: style {color, width, dash, arrowStart, arrowEnd (null gives that arrowhead back to the app), opacity, fontSize, textColor, textBackground, glow (a halo, as connect_shapes lays it), animate (how the lines move, as connect_shapes lays it), textPlate, font (mono, or none or null for the usual font; a band of a Sankey keeps the font it had, but one that bears a font loses it at none or null)}, routing, label, means (what the connector says of its two shapes, such as "trusts"; null takes it off), fromSide, toSide, fromOffset, toOffset, flow, factory (what it is in a run: { "role": "call", "times": 8 }).'),
         everywhere: z.boolean().optional().describe('true: in the main diagram and every diagram inside a shape, not just one. Default false.'),
         dryRun: z.boolean().optional().describe('true: say what would match, without changing anything. Default false.'),
         diagram: insideOf,
@@ -1814,6 +1827,10 @@ export const EXPORT_NOT_THROUGH_A_LINK_AT_EXPORTS = 'An export with no path is n
 /** Said of an export of any format to a path whose file is a link. */
 export const EXPORT_NOT_THROUGH_A_LINK_AT_ITS_FILE = 'An export is not written through a link, and the file of this path is a link to another place: give the path of the real file, or another name.'
 
+/** Said of an export of any format to a path in the workspace folder on which a folder is a link that leads out of that folder, or nowhere. */
+export const EXPORT_NOT_THROUGH_A_LINK_OUT =
+  'An export is not written through a link that leads out of the workspace folder, and a folder on the way to the file of this path is a link to a place outside it, or to nothing: give the whole path of the real folder, or no path.'
+
 /** True where a link stands under this name, whatever it leads to. */
 const isALink = (at: string): Promise<boolean> => lstat(at).then((found) => found.isSymbolicLink(), () => false)
 
@@ -1834,6 +1851,43 @@ export const exportNotOverADiagram = (id: string): string =>
 /** Said of a definition file to a path at whose name a file or a folder stands. */
 export const DEFINITION_NOT_OVER_WHAT_STANDS =
   'A definition is never written over a file that stands, and a file or a folder stands at the name that this path would be written under: give a path with another name, or no path, which writes the file into the exports folder of the workspace.'
+
+/** The most that the sentence of a writing that the system refused holds, in UTF-16 units. */
+export const MOST_SAID_OF_A_REFUSED_WRITING = 400
+
+/** The most of a path that such a sentence names, in UTF-16 units of the path as it was given. */
+export const MOST_OF_A_GIVEN_PATH = 32
+
+/** The most of a code of the system that such a sentence names, in letters. */
+const MOST_OF_A_CODE = 32
+
+/** A code as the system and Node write theirs: capitals, digits and the underscore, from an E on. The app's own failures carry codes in small letters. */
+const CODE_OF_THE_SYSTEM = /^E[A-Z0-9_]+$/
+
+/** What a code of the system says of the file of an export, in plain words, and what to give next. Any other code is named alone. */
+const REFUSED_BY_THE_SYSTEM: Readonly<Record<string, readonly [what: string, next: string]>> = {
+  ENAMETOOLONG: ['the path, or a name in it, is too long for this system', 'give a shorter path'],
+  EACCES: ['a folder on the way to it, or the file itself, may not be written by this user', 'give a path in another folder, or no path'],
+  EEXIST: ['a file already stands at a name that this writing would make', 'give a path with other names, or no path'],
+  ERR_FS_EISDIR: ['a folder stands at the name of the file', 'give a path with another name'],
+  ERR_INVALID_ARG_VALUE: ['the path holds a character that no name of a file may hold', 'give a path without it'],
+}
+
+/**
+ * What the tool says where the system refused a look, a folder or the file of an export: one sentence on one
+ * line and in letters alone, with the code word of the system and the path as it was given, short and between
+ * marks. The system's own sentence names the whole path with every mark that it carries. What is no failure of
+ * the system is handed back as it came: a sentence of the tool or of the app, a refusal of the writer of the command line.
+ */
+export function saidOfARefusedWriting(error: unknown, wanted: string | undefined): unknown {
+  const code = error instanceof Error && !(error instanceof CliError) ? (error as NodeJS.ErrnoException).code : undefined
+  if (typeof code !== 'string' || !CODE_OF_THE_SYSTEM.test(code)) return error
+  const word = code.slice(0, MOST_OF_A_CODE)
+  const given = (wanted ?? '').trim()
+  const file = given === '' ? 'The file in the exports folder' : `The file of the path ${showWhole(given.length > MOST_OF_A_GIVEN_PATH ? `${given.slice(0, MOST_OF_A_GIVEN_PATH)}…` : given)}`
+  const [what, next] = REFUSED_BY_THE_SYSTEM[word] ?? ['the system refused it', 'give another path, or no path']
+  return new Error(`${file} could not be written: ${what} (${word}): ${next}.`)
+}
 
 /** True where anything stands under this name. The look opens nothing. */
 const standsAt = (at: string): Promise<boolean> => lstat(at).then(() => true, () => false)
@@ -1873,8 +1927,12 @@ async function diagramAt(workspace: string, where: string): Promise<string | und
 /** True where a plain file stands at a path under more than one name: what is written into it is written into the other name too. */
 const hasASecondName = (at: string): Promise<boolean> => lstat(at).then((found) => found.isFile() && found.nlink > 1, () => false)
 
-/** True where the file at `target` is a link, or a folder that stands on the way to it is one, also a link that leads nowhere, as `refuseThroughALink` asks it. */
-async function aLinkStandsOn(folder: string, target: string): Promise<boolean> {
+/**
+ * The link on the way to the file at `target`, among the folders that `refuseThroughALink` asks: `stands` is the
+ * deepest folder of the path that stands and `behind` its real path, or null where the link leads nowhere.
+ * Nothing where none of those folders is a link.
+ */
+async function linkOnTheWay(folder: string, target: string): Promise<{ stands: string; behind: string | null } | undefined> {
   const from = judgedFrom(folder, target)
   const under = from === folder ? folder : path.join(from, path.relative(from, target).split(path.sep)[0])
   let stands = path.dirname(target)
@@ -1883,9 +1941,33 @@ async function aLinkStandsOn(folder: string, target: string): Promise<boolean> {
   while ((await nothingAt(stands)) && stands !== path.dirname(stands)) stands = path.dirname(stands)
   const down = path.relative(under, stands)
   const real = (at: string): Promise<string | null> => realpath(at).catch(() => null)
-  const [top, deepest] = [await real(under), await real(stands)]
+  const [top, behind] = [await real(under), await real(stands)]
   // What stands and has no real path is a link that leads nowhere.
-  return (await isALink(target)) || (!down.startsWith('..') && (deepest === null || path.relative(top ?? under, deepest) !== down))
+  return !down.startsWith('..') && (behind === null || path.relative(top ?? under, behind) !== down) ? { stands, behind } : undefined
+}
+
+/** True where the file at `target` is a link, or a folder that stands on the way to it is one, also a link that leads nowhere, as `refuseThroughALink` asks it. */
+async function aLinkStandsOn(folder: string, target: string): Promise<boolean> {
+  return (await isALink(target)) || (await linkOnTheWay(folder, target)) !== undefined
+}
+
+/**
+ * Refuses an export to a path inside the workspace folder where a folder on the way to its file is a link and the
+ * file would land outside that folder, or nowhere. Where the file lands is asked by real paths: a link to a place
+ * inside the workspace folder is written through, and so is a workspace that is itself reached through a link.
+ */
+async function refuseThroughALinkOut(workspace: string, where: string): Promise<void> {
+  if (!liesIn(workspace, where)) return
+  const link = await linkOnTheWay(workspace, where)
+  if (link === undefined) return
+  const inside = await realOf(workspace)
+  if (link.behind === null || (link.behind !== inside && !liesIn(inside, link.behind))) throw new Error(EXPORT_NOT_THROUGH_A_LINK_OUT)
+}
+
+/** The path that an answer names for a written file: its real path where a link stands on the way to it, among the folders that are asked for links; else the path as it was written. */
+async function namedWhereItStands(folder: string, written: string): Promise<string> {
+  const link = await linkOnTheWay(folder, written)
+  return link === undefined || link.behind === null ? written : path.join(link.behind, path.relative(link.stands, written))
 }
 
 /** Said of a relative path of an export that leads out of the folder of this process's own, where the workspace is no folder on this computer. */
@@ -1962,17 +2044,38 @@ async function refuseTooLong(own: string, file: string): Promise<void> {
  * folders between the two are made one by one and `own` itself never: where it is gone, the writing fails and
  * nothing is made at its name. The file is made new (`madeNew`): an earlier export of the same name gives way.
  * With `neverOver` nothing gives way: the file is made only where nothing stands at its name (`madeWhereNothingStands`).
- * It asks the disk nothing before it makes the first folder: it is called right after the look at `own`.
+ * Before it makes the first folder it asks the disk one thing, where `own` really is: it is called right after
+ * the look at `own`.
+ * A writing that is refused before its file is made takes the folders that it made away again (`takenAway`).
+ * One that fails after the file was made leaves the file as far as it was written, and the folders with it.
+ * Where a folder on the way is gone, taken away by another writing that was refused, the folders are made and
+ * the file is laid once more.
  */
 export async function writeAnew(own: string, file: string, bytes: Uint8Array, { neverOver }: { neverOver: boolean } = { neverOver: false }): Promise<string> {
-  let folder = own
-  for (const name of path.relative(own, path.dirname(file)).split(path.sep).filter((part) => part !== '')) {
-    folder = path.join(folder, name)
-    await mkdir(folder).catch((error: NodeJS.ErrnoException) => {
-      if (error.code !== 'EEXIST') throw error
-    })
+  const before = await stoodAt(own)
+  const made: string[] = []
+  const laid = async (): Promise<string> => {
+    let folder = own
+    for (const name of path.relative(own, path.dirname(file)).split(path.sep).filter((part) => part !== '')) {
+      folder = path.join(folder, name)
+      await mkdir(folder).then(
+        () => made.push(folder),
+        (error: NodeJS.ErrnoException) => {
+          if (error.code !== 'EEXIST') throw error
+        },
+      )
+    }
+    return await (neverOver ? madeWhereNothingStands(file, bytes) : madeNew(file, bytes))
   }
-  return neverOver ? madeWhereNothingStands(file, bytes) : madeNew(file, bytes)
+  try {
+    return await laid().catch(async (error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error
+      return laid()
+    })
+  } catch (error) {
+    await takenAway({ ...before, folders: made })
+    throw error
+  }
 }
 
 /**

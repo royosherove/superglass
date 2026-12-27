@@ -2,6 +2,36 @@
 
 ## Unreleased
 
+- An agent that asks the MCP tool `export_diagram` for a file at a path through a folder that is a
+  link to a place outside the workspace folder, or to nothing, now gets one sentence back, and
+  nothing is written. To write there, give the whole path of the real folder. Before, such an
+  export was written behind the link unless it was Markdown. A link that stays inside the
+  workspace folder is still written through, and the answer now names the real path of the
+  file. Where the system refuses the file, as with a name that is too long or a folder that may
+  not be written, the tool answers one short sentence with the first letters of the path that it
+  was given, where it handed back the line of the system with the whole path. An export that is
+  refused no longer leaves the new folders that it made on the way to its file, with
+  `superglass export --out` too.
+- The built-in pack Abstract bindings has nine more shapes, 26 in all. Six are forms of intake,
+  orange circles: Issue tracker intake, Production alarm intake, Customer feedback intake, Scheduled
+  intake, Package update intake and Agent handoff intake. Three are parts of the platform that a
+  factory runs on, orange squares: Context and memory, Access and identity, and Observability and
+  spend. Each has a sign of its own in Icon tiles. Press the slash key and type abstract, or the
+  whole name of one, to place it. A definition file that names one of the six forms now opens with
+  its shape where it opened with a plain Slot.
+- An agent can fill shapes and zones with a picture that repeats, as Fill with a picture does in the
+  app. It sends `picture` in the `style` of `addShape`, `updateShape` or `updateWhere` through
+  `apply_ops`, `superglass apply` or the API: the id of a picture among the files of the drawing, or
+  the card of an uploaded picture, with `pictureTile` for the width of one tile. `null` takes the
+  picture off. The answer names the file, the width of a tile, how many shapes wear the picture and
+  how many were passed over because they draw none.
+- The list before `superglass pack install` plans the views of all the packs of one install together.
+  Where two packs bring a view under the same id, the line of the later one ends
+  `A pack before this one in the same install brings one of this id.` Where an earlier pack's view
+  would take the last free place of the workspace, the later one is told that the workspace would
+  hold more than 40. Where the workspace's `extensions` folder cannot be read, each line ends
+  `What the workspace holds could not be read, so nothing is added.` An install still adds no view
+  and no rule.
 - In Settings, Packs, the window Install packs from GitHub shows each view and rule of a pack as
   one short line: its kind, its name and a few words about what your workspace keeps under its id,
   such as "Not in your workspace". Press the few words to unfold the id and the whole sentence

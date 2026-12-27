@@ -343,6 +343,10 @@ A shape of the pack Text blocks, or of a pack added after it, that has a word of
 its pack comes after the shapes that have the word themselves (`blocks` lists `human-in-the-loop`, then
 `text-blocks-title`); a shape of an older pack is still found first by the id of its pack (`part` lists
 `data-parts-record`).
+A shape that came to a built-in pack after the first set of that pack (today the pack Abstract bindings after
+its first fourteen) is the first answer only where the search is its whole name or its whole label, or says the
+folder of the pack as a word (`abstract`); for every other search it is listed behind every other shape that
+holds as many of the words.
 "Amazon" and "AWS" find no AWS concept: with other words they are passed over (`aws queue` is AWS SQS first),
 and alone they find the concepts of the catalogue that are named so (`aws`: `bedrock`, `aws-context` and
 `codepipeline`, then the two whose hint says it; `amazon`, the word people learned for it, the first three). A concept of the catalogue is also found by the everyday words of its shape file, where a word of
@@ -1115,7 +1119,10 @@ colour as `fill` takes it, downward, or with `fillDirection` `"right"`, `"up"` o
 usual way); `fillTo` alone starts at the colour the shape has; the fill of a gradient is the middle of its two
 colours and is written by the app, so `fill` is not sent beside them; a box, a rounded box, an ellipse, a
 hexagon, a diamond and a parallelogram draw a gradient, and any other shape keeps the middle as its one colour
-and a warning says so),
+and a warning says so;
+`picture` and `pictureTile`, a picture that repeats on the top of a plain shape or on the floor of a zone:
+`picture` is the id of a picture among the files of the drawing or the card an upload answered, and
+`pictureTile` the width of one tile, 5 to 100,000 (40 where none is said)),
 `lift` (height of its base above the layer), `rotation` (degrees, clockwise from above), `flow` (data-flow
 behaviour: `role` `auto | source | process | sink`, `rate` packets per second, `delay` seconds, `routing`
 `random | all | roundRobin`), `mark` (how what leaves the shape is drawn from there on, through every later shape,
@@ -1233,6 +1240,18 @@ when its file is dropped on the page, added with `superglass files add <path> --
 ([mcp.md](mcp.md#a-shape-of-your-own-that-stands-in-3d)). A file that is no 3D model is
 refused with kind `art`, and so is a `file` beside `artSvg`, `parts`, `image` or a concept.
 
+`picture` in `style` fills a plain shape on its top, or a zone on its floor, with a picture that repeats: the id
+of a picture among the files of the drawing (`"f3"`, a PNG, JPEG, GIF or WebP), or the card an upload answered
+(`hash`, `bytes`, `type`, `name`; with `data` where the bytes travel inside the card, up to 2 MB); `null` takes
+the picture off a shape of any kind. A box, a rounded box, an ellipse, a hexagon, a diamond, a parallelogram and
+a zone wear a picture: a shape of another kind is refused where the operation names it, and passed over by
+`"shapes": "all"` and by [`updateWhere`](#updatewhere). `pictureTile` is the width of one tile in the units of
+the drawing, 5 to 100,000; left out, the width that stood on the shape stays, else 40. Sent alone, it changes
+the tiles of the picture that stands. The fill stays under the picture, and a gradient is not drawn under it. A
+card for which the drawing's files have no room makes room as `file` does, and the answer warns how many files
+left. `say` of the result tells how many shapes wear the picture, its file by id and name, the width of a tile,
+how many shapes were passed over, and where nothing changed, that nothing did.
+
 A shape drawn from a picture of your own (`artSvg`, kind `art` with no concept) takes no part in a run until it is
 told to: it starts no work, no work reaches it, and a connector at it is a relation that carries nothing (as with a
 text, a note, an image and a zone). `get_factory` lists it under `Take no part`. To make it carry work give it a
@@ -1292,7 +1311,7 @@ Leave the placing to `"auto"` and finish the batch with `layout`: that is the ea
 notes alone; `null` makes the note plain again, and is nothing to any other shape; `label` alone never changes
 it, so a note that reads as Markdown stays one; a note that becomes a shape that is no sticky note does not
 keep the word, and the answer says so), `artSvg`, `kind`, `concept`, `position` (`x` and /
-or `z`), `size`, `style` (as in [`addShape`](#addshape); `"glow": null` or `0` takes a glow off; `"radius": null` or `0` takes a corner radius off; `"corner": "round"` or `null` gives round corners back; `"labelMode": null` gives the name of the shape back to the label mode of the diagram; `"prompt": null` takes the prompt of the shape off, and the sign at the head of its first line; `"frame": "whole"` or `null` takes corner brackets off; `"titleAs": "corner"` or `null` takes the title of a zone off its tab; `"fillOpacity": null`, `"strokeOpacity": null` or `"labelOpacity": null` takes that strength of a zone off, and the floor is drawn by `opacity` again, the frame whole;
+or `z`), `size`, `style` (as in [`addShape`](#addshape); `"picture": null` takes a picture off; `"glow": null` or `0` takes a glow off; `"radius": null` or `0` takes a corner radius off; `"corner": "round"` or `null` gives round corners back; `"labelMode": null` gives the name of the shape back to the label mode of the diagram; `"prompt": null` takes the prompt of the shape off, and the sign at the head of its first line; `"frame": "whole"` or `null` takes corner brackets off; `"titleAs": "corner"` or `null` takes the title of a zone off its tab; `"fillOpacity": null`, `"strokeOpacity": null` or `"labelOpacity": null` takes that strength of a zone off, and the floor is drawn by `opacity` again, the frame whole;
 on a shape that has a gradient `fillTo` alone keeps
 the first colour, and `fillFrom` or `fillDirection` alone changes where it starts or which way it runs: on a
 shape with no gradient those two are refused; `"fillTo": null` makes the shape one colour again, its first;
@@ -1359,6 +1378,7 @@ the ephemeral agents on the Workers layer into always-on agents", "dash every co
 Give `shapes` or `connectors` (one of the two: the rule) and `set` (the change). Every field of a rule must hold;
 a list in a field means any of its values; `{}` matches everything. The result has `matched` (how many) and `ids`
 (which). Matching nothing changes nothing and is a warning, not an error.
+A rule whose `set` says `picture` or `pictureTile` in `style` passes over the shapes that draw no picture, and `say` counts them.
 
 A rule for **shapes**:
 

@@ -1,0 +1,10 @@
+{
+  "name": "Scheduled intake",
+  "label": "Scheduled work",
+  "hint": "Starts routine work by a timetable, with no request from anyone, once the last run ended",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings nightly weekly recurring maintenance timer",
+  "order": 3346
+}

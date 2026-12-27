@@ -7,7 +7,7 @@ The parts of a software factory with no product named: stations, gates and slots
 **How the shapes go together.** Start with the factory definition. Put the stations in a line from intake to learn, with the spec gate before build, the merge
 gate before accept and the deploy gate before release. Add a slot wherever a product will be chosen later.
 
-- Pack `abstract`: 17 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every pack.
+- Pack `abstract`: 26 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every pack.
 - In the simple UI: the button "Shape…", under Abstract bindings.
 - In the advanced UI: the Library, under Abstract bindings.
 - From a terminal: `superglass catalogue --pack abstract` prints this page.
@@ -56,11 +56,31 @@ gate before accept and the deploy gate before release. Add a slot wherever a pro
   - Outline: diamond. Label: Binding gate. Also found by: rebind provider vendor approval cut-over swap.
 - **Production action gate** (`abstract-gate-production-action`): Decides whether an agent may act on a running system: roll back, restart or flip a flag.
   - Outline: diamond. Label: Ops gate. Also found by: runbook rollback flag incident on-call mitigation operate.
+- **Issue tracker intake** (`abstract-intake-issue-tracker`): Takes in tickets that were assigned or labelled for the factory, each one only once.
+  - Outline: ellipse. Label: Issue tracker. Also found by: backlog board story kanban bug task.
+- **Production alarm intake** (`abstract-intake-production-signal`): Turns alarms, new errors and failed deploys of the running system into tasks, one per
+  fault.
+  - Outline: ellipse. Label: Production alarm. Also found by: alert incident outage monitoring on-call pager.
+- **Customer feedback intake** (`abstract-intake-customer-voice`): Takes in support tickets and feature requests in customers' own words, each screened first.
+  - Outline: ellipse. Label: Customer feedback. Also found by: voice complaint ask bug.
 - **Human request intake** (`abstract-intake-product-owner`): Takes what someone wrote in chat or in a document, if that person may ask for work here.
   - Outline: ellipse. Label: Human request. Also found by: mention idea message team.
 - **Failing check intake** (`abstract-intake-test-finding`): Raises a task for a fault that the factory's own checks find: a red main branch, a flaky test.
   - Outline: ellipse. Label: Failing check. Also found by: regression broken build scan.
+- **Scheduled intake** (`abstract-intake-schedule`): Starts routine work by a timetable, with no request from anyone, once the last run ended.
+  - Outline: ellipse. Label: Scheduled work. Also found by: nightly weekly recurring maintenance timer.
 - **Review comment intake** (`abstract-intake-review-comment`): Takes in a reviewer's comments on a change that the factory opened, up to a limit of rounds.
   - Outline: ellipse. Label: Review comment. Also found by: feedback pull request rework revision.
+- **Package update intake** (`abstract-intake-dependency-feed`): Takes in new versions and security fixes of the packages that the code uses.
+  - Outline: ellipse. Label: Package update. Also found by: feed upgrade bump vulnerability patch.
+- **Agent handoff intake** (`abstract-intake-agent-handoff`): Takes work that another agent or assistant hands over through a tool or an agent protocol.
+  - Outline: ellipse. Also found by: hand-off delegate transfer request.
+- **Context and memory** (`abstract-platform-context-memory`): Hands an agent what its task needs to know and keeps what earlier runs learned.
+  - Outline: box. Also found by: platform knowledge wiki index retrieval instructions.
+- **Access and identity** (`abstract-platform-models-tools-identity`): Each agent reaches its model and each tool it may use with a short-lived identity of its
+  own.
+  - Outline: box. Also found by: platform gateway llm credentials tokens roles secrets.
+- **Observability and spend** (`abstract-platform-observability-cost`): What each run did and what it cost, task by task, with a cap on the spend.
+  - Outline: box. Also found by: platform traces logs telemetry budget dashboards.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

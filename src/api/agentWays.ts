@@ -274,6 +274,8 @@ const WAYS: AgentWayTable['ways'] = {
   'style.fill.pink': { op: 'updateShape' },
   // A fill that runs from one colour into another is three words of the style of a shape.
   'style.gradient': { op: 'updateShape' },
+  // The person chooses a file of their computer; an agent names a picture of the drawing or brings its card in the style of the shape.
+  'style.picture': { op: 'updateShape' },
   'style.line.auto': { op: 'updateConnector' },
   'style.line.ink': { op: 'updateConnector' },
   'style.line.white': { op: 'updateConnector' },
@@ -1015,8 +1017,6 @@ const OWED: AgentWayTable['owed'] = {
   'edit.redo': 'unplanned',
   'arrange.lanes.team': 'unplanned',
   'arrange.lanes.back': 'unplanned',
-  // A picture file of the person's computer on the top of the selected shapes: no operation sets the picture of a shape.
-  'style.picture': 'picture',
   // No action writes or takes back what a shape says from a later phase on.
   'phase.takeBack': 'fromPhase',
   'phase.same': 'fromPhase',

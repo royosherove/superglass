@@ -825,3 +825,12 @@ Google Cloud Logging	gcp-cloud-logging
 Human request intake	abstract-intake-product-owner
 Failing check intake	abstract-intake-test-finding
 Review comment intake	abstract-intake-review-comment
+Issue tracker intake	abstract-intake-issue-tracker
+Production alarm intake	abstract-intake-production-signal
+Customer feedback intake	abstract-intake-customer-voice
+Scheduled intake	abstract-intake-schedule
+Package update intake	abstract-intake-dependency-feed
+Agent handoff intake	abstract-intake-agent-handoff
+Context and memory	abstract-platform-context-memory
+Access and identity	abstract-platform-models-tools-identity
+Observability and spend	abstract-platform-observability-cost

@@ -1,0 +1,9 @@
+{
+  "name": "Agent handoff intake",
+  "hint": "Takes work that another agent or assistant hands over through a tool or an agent protocol",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings hand-off delegate transfer request",
+  "order": 3349
+}

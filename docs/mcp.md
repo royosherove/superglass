@@ -519,13 +519,19 @@ Notes on a few of them:
   not written through a link, and the file of this path or a folder on the way to it is a link to another
   place: give the path of the real folder, or no path."). An export of any other kind is refused where the
   file of its path is a link ("An export is not written through a link, and the file of this path is a link to
-  another place: give the path of the real file, or another name."). With no path, an export of any kind is refused
+  another place: give the path of the real file, or another name."), and where a folder on the way to it is a
+  link that leads out of the workspace folder, or nowhere ("An export is not written through a link that leads
+  out of the workspace folder, and a folder on the way to the file of this path is a link to a place outside
+  it, or to nothing: give the whole path of the real folder, or no path."). A link on the way that stays
+  inside the workspace folder is written through, and the answer then names the real path of the file. With
+  no path, an export of any kind is refused
   where `exports` or the file in it is a link ("An export with no path is not written through a link, and
   exports in the workspace folder or the file that would be written in it is a link to another place: give a
   path."). Where a pipe, a device or a socket stands at the name of the file, with a path or with none, the
   export is refused ("An export is written only to a plain file, and what stands at the name of this file is a
   pipe, a device or a socket: give a path with another name."). The path of a definition is given the ending
-  `.definition.yaml`, and a definition is never written over a file or a folder that stands there ("A
+  `.definition.yaml` unless it ends so already, in small letters or capitals, and a definition is never
+  written over a file or a folder that stands there ("A
   definition is never written over a file that stands, and a file or a folder stands at the name that this
   path would be written under: give a path with another name, or no path, which writes the file into the
   exports folder of the workspace.").

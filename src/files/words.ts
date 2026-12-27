@@ -276,3 +276,58 @@ export const canvasPictureSent = {
   tileAlone: (tile: string, width: number, field: string): string =>
     `"${tile}" ${width} has no picture to repeat: the canvas has none. Send "${field}" with it: the id of a picture among this document's files, or the card an upload answered.`,
 } as const
+
+/** How many shapes, as a sentence counts them. */
+const shapesCounted = (count: number): string => `${count.toLocaleString('en-US')} ${count === 1 ? 'shape' : 'shapes'}`
+
+/** What an answer says of the shapes that an operation passed over, and of those whose gradient is not drawn. */
+const besideThePicture = (passedOver: number, lack: 'draw' | 'wear', gradients: number): string =>
+  (passedOver > 0 ? ` ${shapesCounted(passedOver)} ${passedOver === 1 ? `was passed over: it ${lack}s` : `were passed over: they ${lack}`} no picture.` : '') +
+  (gradients > 0 ? ` ${shapesCounted(gradients)} ${gradients === 1 ? 'keeps' : 'keep'} a gradient, which is not drawn under a picture.` : '')
+
+/** What an operation counted while it laid a picture on its shapes: how many wear it now, how many of them it wrote, how many it passed over, and how many keep a gradient under it. */
+export interface ShapePictureCounts {
+  wear: number
+  written: number
+  passedOver: number
+  gradients: number
+}
+
+/**
+ * What an operation that fills shapes and zones with a picture answers and refuses. `field` is the name of the
+ * field of the picture as it was sent and `tile` that of the width; whatever was sent stands in marks, cut short.
+ * What it refuses of the picture itself is said by the sentences of `canvasPictureSent` that take a field.
+ */
+export const shapePictureSent = {
+  /** A shape that the operation names and whose kind draws no picture. */
+  drawsNone: (field: string, id: string, kind: string): string =>
+    `"${field}" was sent for ${show(id)}, a shape of kind ${show(kind)}, which draws no picture: a plain shape or a zone wears one. Leave "${field}" out, or name plain shapes and zones alone.`,
+
+  tileNull: (tile: string, bounds: { least: number; most: number }): string =>
+    `"${tile}" must be a number, not null: a picture on a shape repeats, and one tile is ${bounds.least} to ${bounds.most.toLocaleString('en-US')} units wide. Leave "${tile}" out to keep the width that stands.`,
+
+  /** A width alone for a shape that the operation names and that has no picture. */
+  tileAlone: (tile: string, width: number, id: string, field: string): string =>
+    `"${tile}" ${width} has no picture to repeat: ${show(id)} has none. Send "${field}" with it: the id of a picture among this document's files, or the card an upload answered.`,
+
+  /** The picture stands on the shapes: `width` is the width of one tile where it is one for all of them. */
+  laid: (id: string, name: string, width: number | undefined, { wear, written, passedOver, gradients }: ShapePictureCounts): string => {
+    const tiles = width === undefined ? 'each at the tile width it had' : `one tile ${width} units wide`
+    const beside = besideThePicture(passedOver, 'draw', gradients)
+    if (wear === 0) return `Nothing changed: no shape took the picture ${show(name)} (file ${show(id)}).${beside}`
+    const wears = `${shapesCounted(wear)} ${wear === 1 ? 'wears' : 'wear'} the picture ${show(name)} (file ${show(id)}), ${tiles}`
+    return `${written === 0 ? `Nothing changed: ${wears} already` : wears}.${beside}`
+  },
+
+  /** A width that was sent alone, on the shapes that have a picture. */
+  tileLaid: (width: number, { wear, written, passedOver }: ShapePictureCounts): string => {
+    const beside = besideThePicture(passedOver, 'wear', 0)
+    if (wear === 0) return `Nothing changed: no shape here has a picture to repeat.${beside}`
+    const on = `on ${shapesCounted(wear)}`
+    return `${written === 0 ? `Nothing changed: one tile of the picture is ${width} units wide ${on} already` : `One tile of the picture is now ${width} units wide ${on}`}.${beside}`
+  },
+
+  /** The picture was taken off `count` shapes. */
+  takenOff: (count: number): string =>
+    count === 0 ? 'No shape had a picture: nothing changed.' : `The picture is taken off ${shapesCounted(count)}: ${count === 1 ? 'it shows its fill' : 'they show their fill'}.`,
+} as const

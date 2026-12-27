@@ -137,6 +137,18 @@ describe('the plan of what an install does with each view and rule of a pack', (
     ['what was read is of another id', [kept('x-other')]],
     ['the id was read twice', [kept('x-costs'), kept('x-costs')]],
     ['what was read is no list', kept('x-costs')],
+  ])('leaves a member that stands added as could not be read where %s: nothing was compared, with replace too', (_what, read) => {
+    const stands = listing({ extensions: [row('x-costs')] })
+    for (const replace of EITHER) expect(planMembers([member('x-costs')], stands, read, replace)).toStrictEqual([left('x-costs', PLAN_SAYS.unknown)])
+  })
+
+  it('compares an offer with nothing: with no read of it, it is left as an offer, or changed where replace is said', () => {
+    const stands = listing({ extensions: [row('x-costs', { accepted: false })] })
+    expect(planMembers([member('x-costs')], stands, [], false)).toStrictEqual([left('x-costs', PLAN_SAYS.offered)])
+    expect(planMembers([member('x-costs')], stands, [], true)).toStrictEqual([{ id: 'x-costs', does: 'change' }])
+  })
+
+  it.each<[string, unknown]>([
     ['what was read has no content', [keptWithout('x-costs', 'content')]],
     ['what was read has no name', [keptWithout('x-costs', 'name')]],
   ])('never calls a member the same where %s: it is left, or changed where replace is said', (_what, read) => {

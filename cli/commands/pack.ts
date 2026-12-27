@@ -27,7 +27,7 @@ import { PACK_FILE, PACK_LIMITS, PACK_ROWS_MOST } from '../../src/extend/packs/m
 import type { PackRow } from '../../src/extend/packs/manifest'
 import { cardMember } from '../../src/extend/packs/memberOnCard'
 import { originSaid } from '../../src/extend/packs/origin'
-import { planMembers } from '../../src/extend/packs/planMembers'
+import { planMembers, planMembersOfInstall } from '../../src/extend/packs/planMembers'
 import type { MemberPlanned } from '../../src/extend/packs/planMembers'
 import { readPackAddresses, sourceSaid } from '../../src/extend/packs/source'
 import type { AddressRule } from '../../src/extend/packs/source'
@@ -197,14 +197,20 @@ const cardShown = ({ card, members }: Pick<ShownPack, 'card' | 'members'>, plann
 
 /**
  * What an install would do with the views and rules of each pack that has one, by what the workspace holds
- * today. The shelf of the workspace is asked once, and not at all where no pack has a member. Nothing is
- * added, so the plan is asked with no replace, whatever the line says.
+ * today. The packs that the install would write (`written`) are planned as one install, in the order of the
+ * list: a later one is told of an id and of a place that an earlier one takes. Every other pack is planned
+ * alone: it adds nothing, so it takes no id and no place from another. The shelf of the workspace is asked
+ * once, and not at all where no pack has a member. Nothing is added, so the plan is asked with no replace,
+ * whatever the line says.
  */
-async function membersPlanned(workspace: string, packs: readonly ShownPack[]): Promise<Map<ShownPack, MemberPlanned[]>> {
+async function membersPlanned(workspace: string, packs: readonly ShownPack[], written: ReadonlySet<ShownPack>): Promise<Map<ShownPack, MemberPlanned[]>> {
   const withMembers = packs.flatMap((pack) => (pack.members && pack.members.length > 0 ? [{ pack, members: pack.members.map(({ member }) => member) }] : []))
   if (withMembers.length === 0) return new Map()
   const { listing, read } = await heldForPlan(workspace, withMembers.flatMap(({ members }) => members.map((member) => member.extension.id)))
-  return new Map(withMembers.map(({ pack, members }) => [pack, planMembers(members, listing, read, false)]))
+  const ofInstall = withMembers.filter(({ pack }) => written.has(pack))
+  const asOne = planMembersOfInstall(ofInstall.map(({ members }) => members), listing, read, false)
+  const alone = withMembers.filter(({ pack }) => !written.has(pack))
+  return new Map([...ofInstall.map(({ pack }, at) => [pack, asOne[at]] as const), ...alone.map(({ pack, members }) => [pack, planMembers(members, listing, read, false)] as const)])
 }
 
 /** How many lines of these cards say that something was left out. */
@@ -495,13 +501,13 @@ async function installHolding(ctx: Context, args: Parsed, words: readonly string
   const parts = source.parts.map((part) => ({ ...part, look: { ...part.look, packs: part.look.packs.map((pack) => landing.get(pack) ?? pack) } }))
   const packs = [...landing.values()]
   const into = path.join(workspace, PACKS_FOLDER)
-  const membersDo = await membersPlanned(workspace, packs)
   const plan = planInstall(workspace, packs)
   if ('refused' in plan) throw new CliError(plan.refused, EXIT.refused)
 
   // A pack that would replace one is written only where the line says so: the plan with what `--replace` allows.
   const does = plan.map((planned): Planned => (planned.does === 'replace' && !replace ? { does: 'left-out', why: INSTALL_SAYS.stands(planned.replaces) } : planned))
   const offered = packs.flatMap((pack, at) => (does[at].does === 'install' || does[at].does === 'replace' ? [{ pack, planned: does[at] }] : []))
+  const membersDo = await membersPlanned(workspace, packs, new Set(offered.map(({ pack }) => pack)))
   // The packs of a whole repository were found by the look and named by nobody: where an install would write two
   // or more of them, each has a number in the list, and the question takes the numbers of some.
   const numbered = source.top === true && args.values.only === undefined && offered.length > 1

@@ -29,6 +29,7 @@ const FEW_WORDS: ReadonlyMap<string, string> = new Map([
   ['The app ships one under this id, and a pack adds nothing under an id that ships.', 'The app has this id'],
   [`The workspace would hold more than ${EXTENSION_LIMITS.extensions} extensions, the most there can be: take one out first.`, 'Your workspace is full'],
   ['A member before it in this pack has the same id.', 'Twice in this pack'],
+  ['A pack before this one in the same install brings one of this id.', 'Also in an earlier pack'],
   [`A pack brings ${PACK_LIMITS.extensionFiles} extensions at the most, and this one comes after them.`, 'Past the most of a pack'],
   ['What the workspace holds could not be read, so nothing is added.', 'Workspace not read'],
   ['This is not a view or a rule as the check of a pack reads one.', 'Not a view or a rule'],

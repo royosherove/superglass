@@ -1,0 +1,9 @@
+{
+  "name": "Context and memory",
+  "hint": "Hands an agent what its task needs to know and keeps what earlier runs learned",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings platform knowledge wiki index retrieval instructions",
+  "order": 3351
+}

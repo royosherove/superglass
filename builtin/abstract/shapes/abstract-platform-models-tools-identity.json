@@ -1,0 +1,9 @@
+{
+  "name": "Access and identity",
+  "hint": "Each agent reaches its model and each tool it may use with a short-lived identity of its own",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings platform gateway llm credentials tokens roles secrets",
+  "order": 3353
+}

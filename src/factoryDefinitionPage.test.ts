@@ -184,8 +184,8 @@ describe('the page on factory definitions', () => {
     expect(bulletsOf(partUnder(page, LEAVES_OUT)).map(onOneLine)).toEqual(LEFT_OUT.map((row) => `- ${listed(row.map(([says]) => says))}.`))
   })
 
-  it('names the tool of an agent that opens a file, and no tool that writes one', () => {
+  it('names the tool of an agent that opens a file, and the tool that writes one', () => {
     expect(said).toContain('`create_diagram` with `fromFile`')
-    expect(page).not.toContain('export_diagram')
+    expect(said).toContain('An agent calls `export_diagram` with `format` set to `yaml` and `what` to `definition`.')
   })
 })

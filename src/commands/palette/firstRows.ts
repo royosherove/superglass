@@ -1389,7 +1389,7 @@ const THE_TEAMS: FirstRows[] = [
   { typed: 'teams', state: 'BASIC', first: [c('teams')], rule: AS_IT_WAS },
   { typed: 'swimlane', state: 'B0', first: ['insert.zone', 'teams.set'], greyed: ['teams.set'], rule: UNDER_WHAT_LED_FOR_TEAMS },
   { typed: 'swimlane', state: 'B1', first: ['insert.zone', 'teams.set'], rule: UNDER_WHAT_LED_FOR_TEAMS },
-  { typed: 'assign', state: 'B0', first: [c('new-ticket'), 'teams.set'], greyed: ['teams.set'], whole: true, rule: UNDER_WHAT_LED_FOR_TEAMS },
+  { typed: 'assign', state: 'B0', first: [c('new-ticket'), 'teams.set', c('abstract-intake-issue-tracker')], greyed: ['teams.set'], whole: true, rule: UNDER_WHAT_LED_FOR_TEAMS },
   { typed: 'lane', state: 'B0', first: [c('reviewer-agent'), 'teams.set'], greyed: ['teams.set'], rule: UNDER_WHAT_LED_FOR_TEAMS },
   { typed: 'ownership', state: 'B0', first: [c('context-graph'), 'teams.set'], greyed: ['teams.set'], rule: UNDER_WHAT_LED_FOR_TEAMS },
   { typed: 'set the', state: 'B0', first: ['build.hours', 'teams.set'], greyed: ['teams.set'], rule: UNDER_WHAT_LED_FOR_TEAMS },

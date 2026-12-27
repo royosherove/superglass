@@ -55,6 +55,13 @@ describe('wording', () => {
 })
 
 describe('resultLine', () => {
+  it('shows what an update of several shapes says behind their count, as it does for one shape', () => {
+    const say = '2 shapes wear the picture "Slate.png" (file "f1"), one tile 40 units wide.'
+    expect(resultLine({ op: 'updateShape', ids: ['n1', 'n2'], say })).toBe(`updated 2 shapes; ${say.slice(0, -1)}`)
+    expect(resultLine({ op: 'updateShape', id: 'n1', say })).toBe(`updated shape n1; ${say.slice(0, -1)}`)
+    expect(resultLine({ op: 'updateShape', ids: ['n1', 'n2'] })).toBe('updated 2 shapes')
+  })
+
   it('says the loops that went with removed shapes or with a removed layer, and a loop\'s operation by its sentence, or by its id where it brings none', () => {
     expect(resultLine({ op: 'removeShape', ids: ['n2'], removedConnectors: ['e2'], removedLoops: ['h1', 'h2'] })).toBe('removed n2 (and 1 connector: e2 and 2 loops: h1, h2)')
     expect(resultLine({ op: 'removeShape', ids: ['n2'], removedConnectors: [], removedLoops: ['h1'] })).toBe('removed n2 (and 1 loop: h1)')

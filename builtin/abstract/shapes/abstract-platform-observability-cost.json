@@ -1,0 +1,9 @@
+{
+  "name": "Observability and spend",
+  "hint": "What each run did and what it cost, task by task, with a cap on the spend",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings platform traces logs telemetry budget dashboards",
+  "order": 3355
+}

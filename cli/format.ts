@@ -127,7 +127,7 @@ export function resultLine(result: OpResult): string {
     case 'addShape':
       return `added shape ${result.id}${result.position ? ` at ${result.position.x},${result.position.z}` : ''}${said(result) ? `; ${said(result)}` : ''}`
     case 'updateShape':
-      return result.ids ? `updated ${plural(result.ids.length, 'shape')}` : `updated shape ${result.id}${said(result) ? `; ${said(result)}` : ''}`
+      return `updated ${result.ids ? plural(result.ids.length, 'shape') : `shape ${result.id}`}${said(result) ? `; ${said(result)}` : ''}`
     case 'updateWhere': {
       const matched = result.matched ?? result.ids?.length ?? 0
       if (matched === 0) return 'the rule matched nothing'

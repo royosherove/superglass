@@ -48,7 +48,7 @@ import {
   WORKING_HOURS,
 } from './choices'
 import { earlierTextPlate, isHexColor } from './colors'
-import { conceptById, conceptLook, createLayer, DEFAULT_EDGE_STYLE, DEFAULT_NODE_STYLE, DEFAULT_SETTINGS, KINDS } from './defaults'
+import { conceptById, conceptLook, createLayer, DEFAULT_EDGE_STYLE, DEFAULT_NODE_STYLE, DEFAULT_SETTINGS, isAwsIdAway, KINDS } from './defaults'
 import type { ConceptSpec } from './defaults'
 import { CONNECTOR_DRAWN, drawnOf, NO_MARK_COLOUR, SHAPE_DRAWN, withoutDrawn } from './drawn'
 import type { DrawnNames } from './drawn'
@@ -658,9 +658,10 @@ const color: Coerce<Color> = (value) => {
 
 const autoColor: Coerce<AutoColor> = (value) => (value === 'auto' ? { ok: true, value: 'auto' } : color(value))
 
-// A shape of a copied pack keeps its id while its pack is away: the id says the pack it comes back with.
+// A shape of a copied pack keeps its id while its pack is away: the id says the pack it comes back with. So
+// does a shape of the pack of AWS in a copy of the app that does not hold that pack.
 const concept: Coerce<string> = (value) =>
-  typeof value === 'string' && (conceptById(value) || isCopiedShapeId(value))
+  typeof value === 'string' && (conceptById(value) || isCopiedShapeId(value) || isAwsIdAway(value))
     ? { ok: true, value }
     : { ok: false, note: `was ${describe(value)}, which is not a known concept` }
 

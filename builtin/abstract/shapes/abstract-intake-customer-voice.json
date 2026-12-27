@@ -1,0 +1,10 @@
+{
+  "name": "Customer feedback intake",
+  "label": "Customer feedback",
+  "hint": "Takes in support tickets and feature requests in customers' own words, each screened first",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings voice complaint ask bug",
+  "order": 3343
+}

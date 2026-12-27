@@ -44,6 +44,7 @@ export const PLAN_SAYS = {
   offered: 'One of this id is offered and not added.',
   full: `The workspace would hold more than ${EXTENSION_LIMITS.extensions} extensions, the most there can be: take one out first.`,
   second: 'A member before it in this pack has the same id.',
+  earlierPack: 'A pack before this one in the same install brings one of this id.',
   pastTheMost: `A pack brings ${PACK_LIMITS.extensionFiles} extensions at the most, and this one comes after them.`,
   unknown: 'What the workspace holds could not be read, so nothing is added.',
   notAMember: 'This is not a view or a rule as the check of a pack reads one.',
@@ -161,9 +162,12 @@ function holdsTheSame(one: unknown, other: unknown): boolean {
 /** What a file of an extension says beyond its id: a member is the same as what stands where each of these is. No stamp of the shelf is asked. */
 const SAID_OF_IT = ['kind', 'contract', 'name', 'about', 'content'] as const
 
-function sameAsRead(member: Extension, read: Record<string, unknown> | undefined): boolean {
-  return read !== undefined && SAID_OF_IT.every((key) => holdsTheSame(member[key], read[key]))
+function sameAsRead(member: Extension, read: Record<string, unknown>): boolean {
+  return SAID_OF_IT.every((key) => holdsTheSame(member[key], read[key]))
 }
+
+/** What was handed where it is a list, else a list of nothing. */
+const listOf = (handed: unknown): readonly unknown[] => (Array.isArray(handed) ? handed : [])
 
 /** The extension of a member where it is what the door makes: an id of an extension, and a kind and a name that are texts. */
 function madeByTheDoor(member: unknown): Extension | null {
@@ -172,22 +176,29 @@ function madeByTheDoor(member: unknown): Extension | null {
 }
 
 /**
- * The plan of an install for the members of a pack, one answer a member and in their order.
+ * The plan of one install for the members of each pack that it would write: one plan a pack, in the order of the
+ * packs, each with one answer a member and in their order.
  *
+ * - `packs`: the members of each pack. Packs that are no list give no plan, and a pack that is no list an empty one.
  * - `listing`: what the port listed (`ExtensionsPort.list`): what ships, what stands, what was taken out.
  * - `read`: a list of what the port read (`ExtensionsPort.read`) of each id of a member that stands. A row of the
- *   listing carries no content, so a member is the same as what stands only where its read was handed.
+ *   listing carries no content, so a member is compared with what stands added only where its read was handed:
+ *   with no read of it nothing was compared, and the member is left as what could not be read.
  * - `replace`: whether the person said that what stands is replaced: `true` itself, and no other value is taken
  *   for it.
  *
- * Members that are no list give an empty plan. A place of the list that holds nothing is a row like any other:
- * it is left as what is no member.
+ * A place of a pack that holds nothing is a row like any other: it is left as what is no member.
+ *
+ * The packs of one install do not stand alone: an id that an earlier pack planned is left in a later pack,
+ * whatever became of the first, and what an earlier pack adds counts against the most of a workspace. The most
+ * that a pack brings and a second member of one id are counted a pack. The listing and the read are each walked
+ * once, however many packs there are.
  *
  * Where two rules hold, the first of these is said. Left, whatever `replace` says: what is no member; a member
- * after the most a pack brings; all, where the listing cannot be read; a second member of one id; the name or
- * the id of something that ships; an id kept as a file that the door does not read; as another kind; an id that
- * was taken out. Then: the same as what stands added: `same`; an id that stands: `change` with `replace`, else
- * left; a new id past the most of a workspace, with what this plan adds before it: left; else `add`.
+ * after the most a pack brings; all, where the listing cannot be read; a second member of one id in its pack; an
+ * id that an earlier pack of the install planned; the name or the id of something that ships; an id kept as a file that the door does not read; as another kind; an id that
+ * was taken out; an id that stands added and of which no read was handed. Then: the same as what stands added:
+ * `same`; an id that stands: `change` with `replace`, else left; a new id past the most of a workspace, with what this install adds before it: left; else `add`.
  *
  * A name is that of something that ships by its letters and digits alone (`lettersAlone`), and also where it
  * only draws as one: with each letter of another script turned to the Latin letter that it draws as
@@ -197,36 +208,51 @@ function madeByTheDoor(member: unknown): Extension | null {
  * other capitals is that id, and a row under other capitals is a file that is not read, whatever the row says,
  * since what lies under that name is not written over on a doubt.
  */
-export function planMembers(members: readonly PackMember[], listing: unknown, read: unknown, replace: boolean): MemberPlanned[] {
+export function planMembersOfInstall(packs: readonly (readonly PackMember[])[], listing: unknown, read: unknown, replace: boolean): MemberPlanned[][] {
   const workspace = workspaceOf(listing)
   const reads = readById(read)
-  const planned = new Set<string>()
+  const earlier = new Set<string>()
   let adds = 0
-  // `Array.from` and not `map`: it gives an empty place of the list its row too.
-  const handed: readonly unknown[] = Array.isArray(members) ? members : []
-  return Array.from(handed, (member, index): MemberPlanned => {
-    const made = madeByTheDoor(member)
-    if (!made) return { id: '', does: 'left', why: PLAN_SAYS.notAMember }
-    const { id, kind, name } = made
-    const note = looksAlike(name) ? { note: CARD_SAYS.lookAlike } : {}
-    const left = (why: string): MemberPlanned => ({ id, does: 'left', why, ...note })
-    if (index >= PACK_LIMITS.extensionFiles) return left(PLAN_SAYS.pastTheMost)
-    if (!workspace) return left(PLAN_SAYS.unknown)
-    if (planned.has(id)) return left(PLAN_SAYS.second)
-    planned.add(id)
-    if (workspace.shippedNames.has(lettersAlone(name))) return left(PLAN_SAYS.shipsName)
-    if (workspace.shippedNames.has(lettersAlone(drawnAsLatin(name)))) return left(PLAN_SAYS.shipsNameDrawn)
-    if (workspace.shippedIds.meets(id)) return left(PLAN_SAYS.shipsId)
-    const stands = workspace.stands.get(id)
-    if (stands === null || workspace.rows.meetsWrittenOtherwise(id)) return left(PLAN_SAYS.unread)
-    if (stands && stands.kind !== kind) return left(PLAN_SAYS.otherKind)
-    if (workspace.takenOut.meets(id)) return left(PLAN_SAYS.takenOut)
-    if (stands) {
-      if (stands.accepted && sameAsRead(made, reads.get(id))) return { id, does: 'same', ...note }
-      return replace === true ? { id, does: 'change', ...note } : left(stands.accepted ? PLAN_SAYS.added : PLAN_SAYS.offered)
-    }
-    if (workspace.passed + adds >= EXTENSION_LIMITS.extensions) return left(PLAN_SAYS.full)
-    adds += 1
-    return { id, does: 'add', ...note }
+  // `Array.from` and not `map`: it gives an empty place of a list its row too.
+  return Array.from(listOf(packs), (members) => {
+    const planned = new Set<string>()
+    const plan = Array.from(listOf(members), (member, index): MemberPlanned => {
+      const made = madeByTheDoor(member)
+      if (!made) return { id: '', does: 'left', why: PLAN_SAYS.notAMember }
+      const { id, kind, name } = made
+      const note = looksAlike(name) ? { note: CARD_SAYS.lookAlike } : {}
+      const left = (why: string): MemberPlanned => ({ id, does: 'left', why, ...note })
+      if (index >= PACK_LIMITS.extensionFiles) return left(PLAN_SAYS.pastTheMost)
+      if (!workspace) return left(PLAN_SAYS.unknown)
+      if (planned.has(id)) return left(PLAN_SAYS.second)
+      planned.add(id)
+      if (earlier.has(id)) return left(PLAN_SAYS.earlierPack)
+      if (workspace.shippedNames.has(lettersAlone(name))) return left(PLAN_SAYS.shipsName)
+      if (workspace.shippedNames.has(lettersAlone(drawnAsLatin(name)))) return left(PLAN_SAYS.shipsNameDrawn)
+      if (workspace.shippedIds.meets(id)) return left(PLAN_SAYS.shipsId)
+      const stands = workspace.stands.get(id)
+      if (stands === null || workspace.rows.meetsWrittenOtherwise(id)) return left(PLAN_SAYS.unread)
+      if (stands && stands.kind !== kind) return left(PLAN_SAYS.otherKind)
+      if (workspace.takenOut.meets(id)) return left(PLAN_SAYS.takenOut)
+      if (stands) {
+        if (stands.accepted) {
+          const kept = reads.get(id)
+          // No read of what stands added was handed: nothing was compared, so nothing is said of a difference.
+          if (!kept) return left(PLAN_SAYS.unknown)
+          if (sameAsRead(made, kept)) return { id, does: 'same', ...note }
+        }
+        return replace === true ? { id, does: 'change', ...note } : left(stands.accepted ? PLAN_SAYS.added : PLAN_SAYS.offered)
+      }
+      if (workspace.passed + adds >= EXTENSION_LIMITS.extensions) return left(PLAN_SAYS.full)
+      adds += 1
+      return { id, does: 'add', ...note }
+    })
+    for (const id of planned) earlier.add(id)
+    return plan
   })
+}
+
+/** The plan of an install of one pack for its members: `planMembersOfInstall` asked with that pack alone. Members that are no list give an empty plan. */
+export function planMembers(members: readonly PackMember[], listing: unknown, read: unknown, replace: boolean): MemberPlanned[] {
+  return planMembersOfInstall([members], listing, read, replace)[0]
 }

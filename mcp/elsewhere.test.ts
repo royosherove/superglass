@@ -421,7 +421,7 @@ describe('an export where the workspace is no folder on this computer', () => {
   it.skipIf(process.platform === 'win32').each([
     ['the whole path is', `${'a/'.repeat(1950)}x`],
     ['one name in it is', `a/b/${'n'.repeat(300)}/x`],
-  ])('leaves no folder behind where %s too long for the system: the system’s refusal is the answer, and the process’s own folder holds nothing', async (_what, tooLong) => {
+  ])('leaves no folder behind where %s too long for the system: the answer names the system’s refusal, and the process’s own folder holds nothing', async (_what, tooLong) => {
     // The temporary folder's own name is long, so that the whole path is too long wherever this file runs.
     const long = path.join(temporary, 'l'.repeat(250))
     await mkdir(long)
@@ -437,7 +437,7 @@ describe('an export where the workspace is no folder on this computer', () => {
     }
   })
 
-  it.skipIf(process.platform === 'win32')('asks the system whether a name in the path is too long for it before the export is drawn: the system’s refusal is the answer, and nothing is drawn', async () => {
+  it.skipIf(process.platform === 'win32')('asks the system whether a name in the path is too long for it before the export is drawn: the answer names the system’s refusal, and nothing is drawn', async () => {
     const drawn = vi.spyOn(ArchClient.prototype, 'export')
     drawn.mockClear()
     const answer = await (await mcpProcess())('export_diagram', { id: 'probe', format: 'svg', path: `a/b/${'n'.repeat(300)}/x` })

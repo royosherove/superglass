@@ -6757,19 +6757,25 @@
    ]
   },
   "intake-agent-handoff": {
-   "name": "Intake: agent hand-off",
+   "shape": "abstract-intake-agent-handoff",
+   "name": "Agent handoff intake",
+   "label": "Agent handoff intake",
    "part": "form",
    "of": "station-intake",
    "admit": "The calling agent proves its identity and whom it acts for; the request is inside what that person may ask for."
   },
   "intake-customer-voice": {
-   "name": "Intake: customer voice",
+   "shape": "abstract-intake-customer-voice",
+   "name": "Customer feedback intake",
+   "label": "Customer feedback",
    "part": "form",
    "of": "station-intake",
    "admit": "Passed Untrusted-input screen; personal data masked; classed as bug or request; a request waits for a product owner's yes."
   },
   "intake-dependency-feed": {
-   "name": "Intake: dependency feed",
+   "shape": "abstract-intake-dependency-feed",
+   "name": "Package update intake",
+   "label": "Package update",
    "part": "form",
    "of": "station-intake",
    "admit": "The version is older than the cool-off age; advisories outrank plain version bumps; updates of one group travel as one task."
@@ -6781,7 +6787,9 @@
    "admit": "The caller is known and may start work for the repository named; the request fits a lane; a webhook's signature is checked."
   },
   "intake-issue-tracker": {
-   "name": "Intake: issue tracker",
+   "shape": "abstract-intake-issue-tracker",
+   "name": "Issue tracker intake",
+   "label": "Issue tracker",
    "part": "form",
    "of": "station-intake",
    "admit": "Assigned or labelled for the factory; names a repository; not a duplicate of an open task; inside the lane's budget."
@@ -6801,7 +6809,9 @@
    "admit": "The requester may ask for work in this repository; the work fits a lane; anything customers will see goes through the spec gate."
   },
   "intake-production-signal": {
-   "name": "Intake: production signal",
+   "shape": "abstract-intake-production-signal",
+   "name": "Production alarm intake",
+   "label": "Production alarm",
    "part": "form",
    "of": "station-intake",
    "admit": "Firing longer than a set time; no open task with the same fault signature; severity mapped to a priority; under the form's daily cap."
@@ -6815,7 +6825,9 @@
    "admit": "On a change the factory opened; from a reviewer with write access or an approved reviewing agent; under the limit of rounds."
   },
   "intake-schedule": {
-   "name": "Intake: schedule",
+   "shape": "abstract-intake-schedule",
+   "name": "Scheduled intake",
+   "label": "Scheduled work",
    "part": "form",
    "of": "station-intake",
    "admit": "The last run of the same schedule has ended; the schedule has an owner and a budget for each run."
@@ -9129,7 +9141,9 @@
    ]
   },
   "platform-context-memory": {
-   "name": "Platform: context and memory",
+   "shape": "abstract-platform-context-memory",
+   "name": "Context and memory",
+   "label": "Context and memory",
    "part": "platform-part",
    "block": "platform",
    "arity": "set",
@@ -9296,7 +9310,9 @@
    ]
   },
   "platform-models-tools-identity": {
-   "name": "Platform: models, tools, identity",
+   "shape": "abstract-platform-models-tools-identity",
+   "name": "Access and identity",
+   "label": "Access and identity",
    "part": "platform-part",
    "block": "platform",
    "arity": "one",
@@ -9364,7 +9380,9 @@
    ]
   },
   "platform-observability-cost": {
-   "name": "Platform: observability and cost",
+   "shape": "abstract-platform-observability-cost",
+   "name": "Observability and spend",
+   "label": "Observability and spend",
    "part": "platform-part",
    "block": "platform",
    "arity": "one",

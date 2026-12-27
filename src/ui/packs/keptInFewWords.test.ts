@@ -32,6 +32,7 @@ const RULED: Readonly<Record<'add' | 'same' | keyof typeof PLAN_SAYS, string>> =
   shipsId: 'The app has this id',
   full: 'Your workspace is full',
   second: 'Twice in this pack',
+  earlierPack: 'Also in an earlier pack',
   pastTheMost: 'Past the most of a pack',
   unknown: 'Workspace not read',
   notAMember: 'Not a view or a rule',
@@ -76,10 +77,10 @@ describe('the few words of what a workspace keeps under the id of a view or a ru
     expect(made.filter(({ says }) => keptInFewWords(says) === READ_IT)).toEqual([])
   })
 
-  it(`says each of its sixteen texts in ${FEW_WORDS_MOST} letters at the most, with a capital first and no full stop, and none of them says what an install does`, () => {
+  it(`says each of its seventeen texts in ${FEW_WORDS_MOST} letters at the most, with a capital first and no full stop, and none of them says what an install does`, () => {
     const texts = [...new Set([...made.map(({ says }) => keptInFewWords(says)), keptInFewWords('')])]
     expect(texts.toSorted()).toEqual([...Object.values(RULED), READ_IT].toSorted())
-    expect(texts.length).toBe(16)
+    expect(texts.length).toBe(17)
     expect(texts.filter((text) => text.length > FEW_WORDS_MOST)).toEqual([])
     expect(Math.max(...texts.map((text) => text.length))).toBe(26)
     expect(texts.filter((text) => !/^[A-Z][^.]*$/.test(text))).toEqual([])

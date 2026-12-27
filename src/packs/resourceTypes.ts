@@ -66,6 +66,11 @@ interface Cell {
 const whole = (pattern: string): RegExp => new RegExp(`^(?:${pattern})$`)
 const A_NAMESPACE: Cell = { fits: whole(NAMESPACE), says: 'a namespace: two words of letters and digits with "::" between' }
 const A_TYPE: Cell = { fits: whole(`${NAMESPACE}::${LAST}`), says: 'a resource type: three words of letters and digits with "::" between' }
+/** Whether a text has the form of a resource type's whole name. Its length is asked before its pattern. */
+export function hasTypeForm(name: string): boolean {
+  return name.length <= LONGEST_TYPE && A_TYPE.fits.test(name)
+}
+
 const A_TYPE_OR_NAMESPACE: Cell = { fits: whole(`${NAMESPACE}(?:::${LAST})?`), says: 'a resource type or a namespace: words of letters and digits with "::" between' }
 const A_SHORT_WORD: Cell = { fits: whole('[A-Za-z0-9][A-Za-z0-9 .&()/+-]{0,59}'), says: 'a short word: letters, digits, spaces and . & ( ) / + -, 60 at the most' }
 const A_CONCEPT: Cell = { fits: whole(CONCEPT), says: 'an id: lower-case letters, digits and hyphens' }

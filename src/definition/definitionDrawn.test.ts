@@ -77,7 +77,7 @@ describe('a definition file as the operations that draw it', () => {
       'line.specify abstract-station-specify "Specify" Line 300,0',
       'gates.merge abstract-gate-merge "Merge gate" Line 600,0',
       'line.build abstract-station-build "Build" Line 900,0',
-      'line.intake.intake-schedule abstract-slot "Intake schedule" Line 0,300',
+      'line.intake.intake-schedule abstract-intake-schedule "Intake schedule" Line 0,300',
       'platform.runtime abstract-slot "Runtime" Platform 0,900',
       'product.rentals-db abstract-slot "Rentals db" Product 0,1200',
     ])

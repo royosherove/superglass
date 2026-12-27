@@ -4,21 +4,22 @@ import { conceptById } from '../model/defaults'
 import { namedWhole, shapesOfPack, walksPastFirstSets } from '../testing/pastFirstSetsWalk'
 import { findConcepts, isAwsConcept } from './catalogue'
 import type { ConceptInfo } from './catalogue'
+import { askedOfAws, wholeText } from './searchWords'
 
 const WALKS = walksPastFirstSets()
 const wordsOf = (text: string): string[] => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
 
 /**
  * Whether a concept holds every typed word, as a reader of the answer would judge it: a concept of the catalogue by the letters of its id, name,
- * label, section, hint and basic shape and by the beginnings of its everyday words; a service of AWS by the beginnings of its words, a word of one
- * or two letters by the words of its names alone.
+ * label, section, hint and basic shape and by the beginnings of its everyday words; a service of AWS as the search reads it: without the words of
+ * its vendor, by the beginnings of the words of its names, of its hint for a word of three letters or more, and by a whole word of its category.
  */
 function holdsEvery(concept: ConceptInfo, typed: readonly string[]): boolean {
   const own = `${concept.id} ${concept.name} ${concept.label} ${concept.group} ${concept.hint} ${concept.kind}`.toLowerCase()
   if (isAwsConcept(concept)) {
-    const names = wordsOf(`${concept.id} ${concept.name} ${concept.label} ${concept.short}`)
-    const all = [...names, ...wordsOf(`${concept.hint} ${concept.category}`)]
-    return typed.every((word) => (word.length > 2 ? all : names).some((part) => part.startsWith(word)))
+    const [names, hint, category] = [`${concept.id} ${concept.name} ${concept.label} ${concept.short}`, concept.hint, concept.category].map((text) => wholeText(text).split(' '))
+    const begins = (parts: readonly string[], word: string): boolean => parts.some((part) => part.startsWith(word))
+    return askedOfAws(typed).every((word) => begins(names, word) || (word.length > 2 && begins(hint, word)) || category.includes(word))
   }
   const everyday = wordsOf(conceptById(concept.id)?.words ?? '')
   return typed.every((word) => own.includes(word) || everyday.some((part) => part.startsWith(word)))
@@ -48,6 +49,17 @@ describe('a shape that came to a pack after the first set of that pack, in a sea
     expect(few).toEqual([])
     expect(ahead).toEqual([])
   }, 600_000)
+
+  it.each([
+    ['production a', 'aws-continuum-threats'],
+    ...['ide', 'iden', 'ident', 'identi', 'identit'].map((end) => [`access and ${end}`, 'aws-continuum-agents']),
+  ])('"%s" finds the service %s by some of its words, and the judge says so as the search does', (typed, service) => {
+    const services = findConcepts(typed).filter(isAwsConcept)
+    const every = services.map((concept) => holdsEvery(concept, wordsOf(typed)))
+    // The search lists the services that hold every word before those that hold some.
+    expect(every.lastIndexOf(true)).toBeLessThan(every.includes(false) ? every.indexOf(false) : every.length)
+    expect(every[services.findIndex((concept) => concept.id === service)]).toBe(false)
+  })
 
   it('is the first answer for its whole name and for its whole label, in small letters and in capitals', () => {
     const elsewhere = WALKS.flatMap((walked) => namedWhole(walked).flatMap((typed) => (findConcepts(typed)[0]?.id === walked.shape ? [] : [`${typed}: ${findConcepts(typed)[0]?.id}`])))

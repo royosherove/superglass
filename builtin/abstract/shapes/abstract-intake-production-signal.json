@@ -1,0 +1,10 @@
+{
+  "name": "Production alarm intake",
+  "label": "Production alarm",
+  "hint": "Turns alarms, new errors and failed deploys of the running system into tasks, one per fault",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings alert incident outage monitoring on-call pager",
+  "order": 3342
+}

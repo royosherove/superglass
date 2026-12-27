@@ -1,0 +1,10 @@
+{
+  "name": "Package update intake",
+  "label": "Package update",
+  "hint": "Takes in new versions and security fixes of the packages that the code uses",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings feed upgrade bump vulnerability patch",
+  "order": 3348
+}

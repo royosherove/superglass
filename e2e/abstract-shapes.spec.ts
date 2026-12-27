@@ -33,9 +33,18 @@ const SHAPES = [
   { concept: 'abstract-gate-deploy', title: 'Deploy gate' },
   { concept: 'abstract-gate-binding-change', title: 'Binding-change gate' },
   { concept: 'abstract-gate-production-action', title: 'Production action gate' },
+  { concept: 'abstract-intake-issue-tracker', title: 'Issue tracker intake' },
+  { concept: 'abstract-intake-production-signal', title: 'Production alarm intake' },
+  { concept: 'abstract-intake-customer-voice', title: 'Customer feedback intake' },
   { concept: 'abstract-intake-product-owner', title: 'Human request intake' },
   { concept: 'abstract-intake-test-finding', title: 'Failing check intake' },
+  { concept: 'abstract-intake-schedule', title: 'Scheduled intake' },
   { concept: 'abstract-intake-review-comment', title: 'Review comment intake' },
+  { concept: 'abstract-intake-dependency-feed', title: 'Package update intake' },
+  { concept: 'abstract-intake-agent-handoff', title: 'Agent handoff intake' },
+  { concept: 'abstract-platform-context-memory', title: 'Context and memory' },
+  { concept: 'abstract-platform-models-tools-identity', title: 'Access and identity' },
+  { concept: 'abstract-platform-observability-cost', title: 'Observability and spend' },
 ]
 const INTAKE = { concept: 'abstract-station-intake', label: 'Intake', kind: 'art', art: 'tiles/abstract-station-intake', fill: ORANGE }
 const MERGE_GATE = { concept: 'abstract-gate-merge', label: 'Merge gate', kind: 'art', art: 'tiles/abstract-gate-merge', fill: ORANGE }
@@ -44,6 +53,22 @@ type Laid = { concept?: string; label: string; kind: string; art?: string; fill:
 
 const inHand = (page: Page): Promise<string | null> => page.evaluate(() => window.__app.useUI.getState().placing?.concept ?? null)
 const lit = (page: Page) => page.locator('[role="dialog"] [role="option"][aria-selected="true"]')
+/** The words of every row of the open list, read while it is scrolled from its head to its foot: the list draws the rows in sight alone. */
+async function listedRows(page: Page): Promise<string[]> {
+  const list = page.locator('[role="dialog"] .palette__list')
+  const rows = new Set<string>()
+  for (let turn = 0; turn < 60; turn++) {
+    for (const row of await list.locator('[role="option"]').allTextContents()) rows.add(row)
+    const moved = await list.evaluate((scroller) => {
+      const before = scroller.scrollTop
+      scroller.scrollTop += scroller.clientHeight / 2
+      return scroller.scrollTop !== before
+    })
+    if (!moved) break
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+  }
+  return [...rows]
+}
 const laid = (page: Page, id: string): Promise<Laid> =>
   page.evaluate((nodeId) => {
     const node = window.__app.useDoc.getState().doc.nodes[nodeId]
@@ -100,7 +125,8 @@ for (const { name, query } of INTERFACES) {
       await page.keyboard.type('abstract')
       // The list after "/" puts the shortest name first: the plain Slot.
       await expect(lit(page)).toContainText('Slot')
-      for (const { title } of SHAPES) await expect(page.locator('[role="dialog"] [role="option"]').filter({ hasText: title }).first(), title).toBeAttached()
+      const listed = await listedRows(page)
+      expect(SHAPES.map((shape) => shape.title).filter((title) => !listed.some((row) => row.includes(title)))).toEqual([])
       await page.keyboard.press('Escape')
 
       await takeByTyping(page, 'intake', 'Intake station', 'abstract-station-intake')

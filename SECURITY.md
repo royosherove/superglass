@@ -279,7 +279,11 @@ it under the workspace folder (under the folder the path climbs to, where it lea
 with no path no export of any kind is written where `exports` in the workspace folder or the file in it is a
 link. No export of any kind is written where the file of a path the agent names is a link, or where anything
 but a plain file stands at the name of the file: this is
-looked at when the export is asked for and again before the file is written. Where the workspace is not on
+looked at when the export is asked for and again before the file is written. Nor is an export of any kind
+written where a folder on the way to the file of such a path, under the workspace folder, is a link that
+leads out of the workspace folder or nowhere, as that folder stands when the tool looks: before the drawing
+is made and again before the file is written. Through a link that stays inside the workspace folder it is
+written, and the answer names the real path of the file. Where the workspace is not on
 this computer, the MCP server makes a
 folder of its own in the system's temporary folder for these files (`superglass-exports-…`, your user's
 alone): they stay there until you or the system remove them. That folder is as safe as the temporary folder

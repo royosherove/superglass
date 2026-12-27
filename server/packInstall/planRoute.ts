@@ -2,7 +2,7 @@ import path from 'node:path'
 import { describe } from '../../src/extend/format'
 import type { CardMember } from '../../src/extend/packs/card'
 import { cardMember } from '../../src/extend/packs/memberOnCard'
-import { planMembers } from '../../src/extend/packs/planMembers'
+import { planMembersOfInstall } from '../../src/extend/packs/planMembers'
 import { readPackAddresses, sourceSaid } from '../../src/extend/packs/source'
 import type { PackDownload } from '../../src/extend/packs/source'
 import { NAME } from '../../src/name.mjs'
@@ -232,17 +232,21 @@ function atCommit(download: PackDownload, commit: string): PackDownload {
 /**
  * The views and rules of each pack that an install would write, as `superglass pack install --json` names
  * them: made by the maker of its card, each with what the workspace keeps under its id today. Undefined for a
- * pack that an install would not write and for one whose look read no folder of extensions. The shelf of the
- * workspace is read once, and not at all where no such pack has a member. Nothing is added by an install, so
- * the plan is asked with no replace. They stand beside the card that the look made, never in it: what the
+ * pack that an install would not write and for one whose look read no folder of extensions. Those packs are
+ * planned as one install, in the order of the list: a later one is told of an id and of a place that an
+ * earlier one takes. The shelf of the workspace is read once, and not at all where no such pack has a member.
+ * Nothing is added by an install, so the plan is asked with no replace. They stand beside the card that the look made, never in it: what the
  * server keeps for the word and what the writer compares do not hold them.
  */
 async function membersShown(dir: string, packs: readonly MemoryPack[], plan: readonly Planned[]): Promise<(CardMember[] | undefined)[]> {
   const brought = packs.map((pack, at) => (isWritten(plan[at]) ? pack.members?.map(({ member }) => member) : undefined))
-  const ids = brought.flatMap((members) => members?.map((member) => member.extension.id) ?? [])
+  const ofInstall = brought.flatMap((members) => (members ? [members] : []))
+  const ids = ofInstall.flatMap((members) => members.map((member) => member.extension.id))
   if (ids.length === 0) return brought.map((members) => members && [])
   const { listing, read } = await heldForPlan(dir, ids)
-  return brought.map((members) => members && planMembers(members, listing, read, false).map((planned, at) => cardMember(members[at], planned)))
+  const asOne = planMembersOfInstall(ofInstall, listing, read, false)
+  const planOf = new Map(ofInstall.map((members, at) => [members, asOne[at]]))
+  return brought.map((members) => members && (planOf.get(members) ?? []).map((planned, at) => cardMember(members[at], planned)))
 }
 
 /** The answer of the first form: what an install would do, and a word under which what it showed is kept. */

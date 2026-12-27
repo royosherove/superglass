@@ -147,6 +147,8 @@ addShape style.labelMode: refused
 addShape style.labelOpacity: refused
 addShape style.markColor: refused
 addShape style.opacity: refused
+addShape style.picture: refused
+addShape style.pictureTile: refused
 addShape style.prompt: refused
 addShape style.radius: refused
 addShape style.stroke: refused
@@ -971,6 +973,8 @@ updateShape style.labelMode: refused
 updateShape style.labelOpacity: refused
 updateShape style.markColor: refused
 updateShape style.opacity: refused
+updateShape style.picture: refused
+updateShape style.pictureTile: refused
 updateShape style.prompt: refused
 updateShape style.radius: refused
 updateShape style.stroke: refused
@@ -1052,6 +1056,8 @@ updateWhere set.style.labelMode: refused
 updateWhere set.style.labelOpacity: refused
 updateWhere set.style.markColor: refused
 updateWhere set.style.opacity: refused
+updateWhere set.style.picture: refused
+updateWhere set.style.pictureTile: refused
 updateWhere set.style.prompt: refused
 updateWhere set.style.radius: refused
 updateWhere set.style.stroke: refused

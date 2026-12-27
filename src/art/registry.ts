@@ -160,8 +160,43 @@ function tileOf(conceptId: string): string | null | undefined {
   if (made === undefined) {
     made = tileSource(conceptId)
     if (made !== undefined) madeTiles.set(conceptId, made)
+    else made = standInOf(conceptId)?.text
   }
   return made
+}
+
+/** A tile as its text and as the artwork that the text reads as. */
+interface ReadTile {
+  text: string
+  artwork: Artwork | null
+}
+
+/** See `setStandInTile`. Until it is called no concept wears a stand-in. */
+let standIn: { wornBy: (conceptId: string) => boolean; tile: () => string | null; made?: ReadTile | null } | undefined
+
+/**
+ * The tile that stands in for a concept of a pack that this copy of the app does not hold; undefined for every
+ * other concept, and where no such tile can be made. It is made and read as artwork once, at the first concept
+ * that wears it, and is kept under no concept's id: such ids come from files.
+ */
+function standInOf(conceptId: string): ReadTile | undefined {
+  if (standIn === undefined || !standIn.wornBy(conceptId)) return undefined
+  if (standIn.made === undefined) {
+    const tile = standIn.tile()
+    standIn.made = tile === null ? null : { text: tile, artwork: parseArtwork(tile).artwork }
+  }
+  return standIn.made ?? undefined
+}
+
+/**
+ * Says which concepts are of a pack that this copy of the app does not hold (`wornBy`, by the concept's id), and
+ * how the one tile that all of them wear is made (`tile`: artwork text, or null when none can be made). A shape of
+ * such a concept then stays an artwork shape in every set that draws what it has no picture for.
+ *
+ * Set once, by src/model/defaults.ts, which knows the concepts.
+ */
+export function setStandInTile(wornBy: (conceptId: string) => boolean, tile: () => string | null): void {
+  standIn = { wornBy, tile }
 }
 
 /**
@@ -623,6 +658,9 @@ export function packArtwork(id: string | undefined | null): Artwork | null {
   let art = packCache.get(id)
   if (art === undefined) {
     const svg = textOf(id)
+    // The stand-in of a pack that is not here is one object under every id that wears it, and no id is remembered.
+    const worn = cut > 0 ? standInOf(id.slice(cut + 1)) : undefined
+    if (worn !== undefined && svg === worn.text) return worn.artwork
     art = svg ? parseArtwork(svg).artwork : null
     packCache.set(id, art)
   }

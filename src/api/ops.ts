@@ -206,6 +206,8 @@ import { elsewhereFrom, liesOutsideFrom } from './zoneByPhase'
 import type { LiesOutside } from './zoneByPhase'
 import { sheetBoxWritten, sheetDrawnOf } from './sheetSaid'
 import type { Fail, Roads } from './fields'
+import { pictureOnShapes } from './pictureOnShapes'
+import type { PictureOnShapes } from './pictureOnShapes'
 import { readConnectorFilter, readShapeFilter } from './filterRead'
 import { barsLeftSaid, layoutDiagram, pastAFile, sankeysStanding, ZONE_PADDING, ZONE_TITLE, ZONES_DEEP_AT_MOST, ZonesTooDeep } from './layout'
 import { noRoom, placeShapes, ROOM_WORK_AT_MOST, tooLong, zoneFinder } from './layoutShapes'
@@ -401,6 +403,10 @@ export interface ShapeStyleInput {
   labelMode?: LabelMode | null
   /** How the words of the label of this one shape are coloured: "shell" draws them as the lines of a shell, each command in the colour of the text with its sign in an accent ink and each answer in a softer ink; "code" draws each comment, each quoted text and each number in an ink of its own, by one fixed rule that knows no language; "none" or null gives one ink back. */
   inks?: 'shell' | 'code' | 'none' | null
+  /** A picture that repeats on the top of a plain shape or on the floor of a zone: the id of a picture among the files of the drawing, or the card an upload answered; null takes the picture off. A shape of another kind is refused where the operation names it, and passed over by a rule. */
+  picture?: SentFile | null
+  /** The width of one tile of that picture, in the units of the drawing: 5 to 100,000, and 40 where none is said and none stood. Sent alone, it changes the tiles of the picture that stands. */
+  pictureTile?: number
 }
 
 export interface ConnectorStyleInput {
@@ -1611,9 +1617,11 @@ export interface OpResult {
    * (`reverse`), where the turn changed something of a run. removeShape, removeLayer
    * and linkSubDiagram: only where connectors no longer say where they go in or come out. setScenario: only with
    * "addStep", "setStep", "removeSteps" or "removeWhatIf": what was done, in the story's numbers after the
-   * change, and the ids of all its steps in order (src/api/steps.ts). addShape and updateShape: only for a shape of
+   * change, and the ids of all its steps in order (src/api/steps.ts). addShape and updateShape: for a shape of
    * "parts": what was built, how large it stands and how to look at it (src/api/sentParts.ts); addShape also where a
-   * concept alone drew a zone: that it did, and the field that draws a plain shape (src/api/zoneConcepts.ts). addLoop, updateLoop
+   * concept alone drew a zone: that it did, and the field that draws a plain shape (src/api/zoneConcepts.ts); behind
+   * these, and from updateWhere too, where the style said "picture" or "pictureTile": how many shapes wear the
+   * picture, its file, the width of a tile, and how many shapes were passed over (src/api/pictureOnShapes.ts). addLoop, updateLoop
    * and removeLoop: always, the loop by its two shapes (src/api/homeLoopSaid.ts). copyShapes: always, how many shapes
    * and connectors were copied, where to, and the first of their new ids; for a named zone also how many shapes
    * came with it ("contents") or stand in it and were not copied; where loops came with the copies, how many, and
@@ -2440,7 +2448,7 @@ function factoryAsItStands(doc: ArchDocument): FactoryGraph {
 
 /* ------------------------------------------------------------ field groups */
 
-function readShapeStyle(f: Fields | undefined, fail: Fail): Partial<NodeStyle> | undefined {
+function readShapeStyle(f: Fields | undefined, fail: Fail, picture: PictureOnShapes): Partial<NodeStyle> | undefined {
   if (!f) return undefined
   const style: Partial<NodeStyle> = {}
   const fill = f.color('fill', { names: PALETTE })
@@ -2480,6 +2488,7 @@ function readShapeStyle(f: Fields | undefined, fail: Fail): Partial<NodeStyle> |
   readLabelMode(f, style)
   readPrompt(f, style)
   readInks(f, style)
+  picture.read(f)
   f.finish()
   return style
 }
@@ -3915,7 +3924,8 @@ const addShape: Handler = (c, f, scope) => {
     c.fail(`"in" ${show(zoneReference)} is on layer ${show(layerName(scope.content, zone.layerId))}, not on ${show(layer.name)}: a shape is inside a zone of its own layer. Leave "layer" out, or name that layer.`)
   }
   const size = readSize(f.object('size'))
-  const style = readShapeStyle(f.object('style'), c.fail)
+  const picture = pictureOnShapes(c, true)
+  const style = readShapeStyle(f.object('style'), c.fail, picture)
   const lift = f.number('lift', -EXTENT, EXTENT)
   const rotation = f.number('rotation', -WORLD, WORLD)
   const sim = readShapeFlow(f.object('flow'))
@@ -3970,6 +3980,7 @@ const addShape: Handler = (c, f, scope) => {
   layFrame(c, node, style)
   layTitleAs(c, node, style)
   strengthsOnAZoneAlone(c, node, style, f.path('style'))
+  picture.lay(node)
   sayColumns(c, node)
   takeFile(node, file, c.doc.files, size)
   layLabelAs(c, node, labelAs, 'this shape is not: leave "labelAs" out')
@@ -4014,8 +4025,8 @@ const addShape: Handler = (c, f, scope) => {
   // A concept alone made the shape a zone: the answer says so, and the field that draws a plain shape.
   const zoneByConcept = kind === undefined && image === undefined && concept !== undefined && isDrawnAsZone(concept) && node.kind === 'zone'
   const said = zoneByConcept ? DREW_A_ZONE : built?.note
-  const roomSaid = madeRoomSaid(room)
-  return { op: 'addShape', id, position: { ...node.position }, ...(built && { size: built.size, say: built.note }), ...(zoneByConcept && { say: DREW_A_ZONE }), ...(roomSaid && { say: said ? `${said}${zoneByConcept ? '.' : ''} ${roomSaid}` : roomSaid }) }
+  const behind = saidBehind(madeRoomSaid(room), picture.said())
+  return { op: 'addShape', id, position: { ...node.position }, ...(built && { size: built.size, say: built.note }), ...(zoneByConcept && { say: DREW_A_ZONE }), ...(behind && { say: said ? `${said}${zoneByConcept ? '.' : ''} ${behind}` : behind }) }
 }
 
 /** The name of the zone of a legend, and how its answer ends: a legend is ordinary shapes and follows nothing. */
@@ -4115,6 +4126,11 @@ function readMark(c: Context, f: Fields | undefined): MarkChange | undefined {
   }
   f.finish()
   return change
+}
+
+/** The sentences that stand behind what an operation says first, in their order: each is whole, and one that is absent leaves no gap. */
+function saidBehind(...sentences: Array<string | null | undefined>): string {
+  return sentences.filter((sentence) => sentence).join(' ')
 }
 
 /** Lays a written style on the style that stands: a value is set, a field written as `undefined` is taken away. */
@@ -4254,13 +4270,13 @@ function byAccountConcept(f: Fields): string {
  * Reads those fields and returns what they do to one shape, or null when none of them was given. `on` gives the
  * shapes it is for; `alone`: the operation names one shape by itself.
  */
-function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly NodeItem[], alone = false): ((node: NodeItem) => void) | null {
+function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly NodeItem[], picture: PictureOnShapes, alone = false): ((node: NodeItem) => void) | null {
   const kind = f.oneOf('kind', SHAPE_KINDS)
   const clearConcept = f.isNull('concept')
   const conceptName = f.text('concept')
   const concept = conceptName === undefined ? undefined : findConcept(c.fail, conceptName)
   const size = readSize(f.object('size'))
-  const style = readShapeStyle(f.object('style'), c.fail)
+  const style = readShapeStyle(f.object('style'), c.fail, picture)
   const lift = f.number('lift', -EXTENT, EXTENT)
   const rotation = f.number('rotation', -WORLD, WORLD)
   const sim = readShapeFlow(f.object('flow'))
@@ -4314,6 +4330,7 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
     layFillRun(c, node, style, nameShape, sort ? undefined : c.doc.settings)
     const promptWas = node.style.prompt
     if (style) layStyle(node.style, withMarkColour(c, node, style))
+    picture.lay(node)
     // Where the style of this operation changes the prompt, the label follows: the old sign goes from its first line and the new one comes.
     if (node.style.prompt !== promptWas) node.label = labelFollowsPrompt(c, node, promptWas)
     if (lift !== undefined) node.lift = lift
@@ -4453,7 +4470,8 @@ const updateShape: Handler = (c, f, scope) => {
   const x = position?.number('x', -WORLD, WORLD)
   const z = position?.number('z', -WORLD, WORLD)
   position?.finish()
-  const change = readShapeChange(c, f, scope, () => nodes, !every && nodes.length === 1)
+  const picture = pictureOnShapes(c, !every)
+  const change = readShapeChange(c, f, scope, () => nodes, picture, !every && nodes.length === 1)
   const explain = readExplained(c, f, scope)
   const phases = readPhases(c, f, scope)
   const layerReference = f.peek('layer')
@@ -4506,10 +4524,10 @@ const updateShape: Handler = (c, f, scope) => {
   phases?.(nodes.map((node) => node.id), [])
   if (zone) warnOutsideZone(c, zone, nodes)
   const built = nodes.length === 1 && (parts !== undefined || sized) ? builtParts(nodes[0]) : null
-  const roomSaid = madeRoomSaid(room)
+  const behind = saidBehind(madeRoomSaid(room), picture.said())
   return nodes.length === 1 && !every
-    ? { op: 'updateShape', id: nodes[0].id, ...(built && { size: built.size, say: built.note }), ...(roomSaid && { say: built?.note ? `${built.note} ${roomSaid}` : roomSaid }) }
-    : { op: 'updateShape', ids: nodes.map((n) => n.id), ...(roomSaid && { say: roomSaid }) }
+    ? { op: 'updateShape', id: nodes[0].id, ...(built && { size: built.size, say: built.note }), ...(behind && { say: built?.note ? `${built.note} ${behind}` : behind }) }
+    : { op: 'updateShape', ids: nodes.map((n) => n.id), ...(behind && { say: behind }) }
 }
 
 /**
@@ -4580,6 +4598,7 @@ const updateWhere: Handler = (c, f, scope) => {
   if (everywhere && scope.diagramId !== null) c.fail('"everywhere" already means every diagram of the document: leave "diagram" out.')
   const scopes = everywhere ? allScopes(c.doc) : [scope]
   const ids: ID[] = []
+  let pictureSaid: string | undefined
   // Told at the door of the walk: each thing of each diagram that the rule is held against.
   for (const each of scopes) c.walking.work += RULE_THING_WORK * Object.keys(shapes ? each.content.nodes : each.content.edges).length
 
@@ -4587,13 +4606,15 @@ const updateWhere: Handler = (c, f, scope) => {
     const rule = readShapeFilter(shapes, c.fail, 'shapes.')
     // One count for the rule's patterns, whatever the diagrams asked: past its budget the operation is refused whole.
     const patterns = new PatternWork(c.fail, 'shapes.')
+    // One asker for the rule, whatever the diagrams asked: the picture of its style is judged once.
+    const picture = pictureOnShapes(c, false)
     if (everywhere && set.wrote('layer')) c.fail('"set.layer" names a layer of one diagram, so it cannot be used with "everywhere": name the diagram with "diagram" instead.')
     for (const each of scopes) {
       // The change is read once per diagram: a layer name in "set" is looked up where the shapes are.
       const fields = new Fields(set.source(), c.fail, 'set.', ROADS)
       let matches: NodeItem[] | undefined
       const matched = (): NodeItem[] => (matches ??= Object.values(each.content.nodes).filter(shapeTest(each.content, rule, everywhere ? undefined : strictIn(c, each, 'shapes.'), patterns)))
-      const change = readShapeChange(c, fields, each, matched)
+      const change = readShapeChange(c, fields, each, matched, picture)
       const phases = readPhases(c, fields, each)
       fields.finish()
       if (!change && !phases) return c.fail(`"set" changes nothing. For shapes it takes: ${SHAPE_CHANGE_FIELDS}.`)
@@ -4607,6 +4628,7 @@ const updateWhere: Handler = (c, f, scope) => {
       }
       phases?.(matched().map((node) => node.id), [])
     }
+    pictureSaid = picture.said()
   } else if (connectors) {
     const rule = readConnectorFilter(connectors, c.fail, 'connectors.')
     const patterns = new PatternWork(c.fail, 'connectors.')
@@ -4642,7 +4664,7 @@ const updateWhere: Handler = (c, f, scope) => {
   if (ids.length === 0) {
     c.warn(`the rule matched nothing${everywhere ? ' in any diagram of the document' : ` in ${scope.where}`}, so nothing was changed. Read the outline for the concepts, kinds, layers and labels that are there.`)
   }
-  return { op: 'updateWhere', ids, matched: ids.length }
+  return { op: 'updateWhere', ids, matched: ids.length, ...(pictureSaid && { say: pictureSaid }) }
 }
 
 const removeShape: Handler = (c, f, scope) => {

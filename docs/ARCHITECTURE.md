@@ -600,6 +600,10 @@ for no frame itself.
   In its pictures of the 3D view one laid shape wears the move arrows and the handle of its height beside it, at
   the corner that the camera of each picture gives; several shapes, and a whole group beside its frame, the arrows
   and one handle of their heights (`resolveHandleTargets` of `scene/handles/targets.ts`): at rest, with no plate.
+  The one handle of the heights of several stands beside their move arrows, at the right of its bearer or at its
+  left (`heightOfSeveralAt`). The connection dots stand at rest round the one shape that the film laid as selected
+  and round the shape that it laid as under the pointer; the loop that a resting pointer lit is not held by a take
+  and not drawn.
 - Visibility: render only nodes on visible layers (`visibleNodes`). An edge whose two ends are on visible
   layers is drawn whole (`visibleEdges`); one with one end on a layer that is not shown is drawn from the
   shape that is seen and fades (`halfShownEdges` of `model/halfShown.ts`; §4.4, "Ghost lines, the connectors").
@@ -4019,8 +4023,8 @@ say how it opens. Section 3's row "the canvas" says which file holds what.
   they say that the shape shows its colour and offer "Remove" without a width. Where a shown shape or zone
   wears a picture of the table and its style says a gradient that it would draw (`shapeFillRun`), they say
   that the gradient is not drawn: the stage draws no gradient under a picture, whether the bytes of the
-  picture have come or not. Their words stand in `src/commands/defs/pictureFillWords.ts`. No operation lays
-  the word yet.
+  picture have come or not. Their words stand in `src/commands/defs/pictureFillWords.ts`. The operations
+  `addShape`, `updateShape` and `updateWhere` lay the two words through the same writer (`src/api/pictureOnShapes.ts`).
   - `NodeMesh.tsx` mounts one `ShapeFace` beside the body of such a shape (`wornPicture.ts` reads the entry
     and the tile). Once the picture is drawn the face is one flat mesh of the piece that `flatTop` of
     `src/geometry/shapes3d.ts` answers: inside the rounded edge, a hair above the top, under a line drawn by

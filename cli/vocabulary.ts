@@ -90,6 +90,10 @@ export const BAND_TAKES_NO_FONT = 'a band of a Sankey bears no label and takes n
 /** What null does where the word font stands in the style of a connector. */
 export const LABEL_FONT_NULL_IS = 'null does the same on a connector that stands'
 
+/** What the two words of a style that fill a shape with a picture are, as the help of addShape and the tool add_shapes say it: with their names, 400 letters at the most. */
+export const SHAPE_PICTURE_IS =
+  'a picture repeated on the top of a plain shape or the floor of a zone: picture is the id of a picture among the files of the drawing or the card an upload answered; another kind of shape is refused where named and passed over by updateWhere; pictureTile is the width of a tile, 5 to 100,000 (40 if none is said; alone it changes the tiles that stand); picture null takes it off'
+
 /**
  * The words that the style of a shape takes, each with what it says, typed once for the help of the command and
  * for the tool add_shapes of the MCP server. The words up to prompt are one run; the later ones are joined by
@@ -106,6 +110,7 @@ export const shapeStyleWords = (join: string, fontSaid: string): string =>
     'titleAs: ' + TITLE_AS_IS,
     'fillOpacity, strokeOpacity: ' + ZONE_STRENGTHS_ARE,
     'labelOpacity: ' + ZONE_TITLE_SHARE_IS,
+    'picture, pictureTile: ' + SHAPE_PICTURE_IS,
   ].join(join)
 
 const SHAPE_STYLE = 'style {' + shapeStyleWords(', ', 'font: mono|none (mono: ' + FONT_MONO_IS + '; none: ' + FONT_NONE_IS + ')') + '}'

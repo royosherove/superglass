@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { constants, createReadStream, fstatSync } from 'node:fs'
 import type { Stats } from 'node:fs'
-import { access, lstat, mkdir, open, readlink, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { access, lstat, mkdir, open, readlink, realpath, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as later } from 'node:timers/promises'
@@ -423,14 +423,98 @@ const REPLACING = constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | c
 export const throughALink = (target: string): CliError =>
   new CliError(`${pathSaid(target)} is a link to another place, and an export is not written through a link, so nothing was written: give the path of the real file.`, EXIT.refused)
 
+/** A folder that stands before a writing makes folders under it, and where it really is: `null` where the disk does not say. */
+export interface Stood {
+  readonly stood: string
+  readonly real: string | null
+}
+
+/** The folders that a writing made under a folder that stood, the deepest last. */
+export interface MadeFolders extends Stood {
+  readonly folders: readonly string[]
+}
+
+/** Asks where a folder really is, before a writing makes folders under it. */
+export const stoodAt = async (stood: string): Promise<Stood> => ({ stood, real: await realpath(stood).catch(() => null) })
+
+/** Takes one folder away where its real path is `madeAt`, and returns what kept it: nothing, the code of the system, or that it is elsewhere. */
+async function oneTakenAway(folder: string, madeAt: string): Promise<string | undefined> {
+  try {
+    if ((await realpath(folder)) !== madeAt) return 'elsewhere'
+    await rmdir(folder)
+    return undefined
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code ?? 'kept'
+  }
+}
+
+/**
+ * Takes away folders that a writing made, the deepest first, each only while it is empty and still where the
+ * writing made it: its real path is the real path of the folder that stood, asked before the making, with the
+ * names below it. At the first that is elsewhere (a link stands at a name on the way), that holds anything, or
+ * that may not be taken away, the walk ends. One that is gone already is passed over. Where the real path of
+ * the folder that stood is not known, nothing is taken away.
+ */
+export async function takenAway({ folders, stood, real }: MadeFolders): Promise<void> {
+  if (real === null) return
+  for (const folder of [...folders].reverse()) {
+    const kept = await oneTakenAway(folder, path.join(real, path.relative(stood, folder)))
+    if (kept !== undefined && kept !== 'ENOENT') return
+  }
+}
+
+/** The folders under `above` on the way down to `folder`, that folder last. */
+function foldersBelow(above: string, folder: string): string[] {
+  const names = path.relative(above, folder).split(path.sep).filter((name) => name !== '')
+  return names.map((_, at) => path.join(above, ...names.slice(0, at + 1)))
+}
+
+/**
+ * Makes the folders on the way to a file and returns the ones that this call made, the deepest last, with the
+ * deepest folder that stood before and where it really is, asked before the making. Where the making ends
+ * well, the system names the first folder that it made. Where it fails half way it names none: the folders
+ * under the one that stood are then taken away again (`takenAway`), and the failure is handed on.
+ */
+async function foldersMadeFor(target: string): Promise<MadeFolders> {
+  const folder = path.dirname(target)
+  let deepest = folder
+  while (deepest !== path.dirname(deepest) && !(await lstat(deepest).then(() => true, () => false))) deepest = path.dirname(deepest)
+  const before = await stoodAt(deepest)
+  const first = await mkdir(folder, { recursive: true }).catch(async (error: unknown) => {
+    const stand: string[] = []
+    for (const below of foldersBelow(deepest, folder)) if (await lstat(below).then(() => true, () => false)) stand.push(below)
+    await takenAway({ ...before, folders: stand })
+    throw error
+  })
+  return { ...before, folders: first === undefined ? [] : foldersBelow(path.dirname(first), folder) }
+}
+
 /**
  * Writes exported bytes, creating the folder when needed. Returns the absolute path.
  * `replace: false` is for a name that the person did not type: the file is only ever made new.
+ * A writing that is refused before its file is made takes the folders that it made away again (`takenAway`).
+ * One that fails after the file was made leaves the file as far as it was written, and the folders with it.
+ * Where the folder is gone at the open, taken away by another writing that was refused, it is made again once.
  * @throws CliError (exit 4) when `replace` is false and something is there already, or when the name is a link, to a file, a folder or nothing: nothing is written
  */
 export async function writeOutput(file: string, bytes: Uint8Array, { replace }: { replace: boolean } = { replace: true }): Promise<string> {
   const target = path.resolve(file)
-  await mkdir(path.dirname(target), { recursive: true })
+  const makings = [await foldersMadeFor(target)]
+  try {
+    await laidAt(target, bytes, replace).catch(async (error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error
+      makings.push(await foldersMadeFor(target))
+      await laidAt(target, bytes, replace)
+    })
+  } catch (error) {
+    for (const made of makings.reverse()) await takenAway(made)
+    throw error
+  }
+  return target
+}
+
+/** Lays the bytes at a name whose folder stands: the one step of `writeOutput` that writes. */
+async function laidAt(target: string, bytes: Uint8Array, replace: boolean): Promise<void> {
   // The look is all that a system without the flag has; elsewhere the open refuses a link that appears after it.
   if (replace && (await lstat(target).then((found) => found.isSymbolicLink(), () => false))) throw throughALink(target)
   try {
@@ -443,7 +527,6 @@ export async function writeOutput(file: string, bytes: Uint8Array, { replace }: 
     const there = await lstat(target).then((found) => (found.isDirectory() ? 'folder' : 'file'), () => 'file')
     throw new CliError(`There is already a ${there} at ${pathSaid(target)}, so nothing was written: use --out <file> to name the file yourself (--out replaces a file that is there).`, EXIT.refused)
   }
-  return target
 }
 
 /**

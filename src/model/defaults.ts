@@ -1,8 +1,9 @@
-import { artworkFor, artworkFromText, CLASSIC_THEME, defaultShapeTheme, lookArtwork, packArtwork, packPictureId, registerPackPictures, setLikeSource, setTileSource, themeArtId } from '../art/registry'
+import { artworkFor, artworkFromText, CLASSIC_THEME, defaultShapeTheme, lookArtwork, packArtwork, packPictureId, registerPackPictures, setLikeSource, setStandInTile, setTileSource, themeArtId } from '../art/registry'
 import type { ShapeParts } from '../solid/parts'
 import { baseOf, solidOf } from '../solid/solid'
 import { fallbackTile } from '../art/tile'
 import { AWS_CATEGORY_TABLE, AWS_ROWS, awsWording } from './aws'
+import { isOfAwsPackAway } from './awsPackAway'
 import { AWS_RESOURCE_ROWS, awsResourceName } from './awsResources'
 import { AWS_FOLDER } from './awsRowsRead'
 import { cfnConcept } from './cfnConcepts'
@@ -500,6 +501,11 @@ export function conceptById(id: string | undefined): ConceptSpec | undefined {
   return conceptsById.get(id) ?? copiedConcepts.get(id) ?? CONCEPTS.find((c) => c.id === id) ?? cfnConcept(id, conceptById)
 }
 
+/** Whether an id is of the pack of AWS while this copy of the app does not hold that pack: the one rule (`awsPackAway.ts`), asked with the catalogue. */
+export function isAwsIdAway(id: unknown): boolean {
+  return isOfAwsPackAway(id, (asked) => conceptById(asked) !== undefined)
+}
+
 /**
  * The concept a concept runs as, by id: what an AWS concept is like (AWS Simple Queue Service runs as `queue`),
  * what a shape's own file says it is like, else the concept itself. For every rule of a run that is decided by
@@ -516,6 +522,14 @@ export function runsLike(id: string): string {
 setTileSource((id) => {
   const concept = conceptById(id)
   return concept === undefined || concept.glyph === undefined || concept.kind === 'zone' ? undefined : fallbackTile(concept)
+})
+
+/** The plain shape of the catalogue whose tile a shape of the pack of AWS wears in a copy of the app that does not hold that pack. */
+const WORN_WITHOUT_THE_PACK = 'external'
+
+setStandInTile(isAwsIdAway, () => {
+  const plain = conceptById(WORN_WITHOUT_THE_PACK)
+  return plain === undefined ? null : fallbackTile(plain)
 })
 
 // A shape that comes with the app, says in its file what it is like and names a glyph is a tile of its own in every set, and no set's folder
@@ -728,6 +742,8 @@ export function createNode(input: NewNodeInput): NodeItem {
     style,
   }
   if (concept) node.concept = concept.id
+  // A copy that does not hold the pack of AWS makes the plain shape, which keeps the id that was asked.
+  else if (input.concept !== undefined && isAwsIdAway(input.concept)) node.concept = input.concept
   if (Object.keys(sim).length > 0) node.sim = sim
   if (input.imageSrc) node.imageSrc = input.imageSrc
   if (input.phase) node.phase = input.phase

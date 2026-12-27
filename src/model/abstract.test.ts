@@ -14,9 +14,9 @@ import type { ConceptSpec } from './defaults'
 
 /**
  * The shapes of the pack "Abstract bindings" (builtin/abstract): the parts of a software factory with no
- * product named. A card "Definition", a plain "Slot", seven stations, five gates and forms of intake. Orange is
+ * product named. A card "Definition", a plain "Slot", seven stations, five gates, forms of intake and parts of a platform. Orange is
  * the line, where work moves: a rounded square is a station, a diamond a gate, a circle a form of intake, drawn
- * beside the others and joined into the Intake station. Icon tiles draws each with a tile of its own; the other
+ * beside the others and joined into the Intake station, a square a part of the platform that the line runs on. Icon tiles draws each with a tile of its own; the other
  * sets show the picture of the built-in shape it is most like.
  */
 const YELLOW = '#ffd23f'
@@ -27,9 +27,22 @@ const gate = (part: string, name: string, label: string) => ({ id: `abstract-gat
 const form = (part: string, name: string, label: string, wears: string) => ({ id: `abstract-intake-${part}`, name, label, kind: 'ellipse', fill: ORANGE, wears })
 /** The forms of intake, in the order of their files. */
 const FORMS = [
+  form('issue-tracker', 'Issue tracker intake', 'Issue tracker', 'new-ticket'),
+  form('production-signal', 'Production alarm intake', 'Production alarm', 'alarm'),
+  form('customer-voice', 'Customer feedback intake', 'Customer feedback', 'customer-need'),
   form('product-owner', 'Human request intake', 'Human request', 'chat-message'),
   form('test-finding', 'Failing check intake', 'Failing check', 'failed-build'),
+  form('schedule', 'Scheduled intake', 'Scheduled work', 'schedule'),
   form('review-comment', 'Review comment intake', 'Review comment', 'pr-event'),
+  form('dependency-feed', 'Package update intake', 'Package update', 'webhook'),
+  form('agent-handoff', 'Agent handoff intake', 'Agent handoff intake', 'agent-handoff'),
+]
+const platformPart = (part: string, name: string, wears: string) => ({ id: `abstract-platform-${part}`, name, label: name, kind: 'box', fill: ORANGE, wears })
+/** The parts of a platform, in the order of their files. */
+const PLATFORM_PARTS = [
+  platformPart('context-memory', 'Context and memory', 'long-term-memory'),
+  platformPart('models-tools-identity', 'Access and identity', 'llm-gateway'),
+  platformPart('observability-cost', 'Observability and spend', 'monitoring'),
 ]
 const SHAPES = [
   { id: 'abstract-definition', name: 'Factory definition', label: 'Definition', kind: 'note', fill: YELLOW, wears: 'spec' },
@@ -47,6 +60,7 @@ const SHAPES = [
   gate('binding-change', 'Binding-change gate', 'Binding gate'),
   gate('production-action', 'Production action gate', 'Ops gate'),
   ...FORMS,
+  ...PLATFORM_PARTS,
 ]
 const IDS: readonly string[] = SHAPES.map((shape) => shape.id)
 const concept = (id: string): ConceptSpec => conceptById(id)!
@@ -61,7 +75,7 @@ function vendorsIn(...texts: string[]): string[] {
 }
 
 describe('the shapes of the pack "Abstract bindings"', () => {
-  it('are the files of the pack, in the order of a factory\'s line: the card and the slot, the stations from intake to learn, the gates, then the forms of intake', () => {
+  it('are the files of the pack, in the order of a factory\'s line: the card and the slot, the stations from intake to learn, the gates, the forms of intake, then the parts of a platform', () => {
     const pack = SHIPPED_PACKS.find((taken) => taken.id === 'abstract')
     expect(pack?.name).toBe('Abstract bindings')
     expect(pack?.about).toBe('The parts of a software factory with no product named: stations, gates and slots to bind to products later.')
@@ -192,8 +206,9 @@ describe('finding the abstract bindings', () => {
     expect(leads(typed)).toBe(id)
   })
 
-  it('the whole name of a form of intake leads to it in the Library', () => {
-    expect(FORMS.map((shape) => leads(shape.name.toLowerCase()))).toEqual(FORMS.map((shape) => shape.id))
+  it('the whole name of a form of intake and of a part of a platform leads to it in the Library', () => {
+    const named = [...FORMS, ...PLATFORM_PARTS]
+    expect(named.map((shape) => leads(shape.name.toLowerCase()))).toEqual(named.map((shape) => shape.id))
   })
 
   it.each([

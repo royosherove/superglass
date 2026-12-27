@@ -783,7 +783,9 @@ of them yet. The exit code is then 1. `--json` lists them for each such pack und
 two counts: its list counts links and such names in lines of its own. There each line of a view or a rule has
 one sentence more, which says what the workspace keeps under that id today:
 `In this workspace today: Nothing is kept under this id.`, or that the same one is added, that one of this id
-is added and differs, or what else is kept under that id or that name. `--json` has the sentence in `says`.
+is added and differs, or what else is kept under that id or that name. Where several packs are installed at
+once, it may say that a pack before this one brings one of this id. Where the workspace's `extensions` folder
+cannot be read, it says that instead. `--json` has the sentence in `says`.
 An install from a GitHub address prints the same lines as an install from a folder.
 `pack check` knows no workspace and says no such sentence.
 Under `extensions` in `brings` the app reads `contract` and nothing else. A pack that says another key there
@@ -891,8 +893,9 @@ want, such as `2 4`. A repository that is one pack itself is installed under its
 - A folder of packs may hold folders that are not read as packs, such as `.git`. The list says how many
   were passed over.
 - Under a pack that brings views and rules, the line of each ends with what the workspace keeps under its
-  id today: nothing, the same one, one that differs, or what else is kept there. The install adds none of
-  them.
+  id today: nothing, the same one, one that differs, or what else is kept there. With several packs in one
+  install, a later pack is told when a pack before it brings one of the same id. If the workspace's
+  `extensions` folder cannot be read, each line says so. The install adds none of them.
 - A folder with extension files and no pack is not installed. The list says how to add each file:
   `superglass extension add <file>`.
 - A repository with extension files at its top and no pack is not installed either. The command says how
@@ -1448,6 +1451,7 @@ you connect to it like to any other. Exports hold the photo whole.
 With `--json` the card is printed as an object: `hash`, `bytes`, `type` and `name`, with `known` and `where`. Send
 that object as it is as `backgroundPicture` of [`setSettings`](api.md#setsettings), through `superglass apply`,
 and the picture becomes the canvas of the drawing.
+The same object as `picture` in the `style` of [`updateShape`](api.md#updateshape) fills a plain shape or a zone with the picture.
 
 A 3D model file (STL, 3MF, PLY, AMF, GLB, glTF, OBJ) becomes a 3D shape:
 
