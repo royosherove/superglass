@@ -384,7 +384,8 @@ key there, and `superglass pack check` says so in one line when it finds one.
 `superglass pack check <folder>` reads each file and prints a line for each view and rule, or says why a file
 was left out. It leaves out what no install adds: a second view of one name, or a view with the name of one
 that comes with Superglass. It counts the files in `extensions/` that do not have the ending
-`.superglass-ext.json`, and the extension files of a pack that does not say that it brings them. A key that
+`.superglass-ext.json`, the extension files of a pack that does not say that it brings them, and those that
+lie beside `superglass-pack.json`, in `icons/` or in `shapes/` and belong in `extensions/`. A key that
 the app does not know in such a file gets a line and is passed over. Each line of a view or a rule says first
 that the view or rule is in the pack and not added, then what it does once you add it. One more line says how
 many there are, and that `superglass pack install` asks before it adds them. A check adds none. When nothing
@@ -398,13 +399,15 @@ brings views or rules that you do not have, it asks a second time and says for e
   when another of that id was taken out after the question was shown.
 - `Changes the one that is kept under this id.` This needs `--replace`. It stays switched on or off as it was,
   and "Put back" in File, Extensions brings the old one back.
-- `Not added.`, with the reason. Without `--replace`, one of yours that differs is left as it is.
+- `Not added.`, with the reason. Without `--replace`, one of yours that differs is left as it is. Where the
+  `extensions/` folder of the workspace is a link, none is added.
 
-After y the packs are written, then the views and rules are added, and a line says what became of each. When a
-pack could not be written, its views and rules are not tried. When one cannot be added, the others still are.
-When the app does not answer for one, the ones after it are not tried, and the line of each says so.
-Any other answer installs the packs without them. Afterwards File, Extensions switches each one off or takes
-it out.
+After y the packs are written, then the views and rules are added, and a line says what became of each. For
+one that was not added it is the reason that holds after the install, which can differ from the one in the
+list. When a pack could not be written, its views and rules are not tried. When one cannot be added, the
+others still are. When the app does not answer for one, the ones after it are not tried, and the line of each
+says so. Any other answer installs the packs without them. Afterwards File, Extensions switches each one off
+or takes it out.
 
 - **What is read:** the files in the pack's folder, or one zip file of the repository.
 - **What is written:** the pack into `packs/`, and each view and rule into `extensions/` of the workspace. The

@@ -21,7 +21,7 @@ import type { Scorecard as Score } from '../model/score'
 import { whatIfsOf } from '../model/whatIf'
 import type { Target } from '../model/whatIf'
 import { simulateCommands } from '../commands'
-import { canStage, onStage, putOnStage, tryChanges } from '../session'
+import { canStage, nameWhatIf, onStage, putOnStage, tryChanges } from '../session'
 import { initialSimulate, useSimulate } from '../store'
 import { Card } from './Card'
 import { Foot } from './Foot'
@@ -491,6 +491,50 @@ describe('the what-if on the stage (10.3, part 3)', () => {
     key(q<HTMLInputElement>('.sim-card-name input')!, 'Escape')
     expect(onStage()?.name).toBe('A second reviewer')
     expect(q('.sim-card-name')).toBeNull()
+  })
+
+  describe('when its what-if is given another name while the field is open', () => {
+    const input = () => q<HTMLInputElement>('.sim-card-name input')
+    let id = ''
+    const draw = () => scorecard({ whatIf: onStage()?.name ?? null }, { whatIfId: id, canStep: true })
+    const givenAnother = () => {
+      act(() => nameWhatIf(id, 'One more reader'))
+      draw()
+    }
+
+    beforeEach(() => {
+      id = tried()
+      draw()
+      click(button('What if: Reviewer: 2 at once'))
+    })
+
+    it.each([
+      ['Enter', () => key(input()!, 'Enter')],
+      ['a press elsewhere', () => act(() => input()!.blur())],
+    ])('shows that name, whole selected, and keeps it on %s with nothing typed: no step of Undo is made', (_, leave) => {
+      givenAnother()
+      expect([input()!.value, input()!.selectionStart, input()!.selectionEnd]).toEqual(['One more reader', 0, 15])
+      const before = steps()
+      leave()
+      expect(input()).toBeNull()
+      expect(onStage()?.name).toBe('One more reader')
+      expect(steps()).toBe(before)
+    })
+
+    it('keeps that name on Esc, whatever was typed', () => {
+      type(input()!, 'Half a na')
+      givenAnother()
+      expect(input()!.value).toBe('Half a na')
+      key(input()!, 'Escape')
+      expect(onStage()?.name).toBe('One more reader')
+    })
+
+    it('takes the first name again where a person typed it', () => {
+      givenAnother()
+      type(input()!, 'Reviewer: 2 at once')
+      key(input()!, 'Enter')
+      expect(onStage()?.name).toBe('Reviewer: 2 at once')
+    })
   })
 
   it('takes the keyboard for the name when the view asks for it', () => {

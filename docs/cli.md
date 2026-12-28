@@ -774,7 +774,9 @@ of a pack that Superglass takes, the last line is "Superglass takes this pack, b
 the 1 line that begins with Left out." and the exit code is 1. A folder that holds several packs gets a card for each, by name,
 and one last line for all of them, such as "Superglass takes these 3 packs." Of a folder that holds more than
 20 packs, the first 20 by name are looked at, one line says how many were not, and the exit code is 1: check
-the others by their own folders. A folder that is not there
+the others by their own folders. A pack that is too large for `superglass pack install` by itself, as it is
+read or as Superglass writes it (16 MB each), has a fault here too, in the sentence that the install says.
+Copied into `packs/` by hand it still shows. A folder that is not there
 ends with exit code 3. `--json` prints the same as JSON. Nothing is installed and nothing is written.
 
 A pack can bring views and rules ([extensions.md](extensions.md), "Views and rules in a pack"). `pack check`
@@ -784,7 +786,11 @@ and what it does. A file that is not a view or a rule gets a `Left out:` line th
 that says it brings extensions and has no such file, and a view or a rule that no install adds because it has
 the name of one that comes with Superglass or of an earlier one in the pack. One such line counts the files
 whose name does not end in `.superglass-ext.json`, and one counts the extension files of a pack whose
-`superglass-pack.json` does not say `extensions` under `brings`. A key that the app does not know at the top
+`superglass-pack.json` does not say `extensions` under `brings`. One more counts the extension files that lie
+beside `superglass-pack.json`, in `icons/` or in `shapes/`, and says to put them in the folder `extensions/`.
+A name that shows nothing, such as a blank of Braille, is taken, and a plain line says `Its name shows
+nothing: it goes by its id.` The list of an install and `superglass extension add` say the same.
+A key that the app does not know at the top
 of a view's or a rule's file gets a plain line and is passed over. Links in that folder are counted in one
 `Left out:` line, and folders, pipes and other names that are no plain file in another: none of them is opened
 or named. Under the views and rules one line says how many there are, such as `Views and rules: 1 view and 1
@@ -799,7 +805,8 @@ added and differs, or what else is kept under that id or that name. Where severa
 it may say that a pack before this one brings one of this id. A view or a rule whose name is drawn like the
 name of one that the app ships, that the workspace keeps or that comes before it in the install, but written
 in letters of another alphabet or in small capitals, is said to be so. Where the workspace's `extensions`
-folder cannot be read, it says that instead. `--json` has the sentence in `says`. An install from a GitHub
+folder cannot be read, it says that instead. Where that folder is a link, nothing is added or changed through
+it, and the line says so. `--json` has the sentence in `says`. An install from a GitHub
 address prints the same lines as an install from a folder. `pack check` knows no workspace and says no such
 sentence. Under `extensions` in `brings` the app reads `contract` and nothing else. A pack that says another
 key there is still taken, and one `Left out:` line names the first such key and counts the others. In the

@@ -11,6 +11,7 @@ import withImage from '../../extend/icons/examples/hostile/image.superglass-ext.
 import withScript from '../../extend/icons/examples/hostile/script-element.superglass-ext.json'
 import { kindOf, registerKind } from '../../extend/kinds'
 import { CARD_SAYS } from '../../extend/packs/card'
+import { NAME_SHOWS_NOTHING } from '../../extend/packs/whatDraws'
 import { kindsWithRow } from '../../extend/ways'
 import { useUI } from '../../store/uiStore'
 import InstallDialog from './InstallDialog'
@@ -861,14 +862,17 @@ describe('the views and rules that a pack brings, under its row in the list', ()
     }
   })
 
-  it('keeps the note about letters that can look like others in sight under a folded line, and says it once where the line is unfolded', async () => {
-    const noted = `${VIEW_SAYS} ${CARD_SAYS.lookAlike}`
+  it.each([
+    ['letters that can look like others', CARD_SAYS.lookAlike],
+    ['a name that shows nothing', NAME_SHOWS_NOTHING],
+  ])('keeps the note about %s in sight under a folded line, and says it once where the line is unfolded', async (_which, note) => {
+    const noted = `${VIEW_SAYS} ${note}`
     await looked(planOf([pottery([member('x-noted', 'view', 'Glaze runs', noted), TWO[1]])]))
-    expect([kept()[0].textContent, lines()[0].textContent, times(CARD_SAYS.lookAlike)]).toEqual([VIEW_KEPT, `View “Glaze runs” ${VIEW_KEPT}${CARD_SAYS.lookAlike}`, 1])
+    expect([kept()[0].textContent, lines()[0].textContent, times(note)]).toEqual([VIEW_KEPT, `View “Glaze runs” ${VIEW_KEPT}${note}`, 1])
     press(kept()[0])
-    expect([parts()[0][2], times(CARD_SAYS.lookAlike)]).toEqual([noted, 1])
+    expect([parts()[0][2], times(note)]).toEqual([noted, 1])
     press(kept()[1])
-    expect([unfolded(), times(CARD_SAYS.lookAlike), times('In this workspace today')]).toEqual([[1], 1, 1])
+    expect([unfolded(), times(note), times('In this workspace today')]).toEqual([[1], 1, 1])
   })
 
   it('brings a line that is unfolded into sight with what stands under it, by the least move; a line that is folded moves nothing', async () => {

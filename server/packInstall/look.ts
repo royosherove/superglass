@@ -12,7 +12,7 @@ import { FOLDER_KINDS, nameOf, NO_MANIFEST, PACK_LIMITS, readManifest, SERVED_KI
 import type { PackRow, PackSaid } from '../../src/extend/packs/manifest'
 import { setCheckedInSteps, setLeftSaid, setListed } from '../../src/extend/packs/packIconSet'
 import { BYTES_MOST, EXTENSIONS, ICON_SET, onADisk, readPackPath, SHAPES } from '../../src/extend/packs/packPath'
-import { judgeEntries, leftSaid, smallFileOf, withoutExtensionFiles } from '../../src/extend/packs/tree'
+import { judgeEntries, leftSaid, namesAnExtensionFile, smallFileOf, withoutExtensionFiles } from '../../src/extend/packs/tree'
 import type { JudgedFile, TreeCounts } from '../../src/extend/packs/tree'
 import { laidSaid, wordsOfBoth } from '../../src/extend/packs/wordedPictures'
 import { pictureToWrite } from '../../src/extend/packs/writtenByInstall'
@@ -22,10 +22,10 @@ import { canNameShapes } from '../../src/packs/id'
 import { sha256Of } from '../linkedCopies'
 import { bytesOf, heldFolder, KIND_FOLDER_SAYS, leftWhole, ownPictureLine, packOf, setGoesBy, shapeIn, textIn } from '../packs'
 import type { FolderNotHeld, HeldFolder, ReadPack } from '../packs'
-import { enteredAsListed, entriesOfFolder, extensionsOfFolder, listedOf } from './folder'
+import { enteredAsListed, entriesOfFolder, extensionsAsHeld, extensionsOfFolder, listedOf } from './folder'
 import type { ExtensionsHeld, FolderEntry, FolderHeld } from './folder'
 import { memberAgain } from './memberAgain'
-import type { MemberRead, MembersRead } from './packMembers'
+import type { ExtensionsHeld as Holding, MemberRead, MembersRead } from './packMembers'
 
 /**
  * A look at a folder of this computer: the packs it holds, each with its row as the app's list would say it once
@@ -586,6 +586,23 @@ export function lookHeld(typed: string, heldOpen?: string | null): { look: Look;
   } catch (error) {
     close()
     throw error
+  }
+}
+
+/**
+ * What an install of the pack in `folder` alone finds there, for whoever read the pack already and holds its folder
+ * of extensions (`held`): the names of that folder are counted as that holding says them, and none of its files is
+ * opened. Every folder that this look opened is let go. `misplaced` is how many plain files that bear the name of
+ * an extension's file its one listing saw beside the small file, among the pictures and among the shapes.
+ */
+export function lookAtPack(folder: string, held?: Holding): { look: Looked; misplaced: number } {
+  const pack = heldFolder(folder)
+  const listed = 'not' in pack ? NOT_OPENED : entriesOfFolder(folder, pack)
+  try {
+    const look = atOnce(lookIn({ ...listed, folder, inside: [], extensions: () => (held ? extensionsAsHeld(folder, held) : NO_EXTENSIONS) }, path.basename(folder), 0, nothingTaken()))
+    return { look, misplaced: listed.entries.filter(({ path: inPack, name, kind }) => kind === 'file' && !inPack.startsWith(`${ICON_SET}/`) && namesAnExtensionFile(name)).length }
+  } finally {
+    if (!('not' in pack)) pack.close()
   }
 }
 

@@ -150,20 +150,19 @@ export async function membersAdded({ where, workspace, shown, held, standing, re
     readAgain: async ({ pack, id }) => packs[pack].memberAgain(id),
     replace,
   })
-  // One that the question said as left keeps the sentence of the question.
-  const says = (one: { says: string }, member: MemberShown): string => saidOnOneLine(member.does === 'left' ? (member.why ?? PLAN_SAYS.unknown) : one.says)
+  const says = (one: { says: string }): string => saidOnOneLine(one.says)
   const said = became.packs.flatMap((members, at) => members.map((one, member) => ({ pack: packs[at], one, member: shownOf(packs[at])[member] })))
   const added = said.filter(({ one }) => one.became === 'added' || one.became === 'changed')
   const notAdded = said.filter(({ one }) => one.became === 'notAdded' || one.became === 'notKnown')
   const lineOf = ({ one, member }: (typeof said)[number]): string[] => {
     if (one.became === 'same') return []
-    if (one.became === 'notAdded') return [notAddedLine(member, says(one, member))]
-    return [one.became === 'notKnown' ? memberLine({ ...member, says: one.says }) : says(one, member)]
+    if (one.became === 'notAdded') return [notAddedLine(member, says(one))]
+    return [one.became === 'notKnown' ? memberLine({ ...member, says: one.says }) : says(one)]
   }
   const notTried = noneAdded(new Map([...shown].filter(([pack]) => !standing.has(pack))), NOT_ADDED_SAYS.packNotInstalled)
   return {
-    added: added.map(({ pack, one, member }) => jsonOf(pack, member, says(one, member))),
-    notAdded: [...notAdded.map(({ pack, one, member }) => jsonOf(pack, member, says(one, member))), ...notTried],
+    added: added.map(({ pack, one, member }) => jsonOf(pack, member, says(one))),
+    notAdded: [...notAdded.map(({ pack, one, member }) => jsonOf(pack, member, says(one))), ...notTried],
     lines: [...said.flatMap(lineOf), ...notTried.map((one) => notAddedLine(one, one.says))],
     every: notAdded.every(({ member }) => member.does === 'left'),
   }

@@ -253,6 +253,23 @@ describe('a view or a rule that the workspace keeps', () => {
     expect([ran.code, about(workspace, 'x-shoes-fitted'), kept(workspace).map(([id]) => id)]).toEqual([EXIT.ok, 'An earlier word.', ['x-hoof-picked', 'x-shoes-fitted']])
   })
 
+  it('one that the question said as left is said by what the workspace holds after the yes', async () => {
+    const workspace = workspaceWith(EARLIER[0])
+    const ran = await install(farriery(), workspace, ['y', () => (new ExtensionShelf(workspace).remove('x-shoes-fitted', 'person'), 'y')])
+    expect(ran.err).toContain(`View "Shoes fitted" (x-shoes-fitted): Not added. ${PLAN_SAYS.added}`)
+    expect(ran.out).toContain(`View "Shoes fitted" (x-shoes-fitted): Not added. ${PLAN_SAYS.takenOut}`)
+    expect([ran.code, kept(workspace).map(([id]) => id)]).toEqual([EXIT.ok, ['x-hoof-picked']])
+  })
+
+  it('where the folder of extensions is a link each is said as left, and nothing is asked about them', async () => {
+    const [workspace, real] = [workspaceWith(), fresh()]
+    fs.mkdirSync(real)
+    fs.symlinkSync(real, path.join(workspace, EXTENSIONS_FOLDER))
+    const ran = await install(farriery(), workspace, ['y', 'y'])
+    expect([ran.code, questions(), fs.readdirSync(real)]).toEqual([EXIT.ok, 1, []])
+    expect(ran.out.filter((line) => line.endsWith(` ${PLAN_SAYS.linked}`))).toHaveLength(2)
+  })
+
   /** What an install says where nothing of the views and rules is added or changed: one question, and the list with every line. */
   async function saysWhatItSaid(from: string, workspace: string, byHand: number | null): Promise<void> {
     const before = kept(workspace)

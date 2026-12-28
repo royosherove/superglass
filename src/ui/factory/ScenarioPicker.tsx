@@ -1,5 +1,5 @@
 import { BookmarkPlus, Copy, Pencil, Plus, Trash2 } from 'lucide-react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { ReactNode, SyntheticEvent } from 'react'
 import { commandUnavailable } from '../../commands/meta'
 import { getCommand, isEnabled } from '../../commands/registry'
@@ -10,6 +10,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { isImeKey, MenuButton, TextField, Tooltip } from '../kit'
 import type { MenuItem } from '../kit'
+import { useNameDraft } from '../nameDraft'
 import {
   deleteScenarioInHand,
   duplicateScenarioInHand,
@@ -191,21 +192,15 @@ function action(
 
 /** The scenario's name being typed, in place of the picker's button. It takes the keyboard as it appears. */
 function ScenarioNameField({ id, name }: { id: ID; name: string }) {
-  const [value, setValue] = useState(name)
-  const input = useRef<HTMLInputElement>(null)
+  const { input, value, onChange, typed } = useNameDraft(name)
   /** Enter, Esc and the blur that follows them must not each end the edit: the first one decides. */
   const finished = useRef(false)
 
-  useLayoutEffect(() => {
-    input.current?.focus()
-    input.current?.select()
-  }, [])
-
-  const finish = (keep: boolean, typed = value) => {
+  const finish = (keep: boolean, text = typed) => {
     if (finished.current) return
     finished.current = true
     // An emptied field means "never mind", not "take the name away".
-    if (keep) renameScenario(id, typed)
+    if (keep && text !== null) renameScenario(id, text)
     stopRenamingScenario()
   }
 
@@ -214,7 +209,7 @@ function ScenarioNameField({ id, name }: { id: ID; name: string }) {
       ref={input}
       className="factory-picker__field"
       value={value}
-      onChange={setValue}
+      onChange={onChange}
       aria-label="Scenario name"
       maxLength={120}
       spellCheck={false}
@@ -222,7 +217,7 @@ function ScenarioNameField({ id, name }: { id: ID; name: string }) {
       onBlur={() => finish(true)}
       // The kit says when a command is about to run from the keyboard with something typed: the name is kept
       // there and then, as with Enter.
-      onCommit={(typed) => finish(true, typed)}
+      onCommit={(text) => typed !== null && finish(true, text)}
       onKeyDown={(e) => {
         if (isImeKey(e.nativeEvent)) return
         if (e.key === 'Enter' || e.key === 'Escape') {

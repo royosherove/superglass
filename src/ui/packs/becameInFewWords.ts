@@ -13,6 +13,7 @@ const NOT_KNOWN = 'No answer came back that can be read, so it is not known whet
 /** Why one was not added, by the sentence that says it: the end of a few words. */
 const WHY: ReadonlyMap<string, string> = new Map([
   ['What was shown before the yes did not say that this one is added, so it is not added.', 'it was not in the list'],
+  ['It was shown as one that is not added. Nothing is in its way now: install again to be asked for it.', 'install again to add it'],
   ['The same one is added already: nothing changes.', 'the same one is added'],
   ['Its file did not read the same a second time, so it is not added.', 'it changed since it was shown'],
   ['What is kept under this id is not what it was when this was shown, so it is not added.', 'your workspace changed'],

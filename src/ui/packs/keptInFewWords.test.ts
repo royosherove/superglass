@@ -8,9 +8,10 @@ import type { PackMember } from '../../extend/packs/packExtensions'
 import { PLAN_SAYS } from '../../extend/packs/planMembers'
 import type { MemberPlanned } from '../../extend/packs/planMembers'
 import { checkedFirst, firings, IN_WORKSPACE_FIRST } from '../../extend/packs/testing/potteryMembers'
+import { NAME_SHOWS_NOTHING } from '../../extend/packs/whatDraws'
 import { kindsWithRow } from '../../extend/ways'
 import { fileEndsRead } from '../../model/fileEnds'
-import { cardNoteEnds, keptInFewWords } from './keptInFewWords'
+import { cardNoteLast, keptInFewWords } from './keptInFewWords'
 
 /**
  * The few words of a line of a view or a rule in the dialog that installs packs. The page keeps the standing
@@ -34,6 +35,7 @@ const RULED: Readonly<Record<'add' | 'same' | keyof typeof PLAN_SAYS, string>> =
   shipsNameDrawn: 'Reads as a name of the app',
   shipsId: 'The app has this id',
   full: 'Your workspace is full',
+  linked: 'The folder is a link',
   second: 'Twice in this pack',
   earlierPack: 'Also in an earlier pack',
   earlierNameDrawn: 'Reads as one before it',
@@ -55,25 +57,26 @@ function members(): PackMember[] {
 }
 
 /** The plan of one member by the key of its standing sentence. */
-function planned(key: keyof typeof RULED, note: boolean): MemberPlanned {
+function planned(key: keyof typeof RULED, note: string | undefined): MemberPlanned {
   const does = key === 'add' || key === 'same' ? { does: key } : { does: 'left' as const, why: PLAN_SAYS[key] }
-  return { id: 'x-salt-glaze', ...does, ...(note && { note: CARD_SAYS.lookAlike }) }
+  return { id: 'x-salt-glaze', ...does, ...(note !== undefined && { note }) }
 }
 
-/** What the maker says of each member under each standing sentence, without and with the note of the card. */
-let made: Array<{ key: keyof typeof RULED; note: boolean; says: string }> = []
+/** What the maker says of each member under each standing sentence, without a note and with each note of the card. */
+const NOTES = [undefined, CARD_SAYS.lookAlike, NAME_SHOWS_NOTHING]
+let made: Array<{ key: keyof typeof RULED; note: string | undefined; says: string }> = []
 
 // The door of a pack reads a kind once what reads it is loaded.
 beforeAll(async () => {
   registerBuiltInKinds()
   await Promise.all(kindsWithRow().map((kind) => workOf(kind.id)))
-  made = (Object.keys(RULED) as Array<keyof typeof RULED>).flatMap((key) => members().flatMap((member) => [false, true].map((note) => ({ key, note, says: cardMember(member, planned(key, note)).says }))))
+  made = (Object.keys(RULED) as Array<keyof typeof RULED>).flatMap((key) => members().flatMap((member) => NOTES.map((note) => ({ key, note, says: cardMember(member, planned(key, note)).says }))))
 })
 
 describe('the few words of what a workspace keeps under the id of a view or a rule of a pack', () => {
   it('has a key for each sentence of why a member is left and two more, for one that is added and one that is the same', () => {
     expect(Object.keys(RULED).length).toBe(Object.keys(PLAN_SAYS).length + 2)
-    expect(made.length).toBe(Object.keys(RULED).length * 2 * 2)
+    expect(made.length).toBe(Object.keys(RULED).length * 2 * NOTES.length)
   })
 
   it('says the ruled few words of every sentence that the maker of a card makes, for a view and for a rule, with and without the note of the card, and never that it should be read', () => {
@@ -81,10 +84,10 @@ describe('the few words of what a workspace keeps under the id of a view or a ru
     expect(made.filter(({ says }) => keptInFewWords(says) === READ_IT)).toEqual([])
   })
 
-  it(`says each of its 21 texts in ${FEW_WORDS_MOST} letters at the most, with a capital first and no full stop, and none of them says what an install does`, () => {
+  it(`says each of its 22 texts in ${FEW_WORDS_MOST} letters at the most, with a capital first and no full stop, and none of them says what an install does`, () => {
     const texts = [...new Set([...made.map(({ says }) => keptInFewWords(says)), keptInFewWords('')])]
     expect(texts.toSorted()).toEqual([...Object.values(RULED), READ_IT].toSorted())
-    expect(texts.length).toBe(21)
+    expect(texts.length).toBe(22)
     expect(texts.filter((text) => text.length > FEW_WORDS_MOST)).toEqual([])
     expect(Math.max(...texts.map((text) => text.length))).toBe(26)
     expect(texts.filter((text) => !/^[A-Z][^.]*$/.test(text))).toEqual([])
@@ -92,8 +95,8 @@ describe('the few words of what a workspace keeps under the id of a view or a ru
   })
 
   it('finds the note of the card at the end of a sentence that the maker ends with it, and in no other', () => {
-    expect(made.map(({ note, says }) => cardNoteEnds(says) === note)).not.toContain(false)
-    expect([CARD_SAYS.lookAlike, '', `${CARD_SAYS.lookAlike} And more.`, CARD_SAYS.lookAlike.slice(0, -1)].map(cardNoteEnds)).toEqual([false, false, false, false])
+    expect(made.map(({ says }) => cardNoteLast(says))).toEqual(made.map(({ note }) => note))
+    expect([CARD_SAYS.lookAlike, '', `${CARD_SAYS.lookAlike} And more.`, CARD_SAYS.lookAlike.slice(0, -1), NAME_SHOWS_NOTHING].flatMap((says) => cardNoteLast(says) ?? [])).toEqual([])
   })
 
   const kept = 'Nothing is kept under this id.'

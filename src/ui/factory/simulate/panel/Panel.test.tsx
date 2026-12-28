@@ -891,6 +891,45 @@ describe('What if, the menus', () => {
     expect(spy.nameWhatIf).toHaveBeenCalledExactlyOnceWith('w1', 'Two revi')
   })
 
+  describe('when the what-if is given another name while its field is open', () => {
+    const field = () => q('input[aria-label="Name of the what-if"]') as HTMLInputElement | null
+    let id = ''
+    const givenAnother = () => act(() => useDoc.getState().updateScenario(id, (draft) => void (draft.whatIfs![0].name = 'One more reader')))
+
+    beforeEach(() => {
+      id = open({ whatIfs: [SECOND_REVIEWER, FASTER_AGENT] })
+      click(button('Options for A second reviewer'))
+      click(menuRow('Rename'))
+    })
+
+    it.each([
+      ['Enter', () => press(field()!, 'Enter')],
+      ['a press elsewhere', () => act(() => field()!.blur())],
+    ])('shows that name, whole selected, and on %s with nothing typed writes none', (_, leave) => {
+      givenAnother()
+      expect([field()!.value, field()!.selectionStart, field()!.selectionEnd]).toEqual(['One more reader', 0, 15])
+      leave()
+      expect(field()).toBeNull()
+      expect(spy.nameWhatIf).not.toHaveBeenCalled()
+      expect(radios().map((el) => el.textContent)).toEqual(['No what-if', 'One more reader', 'A faster agent'])
+    })
+
+    it('writes none on Escape, whatever was typed', () => {
+      type(field()!, 'Half a na')
+      givenAnother()
+      expect(field()!.value).toBe('Half a na')
+      press(field()!, 'Escape')
+      expect(spy.nameWhatIf).not.toHaveBeenCalled()
+    })
+
+    it('takes the first name again where a person typed it', () => {
+      givenAnother()
+      type(field()!, 'A second reviewer')
+      press(field()!, 'Enter')
+      expect(spy.nameWhatIf).toHaveBeenCalledExactlyOnceWith('w1', 'A second reviewer')
+    })
+  })
+
   it('closes the field and says so when the what-if whose name is being typed is removed by another change', () => {
     const id = open({ whatIfs: [SECOND_REVIEWER, FASTER_AGENT] })
     const field = () => q('input[aria-label="Name of the what-if"]') as HTMLInputElement | null

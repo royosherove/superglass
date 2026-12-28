@@ -105,7 +105,7 @@ export interface MembersAsk {
   read: readonly Extension[]
 }
 
-/** Why one that was shown as left is not added: what the plan said of it. */
+/** Why one of a pack that does not stand was left: what the plan said of it. */
 const whyLeft = ({ why }: MemberOfPlan): string => why ?? PLAN_SAYS.unknown
 
 /** Adds the members of the packs that stand, as they were shown; those of a pack that was not written are said as not tried. */
@@ -116,7 +116,7 @@ export async function addMembersShown({ dir, port, packs, standing: stands, read
     port,
     held: (ids) => heldForPlan(dir, ids),
     packs: standing.map(({ members }, at) => members.map(({ member }) => ({ member, sha256: shownOf(at, member.extension.id)?.sha256 ?? '' }))),
-    shown: standing.map(({ members }, at) => members.map(({ member }) => shownOf(at, member.extension.id)?.does ?? 'left')),
+    shown: standing.map(({ members }, at) => members.map(({ member }) => shownOf(at, member.extension.id)?.does)),
     asShown: read,
     readAgain: async ({ pack, id }) => standing[pack].pack.memberAgain?.(id),
     replace: false,
@@ -129,10 +129,10 @@ export async function addMembersShown({ dir, port, packs, standing: stands, read
       const was = shownOf(at, one.id)
       if (one.became === 'added' || one.became === 'changed') added.push(json(pack, one, one.says))
       // One that came to stand while the person read the list is no more to be added: that is said of it.
-      else if (one.became !== 'same' || was?.does === 'add') notAdded.push(json(pack, one, was?.does === 'left' ? whyLeft(was) : one.says))
+      else if (one.became !== 'same' || was?.does === 'add') notAdded.push(json(pack, one, one.says))
     }
     // One that was shown and that the pack brings no more under its id.
-    for (const gone of shown) if (gone.does !== 'same' && !members.some(({ member }) => member.extension.id === gone.id)) notAdded.push(json(pack, gone, gone.does === 'left' ? whyLeft(gone) : ADD_SAYS.readAgain))
+    for (const gone of shown) if (gone.does !== 'same' && !members.some(({ member }) => member.extension.id === gone.id)) notAdded.push(json(pack, gone, ADD_SAYS.readAgain))
   }
   for (const { pack, shown } of packs) {
     if (stands.includes(pack.row.id)) continue

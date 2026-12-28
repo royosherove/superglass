@@ -228,6 +228,9 @@ function noRoomFor(bytes: number, written: number): string | null {
   return written + bytes > LOOK_LIMITS.bytes ? WRITE_SAYS.noRoom : null
 }
 
+/** Why no install writes this pack, however few are installed with it; null where one that writes it alone has room for it. What the plan and the writer hold a pack to is asked here too. */
+export const tooLargeAlone = (pack: ShownPack): string | null => noRoomFor(bytesToWrite(pack), 0)
+
 /**
  * The plan with the packs left out that one install has no room for, in the order of the list: what is asked of
  * a person is then what is written. A pack that is not written, for whatever reason, takes no room.

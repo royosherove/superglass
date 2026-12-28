@@ -9,6 +9,7 @@ import { trailOf } from '../../model/diagrams'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { DiagramBreadcrumb } from './DiagramBreadcrumb'
+import { DocumentTitle } from './DocumentTitle'
 
 /**
  * The breadcrumb wired to the real document store, in a DOM without layout. Where it sits on the stage and how
@@ -25,7 +26,7 @@ const names = () => [...document.querySelectorAll('.chrome-crumbs__crumb')].map(
 const crumb = (name: string) =>
   [...document.querySelectorAll<HTMLButtonElement>('.chrome-crumbs__crumb')].find((el) => el.textContent === name)!
 const backButton = () => document.querySelector<HTMLButtonElement>('.chrome-crumbs__back')!
-const field = () => document.querySelector<HTMLInputElement>('input[aria-label="Name of this diagram"]')
+const field = (label = 'Name of this diagram') => document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)
 
 /** Adds a shape to the open diagram, gives it a diagram of that name and opens it. */
 function explode(name: string): void {
@@ -174,11 +175,66 @@ describe('DiagramBreadcrumb', () => {
     expect(names()).toEqual(['Shop', 'Checkout'])
   })
 
+  describe('when the open diagram is given another name while its field is open', () => {
+    const store = () => useDoc.getState()
+    const givenAnother = () => act(() => store().renameSubDiagram(doc().openDiagramId as string, 'Till'))
+
+    beforeEach(() => {
+      explode('Checkout')
+      click(crumb('Checkout'))
+    })
+
+    it.each([
+      ['Enter', () => press(field()!, 'Enter')],
+      ['a press elsewhere', () => act(() => field()!.blur())],
+    ])('shows that name, whole selected, and keeps it on %s with nothing typed: no step of Undo is made', (_, leave) => {
+      givenAnother()
+      expect([field()!.value, field()!.selectionStart, field()!.selectionEnd]).toEqual(['Till', 0, 4])
+      const steps = store().past.length
+      leave()
+      expect(field()).toBeNull()
+      expect(names()).toEqual(['Shop', 'Till'])
+      expect(store().past).toHaveLength(steps)
+    })
+
+    it('keeps that name on Esc, whatever was typed', () => {
+      type(field()!, 'Half a na')
+      givenAnother()
+      expect(field()!.value).toBe('Half a na')
+      press(field()!, 'Escape')
+      expect(names()).toEqual(['Shop', 'Till'])
+    })
+
+    it('takes the first name again where a person typed it', () => {
+      givenAnother()
+      type(field()!, 'Checkout')
+      press(field()!, 'Enter')
+      expect(names()).toEqual(['Shop', 'Checkout'])
+    })
+  })
+
   it('follows a rename of the document and a rename made elsewhere', () => {
     explode('Checkout')
     act(() => useDoc.getState().renameDocument('Web shop'))
     act(() => useDoc.getState().renameSubDiagram(doc().openDiagramId as string, 'Till'))
     expect(names()).toEqual(['Web shop', 'Till'])
+  })
+})
+
+describe('the name of the document in the title, given another while its field is open', () => {
+  it.each([
+    ['Enter', () => press(field('Diagram name')!, 'Enter')],
+    ['a press elsewhere', () => act(() => field('Diagram name')!.blur())],
+  ])('is shown there and kept on %s with nothing typed: no step of Undo is made', (_, leave) => {
+    act(() => root.render(<DocumentTitle />))
+    act(() => useUI.getState().setRenamingDocument(true))
+    act(() => useDoc.getState().renameDocument('Web shop'))
+    expect(field('Diagram name')!.value).toBe('Web shop')
+    const steps = useDoc.getState().past.length
+    leave()
+    expect(field('Diagram name')).toBeNull()
+    expect(doc().name).toBe('Web shop')
+    expect(useDoc.getState().past).toHaveLength(steps)
   })
 })
 

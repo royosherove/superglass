@@ -1,6 +1,5 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
-import { CARD_SAYS } from '../../extend/packs/card'
 import type { MemberCame, Plan, PlannedMember, PlannedPack } from '../../extend/packs/install'
 import type { Sample } from '../../extend/packs/sampleFiles'
 import { ruleKind } from '../../extend/rule/kind'
@@ -18,7 +17,7 @@ import { canAdd, canBeTicked, install, leave, look, tick, tickAdds, useInstall }
 import type { Outcome } from './installStore'
 import { becameInFewWords } from './becameInFewWords'
 import { ADDED_AT_ONCE, ADDRESS, alsoAdd, CAME_FROM, CLOSE, HOW_TO_WRITE, ICON_SET, INSTALL, INSTALLED, INSTALLING, INSTALLING_SAYS, LOOK, LOOKING, LOOKING_SAYS, MEMBERS, MEMBERS_IN_PACK, MEMBERS_SAY, membersOf, NOT_INSTALLED, NOT_NOW, PACK, REPLACES, replacedSays, RULE_CHECKS_ALL, SAME, SAMPLES, SET_DRAWN, STANDS_ALREADY, TITLE } from './installWords'
-import { cardNoteEnds, keptInFewWords } from './keptInFewWords'
+import { cardNoteLast, keptInFewWords } from './keptInFewWords'
 import { useSamplesDrawn } from './samplesDrawn'
 
 /**
@@ -121,11 +120,12 @@ interface MemberLineProps {
  * One view or rule of a pack: the app's word for its kind, its name in a chip, and a few words of the app: what
  * the workspace keeps under its id, or, after an install, what became of it. The few words are a button: a press unfolds, under the line, the id in
  * round marks and the server's sentence, whole, and a second press folds them. The name, the id and the
- * sentence are laid as text, outside the button. A sentence that ends with the note about letters that can look
- * like others keeps that note in sight under a folded line.
+ * sentence are laid as text, outside the button. A sentence that ends with a note about the name (letters that
+ * can look like others, or a name that shows nothing) keeps that note in sight under a folded line.
  */
 function MemberLine({ word, member: { id, name, says }, few, unfolded, stop, onPress, onKeyboard }: MemberLineProps) {
   const under = useId()
+  const note = cardNoteLast(says)
   const line = useRef<HTMLSpanElement>(null)
   // What a press unfolds may lie under the foot of the dialog: the line comes into sight with it.
   useEffect(() => {
@@ -143,9 +143,9 @@ function MemberLine({ word, member: { id, name, says }, few, unfolded, stop, onP
           <span className="pack-install__member-id">({id})</span> <Why>{says}</Why>
         </span>
       ) : (
-        cardNoteEnds(says) && (
+        note !== undefined && (
           <span className="pack-install__member-whole">
-            <Why>{CARD_SAYS.lookAlike}</Why>
+            <Why>{note}</Why>
           </span>
         )
       )}

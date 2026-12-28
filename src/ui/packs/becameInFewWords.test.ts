@@ -11,6 +11,7 @@ const few = (says: string): string => becameInFewWords({ added: false, says })
 it('has the ruled few words of every sentence of the adding', () => {
   expect(Object.fromEntries(Object.entries(ADD_SAYS).map(([key, says]) => [key, few(says)]))).toEqual({
     notShown: 'Not added: it was not in the list',
+    freeNow: 'Not added: install again to add it',
     same: 'Not added: the same one is added',
     readAgain: 'Not added: it changed since it was shown',
     keptMoved: 'Not added: your workspace changed',

@@ -10,6 +10,7 @@ import type { ID, Phase } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { Button, Dialog, FloatWindow, MenuButton, TextField, Tooltip } from '../kit'
+import { useNameDraft } from '../nameDraft'
 import { useTextSize } from '../settings/textSizeChoices'
 import { turnsPhase } from '../turnsPhase'
 import type { MenuItem } from '../kit'
@@ -275,10 +276,18 @@ function menuRows(): MenuItem[] {
 }
 
 function NameField({ phase }: { phase: Phase }) {
-  const [name, setName] = useState(phase.name)
-  /** Leaves the field: on Enter only when the name was taken (a refused name stays to be put right), always when the field is left. */
+  const { input, value, onChange, typed } = useNameDraft(phase.name)
+  // A phase that is gone takes its open name with it: the field does not come back with the phase.
+  useEffect(
+    () => () => {
+      const gone = !useDoc.getState().doc.phases?.some((one) => one.id === phase.id)
+      if (gone && usePhaseBar.getState().renaming === phase.id) rename(null)
+    },
+    [phase.id],
+  )
+  /** Leaves the field: on Enter only when the name was taken (a refused name stays to be put right), always when the field is left. With nothing typed there is no name to take. */
   const leave = (commit: boolean, always: boolean): void => {
-    if ((commit && nameIt(phase.id, name)) || always) {
+    if ((commit && (typed === null || nameIt(phase.id, typed))) || always) {
       keepFresh()
       rename(null)
       keyboardOnBar()
@@ -286,13 +295,13 @@ function NameField({ phase }: { phase: Phase }) {
   }
   return (
     <TextField
-      autoFocus
+      ref={input}
       size="sm"
       className="ph-name"
       aria-label={words.nameOfPhase(phase.name)}
-      value={name}
+      value={value}
       maxLength={40}
-      onChange={setName}
+      onChange={onChange}
       onFocus={(event) => event.target.select()}
       onBlur={() => leave(true, true)}
       onKeyDown={(event) => {

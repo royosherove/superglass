@@ -18,6 +18,9 @@ const SHOWS_NOTHING = new RegExp(String.raw`^[${DRAWS_NOTHING}\p{White_Space}]*$
 /** A text as it is, or none where nothing of it shows. */
 export const shown = (text: string): string => (SHOWS_NOTHING.test(text) ? '' : text)
 
+/** What is said of an extension whose name shows nothing, wherever it is checked, planned or added: it is taken, and its id is what a person reads. */
+export const NAME_SHOWS_NOTHING = 'Its name shows nothing: it goes by its id.'
+
 /** A letter that shows, an accent that shows, and a picture mark. */
 const LETTER = String.raw`(?![${DRAWS_NOTHING}])\p{L}`
 const LETTER_OR_ACCENT = String.raw`(?![${DRAWS_NOTHING}])[\p{L}\p{M}]`

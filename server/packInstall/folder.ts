@@ -118,6 +118,11 @@ export interface ExtensionsHeld {
  */
 export function extensionsOfFolder(folder: string, pack?: HeldFolder, listed?: Stats | null): Required<ExtensionsHeld> {
   const held = extensionsHeld(pack && listed ? { ...pack, enter: (name) => enteredAsListed(pack, name, listed) } : (pack ?? folder))
+  return { ...extensionsAsHeld(folder, held), held }
+}
+
+/** The names of the folder `extensions` of a pack's folder as its one holding (`held`) says them: whoever is handed them alone can count them and open none. */
+export function extensionsAsHeld(folder: string, held: Holding): Pick<ExtensionsHeld, 'entries' | 'cut'> {
   const inside = path.join(folder, EXTENSIONS)
   const entries = held.names.map(({ name, kind }): FolderEntry => ({
     path: `${EXTENSIONS}/${name}`,
@@ -130,7 +135,7 @@ export function extensionsOfFolder(folder: string, pack?: HeldFolder, listed?: S
       return kind === 'file' ? held.sizeOf({ name }) : null
     },
   }))
-  return { entries, cut: held.cut, held }
+  return { entries, cut: held.cut }
 }
 
 /**

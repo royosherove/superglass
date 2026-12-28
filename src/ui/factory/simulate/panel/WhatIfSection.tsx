@@ -11,6 +11,7 @@ import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
 import { Button, cx, IconButton, isImeKey, Kbd, MenuButton, Section, Select, TextField, Tooltip } from '../../../kit'
 import type { MenuItem, SelectOption } from '../../../kit'
+import { useNameDraft } from '../../../nameDraft'
 import { RestsOnUsual } from '../../quietDrawing/RestsOnUsual'
 import { useShellCommand } from '../../useShellCommand'
 import { KEEP_WHAT_IF_ROW, WRITE_WHAT_IF_DOES, WRITE_WHAT_IF_ROW } from '../../whatIfWords'
@@ -525,22 +526,16 @@ function RowRadio({ name, on, tabStop, onPick, onFocus }: { name: string; on: bo
   )
 }
 
-/** A what-if's name, being edited in its row. Enter (or leaving the field) takes the new name; Escape keeps the old one. */
+/** A what-if's name, being edited in its row. Enter (or leaving the field) takes what was typed; Escape leaves the name as it stands. */
 function RenameField({ whatIf, onDone }: { whatIf: WhatIf; onDone: (byKey: boolean) => void }) {
-  const [draft, setDraft] = useState(whatIf.name)
-  const input = useRef<HTMLInputElement>(null)
+  const { input, value, onChange, typed } = useNameDraft(whatIf.name)
   const finished = useRef(false)
-
-  useLayoutEffect(() => {
-    input.current?.focus()
-    input.current?.select()
-  }, [])
 
   const finish = (keep: boolean, byKey: boolean) => {
     // Taking the focused field away can fire one more blur; the rename is over by then.
     if (finished.current) return
     finished.current = true
-    if (keep) nameWhatIf(whatIf.id, draft)
+    if (keep && typed !== null) nameWhatIf(whatIf.id, typed)
     onDone(byKey)
   }
 
@@ -549,8 +544,8 @@ function RenameField({ whatIf, onDone }: { whatIf: WhatIf; onDone: (byKey: boole
       ref={input}
       size="sm"
       className="sim-panel-rename"
-      value={draft}
-      onChange={setDraft}
+      value={value}
+      onChange={onChange}
       aria-label="Name of the what-if"
       maxLength={WHAT_IF_LIMITS.name}
       spellCheck={false}

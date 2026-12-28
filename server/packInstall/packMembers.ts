@@ -150,6 +150,9 @@ export function extensionFilesUnsaid(folder: string): number {
   }
 }
 
+/** What a listing of a folder of a pack holds beside the plain files that bear the name of an extension's file: such a file lies in its own folder, and a check says one that does not in a line of its own. */
+export const misplacedAside = <Listed extends Pick<ReturnType<typeof entriesOf>, 'entries'>>(listed: Listed): Listed => ({ ...listed, entries: listed.entries.filter((entry) => !(entry.isFile() && namesAnExtensionFile(entry.name))) })
+
 /** Why a name with the ending of an extension's file is left for the name alone. */
 const NAMES_LEFT = ['long', 'unseen', 'signs', 'ending', 'device', 'twins'] as const satisfies readonly (keyof TreeCounts)[]
 

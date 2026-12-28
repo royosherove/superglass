@@ -635,6 +635,54 @@ describe('the tab "Bottleneck"', () => {
     expect(host.querySelector('.bn-tab__rename input')).toBeNull()
   })
 
+  describe('when a what-if is given another name while its field is open', () => {
+    const field = () => host.querySelector<HTMLInputElement>('.bn-tab__rename input')
+    let named: Array<[string, string]> = []
+    /** The tab as it reads while the what-if has this name. */
+    const nameIs = (name: string) => {
+      const ctx = context()
+      const own: WhatIf = { id: 'p1', name, changes: [{ target: AT, set: { workers: 6 } }] }
+      useDoc.getState().updateScenario(editableScenario(openScenario().id), (draft) => {
+        draft.whatIfs = [own]
+      })
+      reads({ ...ctx, scenario: { ...ctx.scenario, whatIfs: [own] } }, [fits(ALL)], { of: 2, play: ALL })
+      draw()
+    }
+
+    beforeEach(() => {
+      named = []
+      registerWhatIfActions({ ...handed, nameWhatIf: (id, name) => void named.push([id, name]) })
+      nameIs('Six reviewers')
+      act(() => useTab.getState().rename('p1'))
+    })
+
+    it.each([
+      ['Enter', () => key(field()!, 'Enter')],
+      ['a press elsewhere', () => act(() => field()!.blur())],
+    ])('shows that name, whole selected, and on %s with nothing typed writes none', (_, leave) => {
+      act(() => nameIs('Half a dozen'))
+      expect([field()!.value, field()!.selectionStart, field()!.selectionEnd]).toEqual(['Half a dozen', 0, 12])
+      leave()
+      expect(field()).toBeNull()
+      expect(named).toEqual([])
+    })
+
+    it('writes none on Escape, whatever was typed', () => {
+      type(field()!, 'Half a na')
+      act(() => nameIs('Half a dozen'))
+      expect(field()!.value).toBe('Half a na')
+      key(field()!, 'Escape')
+      expect(named).toEqual([])
+    })
+
+    it('takes the first name again where a person typed it', () => {
+      act(() => nameIs('Half a dozen'))
+      type(field()!, 'Six reviewers')
+      key(field()!, 'Enter')
+      expect(named).toEqual([['p1', 'Six reviewers']])
+    })
+  })
+
   it('ends the picker of things to try with "An empty what-if" where the shell can make one: every thing by its heading before it, what does not fit greyed', () => {
     reads(context(), [fits(ALL), misfit(LET_GO, 'Nothing here asks a person and keeps its place.'), fits(MORE)], { of: 2, play: ALL })
     draw()

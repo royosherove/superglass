@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs'
+import { lstatSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { listingOf } from '../../src/api/extensions'
 import type { Extension } from '../../src/extend/format'
@@ -28,6 +28,8 @@ import { EXTENSIONS_FOLDER } from '../shelfFiles'
  * - A FOLDER THAT CANNOT BE LISTED IS NOT A FOLDER WITH NO NAMES. Where the folder of extensions, or its folder
  *   of earlier states, is there and its names cannot be listed, the listing that is handed is none: the plan
  *   then leaves every member (`PLAN_SAYS.unknown`), and the shelf is not asked.
+ * - A FOLDER OF EXTENSIONS THAT IS A LINK IS SAID (`folderIsLink`): the shelf reads it and writes nothing through
+ *   it, so the plan adds and changes nothing there.
  */
 
 /** What this file asks of a shelf. */
@@ -50,6 +52,9 @@ function namesListed(folder: string, namesOf: NamesOf): string[] | null {
     return (error as { code?: unknown } | null)?.code === 'ENOENT' ? [] : null
   }
 }
+
+/** Whether what lies at a path is a link, wherever it leads; false where nothing lies there. */
+const isLink = (at: string): boolean => lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink() ?? false
 
 /** What the workspace holds for the plan of members of these ids. */
 export async function heldForPlan(
@@ -78,5 +83,5 @@ export async function heldForPlan(
   const statesOfNone = states.filter((name) => !rowsOnADisk.has(onADisk(name)) && !out.has(name)).map((id) => withStates({ id }))
 
   const read = [...new Set(ids)].flatMap((id) => (listing.extensions.some((row) => row.id === id && row.kind !== null) ? (shelf.read(id) ?? []) : []))
-  return { listing: { ...listing, extensions: [...listing.extensions, ...notRead], takenOut: [...listing.takenOut.map(withStates), ...statesOfNone] }, read }
+  return { listing: { ...listing, ...(isLink(folder) && { folderIsLink: true }), extensions: [...listing.extensions, ...notRead], takenOut: [...listing.takenOut.map(withStates), ...statesOfNone] }, read }
 }

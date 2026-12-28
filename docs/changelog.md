@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- `superglass pack check` now says more of what `superglass pack install` would say. A pack that is too large
+  to install does not pass the check either, with the same sentence. The file of a view or a rule that lies
+  outside the pack's `extensions/` folder is counted, and the line says where to put it. A view or a rule
+  whose name shows nothing is still added, and the check, the install and `superglass extension add` say that
+  it goes by its id. After an install, the reason beside a view or a rule that was not added is the one that
+  holds at that moment. When the `extensions/` folder of your workspace is a link, the install says so and
+  offers no tick for them.
+- A name that you open and leave without typing stays as the drawing has it. When another window or an agent
+  renames the same thing while its name is open, the new name stands. Before, leaving the field wrote the older
+  name back. This holds for shapes, the text of connectors, the amounts of a Sankey, diagrams, saved views,
+  layers, phases, scenarios and what-ifs. What you did type is still what is kept.
 - The window "Decisions" follows the drawing while a decision is open in it. When another window or an agent
   changes the decision meanwhile, you see the change, and "Save" writes only the fields that you changed. Before,
   it wrote the older text of all the others back. If the decision is taken off the drawing meanwhile, your words

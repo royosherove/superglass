@@ -88,6 +88,21 @@ describe('what the shelf of a workspace holds for the plan of the members of a p
     expect((listing as Listed).extensions).toMatchObject([{ kind: 'icons', accepted: true }])
   })
 
+  it('says that the folder of extensions is a link, wherever it leads, and of a real folder and of none nothing', async () => {
+    const real = workspaceWith((shelf) => added(shelf, firings()))
+    const linkTo = (target: string): string => {
+      const workspace = workspaceWith()
+      fs.symlinkSync(target, path.join(workspace, EXTENSIONS_FOLDER))
+      return workspace
+    }
+    const linked = [linkTo(path.join(real, EXTENSIONS_FOLDER)), linkTo(path.join(root, 'nowhere'))]
+    const planned = await Promise.all([...linked, real, workspaceWith()].map(async (workspace) => {
+      const { listing, read } = await heldForPlan(workspace, ['x-firings'])
+      return [(listing as { folderIsLink?: boolean }).folderIsLink, planMembers([member()], listing, read, false)[0].why, planMembers([{ ...member(), extension: { ...member().extension, id: 'x-new', name: 'New' } }], listing, read, false)[0].why]
+    }))
+    expect(planned).toEqual([[true, undefined, PLAN_SAYS.linked], [true, PLAN_SAYS.linked, PLAN_SAYS.linked], [undefined, undefined, undefined], [undefined, undefined, undefined]])
+  })
+
   it('counts an icon set that is added against the most of a workspace: the last free place is taken by it', async () => {
     const oneLess = (shelf: ExtensionShelf): void => {
       for (let at = 1; at < EXTENSION_LIMITS.extensions; at += 1) added(shelf, firings(`x-old-${at}`, `Old ${at}`))

@@ -5,6 +5,7 @@ import { NAME } from '../name.mjs'
 import { isExtensionId } from './id'
 import { kindOf, kinds, workAtHand } from './kinds'
 import type { KindRow } from './kinds'
+import { NAME_SHOWS_NOTHING, shown } from './packs/whatDraws'
 
 /**
  * An extension, and the one door every extension comes through.
@@ -338,6 +339,7 @@ export function parseExtension(input: unknown, options: ParseOptions = {}): Pars
   }
 
   const name = line(raw, 'name', EXTENSION_LIMITS.name, 'its name', problems)
+  if (name !== '' && shown(name) === '') notes.push(NAME_SHOWS_NOTHING)
   const about = line(raw, 'about', EXTENSION_LIMITS.about, 'one sentence that says what it is', problems)
 
   let by: ExtensionBy = 'person'

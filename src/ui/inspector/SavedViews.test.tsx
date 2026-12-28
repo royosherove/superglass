@@ -89,3 +89,46 @@ describe('renaming a saved view', () => {
     expect(field()!.value).toBe('ぜん')
   })
 })
+
+describe('a saved view that is given another name while its field is open', () => {
+  const store = () => useDoc.getState()
+  const givenAnother = () => act(() => store().renameView('v1', 'From the north'))
+
+  it.each([
+    ['Enter', () => press(field()!, 'Enter')],
+    ['a press elsewhere', () => act(() => field()!.blur())],
+  ])('shows that name, whole selected, and keeps it on %s with nothing typed: no step of Undo is made', (_, leave) => {
+    givenAnother()
+    expect([field()!.value, field()!.selectionStart, field()!.selectionEnd]).toEqual(['From the north', 0, 14])
+    const steps = store().past.length
+    leave()
+    expect(field()).toBeNull()
+    expect(names()).toEqual(['From the north'])
+    expect(store().past).toHaveLength(steps)
+  })
+
+  it('keeps that name on Esc, whatever was typed', () => {
+    type(field()!, 'Half a na')
+    givenAnother()
+    expect(field()!.value).toBe('Half a na')
+    press(field()!, 'Escape')
+    expect(names()).toEqual(['From the north'])
+  })
+
+  it('takes the first name again where a person typed it', () => {
+    givenAnother()
+    type(field()!, 'Overview')
+    press(field()!, 'Enter')
+    expect(names()).toEqual(['Overview'])
+  })
+
+  it('closes the field when the view is deleted, writes nothing, and opens none when Undo brings the view back', () => {
+    type(field()!, 'Half a na')
+    act(() => store().removeView('v1'))
+    expect(field()).toBeNull()
+    expect(names()).toEqual([])
+    act(() => store().undo())
+    expect(field()).toBeNull()
+    expect(names()).toEqual(['Overview'])
+  })
+})

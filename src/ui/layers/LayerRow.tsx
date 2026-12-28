@@ -1,14 +1,16 @@
 import { Ellipsis, Eye, EyeOff, Focus, GripVertical, Lock, LockOpen } from 'lucide-react'
-import { memo, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent, PointerEvent, RefObject } from 'react'
 import { HIDE_LAYER_HERE_HINT } from '../../commands/defs/layerHide'
 import { keyWord } from '../../commands/registry'
 import { LAYER_COLORS, PALETTE } from '../../model/defaults'
+import { layerById } from '../../model/layers'
 import type { ID, Layer } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { Checkbox, ColorField, cx, IconButton, isImeKey, MenuButton, TextField, Tooltip } from '../kit'
 import type { ColorSwatch } from '../kit'
+import { useNameDraft } from '../nameDraft'
 import { chordOf, useRegistryVersion } from '../rail/run'
 import { CutPin } from './CutPin'
 import { eyeClickWasDrag, followEyeDrag } from './eyeDrag'
@@ -377,10 +379,8 @@ export const LayerRow = memo(function LayerRow({
   )
 })
 
-/** The name, being edited in place. Enter (or clicking away) takes the new name; Escape keeps the old one. */
+/** The name, being edited in place. Enter (or clicking away) takes what was typed; Escape leaves the name as it stands. */
 function RenameField({ layer, listRef }: { layer: Layer; listRef: RefObject<HTMLElement | null> }) {
-  const [draft, setDraft] = useState(layer.name)
-  const input = useRef<HTMLInputElement>(null)
   /** Whether the list had the keyboard when the rename began (null until the field has mounted). */
   const fromList = useRef<boolean | null>(null)
   const finished = useRef(false)
@@ -388,15 +388,23 @@ function RenameField({ layer, listRef }: { layer: Layer; listRef: RefObject<HTML
   useLayoutEffect(() => {
     // Only the first run counts: by the second (development double-invokes effects) the field itself has focus.
     if (fromList.current === null) fromList.current = document.activeElement === listRef.current
-    input.current?.focus()
-    input.current?.select()
   }, [listRef])
+  // After the look at who had the keyboard: this takes it.
+  const { input, value, onChange, typed } = useNameDraft(layer.name)
+
+  // A layer that is gone takes its open name with it: the field does not come back with the layer.
+  useEffect(
+    () => () => {
+      if (!layerById(useDoc.getState().doc, layer.id)) endRename(layer.id)
+    },
+    [layer.id],
+  )
 
   const finish = (keep: boolean, byKey: boolean) => {
     // Removing the focused field can fire one more blur; the rename is over by then.
     if (finished.current) return
     finished.current = true
-    if (keep) commitRename(layer.id, draft)
+    if (keep && typed !== null) commitRename(layer.id, typed)
     else endRename(layer.id)
     if (byKey && fromList.current) listRef.current?.focus()
   }
@@ -406,8 +414,8 @@ function RenameField({ layer, listRef }: { layer: Layer; listRef: RefObject<HTML
       ref={input}
       size="sm"
       className="layers__rename"
-      value={draft}
-      onChange={setDraft}
+      value={value}
+      onChange={onChange}
       aria-label="Layer name"
       maxLength={60}
       spellCheck={false}

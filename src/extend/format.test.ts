@@ -5,6 +5,7 @@ import { marksRead, markWritten } from '../model/formatMarks'
 import type { Extension } from './format'
 import { registerKind } from './kinds'
 import type { KindWork } from './kinds'
+import { NAME_SHOWS_NOTHING } from './packs/whatDraws'
 import { note, noteRow, noteWork, registerNoteKind } from './testKind'
 import type { NoteContent } from './testKind'
 
@@ -89,6 +90,13 @@ describe('parseExtension takes what is right', () => {
     expect(problemsOf({ ...kept, by: 'arch3d' }, { kept: true })).toEqual(['"by" must be "agent" or "person"; it is "arch3d".'])
     expect(problemsOf({ ...kept, made: 'yesterday' }, { kept: true })).toEqual(['"made" must be a time like "2026-11-24T07:10:00Z"; it is "yesterday".'])
     expect(problemsOf({ ...kept, accepted: 'true' }, { kept: true })).toEqual(['"accepted" must be true or false; it is "true".'])
+  })
+
+  it('takes a name that shows nothing, with a note that comes before any other', () => {
+    // The Braille pattern with no dot, the filler of Hangul, a joiner by itself, and two of them with a blank between.
+    for (const codes of [[0x2800], [0x3164], [0x200d], [0x2800, 0x20, 0x3164]]) expect(passed({ ...good(), name: String.fromCodePoint(...codes), colour: 'red' }).notes).toEqual([NAME_SHOWS_NOTHING, 'Ignored the unknown property "colour".'])
+    expect(passed({ ...good(), name: `N${String.fromCodePoint(0x200d)}` }).notes).toEqual([])
+    expect(problemsOf({ ...good(), name: '' })).toHaveLength(1)
   })
 
   it('says an unknown property at the top as a note, and leaves one inside the content to the kind', () => {

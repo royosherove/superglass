@@ -1,8 +1,8 @@
-import { parseArtwork, serializeArtwork } from '../../art/parse'
+import { serializeArtwork } from '../../art/parse'
 import type { ArtTag } from '../../art/parse'
 import { brokenBound } from '../../art/textCount'
 import type { WordsLaid } from './packIconSet'
-import { pictureWorded } from './wordedPictures'
+import { artworkOf, wordedOf } from './pictureReadOnce'
 
 /**
  * What an install writes of a picture of a pack: never the text as it came unless every part of it is a part of
@@ -293,10 +293,10 @@ function elementLeft(name: string, attributes: string, open: readonly Open[], ro
  * nothing more. Both are judged with the words of the picture as paths, and `laid` says how many were laid.
  */
 export function pictureToWrite(text: string, most: number): { writes: string; laid?: WordsLaid } | { left: PictureLeft } {
-  const worded = pictureWorded(text)
+  const worded = wordedOf(text)
   if (worded.words === 'notKept') return { left: 'words' }
   const read = worded.text
-  const { artwork, problems } = parseArtwork(read)
+  const { artwork, problems } = artworkOf(read)
   const kept = artwork !== null && problems.length === 0 && brokenBound(read) === null
   const left = kept ? null : moreThanADrawing(read)
   if (left !== null) return { left }

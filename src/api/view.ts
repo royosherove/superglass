@@ -22,6 +22,7 @@ import { nameKey, shapeTest } from '../model/shapeFilter'
 import { CAMERA, CAMERA_LEAST_ZOOM, isUsableId, LIMITS, WORLD } from '../model/validate'
 import { closest, Fields, isRecord, LONGEST_FOUND_ID, show, showBare, showSome } from './fields'
 import { readShapeFilter } from './filterRead'
+import { quotedName } from './flatName'
 import { homeLoopListed, homeLoopPicked, LOOPS_TAKES_ONE, MOST_LOOPS_LISTED, noHomeLoopCalled, noLoopsList } from './homeLoopSaid'
 import { quoted, textSaid } from './labelSaid'
 import { phaseAsked, phaseInHandSaid } from './phases'
@@ -74,10 +75,10 @@ export function isAddedViewId(value: unknown): value is AddedViewId {
 /** The kind whose members stand on the strip of views. */
 const VIEW_KIND = 'view'
 
-/** An added view as a sentence names it: its name in quotes, then its id; the id alone where this process does not know it. */
+/** An added view as a sentence names it: its name as the list of extensions says it, then its id; the id alone where this process does not know it. */
 export function addedViewSaid(id: AddedViewId): string {
   const name = knownById(id)?.extension?.name
-  return name === undefined ? id : `${JSON.stringify(name)} (${id})`
+  return name === undefined ? id : `${quotedName(name)} (${id})`
 }
 
 /**
@@ -90,7 +91,7 @@ export function addedViewSaid(id: AddedViewId): string {
 export function keptExtensionRefused(id: string, kind: string, called: string): string | null {
   const kept = knownById(id)?.extension
   if (kept?.kind !== kind || (kept.accepted && kept.on)) return null
-  const named = `The ${called} ${JSON.stringify(kept.name)}`
+  const named = `The ${called} ${quotedName(kept.name)}`
   if (!kept.accepted) return `${named} is offered and not added yet: the person adds it with the button on its card.`
   return `${named} is switched off: set_extension or "${NAME.command} extension on ${id}" switches it on, and so does File, Extensions in the app.`
 }
@@ -113,7 +114,7 @@ export function packSetNotHere(id: string): string | null {
 export function addedViewRefused(id: AddedViewId): string | null {
   const on = known().flatMap(({ extension: e }) => (e && e.kind === VIEW_KIND && e.accepted && e.on ? [e] : []))
   if (on.some((view) => view.id === id)) return null
-  const added = on.length > 0 ? `; added: ${on.map((view) => `${view.id} (${JSON.stringify(view.name)})`).join(', ')}` : ''
+  const added = on.length > 0 ? `; added: ${on.map((view) => `${view.id} (${quotedName(view.name)})`).join(', ')}` : ''
   return keptExtensionRefused(id, VIEW_KIND, 'view') ?? `There is no view "${id}" in this app. Views: ${FACTORY_VIEW_IDS.join(', ')}${added}.`
 }
 

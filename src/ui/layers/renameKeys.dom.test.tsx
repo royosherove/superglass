@@ -36,6 +36,22 @@ afterEach(() => {
   useUI.setState({ renamingLayerId: null })
 })
 
+const field = () => host.querySelector<HTMLInputElement>('input[aria-label="Layer name"]')
+const nameOf = (id: string) => useDoc.getState().doc.layers.find((layer) => layer.id === id)?.name
+
+/** One key pressed in the open name. */
+function pressInName(key: string): void {
+  act(() => void field()!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })))
+}
+
+/** Types into the open name the way a browser would: through the native setter, then an input event. */
+function type(text: string): void {
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field(), text)
+    field()!.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
 /** One key pressed with the keyboard on the list. */
 function press(key: string, shiftKey = false): void {
   const list = host.querySelector('[role="grid"]')!
@@ -56,5 +72,50 @@ describe('renaming a layer by keys in the layers’ list', () => {
     press('ArrowDown', true)
     expect(useUI.getState().renamingLayerId).toBeNull()
     expect(useUI.getState().activeLayerId).toBe('base')
+  })
+})
+
+describe('a layer that is given another name while its field is open', () => {
+  const store = () => useDoc.getState()
+  const givenAnother = () => act(() => store().updateLayer('top', { name: 'Services' }))
+
+  beforeEach(() => press('Enter'))
+
+  it.each([
+    ['Enter', () => pressInName('Enter')],
+    ['a press elsewhere', () => act(() => field()!.blur())],
+  ])('shows that name, whole selected, and keeps it on %s with nothing typed: no step of Undo is made', (_, leave) => {
+    givenAnother()
+    expect([field()!.value, field()!.selectionStart, field()!.selectionEnd]).toEqual(['Services', 0, 8])
+    const steps = store().past.length
+    leave()
+    expect(field()).toBeNull()
+    expect(nameOf('top')).toBe('Services')
+    expect(store().past).toHaveLength(steps)
+  })
+
+  it('keeps that name on Escape, whatever was typed', () => {
+    type('Half a na')
+    givenAnother()
+    expect(field()!.value).toBe('Half a na')
+    pressInName('Escape')
+    expect(nameOf('top')).toBe('Services')
+  })
+
+  it('takes the first name again where a person typed it', () => {
+    givenAnother()
+    type('Top')
+    pressInName('Enter')
+    expect(nameOf('top')).toBe('Top')
+  })
+
+  it('closes the field when the layer is deleted, writes nothing, and opens none when Undo brings the layer back', () => {
+    type('Half a na')
+    act(() => store().removeLayer('top'))
+    expect(field()).toBeNull()
+    expect(useUI.getState().renamingLayerId).toBeNull()
+    act(() => store().undo())
+    expect(field()).toBeNull()
+    expect(nameOf('top')).toBe('Top')
   })
 })

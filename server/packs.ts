@@ -7,7 +7,6 @@ import path from 'node:path'
 import { packageRoot } from '../cli/paths'
 import { saysPastFormat } from '../src/art/hidesItself'
 import type { SaysPastFormat } from '../src/art/hidesItself'
-import { parseArtwork } from '../src/art/parse'
 import type { ArtTag } from '../src/art/parse'
 import { BOUND_BROKEN, brokenBound } from '../src/art/textCount'
 import { breaksALine, capProblems, describe, inMarks } from '../src/extend/format'
@@ -26,7 +25,8 @@ import { packOfSetId, packSetId, setChecked, setFileMost, setLeftSaid, setListed
 import type { SetChecked, SetLeft, WordsLaid } from '../src/extend/packs/packIconSet'
 import { EXTENSIONS, ICON_SET, ICONS, SHAPES } from '../src/extend/packs/packPath'
 import { extensionFilesCounted, leftSaid, namesAnExtensionFile } from '../src/extend/packs/tree'
-import { laidSaid, pictureWorded, wordsOfBoth } from '../src/extend/packs/wordedPictures'
+import { artworkOf, wordedOf } from '../src/extend/packs/pictureReadOnce'
+import { laidSaid, wordsOfBoth } from '../src/extend/packs/wordedPictures'
 import type { ExtensionName, TreeCounts } from '../src/extend/packs/tree'
 import { boundedTo } from '../src/extend/packs/sentence'
 import { formatCount } from '../src/factory/words'
@@ -363,7 +363,7 @@ const BEGINS_WHAT_DRAWS = new RegExp(`[<:](?:${DRAWN_TAGS.join('|')})(?![\\w.:-]
 function judged(bytes: Buffer | null): { picture: { not: string } | 'redrawn' | SaysPastFormat | null } & Pick<PictureHanded, 'laid' | 'notKept'> {
   if (bytes === null) return { picture: { not: LEFT_SAYS.unread('It') } }
   const { text, bound, laid, notKept } = pictureHanded(textIn(bytes))
-  const { artwork, problems } = parseArtwork(text)
+  const { artwork, problems } = artworkOf(text)
   const picture = ((): { not: string } | 'redrawn' | SaysPastFormat | null => {
     if (artwork !== null && problems.length === 0) return bound === null ? saysPastFormat(text) : 'redrawn'
     if (bound !== null) return { not: LEFT_SAYS.pastBound(BOUND_BROKEN[bound]) }
@@ -391,7 +391,7 @@ interface PictureHanded {
  */
 function pictureHanded(came: string): PictureHanded {
   const bound = brokenBound(came)
-  const worded = bound === null ? pictureWorded(came) : null
+  const worded = bound === null ? wordedOf(came) : null
   if (worded?.words === 'notKept') return { text: came, bound, notKept: worded.says }
   if (worded?.words !== 'laid') return { text: came, bound }
   const broken = brokenBound(worded.text)
@@ -919,8 +919,10 @@ function extensionsIn(folder: string): ExtensionFilesBeside {
  * stands in: a folder that is read by itself (a check, a look before an install) has none, and no shelf is asked.
  * `extensionsAt` counts the files of the folder of extensions of a pack that says that it brings them: a check
  * hands the one holding of that folder, so that its count and the files it reads are of one listing.
+ * `asideAt` answers the names of the folders `icons` and `shapes` that are read: a check sets aside there what it
+ * says in a sentence of its own.
  */
-export function readPack(folder: string, id: string, bytesAt: BytesAt = bytesOf, workspace?: string, extensionsAt: (folder: string) => ExtensionFilesBeside = extensionsIn): ReadPack {
+export function readPack(folder: string, id: string, bytesAt: BytesAt = bytesOf, workspace?: string, extensionsAt: (folder: string) => ExtensionFilesBeside = extensionsIn, asideAt: (held: Held) => Held = (held) => held): ReadPack {
   let small: { name: string; info: Stats } | undefined
   for (const name of PACK_FILES_READ) {
     const info = standingAt(path.join(folder, name))
@@ -948,7 +950,7 @@ export function readPack(folder: string, id: string, bytesAt: BytesAt = bytesOf,
   const taken = nothingOf(folder)
   if (said.brings.includes('icons')) {
     taken.folder = path.join(folder, ICONS)
-    const icons = kindFolder(taken.folder, ICONS, 'its pictures are the .svg files in that folder', left, (held, through) => picturesIn(through, held))
+    const icons = kindFolder(taken.folder, ICONS, 'its pictures are the .svg files in that folder', left, (held, through) => picturesIn(through, asideAt(held)))
     if (icons) {
       taken.pictures = icons.pictures
       left.push(...icons.left)
@@ -962,7 +964,7 @@ export function readPack(folder: string, id: string, bytesAt: BytesAt = bytesOf,
   } else if (said.brings.includes('shapes')) {
     const shapesFolder = path.join(folder, SHAPES)
     // The files of the shapes are opened under the folder's own name: a list sums them by their paths (`asInstalled`).
-    const shapes = kindFolder(shapesFolder, SHAPES, 'a shape is a file <id>.json in that folder', left, (held) => shapesIn(shapesFolder, held, bytesAt))
+    const shapes = kindFolder(shapesFolder, SHAPES, 'a shape is a file <id>.json in that folder', left, (held) => shapesIn(shapesFolder, asideAt(held), bytesAt))
     if (shapes) {
       taken.shapes = { folder: shapesFolder, files: shapes.files }
       left.push(...shapes.left)
@@ -1057,9 +1059,9 @@ export function standingIn(packsFolder: string): Stands {
  * A pack that stands in a folder of packs, read anew: nothing of it is taken where it stands with a fault.
  * `workspace` is the workspace whose `packs/` the folder is; a folder of packs that lies anywhere else has none.
  */
-export function readStanding(packsFolder: string, { id, fault }: Standing, bytesAt: BytesAt = bytesOf, workspace?: string, extensionsAt?: Parameters<typeof readPack>[4]): ReadPack {
+export function readStanding(packsFolder: string, { id, fault }: Standing, bytesAt: BytesAt = bytesOf, workspace?: string, extensionsAt?: Parameters<typeof readPack>[4], asideAt?: Parameters<typeof readPack>[5]): ReadPack {
   const folder = path.join(packsFolder, id)
-  return fault === null ? readPack(folder, id, bytesAt, workspace, extensionsAt) : leftWhole(id, folder, null, fault)
+  return fault === null ? readPack(folder, id, bytesAt, workspace, extensionsAt, asideAt) : leftWhole(id, folder, null, fault)
 }
 
 /**

@@ -365,6 +365,95 @@ describe('Escape in the open name of a shape', () => {
   })
 })
 
+describe('a name that is given to the drawing while its field on the stage is open', () => {
+  const pressOnPage = () => void document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }))
+  const named = (id: string) => store().doc.nodes[id].label
+  let id = ''
+
+  beforeEach(() => {
+    id = store().addNode({ layerId: layer, label: 'Orders' })
+    // Its making is not the latest step: the field is that of a shape that stood before.
+    store().addNode({ layerId: layer, label: 'Billing' })
+  })
+
+  it.each<[string, (input: HTMLTextAreaElement) => void]>([
+    ['Enter', (input) => press(input, 'Enter')],
+    ['Escape', (input) => press(input, 'Escape')],
+    ['Tab', (input) => press(input, 'Tab')],
+    ['a press elsewhere', pressOnPage],
+    ['the keyboard going elsewhere', (input) => input.blur()],
+    ['another thing opened for typing', () => ui().setEditing(null)],
+    ['an export', () => ui().setExporting(true)],
+    ['the page being left', () => window.dispatchEvent(new Event('pagehide'))],
+  ])('is kept on %s with nothing typed, and no step of Undo is made', (_, leave) => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+    const input = edit({ type: 'node', id })
+    store().updateNode(id, { label: 'Orders and returns' })
+    const steps = store().past.length
+    leave(input)
+    expect(named(id)).toBe('Orders and returns')
+    expect(store().past.length).toBe(steps)
+    vi.restoreAllMocks()
+  })
+
+  it('is kept as well on a connector’s text', () => {
+    const to = store().addNode({ layerId: layer, label: 'Billing' })
+    const line = store().addEdge({ source: id, target: to, label: 'pays' })!
+    const input = edit({ type: 'edge', id: line })
+    store().updateEdge(line, { label: 'pays by card' })
+    const steps = store().past.length
+    press(input, 'Enter')
+    expect(store().doc.edges[line].label).toBe('pays by card')
+    expect(store().past.length).toBe(steps)
+  })
+
+  it('gives way to what was typed, also where that is the name the field opened with; Undo brings it back', () => {
+    const input = edit({ type: 'node', id })
+    store().updateNode(id, { label: 'Orders and returns' })
+    type(input, 'Orders')
+    press(input, 'Enter')
+    expect(named(id)).toBe('Orders')
+    store().undo()
+    expect(named(id)).toBe('Orders and returns')
+  })
+
+  it('gives way to what was typed and rested on before it came; Undo brings it back', () => {
+    vi.useFakeTimers()
+    const input = edit({ type: 'node', id })
+    type(input, 'Orders, new')
+    vi.advanceTimersByTime(1000)
+    store().updateNode(id, { label: 'Orders and returns' })
+    press(input, 'Enter')
+    expect(named(id)).toBe('Orders, new')
+    store().undo()
+    expect(named(id)).toBe('Orders and returns')
+  })
+
+  it('is the one that Escape leaves in a field that was emptied, whether or not the typing rested before', () => {
+    vi.useFakeTimers()
+    const input = edit({ type: 'node', id })
+    type(input, 'O')
+    vi.advanceTimersByTime(1000)
+    store().updateNode(id, { label: 'Orders and returns' })
+    const steps = store().past.length
+    type(input, '')
+    vi.advanceTimersByTime(1000)
+    press(input, 'Escape')
+    expect(named(id)).toBe('Orders and returns')
+    expect(store().past.length).toBe(steps)
+  })
+
+  it('closes the field and writes nothing where the shape is deleted under what was typed', () => {
+    const input = edit({ type: 'node', id })
+    type(input, 'Orders, new')
+    store().removeNodes([id])
+    expect(ui().editing).toBeNull()
+    expect(store().doc.nodes[id]).toBeUndefined()
+    store().undo()
+    expect(named(id)).toBe('Orders')
+  })
+})
+
 describe('a text shape nobody typed in', () => {
   /** Drops a text shape the way the place tool does: one step in the history, then straight into its text. */
   function dropText(): { id: string; input: HTMLTextAreaElement } {

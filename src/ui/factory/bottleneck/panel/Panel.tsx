@@ -1,5 +1,5 @@
 import { Check, ChevronDown, ChevronRight, Ellipsis, Plus, X } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import type { KeyboardEvent } from 'react'
 import { toast } from '../../../../commands/context'
 import { factoryGraph, formatCount, openScenario, runNamed, useRun } from '../../../../factory'
@@ -14,6 +14,7 @@ import { FACTORY_LIMITS } from '../../../../model/validate'
 import { useDoc } from '../../../../store/docStore'
 import { Button, cx, IconButton, isImeKey, MenuButton, Section, TextField, Tooltip } from '../../../kit'
 import type { MenuItem } from '../../../kit'
+import { useNameDraft } from '../../../nameDraft'
 import { RestsOnUsual } from '../../quietDrawing/RestsOnUsual'
 import { RUN_AGAIN } from '../../shellWords'
 import { runOr, shellCommand, useShellCommand } from '../../useShellCommand'
@@ -418,23 +419,17 @@ function addEmptyWhatIf(): void {
   if (made) useTab.getState().rename(made.id)
 }
 
-/** A what-if's name, being typed in its row. Enter, or leaving the field, takes the new name; Escape keeps the old one. */
+/** A what-if's name, being typed in its row. Enter, or leaving the field, takes what was typed; Escape leaves the name as it stands. */
 function NameField({ row, onDone }: { row: OtherRow; onDone: (byKey: boolean) => void }) {
-  const [draft, setDraft] = useState(row.name)
-  const input = useRef<HTMLInputElement>(null)
+  const { input, value, onChange, typed } = useNameDraft(row.name)
   const finished = useRef(false)
-
-  useLayoutEffect(() => {
-    input.current?.focus()
-    input.current?.select()
-  }, [])
 
   const finish = (keep: boolean, byKey: boolean) => {
     // Taking the focused field away can fire one more blur; the naming is over by then.
     if (finished.current) return
     finished.current = true
     // A name of nothing but spaces is not a name: the shared action leaves the old one.
-    if (keep) whatIfActions().nameWhatIf?.(row.whatIf, draft)
+    if (keep && typed !== null) whatIfActions().nameWhatIf?.(row.whatIf, typed)
     onDone(byKey)
   }
 
@@ -443,8 +438,8 @@ function NameField({ row, onDone }: { row: OtherRow; onDone: (byKey: boolean) =>
       ref={input}
       size="sm"
       className="bn-tab__rename"
-      value={draft}
-      onChange={setDraft}
+      value={value}
+      onChange={onChange}
       aria-label="Name of the what-if"
       maxLength={FACTORY_LIMITS.whatIfName}
       spellCheck={false}

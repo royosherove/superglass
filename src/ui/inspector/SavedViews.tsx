@@ -7,6 +7,7 @@ import { bridge } from '../../scene/bridge'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { Button, EmptyState, IconButton, isImeKey, TextField, Tooltip } from '../kit'
+import { useNameDraft } from '../nameDraft'
 import { chordOf } from './bind'
 import { runOr } from './quickActions'
 import { goToView, poseViewMode, saveCurrentView } from './views'
@@ -25,6 +26,8 @@ export function SavedViews() {
   const start = startViewOf(views)
   const inside = useDoc((s) => isInsideSubDiagram(s.doc))
   const [renaming, setRenaming] = useState<ID | null>(null)
+  // A view that is gone takes its open name with it: the field does not come back with the view.
+  if (renaming !== null && !views.some((view) => view.id === renaming)) setRenaming(null)
 
   const save = () => {
     const before = new Set(views.map((v) => v.id))
@@ -122,19 +125,19 @@ function StartViewButton({ view }: { view: SavedView }) {
 }
 
 function RenameField({ view, onDone }: { view: SavedView; onDone: () => void }) {
-  const [name, setName] = useState(view.name)
+  const { input, value, onChange, typed } = useNameDraft(view.name)
   // Esc backs out: whatever the field does while it goes away must not save the half-typed name.
   const cancelled = useRef(false)
-  const commit = (text: string) => {
-    if (!cancelled.current) useDoc.getState().renameView(view.id, text)
+  const commit = (text: string | null) => {
+    if (typed !== null && text !== null && !cancelled.current) useDoc.getState().renameView(view.id, text)
   }
   return (
     <TextField
-      autoFocus
-      value={name}
+      ref={input}
+      value={value}
       aria-label="View name"
       spellCheck={false}
-      onChange={setName}
+      onChange={onChange}
       onCommit={commit}
       onFocus={(e) => e.currentTarget.select()}
       onBlur={onDone}
@@ -144,7 +147,7 @@ function RenameField({ view, onDone }: { view: SavedView; onDone: () => void }) 
         if (isImeKey(e.nativeEvent)) return
         if (e.key === 'Enter') {
           e.preventDefault()
-          commit(name)
+          commit(typed)
           onDone()
         } else if (e.key === 'Escape') {
           e.preventDefault()

@@ -32,6 +32,7 @@ import {
 } from './extensions'
 import type { ExtensionRequest, ExtensionsPort, Refused, Voice } from './extensions'
 import { applyOps } from './ops'
+import { quotedName } from './traces'
 import { addedViewPlays, addedViewRefused, describeView, isAddedViewId, keptExtensionRefused, readViewState } from './view'
 
 /** Extensions for a script and an agent: the addresses the calls go to, and every sentence an answer says. */
@@ -593,6 +594,20 @@ describe('a view that was added, as a script names it and a tab reports it', () 
     setKnown(shelf.list())
     expect(addedViewRefused('x-waits')).toBe('The view "Waits" is switched off: set_extension or "superglass extension on x-waits" switches it on, and so does File, Extensions in the app.')
     expect(addedViewRefused('x-nothing')).toBe('There is no view "x-nothing" in this app. Views: build, story, simulate, observe, bottleneck, movie, phases.')
+  })
+
+  it('says the name of an added view as the list of extensions says it', async () => {
+    const shelf = new MemoryShelf()
+    const marked = `Unit${String.fromCodePoint(0xa0)}costs`
+    const said = quotedName(marked)
+    expect(said).not.toContain(marked)
+    shelf.put({ ...costs, name: marked }, 'person', { accept: true })
+    shelf.put({ ...costs, id: 'x-waits', name: marked }, 'agent')
+    setKnown(shelf.list())
+    expect((await getExtensions(portOn(shelf), {}, 'tool')).text).toContain(`${said} (x-costs)`)
+    expect(describeView(readViewState({ appMode: 'factory', factoryView: 'x-costs' }))).toContain(`the view ${said} (x-costs)`)
+    expect(addedViewRefused('x-nothing')).toContain(`; added: x-costs (${said}).`)
+    expect(addedViewRefused('x-waits')).toContain(`The view ${said} is offered`)
   })
 
   it('takes for an added view\'s id exactly what the door takes for an extension\'s', () => {

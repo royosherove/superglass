@@ -434,6 +434,50 @@ describe('what the bar does', () => {
     expect(usePhaseBar.getState().renaming).toBe(SCALE)
   })
 
+  describe('when the phase is given another name while its field is open', () => {
+    const givenAnother = () => act(() => void useDoc.getState().setPhases([{ id: PILOT, name: 'Trial' }]))
+
+    it.each([
+      ['Return', () => key(nameField(), 'Enter')],
+      ['a press elsewhere', () => act(() => nameField().blur())],
+    ])('shows that name, whole selected, and keeps it on %s with nothing typed: no step of Undo is made', (_, leave) => {
+      act(() => rename(PILOT))
+      givenAnother()
+      expect([nameField().value, nameField().selectionStart, nameField().selectionEnd]).toEqual(['Trial', 0, 5])
+      const steps = useDoc.getState().past.length
+      leave()
+      expect(usePhaseBar.getState().renaming).toBeNull()
+      expect(names()[1]).toBe('Trial')
+      expect(useDoc.getState().past).toHaveLength(steps)
+    })
+
+    it('keeps that name on Escape, whatever was typed', () => {
+      act(() => rename(PILOT))
+      typeName('Half a na')
+      givenAnother()
+      expect(nameField().value).toBe('Half a na')
+      key(nameField(), 'Escape')
+      expect(names()[1]).toBe('Trial')
+    })
+
+    it('takes the first name again where a person typed it', () => {
+      act(() => rename(PILOT))
+      givenAnother()
+      typeName('Pilot')
+      key(nameField(), 'Enter')
+      expect(names()[1]).toBe('Pilot')
+    })
+
+    it('closes with the phase when that is removed, writes nothing, and opens on none when Undo brings the phase back', () => {
+      act(() => rename(PILOT))
+      typeName('Half a na')
+      act(() => void useDoc.getState().removePhase(PILOT, 'before'))
+      expect([host.querySelector('input'), names()]).toEqual([null, ['Today', 'Scale']])
+      act(() => useDoc.getState().undo())
+      expect([host.querySelector('input'), names()]).toEqual([null, ['Today', 'Pilot', 'Scale']])
+    })
+  })
+
   it('keeps the field open, and says why, when a typed name is another phase’s', () => {
     act(() => rename(PILOT))
     typeName('today')

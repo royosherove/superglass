@@ -240,11 +240,23 @@ describe('an install that adds the views and rules of a pack', () => {
       expect([then.length, lies()]).toEqual([1, then])
     })
 
+    it.each<[string, () => void, string]>([
+      ['the one that was in its way was taken out', () => server.extensions.remove('x-loaves', 'person'), PLAN_SAYS.takenOut],
+      ['the one that was in its way became the same one', () => keep(LOAVES), ADD_SAYS.same],
+      ['nothing changed', () => undefined, PLAN_SAYS.added],
+    ])('one that was shown as left is said by what the workspace holds after the install: %s', async (_what, meanwhile, says) => {
+      keep({ ...LOAVES, about: 'Kept before.' })
+      const { word } = await look()
+      meanwhile()
+      const { body } = await post({ word, write: [adding('oven')] })
+      expect([listed(body.added).map(([, id]) => id), listed(body.notAdded)]).toEqual([['x-proved'], [['oven', 'x-loaves', says]]])
+    })
+
     it('one that an earlier pack of the list brings was shown as left: it is not added where its own pack alone is taken', async () => {
       await serve({ oven: OVEN, shelf: bringing('Shelf', TINS, { ...LOAVES, name: 'Loaves shelved' }) })
       const { word } = await look()
       const { body } = await post({ word, write: [adding('shelf')] })
-      expect([listed(body.added).map(([, id]) => id), listed(body.notAdded)]).toEqual([['x-tins'], [['shelf', 'x-loaves', PLAN_SAYS.earlierPack]]])
+      expect([listed(body.added).map(([, id]) => id), listed(body.notAdded)]).toEqual([['x-tins'], [['shelf', 'x-loaves', ADD_SAYS.freeNow]]])
     })
 
     it('one was shown as the same and stands still: it is in neither list', async () => {
@@ -268,6 +280,21 @@ describe('an install that adds the views and rules of a pack', () => {
     const { status, body } = await post({ word, write: [adding('oven'), adding('shelf')] })
     expect([status, body.code, body.installed, listed(body.added).map(([, id]) => id), listed(body.notAdded)]).toEqual([409, 'not-written', ['oven'], ['x-loaves', 'x-proved'], [['shelf', 'x-tins', WITHOUT_ITS_PACK]]])
     expect(logged.at(-1)).toBe('Pack install: codeload.github.com: wrote 1 of 2 packs, added 2 of 3 views and rules.')
+  })
+})
+
+describe('a workspace whose folder of extensions is a link', () => {
+  it('is said beside each that would be added, none can be added, and nothing is written through the link', async () => {
+    const real = path.join(root, `real-${path.basename(workspace)}`)
+    fs.rmSync(path.join(workspace, EXTENSIONS_FOLDER), { recursive: true, force: true })
+    fs.mkdirSync(real)
+    fs.symlinkSync(real, path.join(workspace, EXTENSIONS_FOLDER))
+    expect(server.extensions.put(LOAVES, 'person', { accept: true })).toMatchObject({ ok: false, error: PLAN_SAYS.linked })
+    const { packs: planned } = await look()
+    const members = planned.flatMap((pack) => pack.extensions as { says: string }[])
+    expect([members.length, members.filter(({ says }) => !says.endsWith(` ${PLAN_SAYS.linked}`))]).toEqual([3, []])
+    expect(planned.map((pack) => pack.adds)).toEqual(planned.map(() => undefined))
+    expect(fs.readdirSync(real)).toEqual([])
   })
 })
 

@@ -41,6 +41,9 @@ import type { TypedSpan } from './typedInks'
  *   an export starts            commit and close
  *   a diagram swap starts       commit and close (a shape exploding into its diagram, or collapsing back)
  *
+ * A field that nobody typed in writes nothing, whichever way it is left: a name that the drawing was given
+ * meanwhile stands. (The field goes on showing the letters it opened with.)
+ *
  * Escape never takes a shape's name away: where the field was emptied it closes on the name the shape last had
  * (Enter is the key that leaves a shape unnamed). A free text and a connector's text end emptied as with any key.
  *
@@ -149,10 +152,12 @@ export function runEditorSession(target: EditingTarget, box: HTMLElement, input:
   /* -------------------------------------------------------------- committing */
 
   let open = true
-  /** What undoing this edit goes back to: the label as it was when the edit began, or when it was last written. */
+  /** The letters that the field opened with. */
+  const opened = input.value
+  /** What undoing this edit goes back to: the label as the drawing has it but for this edit (see `follow`). */
   let from = currentLabel(target) ?? ''
-  /** True while text typed so far is in the document without an undo step of its own (see `keep`). */
-  let kept = false
+  /** The text typed so far as the document keeps it, while it is there without an undo step of its own (see `keep`). */
+  let kept: string | null = null
   /** True once anything has been typed, pasted or deleted in the field. */
   let typed = false
   /** Runs `keep` once the typing has paused. */
@@ -162,14 +167,25 @@ export function runEditorSession(target: EditingTarget, box: HTMLElement, input:
   /** True for the name of a shape that was only just laid: it opened by itself. */
   const justLaid = justMade(target)
 
+  /** Takes in a label that the drawing was given since by another hand: it is then what this edit began with. */
+  const follow = () => {
+    const now = currentLabel(target)
+    if (now === null || now === (kept ?? from)) return
+    from = now
+    kept = null
+  }
+  /** What the field says: what was typed, and the label the drawing has while nobody typed. */
+  const words = () => (typed || input.value !== opened ? input.value : from)
   /** Writes what has been typed as one undo step, however often it was kept along the way. */
   const record = () => {
-    commitLabel(target, input.value, kept ? { from } : undefined)
-    kept = false
+    follow()
+    commitLabel(target, words(), kept === null ? undefined : { from })
+    kept = null
     from = currentLabel(target) ?? from
   }
   /** For Escape, see WAYS OUT: puts the name the shape last had back into a field that was emptied, and the amount a band has back into its field. */
   const putBackForEscape = () => {
+    follow()
     const emptiedName = target.type === 'node' && cleanLabel(input.value) === '' && !wouldRemove(target, input.value)
     if (emptiedName || target.type === 'amount') input.value = from
   }
@@ -182,7 +198,9 @@ export function runEditorSession(target: EditingTarget, box: HTMLElement, input:
   }
   /** Keeps what has been typed so far in the document, for the autosave. The edit goes on. */
   const keep = () => {
-    if (open && keepLabel(target, input.value)) kept = true
+    if (!open) return
+    follow()
+    if (keepLabel(target, words())) kept = currentLabel(target)
   }
   /**
    * Ends the edit in the document. Once: after this the edit is over, whatever happens to the field.
@@ -196,7 +214,7 @@ export function runEditorSession(target: EditingTarget, box: HTMLElement, input:
     if (fresh) {
       // Emptied, the shape would be removed anyway; untouched, it goes only when it was walked away from, and
       // never while more of its kind are being dropped. Either way it goes as it came, leaving nothing to undo.
-      const emptied = cleanLabel(input.value) === ''
+      const emptied = cleanLabel(words()) === ''
       const given = !typed && walkedAway && useUI.getState().tool !== 'place'
       if ((emptied || given) && takeBackCreation(target, fresh)) return
     }
@@ -291,7 +309,7 @@ export function runEditorSession(target: EditingTarget, box: HTMLElement, input:
       e.preventDefault()
       e.stopPropagation()
       if (e.key === 'Escape') putBackForEscape()
-      else if (target.type === 'amount' && amountRefused(target.id, input.value)) return sayRefused(true)
+      else if (target.type === 'amount' && amountRefused(target.id, words())) return sayRefused(true)
       close(true)
       return
     }
@@ -301,7 +319,7 @@ export function runEditorSession(target: EditingTarget, box: HTMLElement, input:
       // user does, with the text typed so far, so that text is written first. The field stays open.
       // (Not a text shape that is empty for the moment: writing that would remove the shape under the field.)
       const runs = !typedWithAltGr(e) && commandsForChord(chordFromEvent(e)).some((c) => c.allowInInputs && !c.passthrough && isEnabled(c))
-      if (runs && open && !wouldRemove(target, input.value)) record()
+      if (runs && open && !wouldRemove(target, words())) record()
       return
     }
     // A function key that types nothing goes on to the registry: F1 is the app's "Tutorials" (a browser would

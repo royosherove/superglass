@@ -27,11 +27,11 @@ import type { Placing, RecordedFacts, Refusal, TraceFile, TraceLimits, TraceRepo
 import { formatCount, formatTokens } from '../factory/words'
 import { endsIn } from '../import/endsIn'
 import { flattenToRoot } from '../model/diagrams'
-import { cutTo } from '../model/line'
 import type { ArchDocument, FactoryRun, StationId } from '../model/types'
 import { FactoryRequestError, readRunRequest } from './factory'
 import type { RunReport, RunTrace } from './factory'
-import { flatName, workAsked } from './factoryText'
+import { workAsked } from './factoryText'
+import { flatName, quotedName } from './flatName'
 import { withoutUnseen } from './unseen'
 import { isRecord, show } from './fields'
 import { saidBare } from './labelSaid'
@@ -146,21 +146,7 @@ export function traceFileName(source: string): string {
   return source.replace(/[\\/]+$/, '').replace(/^[\s\S]*[\\/]/, '')
 }
 
-/** The most characters of a name of a trace in a text. */
-const NAME = 200
-
-/**
- * A name of a trace as a text for a model has it: data. One line, 200 characters at the most, in the quotes the
- * texts already use for what comes out of a diagram (`quoted` of factoryText.ts and of the agent's context), and
- * no control character, mark that turns the text or mark of the tag block in it (`flatName` of factoryText.ts, which says a name kept
- * with the diagram by the same rule: each is a space). A name that looks like an instruction is still a name
- * in quotes.
- */
-export function quotedName(text: string): string {
-  const flat = flatName(text)
-  if (flat.length <= NAME) return JSON.stringify(flat)
-  return JSON.stringify(`${cutTo(flat, NAME - 1).trimEnd()}…`)
-}
+export { quotedName }
 
 const QUOTE = { quote: quotedName }
 

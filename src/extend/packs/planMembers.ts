@@ -6,6 +6,7 @@ import type { NameDrawn } from './drawAlike'
 import { PACK_LIMITS } from './manifest'
 import type { PackMember } from './packExtensions'
 import { onADisk } from './packPath'
+import { NAME_SHOWS_NOTHING, shown } from './whatDraws'
 
 /**
  * What an install of a pack does with each view and rule that the pack brings: added, changed, nothing because
@@ -29,7 +30,7 @@ export interface MemberPlanned {
   does: MemberDoes
   /** Of one that is left: why, in one sentence. */
   why?: string
-  /** The note of the card, where its name has letters that can look like other letters. */
+  /** The note of its line, where its name has letters that can look like other letters or shows nothing. */
   note?: string
   /** Of one that is added: true where one of its id was taken out, which can no longer be put back once this one is added. */
   takenOut?: true
@@ -48,6 +49,7 @@ export const PLAN_SAYS = {
   keptNameDrawn: 'Its name reads as the name of one that is kept here, written in other letters, and a pack adds nothing under such a name.',
   keptName: 'One that is kept here has this name under another id, and a pack adds no second one under a name that is kept.',
   full: `The workspace would hold more than ${EXTENSION_LIMITS.extensions} extensions, the most there can be: take one out first.`,
+  linked: '"extensions" in the workspace is a link, not a real folder, so nothing is kept there.',
   second: 'A member before it in this pack has the same id.',
   earlierPack: 'A pack before this one in the same install brings one of this id.',
   earlierNameDrawn: 'Its name reads as the name of one before it in this install, written in other letters, and such a name is added once.',
@@ -126,11 +128,14 @@ interface Workspace {
   namedOut: ReadonlySet<string>
   /** How many of what stands passed the door: what the shelf counts against its most. */
   passed: number
+  /** Whether the folder of extensions is a link: the shelf writes nothing through one. */
+  linked: boolean
 }
 
 /** The listing as the plan asks it, or null where a list of it is no list or a row is not what a listing holds. */
 function workspaceOf(listing: unknown): Workspace | null {
   if (!isRecord(listing) || !Array.isArray(listing.builtIn) || !Array.isArray(listing.extensions) || !Array.isArray(listing.takenOut)) return null
+  if (listing.folderIsLink !== undefined && typeof listing.folderIsLink !== 'boolean') return null
   const shippedNames = new Set<string>()
   const shippedIds = new IdsKept()
   for (const member of listing.builtIn as unknown[]) {
@@ -168,7 +173,7 @@ function workspaceOf(listing: unknown): Workspace | null {
     takenOut.keep(gone.id)
     if (typeof gone.kind === 'string') namedOut.add(gone.id)
   }
-  return { shippedNames, shippedIds, stands, rows, names, takenOut, namedOut, passed }
+  return { shippedNames, shippedIds, stands, rows, names, takenOut, namedOut, passed, linked: listing.folderIsLink === true }
 }
 
 /** What the port read, by the id that each says of itself. What says no id is passed over, and an id that was read twice has no read. */
@@ -248,7 +253,8 @@ function madeByTheDoor(member: unknown): Extension | null {
  * was taken out, unless `addsTakenOut` says that it is added; an id that stands added and of which no read was handed. Then: the same as what stands added:
  * `same`; an id that stands: `change` with `replace`, else left; a name that is one that is kept,
  * then one that this install brings before it: left; a
- * new id past the most of a workspace, with what this install adds before it: left; else `add`.
+ * new id past the most of a workspace, with what this install adds before it: left; else `add`. What would be
+ * added or changed is left where the listing says that the folder of extensions is a link (`folderIsLink`).
  *
  * A name is that of something that ships by its letters and digits alone (`lettersAlone`), and also where it
  * only draws as one: with each letter of another script turned to the Latin letter that it draws as
@@ -284,7 +290,7 @@ export function planMembersOfInstall(packs: readonly (readonly PackMember[])[], 
       const made = madeByTheDoor(member)
       if (!made) return { id: '', does: 'left', why: PLAN_SAYS.notAMember }
       const { id, kind, name } = made
-      const note = looksAlike(name) ? { note: CARD_SAYS.lookAlike } : {}
+      const note = looksAlike(name) ? { note: CARD_SAYS.lookAlike } : shown(name) === '' ? { note: NAME_SHOWS_NOTHING } : {}
       const left = (why: string): MemberPlanned => ({ id, does: 'left', why, ...note })
       if (index >= PACK_LIMITS.extensionFiles) return left(PLAN_SAYS.pastTheMost)
       if (!workspace) return left(PLAN_SAYS.unknown)
@@ -310,12 +316,14 @@ export function planMembersOfInstall(packs: readonly (readonly PackMember[])[], 
         if (replace !== true) return left(stands.accepted ? PLAN_SAYS.added : PLAN_SAYS.offered)
         const taken = stands.name === name ? null : nameOfAnother(drawn, id)
         if (taken) return left(taken)
+        if (workspace.linked) return left(PLAN_SAYS.linked)
         brought.keep(drawn, id)
         return { id, does: 'change', ...note }
       }
       const taken = nameOfAnother(drawn, id)
       if (taken) return left(taken)
       if (workspace.passed + adds >= EXTENSION_LIMITS.extensions) return left(PLAN_SAYS.full)
+      if (workspace.linked) return left(PLAN_SAYS.linked)
       adds += 1
       brought.keep(drawn, id)
       return { id, does: 'add', ...note, ...(out && { takenOut: true as const }) }

@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { toast } from '../../../../commands/context'
 import { runCommand } from '../../../../commands/registry'
@@ -13,6 +13,7 @@ import { TONE_COLORS } from '../../../../model/factory'
 import type { ID, MeasureId, StationId } from '../../../../model/types'
 import { Button, cx, IconButton, isImeKey, MenuButton, Progress, TextField, Tooltip } from '../../../kit'
 import type { MenuItem } from '../../../kit'
+import { useNameDraft } from '../../../nameDraft'
 import { LucksLine } from '../../lucks/LucksLine'
 import { LuckStanding } from '../../lucks/LuckStanding'
 import { LucksMet } from '../../lucks/LucksMet'
@@ -72,23 +73,17 @@ function TextButton({ className, children, ...rest }: ButtonHTMLAttributes<HTMLB
   )
 }
 
-/** The what-if's name being typed where it stands. Enter or clicking away keeps it, Esc puts the old one back. */
+/** The what-if's name being typed where it stands. Enter or clicking away keeps what was typed, Esc leaves the name as it stands. */
 function NameField({ id, name, onDone }: { id: ID; name: string; onDone: () => void }) {
-  const [value, setValue] = useState(name)
-  const input = useRef<HTMLInputElement>(null)
+  const { input, value, onChange, typed } = useNameDraft(name)
   /** Enter, Esc and the blur that follows them must not each end the edit: the first one decides. */
   const finished = useRef(false)
 
-  useLayoutEffect(() => {
-    input.current?.focus()
-    input.current?.select()
-  }, [])
-
-  const finish = (keep: boolean, typed = value) => {
+  const finish = (keep: boolean, text = typed) => {
     if (finished.current) return
     finished.current = true
     // A name of nothing but spaces is not a name: `nameWhatIf` leaves the old one.
-    if (keep) nameWhatIf(id, typed)
+    if (keep && text !== null) nameWhatIf(id, text)
     onDone()
   }
 
@@ -98,13 +93,13 @@ function NameField({ id, name, onDone }: { id: ID; name: string; onDone: () => v
       size="sm"
       className="sim-card-name"
       value={value}
-      onChange={setValue}
+      onChange={onChange}
       aria-label="Name of the what-if"
       maxLength={WHAT_IF_LIMITS.name}
       spellCheck={false}
       autoComplete="off"
       onBlur={() => finish(true)}
-      onCommit={(typed) => finish(true, typed)}
+      onCommit={(text) => typed !== null && finish(true, text)}
       onKeyDown={(e) => {
         if (isImeKey(e.nativeEvent)) return
         if (e.key === 'Enter' || e.key === 'Escape') {

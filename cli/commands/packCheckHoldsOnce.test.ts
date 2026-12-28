@@ -61,8 +61,9 @@ describe('pack check of a pack that says that it brings extensions', () => {
     expect(seen.answer.out).toContain(COUNT_LINE)
     expect(seen.answer.out.filter((line) => line.startsWith('  View ') || line.startsWith('  Rule '))).toHaveLength(2)
     // As many listings as of the same pack where it does not say the key: its files are counted by one listing too.
+    // Three of the six are of the look that counts what an install writes: the pack's folder, its shapes and its pictures, never its extensions.
     const unsaid = await seenUntil(() => checked(weaving(['shapes', 'icons'])))
-    expect([listings(seen.listed), listings(unsaid.listed)]).toEqual([3, 3])
+    expect([listings(seen.listed), listings(unsaid.listed)]).toEqual([6, 6])
     expect(unsaid.closed).toBe(unsaid.opened.length)
     expect(foldersOpened(seen.opened).filter(({ file }) => path.basename(file) === 'extensions')).toHaveLength(1)
     expect(seen.closed).toBe(seen.opened.length)

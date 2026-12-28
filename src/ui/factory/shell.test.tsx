@@ -315,6 +315,49 @@ describe('the scenario picker', () => {
     expect(button()?.textContent).toBe('Night shift')
   })
 
+  describe('when the scenario is given another name while its field is open', () => {
+    const store = () => useDoc.getState()
+    let id = ''
+    const nameNow = () => factoryOf(store().doc).scenarios.find((scenario) => scenario.id === id)?.name
+    const givenAnother = () => act(() => store().updateScenario(id, { name: 'Late shift' }))
+
+    beforeEach(() =>
+      act(() => {
+        id = store().addScenario({ name: 'Night shift' })
+        useUI.getState().setScenario(id)
+        renameScenarioInHand()
+      }),
+    )
+
+    it.each([
+      ['Enter', () => press(field()!, 'Enter')],
+      ['a press elsewhere', () => act(() => field()!.blur())],
+    ])('shows that name, whole selected, and keeps it on %s with nothing typed: no step of Undo is made', (_, leave) => {
+      givenAnother()
+      expect([field()!.value, field()!.selectionStart, field()!.selectionEnd]).toEqual(['Late shift', 0, 10])
+      const steps = store().past.length
+      leave()
+      expect(field()).toBeNull()
+      expect(nameNow()).toBe('Late shift')
+      expect(store().past).toHaveLength(steps)
+    })
+
+    it('keeps that name on Escape, whatever was typed', () => {
+      type(field()!, 'Half a na')
+      givenAnother()
+      expect(field()!.value).toBe('Half a na')
+      press(field()!, 'Escape')
+      expect(nameNow()).toBe('Late shift')
+    })
+
+    it('takes the first name again where a person typed it', () => {
+      givenAnother()
+      type(field()!, 'Night shift')
+      press(field()!, 'Enter')
+      expect(nameNow()).toBe('Night shift')
+    })
+  })
+
   /** Lets what was put off to "after this event" happen: the scripted click, and the look at where the keyboard is. */
   const later = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
 

@@ -2,15 +2,15 @@ import { lstatSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { heldForPlan } from '../../server/packInstall/heldForPlan'
 import type { HeldForPlan } from '../../server/packInstall/heldForPlan'
-import { cardOf, inWorkspace, lookHeld } from '../../server/packInstall/look'
+import { cardOf, inWorkspace, lookAtPack, lookHeld } from '../../server/packInstall/look'
 import type { Looked } from '../../server/packInstall/look'
 import { NOT_TRIED, TOP, addressOf, lookAtAddress, namedIn } from '../../server/packInstall/lookAddress'
 import type { DownloadRefusal } from '../../server/packInstall/lookAddress'
 import { packOfTheApp } from '../../server/packInstall/ownPack'
-import { extensionFilesHeld, extensionFilesUnsaid, extensionsHeld, membersOfPack } from '../../server/packInstall/packMembers'
+import { extensionFilesHeld, extensionFilesUnsaid, extensionsHeld, membersOfPack, misplacedAside } from '../../server/packInstall/packMembers'
 import type { ExtensionsHeld } from '../../server/packInstall/packMembers'
 import type { MembersOfPack } from '../../server/packInstall/packMembers'
-import { planInstall, removePack, startInstall, withRoom, writePack } from '../../server/packInstall/write'
+import { planInstall, removePack, startInstall, tooLargeAlone, withRoom, writePack } from '../../server/packInstall/write'
 import type { CameFrom, Planned, ShownPack } from '../../server/packInstall/write'
 import { packNamed, pageOf, PACKS_FOLDER, picturesNotDrawn, readListed, readPack, readStanding, standingIn } from '../../server/packs'
 import type { ReadPack } from '../../server/packs'
@@ -33,6 +33,7 @@ import { originSaid } from '../../src/extend/packs/origin'
 import type { PackMember } from '../../src/extend/packs/packExtensions'
 import { PLAN_SAYS, planMembers, planMembersOfInstall } from '../../src/extend/packs/planMembers'
 import type { MemberPlanned } from '../../src/extend/packs/planMembers'
+import { eachReadOnce } from '../../src/extend/packs/pictureReadOnce'
 import { readPackAddresses, sourceSaid } from '../../src/extend/packs/source'
 import type { AddressRule } from '../../src/extend/packs/source'
 import { kindsWithRow } from '../../src/extend/ways'
@@ -142,7 +143,7 @@ function packsInside(folder: string, extensionsAt: Parameters<typeof readPack>[4
   const { packs, left, loose, passed, beyond } = standingIn(folder)
   const looked = packs.filter((standing) => !standing.past)
   const more = packs.length - looked.length + beyond
-  return { packs: looked.map((standing) => readStanding(folder, standing, undefined, undefined, extensionsAt)), loose, more, said: [...left, ...(more > 0 ? [SAYS.more(more)] : []), ...(passed > 0 ? [foldersPassedSaid(passed)] : [])] }
+  return { packs: looked.map((standing) => readStanding(folder, standing, undefined, undefined, extensionsAt, misplacedAside)), loose, more, said: [...left, ...(more > 0 ? [SAYS.more(more)] : []), ...(passed > 0 ? [foldersPassedSaid(passed)] : [])] }
 }
 
 /** The file of the drawing that a pack may bring as its example, by the name the page says. */
@@ -175,8 +176,12 @@ interface Checked {
  * out too, in the sentence of the plan of an install (`leftAnywhere`). Of a pack that does not say that it
  * brings extensions, `unsaid` is how many files of them its folder holds. Nothing of a pack with a fault is
  * opened. The reader's own line, that so many files were not added, is of a pack that stands: a check does not say it.
+ *
+ * `noRoom` is why no install has room for the pack (`ofInstall`): such a pack has that fault, and is not taken.
+ * Files of extensions that lie beside the small file, or among the pictures or the shapes (`misplaced`), are said
+ * in one line with where they belong.
  */
-function checked(pack: ReadPack, held: ExtensionsHeld | undefined, unsaid: number): Checked {
+function checked(pack: ReadPack, held: ExtensionsHeld | undefined, unsaid: number, { noRoom, misplaced }: OfInstall): Checked {
   const card = cardOf(pack)
   const { icons, shapes, left, redrawn, words } = picturesNotDrawn(pack)
   const members = held && card.faults.length === 0 ? membersOfPack(held) : null
@@ -194,11 +199,33 @@ function checked(pack: ReadPack, held: ExtensionsHeld | undefined, unsaid: numbe
       notes: [...card.notes, ...capProblems(members?.notes ?? [])],
       ...(members && { extensions: adds.map((member) => cardMember(member)) }),
       ...(adds.length > 0 && { extensionsSaid: askedAtInstall(adds.map((member) => member.extension.kind)) }),
-      left: [...(members?.left ?? []), ...never, ...(unsaid > 0 ? [MEMBER_LEFT.notSaid(unsaid)] : []), ...notFilesSaid(members?.notFiles), ...card.left.filter((line) => line !== notAddedLine), ...capProblems(left)],
+      left: [...(members?.left ?? []), ...never, ...(unsaid > 0 ? [MEMBER_LEFT.notSaid(unsaid)] : []), ...(misplaced > 0 && pack.small ? [MEMBER_LEFT.misplaced(misplaced, held !== undefined)] : []), ...notFilesSaid(members?.notFiles), ...card.left.filter((line) => line !== notAddedLine), ...capProblems(left)],
       ...(redrawn.length > 0 && { redrawn: capProblems(redrawn) }),
+      ...(noRoom !== null && { faults: [noRoom] }),
     },
     icons: pack.row.icons.filter((name) => !icons.includes(name)),
   }
+}
+
+/** What the look of an install says of a pack that a check has read. */
+interface OfInstall {
+  /** Why an install writes nothing of the pack for want of room, in the sentence of the install; null where it has room. */
+  noRoom: string | null
+  /** How many files of extensions lie outside the pack's folder of them. */
+  misplaced: number
+}
+
+const NOT_ASKED: OfInstall = { noRoom: null, misplaced: 0 }
+
+/**
+ * What the look of an install finds of the pack in `folder` where it is installed alone. The look and the count of an install are asked, so a check and an install never
+ * count apart: the look says a pack whose files are more than one install reads. `held` is the holding of the
+ * pack's folder of extensions, still open: that folder is listed once and no file of it is opened here.
+ */
+function ofInstall(folder: string, held: ExtensionsHeld | undefined): OfInstall {
+  const { look: { packs: [pack], said: [tooLargeToRead], notLookedAt }, misplaced } = lookAtPack(folder, held)
+  if (pack) return { noRoom: pack.row.faults.length === 0 ? tooLargeAlone(pack) : null, misplaced }
+  return { noRoom: notLookedAt > 0 ? tooLargeToRead : null, misplaced }
 }
 
 /** Of the members of one pack: those that an install into a workspace that holds none adds, and a line for each other with why it adds it in no workspace. */
@@ -804,17 +831,18 @@ function packsChecked(folder: string): { several: boolean; packs: ReadPack[]; lo
     return extensionFilesHeld(held)
   }
   try {
-    const own = readPack(folder, path.basename(folder), undefined, undefined, extensionsAt)
+    const own = readPack(folder, path.basename(folder), undefined, undefined, extensionsAt, misplacedAside)
     // A folder with a pack file is one pack. Without one it is a folder of packs where a folder inside holds a pack file,
     // or brings a picture while no picture lies at the top; in every other case it is one pack, as the app reads a folder in packs/.
     const inside = own.small ? null : packsInside(folder, extensionsAt)
     const several = inside !== null && inside.packs.some((pack) => pack.small || (inside.loose === 0 && pack.pictures.size > 0))
     const packs = several ? inside.packs : [own]
-    const looked = packs.map((pack) => {
+    const looked = packs.map((pack) => eachReadOnce(() => {
       const at = several ? path.join(folder, pack.row.id) : folder
       const held = holdings.get(at)
-      return checked(pack, held, held === undefined && pack.small && pack.row.faults.length === 0 ? extensionFilesUnsaid(at) : 0)
-    })
+      const taken = pack.row.faults.length === 0
+      return checked(pack, held, held === undefined && pack.small && taken ? extensionFilesUnsaid(at) : 0, taken ? ofInstall(at, held) : NOT_ASKED)
+    }))
     return { several, packs, looked, said: several ? inside.said : [], more: several ? inside.more : 0 }
   } finally {
     for (const held of holdings.values()) held.close()

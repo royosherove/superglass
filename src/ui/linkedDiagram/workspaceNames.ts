@@ -20,12 +20,21 @@ export async function readWorkspaceNames(): Promise<WorkspaceNames> {
   return names
 }
 
+/** The question of the shapes that were drawn before the first answer, while it is on its way: one for all of them. */
+let first: Promise<unknown> | null = null
+
+function askForTheFirstTime(): void {
+  first ??= readWorkspaceNames().finally(() => {
+    first = null
+  })
+}
+
 /** A shape's name as the stage draws it (`nameAsDrawn`): a Diagram shape's with what it links to under it, an account zone's with its id. */
 export function useLabelWithLink(node: NodeItem): string {
   const links = isLinkedDiagramShape(node)
   const names = useWorkspaceNames((s) => (links ? s.names : undefined))
   useEffect(() => {
-    if (links && useWorkspaceNames.getState().names === undefined) void readWorkspaceNames()
+    if (links && useWorkspaceNames.getState().names === undefined) askForTheFirstTime()
   }, [links])
   return nameAsDrawn(node, names)
 }

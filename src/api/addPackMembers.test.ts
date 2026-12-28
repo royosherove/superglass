@@ -150,11 +150,29 @@ describe('the plan is made at the adding, for the packs that are handed', () => 
       ['add'],
     ])
     const answer = await yard.add([second, third])
-    expect(answer.packs).toEqual([[notAdded(second[0], ADD_SAYS.notShown)], [added(third[0])]])
+    expect(answer.packs).toEqual([[notAdded(second[0], PLAN_SAYS.full)], [added(third[0])]])
     expect(answer.added).toEqual([{ ...added(third[0]), pack: 1 }])
-    expect(answer.notAdded).toEqual([{ ...notAdded(second[0], ADD_SAYS.notShown), pack: 0 }])
-    expect(yard.heldAsked).toEqual([['x-head'], ['x-head']])
+    expect(answer.notAdded).toEqual([{ ...notAdded(second[0], PLAN_SAYS.full), pack: 0 }])
+    expect(yard.heldAsked).toEqual([['x-head'], ['x-head'], ['x-hoop']])
     expect([yard.againAsked, yard.counts.put]).toEqual([[{ pack: 1, member: 0, id: 'x-head' }], 1])
+  })
+
+  it.each<[string, Yard, string]>([
+    ['another one stands under its id', { kept: [keptOf(stave('x-hoop', 'Hoops kept'))] }, PLAN_SAYS.added],
+    ['the same one stands under its id', { kept: [keptOf(stave('x-hoop'))] }, ADD_SAYS.same],
+    ['nothing is in its way any more', {}, ADD_SAYS.freeNow],
+    ['the workspace gives no answer', { heldAs: (time) => (time === 3 ? null : undefined) }, PLAN_SAYS.unknown],
+  ])('one that was shown as left is not added, and says what holds after the last put: %s', async (_what, held, says) => {
+    const yard = cooperage({ ...held, shown: [['left', 'add']] })
+    const [hoop, head] = [stave('x-hoop'), stave('x-head')]
+    expect((await yard.add([[hoop, head]])).packs).toEqual([[notAdded(hoop, says), added(head)]])
+    expect([yard.heldAsked, yard.counts.put]).toEqual([[['x-head'], ['x-head'], ['x-hoop']], 1])
+  })
+
+  it('one that was shown as left where the last place was taken says the most of a workspace', async () => {
+    const yard = cooperage({ kept: standing(39), shown: [['add', 'left']] })
+    const [hoop, head] = [stave('x-hoop'), stave('x-head')]
+    expect((await yard.add([[hoop, head]])).packs).toEqual([[added(hoop), notAdded(head, PLAN_SAYS.full)]])
   })
 
   it('two packs with one id: added for the first, not added for the second, one put', async () => {
@@ -206,6 +224,7 @@ describe('a member that the plan leaves is not added in the sentence of the plan
     ['keptNameDrawn', { kept: [keptOf(stave('x-stood', 'Tally'))] }, [[stave('x-hoop', smallCapitals)]], 0],
     ['keptName', { kept: [keptOf(stave('x-stood', 'Hoops by size'))] }, [[hoop]], 0],
     ['full', { kept: standing(EXTENSION_LIMITS.extensions) }, [[hoop]], 0],
+    ['linked', { listing: { builtIn: [], extensions: [], takenOut: [], folderIsLink: true } }, [[hoop]], 0],
     ['second', {}, [[stave('x-head'), stave('x-bung'), stave('x-bung', 'Bungs again')]], 2],
     ['earlierPack', {}, [[stave('x-bung')], [stave('x-bung', 'Bungs again')]], 1],
     ['earlierNameDrawn', {}, [[stave('x-bung', 'Tally')], [stave('x-hoop', smallCapitals)]], 1],
@@ -385,7 +404,6 @@ describe('a member does what was shown of it, or it is not added', () => {
   const before = keptOf(stave('x-hoop', 'Hoops by size', { rows: ['before'] }))
 
   it.each<[string, unknown]>([
-    ['left', [['left', 'add']]],
     ['nothing', [[undefined, 'add']]],
     ['a word that is none of the four', [['adds', 'add']]],
   ])('one that was shown as %s is not added, its id is not asked, and the next is added', async (_, shown) => {
@@ -544,7 +562,7 @@ describe('the sentences of the adding', () => {
   it('each is one line of plain letters within the longest sentence of the plan, with no word of a pack or a workspace', () => {
     const longest = Math.max(...Object.values(PLAN_SAYS).map((sentence) => sentence.length))
     expect(longest).toBe(122)
-    expect(Object.keys(ADD_SAYS)).toEqual(['notShown', 'same', 'readAgain', 'keptMoved', 'notTried', 'noAnswer'])
+    expect(Object.keys(ADD_SAYS)).toEqual(['notShown', 'freeNow', 'same', 'readAgain', 'keptMoved', 'notTried', 'noAnswer'])
     for (const sentence of Object.values(ADD_SAYS)) {
       expect(sentence.length).toBeLessThanOrEqual(longest)
       expect(sentence).toMatch(/^[\x20-\x7e]+$/)

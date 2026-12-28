@@ -10,6 +10,7 @@ import { PACK_LIMITS } from './manifest'
 import type { PackMember } from './packExtensions'
 import { PLAN_SAYS, planMembers, planMembersOfInstall, readById, sameMember } from './planMembers'
 import type { MemberPlanned } from './planMembers'
+import { NAME_SHOWS_NOTHING } from './whatDraws'
 
 /**
  * What an install of a pack does with each view and rule that the pack brings: a row for each rule, and for each
@@ -20,6 +21,8 @@ const MOST = EXTENSION_LIMITS.extensions
 const MOST_OF_A_PACK = PACK_LIMITS.extensionFiles
 const CONTENT = { title: 'Costs', columns: ['step', 'cost'], order: { by: 'cost', down: true } }
 const mark = (number: number): string => String.fromCodePoint(number)
+/** The Braille pattern with no dot, the filler of Hangul, and a joiner: each alone is a name that shows nothing. */
+const SHOW_NOTHING = [0x2800, 0x3164, 0x200d]
 const written = (numbers: readonly number[]): string => numbers.map(mark).join('')
 
 /** The name of what a row names by its id alone: each id has one of its own. */
@@ -308,6 +311,20 @@ describe('the plan of what an install does with each view and rule of a pack', (
     expect(planMembers([member('x-a', { name: alike })], listing({ takenOut: [gone('x-a')] }), [], false)).toStrictEqual([{ ...left('x-a', PLAN_SAYS.takenOut), note: CARD_SAYS.lookAlike }])
   })
 
+  it('adds and changes nothing where the folder of extensions is a link, and says of the same one that it is the same', () => {
+    const linked = (folderIsLink: unknown) => ({ ...listing({ extensions: [row('x-a'), row('x-c')] }), folderIsLink })
+    const members = [member('x-a'), member('x-b', { name: 'Sums' }), member('x-c', { name: 'Tallies' })]
+    const plan = (folderIsLink: unknown) => planMembers(members, linked(folderIsLink), [kept('x-a'), kept('x-c')], true).map(({ does: what, why }) => why ?? what)
+    expect(plan(false)).toEqual(['same', 'add', 'change'])
+    expect(plan(true)).toEqual(['same', PLAN_SAYS.linked, PLAN_SAYS.linked])
+    expect(plan('yes')).toEqual(Array(3).fill(PLAN_SAYS.unknown))
+  })
+
+  it('says beside a member whose name shows nothing that it goes by its id, and plans it as any other', () => {
+    for (const code of SHOW_NOTHING) expect(planMembers([member('x-a', { name: mark(code) })], listing(), [], false)).toStrictEqual([{ id: 'x-a', does: 'add', note: NAME_SHOWS_NOTHING }])
+    expect(planMembers([member('x-a', { name: `${mark(SHOW_NOTHING[0])}Sums` })], listing(), [], false)).toStrictEqual([{ id: 'x-a', does: 'add' }])
+  })
+
   it('says every reason in fixed words: one line of plain letters, within the room of a sentence of a pack', () => {
     for (const sentence of Object.values(PLAN_SAYS)) {
       expect(sentence.length).toBeLessThanOrEqual(PACK_LIMITS.sentence)
@@ -555,7 +572,7 @@ describe('the plan, where the name of a member draws as a name that the workspac
 
   it('adds a member named with letters that draw nothing beside a kept name of signs alone, and the other way round', () => {
     const fillers = written([0x115f, 0x1160, 0x3164])
-    expect(planOf(named(fillers), keeps(row('x-old', { name: '--- !!!' })), false)).toStrictEqual(adds('x-a'))
+    expect(planOf(named(fillers), keeps(row('x-old', { name: '--- !!!' })), false)).toStrictEqual({ ...adds('x-a'), note: NAME_SHOWS_NOTHING })
     expect(planOf(named('--- !!!'), keeps(row('x-old', { name: fillers })), false)).toStrictEqual(adds('x-a'))
   })
 

@@ -121,6 +121,18 @@ describe('the amount of a band typed in the field in place', () => {
     expect([amount(), store().past.length, open()]).toEqual([80, steps, false])
   })
 
+  it.each([
+    ['Enter', () => void press('Enter')],
+    ['Escape', () => void press('Escape')],
+    ['a press elsewhere', () => void document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))],
+  ])('an amount that is given to the band while its field is open stays on %s with nothing typed, and no step is written', (_, leave) => {
+    store().updateEdge(SALARY, { value: 55 })
+    const steps = store().past.length
+    leave()
+    expect(amount()).toBe(55)
+    expect(store().past.length).toBe(steps)
+  })
+
   it('a press elsewhere takes a number and leaves a text that is none', () => {
     type('40')
     document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))

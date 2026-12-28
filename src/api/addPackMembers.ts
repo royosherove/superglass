@@ -15,7 +15,8 @@ import { withoutUnseen } from './unseen'
  * person, and says what became of each: added, changed, the same, not added with why, or not known.
  *
  * - WHAT THE PERSON WAS SHOWN OF EACH MEMBER IS HANDED IN. One that was shown as left, or not shown, is not
- *   added: it is not planned either, so it takes no id and no place from another.
+ *   added: it is not planned with the others, so it takes no id and no place from another. Of one that was shown
+ *   as left the workspace is asked once more after the last put, and the reason that holds then is said.
  * - THE PLAN IS MADE HERE, AT THE ADDING (`planMembersOfInstall`), for the others of the packs that are handed
  *   and of no other, with what the workspace holds at this moment. A member is put only where it does what was
  *   shown.
@@ -61,12 +62,12 @@ export interface MemberPlace {
 export interface PackMembersAsk {
   /** The shelf. It is asked to put, and nothing else. */
   port: Pick<ExtensionsPort, 'put'>
-  /** What the workspace holds: asked once with the id of every member that is planned, and again with the one id before each put. */
+  /** What the workspace holds: asked once with the id of every member that is planned, again with the one id before each put, and once after the last with the ids of those that were shown as left. */
   held: (ids: readonly string[]) => Promise<HeldForAdding>
   /** The members of each pack that was written, pack by pack in the order of the writing. */
   packs: readonly (readonly MemberAsRead[])[]
-  /** What the person was shown that the install does with each of those members, before the yes: in the same places. */
-  shown: readonly (readonly MemberDoes[])[]
+  /** What the person was shown that the install does with each of those members, before the yes: in the same places; nothing for one that was not shown. */
+  shown: readonly (readonly (MemberDoes | undefined)[])[]
   /** Those that were shown as taken out before, by their ids, each as the listing had it then (`takenOutRow`): one that was taken out and is not among them, or is another by now, is left. */
   takenOutShown?: ReadonlyMap<string, unknown>
   /** What was read of the members that stood when that was shown: a change is held to it. */
@@ -105,6 +106,7 @@ export interface PackMembersAdded {
 /** The sentences of the adding. Fixed words: none says a name or an id. */
 export const ADD_SAYS = {
   notShown: 'What was shown before the yes did not say that this one is added, so it is not added.',
+  freeNow: 'It was shown as one that is not added. Nothing is in its way now: install again to be asked for it.',
   same: 'The same one is added already: nothing changes.',
   readAgain: 'Its file did not read the same a second time, so it is not added.',
   keptMoved: 'What is kept under this id is not what it was when this was shown, so it is not added.',
@@ -207,6 +209,13 @@ async function memberAdded(ask: PackMembersAsk, place: Omit<MemberPlace, 'id'>, 
   return { ...named, became, says: putSaid(withNameQuoted(answer), planned.does === 'change', 'terminal').text }
 }
 
+/** Why one that was shown as left is not added, by what the workspace holds now: the plan of it alone, or that nothing is in its way any more. */
+function whyLeftNow(ask: PackMembersAsk, handed: unknown, { listing, read }: HeldForAdding): string {
+  const [now] = planMembers([(isRecord(handed) ? handed.member : undefined) as PackMember], listing, read, ask.replace)
+  if (now.does === 'left') return now.why ?? PLAN_SAYS.unknown
+  return now.does === 'same' ? ADD_SAYS.same : ADD_SAYS.freeNow
+}
+
 /**
  * Adds the members of the packs that were written, one after the other in the order of the plan, and answers
  * what became of each as plain data.
@@ -234,6 +243,11 @@ export async function addPackMembers(ask: PackMembersAsk): Promise<PackMembersAd
       said.push(became)
     }
     packs.push(said)
+  }
+  const left = handed.flatMap((ofPack, pack) => ofPack.flatMap((one, member) => (shownOf[pack]?.[member] === 'left' ? [{ one, said: packs[pack][member] }] : [])))
+  if (left.length > 0) {
+    const now = heldOf(await answerOf(() => ask.held([...new Set(left.flatMap(({ one }) => extensionOf(one)?.id ?? []))])))
+    for (const { one, said } of left) said.says = whyLeftNow(ask, one, now)
   }
   const every = packs.flatMap((said, pack) => said.map((one): MemberOfPack => ({ ...one, pack })))
   return {

@@ -158,6 +158,8 @@ export const MEMBER_LEFT = {
   misnamed: (many: number): string => `${counted(many, 'file')} in its folder "${EXTENSIONS}" ${was(many)} passed over: an extension is a plain file ${AN_EXTENSION_FILE}.`,
   /** Of the extension files of a pack whose small file does not say that it brings extensions. */
   notSaid: (many: number): string => `${counted(many, 'extension file')} in its folder "${EXTENSIONS}" ${was(many)} passed over: ${PACK_FILE} does not say that the pack brings ${many === 1 ? 'it' : 'them'}. Put ${EXTENSIONS_WRITTEN} under "brings".`,
+  /** Of the extension files that lie beside the pack's small file or among its pictures or shapes, by their count alone; `said` is whether its small file says that the pack brings extensions. */
+  misplaced: (many: number, said: boolean): string => `${counted(many, 'extension file')} outside its folder "${EXTENSIONS}" ${was(many)} passed over: put ${many === 1 ? 'it' : 'them'} in that folder${said ? '' : `, and ${EXTENSIONS_WRITTEN} under "brings" in ${PACK_FILE}`}.`,
   /** `id` is the id that the file says: the door checked it. */
   otherId: (id: string): string => `its "id" is "${id}", and an extension file of a pack is named by its id.`,
   secondOfId: (id: string): string => `another extension file of this pack has the id "${id}".`,
