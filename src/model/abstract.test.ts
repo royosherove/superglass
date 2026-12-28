@@ -9,21 +9,23 @@ import { shippedPacks } from '../packs/shipped'
 import { guide } from '../fromFile/draft/guide'
 import { ofAPackAfter } from '../testing/cameAfterAPack'
 import { libraryEntries, searchLibrary } from '../ui/rail/library'
+import { cloudMakers } from './cloudMakers'
 import { conceptById, conceptLook, CONCEPTS, SHIPPED_PACKS } from './defaults'
 import type { ConceptSpec } from './defaults'
 
 /**
  * The shapes of the pack "Abstract bindings" (builtin/abstract): the parts of a software factory with no
- * product named. A card "Definition", a plain "Slot", seven stations, five gates, forms of intake, forms of verify, forms of learn, forms of release, parts of a platform and further parts of the line. Orange is
+ * product named. A card "Definition", a plain "Slot", seven stations, five gates, forms of intake, forms of verify, forms of learn, forms of release, parts of a platform, further parts of the line and tools of delivery and of testing. Orange is
  * the line, where work moves: a rounded square is a station, a diamond a gate, a circle a form of intake, of verify, of learn or of release, drawn
  * beside the others and joined into its station, a square a part of the platform that the line runs on
- * or a further part that stands along the line. Icon tiles draws each with a tile of its own; the other
+ * or a further part that stands along the line. A blue hexagon is a tool that a factory is built with. Icon tiles draws each with a tile of its own; the other
  * sets show the picture of the built-in shape it is most like.
  */
 const YELLOW = '#ffd23f'
 const VIOLET = '#8f7df2'
 const SMOKE = '#dfe5ee'
 const ORANGE = '#ff9a3d'
+const SKY = '#45b6ff'
 const station = (part: string, wears: string) => ({ id: `abstract-station-${part}`, name: `${part[0].toUpperCase()}${part.slice(1)} station`, label: `${part[0].toUpperCase()}${part.slice(1)}`, kind: 'roundedBox', fill: ORANGE, wears })
 const gate = (part: string, name: string, label: string) => ({ id: `abstract-gate-${part}`, name, label, kind: 'diamond', fill: ORANGE, wears: 'approval-gate' })
 const form = (part: string, name: string, label: string, wears: string) => ({ id: `abstract-intake-${part}`, name, label, kind: 'ellipse', fill: ORANGE, wears })
@@ -53,7 +55,7 @@ const check = (part: string, name: string, label: string, wears: string) => ({ .
 /** The forms of verify, in the order of their files. */
 const CHECKS = [
   check('build-and-unit', 'Build and test check', 'Build check', 'unit-tests'),
-  check('acceptance-scenarios', 'Acceptance scenario check', 'Acceptance scenario check', 'acceptance-tests'),
+  check('acceptance-scenarios', 'Acceptance scenario check', 'Acceptance check', 'acceptance-tests'),
   check('preview-run', 'Preview run check', 'Preview run', 'preview-environment'),
   check('standards-review', 'Standards review', 'Standards review', 'code-review'),
   check('security-scan', 'Security scan check', 'Security scan check', 'security-scan'),
@@ -102,6 +104,24 @@ const LINE_PARTS = [
   linePart('standards-checkpoint', 'Rules checkpoint', 'Rules checkpoint', 'evaluator'),
   linePart('risk-router', 'Risk triage', 'Risk triage', 'risk-router'),
 ]
+const capability = (part: string, name: string, label: string, wears: string) => ({ id: `abstract-${part}`, name, label, kind: 'hexagon', fill: SKY, wears })
+/** The tools that a factory delivers and tests with, in the order of their files. */
+const CAPABILITIES = [
+  capability('source-control', 'Code host', 'Code host', 'source-control'),
+  capability('ci-build', 'CI service', 'CI service', 'ci-pipeline'),
+  capability('artifact-registry', 'Package registry', 'Package registry', 'artifact-registry'),
+  capability('iac-provisioning', 'Infrastructure as code', 'Infra as code', 'deploy'),
+  capability('preview-envs', 'Disposable environment', 'Disposable environment', 'preview-environment'),
+  capability('feature-flags-delivery', 'Feature flag service', 'Feature flag service', 'feature-flag'),
+  capability('deploy-orchestration', 'Deploy tool', 'Deploy tool', 'deploy'),
+  capability('schema-migration', 'Schema migration', 'Schema migration', 'deploy'),
+  capability('code-transformation', 'Bulk code change', 'Bulk code change', 'code-step'),
+  capability('app-distribution', 'App distribution', 'App distribution', 'cd-pipeline'),
+  capability('api-contracts', 'API contracts', 'API contracts', 'artifact-registry'),
+  capability('docs-publishing', 'Docs portal', 'Docs portal', 'deploy'),
+  capability('code-review', 'Review automation', 'Review automation', 'reviewer-agent'),
+  capability('test-execution', 'System testing', 'System testing', 'e2e-tests'),
+]
 const SHAPES = [
   { id: 'abstract-definition', name: 'Factory definition', label: 'Definition', kind: 'note', fill: YELLOW, wears: 'spec' },
   { id: 'abstract-slot', name: 'Slot', label: 'Slot', kind: 'hexagon', fill: SMOKE, wears: 'external' },
@@ -125,6 +145,7 @@ const SHAPES = [
   ...LATER_FORMS,
   ...RELEASES,
   ...LINE_PARTS,
+  ...CAPABILITIES,
 ]
 const IDS: readonly string[] = SHAPES.map((shape) => shape.id)
 const concept = (id: string): ConceptSpec => conceptById(id)!
@@ -139,7 +160,7 @@ function vendorsIn(...texts: string[]): string[] {
 }
 
 describe('the shapes of the pack "Abstract bindings"', () => {
-  it('are the files of the pack, in the order of a factory\'s line: the card and the slot, the stations from intake to learn, the gates, the forms of intake, the parts of a platform, the forms of verify, the forms of learn, the parts that belong to no one station, the later forms of intake, the forms of release, then the further parts of the line', () => {
+  it('are the files of the pack, in the order of a factory\'s line: the card and the slot, the stations from intake to learn, the gates, the forms of intake, the parts of a platform, the forms of verify, the forms of learn, the parts that belong to no one station, the later forms of intake, the forms of release, the further parts of the line, then the tools of delivery and of testing', () => {
     const pack = SHIPPED_PACKS.find((taken) => taken.id === 'abstract')
     expect(pack?.name).toBe('Abstract bindings')
     expect(pack?.about).toBe('The parts of a software factory with no product named: stations, gates and slots to bind to products later.')
@@ -232,12 +253,15 @@ describe('how an abstract binding is drawn', () => {
     }
   })
 
-  it('has a sign that no other shape of the pack has, and no other shape of Architecture or of Flow', () => {
+  it('has a sign that no other shape of the pack has, and no other shape of Architecture or of Flow; a tool of delivery or of testing may wear the sign of one service of a cloud maker', () => {
     const mine = IDS.map((id) => SIGNS[id]?.glyph)
     expect(mine.filter((sign) => typeof sign !== 'string')).toEqual([])
     expect(new Set(mine).size).toBe(IDS.length)
+    const tools = new Set(CAPABILITIES.map((shape) => SIGNS[shape.id]?.glyph))
+    const services = new Set(cloudMakers().flatMap((maker) => maker.shapes.map((shape) => shape.id)))
     const neighbours = CONCEPTS.filter((spec) => (spec.group === 'Architecture' || spec.group === 'Flow') && !IDS.includes(spec.id))
-    expect(neighbours.filter((spec) => mine.includes(SIGNS[spec.id]?.glyph)).map((spec) => spec.id)).toEqual([])
+    const alike = neighbours.filter((spec) => mine.includes(SIGNS[spec.id]?.glyph))
+    expect(alike.filter((spec) => !(services.has(spec.id) && tools.has(SIGNS[spec.id].glyph))).map((spec) => spec.id)).toEqual([])
   })
 })
 
@@ -271,12 +295,12 @@ describe('finding the abstract bindings', () => {
   })
 
   it('the whole name of each shape after the gates leads to it in the Library', () => {
-    const named = [...FORMS, ...PLATFORM_PARTS, ...CHECKS, ...LESSONS, ...OTHERS, ...LATER_FORMS, ...RELEASES, ...LINE_PARTS]
+    const named = [...FORMS, ...PLATFORM_PARTS, ...CHECKS, ...LESSONS, ...OTHERS, ...LATER_FORMS, ...RELEASES, ...LINE_PARTS, ...CAPABILITIES]
     expect(named.map((shape) => leads(shape.name.toLowerCase()))).toEqual(named.map((shape) => shape.id))
   })
 
   it('the whole label of each part of a platform and of each shape after them leads to it in the Library', () => {
-    const labelled = [...PLATFORM_PARTS, ...CHECKS, ...LESSONS, ...OTHERS, ...LATER_FORMS, ...RELEASES, ...LINE_PARTS]
+    const labelled = [...PLATFORM_PARTS, ...CHECKS, ...LESSONS, ...OTHERS, ...LATER_FORMS, ...RELEASES, ...LINE_PARTS, ...CAPABILITIES]
     expect(labelled.map((shape) => leads(shape.label.toLowerCase()))).toEqual(labelled.map((shape) => shape.id))
   })
 

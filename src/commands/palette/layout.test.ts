@@ -28,6 +28,12 @@ describe('layoutRows', () => {
     expect(layout.total).toBe(2 * HEADING_HEIGHT + 2 * ROW_HEIGHT + 2 * LIST_PADDING)
     expect(layoutRows([]).total).toBe(0)
   })
+
+  it('leaves room under the last row for a line at the end of the list, and moves no row for it', () => {
+    const [layout, withLine] = [layoutRows(rows('cc')), layoutRows(rows('cc'), true)]
+    expect(withLine).toEqual({ ...layout, total: layout.total + HEADING_HEIGHT })
+    expect(layoutRows([], true).total).toBe(0)
+  })
 })
 
 describe('visibleRange', () => {
@@ -58,6 +64,12 @@ describe('visibleRange', () => {
 describe('scrollToReveal', () => {
   const list = rows('hcccccccccccccccccccchcccc')
   const layout = layoutRows(list)
+
+  it('comes to rest under the line at the end of the list when the last row is in hand', () => {
+    const withLine = layoutRows(list, true)
+    expect(scrollToReveal(withLine, list, list.length - 1, 0, 400)).toBe(withLine.total - 400)
+    expect(scrollToReveal(layout, list, list.length - 1, 0, 400)).toBe(layout.total - 400)
+  })
 
   it('stays put when the row is already in view', () => {
     expect(scrollToReveal(layout, list, 2, 0, 400)).toBe(0)

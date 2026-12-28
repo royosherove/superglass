@@ -133,6 +133,11 @@ export interface Take {
    * came under the pointer and no loop was picked or lit, and in one that was made before they were noted.
    */
   readonly hover?: ReadonlyArray<At<Hover>>
+  /**
+   * The layer in hand at the press and at each change, in the order of their time, in whole milliseconds
+   * (./takeLayer.ts reads it). None in a take that was made before it was noted.
+   */
+  readonly layer?: ReadonlyArray<At<ID>>
   /** From the press to Stop, in milliseconds. */
   readonly length: number
   /** It ended by itself at `TAKE_MOST_MS`. */

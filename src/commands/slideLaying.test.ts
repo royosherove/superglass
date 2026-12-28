@@ -75,6 +75,8 @@ let camera: FakeCamera
 
 const trips = () => camera.calls.filter(([name]) => name === 'setPose').length
 const settled = () => new Promise<void>((resolve) => setTimeout(resolve, 60))
+/** Waits until the stage has been read so many times in all: it is read once at each arrival of the camera. */
+const arrivedAt = (readings: number) => vi.waitFor(() => expect(stage.readings).toBe(readings), { timeout: 3000 })
 const save = (name: string, pose: CameraPose) => useDoc.getState().saveView(name, pose)
 const standsOut = () => {
   const light = slideLightNow()
@@ -151,7 +153,9 @@ describe('what stands out on a slide of Basic', () => {
 
   it('is nothing while the camera is on its way, and the set of the slide it arrives on', async () => {
     await present()
+    await arrivedAt(1)
     await next()
+    await arrivedAt(2)
     let arrive = () => {}
     camera.setPose = (...asked) => {
       camera.calls.push(['setPose', ...asked])
@@ -164,9 +168,8 @@ describe('what stands out on a slide of Basic', () => {
     expect(standsOut()).toBeNull()
     expect(stage.readings).toBe(2)
     arrive()
-    await settled()
+    await arrivedAt(3)
     expect(standsOut()).toEqual(OF_SHED)
-    expect(stage.readings).toBe(3)
   })
 
   it('is read at once for a view that is saved before the room: the camera stands on it', async () => {

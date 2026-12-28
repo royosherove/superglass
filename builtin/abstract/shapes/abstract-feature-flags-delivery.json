@@ -1,0 +1,9 @@
+{
+  "name": "Feature flag service",
+  "hint": "Switches and settings changed while the product runs, to release in steps and to turn back",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings toggle experiment rollout killswitch",
+  "order": 6005
+}

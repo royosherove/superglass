@@ -280,6 +280,8 @@ export interface UIState {
   filmSelection: Selection | null
   /** What that film shows as under the pointer and as the picked loop at the picture it draws: ./canvasToolsHidden.ts answers what the canvas then draws so. Null at rest. */
   filmHover: Hover | null
+  /** The layer that was in hand at the picture that film draws: `layerDrawnInHand` of scene/stage/sheets/surface.ts answers whose sheet is then drawn so. Null at rest, and where the recording does not say. */
+  filmLayerId: ID | null
   toasts: Toast[]
 
   setTool: (tool: Tool) => void
@@ -587,6 +589,7 @@ export const useUI = create<UIState>()((set, get) => ({
   filmShowsTools: false,
   filmSelection: null,
   filmHover: null,
+  filmLayerId: null,
   toasts: [],
 
   setTool: (tool) => set({ tool, placing: tool === 'place' ? get().placing : null }),

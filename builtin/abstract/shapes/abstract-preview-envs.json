@@ -1,0 +1,9 @@
+{
+  "name": "Disposable environment",
+  "hint": "The system set up for one change and taken down after it, with its own URL and data",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings preview ephemeral temporary branch staging",
+  "order": 6004
+}

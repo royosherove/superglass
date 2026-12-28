@@ -12,6 +12,7 @@ import type { At, PointerPlace, Take, TakeCommand, TakeLook } from './take'
 import { noteCommands, typesASign } from './takeCommands'
 import { hearFlow } from './takeFlow'
 import { hoverOf, noteHover, withLitLoop } from './takeHover'
+import { noteLayer } from './takeLayer'
 import { headOf, restOf } from './takeLooking'
 import { idsIn, NOTHING_SELECTED, sameSelected, TAKE_SELECTED_IDS_MOST, TAKE_SELECTED_MOST } from './takeSelected'
 
@@ -28,8 +29,8 @@ import { idsIn, NOTHING_SELECTED, sameSelected, TAKE_SELECTED_IDS_MOST, TAKE_SEL
  * were chosen, by their ids, and whether a key ran each; none that a key ran which types a sign. Of what a hand
  * points at it notes the shape and the connector under the pointer, the picked loop and the loop that the
  * resting pointer lights, by their ids, where one of them differs from the last that were noted
- * (./takeHover.ts). Nothing else is copied. Nothing listens
- * before the press or after Stop.
+ * (./takeHover.ts). Of the layers it notes which one was in hand, by its id, at the press and at each change
+ * (./takeLayer.ts). Nothing else is copied. Nothing listens before the press or after Stop.
  */
 
 /** What a hand points at now: the hover of this store, with the loop that the resting pointer lights, which the store of the interaction holds. */
@@ -186,6 +187,7 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
   // What stands selected at the press is the first entry.
   if (idsIn(selected) > 0) noteSelected(0, selected)
   const hover = noteHover(hoverNow(useUI.getState()))
+  const layer = noteLayer(useUI.getState().activeLayerId)
 
   const elapsed = (): number => Math.min(now() - began, TAKE_MOST_MS)
   const flow = hearFlow(elapsed)
@@ -220,6 +222,7 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
     const held = ui.selection
     if (!closed && !sameSelected(held, selected) && (last || ms - selectedAt >= TAKE_GAP_MS)) noteSelected(ms, held)
     hover.looked(ms, hoverNow(ui), last)
+    layer.looked(ms, ui.activeLayerId, last)
     commands.looked()
   }
   return {
@@ -248,6 +251,7 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
         ...(selection.length > 0 && { selection }),
         ...(commands.track.length > 0 && { commands: commands.track }),
         ...(hover.track.length > 0 && { hover: hover.track }),
+        ...(layer.track.length > 0 && { layer: layer.track }),
         length,
         full: length >= TAKE_MOST_MS,
       }

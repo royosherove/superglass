@@ -194,6 +194,7 @@ describe('the tick of the tools of the canvas for a recording that holds a selec
   it.each([
     ['View cube', 'Draws the view cube where the recording showed it.', { ...stillTake(bare), look: in3d }],
     ['View cube', 'Draws the view cube where the recording showed it.', { ...stillTake(bare), looks: [{ ms: 200, is: in3d }] }],
+    ['View cube and layer', 'Draws the view cube and the frame of the layer you were on.', { ...stillTake(bare), look: in3d, layer: [{ ms: 0, is: stillTake(bare).drawing.layers[0].id }] }],
     ['Grid', 'Draws the grid and view cube where the recording showed them.', { ...stillTake(), look: in3d }],
     ['Handles', 'Draws the view cube and handles of what you pointed at or selected.', { ...stillTake(bare), look: in3d, selection: selected }],
     ['Handles', 'Draws the view cube and handles of what you pointed at or selected.', { ...stillTake(bare), look: in3d, hover: onSilo }],
@@ -238,7 +239,7 @@ describe('the words under the ticks of The recording', () => {
   afterAll(() => unregisterCommands(BARROW.map((command) => command.id)))
 
   const sentence = () => [...host.querySelectorAll('.xd__video-holds')].map((said) => said.textContent)
-  const TOOLS = ['Grid', 'Handles', 'Handles and grid', 'View cube']
+  const TOOLS = ['Grid', 'Handles', 'Handles and grid', 'View cube', 'View cube and layer']
   const LABELS = ['Phase name', 'Commands', 'Phase name and commands']
   /** The ticks that the panel draws: Pointer, the one of the tools, the one of the labels. */
   const drawn = () => [tick() !== null, TOOLS.some((word) => tick(word)), LABELS.some((word) => tick(word))] as const

@@ -35,8 +35,15 @@ export function walkOf(shape: string, pack: string): Walked {
   return { shape, pack, name: spec.name, label: spec.label, typings }
 }
 
-/** The walk of every shape of the app that stands past the first set of its pack, in the order of the pack. */
-export const walksPastFirstSets = (): Walked[] => [...shapesPastFirstSets()].map(([shape, pack]) => walkOf(shape, pack))
+/**
+ * The walk of every shape of the app that stands past the first set of its pack, in the order of the pack. A typing that is the whole name or the
+ * whole label of one of them is that shape's own, and in the walk of no other.
+ */
+export function walksPastFirstSets(): Walked[] {
+  const walks = [...shapesPastFirstSets()].map(([shape, pack]) => walkOf(shape, pack))
+  const whole = new Set(walks.flatMap((walked) => [walked.name, walked.label].map((said) => said.toLowerCase())))
+  return walks.map((walked) => ({ ...walked, typings: walked.typings.filter((typed) => !whole.has(typed)) }))
+}
 
 /** The whole name and the whole label of a shape as a person may type them: in small letters and in capitals, each once. */
 export const namedWhole = (walked: Walked): string[] => [...new Set([walked.name, walked.label].flatMap((said) => [said.toLowerCase(), said.toUpperCase()]))]

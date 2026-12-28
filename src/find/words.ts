@@ -74,7 +74,7 @@ export function countSays(commands: number, items: number, searching: boolean, e
   return searching ? `${commands} ${commands === 1 ? 'match' : 'matches'}` : ''
 }
 
-/** Under the dialog's list where more are found than are drawn. */
+/** Under a list where more are found than are drawn. */
 export function andMore(more: number): string {
   return `and ${more} more: type more of the name`
 }

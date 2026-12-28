@@ -30,6 +30,11 @@ describe('the colour that a sheet wears, in the outline of a drawing', () => {
     expect(lineOf(wearing(0.6, (loft) => (keepSheetShape(loft, 'circle'), keepSheetGlow(loft, 0.4))))).toContain('circle sheet wearing 0.6 more of its colour with a glowing edge of 0.4')
   })
 
+  it('says of a sheet that is not solid that nothing of it shows yet', () => {
+    expect(lineOf(wearing(0.6, (loft) => keepSheet(loft, {})))).toContain('sheet wearing 0.6 more of its colour once it is solid, empty')
+    expect(lineOf(wearing(0.6, (loft) => keepSheet(loft, { outlineOnly: true })))).toContain('more of its colour once it is solid')
+  })
+
   it('is not said of a layer that wears no more, to the letter', () => {
     expect(describeDocument(wearing(0))).toBe(describeDocument(dairy((loft) => keepSheet(loft, { solid: 1 }))))
   })

@@ -6,8 +6,8 @@ import { FIND_A_COMMAND } from '../commands/defs/help'
 import { layCfnTypeCommands } from '../commands/defs/insertCfn'
 import { refreshThemeCommands } from '../commands/defs/themes'
 import { withCfnTypes } from '../commands/palette/cfnTypeRows'
-import { FIRST_VIEWPORT, layoutRows, rowAt, scrollToReveal, visibleRange } from '../commands/palette/layout'
-import { aboutRow, nextCommandIndex, paletteRows } from '../commands/palette/model'
+import { FIRST_VIEWPORT, HEADING_HEIGHT, layoutRows, LIST_PADDING, rowAt, scrollToReveal, visibleRange } from '../commands/palette/layout'
+import { aboutRow, nextCommandIndex, paletteSearch } from '../commands/palette/model'
 import { aboutDrawing, cannotBeGoneTo, enterDoes, listsThemHere, placeOf, withItems } from '../commands/palette/onDrawing'
 import type { DrawingRow } from '../commands/palette/onDrawing'
 import { openedToAddAShape } from '../commands/palette/openedFor'
@@ -15,14 +15,14 @@ import { withoutQuestion } from '../commands/palette/order'
 import type { PaletteItem } from '../commands/palette/model'
 import { chordConnects, chordConnectsSays, connectsFrom, connectsSays, enterPutsOnTheDrawing, LANDS_ON_ITS_OWN, PICK_ON_ITS_OWN_CHORD, PUT_IT_ON_THE_DRAWING, PUT_THE_CONNECTION_BACK, runRow, TAKE_THE_CONNECTION_OFF } from '../commands/palette/pickLands'
 import type { Connection } from '../commands/palette/pickLands'
-import { besideThePull, CHOOSE_A_SHAPE, landAtPull, rowsForPull, SAME_SHAPE_AGAIN, shapesToLeadTo, TYPE_A_SHAPE } from '../commands/palette/pullLands'
+import { besideThePull, CHOOSE_A_SHAPE, landAtPull, SAME_SHAPE_AGAIN, searchForPull, shapesToLeadTo, TYPE_A_SHAPE } from '../commands/palette/pullLands'
 import { noteRecentCommand, recentCommandIds } from '../commands/palette/recent'
 import { shapeAPickJoins } from '../commands/place'
 import { allCommands, onCommandsChanged, shownChord } from '../commands/registry'
 import type { Command } from '../commands/registry'
 import { liveChords } from '../commands/singleKeys'
 import { twinChords, withTwins } from '../commands/twins'
-import { countSays, nothingMatches, TYPE_ANYTHING } from '../find/words'
+import { andMore, countSays, nothingMatches, TYPE_ANYTHING } from '../find/words'
 import { waitingPull } from '../scene/interaction/pullWaits'
 import type { WaitingPull } from '../scene/interaction/pullWaits'
 import { useDoc } from '../store/docStore'
@@ -119,13 +119,14 @@ function Palette({ pull }: { pull: WaitingPull | null }) {
   // Whether this opening lists every item found in the other drawings, as their last row asks: until the typing changes.
   const [everyElsewhere, setEveryElsewhere] = useState(false)
   const found = useItemsFound(shapes ? '' : sought, everyElsewhere)
-  const rows = useMemo(
-    () => (pull && shapes ? rowsForPull(pull, shapes, query, recentCommandIds()) : withCfnTypes(withItems(paletteRows(commands, query, recentCommandIds(), openedToAddAShape()), found, sought, openedToAddAShape()), query)),
-    [commands, query, found, sought, pull, shapes],
-  )
+  const { rows, more } = useMemo(() => {
+    if (pull && shapes) return searchForPull(pull, shapes, query, recentCommandIds())
+    const own = paletteSearch(commands, query, recentCommandIds(), openedToAddAShape())
+    return { rows: withCfnTypes(withItems(own.rows, found, sought, openedToAddAShape()), query), more: own.more }
+  }, [commands, query, found, sought, pull, shapes])
   // The keys of hidden twins, to print with the commands they are twins of.
   const twins = useMemo(() => twinChords(commands), [commands])
-  const layout = useMemo(() => layoutRows(rows), [rows])
+  const layout = useMemo(() => layoutRows(rows, more > 0), [rows, more])
 
   // The highlight is on the row a person lit, known again by its key: a list that changes by itself (a command that
   // registers late, an item of the drawing that comes or goes) leaves it on that row. It is on the first command where
@@ -471,6 +472,12 @@ function Palette({ pull }: { pull: WaitingPull | null }) {
                 </div>
               )
             })}
+            {/* Where the list holds the best of what was found and not all of it, its end says so. */}
+            {more > 0 && (
+              <div role="presentation" className="palette__more" style={{ bottom: LIST_PADDING, height: HEADING_HEIGHT }}>
+                {andMore(more)}
+              </div>
+            )}
           </div>
         )}
       </div>

@@ -1,0 +1,9 @@
+{
+  "name": "Code host",
+  "hint": "Where code and specs are versioned, and changes are proposed, reviewed and merged",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings repo repository forge source vcs branches",
+  "order": 6000
+}

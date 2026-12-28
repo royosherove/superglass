@@ -1,0 +1,9 @@
+{
+  "name": "Deploy tool",
+  "hint": "A tool that places a build in an environment, shifts load to it in steps and promotes or reverts",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings orchestration gitops delivery canary ship",
+  "order": 6006
+}

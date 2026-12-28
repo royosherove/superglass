@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Take } from '../../record/take'
 import { REST, stillTake, yard } from '../../record/takeWrittenTestkit'
 import { FILM_TICKS } from '../keptRecordingFilm'
-import { TAKE_CAN_SHOW, takeHasCube, takeHasGrid, takeHasHover, takeHasSelected, takeHasTools, takeHoldsCommand, takeHoldsPhase, takeHoldsPointer, takeHoldsWords } from './takeTicks'
+import { TAKE_CAN_SHOW, takeHasCube, takeHasGrid, takeHasHover, takeHasSelected, takeHasSheetInHand, takeHasTools, takeHoldsCommand, takeHoldsPhase, takeHoldsPointer, takeHoldsWords } from './takeTicks'
 
 /** The yard with its grid hidden: no film of a take on it can show one. */
 const BARE = { ...yard(), settings: { ...yard().settings, showGrid: false } }
@@ -18,7 +18,7 @@ const HOVERED: Take = { ...NOTHING, hover: [{ ms: 100, is: { nodeId: 'crane', ed
 const IN_3D: Take = { ...NOTHING, look: { flat: false, projection: 'perspective' } }
 const NAMED: Take = { ...stillTake(PHASED), look: { flat: true, projection: 'perspective', rest: REST.phase } }
 
-const QUESTIONS = { takeHoldsPointer, takeHasGrid, takeHasSelected, takeHasHover, takeHasCube, takeHasTools, takeHoldsPhase, takeHoldsCommand, takeHoldsWords }
+const QUESTIONS = { takeHoldsPointer, takeHasGrid, takeHasSelected, takeHasHover, takeHasCube, takeHasSheetInHand, takeHasTools, takeHoldsPhase, takeHoldsCommand, takeHoldsWords }
 type Question = keyof typeof QUESTIONS
 const yes = (take: Take | null): Question[] => (Object.keys(QUESTIONS) as Question[]).filter((question) => QUESTIONS[question](take))
 
@@ -35,6 +35,7 @@ describe('what a film of a take can show', () => {
     ['a selected shape', SELECTED, ['takeHasSelected', 'takeHasTools']],
     ['a shape under the pointer', HOVERED, ['takeHasHover', 'takeHasTools']],
     ['the 3D view', IN_3D, ['takeHasCube', 'takeHasTools']],
+    ['the 3D view with a layer in hand', { ...IN_3D, layer: [{ ms: 0, is: IN_3D.drawing.layers[0].id }] }, ['takeHasCube', 'takeHasSheetInHand', 'takeHasTools']],
     ['a phase that held the stage', NAMED, ['takeHoldsPhase', 'takeHoldsWords']],
   ])('says yes by what the take holds: %s', (_holds, take, said) => {
     expect(yes(take)).toEqual(said)

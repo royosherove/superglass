@@ -1,5 +1,6 @@
 {
   "name": "Acceptance scenario check",
+  "label": "Acceptance check",
   "hint": "Runs the spec's scenarios against the change, a share of them hidden from the builder",
   "group": "Architecture",
   "kind": "ellipse",

@@ -10,6 +10,7 @@ import type { SheetShape } from '../../../model/layerSheet'
 import { rectSheetBox, sheetOutline } from '../../../model/sheetPlace'
 import type { Color, ID } from '../../../model/types'
 import { useLayerOutOfFocus } from '../../../store/selectors'
+import { useUI } from '../../../store/uiStore'
 import { haloPaint, paintHalo, tuneHaloMaterial } from '../../edges/glow'
 import { layerPresence, presenceOpacity } from '../../layerDive'
 import { FIELD, standAbout } from '../../layerMotion/field'
@@ -24,6 +25,7 @@ import { NameTab } from './NameTab'
 import { noRaycast } from './noRaycast'
 import { ACTIVE, EDGE_LIGHT, sheetColors } from './palette'
 import { pulseOf } from './pulse'
+import { sheetsEdited } from './surface'
 import { keepsOut, SHEET_DROP } from './solid'
 
 /**
@@ -188,6 +190,8 @@ export interface LayerSheetProps {
  */
 export function LayerSheet({ layerId, rect, shape, elevation, name, tint, background, active, lit, gone, hidden, bare, solid, outlineOnly, sheetGlow, sheetTint, shadows, index, tabColumn, onTabWidth }: LayerSheetProps) {
   const dimmed = useLayerOutOfFocus(layerId)
+  /** In the hand of a person at work, and not in a film that shows the layer in hand of its recording: only then does the sheet pulse and do its sides take the pointer. */
+  const worked = useUI((s) => active && sheetsEdited(s))
   /** How much of the sheet shows right now, for the name tab: the 2D ↔ 3D fade times the layer's presence. */
   const showing = useRef(0)
   const group = useRef<THREE.Group>(null)
@@ -285,7 +289,7 @@ export function LayerSheet({ layerId, rect, shape, elevation, name, tint, backgr
     const rim = 1 + FIELD.rim * (field ? field.rim : 0)
     // The pulse of a layer that has just become the active one: the wash and the line of light swell and settle.
     // Not while the sheet forms: the beat of its field is the pulse of a layer that has just come.
-    const pulse = !field && active ? pulseOf(layerId) : 0
+    const pulse = !field && worked ? pulseOf(layerId) : 0
     if (pulse > 0) invalidate()
     // What swells the surface: the pulse, or the beat of the field.
     const beat = field ? field.beat : pulse
@@ -409,7 +413,7 @@ export function LayerSheet({ layerId, rect, shape, elevation, name, tint, backgr
           {/* The core of a glowing edge: thin, on the border, after it in the same turn. */}
           {edge && <Line ref={core} name="sheet-core" points={outline} color={edge.core} lineWidth={EDGE_LIGHT.coreWidth} transparent depthWrite={false} raycast={noRaycast} renderOrder={order + 3} {...stripes} />}
           {/* The sides of the sheet in hand take the pointer: a drag of one sizes the sheet. */}
-          {active && !gone && <SheetSides layerId={layerId} rect={rect} rim={rim} color={look.border} lineWidth={look.borderWidth} renderOrder={order + SIDE_ORDER} />}
+          {worked && !gone && <SheetSides layerId={layerId} rect={rect} rim={rim} color={look.border} lineWidth={look.borderWidth} renderOrder={order + SIDE_ORDER} />}
           {/* The second rim of a field, there for as long as the field's look is: it runs after the first as a ripple follows a wave. */}
           {lit && (
             <Line ref={echo} name="sheet-echo" points={outline} color={look.border} lineWidth={look.borderWidth} transparent depthWrite={false} raycast={noRaycast} renderOrder={order + 3} {...stripes} />

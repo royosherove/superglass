@@ -403,4 +403,29 @@ export const CUSTOM_GLYPHS: Readonly<Record<string, readonly GlyphNode[]>> = {
     ['circle', { cx: '12', cy: '10', r: '3' }],
     ['path', { d: 'M7 17v4M17 17v4' }],
   ],
+  // The plan of a house seen from above, its rooms parted by walls with open doorways: what is made is set out on a plan first.
+  'custom:floor-plan': [
+    ['rect', { x: '2', y: '4', width: '20', height: '16' }],
+    ['path', { d: 'M10 4v7M10 16v4M10 11H2M15 11h7' }],
+  ],
+  // A flag on a pole, its free side cut to two points: a feature is raised or lowered while the product runs.
+  'custom:swallowtail-flag': [
+    ['path', { d: 'M6 22V3h14l-4 5 4 5H6' }],
+  ],
+  // A table of two columns under a head row, and an arrow that leads away from its side: the shape of a live table changes a column at a time.
+  'custom:column-move': [
+    ['path', { d: 'M1 3h12v18H1ZM1 9h12M7 9v12' }],
+    ['path', { d: 'M17 14h6M20 11l3 3-3 3' }],
+  ],
+  // Two curly brackets round two written lines: the description of an interface that a computer reads.
+  'custom:brace-lines': [
+    ['path', { d: 'M8 3H5v7l-3 2 3 2v7h3M16 3h3v7l3 2-3 2v7h-3' }],
+    ['path', { d: 'M9 8.5h6M9 15.5h6' }],
+  ],
+  // A wide screen with a tick on it and a phone before its corner: the built system is tried on real screens.
+  'custom:screens-tick': [
+    ['path', { d: 'M12 17H1V3h20v4' }],
+    ['path', { d: 'M5 10l3 3 5-6' }],
+    ['rect', { x: '16', y: '11', width: '7', height: '11' }],
+  ],
 }

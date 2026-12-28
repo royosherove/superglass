@@ -614,7 +614,53 @@ describe('glyphs', () => {
     expect(straightStrokes(feet[1].d)).toEqual([[7, 17, 7, 21], [17, 17, 17, 21]])
   })
 
-  it.each(['custom:room-in-cloud', 'custom:person-key', 'custom:way-out', 'custom:saw-roof', 'custom:pillared-house', 'custom:code-tick', 'custom:screen-run', 'custom:level-ruler', 'custom:shield-scan', 'custom:right-wrong', 'custom:plug-in-socket', 'custom:dumbbell', 'custom:field-glasses', 'custom:lens-alert', 'custom:card-plus', 'custom:left-note', 'custom:peak-flag', 'custom:tick-loop', 'custom:safe'])('%s is drawn with three elements at the most and says no stroke, stroke width or fill of its own', (id) => {
+  it('draws a sign of its own for what is set out on a plan first: the walls of a house from above, with open doorways', () => {
+    expect(hasGlyph('custom:floor-plan')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:floor-plan']
+    expect(nodes.map(([tag]) => tag)).toEqual(['rect', 'path'])
+    const [house, walls] = nodes
+    expect(house[1]).toEqual({ x: '2', y: '4', width: '20', height: '16' })
+    // Each wall starts at a side of the house or at another wall, and leaves a doorway open.
+    expect(straightStrokes(walls[1].d)).toEqual([[10, 4, 10, 11], [10, 16, 10, 20], [10, 11, 2, 11], [15, 11, 22, 11]])
+  })
+
+  it('draws a sign of its own for a feature that is raised or lowered: a flag on a pole, its free side cut to two points', () => {
+    expect(hasGlyph('custom:swallowtail-flag')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:swallowtail-flag']
+    expect(nodes.map(([tag]) => tag)).toEqual(['path'])
+    // The pole runs from the ground to the top, and the notch lies half way down the free side.
+    expect(nodes[0][1].d).toBe('M6 22V3h14l-4 5 4 5H6')
+  })
+
+  it('draws a sign of its own for a table whose shape changes: two columns under a head row, and an arrow that leads away from its side', () => {
+    expect(hasGlyph('custom:column-move')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:column-move']
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path'])
+    const [table, arrow] = nodes
+    expect([table[1].d, arrow[1].d]).toEqual(['M1 3h12v18H1ZM1 9h12M7 9v12', 'M17 14h6M20 11l3 3-3 3'])
+  })
+
+  it('draws a sign of its own for a description that a computer reads: two written lines between curly brackets', () => {
+    expect(hasGlyph('custom:brace-lines')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:brace-lines']
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path'])
+    const [brackets, lines] = nodes
+    // The brackets are one another's mirror about the middle of the grid, and the lines stand clear of both.
+    expect(brackets[1].d).toBe('M8 3H5v7l-3 2 3 2v7h3M16 3h3v7l3 2-3 2v7h-3')
+    expect(straightStrokes(lines[1].d)).toEqual([[9, 8.5, 15, 8.5], [9, 15.5, 15, 15.5]])
+  })
+
+  it('draws a sign of its own for a system that is tried on real screens: a wide screen with a tick on it and a phone before its corner', () => {
+    expect(hasGlyph('custom:screens-tick')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:screens-tick']
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path', 'rect'])
+    const [wide, tick, phone] = nodes
+    // The outline of the wide screen is open where the phone stands before it.
+    expect([wide[1].d, tick[1].d]).toEqual(['M12 17H1V3h20v4', 'M5 10l3 3 5-6'])
+    expect(phone[1]).toEqual({ x: '16', y: '11', width: '7', height: '11' })
+  })
+
+  it.each(['custom:room-in-cloud', 'custom:person-key', 'custom:way-out', 'custom:saw-roof', 'custom:pillared-house', 'custom:code-tick', 'custom:screen-run', 'custom:level-ruler', 'custom:shield-scan', 'custom:right-wrong', 'custom:plug-in-socket', 'custom:dumbbell', 'custom:field-glasses', 'custom:lens-alert', 'custom:card-plus', 'custom:left-note', 'custom:peak-flag', 'custom:tick-loop', 'custom:safe', 'custom:floor-plan', 'custom:swallowtail-flag', 'custom:column-move', 'custom:brace-lines', 'custom:screens-tick'])('%s is drawn with three elements at the most and says no stroke, stroke width or fill of its own', (id) => {
     const nodes = CUSTOM_GLYPHS[id]
     expect(nodes.length).toBeLessThanOrEqual(3)
     expect(nodes.flatMap(([, attrs]) => Object.keys(attrs)).filter((key) => ['stroke', 'stroke-width', 'fill'].includes(key))).toEqual([])

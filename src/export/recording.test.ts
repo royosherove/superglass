@@ -12,6 +12,7 @@ import { saveTake, useTake } from '../record/takeSession'
 import { stateAt, TAKE_MOST_MS, TAKE_RATE } from '../record/take'
 import type { Take } from '../record/take'
 import { hoverAt, NOTHING_HOVERED, TAKE_HOVER_MOST } from '../record/takeHover'
+import { layerAt } from '../record/takeLayer'
 import { NOTHING_SELECTED, selectedAt } from '../record/takeSelected'
 import { bridge } from '../scene/bridge'
 import type { CameraApi } from '../scene/bridge'
@@ -74,6 +75,8 @@ const made = vi.hoisted(() => ({
   /** What the store held as the hover of the film at each moment that a sink learnt from, and at each frame that was kept. */
   learntHover: [] as Array<Hover | null>,
   keptHover: [] as Array<Hover | null>,
+  learntLayer: [] as Array<string | null>,
+  keptLayer: [] as Array<string | null>,
   /** Whether the view cube was drawn, and the loop that the canvas drew as picked, at each frame that was kept. */
   keptCube: [] as boolean[],
   keptLoop: [] as Array<string | null>,
@@ -105,12 +108,14 @@ vi.mock('./video', () => {
         made.learnt.push(said(onStage()))
         made.learntSelected.push(useUI.getState().filmSelection)
         made.learntHover.push(useUI.getState().filmHover)
+        made.learntLayer.push(useUI.getState().filmLayerId)
       },
       add: async (index: number) => {
         if (index === made.failsAt) throw new Error('The encoder gave up')
         made.kept.push(said(onStage()))
         made.keptSelected.push(useUI.getState().filmSelection)
         made.keptHover.push(useUI.getState().filmHover)
+        made.keptLayer.push(useUI.getState().filmLayerId)
         made.keptCube.push(cubeDrawn(useUI.getState()))
         made.keptLoop.push(loopDrawnPicked(useUI.getState()))
         made.packets.push(snapshot(flowEngine.packets))
@@ -162,7 +167,7 @@ vi.mock('./capture', () => ({
 const CANVAS = { width: 1280, height: 720 }
 
 beforeEach(() => {
-  Object.assign(made, { cannot: [], gifLearns: 8, learnt: [], between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], sources: [], captures: [], kept: [], packets: [], renders: 0, passed: [], toolsShown: [], learntSelected: [], keptSelected: [], learntHover: [], keptHover: [], keptCube: [], keptLoop: [], captureEnds: 0, cancels: 0, letters: [], onTheirWay: () => false })
+  Object.assign(made, { cannot: [], gifLearns: 8, learnt: [], between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], sources: [], captures: [], kept: [], packets: [], renders: 0, passed: [], toolsShown: [], learntSelected: [], keptSelected: [], learntHover: [], keptHover: [], learntLayer: [], keptLayer: [], keptCube: [], keptLoop: [], captureEnds: 0, cancels: 0, letters: [], onTheirWay: () => false })
   let pose = HOME
   bridge.camera = {
     getPose: () => pose,
@@ -175,7 +180,7 @@ beforeEach(() => {
 
 afterEach(() => {
   if (useDoc.getState().inGesture()) useDoc.getState().cancel()
-  useUI.setState({ diagramTransition: null, exporting: false, filmShowsTools: false, filmSelection: null, filmHover: null, hoveredNodeId: null, hoveredEdgeId: null, pickedHomeLoopId: null })
+  useUI.setState({ diagramTransition: null, exporting: false, filmShowsTools: false, filmSelection: null, filmHover: null, filmLayerId: null, hoveredNodeId: null, hoveredEdgeId: null, pickedHomeLoopId: null })
   bridge.camera = null
   bridge.store = null
   vi.restoreAllMocks()
@@ -800,6 +805,61 @@ describe.each(TAKE_KINDS)('the tools of the canvas in the film of a take, as %s'
     else made.between = (kept) => void (kept === after && does(cancel))
     await expect(filmTake(take, { ...asked, signal: cancel.signal })).rejects.toBeDefined()
     expect(useUI.getState().filmHover).toBeNull()
+  })
+
+  /** The take of the rows with the layer in hand: the yard from the press, the roof from 110, the yard again from 240. */
+  const layered = (take: Take): Take => ({
+    ...take,
+    layer: [
+      { ms: 0, is: 'yard' },
+      { ms: 110, is: 'roof' },
+      { ms: 240, is: 'yard' },
+    ],
+  })
+
+  it('lays for each picture the layer that was in hand at its millisecond, at the moments that a GIF learns from too, and nothing after the last', async () => {
+    const take = layered(personOnStage('changed'))
+    const mine = useUI.getState().activeLayerId
+    await filmTake(take, asked)
+    const plan = planTakeFilm(take.length, CANVAS, asked)
+    const samples = kind === 'gif' ? made.gifLearns : 0
+    const held = Array.from({ length: plan.frames }, (_, index) => (frameMs(plan, index) >= 110 && frameMs(plan, index) < 240 ? 'roof' : 'yard'))
+    expect(new Set(held).size).toBe(2)
+    expect(made.keptLayer).toEqual(held)
+    expect(made.learntLayer).toEqual(Array.from({ length: samples }, (_, moment) => layerAt(take, learnMs(take.length, moment, samples))))
+    expect([useUI.getState().filmLayerId, useUI.getState().activeLayerId]).toEqual([null, mine])
+  })
+
+  it('draws the stage once more for a layer that came in hand, as for a hover that came', async () => {
+    const bare = personOnStage('changed')
+    await filmTake(bare, asked)
+    const plain = made.renders
+    await filmTake(layered(bare), asked)
+    expect(made.renders - plain).toBeGreaterThan(plain)
+    expect(made.renders - 2 * plain).toBeLessThanOrEqual(kind === 'gif' ? 5 : 2)
+  })
+
+  it('lays no layer where the tools of the canvas are not asked for, nor for a take that holds no such track: each is the film of the take without it, draw for draw', async () => {
+    let writes = 0
+    const stop = useUI.subscribe((now, before) => void (writes += now.filmLayerId === before.filmLayerId ? 0 : 1))
+    const bare = personOnStage('changed')
+    await filmTake(bare, { kind })
+    const [plain, plainKept] = [made.renders, made.kept.splice(0)]
+    await filmTake(layered(bare), { kind })
+    expect([made.renders - plain, made.kept.splice(0)]).toEqual([plain, plainKept])
+    await filmTake(bare, asked)
+    expect([made.renders - 2 * plain, made.kept.splice(0)]).toEqual([plain, plainKept])
+    stop()
+    expect([writes, new Set([...made.keptLayer, ...made.learntLayer])]).toEqual([0, new Set([null])])
+  })
+
+  it.each(endings)('lays no layer after %s ends a film that asked', async (_, does, after) => {
+    const cancel = new AbortController()
+    const take = layered(personOnStage('changed'))
+    if (after === 0) does(cancel)
+    else made.between = (kept) => void (kept === after && does(cancel))
+    await expect(filmTake(take, { ...asked, signal: cancel.signal })).rejects.toBeDefined()
+    expect(useUI.getState().filmLayerId).toBeNull()
   })
 
   const IN_3D = { flat: false, projection: 'perspective' } as const

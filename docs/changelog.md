@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- The built-in pack Abstract bindings has fourteen more shapes, 74 in all: the tools that a factory delivers
+  and tests with. They are Code host, CI service, Package registry, Infrastructure as code, Disposable
+  environment, Feature flag service, Deploy tool, Schema migration, Bulk code change, App distribution, API
+  contracts, Docs portal, Review automation and System testing. To place one, press / on the drawing and
+  type its whole name. Each is a blue hexagon with a tile of its own in Icon tiles. A definition file that
+  names one opens with its shape, where it opened with a plain Slot. Where the list of commands finds more
+  than it shows, its last line now says how many more there are.
+- A saved recording of the 3D view can now show which layer you were on. Turn on Handles in the Export
+  window: the video draws the wide frame and the stronger colour that the sheet of that layer had, and the
+  frame moves where you took another layer. Where the recording has no handles to draw, the tick reads
+  **View cube and layer** and does the same; if it has a grid, it reads Grid or Handles and grid. The flat
+  view has no such frame, and a recording made before this has none.
+- Undo works after you press Esc while you drag a slider or a number. Before, the next Undo could do
+  nothing, and one later took back several steps at once.
 - An agent can now link a Diagram shape to another diagram of your workspace, so you can go from one drawing
   that it makes to the next. It sends `linkedDiagram` with the id of the diagram, and the answer says when
   there is no such diagram. It cannot link a shape to a web address: you type one in the options of the shape.
@@ -193,8 +207,8 @@
 - A saved recording with Handles turned on in the Export window now shows the loop that lit up
   while the pointer rested on its line, with the dashed ring round the shape that it starts from.
   A recording made before holds none of it. A video still does not show the box that you drag to
-  select, a connector while you pull it, a name while you type it, the heavier frame of the layer
-  that you work on, or the bars and menus of the app.
+  select, a connector while you pull it, a name while you type it, or the bars and menus of the
+  app.
 - The instructions that the agent in the chat starts with now name what it can do when you ask:
   open a window of the app (the shortcuts, the tutorials, Settings, the roadmap, the factory
   folders, the picture of an explanation), switch the app between dark and light, send one burst,

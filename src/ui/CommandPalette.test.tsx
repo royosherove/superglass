@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { press } from '../commands/defs/testkit'
 import { atEveryPlace } from '../commands/letterPlacesTestkit'
 import { splitDefs } from '../commands/meta'
+import { MAX_RESULTS } from '../commands/palette/model'
 import { nameTypedFor } from '../commands/palette/typedName'
 import { chordTokens, installHotkeys, registerCommands, unregisterCommands } from '../commands/registry'
 import { startShell } from '../store/shellChoice'
@@ -364,6 +365,27 @@ describe('the row a person lit in the list of commands', () => {
       pointAt('test.knitLast')
       expect(afterRowsComeInAbove()).toEqual({ lit: 'Knit last', inSight: true })
     })
+  })
+})
+
+describe('a list of commands that holds the best of what was found and not all of it', () => {
+  const MANY = Array.from({ length: MAX_RESULTS + 14 }, (_, at) => ({ id: `test.tatting.${at}`, title: `Tatting ${at}`, group: 'Tools' as const, run }))
+  const atTheEnd = () => document.querySelector('.palette [role="listbox"]')?.lastElementChild
+
+  beforeEach(() => act(() => registerCommands(splitDefs(MANY))))
+  afterEach(() => act(() => unregisterCommands(MANY.map((one) => one.id))))
+
+  it('says at its end how many more there are, in a line that is no row', () => {
+    type('tatting')
+    expect(atTheEnd()?.textContent).toBe('and 14 more: type more of the name')
+    expect(atTheEnd()?.getAttribute('role')).toBe('presentation')
+  })
+
+  it('says nothing there where every one that was found is listed, and with nothing typed', () => {
+    type('tatting 73')
+    expect(document.querySelector('.palette__more')).toBeNull()
+    type('')
+    expect(document.querySelector('.palette__more')).toBeNull()
   })
 })
 

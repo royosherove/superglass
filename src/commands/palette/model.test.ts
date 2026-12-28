@@ -3,7 +3,7 @@ import { useUI } from '../../store/uiStore'
 import { DOCK_TITLE } from '../../ui/factory/shellWords'
 import { splitDefs } from '../meta'
 import type { Command } from '../registry'
-import { aboutRow, MAX_RESULTS, nextCommandIndex, paletteRows, RECENT_SHOWN } from './model'
+import { aboutRow, MAX_RESULTS, nextCommandIndex, paletteRows, paletteSearch, RECENT_SHOWN } from './model'
 import type { PaletteItem, PaletteRow } from './model'
 
 let selected = false
@@ -311,6 +311,8 @@ describe('searching', () => {
     }))
     expect(paletteRows(many, 'example')).toHaveLength(MAX_RESULTS)
     expect(paletteRows(many, '')).toHaveLength(401)
+    // How many more were found is told with the rows; with nothing typed the list holds every one.
+    expect(['example', 'example 399', ''].map((typed) => paletteSearch(many, typed).more)).toEqual([400 - MAX_RESULTS, 0, 0])
   })
 })
 

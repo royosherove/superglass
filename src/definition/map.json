@@ -1775,7 +1775,9 @@
    ]
   },
   "api-contracts": {
+   "shape": "abstract-api-contracts",
    "name": "API contracts",
+   "label": "API contracts",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -2073,7 +2075,9 @@
    ]
   },
   "app-distribution": {
+   "shape": "abstract-app-distribution",
    "name": "App distribution",
+   "label": "App distribution",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -2187,7 +2191,9 @@
    ]
   },
   "artifact-registry": {
-   "name": "Artifact & model registry",
+   "shape": "abstract-artifact-registry",
+   "name": "Package registry",
+   "label": "Package registry",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -2888,7 +2894,9 @@
    ]
   },
   "ci-build": {
-   "name": "CI and build runners",
+   "shape": "abstract-ci-build",
+   "name": "CI service",
+   "label": "CI service",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -3094,7 +3102,9 @@
    ]
   },
   "code-review": {
-   "name": "Automated code review",
+   "shape": "abstract-code-review",
+   "name": "Review automation",
+   "label": "Review automation",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -3292,7 +3302,9 @@
    ]
   },
   "code-transformation": {
-   "name": "Code change at scale",
+   "shape": "abstract-code-transformation",
+   "name": "Bulk code change",
+   "label": "Bulk code change",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -4229,7 +4241,9 @@
    ]
   },
   "deploy-orchestration": {
-   "name": "Deployment orchestration",
+   "shape": "abstract-deploy-orchestration",
+   "name": "Deploy tool",
+   "label": "Deploy tool",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -4444,7 +4458,9 @@
    ]
   },
   "docs-publishing": {
-   "name": "Docs publishing",
+   "shape": "abstract-docs-publishing",
+   "name": "Docs portal",
+   "label": "Docs portal",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -5417,7 +5433,9 @@
    ]
   },
   "feature-flags-delivery": {
-   "name": "Feature flags & runtime config",
+   "shape": "abstract-feature-flags-delivery",
+   "name": "Feature flag service",
+   "label": "Feature flag service",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -6372,7 +6390,9 @@
    ]
   },
   "iac-provisioning": {
+   "shape": "abstract-iac-provisioning",
    "name": "Infrastructure as code",
+   "label": "Infra as code",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -9747,7 +9767,9 @@
    ]
   },
   "preview-envs": {
-   "name": "Preview / ephemeral environment",
+   "shape": "abstract-preview-envs",
+   "name": "Disposable environment",
+   "label": "Disposable environment",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -11184,7 +11206,9 @@
    ]
   },
   "schema-migration": {
+   "shape": "abstract-schema-migration",
    "name": "Schema migration",
+   "label": "Schema migration",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -12153,7 +12177,9 @@
    ]
   },
   "source-control": {
-   "name": "Code forge (source control)",
+   "shape": "abstract-source-control",
+   "name": "Code host",
+   "label": "Code host",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -13604,7 +13630,9 @@
    ]
   },
   "test-execution": {
-   "name": "Test execution",
+   "shape": "abstract-test-execution",
+   "name": "System testing",
+   "label": "System testing",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -14134,7 +14162,7 @@
   "verify-acceptance-scenarios": {
    "shape": "abstract-verify-acceptance-scenarios",
    "name": "Acceptance scenario check",
-   "label": "Acceptance scenario check",
+   "label": "Acceptance check",
    "part": "form",
    "of": "station-verify",
    "admit": "Scenarios were written with the spec, before the build; the held-out share is stored where the builder cannot read it."

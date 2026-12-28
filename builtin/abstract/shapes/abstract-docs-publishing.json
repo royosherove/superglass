@@ -1,0 +1,9 @@
+{
+  "name": "Docs portal",
+  "hint": "The site where people and agents read the documentation, rebuilt from its source",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings publishing reference guide developer manual",
+  "order": 6011
+}

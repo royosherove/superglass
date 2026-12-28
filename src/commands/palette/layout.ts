@@ -20,11 +20,14 @@ export interface ListLayout {
   /** The top of each row, in pixels from the top of the list. */
   tops: number[]
   heights: number[]
-  /** The height of the whole list. */
+  /** The height of the whole list, with the line at its end where there is one. */
   total: number
 }
 
-export function layoutRows(rows: readonly { type: string }[]): ListLayout {
+/**
+ * @param lineAtEnd true where the list ends with a line that is no row: it has the height of a heading
+ */
+export function layoutRows(rows: readonly { type: string }[], lineAtEnd = false): ListLayout {
   const tops: number[] = []
   const heights: number[] = []
   let y = LIST_PADDING
@@ -34,7 +37,7 @@ export function layoutRows(rows: readonly { type: string }[]): ListLayout {
     heights.push(height)
     y += height
   }
-  return { tops, heights, total: rows.length === 0 ? 0 : y + LIST_PADDING }
+  return { tops, heights, total: rows.length === 0 ? 0 : y + (lineAtEnd ? HEADING_HEIGHT : 0) + LIST_PADDING }
 }
 
 /** The rows to draw for a scroll position: indices from `start` up to, not including, `end`. */
@@ -51,7 +54,8 @@ export function visibleRange(layout: ListLayout, scrollTop: number, viewport: nu
 
 /**
  * The scroll position that brings row `index` fully into view, moving as little as possible. A row directly
- * under a heading brings the heading along, so scrolling up never hides which group the top row belongs to.
+ * under a heading brings the heading along, so scrolling up never hides which group the top row belongs to, and
+ * the last row brings along what stands under it, so the list comes to rest at its very end.
  */
 export function scrollToReveal(
   layout: ListLayout,
@@ -64,7 +68,7 @@ export function scrollToReveal(
   const underHeading = index > 0 && rows[index - 1].type === 'heading'
   // The padding counts as part of the first and the last row, so the list comes to rest at its very ends.
   const top = (underHeading ? layout.tops[index - 1] : layout.tops[index]) - LIST_PADDING
-  const bottom = layout.tops[index] + layout.heights[index] + LIST_PADDING
+  const bottom = index === rows.length - 1 ? layout.total : layout.tops[index] + layout.heights[index] + LIST_PADDING
   if (top < scrollTop) return top
   if (bottom > scrollTop + viewport) return Math.min(top, bottom - viewport)
   return scrollTop

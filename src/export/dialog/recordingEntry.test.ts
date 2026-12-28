@@ -545,6 +545,13 @@ describe('the tick of the tools of the canvas for a take that holds a selected s
     expect(toolsTickSays(grid, selected, hover, true)).toBe(toolsTickSays(grid, selected, hover, true))
   })
 
+  it('reads View cube and layer where a film of the take draws the frame of the layer in hand too and the take holds nothing else; every other word and hint stands', () => {
+    const says = toolsTickSays(false, false, false, true, true)
+    expect(says).toEqual({ word: 'View cube and layer', hint: 'Draws the view cube and the frame of the layer you were on.' })
+    expect(says?.hint.length).toBeLessThanOrEqual(67)
+    for (const [grid, selected, hover] of [[true, false, false], [false, true, false], [false, false, true], [true, true, true]]) expect(toolsTickSays(grid, selected, hover, true, true)).toBe(toolsTickSays(grid, selected, hover, true))
+  })
+
   it('says the four hints of the view cube in 50, 61, 67 and 66 letters: the one under Grid in 64 at the most, and none longer than the longest hint of the window', () => {
     expect([CUBE_HINT.length, GRID_HINT_WITH_CUBE.length, HANDLES_HINT_WITH_CUBE.length, BOTH_HINT_WITH_CUBE.length]).toEqual([50, 61, 67, 66])
     expect(GRID_HINT_WITH_CUBE.length).toBeLessThanOrEqual(64)
@@ -764,7 +771,7 @@ describe('the words under the ticks of The recording', () => {
   const second = (sentence: string): string => sentence.slice(ALWAYS.length).trimStart()
   /** The ticks that a sentence names as missing: the words between "No" and "tick". */
   const namedMissing = (sentence: string): string => /^No (.*) tick here: /.exec(second(sentence))?.[1] ?? ''
-  /** Every word that the tick of the tools and the tick of the labels can bear, whatever a take holds. */
+  /** Every word that the tick of the tools and the tick of the labels can bear, whatever a take holds, but for View cube and layer: it is offered and missing where View cube is. */
   const BOOLS = [false, true]
   const toolsWords = BOOLS.flatMap((grid) => BOOLS.flatMap((selected) => BOOLS.flatMap((hover) => BOOLS.map((cube) => toolsTickSays(grid, selected, hover, cube)?.word)))).filter((word) => word !== undefined)
   const labelsWords = BOOLS.flatMap((phase) => BOOLS.map((commands) => labelsTickSays(phase, commands)?.word)).filter((word) => word !== undefined)

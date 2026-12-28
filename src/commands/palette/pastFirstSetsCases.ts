@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { conceptById } from '../../model/defaults'
 import { chooseShell } from '../../store/shellChoice'
 import type { Shell } from '../../store/shellChoice'
 import { namedWhole, shapesOfPack, walksPastFirstSets } from '../../testing/pastFirstSetsWalk'
 import type { Command } from '../registry'
 import type { ListState } from './firstRows'
+import { MAX_RESULTS } from './model'
 import { AS_LONG_AS_IT_TAKES, leadsTo } from './packLeads'
 import { STANDS_BEHIND } from './stepsAside'
 import { enter, offered } from './tableStates'
@@ -57,15 +59,25 @@ export function pastFirstSetsStandBehind(shell: Shell, state: ListState): void {
         expect(elsewhere).toEqual([])
       }, AS_LONG_AS_IT_TAKES)
 
-      it.each(DOORS)('opened %s, lists every shape of the pack at the head of the list where the word of the pack is typed', (_door, toAddAShape) => {
+      it.each(DOORS)('opened %s, lists the shapes of the pack at the head of the list where the word of the pack is typed, as many of them as the list holds', (_door, toAddAShape) => {
         chooseShell(shell)
         enter(state)
         const now = offered()
         for (const pack of new Set(WALKS.map((walked) => walked.pack))) {
           const shapes = shapesOfPack(pack).map(c)
           const rows = listed(now, pack, [], toAddAShape).map((row) => row.command.id)
-          expect(rows.slice(0, shapes.length).toSorted(), pack).toEqual(shapes.toSorted())
+          const head = rows.slice(0, Math.min(shapes.length, MAX_RESULTS))
+          expect(new Set(head.filter((id) => shapes.includes(id))).size, pack).toBe(Math.min(shapes.length, MAX_RESULTS))
         }
+      }, AS_LONG_AS_IT_TAKES)
+
+      it.each(DOORS)('opened %s, lists each shape of the pack where its whole name is typed', (_door, toAddAShape) => {
+        chooseShell(shell)
+        enter(state)
+        const now = offered()
+        const shapes = [...new Set(WALKS.map((walked) => walked.pack))].flatMap(shapesOfPack)
+        const unlisted = shapes.filter((shape) => !listed(now, conceptById(shape)?.name ?? '', [], toAddAShape).some((row) => row.command.id === c(shape)))
+        expect(unlisted).toEqual([])
       }, AS_LONG_AS_IT_TAKES)
     })
   })

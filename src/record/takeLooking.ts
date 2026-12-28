@@ -42,7 +42,7 @@ export const LOOKING = {
 
   selection: ['back', 'let go of where a state does not hold what is selected'],
   pickedHomeLoopId: ['back', 'let go of where a state does not hold what is picked; a track of its own notes it for a film'],
-  activeLayerId: ['back', 'follows the layers in focus'],
+  activeLayerId: ['back', 'follows the layers in focus; a track of its own notes it for a film'],
   pinnedLayerId: ['back', 'let go of where a state does not hold the layer'],
   soloRestore: ['back', 'let go of where a state does not hold its layers'],
   scenarioId: ['back', 'a phase in hand takes the story that fits it'],
@@ -87,6 +87,7 @@ export const LOOKING = {
   filmShowsTools: ['no', 'the film of a take sets it for its pictures and takes it off'],
   filmSelection: ['no', 'what the film of a take shows as selected: the film lays it for its pictures and takes it off'],
   filmHover: ['no', 'what the film of a take shows as under the pointer and as picked: the film lays it for its pictures and takes it off'],
+  filmLayerId: ['no', 'the layer that the film of a take shows as in hand: the film lays it for its pictures and takes it off'],
   toasts: ['no', 'what the app says'],
 } as const satisfies Record<LookField, readonly [TakeDoes, string]>
 

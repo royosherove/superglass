@@ -8,7 +8,7 @@ import signs from '../art/signs.json'
 import { fallbackTile } from '../art/tile'
 import { wearsPictureOf } from '../art/wears'
 import { shippedPacks } from '../packs/shipped'
-import { ofAPackAfter } from '../testing/cameAfterAPack'
+import { cameAfterEveryPack, ofAPackAfter } from '../testing/cameAfterAPack'
 import { MAKER_SHAPES } from '../testing/makerPacks'
 import { libraryEntries, searchLibrary } from '../ui/rail/library'
 import { cloudMakers } from './cloudMakers'
@@ -60,7 +60,7 @@ describe('the shapes of the pack "Network"', () => {
     for (const { id, name, kind, fill } of SHAPES) expect(concept(id), id).toMatchObject({ name, label: name, group: 'Architecture', kind, style: { fill } })
     const cameAfterNetwork = ofAPackAfter('network')
     const ofAMaker = new Set(MAKER_SHAPES.map((shape) => shape.id))
-    const architecture = CONCEPTS.filter((spec) => spec.group === 'Architecture' && !ofAMaker.has(spec.id) && !cameAfterNetwork(spec.id)).map((spec) => spec.id)
+    const architecture = CONCEPTS.filter((spec) => spec.group === 'Architecture' && !ofAMaker.has(spec.id) && !cameAfterNetwork(spec.id) && !cameAfterEveryPack(spec.id)).map((spec) => spec.id)
     expect(architecture.slice(-IDS.length)).toEqual(IDS)
   })
 

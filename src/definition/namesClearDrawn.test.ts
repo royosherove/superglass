@@ -6,6 +6,7 @@ import { FIT_MARGIN } from '../geometry/fitMargin'
 import { getRoutes } from '../geometry/routing'
 import { openedAs, savedAs } from '../import/definition/testing/openedAndSaved'
 import { sample } from '../import/definition/testing/sample'
+import { conceptById } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
 import { SAMPLES, loadSample } from '../samples'
 import { captionCrossings, captionRect } from '../samples/quality'
@@ -13,6 +14,7 @@ import type { PlanRoute } from '../samples/quality'
 import { NAME_FLOOR } from '../scene/names/nameRules'
 import { CARD_SHAPE, PART, formsOf, loadMap } from './map'
 import type { DefinitionMap } from './map'
+import { asKey } from './words'
 
 const BREAK = String.fromCharCode(10)
 const kept = (name: string): string => readFileSync(new URL(`./kept/${name}.definition.yaml`, import.meta.url), 'utf8')
@@ -50,6 +52,32 @@ const definitionOf = (stages: readonly Stage[]): string =>
     ...(stages.some(({ uses }) => uses !== undefined) ? ['platform: { runtime: { is: platform-isolated-runtime }, models: { is: open-slot } }', 'product: { orders: { is: relational-db } }'] : []),
     '',
   ].join(BREAK)
+
+/** The tools of delivery and of testing, each under the block of a definition file that the map has it in, and the stations of a made-up factory that use them. */
+const TOOLS = {
+  platform: ['source-control', 'ci-build', 'artifact-registry', 'iac-provisioning', 'preview-envs', 'deploy-orchestration', 'schema-migration', 'code-transformation', 'code-review', 'test-execution'],
+  product: ['feature-flags-delivery', 'app-distribution', 'api-contracts', 'docs-publishing'],
+}
+const USED_BY = {
+  specify: ['product.api-contracts'],
+  build: ['platform.source-control', 'platform.code-transformation', 'platform.ci-build'],
+  verify: ['platform.preview-envs', 'platform.test-execution', 'platform.code-review'],
+  release: ['platform.deploy-orchestration', 'platform.artifact-registry', 'platform.iac-provisioning', 'platform.schema-migration', 'product.feature-flags-delivery', 'product.app-distribution'],
+  learn: ['product.docs-publishing'],
+}
+/** A slot goes by the name of its shape in the made-up file. */
+const keyOf = (is: string): string => asKey(conceptById(`abstract-${is}`)?.name ?? is)
+const TOOL_WORKS = [
+  'definition: 1',
+  'factory: rope-works',
+  'name: "Rope works"',
+  'map: bindings-2026-12',
+  'revision: 1',
+  'line:',
+  ...Object.entries(USED_BY).map(([key, uses]) => `  - { station: ${key}, is: station-${key}, uses: [${uses.map((path) => path.replace(/[^.]+$/, keyOf)).join(', ')}] }`),
+  ...Object.entries(TOOLS).flatMap(([block, tools]) => [`${block}:`, ...tools.map((is) => `  ${keyOf(is)}: { is: ${is} }`)]),
+  '',
+].join(BREAK)
 
 /** The way of a connector as it is drawn, seen from above. */
 const drawnWay: PlanRoute = (doc, edge) => getRoutes(doc).get(edge.id)?.samples
@@ -130,6 +158,24 @@ describe('the connectors of a drawing that is made of a definition file', () => 
   it.each([1, 2, 6])('run through no name as it is read when the whole drawing is in the window, with %i forms of release', (count) => {
     const { doc } = openedAs(definitionOf([{ key: 'intake', forms: formsOf(map, 'station-intake').slice(0, 2) }, { key: 'build' }, { key: 'release', forms: formsOf(map, 'station-release').slice(0, count) }]), map)
     expect(throughNamesFitted(doc)).toEqual([])
+  })
+})
+
+describe('a definition file that names the tools of delivery and of testing', () => {
+  it('is drawn with the shape of each of them, under the name of that shape where the file calls it so, with no plain Slot, and with no connector through a name or a shape', () => {
+    const { doc, made } = openedAs(TOOL_WORKS, map)
+    const tools = Object.values(TOOLS).flat()
+    expect(tools.map((is) => map.is[is].block)).toEqual(Object.entries(TOOLS).flatMap(([block, named]) => named.map(() => block)))
+    const laid = new Map(Object.values(doc.nodes).map((node) => [node.concept, node.label]))
+    expect(tools.map((is) => laid.get(`abstract-${is}`)?.toLowerCase())).toEqual(tools.map((is) => conceptById(`abstract-${is}`)?.name.toLowerCase() ?? `no shape for ${is}`))
+    expect([laid.has('abstract-slot'), made.leftOut]).toEqual([false, []])
+    expect({ names: throughNames(doc), shapes: throughShapes(doc) }).toEqual({ names: [], shapes: [] })
+  })
+
+  it('is written again as the same file', () => {
+    const text = savedAs(openedAs(TOOL_WORKS, map).doc, map)
+    expect(savedAs(openedAs(text, map).doc, map)).toBe(text)
+    expect(Object.values(TOOLS).flat().filter((is) => !text.includes(`is: ${is}`))).toEqual([])
   })
 })
 

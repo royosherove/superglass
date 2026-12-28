@@ -14,6 +14,7 @@ import type { At, FlowControl, PointerPlace, Take, TakeCommand, TakeFlow, TakeLo
 import { TAKE_COMMANDS_MOST } from './takeCommands'
 import type { LookRest, TakeHead } from './takeLooking'
 import { holdsHover, TAKE_HOVER_MOST } from './takeHover'
+import { TAKE_LAYER_MOST } from './takeLayer'
 import { idsIn, TAKE_SELECTED_IDS_MOST, TAKE_SELECTED_MOST } from './takeSelected'
 
 /**
@@ -53,12 +54,16 @@ import { idsIn, TAKE_SELECTED_IDS_MOST, TAKE_SELECTED_MOST } from './takeSelecte
  * without the key, as before there was one, and so is a take whose track the reader does not take or the text
  * has no room for: a take is never refused for this track either.
  * Where something came under the pointer or a loop was picked while the take was made, the track of the hover
- * stands last as `hover`, a list of its own: a row `[ms, shape, connector, loop]` with a whole millisecond and
+ * stands after that as `hover`, a list of its own: a row `[ms, shape, connector, loop]` with a whole millisecond and
  * the ids of the shape and of the connector under the pointer and of the picked loop, the empty text where
  * there is none, and `[ms]` where there is nothing. Where a loop lit up under the resting pointer its id is the
  * fifth of the row, and a row with no lit loop has no fifth. A take with no such track is written without the key, as
  * before there was one, and so is a take whose track the reader does not take or the text has no room for: a
  * take is never refused for this track either.
+ * The track of the layer in hand stands last as `layer`, a list of its own: a row `[ms, layer]` with a whole
+ * millisecond and the id of the layer that was in hand from that time on, the first of them at the press. A
+ * take with no such track is written without the key, as before there was one, and so is a take whose track the
+ * reader does not take or the text has no room for.
  * Nothing but these is written, whatever else the take in memory carries.
  *
  * THE READER takes a text from anybody. What is no text is refused first, and a text past `TAKE_MOST_BYTES`
@@ -76,8 +81,9 @@ import { idsIn, TAKE_SELECTED_IDS_MOST, TAKE_SELECTED_MOST } from './takeSelecte
  * third is 0 or 1, and what it holds after its three is passed over; so are the rows of the hover, of which a
  * take holds no more than `TAKE_HOVER_MOST`, a count that is asked before a row is read: each id of a row is
  * held to what an id may be (one that the drawing does not hold is kept), and what it holds after its five is
- * passed over; a key of the text that this version does
- * not know is passed over; a newer version is refused. The answer is a take of plain data or one sentence, never a throw.
+ * passed over. A track of the layer in hand that is not as it is written, or that holds more than
+ * `TAKE_LAYER_MOST` rows, is dropped whole, and the take is read as one without it: a film can do without it. A
+ * key of the text that this version does not know is passed over; a newer version is refused. The answer is a take of plain data or one sentence, never a throw.
  *
  * THE IDS OF A FLOW. What a run places is held to the drawing at the press: a packet on a connector, a wait in
  * a shape or on a connector, a shape that sends, a count or a pulse of a shape that the drawing does not have
@@ -153,8 +159,8 @@ interface Refused {
 export type TakeWritten = { readonly ok: true; readonly text: string } | Refused
 export type TakeRead = ({ readonly ok: true; readonly take: Take } & TakeBeside) | Refused
 
-/** What the reader does that costs: an event looked at, a whole drawing read, a place copied by a move or by a change of diagram, a part of a whole drawing, an entry of the data flow, a row of the pointer, a row of the selection and each id of one, a row of the commands, a row of the hover. */
-export type TakeWork = 'event' | 'drawing' | 'place' | 'part' | 'flow' | 'pointer' | 'selection' | 'commands' | 'hover'
+/** What the reader does that costs: an event looked at, a whole drawing read, a place copied by a move or by a change of diagram, a part of a whole drawing, an entry of the data flow, a row of the pointer, a row of the selection and each id of one, a row of the commands, a row of the hover, a row of the layer in hand. */
+export type TakeWork = 'event' | 'drawing' | 'place' | 'part' | 'flow' | 'pointer' | 'selection' | 'commands' | 'hover' | 'layer'
 type Counted = (work: TakeWork, many: number) => void
 
 /* ------------------------------------------------------------------ the sentences */
@@ -196,6 +202,7 @@ const COMMANDS = 'its track of the commands'
 const commandSaid = (at: number): string => `the entry ${count(at + 1)} of its commands`
 const HOVER = 'its track of the hover'
 const hoverSaid = (at: number): string => `the entry ${count(at + 1)} of its hover`
+const LAYER = 'its track of the layer in hand'
 
 /** A take, or a text, that is refused: thrown inside this file and answered as a sentence at its two doors. */
 class Refusal extends Error {}
@@ -709,6 +716,39 @@ function hoverRead(value: unknown, length: number, counted?: Counted): Array<At<
   return rowsInOrder(value, 'hover', counted, (row, last, at) => hoverEntryRead(row, last, length, at))
 }
 
+/* ------------------------------------------------------------------ the layer in hand */
+
+/** What a row of the layer in hand holds: its time and the id of the layer. */
+const LAYER_ROW = 2
+
+/** An entry of the layer in hand as its row: nothing of what else the entry carries. */
+const layerWritten = ({ ms, is }: At<ID>): unknown[] => [ms, is]
+
+/**
+ * The track of the layer in hand of a text: a list of no more rows than a take holds entries, which is asked
+ * before a row is read. The time of a row is a whole millisecond, not before the row before it and not after the
+ * end of the take; its id is held to what an id may be and to nothing else: one that the drawing does not hold
+ * is kept. What a row holds after its two is passed over.
+ */
+function layerRead(value: unknown, length: number, counted?: Counted): Array<At<ID>> {
+  if (!Array.isArray(value) || value.length > TAKE_LAYER_MOST) throw new Refusal(SAYS.damaged(LAYER))
+  return rowsInOrder(value, 'layer', counted, (row, last) => {
+    if (!Array.isArray(row) || row.length < LAYER_ROW) throw new Refusal(SAYS.damaged(LAYER))
+    // A text may write nought with a minus sign: it is the nought of a take.
+    return { ms: rowTime(row[0], last, length, LAYER, wholeFrom) + 0, is: need(id(row[1]), LAYER) }
+  })
+}
+
+/** That track, or none where it is not as it is written: the take is never refused for it. */
+function layerReadOrNone(value: unknown, length: number, counted?: Counted): Array<At<ID>> {
+  try {
+    return layerRead(value, length, counted)
+  } catch (error) {
+    if (error instanceof Refusal) return []
+    throw error
+  }
+}
+
 /* ------------------------------------------------------------------ a track under a key of its own */
 
 /**
@@ -716,7 +756,7 @@ function hoverRead(value: unknown, length: number, counted?: Counted): Array<At<
  * before they are a text. Nothing for a take that holds no entry, and nothing for a track that the reader does
  * not take: a take is never refused for such a track, it is written without it.
  */
-function trackWritten<Entry>(key: 'selection' | 'commands' | 'hover', track: readonly Entry[], row: (entry: Entry) => unknown, read: (rows: unknown[]) => unknown): string {
+function trackWritten<Entry>(key: 'selection' | 'commands' | 'hover' | 'layer', track: readonly Entry[], row: (entry: Entry) => unknown, read: (rows: unknown[]) => unknown): string {
   try {
     const rows = Array.from(track, row)
     read(rows)
@@ -933,6 +973,7 @@ export function writeTake(take: Take, beside: TakeBeside): TakeWritten {
       trackWritten('selection', take.selection ?? [], selectedWritten, (rows) => selectionRead(rows, head.length)),
       trackWritten('commands', take.commands ?? [], commandWritten, (rows) => commandsRead(rows, head.length)),
       trackWritten('hover', take.hover ?? [], hoverWritten, (rows) => hoverRead(rows, head.length)),
+      trackWritten('layer', take.layer ?? [], layerWritten, (rows) => layerRead(rows, head.length)),
     ]
     for (const rows of after) if (out.fits(`${rows}}`)) out.lay(rows)
     out.lay('}')
@@ -1029,7 +1070,7 @@ function read(written: string, counted?: Counted): TakeRead {
     }
   })
   /** A track of the text by its key: none where the text does not hold the key. */
-  const trackOf = <Entry>(key: 'pointer' | 'selection' | 'commands' | 'hover', rowsRead: (rows: unknown, length: number, counted?: Counted) => Entry[]): Entry[] => {
+  const trackOf = <Entry>(key: 'pointer' | 'selection' | 'commands' | 'hover' | 'layer', rowsRead: (rows: unknown, length: number, counted?: Counted) => Entry[]): Entry[] => {
     const rows = own(raw, key)
     return rows === undefined ? [] : rowsRead(rows, length, counted)
   }
@@ -1037,9 +1078,10 @@ function read(written: string, counted?: Counted): TakeRead {
   const selection = trackOf('selection', selectionRead)
   const commands = trackOf('commands', commandsRead)
   const hover = trackOf('hover', hoverRead)
+  const layer = trackOf('layer', layerReadOrNone)
   const run = flowAtPress?.run ? runOn(flowAtPress.run, drawing) : null
   const flow: TakeFlow | undefined = flowAtPress || controls.length > 0 ? { run, playing: flowAtPress?.playing ?? false, controls } : undefined
-  const take: Take = { ...(head && { head }), drawing, pose: poseAtPress, look: lookAtPress, states, poses, looks, ...(flow && { flow }), ...(pointer.length > 0 && { pointer }), ...(selection.length > 0 && { selection }), ...(commands.length > 0 && { commands }), ...(hover.length > 0 && { hover }), length, full }
+  const take: Take = { ...(head && { head }), drawing, pose: poseAtPress, look: lookAtPress, states, poses, looks, ...(flow && { flow }), ...(pointer.length > 0 && { pointer }), ...(selection.length > 0 && { selection }), ...(commands.length > 0 && { commands }), ...(hover.length > 0 && { hover }), ...(layer.length > 0 && { layer }), length, full }
   return { ok: true, take, made, ...(stage && { stage }) }
 }
 

@@ -8,7 +8,7 @@ import { FIND_A_COMMAND } from '../defs/help'
 import { connectorsFrom, doc, node, resetApp, ui } from '../defs/testkit'
 import { allCommands } from '../registry'
 import type { PaletteItem } from './model'
-import { besideThePull, landAtPull, rowsForPull, SAME_SHAPE_AGAIN, shapesToLeadTo } from './pullLands'
+import { besideThePull, landAtPull, searchForPull, SAME_SHAPE_AGAIN, shapesToLeadTo } from './pullLands'
 
 vi.mock('../../export', async () => (await import('../defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../defs/standIns')).persistenceStandIn())
@@ -34,7 +34,7 @@ const pull = (): WaitingPull => ({ sourceId: 'c', side: 's', at: place(), page: 
 /** The rows of the list for that pull, its headings left out. */
 function rows(typed: string): PaletteItem[] {
   const shapes = shapesToLeadTo(allCommands().filter((command) => command.id !== FIND_A_COMMAND))
-  return rowsForPull(pull(), shapes, typed, []).filter((row): row is PaletteItem => row.type === 'command')
+  return searchForPull(pull(), shapes, typed, []).rows.filter((row): row is PaletteItem => row.type === 'command')
 }
 const row = (typed: string, id: string) => rows(typed).find((item) => item.command.id === id)!
 

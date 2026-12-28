@@ -1,0 +1,9 @@
+{
+  "name": "App distribution",
+  "hint": "The channels that get a built app onto phones and desktops: app stores, tester groups, updates",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings mobile signing store releases",
+  "order": 6009
+}

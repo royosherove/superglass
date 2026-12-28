@@ -94,10 +94,10 @@ describe('the page on Record', () => {
 
   it('names every word that a tick can bear, what the first tick draws and the sentence under the ticks as the window says them', () => {
     const page = onOneLine(read(PAGE))
-    const tools = [toolsTickSays(true, false), toolsTickSays(false, true), toolsTickSays(true, true), toolsTickSays(false, false, false, true)].map((says) => says?.word)
+    const tools = [toolsTickSays(true, false), toolsTickSays(false, true), toolsTickSays(true, true), toolsTickSays(false, false, false, true), toolsTickSays(false, false, false, true, true)].map((says) => says?.word)
     const labels = [labelsTickSays(true, false), labelsTickSays(false, true), labelsTickSays(true, true)].map((says) => says?.word)
     expect(page).toContain(`- "${POINTER_TICK}" d${POINTER_SHOWS.slice(1)}`)
-    expect(page).toContain(`- "${tools[0]}", "${tools[1]}", "${tools[2]}" or "${tools[3]}" `)
+    expect(page).toContain(`- "${tools[0]}", "${tools[1]}", "${tools[2]}", "${tools[3]}" or "${tools[4]}" `)
     expect(page).toContain(`- "${labels[0]}", "${labels[1]}" or "${labels[2]}" `)
     expect(page).toContain(`The app calls them ticks, and says under them: "${VIDEO_HOLDS.everyTick}"`)
   })

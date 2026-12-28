@@ -433,7 +433,7 @@ test.describe('at 1280 by 720, where the page of a pack has more rows than room'
     const stood = await stays()
 
     await body.hover()
-    await page.mouse.wheel(0, 4000)
+    await page.mouse.wheel(0, await body.evaluate((el) => el.scrollHeight))
     await expect.poll(goesOn).toEqual([[true, true], [false, false]])
     await expect(last).toBeInViewport({ ratio: 1 })
     expect(await stays()).toEqual(stood)

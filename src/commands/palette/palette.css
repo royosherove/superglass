@@ -96,6 +96,7 @@
 }
 
 .palette__heading,
+.palette__more,
 .palette__row {
   position: absolute;
   right: var(--sp-2);
@@ -112,6 +113,13 @@
   font-family: var(--font-label);
   font-size: var(--text-sm);
   font-weight: 600;
+}
+
+/* The line at the end of a list that is cut: no row, and in the quiet ink of what stands beside a title. */
+.palette__more {
+  padding: 0 var(--sp-2);
+  color: var(--text-faint);
+  font-size: var(--text-sm);
 }
 
 .palette__row {

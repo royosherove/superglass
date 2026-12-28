@@ -1,5 +1,5 @@
 import type { Rect2 } from '../model/geometry'
-import { sheetBoxKept, sheetGlowOf, sheetGlowTooFaint, sheetShapeOf, sheetTintOf } from '../model/layerSheet'
+import { sheetBoxKept, sheetGlowOf, sheetGlowTooFaint, sheetKept, sheetShapeOf, sheetTintOf } from '../model/layerSheet'
 import type { SheetBox, SheetShape } from '../model/layerSheet'
 import { tidy } from '../model/lineUp'
 import { rectSheetBox, sheetBoxRect, sheetPlaces } from '../model/sheetPlace'
@@ -65,10 +65,11 @@ function edgeSaid(layer: Layer): string | null {
   return glow > 0 ? `a glowing edge of ${glowSaid(glow)}` : null
 }
 
-/** How much more of its colour the sheet of a layer wears: "wearing 0.6 more of its colour". Null where it wears no more. */
+/** How much more of its colour the sheet of a layer wears: "wearing 0.6 more of its colour". A sheet that is not solid shows none of it, and that is said. Null where it wears no more. */
 function tintSaid(layer: Layer): string | null {
   const tint = sheetTintOf(layer)
-  return tint > 0 ? `wearing ${tint} more of its colour` : null
+  if (tint === 0) return null
+  return `wearing ${tint} more of its colour${sheetKept(layer).solid === undefined ? ' once it is solid' : ''}`
 }
 
 /**

@@ -26,6 +26,10 @@ const SHAPES = readdirSync(FOLDER)
     return { concept: file.replace(/\.json$/, ''), title: name, order }
   })
   .sort((one, other) => one.order - other.order)
+/** How many rows the list of commands shows of what a search finds, read from the text of its model: the module itself needs the app around it. */
+const LIST_HOLDS = Number(/export const MAX_RESULTS = (\d+)/.exec(readFileSync(new URL('../src/commands/palette/model.ts', import.meta.url), 'utf8'))?.[1])
+/** How many shapes of the pack that list leaves out, which the line at its end says. */
+const LEFT_OUT = Math.max(0, SHAPES.length - LIST_HOLDS)
 const INTAKE = { concept: 'abstract-station-intake', label: 'Intake', kind: 'art', art: 'tiles/abstract-station-intake', fill: ORANGE }
 const MERGE_GATE = { concept: 'abstract-gate-merge', label: 'Merge gate', kind: 'art', art: 'tiles/abstract-gate-merge', fill: ORANGE }
 
@@ -33,12 +37,12 @@ type Laid = { concept?: string; label: string; kind: string; art?: string; fill:
 
 const inHand = (page: Page): Promise<string | null> => page.evaluate(() => window.__app.useUI.getState().placing?.concept ?? null)
 const lit = (page: Page) => page.locator('[role="dialog"] [role="option"][aria-selected="true"]')
-/** The words of every row of the open list, read while it is scrolled from its head to its foot: the list draws the rows in sight alone. */
+/** The command of every row of the open list in the order of the rows, read while it is scrolled from its head to its foot: the list draws the rows in sight alone. */
 async function listedRows(page: Page): Promise<string[]> {
   const list = page.locator('[role="dialog"] .palette__list')
-  const rows = new Set<string>()
+  const rows = new Map<string, string>()
   for (let turn = 0; turn < 60; turn++) {
-    for (const row of await list.locator('[role="option"]').allTextContents()) rows.add(row)
+    for (const [row, command] of await list.locator('[role="option"]').evaluateAll((options) => options.map((option) => [option.id, option.getAttribute('data-command') ?? ''] as const))) rows.set(row, command)
     const moved = await list.evaluate((scroller) => {
       const before = scroller.scrollTop
       scroller.scrollTop += scroller.clientHeight / 2
@@ -47,7 +51,7 @@ async function listedRows(page: Page): Promise<string[]> {
     if (!moved) break
     await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
   }
-  return [...rows]
+  return [...rows.values()]
 }
 const laid = (page: Page, id: string): Promise<Laid> =>
   page.evaluate((nodeId) => {
@@ -101,7 +105,7 @@ test('the folder of the pack has more than forty shapes', () => {
 
 for (const { name, query } of INTERFACES) {
   for (const { name: ui, shell } of SHELLS) {
-    test(`${name}, ${ui}: "abstract" after "/" lists every shape of the pack, and "intake" and Enter lays the Intake station as its own tile in Icon tiles`, async ({ page }) => {
+    test(`${name}, ${ui}: "abstract" after "/" lists as many shapes of the pack as the list holds, each once, and says at its end how many more there are, and "intake" and Enter lays the Intake station as its own tile in Icon tiles`, async ({ page }) => {
       const errors = await openApp(page, `${query}&shell=${shell}`)
       await page.evaluate(() => window.__app.useDoc.getState().setShapeTheme('tiles'))
 
@@ -110,7 +114,10 @@ for (const { name, query } of INTERFACES) {
       // The list after "/" puts the shortest name first: the plain Slot.
       await expect(lit(page)).toContainText('Slot')
       const listed = await listedRows(page)
-      expect(SHAPES.map((shape) => shape.title).filter((title) => !listed.some((row) => row.includes(title)))).toEqual([])
+      expect(listed.length).toBe(SHAPES.length - LEFT_OUT)
+      expect(new Set(listed).size).toBe(listed.length)
+      expect(listed.filter((command) => !SHAPES.some((shape) => command === `insert.concept.${shape.concept}`))).toEqual([])
+      await expect(page.locator('[role="dialog"] .palette__more')).toHaveText(LEFT_OUT === 0 ? [] : [`and ${LEFT_OUT} more: type more of the name`])
       await page.keyboard.press('Escape')
 
       await takeByTyping(page, 'intake', 'Intake station', 'abstract-station-intake')

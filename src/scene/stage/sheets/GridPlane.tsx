@@ -100,7 +100,7 @@ export function GridPlane({ layerId, rect, rim = null, step, background, gridCol
     const flat = stageView.flat
     // Read straight from the store: a capture may render before React has re-rendered for what it set there.
     const ui = useUI.getState()
-    // A recording does not hold the layer in hand: in its film the 3D view has the grid of the ground alone.
+    // The film of a recording shows the grid of the ground alone in the 3D view, also where a raised layer is in hand.
     const onSheet = hasSheet && !(canvasToolsFilmed(ui) && !ground && elevation > floor) ? 1 - flat : 0
     const opacity = canvasToolsHidden(ui) ? 0 : (ground ? onSheet : onSheet + flat) * presenceOpacity(layerId)
     plane.visible = opacity > 0.003

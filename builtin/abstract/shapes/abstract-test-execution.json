@@ -1,0 +1,9 @@
+{
+  "name": "System testing",
+  "hint": "Runs the built system on real screens and phones, with load and faults, and returns a verdict",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings e2e browser chaos regression emulators",
+  "order": 6013
+}

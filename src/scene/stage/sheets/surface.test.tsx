@@ -14,7 +14,7 @@ import { LayerSheets } from '../../LayerSheets'
 import { stageView } from '../viewState'
 import { floorTone } from './palette'
 import { layerOutOfFocus } from '../../../store/selectors'
-import { sheetsEdited, sheetSurface, surfacesKey } from './surface'
+import { layerDrawnInHand, sheetsEdited, sheetSurface, surfacesKey } from './surface'
 import type { SheetsUI } from './surface'
 
 /*
@@ -87,7 +87,7 @@ afterEach(() => {
   act(() => root.unmount())
   stageView.flat = 1
   driveByMovie(false)
-  useUI.setState({ exporting: false, presenting: false, showUI: true, focusLayerIds: [] })
+  useUI.setState({ exporting: false, presenting: false, showUI: true, focusLayerIds: [], filmShowsTools: false, filmLayerId: null })
   globalThis.IS_REACT_ACT_ENVIRONMENT = undefined
 })
 
@@ -171,6 +171,8 @@ describe('the surface that is said is the one the stage draws', () => {
     ['with a layer that is outline only', () => useDoc.getState().updateLayer(layers()[0], { outlineOnly: true })],
     ['with a layer hidden', () => useDoc.getState().updateLayer(layers()[1], { visible: false })],
     ['with the sheets hidden', () => useDoc.getState().updateSettings({ showLayerPlanes: false })],
+    ['in the film of a recording that shows the tools, with the upper layer in hand', () => useUI.setState({ exporting: true, filmShowsTools: true, filmLayerId: layers()[1] })],
+    ['in the film of a recording that shows the tools, with a solid layer in hand', () => (useDoc.getState().updateLayer(layers()[1], { solid: 1 }), useUI.setState({ exporting: true, filmShowsTools: true, filmLayerId: layers()[1] }))],
   ]
 
   it.each(states)('%s, in 3D', (_state, turn) => {
@@ -196,5 +198,102 @@ describe('the surface that is said is the one the stage draws', () => {
       expect(washDrawn(id)).toBeNull()
       expect(sheetSurface(doc(), id, ui('2d'))).toBeNull()
     }
+  })
+})
+
+/** A film of a recording that shows the tools of the canvas, with this layer laid as the one that was in hand. */
+const film = (filmLayerId: ID | null): Partial<SheetsUI> => ({ exporting: true, filmShowsTools: true, filmLayerId })
+
+/** The sheets, the names and the wide sides that the stage draws, each with its layer, and whether it is drawn in hand. */
+function sheetsDrawn(): { group: string; layerId: ID; inHand: boolean }[] {
+  const drawn: { group: string; layerId: ID; inHand: boolean }[] = []
+  store.getState().scene.traverse((o: Object3D) => {
+    if (o.name === 'layer-sheet' || o.name === 'layer-tag') drawn.push({ group: o.name, layerId: o.userData.layerId as ID, inHand: o.userData.active as boolean })
+  })
+  return drawn
+}
+
+/** How many lines of light, the wide frame of a sheet in hand, stand on the stage. */
+function frames(): number {
+  let count = 0
+  store.getState().scene.traverse((o: Object3D) => void (count += o.name === 'sheet-glow' ? 1 : 0))
+  return count
+}
+
+describe('the layer that the sheets are drawn in hand for', () => {
+  it('is that of the person at work, whatever a film left laid', () => {
+    const [first, second] = layers()
+    expect(layerDrawnInHand(ui())).toBe(first)
+    expect(layerDrawnInHand({ ...ui(), filmShowsTools: true, filmLayerId: second })).toBe(first)
+  })
+
+  it('is, in the film of a recording that shows the tools, the layer that the film laid, and none where it laid none', () => {
+    const [, second] = layers()
+    expect(layerDrawnInHand({ ...ui(), ...film(second) })).toBe(second)
+    expect(layerDrawnInHand({ ...ui(), ...film(null) })).toBeNull()
+  })
+
+  it.each<[string, () => Partial<SheetsUI>]>([
+    ['a picture', () => ({ exporting: true })],
+    ['a clip', () => ({ exporting: true, presenting: false })],
+    ['the film of a story, made while the stage is presented', () => ({ exporting: true, presenting: true })],
+    ['a movie that plays with the interface hidden', () => (driveByMovie(true), { showUI: false })],
+    ['a presented stage', () => ({ presenting: true })],
+    ['the film of a recording that does not show the tools', () => ({ exporting: true, filmShowsTools: false })],
+  ])('is none in %s, though a layer lies laid', (_, flags) => {
+    const [, second] = layers()
+    expect(layerDrawnInHand({ ...ui(), filmLayerId: second, ...flags() })).toBeNull()
+  })
+
+  it('turns the one word for the surfaces where a film lays another layer', () => {
+    const [first, second] = layers()
+    const keys = [film(first), film(second), film(null)].map((flags) => surfacesKey({ ...ui(), ...flags }))
+    expect(new Set(keys).size).toBe(3)
+  })
+})
+
+describe('the sheets of a film of a recording that shows the tools', () => {
+  beforeEach(() => {
+    stageView.flat = 0
+  })
+
+  it('draws the layer that was in hand with its frame and no other, and moves the frame where another layer is laid', () => {
+    const [first, second] = layers()
+    const shown = [first, second, null].map((layerId) => {
+      act(() => useUI.setState(film(layerId)))
+      frame()
+      return { inHand: sheetsDrawn().filter((sheet) => sheet.inHand).map((sheet) => sheet.layerId), frames: frames() }
+    })
+    expect(shown).toEqual([
+      { inHand: [first], frames: 1 },
+      { inHand: [second], frames: 1 },
+      { inHand: [], frames: 0 },
+    ])
+  })
+
+  it('draws no line of light for a layer that is outline only, whose edge stays as wide as in a hand, no frame for one that is hidden or gone, and no name of a hidden layer', () => {
+    const [, second] = layers()
+    act(() => useUI.setState(film(second)))
+    expect(frames()).toBe(1)
+    act(() => useDoc.getState().updateLayer(second, { outlineOnly: true }))
+    expect(frames()).toBe(0)
+    expect(sheetsDrawn().filter((sheet) => sheet.inHand).map((sheet) => sheet.layerId)).toEqual([second])
+    act(() => useDoc.getState().updateLayer(second, { outlineOnly: undefined }))
+    act(() => useDoc.getState().updateLayer(second, { visible: false }))
+    expect([frames(), sheetsDrawn().filter((sheet) => sheet.group === 'layer-tag')]).toEqual([0, []])
+    act(() => useUI.setState({ filmLayerId: 'long-gone' }))
+    expect([frames(), sheetsDrawn().filter((sheet) => sheet.inHand)]).toEqual([0, []])
+  })
+
+  it('has no side that takes the pointer, which the sheet in hand of a person at work has', () => {
+    const [first] = layers()
+    const sides = (): number => {
+      let count = 0
+      store.getState().scene.traverse((o: Object3D) => void (count += Object.hasOwn(o, 'raycast') && o.type === 'Object3D' ? 1 : 0))
+      return count
+    }
+    expect(sides()).toBe(4)
+    act(() => useUI.setState(film(first)))
+    expect(sides()).toBe(0)
   })
 })

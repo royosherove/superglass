@@ -66,7 +66,7 @@ describe.each(['factory', 'basic'] as const)('the command of the agent\'s folder
     // in a sentence that this server takes no folder). "codebase" led with "AWS Bedrock Knowledge Bases"
     // alone (a near word): it is a word of this command now, and a command's own word leads.
     expect(found('directory').slice(0, 2)).toEqual(['insert.concept.folder', FOLDER])
-    expect(found('codebase')).toEqual([FOLDER])
+    expect(found('codebase')[0]).toBe(FOLDER)
     // The owner's own words for it, and the usual ones: each leads with the command, "directory" being its word.
     for (const words of ['start directory', 'working directory', 'set the start directory']) expect(found(words)[0], words).toBe(FOLDER)
     expect(found('checkout')).toContain(FOLDER)

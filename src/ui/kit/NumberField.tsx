@@ -1,5 +1,6 @@
 import { useContext, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { FocusEventHandler, KeyboardEvent, PointerEvent, PointerEventHandler, Ref } from 'react'
+import { useAtUnmount } from './atUnmount'
 import { isCommandChord, isImeKey } from './chord'
 import { cx } from './cx'
 import { FieldContext } from './fieldContext'
@@ -129,6 +130,12 @@ export function NumberField({
     stepping.current = false
     onChangeEnd?.()
   }
+  useAtUnmount(() => {
+    endStepping()
+    const wasMoved = scrub.current?.moved
+    scrub.current = null
+    if (wasMoved) onChangeEnd?.()
+  })
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     freshFocus.current = false

@@ -7,7 +7,7 @@ The parts of a software factory with no product named: stations, gates and slots
 **How the shapes go together.** Start with the factory definition. Put the stations in a line from intake to learn, with the spec gate before build, the merge
 gate before accept and the deploy gate before release. Add a slot wherever a product will be chosen later.
 
-- Pack `abstract`: 60 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every pack.
+- Pack `abstract`: 74 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every pack.
 - In the simple UI: the button "Shape…", under Abstract bindings.
 - In the advanced UI: the Library, under Abstract bindings.
 - From a terminal: `superglass catalogue --pack abstract` prints this page.
@@ -91,7 +91,7 @@ gate before accept and the deploy gate before release. Add a slot wherever a pro
 - **Build and test check** (`abstract-verify-build-and-unit`): The change compiles and passes lint, static checks and unit tests on a clean machine.
   - Outline: ellipse. Label: Build check. Also found by: verify ci pipeline green.
 - **Acceptance scenario check** (`abstract-verify-acceptance-scenarios`): Runs the spec's scenarios against the change, a share of them hidden from the builder.
-  - Outline: ellipse. Also found by: verify holdout held-out examples end-to-end.
+  - Outline: ellipse. Label: Acceptance check. Also found by: verify holdout held-out examples end-to-end.
 - **Preview run check** (`abstract-verify-preview-run`): Uses the change as a user does, in a copy of the system made for it.
   - Outline: ellipse. Label: Preview run. Also found by: verify browser ephemeral smoke.
 - **Standards review** (`abstract-verify-standards-review`): A reviewer that did not build the change reads it for breaches of the written standards.
@@ -151,5 +151,33 @@ gate before accept and the deploy gate before release. Add a slot wherever a pro
   - Outline: box. Also found by: line conventions lint enforce shadow.
 - **Risk triage** (`abstract-line-risk-router`): Sorts each task and change by risk and sends it to the gates and reviewers that match it.
   - Outline: box. Also found by: line router blast radius tier owner.
+- **Code host** (`abstract-source-control`): Where code and specs are versioned, and changes are proposed, reviewed and merged.
+  - Outline: hexagon. Also found by: repo repository forge source vcs branches.
+- **CI service** (`abstract-ci-build`): Computers that build, test and package each change in isolation and report the result.
+  - Outline: hexagon. Also found by: pipeline continuous integration jobs automation.
+- **Package registry** (`abstract-artifact-registry`): Keeps built images, packages and model weights with their signatures for build and deploy.
+  - Outline: hexagon. Also found by: artifact binaries dependencies repository.
+- **Infrastructure as code** (`abstract-iac-provisioning`): A tool that creates the resources written in files and shows each change as a plan first.
+  - Outline: hexagon. Label: Infra as code. Also found by: iac declarative apply drift.
+- **Disposable environment** (`abstract-preview-envs`): The system set up for one change and taken down after it, with its own URL and data.
+  - Outline: hexagon. Also found by: preview ephemeral temporary branch staging.
+- **Feature flag service** (`abstract-feature-flags-delivery`): Switches and settings changed while the product runs, to release in steps and to turn back.
+  - Outline: hexagon. Also found by: toggle experiment rollout killswitch.
+- **Deploy tool** (`abstract-deploy-orchestration`): A tool that places a build in an environment, shifts load to it in steps and promotes or reverts.
+  - Outline: hexagon. Also found by: orchestration gitops delivery canary ship.
+- **Schema migration** (`abstract-schema-migration`): A tool that changes the shape of a live database in reviewed steps, without long locks.
+  - Outline: hexagon. Also found by: columns evolve migrate ddl.
+- **Bulk code change** (`abstract-code-transformation`): Applies one change in many places and codebases and follows every pull request to merge.
+  - Outline: hexagon. Also found by: refactor rewrite upgrade campaign batch.
+- **App distribution** (`abstract-app-distribution`): The channels that get a built app onto phones and desktops: app stores, tester groups, updates.
+  - Outline: hexagon. Also found by: mobile signing store releases.
+- **API contracts** (`abstract-api-contracts`): Descriptions of endpoints and events that a computer reads, checked for breaking changes.
+  - Outline: hexagon. Also found by: specification codegen sdk compatibility idl stubs.
+- **Docs portal** (`abstract-docs-publishing`): The site where people and agents read the documentation, rebuilt from its source.
+  - Outline: hexagon. Also found by: publishing reference guide developer manual.
+- **Review automation** (`abstract-code-review`): A tool that judges each change against written standards, before or instead of a person.
+  - Outline: hexagon. Also found by: pull request quality coverage lint.
+- **System testing** (`abstract-test-execution`): Runs the built system on real screens and phones, with load and faults, and returns a verdict.
+  - Outline: hexagon. Also found by: e2e browser chaos regression emulators.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

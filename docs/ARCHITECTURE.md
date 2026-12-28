@@ -597,6 +597,9 @@ for no frame itself.
   `scene/handles/targets.ts`) and read every hand at rest, and the view cube asks `cubeDrawn` of
   `scene/stage/cubeShown.ts`, which in that film says yes in the pictures of the 3D view, while whoever keeps
   room for the cube still asks `cubeShown`.
+  A recording keeps which layer was in hand as a track of its own (`src/record/takeLayer.ts`). `layerDrawnInHand`
+  (`scene/stage/sheets/surface.ts`) says whose sheet is drawn in hand: the person's at work, and in that film the
+  one that it laid in `useUI.filmLayerId`.
   In its pictures of the 3D view one laid shape wears the move arrows and the handle of its height beside it, at
   the corner that the camera of each picture gives; several shapes, and a whole group beside its frame, the arrows
   and one handle of their heights (`resolveHandleTargets` of `scene/handles/targets.ts`): at rest, with no plate.

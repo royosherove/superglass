@@ -1,5 +1,6 @@
 import { useContext, useId, useLayoutEffect, useRef } from 'react'
 import type { CSSProperties, FocusEventHandler, KeyboardEvent, PointerEventHandler, Ref } from 'react'
+import { useAtUnmount } from './atUnmount'
 import { cx } from './cx'
 import { FieldContext } from './fieldContext'
 import { control } from './focus'
@@ -113,6 +114,10 @@ export function Slider({
     stepping.current = false
     onChangeEnd?.()
   }
+  useAtUnmount(() => {
+    endDrag()
+    endStepping()
+  })
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (disabled || e.metaKey || e.ctrlKey || e.altKey || !STEP_KEYS.has(e.key)) return

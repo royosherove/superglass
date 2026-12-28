@@ -31,7 +31,9 @@ import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
  * rested on its line, a film with that tick holds that loop in the ink of the highlight and the dashed ring
  * round the shape that it starts from, in the pictures of that rest. Where the pointer rested on a shape or on a
  * connector until its card came on the canvas, a film with that tick holds the head of that card beside the place
- * of the pointer, for as long as the pointer stayed.
+ * of the pointer, for as long as the pointer stayed. For a take in the 3D view a film with that tick draws the
+ * wide frame round the sheet of the layer that was in hand, and round another from the picture on in which the
+ * person took that one in hand; the flat view has no such frame.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -1091,13 +1093,13 @@ async function pictureOfPage(page: Page, clip: { x: number; y: number; width: nu
 
 const LOOPS_IN_3D = 'app=basic&sample=loops-through&mode=3d&shell=lean'
 
-test('View cube is the word of the tick for a take in the 3D view that holds nothing else, and a take in the flat view that holds nothing is offered no tick; for a take in the 3D view in which a loop was picked and the view was turned, a GIF saved with the tick Handles holds a handle at each of the two feet of the loop after the pick and the view cube in the corner of the stage in every picture, turned as the view turned, and a GIF saved without it holds neither (the case reads modules of the sources inside the page)', async ({ page }) => {
+test('View cube and layer is the word of the tick for a take in the 3D view that holds nothing else, View cube where the sheets of the layers were hidden, and a take in the flat view that holds nothing is offered no tick; for a take in the 3D view in which a loop was picked and the view was turned, a GIF saved with the tick Handles holds a handle at each of the two feet of the loop after the pick and the view cube in the corner of the stage in every picture, turned as the view turned, and a GIF saved without it holds neither (the case reads modules of the sources inside the page)', async ({ page }) => {
   const errors = await openApp(page, LOOPS_IN_3D)
   await viewAtRest(page)
   // No grid on the drawing: the tick is of the view cube and of what was picked alone.
   await page.evaluate(() => window.__app.useDoc.getState().updateSettings({ showGrid: false }))
   const tick = (word: string) => exportWindow(page).getByRole('switch', { name: word, exact: true })
-  const TICKS = ['View cube', 'Grid', 'Handles', 'Handles and grid']
+  const TICKS = ['View cube', 'View cube and layer', 'Grid', 'Handles', 'Handles and grid']
   const turnTo = async (mode: '2d' | '3d'): Promise<void> => {
     await page.evaluate((to) => window.__app.useUI.getState().setViewMode(to), mode)
     await viewAtRest(page)
@@ -1116,12 +1118,20 @@ test('View cube is the word of the tick for a take in the 3D view that holds not
     await corner(page).getByRole('button', { name: DISCARD }).click()
   }
 
-  // A take in the 3D view in which the pointer never comes onto the canvas: the tick reads View cube.
+  // A take in the 3D view in which the pointer never comes onto the canvas: the film can show the cube and the layer in hand.
+  await recorded(page, () => page.waitForTimeout(400))
+  expect(await offered()).toEqual(['View cube and layer'])
+  await expect(tick('View cube and layer')).not.toBeChecked()
+  await expect(exportWindow(page).getByText('Draws the view cube and the frame of the layer you were on.')).toBeVisible()
+  await letGo()
+  // The same take with the sheets of the layers hidden: there is no frame to draw.
+  const sheets = (showLayerPlanes: boolean) => page.evaluate((show) => window.__app.useDoc.getState().updateSettings({ showLayerPlanes: show }), showLayerPlanes)
+  await sheets(false)
   await recorded(page, () => page.waitForTimeout(400))
   expect(await offered()).toEqual(['View cube'])
-  await expect(tick('View cube')).not.toBeChecked()
   await expect(exportWindow(page).getByText('Draws the view cube where the recording showed it.')).toBeVisible()
   await letGo()
+  await sheets(true)
   // The same take in the flat view: no film of it can show a tool, and no tick of the tools is offered.
   await turnTo('2d')
   await recorded(page, () => page.waitForTimeout(400))
@@ -1168,6 +1178,13 @@ test('View cube is the word of the tick for a take in the 3D view that holds not
   const atWork = await pictureOfPage(page, stage, 'cube-work.png')
   const ground: string = await page.evaluate(() => window.__app.useDoc.getState().doc.settings.background)
 
+  // The take as a recording of before holds it, without the layer in hand: its film draws the cube and what was picked alone.
+  await page.evaluate(async () => {
+    const { useTake } = await import('/src/record/takeSession.ts' as string)
+    const { layer, ...before } = useTake.getState().take as { layer?: unknown[] }
+    if (!layer) throw new Error('the take does not say which layer was in hand')
+    useTake.setState({ take: before })
+  })
   expect(await offered()).toEqual(['Handles'])
   await expect(tick('Handles')).not.toBeChecked()
   await expect(exportWindow(page).getByText('Draws the view cube and handles of what you pointed at or selected.')).toBeVisible()
@@ -1899,6 +1916,93 @@ test('Handles shows the card with the name of what the pointer rested on: a GIF 
     const bare = await paper(without.bytes, came, thing)
     for (const index of [0, came - 1, gone, film.pictures - 1]) expect(await paper(shown.bytes, index, thing)).toBeLessThan(bare + 40)
     for (const index of [came, gone - 1]) expect(await paper(shown.bytes, index, thing)).toBeGreaterThan(bare + 400)
+  }
+  expect(errors).toEqual([])
+})
+
+test('Handles shows which layer was in hand for a take in the 3D view: a GIF saved with the tick holds the wide frame of the first layer until another was pressed in the list of layers, and of that one from the picture on in which it was pressed, and no frame once the view is flat; a GIF saved without the tick holds none in any picture (the case reads the take from the sources in the page)', async ({ page }) => {
+  const errors = await openApp(page, 'app=basic&sample=tiny&mode=3d&shell=lean')
+  // Two floors, each in a colour of its own that no shape and no line of the drawing has.
+  const [COPPER, PLUM] = ['#e0701a', '#b05cd8']
+  const layers = await page.evaluate(
+    ([copper, plum]) => {
+      const { useDoc, useUI, bridge } = window.__app
+      const [cellar] = useDoc.getState().doc.layers.map((layer: { id: string }) => layer.id)
+      const loft = useDoc.getState().addLayer({ relativeTo: cellar, where: 'above' }) as string
+      useDoc.getState().updateSettings({ showGrid: false })
+      useDoc.getState().updateLayer(cellar, { name: 'Cellar', color: copper })
+      useDoc.getState().updateLayer(loft, { name: 'Loft', color: plum })
+      useUI.getState().setActiveLayer(cellar)
+      bridge.camera.fit('all')
+      return { cellar, loft }
+    },
+    [COPPER, PLUM],
+  )
+  await viewAtRest(page)
+  const box = (await page.locator('canvas').first().boundingBox())!
+  const stage = { x: box.x, y: box.y, width: box.width, height: box.height }
+  const middle = { x: stage.width / 2, y: stage.height / 2 }
+  const [shape] = await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes))
+
+  /** The pixels of a picture in the colour of each layer at its full strength: a frame, and the name plate that goes with it. */
+  const frames = (picture: Picture) => ({ cellar: inkNear(picture, COPPER, middle, stage.width), loft: inkNear(picture, PLUM, middle, stage.width) })
+  const atWork: Array<{ cellar: number; loft: number }> = []
+  await recorded(page, async () => {
+    await page.waitForTimeout(700)
+    const cellar = await pictureOfPage(page, stage, 'layer-app-cellar.png')
+    await page.getByTestId('lean-layer').click()
+    await page.locator('.lean-layers__name').filter({ hasText: 'Loft' }).click()
+    await page.waitForTimeout(900)
+    const loft = await pictureOfPage(page, stage, 'layer-app-loft.png')
+    // The page at work draws the frame that the film is held to.
+    atWork.push(frames(cellar), frames(loft))
+    await page.evaluate(() => window.__app.runCommand('view.2d'))
+    await page.waitForTimeout(1600)
+    await pictureOfPage(page, stage, 'layer-app-flat.png')
+    // The pointer rests on a shape at the end: the take holds that too.
+    const on = await shapeOnPage(page, shape)
+    await page.mouse.move(on.x, on.y)
+    await page.waitForTimeout(300)
+  })
+  const { track, flat, rests } = await page.evaluate(async () => {
+    const { useTake } = await import('/src/record/takeSession.ts' as string)
+    const take = useTake.getState().take as { layer: Array<{ ms: number; is: string }>; looks: Array<{ ms: number; is: { flat: boolean } }>; hover: Array<{ ms: number }> }
+    return { track: take.layer, flat: take.looks.find((entry) => entry.is.flat)!.ms, rests: take.hover[0].ms }
+  })
+  expect(track).toEqual([
+    { ms: 0, is: layers.cellar },
+    { ms: expect.any(Number), is: layers.loft },
+  ])
+
+  await openOnTake(page)
+  await kind(page, 'gif').click()
+  const tick = exportWindow(page).getByRole('switch', { name: 'Handles', exact: true })
+  await expect(tick).not.toBeChecked()
+  const without = await savedFilm(page)
+  await openOnTake(page)
+  await tick.focus()
+  await page.keyboard.press('Space')
+  await expect(tick).toBeChecked()
+  const shown = await savedFilm(page)
+  const film = gifSaid(shown.bytes)
+  expect(gifSaid(without.bytes)).toEqual(film)
+
+  // Fifteen pictures a second: the first picture with the other layer in hand, the first on its way to the flat view, one at rest there, and the last before the pointer came.
+  const [moved, turned, laid, last] = [track[1].ms, flat, flat + 1000, rests].map((ms) => Math.ceil((ms * 15) / 1000))
+  expect([moved > 3, turned > moved + 3, last - 1 > laid]).toEqual([true, true, true])
+  const read: Array<{ index: number; on: { cellar: number; loft: number }; off: { cellar: number; loft: number } }> = []
+  for (const index of [0, 1, moved - 1, moved, moved + 1, turned - 1, laid, last - 1]) {
+    read.push({ index, on: frames(await pictureOf(page, shown.bytes, index)), off: frames(await pictureOf(page, without.bytes, index)) })
+  }
+  const said = { ...film, track, flat, rests, moved, turned, laid, last, atWork, read }
+  keepForALook(without.path, 'layer-off.gif', said)
+  keepForALook(shown.path, 'layer-on.gif', said)
+  expect(atWork.map(({ cellar, loft }) => [cellar > 1000, loft > 1000])).toEqual([[true, false], [false, true]])
+  for (const { index, on, off } of read) {
+    const inHand = index >= turned ? 'none' : index < moved ? 'cellar' : 'loft'
+    expect([index, on.cellar > 1000, on.loft > 1000]).toEqual([index, inHand === 'cellar', inHand === 'loft'])
+    expect(Math.min(on.cellar, on.loft)).toBeLessThan(50)
+    expect(Math.max(off.cellar, off.loft)).toBeLessThan(50)
   }
   expect(errors).toEqual([])
 })

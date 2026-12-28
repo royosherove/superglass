@@ -1,11 +1,12 @@
 import { getCommand } from '../commands/registry'
-import type { Selection } from '../model/types'
+import type { ID, Selection } from '../model/types'
 import { hearEnds, onItsDrawing, play } from '../record/player'
 import type { Replay } from '../record/player'
 import { drawMark, holdsPointer, markAt } from '../record/pointerMark'
 import { stateAt } from '../record/take'
 import type { Take, TakeMoment } from '../record/take'
 import { hoverAt } from '../record/takeHover'
+import { layerAt } from '../record/takeLayer'
 import { selectedAt } from '../record/takeSelected'
 import { bridge } from '../scene/bridge'
 import { loadPlateFonts } from '../scene/factory/plate'
@@ -46,6 +47,9 @@ import type { VideoFormat, VideoPlan } from './video'
  * The connection dots stand at rest round the one shape that the film laid as selected and round the shape that
  * it laid as under the pointer (../scene/interaction/view/ConnectionDots.tsx): they read those two fields and
  * place themselves as each picture is drawn, so the stage is drawn no more often for them.
+ * The layer that was in hand is laid in a field of its own too (`filmLayerId`): its sheet is drawn with the wide
+ * frame and the stronger wash that it had on the screen (../scene/stage/sheets/surface.ts, `layerDrawnInHand`). A
+ * take that does not say which layer was in hand shows every sheet alike.
  * In a picture of the 3D view a laid shape wears what stands beside it, the move arrows and the handle of its
  * height, at the corner that the camera of that picture gives: where the camera comes to another corner than at
  * the picture before, the page takes a turn and the stage is drawn once more for that picture (`besideStands`).
@@ -297,8 +301,7 @@ function asClip(plan: TakeFilmPlan): VideoPlan {
  * shows the grid where the drawing of the take showed its grid, the outline and the handles of what the take
  * held selected, the highlight of the shape or the connector that was under the pointer, the picked loop in
  * the colour of a selection with the ring of its shape and its handles, the card with the name of what the
- * pointer rested on, and the view cube in the pictures of the
- * 3D view, in the corner of the stage as the film holds it. With `labels` it writes, on a panel at the bottom of each picture in which a phase held the
+ * pointer rested on, and in the pictures of the 3D view the frame of the layer that was in hand and the view cube, in the corner of the stage as the film holds it. With `labels` it writes, on a panel at the bottom of each picture in which a phase held the
  * stage, the name of that phase and its place among the phases, and in the pictures after a command was chosen
  * the title of that command and its group; a take that says no label gives the film that it gives without. Rejects with a sentence where the take is no film of that kind, where
  * this browser cannot write the kind, where another drawing has taken the stage since the press or
@@ -341,14 +344,14 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
       /**
        * The capture ends, then the loan; the flag of a capture is off as before the film (the capture found it
        * set by the loan, and sets it so again as it ends), and no later capture shows the tools of the canvas,
-       * a selection or a hover of this film.
+       * a selection, a hover or a layer in hand of this film.
        */
       const back = (): void => {
         session?.end()
         replay?.end()
         const ui = useUI.getState()
         if (ui.exporting) ui.setExporting(false)
-        if (ui.filmShowsTools || ui.filmSelection || ui.filmHover) useUI.setState({ filmShowsTools: false, filmSelection: null, filmHover: null })
+        if (ui.filmShowsTools || ui.filmSelection || ui.filmHover || ui.filmLayerId) useUI.setState({ filmShowsTools: false, filmSelection: null, filmHover: null, filmLayerId: null })
       }
       try {
         over.signal.throwIfAborted()
@@ -373,6 +376,8 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
           let lastSelected: Selection | null = null
           /** What the picture before showed as under the pointer and as the picked loop; null in a film that shows none. */
           let lastHover: Hover | null = null
+          /** The layer that the picture before showed in hand; null in a film that shows none. */
+          let lastLayer: ID | null = null
           /** Whether this film still waits for pictures: no longer once one did not come in its time. */
           let patient = true
           /** The corner beside a shape that the camera of the stage gives now (../scene/handles/crowding.ts); none on a stage with no camera. */
@@ -422,15 +427,18 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
             const moment = stateAt(take, ms)
             const selected = canvasTools && take.selection ? selectedAt(take, ms) : null
             const hover = canvasTools && take.hover ? hoverAt(take, ms) : null
-            // A selection or a hover that came is kept as a state that came: its outline, its handles and its ring stand a frame later.
-            const came = last === null || moment.state !== last.state || moment.look !== last.look || selected !== lastSelected || hover !== lastHover
+            const layer = canvasTools ? layerAt(take, ms) : null
+            // A selection, a hover or a layer in hand that came is kept as a state that came: its outline, its handles, its ring and its frame stand a frame later.
+            const came = last === null || moment.state !== last.state || moment.look !== last.look || selected !== lastSelected || hover !== lastHover || layer !== lastLayer
             last = moment
             lastSelected = selected
             lastHover = hover
+            lastLayer = layer
             loan.at(ms, anew)
             if (selected && useUI.getState().filmSelection !== selected) useUI.setState({ filmSelection: selected })
             // The film lays its own field: what the person points at and the loop that they picked are never written here.
             if (hover && useUI.getState().filmHover !== hover) useUI.setState({ filmHover: hover })
+            if (useUI.getState().filmLayerId !== layer) useUI.setState({ filmLayerId: layer })
             // React commits what the state brought, and the page takes a press or a key.
             await video.breathe()
             over.signal.throwIfAborted()

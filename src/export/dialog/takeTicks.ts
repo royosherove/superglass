@@ -7,6 +7,7 @@ import type { FilmTick } from '../keptRecordingFilm'
 import { commandSaid } from '../recording'
 import { takeShowsCube } from './takeCube'
 import { takeShowsGrid } from './takeGrid'
+import { takeShowsSheetInHand } from './takeSheetInHand'
 
 /**
  * What a film of a take can show beside the canvas: the one place that answers it. "The recording" in the Export
@@ -29,6 +30,9 @@ export const takeHasHover = (take: Take | null): boolean => take !== null && tak
 
 /** True where the take in hand stood in the 3D view, whose cube a film can show. */
 export const takeHasCube = (take: Take | null): boolean => take !== null && takeShowsCube(take)
+
+/** True where a film of the take in hand can show the frame of the layer that was in hand in it: then the take stood in the 3D view too. */
+export const takeHasSheetInHand = (take: Take | null): boolean => take !== null && takeShowsSheetInHand(take)
 
 /** True where a film of the take in hand can show a tool of the canvas: only then is their tick offered. */
 export const takeHasTools = (take: Take | null): boolean => takeHasGrid(take) || takeHasSelected(take) || takeHasHover(take) || takeHasCube(take)

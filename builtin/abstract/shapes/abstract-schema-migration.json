@@ -1,0 +1,9 @@
+{
+  "name": "Schema migration",
+  "hint": "A tool that changes the shape of a live database in reviewed steps, without long locks",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings columns evolve migrate ddl",
+  "order": 6007
+}

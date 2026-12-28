@@ -32,7 +32,7 @@ import { nameColumns } from './stage/sheets/namePlate'
 import { followActiveLayer, onLayerInHand } from './stage/sheets/pulse'
 import { sheetTone } from './stage/sheets/palette'
 import { layerRim, layerSheet, nameRim } from './stage/sheets/sheetBox'
-import { sheetsEdited } from './stage/sheets/surface'
+import { layerDrawnInHand, sheetsEdited } from './stage/sheets/surface'
 import { endStepBack, isSteppingBack, keepStepBackFor, startStepBack } from './stage/sheets/stepBack'
 import { stageView } from './stage/viewState'
 
@@ -98,6 +98,10 @@ export function LayerSheets() {
   // The names of the layers stay without the sheets, unless a person switched that off in Settings.
   const showTabs = useNameTabsOnStage()
   const activeLayerId = useUI((s) => s.activeLayerId)
+  /** The layer whose sheet is drawn in hand: the person's at work, and in the film of a recording that shows the tools the one of the recording. */
+  const inHand = useUI(layerDrawnInHand)
+  /** The layer that the grid lies on: the one that is drawn in hand, and where none is that of the person. */
+  const gridLayerId = inHand ?? activeLayerId
   // Which layer new shapes go on is the editor's business, like the selection and the grid: a picture or a clip
   // of the stage draws every sheet alike (docs/ARCHITECTURE.md §4.2).
   const exporting = useUI((s) => s.exporting)
@@ -160,8 +164,8 @@ export function LayerSheets() {
     // whole, and where it is.
     if (!grid.current) return
     const spatial = 1 - stageView.flat
-    const field = sheetField(activeLayerId)
-    standAbout(grid.current, field && { origin: field.origin, reach: field.reach * spatial + (1 - spatial) }, (sheetSlide(activeLayerId) - sheetGive(activeLayerId)) * spatial)
+    const field = sheetField(gridLayerId)
+    standAbout(grid.current, field && { origin: field.origin, reach: field.reach * spatial + (1 - spatial) }, (sheetSlide(gridLayerId) - sheetGive(gridLayerId)) * spatial)
     grid.current.visible = !field || field.strength > 0 || spatial < 1
   }, SHEETS_FRAME_PRIORITY)
 
@@ -181,7 +185,7 @@ export function LayerSheets() {
   // sheet, so a picture, a clip and a presented stage have the tabs of the layers that show and no other.
   const hasTab = (layer: Layer) => layer.visible || editing
 
-  const activeIndex = layers.findIndex((l) => l.id === activeLayerId)
+  const activeIndex = layers.findIndex((l) => l.id === gridLayerId)
   const active = activeIndex >= 0 ? layers[activeIndex] : undefined
   const activeElevation = activeIndex >= 0 ? elevations[activeIndex] : 0
   const visibleElevations = elevations.filter((_, i) => layers[i].visible)
@@ -195,7 +199,7 @@ export function LayerSheets() {
   // Sheets on the same plane would hang their tabs on top of each other: those stand as a column at one corner
   // instead, and the layers of one storey as a column for each group of sheets that lie beside each other (stage/sheets/namePlate.ts).
   const storeys = storeyPlaces(layers)
-  const tabbed = layers.flatMap((layer, index) => (hasTab(layer) ? [{ index, rect: rects[index], y: elevations[index], width: tabWidths[layer.id] ?? 0, rim: nameRims[index], floor: storeys[index].storey, inHand: layer.id === activeLayerId }] : []))
+  const tabbed = layers.flatMap((layer, index) => (hasTab(layer) ? [{ index, rect: rects[index], y: elevations[index], width: tabWidths[layer.id] ?? 0, rim: nameRims[index], floor: storeys[index].storey, inHand: layer.id === gridLayerId }] : []))
   const laid = nameColumns(tabbed)
   // A column draws so many names and no more: a layer whose name is left out has no tab, and its row in the pane does everything.
   const tabColumns = new Map(tabbed.flatMap(({ index }, place) => (laid[place].leftOut ? [] : [[index, laid[place]] as const])))
@@ -214,7 +218,7 @@ export function LayerSheets() {
               rect={rects[index]}
               elevation={elevation}
               background={background}
-              active={editing && layer.id === activeLayerId}
+              active={layer.id === inHand}
               lit={editing && onTheirWay.forming.includes(layer.id)}
               gone={false}
               hidden={!layer.visible}
@@ -254,7 +258,7 @@ export function LayerSheets() {
             background={background}
             gridColor={gridColor}
             gridStyle={gridStyle}
-            sheet={sheetTone(background, active.color, editing, active.solid, active.outlineOnly, sheetTintOf(active))}
+            sheet={sheetTone(background, active.color, inHand !== null, active.solid, active.outlineOnly, sheetTintOf(active))}
             sheetWorn={sheetTintOf(active) > 0}
             elevation={activeElevation}
             floor={floor}

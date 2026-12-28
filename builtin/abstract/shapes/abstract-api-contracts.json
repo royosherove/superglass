@@ -1,0 +1,9 @@
+{
+  "name": "API contracts",
+  "hint": "Descriptions of endpoints and events that a computer reads, checked for breaking changes",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings specification codegen sdk compatibility idl stubs",
+  "order": 6010
+}

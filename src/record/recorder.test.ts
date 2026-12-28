@@ -799,3 +799,41 @@ describe('the commands in a take', () => {
     expect(Object.keys(taking.end()).sort()).toEqual(['drawing', 'flow', 'full', 'head', 'length', 'look', 'looks', 'pose', 'poses', 'states'])
   })
 })
+
+describe('the layer in hand in a take', () => {
+  let clock = 0
+  const hold = (activeLayerId: string): void => useUI.setState({ activeLayerId })
+  const lookAt = (taking: ReturnType<typeof beginTake>, ms: number): void => {
+    clock = ms
+    taking.look()
+  }
+
+  beforeEach(() => {
+    clock = 0
+    hold('cellar')
+  })
+
+  it('is held once, at 0, where it never changes', () => {
+    const taking = beginTake(() => clock)
+    lookAt(taking, 100)
+    lookAt(taking, 200)
+    clock = 300
+    expect(taking.end().layer).toEqual([{ ms: 0, is: 'cellar' }])
+  })
+
+  it('is held with its time at each change, the last one at Stop too, and nothing after it', () => {
+    const taking = beginTake(() => clock)
+    hold('loft')
+    lookAt(taking, 100.4)
+    lookAt(taking, 200)
+    hold('cellar')
+    clock = 210
+    const take = taking.end()
+    hold('loft')
+    expect(take.layer).toEqual([
+      { ms: 0, is: 'cellar' },
+      { ms: 100, is: 'loft' },
+      { ms: 210, is: 'cellar' },
+    ])
+  })
+})

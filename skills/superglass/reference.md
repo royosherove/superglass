@@ -640,8 +640,13 @@ forms of release (`abstract-release-service-rollout`,
 `abstract-line-risk-router`), six parts of a platform (`abstract-platform-orchestration`,
 `abstract-platform-context-memory`, `abstract-platform-isolated-runtime`,
 `abstract-platform-models-tools-identity`, `abstract-platform-policy-governance`,
-`abstract-platform-observability-cost`), `abstract-durable-store`, `abstract-invariant` for a standing
-check and `abstract-slot` for every other slot.
+`abstract-platform-observability-cost`), fourteen tools of delivery and of testing
+(`abstract-source-control`, `abstract-ci-build`, `abstract-artifact-registry`,
+`abstract-iac-provisioning`, `abstract-preview-envs`, `abstract-feature-flags-delivery`,
+`abstract-deploy-orchestration`, `abstract-schema-migration`, `abstract-code-transformation`,
+`abstract-app-distribution`, `abstract-api-contracts`, `abstract-docs-publishing`,
+`abstract-code-review`, `abstract-test-execution`), `abstract-durable-store`, `abstract-invariant` for a
+standing check and `abstract-slot` for every other slot.
 
 **What is what.** The card is the shape `abstract-definition`, and its label names the factory. A slot is any
 other shape of the pack, or any shape that says `is`. A shape that says `check` is a standing check and no slot.
@@ -650,7 +655,7 @@ other shape of the pack, or any shape that says `is`. A shape that says `check` 
 `addShape` and `updateShape`, each value a text. A slot's facts go by these names: `is`, `kind`, `about`,
 `arity`, `per`, `prefer`, `holds`, `without`, `admit`, `key`. `is` says what the slot stands for by an id of
 the app's map of slots, as `file-storage`; a station, a gate, a form of a station, a further part of the
-line, a part of a platform or the store of the pack says it by its shape. A need is a fact named `needs.`
+line, a part of a platform, a tool or the store of the pack says it by its shape. A need is a fact named `needs.`
 and the key of the need: `needs.max-wait`. On the card the facts are `factory`, `revision`, `prefer` and,
 for a need that holds for every slot, `constraints.` and its key: `constraints.max-duration`. `facts` in
 `updateShape` replaces the whole map of the shape: send the facts that stay with the one that you change.
@@ -785,7 +790,7 @@ usual names of a small diagram come out at 14 points.
 
 **A picture for a slide.** One command, with no view saved first: `superglass export <diagram> --out slide.png --option projection=orthographic --width 1920 --height 1080 --background transparent` / tool `export_diagram { id, format: "png", options: { projection: "orthographic", width: 1920, height: 1080, background: "transparent" } }`. The picture is fitted to the whole diagram; sheets that are hidden (`setSettings` with `showLayerPlanes: false`) still keep their room in it. Add `--option layerNames=false`, or `"layerNames": false` in the options of the tool, to leave the names of the layers out: the picture then closes in on the shapes. **Pictures that must lie on each other** (a diagram, and the same diagram with parts taken out): name the shapes of each picture with `--only "<a>,<b>"` / `options: { only: ["<a>", "<b>"] }` (the tool `screenshot_diagram` takes `only` too) and keep the size and the camera the same: each shape stands where the picture of the whole diagram has it, and the diagram is not changed. For pictures that differ in more than their shapes: one saved view (the row of `saveView` above says how to save one), `--camera <its name>` and `--option framing=view` / `options: { view: "<its name>", framing: "view" }`, because a fitted picture follows what is in it. With `framing=view` nothing is fitted: the picture is that view as it is saved, so give the view a `zoom` under 1 (try 0.75 first) until the largest picture is whole. **A change for one export** (larger names) goes on a file copy, never on the diagram that a person has open: `superglass export <diagram> --format json --out <a folder outside the workspace>/work.superglass.json`, then `superglass apply <that path> ops.json`, then `superglass export <that path> --out slide.png --option projection=orthographic --width 1920 --height 1080`. The pictures kept in the workspace's store and the diagrams that a shape links to stay with the workspace: a picture of the copy draws a stored picture as a card that says "File not here", and the export names the file.
 
-**The video of a kept recording.** `superglass export <diagram> --what recording --out take.mp4` / tool `export_diagram { id, format: "mp4", what: "recording" }` films the recording made last, or the one that `--option take=<name>` (`options: { "take": "<name>" }`) names; `--what recording --format md` lists them. The video shows the canvas alone. Three options add to it, each `true` or `false` and off where it is left out: `--option pointer=true` (`pointer: true`) draws an arrow where the pointer was, with a ring at each press; `--option canvasTools=true` (`canvasTools: true`) draws the grid, the outline and the handles of what was selected, and the view cube in the 3D view; `--option labels=true` (`labels: true`) writes the name of the phase and the title of a chosen command on a panel at the bottom. Any other export refuses one of them that is `true`, by its name; `labels` is also the text of a 3D model (`glb`).
+**The video of a kept recording.** `superglass export <diagram> --what recording --out take.mp4` / tool `export_diagram { id, format: "mp4", what: "recording" }` films the recording made last, or the one that `--option take=<name>` (`options: { "take": "<name>" }`) names; `--what recording --format md` lists them. The video shows the canvas alone. Three options add to it, each `true` or `false` and off where it is left out: `--option pointer=true` (`pointer: true`) draws an arrow where the pointer was, with a ring at each press; `--option canvasTools=true` (`canvasTools: true`) draws the grid, the outline and the handles of what was selected, and, in the 3D view, the view cube and the frame of the layer in hand; `--option labels=true` (`labels: true`) writes the name of the phase and the title of a chosen command on a panel at the bottom. Any other export refuses one of them that is `true`, by its name; `labels` is also the text of a 3D model (`glb`).
 
 **A video made by a script.** A program makes a video of a drawing with nobody at the screen and no tab open: `superglass export <diagram> --what recording --script walk.json --out walk.mp4` (`--script -` reads the steps from what is piped in) / tool `export_diagram { id, format: "mp4", what: "recording", options: { script: [ … ] } }`. The script is a list of timed steps:
 

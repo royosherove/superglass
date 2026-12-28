@@ -1,0 +1,10 @@
+{
+  "name": "Infrastructure as code",
+  "label": "Infra as code",
+  "hint": "A tool that creates the resources written in files and shows each change as a plan first",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings iac declarative apply drift",
+  "order": 6003
+}

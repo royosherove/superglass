@@ -1,0 +1,9 @@
+{
+  "name": "Review automation",
+  "hint": "A tool that judges each change against written standards, before or instead of a person",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings pull request quality coverage lint",
+  "order": 6012
+}

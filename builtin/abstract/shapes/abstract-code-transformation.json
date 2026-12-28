@@ -1,0 +1,9 @@
+{
+  "name": "Bulk code change",
+  "hint": "Applies one change in many places and codebases and follows every pull request to merge",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings refactor rewrite upgrade campaign batch",
+  "order": 6008
+}

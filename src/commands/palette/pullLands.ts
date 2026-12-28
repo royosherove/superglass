@@ -7,8 +7,8 @@ import { shapeName } from '../../ui/wrap/words'
 import { shapeAsPicked } from '../connectedShape'
 import { copiedShapePicked } from '../defs/packs'
 import type { Command } from '../registry'
-import { paletteRows } from './model'
-import type { PaletteItem, PaletteRow } from './model'
+import { paletteSearch } from './model'
+import type { PaletteItem, PaletteRow, Searched } from './model'
 import { shapeOfRow } from './pickLands'
 
 /**
@@ -57,14 +57,14 @@ function sameShapeAgain(pull: WaitingPull): PaletteItem {
 }
 
 /**
- * The rows of the list for a pull: the same shape again first while nothing is typed, so that Enter alone gives
+ * The list for a pull, and how many more shapes what is typed finds than it holds: the same shape again first while nothing is typed, so that Enter alone gives
  * what letting go gave, then the shapes as the list orders them. What is typed finds among the shapes alone.
  * @param shapes the commands the list offers for a pull (`shapesToLeadTo`)
  * @param recent ids of recently run commands, newest first
  */
-export function rowsForPull(pull: WaitingPull, shapes: readonly Command[], query: string, recent: readonly string[]): PaletteRow[] {
-  const rows = paletteRows(shapes, query, recent)
-  return query.trim() === '' ? [sameShapeAgain(pull), ...rows] : rows
+export function searchForPull(pull: WaitingPull, shapes: readonly Command[], query: string, recent: readonly string[]): Searched<PaletteRow> {
+  const { rows, more } = paletteSearch(shapes, query, recent)
+  return { rows: query.trim() === '' ? [sameShapeAgain(pull), ...rows] : rows, more }
 }
 
 /** A pick of a row of that list: its shape where the connector was let go, joined by the pulled connector. */

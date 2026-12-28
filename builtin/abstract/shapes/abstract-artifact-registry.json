@@ -1,0 +1,9 @@
+{
+  "name": "Package registry",
+  "hint": "Keeps built images, packages and model weights with their signatures for build and deploy",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings artifact binaries dependencies repository",
+  "order": 6002
+}

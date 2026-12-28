@@ -873,3 +873,17 @@ Usage and impact	abstract-learn-outcome-signal
 Autonomy review	abstract-learn-lane-scorecard
 Durable store	abstract-durable-store
 Standing check	abstract-invariant
+Code host	abstract-source-control
+CI service	abstract-ci-build
+Package registry	abstract-artifact-registry
+Infrastructure as code	abstract-iac-provisioning
+Disposable environment	abstract-preview-envs
+Feature flag service	abstract-feature-flags-delivery
+Deploy tool	abstract-deploy-orchestration
+Schema migration	abstract-schema-migration
+Bulk code change	abstract-code-transformation
+App distribution	abstract-app-distribution
+API contracts	abstract-api-contracts
+Docs portal	abstract-docs-publishing
+Review automation	abstract-code-review
+System testing	abstract-test-execution
