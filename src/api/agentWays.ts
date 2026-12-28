@@ -22,7 +22,7 @@ export const PERSON_REASONS = {
 export type PersonReason = keyof typeof PERSON_REASONS
 
 /** What a command with no way for an agent waits for, in one word; `unplanned` where nothing is planned for it. */
-export type OwedWord = 'copy' | 'tidy' | 'picture' | 'moveInto' | 'linkTo' | 'noDoor' | 'fromPhase' | 'unplanned'
+export type OwedWord = 'copy' | 'tidy' | 'picture' | 'linkTo' | 'noDoor' | 'fromPhase' | 'unplanned'
 
 /**
  * The way of one command: an operation of apply_ops, an action on the person's view, a tool of the MCP server
@@ -93,6 +93,7 @@ const WAYS: AgentWayTable['ways'] = {
   'diagram.goOutside': { view: 'closeDiagram' },
   'diagram.wrap': { op: 'wrapShapes' },
   'diagram.unwrap': { op: 'unwrapShape' },
+  'diagram.moveInto': { op: 'moveInto' },
   'insert.roundedBox': { op: 'addShape' },
   'insert.box': { op: 'addShape' },
   'insert.diamond': { op: 'addShape' },
@@ -1015,7 +1016,6 @@ const WAYS: AgentWayTable['ways'] = {
 }
 
 const OWED: AgentWayTable['owed'] = {
-  'diagram.moveInto': 'moveInto',
   'insert.block': 'unplanned',
   'edit.redo': 'unplanned',
   'arrange.lanes.team': 'unplanned',

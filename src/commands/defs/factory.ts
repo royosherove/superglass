@@ -17,6 +17,7 @@ import { saveRunToFile } from '../../persistence'
 import { useLoopsAlone } from '../../sim/loopsPlay'
 import { clipFilmsWave, endClipOfWave, endPlayingAlone, playAlone } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
+import { inOneStep } from '../../store/oneStep'
 import { FACTORY_LENSES, FACTORY_VIEWS, isBuiltInView, useUI } from '../../store/uiStore'
 import type { AnyView, FactoryLens, FactoryView } from '../../store/uiStore'
 import { shownSideTab, sideViewTab } from '../../ui/agent/sideTabs'
@@ -934,17 +935,12 @@ function keptStepAt(beats: readonly Beat[], index: number, steps: readonly Scena
 function keepAsStory(steps: ScenarioStep[]): void {
   const before = useRun.getState()
   const at = before.motion === 'beats' ? keptStepAt(runBeats(), before.beat, steps) : -1
-  const store = useDoc.getState()
-  const outer = store.inGesture()
-  if (!outer) store.begin()
-  try {
+  inOneStep(() => {
     const from = openScenario().id
     const id = editableScenario(from)
     tookInHand(id, from, before.beat, before.part)
     useDoc.getState().updateScenario(id, { steps })
-  } finally {
-    if (!outer) useDoc.getState().commit()
-  }
+  })
   // The document holds the steps now: the next path is read anew.
   pathTold = null
   // The run again, told this time, and the playhead where it was in the path.

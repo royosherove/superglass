@@ -68,6 +68,12 @@ export function listedWork(shapes: ReadonlyArray<{ label: string }>): number {
   return LISTED_SHAPE_WORK * shapes.length + lettersWork(shapes, LISTED_LETTERS_A_UNIT)
 }
 
+/** So many letters of the labels that a rule over many reads are one unit. */
+export const RULE_LETTERS_A_UNIT = 20
+
+/** What the labels that a rule over many reads stand for, by their letters: a rule that names what it looks for by ids alone reads none. */
+export const ruleLettersWork = (letters: number): number => Math.floor(letters / RULE_LETTERS_A_UNIT)
+
 /** The operations that bring no shape, take none and write the label of none. */
 export const LEAVES_LABELS: ReadonlySet<OpName> = new Set<OpName>(['addLayer', 'updateLayer', 'moveToLayer', 'connect', 'updateConnector', 'removeConnector', 'addLoop', 'updateLoop', 'removeLoop', 'alignShapes'])
 
@@ -134,6 +140,8 @@ export const BATCH_KINDS_TELL: Readonly<Record<OpName, KindTells>> = {
   wrapShapes: tells(0, 28),
   // Its way in is read from the factory of the whole document, beside the diagram inside the shape and the one around it.
   unwrapShape: tellsTheDocument(100),
+  // The connectors of its diagram as for a wrap, and the document: read as a run reads it, before the move and after it, for what the answer says of a run.
+  moveInto: { ...tells(0, 28), document: 200 },
   // Each shape and connector of its diagram and of the document, and the rooms that its search for a place holds.
   copyShapes: tells(0, 0, true),
   groupShapes: NOTHING_MORE,

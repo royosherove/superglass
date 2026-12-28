@@ -111,6 +111,20 @@ describe('superglass apply: "fromInside", "toInside" and unwrapShape', () => {
     expect(after.diagrams).toBeUndefined()
   })
 
+  it('moveInto puts shapes into the diagram inside a shape, and one undo brings them back', async () => {
+    await apply([WRAP])
+    const before = await saved()
+    const moved = await apply([{ op: 'moveInto', shapes: ['Review'], into: 'CI pipeline' }])
+    expect(moved.code).toBe(EXIT.ok)
+    expect(moved.out).toContain('Moved "Review" (n4) into the diagram inside "CI pipeline" (n5). The diagram is "Inside CI pipeline" (g1). 1 connector (e3) to "CI pipeline" (n5) now joins "Lint" (n3) inside')
+    expect(Object.keys((await saved()).diagrams.g1.nodes).sort()).toEqual(['n2', 'n3', 'n4'])
+    expect((await arch3d(['undo', file])).code).toBe(EXIT.ok)
+    const { updatedAt: _then, ...was } = before
+    const { updatedAt: _now, ...is } = await saved()
+    expect(is).toEqual(was)
+    expect((await arch3d(['apply', '--help'])).out).toContain('{"op":"moveInto","shapes":["Orders","Payments"],"into":"Shipping"}')
+  })
+
   it('a refusal says what is there, and the file is as it was', async () => {
     await apply([WRAP])
     const before = await readFile(file, 'utf8')

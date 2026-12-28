@@ -1,4 +1,4 @@
-import { EXTENSION_LIMITS, isExtensionId, isRecord } from '../format'
+import { EXTENSION_LIMITS, isExtensionId, isRecord, SAID } from '../format'
 import type { Extension } from '../format'
 import { CARD_SAYS, lettersAlone, looksAlike } from './card'
 import { drawAlike, nameDrawn } from './drawAlike'
@@ -172,7 +172,7 @@ function workspaceOf(listing: unknown): Workspace | null {
 }
 
 /** What the port read, by the id that each says of itself. What says no id is passed over, and an id that was read twice has no read. */
-function readById(read: unknown): ReadonlyMap<string, Record<string, unknown>> {
+export function readById(read: unknown): ReadonlyMap<string, Record<string, unknown>> {
   const byId = new Map<string, Record<string, unknown>>()
   const twice = new Set<string>()
   for (const one of Array.isArray(read) ? (read as unknown[]) : []) {
@@ -188,7 +188,7 @@ function readById(read: unknown): ReadonlyMap<string, Record<string, unknown>> {
  * Whether two values of plain data hold the same, whatever the order of their keys. It walks by a list of its
  * own, so a deep value does not fall over, and it ends: each step is one value of `one`.
  */
-function holdsTheSame(one: unknown, other: unknown): boolean {
+export function holdsTheSame(one: unknown, other: unknown): boolean {
   const pairs: [unknown, unknown][] = [[one, other]]
   for (let pair = pairs.pop(); pair; pair = pairs.pop()) {
     const [a, b] = pair
@@ -204,12 +204,12 @@ function holdsTheSame(one: unknown, other: unknown): boolean {
   return true
 }
 
-/** What a file of an extension says beyond its id: a member is the same as what stands where each of these is. No stamp of the shelf is asked. */
-const SAID_OF_IT = ['kind', 'contract', 'name', 'about', 'content'] as const
+/** What a file of an extension says of the member itself: every key of a file but the two that say how it is written. */
+type MemberKey = Exclude<(typeof SAID)[number], 'format' | 'version'>
+const MEMBER_SAYS = SAID.filter((key): key is MemberKey => key !== 'format' && key !== 'version')
 
-function sameAsRead(member: Extension, read: Record<string, unknown>): boolean {
-  return SAID_OF_IT.every((key) => holdsTheSame(member[key], read[key]))
-}
+/** Whether two extensions say the same member: each key of a file holds the same, the two of its writing apart. No stamp of the shelf is asked. */
+export const sameMember = (one: Partial<Record<MemberKey, unknown>>, other: Partial<Record<MemberKey, unknown>>): boolean => MEMBER_SAYS.every((key) => holdsTheSame(one[key], other[key]))
 
 /** What was handed where it is a list, else a list of nothing. */
 const listOf = (handed: unknown): readonly unknown[] => (Array.isArray(handed) ? handed : [])
@@ -305,7 +305,7 @@ export function planMembersOfInstall(packs: readonly (readonly PackMember[])[], 
           const kept = reads.get(id)
           // No read of what stands added was handed: nothing was compared, so nothing is said of a difference.
           if (!kept) return left(PLAN_SAYS.unknown)
-          if (sameAsRead(made, kept)) return { id, does: 'same', ...note }
+          if (sameMember(made, kept)) return { id, does: 'same', ...note }
         }
         if (replace !== true) return left(stands.accepted ? PLAN_SAYS.added : PLAN_SAYS.offered)
         const taken = stands.name === name ? null : nameOfAnother(drawn, id)

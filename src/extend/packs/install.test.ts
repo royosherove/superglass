@@ -144,12 +144,12 @@ describe('asking for an install', () => {
 
   it('says which packs were installed and which of them replaced one, each by its id and no path', async () => {
     answer = { status: 200, body: did() }
-    expect(await askInstall('w', TICKS)).toEqual({ installed: ['new', 'old'], replaced: ['old'], notInstalled: [], stopped: null })
+    expect(await askInstall('w', TICKS)).toEqual({ installed: ['new', 'old'], replaced: ['old'], notInstalled: [], stopped: null, members: [] })
   })
 
   it('says of an install that stopped at a pack the route’s sentence, what was installed and what was not, each with its why', async () => {
     answer = { status: 409, body: did({ error: 'The install stopped at "old".', code: 'not-written', installed: ['new'], replaced: [], notInstalled: [{ id: 'old', why: 'The disk is full.' }, { why: 'no id' }] }) }
-    expect(await askInstall('w', TICKS)).toEqual({ installed: ['new'], replaced: [], notInstalled: [{ id: 'old', why: 'The disk is full.' }], stopped: 'The install stopped at "old".' })
+    expect(await askInstall('w', TICKS)).toEqual({ installed: ['new'], replaced: [], notInstalled: [{ id: 'old', why: 'The disk is full.' }], stopped: 'The install stopped at "old".', members: [] })
   })
 
   it.each<[string, Answer, Refused]>([
@@ -341,8 +341,10 @@ describe('the views and rules that an answer names under a pack', () => {
     expect(read.map(({ name }) => name)).toEqual(['Glaze runs', 'Glaze runs', 'Glaze runs', 'Glazeruns'])
   })
 
-  it('passes over an entry of whose name nothing shows, and one whose name is no text', async () => {
-    const names = [`${sign(0x200b)}${sign(0x202e)}${sign(0x0a)} `, '', 7, null, ['Glaze runs'], { name: 'Glaze runs' }]
+  it('names one of whose name nothing shows by its id, and passes over one whose name is no text', async () => {
+    const blank = [`${sign(0x200b)}${sign(0x202e)}${sign(0x0a)} `, '', ...[0x2800, 0x3164, 0x115f, 0xffa0, 0xad, 0x2060, 0x180e].map(sign)]
+    expect((await membersOf(blank.map((name, at) => member(`x-blank-${at}`, { name })))).map(({ name }) => name)).toEqual(blank.map((_, at) => `x-blank-${at}`))
+    const names = [7, null, ['Glaze runs'], { name: 'Glaze runs' }]
     expect(await idsOf([...names.map((name, at) => member(`x-unnamed-${at}`, { name })), member('x-named')])).toEqual(['x-named'])
   })
 
@@ -385,6 +387,15 @@ describe('the views and rules that an answer names under a pack', () => {
     expect(read).toEqual([2, 2, 0, 0])
   })
 
+  it('reads those of a pack that is installed already where the answer says that one of them can be added', async () => {
+    const [sameToo, sameNone, out] = await Promise.all((['same', 'same', 'left-out'] as const).map(async (does, at) => {
+      answer = { status: 200, body: planOf([card('pottery', does, { extensions: [member('x-kiln'), member('x-wheel')], extensionsToAdd: at === 1 ? ['x-other'] : ['x-wheel'] })]) }
+      const came = await ask()
+      return came && 'packs' in came ? [came.packs[0].members.map(({ id }) => id), came.packs[0].adds] : came
+    }))
+    expect([sameToo, sameNone, out]).toEqual([[['x-kiln', 'x-wheel'], ['x-wheel']], [[], undefined], [[], undefined]])
+  })
+
   it('reads the answer of a server that names no member as the plan of today, with an empty list', async () => {
     answer = { status: 200, body: planOf([card('pottery', 'install', { left: ['One picture is left.'] })], { said: ['One folder is no pack.'] }) }
     expect(JSON.stringify(await ask())).toBe(
@@ -414,5 +425,49 @@ describe('the views and rules that an answer names under a pack', () => {
       expect(longest.says.length).toBeLessThanOrEqual(MEMBER_SAYS_MOST)
       expect(await membersOf([longest])).toEqual([longest])
     })
+  })
+})
+
+describe('the views and rules that an install adds', () => {
+  const member = (id: string, more: object = {}) => ({ id, kind: 'view', name: 'Kiln', says: 'Said.', ...more })
+  const planned = async (more: object, does = 'install') => {
+    answer = { status: 200, body: planOf([card('pottery', does, { extensions: [member('x-kiln'), member('x-wheel')], ...more })]) }
+    const plan = await ask()
+    return plan !== null && 'packs' in plan ? plan.packs[0].adds : plan
+  }
+
+  it('are those of the lines of a pack that the answer names as ones to add, in the order of the lines', async () => {
+    expect(await planned({ extensionsToAdd: ['x-wheel', 'x-kiln', 'x-kiln'] })).toEqual(['x-kiln', 'x-wheel'])
+    for (const extensionsToAdd of [undefined, [], ['x-other'], 'x-kiln', { 0: 'x-kiln', length: 1 }, 7, null]) expect(await planned({ extensionsToAdd })).toBeUndefined()
+    expect(await planned({ extensionsToAdd: ['x-kiln'] }, 'left-out')).toBeUndefined()
+  })
+
+  it('are none where the answer names one that has no line: nothing is offered that the list does not show', async () => {
+    for (const more of ['x-other', 7, null]) expect(await planned({ extensionsToAdd: ['x-kiln', more] })).toBeUndefined()
+    const unread = { extensions: [member('x-kiln'), member('x-wheel', { says: '' })] }
+    expect(await planned({ ...unread, extensionsToAdd: ['x-kiln', 'x-wheel'] })).toBeUndefined()
+    expect(await planned({ ...unread, extensionsToAdd: ['x-kiln'] })).toEqual(['x-kiln'])
+  })
+
+  const wanted = [{ id: 'pottery', does: 'install' as const, extensions: true as const }, { id: 'glass', does: 'install' as const }]
+  const installed = async (more: object, status = 200) => {
+    answer = { status, body: { installed: ['pottery', 'glass'], replaced: [], notInstalled: [], ...more } }
+    const came = await askInstall('w', wanted)
+    return 'refused' in came ? came : came.members
+  }
+  const became = (id: string, more: object = {}) => ({ ...member(id, more), pack: 'pottery' })
+
+  it('come back with what became of each, those that were added first, for the packs that asked for it', async () => {
+    expect(await installed({ added: [became('x-kiln')], notAdded: [became('x-wheel', { says: 'Why.' }), { ...became('x-glass'), pack: 'glass' }] })).toEqual([
+      { ...became('x-kiln'), added: true },
+      { ...became('x-wheel', { says: 'Why.' }), added: false },
+    ])
+    expect(JSON.parse(String(sent[0].init.body)).write).toEqual(wanted)
+  })
+
+  it('are read of an install that stopped too, each entry for what it must be', async () => {
+    const odd = [null, 7, 'x-kiln', { ...became('x-kiln'), pack: 7 }, { ...became('x-kiln'), id: 'no id' }, { ...became('x-kiln'), says: '' }]
+    expect(await installed({ code: 'not-written', error: 'It stopped.', added: [...odd, became('x-wheel')], notAdded: 'none' }, 409)).toEqual([{ ...became('x-wheel'), added: true }])
+    expect(await installed({})).toEqual([])
   })
 })

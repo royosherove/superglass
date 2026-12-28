@@ -16,7 +16,7 @@ import { useUI } from '../../store/uiStore'
 import InstallDialog from './InstallDialog'
 import { openInstall, openInstallWith, useInstallOpen } from './installOpen'
 import { leave, useInstall } from './installStore'
-import { MEMBERS, MEMBERS_SAY } from './installWords'
+import { ADDED_AT_ONCE, alsoAdd, MEMBERS, MEMBERS_IN_PACK, MEMBERS_SAY, RULE_CHECKS_ALL, SAME, STANDS_ALREADY } from './installWords'
 import { keptInFewWords } from './keptInFewWords'
 
 /**
@@ -29,6 +29,9 @@ vi.mock('../../extend/packs/marked', () => ({ packsAreMarked: () => true }))
 /** The look for the workspace's packs that raises the card: its own rows hold what it does. */
 const start = vi.hoisted(() => ({ lookAtOnce: vi.fn() }))
 vi.mock('../myShapes/start', () => start)
+/** The tab’s reading of what the workspace holds of views and rules. */
+const shelf = vi.hoisted(() => ({ readTheWorkspace: vi.fn(() => Promise.resolve(true)) }))
+vi.mock('../../extend/start', () => shelf)
 
 /**
  * The reader of a pack's picture stood in: it keeps each text that it is handed and how many places of samples
@@ -135,6 +138,7 @@ beforeEach(() => {
   held = []
   holds = false
   start.lookAtOnce.mockClear()
+  shelf.readTheWorkspace.mockClear()
   vi.stubGlobal('fetch', (_address: string, init: RequestInit = {}) => {
     sent.push({ body: JSON.parse(String(init.body)), signal: init.signal })
     const answer = answers.shift()
@@ -277,7 +281,7 @@ describe('the dialog “Install packs from GitHub”', () => {
     answers.push({ status: 200, body: did(['old'], ['old']) })
     press(button('Install'))
     await settle()
-    expect([said('status'), rows(), foot(), start.lookAtOnce.mock.calls.length, useUI.getState().dialog]).toEqual([['Replaced the pack “Old pack”. The one that stood is in packs/.removed.'], [], ['Not now', 'Look'], 1, 'settings'])
+    expect([said('status'), rows(), foot(), start.lookAtOnce.mock.calls.length, useUI.getState().dialog]).toEqual([['Replaced the pack “Old pack”. The one that stood is in packs/.removed.'], [], ['Close', 'Look'], 1, 'settings'])
   })
 
   it('after an install that stopped at a pack stays and says in its own sentence that it stopped and how many packs were installed and were not, then which, with the server’s sentence once, under the pack it is about', async () => {
@@ -405,7 +409,7 @@ describe('the dialog “Install packs from GitHub”', () => {
     press(button('Not now'))
     expect([dialog(), sent[1].signal]).toEqual([null, undefined])
     await letGo()
-    expect([start.lookAtOnce.mock.calls.length, useUI.getState().dialog, useInstall.getState()]).toEqual([1, 'settings', { looking: false, installing: false, refusal: null, plan: null, ticked: new Set(), outcome: null }])
+    expect([start.lookAtOnce.mock.calls.length, useUI.getState().dialog, useInstall.getState()]).toEqual([1, 'settings', { looking: false, installing: false, refusal: null, plan: null, ticked: new Set(), addsOf: new Set(), outcome: null }])
   })
 
   it('opened with an address begins with it in its field, the keyboard there and “Look” not greyed, and has asked the server nothing; the key of a new line asks once, for that address', async () => {
@@ -958,5 +962,156 @@ describe('the views and rules that a pack brings, under its row in the list', ()
       expect(madeOfThem()).toEqual([0, [], undefined])
     }
     expect([footButtons().length, [...dialog()!.querySelectorAll('button')].filter((one) => one.textContent === 'Install').length]).toEqual([buttons, 1])
+  })
+})
+
+describe('the tick that adds the views and rules of a pack', () => {
+  const NEW = 'In this pack, not added. Once you add it: It adds a tab. In this workspace today: Nothing is kept under this id.'
+  const STANDS = 'In this pack, not added. Once you add it: It adds a tab. In this workspace today: The same one is added.'
+  const of = (id: string, kind: string, name: string, says = NEW) => ({ id, kind, name, says })
+  const [GLAZE, FIRED, KILN] = [of('x-glaze-runs', 'view', 'Glaze runs'), of('x-fired-once', 'rule', 'Fired once'), of('x-kiln', 'view', 'Kiln', STANDS)]
+  const pottery = card('pottery', 'Pottery', 'install', { extensions: [GLAZE, FIRED, KILN], extensionsToAdd: ['x-glaze-runs', 'x-fired-once'] })
+  const wheel = card('wheel', 'Wheel', 'install', { extensions: [KILN] })
+  const adds = () => [...dialog()!.querySelectorAll<HTMLInputElement>('.pack-install__adds input[type="checkbox"]')]
+  const packTick = (at: number) => [...dialog()!.querySelectorAll<HTMLInputElement>('.pack-install__row > .k-check:not(.pack-install__adds) input')][at]
+  const state = () => adds().map(({ checked, disabled }) => [checked, disabled])
+  const over = () => [...dialog()!.querySelectorAll('.pack-install__members-say')].map((one) => one.textContent)
+  const outcome = () => [...dialog()!.querySelectorAll('[role="status"] .pack-install__member')].map((line) => line.textContent)
+  const ADDED = 'Added "Glaze runs". It shows in the app now; File, Extensions switches it off or takes it out.'
+  const TAKEN = 'One of this id was taken out and can still be put back: adding this one would end that.'
+  const became = (member: object, says: string, pack = 'pottery') => ({ ...member, pack, says })
+
+  beforeAll(() => {
+    registerBuiltInKinds()
+    Element.prototype.scrollIntoView ??= () => {}
+  })
+
+  it('stands under the lines of a pack that has some to add, with their count and what follows, never ticked by itself; a pack that has none to add has no such tick and says that an install adds none', async () => {
+    await looked(planOf([pottery, wheel]))
+    expect(state()).toEqual([[false, false]])
+    expect(adds()[0].closest('label')!.textContent).toBe(`${alsoAdd(2)}${ADDED_AT_ONCE} ${RULE_CHECKS_ALL}`)
+    expect(over()).toEqual([MEMBERS_IN_PACK, MEMBERS_SAY])
+    expect(dialog()!.querySelectorAll('.pack-install__row')[0].children[2].className).toBe('pack-install__members')
+    expect(document.activeElement).toBe(packTick(0))
+  })
+
+  it('says that a rule checks every drawing only where one of those to add is a rule', async () => {
+    await looked(planOf([{ ...pottery, extensionsToAdd: ['x-glaze-runs'] }]))
+    expect(adds()[0].closest('label')!.textContent).toBe(`${alsoAdd(1)}${ADDED_AT_ONCE}`)
+  })
+
+  it('counts and shows by its id one whose name draws nothing, and says that a rule is among them', async () => {
+    await looked(planOf([{ ...pottery, extensions: [GLAZE, { ...FIRED, name: String.fromCodePoint(0x2800) }] }]))
+    expect([...dialog()!.querySelectorAll('.pack-install__member')].map((line) => line.textContent)).toEqual([expect.stringMatching(/^View “Glaze runs” /), expect.stringMatching(/^Rule “x-fired-once” /)])
+    expect(adds()[0].closest('label')!.textContent).toBe(`${alsoAdd(2)}${ADDED_AT_ONCE} ${RULE_CHECKS_ALL}`)
+  })
+
+  it('is not there where the list has no line for one that it would add, as for a kind that this app has no row for', async () => {
+    await looked(planOf([{ ...pottery, extensions: [GLAZE, { ...FIRED, kind: 'gauge-2' }] }]))
+    expect(adds()).toEqual([])
+    expect(over()).toEqual([MEMBERS_SAY])
+  })
+
+  it('is grey while its pack is not ticked and loses its tick with it: ticking the pack again does not tick it', async () => {
+    await looked(planOf([pottery]))
+    press(adds()[0])
+    expect(state()).toEqual([[true, false]])
+    press(packTick(0))
+    expect(state()).toEqual([[false, true]])
+    press(packTick(0))
+    expect(state()).toEqual([[false, false]])
+  })
+
+  it('is forgotten when another list comes', async () => {
+    await looked(planOf([pottery]))
+    press(adds()[0])
+    await looked(planOf([pottery]))
+    expect(state()).toEqual([[false, false]])
+  })
+
+  it('is sent for the pack that it is ticked on and for no other, and cannot be turned while it installs', async () => {
+    await looked(planOf([pottery, { ...pottery, id: 'other', name: 'Other' }]))
+    press(adds()[1])
+    sent = []
+    holds = true
+    answers.push({ status: 200, body: did(['pottery', 'other'], [], { added: [], notAdded: [] }) })
+    press(button('Install'))
+    expect(state()).toEqual([[false, true], [true, true]])
+    await letGo()
+    expect(sent[0].body.write).toEqual([{ id: 'pottery', does: 'install' }, { id: 'other', does: 'install', extensions: true }])
+  })
+
+  it('after the install the window stays and says of each what became of it in a few words, the whole sentence at a press', async () => {
+    await looked(planOf([pottery]))
+    press(adds()[0])
+    answers.push({ status: 200, body: did(['pottery'], [], { added: [became(GLAZE, ADDED)], notAdded: [became(FIRED, TAKEN)] }) })
+    press(button('Install'))
+    await settle()
+    expect([said('status'), rows(), foot(), start.lookAtOnce.mock.calls.length, useUI.getState().dialog]).toEqual([['Installed: “Pottery”.'], [], ['Close', 'Look'], 1, 'settings'])
+    expect(over()).toEqual(['Views and rules of “Pottery”:'])
+    expect(outcome()).toEqual(['View “Glaze runs” Added', 'Rule “Fired once” Not added: one was taken out'])
+    press(dialog()!.querySelectorAll<HTMLButtonElement>('.pack-install__member button')[1])
+    expect(outcome()[1]).toBe(`Rule “Fired once” Not added: one was taken out(x-fired-once) ${TAKEN}`)
+  })
+
+  it('after an install that replaced one pack and brought a new one names each under what became of it', async () => {
+    await looked(planOf([pottery, card('old', 'Old pack', 'replace', { replaces: 'old' })]))
+    press(adds()[0])
+    press(packTick(1))
+    answers.push({ status: 200, body: did(['pottery', 'old'], ['old'], { added: [became(GLAZE, ADDED)], notAdded: [] }) })
+    press(button('Install'))
+    await settle()
+    expect(said('status')).toEqual(['Installed: “Pottery”.', 'Replaced the pack “Old pack”. The one that stood is in packs/.removed.'])
+  })
+
+  it('after an install that stopped says those of the packs that stand and of those that do not', async () => {
+    await looked(planOf([pottery, { ...pottery, id: 'other', name: 'Other' }]))
+    press(adds()[0])
+    press(adds()[1])
+    const { body } = stoppedAt(['pottery'], [{ id: 'other', why: DISK_REFUSED }])
+    answers.push({ status: 409, body: { ...body, added: [became(GLAZE, ADDED)], notAdded: [became(FIRED, 'Its pack was not installed, so this was not tried.', 'other')] } })
+    press(button('Install'))
+    await settle()
+    expect([over(), outcome()]).toEqual([['Views and rules of “Pottery”:', 'Views and rules of “Other”:'], ['View “Glaze runs” Added', 'Rule “Fired once” Not added: its pack was not installed']])
+  })
+
+  it('stands alone on a pack that is installed already and has some to add: it can be ticked, the pack cannot, and it is sent as a pack that stands', async () => {
+    await looked(planOf([{ ...pottery, does: 'same' }, { ...wheel, does: 'same' }]))
+    expect([ticks().length, state(), foot(), over()]).toEqual([1, [[false, false]], ['Not now', 'Look', 'Install (greyed)'], [MEMBERS_IN_PACK]])
+    expect(rows().map((row) => [row.includes(STANDS_ALREADY), row.includes(SAME)])).toEqual([[true, false], [false, true]])
+    expect(document.activeElement).toBe(adds()[0])
+    press(adds()[0])
+    expect([state(), foot()[2]]).toEqual([[[true, false]], 'Install'])
+    sent = []
+    answers.push({ status: 200, body: did([], [], { added: [became(GLAZE, ADDED)], notAdded: [] }) })
+    press(button('Install'))
+    await settle()
+    expect(sent[0].body.write).toEqual([{ id: 'pottery', does: 'same', extensions: true }])
+    expect([said('status'), over(), outcome(), start.lookAtOnce.mock.calls.length]).toEqual([[], ['Views and rules of “Pottery”:'], ['View “Glaze runs” Added'], 0])
+  })
+
+  it('has this tab read what the workspace holds once an answer comes to a request that adds some, whatever it is, and not after any other', async () => {
+    const reads: number[] = []
+    for (const [adding, answer] of [[true, { status: 200, body: did(['pottery'], [], { added: [became(GLAZE, ADDED)], notAdded: [] }) }], [true, { status: 502, body: 'no json' }], [false, { status: 200, body: did(['pottery']) }]] as const) {
+      await looked(planOf([pottery]))
+      if (adding) press(adds()[0])
+      answers.push(answer)
+      press(button('Install'))
+      expect(shelf.readTheWorkspace.mock.calls.length).toBe(reads.at(-1) ?? 0)
+      await settle()
+      reads.push(shelf.readTheWorkspace.mock.calls.length)
+    }
+    expect(reads).toEqual([1, 2, 2])
+  })
+
+  it('lays what a stranger wrote as text after an install too', async () => {
+    await looked(planOf([pottery]))
+    press(adds()[0])
+    const [less, greater] = [0x3c, 0x3e].map((point) => String.fromCodePoint(point))
+    answers.push({ status: 200, body: did(['pottery'], [], { added: [became({ ...GLAZE, name: `${less}img src=x${greater}` }, `${less}script${greater}`)], notAdded: [] }) })
+    press(button('Install'))
+    await settle()
+    press(dialog()!.querySelector<HTMLButtonElement>('.pack-install__member button')!)
+    expect([dialog()!.querySelectorAll('img, script').length, outcome()]).toEqual([0, [`View “${less}img src=x${greater}” Added(x-glaze-runs) ${less}script${greater}`]])
   })
 })

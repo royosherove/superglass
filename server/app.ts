@@ -56,7 +56,7 @@ import { createVoiceService } from './voice'
 import { NO_PAGE_SAID, createViewAnswers, keptOfSaid, keptReportStays, nowShowsSaid, onePageSaid, onePageWords, pagesSaid } from './viewReach'
 import { connectRoutes } from './connect'
 import { extensionRoutes, openExtensionShelf } from './extensions'
-import type { ExtensionShelf } from './extensions'
+import type { ExtensionRoutes, ExtensionShelf } from './extensions'
 import { factoryDoorRoute, makeOpenFactoryFolder, OPEN_FACTORY_FOLDER } from './factoryDoor'
 import { fileRoute } from './files'
 import { linkedRoute } from './linked'
@@ -578,15 +578,18 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   // the news of each change, which goes to every open stream, a diagram's and the workspace's alike.
   const extensions = await openExtensionShelf(workspace.dir)
   holdPackSetsOf(workspace.dir)
-  const extensionRoute = extensionRoutes({
+  const shelfTold: Pick<ExtensionRoutes, 'shelf' | 'tell'> = {
     shelf: extensions,
+    tell: (news) => {
+      for (const stream of streams) stream.write(`event: extensions\ndata: ${JSON.stringify(news)}\n\n`)
+    },
+  }
+  const extensionRoute = extensionRoutes({
+    ...shelfTold,
     // What a try would show is shown for the scenario the diagram's tab has in hand.
     diagram: async (id) => {
       const inHand = views.get(id)?.view.scenario
       return { document: (await workspace.get(id)).document, ...(inHand ? { scenario: inHand } : {}) }
-    },
-    tell: (news) => {
-      for (const stream of streams) stream.write(`event: extensions\ndata: ${JSON.stringify(news)}\n\n`)
     },
     maxBody,
     send,
@@ -661,7 +664,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if (first === 'linked') return linkedRoute({ req, res, parts: parts.slice(1), thisComputerOnly: LOCAL_HOST.test(boundName), dir: workspace.dir, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
     if (first === OPEN_FACTORY_FOLDER && factoryDoorRoute({ req, res, parts: parts.slice(1), dir: workspace.dir, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })) return
     if (first === 'recordings') return recordingsRoute({ req, res, parts: parts.slice(1), query, thisComputerOnly: LOCAL_HOST.test(boundName), dir: workspace.dir, send })
-    if (first === 'pack-install') return packInstallRoute({ req, res, parts: parts.slice(1), thisComputerOnly: LOCAL_HOST.test(boundName), dir: workspace.dir, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
+    if (first === 'pack-install') return packInstallRoute({ req, res, parts: parts.slice(1), label: clientOf(req), extensions: shelfTold, thisComputerOnly: LOCAL_HOST.test(boundName), dir: workspace.dir, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
     if (first === 'files') return fileRoute({ req, res, parts: parts.slice(1), query, by: clientOf(req), dir: workspace.dir, limit: options.maxFiles, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
     if (first === 'patterns') return patternRoutes({ req, res, parts: parts.slice(1), query, by: clientOf(req), workspace, address: () => url, tabsTold, allow, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
     if (first === 'connect' || first === 'skill') return connectRoutes(req, res, parts, query, { address: url, host, workspace, followers, tabsOn, send, live: true, byItself: foundByItself(url, options.startedBy) })

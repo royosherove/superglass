@@ -149,6 +149,15 @@
   display: block;
 }
 
+/* The tick under the lines of a pack: across its row, with what follows on a line of its own under its words. */
+.pack-install__row > .pack-install__adds {
+  flex-basis: 100%;
+}
+
+.pack-install__adds .pack-install__why {
+  display: block;
+}
+
 /* The id and the sentence of a line are written by others: one written from the right turns none of the words around it. */
 .pack-install__member-id,
 .pack-install__member-whole > .pack-install__why {

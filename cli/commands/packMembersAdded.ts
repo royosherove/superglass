@@ -5,15 +5,16 @@ import type { ShownPack } from '../../server/packInstall/write'
 import { addPackMembers, takenOutRow } from '../../src/api/addPackMembers'
 import { routesPort } from '../../src/api/extensions'
 import type { ExtensionsPort, Refused } from '../../src/api/extensions'
-import { addsList, notAddedLine } from '../../src/extend/packs/addsSaid'
+import { addsList, notAddedLine, saidOnOneLine, WITHOUT_ITS_PACK } from '../../src/extend/packs/addsSaid'
 import type { MemberShown } from '../../src/extend/packs/addsSaid'
 import { memberLine } from '../../src/extend/packs/card'
-import { LEFT_SAYS } from '../../src/extend/packs/leftSays'
 import { PACK_LIMITS } from '../../src/extend/packs/manifest'
 import { PLAN_SAYS, planMembersOfInstall } from '../../src/extend/packs/planMembers'
 import { sameFolder } from '../files'
 import type { Where } from '../where'
 import { portOf } from './extend'
+
+export { byHandWithout } from '../../src/extend/packs/addsSaid'
 
 /**
  * The views and rules of the packs that `superglass pack install` writes, and of those that it finds installed
@@ -61,20 +62,9 @@ export const addsAny = (shown: MembersShown): boolean => addsList([...shown.valu
 /** Of packs that are installed already: those with a view or a rule that a yes would add, or change where what stands is replaced. Each is planned alone. */
 export const standWithout = (packs: readonly ShownPack[], held: HeldForPlan | null, replace: boolean, asks: boolean): ShownPack[] => packs.filter((pack) => addsAny(membersShown([pack], held, replace, asks)))
 
-/** The line of a list that says how each file is added by hand, with the files that it counts: for as many as a pack brings. */
-const BY_HAND: ReadonlyMap<string, number> = new Map(Array.from({ length: PACK_LIMITS.extensionFiles }, (_, at) => [LEFT_SAYS.extensionsNotAdded(at + 1), at + 1]))
-
-/** What was left out of a pack, with that line said of the files alone that are not among `others`: those that are added already, or every one where a question for them comes after the list. */
-export const byHandWithout = (left: readonly string[], others: number): string[] =>
-  left.flatMap((line) => {
-    const files = BY_HAND.get(line)
-    if (files === undefined) return [line]
-    return files > others ? [LEFT_SAYS.extensionsNotAdded(files - others)] : []
-  })
-
 /** Why a view or a rule was not added, where it was not tried. */
 export const NOT_ADDED_SAYS = {
-  packNotInstalled: 'Its pack was not installed, so this was not tried.',
+  packNotInstalled: WITHOUT_ITS_PACK,
   nobodyAsked: 'No person could be asked.',
   otherWorkspace: 'The server at this address now serves another workspace than the one you were shown, so nothing was sent to it.',
   noHealth: 'The server did not say which workspace it serves now, so nothing was sent to it.',
@@ -123,9 +113,6 @@ export interface AddMembersAsk {
   replace: boolean
 }
 
-/** A sentence that the shelf may answer in several lines, on one. */
-const onOneLine = (says: string): string => says.replaceAll(/\s*\n\s*/g, ' ')
-
 /** How long the answer of one put is waited for, in ms. */
 const PUT_WITHIN = 30_000
 /** The most bytes of that answer that are read. An honest one holds the extension: as many letters as its file may have, six bytes each where every one is written by its number, with room for what is said beside it. */
@@ -164,7 +151,7 @@ export async function membersAdded({ where, workspace, shown, held, standing, re
     replace,
   })
   // One that the question said as left keeps the sentence of the question.
-  const says = (one: { says: string }, member: MemberShown): string => onOneLine(member.does === 'left' ? (member.why ?? PLAN_SAYS.unknown) : one.says)
+  const says = (one: { says: string }, member: MemberShown): string => saidOnOneLine(member.does === 'left' ? (member.why ?? PLAN_SAYS.unknown) : one.says)
   const said = became.packs.flatMap((members, at) => members.map((one, member) => ({ pack: packs[at], one, member: shownOf(packs[at])[member] })))
   const added = said.filter(({ one }) => one.became === 'added' || one.became === 'changed')
   const notAdded = said.filter(({ one }) => one.became === 'notAdded' || one.became === 'notKnown')

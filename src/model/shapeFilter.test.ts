@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createLayer, createNode, swatch } from './defaults'
-import { connectorTest, matchShapes, nameKey, sameName, shapesByName, shapesMatcher, shapeTest } from './shapeFilter'
+import { connectorTest, lettersOfConnectorRule, lettersOfShapeRule, matchShapes, nameKey, sameName, shapesByName, shapesMatcher, shapeTest } from './shapeFilter'
 import type { ConnectorFilter, ShapeFilter, StrictLookups } from './shapeFilter'
 import { countingShapes } from './testing/countingShapes'
 import type { ArchDocument, DiagramContent, NodeItem } from './types'
@@ -293,6 +293,33 @@ describe('the filter as read', () => {
   })
 })
 
+describe('the letters of labels that a rule reads', () => {
+  const doc = small()
+  const shapes = Object.values(doc.nodes).reduce((all, { label }) => all + label.length, 0)
+  const lines = Object.values(doc.edges).reduce((all, { label }) => all + label.length, 0)
+  const [sources, targets] = (['source', 'target'] as const).map((end) => Object.values(doc.edges).reduce((all, edge) => all + doc.nodes[edge[end].nodeId].label.length, 0))
+
+  it.each<[string, ShapeFilter, number]>([
+    ['none where it looks no name up', { kind: 'box', layer: 'Agents', connected: true }, 0],
+    ['none where it names shapes by their ids alone', { among: ['orders', 'coder'], in: 'vault' }, 0],
+    ['every label once for a list with one label among its ids', { among: ['orders', 'Coder', 'Planner'] }, shapes],
+    ['every label once for a zone by its label', { in: 'Vault' }, shapes],
+    ['every label once for each test of a label', { label: '*DB', labelMatches: 'o' }, 2 * shapes],
+    ['those of a rule inside another too', { among: ['Coder'], not: { label: 'J*', not: { among: ['Jobs'] } } }, 3 * shapes],
+  ])('%s', (_, filter, letters) => {
+    expect(lettersOfShapeRule(doc, filter)).toBe(letters)
+  })
+
+  it.each<[string, ConnectorFilter, number]>([
+    ['none for an end by its id', { from: 'coder', touches: { kind: 'box' } }, 0],
+    ['every label of the shapes once for an end by its label', { to: 'Coder' }, shapes],
+    ['the labels at the ends for a rule that tests them', { from: { label: 'C*' }, touches: { labelMatches: 'o' } }, sources + sources + targets],
+    ['the labels of the connectors for its own tests', { label: '*', not: { label: 'x' } }, 2 * lines],
+  ])('of a rule for connectors: %s', (_, filter, letters) => {
+    expect(lettersOfConnectorRule(doc, filter)).toBe(letters)
+  })
+})
+
 describe('names, as a filter compares them', () => {
   it('are the same whatever their case and their white space', () => {
     expect(nameKey('  Wait for\n documents ')).toBe('wait for documents')
@@ -323,15 +350,46 @@ describe('names, as a filter compares them', () => {
     expect(among('Twin').map((node) => node.id)).toEqual(['worn'])
   })
 
-  it('a shape that joins such a list is found by its id, its label and its name, behind the ones that were there; a shape renamed since is no longer as listed', () => {
+  it('a shape that joins such a list is found by its id, its label and its name, behind the ones that were there', () => {
     const doc = small()
     const listed = shapesByName(Object.values(doc.nodes))
     const twin = createNode({ id: 'twin', kind: 'box', label: 'lonely', layerId: 'l1', x: 3000, z: 0 })
     listed.add(twin)
     expect(['twin', 'lonely', 'LONELY'].map((reference) => listed.called(reference).map((node) => node.id))).toEqual([['twin'], ['lonely'], ['lonely', 'twin']])
-    expect(listed.asListed(twin)).toBe(true)
-    twin.label = 'Paired'
-    expect(listed.asListed(twin)).toBe(false)
+  })
+
+  it('a shape renamed since is found by its new label and its new name alone, in the order in which the diagram holds the shapes', () => {
+    const labels = ['Dock', 'dock', 'Pier', ' DOCK ', 'constructor', '__proto__', '']
+    const doc = createDocument('Quay')
+    for (let nth = 0; nth < 6; nth++) doc.nodes[`q${nth}`] = createNode({ id: `q${nth}`, kind: 'box', label: labels[nth % 3], layerId: doc.groundLayerId, x: nth * 300, z: 0 })
+    // One list is asked from the start and one after the renames: a list is made at its first asking.
+    const [asked, unasked] = [shapesByName(Object.values(doc.nodes)), shapesByName(Object.values(doc.nodes))]
+    for (let turn = 0; turn < 60; turn++) {
+      const id = `q${(turn * 5) % 6}`
+      // Where a shape stands and in place of it, as operations write both ways.
+      if (turn % 2) doc.nodes[id].label = labels[(turn * 3) % labels.length]
+      else doc.nodes[id] = { ...doc.nodes[id], label: labels[(turn * 4) % labels.length] }
+      for (const list of [asked, unasked]) list.renamed(doc.nodes[id])
+      for (const list of turn < 30 ? [asked] : [asked, unasked]) {
+        for (const reference of labels) expect(list.called(reference).map((node) => node.id), `${turn} ${reference}`).toEqual(matchShapes(doc, reference).map((node) => node.id))
+      }
+    }
+  })
+
+  it('a rule that names shapes by their ids reads no label, and one that names them by a label does', () => {
+    const labelsRead = (filter: ShapeFilter): number => {
+      const doc = small()
+      let read = 0
+      for (const node of Object.values(doc.nodes)) {
+        const { label } = node
+        Object.defineProperty(node, 'label', { enumerable: true, get: () => (read++, label) })
+      }
+      expect(Object.values(doc.nodes).filter(shapeTest(doc, filter))).not.toHaveLength(0)
+      return read
+    }
+    expect(labelsRead({ among: ['orders', 'coder'] })).toBe(0)
+    expect(labelsRead({ in: 'vault', not: { among: ['coder'] } })).toBe(0)
+    expect(labelsRead({ among: ['orders', 'Coder'] })).toBeGreaterThan(0)
   })
 
   it('a rule among one label written many times picks what a rule among it once picks', () => {

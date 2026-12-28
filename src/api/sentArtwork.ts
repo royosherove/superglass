@@ -221,6 +221,20 @@ function walkWords(sent: string): WordsWalked {
   return { text: written.join(''), laid, notes }
 }
 
+/** A document type, up to where it ends or opens declarations of its own. */
+const DOCUMENT_TYPE = /<!doctype[^>[]*(\[?)/gi
+
+/**
+ * Whether a picture holds what a parser reads and the walk of its words does not: a CDATA section, or a document
+ * type with declarations of its own. Asked in one pass over the text. `walkWordsOfFile` does not ask it: whoever
+ * hands that walk a picture asks first, and leaves the words of such a picture as they came.
+ */
+export function saysMoreThanTags(text: string): boolean {
+  if (text.includes('<![CDATA[')) return true
+  for (const type of text.matchAll(DOCUMENT_TYPE)) if (type[1]) return true
+  return false
+}
+
 /**
  * The walk of the words of a file that a person hands in. The parser is not asked: a word that says no raise
  * stays written as on a bare plate, and `unraised` names the path data of each such word, word by word, for

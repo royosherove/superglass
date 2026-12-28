@@ -116,12 +116,15 @@ function referredTo(reference: string, { byId, labelled, named }: ShapeLookups):
   return wanted ? named(wanted) : []
 }
 
+/** True where a reference is the id of a shape of this diagram: no label is asked for it. */
+const isIdIn = (content: Pick<DiagramContent, 'nodes'>, reference: string): boolean => Object.hasOwn(content.nodes, reference)
+
 /** Shapes of a diagram that an id-or-label reference could mean. */
 export function matchShapes(content: DiagramContent, reference: string): NodeItem[] {
   let nodes: NodeItem[] | undefined
   const all = (): NodeItem[] => (nodes ??= Object.values(content.nodes))
   return referredTo(reference, {
-    byId: (id) => (Object.hasOwn(content.nodes, id) ? content.nodes[id] : undefined),
+    byId: (id) => (isIdIn(content, id) ? content.nodes[id] : undefined),
     labelled: (label) => all().filter((n) => n.label === label),
     named: (name) => all().filter((n) => nameKey(n.label) === name),
   })
@@ -133,32 +136,85 @@ export interface ShapesByName {
   called(reference: string): NodeItem[]
   /** Lists one shape more, behind the others. */
   add(shape: NodeItem): void
-  /** True for a listed shape that still has the label that it was listed by. */
-  asListed(shape: NodeItem): boolean
+  /** Lists a listed shape by the label that it has now, in the place among the others that it had. */
+  renamed(shape: NodeItem): void
+}
+
+/** A shape with the label that it was listed by, since the shape itself may be renamed where it stands, and its place among the others. */
+interface Listed {
+  shape: NodeItem
+  label: string
+  at: number
+}
+
+/** The first index of a list in the order of `at` whose entry stands at this place or behind it. */
+function indexAt(list: readonly Listed[], at: number): number {
+  let [low, high] = [0, list.length]
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if (list[middle].at < at) low = middle + 1
+    else high = middle
+  }
+  return low
+}
+
+/** Shapes by a key, those of one key in the order of `at`. */
+interface Lists {
+  of(key: string): NodeItem[]
+  add(one: Listed): void
+  take(one: Listed): void
+}
+
+/** Shapes by a key that is made of the label of each; made at the first asking, since a key may cost as much as its label is long. */
+function listsBy(keyOf: (label: string) => string, all: () => Iterable<Listed>): Lists {
+  let lists: Map<string, Listed[]> | undefined
+  const put = (into: Map<string, Listed[]>, one: Listed): void => {
+    const key = keyOf(one.label)
+    const list = into.get(key)
+    if (list) list.splice(indexAt(list, one.at), 0, one)
+    else into.set(key, [one])
+  }
+  const made = (): Map<string, Listed[]> => {
+    if (lists) return lists
+    lists = new Map()
+    for (const one of all()) put(lists, one)
+    return lists
+  }
+  return {
+    of: (key) => made().get(key)?.map(({ shape }) => shape) ?? [],
+    add: (one) => {
+      if (lists) put(lists, one)
+    },
+    take: (one) => {
+      const list = lists?.get(keyOf(one.label))
+      list?.splice(indexAt(list, one.at), 1)
+    },
+  }
 }
 
 /**
- * These shapes by their ids, their labels and their names, for as long as they stay as they are or join by `add`.
+ * These shapes by their ids, their labels and their names, for as long as they stay as they are, join by `add`
+ * or are said to be `renamed`. The labels are listed at the first reference that is no id, the names at the first that no label is to the letter.
  */
 export function shapesByName(shapes: readonly NodeItem[]): ShapesByName {
-  const labels = new Map<ID, string>()
-  const byId = new Map<ID, NodeItem>()
-  const labelled = new Map<string, NodeItem[]>()
-  const named = new Map<string, NodeItem[]>()
-  const listed = (lists: Map<string, NodeItem[]>, key: string, shape: NodeItem): void => {
-    const list = lists.get(key)
-    if (list) list.push(shape)
-    else lists.set(key, [shape])
+  const byId = new Map<ID, Listed>(shapes.map((shape, at) => [shape.id, { shape, label: shape.label, at }]))
+  const all = (): Iterable<Listed> => byId.values()
+  const labelled = listsBy((label) => label, all)
+  const named = listsBy(nameKey, all)
+  const lists = [labelled, named]
+  const listAt = (shape: NodeItem, at: number): void => {
+    const one = { shape, label: shape.label, at }
+    byId.set(shape.id, one)
+    for (const list of lists) list.add(one)
   }
-  const add = (shape: NodeItem): void => {
-    byId.set(shape.id, shape)
-    labels.set(shape.id, shape.label)
-    listed(labelled, shape.label, shape)
-    listed(named, nameKey(shape.label), shape)
+  const renamed = (shape: NodeItem): void => {
+    const was = byId.get(shape.id)
+    if (!was || was.label === shape.label) return
+    for (const list of lists) list.take(was)
+    listAt(shape, was.at)
   }
-  shapes.forEach(add)
-  const lookups: ShapeLookups = { byId: (id) => byId.get(id), labelled: (label) => labelled.get(label) ?? [], named: (name) => named.get(name) ?? [] }
-  return { called: (reference) => referredTo(reference, lookups), add, asListed: (shape) => labels.get(shape.id) === shape.label }
+  const lookups: ShapeLookups = { byId: (id) => byId.get(id)?.shape, labelled: labelled.of, named: named.of }
+  return { called: (reference) => referredTo(reference, lookups), add: (shape) => listAt(shape, byId.size), renamed }
 }
 
 /** `shapesByName` for a list that no shape joins (the bars of one Sankey for every end of its links): the asking alone. */
@@ -268,9 +324,10 @@ function shapeTestAt(content: DiagramContent, filter: ShapeFilter, strict: Stric
   }
   if (filter.among) {
     const ids = new Set<ID>()
-    const called = shapesMatcher(Object.values(content.nodes))
+    let called: ShapesByName['called'] | undefined
     filter.among.forEach((reference, i) => {
-      const found = called(reference)
+      if (!called && !isIdIn(content, reference)) called = shapesMatcher(Object.values(content.nodes))
+      const found = called ? called(reference) : [content.nodes[reference]]
       if (found.length === 1) ids.add(found[0].id)
       else if (strict) ids.add(strict.shape(reference, `${path}among[${i}]`).id)
     })
@@ -281,6 +338,46 @@ function shapeTestAt(content: DiagramContent, filter: ShapeFilter, strict: Stric
     tests.push((node) => !excluded(node))
   }
   return (node) => tests.every((test) => test(node))
+}
+
+/** How many letters these labels have together. */
+const lettersOf = (labelled: ReadonlyArray<{ label: string }>): number => labelled.reduce((all, { label }) => all + label.length, 0)
+
+/** How often the two tests of a label (`labelTests`) read each label that is held against this filter. */
+const labelsRead = ({ label, labelMatches }: Pick<ShapeFilter, 'label' | 'labelMatches'>): number => [label, labelMatches].filter((written) => written !== undefined).length
+
+/**
+ * How many letters of labels a shape filter reads in one diagram: `tested`, the letters of the shapes that are held
+ * against it, once for each of its tests of a label, and `listed`, those of every shape of the diagram, once for
+ * each field that looks a shape up by what it is called. A shape that is named by its id costs none.
+ */
+function lettersOfShapeFilter(content: DiagramContent, filter: ShapeFilter, tested: () => number, listed: () => number): number {
+  const looksUp = [filter.among ?? [], filter.in === undefined ? [] : [filter.in]].filter((references) => references.some((one) => !isIdIn(content, one)))
+  const own = labelsRead(filter)
+  return (own > 0 ? own * tested() : 0) + (looksUp.length > 0 ? looksUp.length * listed() : 0) + (filter.not ? lettersOfShapeFilter(content, filter.not, tested, listed) : 0)
+}
+
+/** How many letters of labels `shapeTest` with this filter reads, held against every shape of the diagram. */
+export function lettersOfShapeRule(content: DiagramContent, filter: ShapeFilter): number {
+  const all = (): number => lettersOf(Object.values(content.nodes))
+  return lettersOfShapeFilter(content, filter, all, all)
+}
+
+/** How many letters of labels `connectorTest` with this filter reads, held against every connector of the diagram: its own labels, and those of the shapes at the ends that the filter asks. */
+export function lettersOfConnectorRule(content: DiagramContent, filter: ConnectorFilter): number {
+  const edges = Object.values(content.edges)
+  const own = labelsRead(filter)
+  const atEnds = (ends: ReadonlyArray<'source' | 'target'>): number => lettersOf(edges.flatMap((edge) => ends.map((end) => content.nodes[edge[end].nodeId] ?? { label: '' })))
+  const endRules: Array<[ConnectorFilter['from'], ReadonlyArray<'source' | 'target'>]> = [
+    [filter.from, ['source']],
+    [filter.to, ['target']],
+    [filter.touches, ['source', 'target']],
+  ]
+  let letters = own > 0 ? own * lettersOf(edges) : 0
+  for (const [rule, ends] of endRules) {
+    if (rule !== undefined) letters += lettersOfShapeFilter(content, endFilter(rule), () => atEnds(ends), () => lettersOf(Object.values(content.nodes)))
+  }
+  return letters + (filter.not ? lettersOfConnectorRule(content, filter.not) : 0)
 }
 
 /** The test a connector filter makes in one diagram: as `shapeTest`, with the shapes at a connector's ends tested there too. */

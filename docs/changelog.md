@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- "Install packs from GitHub" in Settings, Packs, can now add the views and rules of a pack too. Under the
+  list of them stands **Also add its views and rules**. It is off until you tick it. They are added after
+  the pack is installed, each switched on, and the window stays open and says what became of each. A pack
+  that you have installed already has the same tick while you do not have all of its views and rules, and
+  its files stay as they are. One of yours that differs is left as it is: `superglass pack install
+  --replace` changes it.
+- An agent can now move shapes into the diagram inside another shape, as you do when you drop them on it.
+  It sends `moveInto`, and the answer says which connectors now end at that shape. One Undo takes the
+  move back. An agent can also rename thousands of shapes by their names in one batch.
+- When you give a shape another kind with a later phase shown, the message now says if the name or the size
+  that the phase gave the shape is gone. An agent reads the same in its answer, with the field that brings
+  it back.
+- When an agent asks the tool `export_diagram` for the results, the trace or another part of a factory
+  inside `options`, the file now has that part in its name, such as `checkout-results.png`. Before, it
+  had the name of the diagram's own file and could replace it. The answer now also says the same as when
+  the agent asks with `what`.
 - When you save a drawing to a file while a film of it on another background is being made, the file now
   has the colours of the drawing. Before, it had the background of the film.
 - A diagram inside a shape can have a background colour of its own: a dark room in a light drawing, or the
@@ -48,7 +64,7 @@
   shapes, pictures and an icon set. A pack whose `superglass-pack.json` lists `views` or `rules` under
   `brings` is told what to write: put the files into the pack's folder `extensions/`, and say
   `extensions` under `brings`. The page on extensions says what an install adds, changes and leaves.
-  "Install packs from GitHub" and a pack that you copy by hand still add no view and no rule.
+  A pack that you copy by hand still adds no view and no rule.
 - `superglass pack install` can now add the views and rules that a pack brings. After your y to the
   packs it asks once more: it names each view and rule that it adds, changes or leaves, and one y adds
   them, switched on. Any other answer installs the packs without them. With `--replace` it also changes

@@ -7,7 +7,9 @@ import type { ConceptSpec } from '../../model/defaults'
 import { MAKER_SHAPES } from '../../testing/makerPacks'
 import { NAMED_AGENTS } from '../../testing/namedAgents'
 import { NAMED_SERVICES } from '../../testing/namedServices'
+import { awsForLibrary } from './aws'
 import {
+  beginsAWord,
   everydayWords,
   gridColumn,
   gridRowStep,
@@ -94,6 +96,34 @@ describe('libraryEntries', () => {
     expect(list).toHaveLength(FIXTURE.length + 1)
     expect(list[list.length - 1].id).toBe('x')
     expect(groupsOf(list)).toEqual(['Flow', 'Architecture', 'Other'])
+  })
+})
+
+describe('a term that begins a word of a text', () => {
+  /** The words of a text, cut at whatever is no letter from a to z and no digit. */
+  const cut = (text: string): string[] => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+  const ACCENT = String.fromCodePoint(0xe9)
+  const MARK_OVER_A_LETTER = String.fromCodePoint(0x301)
+  /** Its small form is two characters long, so every place after it moves by one. */
+  const GROWS = String.fromCodePoint(0x130)
+  const STRANGE = ['', ' - ', '--a1//b2..C3', `caf${ACCENT}bar ${ACCENT}clair`, `re${MARK_OVER_A_LETTER}sume${MARK_OVER_A_LETTER}s`, `${GROWS}zmir${GROWS}n ${GROWS}${GROWS}stanbul`, 'banana ananas nana']
+
+  it('is found as in the words that the text is cut into, for every beginning and every inside of the words of every name, alias and hint of the Library', () => {
+    const said = [...libraryEntries(), ...awsForLibrary()].flatMap((entry) => [entry.name, entry.aliases, entry.hint])
+    const faults: string[] = []
+    const asked = { begins: 0, inside: 0 }
+    for (const text of new Set([...said, ...STRANGE])) {
+      const words = cut(text)
+      const terms = new Set(words.flatMap((word) => Array.from(word, (_letter, at) => [word.slice(0, at + 1), word.slice(at)]).flat()))
+      for (const term of terms) {
+        const begins = words.some((word) => word.startsWith(term))
+        asked[begins ? 'begins' : 'inside'] += 1
+        if (beginsAWord(text, term) !== begins) faults.push(`${term} in ${JSON.stringify(text)}`)
+      }
+    }
+    expect(faults).toEqual([])
+    expect(asked.begins).toBeGreaterThan(10_000)
+    expect(asked.inside).toBeGreaterThan(10_000)
   })
 })
 

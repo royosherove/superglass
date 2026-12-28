@@ -10,6 +10,7 @@ import { changedToast } from '../ui/turnInto/words'
 import { changeShapes } from './changeShape'
 import { registerAllCommands } from './defs'
 import { node, resetApp, sampleDocument, select, toasts } from './defs/testkit'
+import { pressPhase } from './phaseShownTestkit'
 import { shortcutLabel } from './registry'
 
 const ID = '123456789012'
@@ -78,5 +79,26 @@ describe('a shape that is changed into another kind by hand', () => {
     expect([node('ledger').kind, 'accountId' in node('ledger'), 'later' in node('ledger')]).toEqual(['box', false, false])
     expect(toasts()[1]).toContain(`The account id ${ID} is not kept: only an account zone has one.`)
     useDoc.getState().setPhaseForNew(null)
+  })
+
+  it.each(['list', 'command'] as const)('says what the name is where the phase in hand gave one with the old kind, and one Undo brings it back: the %s', (door) => {
+    const doc = phasesFixture()
+    const gave = { from: FIXTURE_PHASES.pilot, concept: 'queue', label: 'Inner two', size: { width: 333 } }
+    const [first, second] = Object.values(doc.nodes).filter((shape) => shape.phase === undefined && shape.kind !== 'zone')
+    first.later = [gave]
+    second.later = [{ ...gave, label: 'Other' }]
+    resetApp(doc)
+    pressPhase(FIXTURE_PHASES.pilot)
+    const key = shortcutLabel('edit.undo')
+    select([first.id])
+    changeShapes({ concept: 'database' }, 'Database', door)
+    expect(toasts()).toEqual([changedToast(['Inner two'], 'Database', key, { how: 'fromPhaseOn', phase: 'Pilot' }, undefined, { now: first.label, names: 1, sizes: 1 })])
+    expect(toasts()[0]).toContain(` It is called ${first.label} now, and the size this phase gave it is gone. `)
+    useDoc.getState().undo()
+    expect(node(first.id).later).toEqual([gave])
+    select([first.id, second.id])
+    changeShapes({ concept: 'database' }, 'Database', door)
+    expect(toasts()[1]).toContain(' The 2 names and 2 sizes this phase gave them are gone. ')
+    pressPhase(null)
   })
 })

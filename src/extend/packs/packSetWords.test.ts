@@ -33,6 +33,14 @@ describe('a word in a picture of the icon set of a pack', () => {
     expect(kept.length).toBeLessThanOrEqual(SET_RULES.picture)
   })
 
+  it('is counted with the words of the other pictures of the set', () => {
+    const pictures = [
+      { name: 'agent', svg: withInside(text('Made up')) },
+      { name: 'database', svg: withInside(text('Two')) },
+    ]
+    expect(packIconSet({ grammar: null, pictures })).toMatchObject({ problems: [], laid: { texts: 2, paths: 2, letters: 10 } })
+  })
+
   it('reads a set without a text element as the one check of an icon set reads it, and says no word of words', () => {
     const read = packIconSet({ grammar: null, pictures: [{ name: 'agent', svg: AGENT }] })
     expect(read).toEqual(readIconSet({ pictures: { agent: AGENT } }))

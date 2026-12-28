@@ -133,6 +133,23 @@ export const EXPORT_WHATS: Record<ExportWhat, { name: string; formats: readonly 
   definition: { name: 'The definition', formats: ['yaml'] },
 }
 
+/**
+ * Which exports are of a run: what they show is worked out from a scenario. Of every other kind the drawing, or
+ * what is kept beside it, is the whole source. A kind that is new does not compile until it is said here.
+ */
+const OF_A_RUN: Readonly<Record<ExportWhat, boolean>> = {
+  diagram: false,
+  story: true,
+  results: true,
+  trace: true,
+  factory: false,
+  bottleneck: true,
+  movie: true,
+  document: false,
+  recording: false,
+  definition: false,
+}
+
 /** The list of the kept recordings, as its own refusals name it. */
 const THE_LIST_OF_RECORDINGS = 'The list of kept recordings'
 
@@ -142,6 +159,11 @@ export function isExportWhat(value: unknown): value is ExportWhat {
 
 function orList(names: readonly string[]): string {
   return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`
+}
+
+/** Whether an export of this kind is of a run. The diagram can be drawn of a run too: then its options say so. */
+export function isOfARun(what: ExportWhat): boolean {
+  return OF_A_RUN[what]
 }
 
 /** Why something is not exported in a format it does not have: a sentence that lists the formats it has. */
@@ -1665,7 +1687,7 @@ export class Exporter {
   static worksRun(format: unknown, options: unknown): boolean {
     if (typeof options !== 'object' || options === null) return false
     const { what = 'diagram', beat, work } = options as ExportRequestOptions
-    if (what === 'document' || what === 'factory' || what === 'recording' || what === 'definition') return false
+    if (isExportWhat(what) && what !== 'diagram' && !isOfARun(what)) return false
     return (format === 'md' && what !== 'diagram') || (typeof beat === 'number' && beat > 0) || work !== undefined
   }
 

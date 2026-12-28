@@ -1,8 +1,8 @@
-import { isExtensionId, isRecord } from '../extend/format'
+import { isExtensionId, isRecord, SAID } from '../extend/format'
 import type { Extension } from '../extend/format'
 import { byNumber } from '../extend/packs/card'
 import type { PackMember } from '../extend/packs/packExtensions'
-import { PLAN_SAYS, planMembers, planMembersOfInstall } from '../extend/packs/planMembers'
+import { holdsTheSame, PLAN_SAYS, planMembers, planMembersOfInstall, readById, sameMember } from '../extend/packs/planMembers'
 import type { MemberDoes, MemberPlanned } from '../extend/packs/planMembers'
 import type { ShelfAnswer } from '../extend/shelf'
 import { putSaid } from './extensions'
@@ -108,40 +108,9 @@ export const ADD_SAYS = {
   same: 'The same one is added already: nothing changes.',
   readAgain: 'Its file did not read the same a second time, so it is not added.',
   keptMoved: 'What is kept under this id is not what it was when this was shown, so it is not added.',
-  notTried: 'The app did not say whether one before it was added, so it was not tried. Run the command again to be asked for it.',
+  notTried: 'The app did not say whether one before it was added, so it was not tried. Install again to be asked for it.',
   noAnswer: 'No answer came back that can be read, so it is not known whether it was added: File, Extensions shows what is added.',
 } as const
-
-/** What a file of an extension says of a member: two members are the same where each of these is. */
-const MEMBER_SAYS = ['id', 'kind', 'contract', 'name', 'about', 'content'] as const
-
-/** What is sent to the shelf of a member: the keys of a file, and no stamp of whoever keeps it. */
-const SENT = ['format', 'version', ...MEMBER_SAYS] as const
-
-/**
- * Whether two values of plain data hold the same, whatever the order of their keys. It walks by a list of its
- * own: each step takes one pair off it.
- */
-export function holdsTheSame(one: unknown, other: unknown): boolean {
-  const left: [unknown, unknown][] = [[one, other]]
-  while (left.length > 0) {
-    const [a, b] = left.pop()!
-    if (a === b) continue
-    if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null || Array.isArray(a) !== Array.isArray(b)) return false
-    const keys = Object.keys(a)
-    if (keys.length !== Object.keys(b).length) return false
-    for (const key of keys) {
-      if (!Object.hasOwn(b, key)) return false
-      left.push([(a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]])
-    }
-  }
-  return true
-}
-
-/** Whether two extensions say the same member: the same id, kind, contract, name, about and content. */
-export function sameMember(one: Record<string, unknown>, other: Record<string, unknown>): boolean {
-  return MEMBER_SAYS.every((key) => holdsTheSame(one[key], other[key]))
-}
 
 /** What was handed where it is a list, else a list of nothing; a place that holds nothing is a row too. */
 const listOf = (handed: unknown): unknown[] => (Array.isArray(handed) ? Array.from(handed as unknown[]) : [])
@@ -162,25 +131,12 @@ async function answerOf<T>(ask: () => Promise<T>): Promise<T | undefined> {
   }
 }
 
-/** What the port read for the plan, by id. An id that was read twice has no read. */
-function readsById(read: unknown): ReadonlyMap<string, Record<string, unknown>> {
-  const byId = new Map<string, Record<string, unknown>>()
-  const twice = new Set<string>()
-  for (const one of listOf(read)) {
-    if (!isRecord(one) || !isExtensionId(one.id)) continue
-    if (byId.has(one.id)) twice.add(one.id)
-    else byId.set(one.id, one)
-  }
-  for (const id of twice) byId.delete(id)
-  return byId
-}
-
 /** The member read again, where it is the member that was handed under the SHA-256 that was handed. */
 function sameAgain(again: unknown, handed: unknown, made: Extension): Extension | null {
   const sha256 = isRecord(handed) ? handed.sha256 : undefined
   const read = extensionOf(again)
   if (!read || typeof sha256 !== 'string' || !isRecord(again) || again.sha256 !== sha256) return null
-  return sameMember(read as unknown as Record<string, unknown>, made as unknown as Record<string, unknown>) ? read : null
+  return sameMember(read, made) ? read : null
 }
 
 /** What a member was shown to do where the person's yes was a yes to it; one that is the same stands already. */
@@ -240,10 +196,11 @@ async function memberAdded(ask: PackMembersAsk, place: Omit<MemberPlace, 'id'>, 
   const [now] = planMembers([{ extension: again, says: '' }], listing, read, ask.replace, takenOutShown(ask, listing))
   if (now.does === 'left') return notAdded(now.why ?? PLAN_SAYS.unknown)
   const whenShown = keptWhenShown.get(made.id)
-  const asItWas = planned.does === 'add' || (whenShown !== undefined && holdsTheSame(readsById(read).get(made.id), whenShown))
+  const asItWas = planned.does === 'add' || (whenShown !== undefined && holdsTheSame(readById(read).get(made.id), whenShown))
   if (now.does !== planned.does || !asItWas) return notAdded(ADD_SAYS.keptMoved)
 
-  const sent = Object.fromEntries(SENT.map((key) => [key, again[key]]))
+  // The keys of a file, and no stamp of whoever keeps it.
+  const sent = Object.fromEntries(SAID.map((key) => [key, again[key]]))
   const answer = shelfAnswerOf(await answerOf(() => ask.port.put(sent, { accept: true })), made.id)
   if (!answer) return { ...named, became: 'notKnown', says: ADD_SAYS.noAnswer }
   const became: MemberBecame = !answer.ok ? 'notAdded' : answer.what === 'accepted' ? 'added' : answer.what === 'changed' ? 'changed' : 'notAdded'
@@ -261,7 +218,7 @@ export async function addPackMembers(ask: PackMembersAsk): Promise<PackMembersAd
   const ids = new Set(toPlan.flat().flatMap(({ one }) => extensionOf(one)?.id ?? []))
   const { listing, read } = heldOf(await answerOf(() => ask.held([...ids])))
   const plans = planMembersOfInstall(toPlan.map((pack) => pack.map(({ one }) => (isRecord(one) ? one.member : undefined) as PackMember)), listing, read, ask.replace, takenOutShown(ask, listing))
-  const keptWhenShown = readsById(ask.asShown)
+  const keptWhenShown = readById(ask.asShown)
   const heldToOf = (pack: number, member: number): HeldTo | null => {
     const at = toPlan[pack].findIndex((one) => one.member === member)
     return at < 0 ? null : { shown: shownOf[pack][member] as MemberDoes, planned: plans[pack][at], keptWhenShown }

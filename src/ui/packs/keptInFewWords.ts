@@ -42,6 +42,9 @@ const FEW_WORDS: ReadonlyMap<string, string> = new Map([
 /** The few words of a sentence that is none of the standing ones: the sentence says it itself. */
 const READ_IT = 'Read what it says'
 
+/** The few words of a standing sentence by itself; undefined for any other. */
+export const fewWordsOf = (sentence: string): string | undefined => FEW_WORDS.get(sentence)
+
 /** Whether a sentence ends with the note of the card. */
 export const cardNoteEnds = (says: string): boolean => says.endsWith(CARD_NOTE_LAST)
 
@@ -54,5 +57,5 @@ export function keptInFewWords(says: string): string {
   const from = says.lastIndexOf(IN_WORKSPACE_FIRST)
   if (from < 0) return READ_IT
   const kept = says.slice(from + IN_WORKSPACE_FIRST.length, cardNoteEnds(says) ? -CARD_NOTE_LAST.length : undefined)
-  return (kept.startsWith(' ') && FEW_WORDS.get(kept.slice(1))) || READ_IT
+  return (kept.startsWith(' ') && fewWordsOf(kept.slice(1))) || READ_IT
 }

@@ -9,6 +9,7 @@ import { defaultLinkRole, resolveEdgeFactory, scenariosOf } from '../../../model
 import type { Doer, EdgePatch, ID, LinkRole, NodePatch, NodeRef } from '../../../model/types'
 import { openDiagramOf } from '../../../scene/diagramTransition'
 import { useDoc } from '../../../store/docStore'
+import { inOneStep } from '../../../store/oneStep'
 import { useUI } from '../../../store/uiStore'
 import { canBeSeen, frameShapes, goToFinding, inView, showDiagram, steppedFindings } from './goTo'
 import { findings, useBuild } from './store'
@@ -20,21 +21,6 @@ import { findings, useBuild } from './store'
 
 function say(message: string, tone: 'info' | 'success' | 'error' = 'info'): void {
   useUI.getState().toast(message, tone)
-}
-
-/** Several changes to the document as one undo step. */
-function inOneStep(change: () => void): void {
-  const docStore = useDoc.getState()
-  if (docStore.inGesture()) {
-    change()
-    return
-  }
-  docStore.begin()
-  try {
-    change()
-  } finally {
-    useDoc.getState().commit()
-  }
 }
 
 /* --------------------------------------------------------------------------- fixes */

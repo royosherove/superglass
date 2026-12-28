@@ -16,7 +16,7 @@ import { smallFile, SVG } from './testing/laid'
 
 /**
  * What `POST /api/pack-install`, which the window that installs packs asks, says of the views and rules of a pack:
- * that each is in the pack and not added. Neither answer says that the install adds or changes one, which
+ * that each is in the pack and not added. Where no pack was named with them, neither answer says that the install adds or changes one, which
  * `superglass pack install` says of its own second question. The trade of these rows is a print shop.
  */
 
@@ -83,7 +83,7 @@ function post(body: Record<string, unknown>): Promise<string> {
   })
 }
 
-it('says of each view and rule that it is not added, and neither answer says that the install adds or changes one', async () => {
+it('says of each view and rule that it is not added, and where they were not asked for neither answer says that the install adds or changes one', async () => {
   const shown = await post({ address: 'octo/cloth/sets@main' })
   const { word, packs } = JSON.parse(shown) as { word: string; packs: { id: string; does: string; extensions: { id: string; says: string }[] }[] }
   expect(packs.map(({ id, does, extensions }) => [id, does, extensions.map((member) => [member.id, member.says.startsWith(NOT_ADDED_FIRST)])])).toEqual([['press', 'install', [['x-sheet-read', true], ['x-sheets-proofed', true]]]])

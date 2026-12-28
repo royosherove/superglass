@@ -106,6 +106,69 @@ describe('a later phase that says a kind of its own', () => {
   })
 })
 
+describe('a kind that takes the place of the one that this phase gave', () => {
+  const queue = (more: Partial<LaterShape>): LaterShape[] => [{ from: summer, concept: 'queue', ...more }]
+  const sizeOf = ({ size }: NodeItem): string => `${size.width} wide, ${size.depth} deep and ${size.height} high`
+
+  it.each([['that an earlier phase draws', 'press', 'Press'], ['of a diagram that comes in with it', 'wick', 'Wick']])('takes the name with it, and the answer says so: a shape %s', (_, id, name) => {
+    const yard = orchardYard()
+    const [diagram, nodes] = id === 'wick' ? [{ diagram: 'Inside Lamp' }, (doc: ArchDocument) => doc.diagrams![doc.nodes.lamp.explodesTo!].nodes] : [{}, (doc: ArchDocument) => doc.nodes]
+    nodes(yard)[id].later = queue({ label: 'Inner two' })
+    const { doc, say } = did(yard, fromSummer({ shape: id, ...diagram, concept: 'agent' }))
+    expect(shapeAsOf(doc, nodes(doc)[id], summer)).toMatchObject({ concept: 'agent', label: name })
+    expect(say).toContain(` The name "Inner two" that p2 “Summer” gave it went with its old kind: it is called "${name}" there now. To have it back, send "label" with "fromPhase".`)
+    // The way that it names.
+    const back = did(doc, fromSummer({ shape: id, ...diagram, label: 'Inner two' }))
+    expect(shapeAsOf(back.doc, nodes(back.doc)[id], summer)).toMatchObject({ concept: 'agent', label: 'Inner two' })
+  })
+
+  it('takes the size with it, alone or beside the name', () => {
+    const sized = did(yardWhere('press', queue({ size: { width: 333 } })), fromSummer({ shape: 'press', concept: 'agent' }))
+    const drawn = shapeAsOf(sized.doc, sized.doc.nodes.press, summer)
+    expect(drawn.size.width).not.toBe(333)
+    expect(sized.say).toContain(` The size that p2 “Summer” gave it went with its old kind: it is ${sizeOf(drawn)} there now. To have it back, send "size" with "fromPhase".`)
+    const both = did(yardWhere('press', queue({ label: 'Inner two', size: { width: 333 } })), fromSummer({ shape: 'press', concept: 'agent' })).say
+    expect(both).toContain(`it is called "Press" there now. The size that p2 “Summer” gave it went too: it is ${sizeOf(drawn)} there now. To have it back, send "label" and "size" with "fromPhase".`)
+  })
+
+  it('says it of several for the first with a count', () => {
+    const doc = yardWhere('press', queue({ label: 'Inner two' }))
+    doc.nodes.cart.later = queue({ label: 'Hand cart' })
+    expect(did(doc, fromSummer({ shapes: ['press', 'cart'], concept: 'agent' })).say).toContain(' The name "Inner two" that p2 “Summer” gave "Press" (press) went with its old kind: it is called "Press" there now. So it is for 1 more shape. To have it back, ')
+  })
+
+  it.each<[string, LaterShape[], Sent]>([
+    ['a name that is sent beside the kind', queue({ label: 'Inner two' }), { concept: 'agent', label: 'Third' }],
+    ['a size that is sent beside the kind', queue({ size: { width: 333 } }), { concept: 'agent', size: { width: 400 } }],
+    ['a name that the phase gave beside no kind, which stays', [{ from: summer, label: 'Inner two' }], { concept: 'agent' }],
+    ['a phase that gave the kind alone', queue({}), { concept: 'agent' }],
+    ['a change of the name alone', queue({ label: 'Inner two' }), { label: 'Third' }],
+  ])('says nothing of %s', (_, later, sent) => {
+    expect(did(yardWhere('press', later), fromSummer({ shape: 'press', ...sent })).say).not.toMatch(/old kind|there now/)
+  })
+})
+
+describe('the size that a later phase then has, by the phases that are drawn in it', () => {
+  /** The yard with two phases more, in which "Vat" says a depth in Autumn and is a user from Winter on; `next` is what the last phase says. */
+  const vat = (next: Sent | undefined, ...phases: string[]): ArchDocument =>
+    applyOps(yardWhere('vat', [], { kind: 'ellipse', concept: undefined }), [
+      ...['Winter', ...phases].map((name) => ({ op: 'setPhase', name })),
+      update({ shape: 'vat', fromPhase: 'Autumn', size: { depth: 80 } }),
+      update({ shape: 'vat', fromPhase: 'Winter', concept: 'user' }),
+      ...(next ? [update({ shape: 'vat', fromPhase: phases.at(-1), ...next })] : []),
+    ]).doc
+
+  it.each<[string, Sent | undefined, string[], string]>([
+    ['to the last one', undefined, ['Thaw'], 'from p4 “Winter” on.'],
+    ['in the one phase, where the next has a size of its own', { size: { width: 321 } }, ['Thaw'], 'in p4 “Winter”.'],
+    ['to the phase before the one that has a size of its own', { size: { width: 321 } }, ['Thaw', 'May'], 'from p4 “Winter” to p5 “Thaw”.'],
+    ['to the last one, where the next has another name alone', { label: 'Copper vat' }, ['Thaw'], 'from p4 “Winter” on.'],
+  ])('is said %s', (_, next, phases, ends) => {
+    const { say } = did(vat(next, ...phases), fromSummer({ shape: 'vat', kind: 'box' }))
+    expect(say.match(/It is now .*? high (.*?\.)(?= |$)/)?.[1]).toBe(ends)
+  })
+})
+
 describe('a shape that no earlier phase draws and that says something from this phase on', () => {
   /** The yard in which "Wick", in the diagram inside "Lamp", which comes in with Summer, says this of later phases. */
   function wickWhere(later: LaterShape[], ops: Sent[] = []): ArchDocument {

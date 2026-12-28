@@ -9,6 +9,7 @@ import { conceptById, DEFAULT_NODE_SIM, resolveNodeSim } from '../../../../model
 import type { ArchDocument, Doer, ID, NodeFactory, NodeItem } from '../../../../model/types'
 import { FACTORY_LIMITS } from '../../../../model/validate'
 import { useDoc } from '../../../../store/docStore'
+import { inOneStep } from '../../../../store/oneStep'
 import { leaveOut, setDoer } from '../actions'
 import { ALWAYS_DONE } from './fields'
 
@@ -333,21 +334,6 @@ export function rowFor(reading: ShapeReading, takers: readonly ShapePart[], key:
 }
 
 /* --------------------------------------------------------------- the edits */
-
-/** Several changes to the document as one undo step (inside a gesture that is already open, as part of it). */
-export function inOneStep(edit: () => void): void {
-  const store = useDoc.getState()
-  if (store.inGesture()) {
-    edit()
-    return
-  }
-  store.begin()
-  try {
-    edit()
-  } finally {
-    useDoc.getState().commit()
-  }
-}
 
 /** Writes a row's new value to every shape it stands for, in one undo step. */
 export function editRow(row: ShapeRow, value: unknown): void {

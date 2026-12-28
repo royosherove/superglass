@@ -216,7 +216,7 @@ describe('the views and rules of a pack in the first answer of POST /api/pack-in
     expect(shelfAsked).toBe(1)
   })
 
-  it('names none on a pack that brings none and none on a pack that is installed already, and asks the shelf for neither', async () => {
+  it('names none on a pack that brings none, and those of a pack that is installed already while one of them can be added', async () => {
     await serveSets({ mill: MILL, plain: PLAIN })
     const first = await look()
     expect([Object.keys(cardsOf(first.body)[1]).includes('extensions'), first.members.mill?.length, first.shelfAsked]).toEqual([false, 2, 1])
@@ -224,10 +224,12 @@ describe('the views and rules of a pack in the first answer of POST /api/pack-in
     expect([installed.status, installed.body.installed]).toEqual([200, ['mill', 'plain']])
     const again = await look()
     expect(cardsOf(again.body).map((pack) => [pack.id, pack.does, Object.keys(pack).includes('extensions')])).toEqual([
-      ['mill', 'same', false],
+      ['mill', 'same', true],
       ['plain', 'same', false],
     ])
-    expect(again.shelfAsked).toBe(0)
+    keep(firings('x-bobbins', 'Bobbins'))
+    keep(checkedFirst('x-dyed-first'))
+    expect(Object.values((await look()).members)).toEqual([undefined, undefined])
   })
 
   it('adds none of them: a look leaves the workspace as it was, and the install writes the pack that the command writes, to the byte', async () => {

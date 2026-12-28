@@ -1,4 +1,4 @@
-import { noteSaid, SENT_TEXT_SAYS, walkWordsOfFile } from '../api/sentArtwork'
+import { noteSaid, saysMoreThanTags, SENT_TEXT_SAYS, walkWordsOfFile } from '../api/sentArtwork'
 import { shortcutLabel } from '../commands/registry'
 import { saidName, shapeNameOf } from '../drop/words'
 import { NO_COLOUR, OTHER_FORM, alphaValue, readCssColour, rgb, type Paint } from '../model/cssColour'
@@ -2350,19 +2350,6 @@ function wordsLaid(text: string): WordsRead {
   const reasons = words.notes.filter(([sentence]) => sentence !== SENT_TEXT_SAYS.group).map(noteSaid)
   const unraised = new Map(words.unraised.flatMap((paths, word) => paths.map((d) => [d, word] as const)))
   return { text: words.text, told: words.laid.texts > 0 || reasons.length > 0, reasons, unraised, letters: words.letters }
-}
-
-/** A document type, up to where it ends or opens declarations of its own. */
-const DOCUMENT_TYPE = /<!doctype[^>[]*(\[?)/gi
-
-/**
- * Whether a picture holds what a parser reads and the reader of words does not: a CDATA section, or a document
- * type with declarations of its own. Asked in one pass over the text.
- */
-function saysMoreThanTags(text: string): boolean {
-  if (text.includes('<![CDATA[')) return true
-  for (const type of text.matchAll(DOCUMENT_TYPE)) if (type[1]) return true
-  return false
 }
 
 /** The picture as it came: its `<text>` elements are left to the walk, which leaves them out and says so. */

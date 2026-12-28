@@ -165,7 +165,7 @@ const DOORS: Door[] = [
 
 describe('a picture or a file that an operation brings as a card tells the count of the work of its batch', () => {
   // By measure 4 to 9 seconds a row on a busy machine of 2026: the batch is refused near the bound, and its head is carried out once more.
-  it.each(DOORS)('$door: refused where the numbers say; the card of that operation is not held against the table, the drawing stays as it was, the operations before are carried out and the rest gets on', ({ kind, drawing, ops, reckoned, tells }) => {
+  it.each(DOORS)('$door: refused where the numbers say; the card of that operation is not held against the table, the drawing stays as it was, the operations before are carried out, and that operation and the next are carried out as a batch of their own', ({ kind, drawing, ops, reckoned, tells }) => {
     const doc = drawing()
     const before = JSON.stringify(doc)
     const batch = ops()
@@ -176,7 +176,7 @@ describe('a picture or a file that an operation brings as a card tells the count
     expect(JSON.stringify(doc)).toBe(before)
     const head = tried(doc, batch.slice(0, said.index))
     expect(head.index).toBe(-1)
-    expect(tried(head.after ?? doc, batch.slice(said.index)).index).not.toBe(0)
+    expect(tried(head.after ?? doc, batch.slice(said.index, said.index + 2)).index).toBe(-1)
   }, roomFor(40))
 
   it('two cards by turns on one shape, 10,000 operations: the table holds both after the second, each tells its smaller number and the batch is carried out', () => {

@@ -417,8 +417,13 @@ already has nothing to write, so the command goes straight to the question about
 that you do not have, and with `--replace` also the ones that differ. Any answer but y changes nothing. By
 hand it is File, Extensions, "Add from a file", or `superglass extension add <file>`.
 
-"Install packs from GitHub" in Settings, Packs, lists the views and rules of a pack and adds none of them. A
-pack that you copy into `packs/` by hand adds none either.
+"Install packs from GitHub" in Settings, Packs, lists the views and rules of a pack, and under them stands
+"Also add its views and rules". It is never ticked for you. Tick it, and they are added after the pack is
+installed, each switched on, and the window says what became of each. A pack that is installed already has the
+same tick while you do not have all of them; its files are not written again. The window adds only the ones
+that you do not have. To change one that differs, or to add one that you took out, use `superglass pack install`.
+
+A pack that you copy into `packs/` by hand adds none.
 
 <!-- contract:rule:start -->
 ## A rule

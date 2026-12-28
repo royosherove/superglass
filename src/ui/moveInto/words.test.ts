@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { makesNoneIn, warnings } from '../../factory/build/movedInside'
 import type { MoveIntoPlan } from '../../model/moveInto'
-import { dialogTitle, makesNoneIn, movedToast, warnings } from './words'
+import { dialogTitle, movedToast } from './words'
 
 const plan = (more: Partial<MoveIntoPlan> = {}): MoveIntoPlan => ({ target: 't', makes: false, going: ['a'], between: [], crossing: [], joined: [], gone: [], shared: 0, forgot: 0, layersAdded: 0, crowded: 0, storySteps: 0, stalled: [], ...more })
 const said = (more: Partial<MoveIntoPlan>, going = ['Pull request'], run = false): string => movedToast(plan(more), 'CI pipeline', going, run, 'Ctrl+Enter', 'Ctrl+Z')

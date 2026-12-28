@@ -17,6 +17,7 @@ import { PACK_LIMITS } from './manifest'
 import type { PackSetFiles } from './manifest'
 import { ICON_SET, SET_BYTES_MOST, SET_GRAMMAR } from './packPath'
 import type { EntryKind } from './tree'
+import { wordsOfBoth } from './wordedPictures'
 
 /**
  * The icon set of a pack: the files of its folder `iconSet/`, read as the content of an icon set.
@@ -85,10 +86,6 @@ const wordsNotKept = (name: string, sentence: string): string => `${inMarks(`${I
 /** How many `<text>` elements of a set were laid as paths, of how many paths and letters. */
 export type WordsLaid = ReturnType<typeof walkWordsOfFile>['laid']
 
-/** The words that were laid of the pictures before and of one more. */
-const laidOfBoth = (before: WordsLaid | undefined, more: WordsLaid): WordsLaid =>
-  before ? { texts: before.texts + more.texts, paths: before.paths + more.paths, letters: before.letters + more.letters } : more
-
 /** The content of a pack's icon set as the one check reads it, and what became of the words of its pictures, where it holds some. */
 export interface ReadPackSet extends ReadIconSet {
   laid?: WordsLaid
@@ -146,7 +143,7 @@ export function* packIconSetInSteps({ grammar, pictures }: PackSetFiles): InStep
       if (picture.problems.length > 0) problems.push(pictureNotKept(name, worded))
       else if (picture.written !== null) {
         checked.set(svg, picture.written)
-        if (worded) laid = laidOfBoth(laid, words.laid)
+        if (worded) laid = wordsOfBoth(laid, words.laid)
       }
     }
     yield

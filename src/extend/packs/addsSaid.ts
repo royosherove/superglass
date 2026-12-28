@@ -2,7 +2,8 @@ import { NAME } from '../../name.mjs'
 import { ruleKind } from '../rule/kind'
 import { kindsWithRow } from '../ways'
 import { idSaid, memberLine } from './card'
-import { addFromAFile, was } from './leftSays'
+import { addFromAFile, LEFT_SAYS, was } from './leftSays'
+import { PACK_LIMITS } from './manifest'
 import { PLAN_SAYS } from './planMembers'
 import type { MemberDoes } from './planMembers'
 
@@ -115,6 +116,23 @@ export const askedAtInstall = (kinds: readonly string[]): string => `${kindsCoun
 
 /** The line of a member that was not added, after the answer. */
 export const notAddedLine = (member: Pick<MemberShown, 'id' | 'kind' | 'name'>, says: string): string => memberLine({ ...member, says: `${ADDS_SAYS.left} ${says}` })
+
+/** Why a member was not added where its pack was not written. */
+export const WITHOUT_ITS_PACK = 'Its pack was not installed, so this was not tried.'
+
+/** A sentence that the shelf may answer in several lines, on one. */
+export const saidOnOneLine = (says: string): string => says.replaceAll(/\s*\n\s*/g, ' ')
+
+/** The line of a list that says how each file is added by hand, with the files that it counts: for as many as a pack brings. */
+const BY_HAND: ReadonlyMap<string, number> = new Map(Array.from({ length: PACK_LIMITS.extensionFiles }, (_, at) => [LEFT_SAYS.extensionsNotAdded(at + 1), at + 1]))
+
+/** What was left out of a pack, with that line said of the files alone that are not among `others`: those that are added already, or every one where a yes for them comes after the list. */
+export const byHandWithout = (left: readonly string[], others: number): string[] =>
+  left.flatMap((line) => {
+    const files = BY_HAND.get(line)
+    if (files === undefined) return [line]
+    return files > others ? [LEFT_SAYS.extensionsNotAdded(files - others)] : []
+  })
 
 /** What is said last where nothing was done with the members that the install would add or change, with the two ways to do it later; `asked` is false where no person could be asked. */
 export function withoutThem(members: readonly MemberShown[], asked: boolean): string {

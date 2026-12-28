@@ -1,6 +1,7 @@
 import { currentDoc, goToLayer, keepShown, revealNodes, toast } from '../../commands/context'
 import { inFactory } from '../../commands/interface'
 import { shortcutLabel } from '../../commands/registry'
+import { worksInside } from '../../factory/build/movedInside'
 import { readFactory } from '../../factory/engine'
 import { liveDiagrams } from '../../model/insideEnds'
 import { applyMoveInto, readyMoveInto } from '../../model/moveInto'
@@ -84,8 +85,7 @@ function selectedAfter(move: Moved, step: 'undo' | 'redo', open: ID | null, was:
 /** AI factory: whether a run sends work inside this shape of the open diagram (the engine's own reading; false where it cannot read the drawing). */
 function workGoesInside(doc: ArchDocument, shapeId: ID): boolean {
   try {
-    const diagram = doc.openDiagramId ?? null
-    return [...readFactory(doc).stations.values()].some((one) => one.nodeId === shapeId && one.diagram === diagram && one.inner !== undefined)
+    return worksInside(readFactory(doc), doc.openDiagramId ?? null, shapeId)
   } catch {
     return false
   }

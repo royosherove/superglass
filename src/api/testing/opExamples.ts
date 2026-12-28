@@ -60,6 +60,7 @@ export const FIELD_EXAMPLES: Record<OpName, Example[]> = {
   linkSubDiagram: [{ shape: 'b', to: 'Inside C' }],
   wrapShapes: [{ shapes: ['a', 'b'], label: 'Both' }],
   unwrapShape: [{ shape: 'E and F' }],
+  moveInto: [{ shapes: ['a'], into: 'c' }, { shapes: ['a', 'g'], into: 'b' }],
   copyShapes: [{ shapes: ['a', 'b'], layer: 'Top', position: { x: 400, z: 400 } }, { shapes: ['a', 'c'], into: 'Inside C' }],
   groupShapes: [{ shapes: ['a', 'b'], id: 'team' }],
   ungroupShapes: [{ shape: 'g' }],

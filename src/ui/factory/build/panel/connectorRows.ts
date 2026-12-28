@@ -22,6 +22,7 @@ import { callKind, kindsOf, resolveEdgeFactory, resolveNodeFactory, workKind } f
 import type { ArchDocument, EdgeFactory, EdgeItem, EdgePatch, ID, LinkRole, NodeItem, WorkKind, WorkKindId } from '../../../../model/types'
 import { FACTORY_LIMITS, isOutcomeName } from '../../../../model/validate'
 import { useDoc } from '../../../../store/docStore'
+import { inOneStep } from '../../../../store/oneStep'
 import { useUI } from '../../../../store/uiStore'
 import { common, isMixed } from '../../../inspector/mixed'
 import { backToUsual } from '../actions'
@@ -104,21 +105,6 @@ export function siblingsOf(doc: ArchDocument, edge: EdgeItem): EdgeItem[] {
 
 /* ------------------------------------------------------------------ the edits */
 
-/** Several changes to the document as one undo step. Inside a step that is already open they join it. */
-export function oneStep(change: () => void): void {
-  const store = useDoc.getState()
-  if (store.inGesture()) {
-    change()
-    return
-  }
-  store.begin()
-  try {
-    change()
-  } finally {
-    store.commit()
-  }
-}
-
 /** The same patch for every selected connector. */
 export function patchAll(ids: readonly ID[], patch: EdgePatch): void {
   useDoc.getState().updateEdges(ids, patch)
@@ -126,7 +112,7 @@ export function patchAll(ids: readonly ID[], patch: EdgePatch): void {
 
 /** A patch of its own for each connector, all in one undo step. */
 export function patchEach(edges: readonly EdgeItem[], patchOf: (edge: EdgeItem) => EdgePatch): void {
-  oneStep(() => {
+  inOneStep(() => {
     const { updateEdge } = useDoc.getState()
     for (const edge of edges) updateEdge(edge.id, patchOf(edge))
   })
@@ -147,7 +133,7 @@ export function roleToUsual(of: Connectors): void {
   // Connectors hang on one another: with a role taken away others may read otherwise, and one of them that
   // still has the look it was made with takes the look of what it is now.
   const others = relookOthers(of.doc, patches)
-  oneStep(() => {
+  inOneStep(() => {
     const { updateEdge } = useDoc.getState()
     for (const [id, patch] of Object.entries(patches)) updateEdge(id, patch)
     for (const [id, look] of Object.entries(others)) updateEdge(id, look)
@@ -167,7 +153,7 @@ function leaveWeighing(edgeId: ID, on: string): void {
 
 /** Makes the hand-offs the way for one outcome ('' for any way that has no connector of its own). */
 export function askFor(of: Connectors, on: string): void {
-  oneStep(() => {
+  inOneStep(() => {
     const { updateEdge } = useDoc.getState()
     for (const edge of of.edges) {
       leaveWeighing(edge.id, on)
@@ -196,7 +182,7 @@ export function outcomeRefusal(of: Connectors, name: string): string | null {
  * (7.6, rule 5).
  */
 export function askForNew(of: Connectors, name: string): void {
-  oneStep(() => {
+  inOneStep(() => {
     const store = useDoc.getState()
     const seen = new Set<ID>()
     for (const edge of of.edges) {
@@ -309,7 +295,7 @@ export const NEW_KIND = '+'
  */
 export function carryNewKind(of: Connectors, name: string): void {
   const known = kindNamed(kindsOf(of.doc), name)
-  oneStep(() => {
+  inOneStep(() => {
     const id = known ? known.id : addKind(name)
     if (id === null) return
     patchAll(of.ids, { factory: { carries: id } })

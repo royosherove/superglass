@@ -321,6 +321,7 @@ export function describeOps(ops: unknown, answer?: string): Activity {
   if (count('wrapShapes') > 0) other.push(count('wrapShapes') === 1 ? 'wrapped shapes in a new shape' : `wrapped shapes in ${count('wrapShapes')} new shapes`)
   // The reverse ("Unwrap this shape"): what was inside a shape stands on its diagram again, and the shape is gone.
   if (count('unwrapShape') > 0) other.push(count('unwrapShape') === 1 ? 'unwrapped a shape' : `unwrapped ${count('unwrapShape')} shapes`)
+  if (count('moveInto') > 0) other.push(`moved shapes into the diagram inside ${count('moveInto') === 1 ? 'a shape' : `${count('moveInto')} shapes`}`)
   if (count('copyShapes') > 0) other.push('copied shapes')
   if (count('groupShapes') > 0) other.push('grouped shapes')
   if (count('ungroupShapes') > 0) other.push('ungrouped shapes')
@@ -329,7 +330,7 @@ export function describeOps(ops: unknown, answer?: string): Activity {
 
   const known = [
     ...['addLayer', 'addShape', 'connect', 'createSubDiagram', 'linkSubDiagram', 'saveView', 'updateShape', 'moveToLayer', 'updateWhere', 'updateConnector', 'updateLayer', 'setSettings'],
-    ...['setScenario', 'setWorkKind', 'setFactory', 'removeShape', 'removeConnector', 'removeLayer', 'removeView', 'removeScenario', 'removeWorkKind', 'rename', 'layout', 'wrapShapes', 'unwrapShape', 'copyShapes', 'groupShapes', 'ungroupShapes', 'alignShapes'],
+    ...['setScenario', 'setWorkKind', 'setFactory', 'removeShape', 'removeConnector', 'removeLayer', 'removeView', 'removeScenario', 'removeWorkKind', 'rename', 'layout', 'wrapShapes', 'unwrapShape', 'moveInto', 'copyShapes', 'groupShapes', 'ungroupShapes', 'alignShapes'],
     ...['mergeLayers', 'splitLayer', 'adoptWhatIf', 'setMovie', 'removeMovie', 'setDecision', 'removeDecision', 'addLoop', 'updateLoop', 'removeLoop', 'setPhase', 'removePhase', 'setSankey', 'removeSankey', 'markIntended', 'addLegend'],
   ]
   const rest = list.filter((op) => !known.includes(String(op.op))).length

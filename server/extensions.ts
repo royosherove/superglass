@@ -14,7 +14,7 @@ import { kinds, workOf } from '../src/extend/kinds'
 import { lookBeforeKnown, setKnown } from '../src/extend/known'
 import type { Known, TakenOut } from '../src/extend/known'
 import { SET_ID_TAKEN } from '../src/extend/packs/leftSays'
-import { faultsSaid, Shelf } from '../src/extend/shelf'
+import { faultsSaid, ONLY_THE_PERSON, Shelf } from '../src/extend/shelf'
 import type { Asker, Pile, ShelfAnswer, ShelfKeeper, ShelfOptions, StreamNews } from '../src/extend/shelf'
 import { settle } from '../src/extend/taking'
 import { fileNameParts, fileNameWritten, fileNamesRead } from '../src/model/fileEnds'
@@ -520,6 +520,22 @@ export interface ExtensionRoutes {
   fail: (status: number, message: string, details?: Record<string, unknown>) => never
 }
 
+/** Who asks, by the label of a request (`X-Superglass-Client`): `mcp` is an agent, anything else a person. */
+export const askerOf = (label: string): Asker => (label === AGENT_LABEL ? 'agent' : 'person')
+
+/** Why the shelf takes no accept of whoever asks under this label, in its own sentence; null where it takes one. */
+export const acceptRefusal = (label: string): string | null => (askerOf(label) === 'agent' ? ONLY_THE_PERSON : null)
+
+/** One step on the shelf that a request with this label asks: the news of it goes to every open stream with the label. */
+export function toldOf({ shelf, tell }: Pick<ExtensionRoutes, 'shelf' | 'tell'>, label: string, step: () => ShelfAnswer): ShelfAnswer {
+  const stop = shelf.on((news) => tell({ ...news, from: label }))
+  try {
+    return step()
+  } finally {
+    stop()
+  }
+}
+
 /** What `POST …/state` may say: a switch, and from a person's own page that what was offered is added. */
 function stateAsked(body: unknown): { on?: boolean; accepted?: boolean } | null {
   if (!isRecord(body)) return null
@@ -531,7 +547,7 @@ function stateAsked(body: unknown): { on?: boolean; accepted?: boolean } | null 
 
 /**
  * Everything under `/api/extensions`, after the checks every API request goes through. `parts` is the address
- * after `extensions`; `label` is who asks (`X-Superglass-Client`): `mcp` is an agent, anything else a person.
+ * after `extensions`; `label` is who asks (`askerOf`).
  */
 export function extensionRoutes(routes: ExtensionRoutes): (req: IncomingMessage, res: ServerResponse, parts: string[], query: URLSearchParams, label: string) => Promise<void> {
   const { shelf, send, fail } = routes
@@ -544,20 +560,12 @@ export function extensionRoutes(routes: ExtensionRoutes): (req: IncomingMessage,
 
   return async (req, res, parts, query, label) => {
     const method = req.method ?? 'GET'
-    const by: Asker = label === AGENT_LABEL ? 'agent' : 'person'
+    const by = askerOf(label)
     const [id, action] = parts
     const allow = (...methods: string[]): void => {
       if (!methods.includes(method)) fail(405, `${method} is not supported here. Use ${methods.join(' or ')}.`, { allow: methods })
     }
-    /** One step on the shelf: the news of it goes out with the label of who asked. */
-    const told = (step: () => ShelfAnswer): ShelfAnswer => {
-      const stop = shelf.on((news) => routes.tell({ ...news, from: label }))
-      try {
-        return step()
-      } finally {
-        stop()
-      }
-    }
+    const told = (step: () => ShelfAnswer): ShelfAnswer => toldOf(routes, label, step)
 
     if (id === undefined) {
       allow('GET')

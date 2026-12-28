@@ -19,7 +19,7 @@ describe('the table of ways: the bend of a band', () => {
     expect(Object.keys(AGENT_WAYS.owed).filter((id) => id.startsWith('sankey.'))).toEqual([])
   })
 
-  it('leaves 9 rows owed', () => {
-    expect(Object.keys(AGENT_WAYS.owed)).toHaveLength(9)
+  it('leaves 8 rows owed', () => {
+    expect(Object.keys(AGENT_WAYS.owed)).toHaveLength(8)
   })
 })

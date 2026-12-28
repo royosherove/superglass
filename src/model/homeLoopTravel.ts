@@ -108,6 +108,14 @@ export function homeLoopsNotCopiedSentence(past: number): string {
 }
 
 /**
+ * What the answer of the operation says of the loops that a move of shapes into the diagram inside another shape
+ * let go, each by its id in `named`. Empty when none was let go.
+ */
+export function homeLoopsLeftBehindSentence(gone: number, named: string): string {
+  return gone === 0 ? '' : `${gone === 1 ? '1 loop' : `${count(gone)} loops`} (${named}) ${gone === 1 ? 'was' : 'were'} let go: a loop does not go inside with its shapes.`
+}
+
+/**
  * What is said of the loops after an Unwrap, by the app and in the answer of the operation: those of the diagram
  * inside that were let go, then those at the shape itself, which went with it. Empty when there was neither.
  */

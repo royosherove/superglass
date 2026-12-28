@@ -1,11 +1,12 @@
 import { inFactory } from '../../commands/interface'
+import { warnings } from '../../factory/build/movedInside'
 import type { ArchDocument, ID } from '../../model/types'
 import type { Listing } from '../connectTo/choices'
 import type { Barred } from '../connectTo/words'
 import { itemsOf } from '../find/drawingItems'
 import { shapeName } from '../wrap/words'
 import { mayMoveInto } from './may'
-import { HAS_DIAGRAM, warnings, WILL_MAKE } from './words'
+import { HAS_DIAGRAM, WILL_MAKE } from './words'
 
 /**
  * The shapes of the open diagram that the dialog "Move into the diagram inside…" lists for the shapes in hand:

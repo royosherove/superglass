@@ -3,11 +3,11 @@ import { isAlready } from '../model/become'
 import { conceptById, KINDS } from '../model/defaults'
 import { anotherSortFrom, drawnBefore, phasesOf, shapeAsOf } from '../model/phases'
 import type { ArchDocument, ID, KindChoice, NodeItem, Phase } from '../model/types'
-import { wentBetween } from '../model/wentWithKind'
+import { phaseGaveNoMore, wentBetween } from '../model/wentWithKind'
 import { useDoc } from '../store/docStore'
 import { shapeOnStage } from '../store/shapeOnStage'
 import { changedToast } from '../ui/turnInto/words'
-import type { ChangeCounts, WentSaid } from '../ui/turnInto/words'
+import type { ChangeCounts, PhaseWentSaid, WentSaid } from '../ui/turnInto/words'
 import { shapeName } from '../ui/wrap/words'
 import { currentDoc, editableSelection, phaseForNew, toast } from './context'
 import { shortcutLabel } from './registry'
@@ -68,7 +68,7 @@ export function shapesDrawn(doc: ArchDocument, shapes: readonly NodeItem[]): Nod
  * later phase in hand they are that from that phase on). One undo step; the selection and the view stay as they
  * are. `to` is what the choice is called. What changed is said once, here (`changedToast`): by the list always,
  * and by a command only where the change counts from the phase shown on or was taken away, or where a shape
- * lost what only its old kind has, as a command run by itself says nothing else of a change of every phase.
+ * lost what only its old kind has or what that phase gave it, as a command run by itself says nothing else of a change of every phase.
  * Where nothing changed, nothing is said.
  */
 export function changeShapes(choice: KindChoice, to: string, door: ShapeDoor): void {
@@ -90,7 +90,17 @@ export function changeShapes(choice: KindChoice, to: string, door: ShapeDoor): v
     phaseForNew(),
   )
   const went = wentSaidOf(was, now, changed)
-  if (door === 'list' || counts.how !== 'everyPhase' || went !== undefined) toast(changedToast(changed.map(shapeName), to, shortcutLabel('edit.undo'), counts, went), 'success')
+  const phaseWent = phaseWentSaidOf(was, now, changed, phaseForNew())
+  if (door === 'list' || counts.how !== 'everyPhase' || went !== undefined || phaseWent !== undefined) toast(changedToast(changed.map(shapeName), to, shortcutLabel('edit.undo'), counts, went, phaseWent), 'success')
+}
+
+/** What the later phase in hand gave the changed shapes and gives them no more (`phaseGaveNoMore`), as the message counts it. Undefined where nothing went, and with no later phase in hand. */
+function phaseWentSaidOf(was: ArchDocument, now: ArchDocument, changed: readonly NodeItem[], inHand: ID | undefined): PhaseWentSaid | undefined {
+  if (inHand === undefined) return undefined
+  const drawnBy = (doc: ArchDocument, id: ID) => ({ own: doc.nodes[id], drawn: shapeAsOf(doc, doc.nodes[id], inHand) })
+  const went = changed.flatMap(({ id }) => phaseGaveNoMore(inHand, drawnBy(was, id), drawnBy(now, id)) ?? [])
+  if (went.length === 0) return undefined
+  return { now: shapeName(drawnBy(now, changed[0].id).drawn), names: went.filter(({ name }) => name !== undefined).length, sizes: went.filter(({ size }) => size).length }
 }
 
 /** What the changed shapes lost with their old kind (`wentBetween`), as the message counts it: each account id as it was shown, the notes that were documents and the pictures of those notes. Undefined where none lost anything. */

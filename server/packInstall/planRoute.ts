@@ -1,26 +1,27 @@
 import path from 'node:path'
 import { describe } from '../../src/extend/format'
-import type { CardMember } from '../../src/extend/packs/card'
-import { cardMember } from '../../src/extend/packs/memberOnCard'
-import { planMembersOfInstall } from '../../src/extend/packs/planMembers'
+import { byHandWithout } from '../../src/extend/packs/addsSaid'
 import { readPackAddresses, sourceSaid } from '../../src/extend/packs/source'
 import type { PackDownload } from '../../src/extend/packs/source'
 import { NAME } from '../../src/name.mjs'
 import { noRouteSaid } from '../addressWritten'
+import { acceptRefusal, askerOf, toldOf } from '../extensions'
+import type { ExtensionRoutes } from '../extensions'
 import { AT_MOST, CUT_SHORT, ENDED_EARLY, MOST_REQUEST, bodyOf, saysJson } from '../linked'
 import type { LinkedRequest } from '../linked'
 import { pressRefusal } from '../ownPage'
 import { JSON_AND_NOTHING_ELSE, PACKS_FOLDER } from '../packs'
-import { heldForPlan } from './heldForPlan'
 import { SHOWN_FOR_MS, forget, install, installSent, keepShown, offeredTo, offersOf, shownFor, stillAsShown } from './installShown'
 import type { Offered, Shown } from './installShown'
 import { inWorkspace, LOOK_LIMITS } from './look'
 import type { Looked, MemoryPack } from './look'
 import { addressOf, lookingAtAddress, namedIn } from './lookAddress'
+import { addMembersShown, membersOfPlan, toAdd } from './membersWithInstall'
+import type { MembersOfPlan } from './membersWithInstall'
 import { packOfTheApp } from './ownPack'
 import { sampleFilesOf } from './sampleFiles'
 import { setShownOf } from './setShown'
-import { planInstall } from './write'
+import { isWritten, planInstall } from './write'
 import type { Planned } from './write'
 
 /**
@@ -39,15 +40,21 @@ import type { Planned } from './write'
  * many folders it did not look at, for each pack its card with what an install would do with it (`does`) and,
  * where an install would write it, the files of its samples as text (`sampleFiles`, ./sampleFiles.ts), a few
  * files of its icon set as the check of a set wrote them out (`iconSetFiles`, ./setShown.ts) and the views and
- * rules that it brings as the command names them (`extensions`, `membersShown`: this route adds none), and a
- * random word under which the server keeps what this answer showed (./installShown.ts).
+ * rules that it brings as the command names them (`extensions`, ./membersWithInstall.ts; on a pack that is
+ * installed already too, while one of them can be added) with the ids of those
+ * that the second request can add (`extensionsToAdd`), and a random word under which the server keeps what this
+ * answer showed (./installShown.ts).
  *
  * THE SECOND REQUEST is `{ "word": "<the word of an answer>", "write": [{ "id", "does" }] }` and no other
- * field: packs of that answer, each with the `does` that it showed, install or replace. It names no address and
+ * field: packs of that answer, each with the `does` that it showed, install or replace. One that showed
+ * `extensionsToAdd` may also say `"extensions": true`, and nothing else in its place; one that showed `same` is
+ * named only with that, and none of its files is written. The request names no address and
  * no commit. The server asks for the zip of the commit that the answer showed, plans again, and writes the
  * packs named with the writer of the command, only where the new plan says of each what the answer said. It
  * answers `200 { from, folder, commit, into, installed, replaced, notInstalled, originNotKept }`, the four
- * lists as `superglass pack install --json` names them.
+ * lists as `superglass pack install --json` names them. Where a pack said `extensions`, its views and rules are
+ * added once the packs are written, for the packs that stand, on the shelf of this server, as what was shown of
+ * each: the answer then has `added` and `notAdded` too, as the command names them.
  *
  * Who is answered: the app's own page, on a server that answers this computer alone (`pressRefusal`). A program
  * that writes a browser's headers is taken for the page, so the route holds itself to limits of its own, whoever
@@ -60,6 +67,8 @@ import type { Planned } from './write'
  * - 403 `pack-install-needs-this-computer`, `pack-install-needs-the-app`: asked before anything is read.
  * - 415 `needs-json`, 413 `request-too-large`, 400 `bad-request`: the request itself. A request that ends
  *   before its body has come is answered nothing, and the log gets one line.
+ * - 403 `pack-install-needs-the-person`: views and rules are asked for under the label of an agent, of whom the
+ *   shelf takes no accept (`acceptRefusal`). The word stays good.
  * - 422 `refused-address` with `rule`, in the reader's own sentence.
  * - 409 `not-shown`: no answer is kept for the word. 409 `not-as-shown`: a pack named is not one that the
  *   answer said an install would write, or not with that `does`.
@@ -69,12 +78,12 @@ import type { Planned } from './write'
  *   zip, why the zip was not read, what it does not hold, or that it is of another commit than the one shown.
  * - 409 `not-as-shown`: what an install would do with a pack named has changed since it was shown.
  * - 409 `not-written` with the four lists: the writer stopped at a pack, in its own sentence. What was
- *   written before it stays, and the packs after it are not tried.
+ *   written before it stays, and the packs after it are not tried. `added` and `notAdded` as above.
  * - 500 `failed`: something nobody foresaw, and no word of it.
  *
- * Once the first pack is being written an install runs to its end, whether or not its asker is still there.
+ * Once the first pack is being written an install runs to its end, the adding of views and rules with it, whether or not its asker is still there.
  * Each look that went out is one line of the server's log: the host and what came of it (for an install, how
- * many packs were written of how many), or that whoever asked went away; never the address, a word, the name
+ * many packs were written of how many, and how many views and rules were added of how many), or that whoever asked went away; never the address, a word, the name
  * of a pack or a word of a card.
  */
 
@@ -86,7 +95,7 @@ const NEEDS = {
 } as const
 const NEEDS_JSON = 'A request for a pack on GitHub is sent as JSON, with Content-Type: application/json.'
 const REQUEST_TOO_LARGE = `The request is larger than a request for a pack on GitHub can be (${MOST_REQUEST / 1024} KB).`
-const WHAT_TO_SEND = `Send { "address": "owner/repo/folder" } and nothing else to see what an install would do. To install, send { "word", "write": [{ "id", "does" }] } and nothing else: the word of that answer and 1 to ${LOOK_LIMITS.packs} of its packs, each once, with "does" as the answer said it, install or replace.`
+const WHAT_TO_SEND = `Send { "address": "owner/repo/folder" } and nothing else to see what an install would do. To install, send { "word", "write": [{ "id", "does" }] } and nothing else: the word of that answer and 1 to ${LOOK_LIMITS.packs} of its packs, each once, with "does" as the answer said it, install or replace. A pack of the answer that has "extensionsToAdd" may also say "extensions": true: those views and rules are then added too. One that is installed already, "same", is named only with that.`
 const NOT_SHOWN = `This server holds no answer for that word: it was used, is older than ${SHOWN_FOR_MS / 60_000} minutes, or was never given. Nothing was installed. Look at the address again.`
 const NOT_AS_SHOWN = 'What an install would do here has changed since it was shown, so nothing was installed. Look at the address again.'
 const OWN_PACK = (own: string): string => `${NAME.display} comes with a pack ${describe(own)} of its own, so this one is left out here. The command ${NAME.command} pack install installs it beside that one.`
@@ -165,9 +174,6 @@ interface Found {
   plan: Planned[]
 }
 
-/** True where an install would write the pack. */
-const isWritten = ({ does }: Planned): boolean => does === 'install' || does === 'replace'
-
 /**
  * The plan of the command, but for a pack that it would write under an id that a pack of the app has: the
  * command installs such a pack beside the app's own and says so, and this route leaves it out.
@@ -229,24 +235,11 @@ function atCommit(download: PackDownload, commit: string): PackDownload {
   return pinned
 }
 
-/**
- * The views and rules of each pack that an install would write, as `superglass pack install --json` names
- * them: made by the maker of its card, each with what the workspace keeps under its id today. Undefined for a
- * pack that an install would not write and for one whose look read no folder of extensions. Those packs are
- * planned as one install, in the order of the list: a later one is told of an id and of a place that an
- * earlier one takes. The shelf of the workspace is read once, and not at all where no such pack has a member.
- * Nothing is added by an install, so the plan is asked with no replace. They stand beside the card that the look made, never in it: what the
- * server keeps for the word and what the writer compares do not hold them.
- */
-async function membersShown(dir: string, packs: readonly MemoryPack[], plan: readonly Planned[]): Promise<(CardMember[] | undefined)[]> {
-  const brought = packs.map((pack, at) => (isWritten(plan[at]) ? pack.members?.map(({ member }) => member) : undefined))
-  const ofInstall = brought.flatMap((members) => (members ? [members] : []))
-  const ids = ofInstall.flatMap((members) => members.map((member) => member.extension.id))
-  if (ids.length === 0) return brought.map((members) => members && [])
-  const { listing, read } = await heldForPlan(dir, ids)
-  const asOne = planMembersOfInstall(ofInstall, listing, read, false)
-  const planOf = new Map(ofInstall.map((members, at) => [members, asOne[at]]))
-  return brought.map((members) => members && (planOf.get(members) ?? []).map((planned, at) => cardMember(members[at], planned)))
+/** What the answer says of the views and rules of a pack. Where the second request can add some of them, the line of what is left that says how each file is added by hand goes. */
+function extensionsSaid({ card }: MemoryPack, members: MembersOfPlan['ofPack'][number]): Record<string, unknown> {
+  if (!members) return {}
+  const extensionsToAdd = toAdd(members.shown)
+  return { extensions: members.cards, ...(extensionsToAdd.length > 0 && { extensionsToAdd, left: byHandWithout(card.left, Infinity) }) }
 }
 
 /** The answer of the first form: what an install would do, and a word under which what it showed is kept. */
@@ -254,21 +247,47 @@ const planFor = (download: PackDownload, dir: string): AnswerOf => async ({ comm
   const from = sourceSaid(download)
   const samples = sampleFilesOf(look.packs, plan)
   const sets = setShownOf(look.packs, plan)
-  const members = await membersShown(dir, look.packs, plan)
-  const packs = look.packs.map((pack, at) => ({ ...pack.card, ...plan[at], ...(samples[at] && { sampleFiles: samples[at] }), ...(sets[at] && { iconSetFiles: sets[at] }), ...(members[at] && { extensions: members[at] }) }))
+  // They stand beside the card that the look made, never in it: the sum that an install compares does not hold them.
+  const { ofPack, read } = await membersOfPlan(dir, look.packs, plan)
+  const packs = look.packs.map((pack, at) => ({ ...pack.card, ...plan[at], ...(samples[at] && { sampleFiles: samples[at] }), ...(sets[at] && { iconSetFiles: sets[at] }), ...extensionsSaid(pack, ofPack[at]) }))
   const offered = offersOf(look.packs, plan).map(({ said }) => said)
-  const word = keepShown({ workspace: dir, download: atCommit(download, commit), from, offered }, Date.now())
+  const members = new Map(look.packs.flatMap((pack, at) => (ofPack[at] ? [[pack.row.id, ofPack[at].shown] as const] : [])))
+  const word = keepShown({ workspace: dir, download: atCommit(download, commit), from, offered, members, read }, Date.now())
   const body = { from, folder: folderOf(download), commit, into: path.join(dir, PACKS_FOLDER), said: look.said, notLookedAt: look.notLookedAt, packs, word }
   return { status: 200, body, said: `a plan for ${packs.length} ${packs.length === 1 ? 'pack' : 'packs'}` }
 }
 
-/** The answer of the second form: the packs named are written, where an install would still do with each what was shown. */
-const installFor = ({ from, download }: Shown, wanted: readonly Offered[], dir: string): AnswerOf => async ({ commit, look, plan }) => {
-  const offers = stillAsShown(wanted, offersOf(look.packs, plan))
+/** Who asks this route, and the shelf that this server holds with the way its news goes to open tabs. */
+interface Adds {
+  label: string
+  extensions: Pick<ExtensionRoutes, 'shelf' | 'tell'>
+}
+
+/** What a request that installs wants: the packs as they were shown, and the ids of those whose views and rules are added too. */
+interface Wanted {
+  packs: readonly Offered[]
+  withMembers: ReadonlySet<string>
+}
+
+/** The answer of the second form: the packs named are written, where an install would still do with each what was shown, and then the views and rules that were asked for are added. */
+const installFor = (shown: Shown, { packs, withMembers }: Wanted, dir: string, { label, extensions }: Adds): AnswerOf => async ({ commit, look, plan }) => {
+  const { from, download } = shown
+  const offers = stillAsShown(packs, offersOf(look.packs, plan))
   if (offers === null) return { ...told(409, 'not-as-shown', NOT_AS_SHOWN), said: 'nothing written: not-as-shown' }
-  const { lists, stopped } = await install(dir, offers, { from: download, folder: folderOf(download), commit })
-  const more = { from, folder: folderOf(download), commit, into: path.join(dir, PACKS_FOLDER), ...lists }
-  const said = `wrote ${lists.installed.length} of ${offers.length} ${offers.length === 1 ? 'pack' : 'packs'}`
+  const written = offers.filter(({ said }) => said.does !== 'same')
+  const { lists, stopped } = await install(dir, written, { from: download, folder: folderOf(download), commit })
+  const adding = offers.flatMap(({ pack }) => (withMembers.has(pack.row.id) ? [{ pack, shown: shown.members.get(pack.row.id) ?? [] }] : []))
+  const became = adding.length === 0 ? null : await addMembersShown({
+    dir,
+    port: { put: async (extension, how) => toldOf(extensions, label, () => extensions.shelf.put(extension, askerOf(label), how)) },
+    packs: adding,
+    standing: [...lists.installed, ...offers.flatMap(({ said }) => (said.does === 'same' ? [said.id] : []))],
+    read: shown.read,
+  })
+  const more = { from, folder: folderOf(download), commit, into: path.join(dir, PACKS_FOLDER), ...lists, ...became }
+  const asked = adding.flatMap((one) => toAdd(one.shown)).length
+  const wrote = written.length === 0 ? [] : [`wrote ${lists.installed.length} of ${written.length} ${written.length === 1 ? 'pack' : 'packs'}`]
+  const said = [...wrote, ...(became === null ? [] : [`added ${became.added.length} of ${asked} views and rules`])].join(', ')
   return stopped === null ? { status: 200, body: more, said } : { ...told(409, 'not-written', stopped, more), said }
 }
 
@@ -287,15 +306,18 @@ function planAsked(address: string, dir: string): Told | Begins {
 }
 
 /** The look that a request of the second form begins, or why none. Its word is good once: it is forgotten when the look begins. */
-function installAsked({ word, ticks }: NonNullable<ReturnType<typeof installSent>>, dir: string): Told | Begins {
+function installAsked({ word, ticks }: NonNullable<ReturnType<typeof installSent>>, dir: string, adds: Adds): Told | Begins {
+  const withMembers = new Set(ticks.flatMap(({ id, extensions }) => (extensions ? [id] : [])))
+  const notThePerson = withMembers.size > 0 ? acceptRefusal(adds.label) : null
+  if (notThePerson !== null) return told(403, 'pack-install-needs-the-person', notThePerson)
   const shown = shownFor(word, dir, Date.now())
   if (shown === null) return told(409, 'not-shown', NOT_SHOWN)
-  const wanted = offeredTo(ticks, shown.offered)
-  if (wanted === null) return told(409, 'not-as-shown', NOT_AS_SHOWN)
-  return { download: shown.download, answerOf: installFor(shown, wanted, dir), begun: () => forget(word) }
+  const packs = offeredTo(ticks, shown)
+  if (packs === null) return told(409, 'not-as-shown', NOT_AS_SHOWN)
+  return { download: shown.download, answerOf: installFor(shown, { packs, withMembers }, dir, adds), begun: () => forget(word) }
 }
 
-export async function packInstallRoute({ req, res, parts, thisComputerOnly, dir, send, fail }: LinkedRequest): Promise<void> {
+export async function packInstallRoute({ req, res, parts, thisComputerOnly, dir, send, fail, label, extensions }: LinkedRequest & Adds): Promise<void> {
   // Laid before anything is answered, so that a refusal carries them as an answer does: a card holds a stranger's words.
   for (const [name, value] of Object.entries(JSON_AND_NOTHING_ELSE)) res.setHeader(name, value)
   const tell = ({ status, body }: Told): void => send(res, status, body)
@@ -311,7 +333,7 @@ export async function packInstallRoute({ req, res, parts, thisComputerOnly, dir,
   if (body === null) return tell(told(413, 'request-too-large', REQUEST_TOO_LARGE))
   const sent = whatIsSent(body)
   if (sent === null) return tell(told(400, 'bad-request', WHAT_TO_SEND))
-  const asked = 'address' in sent ? planAsked(sent.address, dir) : installAsked(sent, dir)
+  const asked = 'address' in sent ? planAsked(sent.address, dir) : installAsked(sent, dir, { label, extensions })
   if ('status' in asked) return tell(asked)
   const { download, answerOf, begun } = asked
 

@@ -71,4 +71,15 @@ describe('the message after "Change shape…"', () => {
   it('gives a short name its whole room and cuts only the long ones', () => {
     expect(changedToast(['Review'], LONG, 'Ctrl+Z', { how: 'fromPhaseOn', phase: 'Pilot' })).toBe('Review changed to A very long name of a thing… from “Pilot” on. Earlier phases keep it as it was. Ctrl+Z turns it back.')
   })
+
+  it('says before the key what the phase shown on gives no more', () => {
+    const counts = { how: 'fromPhaseOn', phase: 'Pilot' } as const
+    const said = (names: string[], now: string, gone: number, sizes: number): string => changedToast(names, 'Agent', 'Ctrl+Z', counts, undefined, { now, names: gone, sizes })
+    expect(said(['Inner two'], 'Inner', 1, 0)).toBe('Inner two changed to Agent from “Pilot” on. Earlier phases keep it as it was. It is called Inner now. Ctrl+Z turns it back.')
+    expect(said(['Inner'], 'Inner', 0, 1)).toContain(' as it was. The size this phase gave it is gone. Ctrl+Z ')
+    expect(said(['Inner two'], 'Inner', 1, 1)).toContain(' It is called Inner now, and the size this phase gave it is gone. Ctrl+Z ')
+    expect(said(['A', 'B'], 'A', 1, 0)).toContain(' The name this phase gave them is gone. Ctrl+Z ')
+    expect(said(['A', 'B'], 'A', 2, 1)).toContain(' The 2 names and 1 size this phase gave them are gone. Ctrl+Z ')
+    expect(said([LONG], LONG, 1, 1).length).toBeLessThanOrEqual(240)
+  })
 })

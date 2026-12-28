@@ -27,11 +27,11 @@ import { isReadAsInstructions } from '../cli/readAsInstructions'
 import { ACCOUNT_ID_IS, FONT_MONO_IS, FONT_NONE_IS, GLOW_IS, LABEL_AS_IS, MOVEMENT_IS, OPS_RULES, opsAsked, shapeStyleWords, STATE_KEPT_AND_DRAWN } from '../cli/vocabulary'
 import { BAND_TAKES_NO_FONT, LABEL_FONT_MONO_IS } from '../cli/vocabulary'
 import { expandHome, forgivingId } from '../cli/where'
-import { diagramsAmong, EXPORT_FORMATS, EXPORT_WHATS, refuseSecondFile } from '../server'
+import { diagramsAmong, EXPORT_FORMATS, EXPORT_WHATS, isExportWhat, isOfARun, refuseSecondFile } from '../server'
 import { pathUnder } from '../server/agent/file'
 import { CHAT_ID, CHAT_ID_SAID } from '../server/agent/kept'
 import { isOwnFolder } from '../server/agent/scratch'
-import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
+import type { ExportedFile, ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
 import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, A_CAMERA_IS_OF_THE_3D_VIEW, LYING_NAMES_ARE_SMALL, ONLY_WAY, PHASE_WAY, PROJECTION_WAY, drawnWithoutPerspective, isFlatView, namesShownLying, withLabelsAsked } from '../server/pictureNames'
 import { PROJECTIONS } from '../src/model/choices'
 import { diagramAsDocument } from '../src/model/diagrams'
@@ -312,6 +312,40 @@ export function pictureLines(name: string, asked: PictureAsked, size: PictureSiz
   if (names) lines.push(names)
   const litStep = staged && time === undefined && part !== 'load' && layer === undefined && shapes === undefined ? stepCloseIn(fetched.document, { scenario, beat: beat ?? 1, diagram: shown?.diagram ?? null }) : null
   if (litStep) lines.push(litStep)
+  return lines
+}
+
+/** What the export tool wrote: its file, and what of it the answer speaks of. */
+export interface WroteExport {
+  /** Where the file stands. */
+  target: string
+  format: ExportFormat
+  /** What was exported; undefined where nobody said it: the diagram. */
+  kind: ExportWhat | undefined
+  file: Pick<ExportedFile, 'bytes' | 'renderer' | 'said' | 'phase'>
+  /** The text of the file follows the answer. */
+  handedBack: boolean
+  /** A phase was asked. */
+  ofPhase: boolean
+  /** Which part of a scenario was worked out, and on what (`partSaid`): nothing where the file is of no run. */
+  part: readonly string[]
+}
+
+/**
+ * What the export tool says of the file it wrote, a line each: where it stands and who made it, which recording
+ * a film is of, how much a definition holds and what of the drawing is not in it, the phase, the part of a run,
+ * and last, right before the text, whose words the text holds.
+ */
+export function exportLines({ target, format, kind, file, handedBack, ofPhase, part }: WroteExport): string[] {
+  const lines = [`Wrote ${pathSaid(target)} (${format}, ${sizeOf(file.bytes.byteLength)}, rendered ${file.renderer === 'browser' ? 'by the app in headless Chromium' : 'in Node'}).`]
+  // Both are the server's own lines, as they came. Whoever named no recording reads which one it got.
+  if ((kind === 'recording' || kind === 'definition') && file.said !== undefined) lines.push(file.said)
+  // The phase is said where one was asked, as under a picture.
+  if (ofPhase && file.phase !== undefined) lines.push(fileOfPhaseSaid(file.phase))
+  lines.push(...part)
+  // A document's text holds a person's paragraphs, and a definition the drawing's own words.
+  if (handedBack && kind === 'document') lines.push(DRAWINGS_OWN_WORDS)
+  if (handedBack && kind === 'definition') lines.push(DEFINITIONS_OWN_WORDS)
   return lines
 }
 
@@ -1410,29 +1444,25 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     async ({ id, format, what, path: wanted, options: exportOptions }) =>
       onDiagram(id, async (client, name, connection) => {
         // Named after the diagram's id (and the sub-diagram's, or what of the factory, when one was asked for): no spaces or brackets to quote.
-        // The definition is asked by the field or, where the field is left out, by the key of the options, which go to the server as they came: the name of the file and the answer are the same either way.
-        const kind = what ?? (exportOptions?.what === 'definition' ? 'definition' : undefined)
+        // The kind is said by the field or, where the field is left out, by the key of the options, which go to the server as they came: the name of the file and the answer are the same either way.
+        // A word there that is no kind is no part of a name: the server refuses it.
+        const inOptions = exportOptions?.what
+        const kind = what ?? (isExportWhat(inOptions) ? inOptions : undefined)
         const inner = exportOptions?.diagram !== undefined ? `-${folded(exportOptions.diagram)}` : kind !== undefined && kind !== 'diagram' ? `-${kind}` : ''
         const { extension } = EXPORT_FORMATS[format]
         // Of one phase: named by the id of the phase, which the drawing says. A word that names none is refused by the server; until then it stands in the id's place.
         const word = exportOptions?.phase
         const filename = word === undefined ? `${name}${inner}.${extension}` : fileNameAsOf(name, inner, phaseNamed((await client.get(name)).document, word)?.id ?? word, extension)
         const { target, made: file } = await exportWritten(connection, { filename, asked: { path: wanted, format, neverOver: kind === 'definition' && EXPORT_WHATS.definition.formats.includes(format) } }, () => client.export(name, format, { ...exportOptions, ...(what === undefined ? {} : { what }) } as ExportRequestOptions))
-        const summary = `Wrote ${pathSaid(target)} (${format}, ${sizeOf(file.bytes.byteLength)}, rendered ${file.renderer === 'browser' ? 'by the app in headless Chromium' : 'in Node'}).`
         const isText = format === 'svg' || format === 'json' || format === 'md' || format === 'yaml'
         const written = isText && file.bytes.byteLength <= INLINE_TEXT_LIMIT ? Buffer.from(file.bytes).toString('utf8') : undefined
         // The file of a drawing that keeps the files of a factory folder holds what they say: the answer names where it was written and hands none of it back.
         const text = format === 'json' && written !== undefined && writtenWithKeptFiles(written) ? undefined : written
         // An export of a run of a drawing in which nothing says how work runs: the answer says which part was worked out, and on what.
-        const ofRun = (kind !== undefined && kind !== 'diagram' && kind !== 'factory' && kind !== 'story' && kind !== 'document' && kind !== 'recording' && kind !== 'definition') || exportOptions?.scenario !== undefined
-        // A document's text holds a person's paragraphs: where it is handed back, the answer says first whose words they are.
-        const whose = text === undefined ? [] : what === 'document' ? [DRAWINGS_OWN_WORDS] : kind === 'definition' ? [DEFINITIONS_OWN_WORDS] : []
-        // The film of a kept recording says which recording it is of: whoever named none reads which one it got.
-        const filmed = what === 'recording' && file.said !== undefined ? [file.said] : []
-        // A definition says how much its file holds and what of the drawing is not in it: the lines of the server, as they came.
-        const held = kind === 'definition' && file.said !== undefined ? [file.said] : []
-        // The phase is said where one was asked, as under a picture.
-        const said = [summary, ...filmed, ...held, ...(word === undefined || file.phase === undefined ? [] : [fileOfPhaseSaid(file.phase)]), ...(ofRun ? partSaid((await client.get(name)).document, exportOptions?.part) : []), ...whose].join('\n')
+        // A story is of the lead unless its options say otherwise: its part is said where a scenario was named.
+        const ofRun = (kind !== undefined && kind !== 'story' && isOfARun(kind)) || exportOptions?.scenario !== undefined
+        const part = ofRun ? partSaid((await client.get(name)).document, exportOptions?.part) : []
+        const said = exportLines({ target, format, kind, file, handedBack: text !== undefined, ofPhase: word !== undefined, part }).join('\n')
         return text === undefined ? say(said) : say(said, text)
       }),
   )

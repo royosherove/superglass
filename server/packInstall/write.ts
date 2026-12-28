@@ -94,6 +94,9 @@ export type ShownPack = LookedPack | MemoryPack
 /** What an install does with one pack of a look. */
 export type Planned = { does: 'install' } | { does: 'replace'; replaces: string } | { does: 'same' } | { does: 'left-out'; why: string }
 
+/** True where an install would write the pack. */
+export const isWritten = ({ does }: Planned): boolean => does === 'install' || does === 'replace'
+
 /** Where the packs of an address came from: the repository as the reader of addresses answered it, the folder that was named, and the commit that was read. */
 export type CameFrom = Pick<PackOrigin, 'from' | 'folder' | 'commit'>
 

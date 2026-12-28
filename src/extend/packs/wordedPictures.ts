@@ -1,4 +1,4 @@
-import { laidSentence, SENT_TEXT_SAYS, walkWordsOfFile, wordsAsPaths } from '../../api/sentArtwork'
+import { laidSentence, saysMoreThanTags, SENT_TEXT_SAYS, walkWordsOfFile, wordsAsPaths } from '../../api/sentArtwork'
 import type { WordsLaid } from './packIconSet'
 
 /**
@@ -28,19 +28,6 @@ export type PictureWorded =
 
 /** Of a word inside a group: the sentence of the walk says that it was laid, and a picture of a pack keeps no such word. */
 export const IN_A_GROUP = 'A <text> element was left out: it stands inside a <g>.'
-
-/** A document type, up to where it ends or opens declarations of its own. */
-const DOCUMENT_TYPE = /<!doctype[^>[]*(\[?)/gi
-
-/**
- * Whether a picture holds what a parser reads and the walk of the words does not: a CDATA section, or a
- * document type with declarations of its own. The page leaves the words of such a dropped file out too.
- */
-function saysMoreThanTags(text: string): boolean {
-  if (text.includes('<![CDATA[')) return true
-  for (const type of text.matchAll(DOCUMENT_TYPE)) if (type[1]) return true
-  return false
-}
 
 /**
  * The picture with its words as paths, as it came, or why it is not kept whole. The picture is walked once;

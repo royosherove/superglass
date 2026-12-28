@@ -1103,6 +1103,48 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       expect(installs.sent[1]).toEqual({ word: WORD, write: [{ id: 'kiln-yard', does: 'install' }] })
     })
 
+    test('by keys alone the views and rules of a pack are added with its install: their tick is off until a person ticks it and goes with the tick of the pack; the window then stays and says of each what became of it, whole at a press', async ({ page }) => {
+      const [kiln, cooled] = TWO_MEMBERS.map((member) => ({ ...member, says: KEPT_NOTHING }))
+      const added = 'Added "Salt kiln". It shows in the app now; File, Extensions switches it off or takes it out.'
+      const full = 'The workspace would hold more than 40 extensions, the most there can be: take one out first.'
+      const installs = installsOf(planOf([planned('kiln-yard', 'Kiln yard', 'install', { extensions: [kiln, cooled], extensionsToAdd: [kiln.id, cooled.id] })]), {
+        status: 200,
+        json: { ...didOf(['kiln-yard']), added: [{ ...kiln, pack: 'kiln-yard', says: added }], notAdded: [{ ...cooled, pack: 'kiln-yard', says: full }] },
+      })
+      await openInstaller(page, query, { packs: [] }, installs)
+      await lookAt(page, 'octo/shapes/sets')
+      const [pack, adds] = [ticks(page).nth(0), ticks(page).nth(1)]
+      await expect(pack).toBeFocused()
+      await expect(installer(page).locator('.pack-install__adds')).toHaveText('Also add its views and rules (2)Each is switched on at once. A rule checks every drawing of the workspace.')
+      await expect(adds).not.toBeChecked()
+      await page.keyboard.press('Space')
+      await expect(adds).toBeDisabled()
+      await page.keyboard.press('Space')
+      await expect(pack).toBeChecked()
+      await expect(adds).not.toBeChecked()
+
+      await page.keyboard.press('Tab')
+      expect(await stopOf(page)).toBe('a line')
+      await page.keyboard.press('Tab')
+      await expect(adds).toBeFocused()
+      await page.keyboard.press('Space')
+      await expect(adds).toBeChecked()
+      await footButton(page, 'Install').press('Enter')
+      await expect(installer(page).locator('[role="status"] .pack-install__came')).toHaveText('Installed: “Kiln yard”.')
+      expect(installs.sent[1]).toEqual({ word: WORD, write: [{ id: 'kiln-yard', does: 'install', extensions: true }] })
+      const lines = installer(page).locator('.pack-install__member')
+      await expect(installer(page).locator('.pack-install__members-say')).toHaveText('Views and rules of “Kiln yard”:')
+      await expect(lines).toHaveText(['View “Salt kiln” Added', 'Rule “Cooled first” Not added: your workspace is full'])
+      await expect(addressField(page)).toBeFocused()
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('Enter')
+      await expect(lines.nth(1)).toHaveText(`Rule “Cooled first” Not added: your workspace is full(x-cooled-first) ${full}`)
+      await footButton(page, 'Close').press('Enter')
+      await expect(installer(page)).toBeHidden()
+      await expect(dialog(page)).toBeVisible()
+    })
+
     test('a pack that brings an icon set shows six shapes drawn in the set before “Install”, on one line under what the set holds, from the one answer; of a set that holds more than drawings nothing is drawn and nothing runs', async ({ page }) => {
       const sign = (...points: number[]): string => String.fromCodePoint(...points)
       const tag = (inside: string): string => `${sign(0x3c)}${inside}${sign(0x3e)}`

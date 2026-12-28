@@ -8,6 +8,7 @@ import type { Station } from '../../../factory/engine/types'
 import { resolveEdgeFactory, resolveNodeFactory } from '../../../model/factory'
 import type { Doer, ID, LinkRole } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
+import { inOneStep } from '../../../store/oneStep'
 import { useUI } from '../../../store/uiStore'
 import {
   backToUsual,
@@ -26,7 +27,7 @@ import {
 import { OPENS_DOCK } from '../shellWords'
 import { USUAL_TITLE } from './buildWords'
 import { stepFinding, steppedFindings } from './goTo'
-import { allToUsual, oneStep, ownOf } from './panel/connectorRows'
+import { allToUsual, ownOf } from './panel/connectorRows'
 import { findings, useBuild } from './store'
 
 /**
@@ -322,7 +323,7 @@ export function buildCommands(): ViewCommandDef[] {
         const { nodes, edges } = selected()
         // One undo step. The connectors as the panel's "Put the usual numbers back for everything here" has them: a weight
         // goes back among its siblings, and a share that only scales the group's weights is kept.
-        oneStep(() => {
+        inOneStep(() => {
           if (nodes.length > 0) backToUsual(nodes, [])
           if (edges.length > 0) allToUsual(edges)
         })

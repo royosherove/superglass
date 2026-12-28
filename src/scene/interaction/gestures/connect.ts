@@ -5,7 +5,8 @@ import { ROUTE_METRICS } from '../../../geometry/routing'
 import { edgeAttachY, endAttachY } from '../../../model/geometry'
 import { layerElevation } from '../../../model/layers'
 import type { EdgeEnd, ID, NodeItem, Vec2, Vec3 } from '../../../model/types'
-import { getDoc, useDoc } from '../../../store/docStore'
+import { getDoc } from '../../../store/docStore'
+import { inOneStep } from '../../../store/oneStep'
 import { useUI } from '../../../store/uiStore'
 import { attachmentPoint, endFor } from '../../handles/attach'
 import type { Landing } from '../../handles/dropTarget'
@@ -57,14 +58,8 @@ function endOnSide(node: NodeItem, side: CompassSide, offset: number): Vec2 {
  * its plain line, the connector arrives as every new connector does.
  */
 function landPulled(make: () => void): void {
-  const store = useDoc.getState()
-  if (useVisuals.getState().pulled === null || store.inGesture()) return make()
-  store.begin()
-  try {
-    make()
-  } finally {
-    store.commit()
-  }
+  if (useVisuals.getState().pulled === null) return make()
+  inOneStep(make)
 }
 
 /**

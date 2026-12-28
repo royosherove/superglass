@@ -160,6 +160,21 @@ function words(text: string): string[] {
     .filter(Boolean)
 }
 
+/** Whether a character, by its code, stands inside a word as `words` cuts them: a small letter from a to z, or a digit. */
+const isInAWord = (code: number): boolean => (code >= 97 && code <= 122) || (code >= 48 && code <= 57)
+
+/**
+ * Whether one of the `words` of a text begins with a term, which is itself one of such words. The text is read and not cut: a key typed into the
+ * Library asks this of every text of every entry.
+ */
+export function beginsAWord(text: string, term: string): boolean {
+  const said = text.toLowerCase()
+  for (let at = said.indexOf(term); at >= 0; at = said.indexOf(term, at + 1)) {
+    if (at === 0 || !isInAWord(said.charCodeAt(at - 1))) return true
+  }
+  return false
+}
+
 const NO_MATCH = Number.POSITIVE_INFINITY
 
 /** The worst score of a term that fits the entry's name: its start (0) or the start of a later word of it (1). */
@@ -191,13 +206,13 @@ const BY_TITLE = 5
  */
 function foundBy(entry: LibraryEntry, term: string): number {
   if (entry.name.toLowerCase().startsWith(term)) return 0
-  if (words(entry.name).some((w) => w.startsWith(term))) return 1
-  if (words(entry.aliases).some((w) => w.startsWith(term))) return 2
-  if (words(entry.hint).some((w) => w.startsWith(term))) return 3
+  if (beginsAWord(entry.name, term)) return 1
+  if (beginsAWord(entry.aliases, term)) return 2
+  if (beginsAWord(entry.hint, term)) return 3
   // The section's own name comes last: "tests" lists the whole Tests section, behind anything named for it.
-  if (words(entry.group).some((w) => w.startsWith(term))) return BY_SECTION
+  if (beginsAWord(entry.group, term)) return BY_SECTION
   // By pack the pack's name is a search word too, the last one: "c4 model" lists the whole pack.
-  if (entry.under && words(entry.under).some((w) => w.startsWith(term))) return BY_TITLE
+  if (entry.under && beginsAWord(entry.under, term)) return BY_TITLE
   return NO_MATCH
 }
 

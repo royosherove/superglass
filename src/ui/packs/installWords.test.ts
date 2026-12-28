@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { ruleKind } from '../../extend/rule/kind'
 import { viewKind } from '../../extend/view/kind'
-import { INSTALL, MEMBERS, MEMBERS_SAY, REPLACES, SAME, stoppedSays } from './installWords'
+import { ADDED_AT_ONCE, alsoAdd, INSTALL, MEMBERS, MEMBERS_IN_PACK, MEMBERS_SAY, membersOf, RULE_CHECKS_ALL, REPLACES, SAME, stoppedSays } from './installWords'
 
 /** The dialog says two things that the command says too. The page cannot read the command, so these rows hold the two together from the command's own text. */
 describe('the words of the dialog that installs packs', () => {
@@ -38,5 +38,15 @@ describe('the words of the dialog that installs packs', () => {
   it('say once over those lines what they are and that an install adds none of them, by the name of the group and of the button', () => {
     expect(MEMBERS_SAY).toBe('Views and rules in this pack. Install adds none of them.')
     expect(MEMBERS_SAY).toBe(`${MEMBERS} in this pack. ${INSTALL} adds none of them.`)
+  })
+
+  it('say of the tick what it adds, with the count, and what follows', () => {
+    expect([MEMBERS_IN_PACK, alsoAdd(2), ADDED_AT_ONCE, RULE_CHECKS_ALL, membersOf]).toEqual([
+      'Views and rules in this pack.',
+      'Also add its views and rules (2)',
+      'Each is switched on at once.',
+      'A rule checks every drawing of the workspace.',
+      { before: 'Views and rules of ', after: ':' },
+    ])
   })
 })

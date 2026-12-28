@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EXTENSION_FORMAT, EXTENSION_LIMITS, EXTENSION_VERSION } from '../format'
+import { EXTENSION_FORMAT, EXTENSION_LIMITS, EXTENSION_VERSION, SAID } from '../format'
 import type { Extension } from '../format'
 import { registerBuiltInKinds } from '../builtInKinds'
 import { kinds } from '../kinds'
@@ -8,7 +8,7 @@ import { nameDrawn } from './drawAlike'
 import { LETTERS_DRAWN_AS_LATIN } from './drawnAsLatin'
 import { PACK_LIMITS } from './manifest'
 import type { PackMember } from './packExtensions'
-import { PLAN_SAYS, planMembers, planMembersOfInstall } from './planMembers'
+import { PLAN_SAYS, planMembers, planMembersOfInstall, readById, sameMember } from './planMembers'
 import type { MemberPlanned } from './planMembers'
 
 /**
@@ -653,5 +653,28 @@ describe('the plan, where the names of two members of one install draw alike', (
     expect(planMembers([named('x-a', 'Kiln'), named('x-new', KILN)], stands, read, true)).toStrictEqual([{ id: 'x-a', does: 'change' }, second('x-new')])
     expect(planMembers([named('x-new', 'Kiln'), named('x-b', KILN)], stands, read, true)).toStrictEqual([adds('x-new'), second('x-b')])
     expect(planMembers([named('x-new', 'Kiln'), named('x-b', KILN)], stands, read, false)).toStrictEqual([adds('x-new'), left('x-b', PLAN_SAYS.added)])
+  })
+})
+
+describe('whether two views or rules are the same, asked in one place', () => {
+  const OF_THE_WRITING = ['format', 'version']
+  const compared = SAID.filter((key) => !OF_THE_WRITING.includes(key))
+
+  it('compares every key of a file but the two that say how it is written', () => {
+    expect(compared).toEqual(['id', 'kind', 'contract', 'name', 'about', 'content'])
+  })
+
+  it.each(compared)('two that differ in %s alone are not the same', (key) => {
+    expect(sameMember(made('x-costs'), kept('x-costs'))).toBe(true)
+    expect(sameMember(made('x-costs'), { ...kept('x-costs'), [key]: 'another' })).toBe(false)
+  })
+
+  it.each(OF_THE_WRITING)('two that differ in %s alone are the same: it says how the file is written', (key) => {
+    expect(sameMember(made('x-costs'), { ...kept('x-costs'), [key]: 'another' })).toBe(true)
+  })
+
+  it('an id that was read twice has no read, and the ids beside it keep theirs', () => {
+    expect([...readById([kept('x-costs'), kept('x-kilns'), kept('x-costs', { name: 'Another' })]).keys()]).toEqual(['x-kilns'])
+    expect(readById('no list').size).toBe(0)
   })
 })

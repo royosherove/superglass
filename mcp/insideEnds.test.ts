@@ -89,6 +89,21 @@ describe('where a connector goes in and comes out, through the MCP server', () =
     expect(after.edges.e1.target.inside).toBeUndefined()
   })
 
+  it('apply_ops: moveInto puts shapes into the diagram inside a shape, and undo_change brings them back', async () => {
+    const shapes = async (): Promise<string[]> => Object.keys(JSON.parse((await call('get_diagram', { id: 'doors', format: 'json' })).content[1].text ?? '{}').nodes).sort()
+    const before = await shapes()
+    const moved = await call('apply_ops', { id: 'doors', ops: [{ op: 'moveInto', shapes: ['Lint'], into: 'Build' }] })
+    expect(moved.isError).toBeFalsy()
+    expect(moved.text).toMatch(/1\. Made a diagram inside "Build" \(n2\) and moved "Lint" \(n3\) into it\. The diagram is "Inside Build" \(g\d+\)\. .*1 connector \(e2\) between them was removed/)
+    expect(await shapes()).toEqual(before.filter((id) => id !== 'n3'))
+    expect((await call('undo_change', { id: 'doors' })).isError).toBeFalsy()
+    expect(await shapes()).toEqual(before)
+    const refused = await call('apply_ops', { id: 'doors', ops: [{ op: 'moveInto', shapes: ['Lint'], into: 'Lint' }] })
+    expect(refused.isError).toBe(true)
+    expect(refused.text).toContain('"into" is "Lint" (n3), which is among "shapes" too: a shape does not go inside itself.')
+    expect((await call('get_catalogue', { operation: 'moveInto' })).text).toContain('moveInto: move shapes into the diagram inside another shape')
+  })
+
   it('connect_shapes describes the two fields and takes them', async () => {
     const { tools } = await client.listTools()
     const connect = tools.find((tool) => tool.name === 'connect_shapes')

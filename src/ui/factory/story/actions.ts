@@ -20,6 +20,7 @@ import { sameName } from '../../../model/shapeFilter'
 import type { ID, NodeRef, Scenario, ScenarioStart, ScenarioStep, StepLight, StepLook, WorkKindId } from '../../../model/types'
 import { cleanText, FACTORY_LIMITS, LIMITS } from '../../../model/validate'
 import { useDoc } from '../../../store/docStore'
+import { inOneStep } from '../../../store/oneStep'
 import { useUI } from '../../../store/uiStore'
 import { stateTyped } from '../../inspector/edits'
 import { stopRenamingScenario } from '../shell'
@@ -449,20 +450,12 @@ function edit(change: (scenario: Scenario) => Scenario): boolean {
   }
   const own = isOwn(before.id)
   if (!own && !roomForScenario()) return false
-  const store = useDoc.getState()
-  const outer = store.inGesture()
-  let copied = false
-  if (!outer) store.begin()
-  try {
+  const copied = inOneStep(() => {
     const id = editableScenario(before.id)
-    if (id !== before.id) {
-      copied = true
-      cameFrom.set(id, { from: before.id, was, now: { ...AT_START }, back: null })
-    }
+    if (id !== before.id) cameFrom.set(id, { from: before.id, was, now: { ...AT_START }, back: null })
     useDoc.getState().updateScenario(id, patch)
-  } finally {
-    if (!outer) useDoc.getState().commit()
-  }
+    return id !== before.id
+  })
   // The copy is another scenario to the runtime once it says something else (when it starts, where), and it
   // would begin at its start. An edit of the steps lands on a step by itself.
   if (copied && patch.steps === undefined) putBack(was)

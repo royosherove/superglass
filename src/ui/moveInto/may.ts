@@ -1,5 +1,6 @@
 import { currentDoc } from '../../commands/context'
 import { shortcutLabel } from '../../commands/registry'
+import { makesNoneIn } from '../../factory/build/movedInside'
 import { subDiagramsOf } from '../../model/diagrams'
 import { moveIntoRefusal, planMoveInto } from '../../model/moveInto'
 import type { MoveIntoHints, MoveIntoPlan } from '../../model/moveInto'
@@ -8,7 +9,6 @@ import { wayOutFor } from '../../model/unwrap'
 import { canBeLedTo } from '../inside/ends'
 import { unwrapHints } from '../wrap/commands'
 import { asRead } from '../wrap/words'
-import { makesNoneIn } from './words'
 
 /**
  * Whether shapes of the open diagram may go into the diagram inside one of its shapes, asked while a shape is

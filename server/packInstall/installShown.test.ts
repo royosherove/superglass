@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readPackAddresses } from '../../src/extend/packs/source'
 import { LOOK_LIMITS } from './look'
 import type { MemoryPack } from './look'
+import type { MemberOfPlan } from './membersWithInstall'
 import { SHOWN_AT_MOST, SHOWN_FOR_MS, forget, installSent, keepShown, offeredTo, offersOf, shownFor, stillAsShown } from './installShown'
 import type { Offer, Offered, Shown } from './installShown'
 
@@ -14,7 +15,7 @@ const HERE = '/a/workspace'
 function shownOf(...offered: Offered[]): Shown {
   const download = readPackAddresses(['octo/shapes/uml@0123456789abcdef0123456789abcdef01234567'])
   if ('refused' in download) throw new Error('the address of the rows is not read')
-  return { workspace: HERE, download, from: 'github.com/octo/shapes@main', offered }
+  return { workspace: HERE, download, from: 'github.com/octo/shapes@main', offered, members: new Map(), read: [] }
 }
 
 /** A pack of a look, as far as these functions read it: its id, its card, and the name and the SHA-256 of each file that an install writes. */
@@ -68,18 +69,39 @@ describe('a request that installs', () => {
     expect(installSent({ word: 'w', write: [...most, tick('one-more')] })).toBeNull()
   })
 
+  it('may say of a pack that its views and rules are added too, by the word true alone', () => {
+    const [adds, plain] = [{ ...tick('uml'), extensions: true }, tick('c4')]
+    expect(installSent({ word: 'w', write: [adds, plain] })).toEqual({ word: 'w', ticks: [adds, plain] })
+    for (const extensions of [false, null, 0, 1, '', 'true', [], ['x-costs'], {}]) expect(installSent({ word: 'w', write: [{ ...tick('uml'), extensions }, plain] })).toBeNull()
+    expect(installSent({ word: 'w', write: [{ ...adds, replace: true }] })).toBeNull()
+    expect(installSent({ word: 'w', write: [plain], extensions: true })).toBeNull()
+  })
+
+  it('may name a pack that is installed already for its views and rules, and for nothing else', () => {
+    expect(installSent({ word: 'w', write: [{ id: 'uml', does: 'same', extensions: true }] })).toEqual({ word: 'w', ticks: [{ id: 'uml', does: 'same', extensions: true }] })
+    expect(installSent({ word: 'w', write: [{ id: 'uml', does: 'same' }] })).toBeNull()
+  })
+
+  it('asks for the views and rules only of a pack of which the plan showed one that is added', () => {
+    const one = { id: 'x-costs', kind: 'view', name: 'Costs', sha256: 'aa' }
+    const asked = (...members: MemberOfPlan[]) => offeredTo([{ id: 'uml', does: 'install', extensions: true }], { offered: [INSTALL], members: new Map([['uml', members]]) })
+    expect(asked({ ...one, does: 'left', why: 'It is left.' }, { ...one, id: 'x-more', does: 'add' })).toEqual([INSTALL])
+    expect(asked({ ...one, does: 'left', why: 'It is left.' }, { ...one, id: 'x-more', does: 'same' })).toBeNull()
+    expect(asked()).toBeNull()
+  })
+
   it('ticks only what the plan offered, with the word that the plan said of it', () => {
-    expect(offeredTo([{ id: 'bpmn', does: 'replace' }], [INSTALL, REPLACE])).toEqual([REPLACE])
-    expect(offeredTo([{ id: 'bpmn', does: 'install' }], [INSTALL, REPLACE])).toBeNull()
-    expect(offeredTo([{ id: 'uml', does: 'install' }, { id: 'c4', does: 'install' }], [INSTALL, REPLACE])).toBeNull()
+    expect(offeredTo([{ id: 'bpmn', does: 'replace' }], { offered: [INSTALL, REPLACE], members: new Map() })).toEqual([REPLACE])
+    expect(offeredTo([{ id: 'bpmn', does: 'install' }], { offered: [INSTALL, REPLACE], members: new Map() })).toBeNull()
+    expect(offeredTo([{ id: 'uml', does: 'install' }, { id: 'c4', does: 'install' }], { offered: [INSTALL, REPLACE], members: new Map() })).toBeNull()
   })
 })
 
 describe('what a plan made anew offers', () => {
-  it('is each pack that it installs or replaces, in the order of the look, with the pack that it replaces', () => {
+  it('is each pack that it installs or replaces and each that is installed as it is, in the order of the look, with the pack that it replaces', () => {
     const offers = offersOf([pack('same'), pack('uml'), pack('out'), pack('bpmn')], [{ does: 'same' }, { does: 'install' }, { does: 'left-out', why: 'A fault.' }, { does: 'replace', replaces: 'BPMN' }])
-    expect(offers.map(({ said }) => said)).toEqual([INSTALL, REPLACE])
-    expect(offers.map((made) => made.pack.row.id)).toEqual(['uml', 'bpmn'])
+    expect(offers.map(({ said }) => said)).toEqual([{ id: 'same', does: 'same', replaces: null, sum: sumOf(pack('same')) }, INSTALL, REPLACE])
+    expect(offers.map((made) => made.pack.row.id)).toEqual(['same', 'uml', 'bpmn'])
   })
 
   it('carries one sum of each pack: the same for the same card and files, another for another card, other bytes, a file more, a file less and another order', () => {

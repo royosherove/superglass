@@ -147,6 +147,17 @@ describe('the catalogue with AWS\'s set', () => {
     }
   })
 
+  it('answers a search with each shape as the lists of the catalogue have it, in the theme asked for', () => {
+    for (const theme of ['classic', 'slate']) {
+      const listed = new Map([...listAwsConcepts(theme), ...listConcepts(theme)].map((concept) => [concept.id, concept]))
+      for (const typed of ['queue', 'lambda', 'storage', 'bedrock', 'secret manager', ' ']) {
+        const found = findConcepts(typed, theme)
+        expect(found.length, typed).toBeGreaterThan(0)
+        expect(found, `${typed}, ${theme}`).toEqual(found.map((concept) => listed.get(concept.id)))
+      }
+    }
+  })
+
   it('makes the shapes of the set once for a theme: a second search makes none of them', async () => {
     // The module anew, so that nothing is kept yet: this is its first search.
     vi.resetModules()
@@ -159,8 +170,10 @@ describe('the catalogue with AWS\'s set', () => {
     made.mockClear()
     const second = fresh.findConcepts('lambda', 'slate')
     expect(ofAws()).toBe(0)
-    // What a search of the catalogue alone always made, and no more.
-    expect(made.mock.calls).toHaveLength(CONCEPTS.length)
+    // Of the catalogue's own it makes those that it answers with, and no more.
+    const answered = second.filter((concept) => !isAwsConcept(concept)).map((concept) => concept.id)
+    expect(answered.length).toBeGreaterThan(0)
+    expect(made.mock.calls.map(([input]) => input.concept)).toEqual(answered)
     expect(second).toEqual(first)
     made.mockClear()
     fresh.catalogue('slate')

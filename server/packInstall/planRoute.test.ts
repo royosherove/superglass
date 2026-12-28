@@ -75,7 +75,7 @@ const UML = 'octo/shapes/uml@main'
 const ZIP_PATH = '/octo/shapes/zip/main'
 const ZIP = { 'content-type': 'application/zip' }
 const HOUR = 60 * 60 * 1000
-const WHAT_TO_SEND = 'Send { "address": "owner/repo/folder" } and nothing else to see what an install would do. To install, send { "word", "write": [{ "id", "does" }] } and nothing else: the word of that answer and 1 to 12 of its packs, each once, with "does" as the answer said it, install or replace.'
+const WHAT_TO_SEND = 'Send { "address": "owner/repo/folder" } and nothing else to see what an install would do. To install, send { "word", "write": [{ "id", "does" }] } and nothing else: the word of that answer and 1 to 12 of its packs, each once, with "does" as the answer said it, install or replace. A pack of the answer that has "extensionsToAdd" may also say "extensions": true: those views and rules are then added too. One that is installed already, "same", is named only with that.'
 const BROWSER_SAFE = { 'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'same-origin' }
 
 let root: string
@@ -231,6 +231,8 @@ function routed(handed: { thisComputerOnly?: boolean; dir?: string; res?: EventE
     parts: [],
     thisComputerOnly: handed.thisComputerOnly ?? true,
     dir: handed.dir ?? workspace,
+    label: 'api',
+    extensions: { shelf: server.extensions, tell: () => undefined },
     send: (_to, status, body) => void answered.push([status, body]),
     fail: (status) => {
       throw new Error(`The route failed with ${status}.`)

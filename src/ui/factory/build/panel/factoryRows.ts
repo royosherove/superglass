@@ -8,9 +8,9 @@ import { newId } from '../../../../model/ids'
 import type { ArchDocument, Color, Doer, FactoryDoc, ScenarioChange, WorkKind, WorkKindId } from '../../../../model/types'
 import { FACTORY_LIMITS, LIMITS } from '../../../../model/validate'
 import { useDoc } from '../../../../store/docStore'
+import { inOneStep } from '../../../../store/oneStep'
 import { useUI } from '../../../../store/uiStore'
 import { legendTitle } from '../../legendContent'
-import { inOneStep } from './shapeRows'
 
 /**
  * What "Factory" says and changes without drawing anything (docs/design/ai-factory-build.md, 3.4, "'Factory',

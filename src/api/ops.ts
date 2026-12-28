@@ -36,6 +36,7 @@ import { stepsThatCannot as stepsThatCannotAsRead, storiesWorse } from '../facto
 import { playingInstead } from '../factory/movie/edit'
 import { planTurn, shapeOfTurn, turnedSays, whileLaidSays, whileLays, whileLeft, whileLeftSays } from '../factory/build'
 import type { LoopStep } from '../factory/build'
+import { makesNoneIn, movedWords, worksInside } from '../factory/build/movedInside'
 import { adoptPatches, expand, expandPreset, FACTORY_PRESETS, inForce, offerOf, offersFor } from '../factory/simulate'
 import { nameNow } from '../factory/words/callWaits'
 import { LINES_ANSWERED, linesTurned } from '../freehand/words'
@@ -95,9 +96,10 @@ import { keepSheet, keepSheetBox, keepSheetGlow, keepSheetShape, SHEET_SHAPES, s
 import type { SheetBox, SheetShape } from '../model/layerSheet'
 import { keptSheetMargin, rectSheetBox, sheetBoxRect } from '../model/sheetPlace'
 import { dropWhatItsKindHad } from '../model/wentWithKind'
+import { applyMoveInto, moveIntoRefusal, readyMoveInto } from '../model/moveInto'
 import { applyWrap, planWrap, wrapShape } from '../model/wrap'
 import { ZONE_STRENGTH_BOUNDS, ZONE_STRENGTHS_TAKEN, zoneStrengthSent } from '../model/zoneStrengths'
-import { homeLoopsLetGoSentence, homeLoopsUnwrappedSentence } from '../model/homeLoopTravel'
+import { homeLoopsLeftBehindSentence, homeLoopsLetGoSentence, homeLoopsUnwrappedSentence } from '../model/homeLoopTravel'
 import { homeLoopsCopied, layCopies, sankeysCopied, shiftOnto, storeysLacking } from '../model/copy'
 import { applyUnwrap, planUnwrap, unwrapRefusal, wayOutFor } from '../model/unwrap'
 import { EXPLAIN_TITLES, explainItems, explanationOf, sameWords, withoutUnshown } from '../model/explanation'
@@ -130,7 +132,7 @@ import type { TextSizeBound } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
 import { cleanText, count as counted, FACTORY_LIMITS, isFactName, isOutcomeName, isUsableId as fileKeepsId, LIMITS, writtenTooLong } from '../model/validate'
 import type { TooManyInAll } from '../model/validate'
-import { connectorTest, matchShapes, nameKey as normal, SHAPE_KINDS, shapesByName, shapesMatcher, shapeTest } from '../model/shapeFilter'
+import { connectorTest, lettersOfConnectorRule, lettersOfShapeRule, matchShapes, nameKey as normal, SHAPE_KINDS, shapesByName, shapesMatcher, shapeTest } from '../model/shapeFilter'
 import type { ColorInput, ConnectorFilter, LayerRef, ShapeFilter, ShapeRef, ShapesByName, StrictLookups } from '../model/shapeFilter'
 import type { Rect2 } from '../model/geometry'
 import type {
@@ -191,7 +193,7 @@ import type {
   WorkKindId,
 } from '../model/types'
 import { arrangedLeaves, leftToFixIn } from './arrangedLeaves'
-import { BATCH_KINDS_TELL, LEAVES_LABELS, listedWork, MARKING_THING_WORK, RULE_THING_WORK, toldBeforehand, toldOfDocument, writtenWork } from './batchKindsTell'
+import { BATCH_KINDS_TELL, LEAVES_LABELS, listedWork, MARKING_THING_WORK, RULE_THING_WORK, ruleLettersWork, toldBeforehand, toldOfDocument, writtenWork } from './batchKindsTell'
 import { NOT_BUNDLED } from './bundlesSaid'
 import { copiesLaidSaid } from './copiesLaidSaid'
 import { arrangingCures, checkContent, checkWork, columnsWidth, loopsLeft, summarizeFindings } from './check'
@@ -207,7 +209,7 @@ import { bendByAboveMost, bendSaysMore, bendsBesideAnotherEnd, HIDDEN_WORDS, hom
 import type { LoopShapesSaid, NoPassed, ShapeSaid } from './homeLoopSaid'
 import { behindSays, readBy, sayAsRead } from './connectorRead'
 import type { ConnectorNoted } from './connectorRead'
-import { oneLine, quoted, saidApart, sayShape, withShapesSaid } from './labelSaid'
+import { oneLine, quoted, saidApart, sayShape, textSaid, withShapesSaid } from './labelSaid'
 import { elsewhereFrom, liesOutsideFrom } from './zoneByPhase'
 import type { LiesOutside } from './zoneByPhase'
 import { sheetBoxWritten, sheetDrawnOf } from './sheetSaid'
@@ -1075,6 +1077,19 @@ export interface UnwrapShapeOp extends Targeted {
 }
 
 /**
+ * Moves shapes of a diagram into the diagram inside another shape of it, which gets one where it has none: the
+ * connectors between them go with them, each to a shape that stays ends at that shape, and the scenarios follow
+ * (model/moveInto.ts; what the app's "Move into the diagram inside…" does).
+ */
+export interface MoveIntoOp extends Targeted {
+  op: 'moveInto'
+  /** One or more shapes of the diagram, by id or label. */
+  shapes: ShapeRef[]
+  /** The shape of the same diagram that they go into. */
+  into: ShapeRef
+}
+
+/**
  * Copies shapes of a diagram with the connectors between them, as the app's Duplicate does (model/copy.ts): each
  * copy holds what its original holds, opens the same diagram inside, and is never locked. The copies stand
  * beside their originals, or at `position`, or on `layer` or in the diagram `into` at the places of their
@@ -1556,6 +1571,7 @@ export type Op =
   | LinkSubDiagramOp
   | WrapShapesOp
   | UnwrapShapeOp
+  | MoveIntoOp
   | CopyShapesOp
   | GroupShapesOp
   | UngroupShapesOp
@@ -1639,7 +1655,8 @@ export interface OpResult {
    * and how many shapes moved. splitLayer (`id` is the new layer, `ids` the shapes that went to it): both layers and how many shapes went and stayed. updateLayer: only with "moveBy": how far the layer went with how many shapes, the
    * locked shapes that stayed, and each Sankey whose bars were laid again. adoptWhatIf: what was written, as the app's toast says it (`id` is the scenario,
    * `ids` what was written; none when the what-if names nothing that is there: it then stays). wrapShapes and
-   * unwrapShape (`ids`: the shapes that came out): what was wrapped or unwrapped. connect and updateConnector:
+   * unwrapShape (`ids`: the shapes that came out): what was wrapped or unwrapped. moveInto: always, what went where
+   * and what became of the connectors (`id` is the shape that they went into, `ids` the shapes by their ids inside). connect and updateConnector:
    * only where the operation made the connector a loop (both its ends on one shape) or said or took off the
    * logic of one (`logic`), where an end says a shape
    * inside (`fromInside`, `toInside`) or no longer does, and, for a connector turned round in AI factory
@@ -1725,6 +1742,7 @@ export const OP_NAMES: readonly OpName[] = [
   'linkSubDiagram',
   'wrapShapes',
   'unwrapShape',
+  'moveInto',
   'copyShapes',
   'groupShapes',
   'ungroupShapes',
@@ -1832,7 +1850,8 @@ export const TOO_MUCH_ARRANGING = 'this batch asks for more arranging than one b
  * before the operation is carried out. A copyShapes
  * tells each shape and connector of its diagram and of the document and, as 16 units (`ROOM_HELD_WORK`), each room
  * that its search for a place past what stands holds against a place, and an updateWhere each thing that its rule
- * is held against: at the door of the walk, asked after the operation. An updateWhere, and an updateShape that
+ * is held against: at the door of the walk, asked after the operation. Where the rule tests labels or looks a shape
+ * up by its label, it tells a unit for each 20 letters (`RULE_LETTERS_A_UNIT`) of the labels that it reads, asked before the walk. An updateWhere, and an updateShape that
  * names several shapes, tells for each shape that it writes (`writtenWork`): told and asked before the first is written. A markIntended tells each thing that it
  * reads, behind the bound of marking (`INTENDED_WORK_AT_MOST`). A picture or a file that an operation brings as a
  * card tells 7 units (`CARD_ENTRY_WORK`) for each entry that the table of files holds, 2 where the table holds its
@@ -2331,7 +2350,7 @@ function labelsAfter({ byName }: Context, name: OpName, content: DiagramContent,
   if (byName.size === 0 || LEAVES_LABELS.has(name)) return
   const ofDiagram = byName.get(content)
   if (name === 'addShape' && id !== undefined) return ofDiagram?.add(content.nodes[id])
-  if (name === 'updateShape' && [...ids, ...(id === undefined ? [] : [id])].every((each) => ofDiagram?.asListed(content.nodes[each]) ?? true)) return
+  if (name === 'updateShape') return [...ids, ...(id === undefined ? [] : [id])].forEach((each) => ofDiagram?.renamed(content.nodes[each]))
   byName.clear()
 }
 
@@ -4699,9 +4718,17 @@ const updateWhere: Handler = (c, f, scope) => {
   let pictureSaid: string | undefined
   // Told at the door of the walk: each thing of each diagram that the rule is held against.
   for (const each of scopes) c.walking.work += RULE_THING_WORK * Object.keys(shapes ? each.content.nodes : each.content.edges).length
+  // And at that door too, asked before the walk: the letters of the labels that the rule reads.
+  const tellLetters = (lettersIn: (content: DiagramContent) => number): void => {
+    const work = scopes.reduce((all, each) => all + ruleLettersWork(lettersIn(each.content)), 0)
+    if (work === 0) return
+    c.walking.work += work
+    c.askTheCount()
+  }
 
   if (shapes) {
     const rule = readShapeFilter(shapes, c.fail, 'shapes.')
+    tellLetters((content) => lettersOfShapeRule(content, rule))
     // One count for the rule's patterns, whatever the diagrams asked: past its budget the operation is refused whole.
     const patterns = new PatternWork(c.fail, 'shapes.')
     // One asker for the rule, whatever the diagrams asked: the picture of its style is judged once.
@@ -4730,6 +4757,7 @@ const updateWhere: Handler = (c, f, scope) => {
     pictureSaid = picture.said()
   } else if (connectors) {
     const rule = readConnectorFilter(connectors, c.fail, 'connectors.')
+    tellLetters((content) => lettersOfConnectorRule(content, rule))
     const patterns = new PatternWork(c.fail, 'connectors.')
     // Where one connector goes in or comes out is said of that connector, never by a rule.
     const way = ['fromInside', 'toInside'].find((field) => Object.hasOwn(set.source(), field))
@@ -7550,6 +7578,76 @@ const unwrapShape: Handler = (c, f, scope) => {
   return { op: 'unwrapShape', ids: came, say: lines.join(' ') }
 }
 
+const MOVE_INTO_EXAMPLE = '{ "op": "moveInto", "shapes": ["Lint", "Unit tests"], "into": "CI pipeline" }'
+
+/**
+ * Moves shapes into the diagram inside a shape as the app's command and its drag do: `readyMoveInto` and
+ * `applyMoveInto` of the model are the one implementation, and what refuses is `moveIntoRefusal`'s sentence. A
+ * connector between a shape that goes and the shape that takes it joins the shape inside that an Unwrap would have
+ * led it to (`unwrapWays`). `id` is the shape that took them, `ids` the shapes as they are called inside; the
+ * sentences are the message's, with the ids of the connectors.
+ */
+const moveInto: Handler = (c, f, scope) => {
+  const written = f.peek('shapes')
+  if (!Array.isArray(written) || written.length === 0) return c.fail(`"shapes" is required: the shapes to move, one or more of them by id or label, like ${MOVE_INTO_EXAMPLE}.`)
+  const going = [...shapesListed(c, scope, written)]
+  if (!f.wrote('into')) return c.fail(`"into" is required: the shape that they go into, by id or label, like ${MOVE_INTO_EXAMPLE}.`)
+  const target = resolveShape(c, scope, f.peek('into'), 'into')
+  f.finish()
+  const name = nameShape(target)
+  if (target.kind === 'zone') return c.fail(`"into" is ${name}, a zone, which opens no diagram. To put a shape in a zone use updateShape with "in".`)
+  if (going.includes(target)) return c.fail(`"into" is ${name}, which is among "shapes" too: a shape does not go inside itself.`)
+  // The model remembers what it read of a diagram by its lists: the plan is made on a copy of them, and carried out in place.
+  const doc = documentAsItStands(c.doc)
+  const content = scope.diagramId === null ? doc : (doc.diagrams?.[scope.diagramId] ?? doc)
+  const ids = going.map((shape) => shape.id)
+  const refusal = moveIntoRefusal(doc, content, ids, target.id)
+  if (refusal) return c.fail(textSaid(refusal))
+  const inner = target.explodesTo ? doc.diagrams?.[target.explodesTo] : undefined
+  if (!inner && NO_WAY[target.kind]) return c.fail(makesNoneIn(target.kind, `{ "op": "createSubDiagram", "shape": ${JSON.stringify(target.id)} }`, 'A move'))
+  const among = new Set(ids)
+  const joins = inner && Object.values(content.edges).some(({ source, target: end }) => (source.nodeId === target.id && among.has(end.nodeId)) || (end.nodeId === target.id && among.has(source.nodeId)))
+  const ready = readyMoveInto(
+    doc,
+    ids,
+    target.id,
+    { ...(joins && unwrapWays(c, scope, target, inner)), grid: c.doc.settings.snapToGrid ? c.doc.settings.gridSize : undefined },
+    { content, id: (prefix) => c.ids.make(prefix) },
+  )
+  if (!ready) return c.fail(`these shapes cannot go into ${name} as things are.`)
+  const { plan } = ready
+  const goesInside = (): boolean => {
+    try {
+      return worksInside(factoryAsItStands(c.doc), scope.diagramId, target.id)
+    } catch {
+      return false
+    }
+  }
+  const wentInside = c.interface === 'factory' && !plan.makes && goesInside()
+  // A loop stands with its two shapes and does not go inside: it is let go here, as the end of the batch would.
+  const loops = homeLoopsOf(scope.content).flatMap((loop) => (among.has(loop.home) || among.has(loop.end) ? [loop.id] : []))
+  dropHomeLoops(scope.content, loops)
+  applyMoveInto(c.doc, scope.content, scope.diagramId, plan, ready.ids)
+  const run = c.interface === 'factory' && !wentInside && goesInside()
+  return {
+    op: 'moveInto',
+    id: target.id,
+    ids: plan.going.map((id) => ready.ids.shapes[id] ?? id),
+    say: movedIntoSays(ready, name, going, run, loops, c.doc.diagrams?.[scope.content.nodes[target.id].explodesTo as ID] as SubDiagram),
+  }
+}
+
+/** The answer of a moveInto: the sentences of the app's message with every connector by its id, the diagram inside by its name, and what a person does not read there: the loops that were let go, and the ids that are others inside. */
+function movedIntoSays({ plan, ids }: NonNullable<ReturnType<typeof readyMoveInto>>, target: string, going: readonly NodeItem[], run: boolean, loops: readonly ID[], inner: SubDiagram): string {
+  const which = (these: readonly ID[]): string => ` (${listed(these)})`
+  const [moved, ...became] = movedWords(plan, target, going.map(nameShape), run, { which, joins: ({ at }) => nameShape(inner.nodes[at]), whole: true })
+  const says = [moved, `The diagram is ${show(inner.name)} (${inner.id}).`, ...became]
+  if (loops.length > 0) says.push(homeLoopsLeftBehindSentence(loops.length, listed(loops)))
+  const others = [...Object.entries(ids.shapes), ...Object.entries(ids.edges)].map(([was, is]) => `${was} is ${is} there`)
+  if (others.length > 0) says.push(`That diagram had some of these ids already: ${listed(others)}.`)
+  return says.join(' ')
+}
+
 const COPY_EXAMPLE = '{ "op": "copyShapes", "shapes": ["Lint", "Unit tests"] }'
 
 /**
@@ -9728,6 +9826,7 @@ const HANDLERS: Record<OpName, Handler> = {
   linkSubDiagram,
   wrapShapes,
   unwrapShape,
+  moveInto,
   copyShapes,
   groupShapes,
   ungroupShapes,
@@ -9837,7 +9936,7 @@ function thingsStanding(doc: ArchDocument): Map<Stack, Record<ID, number>> {
 }
 
 /** The operations that take shapes out of one diagram into another and keep their ids (src/api/saidByEveryOperation.test.ts walks every operation's examples for them). */
-export const MOVES_BETWEEN_DIAGRAMS: readonly string[] = ['wrapShapes', 'unwrapShape'] satisfies OpName[]
+export const MOVES_BETWEEN_DIAGRAMS: readonly string[] = ['wrapShapes', 'unwrapShape', 'moveInto'] satisfies OpName[]
 
 /**
  * The operations that add to a diagram or change a thing where it stands: none of them can take the last thing off

@@ -1,7 +1,8 @@
 import type { DefinitionMap } from '../../definition/map'
 import { FACT, slotIs } from '../../definition/words'
 import type { ID, NodeItem } from '../../model/types'
-import { inOneStep, setFact } from '../factory/build/panel/shapeRows'
+import { inOneStep } from '../../store/oneStep'
+import { setFact } from '../factory/build/panel/shapeRows'
 import { saidOnce } from './gateConditions'
 import type { Says } from './gateConditions'
 

@@ -1,5 +1,5 @@
 import type { MoveIntoPlan } from '../../model/moveInto'
-import { warnings } from '../../ui/moveInto/words'
+import { warnings } from '../../factory/build/movedInside'
 import { count, listed } from '../../ui/wrap/words'
 
 /**

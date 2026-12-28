@@ -7,7 +7,7 @@ import { choiceOf, isZone, laterLetsIn, laterWritten } from '../model/shapeDiffe
 import { shapesBecome } from '../model/shapesBecome'
 import { shapesSettled } from '../model/shapesSettled'
 import type { ArchDocument, DiagramContent, DiagramFrame, ID, KindChoice, LaterShape, NodeItem, Phase, Size3, Vec2 } from '../model/types'
-import { kindsSettled } from '../model/wentWithKind'
+import { kindsSettled, phaseGaveNoMore } from '../model/wentWithKind'
 import { lettersWork } from './batchKindsTell'
 import { show } from './fields'
 import type { Fields } from './fields'
@@ -346,6 +346,13 @@ function measuresSaid({ size }: NodeItem): string {
   return `${width} wide, ${depth} deep and ${height} high`
 }
 
+/** From which phase on something is so, where `phases` begins with that phase: to the last phase, or to the one before the first of which it is not so. */
+function asLongAs(phases: readonly Phase[], isSo: (phase: Phase) => boolean): string {
+  const ends = phases.findIndex((phase) => !isSo(phase))
+  if (ends < 0) return `from ${named(phases[0])} on`
+  return ends === 1 ? `in ${named(phases[0])}` : `from ${named(phases[0])} to ${named(phases[ends - 1])}`
+}
+
 /** What is said of a figure of parts that has another size than the one that was sent, since it keeps its proportions. Undefined where every shape has what was sent. */
 function otherSizeSaid(door: ShapeDoor, phase: Phase, { size = {} }: SentFromPhase, drawn: readonly NodeItem[]): string | undefined {
   const measures = Object.keys(size) as Array<keyof Size3>
@@ -411,11 +418,23 @@ function saidOf(door: ShapeDoor, file: ArchDocument, phase: Phase, sent: SentFro
       if (choiceOf(entryOf(written.nodes[id], each.id) ?? { from: each.id }) === undefined) return []
       const [before, after] = [shapeAsOf(file, stood.get(id)!, each.id), shapeAsOf(written, written.nodes[id], each.id)]
       const other = (Object.keys(after.size) as Array<keyof Size3>).some((measure) => after.size[measure] !== before.size[measure] && sent.size?.[measure] === undefined)
-      return other ? [`${measuresSaid(after)} from ${named(each)} on`] : []
+      return other ? [`${measuresSaid(after)} ${asLongAs(laterPhases.slice(laterPhases.indexOf(each)), (next) => sameValue(shapeAsOf(written, written.nodes[id], next.id).size, after.size))}`] : []
     })
     return sizes.length === 0 ? [] : [{ id, sizes }]
   })
   if (remade.length > 0) says.push(`${who(remade[0].id)} is now ${remade[0].sizes.join(', and ')}.${moreSaid(remade.length - 1)}`)
+  const took = sent.concept === undefined && sent.kind === undefined ? [] : changed.flatMap((id) => {
+    const went = phaseGaveNoMore(phase.id, { own: stood.get(id)!, drawn: was.get(id)! }, { own: written.nodes[id], drawn: now.get(id)! }, sent)
+    return went === null ? [] : [{ id, ...went }]
+  })
+  if (took.length > 0) {
+    const [{ id, name, size }] = took
+    const [drawn, whose, it] = [now.get(id)!, one ? 'it' : door.nameShape(now.get(id)!), `${named(phase)} gave`]
+    const nameWent = name === undefined ? [] : [`The name ${show(name)} that ${it} ${whose} went with its old kind: it is called ${show(drawn.label)} there now.`]
+    const sizeWent = size ? [`The size that ${it} ${whose} went ${name === undefined ? 'with its old kind' : 'too'}: it is ${measuresSaid(drawn)} there now.`] : []
+    const back = fieldsSaid([...(name === undefined ? [] : ['label']), ...(size ? ['size'] : [])])
+    says.push(`${[...nameWent, ...sizeWent].join(' ')}${moreSaid(took.length - 1)} To have it back, send ${back} with "${FROM_PHASE}".`)
+  }
   const gone = byPhase((id, from) => wordsGone(entryOf(stood.get(id)!, from), entryOf(written.nodes[id], from)))
   if (gone.length > 0) {
     const [{ id, from, phases: count }] = gone

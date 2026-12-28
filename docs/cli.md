@@ -202,6 +202,8 @@ printf '%s' '[{"op":"addShape","kind":"note","label":"# Plan\n\n- first\n- secon
 # (an unwrap's line says what the app's toast says, and ends "1 story has steps that cannot happen now" where a scenario's story went through the shape in one step)
 echo '[{"op":"wrapShapes","shapes":["Orders","Payments"],"label":"Ordering"}]' | superglass apply checkout -
 echo '[{"op":"unwrapShape","shape":"Ordering"}]' | superglass apply checkout -
+# move shapes into the diagram inside another shape, which gets one where it has none
+echo '[{"op":"moveInto","shapes":["Orders","Payments"],"into":"Shipping"}]' | superglass apply checkout -
 # copy shapes with the connectors between them: the copies stand beside their originals
 echo '[{"op":"copyShapes","shapes":["Orders","Payments"]}]' | superglass apply checkout -
 # group shapes of one layer, so that a person picks and moves them as one

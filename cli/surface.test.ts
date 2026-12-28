@@ -591,6 +591,7 @@ describe('what the commands say of findings and of the new operations', () => {
     expect(resultLine(unwrap)).toBe(unwrap.say?.replace(/\.$/, ''))
     expect(resultLine(unwrap)).toMatch(/^Unwrapped “Both” \(n3\): 2 shapes /)
     expect(resultLine({ op: 'unwrapShape', ids: ['n1', 'n2'] })).toBe('unwrapped 2 shapes')
+    expect(resultLine({ op: 'moveInto', id: 'n3', ids: ['n1', 'n2'] })).toBe('moved 2 shapes into the diagram inside n3')
     // Through the command line, on the example: the layers pane's merge as an operation, and one undo.
     const file = path.join(root, 'merge.superglass.json')
     await writeFile(path.join(root, 'merge.ops.json'), JSON.stringify([{ op: 'addLayer', name: 'Data' }, { op: 'addShape', label: 'A' }, { op: 'addShape', label: 'B', layer: 'Data' }]))

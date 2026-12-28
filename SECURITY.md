@@ -428,7 +428,7 @@ folder is yours alone.
   run: its packs are read as the packs of a folder are, and written only after your yes. Of a pack that says
   it brings views and rules, up to 12 files of its folder `extensions/`, each up to 200,000 bytes, are read to
   say what they are. The command adds one only after your yes to it, typed at its question or as `--yes` at a
-  terminal; the window of the app adds none. They count toward the 16 MB that one reading of the zip
+  terminal. The window of the app adds them only where you tick that yourself. They count toward the 16 MB that one reading of the zip
   unpacks; an install reads the zip twice at the most.
   A name that is also
   a folder or a file where you run the command is never asked of GitHub. The server asks the same host in
@@ -443,7 +443,9 @@ folder is yours alone.
   packs to install: the
   server asks the same host once more, for the commit that the first answer showed, and writes only the
   packs that the request names, and only where an install would still do with each what the first answer
-  said and the files of each are those that the first answer was made from. The server keeps a word in
+  said and the files of each are those that the first answer was made from. For a pack where you ticked that,
+  it then adds the views and rules that the first answer showed as new, each only if its file is still the
+  same; a request made under the name of an agent gets none added. The server keeps a word in
   memory with the commit and what the answer said of each pack: 8 words at the most, each for 10 minutes and
   for one install.
 - **The page's policy.** The server sends the page with a Content-Security-Policy (`server/pagePolicy.ts`):

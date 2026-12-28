@@ -277,21 +277,24 @@ function moveInside(inner: SubDiagram | undefined, going: readonly NodeItem[], g
   return freePlace(footprintUnion(going) as Rect2, rectCenter(around), staying, snapped ? grid : STEP, snapped)
 }
 
+/** What makes the ids of a move: of a shape, a connector, a diagram or a layer. */
+type MakesId = (prefix: 'n' | 'e' | 'g' | 'l') => ID
+
 /** A new id that none of `taken` is, which then is taken too. */
-function fresh(prefix: 'n' | 'e', taken: Set<ID>): ID {
-  let id = newId(prefix)
-  while (taken.has(id)) id = newId(prefix)
+function fresh(make: MakesId, prefix: 'n' | 'e', taken: Set<ID>): ID {
+  let id = make(prefix)
+  while (taken.has(id)) id = make(prefix)
   taken.add(id)
   return id
 }
 
 /**
- * A move of shapes of the diagram that is open in a document into the diagram inside one of its shapes, ready
- * to be carried out: the plan, the new ids and how far the shapes move. Null, and nothing is made, where the
- * plan is null.
+ * A move of shapes of one diagram of a document into the diagram inside one of its shapes, ready to be carried
+ * out: the plan, the new ids and how far the shapes move. The diagram is the one that is open, and the ids are
+ * made by chance, where nothing else is said. Null, and nothing is made, where the plan is null.
  */
-export function readyMoveInto(doc: ArchDocument, ids: readonly ID[], targetId: ID, hints: MoveIntoHints = {}): { plan: MoveIntoPlan; ids: MoveIntoIds } | null {
-  const reckoned = reckon(doc, doc, ids, targetId, hints)
+export function readyMoveInto(doc: ArchDocument, ids: readonly ID[], targetId: ID, hints: MoveIntoHints = {}, { content = doc, id = newId }: { content?: DiagramContent; id?: MakesId } = {}): { plan: MoveIntoPlan; ids: MoveIntoIds } | null {
+  const reckoned = reckon(doc, content, ids, targetId, hints)
   if (!reckoned) return null
   const { plan, found } = reckoned
   const shapeIds = new Set([...Object.keys(found.inner?.nodes ?? {}), ...plan.going])
@@ -299,10 +302,10 @@ export function readyMoveInto(doc: ArchDocument, ids: readonly ID[], targetId: I
   return {
     plan,
     ids: {
-      diagram: newId('g'),
-      layers: Array.from({ length: plan.layersAdded }, () => newId('l')),
-      shapes: Object.fromEntries(reckoned.shapesTaken.map((id) => [id, fresh('n', shapeIds)])),
-      edges: Object.fromEntries(reckoned.edgesTaken.map((id) => [id, fresh('e', edgeIds)])),
+      diagram: id('g'),
+      layers: Array.from({ length: plan.layersAdded }, () => id('l')),
+      shapes: Object.fromEntries(reckoned.shapesTaken.map((taken) => [taken, fresh(id, 'n', shapeIds)])),
+      edges: Object.fromEntries(reckoned.edgesTaken.map((taken) => [taken, fresh(id, 'e', edgeIds)])),
       move: moveInside(found.inner, found.going, hints.grid),
     },
   }

@@ -119,14 +119,17 @@ function themeOf(theme: string | undefined): string {
   return theme !== undefined && isShapeTheme(theme) ? theme : defaultShapeTheme()
 }
 
+/** A concept as the catalogue answers it, sized and coloured as a shape theme draws a new shape of it. */
+function conceptInfo({ id, name, group, kind, label, hint }: ConceptSpec, themeId: string): ConceptInfo {
+  // Made the way addShape makes it, so the size is the one a new shape really has.
+  const made = createNode({ concept: id, theme: themeId, layerId: 'catalogue' })
+  return { id, name, group, kind, label, hint, size: { ...made.size }, picture: made.kind === 'art', fill: made.style.fill }
+}
+
 /** The concepts as a shape theme draws them (default: the theme new diagrams start with). */
 export function listConcepts(theme?: string): ConceptInfo[] {
   const themeId = themeOf(theme)
-  return CONCEPTS.map(({ id, name, group, kind, label, hint }) => {
-    // Made the way addShape makes it, so the size is the one a new shape really has.
-    const made = createNode({ concept: id, theme: themeId, layerId: 'catalogue' })
-    return { id, name, group, kind, label, hint, size: { ...made.size }, picture: made.kind === 'art', fill: made.style.fill }
-  })
+  return CONCEPTS.map((spec) => conceptInfo(spec, themeId))
 }
 
 let awsOrder: ConceptSpec[] | undefined
@@ -150,15 +153,12 @@ function awsListed(): readonly ConceptSpec[] {
   return out
 }
 
-/** AWS's concepts as each shape theme draws them: made once for a theme, and kept. */
-/** A concept of AWS's as the catalogue answers it, sized and coloured as a shape theme draws a new shape of it. */
+/** A concept of AWS's as the catalogue answers it: with where AWS shelves it and what people type for it. */
 function awsInfo(spec: ConceptSpec, themeId: string): AwsConceptInfo {
-  const { id, name, group, kind, label, hint } = spec
-  const made = createNode({ concept: id, theme: themeId, layerId: 'catalogue' })
-  const category = spec.aws?.category ?? AWS_CATEGORIES[0].name
-  return { id, name, group, kind, label, hint, size: { ...made.size }, picture: made.kind === 'art', fill: made.style.fill, category, short: spec.aws?.short ?? name }
+  return { ...conceptInfo(spec, themeId), category: spec.aws?.category ?? AWS_CATEGORIES[0].name, short: spec.aws?.short ?? spec.name }
 }
 
+/** AWS's concepts as each shape theme draws them: made once for a theme, and kept. */
 const awsMade = new Map<string, AwsConceptInfo[]>()
 
 /**
@@ -509,9 +509,9 @@ function typedWhole(query: string): string | undefined {
 }
 
 /** The id of the shape that leads only where it is named (`leadsOnlyNamed`) and whose name or label was typed whole, if any. */
-function typedOut(query: string, all: readonly ConceptInfo[]): string | undefined {
+function typedOut(query: string): string | undefined {
   const typed = wholeText(query)
-  return all.find((concept) => leadsOnlyNamed(concept.id) && [concept.label, concept.name].some((said) => wholeText(said) === typed))?.id
+  return CONCEPTS.find((concept) => leadsOnlyNamed(concept.id) && [concept.label, concept.name].some((said) => wholeText(said) === typed))?.id
 }
 
 const OF_A_MAKER = MAKER_SHAPES.map(([shape]) => shape)
@@ -547,7 +547,7 @@ function waitsForOlder(shape: string, words: readonly string[], foundWhole: read
  * other shape that holds as much: those that hold every word behind the others that hold every word, those that hold some behind everything.
  * The order among the others, and among those that stand back, is as it was.
  */
-function pastFirstSetsLast<Found extends { concept: ConceptInfo; every: boolean }>(found: Found[], words: readonly string[]): Found[] {
+function pastFirstSetsLast<Found extends { concept: Pick<ConceptSpec, 'id'>; every: boolean }>(found: Found[], words: readonly string[]): Found[] {
   const past = shapesPastFirstSets()
   const back = (entry: Found): boolean => past.has(entry.concept.id) && standsBackFor(entry.concept.id, words)
   if (!found.some(back)) return found
@@ -565,7 +565,7 @@ function pastFirstSetsLast<Found extends { concept: ConceptInfo; every: boolean 
  * (`standsBackFor`), the one of them that came first leads: "google cloud sec" lists Google Cloud Secret Manager, then Google Cloud Security
  * Command Center.
  */
-function olderLeads<Found extends { concept: ConceptInfo; every: boolean }>(found: Found[], words: readonly string[]): Found[] {
+function olderLeads<Found extends { concept: Pick<ConceptSpec, 'id'>; every: boolean }>(found: Found[], words: readonly string[]): Found[] {
   const whole = found.filter((entry) => entry.every).map((entry) => entry.concept.id)
   const older = found.findIndex((entry) => !waitsForOlder(entry.concept.id, words, whole))
   const eldest = whole.every((shape) => standsBackFor(shape, words)) ? cameFirstNamed(whole) : undefined
@@ -611,10 +611,9 @@ function olderLeads<Found extends { concept: ConceptInfo; every: boolean }>(foun
 export function findConcepts(query: string, theme?: string): ConceptInfo[] {
   if (isTooLongToSearch(query)) throw new RangeError(SEARCH_TOO_LONG)
   const words = wordsOf(query)
-  const all = listConcepts(theme)
-  if (words.length === 0) return all
+  if (words.length === 0) return listConcepts(theme)
   const itsLabelLeads = aWholeLabelLeads(query, (shape) => conceptById(shape)?.label)
-  const own = all
+  const own = CONCEPTS
     .map((concept) => {
       const title = `${concept.id} ${concept.name} ${concept.label}`.toLowerCase()
       const rest = `${concept.group} ${concept.hint} ${concept.kind}`.toLowerCase()
@@ -637,18 +636,14 @@ export function findConcepts(query: string, theme?: string): ConceptInfo[] {
   // AWS's own concepts (the three the catalogue has are found above, as they always were). An id that was
   // typed ("aws-lambda") is looked for by its words.
   const asked = askedOfAws(words)
-  const infos = new Map(listAwsConcepts(theme).map((concept) => [concept.id, concept]))
-  const ownIds = new Set(all.map((concept) => concept.id))
+  const ofCatalogue = new Map(CONCEPTS.map((concept) => [concept.id, concept]))
   const aws =
     asked.length === 0
       ? []
       : awsForSearch()
-          .filter((entry) => !ownIds.has(entry.id))
-          .flatMap((entry) => {
-            const concept = infos.get(entry.id)
-            const scored = awsScoreOf(asked, entry)
-            return concept && scored.score > 0 ? [{ concept: concept as ConceptInfo, ...scored }] : []
-          })
+          .filter((entry) => !ofCatalogue.has(entry.id))
+          .map((entry) => ({ concept: entry, ...awsScoreOf(asked, entry) }))
+          .filter((entry) => entry.score > 0)
   aws.sort((a, b) => b.score - a.score)
 
   const inBands = [
@@ -658,11 +653,16 @@ export function findConcepts(query: string, theme?: string): ConceptInfo[] {
     ...own.filter((entry) => !entry.every),
     ...aws.filter((entry) => !entry.every),
   ]
-  const found = olderLeads(pastFirstSetsLast(inBands, words), words).map((entry) => entry.concept)
-  const lead = typedOut(query, all) ?? (named ? undefined : typedWhole(query))
-  if (lead === undefined) return found
-  const leader = all.find((concept) => concept.id === lead) ?? infos.get(lead)
-  return leader ? [leader, ...found.filter((concept) => concept.id !== lead)] : found
+  const found = olderLeads(pastFirstSetsLast(inBands, words), words).map((entry) => entry.concept.id)
+  const lead = typedOut(query) ?? (named ? undefined : typedWhole(query))
+  const answer = lead === undefined ? found : [lead, ...found.filter((id) => id !== lead)]
+  // Scored by what a concept says; only what is answered is made as the theme draws it.
+  const themeId = themeOf(theme)
+  const ofAws = new Map(listAwsConcepts(theme).map((concept) => [concept.id, concept]))
+  return answer.flatMap((id) => {
+    const spec = ofCatalogue.get(id)
+    return (spec ? conceptInfo(spec, themeId) : ofAws.get(id)) ?? []
+  })
 }
 
 /** The catalogue, with the concepts sized as `theme` draws them (default: the theme new diagrams start with). */

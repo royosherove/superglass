@@ -3,6 +3,7 @@ import { roleWords } from '../../factory/build/words'
 import { resolveEdgeFactory } from '../../model/factory'
 import type { DiagramContent, ID, LinkRole } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { inOneStep } from '../../store/oneStep'
 
 /**
  * What a connector is in a run, for the stage's context menu in the AI factory interface: the four things it
@@ -51,12 +52,7 @@ export function writeRole(edgeIds: readonly ID[], role: LinkRole): void {
   const { doc } = useDoc.getState()
   const ids = connectorsOf(doc, edgeIds).filter((id) => doc.edges[id].factory?.role !== role)
   if (ids.length === 0) return
-  const store = useDoc.getState()
-  const alone = !store.inGesture()
-  if (alone) store.begin()
-  try {
+  inOneStep(() => {
     for (const [id, patch] of Object.entries(roleChanges(doc, ids, role))) useDoc.getState().updateEdge(id, patch)
-  } finally {
-    if (alone) useDoc.getState().commit()
-  }
+  })
 }

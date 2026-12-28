@@ -263,6 +263,10 @@ mergeLayers diagram: refused
 mergeLayers into: refused
 mergeLayers layers[]: refused
 mergeLayers op: refused
+moveInto diagram: refused
+moveInto into: refused
+moveInto op: refused
+moveInto shapes[]: refused
 moveToLayer contents: refused
 moveToLayer diagram: refused
 moveToLayer layer: refused

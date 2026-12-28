@@ -80,14 +80,38 @@ function wentSays({ accountIds, documents, pictures }: WentSaid, sole: boolean, 
   return `${plain}: only a sticky note is a document.`
 }
 
+/** What the phase shown on gave the changed shapes and gives them no more (model/wentWithKind.ts): what the one shape is called there now, how many names went and how many sizes. */
+export interface PhaseWentSaid {
+  now: string
+  names: number
+  sizes: number
+}
+
+/** The sentence that says it, behind what changed. */
+function phaseWentSays({ now, names, sizes }: PhaseWentSaid, one: boolean): string {
+  if (!one) {
+    const gone = names + sizes === 1 ? (names === 1 ? 'name' : 'size') : [...(names > 0 ? [counted(names, 'name')] : []), ...(sizes > 0 ? [counted(sizes, 'size')] : [])].join(' and ')
+    return `The ${gone} this phase gave them ${names + sizes === 1 ? 'is' : 'are'} gone.`
+  }
+  const size = 'the size this phase gave it is gone.'
+  if (names === 0) return `T${size.slice(1)}`
+  return `It is called ${shortName(now)} now${sizes > 0 ? `, and ${size}` : '.'}`
+}
+
 /**
  * Said when shapes were changed, by their names; `undo` is the key that turns them back, where there is one.
  * Where the change counts from the phase shown on, where it was taken away and where a later phase still draws
  * the one shape as something else, the message says so (the words of phases: ../phases/words.ts) in 120 letters
  * at the most, whatever the names. So it does where the change took what only the old kind has (`went`): one
- * clause after what changed.
+ * clause after what changed. Where it took a name or a size that the phase shown on gave (`phaseWent`), one
+ * sentence before the key says so, in letters of its own beside the 120.
  */
-export function changedToast(names: readonly string[], to: string, undo: string | undefined, counts: ChangeCounts = OF_EVERY_PHASE, went?: WentSaid): string {
+export function changedToast(names: readonly string[], to: string, undo: string | undefined, counts: ChangeCounts = OF_EVERY_PHASE, went?: WentSaid, phaseWent?: PhaseWentSaid): string {
+  if (phaseWent !== undefined) {
+    const said = changedToast(names, to, undo, counts, went)
+    const key = said.lastIndexOf(`${undo ?? 'Undo'} turns `)
+    return `${said.slice(0, key)}${phaseWentSays(phaseWent, names.length === 1)} ${said.slice(key)}`
+  }
   const one = names.length === 1
   const who = (name: string): string => (one ? name : `${names.length} shapes`)
   const back = `${undo ?? 'Undo'} turns ${one ? 'it' : 'them'} back.`

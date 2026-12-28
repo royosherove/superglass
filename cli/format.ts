@@ -222,6 +222,8 @@ export function resultLine(result: OpResult): string {
       return said(result) ?? `wrapped ${plural(result.ids?.length ?? 0, 'shape')} in ${result.id ?? 'a new shape'}`
     case 'unwrapShape':
       return said(result) ?? `unwrapped ${plural(result.ids?.length ?? 0, 'shape')}`
+    case 'moveInto':
+      return said(result) ?? `moved ${plural(result.ids?.length ?? 0, 'shape')} into the diagram inside ${result.id ?? 'a shape'}`
     case 'copyShapes':
       return said(result) ?? `copied ${plural(result.ids?.length ?? 0, 'shape')}`
     case 'groupShapes':

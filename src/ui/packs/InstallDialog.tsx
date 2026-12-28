@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import { CARD_SAYS } from '../../extend/packs/card'
-import type { Plan, PlannedMember, PlannedPack } from '../../extend/packs/install'
+import type { MemberCame, Plan, PlannedMember, PlannedPack } from '../../extend/packs/install'
 import type { Sample } from '../../extend/packs/sampleFiles'
+import { ruleKind } from '../../extend/rule/kind'
 import { kindsWithRow } from '../../extend/ways'
 import { insideCurlyMarks } from '../../model/line'
 import { Button, Checkbox, Dialog, TextField, Tooltip } from '../kit'
@@ -13,9 +14,10 @@ import { ArtIcon } from '../rail/ArtIcon'
 import { ShapeIcon } from '../rail/ShapeIcon'
 import './installDialog.css'
 import { useInstallOpen } from './installOpen'
-import { canBeTicked, install, leave, look, tick, useInstall } from './installStore'
+import { canAdd, canBeTicked, install, leave, look, tick, tickAdds, useInstall } from './installStore'
 import type { Outcome } from './installStore'
-import { ADDRESS, CAME_FROM, HOW_TO_WRITE, ICON_SET, INSTALL, INSTALLED, INSTALLING, INSTALLING_SAYS, LOOK, LOOKING, LOOKING_SAYS, MEMBERS, MEMBERS_SAY, NOT_INSTALLED, NOT_NOW, PACK, REPLACES, replacedSays, SAME, SAMPLES, SET_DRAWN, TITLE } from './installWords'
+import { becameInFewWords } from './becameInFewWords'
+import { ADDED_AT_ONCE, ADDRESS, alsoAdd, CAME_FROM, CLOSE, HOW_TO_WRITE, ICON_SET, INSTALL, INSTALLED, INSTALLING, INSTALLING_SAYS, LOOK, LOOKING, LOOKING_SAYS, MEMBERS, MEMBERS_IN_PACK, MEMBERS_SAY, membersOf, NOT_INSTALLED, NOT_NOW, PACK, REPLACES, replacedSays, RULE_CHECKS_ALL, SAME, SAMPLES, SET_DRAWN, STANDS_ALREADY, TITLE } from './installWords'
 import { cardNoteEnds, keptInFewWords } from './keptInFewWords'
 import { useSamplesDrawn } from './samplesDrawn'
 
@@ -105,6 +107,8 @@ interface MemberLineProps {
   /** The app's word for the kind of the member. */
   word: string
   member: PlannedMember
+  /** What its button reads. */
+  few: string
   unfolded: boolean
   /** Its button is the stop of the Tab key among the lines of its pack. */
   stop: boolean
@@ -114,13 +118,13 @@ interface MemberLineProps {
 }
 
 /**
- * One view or rule of a pack: the app's word for its kind, its name in a chip, and what the workspace keeps
- * under its id in a few words of the app. The few words are a button: a press unfolds, under the line, the id in
+ * One view or rule of a pack: the app's word for its kind, its name in a chip, and a few words of the app: what
+ * the workspace keeps under its id, or, after an install, what became of it. The few words are a button: a press unfolds, under the line, the id in
  * round marks and the server's sentence, whole, and a second press folds them. The name, the id and the
  * sentence are laid as text, outside the button. A sentence that ends with the note about letters that can look
  * like others keeps that note in sight under a folded line.
  */
-function MemberLine({ word, member: { id, name, says }, unfolded, stop, onPress, onKeyboard }: MemberLineProps) {
+function MemberLine({ word, member: { id, name, says }, few, unfolded, stop, onPress, onKeyboard }: MemberLineProps) {
   const under = useId()
   const line = useRef<HTMLSpanElement>(null)
   // What a press unfolds may lie under the foot of the dialog: the line comes into sight with it.
@@ -132,7 +136,7 @@ function MemberLine({ word, member: { id, name, says }, unfolded, stop, onPress,
       {word} <NameChip name={insideCurlyMarks(name)} />{' '}
       <button type="button" className="pack-install__member-kept" tabIndex={stop ? 0 : -1} aria-expanded={unfolded} aria-controls={unfolded ? under : undefined} onClick={onPress} onFocus={onKeyboard}>
         <span className="pack-install__member-mark" aria-hidden="true" />
-        {keptInFewWords(says)}
+        {few}
       </button>
       {unfolded ? (
         <span id={under} className="pack-install__member-whole">
@@ -157,30 +161,40 @@ const LINE_KEYS: Readonly<Record<string, (from: number, last: number) => number>
   End: (_from, last) => last,
 }
 
-interface MembersProps {
-  members: readonly PlannedMember[]
+interface Line<Member extends PlannedMember> {
+  word: string
+  member: Member
+}
+
+/** The lines of the views and rules of a pack: each with the name of the row of its kind among the kinds of the app. One of a kind that has no row there has no line: a word of an answer is never shown as a word of the app. */
+function linesOf<Member extends PlannedMember>(members: readonly Member[]): Line<Member>[] {
+  const words = new Map(kindsWithRow().map(({ id, name }) => [id, name]))
+  return members.flatMap((member) => {
+    const word = words.get(member.kind)
+    return word === undefined ? [] : [{ word, member }]
+  })
+}
+
+interface MembersProps<Member extends PlannedMember> {
+  lines: readonly Line<Member>[]
+  /** What stands once over the lines. */
+  say: ReactNode
+  /** What the button of a line reads. */
+  fewOf: (member: Member) => string
   /** The place of the line that is unfolded among the lines of this pack, or null. */
   unfolded: number | null
   onPress: (line: number) => void
 }
 
 /**
- * The views and rules that a pack brings: once, that this window adds none of them, then one line each in the
- * order of the answer. The word of a line is the name of the row of its kind among the kinds of the app, and one
- * of a kind that has no row there has no line: a word of an answer is never shown as a word of the app. A
- * listener hears the lines of a pack as one group. The lines of a pack are one stop of the Tab key, the first
+ * The views and rules of a pack: what is said over them, then one line each in the order of the answer. A
+ * listener hears the lines of a pack as one group. They are one stop of the Tab key, the first
  * line or the one that the keyboard left; the keys Down, Up, Home and End move from line to line. A list that
  * comes later begins at its first line again: a look takes the list away first.
  */
-function Members({ members, unfolded, onPress }: MembersProps) {
+function Members<Member extends PlannedMember>({ lines, say, fewOf, unfolded, onPress }: MembersProps<Member>) {
   const [left, setLeft] = useState(0)
   const group = useRef<HTMLSpanElement>(null)
-  const words = new Map(kindsWithRow().map(({ id, name }) => [id, name]))
-  const lines = members.flatMap((member) => {
-    const word = words.get(member.kind)
-    return word === undefined ? [] : [{ word, member }]
-  })
-  if (lines.length === 0) return null
   const moveByKey = (event: KeyboardEvent<HTMLSpanElement>): void => {
     if (!Object.hasOwn(LINE_KEYS, event.key) || event.ctrlKey || event.metaKey || event.altKey) return
     const buttons = [...(group.current?.querySelectorAll<HTMLElement>('.pack-install__member-kept') ?? [])]
@@ -191,17 +205,48 @@ function Members({ members, unfolded, onPress }: MembersProps) {
   }
   return (
     <span ref={group} className="pack-install__members" role="group" aria-label={MEMBERS} onKeyDown={moveByKey}>
-      <span className="pack-install__members-say">{MEMBERS_SAY}</span>
+      <span className="pack-install__members-say">{say}</span>
       {lines.map(({ word, member }, at) => (
-        <MemberLine key={at} word={word} member={member} unfolded={unfolded === at} stop={left === at} onPress={() => onPress(at)} onKeyboard={() => setLeft(at)} />
+        <MemberLine key={at} word={word} member={member} few={fewOf(member)} unfolded={unfolded === at} stop={left === at} onPress={() => onPress(at)} onKeyboard={() => setLeft(at)} />
       ))}
     </span>
   )
 }
 
-interface PlanRowProps extends Pick<MembersProps, 'unfolded' | 'onPress'> {
+interface AddsTickProps {
+  pack: string
+  /** The lines of those that a yes adds. */
+  adds: readonly Line<PlannedMember>[]
+  checked: boolean
+  disabled: boolean
+}
+
+/** The tick that adds the views and rules of a pack with its install. Its words, what follows among them, are its name. */
+function AddsTick({ pack, adds, checked, disabled }: AddsTickProps) {
+  const follows = adds.some(({ member }) => member.kind === ruleKind.id) ? `${ADDED_AT_ONCE} ${RULE_CHECKS_ALL}` : ADDED_AT_ONCE
+  return (
+    <Checkbox
+      className="pack-install__adds"
+      checked={checked}
+      disabled={disabled}
+      onChange={(on) => tickAdds(pack, on)}
+      label={
+        <>
+          {alsoAdd(adds.length)}
+          <Why>{follows}</Why>
+        </>
+      }
+    />
+  )
+}
+
+interface PlanRowProps extends Pick<MembersProps<PlannedMember>, 'unfolded' | 'onPress'> {
   pack: PlannedPack
   ticked: boolean
+  /** The tick that adds its views and rules is on. */
+  addsToo: boolean
+  /** That tick can be turned. */
+  addable: boolean
   /** The ticks cannot be turned: it installs. */
   held: boolean
 }
@@ -209,11 +254,17 @@ interface PlanRowProps extends Pick<MembersProps, 'unfolded' | 'onPress'> {
 /**
  * A pack of the plan: a tick box named by the pack where an install would write it, what it brings, its samples
  * where the answer hands some, what its icon set holds with a few shapes drawn in it, and under them what the
- * server says of it, with a line for each view and rule that it brings before what would be left of it. A pack
- * that is installed already or left out has no tick box, no samples, no shape drawn in its set and no such line,
- * and says why.
+ * server says of it, with a line for each view and rule that it brings before what would be left of it, and
+ * under those lines the tick that adds them, where some can be added: grey until the pack is ticked. A pack
+ * that is installed already or left out has no tick box of its own, no samples and no shape drawn in its set,
+ * and says why. The lines and the tick under them are there for one that is installed already while some can be
+ * added.
  */
-function PlanRow({ pack, ticked, held, unfolded, onPress }: PlanRowProps) {
+function PlanRow({ pack, ticked, addsToo, addable, held, unfolded, onPress }: PlanRowProps) {
+  const lines = linesOf(pack.members)
+  const shown = lines.filter(({ member }) => pack.adds?.includes(member.id))
+  // A yes adds every one that the pack adds, so it is asked only where each of them has a line.
+  const adds = shown.length === pack.adds?.length ? shown : []
   return (
     <li className="pack-install__row">
       {canBeTicked(pack) ? (
@@ -243,29 +294,30 @@ function PlanRow({ pack, ticked, held, unfolded, onPress }: PlanRowProps) {
           {REPLACES.after}
         </span>
       )}
-      {pack.does === 'same' && <Why>{SAME}</Why>}
+      {pack.does === 'same' && <Why>{adds.length > 0 ? STANDS_ALREADY : SAME}</Why>}
       {pack.why !== null && <Why>{pack.why}</Why>}
-      <Members members={pack.members} unfolded={unfolded} onPress={onPress} />
+      {lines.length > 0 && <Members lines={lines} say={adds.length > 0 ? MEMBERS_IN_PACK : MEMBERS_SAY} fewOf={({ says }) => keptInFewWords(says)} unfolded={unfolded} onPress={onPress} />}
+      {adds.length > 0 && <AddsTick pack={pack.id} adds={adds} checked={addsToo} disabled={held || !addable} />}
       {canBeTicked(pack) && pack.left.map((sentence, at) => <Why key={at}>{sentence}</Why>)}
     </li>
   )
 }
 
-/** What an install did where no pack of it is new: the packs that were replaced; or, where it stopped at a pack, those that were installed and those that were not, each of these with the server's sentence about it under its name. */
-function Came({ outcome }: { outcome: Outcome }) {
+interface CameProps {
+  outcome: Outcome
+  /** The line of a view or a rule that is unfolded, by its pack and its place among the lines of that pack. */
+  unfolded: { pack: string; line: number } | null
+  onPress: (pack: string, line: number) => void
+}
+
+/** What an install did: the packs that are new and those that were replaced; or, where it stopped at a pack, those that were installed and those that were not, each of these with the server's sentence about it under its name. Then, for each pack whose views and rules were to be added, what became of each. */
+function Came({ outcome, unfolded, onPress }: CameProps) {
   const { did, of } = outcome
   const packOf = (id: string): Pick<PlannedPack, 'id' | 'name'> => of.find((pack) => pack.id === id) ?? { id, name: '' }
-  const installed = did.installed.map(packOf)
-  if (did.stopped === null) {
-    const says = replacedSays(installed.length)
-    return (
-      <p className="pack-install__came">
-        {says.before}
-        <NamedAll packs={installed} />
-        {says.after}
-      </p>
-    )
-  }
+  const replaced = did.stopped === null ? did.installed.filter((id) => did.replaced.includes(id)).map(packOf) : []
+  const installed = did.installed.map(packOf).filter(({ id }) => !replaced.some((one) => one.id === id))
+  const says = replacedSays(replaced.length)
+  const ofPacks = [...new Set(did.members.map(({ pack }) => pack))].map((pack) => ({ pack, lines: linesOf<MemberCame>(did.members.filter((member) => member.pack === pack)) }))
   return (
     <>
       {installed.length > 0 && (
@@ -275,6 +327,13 @@ function Came({ outcome }: { outcome: Outcome }) {
           {INSTALLED.after}
         </p>
       )}
+      {replaced.length > 0 && (
+        <p className="pack-install__came">
+          {says.before}
+          <NamedAll packs={replaced} />
+          {says.after}
+        </p>
+      )}
       {did.notInstalled.map(({ id, why }) => (
         <p key={id} className="pack-install__came">
           {NOT_INSTALLED}
@@ -282,6 +341,25 @@ function Came({ outcome }: { outcome: Outcome }) {
           {why !== '' && <Why>{why}</Why>}
         </p>
       ))}
+      {ofPacks.map(
+        ({ pack, lines }) =>
+          lines.length > 0 && (
+            <Members
+              key={pack}
+              lines={lines}
+              say={
+                <>
+                  {membersOf.before}
+                  <Named pack={packOf(pack)} />
+                  {membersOf.after}
+                </>
+              }
+              fewOf={becameInFewWords}
+              unfolded={unfolded?.pack === pack ? unfolded.line : null}
+              onPress={(line) => onPress(pack, line)}
+            />
+          ),
+      )}
     </>
   )
 }
@@ -311,10 +389,12 @@ const pressesLook = (click: Pick<MouseEvent, 'detail' | 'timeStamp'>, came: numb
 
 export default function InstallDialog() {
   const [address, setAddress] = useState(() => useInstallOpen.getState().address)
-  const { looking, installing, refusal, plan, ticked, outcome } = useInstall()
-  /** The one line of a view or a rule that is unfolded: the list that it was pressed in, its pack, and its place among the lines of that pack. A list that came later has none. */
-  const [pressed, setPressed] = useState<{ of: Plan; pack: string; line: number } | null>(null)
-  const unfolded = pressed !== null && pressed.of === plan ? pressed : null
+  const { looking, installing, refusal, plan, ticked, addsOf, outcome } = useInstall()
+  /** The one line of a view or a rule that is unfolded: the list or what an install came to that it was pressed in, its pack, and its place among the lines of that pack. What came later has none. */
+  const [pressed, setPressed] = useState<{ of: Plan | Outcome; pack: string; line: number } | null>(null)
+  const shown = plan ?? outcome
+  const unfolded = pressed !== null && pressed.of === shown ? pressed : null
+  const pressLine = (pack: string, line: number): void => setPressed(shown === null || (unfolded?.pack === pack && unfolded.line === line) ? null : { of: shown, pack, line })
   const hint = useId()
   const field = useRef<HTMLInputElement>(null)
   const rows = useRef<HTMLUListElement>(null)
@@ -324,16 +404,16 @@ export default function InstallDialog() {
     came.current = performance.now()
   }, [])
 
-  // After a refusal the keyboard is in the field; when a list comes, on its first tick box, or in the field where no row can be ticked.
+  // After a refusal, and once an install has said what it did, the keyboard is in the field; when a list comes, on its first tick box, or in the field where no row can be ticked.
   useEffect(() => {
-    if (refusal) field.current?.focus()
-  }, [refusal])
+    if (refusal || outcome) field.current?.focus()
+  }, [refusal, outcome])
   useEffect(() => {
     if (plan) (rows.current?.querySelector<HTMLElement>('input') ?? field.current)?.focus()
   }, [plan])
 
   const busy = looking || installing
-  const offers = plan?.packs.some(canBeTicked) ?? false
+  const offers = plan?.packs.some((pack) => canBeTicked(pack) || pack.adds) ?? false
   const lookOnNewLine = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key !== 'Enter' || isImeKey(event.nativeEvent)) return
     event.preventDefault()
@@ -348,12 +428,12 @@ export default function InstallDialog() {
   // A button that cannot act now is greyed and not switched off: a button switched off under the hand drops the keyboard to the page.
   const footer = (
     <>
-      <Button onClick={leave}>{NOT_NOW}</Button>
+      <Button onClick={leave}>{outcome ? CLOSE : NOT_NOW}</Button>
       <Button variant={offers ? 'default' : 'primary'} aria-disabled={busy || address.trim() === '' || undefined} onClick={(click) => pressesLook(click, came.current) && look(address)}>
         {looking ? LOOKING : LOOK}
       </Button>
       {offers && (
-        <Button variant="primary" aria-disabled={installing || ticked.size === 0 || undefined} onClick={install}>
+        <Button variant="primary" aria-disabled={installing || ticked.size + addsOf.size === 0 || undefined} onClick={install}>
           {installing ? INSTALLING : INSTALL}
         </Button>
       )}
@@ -373,7 +453,7 @@ export default function InstallDialog() {
       <div role="status" className="pack-install__status">
         {looking && <p>{LOOKING_SAYS}</p>}
         {installing && <p>{INSTALLING_SAYS}</p>}
-        {outcome && <Came outcome={outcome} />}
+        {outcome && <Came outcome={outcome} unfolded={unfolded} onPress={pressLine} />}
       </div>
       {plan && (
         <>
@@ -394,9 +474,11 @@ export default function InstallDialog() {
                 key={pack.id}
                 pack={pack}
                 ticked={ticked.has(pack.id)}
+                addsToo={addsOf.has(pack.id)}
+                addable={canAdd(pack, ticked)}
                 held={installing}
                 unfolded={unfolded?.pack === pack.id ? unfolded.line : null}
-                onPress={(line) => setPressed(unfolded?.pack === pack.id && unfolded.line === line ? null : { of: plan, pack: pack.id, line })}
+                onPress={(line) => pressLine(pack.id, line)}
               />
             ))}
           </ul>

@@ -8,10 +8,12 @@ import { readManifest } from '../src/extend/packs/manifest'
 import { NOT_ADDED_FIRST } from '../src/extend/packs/testing/potteryMembers'
 import { PACK_WAY } from '../src/extend/ways'
 import { NAME } from '../src/name.mjs'
+import { alsoAdd } from '../src/ui/packs/installWords'
 
 /**
  * What the pages say of the views and rules of a pack, held to the app: that a pack can bring them, that
- * `superglass pack install` asks for them and adds them, and that the window that installs packs adds none.
+ * `superglass pack install` asks for them and adds them, and that the window that installs packs adds them
+ * only where a person ticks that.
  */
 const ROOT = path.resolve(__dirname, '..')
 /** A page as one line, so that a sentence is found wherever its lines break. */
@@ -38,14 +40,21 @@ describe('the pages, on the views and rules of a pack', () => {
   /** The sentences of a page that say that something adds none of the views and rules of a pack. */
   const addsNone = (page: string): string[] => read(page).split(/(?<=[.:]) /).filter((sentence) => /adds none of them/.test(sentence))
 
-  it.each([CLI, EXTENSIONS, API])('%s says nowhere that a pack brings none, and says that a check or the window adds none, never an install', (page) => {
+  it.each([CLI, EXTENSIONS, API])('%s says nowhere that a pack brings none, and says that a check adds none, never an install or the window', (page) => {
     expect(OF_BEFORE.filter((words) => read(page).includes(words))).toEqual([])
-    expect(addsNone(page).filter((sentence) => !sentence.includes(WINDOW) && !sentence.includes('a check'))).toEqual([])
+    expect(addsNone(page).filter((sentence) => !sentence.includes('a check'))).toEqual([])
   })
 
-  it.each([EXTENSIONS, API])('%s says that the command asks about them, and that the window adds none', (page) => {
+  it.each([
+    [EXTENSIONS, 'It is never ticked for you.'],
+    [API, `${WINDOW} adds them where a person ticks that`],
+  ])('%s says that the command asks about them, and that the window adds them where a person ticks that', (page, ticked) => {
     expect(read(page)).toContain(`\`${NAME.command} pack install\``)
-    expect(addsNone(page).filter((sentence) => sentence.includes(WINDOW))).toHaveLength(1)
+    expect(read(page)).toContain(ticked)
+  })
+
+  it('the page of the extensions names the tick of the window as it reads there', () => {
+    expect(read(EXTENSIONS)).toContain(`"${alsoAdd(2).replace(' (2)', '')}"`)
   })
 
   it('the page of the extensions gives what the second question says of each to the letter', () => {

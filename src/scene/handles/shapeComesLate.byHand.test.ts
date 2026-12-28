@@ -166,10 +166,11 @@ describe('a shape of a diagram that comes in with the phase shown, and that says
     }
   })
 
-  it('the message of a change of shape says what the shape is now, and names no phase that draws it so', () => {
+  it('the message of a change of shape says what the shape is now and that the name and the size of the phase went, and names no phase that draws it so', () => {
     open(PILOT, READ)
     changeShapes({ concept: 'database' }, 'Database', 'list')
-    expect(toasts()).toEqual([expect.stringMatching(/^Read it twice changed to Database\. \S+ turns it back\.$/)])
+    expect(toasts()).toEqual([expect.stringMatching(/^Read it twice changed to Database\. It is called Read the change now, and the size this phase gave it is gone\. \S+ turns it back\.$/)])
+    expect(drawn(doc(), READ, PILOT).label).toBe('Read the change')
   })
 
   it('that message names the later phase that still draws the shape as another', () => {

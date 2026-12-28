@@ -48,7 +48,7 @@ describe('a tidy at the true bound of work', () => {
     // A tidy begins while the work told so far is under the budget: the first that does not is the one refused.
     const refusedAt = Math.ceil(BATCH_LAYOUT_WORK_AT_MOST / heard)
     const batch = (count: number) => Array.from({ length: count }, () => TIDY_ALONE)
-    expect(applyOps(drawing, batch(refusedAt)).results).toHaveLength(refusedAt)
+    // The place in the message says that every tidy before it was carried out.
     expect(() => applyOps(drawing, batch(refusedAt + 1))).toThrow(`ops[${refusedAt}] (layout): ${TOO_MUCH_ARRANGING}`)
   }, HEAVY)
 })

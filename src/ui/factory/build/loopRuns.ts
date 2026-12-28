@@ -6,9 +6,10 @@ import { isLoop } from '../../../model/loopLogic'
 import type { LoopLogic } from '../../../model/loopLogic'
 import type { ID } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
+import { inOneStep } from '../../../store/oneStep'
 import { useUI } from '../../../store/uiStore'
 import { shortName } from '../../phases/words'
-import { oneStep, readConnectors } from './panel/connectorRows'
+import { readConnectors } from './panel/connectorRows'
 
 /**
  * What the choice "Loop" lays on loops (connectors from a shape back to itself): the word the loop says
@@ -147,7 +148,7 @@ export function sayLoop(edgeIds: readonly ID[], logic: LoopLogic | undefined): v
   const saidWhile = new Set(onLoops.filter((id) => doc.edges[id].logic === 'while'))
   const laid: Array<Did<WhileLaid>> = []
   const left: Array<Did<WhileLeft>> = []
-  oneStep(() => {
+  inOneStep(() => {
     updateEdges(edgeIds, { logic })
     for (const id of onLoops) {
       const drawing = useDoc.getState().doc

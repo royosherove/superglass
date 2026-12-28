@@ -1,7 +1,7 @@
 import { isAccountZone } from './accountId'
 import { isStickyNote, readsAsMarkdown } from './noteDoc'
 import { picturesThere } from './noteDocPictures'
-import type { ArchDocument, ID, NodeItem } from './types'
+import type { ArchDocument, ID, LaterShape, NodeItem, Size3 } from './types'
 
 /**
  * What only one kind of shape has, and what a shape therefore does not keep when it is turned into another
@@ -60,4 +60,31 @@ export function wentBetween(was: ArchDocument, now: ArchDocument, ids: readonly 
     }
     return went.accountId === undefined && went.labelAs === undefined && went.pictures === undefined ? [] : [went]
   })
+}
+
+/** A shape of the file, and as a phase draws it. */
+export interface DrawnBy {
+  own: NodeItem
+  drawn: NodeItem
+}
+
+/** What a phase gave a shape and gives it no more: the name, and whether it was a size. */
+export interface PhaseGaveNoMore {
+  name?: string
+  size?: true
+}
+
+const entryOf = ({ later }: NodeItem, phase: ID): LaterShape | undefined => (Array.isArray(later) ? later.find((entry: LaterShape | null) => entry?.from === phase) : undefined)
+
+/**
+ * What a change of kind that counts from this phase on took of what the phase itself said of the shape: its name
+ * and its size there, where the phase said them before and says them no more, and so draws another. What was
+ * `sent` beside the kind is what was asked for and is not named. Null where nothing went.
+ */
+export function phaseGaveNoMore(phase: ID, was: DrawnBy, now: DrawnBy, sent: { label?: string; size?: Partial<Size3> } = {}): PhaseGaveNoMore | null {
+  const [before, after] = [entryOf(was.own, phase), entryOf(now.own, phase)]
+  const measures = Object.keys(before?.size ?? {}) as Array<keyof Size3>
+  const name = before?.label !== undefined && after?.label === undefined && sent.label === undefined && was.drawn.label !== now.drawn.label
+  const size = measures.some((measure) => after?.size?.[measure] === undefined && sent.size?.[measure] === undefined && was.drawn.size[measure] !== now.drawn.size[measure])
+  return name || size ? { ...(name && { name: was.drawn.label }), ...(size && { size: true }) } : null
 }

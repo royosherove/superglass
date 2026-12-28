@@ -387,6 +387,13 @@ export const OPS: readonly OpDoc[] = [
     example: { op: 'unwrapShape', shape: 'Payments' },
   },
   {
+    op: 'moveInto',
+    does: 'move shapes into the diagram inside another shape, which gets one where it has none: the connectors between them go with them, a connector to a shape that stays ends at that shape, and the scenarios follow; the result lists the shapes by their ids inside and says what became of the connectors',
+    fields: ['shapes', 'into'],
+    signature: 'shapes! [..] (one or more, by id or label), into! (the shape that they go into, on the same diagram)',
+    example: { op: 'moveInto', shapes: ['Orders', 'Payments'], into: 'Shipping' },
+  },
+  {
     op: 'copyShapes',
     does: 'copy shapes with the connectors between them: a copy holds what its original holds and opens the same diagram inside; the copies stand beside their originals, or at a position, on another layer or in another diagram; the result lists the new shapes in the order named, then with contents the copies of what stands in a named zone, and the new connectors, and says what was copied',
     fields: ['shapes', 'into', 'layer', 'position', 'contents'],
@@ -575,7 +582,7 @@ export const OPS: readonly OpDoc[] = [
 export const OPS_RULES = [
   'A shape is named by its id (n4) or its label ("API gateway"); a layer by its id (l2) or its name; a connector by its id (e3), its label, or { "from": …, "to": … }. A reference must fit exactly one thing.',
   'New ids come back in the results: n1, n2… shapes, e1… connectors, l1… layers, g1… sub-diagrams, v1… saved views, p1… phases, u1… groups. An id that an earlier operation of the same batch removed (a shape, a connector, a layer, an unwrapped shape) stays in use until the batch has ended, and a new thing under it is refused: to change the picture of a shape and keep the shape, updateShape with artSvg; to put another thing under the id, send a second batch.',
-  'A batch is applied as a whole or not at all; the message of a refused batch names the operation by its position.',
+  'A batch is applied as a whole or not at all; a refusal names the operation by its position.',
   'Every operation except removeScenario, setMovie, removeMovie, adoptWhatIf, setWorkKind, removeWorkKind, setFactory, markIntended, removeDecision, setPhase, removePhase, which are about the whole document, takes "diagram": "<sub-diagram id or name>" to work inside the diagram a shape explodes into (setSettings: for "background" alone).',
   'Colours are #rrggbb or a name: white, smoke, slate, ink, red, orange, yellow, green, teal, sky, blue, violet, pink (fills); ink, white, slate, red, orange, yellow, green, teal, blue, violet, pink or auto (lines, outlines, text).',
   'Positions are the centre of a shape on its layer: x runs right, z runs down the page. One unit is about a pixel; a box is 160 x 80; the grid is 20. The catalogue gives the size of every kind and concept.',

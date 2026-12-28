@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { matchShapes, shapesByName } from '../model/shapeFilter'
 import type { ArchDocument } from '../model/types'
 import { roomFor } from '../testing/time'
-import { listedWork } from './batchKindsTell'
+import { listedWork, RULE_THING_WORK, ruleLettersWork } from './batchKindsTell'
 import { OpError } from './fields'
 import { applyOps, BATCH_WORK_AT_MOST, TOO_MUCH_WORK } from './ops'
 import { laidByHand } from './testing/drawingsLaidByHand'
@@ -72,20 +72,40 @@ describe('shapes that an operation names by their labels', () => {
 
   it('are refused where the batch asks for more than one batch may', () => {
     const doc = laidByHand(10_000)
-    const each = listedWork(Object.values(doc.nodes))
+    // The shapes are listed anew behind an operation that may bring one or take one, and are counted on their layers before and after it.
+    const each = listedWork(Object.values(doc.nodes)) + 2 * Object.keys(doc.nodes).length
     const fits = Math.floor(BATCH_WORK_AT_MOST / each)
     let refusal = ''
     try {
-      // A new name as long as the old one, so that each listing weighs the same.
-      applyOps(doc, many(fits + 1, (nth) => ({ op: 'updateShape', shape: `Bay ${nth}`, label: `Pen ${nth}` })))
+      applyOps(doc, many(fits + 1, (nth) => ({ op: 'groupShapes', shapes: [`Bay ${2 * nth}`, `Bay ${2 * nth + 1}`] })))
     } catch (error) {
       if (error instanceof OpError) refusal = error.message
       else throw error
     }
-    expect(refusal).toBe(`ops[${fits}] (updateShape): ${TOO_MUCH_WORK}`)
+    expect(refusal).toBe(`ops[${fits}] (groupShapes): ${TOO_MUCH_WORK}`)
   }, roomFor(120))
 
-  it('200 operations that each rename one of 2,000 shapes by its label are carried out', () => {
-    expect(applyOps(laidByHand(2_000), many(200, (nth) => ({ op: 'updateShape', shape: `Bay ${nth}`, label: `Pen ${nth}` }))).results).toHaveLength(200)
-  })
+  it('are named by a rule: it tells the letters of the labels that it reads, and none where it names them by ids', () => {
+    const [shapes, letters] = [2_000, 1_000]
+    const doc = laidByHand(shapes)
+    for (const node of Object.values(doc.nodes)) node.label = node.label.padEnd(letters, ' o')
+    // Each shape is counted on its layer before a rule and after it, and is held against it.
+    const each = (2 + RULE_THING_WORK) * shapes + ruleLettersWork(letters * shapes)
+    const fits = Math.floor(BATCH_WORK_AT_MOST / each)
+    const sent = (rule: Op): Op[] => many(fits + 1, () => ({ op: 'updateWhere', shapes: rule, set: { locked: true } }))
+    expect(() => applyOps(doc, sent({ label: 'Nobody*' }))).toThrow(`ops[${fits}] (updateWhere): ${TOO_MUCH_WORK}`)
+    expect(applyOps(doc, sent({ among: ['bay1'] })).results).toHaveLength(fits + 1)
+  }, roomFor(120))
+
+  it('2,000 shapes with long names, each renamed by its label in one batch, are listed once and named by their new labels after', () => {
+    const [shapes, long] = [2_000, ' and what stands behind it on the quay'.repeat(3)]
+    const doc = laidByHand(shapes)
+    for (const node of Object.values(doc.nodes)) node.label += long
+    const renamed = walked(doc, [
+      ...many(shapes, (nth) => ({ op: 'updateShape', shape: `Bay ${nth}${long}`, label: `Pen ${nth}${long}` })),
+      ...many(shapes, (nth) => ({ op: 'updateShape', shape: `PEN ${nth}${long}`, lift: 4 })),
+    ])
+    expect(renamed.walks).toBe(1)
+    expect(Object.values(renamed.doc.nodes).map(({ label, lift }) => [label, lift])).toEqual(Array.from({ length: shapes }, (_, nth) => [`Pen ${nth}${long}`, 4]))
+  }, roomFor(120))
 })

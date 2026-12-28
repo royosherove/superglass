@@ -623,7 +623,7 @@ curl -X POST http://127.0.0.1:4317/api/diagrams/agent-flow/ops -H 'Content-Type:
 ```
 
 `results` has one entry per op, in order, with the ids that were made (and `say`, one sentence of what it did,
-where an operation has more to tell than an id: `mergeLayers`, `splitLayer`, `wrapShapes`, `unwrapShape`, `copyShapes`, `adoptWhatIf`, a
+where an operation has more to tell than an id: `mergeLayers`, `splitLayer`, `wrapShapes`, `unwrapShape`, `moveInto`, `copyShapes`, `adoptWhatIf`, a
 `saveView` that renamed a view, made one the start view or took that mark off it, a `saveView` or `removeView` that moved or ended a slow turn, a `setFactory` that wrote the first page of the design document, a connector that says a shape inside, and an operation that left connectors without the shape inside they said). `warnings` are things that were applied
 but deserve a second look (a second shape with a label that is already in use, a duplicate connector, a locked
 shape the layout left alone, a shape that is in no group any more because the batch moved or removed the other
@@ -1411,6 +1411,9 @@ that phase shown:
 - `say` names the phase, what counts from it on, and a later phase that still has its own value for the same thing.
   Where a later phase had the very value that you send, that value goes, and `say` tells you: from now on that phase
   follows the one before it.
+- Another kind takes the place of the one that the phase gave before, and a name or a size that the phase gave with
+  it goes too. `say` names what went and the field that brings it back: send `label` or `size` beside the kind to
+  set it at once.
 - A figure made of parts keeps its proportions, so it may end up another size than the one you send. `say` gives the
   size that it has.
 - The way back is to send what the phase before draws: the shape then says nothing of its own for that phase.
@@ -2175,6 +2178,27 @@ On the example "AI software factory":
 { "op": "unwrapShape", "shape": "CI pipeline" }
 ```
 
+### moveInto
+
+Moves `shapes` (one or more of the diagram, by id or label) into the diagram inside `into`, another shape of the
+same diagram, as dropping them on that shape in the app does. A shape with nothing inside gets a diagram first.
+The connectors between the moved shapes go with them. A connector from a moved shape to one that stays now ends
+at `into` and says the shape inside (`toInside`, `fromInside`: see [`connect`](#connect)). A connector between a
+moved shape and `into` becomes one inside, or goes where nothing inside can take its place. What the scenarios say
+of the shapes follows them. A loop at a moved shape is let go.
+
+The result has `id` (the shape), `ids` (the moved shapes as they are called inside) and `say`: the diagram by its
+name and id, the connectors that now end elsewhere, those that went, and each id that is another one inside
+because the diagram had it already. One undo takes the whole move back.
+
+Refused, with one sentence and nothing changed: a locked shape or layer, a shape that would go inside itself or
+inside a diagram that it holds, and an `into` that opens no diagram: a zone, or a note, a text or a picture that
+has none (make one with [`createSubDiagram`](#createsubdiagram)).
+
+```json
+{ "op": "moveInto", "shapes": ["Lint", "Unit tests"], "into": "CI" }
+```
+
 ### copyShapes
 
 `shapes` (required): one or more shapes, by id or label. Copies them with the connectors between them, as
@@ -2200,9 +2224,9 @@ and were not copied. A zone that a later phase draws elsewhere gets the warning 
 
 Copies that go into another diagram keep their storeys: the lowest layer the shapes stand on lands on the
 ground layer of that diagram and the others as many layers above it. A layer that is missing there is added,
-with the name and colour of the layer the shapes came from, and `say` names it. To move shapes into another
-diagram, copy them there and remove the originals in the same batch. A shape copied into the diagram it opens
-is copied, with a warning.
+with the name and colour of the layer the shapes came from, and `say` names it. To move shapes into
+the diagram inside a shape, use [`moveInto`](#moveinto); into any other diagram, copy them there and remove the
+originals in the same batch. A shape copied into the diagram it opens is copied, with a warning.
 
 The result has `ids`, the new shapes in the order you named their originals and then the copies of what came
 with a zone, `connectors`, the new connectors, and `say`. Later operations of the same batch can use the new ids: rename a copy, recolour it,
@@ -4278,7 +4302,7 @@ simulate, observe, bottleneck, movie, phases; added: x-costs ("Costs").`
 A pack is a folder in `packs/` of the workspace, one that a person copies in or installs with
 `superglass pack install` ([cli.md](cli.md)): pictures to place as shapes, and shapes written as small files.
 A pack that is installed with that command can also bring views and rules, which it adds after a question of
-its own; a pack that is copied in adds none ([extensions.md](extensions.md), "Views and rules in a pack").
+its own, and "Install packs from GitHub" adds them where a person ticks that; a pack that is copied in adds none ([extensions.md](extensions.md), "Views and rules in a pack").
 It is data, never a program: nothing of a pack is run. The server reads packs, and writes one only for
 `POST /api/pack-install` ([below](#what-an-install-from-github-would-do)). An install writes each picture
 as Superglass writes pictures out, or leaves it out ([cli.md](cli.md), `superglass pack install`). The folder
@@ -4478,14 +4502,18 @@ the commit and what it said of each pack: 8 answers at the most, each for 10 min
   replaced and that says that it brings views or rules, `extensions` lists them as
   `superglass pack install --json` does: twelve at the most, each with its `id`, its `kind`, its `name` and
   `says`, one text that says that it is in the pack and not added, what it does once you add it, and what
-  the workspace keeps under its id today. "Install packs from GitHub" adds none of them;
-  `superglass pack install` asks about them and adds them. Any other pack has no `extensions`.
+  the workspace keeps under its id today. `extensionsToAdd` lists the ids of those that the second request can
+  add: the ones that the workspace does not keep. It is not there when there are none, and when it is there,
+  `left` has no line about adding the files by hand. A pack that is `same` has both fields while at least one
+  of its views and rules can be added. Any other pack has neither.
   `word` is a random word of 22 letters that names this answer in the second request.
 
 **The second request** is `{ "word": "...", "write": [{ "id": "uml", "does": "install" }] }` and no other
 field. `word` is the word of a first answer. `write` lists 1 to 12 packs of that answer, each once, with
-its `id` and with `does` as the answer said it: `install` or `replace`. A pack that the answer showed as
-`same` or `left-out` cannot be named. The request names no address and no commit. The server downloads the
+its `id` and with `does` as the answer said it: `install` or `replace`. A pack that the answer showed with
+`extensionsToAdd` can also have `"extensions": true`, and those views and rules are then added too. A pack
+that is `same` is named only with that: its files are not written again. A pack that is `left-out` cannot be
+named. The request names no address and no commit. The server downloads the
 zip file of the commit that the first answer showed, looks at the folder again and installs the packs named,
 one after another, as `superglass pack install` does. It installs only if an install would still do with
 every pack named what the first answer said. If one differs (it was installed meanwhile, another pack now
@@ -4493,12 +4521,22 @@ stands under its name, the folder no longer holds it, its files are not those of
 is installed. A pack that is replaced is moved to `packs/.removed/`, not deleted. A word is good for one
 install.
 
+The views and rules are added after the packs are written, each switched on, as `superglass pack install` adds
+them. A tab that shows a diagram of the workspace has them at once; one on a drawing that is kept in the
+browser has them when its window comes forward again. One is added only if its file is still the one that the first
+answer showed. This request never changes a view or a rule that the workspace keeps, and never adds one that
+was taken out and can still be put back: `superglass pack install` does both.
+
 - `200 { "from", "folder", "commit", "into", "installed", "replaced", "notInstalled", "originNotKept" }`:
   every pack named was installed. `from`, `folder`, `commit` and `into` are those of the first answer.
   `installed` lists the ids in the order they were written. `replaced` holds `{ "id", "to" }` for each pack
   that stood before, with the full path where it lies now. `notInstalled` is empty. `originNotKept` lists the
   ids of the packs that were installed without keeping where they came from.
-- `409` `not-written`, with `error` and the same eight fields: the install stopped at a pack, and `error`
+- When a pack was named with `extensions`, the answer also has `added` and `notAdded`. Each holds
+  `{ "pack", "id", "kind", "name", "says" }` for a view or a rule of those packs, and `says` is what became of
+  it. One that the workspace kept already, the same, is in neither. When one is not added, the packs stay
+  installed and the others are still added.
+- `409` `not-written`, with `error` and the same fields: the install stopped at a pack, and `error`
   says why. The packs written before it stay installed. `notInstalled` holds `{ "id", "why" }` for the pack
   that stopped and for each pack after it, which was not tried.
 - Once the first pack is being written, the install runs to its end, even if the page has gone by then.
@@ -4513,11 +4551,13 @@ Both requests:
 - A refusal is `{ error, code }`, and `error` is one sentence. In the order in which the server checks:
   `403` `pack-install-needs-this-computer` and
   `pack-install-needs-the-app`; `415` `needs-json`; `413` `request-too-large`; `400` `bad-request` for a
-  body that is neither request; `422`
+  body that is neither request; `403` `pack-install-needs-the-person` for a second request with `extensions`
+  that comes under the name of an agent (the word stays good); `422`
   `refused-address` with `rule`, for a text that is not the address of a folder on GitHub (a path of this
   computer is one: `local-path`); for the second request `409` `not-shown` (the server keeps no answer for the word: it was used, is
   older than 10 minutes, or was never given) and `409` `not-as-shown` (a pack named is not one that the
-  answer would install, or not with that `does`); `409` `no-plan` (`packs/` of the workspace is a link or a
+  answer would install, or not with that `does`, or it has no view or rule to add and the request asks for
+  them); `409` `no-plan` (`packs/` of the workspace is a link or a
   file, or holds too many names) and `busy`
   (another request is being answered); `429` `too-many`; `502` where GitHub handed over no zip file
   (`not-reached`, `not-public`, `not-found`, `host-said`, `sends-on`, `wrong-type`, `packed`, `too-large`,

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { arrivalOf } from '../model/arrivals'
 import { conceptById, SHIPPED_PACKS } from '../model/defaults'
+import { roomFor } from '../testing/time'
 import { findConcepts, listConcepts, wordFound } from './catalogue'
 import type { FoundBy } from './catalogue'
 import { wordsOf } from './searchWords'
@@ -168,7 +169,7 @@ describe('what the rule moves in the whole catalogue', () => {
     ]
   }
 
-  // Each typing is searched twice, and a search makes every shape of the catalogue anew: the bound is three times what the row took alone.
+  // Each typing is searched twice. By measure about 20 seconds alone, and up to three times that beside the other files of a whole check.
   it('finds the same shapes for every typing, and moves a first answer only where a shape that holds a word in the letters of its pack alone led', () => {
     const underRule = new Set(SHIPPED_PACKS.flatMap((pack) => pack.shapes.map((shape) => shape.id)).filter((shape) => rule.since(arrivalOf(shape) ?? 0)))
     const others = (list: readonly string[], but?: string): string => list.filter((id) => !underRule.has(id) && id !== but).join(' ')
@@ -192,7 +193,7 @@ describe('what the rule moves in the whole catalogue', () => {
     expect(moved.filter((typed) => oneWord.has(typed)).sort()).toEqual([...MOVED].sort())
     expect(oneWord.size).toBeGreaterThan(5000)
     expect(typings.length - oneWord.size).toBeGreaterThan(600)
-  }, 140_000)
+  }, roomFor(60))
 
   it('reads the list of the packs of the app for the first search and for none of the hundred after it', () => {
     findConcepts('block')

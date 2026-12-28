@@ -59,8 +59,10 @@ export interface PlannedPack {
   why: string | null
   /** Its samples in the order of the answer: only of a pack that an install would write. */
   samples: Sample[]
-  /** The views and rules that it brings, in the order of the answer: only of a pack that an install would write. */
+  /** The views and rules that it brings, in the order of the answer: only of a pack that an install would write, and of one that is installed already while some can be added. */
   members: PlannedMember[]
+  /** The ids of those that the install can also add, in the order of `members`. Not there where it can add none. */
+  adds?: string[]
 }
 
 /** What an install of the packs of one folder would do. */
@@ -84,11 +86,22 @@ export interface PlanCame extends Plan {
 /** A pack that an install names, with what the plan said an install does with it. */
 export interface Tick {
   id: string
-  does: 'install' | 'replace'
+  /** Of a pack that is installed already: `same`, only with `extensions`. */
+  does: 'install' | 'replace' | 'same'
+  /** Its views and rules that are new to the workspace are added too. */
+  extensions?: true
+}
+
+/** What became of a view or a rule of a pack that asked for them. */
+export interface MemberCame extends PlannedMember {
+  /** The id of its pack. */
+  pack: string
+  /** False for one that was not added, and for one of which it is not known. */
+  added: boolean
 }
 
 /** Whether an install writes a pack of which the plan says this. */
-export const isWritten = (does: Does): does is Tick['does'] => does === 'install' || does === 'replace'
+export const isWritten = (does: Does): does is 'install' | 'replace' => does === 'install' || does === 'replace'
 
 /** What an install did, each pack by its id. `stopped` is the route's sentence where the install stopped at a pack; null where every pack was installed. */
 export interface Installed {
@@ -96,6 +109,8 @@ export interface Installed {
   replaced: string[]
   notInstalled: { id: string; why: string }[]
   stopped: string | null
+  /** What became of the views and rules of the packs that asked for them, those that were added first. */
+  members: MemberCame[]
 }
 
 /** A refusal in the route's word and its sentence; both null where what came is no answer of the route, or nothing came. */
@@ -171,7 +186,9 @@ function readMember(value: unknown): PlannedMember | null {
   if (!isRaw(value)) return null
   const id = own(value, 'id')
   const kind = own(value, 'kind')
-  const name = lineOf(own(value, 'name'), EXTENSION_LIMITS.name)
+  const named = own(value, 'name')
+  // Where nothing of a name shows, the id stands as the name: none is without a line, so none is added unseen.
+  const name = lineOf(named, EXTENSION_LIMITS.name) ?? (typeof named === 'string' && isExtensionId(id) ? id : null)
   const says = lineOf(own(value, 'says'), MEMBER_SAYS_MOST)
   return isExtensionId(id) && typeof kind === 'string' && KIND_ID.test(kind) && name !== null && says !== null ? { id, kind, name, says } : null
 }
@@ -189,12 +206,25 @@ function readMembers(value: unknown): PlannedMember[] {
   return members
 }
 
+/**
+ * Which of these views and rules an answer says that the install can also add: none where it names one that is not
+ * among them, since a yes adds every one that the answer names and a person says it to what the list shows.
+ */
+function readAdds(value: unknown, members: readonly PlannedMember[]): string[] {
+  const named = new Set<unknown>(Array.isArray(value) ? value.slice(0, PACK_LIMITS.extensionFiles) : [])
+  const shown = members.flatMap(({ id }) => (named.has(id) ? [id] : []))
+  return shown.length === named.size ? shown : []
+}
+
 function readPlanned(value: unknown, pictures: SamplePicture[]): PlannedPack | null {
   const id = idOf(value)
   if (id === null || !isRaw(value) || !isDoes(value.does)) return null
   const { does } = value
   const holds = said(value.iconSet)
   const iconSet = holds === null ? null : setSaid(holds, said(value.iconSetWords) ?? undefined)
+  const brought = does === 'left-out' ? [] : readMembers(value.extensions)
+  const adds = readAdds(value.extensionsToAdd, brought)
+  const members = isWritten(does) || adds.length > 0 ? brought : []
   return {
     id,
     name: typeof value.name === 'string' ? value.name : '',
@@ -206,7 +236,8 @@ function readPlanned(value: unknown, pictures: SamplePicture[]): PlannedPack | n
     replaces: does === 'replace' && typeof value.replaces === 'string' ? value.replaces : null,
     why: does === 'left-out' ? said(value.why) : null,
     samples: isWritten(does) ? readSamples(value.sampleFiles, pictures) : [],
-    members: isWritten(does) ? readMembers(value.extensions) : [],
+    members,
+    ...(adds.length > 0 && { adds }),
   }
 }
 
@@ -235,13 +266,24 @@ function readPlan(answer: Raw): PlanCame | null {
 
 const idsOf = (value: unknown): string[] => (Array.isArray(value) ? value.slice(0, PACK_ROWS_MOST).flatMap((one) => idOf(one) ?? []) : [])
 
-function readInstalled(answer: Raw, error: string | null): Installed {
+/** What became of each view and rule in one list of an answer, for the packs that asked for them; no more entries are looked at than those packs can bring. */
+function readCame(value: unknown, packs: readonly string[], added: boolean): MemberCame[] {
+  const entries: unknown[] = Array.isArray(value) ? value.slice(0, packs.length * PACK_LIMITS.extensionFiles) : []
+  return entries.flatMap((one) => {
+    const pack = isRaw(one) ? packs.find((id) => id === own(one, 'pack')) : undefined
+    const member = readMember(one)
+    return pack === undefined || member === null ? [] : [{ ...member, pack, added }]
+  })
+}
+
+function readInstalled(answer: Raw, error: string | null, write: readonly Tick[]): Installed {
   const stopped = (one: unknown): Installed['notInstalled'] => {
     const id = idOf(one)
     return id !== null && isRaw(one) ? [{ id, why: said(one.why) ?? '' }] : []
   }
+  const asked = write.flatMap(({ id, extensions }) => (extensions ? [id] : []))
   const notInstalled = Array.isArray(answer.notInstalled) ? answer.notInstalled.slice(0, PACK_ROWS_MOST).flatMap(stopped) : []
-  return { installed: texts(answer.installed).slice(0, PACK_ROWS_MOST), replaced: idsOf(answer.replaced), notInstalled, stopped: error }
+  return { installed: texts(answer.installed).slice(0, PACK_ROWS_MOST), replaced: idsOf(answer.replaced), notInstalled, stopped: error, members: [...readCame(answer.added, asked, true), ...readCame(answer.notAdded, asked, false)] }
 }
 
 const NOT_ANSWERED: Refused = { refused: true, code: null, says: null }
@@ -287,7 +329,7 @@ export async function askPlan(address: string, signal: AbortSignal): Promise<Pla
 export async function askInstall(word: string, write: readonly Tick[]): Promise<Installed | Refused> {
   if (!packsAreMarked()) return NOT_ANSWERED
   const came = await send({ word, write })
-  if (came?.fields && came.status === 200) return readInstalled(came.fields, null)
-  if (came?.fields?.code === 'not-written') return readInstalled(came.fields, said(came.fields.error) ?? '')
+  if (came?.fields && came.status === 200) return readInstalled(came.fields, null, write)
+  if (came?.fields?.code === 'not-written') return readInstalled(came.fields, said(came.fields.error) ?? '', write)
   return refusalOf(came?.fields ?? null)
 }

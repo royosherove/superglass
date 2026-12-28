@@ -13,6 +13,8 @@ export const HOW_TO_WRITE = 'Write owner/repo, or owner/repo/folder for one fold
 
 /** The buttons of the foot, and what the one that asks reads while it is answered. */
 export const NOT_NOW = 'Not now'
+/** What that button reads once an install has said what it did. */
+export const CLOSE = 'Close'
 export const LOOK = 'Look'
 export const LOOKING = 'Looking'
 export const INSTALL = 'Install'
@@ -41,8 +43,17 @@ export const SET_DRAWN = 'Shapes in its icon set'
 /** What a listener hears the lines called that say the views and rules of a pack. */
 export const MEMBERS = 'Views and rules'
 
-/** What stands once over those lines of a pack. */
-export const MEMBERS_SAY = `${MEMBERS} in this pack. ${INSTALL} adds none of them.`
+/** What stands once over those lines of a pack: where the tick under them can add some, and where an install adds none. */
+export const MEMBERS_IN_PACK = `${MEMBERS} in this pack.`
+export const MEMBERS_SAY = `${MEMBERS_IN_PACK} ${INSTALL} adds none of them.`
+
+/** The tick under those lines, with how many it adds, and what it says beside: what follows, and what follows of a rule. */
+export const alsoAdd = (count: number): string => `Also add its views and rules (${count})`
+export const ADDED_AT_ONCE = 'Each is switched on at once.'
+export const RULE_CHECKS_ALL = 'A rule checks every drawing of the workspace.'
+
+/** What stands over what became of them after an install: the name of their pack is set between the two parts. */
+export const membersOf = { before: `${MEMBERS} of `, after: ':' }
 
 /** What stands before the name of a pack in a row that has no tick box. */
 export const PACK = 'Pack '
@@ -50,10 +61,13 @@ export const PACK = 'Pack '
 /** What a row says of a pack that is installed as it is. */
 export const SAME = 'Installed already: nothing would change.'
 
+/** What it says where some of its views and rules can be added. */
+export const STANDS_ALREADY = 'Installed already: its files stay as they are.'
+
 /** What a row says of a pack that would replace one: the name of the one that stands is set between the two parts. */
 export const REPLACES = { before: 'Replaces the pack ', after: ` in ${PACKS_FOLDER}/. That one is moved to ${PACKS_FOLDER}/.removed.` }
 
-/** What the dialog says after an install that only replaced packs: their names stand between the two parts. */
+/** What the dialog says after an install of the packs that it replaced: their names stand between the two parts. */
 export const replacedSays = (packs: number): { before: string; after: string } =>
   packs === 1 ? { before: 'Replaced the pack ', after: `. The one that stood is in ${PACKS_FOLDER}/.removed.` } : { before: 'Replaced the packs ', after: `. Those that stood are in ${PACKS_FOLDER}/.removed.` }
 
@@ -65,6 +79,6 @@ export const stoppedSays = (installed: number, notInstalled: number): string => 
   return `The install stopped: ${were(installed)} installed and ${notInstalled === 1 ? '1 was' : `${notInstalled} were`} not.`
 }
 
-/** Under that sentence: what stands before the names of the packs that were installed, and before the name of each that was not; the server's sentence about a pack stands under its name. */
+/** After an install, and under that sentence: what stands before the names of the packs that were installed, and before the name of each that was not; the server's sentence about a pack stands under its name. */
 export const INSTALLED = { before: 'Installed: ', after: '.' }
 export const NOT_INSTALLED = 'Not installed: '
