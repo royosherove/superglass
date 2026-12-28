@@ -11,6 +11,7 @@ import { registerBuiltInKinds } from '../src/extend/builtInKinds'
 import { kinds } from '../src/extend/kinds'
 import { EXAMPLES_PAGE } from '../src/extend/exampleTable'
 import { PACK_FILE } from '../src/extend/packs/manifest'
+import { checkedFirst, firings } from '../src/extend/packs/testing/potteryMembers'
 import { everyWay, oneOf, ways } from '../src/extend/ways'
 import type { WayRow } from '../src/extend/ways'
 import { CONCEPT_GROUPS, KINDS } from '../src/model/defaults'
@@ -88,6 +89,9 @@ const fences = (text: string): { file: string; body: string }[] =>
 
 /** The words of the command of the first step of a pack, after the command's own name: it writes the starter into a new folder. */
 const makesTheFolder = (): string[] => new RegExp(`\\*\\*Make the folder\\*\\*: \`${NAME.pattern.command} (pack new [^\`\\n]+)\` writes the starter into a new folder`).exec(sentences())?.[1].split(' ') ?? []
+
+/** What the step for a view or a rule names: the file that holds one, and its name under "brings". */
+const viewStep = (): string[] => /\*\*A view or a rule\*\* is one file, `([^`]+)`, with `([^`]+)` in `brings`\./.exec(sentences())?.slice(1) ?? []
 
 /** Every command line that the page shows, as its words after the command's own name. */
 const typed = (text: string): string[][] => [...text.matchAll(new RegExp(`\`${NAME.pattern.command} ([^\`\\n]+)\``, 'g'))].map(([, words]) => words.split(/\s+/))
@@ -184,13 +188,19 @@ describe('the page of the skill that says how the app is extended', () => {
   })
 
   it('says that the page of a pack is written only after the check took the pack, and that the pictures of an icon set are the maker\'s own', () => {
-    expect(sentences()).toContain('**Write the page of the pack**, only after step 7 ends as said:')
+    expect(sentences()).toContain('**Write the page of the pack**, only after step 8 ends as said:')
     expect(sentences()).toContain('Draw every picture of an icon set yourself: copy no icon and no logo of a product.')
   })
 
-  it('names iconSet among the folders that "brings" names, and has one step for an icon set: its files, and the command that says its rules', () => {
-    expect(sentences()).toContain('`brings` names the folders that are read: `shapes`, `icons`, `iconSet`.')
+  it('names iconSet and extensions among the folders that "brings" names, and has one step for an icon set: its files, and the command that says its rules', () => {
+    expect(sentences()).toContain('`brings` names the folders that are read: `shapes`, `icons`, `iconSet`, `extensions`.')
     expect(sentences()).toContain(`**An icon set** is \`my-pack/iconSet/grammar.json\`, \`iconSet/<concept id>.svg\` or both, with \`iconSet\` in \`brings\`: \`${NAME.command} extension contract icons\` says the rules.`)
+  })
+
+  it('has one step for a view or a rule of a pack: its file and the name under "brings"; and says that the person answers both questions of the install', () => {
+    expect(viewStep()).toEqual(['my-pack/extensions/<id>.superglass-ext.json', 'extensions'])
+    expect(sentences()).toContain('Do not offer it as well: the pack brings it.')
+    expect(sentences()).toContain('The person answers both, never you.')
   })
 
   it('makes the folder of a pack by the command that writes the starter into a new one', () => {
@@ -287,6 +297,24 @@ describe('the folder that the first step of the page writes, and its check as th
     expect(code).toBe(EXIT.ok)
   })
 
+  it('takes a pack with a view and a rule laid out as the step says: the card names each, nothing is left out, and the check exits with 0', async () => {
+    const [file, key] = viewStep()
+    const folder = path.join(root, 'with-views')
+    await mkdir(path.join(folder, 'shapes'), { recursive: true })
+    await writeFile(path.join(folder, 'superglass-pack.json'), JSON.stringify({ format: 'superglass-pack', version: 1, brings: { shapes: { contract: 1 }, [key]: { contract: 1 } } }))
+    await writeFile(path.join(folder, 'shapes', 'gate.json'), JSON.stringify({ name: 'Gate', hint: 'Lets work through when it is ready', group: 'Flow', kind: 'box' }))
+    for (const member of [firings(), checkedFirst()]) {
+      const at = path.join(root, file.replace('my-pack', 'with-views').replace('<id>', String(member.id)))
+      await mkdir(path.dirname(at), { recursive: true })
+      await writeFile(at, JSON.stringify(member))
+    }
+    const { code, out } = await checkOf('with-views')
+    expect(out.split('\n').filter((line) => /^ {2}(View|Rule) /.test(line))).toHaveLength(2)
+    expect(['Left out:', 'Fault:'].filter((word) => out.includes(word))).toEqual([])
+    expect(/until the last line is `([^`]+)`/.exec(sentences())?.[1]).toBe(out.split('\n').at(-1))
+    expect(code).toBe(EXIT.ok)
+  })
+
   it('says with --json that the pack is taken and that nothing of it was left, as the page says', async () => {
     expect(sentences()).toContain('With `--json`: `taken` is `true` and every `left` is empty.')
     const said = JSON.parse((await check('--json')).out) as { taken: boolean; packs: { left: string[] }[] }
@@ -378,6 +406,11 @@ describe('what the other pages of the skill say of extending', () => {
     const text = (await readFile(path.join(skillDir(), 'extensions.md'), 'utf8')).replace(/\s+/g, ' ')
     expect(text).toContain('**An icon set can also come in a pack**: the grammar as `iconSet/grammar.json`, each picture as `iconSet/<concept id>.svg`, by the same rules.')
     expect(text).toContain(`One to copy: \`examples/packs/${path.basename(WITH_ICON_SET)}\`.`)
+  })
+
+  it('the page of the extensions says that a view or a rule can also come in a pack, as which file, and that it is then not offered', async () => {
+    const text = (await readFile(path.join(skillDir(), 'extensions.md'), 'utf8')).replace(/\s+/g, ' ')
+    expect(text).toContain('**A view or a rule can also come in a pack**: the same file, in the pack\'s folder as `extensions/<id>.superglass-ext.json`. It is then not offered: the person installs the pack, and the command asks them for its views and rules. The steps: `extend.md`, "A pack".')
   })
 
   it('the first page of the skill names the page of the examples among its pages', async () => {

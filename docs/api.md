@@ -1280,10 +1280,11 @@ A batch may add thousands of shapes with no `position`: each one lands where it 
 One batch can only search so much for free spots. Past that the batch is refused at the operation that
 searches ("this batch asks for more searching for free spots than one batch may do. Give the shapes a
 "position", or send the operations before this one as one batch and the rest after it.").
-One batch can only do so much work, and a picture or a file that an operation brings as a card counts
-toward it: past that it is refused at the operation that took it past ("this batch asks for more work than
-one batch may do. Send the operations before this one as one batch, and the rest after it."). Each part
-sent so is a batch of its own and ends as a batch ends.
+One batch can only do so much work. A picture or a file that an operation brings as a card counts toward
+it, and so does each shape that an operation writes when it names several or picks them by a rule. Past that
+the batch is refused at the operation that took it past ("this batch asks for more work than one batch may
+do. Send the operations before this one as one batch, and the rest after it. A picture that the drawing holds
+already can be sent by its id."). Each part sent so is a batch of its own and ends as a batch ends.
 
 `in` puts the shape inside a zone (the zone's id or label): on the zone's layer, in the next free spot inside it
 (or at `position`), and the zone grows when the shape does not fit. The zones around it grow with it, and what
@@ -1393,10 +1394,16 @@ that phase shown:
   refused with the phases there are.
 - Refused by the name of the shape: a `label` for a zone or a sticky note, another `kind` or `concept` for a
   zone or one that makes a zone or a picture, a place or a size for a bar of a Sankey, and a shape that the phase
-  does not draw. Of several shapes the first that cannot take the change is named, and none is changed.
+  does not draw. So is `"kind": "note"` for a shape that comes in with the phase and has another name from a later
+  phase on, since a sticky note has one text in every phase. Of several shapes the first that cannot take the
+  change is named, and none is changed.
 - `kind` makes the shape that plain outline, as "Change shape to" in the app does with a later phase shown: from
   that phase on it has no concept tag. Without `fromPhase` the tag stays.
 - `say` names the phase, what counts from it on, and a later phase that still has its own value for the same thing.
+  Where a later phase had the very value that you send, that value goes, and `say` tells you: from now on that phase
+  follows the one before it.
+- A figure made of parts keeps its proportions, so it may end up another size than the one you send. `say` gives the
+  size that it has.
 - The way back is to send what the phase before draws: the shape then says nothing of its own for that phase.
 
 ### updateWhere
@@ -4233,6 +4240,8 @@ agent and for an agent on the MCP server, not a fence: the label is a header the
 | `DELETE /api/extensions/:id` | takes it out; it can be put back | `404` |
 | `POST /api/extensions/:id/undo` | puts back what was there before the last change, switch or removal: a state each time, as far as states are kept (10 of a view, 3 of an icon set). `what` is `back`, or `offered` for what is not added now | `409` `Nothing to put back for "x-costs".` |
 | `POST /api/extensions/:id/redo` | brings back what the last `undo` replaced, a state each time, until a new change (a put, a switch and a taking out empty what is ahead). `what` is `newer`, or `offered` | `409` `Nothing newer to bring back for "x-costs".` |
+
+A change of an extension is refused with `409`, and nothing is changed, where what stood before cannot be kept.
 
 After each change these routes make, every event stream sends `event: extensions` with `{ "id", "kind", "what",
 "by", "from" }`: `what` is `offered`, `changed`, `accepted`, `on`, `off`, `removed`, `back` or `newer`, `by` is `agent` or

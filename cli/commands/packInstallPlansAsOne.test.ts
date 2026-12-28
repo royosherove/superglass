@@ -142,15 +142,24 @@ describe(`${NAME.command} pack install of several packs plans their views and ru
     expect([code, asked.times]).toEqual([EXIT.ok, 1])
   })
 
-  it('plans a pack that stands installed as it is alone: a second pack that brings its id is not left for it', async () => {
+  it('plans a pack that stands installed as it is with the others where its view is not there: a yes would add it, so a second pack that brings its id is left', async () => {
     const folder = twoPacks()
     const workspace = workspaceWith()
     expect((await install([path.join(folder, 'apiary')], workspace, '--yes')).code).toBe(EXIT.ok)
     asked.times = 0
     const { today, text } = await install([folder], workspace, '--dry-run')
     expect(text).toContain('Installed already')
-    expect(today).toEqual([NOTHING_KEPT, NOTHING_KEPT])
+    expect(today).toEqual([NOTHING_KEPT, PLAN_SAYS.earlierPack])
     expect(asked.times).toBe(1)
+  })
+
+  it('plans a pack that stands installed with its view alone: a second pack that brings its id is told of what the workspace keeps', async () => {
+    const folder = twoPacks()
+    const workspace = workspaceWith((shelf) => added(shelf, honeyYield()))
+    expect((await install([path.join(folder, 'apiary')], workspace, '--yes')).code).toBe(EXIT.ok)
+    const { today, text } = await install([folder], workspace, '--dry-run')
+    expect(text).toContain('Installed already: nothing would change.')
+    expect(today).toEqual([expect.stringContaining('The same one is added.'), PLAN_SAYS.added])
   })
 
   it('plans the packs of two addresses of one line as one install, in the order of the line', async () => {

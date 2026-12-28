@@ -5,10 +5,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { foldersOpened, lay, seenUntil, smallFile, SVG } from '../../server/packInstall/testing/laid'
 import type { Laid } from '../../server/packInstall/testing/laid'
 import { KIND_FOLDER_SAYS } from '../../server/packs'
-import { LEFT_SAYS } from '../../src/extend/packs/leftSays'
 import { PACK_FILE } from '../../src/extend/packs/manifest'
 import { checkedFirst, firings } from '../../src/extend/packs/testing/potteryMembers'
 import { fileEndsRead } from '../../src/model/fileEnds'
+import { NAME } from '../../src/name.mjs'
 import { EXIT } from '../errors'
 import type { Io } from '../io'
 import { run } from '../run'
@@ -22,7 +22,7 @@ const [END] = fileEndsRead('extension')
 const LOOM = JSON.stringify({ name: 'Loom', hint: 'Weaves what the wheel spun', group: 'Work and code', kind: 'box', size: { width: 100, depth: 80, height: 40 } })
 const MEMBERS: { [name: string]: Laid } = { [`x-threads${END}`]: JSON.stringify(firings('x-threads', 'Threads')), [`x-warp-checked${END}`]: JSON.stringify(checkedFirst('x-warp-checked')) }
 const AWAY: { [name: string]: Laid } = { [`x-far-one${END}`]: JSON.stringify(firings('x-far-one', 'Far one')) }
-const COUNT_LINE = `  Left out: ${LEFT_SAYS.extensionsNotAdded(2)}`
+const COUNT_LINE = `  Views and rules: 1 view and 1 rule. ${NAME.command} pack install asks before it adds them.`
 const NOT_STAYED_LINE = `  Left out: ${KIND_FOLDER_SAYS.moved('extensions')}`
 
 let root: string

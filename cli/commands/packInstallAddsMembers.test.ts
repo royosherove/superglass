@@ -374,6 +374,249 @@ describe('what moves while the question stands', () => {
   })
 })
 
+describe('a pack that is installed already', () => {
+  const STANDS = '"farriery" is installed already: its files stay as they are.'
+  const NOTHING_ELSE = 'Type y and Enter (anything else: nothing is added or changed).'
+  const LISTED = '  Installed already: its files stay as they are.'
+  const SAME = '  Installed already: nothing would change.'
+  const EVERY_PACK = 'Nothing to install: every pack is installed already.'
+
+  /** A workspace in which the packs of this folder stand and none of their views and rules is added. */
+  async function installedAlone(from: string): Promise<string> {
+    const workspace = workspaceWith()
+    expect(await install(from, workspace, null, '--yes')).toMatchObject({ code: EXIT.ok })
+    expect(kept(workspace)).toEqual([])
+    vi.mocked(typedLine).mockClear()
+    return workspace
+  }
+  const ids = (workspace: string): string[] => kept(workspace).map(([id]) => id)
+
+  it('its view and rule that are not there are asked for in the one question, and a y adds them', async () => {
+    const from = farriery()
+    const workspace = await installedAlone(from)
+    const before = nameSize(path.join(workspace, 'packs'))
+    const ran = await install(from, workspace, ['y'])
+    expect(ran.err).toEqual([STANDS, ...ADD_LINES, YES_ADDS, NOTHING_ELSE])
+    expect(ran.out.slice(-3)).toEqual([LISTED, expect.stringMatching(/^Added "Hoof picked"/), expect.stringMatching(/^Added "Shoes fitted"/)])
+    expect(ran.out.join('\n')).not.toContain(LEFT_SAYS.extensionsNotAdded(2))
+    expect([ran.code, questions(), kept(workspace)]).toEqual([EXIT.ok, 1, [['x-hoof-picked', true, true], ['x-shoes-fitted', true, true]]])
+    expect(nameSize(path.join(workspace, 'packs'))).toEqual(before)
+  })
+
+  it.each([['an empty line', ''], ['n', 'n'], ['the word yes', 'yes'], ['two letters', 'yy']])('%s changes nothing and says so, and the exit code is 0', async (_what, line) => {
+    const from = farriery()
+    const workspace = await installedAlone(from)
+    const before = nameSize(workspace)
+    const ran = await install(from, workspace, [line])
+    expect(ran.out.slice(-2)).toEqual(['Nothing was added or changed.', WITHOUT])
+    expect([ran.code, questions(), nameSize(workspace)]).toEqual([EXIT.ok, 1, before])
+  })
+
+  it('asks for the one that is not there alone, and once both are there asks nothing', async () => {
+    const from = farriery()
+    const workspace = await installedAlone(from)
+    expect(new ExtensionShelf(workspace).put(SHOES, 'person', { accept: true })).toMatchObject({ ok: true })
+    const ran = await install(from, workspace, ['y'])
+    expect(ran.err).toEqual([STANDS, ADD_LINES[0], 'One yes adds 1 rule, switched on at once. It then flags in every drawing of the workspace. File, Extensions switches it off or takes it out.', NOTHING_ELSE])
+    vi.mocked(typedLine).mockClear()
+    const again = await install(from, workspace, ['y'])
+    expect([again.code, questions(), again.err, again.out.slice(-2)]).toEqual([EXIT.ok, 0, [], [SAME, EVERY_PACK]])
+  })
+
+  it('beside packs that are new: the first question names what is written, the second the views and rules of all', async () => {
+    const [folder, workspace] = [threePacks(), workspaceWith()]
+    expect(await install(path.join(folder, 'farriery'), workspace, null, '--yes')).toMatchObject({ code: EXIT.ok })
+    const ran = await install(folder, workspace, ['y', 'y'])
+    expect(ran.err).toEqual([
+      expect.stringMatching(/^Install these 2 packs into /),
+      PACK_QUESTION,
+      STANDS,
+      'View "Heats blown" (x-heats): Adds it, switched on.',
+      ...ADD_LINES,
+      'View "Girths sewn" (x-girths): Adds it, switched on.',
+      YES_ADDS.replace('1 view', '3 views'),
+      'Type y and Enter (anything else: the packs are installed without them).',
+    ])
+    expect(ran.out.at(-1)).toMatch(/^2 packs installed\./)
+    expect([ran.code, packsIn(workspace), ids(workspace)]).toEqual([EXIT.ok, ['bellows', 'farriery', 'saddles'], ['x-girths', 'x-heats', 'x-hoof-picked', 'x-shoes-fitted']])
+  })
+
+  it('beside a new pack with no view and no rule: any other answer installs that pack', async () => {
+    const folder = fresh()
+    lay(path.join(folder, 'farriery'), holding('Farriery', [SHOES, HOOF]))
+    lay(path.join(folder, 'tongs'), { [PACK_FILE]: smallFile('Tongs', 'shapes'), shapes: { 'tongs.json': ANVIL } })
+    const workspace = await installedAlone(path.join(folder, 'farriery'))
+    const ran = await install(folder, workspace, ['y', 'n'])
+    expect(ran.err.at(-1)).toBe(ONE_PACK)
+    expect(ran.out.slice(-3)).toEqual(['Installed "tongs".', expect.stringMatching(/^1 pack installed\./), WITHOUT])
+    expect([ran.code, ids(workspace)]).toEqual([EXIT.ok, []])
+  })
+
+  it('two that stand are said in one line', async () => {
+    const folder = threePacks()
+    const workspace = await installedAlone(folder)
+    const ran = await install(folder, workspace, ['y'], '--only', 'bellows,saddles')
+    expect(ran.err[0]).toBe('"bellows", "saddles" are installed already: their files stay as they are.')
+    expect([ran.code, questions(), ids(workspace)]).toEqual([EXIT.ok, 1, ['x-girths', 'x-heats']])
+  })
+
+  it('one that adds nothing takes no id from a pack that is new', async () => {
+    const [folder, workspace] = [fresh(), workspaceWith(SHOES)]
+    lay(path.join(folder, 'farriery'), holding('Farriery', [SHOES]))
+    lay(path.join(folder, 'saddles'), holding('Saddles', [SHOES, firings('x-girths', 'Girths sewn')]))
+    expect(await install(path.join(folder, 'farriery'), workspace, null, '--yes')).toMatchObject({ code: EXIT.ok })
+    const ran = await install(folder, workspace, ['y', 'y'])
+    expect(ran.err.slice(2, 4)).toEqual(['View "Girths sewn" (x-girths): Adds it, switched on.', expect.stringContaining('One yes adds 1 view, ')])
+    expect([ran.code, ids(workspace)]).toEqual([EXIT.ok, ['x-girths', 'x-shoes-fitted']])
+  })
+
+  it('beside a pack that is left because another stands under its name: a y adds, no pack is installed, and the exit code is 4', async () => {
+    const folder = threePacks()
+    const workspace = await installedAlone(folder)
+    fs.writeFileSync(path.join(folder, 'bellows', 'shapes', 'anvil.json'), ANVIL.replace('Anvil', 'Bellows'))
+    const ran = await install(folder, workspace, ['y'], '--only', 'bellows,saddles')
+    expect(ran.out.slice(-2)).toEqual([expect.stringMatching(/^Added "Girths sewn"/), 'No pack was installed.'])
+    expect([ran.code, questions(), ids(workspace)]).toEqual([EXIT.refused, 1, ['x-girths']])
+  })
+
+  it('--dry-run asks nothing and adds none', async () => {
+    const from = farriery()
+    const workspace = await installedAlone(from)
+    const ran = await install(from, workspace, ['y'], '--dry-run')
+    expect(ran.out).toEqual(expect.arrayContaining([LISTED, `  Left out: ${LEFT_SAYS.extensionsNotAdded(2)}`]))
+    expect([ran.code, questions(), ids(workspace)]).toEqual([EXIT.ok, 0, []])
+  })
+
+  it('--yes at a terminal says what is added to the person and adds it, also with --json', async () => {
+    const from = farriery()
+    for (const more of [[], ['--json']]) {
+      const workspace = await installedAlone(from)
+      const ran = await install(from, workspace, [], '--yes', ...more)
+      expect(ran.err).toEqual([STANDS, ...ADD_LINES, YES_ADDS])
+      expect([ran.code, questions(), ids(workspace)]).toEqual([EXIT.ok, 0, ['x-hoof-picked', 'x-shoes-fitted']])
+      if (more.length > 0) expect(jsonOf(ran)).toMatchObject({ installed: [], added: [{ pack: 'farriery', id: 'x-hoof-picked' }, { pack: 'farriery', id: 'x-shoes-fitted' }], notAdded: [] })
+    }
+  })
+
+  it.each([[['--yes']], [[]]])('with no terminal none is added, a line says how a person adds them, and the exit code is 0 (%j)', async (more) => {
+    const from = farriery()
+    const workspace = await installedAlone(from)
+    const ran = await install(from, workspace, null, ...more)
+    expect(ran.out.slice(-2)).toEqual([EVERY_PACK, NOBODY])
+    expect([ran.code, questions(), ran.err, ids(workspace)]).toEqual([EXIT.ok, 0, [], []])
+  })
+
+  const EARLIER = { ...SHOES, about: 'An earlier word.' }
+  const about = (workspace: string, id: string): unknown => new ExtensionShelf(workspace).read(id)?.about
+  /** A workspace in which the pack stands, its rule is added, and its view is what `lies` lays. */
+  async function viewOf(from: string, lies: (shelf: ExtensionShelf) => void): Promise<string> {
+    const workspace = await installedAlone(from)
+    const shelf = new ExtensionShelf(workspace)
+    expect(shelf.put(HOOF, 'person', { accept: true })).toMatchObject({ ok: true })
+    lies(shelf)
+    return workspace
+  }
+  const differs = (shelf: ExtensionShelf): void => expect(shelf.put(EARLIER, 'person', { accept: true })).toMatchObject({ ok: true })
+  const offers = (shelf: ExtensionShelf): void => expect(shelf.put(EARLIER, 'agent')).toMatchObject({ ok: true, what: 'offered' })
+  const off = (shelf: ExtensionShelf): void => expect(shelf.setState('x-shoes-fitted', { on: false }, 'person')).toMatchObject({ ok: true })
+
+  it.each<[string, (shelf: ExtensionShelf) => void, string, [boolean, boolean]]>([
+    ['differs', differs, 'Changes the one that is kept under this id. It stays switched on.', [true, true]],
+    ['differs and is switched off', (shelf) => (differs(shelf), off(shelf)), 'Changes the one that is kept under this id. It stays switched off.', [true, false]],
+    ['is an offer that waits', offers, 'Changes the one that is offered under this id and adds it, switched on.', [true, true]],
+  ])('--replace asks for a view that %s, and a y changes it alone', async (_what, lies, says, stands) => {
+    const from = farriery()
+    const workspace = await viewOf(from, lies)
+    const ran = await install(from, workspace, ['y'], '--replace')
+    expect([ran.err[0], ran.err[1], ran.err.at(-1)]).toEqual([STANDS, `View "Shoes fitted" (x-shoes-fitted): ${says}`, NOTHING_ELSE])
+    expect(ran.err).toHaveLength(4)
+    expect(ran.out).toContain(LISTED)
+    expect([ran.code, questions(), about(workspace, 'x-shoes-fitted'), kept(workspace)[1]]).toEqual([EXIT.ok, 1, SHOES.about, ['x-shoes-fitted', ...stands]])
+  })
+
+  it('--replace and any other answer: the view that differs stays as it is', async () => {
+    const from = farriery()
+    const workspace = await viewOf(from, differs)
+    const before = nameSize(workspace)
+    const ran = await install(from, workspace, ['n'], '--replace')
+    expect(ran.out.slice(-2)[0]).toBe('Nothing was added or changed.')
+    expect([ran.code, nameSize(workspace), about(workspace, 'x-shoes-fitted')]).toEqual([EXIT.ok, before, EARLIER.about])
+  })
+
+  it.each<[string, (shelf: ExtensionShelf) => void, string]>([
+    ['differs', differs, PLAN_SAYS.added],
+    ['is an offer that waits', offers, PLAN_SAYS.offered],
+  ])('without --replace nothing is asked for a view that %s: the list says it, and nothing changes', async (_what, lies, says) => {
+    const from = farriery()
+    const workspace = await viewOf(from, lies)
+    const ran = await install(from, workspace, ['y'])
+    expect(ran.out.some((line) => line.includes('(x-shoes-fitted)') && line.endsWith(`In this workspace today: ${says}`))).toBe(true)
+    expect(ran.out.slice(-2)).toEqual([SAME, EVERY_PACK])
+    expect([ran.code, questions(), about(workspace, 'x-shoes-fitted')]).toEqual([EXIT.ok, 0, EARLIER.about])
+  })
+
+  it('without --replace the view that differs is said as left in the question for the rule that is not there', async () => {
+    const from = farriery()
+    const workspace = await installedAlone(from)
+    differs(new ExtensionShelf(workspace))
+    const ran = await install(from, workspace, ['y'])
+    expect(ran.err.slice(0, 3)).toEqual([STANDS, ADD_LINES[0], `View "Shoes fitted" (x-shoes-fitted): Not added. ${PLAN_SAYS.added}`])
+    expect([ran.code, ids(workspace), about(workspace, 'x-shoes-fitted')]).toEqual([EXIT.ok, ['x-hoof-picked', 'x-shoes-fitted'], EARLIER.about])
+  })
+
+  it('--replace asks nothing where the view and the rule are the same, also of one that is switched off', async () => {
+    const from = farriery()
+    const workspace = await viewOf(from, (shelf) => (expect(shelf.put(SHOES, 'person', { accept: true })).toMatchObject({ ok: true }), off(shelf)))
+    const ran = await install(from, workspace, ['y'], '--replace')
+    expect([ran.code, questions(), ran.err, ran.out.slice(-2)]).toEqual([EXIT.ok, 0, [], [SAME, EVERY_PACK]])
+  })
+
+  const TAKEN_OUT = 'View "Shoes fitted" (x-shoes-fitted): Adds it, switched on. One of this id was taken out: that one is then gone for good.'
+  const takesOut = (shelf: ExtensionShelf): void => (differs(shelf), expect(shelf.remove('x-shoes-fitted', 'person')).toMatchObject({ ok: true }))
+  const canPutBack = (workspace: string): string[] => new ExtensionShelf(workspace).takenOut().map(({ id }) => id)
+
+  it('a view that was taken out is asked for like one that is not there, and its line says what a y ends', async () => {
+    const from = farriery()
+    const workspace = await viewOf(from, takesOut)
+    const ran = await install(from, workspace, ['y'])
+    expect(ran.err).toEqual([STANDS, TAKEN_OUT, 'One yes adds 1 view, switched on at once. File, Extensions switches it off or takes it out.', NOTHING_ELSE])
+    expect([ran.code, about(workspace, 'x-shoes-fitted'), canPutBack(workspace)]).toEqual([EXIT.ok, SHOES.about, []])
+  })
+
+  it.each([['any other answer', ['n'], []], ['no terminal', null, []], ['--yes and no terminal', null, ['--yes']], ['--yes at a terminal, which asks nothing', [], ['--yes']], ['--dry-run', [], ['--dry-run']]] as const)('a view that was taken out can still be put back after %s', async (_what, typed, more) => {
+    const from = farriery()
+    const workspace = await viewOf(from, takesOut)
+    const ran = await install(from, workspace, typed, ...more)
+    expect([ran.code, ids(workspace), canPutBack(workspace)]).toEqual([EXIT.ok, ['x-hoof-picked'], ['x-shoes-fitted']])
+  })
+
+  it('with --yes at a terminal a view that was taken out is left and said, and the rule that is not there is added', async () => {
+    const from = farriery()
+    const workspace = await viewOf(from, takesOut)
+    fs.rmSync(path.join(workspace, EXTENSIONS_FOLDER, 'x-hoof-picked.superglass-ext.json'))
+    const ran = await install(from, workspace, [], '--yes')
+    expect(ran.err.concat(ran.out).join('\n')).toContain(`View "Shoes fitted" (x-shoes-fitted): Not added. ${PLAN_SAYS.takenOut}`)
+    expect([ran.code, ids(workspace), canPutBack(workspace)]).toEqual([EXIT.ok, ['x-hoof-picked'], ['x-shoes-fitted']])
+  })
+
+  it('a view that comes and is taken out while the question stands is left: it can still be put back', async () => {
+    const from = farriery()
+    const workspace = await installedAlone(from)
+    const ran = await install(from, workspace, [() => (takesOut(new ExtensionShelf(workspace)), 'y')])
+    expect(ran.out.at(-1)).toBe(`View "Shoes fitted" (x-shoes-fitted): Not added. ${PLAN_SAYS.takenOut}`)
+    expect([ran.code, ids(workspace), canPutBack(workspace)]).toEqual([EXIT.refused, ['x-hoof-picked'], ['x-shoes-fitted']])
+  })
+
+  it('a view that is not as it was shown when its turn comes is left and said, the rule is added, and the exit code is 4', async () => {
+    const from = farriery()
+    const workspace = await installedAlone(from)
+    const meanwhile = (): string => (new ExtensionShelf(workspace).put({ ...SHOES, about: 'A word of its own.' }, 'person', { accept: true }), 'y')
+    const ran = await install(from, workspace, [meanwhile])
+    expect(ran.out.at(-1)).toBe(`View "Shoes fitted" (x-shoes-fitted): Not added. ${PLAN_SAYS.added}`)
+    expect([ran.code, ids(workspace), new ExtensionShelf(workspace).read('x-shoes-fitted')?.about]).toEqual([EXIT.refused, ['x-hoof-picked', 'x-shoes-fitted'], 'A word of its own.'])
+  })
+})
+
 describe('through the server that the workspace is open in', () => {
   const NOT_ADDED = [`Rule "Hoof picked" (x-hoof-picked): Not added. `, `View "Shoes fitted" (x-shoes-fitted): Not added. `]
   const closers: (() => Promise<void>)[] = []

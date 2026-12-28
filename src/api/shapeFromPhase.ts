@@ -6,7 +6,7 @@ import { anotherSort, canBeLater, drawnBefore, phasesOf, shapeAsOf, thereIn } fr
 import { choiceOf, isZone, laterLetsIn, laterWritten } from '../model/shapeDiffers'
 import { shapesBecome } from '../model/shapesBecome'
 import { shapesSettled } from '../model/shapesSettled'
-import type { ArchDocument, DiagramContent, DiagramFrame, ID, KindChoice, NodeItem, Phase, Size3, Vec2 } from '../model/types'
+import type { ArchDocument, DiagramContent, DiagramFrame, ID, KindChoice, LaterShape, NodeItem, Phase, Size3, Vec2 } from '../model/types'
 import { kindsSettled } from '../model/wentWithKind'
 import { show } from './fields'
 import type { Fields } from './fields'
@@ -136,16 +136,29 @@ function sameShape(a: NodeItem, b: NodeItem, leftOut?: keyof NodeItem): boolean 
  */
 export const NAMED_SHAPE_WORK = 600
 
+/** So many letters of a picture are one unit more where the shape becomes another kind, now or by what it says of a phase: what it started as is read from the picture. */
+export const PICTURE_LETTERS_A_UNIT = 20
+
+/** The units of the pictures of these shapes that the edit reads. */
+const picturesRead = (shapes: readonly NodeItem[], turns: boolean): number =>
+  shapes.reduce((all, { artSvg, later }) => all + (artSvg !== undefined && (turns || (Array.isArray(later) && later.some(choiceOf))) ? Math.ceil(artSvg.length / PICTURE_LETTERS_A_UNIT) : 0), 0)
+
+/** A copy that shares nothing with what it was made from but its texts, so that the picture of a shape is not written out again. */
+function copyOf<Value>(value: Value): Value {
+  if (typeof value !== 'object' || value === null) return value
+  if (Array.isArray(value)) return value.map(copyOf) as Value
+  return Object.fromEntries(Object.entries(value).map(([key, held]) => [key, copyOf(held as unknown)])) as Value
+}
+
 /**
- * The document that the writer is handed: this diagram open, over the main one where it is a diagram inside, and
- * every shape that is read as of a phase an object of its own. A batch changes its shapes in place, and what a
- * shape is as of a phase is remembered by the object. The shapes that are named are copied whole, since the edit
- * writes in them. No connector is handed on: none is changed here, and which shapes are there asks for none.
+ * The document that the writer is handed: this diagram open with the shapes that are named and no other, over the
+ * main one where it is a diagram inside. The writer reads every shape that it is handed as of the phase, and what
+ * is not named stays as it is. Each is a copy: a batch changes its shapes in place, the edit writes in them, and
+ * what a shape is as of a phase is remembered by the object. No connector is handed on: none is changed here, and
+ * which shapes are there asks for none.
  */
 function openedApart(doc: ArchDocument, { content, diagramId }: At, ids: readonly ID[]): ArchDocument {
-  const nodes = { ...content.nodes }
-  for (const id of Object.keys(nodes)) if (nodes[id].later !== undefined) nodes[id] = asAFileHolds(nodes[id])
-  for (const id of ids) nodes[id] = structuredClone(nodes[id])
+  const nodes = Object.fromEntries(ids.map((id) => [id, copyOf(asAFileHolds(content.nodes[id]))]))
   const diagrams = doc.diagrams && Object.fromEntries(Object.entries(doc.diagrams).map(([id, inside]) => [id, { ...inside, edges: {} }]))
   const through = Object.values(doc.nodes).find((shape) => shape.explodesTo === diagramId)
   const main: DiagramFrame = { ...contentOf(doc), edges: {}, diagramId: null, viaNodeId: through?.id ?? '' }
@@ -154,6 +167,7 @@ function openedApart(doc: ArchDocument, { content, diagramId }: At, ids: readonl
 
 /** A copy of a shape that says of later phases only what a file can hold there, whatever memory does. */
 function asAFileHolds(shape: NodeItem): NodeItem {
+  if (shape.later === undefined) return shape
   const later: unknown = shape.later
   const held = Array.isArray(later) ? later.filter((entry) => laterWritten(entry) !== undefined) : []
   const { later: _later, ...rest } = shape
@@ -172,11 +186,11 @@ export function editShapesFromPhase(door: ShapeDoor, at: At, shapes: readonly No
   const phases = phasesOf(door.doc)
   const choice: KindChoice | undefined = sent.concept !== undefined ? { concept: sent.concept } : sent.kind !== undefined ? { kind: sent.kind } : undefined
   // Which shapes are there is read once for this phase, and for each one before it here and by the writer.
-  door.tellWork((2 * phases.indexOf(phase) + 3) * shapesInAll(door.doc) + (choice ? 2 : 1) * NAMED_SHAPE_WORK * ids.length)
+  door.tellWork((2 * phases.indexOf(phase) + 3) * shapesInAll(door.doc) + (choice ? 2 : 1) * NAMED_SHAPE_WORK * ids.length + picturesRead(shapes, choice !== undefined))
   const file = openedApart(door.doc, at, ids)
   const drawnBy = (doc: ArchDocument, id: ID): NodeItem => shapeAsOf(doc, doc.nodes[id], phase.id)
   const was = new Map(ids.map((id) => [id, drawnBy(file, id)]))
-  const stood = new Map(ids.map((id) => [id, structuredClone(file.nodes[id])]))
+  const stood = new Map(ids.map((id) => [id, copyOf(file.nodes[id])]))
   refuseFirst(door, file, at, shapes, phase, sent, was, choice)
 
   const asked = new Map<ID, NodeItem>()
@@ -184,7 +198,7 @@ export function editShapesFromPhase(door: ShapeDoor, at: At, shapes: readonly No
   const edit = (drawn: ArchDocument): ArchDocument => {
     const nodes = { ...drawn.nodes }
     const draft = { ...drawn, nodes }
-    for (const id of ids) nodes[id] = structuredClone(drawn.nodes[id])
+    for (const id of ids) nodes[id] = copyOf(drawn.nodes[id])
     if (choice) shapesBecome(file, phase.id, ids, choice)(draft)
     for (const id of ids) {
       const node = nodes[id]
@@ -206,36 +220,64 @@ export function editShapesFromPhase(door: ShapeDoor, at: At, shapes: readonly No
     return ids.some((id) => nodes[id] !== drawn.nodes[id]) ? draft : drawn
   }
 
-  const written = editFromPhase(file, phase.id, edit).doc
+  const earlier = new Set(drawnBefore(file, phase.id).flatMap((there) => there.shapes))
+  const written = writtenFromPhase(file, phase, ids.filter((id) => !earlier.has(id)), edit)
   const changed = ids.filter((id) => !sameShape(written.nodes[id], stood.get(id)!))
-  if (changed.length === 0) return { say: `${named(phase)} draws ${manySaid(door, shapes)} so already: nothing was to change.`, drawn: ids.map((id) => drawnBy(written, id)) }
 
   if (choice) for (const id of changed) door.keepPictures(written.nodes[id])
   shapesSettled(changed)(written)
   if (choice) {
-    for (const id of changed) {
+    const turned = changed.filter((id) => anotherSort(stood.get(id)!, written.nodes[id]))
+    for (const id of turned) {
       const [before, after] = [stood.get(id)!, written.nodes[id]]
-      if (!anotherSort(before, after)) continue
       if (before.artSvg !== undefined && after.artSvg === undefined && sent.concept !== undefined) door.pictureWent(after)
       door.kindWent(after)
     }
-    kindsSettled(changed)(written)
+    kindsSettled(turned)(written)
   }
 
   // THE NET: of a shape that an earlier phase draws nothing is written but what it says of later phases, and this phase draws what was asked.
-  const earlier = new Set(drawnBefore(file, phase.id).flatMap((there) => there.shapes))
   const now = new Map(ids.map((id) => [id, drawnBy(written, id)]))
   for (const id of ids) {
     const [before, after, drawn, wanted] = [stood.get(id)!, written.nodes[id], now.get(id)!, asked.get(id)!]
     const ofEveryPhase = earlier.has(id) && !sameShape(before, after, 'later')
     const drawnSo = !anotherSort(drawn, wanted) && drawn.label === wanted.label && sameValue(asKept(drawn), asKept(wanted))
-    if (ofEveryPhase || !drawnSo) door.fail(`${door.nameShape(before)} cannot be kept so from ${named(phase)} on, and nothing was changed: ${sendApart(TAKEN.filter((field) => sentField(sent, field)))}.`)
+    const renamed = laterNameWithNoRoom(phases.slice(phases.indexOf(phase) + 1), before, after)
+    if (renamed) {
+      door.fail(`${door.nameShape(before)} has another name from ${named(renamed)} on, and ${oneNameSaid(after)} in every phase: ${sendApart(fieldsSent(sent))}. ${before.concept === undefined ? 'It is then a sticky note all the same, and the later name goes' : 'It then has that outline and keeps its concept and its names'}.`)
+    }
+    if (ofEveryPhase || !drawnSo) {
+      // A shape that bears the concept already with another outline is what no entry says: it is made that sort for every phase first.
+      const way = choice ? `${sendApart(Object.keys(choice))}, and then this one again` : sendApart(fieldsSent(sent))
+      door.fail(`${door.nameShape(before)} cannot be kept so from ${named(phase)} on, and nothing was changed: ${way}.`)
+    }
   }
 
-  const say = saidOf(door, file, phase, sent, changed, { was, now, earlier, written })
+  const drawn = ids.map((id) => now.get(id)!)
+  const otherSize = otherSizeSaid(door, phase, sent, drawn)
+  if (changed.length === 0) return { say: otherSize ? `${otherSize} Nothing was to change.` : `${named(phase)} draws ${manySaid(door, drawn)} so already: nothing was to change.`, drawn }
+
+  const say = [saidOf(door, file, phase, sent, changed, { was, now, earlier, stood, written }), otherSize].filter(Boolean).join(' ')
   for (const id of changed) layOn(at.content.nodes[id], written.nodes[id])
   if (sent.label !== undefined || sent.size !== undefined || choice) for (const id of changed) door.sayColumns(now.get(id)!)
-  return { say, drawn: ids.map((id) => now.get(id)!) }
+  return { say, drawn }
+}
+
+/**
+ * The document as the one writer leaves it after this edit. The writer lays the edit on the shape itself where no
+ * earlier phase draws it. Where such a shape has an entry of this phase or of an earlier one (its diagram comes in
+ * later than the entry says), that entry would be drawn over the edit: the edit goes into the entry of this phase,
+ * as the writer lays it for a shape that an earlier phase draws. So the writer is asked once more for those, with
+ * their diagram there from the first phase on.
+ */
+function writtenFromPhase(file: ArchDocument, phase: Phase, notEarlier: readonly ID[], edit: (drawn: ArchDocument) => ArchDocument): ArchDocument {
+  const written = editFromPhase(file, phase.id, edit).doc
+  const upTo = phasesOf(file).slice(1, phasesOf(file).indexOf(phase) + 1)
+  const saysSoon = notEarlier.filter((id) => file.nodes[id].later?.some((entry) => upTo.some((each) => each.id === entry.from)))
+  if (saysSoon.length === 0) return written
+  const there: ArchDocument = { ...file, openDiagramId: null, trail: [], diagrams: undefined }
+  const { nodes } = editFromPhase(there, phase.id, edit).doc
+  return { ...written, nodes: { ...written.nodes, ...Object.fromEntries(saysSoon.map((id) => [id, nodes[id]])) } }
 }
 
 /** The place and the size of a shape, by their numbers in one order. */
@@ -243,6 +285,9 @@ const asKept = ({ position, size }: NodeItem): number[] => [position.x, position
 
 /** Whether the operation sent this field with something in it. */
 const sentField = (sent: SentFromPhase, field: (typeof TAKEN)[number]): boolean => (field === 'position' ? sent.x !== undefined || sent.z !== undefined : sent[field] !== undefined)
+
+/** The fields of what counts from a phase on that the operation sent with something in them. */
+const fieldsSent = (sent: SentFromPhase): string[] => TAKEN.filter((field) => sentField(sent, field))
 
 /** Makes a shape of the drawing in place what the writer left of it: every field in its order, and none beside them. */
 function layOn(shape: NodeItem, written: NodeItem): void {
@@ -252,6 +297,15 @@ function layOn(shape: NodeItem, written: NodeItem): void {
 }
 
 /* ------------------------------------------------------------- what is refused */
+
+/** What a shape that no phase can name has one of: said of a sticky note and of a zone. */
+const oneNameSaid = (shape: NodeItem): string => (isStickyNote(shape) ? 'a sticky note has one text' : 'a zone has one name')
+
+/** The first of these later phases that gives the shape a name of its own, where the shape as it is written lets no phase name it. */
+function laterNameWithNoRoom(laterPhases: readonly Phase[], before: NodeItem, after: NodeItem): Phase | undefined {
+  if (laterLetsIn(after).includes('label') || !laterLetsIn(before).includes('label')) return undefined
+  return laterPhases.find(({ id }) => before.later?.some((entry) => entry.from === id && entry.label !== undefined))
+}
 
 /** Refuses the operation at the first of its shapes that cannot take what is sent. What the phase draws so already is refused of none. */
 function refuseFirst(door: ShapeDoor, file: ArchDocument, { content, diagramId }: At, shapes: readonly NodeItem[], phase: Phase, sent: SentFromPhase, was: ReadonlyMap<ID, NodeItem>, choice: KindChoice | undefined): void {
@@ -265,12 +319,16 @@ function refuseFirst(door: ShapeDoor, file: ArchDocument, { content, diagramId }
     const [own, drawn, name] = [content.nodes[shape.id], was.get(shape.id)!, door.nameShape(shape)]
     if (!there.has(shape.id)) door.fail(notDrawnSays(door, own, phase, name))
     if (sent.label !== undefined && !laterLetsIn(own).includes('label') && door.labelKept(drawn, sent.label) !== drawn.label) {
-      door.fail(`${isStickyNote(own) ? 'a sticky note has one text' : 'a zone has one name'} in every phase, and ${name} is one: ${sendApart(['label'])}.`)
+      door.fail(`${oneNameSaid(own)} in every phase, and ${name} is one: ${sendApart(['label'])}.`)
     }
     if (choice && !isAlready(drawn, choice)) {
       const field = 'concept' in choice ? 'concept' : 'kind'
       if (isZone(own)) door.fail(`a zone is a zone in every phase, and ${name} is one: ${sendApart([field])}.`)
-      if (!canBeLater(choice)) door.fail(`no shape becomes a zone or a picture from a later phase on, and "${field}" ${show(sent[field])} would make ${name} one: ${sendApart([field])}.`)
+    }
+    // Artwork that bears the concept of a zone is that concept already, and becomes the zone all the same.
+    if (choice && !canBeLater(choice) && (!isAlready(drawn, choice) || ('concept' in choice && !isZone(drawn)))) {
+      const field = 'concept' in choice ? 'concept' : 'kind'
+      door.fail(`no shape becomes a zone or a picture from a later phase on, and "${field}" ${show(sent[field])} would make ${name} one: ${sendApart([field])}.`)
     }
     if (bars.has(shape.id)) {
       const fields = [...(moves(drawn) ? ['position'] : []), ...(sizes(drawn) ? ['size'] : [])]
@@ -292,12 +350,24 @@ function notDrawnSays(door: ShapeDoor, shape: NodeItem, phase: Phase, name: stri
 /** The shapes of an operation in a sentence: the one by its name, several by their count. */
 const manySaid = (door: ShapeDoor, shapes: readonly NodeItem[]): string => (shapes.length === 1 ? door.nameShape(shapes[0]) : `these ${shapes.length} shapes`)
 
+/** What is said behind a sentence of one shape where it is so of others. */
+const moreSaid = (others: number): string => (others === 0 ? '' : ` So it is for ${others} more ${others === 1 ? 'shape' : 'shapes'}.`)
+
+/** What is said of a figure of parts that has another size than the one that was sent, since it keeps its proportions. Undefined where every shape has what was sent. */
+function otherSizeSaid(door: ShapeDoor, phase: Phase, { size = {} }: SentFromPhase, drawn: readonly NodeItem[]): string | undefined {
+  const measures = Object.keys(size) as Array<keyof Size3>
+  const [first, ...others] = drawn.filter((shape) => measures.some((measure) => shape.size[measure] !== size[measure]))
+  if (first === undefined) return undefined
+  const [width, depth, height] = [first.size.width, first.size.depth, first.size.height].map((n) => Math.round(n * 10) / 10)
+  return `${door.nameShape(first)} keeps its proportions: it is ${width} wide, ${depth} deep and ${height} high from ${named(phase)} on, not the size that was sent.${moreSaid(others.length)}`
+}
+
 /** One thing that counts from a phase on: how a sentence says it, whether two shapes differ in it, and whether an entry of `later` says it. */
 interface Thing {
   word: string
   sent: (sent: SentFromPhase) => boolean
   differs: (a: NodeItem, b: NodeItem) => boolean
-  saidBy: (entry: NonNullable<NodeItem['later']>[number]) => boolean
+  saidBy: (entry: LaterShape) => boolean
 }
 
 const THINGS: readonly Thing[] = [
@@ -307,16 +377,17 @@ const THINGS: readonly Thing[] = [
   { word: 'place', sent: (sent) => sentField(sent, 'position'), differs: (a, b) => !sameValue(a.position, b.position), saidBy: (entry) => entry.position !== undefined },
 ]
 
-/** The shapes as the phase drew them and as it draws them now, those that an earlier phase draws, and the document as it was written. */
+/** The shapes as the phase drew them and as it draws them now, those that an earlier phase draws, the shapes as they stood, and the document as it was written. */
 interface Came {
   was: ReadonlyMap<ID, NodeItem>
   now: ReadonlyMap<ID, NodeItem>
   earlier: ReadonlySet<ID>
+  stood: ReadonlyMap<ID, NodeItem>
   written: ArchDocument
 }
 
-/** What the operation says of an edit that changed something: what counts from which phase on, what earlier phases keep, and what a later phase says of its own. */
-function saidOf(door: ShapeDoor, file: ArchDocument, phase: Phase, sent: SentFromPhase, changed: readonly ID[], { was, now, earlier, written }: Came): string {
+/** What the operation says of an edit that changed something: what counts from which phase on, what earlier phases keep, what a later phase still says of its own, and what one no longer says since it is the same now. */
+function saidOf(door: ShapeDoor, file: ArchDocument, phase: Phase, sent: SentFromPhase, changed: readonly ID[], { was, now, earlier, stood, written }: Came): string {
   const shapes = changed.map((id) => now.get(id)!)
   const things = THINGS.filter((thing) => thing.sent(sent) && changed.some((id) => thing.differs(was.get(id)!, now.get(id)!)))
   const one = shapes.length === 1
@@ -327,16 +398,34 @@ function saidOf(door: ShapeDoor, file: ArchDocument, phase: Phase, sent: SentFro
   else says.push(`No earlier phase draws ${one ? 'it' : 'them'}.`)
 
   const phases = phasesOf(file)
-  const at = phases.indexOf(phase)
-  const own = changed.flatMap((id) => {
-    const later = (written.nodes[id].later ?? []).filter((entry) => phases.findIndex((each) => each.id === entry.from) > at)
-    const found = later.map((entry) => ({ entry, words: things.filter((thing) => thing.saidBy(entry)).map(({ word }) => word) })).filter(({ words }) => words.length > 0)
-    return found.length === 0 ? [] : [{ id, found }]
-  })
+  const laterPhases = phases.slice(phases.indexOf(phase) + 1)
+  /** The changed shapes of which some later phase has words by `wordsOf`, each with those phases and the words. */
+  const byPhase = (wordsOf: (id: ID, from: ID) => string[]): Array<{ id: ID; from: string; phases: number }> =>
+    changed.flatMap((id) => {
+      const found = laterPhases.map((each) => ({ each, words: wordsOf(id, each.id) })).filter(({ words }) => words.length > 0)
+      return found.length === 0 ? [] : [{ id, from: inWords(found.map(({ each, words }) => `${named(each)} (${inWords(words)})`)), phases: found.length }]
+    })
+  const entryOf = (shape: NodeItem, from: ID): LaterShape | undefined => shape.later?.find((entry) => entry.from === from)
+  const who = (id: ID): string => (one ? 'It' : door.nameShape(now.get(id)!))
+
+  const own = byPhase((id, from) => things.filter((thing) => thing.saidBy(entryOf(written.nodes[id], from) ?? { from })).map(({ word }) => word))
   if (own.length > 0) {
-    const [{ id, found }] = own
-    const from = inWords(found.map(({ entry, words }) => `${named(phases.find((each) => each.id === entry.from)!)} (${inWords(words)})`))
-    says.push(`${one ? 'It' : door.nameShape(now.get(id)!)} still has its own from ${from}${own.length > 1 ? `, and so ${own.length === 2 ? 'has 1 more shape' : `have ${own.length - 1} more shapes`}` : ''}.`)
+    const [{ id, from }] = own
+    says.push(`${who(id)} still has its own from ${from}${own.length > 1 ? `, and so ${own.length === 2 ? 'has 1 more shape' : `have ${own.length - 1} more shapes`}` : ''}.`)
+  }
+  const gone = byPhase((id, from) => wordsGone(entryOf(stood.get(id)!, from), entryOf(written.nodes[id], from)))
+  if (gone.length > 0) {
+    const [{ id, from, phases: count }] = gone
+    says.push(`${who(id)} no longer has its own from ${from}, since it said the same: from now on ${count === 1 ? 'that phase follows the one before it' : 'those phases follow the ones before them'} in this.${moreSaid(gone.length - 1)}`)
   }
   return says.join(' ')
+}
+
+/** What an entry of a later phase said and says no more, by the words of a sentence: of a size of which a measure stays, the measures that went. */
+function wordsGone(said: LaterShape | undefined, says: LaterShape | undefined): string[] {
+  if (said === undefined) return []
+  return THINGS.filter((thing) => thing.saidBy(said)).flatMap((thing) => {
+    if (says === undefined || !thing.saidBy(says)) return [thing.word]
+    return thing.word === 'size' ? Object.keys(said.size ?? {}).filter((measure) => !Object.hasOwn(says.size ?? {}, measure)) : []
+  })
 }

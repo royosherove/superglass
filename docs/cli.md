@@ -780,10 +780,13 @@ view and rule after the card: its kind, its name and its id, then `In this pack,
 and what it does. A file that is not a view or a rule gets a `Left out:` line that says why. So does a pack
 that says it brings extensions and has no such file. Links in that folder are counted in one `Left out:` line,
 and folders, pipes and other names that are no plain file in another: none of them is opened or named.
-One more `Left out:` line counts the files and says how to add each, because a check adds none of them. The
-exit code is then 1. `--json` lists them for each such pack under `extensions`, with `id`, `kind`, `name` and
-`says`. `superglass pack install <folder>` prints the same lines in its list, except those
-two counts: its list counts links and such names in lines of its own. There each line of a view or a rule has
+Under the views and rules one line says how many there are, such as `Views and rules: 1 view and 1 rule.`, and
+that an install asks before it adds them. It is no `Left out:` line, so a pack that was read whole ends with
+exit code 0. `--json` lists them for each such pack under
+`extensions`, with `id`, `kind`, `name` and `says`, and has the sentence of that line as `extensionsSaid`.
+`superglass pack install <folder>` prints the same line for each view and rule in its list. It counts links and
+such names in lines of its own, and where it does not ask about the views and rules, a `Left out:` line says how
+to add each by hand. There each line of a view or a rule has
 one sentence more, which says what the workspace keeps under that id today:
 `In this workspace today: Nothing is kept under this id.`, or that the same one is added, that one of this id
 is added and differs, or what else is kept under that id or that name. Where several packs are installed at
@@ -860,9 +863,23 @@ the app does not answer within 30 seconds, the line says that it is not known wh
 view or a rule that the workspace keeps and that differs says `Not added.` and why. With `--replace` it says
 `Changes the one that is kept under this id.`, and it stays switched on or off as it was. One that is offered
 and waits for its button is changed and added. One that was changed or switched on or off after the question
-was shown is left, and its line says so. Where there is nothing to add or change, there is no second question. Any other answer installs the packs without the views
-and rules, and the last line says how to add them. When you chose packs by their numbers, the question is
-about those packs alone.
+was shown is left, and its line says so. One that you took out of the workspace before is asked about too:
+its line says that the one you took out is then gone for good. With `--yes` nothing is asked, so that one is
+left. Where there is nothing to add or change, there is no second question. Any other answer installs the packs without the views and rules, and the last line says
+how to add them.
+
+For a pack that is installed already the command writes nothing, and asks about its views and rules all the
+same when the workspace does not have them:
+
+    "my-pack" is installed already: its files stay as they are.
+    View "Firings" (x-firings): Adds it, switched on.
+    One yes adds 1 view, switched on at once. File, Extensions switches it off or takes it out.
+    Type y and Enter (anything else: nothing is added or changed).
+
+With `--replace` it also asks when a view or a rule differs from the one that the workspace keeps. When some
+of the packs are new, the first question is about those, and the second about the views and rules of all. When
+you chose packs by their numbers, the second question is about those packs and the ones that are installed
+already.
 
 A pack that brings an icon set is installed with it. Its card names the set before the question:
 
@@ -910,7 +927,7 @@ want, such as `2 4`. A repository that is one pack itself is installed under its
 - Views and rules are added only where the command runs at a terminal. With `--yes` there, also in a script
   that you start there, the command prints the lines of the second question to standard error, asks nothing
   and adds them. With `--yes` and no terminal, as in a scheduled job, the packs are installed without them,
-  and the last line says how a person adds them.
+  and the last line says how a person adds them. That is so for a pack that is installed already too.
 - For packs that bring views or rules, `--json` also has `added` and `notAdded`, each a list with
   `pack`, `id`, `kind`, `name` and `says`. One that the workspace has already as it is stands in neither. One
   of which it is not known whether it was added stands in `notAdded`, and `says` tells so. With
@@ -937,7 +954,8 @@ want, such as `2 4`. A repository that is one pack itself is installed under its
 - Nothing is written before your yes. With no terminal to ask at, nothing is installed unless you add
   `--yes`: a "y" from a pipe does not count. What was typed before the question is shown is not taken as its
   answer either.
-- A pack whose files are already there is left alone: "Installed already: nothing would change."
+- A pack whose files are already there is left alone: "Installed already: nothing would change." When the
+  second question is about its views and rules, the list says "Installed already: its files stay as they are."
 - A pack that would replace one in `packs/` is left out unless you add `--replace`. The old pack then moves
   to `packs/.removed/<time>-<4 hex>/` under its own name. It is never deleted. The command prints where it
   is. When the old pack brought an icon set and the new one brings none, the list says so under the pack:

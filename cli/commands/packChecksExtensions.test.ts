@@ -32,6 +32,8 @@ const MEMBERS: { [name: string]: Laid } = { [VIEW_FILE]: JSON.stringify(firings(
 const RULE_LINE = `  Rule "Checked first" (x-checked-first): ${NOT_ADDED_FIRST} ${RULE_SAYS} ${RULE_ALSO}`
 const VIEW_LINE = `  View "Firings" (x-firings): ${NOT_ADDED_FIRST} ${VIEW_SAYS}`
 const REFUSED_LINE = `  Left out: "extensions/${REFUSED_FILE}" was left: This is not an extension: the text is not JSON.`
+const PLAIN_LINE = `  Views and rules: 1 view and 1 rule. ${NAME.command} pack install asks before it adds them.`
+/** What the list before an install says besides. */
 const COUNT_LINE = `  Left out: ${LEFT_SAYS.extensionsNotAdded(3)}`
 
 let root: string
@@ -89,15 +91,44 @@ interface CheckedJson {
 const jsonOf = (answer: Ran): CheckedJson => JSON.parse(answer.out.join('\n')) as CheckedJson
 
 describe(`${NAME.command} pack check of a pack that says that it brings extensions`, () => {
-  it('says each view and rule in a line of its own after the facts of the card, a refused file and the count under them, and ends with exit 1', async () => {
+  it('says each view and rule in a line of its own after the facts of the card, their count under them and then a refused file, and ends with exit 1', async () => {
     const checked = await ran(['check', pack(path.join(fresh('from'), 'pottery'))])
     expect(checked.out.slice(checked.out.indexOf('  Samples: "Kiln".'))).toEqual([
       '  Samples: "Kiln".',
       RULE_LINE,
       VIEW_LINE,
+      PLAIN_LINE,
       REFUSED_LINE,
-      COUNT_LINE,
-      `${NAME.display} takes this pack, but not everything in it: see the 2 lines that begin with Left out.`,
+      `${NAME.display} takes this pack, but not everything in it: see the 1 line that begins with Left out.`,
+    ])
+    expect(checked.code).toBe(EXIT.failed)
+  })
+
+  it('of a pack whose files are each read says the count as a plain line, nothing as left out, and ends with exit 0', async () => {
+    const { [REFUSED_FILE]: _refused, ...clean } = MEMBERS
+    const folder = pack(path.join(fresh('from'), 'pottery'), { extensions: clean })
+    const checked = await ran(['check', folder])
+    expect(checked.out.slice(-4)).toEqual([RULE_LINE, VIEW_LINE, PLAIN_LINE, `${NAME.display} takes this pack.`])
+    expect(checked.code).toBe(EXIT.ok)
+    const json = await ran(['check', folder, '--json'])
+    expect([json.code, jsonOf(json).packs[0]]).toEqual([EXIT.ok, expect.objectContaining({ taken: true, left: [], extensionsSaid: PLAIN_LINE.trim().slice('Views and rules: '.length) })])
+    const page = await ran(['check', folder, '--page'])
+    expect([page.code, page.err]).toEqual([EXIT.ok, ''])
+  })
+
+  it('says one view alone as it', async () => {
+    const checked = await ran(['check', pack(path.join(fresh('from'), 'pottery'), { extensions: { [VIEW_FILE]: JSON.stringify(firings()) } })])
+    expect(checked.out.at(-2)).toBe(`  Views and rules: 1 view. ${NAME.command} pack install asks before it adds it.`)
+    expect(checked.code).toBe(EXIT.ok)
+  })
+
+  it('more files than a pack brings: the ones that were read are counted, the rest is left out, and it ends with exit 1', async () => {
+    const thirteen = Object.fromEntries(Array.from({ length: PACK_LIMITS.extensionFiles + 1 }, (_, at) => [`x-kiln-${at}${END}`, JSON.stringify(firings(`x-kiln-${at}`))]))
+    const checked = await ran(['check', pack(path.join(fresh('from'), 'pottery'), { extensions: thirteen })])
+    expect(checked.out.slice(-3)).toEqual([
+      `  Views and rules: ${PACK_LIMITS.extensionFiles} views. ${NAME.command} pack install asks before it adds them.`,
+      `  Left out: ${LEFT_SAYS.manyExtensions(1)}`,
+      `${NAME.display} takes this pack, but not everything in it: see the 1 line that begins with Left out.`,
     ])
     expect(checked.code).toBe(EXIT.failed)
   })
@@ -108,7 +139,7 @@ describe(`${NAME.command} pack check of a pack that says that it brings extensio
       { id: 'x-checked-first', kind: 'rule', name: 'Checked first', says: `${NOT_ADDED_FIRST} ${RULE_SAYS} ${RULE_ALSO}` },
       { id: 'x-firings', kind: 'view', name: 'Firings', says: `${NOT_ADDED_FIRST} ${VIEW_SAYS}` },
     ])
-    expect(pottery.left).toEqual([REFUSED_LINE.slice('  Left out: '.length), LEFT_SAYS.extensionsNotAdded(3)])
+    expect(pottery.left).toEqual([REFUSED_LINE.slice('  Left out: '.length)])
   })
 
   it('opens one file for each that counts, and writes nothing into the folder that it reads', async () => {
@@ -127,7 +158,7 @@ describe(`${NAME.command} pack check of a pack that says that it brings extensio
     const at = (line: string): number => checked.out.indexOf(line)
     expect(at('"bowls": "Pottery"')).toBeLessThan(at('"pottery": "Pottery"'))
     expect(at('"pottery": "Pottery"')).toBeLessThan(at(RULE_LINE))
-    expect(checked.out.filter((line) => line.includes('extension') || line.includes('x-'))).toEqual([RULE_LINE, VIEW_LINE, REFUSED_LINE, COUNT_LINE])
+    expect(checked.out.filter((line) => line.includes('extension') || line.includes('x-') || line.includes('Views and rules'))).toEqual([RULE_LINE, VIEW_LINE, PLAIN_LINE, REFUSED_LINE])
     expect(checked.openedOfExtensions).toHaveLength(3)
     const packs = jsonOf(await ran(['check', several, '--json'])).packs
     expect(packs.map(({ id, extensions }) => [id, extensions?.length])).toEqual([['bowls', undefined], ['pottery', 2]])
@@ -157,7 +188,7 @@ describe(`${NAME.command} pack check of a pack that says that it brings extensio
     fs.writeFileSync(outside, JSON.stringify(firings()))
     const wordy = await ranCounting(['check', pack(path.join(fresh('from'), 'pottery'), { key: { contract: 1, files: [outside, `../${PACK_FILE}`], run: outside, order: [REFUSED_FILE] } })])
     const BESIDE = '  Left out: Beside "contract", "brings.extensions" says "files" and 2 other keys: this app reads the contract alone there, and the rest was left.'
-    expect(wordy.out).toEqual([...plain.out.slice(0, -1), BESIDE, plain.out.at(-1)!.replace('the 2 lines', 'the 3 lines')])
+    expect(wordy.out).toEqual([...plain.out.slice(0, -1), BESIDE, plain.out.at(-1)!.replace('the 1 line that begins', 'the 2 lines that begin')])
     expect(wordy.out.join('\n')).not.toContain(path.basename(path.dirname(outside)))
     expect(wordy.openedOfExtensions).toEqual(plain.openedOfExtensions)
   })
@@ -186,12 +217,12 @@ describe(`${NAME.command} pack check of a folder "extensions" that holds what is
   it('says the links in one line and the other names that are no plain file in another, each by its count and none by its name', async () => {
     const folder = mixed()
     const checked = await ranCounting(['check', folder])
-    expect(checked.out.filter((line) => line.includes('Left out:'))).toEqual([`  Left out: ${LINK_LINE}`, `  Left out: ${NOT_PLAIN_LINE}`, `  Left out: ${LEFT_SAYS.extensionsNotAdded(1)}`])
+    expect(checked.out.filter((line) => line.includes('Left out:'))).toEqual([`  Left out: ${LINK_LINE}`, `  Left out: ${NOT_PLAIN_LINE}`])
     expect(checked.out.join('\n')).not.toMatch(/x-away|x-pipe|inner/)
     expect(checked.openedOfExtensions).toEqual([VIEW_FILE])
     expect(checked.code).toBe(EXIT.failed)
     const [pottery] = jsonOf(await ran(['check', folder, '--json'])).packs
-    expect(pottery.left).toEqual([LINK_LINE, NOT_PLAIN_LINE, LEFT_SAYS.extensionsNotAdded(1)])
+    expect(pottery.left).toEqual([LINK_LINE, NOT_PLAIN_LINE])
   })
 
   it('says one of a kind as one, and no line where every name is a plain file', async () => {
@@ -225,7 +256,7 @@ describe('the doors that open no file of a pack\'s extensions', () => {
     expect((await ranCounting(['check', path.join(workspace, 'packs', 'pottery')])).openedOfExtensions).toHaveLength(3)
   })
 
-  it('the list before an install says the lines of the check with what the workspace keeps, opens one file for each that counts, and the install writes no file of the folder into the workspace', async () => {
+  it('the list before an install says the lines of the check for each with what the workspace keeps, and the count by its own line, opens one file for each that counts, and the install writes no file of the folder into the workspace', async () => {
     const workspace = fresh('ws')
     const kept = `${IN_WORKSPACE_FIRST} ${NOTHING_KEPT}`
     const NOBODY_ASKED = `1 view and 1 rule were not added: no person could be asked. A person can add each with File, Extensions, "Add from a file", or with ${NAME.command} extension add <file>.`

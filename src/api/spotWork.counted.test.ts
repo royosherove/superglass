@@ -148,7 +148,7 @@ describe('the bound of the searches for a free spot of one batch', () => {
   })
 
   it('the sentence of the work of one batch is the one that is said, on one line and under 260 letters after the longest head of an operation', () => {
-    expect(TOO_MUCH_WORK).toBe('this batch asks for more work than one batch may do. Send the operations before this one as one batch, and the rest after it.')
+    expect(TOO_MUCH_WORK).toBe('this batch asks for more work than one batch may do. Send the operations before this one as one batch, and the rest after it. A picture that the drawing holds already can be sent by its id.')
     expect(TOO_MUCH_WORK).not.toMatch(/\n/)
     const longestHead = Math.max(...OP_NAMES.map((name) => `ops[${MAX_OPS - 1}] (${name}): `.length))
     expect(longestHead + TOO_MUCH_WORK.length).toBeLessThan(260)

@@ -37,6 +37,26 @@ export const LEGEND_THING_WORK = 8
 export const RULE_THING_WORK = 2
 
 /**
+ * A shape that an operation writes among several, by "shapes" of updateShape or by the rule of an updateWhere: by
+ * measure so many units, and so many where it becomes another concept or another kind and is made anew.
+ */
+export const WRITTEN_SHAPE_WORK = 5
+export const REMADE_SHAPE_WORK = 24
+
+/** An entry of a later phase of such a shape, held against the phases again where the operation sends "phase" or "until". */
+export const ENTRY_AGAIN_WORK = 6
+
+/** So many letters of the names of such shapes, whose lines are read again, are one unit. */
+export const LETTERS_A_UNIT = 100
+
+/** What an operation that writes several shapes tells for them before it writes the first: by what it sends, `remade` for a concept or a kind and `phased` for "phase" or "until". */
+export function writtenWork(shapes: ReadonlyArray<{ label: string; later?: readonly unknown[] }>, { remade, phased }: { remade: boolean; phased: boolean }): number {
+  const letters = shapes.reduce((all, { label }) => all + label.length, 0)
+  const entries = phased ? shapes.reduce((all, { later }) => all + (later?.length ?? 0), 0) : 0
+  return (remade ? REMADE_SHAPE_WORK : WRITTEN_SHAPE_WORK) * shapes.length + ENTRY_AGAIN_WORK * entries + Math.floor(letters / LETTERS_A_UNIT)
+}
+
+/**
  * A marking reads the factory and the list of findings of the whole document: by measure each shape and connector
  * of every diagram and each step of every scenario, a step once for each connector that it travels, stands for so
  * many units.
@@ -71,9 +91,9 @@ export const BATCH_KINDS_TELL: Readonly<Record<OpName, KindTells>> = {
   splitLayer: NOTHING_MORE,
   // A card that it brings as its `file` or as the picture of its style, as `CARD_ENTRY_WORK`: told before the card is held against the table.
   addShape: tells(0, 0, true),
-  // A card that it brings as the picture of its style.
+  // A card that it brings as the picture of its style, and each shape that it writes where it names several (`writtenWork`).
   updateShape: tells(0, 0, true),
-  // Each shape or connector of each diagram that its rule is held against, as `RULE_THING_WORK`, and a card that it brings as the picture of its style.
+  // Each shape or connector of each diagram that its rule is held against, as `RULE_THING_WORK`, each shape that it writes (`writtenWork`), and a card that it brings as the picture of its style.
   updateWhere: tells(0, 0, true),
   // The connectors of its diagram are sought for those at the shape.
   removeShape: tells(0, 3),

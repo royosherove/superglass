@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- When an agent changes a shape from a phase on, a name that a later phase gives the shape is kept. A
+  change that would make such a shape a sticky note, which has one text in every phase, is refused, and
+  the message says what to send. A shape that first appears in that phase and already has a value of
+  its own for it now takes the change. The answer also says when a later phase had the same value and
+  now follows the phase before it, and what size a figure made of parts has, since it keeps its
+  proportions.
+- A factory definition file that you open is easier to read. The forms of a station, such as the ways
+  work comes in or goes out, stand beside the line that joins them to it, and more than three stand
+  on both sides of it, so the line passes beside their names. Each form has the name of its shape,
+  such as Service release for `release-service-rollout`. A save writes the key of the form as it
+  stands in the file, and a drawing that you have already keeps its places. In Icon tiles the shape
+  Stop and ask has a sign of its own: a pause and a question mark.
+- `superglass pack check` now ends with exit code 0 for a pack whose views and rules it read without a
+  fault. It says how many there are, and that an install asks before it adds them. The skill has the
+  step for an agent that puts a view or a rule into a pack of yours: you still answer the questions of
+  the install yourself.
 - An agent can now tidy just the connectors it names. It sends their ids as `connectors` beside
   `"connectorsOnly": true`, and they are tidied as if you had selected them and pressed Tidy the
   connectors: they give up their bend points and take the best way anew, and nothing else changes. An
@@ -16,7 +32,8 @@
 - `superglass pack install` can now add the views and rules that a pack brings. After your y to the
   packs it asks once more: it names each view and rule that it adds, changes or leaves, and one y adds
   them, switched on. Any other answer installs the packs without them. With `--replace` it also changes
-  the ones you have that differ, and leaves each switched on or off as it was. With `--yes` it adds
+  the ones you have that differ, and leaves each switched on or off as it was. A pack that is installed
+  already is asked about too, so you can say no today and yes later. With `--yes` it adds
   them without asking when it runs at a terminal, also in a script that you start there. With no
   terminal, as in a scheduled job, it installs the packs alone, and a line says how you add the rest.
 - When you save a definition file and a gate loses its whole rule, the message now says that first,
@@ -402,9 +419,8 @@
   `<id>.superglass-ext.json`, and add `"extensions": { "contract": 1 }` to `brings` in
   `superglass-pack.json`. `superglass pack check` reads up to 12 such files and prints a line for each
   view and rule, or says why a file was left out. `superglass pack install` prints the same lines
-  before it asks, each with what the workspace keeps under that id. Each of those lines begins `In this pack, not added.`, and one
-  more line counts the files and says how to add each, with File, Extensions, "Add from a file", or
-  with `superglass extension add <file>`. `pack check` also counts the links, folders and pipes that
+  before it asks, each with what the workspace keeps under that id. Each of those lines begins `In this pack, not added.`
+  `pack check` also counts the links, folders and pipes that
   it passed over in that folder. This is for a pack in a folder of this computer and for a pack at a GitHub address.
 - The three options of the video of a kept recording, `pointer`, `canvasTools` and `labels`, are named
   where an agent looks: in the tool `export_diagram`, in `superglass export --help`, in `docs/mcp.md`,

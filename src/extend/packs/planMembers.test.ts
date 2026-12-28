@@ -360,6 +360,23 @@ describe('the plan, where the workspace holds the id of a member as a disk compa
     expect(planMembers([member('x-still')], listing({ takenOut: [gone(longS)] }), [], true)).toStrictEqual([left('x-still', PLAN_SAYS.takenOut)])
   })
 
+  it('adds one that was taken out where the plan is told that it may, says so, and counts it as a place', () => {
+    const may = (id: string): boolean => id === 'x-costs'
+    expect(planMembers([member('x-costs')], listing({ takenOut: [gone('x-costs')] }), [], false, may)).toStrictEqual([{ id: 'x-costs', does: 'add', takenOut: true }])
+    expect(planMembers([member('x-other')], listing({ takenOut: [gone('x-other')] }), [], false, may)).toStrictEqual([left('x-other', PLAN_SAYS.takenOut)])
+    expect(planMembers([member('x-costs')], listing({ extensions: standing(MOST), takenOut: [gone('x-costs')] }), [], false, may)).toStrictEqual([left('x-costs', PLAN_SAYS.full)])
+    expect(planMembers([member('x-new')], listing(), [], false, () => true)).toStrictEqual([{ id: 'x-new', does: 'add' }])
+  })
+
+  it.each<[string, Row]>([
+    ['a row that the shelf did not name: its id alone', { takenOut: [{ id: KILN }] }],
+    ['one in capitals', { takenOut: [gone(CAPITALS)] }],
+    ['one in capitals beside it', { takenOut: [gone(KILN), gone(CAPITALS)] }],
+    ['one that also stands', { extensions: [row(KILN)], takenOut: [gone(KILN)] }],
+  ])('leaves one that was taken out where the plan is told that it may, and the listing holds %s', (_what, over) => {
+    for (const replace of EITHER) expect(planMembers([member(KILN)], listing(over), [kept(KILN)], replace, () => true)).toStrictEqual([left(KILN, PLAN_SAYS.takenOut)])
+  })
+
   it('says the first rule that holds: an id that ships, then a row, then what was taken out', () => {
     expect(planMembers([member(KILN)], listing({ ...ships(CAPITALS), extensions: [faultRow(CAPITALS)], takenOut: [gone(CAPITALS)] }), [], false)).toStrictEqual([left(KILN, PLAN_SAYS.shipsId)])
     expect(planMembers([member(KILN)], listing({ extensions: [faultRow(CAPITALS)], takenOut: [gone(CAPITALS)] }), [], false)).toStrictEqual([left(KILN, PLAN_SAYS.unread)])

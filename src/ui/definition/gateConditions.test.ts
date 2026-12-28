@@ -2,8 +2,10 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { quoted } from '../../api/labelSaid'
 import { applyOps } from '../../api/ops'
 import { CLASSIC_THEME } from '../../art/registry'
+import { LEVELS, VALUE_KINDS, takesValue } from '../../definition/conditionValues'
 import { NEED_TYPE, entryOf, loadMap } from '../../definition/map'
 import type { DefinitionMap } from '../../definition/map'
+import { readLine } from '../../definition/oneLine'
 import { writeDefinition } from '../../definition/write'
 import { inReadingOrder } from '../../factory/engine/readingOrder'
 import { importer } from '../../import/definition/index'
@@ -12,7 +14,7 @@ import type { NodeItem } from '../../model/types'
 import { FACTORY_LIMITS } from '../../model/validate'
 import { abstractFactory } from '../../samples/abstract/abstractFactory'
 import { conditionSays } from './conditionWords'
-import { LEVELS, conditionWritten, conditionsShown, saidOnce, wordsEntry } from './gateConditions'
+import { conditionWritten, conditionsShown, saidOnce, wordsEntry } from './gateConditions'
 import type { Choice, ConditionsShown, Says } from './gateConditions'
 import { needsShown } from './needs'
 import { NOT_A_LIST } from './words'
@@ -101,6 +103,24 @@ describe('each condition at each gate that reads it', () => {
       conditionWritten(at('gate-merge', 'touches'), ''),
     ]).toEqual([undefined, undefined, undefined, undefined, undefined, undefined, undefined])
     expect([...LEVELS]).toEqual(['low', 'medium', 'high'])
+  })
+
+  it('a condition of each kind of value that a save knows is listed, and what its row offers and writes is of that kind for the save; one of any other kind is not listed', () => {
+    const conditions = [...VALUE_KINDS, 'moon'].map((kind) => ({ when: `of-${kind}`, at: [], values: [{ key: 'by', kind }] }))
+    const everyKind: DefinitionMap = { ...map, form: { ...map.form, conditions } }
+    const list = conditionsShown([gate('wire')], everyKind)?.list ?? []
+    expect(list.map((choice) => choice.when)).toEqual(VALUE_KINDS.map((kind) => `of-${kind}`))
+    const inFile = () => ({ paths: new Set(['pulper', 'dryer']), holds: new Set(['pulper', 'dryer']) })
+    const written = list.flatMap((choice, at) => {
+      const { entry = 'sentence', units = [], words = [] } = choice.takes ?? {}
+      const entered: [string, string?][] = entry === 'level' ? LEVELS.map((level) => [level]) : units.length > 0 ? units.map((unit) => ['250', unit]) : words.length > 0 ? words.map((word) => [`[${word}]`]) : [example(choice)]
+      return entered.map(([value, unit]) => ({ kind: VALUE_KINDS[at], line: conditionWritten(choice, value, unit) }))
+    })
+    const taken = written.filter(({ kind, line }) => {
+      const read = readLine(line ?? '')
+      return !('refused' in read) && read.line.kind === 'mapping' && takesValue(kind, read.line.pairs[1][1], everyKind, inFile)
+    })
+    expect(taken).toEqual(written)
   })
 
   it('a list of names and the kinds of a move are entered word by word: the words said, those of the form that are not, one more, one fewer, and the letters of the fact that a word more would make', () => {

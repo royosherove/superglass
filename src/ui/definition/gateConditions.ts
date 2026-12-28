@@ -1,3 +1,5 @@
+import { LEVELS, unitsOf, valueKindOf } from '../../definition/conditionValues'
+import type { ValueKind } from '../../definition/conditionValues'
 import { asData } from '../../definition/kinds'
 import type { Condition } from '../../definition/kinds'
 import { NEED_TYPE, PART, entryOf } from '../../definition/map'
@@ -18,26 +20,17 @@ import { NOT_A_LIST } from './words'
  * each and takes the one fact off. What reads as no list of conditions stays a text, as ./needs.ts shows it.
  */
 
-/** The levels of a risk, as a file writes them, from the least. */
-export const LEVELS = ['low', 'medium', 'high'] as const
-
-/** The unit of an amount in lines, as a file writes it. */
-const LINES = 'lines'
-
 /** The key by which a condition names itself. */
 const WHEN = 'when'
 
 /** How the one value of a condition is entered. */
 export type ValueEntry = 'level' | 'count' | 'amount' | 'sentence' | 'list'
 
-/** The form's kinds of a condition's value, each by how it is entered. */
-const ENTERED: Readonly<Record<string, ValueEntry>> = { level: 'level', count: 'count', lines: 'amount', size: 'amount', sentence: 'sentence', names: 'list', slots: 'list', classes: 'list', moves: 'list' }
-
-/** The units that an amount of the form's kind takes: lines, or the form's units of data. */
-const unitsOf = (kind: string, map: DefinitionMap): readonly string[] => (kind === 'lines' ? [LINES] : kind === 'size' ? map.form.units.size : [])
+/** Each kind of value that a save takes (../../definition/conditionValues.ts), by how it is entered. */
+const ENTERED: Readonly<Record<ValueKind, ValueEntry>> = { level: 'level', count: 'count', lines: 'amount', size: 'amount', sentence: 'sentence', names: 'list', slots: 'list', classes: 'list', moves: 'list' }
 
 /** The words of a list that is said word by word: names are typed, the kinds of move are the form's. */
-const wordsOf = (kind: string, map: DefinitionMap): readonly string[] | undefined => (kind === 'names' ? [] : kind === 'moves' ? map.form.moves : undefined)
+const wordsOf = (kind: ValueKind, map: DefinitionMap): readonly string[] | undefined => (kind === 'names' ? [] : kind === 'moves' ? map.form.moves : undefined)
 
 /** A condition that the form reads at the selected gates. */
 export interface Choice {
@@ -131,8 +124,9 @@ function choicesAt(gates: readonly string[], map: DefinitionMap): Choice[] {
   return map.form.conditions.flatMap(({ when, at, values }): Choice[] => {
     if (at.length > 0 && !gates.every((gate) => at.includes(gate))) return []
     if (values.length === 0) return [{ when }]
-    const [{ key, kind }, ...more] = values
-    return more.length > 0 || !Object.hasOwn(ENTERED, kind) ? [] : [{ when, takes: { key, entry: ENTERED[kind], units: unitsOf(kind, map), words: wordsOf(kind, map) } }]
+    const [{ key, kind: named }, ...more] = values
+    const kind = valueKindOf(named)
+    return more.length > 0 || kind === undefined ? [] : [{ when, takes: { key, entry: ENTERED[kind], units: unitsOf(kind, map), words: wordsOf(kind, map) } }]
   })
 }
 

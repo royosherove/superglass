@@ -64,6 +64,8 @@ export interface PackCard {
   samples: CardSample[]
   /** The views and rules in its folder of extensions, as their files were read. Only a check of a folder opens them and says it; not there where the pack does not say that it brings extensions, or has a fault. */
   extensions?: CardMember[]
+  /** How many of each there are and what an install does with them, in a sentence. Only a check of a folder says it; not there where none was read. */
+  extensionsSaid?: string
   /** What was left out, and why: a sentence each. */
   left: string[]
   /** The pictures that the check cannot judge (the app redraws them or reads them its own way), so that only a look in the app shows what comes of them: a sentence each. Only a check of a folder opens the pictures and says it; not there where it has none. */
@@ -270,6 +272,7 @@ function linesOf(card: PackCard, toInstall: boolean): string[] {
     ...(card.samples.length > 0 ? [`  Samples: ${card.samples.map((sample) => describe(sample.name)).join(', ')}.`] : []),
     ...card.notes.map((note) => `  ${note}`),
     ...(card.extensions ?? []).map((member) => `  ${memberLine(member)}`),
+    ...(card.extensionsSaid ? [`  Views and rules: ${card.extensionsSaid}`] : []),
     ...asides,
   ]
 }

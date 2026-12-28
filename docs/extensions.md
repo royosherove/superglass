@@ -42,7 +42,8 @@ The earlier states of each extension are kept under `extensions/.history/` (the 
 change can be put back; that folder need not go under version control.
 
 Undo, Ctrl+Z (Cmd+Z on a Mac), is the drawing's: adding, changing, switching or taking out an extension is never a step of it.
-"Put back" in File, Extensions is the extension's own way back.
+"Put back" in File, Extensions is the extension's own way back. When what was there cannot be kept, the change
+is refused (`409` over HTTP) and nothing is changed.
 
 ## From a sentence to the screen
 
@@ -382,13 +383,14 @@ key there, and `superglass pack check` says so in one line when it finds one.
 
 `superglass pack check <folder>` reads each file and prints a line for each view and rule, or says why a file
 was left out. Each line says first that the view or rule is in the pack and not added, then what it does once
-you add it. A check adds none: one more line counts the files, and the exit code is then 1.
+you add it. One more line says how many there are, and that `superglass pack install` asks before it adds them.
+A check adds none. When nothing was left out, its exit code is 0.
 
 `superglass pack install` takes a folder or an address on GitHub. It asks about the packs first. When a pack
-that it will write brings views or rules that you do not have, it asks a second time and says for each what
-your yes does:
+brings views or rules that you do not have, it asks a second time and says for each what your yes does:
 
-- `Adds it, switched on.` A rule then flags in every drawing of the workspace.
+- `Adds it, switched on.` A rule then flags in every drawing of the workspace. When you took one of this id out
+  before, the line says that the one you took out is then gone for good. With `--yes` it is left.
 - `Changes the one that is kept under this id.` This needs `--replace`. It stays switched on or off as it was,
   and "Put back" in File, Extensions brings the old one back.
 - `Not added.`, with the reason. Without `--replace`, one of yours that differs is left as it is.
@@ -404,11 +406,10 @@ it out.
 - **What is run:** nothing of the pack.
 
 `--dry-run` adds nothing. `--yes` adds them at a terminal; in a script, with no terminal, the packs are
-installed without them. To add them later: File, Extensions, "Add from a file", or
-`superglass extension add <file>`.
-
-When a pack is installed already and its other files are the same, the command does not ask about its views and
-rules, also with `--replace`.
+installed without them. To add them later, run the same line again at a terminal. A pack that is installed
+already has nothing to write, so the command goes straight to the question about its views and rules: the ones
+that you do not have, and with `--replace` also the ones that differ. Any answer but y changes nothing. By
+hand it is File, Extensions, "Add from a file", or `superglass extension add <file>`.
 
 "Install packs from GitHub" in Settings, Packs, lists the views and rules of a pack and adds none of them. A
 pack that you copy into `packs/` by hand adds none either.

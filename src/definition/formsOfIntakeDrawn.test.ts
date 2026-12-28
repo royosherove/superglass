@@ -1,15 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { quoted } from '../api/labelSaid'
-import { applyOps } from '../api/ops'
-import { inReadingOrder } from '../factory/engine/readingOrder'
-import { conceptById, createDocument, SHIPPED_PACKS } from '../model/defaults'
+import { openedAs, savedAs } from '../import/definition/testing/openedAndSaved'
+import { conceptById, SHIPPED_PACKS } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
-import { definitionDrawn } from './definitionDrawn'
-import type { Drawn } from './definitionDrawn'
-import { readDefinitionText } from './definitionText'
 import { isOfShape, loadMap } from './map'
 import type { DefinitionMap } from './map'
-import { writeDefinition } from './write'
 
 /** The forms of intake that have a shape of their own in the pack "Abstract bindings", by their id in the map. */
 const FORMS = ['intake-product-owner', 'intake-test-finding', 'intake-review-comment', 'intake-issue-tracker', 'intake-production-signal', 'intake-customer-voice', 'intake-schedule', 'intake-dependency-feed', 'intake-agent-handoff', 'intake-direct-request', 'intake-outside-change']
@@ -34,19 +28,8 @@ beforeAll(async () => {
   map = await loadMap()
 })
 
-function drawn(text: string): { readonly made: Drawn; readonly doc: ArchDocument } {
-  const read = readDefinitionText(text)
-  if ('refused' in read) throw new Error(JSON.stringify(read.refused))
-  const base = createDocument('Untitled diagram')
-  const made = definitionDrawn(read.head, map, base.layers[0].id)
-  if ('refused' in made) throw new Error(JSON.stringify(made.refused))
-  return { made, doc: applyOps({ ...base, name: made.name }, made.operations).doc }
-}
-function written(doc: ArchDocument): string {
-  const out = writeDefinition(doc, map, { say: quoted, inReadingOrder })
-  if ('refused' in out) throw new Error(out.refused)
-  return out.text
-}
+const drawn = (text: string) => openedAs(text, map)
+const written = (doc: ArchDocument): string => savedAs(doc, map)
 
 describe('the shapes that the map of a definition names', () => {
   it('are shape files of the pack, and each entry bears the name and the label of its shape', () => {

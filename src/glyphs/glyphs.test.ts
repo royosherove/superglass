@@ -388,6 +388,24 @@ describe('glyphs', () => {
     expect([end - fromX, heads[1][1] + 2 * heads[1][3] - barY]).toEqual([18, 19])
   })
 
+  it('draws a sign of its own for a task that stops to ask: the two bars of a pause, and a question mark beside them', () => {
+    expect(hasGlyph('custom:pause-ask')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:pause-ask']
+    const [first, second, hook, dot] = nodes
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path', 'path', 'path'])
+    // Each drawer sets one stroke for every sign: no element of this one says a stroke, a stroke width or a fill.
+    expect(nodes.flatMap(([, attrs]) => Object.keys(attrs)).filter((key) => ['stroke', 'stroke-width', 'fill'].includes(key))).toEqual([])
+    // Two upright bars, alike but for their place, with six units between them.
+    const bars = [first, second].map(([, attrs]) => attrs.d.match(/^M(\d+) (\d+)v(\d+)$/)!.slice(1).map(Number))
+    expect([bars[1][0] - bars[0][0], bars[1][1] - bars[0][1], bars[1][2] - bars[0][2]]).toEqual([6, 0, 0])
+    // The question mark begins five units east of them; its hook ends over its dot, between the top and the foot of the bars.
+    const [left, top, east, down, back, on] = hook[1].d.match(/^M([\d.]+) ([\d.]+)a3\.5 3\.5 0 1 1 ([\d.]+) ([\d.]+)c-1\.4\.8-([\d.]+) 1\.6-\5 ([\d.]+)$/)!.slice(1).map(Number)
+    const [dotX, dotY] = dot[1].d.match(/^M(\d+) (\d+)h\.01$/)!.slice(1).map(Number)
+    expect([left - bars[1][0], left + east - back]).toEqual([5, dotX])
+    expect(dotY - (top + down + on)).toBeGreaterThanOrEqual(4)
+    expect([dotY > bars[0][1], dotY < bars[0][1] + bars[0][2]]).toEqual([true, true])
+  })
+
   /** The straight strokes of a path that is written with M, H, V, h and v alone: each as [from x, from y, to x, to y]. */
   const straightStrokes = (d: string): number[][] => {
     const strokes: number[][] = []

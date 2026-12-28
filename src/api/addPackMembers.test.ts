@@ -49,6 +49,8 @@ interface Yard {
   heldAs?: (number: number) => unknown
   /** What the person was shown of each member, in place of what the plan of the packs answers. */
   shown?: unknown
+  /** The ids that the person was shown as taken out. */
+  takenOutShown?: ReadonlySet<string>
   /** What was read of the members when that was shown, in place of what stands when the adding is asked. */
   asShown?: unknown
   /** What a put answers, by its number from 1; undefined for the answer of the shelf. */
@@ -109,6 +111,7 @@ function cooperage(yard: Yard = {}) {
         packs,
         replace: replace as boolean,
         shown: ('shown' in yard ? yard.shown : shownOf(packs, listing(), [...shelf.values()], replace)) as MemberDoes[][],
+        takenOutShown: yard.takenOutShown,
         asShown: 'asShown' in yard ? yard.asShown : [...shelf.values()],
         held: async (ids) => {
           heldAsked.push(ids)
@@ -346,6 +349,15 @@ describe('what the workspace holds is asked again before each put, for the one m
     const yard = cooperage({ kept: [before], heldAs: since(held) })
     expect((await yard.add([[hoop]], true)).packs[0][0]).toEqual(notAdded(hoop, says))
     expect([yard.heldAsked.length, yard.counts.put]).toEqual([2, 0])
+  })
+
+  it('one that was taken out is put where it was shown so, and is left where it was not', async () => {
+    const gone = { kinds: [], builtIn: [], extensions: [], takenOut: [{ id: 'x-hoop', kind: 'view', name: 'Hoops by size', accepted: true }] }
+    const shownSo = cooperage({ listing: gone, shown: [['add']], takenOutShown: new Set(['x-hoop']) })
+    expect((await shownSo.add([[hoop]])).packs[0][0]).toEqual(added(hoop))
+    const notShownSo = cooperage({ listing: gone, shown: [['add']], takenOutShown: new Set(['x-other']) })
+    expect((await notShownSo.add([[hoop]])).packs[0][0]).toEqual(notAdded(hoop, PLAN_SAYS.takenOut))
+    expect([shownSo.counts.put, notShownSo.counts.put]).toEqual([1, 0])
   })
 
   it('the plan changes an offer of which the workspace handed no read: not added, no put', async () => {

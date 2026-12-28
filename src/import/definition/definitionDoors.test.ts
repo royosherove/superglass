@@ -147,7 +147,7 @@ const onStage = () => {
 }
 const carried = (name: string, text: string): File => new File([text], name, { type: '' })
 const OPENED = (name: string): string => `Opened “${name}” as a new diagram, in Superglass's own colours. The factory definition file stays as it is.`
-const BAKERY = { name: 'Night bakery', labels: ['Night bakery', 'Orders', 'Tasting gate', 'Sourdough', 'Intake direct request'], connectors: 3 }
+const BAKERY = { name: 'Night bakery', labels: ['Night bakery', 'Orders', 'Tasting gate', 'Sourdough', 'Direct request'], connectors: 3 }
 /** The saved file with a tab at the head of its third line. */
 const TABBED = SAVED.split(BREAK).map((line, at) => (at === 2 ? `${sign(9)}${line}` : line)).join(BREAK)
 const TAB_SAID = 'has a tab where a line begins (line 3)'

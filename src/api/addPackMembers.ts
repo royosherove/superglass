@@ -65,6 +65,8 @@ export interface PackMembersAsk {
   packs: readonly (readonly MemberAsRead[])[]
   /** What the person was shown that the install does with each of those members, before the yes: in the same places. */
   shown: readonly (readonly MemberDoes[])[]
+  /** The ids of those that were shown as taken out before: one that was taken out and is not among them is left. */
+  takenOutShown?: ReadonlySet<string>
   /** What was read of the members that stood when that was shown: a change is held to it. */
   asShown: unknown
   /** A member read again, with the SHA-256 of the bytes read again, or nothing where it cannot be read. */
@@ -207,6 +209,9 @@ interface HeldTo {
   keptWhenShown: ReadonlyMap<string, Record<string, unknown>>
 }
 
+/** Whether the person was shown that one of an id was taken out. */
+const takenOutShown = (ask: PackMembersAsk) => (id: string): boolean => ask.takenOutShown?.has(id) === true
+
 /** One member: nothing is asked for one that was not shown as added, that the plan leaves or finds the same; else it is read again, the workspace is asked again, and it is put once. */
 async function memberAdded(ask: PackMembersAsk, place: Omit<MemberPlace, 'id'>, handed: unknown, heldTo: HeldTo | null): Promise<MemberSaid> {
   const made = extensionOf(handed)
@@ -222,7 +227,7 @@ async function memberAdded(ask: PackMembersAsk, place: Omit<MemberPlace, 'id'>, 
   if (!again) return notAdded(ADD_SAYS.readAgain)
 
   const { listing, read } = heldOf(await answerOf(() => ask.held([made.id])))
-  const [now] = planMembers([{ extension: again, says: '' }], listing, read, ask.replace)
+  const [now] = planMembers([{ extension: again, says: '' }], listing, read, ask.replace, takenOutShown(ask))
   if (now.does === 'left') return notAdded(now.why ?? PLAN_SAYS.unknown)
   const whenShown = keptWhenShown.get(made.id)
   const asItWas = planned.does === 'add' || (whenShown !== undefined && holdsTheSame(readsById(read).get(made.id), whenShown))
@@ -245,7 +250,7 @@ export async function addPackMembers(ask: PackMembersAsk): Promise<PackMembersAd
   const toPlan = handed.map((pack, at) => pack.flatMap((one, member) => (SHOWN_AS_ADDED.has(shownOf[at]?.[member]) ? [{ one, member }] : [])))
   const ids = new Set(toPlan.flat().flatMap(({ one }) => extensionOf(one)?.id ?? []))
   const { listing, read } = heldOf(await answerOf(() => ask.held([...ids])))
-  const plans = planMembersOfInstall(toPlan.map((pack) => pack.map(({ one }) => (isRecord(one) ? one.member : undefined) as PackMember)), listing, read, ask.replace)
+  const plans = planMembersOfInstall(toPlan.map((pack) => pack.map(({ one }) => (isRecord(one) ? one.member : undefined) as PackMember)), listing, read, ask.replace, takenOutShown(ask))
   const keptWhenShown = readsById(ask.asShown)
   const heldToOf = (pack: number, member: number): HeldTo | null => {
     const at = toPlan[pack].findIndex((one) => one.member === member)

@@ -16,8 +16,8 @@ import type { Where } from '../where'
 import { portOf } from './extend'
 
 /**
- * The views and rules of the packs that `superglass pack install` writes: what one yes adds and changes of
- * them, and the adding once the packs stand. The command asks (./pack.ts); nothing here asks or prints.
+ * The views and rules of the packs that `superglass pack install` writes, and of those that it finds installed
+ * already: what one yes adds and changes of them, and the adding once the packs stand. The command asks (./pack.ts); nothing here asks or prints.
  *
  * A pack that the look read hands a way to read a member of it again: of a folder, through the folder that the
  * look holds; of an address, from the bytes of the one download.
@@ -31,11 +31,15 @@ export const bringsMembers = (pack: ShownPack): pack is Bringing => pack.members
 /** What an install does with each view and rule of a pack, in the order of the pack. */
 export type MembersShown = ReadonlyMap<ShownPack, readonly MemberShown[]>
 
-/** What an install that writes these packs, in this order, does with each of their views and rules, by what the workspace was found to hold. */
-export function membersShown(packs: readonly ShownPack[], held: HeldForPlan | null, replace: boolean): MembersShown {
+/**
+ * What an install that writes these packs, in this order, does with each of their views and rules, by what the
+ * workspace was found to hold. `asks` is whether a person answers a question about them: one that was taken out
+ * is added only then, since that ends the way to put it back.
+ */
+export function membersShown(packs: readonly ShownPack[], held: HeldForPlan | null, replace: boolean, asks: boolean): MembersShown {
   const bringing = held === null ? [] : packs.filter(bringsMembers)
   if (held === null || bringing.length === 0) return new Map()
-  const plans = planMembersOfInstall(bringing.map(({ members }) => members.map(({ member }) => member)), held.listing, held.read, replace)
+  const plans = planMembersOfInstall(bringing.map(({ members }) => members.map(({ member }) => member)), held.listing, held.read, replace, () => asks)
   const shown = ({ member: { extension } }: MemberRead, planned: (typeof plans)[number][number]): MemberShown => {
     const stands = held.read.find(({ id }) => id === extension.id)
     return {
@@ -44,6 +48,7 @@ export function membersShown(packs: readonly ShownPack[], held: HeldForPlan | nu
       name: extension.name,
       does: planned.does,
       ...(planned.why !== undefined && { why: planned.why }),
+      ...(planned.takenOut && { takenOut: true }),
       ...(planned.does === 'change' && { on: stands?.on !== false, offered: stands?.accepted === false }),
     }
   }
@@ -52,6 +57,9 @@ export function membersShown(packs: readonly ShownPack[], held: HeldForPlan | nu
 
 /** Whether a yes would add or change one of these. */
 export const addsAny = (shown: MembersShown): boolean => addsList([...shown.values()].flat()).length > 0
+
+/** Of packs that are installed already: those with a view or a rule that a yes would add, or change where what stands is replaced. Each is planned alone. */
+export const standWithout = (packs: readonly ShownPack[], held: HeldForPlan | null, replace: boolean, asks: boolean): ShownPack[] => packs.filter((pack) => addsAny(membersShown([pack], held, replace, asks)))
 
 /** The line of a list that says how each file is added by hand, for as many files as a pack brings. */
 const BY_HAND: ReadonlySet<string> = new Set(Array.from({ length: PACK_LIMITS.extensionFiles }, (_, at) => LEFT_SAYS.extensionsNotAdded(at + 1)))
@@ -143,6 +151,7 @@ export async function membersAdded({ where, workspace, shown, held, standing, re
     held: (ids) => heldForPlan(workspace, ids),
     packs: packs.map(({ members }) => members),
     shown: packs.map((pack) => shownOf(pack).map(({ does }) => does)),
+    takenOutShown: new Set(packs.flatMap((pack) => shownOf(pack).flatMap(({ id, takenOut }) => (takenOut ? [id] : [])))),
     asShown: held?.read,
     readAgain: async ({ pack, id }) => packs[pack].memberAgain(id),
     replace,

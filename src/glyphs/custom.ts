@@ -291,6 +291,13 @@ export const CUSTOM_GLYPHS: Readonly<Record<string, readonly GlyphNode[]>> = {
     ['path', { d: 'M5 3v3' }],
     ['path', { d: 'M5 10h.01' }],
   ],
+  // The two upright bars of a pause and, beside them, a question mark: work stops in the middle, and a person is asked.
+  'custom:pause-ask': [
+    ['path', { d: 'M3 4v16' }],
+    ['path', { d: 'M9 4v16' }],
+    ['path', { d: 'M14 8a3.5 3.5 0 1 1 5.2 3.1c-1.4.8-2.2 1.6-2.2 3.2' }],
+    ['path', { d: 'M17 19h.01' }],
+  ],
   // A wide cloud in one closed outline with one small room in it: a network of your own inside the cloud.
   'custom:room-in-cloud': [
     ['path', { d: 'M6.5 19.5a4.5 4.5 0 0 1-.4-8.98A5.9 5.9 0 0 1 17.5 9.5A5.05 5.05 0 0 1 16.5 19.5Z' }],

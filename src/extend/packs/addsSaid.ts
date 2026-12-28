@@ -1,6 +1,7 @@
+import { NAME } from '../../name.mjs'
 import { ruleKind } from '../rule/kind'
 import { kindsWithRow } from '../ways'
-import { memberLine } from './card'
+import { idSaid, memberLine } from './card'
 import { addFromAFile, was } from './leftSays'
 import { PLAN_SAYS } from './planMembers'
 import type { MemberDoes } from './planMembers'
@@ -16,6 +17,7 @@ import type { MemberDoes } from './planMembers'
 /** What an install does with a member, in fixed words: none says a name or an id. */
 export const ADDS_SAYS = {
   add: 'Adds it, switched on.',
+  takenOut: 'One of this id was taken out: that one is then gone for good.',
   change: 'Changes the one that is kept under this id.',
   staysOn: 'It stays switched on.',
   staysOff: 'It stays switched off.',
@@ -36,12 +38,14 @@ export interface MemberShown {
   on?: boolean
   /** Of one that is changed: true where the kept one is an offer that waits, so that the yes adds it. */
   offered?: boolean
+  /** Of one that is added: true where one of its id was taken out. */
+  takenOut?: boolean
 }
 
 /** What the line of a member says that the install does with it; null for one that is the same as the one that is added. */
-function doesSaid({ does, why, on, offered }: Pick<MemberShown, 'does' | 'why' | 'on' | 'offered'>): string | null {
+function doesSaid({ does, why, on, offered, takenOut }: Pick<MemberShown, 'does' | 'why' | 'on' | 'offered' | 'takenOut'>): string | null {
   if (does === 'same') return null
-  if (does === 'add') return ADDS_SAYS.add
+  if (does === 'add') return takenOut ? `${ADDS_SAYS.add} ${ADDS_SAYS.takenOut}` : ADDS_SAYS.add
   if (does === 'change' && offered) return on === false ? ADDS_SAYS.offerOff : ADDS_SAYS.offerOn
   if (does === 'change') return `${ADDS_SAYS.change} ${on === false ? ADDS_SAYS.staysOff : ADDS_SAYS.staysOn}`
   return `${ADDS_SAYS.left} ${why ?? PLAN_SAYS.unknown}`
@@ -94,9 +98,17 @@ export function addsList(members: readonly MemberShown[]): string[] {
   return [...lines, yes]
 }
 
-/** The question for the views and rules of so many packs: the list, and what a y and any other answer do. */
-export const addsQuestion = (members: readonly MemberShown[], packs: number): string =>
-  [...addsList(members), `Type y and Enter (anything else: ${packs === 1 ? 'the pack is' : 'the packs are'} installed without them).`].join('\n')
+/** What is said over the views and rules of packs that are installed already, by their ids: nothing of the packs themselves is written. */
+export const standSaid = (ids: readonly string[]): string => `${ids.map((id) => idSaid(id)).join(', ')} ${ids.length === 1 ? 'is installed already: its files stay as they are.' : 'are installed already: their files stay as they are.'}`
+
+/** The question for the views and rules of packs of which so many are written: the list, and what a y and any other answer do. */
+export const addsQuestion = (members: readonly MemberShown[], written: number): string => {
+  const otherwise = written === 0 ? 'nothing is added or changed' : `${written === 1 ? 'the pack is' : 'the packs are'} installed without them`
+  return [...addsList(members), `Type y and Enter (anything else: ${otherwise}).`].join('\n')
+}
+
+/** What the card of a check says under the views and rules that were read, by their kinds: how many there are, and that a person is asked before one is added. */
+export const askedAtInstall = (kinds: readonly string[]): string => `${kindsCounted(kinds)}. ${NAME.command} pack install asks before it adds ${kinds.length === 1 ? 'it' : 'them'}.`
 
 /** The line of a member that was not added, after the answer. */
 export const notAddedLine = (member: Pick<MemberShown, 'id' | 'kind' | 'name'>, says: string): string => memberLine({ ...member, says: `${ADDS_SAYS.left} ${says}` })

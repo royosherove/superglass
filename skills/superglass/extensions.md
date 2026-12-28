@@ -53,6 +53,10 @@ has a tool, it stands after "Over MCP".
    "Add to my app" adds it. Say what you made, and what it leaves out when the contract could not say all of
    what was asked.
 
+**A view or a rule can also come in a pack**: the same file, in the pack's folder as
+`extensions/<id>.superglass-ext.json`. It is then not offered: the person installs the pack, and the command asks
+them for its views and rules. The steps: `extend.md`, "A pack".
+
 ## Offer; never accept
 
 The button is the person's. `add` only offers: offer what you made and say where the button is. Do not add an

@@ -4,7 +4,7 @@ import { EXTENSION_LIMITS } from '../format'
 import { workOf } from '../kinds'
 import { noteRow, registerNoteKind } from '../testKind'
 import { kindsWithRow } from '../ways'
-import { ADDS_SAYS, addsList, addsQuestion, notAddedLine, withoutThem } from './addsSaid'
+import { ADDS_SAYS, addsList, addsQuestion, notAddedLine, standSaid, withoutThem } from './addsSaid'
 import type { MemberShown } from './addsSaid'
 import { PACK_LIMITS } from './manifest'
 import { PLAN_SAYS } from './planMembers'
@@ -43,6 +43,7 @@ describe('the line of a member before the question', () => {
 
   it('says its kind, its name in marks, its id and what the install does with it', () => {
     expect(lineOf({})).toBe('View "Firings" (x-firings): Adds it, switched on.')
+    expect(lineOf({ takenOut: true })).toBe('View "Firings" (x-firings): Adds it, switched on. One of this id was taken out: that one is then gone for good.')
     expect(lineOf({ does: 'change', on: true })).toBe('View "Firings" (x-firings): Changes the one that is kept under this id. It stays switched on.')
     expect(lineOf({ does: 'change', on: false, kind: 'rule' })).toBe('Rule "Firings" (x-firings): Changes the one that is kept under this id. It stays switched off.')
     expect(lineOf({ does: 'change', on: true, offered: true })).toBe('View "Firings" (x-firings): Changes the one that is offered under this id and adds it, switched on.')
@@ -62,14 +63,14 @@ describe('the line of a member before the question', () => {
 
   it('the longest line stands inside a sentence of a pack, and the fixed words are plain letters that say no word of a pack', () => {
     const [name, id] = ['N'.repeat(EXTENSION_LIMITS.name), `x-${'i'.repeat(30)}`]
-    const longest = Math.max(...Object.values(PLAN_SAYS).map((why) => lineOf({ name, id, does: 'left', why }).length), lineOf({ name, id, does: 'change', on: false }).length)
+    const longest = Math.max(...Object.values(PLAN_SAYS).map((why) => lineOf({ name, id, does: 'left', why }).length), lineOf({ name, id, does: 'change', on: false }).length, lineOf({ name, id, takenOut: true }).length)
     expect(longest).toBe(LINE_LONGEST)
     expect(longest).toBeLessThanOrEqual(PACK_LIMITS.sentence)
     for (const words of Object.values(ADDS_SAYS)) {
       expect(words).toMatch(plain)
       expect(words).not.toMatch(/pack|put back/i)
     }
-    expect(Object.values(ADDS_SAYS).map((words) => words.length)).toEqual([21, 43, 21, 22, 71, 72, 10])
+    expect(Object.values(ADDS_SAYS).map((words) => words.length)).toEqual([21, 61, 43, 21, 22, 71, 72, 10])
   })
 })
 
@@ -127,9 +128,15 @@ describe('the sentence that the one question gains', () => {
 describe('the question, and what is said after the answer', () => {
   const two = counted(['view', 'add'], ['rule', 'left'])
 
-  it('ends with what a y and any other answer do, for one pack and for several', () => {
+  it('ends with what a y and any other answer do, for one pack, for several and where none is written', () => {
     expect(addsQuestion(two, 1)).toBe([...addsList(two), 'Type y and Enter (anything else: the pack is installed without them).'].join('\n'))
     expect(addsQuestion(two, 3).split('\n').at(-1)).toBe('Type y and Enter (anything else: the packs are installed without them).')
+    expect(addsQuestion(two, 0).split('\n').at(-1)).toBe('Type y and Enter (anything else: nothing is added or changed).')
+  })
+
+  it('the packs that are installed already are said over it by their ids, a mark that is drawn as nothing by its number', () => {
+    expect(standSaid(['kiln'])).toBe('"kiln" is installed already: its files stay as they are.')
+    expect(standSaid(['kiln', `wheel${String.fromCodePoint(0x200d)}s`])).toBe('"kiln", "wheel\\u200ds" are installed already: their files stay as they are.')
   })
 
   it('a member that was not added has its line with why', () => {

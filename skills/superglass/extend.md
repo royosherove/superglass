@@ -24,10 +24,10 @@ Examples of each: `extend-examples.md`.
 - **An agent with a terminal**, the person's own, can make all three. It also makes an icon set by itself
   ("make me a set of icons like ..."), with no pack: the steps are those of a view.
 - **The agent of the chat inside Superglass** has tools only: no terminal, and it writes no file. If you are
-  that agent, you make a view, an icon set and a rule, and offer them. You cannot make a pack: say so, and
-  that their own agent or they themselves can, with this page.
-- **The person installs and adds.** You never do it for them, also when they ask you to: say that the last
-  step is theirs, and give them the line to type or name the button to press.
+  that agent, you make a view, an icon set and a rule, and offer them. You cannot make a pack: their own
+  agent or they can, with this page.
+- **The person installs and adds.** You never do it for them, also when they ask you to: give them the line
+  to type or name the button to press.
 
 ## A pack
 
@@ -38,11 +38,11 @@ A pack is a folder: one small file that says what the pack is, a `.json` file fo
 1. **Make the folder**: `superglass pack new my-pack` writes the starter into a new folder `my-pack`, where
    the person says or in the folder you work in. Never make it inside `packs/` of a workspace: a folder there
    is an installed pack. Its name is the id of the pack: lower-case letters, digits and hyphens, 30 at most.
-   Saved diagrams keep it, so pick one that will not change. The steps below change its files.
+   Saved diagrams keep it, so pick one to keep.
 2. **Change the small file**, `my-pack/superglass-pack.json`. `format`, `version` and `brings` must be there;
-   the rest may be left out. `brings` names the folders that are read: `shapes`, `icons`, `iconSet`. For
-   shapes alone it is `{ "shapes": { "contract": 1 } }`. `samples` names up to six shapes by id: the pack's
-   card shows them. This is the starter's `superglass-pack.json`:
+   the rest may be left out. `brings` names the folders that are read: `shapes`, `icons`, `iconSet`,
+   `extensions`. For shapes alone it is `{ "shapes": { "contract": 1 } }`. `samples` names up to six shapes by
+   id: the pack's card shows them. This is the starter's `superglass-pack.json`:
 
 ```json
 {
@@ -110,13 +110,15 @@ A pack is a folder: one small file that says what the pack is, a `.json` file fo
    `brings`. The starter has `icons/crate.svg`, `icons/lighthouse.svg` and `icons/router.svg`.
 6. **An icon set** is `my-pack/iconSet/grammar.json`, `iconSet/<concept id>.svg` or both, with `iconSet` in
    `brings`: `superglass extension contract icons` says the rules.
-7. **Check the pack**: `superglass pack check my-pack`. Mend what it says and check again until the last line is
+7. **A view or a rule** is one file, `my-pack/extensions/<id>.superglass-ext.json`, with `extensions` in `brings`.
+   Write and try it by steps 1 to 3 of `extensions.md`. Do not offer it as well: the pack brings it.
+8. **Check the pack**: `superglass pack check my-pack`. Mend what it says and check again until the last line is
    `Superglass takes this pack.` and no line says `Left out:` or `Fault:`. The exit code is then 0. With
    `--json`: `taken` is `true` and every `left` is empty.
-8. **Write the page of the pack**, only after step 7 ends as said:
+9. **Write the page of the pack**, only after step 8 ends as said:
    `superglass pack check my-pack --page > my-pack/README.md`. The starter's `README.md` is such a page.
-9. **Look at the pictures.** `Left out:` names one the app draws nothing of, `To look at:` one the check cannot
-   judge. Look at each if your tools can; ask the person to look after the install.
+10. **Look at the pictures.** `Left out:` names one the app draws nothing of, `To look at:` one the check
+   cannot judge. Look at each if your tools can, or ask the person to.
 
 More that a shape's file may say: `builtin/README.md`, "A pack of shapes".
 
@@ -127,9 +129,8 @@ path begun with `./`, `/` or `~`: `superglass pack install ./my-pack`
 That line is the person's to type. Never run it yourself.
 
 The command shows them the pack and asks before it writes, and once more for the views and rules of the
-pack. Afterwards the pack is listed under Settings, Packs. They place a shape with "/" and its name, and a
-picture with Insert, My shapes.
-
+pack. The person answers both, never you. Then the pack is listed under Settings, Packs. They place a shape
+with "/" and its name, and a picture with Insert, My shapes.
 Once installed, `superglass catalogue --pack <folder>` lists its shapes by id:
 `addShape` with one as concept places it.
 
@@ -141,12 +142,12 @@ Once installed, `superglass catalogue --pack <folder>` lists its shapes by id:
 - **Rule**: read `superglass extension contract rule` first, then follow `extensions.md`.
 <!-- kinds:end -->
 
-The person presses "Add to my app". An offer adds nothing by itself. Draw every picture of an icon set
-yourself: copy no icon and no logo of a product.
+The person presses "Add to my app". Draw every picture of an icon set yourself: copy no icon and no logo of
+a product.
 
 ## What cannot be added
 
-- **Code that runs.** No plugin, script or program of a stranger runs inside Superglass.
+- **Code that runs**: no plugin, script or program.
 - **A button, a command or a key of its own.** A view shows a diagram and its run. It changes neither.
 - **A change to a shape that comes with Superglass.** A pack adds shapes. It replaces none.
 
@@ -154,5 +155,5 @@ Asked for one, say so and make the nearest thing that can.
 
 ## A program of your own
 
-A UI or a tool of your own is a program outside the app. It drives Superglass as an agent does: by the
-HTTP API, the command line and the MCP server (`reference.md` says each; `connect.md` is for a diagram that is open).
+A UI or a tool of your own stays outside the app. It drives Superglass as an agent does: by the HTTP API, the
+command line and the MCP server (`reference.md`; for a diagram that is open, `connect.md`).

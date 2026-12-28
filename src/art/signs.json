@@ -290,7 +290,7 @@
   "abstract-line-hydration": { "glyph": "speech", "why": "a task told what it needs" },
   "abstract-line-reply-in-place": { "glyph": "send", "why": "an answer sent back there" },
   "abstract-line-change-evidence": { "glyph": "custom:clipped-sheet", "why": "a sheet held by a clip" },
-  "abstract-line-mid-run-stop": { "glyph": "hand-helping", "why": "a person lends a hand" },
+  "abstract-line-mid-run-stop": { "glyph": "custom:pause-ask", "why": "a pause and a question" },
   "abstract-line-standards-checkpoint": { "glyph": "circle-check", "why": "a point where rules apply" },
   "abstract-line-risk-router": { "glyph": "custom:risk-fork", "why": "a way forking under a mark" },
   "open-factory-configuration": { "glyph": "factory", "why": "the factory as a whole" },

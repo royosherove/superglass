@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { shapeAsOf } from '../model/phases'
-import type { ArchDocument } from '../model/types'
+import type { ArchDocument, NodeItem } from '../model/types'
 import { serializeDocument } from '../model/validate'
 import { readAgain, READ_AS_WRITTEN } from '../testing/readAgain'
-import { NAMED_SHAPE_WORK } from './shapeFromPhase'
+import { editShapesFromPhase, NAMED_SHAPE_WORK, PICTURE_LETTERS_A_UNIT } from './shapeFromPhase'
+import type { ShapeDoor } from './shapeFromPhase'
 import { applyOps, BATCH_WORK_AT_MOST, NULL_TAKES_OFF, TOO_MUCH_WORK } from './ops'
 import { orchardYard, orchardYardThatDiffers, SEASONS } from './testing/orchardYard'
 
@@ -269,5 +270,35 @@ describe('the work that one operation tells', () => {
       expect(() => applyOps(doc, all)).toThrow(`ops[${allFit}] (updateShape): ${TOO_MUCH_WORK}`)
     }
     expect(Object.values(applyOps(doc, [update({ shapes: every, fromPhase: doc.phases![last].id, size: { height: 200 } })]).doc.nodes).filter((node) => node.later)).toHaveLength(4_000)
+  })
+
+  it('the picture of a shape that becomes another kind counts by its letters, and that of a shape that is moved does not', { timeout: 120_000 }, () => {
+    const doc = boxes(40)
+    const last = doc.phases!.length - 1
+    const picture = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><path d="${'M1 1L2 2'.repeat(5_000)}" fill="#123456"/></svg>`
+    const every = Array.from({ length: 40 }, (_, at) => `b${at}`)
+    for (const id of every) Object.assign(doc.nodes[id], { kind: 'art', artSvg: picture })
+    const shapes = [doc, ...Object.values(doc.diagrams ?? {})].reduce((all, { nodes }) => all + Object.keys(nodes).length, 0)
+    const tells = (2 * last + 3) * shapes + every.length * (2 * NAMED_SHAPE_WORK + Math.ceil(picture.length / PICTURE_LETTERS_A_UNIT))
+    const fits = Math.floor(BATCH_WORK_AT_MOST / tells)
+    const kinds = Array.from({ length: fits + 1 }, (_, at) => update({ shapes: every, fromPhase: doc.phases![last].id, kind: at % 2 ? 'box' : 'ellipse' }))
+    expect(() => applyOps(doc, kinds)).toThrow(`ops[${fits}] (updateShape): ${TOO_MUCH_WORK}`)
+    const sizes = Array.from({ length: fits + 1 }, (_, at) => update({ shapes: every, fromPhase: doc.phases![last].id, size: { height: 200 + at } }))
+    expect(applyOps(doc, sizes).results).toHaveLength(fits + 1)
+  })
+
+  it('what a shape that is not named says of later phases is not read', () => {
+    const doc = orchardYardThatDiffers()
+    let read = 0
+    const later = doc.nodes.vat.later
+    Object.defineProperty(doc.nodes.vat, 'later', { enumerable: true, get: () => (read++, later) })
+    const fail = (message: string): never => {
+      throw new Error(message)
+    }
+    const nothing = (): void => undefined
+    const door = { doc, fail, warn: nothing, nameShape: (shape: NodeItem) => shape.id, labelKept: (_: NodeItem, label: string) => label, signFits: nothing, keepPictures: nothing, kindWent: nothing, pictureWent: nothing, sayColumns: nothing, barsAmong: () => new Set(), tellWork: nothing } as unknown as ShapeDoor
+    editShapesFromPhase(door, { content: doc, diagramId: null }, [doc.nodes.cart], doc.phases![1], { label: 'Barrow' })
+    expect(doc.nodes.cart.later).toMatchObject([{ from: SEASONS.summer, label: 'Barrow' }, { from: SEASONS.autumn }])
+    expect(read).toBe(0)
   })
 })

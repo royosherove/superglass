@@ -190,7 +190,7 @@ import type {
   WorkKindId,
 } from '../model/types'
 import { arrangedLeaves, leftToFixIn } from './arrangedLeaves'
-import { BATCH_KINDS_TELL, MARKING_THING_WORK, RULE_THING_WORK, toldBeforehand, toldOfDocument } from './batchKindsTell'
+import { BATCH_KINDS_TELL, MARKING_THING_WORK, RULE_THING_WORK, toldBeforehand, toldOfDocument, writtenWork } from './batchKindsTell'
 import { NOT_BUNDLED } from './bundlesSaid'
 import { copiesLaidSaid } from './copiesLaidSaid'
 import { arrangingCures, checkContent, checkWork, columnsWidth, loopsLeft, summarizeFindings } from './check'
@@ -1829,14 +1829,15 @@ export const TOO_MUCH_ARRANGING = 'this batch asks for more arranging than one b
  * before the operation is carried out. A copyShapes
  * tells each shape and connector of its diagram and of the document and, as 16 units (`ROOM_HELD_WORK`), each room
  * that its search for a place past what stands holds against a place, and an updateWhere each thing that its rule
- * is held against: at the door of the walk, asked after the operation. A markIntended tells each thing that it
+ * is held against: at the door of the walk, asked after the operation. An updateWhere, and an updateShape that
+ * names several shapes, tells for each shape that it writes (`writtenWork`): told and asked before the first is written. A markIntended tells each thing that it
  * reads, behind the bound of marking (`INTENDED_WORK_AT_MOST`). A picture or a file that an operation brings as a
  * card tells 7 units (`CARD_ENTRY_WORK`) for each entry that the table of files holds, 2 where the table holds its
  * file already, and 3 for each entry and each shape of every diagram where room is made in a table that cannot
  * take it: told and asked at the judge of the card (./files), before the table and the shapes are walked for it. An
  * updateShape that says "fromPhase" tells each shape of every diagram once for each time that the shapes of a phase
  * are read, and 600 units (`NAMED_SHAPE_WORK`, ./shapeFromPhase) for each shape that it names, twice that where it
- * sends a kind or a concept: told and asked before the first reading.
+ * sends a kind or a concept, and the letters of the pictures that it reads for that: told and asked before the first reading.
  * 2,000 new pictures that each bring another card tell 14 million between them.
  * By measure a unit takes about 200 nanoseconds where the layers and the copies are told (160 to 460 on a busy
  * machine of 2026). The dearest
@@ -1853,7 +1854,7 @@ export const BATCH_WORK_AT_MOST = 28_000_000
 export const ROOM_HELD_WORK = 16
 
 /** Said by the operation that takes the work of its batch past `BATCH_WORK_AT_MOST`: what to send instead, of which the first batch is carried out and the second gets on by an operation at the least. */
-export const TOO_MUCH_WORK = 'this batch asks for more work than one batch may do. Send the operations before this one as one batch, and the rest after it.'
+export const TOO_MUCH_WORK = 'this batch asks for more work than one batch may do. Send the operations before this one as one batch, and the rest after it. A picture that the drawing holds already can be sent by its id.'
 
 /**
  * How much the `markIntended` of one batch may read between them. Each reads the factory and the whole list of
@@ -4523,6 +4524,13 @@ function ofOneShape(c: Context, nodes: readonly NodeItem[], label: string | unde
   }
 }
 
+/** Tells the batch the shapes that an operation is about to write by what it sends, and refuses the operation where the batch may do no more. */
+function tellWritten(c: Context, shapes: readonly NodeItem[], sent: Fields): void {
+  const says = (...fields: string[]): boolean => fields.some((field) => sent.wrote(field))
+  c.walking.work += writtenWork(shapes, { remade: says('concept', 'kind'), phased: says('phase', 'until') })
+  c.askTheCount()
+}
+
 const updateShape: Handler = (c, f, scope) => {
   const { every, nodes } = shapesToUpdate(c, f, scope)
   const label = readLabel(f)
@@ -4549,6 +4557,7 @@ const updateShape: Handler = (c, f, scope) => {
   const artSvg = sentSvg === undefined ? undefined : newPictureFor(c, f, nodes, sentSvg)
   const parts = keptParts(c, sentFigure, { kind: f.peek('kind'), concept: f.peek('concept'), artSvg: sentSvg }, nodes)
 
+  if (nodes.length > 1) tellWritten(c, nodes, f)
   const grid = Math.max(1, c.doc.settings.gridSize)
   const room = noRoomMade()
   const searched = spotBudget(c, TOO_MUCH_SEARCHING_TO_LEAVE)
@@ -4677,6 +4686,7 @@ const updateWhere: Handler = (c, f, scope) => {
       const phases = readPhases(c, fields, each)
       fields.finish()
       if (!change && !phases) return c.fail(`"set" changes nothing. For shapes it takes: ${SHAPE_CHANGE_FIELDS}.`)
+      tellWritten(c, matched(), fields)
       for (const node of matched()) {
         if (change) {
           change(node)

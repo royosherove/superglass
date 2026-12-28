@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { smallFile } from '../server/packInstall/testing/laid'
-import { ADDS_SAYS } from '../src/extend/packs/addsSaid'
+import { registerBuiltInKinds } from '../src/extend/builtInKinds'
+import { ADDS_SAYS, addsQuestion, askedAtInstall, standSaid } from '../src/extend/packs/addsSaid'
 import { readManifest } from '../src/extend/packs/manifest'
 import { NOT_ADDED_FIRST } from '../src/extend/packs/testing/potteryMembers'
 import { PACK_WAY } from '../src/extend/ways'
@@ -53,6 +54,18 @@ describe('the pages, on the views and rules of a pack', () => {
 
   it('the page of the command gives the first words of a view or a rule at a check to the letter', () => {
     expect(read(CLI)).toContain(`\`${NOT_ADDED_FIRST}\``)
+  })
+
+  it('the page of the command gives the count of a check, and what the question says of a pack that is installed already, to the letter', () => {
+    registerBuiltInKinds()
+    const [count] = askedAtInstall(['view', 'rule']).split(/(?<=\.) /)
+    expect(read(CLI)).toContain(`\`Views and rules: ${count}\`, and that an install asks before it adds them.`)
+    const view = { id: 'x-firings', kind: 'view', name: 'Firings', does: 'add' } as const
+    expect(read(CLI)).toContain([standSaid(['my-pack']), addsQuestion([view], 0)].join(' ').replace(/\s+/g, ' '))
+  })
+
+  it.each([EXTENSIONS, API])('%s says that a change is refused with 409 where what stood cannot be kept', (page) => {
+    expect(read(page)).toMatch(/refused \(`409` over HTTP\) and nothing is changed\.|refused with `409`, and nothing is changed, where what stood before cannot be kept\./)
   })
 
   it('the page of the API gives what a pack is told that says views or rules under brings to the letter', () => {

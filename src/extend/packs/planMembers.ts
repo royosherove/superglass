@@ -31,6 +31,8 @@ export interface MemberPlanned {
   why?: string
   /** The note of the card, where its name has letters that can look like other letters. */
   note?: string
+  /** Of one that is added: true where one of its id was taken out, which can no longer be put back once this one is added. */
+  takenOut?: true
 }
 
 /** Why a member is left. Fixed words: no sentence says a name, an id or a word of a pack or of what stands. */
@@ -120,6 +122,8 @@ interface Workspace {
   /** The names of the rows that passed the door. */
   names: NamesDrawn
   takenOut: IdsKept
+  /** The ids of those that the shelf lists as taken out, with what they were; a row that is an id alone is no such one. */
+  namedOut: ReadonlySet<string>
   /** How many of what stands passed the door: what the shelf counts against its most. */
   passed: number
 }
@@ -158,11 +162,13 @@ function workspaceOf(listing: unknown): Workspace | null {
     stands.set(row.id, { kind: row.kind, accepted: row.accepted, name })
   }
   const takenOut = new IdsKept()
+  const namedOut = new Set<string>()
   for (const gone of listing.takenOut as unknown[]) {
     if (!isRecord(gone) || typeof gone.id !== 'string') return null
     takenOut.keep(gone.id)
+    if (typeof gone.kind === 'string') namedOut.add(gone.id)
   }
-  return { shippedNames, shippedIds, stands, rows, names, takenOut, passed }
+  return { shippedNames, shippedIds, stands, rows, names, takenOut, namedOut, passed }
 }
 
 /** What the port read, by the id that each says of itself. What says no id is passed over, and an id that was read twice has no read. */
@@ -225,6 +231,9 @@ function madeByTheDoor(member: unknown): Extension | null {
  *   with no read of it nothing was compared, and the member is left as what could not be read.
  * - `replace`: whether the person said that what stands is replaced: `true` itself, and no other value is taken
  *   for it.
+ * - `addsTakenOut`: whether one whose id was taken out is added all the same: asked by whoever tells the person
+ *   that the one that was taken out can then no longer be put back. Without it every such one is left. It holds
+ *   for an id that the shelf lists as taken out in these very letters and that does not stand.
  *
  * A place of a pack that holds nothing is a row like any other: it is left as what is no member.
  *
@@ -236,7 +245,7 @@ function madeByTheDoor(member: unknown): Extension | null {
  * Where two rules hold, the first of these is said. Left, whatever `replace` says: what is no member; a member
  * after the most a pack brings; all, where the listing cannot be read; a second member of one id in its pack; an
  * id that an earlier pack of the install planned; the name or the id of something that ships; an id kept as a file that the door does not read; as another kind; an id that
- * was taken out; an id that stands added and of which no read was handed. Then: the same as what stands added:
+ * was taken out, unless `addsTakenOut` says that it is added; an id that stands added and of which no read was handed. Then: the same as what stands added:
  * `same`; an id that stands: `change` with `replace`, else left; a name that is one that is kept,
  * then one that this install brings before it: left; a
  * new id past the most of a workspace, with what this install adds before it: left; else `add`.
@@ -254,7 +263,7 @@ function madeByTheDoor(member: unknown): Extension | null {
  * other capitals is that id, and a row under other capitals is a file that is not read, whatever the row says,
  * since what lies under that name is not written over on a doubt.
  */
-export function planMembersOfInstall(packs: readonly (readonly PackMember[])[], listing: unknown, read: unknown, replace: boolean): MemberPlanned[][] {
+export function planMembersOfInstall(packs: readonly (readonly PackMember[])[], listing: unknown, read: unknown, replace: boolean, addsTakenOut: (id: string) => boolean = () => false): MemberPlanned[][] {
   const workspace = workspaceOf(listing)
   const reads = readById(read)
   const earlier = new Set<string>()
@@ -289,7 +298,8 @@ export function planMembersOfInstall(packs: readonly (readonly PackMember[])[], 
       const stands = workspace.stands.get(id)
       if (stands === null || workspace.rows.meetsWrittenOtherwise(id)) return left(PLAN_SAYS.unread)
       if (stands && stands.kind !== kind) return left(PLAN_SAYS.otherKind)
-      if (workspace.takenOut.meets(id)) return left(PLAN_SAYS.takenOut)
+      const out = workspace.takenOut.meets(id)
+      if (out && (stands || !workspace.namedOut.has(id) || workspace.takenOut.meetsWrittenOtherwise(id) || !addsTakenOut(id))) return left(PLAN_SAYS.takenOut)
       if (stands) {
         if (stands.accepted) {
           const kept = reads.get(id)
@@ -308,7 +318,7 @@ export function planMembersOfInstall(packs: readonly (readonly PackMember[])[], 
       if (workspace.passed + adds >= EXTENSION_LIMITS.extensions) return left(PLAN_SAYS.full)
       adds += 1
       brought.keep(drawn, id)
-      return { id, does: 'add', ...note }
+      return { id, does: 'add', ...note, ...(out && { takenOut: true as const }) }
     })
     for (const id of planned) earlier.add(id)
     return plan
@@ -316,6 +326,6 @@ export function planMembersOfInstall(packs: readonly (readonly PackMember[])[], 
 }
 
 /** The plan of an install of one pack for its members: `planMembersOfInstall` asked with that pack alone. Members that are no list give an empty plan. */
-export function planMembers(members: readonly PackMember[], listing: unknown, read: unknown, replace: boolean): MemberPlanned[] {
-  return planMembersOfInstall([members], listing, read, replace)[0]
+export function planMembers(members: readonly PackMember[], listing: unknown, read: unknown, replace: boolean, addsTakenOut?: (id: string) => boolean): MemberPlanned[] {
+  return planMembersOfInstall([members], listing, read, replace, addsTakenOut)[0]
 }

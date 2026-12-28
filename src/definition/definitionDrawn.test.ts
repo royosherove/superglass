@@ -69,7 +69,7 @@ describe('a definition file as the operations that draw it', () => {
     expect(made).toMatchObject({ name: 'City bikes', slots: 6, forms: 1, checks: 0 })
   })
 
-  it('draws the card, the line in one row, a form south of its station, and the platform and the product on layers of their own, each in a row south of them', () => {
+  it('draws the card, the line in one row, a form south of its station and half a step east, and the platform and the product on layers of their own, each in a row south of them', () => {
     const { made, doc } = drawn(kept('first'), app)
     expect(shapes(made).map((each) => `${each.id} ${each.concept} "${each.label}" ${each.layer} ${each.position.x},${each.position.z}`)).toEqual([
       'card abstract-definition "City bikes" Line -300,-300',
@@ -77,9 +77,9 @@ describe('a definition file as the operations that draw it', () => {
       'line.specify abstract-station-specify "Specify" Line 300,0',
       'gates.merge abstract-gate-merge "Merge gate" Line 600,0',
       'line.build abstract-station-build "Build" Line 900,0',
-      'line.intake.intake-schedule abstract-intake-schedule "Intake schedule" Line 0,300',
+      'line.intake.intake-schedule abstract-intake-schedule "Scheduled work" Line 150,225',
       'platform.runtime abstract-platform-isolated-runtime "Runtime" Platform 0,900',
-      'product.rentals-db abstract-slot "Rentals db" Product 0,1200',
+      'product.rentals-db abstract-slot "Rentals db" Product 150,1200',
     ])
     expect(connectors(made)).toEqual(['line.intake > line.specify', 'line.specify > gates.merge', 'gates.merge > line.build', 'line.intake.intake-schedule > line.intake', 'line.intake > platform.runtime uses'])
     expect(doc.layers.map((layer) => layer.name)).toEqual(['Product', 'Platform', 'Line'])

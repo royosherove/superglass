@@ -1,0 +1,150 @@
+import { readFileSync } from 'node:fs'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { checkReport } from '../api/check'
+import { planLegs } from '../api/connectorCrossings'
+import { FIT_MARGIN } from '../geometry/fitMargin'
+import { getRoutes } from '../geometry/routing'
+import { openedAs, savedAs } from '../import/definition/testing/openedAndSaved'
+import { sample } from '../import/definition/testing/sample'
+import type { ArchDocument } from '../model/types'
+import { SAMPLES, loadSample } from '../samples'
+import { captionCrossings, captionRect } from '../samples/quality'
+import type { PlanRoute } from '../samples/quality'
+import { NAME_FLOOR } from '../scene/names/nameRules'
+import { CARD_SHAPE, PART, formsOf, loadMap } from './map'
+import type { DefinitionMap } from './map'
+
+const BREAK = String.fromCharCode(10)
+const kept = (name: string): string => readFileSync(new URL(`./kept/${name}.definition.yaml`, import.meta.url), 'utf8')
+
+let map: DefinitionMap
+beforeAll(async () => {
+  map = await loadMap()
+})
+
+const RUNTIME = 'platform.runtime'
+/** What the stations of a made-up factory may use: two shapes of the platform and one of the product. */
+const ALL_THREE = `${RUNTIME}, platform.models, product.orders`
+
+interface Stage {
+  readonly key: string
+  readonly forms?: readonly string[]
+  readonly uses?: string
+}
+
+/** A made-up factory of these stations, each what the map calls by its key and where one of them uses something, a platform and a product. */
+const definitionOf = (stages: readonly Stage[]): string =>
+  [
+    'definition: 1',
+    'factory: lamp-works',
+    'name: "Lamp works"',
+    'map: bindings-2026-12',
+    'revision: 1',
+    'line:',
+    ...stages.flatMap(({ key, forms = [], uses }) => [
+      `  - station: ${key}`,
+      `    is: station-${key}`,
+      ...(forms.length === 0 ? [] : [`    forms: { ${forms.map((form) => `${form}: {}`).join(', ')} }`]),
+      ...(uses === undefined ? [] : [`    uses: [${uses}]`]),
+    ]),
+    ...(stages.some(({ uses }) => uses !== undefined) ? ['platform: { runtime: { is: platform-isolated-runtime }, models: { is: open-slot } }', 'product: { orders: { is: relational-db } }'] : []),
+    '',
+  ].join(BREAK)
+
+/** The way of a connector as it is drawn, seen from above. */
+const drawnWay: PlanRoute = (doc, edge) => getRoutes(doc).get(edge.id)?.samples
+/** The connectors that run through a name, each with that name. */
+const throughNames = (doc: ArchDocument): string[] => captionCrossings(doc, drawnWay).map(({ edge, caption }) => `${edge} through ${doc.nodes[caption].label}`)
+/** The connectors that the check of a drawing finds run through a shape or through the name under it. */
+const throughShapes = (doc: ArchDocument): string[] => checkReport(doc).findings.flatMap((finding) => (finding.kind === 'through' ? [finding.message] : []))
+
+/** The part of a window of 1280 by 720 that the whole drawing is fitted to when it opens. */
+const STAGE = { width: 1280, height: 540 }
+/**
+ * The connectors that run through a name while the whole drawing is in the window: a name is read there at its
+ * floor, so it is wider and taller on the drawing than it lies on it. The line that enters a station ends under
+ * that station's own name.
+ */
+function throughNamesFitted(doc: ArchDocument): string[] {
+  const nodes = Object.values(doc.nodes)
+  const across = (axis: 'x' | 'z'): number => {
+    const places = nodes.map((node) => node.position[axis])
+    return Math.max(...places) - Math.min(...places) + nodes[0].size.width
+  }
+  const zoom = Math.min(STAGE.width / across('x'), STAGE.height / across('z')) * (1 - 2 * FIT_MARGIN)
+  const names = nodes.flatMap((node) => {
+    const lies = captionRect(node)
+    const larger = Math.max(1, NAME_FLOOR / (node.style.fontSize * zoom))
+    return lies === null ? [] : [{ node, west: node.position.x - ((lies.maxX - lies.minX) * larger) / 2, east: node.position.x + ((lies.maxX - lies.minX) * larger) / 2, north: lies.minZ, south: lies.minZ + (lies.maxZ - lies.minZ) * larger }]
+  })
+  return Object.values(doc.edges).flatMap((edge) =>
+    names.flatMap(({ node, west, east, north, south }) => {
+      const meets = planLegs(getRoutes(doc).get(edge.id)?.points ?? []).some((leg) => Math.max(leg.ax, leg.bx) > west && Math.min(leg.ax, leg.bx) < east && Math.max(leg.az, leg.bz) > north && Math.min(leg.az, leg.bz) < south)
+      return meets && node.id !== edge.target.nodeId ? [`${doc.nodes[edge.source.nodeId].label} through ${node.label}`] : []
+    }),
+  )
+}
+
+/** The examples of the app that hold the card of a definition, each as the file that it is saved as. */
+const EXAMPLES = SAMPLES.map(({ id }) => ({ id, doc: loadSample(id) })).flatMap(({ id, doc }) => (doc !== null && Object.values(doc.nodes).some((node) => node.concept === CARD_SHAPE) ? [{ id, doc }] : []))
+const WITH_FORMS = ['intake', 'verify', 'release', 'learn'] as const
+
+describe('the connectors of a drawing that is made of a definition file', () => {
+  it('run through no name and no shape: the kept files, the sample of the reader and every example that holds a definition', () => {
+    expect(EXAMPLES.length).toBeGreaterThan(0)
+    const files = { first: kept('first'), second: kept('second'), sample: new TextDecoder().decode(sample.bytes), ...Object.fromEntries(EXAMPLES.map(({ id, doc }) => [id, savedAs(doc, map)])) }
+    for (const [name, text] of Object.entries(files)) {
+      const { doc } = openedAs(text, map)
+      expect({ name, names: throughNames(doc), shapes: throughShapes(doc) }).toEqual({ name, names: [], shapes: [] })
+    }
+  })
+
+  it.each(WITH_FORMS)('run through no name and no shape with any number of the forms of %s, alone and with a station beside it', (key) => {
+    const forms = formsOf(map, `station-${key}`)
+    for (let count = 1; count <= forms.length; count += 1) {
+      const stage: Stage = { key, forms: forms.slice(0, count) }
+      for (const stages of [[stage], [{ key: 'specify' }, stage, { key: 'build' }]]) {
+        const { doc, made } = openedAs(definitionOf(stages), map)
+        expect(made.forms).toBe(count)
+        expect({ count, names: throughNames(doc), shapes: throughShapes(doc) }).toEqual({ count, names: [], shapes: [] })
+      }
+    }
+  })
+
+  it('run through no name and no shape with twelve forms, one more than the map lists for any station', () => {
+    const forms = Array.from({ length: 12 }, (_, at) => `intake-made-up-${at + 1}`)
+    const larger: DefinitionMap = { ...map, is: { ...map.is, 'station-intake': { ...map.is['station-intake'], forms }, ...Object.fromEntries(forms.map((form) => [form, { name: form, part: PART.form, of: 'station-intake' }])) } }
+    const { doc, made } = openedAs(definitionOf([{ key: 'intake', forms }, { key: 'build' }]), larger)
+    expect(made.forms).toBe(12)
+    expect(throughNames(doc)).toEqual([])
+    expect(throughShapes(doc)).toEqual([])
+  })
+
+  it.each([1, 2, 3, 4, 5, 6, 11])('run through no name and no shape where every station has up to %i forms and uses the platform and the product', (most) => {
+    for (const uses of [RUNTIME, 'platform.models', 'product.orders', ALL_THREE]) {
+      const { doc } = openedAs(definitionOf(['intake', 'build', 'verify', 'release', 'learn'].map((key) => ({ key, forms: formsOf(map, `station-${key}`).slice(0, most), uses }))), map)
+      expect({ uses, names: throughNames(doc), shapes: throughShapes(doc) }).toEqual({ uses, names: [], shapes: [] })
+    }
+  })
+
+  it.each([1, 2, 6])('run through no name as it is read when the whole drawing is in the window, with %i forms of release', (count) => {
+    const { doc } = openedAs(definitionOf([{ key: 'intake', forms: formsOf(map, 'station-intake').slice(0, 2) }, { key: 'build' }, { key: 'release', forms: formsOf(map, 'station-release').slice(0, count) }]), map)
+    expect(throughNamesFitted(doc)).toEqual([])
+  })
+})
+
+describe('the forms of a station', () => {
+  it('are saved in the order of their file, however many there are', () => {
+    const forms = [...formsOf(map, 'station-intake')].reverse()
+    for (let count = 1; count <= forms.length; count += 1) {
+      const text = savedAs(openedAs(definitionOf([{ key: 'intake', forms: forms.slice(0, count) }, { key: 'build' }]), map).doc, map)
+      expect([...text.matchAll(/intake-[a-z-]+(?=:)/g)].map(([form]) => form)).toEqual(forms.slice(0, count))
+    }
+  })
+
+  it('leave the line of the stations where it is without them', () => {
+    const stations = (stages: readonly Stage[]) => openedAs(definitionOf(stages), map).made.operations.flatMap((each) => (each.op === 'addShape' && /^line\.[a-z]+$/.test(each.id) ? [`${each.id} ${each.position.x},${each.position.z}`] : []))
+    const keys = ['intake', 'build', 'verify', 'release', 'learn']
+    expect(stations(keys.map((key) => ({ key, forms: formsOf(map, `station-${key}`) })))).toEqual(stations(keys.map((key) => ({ key }))))
+  })
+})
