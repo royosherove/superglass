@@ -56,6 +56,12 @@ function namesListed(folder: string, namesOf: NamesOf): string[] | null {
 /** Whether what lies at a path is a link, wherever it leads; false where nothing lies there. */
 const isLink = (at: string): boolean => lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink() ?? false
 
+/** The folder of the extensions of a workspace, by its whole path. */
+const folderOfExtensions = (workspace: string): string => path.join(path.resolve(workspace), EXTENSIONS_FOLDER)
+
+/** Whether the folder of extensions of a workspace is a link: then no view or rule is added there, by an install or by hand. */
+export const extensionsAreLinked = (workspace: string): boolean => isLink(folderOfExtensions(workspace))
+
 /** What the workspace holds for the plan of members of these ids. */
 export async function heldForPlan(
   workspace: string,
@@ -63,7 +69,7 @@ export async function heldForPlan(
   shelfOf: (workspace: string) => ShelfAsked = (dir) => new ExtensionShelf(dir),
   namesOf: NamesOf = (folder) => readdirSync(folder),
 ): Promise<HeldForPlan> {
-  const folder = path.join(path.resolve(workspace), EXTENSIONS_FOLDER)
+  const folder = folderOfExtensions(workspace)
   const names = namesListed(folder, namesOf)
   const states = names && namesListed(path.join(folder, HISTORY_FOLDER), namesOf)
   if (!names || !states) return { listing: null, read: [] }

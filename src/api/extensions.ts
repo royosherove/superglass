@@ -3,6 +3,7 @@ import type { Extension, ExtensionBy } from '../extend/format'
 import { kindOf, kinds, noSuchKind, workOf } from '../extend/kinds'
 import type { KindRow } from '../extend/kinds'
 import type { Known, TakenOut } from '../extend/known'
+import { saidWithId } from '../extend/packs/whatDraws'
 import { faultsSaid, noSuchExtension } from '../extend/shelf'
 import type { ShelfAnswer } from '../extend/shelf'
 import { byItselfHead, ways } from '../extend/ways'
@@ -462,14 +463,14 @@ export async function setExtension(port: ExtensionsPort, ask: SetExtension, voic
 /**
  * What is said of the answer of a put: a refusal as a refusal is said, else the one sentence of what the shelf
  * answered, with the notes of the door under it. `wasThere`: whether the id was on the shelf before the put,
- * which tells a changed offer from a new one.
+ * which tells a changed offer from a new one. A name that shows nothing is followed by its id.
  */
 export function putSaid(kept: ShelfAnswer, wasThere: boolean, voice: Voice): Said {
   if (!kept.ok) return refused(kept)
-  const { name } = kept.extension
+  const name = saidWithId(kept.extension.name, kept.extension.name, kept.extension.id)
   const sentence =
     kept.what === 'changed'
-      ? EXTENSION_WORDS.changed(kept.extension)
+      ? EXTENSION_WORDS.changed({ ...kept.extension, name })
       : kept.what === 'accepted'
         ? kept.extension.on === false
           ? EXTENSION_WORDS.addedOff(name)

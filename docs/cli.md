@@ -776,8 +776,14 @@ and one last line for all of them, such as "Superglass takes these 3 packs." Of 
 20 packs, the first 20 by name are looked at, one line says how many were not, and the exit code is 1: check
 the others by their own folders. A pack that is too large for `superglass pack install` by itself, as it is
 read or as Superglass writes it (16 MB each), has a fault here too, in the sentence that the install says.
-Copied into `packs/` by hand it still shows. A folder that is not there
-ends with exit code 3. `--json` prints the same as JSON. Nothing is installed and nothing is written.
+Copied into `packs/` by hand it still shows. A pack of which an install would write nothing has a fault as
+well: each of its pictures is one that an install leaves, and it has no shape. A `Left out:` line names those
+pictures and says why. When each of several packs has room in an install by itself and all of them together do
+not, one line under the cards says how many go into one install, and why the others do not. That line does not
+turn the exit code. When a folder keeps its pictures in `icons/` and has no `superglass-pack.json`, the check
+says of it what the install says: only the `.svg` files at the top of such a folder are taken. A folder that
+is not there ends with exit code 3. `--json` prints the same as JSON. Nothing is installed and nothing is
+written.
 
 A pack can bring views and rules ([extensions.md](extensions.md), "Views and rules in a pack"). `pack check`
 reads up to 12 files in the pack's folder `extensions/`, each up to 200,000 bytes, and prints a line for each
@@ -789,7 +795,8 @@ whose name does not end in `.superglass-ext.json`, and one counts the extension 
 `superglass-pack.json` does not say `extensions` under `brings`. One more counts the extension files that lie
 beside `superglass-pack.json`, in `icons/` or in `shapes/`, and says to put them in the folder `extensions/`.
 A name that shows nothing, such as a blank of Braille, is taken, and a plain line says `Its name shows
-nothing: it goes by its id.` The list of an install and `superglass extension add` say the same.
+nothing: it goes by its id.` The list of an install and `superglass extension add` say the same. Where they
+name such a view or rule, its id follows in parentheses.
 A key that the app does not know at the top
 of a view's or a rule's file gets a plain line and is passed over. Links in that folder are counted in one
 `Left out:` line, and folders, pipes and other names that are no plain file in another: none of them is opened
@@ -798,7 +805,8 @@ rule.`, and that an install asks before it adds them. It is no `Left out:` line,
 ends with exit code 0. `--json` lists them for each such pack under `extensions`, with `id`, `kind`, `name`
 and `says`, and has the sentence of that line as `extensionsSaid`. `superglass pack install <folder>` prints
 the same line for each view and rule in its list. It counts links and such names in lines of its own, and
-where it does not ask about the views and rules, a `Left out:` line says how to add each by hand. There each
+where it does not ask about the views and rules, a `Left out:` line says how to add each by hand, unless the
+workspace's `extensions` folder is a link: nothing is added there by hand either. In that list each
 line of a view or a rule has one sentence more, which says what the workspace keeps under that id today: `In
 this workspace today: Nothing is kept under this id.`, or that the same one is added, that one of this id is
 added and differs, or what else is kept under that id or that name. Where several packs are installed at once,
@@ -872,7 +880,8 @@ all of them:
 
 After y the packs are written, then their views and rules are added, and a line says what became of each. When
 the app does not answer within 30 seconds, the line says that it is not known whether it was added, and the
-ones after it are not tried: the line of each says so. A view or a rule that the workspace keeps and that
+ones after it are not tried: the line of each says so. When a pack could not be written, the line of each of
+its views and rules says that the pack was not installed. A view or a rule that the workspace keeps and that
 differs says `Not added.` and why. With `--replace` it says `Changes the one that is kept under this id.`, and
 it stays switched on or off as it was. One that is offered and waits for its button is changed and added. One
 that was changed or switched on or off after the question was shown is left, and its line says so. One that

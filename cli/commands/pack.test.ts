@@ -165,11 +165,13 @@ describe('superglass pack check', () => {
     const named = (index: number): string => `many/p${String(index).padStart(2, '0')}`
     for (let index = 0; index < 20; index += 1) await copyOfHello(named(index))
     for (let index = 20; index < 25; index += 1) await copyOfHello(named(index), { version: 'broken' })
+    // The five that were not looked at are past the packs of one install too.
+    const together = 'One install has room for 12 of these 20 packs. 13 more folders were not read: one install takes 12 packs. Install them from their own folders.'
     const said = await check('many')
-    expect(atTheMargin(said.out).slice(-3)).toEqual(['"p19": "Hello pack", release "1.0.0"', '5 more folders were not looked at: a workspace holds 20 packs.', 'Superglass takes the 20 packs it looked at, not the whole folder: 5 more were not looked at.'])
+    expect(atTheMargin(said.out).slice(-4)).toEqual(['"p19": "Hello pack", release "1.0.0"', '5 more folders were not looked at: a workspace holds 20 packs.', together, 'Superglass takes the 20 packs it looked at, not the whole folder: 5 more were not looked at.'])
     expect(said.out).not.toContain('"p20"')
     expect(said.code).toBe(EXIT.failed)
-    expect(JSON.parse((await check('many', '--json')).out)).toMatchObject({ taken: false, notLookedAt: 5, said: ['5 more folders were not looked at: a workspace holds 20 packs.'] })
+    expect(JSON.parse((await check('many', '--json')).out)).toMatchObject({ taken: false, notLookedAt: 5, said: ['5 more folders were not looked at: a workspace holds 20 packs.', together] })
     await copyOfHello(named(3), { version: 'broken' })
     expect(await check('many')).toMatchObject({ code: EXIT.failed, out: expect.stringMatching(/\nSuperglass does not take 1 of these 20 packs\.$/) })
   })

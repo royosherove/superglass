@@ -6,6 +6,7 @@ import { writeLine } from './oneLine'
 import type { Line, Pair } from './oneLine'
 import { sentences } from './said'
 import type { Around } from './slotKeys'
+import { APART, ONE_ROW, columnsFor, slotsInRows } from './slotRows'
 import { AXIS, BLOCK, CARD_FACT, CHECK_FACT, FACT, FORM, GATE_WORD, HEAD, INVARIANT, ITEM, PLATFORM_LAYER, SCOPE, SLOT, asKey, constraintFact, keyOf, scopeFact, withFact } from './words'
 import type { Block } from './words'
 import { CARD_LABEL, FIRST_REVISION, FORM_NUMBER, asFacts, isValueName, typedNeed } from './write'
@@ -16,11 +17,12 @@ import { CARD_LABEL, FIRST_REVISION, FORM_NUMBER, asFacts, isValueName, typedNee
  * file, with the forms of a station south of it, beside the one line that joins them all to it, each under the
  * label of its shape, and the gates that stand on no line at the east end; the platform and the product stand each
  * in a row on a layer of their own, south of the line and its forms and half a step apart, so that no shape lies
- * over another in the flat view and what goes to the product passes between the names of the platform. A key of a
- * slot is a fact of its shape, and a path that a slot uses is a connector where the path has a shape. The
- * constraints, the preferences and the values of the scopes are facts of the card; what a value states differently
- * for a slot is a fact of that slot, behind its own; and each standing check is a shape of its own, in a row on the
- * lowest layer, drawn whole or not at all.
+ * over another in the flat view and what goes to the product passes between the names of the platform. Where one of
+ * the two has more slots than fit beside the line, both are laid in rows (slotRows.ts). A key of a slot is a fact of
+ * its shape, and a path that a slot uses is a connector where the path has a shape. The constraints, the preferences
+ * and the values of the scopes are facts of the card; what a value states differently for a slot is a fact of that
+ * slot, behind its own; and each standing check is a shape of its own on the lowest layer, south of all others,
+ * drawn whole or not at all.
  *
  * Nothing of the file is refused for what it says: what is not drawn is counted by its kind, and no word of the
  * file stands in a refusal, a kind or a count. The words of the file go into labels and facts alone.
@@ -114,8 +116,6 @@ const CHECK_SHAPE = PLAIN_SLOT
 /** The layers, from the lowest: a slot of the platform is known by the name of its layer. */
 const LAYER = { checks: 'Standing checks', product: 'Product', platform: PLATFORM_LAYER, line: 'Line' } as const
 const LAYER_OF: Readonly<Record<Block, string>> = { line: LAYER.line, gates: LAYER.line, platform: LAYER.platform, product: LAYER.product }
-/** From one shape of a row to the next, and from one row to the next. */
-const APART = 300
 /**
  * The forms of a station hang on one line that runs south from its middle: a column east of that line, half way to
  * the next station, so that the line and the one of the next station pass beside every name. Where they are more
@@ -374,10 +374,30 @@ export function definitionDrawn(head: readonly Pair[], map: DefinitionMap, groun
     })
   })
   stand(aside, row.length)
-  stand(platform, 0, rowsOfForms + 2)
-  stand(product, platform.length > 0 ? 0.5 : 0, rowsOfForms + (platform.length > 0 ? 3 : 2))
-  const southmost = rowsOfForms + 2 + (platform.length > 0 ? 1 : 0) + (product.length > 0 ? 1 : 0)
-  checks.forEach((each, at) => operations.push({ op: 'addShape', id: idOf(`${HEAD.invariants}.${each.id}`, HEAD.invariants, NO_CHECK_LABEL), concept: CHECK_SHAPE, label: each.label, layer: LAYER.checks, position: { x: APART * at, z: APART * southmost }, ...saidBy(each.facts) }))
+  /* The slots south of the line: each block in one row, or all of them in rows where one block is longer than the line. */
+  const idsOf = (block: readonly Slot[]): string[] => block.map((each) => idAt.get(each) ?? '')
+  const usesDrawn = slots.flatMap((each) => (usedOf.get(each)?.joined ?? []).map((path) => [idAt.get(each) ?? '', ids.get(path) ?? ''] as const))
+  const ofTheLine = [...row, ...aside]
+  const inRows =
+    Math.max(platform.length, product.length) > Math.max(ofTheLine.length, ONE_ROW)
+      ? slotsInRows({
+          line: ofTheLine.map((each, at) => ({ id: idAt.get(each) ?? '', x: APART * at, ...(at < row.length && formsAt(at).length > 0 ? { out: FORMS.usesOut } : {}) })),
+          south: APART * rowsOfForms,
+          blocks: [idsOf(platform), idsOf(product)],
+          checks: checks.length,
+          uses: usesDrawn,
+        })
+      : undefined
+  if (inRows === undefined) {
+    stand(platform, 0, rowsOfForms + 2)
+    stand(product, platform.length > 0 ? 0.5 : 0, rowsOfForms + (platform.length > 0 ? 3 : 2))
+  } else {
+    const { places } = inRows
+    ;[platform, product].forEach((block, of) => block.forEach((each, at) => operations.push(shapeOf(each, places[of][at].x, places[of][at].z))))
+  }
+  const southmost = inRows === undefined ? APART * (rowsOfForms + 1 + (platform.length > 0 ? 1 : 0) + (product.length > 0 ? 1 : 0)) : inRows.south
+  const checksInRow = inRows?.columns ?? columnsFor({ line: ofTheLine.length, south: southmost, blocks: [], checks: checks.length })
+  checks.forEach((each, at) => operations.push({ op: 'addShape', id: idOf(`${HEAD.invariants}.${each.id}`, HEAD.invariants, NO_CHECK_LABEL), concept: CHECK_SHAPE, label: each.label, layer: LAYER.checks, position: { x: APART * (at % checksInRow), z: southmost + APART * (Math.floor(at / checksInRow) + 1) }, ...saidBy(each.facts) }))
   leave(LEFT_OUT.partName, around.keys.length)
 
   /* The connectors: along the line, from each form into its station, and from a slot to each that it uses. */
@@ -386,10 +406,13 @@ export function definitionDrawn(head: readonly Pair[], map: DefinitionMap, groun
   /*
    * What a station uses and has no place on the line stands south of it. That connector goes south beside the line of
    * the station's forms, turns in the row that is free between the forms and the platform, and comes down on its end
-   * from the north: it passes between the names and through none.
+   * from the north: it passes between the names and through none. Where the slots stand in rows, their ways are laid
+   * with them.
    */
   const placeOf = new Map(operations.flatMap((each) => (each.op === 'addShape' ? [[each.id, each.position] as const] : [])))
   const southward = (each: Slot, end: string): Pick<Connect, 'fromSide' | 'fromOffset' | 'toSide' | 'waypoints'> => {
+    const laid = inRows?.wayOf(idAt.get(each) ?? '', end)
+    if (laid !== undefined) return laid
     const [at, from, to] = [row.indexOf(each), placeOf.get(idAt.get(each) ?? ''), placeOf.get(end)]
     if (at < 0 || from === undefined || to === undefined || to.z <= from.z) return {}
     return { fromSide: 's', ...(formsAt(at).length > 0 ? { fromOffset: FORMS.usesOut } : {}), toSide: 'n', ...(from.x === to.x ? {} : { waypoints: [{ x: to.x, z: APART * (rowsOfForms + 1) }] }) }

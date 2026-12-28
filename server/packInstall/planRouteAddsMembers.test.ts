@@ -281,6 +281,15 @@ describe('an install that adds the views and rules of a pack', () => {
     expect([status, body.code, body.installed, listed(body.added).map(([, id]) => id), listed(body.notAdded)]).toEqual([409, 'not-written', ['oven'], ['x-loaves', 'x-proved'], [['shelf', 'x-tins', WITHOUT_ITS_PACK]]])
     expect(logged.at(-1)).toBe('Pack install: codeload.github.com: wrote 1 of 2 packs, added 2 of 3 views and rules.')
   })
+
+  it('says of one that the list showed as left that its pack was not installed, where it was not', async () => {
+    keep({ ...TINS, about: 'Kept before.' })
+    await serve({ oven: OVEN, shelf: bringing('Shelf', TINS, firings('x-racks', 'Racks')) })
+    const { word } = await look()
+    writer.stopsAt = 'shelf'
+    const { body } = await post({ word, write: [adding('oven'), adding('shelf')] })
+    expect(listed(body.notAdded)).toEqual(['x-racks', 'x-tins'].map((id) => ['shelf', id, WITHOUT_ITS_PACK]))
+  })
 })
 
 describe('a workspace whose folder of extensions is a link', () => {
@@ -293,7 +302,8 @@ describe('a workspace whose folder of extensions is a link', () => {
     const { packs: planned } = await look()
     const members = planned.flatMap((pack) => pack.extensions as { says: string }[])
     expect([members.length, members.filter(({ says }) => !says.endsWith(` ${PLAN_SAYS.linked}`))]).toEqual([3, []])
-    expect(planned.map((pack) => pack.adds)).toEqual(planned.map(() => undefined))
+    expect(planned.map((pack) => pack.extensionsToAdd)).toEqual(planned.map(() => undefined))
+    expect(planned.flatMap((pack) => pack.left as string[]).filter((line) => line.includes('File, Extensions'))).toEqual([])
     expect(fs.readdirSync(real)).toEqual([])
   })
 })

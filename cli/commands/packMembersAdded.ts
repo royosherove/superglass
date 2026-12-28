@@ -64,7 +64,6 @@ export const standWithout = (packs: readonly ShownPack[], held: HeldForPlan | nu
 
 /** Why a view or a rule was not added, where it was not tried. */
 export const NOT_ADDED_SAYS = {
-  packNotInstalled: WITHOUT_ITS_PACK,
   nobodyAsked: 'No person could be asked.',
   otherWorkspace: 'The server at this address now serves another workspace than the one you were shown, so nothing was sent to it.',
   noHealth: 'The server did not say which workspace it serves now, so nothing was sent to it.',
@@ -81,10 +80,15 @@ export interface MemberJson {
 
 const jsonOf = (pack: ShownPack, { id, kind, name }: Pick<MemberShown, 'id' | 'kind' | 'name'>, says: string): MemberJson => ({ pack: pack.row.id, id, kind, name, says })
 
-/** The members that are not added where nothing is asked of the shelf: one that would be added or changed with `why`, one that is left with its own sentence, and none that is the same as what stands. */
-export function noneAdded(shown: MembersShown, why: string | null): MemberJson[] {
+/**
+ * The members that are not added where nothing is asked of the shelf: one that would be added or changed with `why`,
+ * one that is left with its own sentence, and none that is the same as what stands. Once an install wrote
+ * (`standing`), each of a pack that does not stand says that alone, whatever the plan said of it.
+ */
+export function noneAdded(shown: MembersShown, why: string | null, standing?: ReadonlySet<ShownPack>): MemberJson[] {
   return [...shown].flatMap(([pack, members]) =>
     members.flatMap((member) => {
+      if (standing && !standing.has(pack)) return member.does === 'same' ? [] : [jsonOf(pack, member, WITHOUT_ITS_PACK)]
       if (member.does === 'left') return [jsonOf(pack, member, member.why ?? PLAN_SAYS.unknown)]
       return member.does === 'same' || why === null ? [] : [jsonOf(pack, member, why)]
     }),
@@ -159,7 +163,7 @@ export async function membersAdded({ where, workspace, shown, held, standing, re
     if (one.became === 'notAdded') return [notAddedLine(member, says(one))]
     return [one.became === 'notKnown' ? memberLine({ ...member, says: one.says }) : says(one)]
   }
-  const notTried = noneAdded(new Map([...shown].filter(([pack]) => !standing.has(pack))), NOT_ADDED_SAYS.packNotInstalled)
+  const notTried = noneAdded(new Map([...shown].filter(([pack]) => !standing.has(pack))), null, standing)
   return {
     added: added.map(({ pack, one, member }) => jsonOf(pack, member, says(one))),
     notAdded: [...notAdded.map(({ pack, one, member }) => jsonOf(pack, member, says(one))), ...notTried],

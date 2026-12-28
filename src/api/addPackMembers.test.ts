@@ -527,6 +527,20 @@ describe('the answer of the shelf is what is said', () => {
     expect((await kept.add([[hoop]], true)).packs[0][0].says).toBe(EXTENSION_WORDS.changed({ name: said, accepted: true, on: true }))
   })
 
+  it('the id follows a name that shows nothing, for one that is added, changed, offered or switched off, and no other name', async () => {
+    const [blank, filler] = [0x2800, 0x3164].map((point) => String.fromCodePoint(point))
+    const hoop = stave('x-hoop', blank)
+    const said = '"\\u2800" (x-hoop)'
+    expect((await cooperage().add([[hoop]])).packs[0][0].says).toBe(EXTENSION_WORDS.added(said))
+    const kept = cooperage({ kept: [keptOf(stave('x-hoop', blank, { rows: ['before'] }))] })
+    expect((await kept.add([[hoop]], true)).packs[0][0].says).toBe(EXTENSION_WORDS.changed({ name: said, accepted: true, on: true }))
+    const answered = async (more: Kept, what: string): Promise<string> => (await cooperage({ putAs: (sent) => ({ ok: true, id: sent.id, what, extension: { ...sent, ...more }, notes: [] }) }).add([[hoop]])).packs[0][0].says
+    expect(await answered({ accepted: false, on: true }, 'offered')).toBe(EXTENSION_WORDS.offered(said, 'terminal'))
+    expect(await answered({ accepted: true, on: false }, 'accepted')).toBe(EXTENSION_WORDS.addedOff(said))
+    expect((await cooperage().add([[stave('x-hoop', filler)]])).packs[0][0].says).toMatch(/ \(x-hoop\)\./)
+    expect((await cooperage().add([[stave('x-hoop', `H${blank}`)]])).packs[0][0].says).not.toContain('(x-hoop)')
+  })
+
   it('the notes of the door stand under the sentence', async () => {
     const yard = cooperage({ putAs: (sent) => ({ ok: true, id: sent.id, what: 'accepted', extension: sent, notes: ['Ignored the unknown property "more".'] }) })
     expect((await yard.add([[three[0]]])).packs[0][0].says).toBe(`${EXTENSION_WORDS.added('"Staves of x-hoop"')}\nIgnored the unknown property "more".`)

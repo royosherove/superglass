@@ -189,6 +189,9 @@ export interface Taken {
 
 export const nothingTaken = (): Taken => ({ bytes: 0, names: new Map() })
 
+/** What a look says of the folders that it did not read: those that it had no room for, by their names, and how many are past the packs of one look. */
+const notReadSaid = (stopped: readonly string[], past: number): string[] => [...(stopped.length > 0 ? [SAYS.stoppedInside(stopped)] : []), ...(past > 0 ? [SAYS.more(past)] : [])]
+
 /** Whether `more` bytes are still within one look; they are counted where they are. */
 function within(taken: Taken, more: number): boolean {
   if (taken.bytes + more > LOOK_LIMITS.bytes) return false
@@ -471,7 +474,7 @@ function* packsInside<E extends LookEntry, F extends string | null>(held: Pick<E
   const more = named.length - entered.length
   const passed = held.inside.length - named.length
   const unseen = held.inside.filter(({ name }) => passedOver(name) === CARD_SAYS.unseen).length
-  const said = [...(links > 0 ? [LEFT_SAYS.links(links)] : []), ...(stopped > 0 ? [SAYS.stoppedInside(noRoom)] : []), ...(more > 0 ? [SAYS.more(more)] : []), ...(passed > 0 ? [foldersPassedSaid(passed)] : [])]
+  const said = [...(links > 0 ? [LEFT_SAYS.links(links)] : []), ...notReadSaid(noRoom, more), ...(passed > 0 ? [foldersPassedSaid(passed)] : [])]
   return { packs, notLookedAt: stopped + more, passed, unseen, said, stopped, twinsOfEarlier }
 }
 
@@ -589,20 +592,66 @@ export function lookHeld(typed: string, heldOpen?: string | null): { look: Look;
   }
 }
 
+/** A folder of a folder of packs, by what a look of it alone took. */
+export interface FolderWeighed {
+  /** Null where it is not to be named: it has a fault of its own, which is said. */
+  name: string | null
+  /** The bytes that the look took; `Infinity` where one look has no room for it. */
+  reads: number
+}
+
+/**
+ * What the look of an install of these folders together, in their order, would read, as `packsInside` reads them:
+ * whether each is read, and what is said of those that are not. `beyond` is how many folders come after them.
+ */
+export function readTogether(folders: readonly FolderWeighed[], beyond: number): { read: boolean[]; said: string[] } {
+  const taken = nothingTaken()
+  const read = folders.map(({ reads }, at) => at < LOOK_LIMITS.packs && within(taken, reads))
+  const stopped = folders.slice(0, LOOK_LIMITS.packs).flatMap(({ name }, at) => (name === null || read[at] ? [] : [name]))
+  return { read, said: notReadSaid(stopped, Math.max(0, folders.length - LOOK_LIMITS.packs) + beyond) }
+}
+
+/** What a look took, as `FolderWeighed` has it. A pack of a folder that a look has no room for takes none from the ones after it. */
+const readsOf = (taken: Taken, notLookedAt: number): number => (notLookedAt > 0 ? Infinity : taken.bytes)
+
+/**
+ * How many bytes the look of an install of the pack in `folder` counts before it opens a picture or a shape of it:
+ * what it takes from the packs after it, also where the pack is not taken. `held` as `lookAtPack` has it.
+ */
+export function countedAtPack(folder: string, held?: Holding): number {
+  const { steps, taken, close } = lookOfOne(folder, held)
+  try {
+    const first = steps.next()
+    return readsOf(taken, first.done === true ? first.value.notLookedAt : 0)
+  } finally {
+    steps.return({ ...NO_PACK })
+    close()
+  }
+}
+
+/** The look of an install of the pack in `folder` alone, in its steps, with what it takes. The folders that it opened are let go by `close`. */
+function lookOfOne(folder: string, held: Holding | undefined): { steps: InSteps<Looked>; taken: Taken; listed: FolderHeld; close: () => void } {
+  const pack = heldFolder(folder)
+  const listed = 'not' in pack ? NOT_OPENED : entriesOfFolder(folder, pack)
+  const taken = nothingTaken()
+  const steps = lookIn({ ...listed, folder, inside: [], extensions: () => (held ? extensionsAsHeld(folder, held) : NO_EXTENSIONS) }, path.basename(folder), 0, taken)
+  return { steps, taken, listed, close: () => ('not' in pack ? undefined : pack.close()) }
+}
+
 /**
  * What an install of the pack in `folder` alone finds there, for whoever read the pack already and holds its folder
  * of extensions (`held`): the names of that folder are counted as that holding says them, and none of its files is
  * opened. Every folder that this look opened is let go. `misplaced` is how many plain files that bear the name of
- * an extension's file its one listing saw beside the small file, among the pictures and among the shapes.
+ * an extension's file its one listing saw beside the small file, among the pictures and among the shapes. `reads`
+ * is what it took, as `FolderWeighed` has it.
  */
-export function lookAtPack(folder: string, held?: Holding): { look: Looked; misplaced: number } {
-  const pack = heldFolder(folder)
-  const listed = 'not' in pack ? NOT_OPENED : entriesOfFolder(folder, pack)
+export function lookAtPack(folder: string, held?: Holding): { look: Looked; misplaced: number; reads: number } {
+  const { steps, taken, listed, close } = lookOfOne(folder, held)
   try {
-    const look = atOnce(lookIn({ ...listed, folder, inside: [], extensions: () => (held ? extensionsAsHeld(folder, held) : NO_EXTENSIONS) }, path.basename(folder), 0, nothingTaken()))
-    return { look, misplaced: listed.entries.filter(({ path: inPack, name, kind }) => kind === 'file' && !inPack.startsWith(`${ICON_SET}/`) && namesAnExtensionFile(name)).length }
+    const look = atOnce(steps)
+    return { look, reads: readsOf(taken, look.notLookedAt), misplaced: listed.entries.filter(({ path: inPack, name, kind }) => kind === 'file' && !inPack.startsWith(`${ICON_SET}/`) && namesAnExtensionFile(name)).length }
   } finally {
-    if (!('not' in pack)) pack.close()
+    close()
   }
 }
 

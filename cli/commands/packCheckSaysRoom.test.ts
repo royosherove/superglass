@@ -2,7 +2,7 @@ import * as fs from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { lay, smallFile, SVG } from '../../server/packInstall/testing/laid'
+import { lay, openedUntil, smallFile, SVG } from '../../server/packInstall/testing/laid'
 import type { Laid } from '../../server/packInstall/testing/laid'
 import { WRITE_SAYS } from '../../server/packInstall/write'
 import { PACK_LIMITS } from '../../src/extend/packs/manifest'
@@ -76,4 +76,19 @@ it('takes a pack that is just within the room, and in a folder of packs says the
   const checked = await pack('check', folder)
   expect([checked.code, faultsOf(checked), checked.out.at(-1)]).toEqual([EXIT.failed, [WRITE_SAYS.tooLarge], `${NAME.display} does not take 1 of these 3 packs.`])
   expect(checked.out.indexOf(`  Fault: ${WRITE_SAYS.tooLarge}`)).toBe(checked.out.indexOf('"heavier": "Heavier"') + 1)
+})
+
+it('opens each picture once where an install writes too much, and none where it reads too much, and says nothing of one', { timeout: 120_000 }, async () => {
+  const scripted = `${OPEN}<script>0</script><rect width="8" height="8"/></svg>`
+  const opensOf = async (folder: string, fault: string): Promise<number[]> => {
+    const { files, answer } = await openedUntil(() => pack('check', folder))
+    expect([faultsOf(answer), answer.out.slice(2)]).toEqual([[fault], [`${NAME.display} does not take this pack: 1 fault.`]])
+    const drawn = ['icons', 'shapes'].flatMap((kind) => (fs.existsSync(path.join(folder, kind)) ? fs.readdirSync(path.join(folder, kind)) : [])).filter((file) => file.endsWith('.svg'))
+    return [...new Set(drawn.map((file) => files.filter((one) => path.basename(one.file) === file).length))]
+  }
+  const written = lay(path.join(root, 'written'), packOf('Heavy', { ...pictures(83, FULL), ...pictures(20, LETTERS, 'w'), 'a.svg': scripted }))
+  expect(await opensOf(written, WRITE_SAYS.tooLarge)).toEqual([1])
+  const shapes = Object.fromEntries(Array.from({ length: 45 }, (_, at) => [[`s${at}.json`, KILN], [`s${at}.svg`, FULL]] as const).flat())
+  const read = lay(path.join(root, 'read'), { 'superglass-pack.json': smallFile('Heavy', 'icons', 'shapes'), icons: { ...pictures(45, FULL), 'a.svg': scripted }, shapes })
+  expect(await opensOf(read, 'One install reads 16 MB: 1 folder was not read.')).toEqual([0])
 })

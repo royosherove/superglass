@@ -400,11 +400,12 @@ brings views or rules that you do not have, it asks a second time and says for e
 - `Changes the one that is kept under this id.` This needs `--replace`. It stays switched on or off as it was,
   and "Put back" in File, Extensions brings the old one back.
 - `Not added.`, with the reason. Without `--replace`, one of yours that differs is left as it is. Where the
-  `extensions/` folder of the workspace is a link, none is added.
+  `extensions/` folder of the workspace is a link, none is added, by an install or by hand.
 
 After y the packs are written, then the views and rules are added, and a line says what became of each. For
 one that was not added it is the reason that holds after the install, which can differ from the one in the
-list. When a pack could not be written, its views and rules are not tried. When one cannot be added, the
+list. When a pack could not be written, its views and rules are not tried, and the line of each says that its
+pack was not installed. When one cannot be added, the
 others still are. When the app does not answer for one, the ones after it are not tried, and the line of each
 says so. Any other answer installs the packs without them. Afterwards File, Extensions switches each one off
 or takes it out.

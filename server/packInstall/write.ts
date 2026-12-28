@@ -217,7 +217,7 @@ export function planInstall(workspace: string, packs: readonly ShownPack[]): Pla
 }
 
 /** How many bytes an install writes of a pack: of a file with a text of its own that text, of every other the file as the look listed it. */
-function bytesToWrite({ files }: ShownPack): number {
+export function bytesToWrite({ files }: ShownPack): number {
   const all: readonly LookedFile<LookEntry>[] = files
   return all.reduce((sum, { writes, entry }) => sum + (writes === undefined ? (entry.bytes ?? 0) : Buffer.byteLength(writes)), 0)
 }
@@ -231,19 +231,25 @@ function noRoomFor(bytes: number, written: number): string | null {
 /** Why no install writes this pack, however few are installed with it; null where one that writes it alone has room for it. What the plan and the writer hold a pack to is asked here too. */
 export const tooLargeAlone = (pack: ShownPack): string | null => noRoomFor(bytesToWrite(pack), 0)
 
+/** Why one install has no room for each of the packs that it would write, in their order, by the bytes that it writes of each; null for one that fits, and for one that it does not write (null bytes): that one takes no room. */
+export function noRoomTogether(bytes: readonly (number | null)[]): (string | null)[] {
+  let written = 0
+  return bytes.map((more) => {
+    const why = more === null ? null : noRoomFor(more, written)
+    if (more !== null && why === null) written += more
+    return why
+  })
+}
+
 /**
  * The plan with the packs left out that one install has no room for, in the order of the list: what is asked of
  * a person is then what is written. A pack that is not written, for whatever reason, takes no room.
  */
 export function withRoom(packs: readonly ShownPack[], plan: readonly Planned[]): Planned[] {
-  let written = 0
+  const noRoom = noRoomTogether(plan.map((planned, at) => (isWritten(planned) ? bytesToWrite(packs[at]) : null)))
   return plan.map((planned, at) => {
-    if (planned.does !== 'install' && planned.does !== 'replace') return planned
-    const bytes = bytesToWrite(packs[at])
-    const why = noRoomFor(bytes, written)
-    if (why !== null) return { does: 'left-out', why }
-    written += bytes
-    return planned
+    const why = noRoom[at]
+    return why === null ? planned : { does: 'left-out', why }
   })
 }
 

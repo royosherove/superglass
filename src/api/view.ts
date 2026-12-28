@@ -22,7 +22,7 @@ import { nameKey, shapeTest } from '../model/shapeFilter'
 import { CAMERA, CAMERA_LEAST_ZOOM, isUsableId, LIMITS, WORLD } from '../model/validate'
 import { closest, Fields, isRecord, LONGEST_FOUND_ID, show, showBare, showSome } from './fields'
 import { readShapeFilter } from './filterRead'
-import { quotedName } from './flatName'
+import { quotedName, quotedOrById } from './flatName'
 import { homeLoopListed, homeLoopPicked, LOOPS_TAKES_ONE, MOST_LOOPS_LISTED, noHomeLoopCalled, noLoopsList } from './homeLoopSaid'
 import { quoted, textSaid } from './labelSaid'
 import { phaseAsked, phaseInHandSaid } from './phases'
@@ -91,7 +91,7 @@ export function addedViewSaid(id: AddedViewId): string {
 export function keptExtensionRefused(id: string, kind: string, called: string): string | null {
   const kept = knownById(id)?.extension
   if (kept?.kind !== kind || (kept.accepted && kept.on)) return null
-  const named = `The ${called} ${quotedName(kept.name)}`
+  const named = `The ${called} ${quotedOrById(kept)}`
   if (!kept.accepted) return `${named} is offered and not added yet: the person adds it with the button on its card.`
   return `${named} is switched off: set_extension or "${NAME.command} extension on ${id}" switches it on, and so does File, Extensions in the app.`
 }

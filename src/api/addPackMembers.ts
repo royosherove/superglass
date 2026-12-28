@@ -4,6 +4,7 @@ import { byNumber } from '../extend/packs/card'
 import type { PackMember } from '../extend/packs/packExtensions'
 import { holdsTheSame, PLAN_SAYS, planMembers, planMembersOfInstall, readById, sameMember } from '../extend/packs/planMembers'
 import type { MemberDoes, MemberPlanned } from '../extend/packs/planMembers'
+import { saidWithId } from '../extend/packs/whatDraws'
 import type { ShelfAnswer } from '../extend/shelf'
 import { putSaid } from './extensions'
 import type { ExtensionsPort } from './extensions'
@@ -160,8 +161,12 @@ function shelfAnswerOf(answer: unknown, id: string): ShelfAnswer | undefined {
 /** What an asker of the workspace answered; a workspace that cannot be listed where that is no answer. */
 const heldOf = (held: unknown): HeldForAdding => (isRecord(held) ? { listing: held.listing, read: held.read } : { listing: null, read: [] })
 
-/** What a shelf answered with the name in it as a sentence says one: in quotation marks, on one line, and each mark that is drawn as nothing by its number, as the line before the question has it. */
-const withNameQuoted = (answer: ShelfAnswer): ShelfAnswer => (answer.ok ? { ...answer, extension: { ...answer.extension, name: byNumber(quotedName(withoutUnseen(answer.extension.name))) } } : answer)
+/** What a shelf answered with the name in it as a sentence says one: in quotation marks, on one line, and each mark that is drawn as nothing by its number, as the line before the question has it; the id follows a name that shows nothing. */
+function withNameQuoted(answer: ShelfAnswer): ShelfAnswer {
+  if (!answer.ok) return answer
+  const { name, id } = answer.extension
+  return { ...answer, extension: { ...answer.extension, name: saidWithId(name, byNumber(quotedName(withoutUnseen(name))), id) } }
+}
 
 /** What was shown of a member, what is planned of it now, and what the workspace held when it was shown: what a member is held to at its put. */
 interface HeldTo {

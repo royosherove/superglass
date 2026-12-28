@@ -1082,7 +1082,7 @@ function noteOf(packsFolder: string, id: string): PackOrigin | null {
 }
 
 /** The folders of a pack that hold the files of a kind. */
-const KIND_FOLDERS = [ICONS, SHAPES, ICON_SET]
+export const KIND_FOLDERS: readonly string[] = [ICONS, SHAPES, ICON_SET]
 
 /** The names in a pack's folder and in its folders of pictures, of shapes and of its icon set, each as a path of the pack; null where a folder was not listed whole. A name with a dot first is passed over, as a reader of a pack passes it over. */
 function namesIn(folder: string): string[] | null {

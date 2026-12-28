@@ -21,6 +21,9 @@ export const shown = (text: string): string => (SHOWS_NOTHING.test(text) ? '' : 
 /** What is said of an extension whose name shows nothing, wherever it is checked, planned or added: it is taken, and its id is what a person reads. */
 export const NAME_SHOWS_NOTHING = 'Its name shows nothing: it goes by its id.'
 
+/** A name as a sentence says it (`said`), with the id after it in round marks where the name shows nothing: the id is what it goes by. */
+export const saidWithId = (name: string, said: string, id: string): string => (shown(name) === '' ? `${said} (${id})` : said)
+
 /** A letter that shows, an accent that shows, and a picture mark. */
 const LETTER = String.raw`(?![${DRAWS_NOTHING}])\p{L}`
 const LETTER_OR_ACCENT = String.raw`(?![${DRAWS_NOTHING}])[\p{L}\p{M}]`

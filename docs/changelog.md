@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- A factory definition file with many slots opens as a drawing that fits the window. Where the platform or the
+  product has more slots than the line has stations and gates, and more than six, the slots stand in rows below
+  the line, in the order of the file. What a station uses can be followed: its connectors run straight down from
+  it and turn before each row on a line of their own. A long list of standing checks stands in rows too. In a
+  smaller file the platform and the product have one row each.
+- `superglass pack check` finds two more things before you share a pack. A pack of which an install would write
+  nothing, because each of its pictures would be left out, does not pass. And when several packs each fit in
+  an install and all of them together do not, one line says how many go into one. A pack that is too large to
+  install is checked in about half the time. After an install, a view or a rule whose pack could not be
+  installed says just that, and one whose name shows nothing is named with its id. When the `extensions/`
+  folder of your workspace is a link, the install no longer tells you to add them by hand, because the app
+  adds nothing there. On Linux, while a view or a rule is saved, the app now keeps to the folders that were
+  there when it began.
 - The built-in pack Abstract bindings has 26 more shapes, 183 in all: how a team and its agents work. They are
   Task workspace, Supervised worker, Eval-gated model, Promotion pipeline, Gradual rollout, Reversible
   cutover, Team memory, Decision log, Drift detection, Live fault handling, Agent roster, Untrusted-input

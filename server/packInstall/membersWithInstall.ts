@@ -4,7 +4,7 @@ import type { Extension } from '../../src/extend/format'
 import { saidOnOneLine, WITHOUT_ITS_PACK } from '../../src/extend/packs/addsSaid'
 import type { CardMember } from '../../src/extend/packs/card'
 import { cardMember } from '../../src/extend/packs/memberOnCard'
-import { PLAN_SAYS, planMembersOfInstall } from '../../src/extend/packs/planMembers'
+import { planMembersOfInstall } from '../../src/extend/packs/planMembers'
 import type { MemberDoes } from '../../src/extend/packs/planMembers'
 import { heldForPlan } from './heldForPlan'
 import type { MemoryPack } from './look'
@@ -105,10 +105,7 @@ export interface MembersAsk {
   read: readonly Extension[]
 }
 
-/** Why one of a pack that does not stand was left: what the plan said of it. */
-const whyLeft = ({ why }: MemberOfPlan): string => why ?? PLAN_SAYS.unknown
-
-/** Adds the members of the packs that stand, as they were shown; those of a pack that was not written are said as not tried. */
+/** Adds the members of the packs that stand, as they were shown; those of a pack that was not written say that, whatever the plan said of them. */
 export async function addMembersShown({ dir, port, packs, standing: stands, read }: MembersAsk): Promise<MembersBecame> {
   const standing = packs.filter(({ pack }) => stands.includes(pack.row.id)).map(({ pack, shown }) => ({ pack, shown, members: pack.members ?? [] }))
   const shownOf = (at: number, id: string): MemberOfPlan | undefined => standing[at].shown.find((one) => one.id === id)
@@ -136,7 +133,7 @@ export async function addMembersShown({ dir, port, packs, standing: stands, read
   }
   for (const { pack, shown } of packs) {
     if (stands.includes(pack.row.id)) continue
-    for (const one of shown) if (one.does !== 'same') notAdded.push(json(pack, one, one.does === 'left' ? whyLeft(one) : WITHOUT_ITS_PACK))
+    for (const one of shown) if (one.does !== 'same') notAdded.push(json(pack, one, WITHOUT_ITS_PACK))
   }
   return { added, notAdded }
 }

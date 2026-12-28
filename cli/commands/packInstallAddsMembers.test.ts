@@ -15,6 +15,7 @@ import { EXTENSION_WORDS } from '../../src/api/extensions'
 import { healthNameWritten } from '../../src/api/wire.mjs'
 import { registerBuiltInKinds } from '../../src/extend/builtInKinds'
 import { kinds, workOf } from '../../src/extend/kinds'
+import { WITHOUT_ITS_PACK } from '../../src/extend/packs/addsSaid'
 import { LEFT_SAYS } from '../../src/extend/packs/leftSays'
 import { PACK_FILE } from '../../src/extend/packs/manifest'
 import { PLAN_SAYS } from '../../src/extend/packs/planMembers'
@@ -34,6 +35,12 @@ import { NOT_ADDED_SAYS } from './packMembersAdded'
  */
 
 vi.mock('../ask', () => ({ typedLine: vi.fn(async () => '') }))
+/** The id of the pack that the writer cannot write. */
+const writer = vi.hoisted(() => ({ stopsAt: null as string | null }))
+vi.mock('../../server/packInstall/write', async (original) => {
+  const real = await original<typeof import('../../server/packInstall/write')>()
+  return { ...real, writePack: async (...handed: Parameters<typeof real.writePack>) => (handed[1].row.id === writer.stopsAt ? { ok: false as const, said: 'This pack could not be written.' } : real.writePack(...handed)) }
+})
 
 const [END] = fileEndsRead('extension')
 const SHOES = { ...firings('x-shoes-fitted', 'Shoes fitted'), about: 'What each farrier fitted in a run.' }
@@ -124,6 +131,7 @@ afterAll(() => {
 beforeEach(() => {
   vi.mocked(typedLine).mockReset()
   vi.mocked(typedLine).mockResolvedValue('')
+  writer.stopsAt = null
 })
 
 describe(`${NAME.command} pack install asks once for the views and rules of the packs`, () => {
@@ -268,6 +276,12 @@ describe('a view or a rule that the workspace keeps', () => {
     const ran = await install(farriery(), workspace, ['y', 'y'])
     expect([ran.code, questions(), fs.readdirSync(real)]).toEqual([EXIT.ok, 1, []])
     expect(ran.out.filter((line) => line.endsWith(` ${PLAN_SAYS.linked}`))).toHaveLength(2)
+    expect(ran.out.filter((line) => line.includes('File, Extensions'))).toEqual([])
+    // Nor on the second run, where the pack stands, nor in a dry run or as JSON.
+    for (const more of [[], ['--dry-run'], ['--dry-run', '--json']]) {
+      const again = await install(farriery(), workspace, ['y'], ...more)
+      expect(again.out.filter((line) => line.includes('File, Extensions')), more.join(' ')).toEqual([])
+    }
   })
 
   /** What an install says where nothing of the views and rules is added or changed: one question, and the list with every line. */
@@ -388,6 +402,17 @@ describe('what moves while the question stands', () => {
     expect(ran.out.filter((line) => line.includes('Not added.'))).toEqual([notTried('Rule "Hoof picked" (x-hoof-picked)'), notTried('View "Shoes fitted" (x-shoes-fitted)'), notTried('View "Girths sewn" (x-girths)')])
     expect([ran.code, kept(workspace).map(([id]) => id)]).toEqual([EXIT.failed, ['x-heats']])
     expect(ran.out.at(-1)).toBe('Not tried after it: "saddles".')
+  })
+
+  it.each<[string, string[] | null, string]>([
+    ['--yes at a terminal', [], 'x-heats'],
+    ['--yes and no person to ask', null, ''],
+  ])('with %s, one that was shown as left says that its pack was not installed, where it was not', async (_what, typed, on) => {
+    const workspace = workspaceWith({ ...firings('x-girths', 'Girths sewn'), about: 'Kept before.' })
+    writer.stopsAt = 'farriery'
+    const { notAdded } = jsonOf(await install(threePacks(), workspace, typed, '--json', '--yes'))
+    expect(notAdded?.filter(({ pack }) => pack !== 'bellows').map(({ id, says }) => [id, says])).toEqual(['x-hoof-picked', 'x-shoes-fitted', 'x-girths'].map((id) => [id, WITHOUT_ITS_PACK]))
+    expect(kept(workspace).map(([id]) => id)).toEqual(['x-girths', on].filter(Boolean).sort())
   })
 })
 

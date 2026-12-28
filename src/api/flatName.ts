@@ -1,3 +1,4 @@
+import { saidWithId } from '../extend/packs/whatDraws'
 import { cleanerOf, cutTo } from '../model/line'
 
 /**
@@ -40,3 +41,6 @@ export function quotedName(text: string): string {
   if (flat.length <= NAME) return JSON.stringify(flat)
   return JSON.stringify(`${cutTo(flat, NAME - 1).trimEnd()}…`)
 }
+
+/** The name of an added view or rule as a sentence that has not said its id says it: in quotes, and followed by the id where the name shows nothing. */
+export const quotedOrById = ({ name, id }: { name: string; id: string }): string => saidWithId(name, quotedName(name), id)

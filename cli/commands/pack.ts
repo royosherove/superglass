@@ -1,19 +1,20 @@
 import { lstatSync, statSync } from 'node:fs'
 import path from 'node:path'
-import { heldForPlan } from '../../server/packInstall/heldForPlan'
+import { extensionsAreLinked, heldForPlan } from '../../server/packInstall/heldForPlan'
 import type { HeldForPlan } from '../../server/packInstall/heldForPlan'
-import { cardOf, inWorkspace, lookAtPack, lookHeld } from '../../server/packInstall/look'
+import { cardOf, countedAtPack, inWorkspace, lookAtPack, lookHeld } from '../../server/packInstall/look'
 import type { Looked } from '../../server/packInstall/look'
 import { NOT_TRIED, TOP, addressOf, lookAtAddress, namedIn } from '../../server/packInstall/lookAddress'
 import type { DownloadRefusal } from '../../server/packInstall/lookAddress'
 import { packOfTheApp } from '../../server/packInstall/ownPack'
 import { extensionFilesHeld, extensionFilesUnsaid, extensionsHeld, membersOfPack, misplacedAside } from '../../server/packInstall/packMembers'
-import type { ExtensionsHeld } from '../../server/packInstall/packMembers'
-import type { MembersOfPack } from '../../server/packInstall/packMembers'
-import { planInstall, removePack, startInstall, tooLargeAlone, withRoom, writePack } from '../../server/packInstall/write'
+import type { ExtensionsHeld, MembersOfPack } from '../../server/packInstall/packMembers'
+import { roomTogether } from '../../server/packInstall/roomTogether'
+import type { PackWeighed } from '../../server/packInstall/roomTogether'
+import { bytesToWrite, planInstall, removePack, startInstall, tooLargeAlone, withRoom, writePack } from '../../server/packInstall/write'
 import type { CameFrom, Planned, ShownPack } from '../../server/packInstall/write'
-import { packNamed, pageOf, PACKS_FOLDER, picturesNotDrawn, readListed, readPack, readStanding, standingIn } from '../../server/packs'
-import type { ReadPack } from '../../server/packs'
+import { KIND_FOLDERS, packNamed, pageOf, PACKS_FOLDER, picturesNotDrawn, readListed, readPack, readStanding, standingIn } from '../../server/packs'
+import type { NotDrawn, ReadPack } from '../../server/packs'
 import { copiedPackPage, setThemeSaid } from '../../src/api/copiedPackPage'
 import { listingOf } from '../../src/api/extensions'
 import { show } from '../../src/api/fields'
@@ -138,12 +139,18 @@ const SAYS = {
 /**
  * The packs in a folder, as the app's list reads `packs/` of a workspace: the first by name are read, a link and
  * a name that the list refuses are packs with that fault, and a sentence each says what the list has no row for.
+ * A folder that bears the name of one of a pack's own, with no small file in it, is none of them: an install
+ * takes the pictures in it for a part of the folder around it. `ofAPack` is whether the folder holds one,
+ * and `links` are the packs that are links: an install does not enter them.
  */
-function packsInside(folder: string, extensionsAt: Parameters<typeof readPack>[4]): { packs: ReadPack[]; loose: number; more: number; said: string[] } {
+function packsInside(folder: string, extensionsAt: Parameters<typeof readPack>[4]): { packs: ReadPack[]; loose: number; more: number; said: string[]; ofAPack: boolean; links: ReadonlySet<ReadPack> } {
   const { packs, left, loose, passed, beyond } = standingIn(folder)
   const looked = packs.filter((standing) => !standing.past)
   const more = packs.length - looked.length + beyond
-  return { packs: looked.map((standing) => readStanding(folder, standing, undefined, undefined, extensionsAt, misplacedAside)), loose, more, said: [...left, ...(more > 0 ? [SAYS.more(more)] : []), ...(passed > 0 ? [foldersPassedSaid(passed)] : [])] }
+  const read = looked.map((standing) => readStanding(folder, standing, undefined, undefined, extensionsAt, misplacedAside))
+  const packsRead = read.filter((pack) => pack.small || !KIND_FOLDERS.includes(pack.row.id))
+  const links = new Set(read.filter((_, at) => looked[at].fault !== null))
+  return { packs: packsRead, links, ofAPack: packsRead.length < read.length, loose, more, said: [...left, ...(more > 0 ? [SAYS.more(more)] : []), ...(passed > 0 ? [foldersPassedSaid(passed)] : [])] }
 }
 
 /** The file of the drawing that a pack may bring as its example, by the name the page says. */
@@ -158,10 +165,14 @@ function holdsExample(folder: string): boolean {
   }
 }
 
+/** What is said of the pictures of a pack where none is looked at. */
+const NO_LOOK: NotDrawn = { icons: [], shapes: [], left: [], redrawn: [] }
+
 /** A pack as a check says it: its card, and the names of its pictures that the card counts. */
 interface Checked {
   card: PackCard
   icons: string[]
+  weighed: PackWeighed
 }
 
 /**
@@ -178,12 +189,16 @@ interface Checked {
  * opened. The reader's own line, that so many files were not added, is of a pack that stands: a check does not say it.
  *
  * `noRoom` is why no install has room for the pack (`ofInstall`): such a pack has that fault, and is not taken.
+ * Its pictures are not looked at once more: the card says nothing of one of them.
+ * `refused` is the card of an install that writes nothing of the pack for another reason: the check says that card.
  * Files of extensions that lie beside the small file, or among the pictures or the shapes (`misplaced`), are said
  * in one line with where they belong.
  */
-function checked(pack: ReadPack, held: ExtensionsHeld | undefined, unsaid: number, { noRoom, misplaced }: OfInstall): Checked {
+function checked(pack: ReadPack, held: ExtensionsHeld | undefined, unsaid: number, { refused, noRoom, misplaced }: OfInstall): Omit<Checked, 'weighed'> {
+  const misplacedLine = misplaced > 0 && pack.small ? [MEMBER_LEFT.misplaced(misplaced, held !== undefined)] : []
+  if (refused) return { card: { ...refused, left: [...misplacedLine, ...refused.left] }, icons: [] }
   const card = cardOf(pack)
-  const { icons, shapes, left, redrawn, words } = picturesNotDrawn(pack)
+  const { icons, shapes, left, redrawn, words } = noRoom === null ? picturesNotDrawn(pack) : NO_LOOK
   const members = held && card.faults.length === 0 ? membersOfPack(held) : null
   const { adds, never } = leftAnywhere((members?.members ?? []).map(({ member }) => member))
   const notAddedLine = held && members ? LEFT_SAYS.extensionsNotAdded(held.counted().files.length) : null
@@ -199,7 +214,7 @@ function checked(pack: ReadPack, held: ExtensionsHeld | undefined, unsaid: numbe
       notes: [...card.notes, ...capProblems(members?.notes ?? [])],
       ...(members && { extensions: adds.map((member) => cardMember(member)) }),
       ...(adds.length > 0 && { extensionsSaid: askedAtInstall(adds.map((member) => member.extension.kind)) }),
-      left: [...(members?.left ?? []), ...never, ...(unsaid > 0 ? [MEMBER_LEFT.notSaid(unsaid)] : []), ...(misplaced > 0 && pack.small ? [MEMBER_LEFT.misplaced(misplaced, held !== undefined)] : []), ...notFilesSaid(members?.notFiles), ...card.left.filter((line) => line !== notAddedLine), ...capProblems(left)],
+      left: [...(members?.left ?? []), ...never, ...(unsaid > 0 ? [MEMBER_LEFT.notSaid(unsaid)] : []), ...misplacedLine, ...notFilesSaid(members?.notFiles), ...card.left.filter((line) => line !== notAddedLine), ...capProblems(left)],
       ...(redrawn.length > 0 && { redrawn: capProblems(redrawn) }),
       ...(noRoom !== null && { faults: [noRoom] }),
     },
@@ -209,23 +224,29 @@ function checked(pack: ReadPack, held: ExtensionsHeld | undefined, unsaid: numbe
 
 /** What the look of an install says of a pack that a check has read. */
 interface OfInstall {
+  /** The card of the install where it finds a fault that the pack's reader does not: every picture is one that it leaves, and nothing else is there. Null where it finds none. */
+  refused: PackCard | null
   /** Why an install writes nothing of the pack for want of room, in the sentence of the install; null where it has room. */
   noRoom: string | null
   /** How many files of extensions lie outside the pack's folder of them. */
   misplaced: number
+  /** What it takes of an install that takes others too. */
+  weighed: PackWeighed
 }
 
-const NOT_ASKED: OfInstall = { noRoom: null, misplaced: 0 }
+/** Of a pack that has a fault as it was read: nothing is asked of an install but `reads`, what it takes from the packs after it. */
+const notAsked = (reads: number): OfInstall => ({ refused: null, noRoom: null, misplaced: 0, weighed: { name: null, reads, writes: null } })
 
 /**
  * What the look of an install finds of the pack in `folder` where it is installed alone. The look and the count of an install are asked, so a check and an install never
- * count apart: the look says a pack whose files are more than one install reads. `held` is the holding of the
+ * count apart: the look says a pack whose files are more than one install reads, and what it takes of the room of one install. `held` is the holding of the
  * pack's folder of extensions, still open: that folder is listed once and no file of it is opened here.
  */
 function ofInstall(folder: string, held: ExtensionsHeld | undefined): OfInstall {
-  const { look: { packs: [pack], said: [tooLargeToRead], notLookedAt }, misplaced } = lookAtPack(folder, held)
-  if (pack) return { noRoom: pack.row.faults.length === 0 ? tooLargeAlone(pack) : null, misplaced }
-  return { noRoom: notLookedAt > 0 ? tooLargeToRead : null, misplaced }
+  const { look: { packs: [pack], said: [tooLargeToRead], notLookedAt }, misplaced, reads } = lookAtPack(folder, held)
+  const [refused, noRoom] = pack ? (pack.row.faults.length > 0 ? [pack.card, null] : [null, tooLargeAlone(pack)]) : [null, notLookedAt > 0 ? tooLargeToRead : null]
+  const written = pack && refused === null && noRoom === null ? pack : null
+  return { refused, noRoom, misplaced, weighed: { name: written && written.row.id, reads, writes: written && bytesToWrite(written) } }
 }
 
 /** Of the members of one pack: those that an install into a workspace that holds none adds, and a line for each other with why it adds it in no workspace. */
@@ -577,15 +598,16 @@ async function installHolding(ctx: Context, args: Parsed, words: readonly string
   const does = withRoom(packs, plan.map((planned): Planned => (planned.does === 'replace' && !replace ? { does: 'left-out', why: INSTALL_SAYS.stands(planned.replaces) } : planned)))
   const offered = packs.flatMap((pack, at) => (does[at].does === 'install' || does[at].does === 'replace' ? [{ pack, planned: does[at] }] : []))
   const { today: membersDo, held, without } = await membersPlanned(workspace, packs, new Set(offered.map(({ pack }) => pack)), packs.filter((_pack, at) => does[at].does === 'same'), replace, !yes)
-  // What the install would do with the views and rules of the packs that it would write, and of those that stand without theirs: the list says the hand's way for none of them where a yes, or a line with --yes at a terminal, adds them.
+  // What the install would do with the views and rules of the packs that it would write, and of those that stand without theirs: the list says the hand's way for none of them where a yes, or a line with --yes at a terminal, adds them, and for none at all where the folder of extensions is a link: nothing is added there by hand either.
   const shownWith = (written: readonly { pack: ShownPack }[]): MembersShown => membersShown(packs.filter((pack) => without.has(pack) || written.some((one) => one.pack === pack)), held, replace, !yes)
   const wouldAdd = shownWith(offered)
   const canAdd = !dryRun && atTerminal(ctx.io) && addsAny(wouldAdd)
+  const linked = extensionsAreLinked(workspace)
   const cardListed = (pack: ShownPack): PackCard => {
     const planned = membersDo.get(pack)
     const card = cardShown(pack, planned)
     const added = planned?.filter(({ does }) => does === 'same').length ?? 0
-    return { ...card, left: byHandWithout(card.left, canAdd && wouldAdd.has(pack) ? Infinity : added) }
+    return { ...card, left: byHandWithout(card.left, linked || (canAdd && wouldAdd.has(pack)) ? Infinity : added) }
   }
   // The packs of a whole repository were found by the look and named by nobody: where an install would write two
   // or more of them, each has a number in the list, and the question takes the numbers of some.
@@ -676,7 +698,7 @@ async function installHolding(ctx: Context, args: Parsed, words: readonly string
     last.push(...became.lines)
     everyAdded = became.every
   } else if (members !== null) {
-    members = { added: [], notAdded: noneAdded(adds, NOT_ADDED_SAYS.nobodyAsked) }
+    members = { added: [], notAdded: noneAdded(adds, NOT_ADDED_SAYS.nobodyAsked, standing) }
     const left = [...adds].flatMap(([pack, ofPack]) => (standing.has(pack) ? ofPack : []))
     if (left.some(({ does }) => does === 'add' || does === 'change')) notAdded.push(withoutThem(left, membersAnswer === 'no'))
   }
@@ -841,9 +863,13 @@ function packsChecked(folder: string): { several: boolean; packs: ReadPack[]; lo
       const at = several ? path.join(folder, pack.row.id) : folder
       const held = holdings.get(at)
       const taken = pack.row.faults.length === 0
-      return checked(pack, held, held === undefined && pack.small && taken ? extensionFilesUnsaid(at) : 0, taken ? ofInstall(at, held) : NOT_ASKED)
+      // Of a folder with a pack's own folders and no small file an install says more than the pack's reader: how many files lie in them and are not taken.
+      const asked = taken || (!several && inside?.ofAPack === true)
+      const found = asked ? ofInstall(at, held) : notAsked(several ? countedAtPack(at, held) : 0)
+      return { ...checked(pack, held, held === undefined && pack.small && taken ? extensionFilesUnsaid(at) : 0, found), weighed: found.weighed }
     }))
-    return { several, packs, looked, said: several ? inside.said : [], more: several ? inside.more : 0 }
+    const together = several ? roomTogether(looked.flatMap(({ weighed }, at) => (inside.links.has(packs[at]) ? [] : [weighed])), inside.more) : null
+    return { several, packs, looked, said: several ? [...inside.said, ...(together === null ? [] : [together])] : [], more: several ? inside.more : 0 }
   } finally {
     for (const held of holdings.values()) held.close()
   }

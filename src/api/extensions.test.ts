@@ -610,6 +610,17 @@ describe('a view that was added, as a script names it and a tab reports it', () 
     expect(addedViewRefused('x-waits')).toContain(`The view ${said} is offered`)
   })
 
+  it('says the id after the name of a view that shows nothing, where it is offered and where it is switched off', () => {
+    const shelf = new MemoryShelf()
+    const blank = String.fromCodePoint(0x2800)
+    shelf.put({ ...costs, name: blank }, 'person', { accept: true })
+    shelf.put({ ...costs, id: 'x-waits', name: blank }, 'agent')
+    shelf.setState('x-costs', { on: false }, 'person')
+    setKnown(shelf.list())
+    expect(addedViewRefused('x-waits')).toContain(`The view "${blank}" (x-waits) is offered and not added yet`)
+    expect(addedViewRefused('x-costs')).toContain(`The view "${blank}" (x-costs) is switched off`)
+  })
+
   it('takes for an added view\'s id exactly what the door takes for an extension\'s', () => {
     const tried = ['x-costs', 'x-a', 'x-1', `x-${'a'.repeat(30)}`, `x-${'a'.repeat(31)}`, 'x-', 'x--a', 'X-costs', 'x-Costs', 'x-co sts', 'costs', 'build', '', ' x-costs', 'x-costs\n', 7, null, undefined]
     for (const value of tried) expect(isAddedViewId(value), JSON.stringify(value) ?? 'undefined').toBe(isExtensionId(value))

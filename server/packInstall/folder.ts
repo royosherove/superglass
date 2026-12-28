@@ -1,9 +1,9 @@
 import type { Stats } from 'node:fs'
 import path from 'node:path'
 import { PACK_FILES_READ } from '../../src/extend/packs/manifest'
-import { EXTENSIONS, ICON_SET, ICONS, SHAPES } from '../../src/extend/packs/packPath'
+import { EXTENSIONS } from '../../src/extend/packs/packPath'
 import type { PackEntry } from '../../src/extend/packs/tree'
-import { entriesOf, standingAt } from '../packs'
+import { entriesOf, KIND_FOLDERS, standingAt } from '../packs'
 import type { HeldFolder } from '../packs'
 import { extensionsHeld } from './packMembers'
 import type { ExtensionsHeld as Holding } from './packMembers'
@@ -63,9 +63,6 @@ export interface FolderHeld {
   /** True of a folder that was itself entered by a name of a listing and is another folder than the one that the listing saw: nothing of it is handed. */
   notAsListed?: true
 }
-
-/** The folders of a pack that hold its files, each with the path its files have inside the pack. */
-const ENTERED = [ICONS, SHAPES, ICON_SET]
 
 /**
  * Whether the folder that was opened is the folder that a listing saw under its name: by the two numbers by which
@@ -150,7 +147,7 @@ export function entriesOfFolder(folder: string, held?: HeldFolder): FolderHeld {
   for (const { name } of top.entries) {
     const entry = entryOf(folder, name, '', held)
     if (!entry.info?.isDirectory() || PACK_FILES_READ.includes(name)) handed.entries.push(entry)
-    else if (ENTERED.includes(name)) entered.push(entry)
+    else if (KIND_FOLDERS.includes(name)) entered.push(entry)
     else {
       const back = { name, file: entry.file }
       LISTED.set(back, entry.info)

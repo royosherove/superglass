@@ -15,7 +15,7 @@ import { ExtensionShelf } from './extensions'
  * leaves a state to put back, or changes nothing and says so. The trade of these rows is a lighthouse.
  */
 
-/** What happens to a file of the history as it is opened to be written, by the row; nothing where it is null. */
+/** What happens to a file of the history as it is opened to be written anew, by the row; nothing where it is null. */
 const disk = vi.hoisted((): { opens: ((file: string) => void) | null; full: boolean } => ({ opens: null, full: false }))
 
 vi.mock('node:fs', async (original) => {
@@ -23,7 +23,7 @@ vi.mock('node:fs', async (original) => {
   return {
     ...real,
     openSync: (file: string, ...more: [string]) => {
-      if (String(file).includes('.history')) disk.opens?.(file)
+      if (more[0] === 'wx') disk.opens?.(file)
       return real.openSync(file, ...more)
     },
     writeFileSync: (file: string | number, ...more: [string]) => {

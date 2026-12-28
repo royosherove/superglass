@@ -11,6 +11,7 @@ import { AT_MOST, CUT_SHORT, ENDED_EARLY, MOST_REQUEST, bodyOf, saysJson } from 
 import type { LinkedRequest } from '../linked'
 import { pressRefusal } from '../ownPage'
 import { JSON_AND_NOTHING_ELSE, PACKS_FOLDER } from '../packs'
+import { extensionsAreLinked } from './heldForPlan'
 import { SHOWN_FOR_MS, forget, install, installSent, keepShown, offeredTo, offersOf, shownFor, stillAsShown } from './installShown'
 import type { Offered, Shown } from './installShown'
 import { inWorkspace, LOOK_LIMITS } from './look'
@@ -235,11 +236,14 @@ function atCommit(download: PackDownload, commit: string): PackDownload {
   return pinned
 }
 
-/** What the answer says of the views and rules of a pack. Where the second request can add some of them, the line of what is left that says how each file is added by hand goes. */
-function extensionsSaid({ card }: MemoryPack, members: MembersOfPlan['ofPack'][number]): Record<string, unknown> {
-  if (!members) return {}
-  const extensionsToAdd = toAdd(members.shown)
-  return { extensions: members.cards, ...(extensionsToAdd.length > 0 && { extensionsToAdd, left: byHandWithout(card.left, Infinity) }) }
+/** What the answer says of the views and rules of a pack. Where the second request can add some of them, the line of what is left that says how each file is added by hand goes; it goes too where the folder of extensions is a link (`linked`), since nothing is added there by hand either. */
+function extensionsSaid({ card }: MemoryPack, members: MembersOfPlan['ofPack'][number], linked: boolean): Record<string, unknown> {
+  const extensionsToAdd = members ? toAdd(members.shown) : []
+  return {
+    ...(members && { extensions: members.cards }),
+    ...(extensionsToAdd.length > 0 && { extensionsToAdd }),
+    ...((linked || extensionsToAdd.length > 0) && { left: byHandWithout(card.left, Infinity) }),
+  }
 }
 
 /** The answer of the first form: what an install would do, and a word under which what it showed is kept. */
@@ -249,7 +253,8 @@ const planFor = (download: PackDownload, dir: string): AnswerOf => async ({ comm
   const sets = setShownOf(look.packs, plan)
   // They stand beside the card that the look made, never in it: the sum that an install compares does not hold them.
   const { ofPack, read } = await membersOfPlan(dir, look.packs, plan)
-  const packs = look.packs.map((pack, at) => ({ ...pack.card, ...plan[at], ...(samples[at] && { sampleFiles: samples[at] }), ...(sets[at] && { iconSetFiles: sets[at] }), ...extensionsSaid(pack, ofPack[at]) }))
+  const linked = extensionsAreLinked(dir)
+  const packs = look.packs.map((pack, at) => ({ ...pack.card, ...plan[at], ...(samples[at] && { sampleFiles: samples[at] }), ...(sets[at] && { iconSetFiles: sets[at] }), ...extensionsSaid(pack, ofPack[at], linked) }))
   const offered = offersOf(look.packs, plan).map(({ said }) => said)
   const members = new Map(look.packs.flatMap((pack, at) => (ofPack[at] ? [[pack.row.id, ofPack[at].shown] as const] : [])))
   const word = keepShown({ workspace: dir, download: atCommit(download, commit), from, offered, members, read }, Date.now())

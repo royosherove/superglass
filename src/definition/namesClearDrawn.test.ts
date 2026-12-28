@@ -14,6 +14,7 @@ import type { PlanRoute } from '../samples/quality'
 import { NAME_FLOOR } from '../scene/names/nameRules'
 import { CARD_SHAPE, PART, formsOf, loadMap } from './map'
 import type { DefinitionMap } from './map'
+import { ONE_ROW } from './slotRows'
 import { asKey } from './words'
 
 const BREAK = String.fromCharCode(10)
@@ -170,6 +171,29 @@ const throughNames = (doc: ArchDocument): string[] => captionCrossings(doc, draw
 /** The connectors that the check of a drawing finds run through a shape or through the name under it. */
 const throughShapes = (doc: ArchDocument): string[] => checkReport(doc).findings.flatMap((finding) => (finding.kind === 'through' ? [finding.message] : []))
 
+/**
+ * The pairs of connectors to what is used that lie on one stretch of a line though they have neither a shape nor a
+ * slot in common: on such a stretch one cannot see which of the two leads where.
+ */
+function onOneStretch(doc: ArchDocument): string[] {
+  const uses = Object.values(doc.edges).filter((edge) => edge.factory?.role === 'uses')
+  const legs = uses.map((edge) => planLegs(getRoutes(doc).get(edge.id)?.points ?? []))
+  const over = (a: number, b: number, c: number, d: number): boolean => Math.min(Math.max(a, b), Math.max(c, d)) - Math.max(Math.min(a, b), Math.min(c, d)) > 1
+  const meet = (a: (typeof legs)[number][number], b: (typeof legs)[number][number]): boolean => {
+    const along = Math.max(Math.abs(a.az - a.bz), Math.abs(b.az - b.bz), Math.abs(a.az - b.az)) < 4 && over(a.ax, a.bx, b.ax, b.bx)
+    return along || (Math.max(Math.abs(a.ax - a.bx), Math.abs(b.ax - b.bx), Math.abs(a.ax - b.ax)) < 4 && over(a.az, a.bz, b.az, b.bz))
+  }
+  return uses.flatMap((one, at) =>
+    uses.slice(at + 1).flatMap((other, after) => {
+      const apart = one.source.nodeId !== other.source.nodeId && one.target.nodeId !== other.target.nodeId
+      return apart && legs[at].some((a) => legs[at + 1 + after].some((b) => meet(a, b))) ? [`${one.source.nodeId} > ${one.target.nodeId} on ${other.source.nodeId} > ${other.target.nodeId}`] : []
+    }),
+  )
+}
+
+/** The keys of the slots of the platform and of the product, in the order in which a file names them. */
+const slotKeysOf = (text: string): string[] => [...text.matchAll(/^ {2}([a-z0-9-]+):/gm)].map(([, key]) => key)
+
 /** The part of a window of 1280 by 720 that the whole drawing is fitted to when it opens. */
 const STAGE = { width: 1280, height: 540 }
 /**
@@ -264,10 +288,116 @@ describe.each([
     expect({ names: throughNames(doc), shapes: throughShapes(doc) }).toEqual({ names: [], shapes: [] })
   })
 
+  it('is drawn so that no two connectors of different stations and slots lie on one stretch', () => {
+    expect(onOneStretch(openedAs(fileOf(works), map).doc)).toEqual([])
+  })
+
+  it('is written with its slots in the order of the file that was opened', () => {
+    const text = fileOf(works)
+    expect(slotKeysOf(savedAs(openedAs(text, map).doc, map))).toEqual(slotKeysOf(text))
+  })
+
   it('is written again as the same file', () => {
     const text = savedAs(openedAs(fileOf(works), map).doc, map)
     expect(savedAs(openedAs(text, map).doc, map)).toBe(text)
     expect(named.filter((is) => !text.includes(`is: ${is}`))).toEqual([])
+  })
+})
+
+/** A made-up factory: what each station and each slot uses, the forms of its first station, gates beside its line and standing checks. */
+interface Mill {
+  readonly stations: number
+  readonly platform: number
+  readonly product: number
+  readonly uses: (from: string, at: number) => readonly string[]
+  readonly forms?: readonly string[]
+  readonly gates?: number
+  readonly checks?: number
+}
+/** Keys that do not stand in the order of the alphabet, whatever their number. */
+const keysOf = (word: string, count: number): string[] => Array.from({ length: count }, (_, at) => `${'qwertyuiop'[(at * 7) % 10]}-${word}-${count - at}`)
+const STATIONS = ['intake', 'specify', 'build', 'verify', 'release', 'learn']
+function millOf({ stations, platform, product, uses, forms = [], gates = 0, checks = 0 }: Mill): string {
+  const used = (path: string, at: number): string => (uses(path, at).length > 0 ? `, uses: [${uses(path, at).join(', ')}]` : '')
+  const block = (name: string, keys: readonly string[], is: string): string[] => (keys.length === 0 ? [] : [`${name}:`, ...keys.map((key, at) => `  ${key}: { is: ${is}${used(`${name}.${key}`, at)} }`)])
+  return [
+    'definition: 1',
+    'factory: paper-mill',
+    'name: "Paper mill"',
+    'map: bindings-2026-12',
+    'revision: 1',
+    'line:',
+    ...STATIONS.slice(0, stations).map((key, at) => `  - { station: ${key}, is: station-${key}${at === 0 && forms.length > 0 ? `, forms: { ${forms.map((form) => `${form}: {}`).join(', ')} }` : ''}${used(`line.${key}`, at)} }`),
+    ...block('gates', keysOf('gate', gates), 'gate-merge'),
+    ...block('platform', keysOf('tool', platform), 'agent-workspace'),
+    ...block('product', keysOf('part', product), 'object-storage'),
+    ...(checks > 0 ? ['invariants:', ...Array.from({ length: checks }, (_, at) => `  - { id: check-${at + 1}, check: made-up }`)] : []),
+    '',
+  ].join(BREAK)
+}
+/** Each station uses every fifth slot of a block, from its own place on. */
+const everyFifth = (platform: number, product: number) => (from: string, at: number): string[] =>
+  from.startsWith('line.') ? [...keysOf('tool', platform).map((key) => `platform.${key}`), ...keysOf('part', product).map((key) => `product.${key}`)].filter((_, nth) => nth % 5 === at || nth % 7 === at) : []
+
+/** How wide and how high the shapes of a drawing stand, from middle to middle. */
+function spreadOf(doc: ArchDocument): { readonly wide: number; readonly high: number } {
+  const across = (axis: 'x' | 'z'): number => {
+    const places = Object.values(doc.nodes).map((node) => node.position[axis])
+    return Math.max(...places) - Math.min(...places)
+  }
+  return { wide: across('x'), high: across('z') }
+}
+
+describe('a definition file with more slots than fit beside its line', () => {
+  it.each([7, 8, 11, 12, 13, 23, 24, 25, 40])('is written with its slots in the order of the file, with %i of the platform and as many of the product', (count) => {
+    const text = millOf({ stations: 5, platform: count, product: count, uses: everyFifth(count, count) })
+    const keys = slotKeysOf(text)
+    expect([...keys].sort()).not.toEqual(keys)
+    const { doc, made } = openedAs(text, map)
+    expect(made.leftOut).toEqual([])
+    expect(slotKeysOf(savedAs(doc, map))).toEqual(keys)
+  })
+
+  it.each([
+    [7, 0],
+    [24, 16],
+    [0, 40],
+    [100, 60],
+  ])('is no more than three times as wide as it is high, and no higher than it is wide, with %i slots of the platform and %i of the product', (platform, product) => {
+    const { wide, high } = spreadOf(openedAs(millOf({ stations: 5, platform, product, uses: everyFifth(platform, product) }), map).doc)
+    expect(wide).toBeLessThanOrEqual(3 * high)
+    expect(high).toBeLessThanOrEqual(wide)
+  })
+
+  it.each<[string, Mill]>([
+    ['five stations, 24 slots of the platform and 16 of the product', { stations: 5, platform: 24, product: 16, uses: everyFifth(24, 16) }],
+    ['forms at its first station', { stations: 5, platform: 20, product: 9, uses: everyFifth(20, 9), forms: ['intake-schedule', 'intake-issue-tracker', 'intake-review-comment', 'intake-test-finding'] }],
+    ['gates beside the line that use slots', { stations: 2, platform: 20, product: 3, gates: 3, uses: (from, at) => (from.startsWith('gates.') ? [`platform.${keysOf('tool', 20)[at]}`, `platform.${keysOf('tool', 20)[19 - at]}`] : []) }],
+    ['slots that use the next slot, one of another row and one of the other block', { stations: 3, platform: 20, product: 12, uses: (from, at) => (from.startsWith('platform.') && at % 4 === 0 ? [`platform.${keysOf('tool', 20)[at + 1]}`, `platform.${keysOf('tool', 20)[19 - at]}`, `product.${keysOf('part', 12)[at % 12]}`] : from.startsWith('product.') && at === 3 ? [`platform.${keysOf('tool', 20)[2]}`] : []) }],
+  ])('has no connector through a name or a shape and no two of different shapes and slots on one stretch: %s', (_said, mill) => {
+    const { doc, made } = openedAs(millOf(mill), map)
+    expect(Object.values(doc.edges).filter((edge) => edge.factory?.role === 'uses').length).toBeGreaterThan(5)
+    expect({ left: made.leftOut, names: throughNames(doc), shapes: throughShapes(doc), stretches: onOneStretch(doc) }).toEqual({ left: [], names: [], shapes: [], stretches: [] })
+  })
+
+  it('has its standing checks in rows of the same length, south of every slot', () => {
+    const { doc, made } = openedAs(millOf({ stations: 5, platform: 24, product: 0, checks: 30, uses: everyFifth(24, 0) }), map)
+    expect(made.checks).toBe(30)
+    const placesOf = (group: string): Array<{ x: number; z: number }> => Object.values(doc.nodes).flatMap((node) => (node.id.startsWith(group) ? [node.position] : []))
+    const [slots, checks] = [placesOf('platform.'), placesOf('invariants.')]
+    expect(new Set(checks.map((each) => each.x)).size).toBe(new Set(slots.map((each) => each.x)).size)
+    expect(Math.min(...checks.map((each) => each.z))).toBeGreaterThanOrEqual(Math.max(...slots.map((each) => each.z)) + 300)
+  })
+
+  it('begins with one slot more than the line has shapes, and than six: up to there each block stands in one row, half a step apart', () => {
+    const rowsAt = (stations: number, count: number): string[] => {
+      const { doc } = openedAs(millOf({ stations, platform: count, product: count, uses: everyFifth(count, count) }), map)
+      return ['platform.', 'product.'].map((block) => Object.values(doc.nodes).flatMap((node) => (node.id.startsWith(block) ? [`${node.position.x},${node.position.z}`] : [])).join(' '))
+    }
+    const oneRow = (count: number, from: number, z: number): string => Array.from({ length: count }, (_, at) => `${from + 300 * at},${z}`).join(' ')
+    expect(rowsAt(1, ONE_ROW)).toEqual([oneRow(ONE_ROW, 0, 600), oneRow(ONE_ROW, 150, 900)])
+    expect(rowsAt(6, 6)).toEqual([oneRow(6, 0, 600), oneRow(6, 150, 900)])
+    expect(rowsAt(6, 7)).not.toEqual([oneRow(7, 0, 600), oneRow(7, 150, 900)])
   })
 })
 

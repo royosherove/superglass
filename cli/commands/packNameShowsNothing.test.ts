@@ -69,6 +69,7 @@ it('an install adds each under its id and says it after the yes', async () => {
   expect(added(folder)).toEqual([...IDS, 'x-firings'])
   const afterYes = lines.slice(lines.findLastIndex((line) => line.includes('One yes adds')) + 1)
   expect(noted(afterYes)).toHaveLength(IDS.length)
+  for (const id of IDS) expect(noted(afterYes).filter((line) => line.includes(` (${id}).`))).toHaveLength(1)
 })
 
 it('a file added by hand is added, and the answer says it', async () => {
@@ -77,6 +78,7 @@ it('a file added by hand is added, and the answer says it', async () => {
     const { code, lines } = await said('extension', 'add', path.join(pack, 'extensions', `${id}${END}`), '--accept', '--dir', folder)
     expect(code).toBe(EXIT.ok)
     expect(noted(lines)).toEqual([NAME_SHOWS_NOTHING])
+    expect(lines.filter((line) => line.includes(` (${id}).`))).toHaveLength(1)
   }
   expect(added(folder)).toEqual(IDS)
 })
