@@ -1,0 +1,9 @@
+{
+  "name": "Package release",
+  "hint": "Adds a versioned package, image or model to a registry that its users install from",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings publish sdk tag semver artifact",
+  "order": 3378
+}

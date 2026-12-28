@@ -616,7 +616,7 @@ curl -X POST http://127.0.0.1:4317/api/diagrams/agent-flow/ops -H 'Content-Type:
 
 `results` has one entry per op, in order, with the ids that were made (and `say`, one sentence of what it did,
 where an operation has more to tell than an id: `mergeLayers`, `splitLayer`, `wrapShapes`, `unwrapShape`, `copyShapes`, `adoptWhatIf`, a
-`saveView` that made a view the start view or took that mark off it, a `saveView` or `removeView` that moved or ended a slow turn, a connector that says a shape inside, and an operation that left connectors without the shape inside they said). `warnings` are things that were applied
+`saveView` that renamed a view, made one the start view or took that mark off it, a `saveView` or `removeView` that moved or ended a slow turn, a `setFactory` that wrote the first page of the design document, a connector that says a shape inside, and an operation that left connectors without the shape inside they said). `warnings` are things that were applied
 but deserve a second look (a second shape with a label that is already in use, a duplicate connector, a locked
 shape the layout left alone, a shape that is in no group any more because the batch moved or removed the other
 shapes of its group, and after a `layout` everything [the check](#get-apidiagramsidcheck) still finds).
@@ -1130,7 +1130,7 @@ and a warning says so;
 `pictureTile` the width of one tile, 5 to 100,000 (40 where none is said)),
 `lift` (height of its base above the layer), `rotation` (degrees, clockwise from above), `flow` (data-flow
 behaviour: `role` `auto | source | process | sink`, `rate` packets per second, `delay` seconds, `routing`
-`random | all | roundRobin`), `mark` (how what leaves the shape is drawn from there on, through every later shape,
+`random | all | roundRobin`; [`connect`](#connect) says where packets show), `mark` (how what leaves the shape is drawn from there on, through every later shape,
 unless it left a marked shape before, whose mark it keeps: `color`, which a mark always has; `glyph`, an icon on its tile in place of
 its kind's; `form`, `dot | diamond | triangle`, in place of the usual tile. In Basic the dot takes the
 colour; where data starts at two or more shapes, a starting shape with no `mark` colours its dots by itself and the
@@ -1328,7 +1328,8 @@ rest of the mark stays; `null` for `glyph` or `form` takes that part off again, 
 away; a shape with no mark needs `color`), `locked`, `state` (as in [`addShape`](#addshape); `null` takes it
 off), `accountId` (as in [`addShape`](#addshape), on an account zone or with `concept` in the same operation; `null` takes it off any shape; a zone that becomes a shape that is no account zone does not keep its id, and the answer says so), `startPoint`, `endPoint` (as in [`addShape`](#addshape); `null` takes the word off, and the shape is again what the drawing reads; a text or a note that the operation names alone is refused, among several shapes it is left as it is and the answer counts how many), `explanation` (as in [`addShape`](#addshape): the words
 its card shows; several shapes named here share the one, `null` takes it off), `layer` (moves it), `in` (a zone;
-`null` takes it out), `phase`, `until` (as in [`addShape`](#addshape); `null` takes one off).
+`null` takes it out), `phase`, `until` (as in [`addShape`](#addshape); `null` takes one off), `fromPhase` (the
+[phase](phases.md) from which the change counts, below).
 
 A sticky note can hold up to four pictures. A person adds them in the note's editor: by a paste, by dropping
 a picture file on the editor or with "Add a picture". The app draws each picture again and keeps it in the
@@ -1376,6 +1377,27 @@ Changing what a shape **is** leaves it consistent, the way "Change shape" in the
 { "op": "updateShape", "shape": "Ledger", "label": "General ledger", "style": { "fill": "#1fa64a" }, "lift": 40 }
 { "op": "updateShape", "shape": "Sessions", "concept": "rag-db" }
 ```
+
+An operation changes a shape in every phase. With `fromPhase`, the id or the name of a [phase](phases.md), the
+change counts from that phase on and earlier phases keep the shape as it was, as when a person changes it with
+that phase shown:
+
+```json
+{ "op": "updateShape", "shape": "Review", "fromPhase": "Pilot", "label": "Second review", "position": { "x": 120, "z": 360 } }
+```
+
+- These fields go with it: `label`, `position`, `size`, and one of `concept` and `kind`. `shapes` may name several
+  shapes for a `size`, a `concept` or a `kind`. Every other field counts in every phase and is refused beside it:
+  send it in an operation of its own.
+- With the first phase the change counts in every phase, and the answer says so. A word that names no phase is
+  refused with the phases there are.
+- Refused by the name of the shape: a `label` for a zone or a sticky note, another `kind` or `concept` for a
+  zone or one that makes a zone or a picture, a place or a size for a bar of a Sankey, and a shape that the phase
+  does not draw. Of several shapes the first that cannot take the change is named, and none is changed.
+- `kind` makes the shape that plain outline, as "Change shape to" in the app does with a later phase shown: from
+  that phase on it has no concept tag. Without `fromPhase` the tag stays.
+- `say` names the phase, what counts from it on, and a later phase that still has its own value for the same thing.
+- The way back is to send what the phase before draws: the shape then says nothing of its own for that phase.
 
 ### updateWhere
 
@@ -1533,6 +1555,20 @@ its key `headsSaid` (`"start"`, `"end"` or `"both"`; `null` for `arrowStart` or 
 folder, a fresh server). **For a person whose tab is in Basic `connect` draws**: a plain
 connector, the look of a role only when `factory.role` is given, and the data flow left alone. In code:
 `applyOps(doc, ops, { interface: 'basic' })`; left out, `'factory'`.
+
+**Where packets show.** Packets show while the data flow plays, is paused or just took a burst: in the app in
+the Basic interface, flat and in 3D, and in an embedded page; they leave each shape that sends and travel the
+connectors whose flow is on, on layers that are shown, and AI factory shows them only while the flows of a
+drawing play by themselves. A picture shows only the packets on their way when it is taken, so one that the
+server makes shows none, since no flow plays on its page; a saved SVG or 3D model shows none, a PDF or a deck
+none but in the picture of the view that may open it, and a clip (gif, mp4 or webm) with no scenario and no
+script plays the flow and shows them unless its motion.flow is false. Of the words of `flow`, `enabled` turns
+the data flow of the connector on or off, `speed` is how far a packet travels in a second (240 where none is
+said), `weight` is the connector's share where a shape sends each packet one way at random, `color` is the
+colour of the packets (`"auto"`: the colour of the connector) and `size` is the radius of a packet (6 where none
+is said); `speed` and `size` are in the units of the canvas. A drawing whose `sim.maxPackets` is 0 shows no
+packet. The answer of a batch that sets a word of `flow` or of `sim` says the first two sentences once, among
+its `warnings`.
 
 `fromOffset` and `toOffset` (-1 … 1) say **where along its side** an end attaches, when the side is `n`, `s`, `e`
 or `w`: 0 is the middle; on the north and south sides -1 is the west end and 1 the east end; on the east and west
@@ -1965,7 +2001,7 @@ Document settings (no `diagram`): `background` (a colour, or `blueprint`, `paper
 every text on every shape gets larger or smaller by the same share; `null` goes back to 15),
 `backgroundPicture` (the picture of the canvas: the id of a file of the drawing, the card an upload answered, or `null`),
 `backgroundPictureTile` (the width of one tile of that picture, 5 to 100,000),
-`backgroundFrom`, `backgroundTo` and `backgroundDirection` (a gradient of the canvas: its two colours and which way it runs), `sim` (`speed`, `maxPackets`, `seed`, `showCounters`).
+`backgroundFrom`, `backgroundTo` and `backgroundDirection` (a gradient of the canvas: its two colours and which way it runs), `sim` (`speed`, `maxPackets`, `seed`, `showCounters`; [`connect`](#connect) says where packets show).
 
 `gridColor` and `gridStyle` say how the grid looks: a colour of its own in place of the one reckoned from the
 canvas colour, and a style: `"dots"` draws a dot where the lines would cross in place of the lines, and
@@ -2187,6 +2223,13 @@ ready-made `look` at the whole diagram (`iso` default, `top`, `front`, `side`), 
 `target`, each `[x, y, z]` with y up; `projection` (`perspective`, `orthographic`; it goes with `look` too), `zoom`. A view with the
 same name is replaced.
 
+To change a view that is there, name it in `"view"`, by its id or its name. `name` is then its new name:
+`{ "op": "saveView", "view": "Deck", "name": "Opening" }` renames the view, and it keeps its id, its camera, its place
+in the list, its mark as the start view and its slow turn. The result says it in `say`: `Renamed the saved view v2 from
+"Deck" to "Opening".` A camera (`look`, or `position` and `target`), `start` or `slowTurn` sent beside `view` goes to that
+view. With `view` no new view is made: one that is not there is refused, with a list of the views that are. Two
+views may have the same name; `view` then means the first of them, so send the id.
+
 `"start": true` makes it the **start view**, the view the drawing opens with from now on (what "Set this view as
 the start view" does in the app). A diagram has one start view at the most, so the mark comes off every other
 saved view, and the result says it in `say`: `"Overview" (v1) is the start view.` `"start": false` takes the mark
@@ -2237,6 +2280,7 @@ film, Back and Forward, and an agent's own way in (the action `openDiagram`, and
 
 ```json
 { "op": "saveView", "name": "Overview", "look": "iso" }
+{ "op": "saveView", "view": "Deck", "name": "Opening" }
 { "op": "saveView", "name": "Close on data", "position": [400, 300, 900], "target": [400, -240, 0] }
 { "op": "saveView", "name": "Overview", "start": true }
 { "op": "saveView", "name": "Overview", "start": true, "slowTurn": true }
@@ -2815,13 +2859,21 @@ named it.
 
 ```json
 { "op": "setFactory", "office": { "from": 8, "to": 18, "weekends": false } }
+{ "op": "setFactory", "cover": { "for": "The harbour board", "by": "The yard team", "intro": "What we build first, and why." } }
 ```
 
 The document's office hours: when shapes whose `hours` are `office` work. `from` and `to` are hours of the
 day (0 to 24, `from` before `to`); a field left out stays as it is. Default: 9 to 17, not at weekends.
 
+`cover` is the first page of the [design document](design-document.md), the three texts that a person types in the
+window "Design document": `for` (Prepared for) and `by` (Prepared by), 80 characters at the most each, and `intro`
+(Introduction), 1,500 at the most, which keeps its line breaks. A part that is left out stays as it is, and an
+empty text takes it off. A text that is longer is refused, and so is one with a mark that nobody sees. The result says
+in `say` which parts were written, which of them held other words before, and which were taken off; it repeats none
+of the words.
+
 `picture` (`true` or `false`) is still taken from an older script and changes nothing: the answer says so.
-`office` or `picture` is required. A file of an older copy of the app may hold the key `picture` in its
+`office`, `cover` or `picture` is required. A file of an older copy of the app may hold the key `picture` in its
 `factory` part: it is read, decides nothing and is not written again.
 
 Whether the findings about running a drawing are listed is read from what the drawing holds. Of a drawing of
@@ -3891,6 +3943,8 @@ that lists the shapes inside names them the same way.
 | `md` | `text/markdown` | in Node | text, with `what`: a story, the results of a run, a trace, the factory, the bottleneck, the design document or the list of kept recordings. Never of the diagram itself |
 | `yaml` | `application/yaml` | in Node | the definition file of the drawing, with `what`: `definition`. Never of the diagram itself |
 
+Which of these files show the packets of the data flow stands under [`connect`](#connect).
+
 `phase` (the id or the name of a phase): the export is of the drawing as of that phase, in every format of the
 diagram but `json`. It does not go with `what`, a scenario or a movie. The answer says the name of the phase in
 the header `X-Superglass-Phase`; an answer without that header did not take `phase`.
@@ -4921,7 +4975,7 @@ that has the diagram open:
 | `{ "type": "factory", "mode": "factory" \| "basic", "view": "build" \| "story" \| "simulate" \| "observe" \| "bottleneck" \| "movie" \| "phases", "scenario": "…", "part": "lead" \| "load", "whatIf": "…" \| null, "lens": "none" \| "setup" \| "by" \| "memory" \| "unattended" \| "record" \| "people" \| "teams" \| "waiting" \| "load" \| "cost" \| "time" \| "outcomes", "present": true \| false, "slide": "next" \| "back" \| "first" \| n }` | the interface (AI factory or Basic), the AI factory view, the scenario in hand (its id or name), the part of it on the stage, the what-if on the stage (its name or id; `null` or `"none"` takes it off), the lens (what the shapes show and what is lit: nothing, the numbers, who does the work, memory and context, what runs by itself, what leaves a record, people, teams, and with a run where work waits, how busy, cost, time, outcomes), presenting and the slide of a presentation (any of the eight). `"present": true` with nothing else names no interface: it starts a presentation where the tab is, and `"mode"` beside it takes the tab to that interface first. `"slide"` turns the slide of a tab that presents: `"next"`, `"back"`, `"first"` (in AI factory the start, before the first step) or the number of a slide, from 1 to 1000. `"present": false` ends the presentation. With `"report": true` the word of `did` for `"present": true` names the keys by which the person walks it and the slide in hand; where no slide was turned it is `refused: …` with why, in one sentence that names what exists, and nothing moved (`No presentation runs on this tab, so no slide was turned. "present": true starts one.`) |
 | `{ "type": "playback", "do": "play" \| "pause" \| "restart" \| "step" \| "back" \| "seek" \| "speed" \| "allWork" \| "sendOne" \| "route" \| "stepOnly" \| "luck", "beat": n, "time": seconds, "follow": "lead" \| "slowest" \| "costliest" \| "failed" \| n, "pick": "…", "speed": 0.25 \| 0.5 \| 1 \| 2 \| 4 \| 8 \| 16 \| "faster" \| "slower", "luck": "worst" \| "typical" \| "best" \| "own" }` | plays, pauses or steps the scenario in hand; `beat` (a step, 0 the first) or `time` (seconds into the run) is where to go, alone with `seek` (which leaves it playing or paused as it was) or before the verb ("play from step 3", "pause at step 3"); `follow` a piece of work: the scenario's lead, the first of the list of all work by "Slowest first", "Costliest first" or "Failures first", or the one with that number in its name (1 is the first that entered; "Pull request 27" is 27); `pick` a shape by what is written on it or by its id: it is selected and brought into view (its diagram opened, its layer shown), and in Observe its first row is picked; in the other views what waits for it is lit, where work waits for it, and the camera frames it together with the shape; while the tab presents the shape is brought into view and nothing is left selected. A `play` that names no `beat`, `time` or `follow`, on a tab with no run on the stage, or with an empty one (no step and no piece of work, as presenting leaves on such a drawing), does what the person's Play does: where no piece of work would take a step it makes no run, and the flows of the drawing play instead, as one wave of dots along its connectors, which ends by itself when its last dot has arrived. The answer then says what plays (`done; The flows of this drawing play once, as dots along its connectors, then end by themselves, and no run was made: no piece of work would take a step.`). A `play` sent while the wave is on its way changes nothing, and one sent after it has ended sends the wave again. On a drawing where a band of a Sankey plays, the dots play on, and the answer says so (`done; The flows of this drawing play, as dots along its connectors, and no run was made: no piece of work would take a step.`). `pause` and `restart` end them, and so does a run that a later action asks for. While a video that shows the wave is being recorded in the tab, the video sends the wave again each time it has ended, so a `pause` that names no `beat`, `time` or `follow` ends nothing there and is refused (`refused: A video is being recorded in this tab and plays the flows of this drawing until it is made, so nothing was paused. Send pause again after it.`). They also end once the drawing has no connector left that carries data. Five verbs play nothing and take no `beat`, `time`, `follow` or `pick`. `speed` sets how fast the scenario plays: `"speed"` is one of the seven steps of the playback bar, or `"faster"` or `"slower"` for one step up or down. Any other number is refused with the list. The answer says the speed afterwards (`done; the scenario plays at 4× now.`, or `nothing to do; the scenario plays at 4× already.`); at the fastest and the slowest step it is refused with the reason that the person's own key gives. While a video or a picture of the stage is being made the speed is left alone and the answer says so. `allWork` stops following a piece of work (`done; no piece of work is followed now.`); in Observe the list shows all work again and keeps its place. `sendOne` sends one piece of work into the run now, as the person's own "Send one piece of work now" does: from the source that the person has selected, or from the first one. Where no run stands one is made first, and the answer says so. Its word is `done; one piece of work was sent, and the run is worked out again with it.`, or `refused: …` with the sentence that the page says to the person (no shape starts work, a recorded run is open). A program sends at most 50 pieces of work into one run, wherever its playhead stands; the next is answered `refused: 50 pieces of work that a program sent are in this run, which is the most for one run. They stay in it however it is played: tell the person that another scenario or a reload makes room.` A piece of work that a program sent counts in the totals of the run as one that the person sent, also where the person keeps the run. `route` lights everything that the story told so far and `stepOnly` only its step again, as the person's own "Show the route so far" does in the Story view; where it is lit as asked already the word is `nothing to do; …`, and with no step on the stage or in another view it is `refused: …`. None of the three is done while a video or a picture of the stage is being made, and nothing of them is written into the diagram or kept. `luck` shows one of the 40 runs of the load on the stage, as the person's own commands do: the `worst`, the `typical` one, the `best`, or the scenario's `own` run again. It stands alone, with the word in `luck`. The run is worked out again with that luck, the count of the 40 stays and nothing is written into the diagram. The word is `done; the stage plays the worst of the 40 runs now, and nothing was written into the drawing.`, `nothing to do; …` where the stage plays that run already, or `refused: …` with the reason of the person's command: the 40 runs are worked out in the Simulate view, and with no count there is nothing to choose from. In Basic there is nothing to play: send `factory` first |
 | `{ "type": "breakpoint", "do": "set" \| "clear" \| "clearAll" \| "putBack" \| "next" \| "back", "shape": "…" }` | a breakpoint, by the person's own commands. `set` and `clear` take `shape` (what is written on it, or its id): the shape comes into view, selected, and gets a breakpoint or loses its own. `clearAll` clears every breakpoint of the drawing, and `putBack` brings back what that cleared. `next` puts the run at the next arrival at a breakpoint and `back` puts it back at the stop that it left; both are of the AI factory interface. While a recorded run is open on the page none of the six is done, in whatever view the page stands: the page refuses each with the same sentence. When a recorded run is opened, the breakpoints that an agent set and the person has not set themselves since are cleared, and the page says how many. The page says what its screen then says (`done; Cleared the breakpoint.`), that nothing was changed (`nothing to do; That shape has a breakpoint already.`) or why not (`refused: A zone, a text and a note take no breakpoint`). To go on from a stop, send `playback` with `"do": "play"`. It goes to one tab alone (see below), is held back while the person presents, and takes no `evenPresenting` |
-| `{ "type": "flow", "do": "play" \| "pause" \| "stop" \| "burst", "only": ["…"] }` | the data flow of the Basic interface, like the buttons of its play bar and a click on the colour legend above it: `do` plays, pauses or stops it, and `only` then shows only the data that these shapes send. Name each shape by its label in the legend (`"Rider [Person]"`; capitals and spacing do not matter) or by its id. A name is 200 characters at the most, and one action names up to 50. An empty list shows every colour again, and so does Stop. Give `do`, `only` or both. The browser tab matches the names. If a name matches no legend row, the tab does nothing and answers `refused: …`, listing the rows that exist. It also refuses names while the flow is stopped (send `"do": "play"` in the same action), and it always refuses in the AI factory interface. `burst` goes alone, without `only`: one packet leaves each shape that the person has selected, or every source, as the person's own "Send a burst of packets" does. It never waits for the person's hand, and its word says how many went (`done; 2 packets went on their way`), or `refused: …` with the sentence that the page says to the person (nothing sends data, the packet limit), also while a film or a picture of the stage is made. Nothing is written into the diagram |
+| `{ "type": "flow", "do": "play" \| "pause" \| "stop" \| "burst", "only": ["…"] }` | the data flow of the Basic interface, like the buttons of its play bar and a click on the colour legend above it: `do` plays, pauses or stops it, and `only` then shows only the data that these shapes send. Name each shape by its label in the legend (`"Rider [Person]"`; capitals and spacing do not matter) or by its id. A name is 200 characters at the most, and one action names up to 50. An empty list shows every colour again, and so does Stop. Give `do`, `only` or both. The browser tab matches the names. If a name matches no legend row, the tab does nothing and answers `refused: …`, listing the rows that exist. It also refuses names while the flow is stopped (send `"do": "play"` in the same action), and it always refuses in the AI factory interface. `burst` goes alone, without `only`: one packet leaves each shape that the person has selected, or every source, as the person's own "Send a burst of packets" does. It never waits for the person's hand, and its word says how many went (`done; 2 packets went on their way`), or `refused: …` with the sentence that the page says to the person (nothing sends data, the packet limit), also while a film or a picture of the stage is made. [`connect`](#connect) says where packets show. Nothing is written into the diagram |
 | `{ "type": "record", "do": "start" \| "stop" \| "play" \| "discard" }` | Record of the Basic interface, on the tab that has the diagram open: `start` begins a take (the tab Record turns on), `stop` ends it and also ends a replay or cancels a film that is being saved, `play` shows the held take on the stage, `discard` forgets it. The answer is one sentence; a refusal begins `refused: ` and says what to send next. A take that the person began by their own press on Record is theirs: `discard` of it is refused, and a list with a `factory` action whose `mode` is `factory` is refused whole while such a take is recorded or held. A take that a program began by `start` may be discarded by a program. Saving a take as a film stays with the person. Nothing is written into the diagram |
 
 What was written against the first version still reads: `"overlay"` in the `factory` action means `lens`, and

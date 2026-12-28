@@ -247,9 +247,11 @@ function likelyMeant(written: string, catalogue: readonly ConceptSpec[]): string
       return said.length > 0 && said.every((word) => own.has(word))
     }),
   )
+  const ofTheMakerNamed = (spec: ConceptSpec): boolean => oneMaker && !vendor && makerOf.get(spec.id) === makersNamed[0]
   // A shape of the pack "Identity parts" is no slip of the pen where a concept holds the written words whole
-  // ("permissions" is a service of AWS, not the shape Permission).
-  const nearly = aLetterAway.filter((spec) => !(ofIdentityParts(spec) && holding.length > 0))
+  // ("permissions" is a service of AWS, not the shape Permission), and neither is a shape of the maker that is named
+  // ("gcp cloud vpc" is Google Cloud VPC, one letter from the id of Google Cloud VPN).
+  const nearly = aLetterAway.filter((spec) => !((ofIdentityParts(spec) || ofTheMakerNamed(spec)) && holding.length > 0))
   // 4. And where nothing is called so and no concept holds the words, the nearest by their letters, as always. Not
   //    where nothing but the vendor's word was written (nothing is near an empty text), and a text of fewer than
   //    three letters or digits is near only what is ONE letter away: two letters from it is every two-letter word
@@ -268,7 +270,6 @@ function likelyMeant(written: string, catalogue: readonly ConceptSpec[]): string
   const runOf = (spec: ConceptSpec): string[] => textsOf(spec).map(wordsOf).find((words) => words.length > 0 && within.includes(` ${words.join(' ')} `)) ?? []
   // The products of the one cloud maker that a text names are counted apart and stand first: a shape of no maker that
   // holds more of the written words stands behind them ("google load balancer" names Google's before a plain one).
-  const ofTheMakerNamed = (spec: ConceptSpec): boolean => oneMaker && !vendor && makerOf.get(spec.id) === makersNamed[0]
   const byWords = (): ConceptSpec[] => {
     if (said.length < 2 || nearly.length > 0 || holding.length > 0) return []
     const words = new Set(said)

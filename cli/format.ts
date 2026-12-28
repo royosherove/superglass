@@ -169,7 +169,7 @@ export function resultLine(result: OpResult): string {
       return result.created === false ? `sub-diagram ${result.id} was already there` : `created sub-diagram ${result.id}`
     case 'linkSubDiagram':
       return `${result.id ? `linked ${ids(result.ids)} to ${result.id}` : `unlinked ${ids(result.ids)}`}${said(result) ? `; ${said(result)}` : ''}`
-    // A saved view says in a sentence that it is the start view, or no longer is, and where a slow turn went.
+    // A saved view says in a sentence that it was renamed, that it is the start view, or no longer is, and where a slow turn went.
     case 'saveView':
       return said(result) ?? `saved view ${result.id}`
     case 'removeView':
@@ -196,7 +196,7 @@ export function resultLine(result: OpResult): string {
     case 'removeWorkKind':
       return `removed the kind of work ${result.id}${result.ids?.length ? ` (${ids(result.ids)} no longer name it)` : ''}`
     case 'setFactory':
-      // "picture", which an older script sends, says itself (src/api/ops.ts); the hours alone are said here.
+      // "cover" and "picture", which an older script sends, say themselves (src/api/ops.ts); the hours alone are said here.
       return said(result) ?? 'set the office hours'
     // Says itself (src/factory/words/allIntended.ts): how many findings were marked on how many shapes, and what stays.
     case 'markIntended':

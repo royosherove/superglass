@@ -3,6 +3,7 @@ import { useFrame, useStore, useThree } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { backgroundOf } from '../../model/backgroundOf'
 import { inkFor, isDark, mix, selectionColor } from '../../model/colors'
 import { canvasToolsFilmed } from '../../store/canvasToolsHidden'
 import { useDoc } from '../../store/docStore'
@@ -75,7 +76,7 @@ export function ViewCube() {
   if (keeps !== kept) setKept(keeps)
   const stands = cubeStands(useThree((s) => s.size))
   const shown = (wanted || keeps) && stands !== null
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   const store = useStore()
   const group = useRef<THREE.Group>(null)
   // The press in progress (or the last one) turned the view: it was a drag, whatever the click that follows says.

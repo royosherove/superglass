@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud NAT",
+  "label": "Cloud NAT",
+  "hint": "The way out to the internet for private machines on Google Cloud",
+  "like": "service",
+  "glyph": "custom:way-out",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 5490
+}

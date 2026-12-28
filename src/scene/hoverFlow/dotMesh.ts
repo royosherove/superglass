@@ -3,6 +3,7 @@ import type { Camera, OrthographicCamera } from 'three'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import type { Flowing } from '../../hoverFlow/flowing'
 import { phaseAt } from '../../hoverFlow/pace'
+import { backgroundOf } from '../../model/backgroundOf'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { worldPerPixel } from '../edges/screen'
 import { stageFrame } from '../factory/frame'
@@ -212,7 +213,7 @@ export function createFlowMesh(reads: FlowReads): FlowMesh {
   function list(flowing: Flowing, doc: ArchDocument, routes: ReadonlyMap<ID, RoutedEdge>, picture: number): void {
     lines = flowLines(doc, flowing.of.shape, routes, reads.onStage(doc), reads.wearsWait)
     inks = lines.map((line) => new Color(line.color))
-    ground.set(doc.settings.background)
+    ground.set(backgroundOf(doc))
     listedFor = flowing
     listedRoutes = routes
     listedPicture = picture

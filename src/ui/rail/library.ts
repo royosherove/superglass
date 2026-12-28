@@ -203,7 +203,7 @@ function foundBy(entry: LibraryEntry, term: string): number {
 
 /**
  * How well one search term fits an entry: where it is found, and later than that for a shape that names a product and gives way for the term.
- * @param byItsLabel true where what was typed is the whole label by which the entry's product leads (`aWholeLabelLeads`): it gives way for no term
+ * @param byItsLabel true where what was typed is the whole label by which the entry's shape leads (`aWholeLabelLeads`, `leadsOnlyNamed`): it gives way for no term
  */
 function termScore(entry: LibraryEntry, term: string, byItsLabel: boolean): number {
   const fit = foundBy(entry, term)
@@ -344,7 +344,8 @@ export function searchLibrary(entries: readonly LibraryEntry[], query: string): 
     let score = 0
     let named = true
     let byTitle = false
-    const byItsLabel = itsLabelLeads(entry.id)
+    // A shape that leads only where it is named gives way for no word of its whole label.
+    const byItsLabel = itsLabelLeads(entry.id) || (leadsOnlyNamed(entry.id) && isItsLabel(entry, typed))
     for (const term of terms) {
       const fit = termScore(entry, term, byItsLabel)
       if (fit > IN_NAME) named = false

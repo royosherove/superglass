@@ -87,6 +87,7 @@ export const MAKER_SHAPES: readonly { id: string; name: string; twin: string | n
   { id: 'azure-log-analytics', name: 'Azure Log Analytics', twin: 'aws-cloudwatch' },
   { id: 'azure-foundry', name: 'Microsoft Foundry', twin: 'bedrock' },
   { id: 'azure-machine-learning', name: 'Azure Machine Learning', twin: 'aws-sagemaker-ai' },
+  { id: 'azure-data-factory', name: 'Azure Data Factory', twin: 'aws-glue' },
   { id: 'gcp-cloud-run', name: 'Google Cloud Run', twin: 'aws-elastic-container-service' },
   { id: 'gcp-cloud-run-functions', name: 'Google Cloud Run functions', twin: 'aws-lambda' },
   { id: 'gcp-kubernetes-engine', name: 'Google Kubernetes Engine', twin: 'aws-elastic-kubernetes-service' },
@@ -122,6 +123,9 @@ export const MAKER_SHAPES: readonly { id: string; name: string; twin: string | n
   { id: 'gcp-cloud-monitoring', name: 'Google Cloud Monitoring', twin: 'aws-cloudwatch' },
   { id: 'gcp-cloud-logging', name: 'Google Cloud Logging', twin: 'aws-cloudwatch' },
   { id: 'gcp-vertex-ai', name: 'Google Cloud Gemini platform', twin: 'bedrock' },
+  { id: 'gcp-virtual-private-cloud', name: 'Google Cloud VPC', twin: 'aws-virtual-private-cloud' },
+  { id: 'gcp-identity-and-access-management', name: 'Google Cloud IAM', twin: 'aws-identity-and-access-management' },
+  { id: 'gcp-cloud-nat', name: 'Google Cloud NAT', twin: 'aws-res-vpc-nat-gateway' },
 ]
 
 /** The pack and the set of each shape of the table above, read once from the table of sets when a row first asks. */

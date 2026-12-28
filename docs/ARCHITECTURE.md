@@ -2752,7 +2752,7 @@ of its tool line shows the same families (4.28), and "Advanced bars here" brings
   of commands. **The rule a maintainer keeps: how a shape becomes another sort of shape is written once,
   `src/model/become.ts`** (pure): `become` lays a ready-made shape (`becomeConcept`) or a basic outline
   (`becomeOutline`): the store's action `becomeShape` calls it for "Change shape…" and for "Change shape to …"
-  (through `shapesBecome`, `src/model/shapesBecome.ts`), and the operation `updateShape` of `src/api/ops.ts` calls `becomeConcept` itself. Whatever of the shape is still as its old sort made it
+  (through `shapesBecome`, `src/model/shapesBecome.ts`), and the operation `updateShape` of `src/api/ops.ts` calls `becomeConcept` itself, or goes through `shapesBecome` where it says `fromPhase`. Whatever of the shape is still as its old sort made it
   (a dimension, a style value, the label) becomes as the new sort makes it, and what a person changed since is kept.
   `secondPress.ts` keeps the second press of a hand that double-clicks by habit from reaching the row, the backdrop
   or the stage that came under it. Tests: `src/model/become.test.ts`, beside the code in `src/ui/turnInto`, and
@@ -3871,7 +3871,8 @@ say how it opens. Section 3's row "the canvas" says which file holds what.
   `keepFirstStartView` take all but the first off again (`src/model/validate.ts`). The store's action is
   `setStartView`, the commands are `view.startView` and `view.startView.clear` (section 6), and a script, the
   command line and an agent set it with the operation `saveView`, which takes `start` and moves the mark by the same
-  rule (`markAsAsked` in `src/api/ops.ts`); the difference a script reads says when the start view changes
+  rule (`markAsAsked` in `src/api/ops.ts`), and with `view` changes the view that is there, whose new name goes through
+  the rename of the app (`renameSavedView` of `src/model/savedViewNamed.ts`); the difference a script reads says when the start view changes
   (`startViewLines` of `src/api/diff.ts`).
   The start view may carry a word, `SavedView.slowTurn`: the drawing opens turning slowly. **The word goes where
   the mark goes**: `markStartView` and `keepFirstStartView` carry it along and no view without the mark keeps it.
@@ -4653,7 +4654,9 @@ earlier phase draws, and a change of its sort into something a shape can be from
 shape's `later` entry of that phase, so every earlier phase is drawn as it was. The hand-made bends of a
 connector that an earlier phase draws are not written. Everything else goes to the file as the edit left it and
 holds in every phase. The function answers what it caught, so a door can tell the person which changes count
-from the phase on and which hold in every phase.
+from the phase on and which hold in every phase. The operation `updateShape` with `fromPhase` asks the same
+writer (src/api/shapeFromPhase.ts): it takes the fields that an entry can say, refuses every other by its name,
+and leaves the file that a person leaves with that phase in hand.
 
 The doors that say the word are those of a move made by hand (`movesFromPhaseOn`,
 src/scene/handles/laterShape.ts; a move that takes a zone along says it only while a later phase is in hand, and
@@ -4862,7 +4865,8 @@ the same drawing and the same `made` give the same bytes), and, where they are g
 `mdText` and `htmlText` are the one way words enter a format, and only an explanation's blocks become markup
 (`src/model/explanationWords.ts`, their one writer as Markdown, HTML and plain lines).
 `picturesAsked(document)` lists the pictures to hand in. `src/model/cover.ts`: the three typed things of the
-first page (`ArchDocument.cover`). `src/ui/deliver`: the two commands, the dialog, the page's maker of the
+first page (`ArchDocument.cover`), which the window writes and the operation `setFactory` (`cover`, read by
+`src/api/coverDoor.ts`). `src/ui/deliver`: the two commands, the dialog, the page's maker of the
 pictures (the export's `renderSvg`), save, and print through a hidden frame.
 
 A starter repository is made by ONE pure function, `scaffoldOf` of `src/api/scaffold`: a drawing in, a list

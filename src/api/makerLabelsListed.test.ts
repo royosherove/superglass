@@ -63,7 +63,7 @@ const LISTED: readonly (readonly [typed: string, ...shapes: string[]])[] = [
   ['azure event grid', 'azure-event-grid', 'azure-event-hubs', 'azure-functions'],
   ['logic apps', 'azure-logic-apps', 'azure-container-apps', 'azure-static-web-apps'],
   ['azure logic apps', 'azure-logic-apps', 'azure-container-apps', 'azure-static-web-apps'],
-  ['virtual network', 'cloud-virtual-network', 'azure-virtual-network', 'cloud-public-subnet'],
+  ['virtual network', 'cloud-virtual-network', 'azure-virtual-network', 'gcp-virtual-private-cloud'],
   ['azure virtual network', 'azure-virtual-network', 'azure-firewall', 'cloud-virtual-network'],
   ['application gateway', 'aws-storage-gateway', 'azure-application-gateway', 'llm-gateway'],
   ['azure application gateway', 'azure-application-gateway', 'azure-vpn-gateway', 'azure-application-insights'],
@@ -91,6 +91,8 @@ const LISTED: readonly (readonly [typed: string, ...shapes: string[]])[] = [
   ['azure foundry', 'azure-foundry', 'azure-devops', 'azure-pipelines'],
   ['machine learning', 'aws-deep-learning-amis', 'azure-machine-learning', 'aws-sagemaker-ai'],
   ['azure machine learning', 'azure-machine-learning', 'azure-virtual-machines', 'azure-virtual-machine-scale-sets'],
+  ['data factory', 'azure-data-factory', 'factory-engineer', 'strands-factory'],
+  ['azure data factory', 'azure-data-factory', 'azure-data-explorer', 'azure-data-explorer-table'],
   ['cloud run', 'gcp-cloud-run', 'gcp-cloud-run-functions', 'cloud-account'],
   ['gcp cloud run', 'gcp-cloud-run', 'gcp-cloud-run-functions', 'gcp-app-engine'],
   ['cloud run functions', 'gcp-cloud-run-functions', 'gcp-cloud-run', 'cloud-account'],
@@ -161,6 +163,12 @@ const LISTED: readonly (readonly [typed: string, ...shapes: string[]])[] = [
   ['gcp cloud logging', 'gcp-cloud-logging', 'gcp-cloud-run', 'gcp-cloud-run-functions'],
   ['gemini platform', 'gcp-vertex-ai', 'gemini-cli', 'claude-platform'],
   ['gcp gemini platform', 'gcp-vertex-ai', 'gemini-cli', 'claude-platform'],
+  ['cloud vpc', 'gcp-virtual-private-cloud', 'aws-virtual-private-cloud', 'aws-elastic-vmware-service'],
+  ['gcp cloud vpc', 'gcp-virtual-private-cloud', 'gcp-cloud-run', 'gcp-cloud-run-functions'],
+  ['cloud iam', 'gcp-identity-and-access-management', 'cloud-session', 'computer'],
+  ['gcp cloud iam', 'gcp-identity-and-access-management', 'gcp-cloud-run', 'gcp-cloud-run-functions'],
+  ['cloud nat', 'gcp-cloud-nat', 'cloud-session', 'computer'],
+  ['gcp cloud nat', 'gcp-cloud-nat', 'gcp-cloud-run', 'gcp-cloud-run-functions'],
 ]
 
 describe('a search of the catalogue for the label of a service of Azure or of Google Cloud', () => {

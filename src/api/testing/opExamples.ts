@@ -33,7 +33,7 @@ export const FIELD_EXAMPLES: Record<OpName, Example[]> = {
     { id: 'acct', concept: 'cloud-account', label: 'Account' },
   ],
   updateShape: [
-    { shape: 'a', phase: 'Scale' }, { shape: 'b', until: 'Scale' },
+    { shape: 'a', phase: 'Scale' }, { shape: 'b', until: 'Scale' }, { shape: 'b', fromPhase: 'Pilot', position: { x: 5, z: 5 } },
     { shape: 'a', label: 'Again', factory: { facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } }, style: {}, flow: {}, mark: { color: '#cc79a7' }, position: { x: 1, z: 1 }, size: {} },
     { shape: 'g', parts: FIGURE },
     { shape: 'c', concept: 'cloud-account' },
@@ -63,7 +63,7 @@ export const FIELD_EXAMPLES: Record<OpName, Example[]> = {
   copyShapes: [{ shapes: ['a', 'b'], layer: 'Top', position: { x: 400, z: 400 } }, { shapes: ['a', 'c'], into: 'Inside C' }],
   groupShapes: [{ shapes: ['a', 'b'], id: 'team' }],
   ungroupShapes: [{ shape: 'g' }],
-  saveView: [{ name: 'Second' }],
+  saveView: [{ name: 'Second' }, { view: 'Front door', name: 'Back door' }],
   removeView: [{ view: 'Front door' }],
   layout: [{ spacing: {} }, { shapes: ['a', 'b'] }, { connectorsOnly: true }],
   alignShapes: [{ shapes: ['a', 'b'], how: 'left' }],
@@ -98,7 +98,7 @@ export const FIELD_EXAMPLES: Record<OpName, Example[]> = {
   adoptWhatIf: [{ scenario: 'A day', whatIf: 'Two at B' }],
   setWorkKind: [{ id: 'claim', name: 'Claim' }],
   removeWorkKind: [{ id: 'tax-form' }],
-  setFactory: [{ office: { from: 9, to: 17 } }],
+  setFactory: [{ office: { from: 9, to: 17 } }, { cover: { for: 'The harbour board', by: 'The yard', intro: 'What we build first.' } }],
   // No field of its own: the operation alone.
   markIntended: [{}],
   setDecision: [

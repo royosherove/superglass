@@ -1,0 +1,9 @@
+{
+  "name": "Admission",
+  "hint": "The one door to the queue of work: merges duplicates, checks spend, ranks, refuses noise",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings line dedupe budget classify gatekeeper spam",
+  "order": 3381
+}

@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { BufferAttribute, BufferGeometry, DoubleSide, Vector3 } from 'three'
 import type { Camera, Group, Intersection, Object3D, Raycaster } from 'three'
 import { nodeFootprint } from '../../geometry/outline'
+import { backgroundOf } from '../../model/backgroundOf'
 import { resolveEdgeColor, selectionColor } from '../../model/colors'
 import { trailOf } from '../../model/diagrams'
 import { EDGE_ATTACH_HEIGHT, nodeTopY, rotateLocal } from '../../model/geometry'
@@ -524,7 +525,7 @@ export function RimArrows() {
 
   if (arrows.length === 0) return null
   const frame = trailOf(doc)[trailOf(doc).length - 1]
-  const background = doc.settings.background
+  const background = backgroundOf(doc)
   const dragged = drag ? arrows.find((arrow) => arrow.key === drag.key) : undefined
   // The line that follows an arrow in the hand over nothing begins where the arrow's name stands.
   const draggedFrom = dragged && (names.get(dragged.key) ?? dragged).inner

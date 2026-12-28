@@ -271,7 +271,7 @@ describe('the rule of a gate in the definition file of a drawing', () => {
     const doc = drawn(KITES)
     const laid = { ...doc, nodes: { ...doc.nodes, seam: { ...doc.nodes.seam, label: mark.repeat(48), factory: { facts: { 'needs.mode': 'human-on-exception', 'needs.exception-rule': `[${names.join(', ')}]` } } } } }
     const written = fileOf(laid)
-    expect(written.leftOut.map((sentence) => sentence.length)).toEqual([1272])
+    expect(written.leftOut.map((sentence) => sentence.length)).toEqual([755])
     expect(UNSEEN_LETTER.test(written.leftOut[0])).toBe(false)
     const lines = saidWithFile(written)
     expect(lines).toEqual([HOLDS_KITES, 'Not in the file:', written.leftOut[0]])

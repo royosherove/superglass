@@ -4,6 +4,7 @@ import { BufferAttribute, BufferGeometry, Mesh, MeshBasicMaterial, Vector3 } fro
 import type { Camera, Group, Material, Object3D, WebGLRenderer } from 'three'
 import { connectorLook, playbackIsAnimating, stagePicture, stageTies, stationLook, stepShapes } from '../../factory'
 import { pictureIsSingle } from '../../factory/workShown'
+import { backgroundOf } from '../../model/backgroundOf'
 import { resolveTextColor } from '../../model/colors'
 import { nodeLabelPlacement } from '../../model/defaults'
 import { resolveNodeFactory } from '../../model/factory'
@@ -457,7 +458,7 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
   for (const scenario of doc.factory?.scenarios ?? []) {
     for (const start of scenario.starts ?? []) if ((start.at.diagram ?? null) === open) starts.add(start.at.node)
   }
-  const background = doc.settings.background
+  const background = backgroundOf(doc)
   const named = new Map<ID, Named>()
   let index = 0
   for (const node of Object.values(doc.nodes)) {
@@ -1103,7 +1104,7 @@ function Names() {
     }
     /** The tag that carries the name of a shape over it, as it is seen; null where the name is not on a tag by the word of the drawing. */
     const tagSeen = (node: NodeItem, base: number): Box | null => {
-      const block = tagStanding(node, labelsOf(node), doc.settings.background)
+      const block = tagStanding(node, labelsOf(node), backgroundOf(doc))
       return block && standingSeen(point.set(node.position.x + block.x, base + block.foot, node.position.z + block.z), block, root, camera, width, height)
     }
     /** The shapes that wear their line only because a person has them in hand. */

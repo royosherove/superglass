@@ -2,6 +2,7 @@ import { NO_AMOUNT } from '../../commands/defs/sankeyWords'
 import { passesOverEnter } from '../../commands/palette/enterPassed'
 import { chordFromEvent, commandsForChord, isEnabled, typedWithAltGr } from '../../commands/registry'
 import { getRoutes } from '../../geometry/routing'
+import { backgroundOf } from '../../model/backgroundOf'
 import { connectorTextSize } from '../../model/textSize'
 import type { Color, NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -434,7 +435,7 @@ export function runEditorSession(target: EditingTarget, box: HTMLElement, input:
   const showInks = () => {
     if (!inksLayer) return
     const { doc } = useDoc.getState()
-    const now = { node: doc.nodes[target.id], words: input.value, canvas: doc.settings.background, onTag: box.hasAttribute('data-tag') }
+    const now = { node: doc.nodes[target.id], words: input.value, canvas: backgroundOf(doc), onTag: box.hasAttribute('data-tag') }
     if (asked && asked.node === now.node && asked.words === now.words && asked.canvas === now.canvas && asked.onTag === now.onTag) return
     asked = now
     layInks(now.node ? typedInks(now.node, now.words, now.canvas, now.onTag) : null)

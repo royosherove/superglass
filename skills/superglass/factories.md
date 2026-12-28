@@ -412,7 +412,7 @@ what-if into the drawing and removes it. `setWorkKind` (`id`!, `name`, `color`, 
 kind of work of the document's own, or changes it; `removeWorkKind` (`id`!) removes one, and what named it goes
 back to its default. `setFactory` sets the office hours, in which a shape with `"hours": "office"` works:
 `{ "op": "setFactory", "office": { "from": 8, "to": 18, "weekends": false } }` (hours of the day, 0 to 24); until
-it is set they are 9 to 17 with no weekends. All of these but `setScenario` refuse `"diagram"`.
+it is set they are 9 to 17 with no weekends. Its `cover` (`for`, `by`, `intro`) fills the first page of the design document. All of these but `setScenario` refuse `"diagram"`.
 
 **Showing it to the user.** `show_scenario` (`superglass view <diagram> scenario <name>`) takes the tab of whoever
 has the diagram open to a scenario and a view, and changes nothing in the diagram: `part` (`lead` or `load`),

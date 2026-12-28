@@ -4,6 +4,7 @@ import { useRun } from '../factory'
 import type { RoutedEdge } from '../geometry/routeTypes'
 import { dragOfShapes, sameBut } from '../geometry/routing'
 import type { MovedRoute } from '../geometry/routing'
+import { backgroundOf } from '../model/backgroundOf'
 import { halfShownEdges } from '../model/halfShown'
 import type { EdgeEnd, HalfShownEdge } from '../model/halfShown'
 import { layerElevation, visibleEdges } from '../model/layers'
@@ -179,7 +180,7 @@ export function EdgesView() {
             key={`gone:${edge.id}`}
             edge={edge}
             route={route}
-            background={last.settings.background}
+            background={backgroundOf(last)}
             sheets={sheets}
             sourceLayerId={layers.source}
             targetLayerId={layers.target}
@@ -205,7 +206,7 @@ export function EdgesView() {
             edge={now.edge}
             route={now.route}
             movedBy={now.movedBy}
-            background={doc.settings.background}
+            background={backgroundOf(doc)}
             sheets={sheets}
             sourceLayerId={seenLayer ?? layers.source}
             targetLayerId={seenLayer ?? layers.target}
@@ -224,7 +225,7 @@ export function EdgesView() {
           key={line.edge.id}
           edge={line.edge}
           route={line.route}
-          background={doc.settings.background}
+          background={backgroundOf(doc)}
           sheets={sheets}
           sourceLayerId={line.layerId}
           targetLayerId={line.layerId}

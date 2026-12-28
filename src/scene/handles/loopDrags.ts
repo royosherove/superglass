@@ -3,6 +3,7 @@ import { archHeights, archHops, archSpan, landsTop, leavesTop, passedHeights } f
 import type { LoopTrip } from '../../geometry/homeLoopArch'
 import { crowdedHomeLoops, HOME_LOOP_DRAFT, homeLoopEndByHand, layoutHomeLoops, ringPoint, wayOutOutside } from '../../geometry/homeLoopLayout'
 import type { HomeLoopEnd, HomeLoopEndByHand, LaidHomeLoop } from '../../geometry/homeLoopLayout'
+import { backgroundOf } from '../../model/backgroundOf'
 import { selectionColor } from '../../model/colors'
 import { dropHomeLoops, homeLoopsOf } from '../../model/homeLoop'
 import { layerElevation } from '../../model/layers'
@@ -150,7 +151,7 @@ export function startLoopEndDrag(e: ThreeEvent<PointerEvent>, loopId: ID, end: H
 
       read = readOf(doc, loopId, read)
       const { shown, arched, without } = read
-      const { background } = doc.settings
+      const background = backgroundOf(doc)
       const color = selectionColor(background)
       const level = layerElevation(doc, stays.layerId)
       const hit = planePoint(x, y, level)

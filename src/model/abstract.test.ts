@@ -14,9 +14,10 @@ import type { ConceptSpec } from './defaults'
 
 /**
  * The shapes of the pack "Abstract bindings" (builtin/abstract): the parts of a software factory with no
- * product named. A card "Definition", a plain "Slot", seven stations, five gates, forms of intake and parts of a platform. Orange is
- * the line, where work moves: a rounded square is a station, a diamond a gate, a circle a form of intake, drawn
- * beside the others and joined into the Intake station, a square a part of the platform that the line runs on. Icon tiles draws each with a tile of its own; the other
+ * product named. A card "Definition", a plain "Slot", seven stations, five gates, forms of intake, forms of release, parts of a platform and further parts of the line. Orange is
+ * the line, where work moves: a rounded square is a station, a diamond a gate, a circle a form of intake or of release, drawn
+ * beside the others and joined into its station, a square a part of the platform that the line runs on
+ * or a further part that stands along the line. Icon tiles draws each with a tile of its own; the other
  * sets show the picture of the built-in shape it is most like.
  */
 const YELLOW = '#ffd23f'
@@ -46,6 +47,32 @@ const PLATFORM_PARTS = [
   platformPart('models-tools-identity', 'Access and identity', 'llm-gateway'),
   platformPart('observability-cost', 'Observability and spend', 'monitoring'),
 ]
+/** The later forms of intake, in the order of their files, which stand after the parts of a platform. */
+const LATER_FORMS = [
+  form('direct-request', 'Direct request intake', 'Direct request', 'api-call'),
+  form('outside-change', 'Contributed change intake', 'Contributed change', 'code-push'),
+]
+const release = (part: string, name: string, label: string, wears: string) => ({ ...form(part, name, label, wears), id: `abstract-release-${part}` })
+/** The forms of release, in the order of their files. */
+const RELEASES = [
+  release('service-rollout', 'Service release', 'Service release', 'deploy'),
+  release('schema-change', 'Database change release', 'Database change', 'deploy'),
+  release('client-build', 'App build release', 'App build', 'cd-pipeline'),
+  release('package-publish', 'Package release', 'Package release', 'package'),
+  release('docs-publish', 'Docs release', 'Docs release', 'deploy'),
+  release('infrastructure-apply', 'Infrastructure release', 'Infra release', 'deploy'),
+]
+const linePart = (part: string, name: string, label: string, wears: string) => ({ ...platformPart(part, name, wears), id: `abstract-line-${part}`, label })
+/** The further parts of the line, in the order of their files. */
+const LINE_PARTS = [
+  linePart('admission', 'Admission', 'Admission', 'triage-agent'),
+  linePart('hydration', 'Briefing', 'Briefing', 'code-step'),
+  linePart('reply-in-place', 'Reply in place', 'Reply', 'post-message'),
+  linePart('change-evidence', 'Change evidence', 'Change evidence', 'audit-log'),
+  linePart('mid-run-stop', 'Stop and ask', 'Stop and ask', 'ask-person'),
+  linePart('standards-checkpoint', 'Rules checkpoint', 'Rules checkpoint', 'evaluator'),
+  linePart('risk-router', 'Risk triage', 'Risk triage', 'risk-router'),
+]
 const SHAPES = [
   { id: 'abstract-definition', name: 'Factory definition', label: 'Definition', kind: 'note', fill: YELLOW, wears: 'spec' },
   { id: 'abstract-slot', name: 'Slot', label: 'Slot', kind: 'hexagon', fill: SMOKE, wears: 'external' },
@@ -63,6 +90,9 @@ const SHAPES = [
   gate('production-action', 'Production action gate', 'Ops gate'),
   ...FORMS,
   ...PLATFORM_PARTS,
+  ...LATER_FORMS,
+  ...RELEASES,
+  ...LINE_PARTS,
 ]
 const IDS: readonly string[] = SHAPES.map((shape) => shape.id)
 const concept = (id: string): ConceptSpec => conceptById(id)!
@@ -77,7 +107,7 @@ function vendorsIn(...texts: string[]): string[] {
 }
 
 describe('the shapes of the pack "Abstract bindings"', () => {
-  it('are the files of the pack, in the order of a factory\'s line: the card and the slot, the stations from intake to learn, the gates, the forms of intake, then the parts of a platform', () => {
+  it('are the files of the pack, in the order of a factory\'s line: the card and the slot, the stations from intake to learn, the gates, the forms of intake, the parts of a platform, the later forms of intake, the forms of release, then the further parts of the line', () => {
     const pack = SHIPPED_PACKS.find((taken) => taken.id === 'abstract')
     expect(pack?.name).toBe('Abstract bindings')
     expect(pack?.about).toBe('The parts of a software factory with no product named: stations, gates and slots to bind to products later.')
@@ -208,9 +238,14 @@ describe('finding the abstract bindings', () => {
     expect(leads(typed)).toBe(id)
   })
 
-  it('the whole name of a form of intake and of a part of a platform leads to it in the Library', () => {
-    const named = [...FORMS, ...PLATFORM_PARTS]
+  it('the whole name of a form, of a part of a platform and of a further part of the line leads to it in the Library', () => {
+    const named = [...FORMS, ...PLATFORM_PARTS, ...LATER_FORMS, ...RELEASES, ...LINE_PARTS]
     expect(named.map((shape) => leads(shape.name.toLowerCase()))).toEqual(named.map((shape) => shape.id))
+  })
+
+  it('the whole label of each shape after the parts of a platform leads to it in the Library', () => {
+    const labelled = [...LATER_FORMS, ...RELEASES, ...LINE_PARTS]
+    expect(labelled.map((shape) => leads(shape.label.toLowerCase()))).toEqual(labelled.map((shape) => shape.id))
   })
 
   it.each([

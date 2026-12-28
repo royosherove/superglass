@@ -7,7 +7,7 @@ The parts of a software factory with no product named: stations, gates and slots
 **How the shapes go together.** Start with the factory definition. Put the stations in a line from intake to learn, with the spec gate before build, the merge
 gate before accept and the deploy gate before release. Add a slot wherever a product will be chosen later.
 
-- Pack `abstract`: 28 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every pack.
+- Pack `abstract`: 43 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every pack.
 - In the simple UI: the button "Shape…", under Abstract bindings.
 - In the advanced UI: the Library, under Abstract bindings.
 - From a terminal: `superglass catalogue --pack abstract` prints this page.
@@ -86,5 +86,36 @@ gate before accept and the deploy gate before release. Add a slot wherever a pro
   - Outline: box. Also found by: platform gateway llm credentials tokens roles secrets.
 - **Observability and spend** (`abstract-platform-observability-cost`): What each run did and what it cost, task by task, with a cap on the spend.
   - Outline: box. Also found by: platform traces logs telemetry budget dashboards.
+- **Direct request intake** (`abstract-intake-direct-request`): Takes a task handed straight to the factory through its own command, endpoint or form.
+  - Outline: ellipse. Label: Direct request. Also found by: cli api button submit manual webhook.
+- **Contributed change intake** (`abstract-intake-outside-change`): Takes in a change that someone wrote outside the factory; it goes straight to Verify.
+  - Outline: ellipse. Label: Contributed change. Also found by: contribution patch commit push.
+- **Service release** (`abstract-release-service-rollout`): Sends a new version of a running service out in watched steps and takes it back if health falls.
+  - Outline: ellipse. Also found by: rollout canary rolling shift rollback gradual.
+- **Database change release** (`abstract-release-schema-change`): Changes the tables of a live database in safe steps: first add the new, last remove the old.
+  - Outline: ellipse. Label: Database change. Also found by: expand contract column backfill.
+- **App build release** (`abstract-release-client-build`): Sends a signed app build to testers, through a store's review and out to phones in stages.
+  - Outline: ellipse. Label: App build. Also found by: mobile desktop update ota.
+- **Package release** (`abstract-release-package-publish`): Adds a versioned package, image or model to a registry that its users install from.
+  - Outline: ellipse. Also found by: publish sdk tag semver artifact.
+- **Docs release** (`abstract-release-docs-publish`): Builds the documentation from the merged source and sends it online, with a way back.
+  - Outline: ellipse. Also found by: publish reference guide portal handbook.
+- **Infrastructure release** (`abstract-release-infrastructure-apply`): Applies a reviewed plan of infrastructure changes to an environment and records what
+  exists.
+  - Outline: ellipse. Label: Infra release. Also found by: provision drift iac declarative.
+- **Admission** (`abstract-line-admission`): The one door to the queue of work: merges duplicates, checks spend, ranks, refuses noise.
+  - Outline: box. Also found by: line dedupe budget classify gatekeeper spam.
+- **Briefing** (`abstract-line-hydration`): The step before an agent starts: collects and screens what its task needs to know.
+  - Outline: box. Also found by: line hydration context enrichment prompt.
+- **Reply in place** (`abstract-line-reply-in-place`): Sends status, questions and results back to the place the work came from.
+  - Outline: box. Label: Reply. Also found by: line notify comment update.
+- **Change evidence** (`abstract-line-change-evidence`): The proof that comes with a change: reports, screenshots, clips and scan results.
+  - Outline: box. Also found by: line artifacts logs attachments.
+- **Stop and ask** (`abstract-line-mid-run-stop`): In the middle of a task the agent stops, asks a person one question and goes on with the answer.
+  - Outline: box. Also found by: line pause clarify hold escalate.
+- **Rules checkpoint** (`abstract-line-standards-checkpoint`): Applies the team's written rules at set points, each one stopping the work or only reporting.
+  - Outline: box. Also found by: line conventions lint enforce shadow.
+- **Risk triage** (`abstract-line-risk-router`): Sorts each task and change by risk and sends it to the gates and reviewers that match it.
+  - Outline: box. Also found by: line router blast radius tier owner.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

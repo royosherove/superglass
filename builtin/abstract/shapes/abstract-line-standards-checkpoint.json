@@ -1,0 +1,9 @@
+{
+  "name": "Rules checkpoint",
+  "hint": "Applies the team's written rules at set points, each one stopping the work or only reporting",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings line conventions lint enforce shadow",
+  "order": 3386
+}

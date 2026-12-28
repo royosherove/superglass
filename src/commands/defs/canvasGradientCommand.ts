@@ -1,5 +1,6 @@
 import { canvasWaitsUnder } from '../../look/canvasLook'
 import { lookOfTheCanvas } from '../../look/palette'
+import { documentBackground } from '../../model/backgroundOf'
 import { canvasRun, FILL_DIRECTION_USUAL, fillRunShade, withCanvasRun, withoutCanvasRun } from '../../model/fillRun'
 import type { DocSettings } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -46,7 +47,7 @@ function canvasGradientAgain(): string | undefined {
 
 /** The canvas running downward from its colour into a shade of that colour. The usual direction is said, so a direction that stood goes off. */
 function withGradient(settings: DocSettings): DocSettings {
-  const { background } = settings
+  const background = documentBackground({ settings })
   return withCanvasRun(settings, { from: background, to: fillRunShade(background), direction: FILL_DIRECTION_USUAL })
 }
 

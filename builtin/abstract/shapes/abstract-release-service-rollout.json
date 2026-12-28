@@ -1,0 +1,9 @@
+{
+  "name": "Service release",
+  "hint": "Sends a new version of a running service out in watched steps and takes it back if health falls",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings rollout canary rolling shift rollback gradual",
+  "order": 3375
+}

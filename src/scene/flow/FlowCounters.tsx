@@ -2,6 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Vector3 } from 'three'
 import type { Group, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera } from 'three'
+import { backgroundOf } from '../../model/backgroundOf'
 import { inkFor } from '../../model/colors'
 import { visibleNodes } from '../../model/layers'
 import type { Color, ID } from '../../model/types'
@@ -93,8 +94,8 @@ function Badges() {
     if (faded) invalidate()
   })
 
-  const chip = inkFor(doc.settings.background)
-  const ink = doc.settings.background
+  const chip = inkFor(backgroundOf(doc))
+  const ink = backgroundOf(doc)
   return (
     <group ref={root}>
       {visibleNodes(doc).map((node) => {

@@ -12,7 +12,7 @@ import type { DefinitionMap } from './map'
 import { writeDefinition } from './write'
 
 /** The forms of intake that have a shape of their own in the pack "Abstract bindings", by their id in the map. */
-const FORMS = ['intake-product-owner', 'intake-test-finding', 'intake-review-comment', 'intake-issue-tracker', 'intake-production-signal', 'intake-customer-voice', 'intake-schedule', 'intake-dependency-feed', 'intake-agent-handoff']
+const FORMS = ['intake-product-owner', 'intake-test-finding', 'intake-review-comment', 'intake-issue-tracker', 'intake-production-signal', 'intake-customer-voice', 'intake-schedule', 'intake-dependency-feed', 'intake-agent-handoff', 'intake-direct-request', 'intake-outside-change']
 const BREAK = String.fromCharCode(10)
 /** A made-up factory whose Intake station takes work in by each of those forms once. */
 const KITE_WORKS = [

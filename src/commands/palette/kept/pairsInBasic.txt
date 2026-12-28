@@ -121,6 +121,13 @@ insert.concept.gcp-cloud-monitoring for insert.concept.gcp-memorystore
 insert.concept.gcp-cloud-logging for insert.concept.gcp-cloud-load-balancing
 insert.concept.gcp-vertex-ai for insert.concept.gcp-cloud-run
 insert.concept.gcp-vertex-ai for insert.concept.edelbyte
+insert.concept.aws-virtual-private-cloud for insert.concept.gcp-virtual-private-cloud
+insert.concept.gcp-identity-and-access-management for insert.concept.gcp-cloud-interconnect
+insert.concept.gcp-cloud-nat for the row under it
+insert.concept.gcp-cloud-nat for insert.concept.gcp-cloud-dns
+factory.interface.basic for insert.concept.azure-data-factory
+insert.concept.azure-data-factory for insert.concept.azure-sql-database
+insert.concept.azure-data-factory for insert.concept.azure-database-for-mysql
 insert.concept.ingestion-job for insert.concept.aws-res-redshift-streaming-ingestion
 insert.concept.dataset for insert.concept.aws-res-file-cache-s3-linked-datasets
 insert.concept.aws-datazone for insert.concept.data-catalog

@@ -17,6 +17,7 @@ changes, one press makes the document true again.
   introduction. Enter in a field saves the file. These three are kept in the drawing's file (one undo step);
   Esc, the "x" and a press beside the dialog change nothing. Where you typed words that the drawing does not
   hold yet they ask once: "Discard them", go on writing, or press again to close without them.
+  An agent or a script fills the same three with the operation [`setFactory`](api.md#setfactory) (`cover`).
 - **From the decisions.** "Decisions…" has the button "Design document…" at its foot.
 
 Both commands are there in AI factory and in Basic. They have no key of their own.

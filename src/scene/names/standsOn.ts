@@ -1,4 +1,5 @@
 import { zoneTabStrength } from '../../geometry/zoneWall'
+import { backgroundOf } from '../../model/backgroundOf'
 import { mix } from '../../model/colors'
 import type { ArchDocument, Color, NodeItem } from '../../model/types'
 import { zoneStrengths } from '../../model/zoneStrengths'
@@ -21,7 +22,7 @@ import type { SheetsUI } from '../stage/sheets/surface'
  */
 export function standsOn(doc: ArchDocument, node: NodeItem, ui: SheetsUI): Color {
   const sheet = sheetSurface(doc, node.layerId, ui)
-  const ground = doc.settings.background
+  const ground = backgroundOf(doc)
   return zonesRound(doc, node).reduceRight((under, zone) => floorOver(under, zone, ui), sheet ? mix(ground, sheet.fill, sheet.fillOpacity) : ground)
 }
 
@@ -49,5 +50,5 @@ export function tabOver(floor: Color, zone: NodeItem, ui: Pick<SheetsUI, 'focusL
  */
 export function titleAgainst(doc: ArchDocument, zone: NodeItem, ui: SheetsUI): { rim: Color; floor: Color; tab?: Color } {
   const floor = floorOver(standsOn(doc, zone, ui), zone, ui)
-  return { rim: doc.settings.background, floor, tab: titleOnTab(zone.kind, zone.style) ? tabOver(floor, zone, ui) : undefined }
+  return { rim: backgroundOf(doc), floor, tab: titleOnTab(zone.kind, zone.style) ? tabOver(floor, zone, ui) : undefined }
 }

@@ -1,5 +1,7 @@
 import type { ArchDocument, DiagramContent, NodeItem } from '../model/types'
 import { standingChecks } from './checks'
+import { namesInFile } from './conditionValues'
+import type { NamesInFile } from './conditionValues'
 import { READ_BOUNDS } from './definitionText'
 import { alongTheLine } from './lineOrder'
 import { PART, entryOf, formsOf, sharedNeeds } from './map'
@@ -19,9 +21,9 @@ import { writeYaml } from './yaml'
  * connectors, with the gates that are joined into it; every other slot stands under the gates, the platform or
  * the product; the standing checks come last. A slot and a check say what their shapes say, and what a slot
  * states differently for an environment or a kind of change stands under that value of the head. What a file cannot
- * take is left out, never written another way, and a sentence says so: first the slots that are left out, then
- * the keys and needs of the slots that are written and the checks that are left out, then what names a thing
- * that is not in the file, and last what is about no slot.
+ * take is left out, never written another way, and a sentence says so: first the rules that are left out whole,
+ * then the slots that are left out, then the keys and needs of the slots that are written and the checks that are
+ * left out, then what names a thing that is not in the file, and last what is about no slot.
  */
 
 /** How the name of a definition file ends. */
@@ -78,7 +80,7 @@ interface Slot {
 }
 
 /** The lists of sentences, in the order in which the answer joins them. */
-const LISTS = ['slots', 'keys', 'gone', 'rest'] as const
+const LISTS = ['rules', 'slots', 'keys', 'gone', 'rest'] as const
 type Lists<Item> = Record<(typeof LISTS)[number], Item[]>
 
 /**
@@ -88,8 +90,8 @@ type Lists<Item> = Record<(typeof LISTS)[number], Item[]>
  * no slot. `joined` is the answer: both lists, place by place.
  */
 function leftOutLists() {
-  const left: Lists<string> = { slots: [], keys: [], gone: [], rest: [] }
-  const about: Lists<string | null> = { slots: [], keys: [], gone: [], rest: [] }
+  const left: Lists<string> = { rules: [], slots: [], keys: [], gone: [], rest: [] }
+  const about: Lists<string | null> = { rules: [], slots: [], keys: [], gone: [], rest: [] }
   const note = (slot: string | null): void => {
     for (const list of LISTS) while (about[list].length < left[list].length) about[list].push(slot)
   }
@@ -140,8 +142,11 @@ export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Ha
     into.push(...facts.map((fact) => said.noText(shape.label, fact)))
   }
   const axes = new Set(Object.keys(cardFacts).flatMap((fact) => scopeOf(fact)?.axis ?? []))
-  const constraints = needsWritten(cardLabel, constraintFacts(cardFacts), byKey(sharedNeeds(map)), 'which is no need that every slot can have', { map, said, forAll: new Map(), axes, keys: left.rest, gone: left.gone }, left.rest)
-  const around: Around = { map, said, forAll: new Map(constraints.map(([key, line]): [string, string] => [key, lineText(line)])), axes, keys: left.keys, gone: left.gone }
+  /* What the slots give a condition of a rule to name. It is asked while their keys are written, and only where a rule names such a thing: their keys are then written once before, for this alone, and nothing is said. */
+  let named: NamesInFile | undefined
+  const inFile = (): NamesInFile => (named ??= namesInFile([...written.values()].map((slot) => [pathOf(slot), slotPairs(slot.shape.label, slot.is, slot.facts, { ...around, inFile: () => namesInFile([]), rules: [], keys: [], gone: [] })])))
+  const constraints = needsWritten(cardLabel, constraintFacts(cardFacts), byKey(sharedNeeds(map)), 'which is no need that every slot can have', { map, said, forAll: new Map(), axes, inFile, rules: left.rules, keys: left.rest, gone: left.gone }, left.rest)
+  const around: Around = { map, said, forAll: new Map(constraints.map(([key, line]): [string, string] => [key, lineText(line)])), axes, inFile, rules: left.rules, keys: left.keys, gone: left.gone }
 
   const checks = standingChecks(shapes.filter(isCheck), map, said)
   const layerNames = new Map(drawing.layers.map((layer): [string, string] => [layer.id, layer.name]))
@@ -276,8 +281,8 @@ export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Ha
   const factory = id === '' || id.length > MOST.key || KEPT_WORDS.has(id) ? NO_FACTORY : id
   if (factory !== id) left.rest.push(said.noId(from))
   const name = sentence(card && cardLabel !== CARD_LABEL ? cardLabel : drawing.name)
-  const named = lineText(name) !== '' && !KEPT_WORDS.has(lineText(name).toLowerCase())
-  if (!named && lineText(name) !== '') left.rest.push(said.nameNotWritten(lineText(name)))
+  const hasName = lineText(name) !== '' && !KEPT_WORDS.has(lineText(name).toLowerCase())
+  if (!hasName && lineText(name) !== '') left.rest.push(said.nameNotWritten(lineText(name)))
   const revision = told(cardFacts, CARD_FACT.revision)
   if (revision !== undefined && !WHOLE_FROM_ONE.test(revision)) left.rest.push(said.notTaken(cardLabel, CARD_FACT.revision, revision, said.aWholeNumber))
   const prefer = (itemsOf(told(cardFacts, CARD_FACT.prefer) ?? '') ?? []).filter((item) => {
@@ -307,7 +312,7 @@ export function writeDefinition(drawing: Drawing, map: DefinitionMap, handed: Ha
   const text = writeYaml([
     [HEAD.definition, whole(FORM_NUMBER)],
     [HEAD.factory, word(factory)],
-    ...(named ? [[HEAD.name, name] satisfies Pair] : []),
+    ...(hasName ? [[HEAD.name, name] satisfies Pair] : []),
     [HEAD.map, word(map.map)],
     [HEAD.revision, whole(revision !== undefined && WHOLE_FROM_ONE.test(revision) ? revision : FIRST_REVISION)],
     ...(constraints.length > 0 ? [[HEAD.constraints, mapping(constraints)] satisfies Pair] : []),
@@ -357,9 +362,9 @@ const textsOf = (line: Line | undefined): string[] => (line?.kind === 'list' ? l
 /** A text of the file as it stands there; an empty text for what is no text. */
 const lineText = (line: Line): string => (line.kind === 'text' ? line.text : '')
 
-/** The whole paths that a fact `uses` names and that the file writes: a sentence says each that it does not. `itself` is the slot's own path: a slot cannot use itself, and a sentence of its own says so. */
+/** The whole paths that a fact `uses` names and that the file writes, each once: a sentence says each that it does not. `itself` is the slot's own path: a slot cannot use itself, and a sentence of its own says so. */
 function usesWritten(label: string, stated: string | undefined, paths: ReadonlySet<string>, { said, gone }: Around, itself?: string): string[] {
-  return (itemsOf(stated ?? '') ?? []).filter((path) => {
+  return [...new Set(itemsOf(stated ?? ''))].filter((path) => {
     const why = path === itself ? said.usesItself(label, path) : paths.has(path) ? undefined : said.usesGone(label, path)
     if (why !== undefined) gone.push(why)
     return why === undefined
@@ -440,11 +445,13 @@ function differsThere(slot: Slot, value: string, fact: string, text: string, lay
     there.keys.push(why)
     return []
   }
-  const pairs = slotPairs(name, is, own, there, true).filter(([key]) => stated.some(([each]) => each === key))
+  /* A slot that is another thing there has the needs alone that it says there. */
+  const holding = new Set(is === slot.is ? keysOf(valueAt(slot.pairs, SLOT.needs)) : [])
+  const pairs = slotPairs(name, is, own, { ...there, holding }, true).filter(([key]) => stated.some(([each]) => each === key))
   const uses = valueAt(stated, SLOT.uses)
   if (uses !== undefined) {
     const used = usesWritten(name, asTyped(uses), paths, there, pathOf(slot))
-    if (used.length > 0 || (uses.kind === 'list' && uses.items.length === 0)) pairs.push([SLOT.uses, listOf([...new Set(used)])])
+    if (used.length > 0 || (uses.kind === 'list' && uses.items.length === 0)) pairs.push([SLOT.uses, listOf(used)])
   }
   return pairs.sort(inSlotOrder)
 }

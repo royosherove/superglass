@@ -161,6 +161,7 @@ describe('the two families of the AI factory (the core, section 6)', () => {
       'egress-gateway',
       'gcp-cloud-armor',
       'gcp-cloud-kms',
+      'gcp-identity-and-access-management',
       'gcp-secret-manager',
       'gcp-security-command-center',
       'identity',
@@ -178,7 +179,7 @@ describe('the two families of the AI factory (the core, section 6)', () => {
       'Workflows. Click to add Agent step. Hold, right-click or press Right for all 9',
     )
     expect(familyTooltip(access, signatureConcept(access))).toBe(
-      'Access and safety. Click to add Access policy. Hold, right-click or press Right for all 27',
+      'Access and safety. Click to add Access policy. Hold, right-click or press Right for all 28',
     )
     // What was used last from the family is what the button shows next, as everywhere on the rail.
     expect(signatureConcept(workflows, 'join').id).toBe('join')

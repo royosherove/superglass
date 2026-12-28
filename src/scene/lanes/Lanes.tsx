@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three'
 import type { Group } from 'three'
+import { backgroundOf } from '../../model/backgroundOf'
 import { isDark } from '../../model/colors'
 import { layerElevation } from '../../model/layers'
 import type { ID } from '../../model/types'
@@ -60,7 +61,7 @@ export function Lanes() {
   const [fonts, setFonts] = useState(plateFontsReady)
   const lanes = useMemo(() => (on ? lanesOnStage(doc, shown) : []), [doc, on, shown])
   const floor = useMemo(() => shownSheets(doc)[0] ?? null, [doc])
-  const onDark = isDark(doc.settings.background)
+  const onDark = isDark(backgroundOf(doc))
   const opened = doc.id
 
   // The stage is where a drawing is seen to open: one that opens in lanes says so there.

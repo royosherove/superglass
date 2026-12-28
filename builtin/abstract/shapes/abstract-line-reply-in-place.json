@@ -1,0 +1,10 @@
+{
+  "name": "Reply in place",
+  "label": "Reply",
+  "hint": "Sends status, questions and results back to the place the work came from",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings line notify comment update",
+  "order": 3383
+}

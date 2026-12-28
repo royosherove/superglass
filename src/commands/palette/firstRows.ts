@@ -2959,8 +2959,11 @@ const DATA_PLATFORM_STEPS_ASIDE = 'steps aside for the older shape that led for 
 const DATA_PLATFORM_LEADS_WHOLE = 'leads for its whole name, and the service that led for those two words before it came stands right under it'
 /** The three commands that “asa” finds first and that wait, greyed, for a selected shape or an answer to read. */
 const WAIT_FOR_ASA = ['insert.connected.north', 'voice.aloud', 'insert.connected.above']
+/** The seven commands of an explanation that “nat” finds first and that wait, greyed, for a selected shape: “nat g” finds all but the first two. */
+const WAIT_FOR_NAT = ['explain.write', 'explain.remove', 'explain.showPicture', 'explain.applySimilar.type', 'explain.applySimilar.shape', 'explain.applySimilar.text', 'explain.applySimilar.colour']
 const DATA_PLATFORMS_UNDER_AN_OLDER_SHAPE: readonly FirstRows[] = [
-  ...inStates(['B0', 'BASIC'], 'azure data', [c('azure-sql-database'), c('azure-data-explorer')], DATA_PLATFORM_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'azure data', [c('azure-sql-database'), c('azure-data-factory'), c('azure-data-explorer')], DATA_PLATFORM_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'azure data e', [c('azure-sql-database'), c('azure-data-explorer')], DATA_PLATFORM_STEPS_ASIDE),
   ...inStates(['B0', 'BASIC'], 'azure ex', [c('azure-data-explorer'), c('azure-expressroute')], DATA_PLATFORM_STEPS_ASIDE),
   ...inStates(['B0', 'BASIC'], 'azure exp', [c('azure-data-explorer'), c('azure-expressroute')], DATA_PLATFORM_STEPS_ASIDE),
   ...inStates(['B0', 'BASIC'], 'azure expr', [c('azure-expressroute')], 'leads from the first letter that only its own name has'),
@@ -2971,6 +2974,13 @@ const DATA_PLATFORMS_UNDER_AN_OLDER_SHAPE: readonly FirstRows[] = [
   ...inStates(['B0', 'BASIC'], 'gcp lo', [c('gcp-cloud-load-balancing'), c('gcp-cloud-logging')], DATA_PLATFORM_STEPS_ASIDE),
   ...inStates(['B0', 'BASIC'], 'google cloud g', [c('gcp-cloud-run'), c('gcp-vertex-ai')], DATA_PLATFORM_STEPS_ASIDE),
   ...inStates(['B0', 'BASIC'], 'ai platform', [c('edelbyte'), c('gcp-vertex-ai')], DATA_PLATFORM_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'cloud vpc', [c('gcp-virtual-private-cloud'), c('aws-virtual-private-cloud')], 'leads for its whole label, and the service that led for those two words before it came stands right under it'),
+  ...inStates(['B0', 'BASIC'], 'google cloud i', [c('gcp-cloud-interconnect'), c('gcp-identity-and-access-management')], DATA_PLATFORM_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'nat', [...WAIT_FOR_NAT, c('aws-res-vpc-nat-gateway'), c('gcp-cloud-nat')], 'steps aside under rows that wait for the older shape that was the first row that could run for these letters, and stands right under it', { greyed: WAIT_FOR_NAT }),
+  ...inStates(['B0', 'BASIC'], 'nat g', [...WAIT_FOR_NAT.slice(2), c('aws-res-vpc-nat-gateway'), c('gcp-cloud-nat')], 'steps aside under rows that wait for the older shape that was the first row that could run for these letters, and stands right under it', { greyed: WAIT_FOR_NAT.slice(2) }),
+  ...inStates(['B0', 'BASIC'], 'google cloud n', [c('gcp-cloud-dns'), c('gcp-cloud-nat')], DATA_PLATFORM_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'data factory', [c('azure-data-factory'), 'factory.interface.basic'], 'leads for its whole label, and the command that led for those two words before it came stands right under it'),
+  ...inStates(['B0', 'BASIC'], 'azure data f', [c('azure-database-for-mysql'), c('azure-data-factory')], DATA_PLATFORM_STEPS_ASIDE),
   ...inStates(['B0', 'BASIC'], 'ingestio', [c('aws-res-redshift-streaming-ingestion'), c('ingestion-job')], DATA_PLATFORM_STEPS_ASIDE),
   ...inStates(['B0', 'BASIC'], 'ingestion', [c('ingestion-job'), c('edelbyte-table')], 'leads for the word that names it, typed whole, and the table that such jobs fill stands right under it'),
   ...inStates(['B0', 'BASIC'], 'data catalog', [c('data-catalog'), c('aws-datazone')], DATA_PLATFORM_LEADS_WHOLE),

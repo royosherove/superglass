@@ -4,6 +4,7 @@ import { didYouMean, LONGEST_SHOWN, MOST_IDS_SHOWN, show } from '../src/api/fiel
 import { DEFAULT_LAYOUT_STRATEGY, LAYOUT_DIRECTIONS, LAYOUT_STRATEGIES, LAYOUT_STRATEGY_NAMES } from '../src/api/layoutStrategies'
 import { LIGHTS_BESIDE, LOOKS_WORN, SHOWS_ADDS, STARTS_AGAIN_MEANS } from '../src/api/stepWords'
 import { GLOW_BOUNDS, HALO_GONE } from '../src/look/glow'
+import { COVER_LIMITS } from '../src/model/cover'
 import { LINE_MEANINGS, meaningReads } from '../src/model/lineMeaning'
 import { LOOP_LOGIC_KINDS } from '../src/model/loopLogic'
 import { RADIUS_BOUNDS } from '../src/model/radiusWord'
@@ -114,7 +115,13 @@ export const shapeStyleWords = (join: string, fontSaid: string): string =>
   ].join(join)
 
 const SHAPE_STYLE = 'style {' + shapeStyleWords(', ', 'font: mono|none (mono: ' + FONT_MONO_IS + '; none: ' + FONT_NONE_IS + ')') + '}'
-const SHAPE_FLOW = 'flow {role: auto|source|process|sink, rate, delay, routing: random|all|roundRobin}'
+/** Where the packets of the data flow show, as the fields of a connector say it: laid inside round brackets, so it holds none. */
+export const PACKETS_SHOW_WHERE =
+  'packets show in the app in Basic, flat and in 3D, and in an embedded page, while the flow plays, on connectors whose flow is on; a picture shows only those on their way when it is taken, so none where the server makes it; a saved SVG or 3D model shows none, and a clip shows them'
+/** What the other fields of the data flow say of it: where the sentence stands. */
+export const PACKETS_SHOW_POINTER = 'where its packets show: as flow of connect says'
+
+const SHAPE_FLOW = `flow {role: auto|source|process|sink, rate, delay, routing: random|all|roundRobin} (${PACKETS_SHOW_POINTER})`
 /** What the app does with the state of a shape: the end of what the help and the MCP tool say of `state`. */
 export const STATE_KEPT_AND_DRAWN =
   'kept in the file, read by rules and by show-only, said in the outline, and drawn as a small mark at the bottom left of the shape: on the stage and in a picture of it wherever the shape is not too small on the screen (zoomed far out the mark is left out), and in SVG, PDF, slides and the 3D model file'
@@ -135,7 +142,7 @@ const SHAPE_MARK = 'mark {color, glyph (an icon in place of its kind\'s), form: 
 export const MOVEMENT_IS = 'march, pulse or still (how its line moves while the drawing is open in the app: march makes the dashes of a dashed or dotted line travel, pulse makes the glow of a line that has one breathe, still or null takes the word off; a picture and a saved file show every line still)'
 
 const LINE_STYLE = 'style {color, width, dash: solid|dashed|dotted, arrowStart, arrowEnd: none|arrow|dot|bar (a short line across the end) or null (on a connector that stands: the head goes back to the app), opacity, glow: ' + GLOW_IS + ', animate: ' + MOVEMENT_IS + ', fontSize: 1 to 1000 (the size of the label; null goes back to the size of the drawing), textColor, textBackground: #rgb or #rrggbb (the colour of the label and of the plate under it; null goes back to the usual colour), textPlate: none (no plate under the label; null draws the plate again), font: mono|none (mono: ' + LABEL_FONT_MONO_IS + '; none: ' + FONT_NONE_IS + '; ' + LABEL_FONT_NULL_IS + '; ' + BAND_TAKES_NO_FONT + ')}'
-const LINE_FLOW = 'flow {enabled, speed, weight, color, size}'
+const LINE_FLOW = `flow {enabled, speed, weight, color, size} (${PACKETS_SHOW_WHERE})`
 const SHAPE_FACTORY =
   'factory {role: source|work|wait|none, by: agent|code|person|system, workers (at once; 0 = no limit), takes (seconds), varies: 0..1, hours: always|office|closed (closed: it does no work), holds, patience, gathers, joins, outcomes {name: share}, sends: one|all, laps, makes (a kind of work), every (a source: seconds between arrivals), cost, costPerHour, tokens, fails: 0..1, resumes, flaws: 0..1 (the share of visits that leave the work flawed with nobody knowing), catches: 0..1 (the chance that flawed work is caught here), budget, facts {key: text; "intended.<code>": "yes" marks a finding of that code as intended}} (what it does in a run; null for a field puts it back to its concept\'s default)'
 const LINE_FACTORY =
@@ -201,8 +208,8 @@ export const OPS: readonly OpDoc[] = [
   {
     op: 'updateShape',
     does: 'change a shape, or several the same way; "layer" moves it, "in" puts it in a zone, "concept" turns it into something else',
-    fields: ['shape', 'shapes', 'label', 'labelAs', 'artSvg', 'parts', 'kind', 'concept', 'position', 'size', 'style', 'lift', 'rotation', 'flow', 'factory', 'mark', 'locked', 'state', 'accountId', 'startPoint', 'endPoint', 'explanation', 'layer', 'in', 'phase', 'until'],
-    signature: `shape or shapes [..] or shapes: "all", label, artSvg (a new picture for ONE shape that is artwork, judged as addShape's: the shape keeps its id, its connectors and its steps in the scenarios, and takes the picture's size unless its size was set by hand), parts (new parts for ONE shape that is a picture or a figure of its own, judged as addShape's: the shape keeps its id, its connectors and its steps, and the figure is fitted into the size the shape has), labelAs (as in addShape, on sticky notes alone; null makes the note plain again, and label alone never changes it; ${NOTE_PICTURES_STAY}), kind (takes the new kind's size and look where the old kind's were untouched), concept (becomes that concept as the shape theme draws it, keeping what was changed by hand; null clears the tag), position {x, z} (either or both), size {width, depth, height}, ${SHAPE_STYLE}, lift, rotation, ${SHAPE_FLOW}, factory (run properties, as in addShape: the fields given are merged in; null for a field, or for all of it, goes back to the defaults), ${SHAPE_MARK}; the parts given are set, null for glyph or form takes it off, null for all of it takes the mark away, locked, state (as in addShape; null takes it off), accountId (as in addShape; null takes it off), startPoint and endPoint (as in addShape; null takes the word off; among several shapes a text or a note is left and counted), explanation (as in addShape; several shapes named here share the one explanation; null takes it off), layer, in (a zone; null takes it out), ${ITEM_PHASES_CHANGED}`,
+    fields: ['shape', 'shapes', 'label', 'labelAs', 'artSvg', 'parts', 'kind', 'concept', 'position', 'size', 'style', 'lift', 'rotation', 'flow', 'factory', 'mark', 'locked', 'state', 'accountId', 'startPoint', 'endPoint', 'explanation', 'layer', 'in', 'phase', 'until', 'fromPhase'],
+    signature: `shape or shapes [..] or shapes: "all", label, artSvg (a new picture for ONE shape that is artwork, judged as addShape's: the shape keeps its id, its connectors and its steps in the scenarios, and takes the picture's size unless its size was set by hand), parts (new parts for ONE shape that is a picture or a figure of its own, judged as addShape's: the shape keeps its id, its connectors and its steps, and the figure is fitted into the size the shape has), labelAs (as in addShape, on sticky notes alone; null makes the note plain again, and label alone never changes it; ${NOTE_PICTURES_STAY}), kind (takes the new kind's size and look where the old kind's were untouched), concept (becomes that concept as the shape theme draws it, keeping what was changed by hand; null clears the tag), position {x, z} (either or both), size {width, depth, height}, ${SHAPE_STYLE}, lift, rotation, ${SHAPE_FLOW}, factory (run properties, as in addShape: the fields given are merged in; null for a field, or for all of it, goes back to the defaults), ${SHAPE_MARK}; the parts given are set, null for glyph or form takes it off, null for all of it takes the mark away, locked, state (as in addShape; null takes it off), accountId (as in addShape; null takes it off), startPoint and endPoint (as in addShape; null takes the word off; among several shapes a text or a note is left and counted), explanation (as in addShape; several shapes named here share the one explanation; null takes it off), layer, in (a zone; null takes it out), ${ITEM_PHASES_CHANGED}, fromPhase (a later phase, by id or name: the label, position, size and concept or kind sent here count from it on and earlier phases keep the shape as it was; no other field goes with it)`,
     example: { op: 'updateShape', shape: 'Ledger', label: 'General ledger', style: { fill: 'violet' } },
   },
   {
@@ -340,7 +347,7 @@ export const OPS: readonly OpDoc[] = [
       'shapeFontSize: 6 to 200 (the size of the text on the shapes of the drawing; every text on every shape gets larger or smaller by the same share; null goes back to 15)',
       'backgroundPicture: an id of the files of the drawing | the card an upload answered | null (the picture of the canvas, a PNG, JPEG, GIF or WebP; it repeats over the canvas colour; null takes it off)',
       'backgroundPictureTile: 5 to 100000 (the width of one tile of the canvas picture, 40 where none is said; alone it changes the tiles of the picture that stands)',
-      'sim {speed, maxPackets, seed, showCounters}',
+      `sim {speed, maxPackets, seed, showCounters} (${PACKETS_SHOW_POINTER})`,
     ].join(', '),
     example: { op: 'setSettings', background: 'paper', layerSpacing: 320 },
   },
@@ -402,10 +409,10 @@ export const OPS: readonly OpDoc[] = [
   },
   {
     op: 'saveView',
-    does: 'save a camera position to come back to or to export from, or make it the start view: the view the drawing opens with',
-    fields: ['name', 'look', 'position', 'target', 'projection', 'zoom', 'start', 'slowTurn'],
+    does: 'save a camera position to come back to or to export from, or make it the start view: the view the drawing opens with; or rename a saved view',
+    fields: ['view', 'name', 'look', 'position', 'target', 'projection', 'zoom', 'start', 'slowTurn'],
     signature:
-      'name, look: iso|top|front|side (default iso), or position [x, y, z] and target [x, y, z] (y is up), projection: perspective|orthographic, zoom, ' +
+      'view (the saved view to change, by its id or name: "name" is then its new name, its camera stays unless one is sent, and no view is made; where two views have one name, send the id), name, look: iso|top|front|side (default iso), or position [x, y, z] and target [x, y, z] (y is up), projection: perspective|orthographic, zoom, ' +
       'start: true (the drawing opens with this view from now on; false: no longer. One view at the most for each diagram: with diagram, the view from which a person who goes inside that shape is shown its diagram. With start and nothing of the camera, a view that is there keeps its camera), ' +
       'slowTurn: true (with start: true or on the start view: the drawing opens turning slowly once round; false: it opens still)',
     example: { op: 'saveView', name: 'Overview', look: 'iso' },
@@ -513,9 +520,11 @@ export const OPS: readonly OpDoc[] = [
   },
   {
     op: 'setFactory',
-    does: 'what holds for the whole document as a factory: its office hours (when shapes whose hours are "office" work). "picture" is still taken from an older script and changes nothing: whether the findings about running a drawing are listed is read from what it holds (takes no "diagram")',
-    fields: ['office', 'picture'],
-    signature: 'office {from, to (hours of the day, 0..24), weekends}, picture (true|false)',
+    does: 'what holds for the whole document as a factory: its office hours (when shapes whose hours are "office" work) and the first page of its design document (who it is for, who prepared it, an introduction). "picture" is still taken from an older script and changes nothing: whether the findings about running a drawing are listed is read from what it holds (takes no "diagram")',
+    fields: ['office', 'cover', 'picture'],
+    signature:
+      'office {from, to (hours of the day, 0..24), weekends}, ' +
+      `cover {for (Prepared for, ${COVER_LIMITS.for} characters at the most), by (Prepared by, ${COVER_LIMITS.by}), intro (Introduction, ${COVER_LIMITS.intro}; it keeps its line breaks)}: a part that is left out stays, "" takes it off, picture (true|false)`,
     example: { op: 'setFactory', office: { from: 8, to: 18, weekends: false } },
   },
   {

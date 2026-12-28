@@ -1,5 +1,6 @@
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { flowOf } from '../../hoverFlow/rule'
+import { backgroundOf } from '../../model/backgroundOf'
 import { readSankeys } from '../../model/sankey'
 import type { ArchDocument, Color, ID, NodeItem } from '../../model/types'
 import { edgeLook, leastLinePx, ownWidth } from '../edges/look'
@@ -52,7 +53,7 @@ export function flowLines(doc: ArchDocument, shape: ID, routes: ReadonlyMap<ID, 
     if (!route || wearsWait(connector.id) || isBand(connector)) continue
     const table = routeTable(route)
     if (table.segments === 0) continue
-    lines.push({ id: connector.id, table, color: edgeLook(connector, doc.settings.background, AT_REST).line, width: ownWidth(connector), along: null, space: 0, px: 0, first: 0, slots: 0 })
+    lines.push({ id: connector.id, table, color: edgeLook(connector, backgroundOf(doc), AT_REST).line, width: ownWidth(connector), along: null, space: 0, px: 0, first: 0, slots: 0 })
   }
   return lines
 }

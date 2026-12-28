@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import type { ComponentRef, CSSProperties } from 'react'
 import * as THREE from 'three'
 import { carryKeysSay, layerCarrySays } from '../../commands/layerSend'
+import { backgroundOf } from '../../model/backgroundOf'
 import { inkFor, isDark } from '../../model/colors'
 import { nodeBaseY } from '../../model/geometry'
 import type { Rect2 } from '../../model/geometry'
@@ -168,7 +169,7 @@ function Plates({ doc, plan }: { doc: ArchDocument; plan: LayerCarry['plan'] }) 
   const shown = [...kept.inTime, ...[...ahead, ...plates].filter((plate) => !kept.inTime.some((one) => samePlate(one.plate, plate))).map(notHeld)]
   return shown.map((inTime) => {
     const key = plateKey(inTime.plate)
-    return <Sheet key={key} inTime={inTime} rect={plateBox(doc, inTime.plate)} background={doc.settings.background} warmth={warmthOf(inTime.plate)} onDrawn={(strength) => drawn.current.set(key, strength)} />
+    return <Sheet key={key} inTime={inTime} rect={plateBox(doc, inTime.plate)} background={backgroundOf(doc)} warmth={warmthOf(inTime.plate)} onDrawn={(strength) => drawn.current.set(key, strength)} />
   })
 }
 
@@ -447,7 +448,7 @@ export function CarryPlate() {
   if (!carry) return null
   const { plan } = carry
   // The ink of the stage, not the selection's colour: that one is a layer's colour too, and would sink into its plate.
-  const ink = inkFor(doc.settings.background)
+  const ink = inkFor(backgroundOf(doc))
   return (
     <group name="layer-carry">
       <Plates doc={doc} plan={plan} />

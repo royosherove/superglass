@@ -2,6 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
 import type { Camera, Group, MeshBasicMaterial, Object3D } from 'three'
+import { backgroundOf } from '../../model/backgroundOf'
 import { inkFor, mix, resolveEdgeColor } from '../../model/colors'
 import { footprintBounds, nodeBaseY, nodeStandingHeight } from '../../model/geometry'
 import { isLayerVisible } from '../../model/layers'
@@ -298,7 +299,7 @@ function toScreen(at: Vector3, camera: Camera, size: { width: number; height: nu
 
 function Mark({ mark, doc, register }: { mark: EndMark; doc: ArchDocument; register: Map<string, Group> }) {
   const edge = doc.edges[mark.edgeId]
-  const background = doc.settings.background
+  const background = backgroundOf(doc)
   const tone = edge ? resolveEdgeColor(edge, background) : inkFor(background)
   const plate = mark.muted ? mix(tone, background, MUTED) : tone
   const glyph = mark.muted ? mix(inkFor(plate), plate, 0.35) : inkFor(plate)

@@ -2,6 +2,45 @@
 
 ## Unreleased
 
+- When you save a definition file and a gate loses its whole rule, the message now says that first,
+  and what it means: `So no condition of this gate sends a change to a person.` Where the rule is left
+  out for one environment alone, it says that the rule of the slot itself holds there. A condition
+  whose value is of the wrong kind now stays out of the file, such as `change-risk` with
+  `at-least: fog` or `change-size` with `above: 3`, and the message says what it takes: low, medium or
+  high, or an amount in lines, such as 400 lines. Of several conditions with wrong keys it says the
+  right key for each, and it says a path under `uses` once. The drawing keeps everything.
+  In the panel, when the cross of `It is` takes the part `What it needs` away from a shape, the keyboard
+  goes to the title or the name that follows.
+- An agent can now rename a saved view. The view keeps its camera, its place in the list, its mark as
+  the start view and its slow turn. An agent can also fill in the first page of the design document:
+  who it is for, who prepared it, and an introduction. A part that it does not send stays as it is,
+  and the answer says when a part held other words before.
+- Four more cloud services are shapes. Google Cloud services has thirty-eight: Cloud VPC, a private
+  network of your own; Cloud IAM, which says who may do what; and Cloud NAT, the way out to the
+  internet for private machines. Azure services has forty-two: Data Factory moves data between
+  stores and reshapes it. Each has a sign of its own. In the Library type its name, or type "/" and
+  Google Cloud VPC; vpc, iam and nat typed alone in the Library still find the services of AWS.
+  add-shape takes the whole names, and a draw.io icon of Google Cloud or Azure named
+  virtual_private_cloud, identity_and_access_management, cloud_nat or data_factory opens as its
+  shape.
+- The built-in pack Abstract bindings has fifteen more shapes, 43 in all. Two are forms of intake: Direct
+  request intake and Contributed change intake. Six are forms of release, one for each thing that goes
+  out: Service release, Database change release, App build release, Package release, Docs release and
+  Infrastructure release. Seven are parts that stand along the line: Admission, Briefing, Reply in place,
+  Change evidence, Stop and ask, Rules checkpoint and Risk triage. To place one, press / on the drawing
+  and type `abstract` or its whole name. Each has a tile of its own in Icon tiles. A definition file that
+  names one of them opens with its shape, where it opened with a plain Slot.
+- An agent can now change a shape from a phase on. An `updateShape` operation takes `fromPhase`, the
+  id or the name of a phase of the drawing: the name, the place, the size or the kind sent with it
+  counts from that phase on, and earlier phases keep the shape as it was, as when you change it with
+  that phase shown. The answer says which phase it counts from. A field that counts in every phase,
+  like a colour, is refused by its name, so send it in an operation without `fromPhase`. Without the
+  word an operation changes the shape in every phase.
+- An agent that sets how the packets of the data flow look, how fast they come or how many there may
+  be is now told where packets show. The answer of its batch says it once: while the flow plays, in
+  the Basic interface and in an embedded page. It also says that a picture made by the server, a
+  saved SVG and a 3D model show no packets, and which clips do. The help of the operations, the page
+  on the API and the reference of the skill say the same.
 - The agent in the chat now has a way to put a picture that you pasted into the drawing: on a shape
   or a zone, behind the drawing, or as a picture shape of its own. The picture is stored with the
   files of the workspace when it goes into the drawing, not when the agent looks at it, and it stays

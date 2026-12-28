@@ -37,6 +37,7 @@ export const MADE_UP_MAP: DefinitionMap = {
       { when: 'change-risk', at: ['gate-merge'], values: [{ key: 'at-least', kind: 'level' }] },
       { when: 'no-way-back', at: ['gate-binding-change'], values: [] },
       { when: 'open-incident', at: [], values: [] },
+      { when: 'slot-is', at: ['gate-binding-change', 'gate-merge'], values: [{ key: 'any-of', kind: 'slots' }] },
     ],
     checks: [
       { check: 'gate-not-looser', finds: 'files', with: [] },

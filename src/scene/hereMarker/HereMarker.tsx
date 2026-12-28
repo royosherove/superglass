@@ -6,6 +6,7 @@ import { stationLook } from '../../factory/stage'
 import { SIZE_PX } from '../../hereMarker/outline'
 import { countOf, hopNow, lieOn, routeMiddle, sameBox, standingOf } from '../../hereMarker/place'
 import type { Around, Bearer, Box, Side, Size } from '../../hereMarker/place'
+import { backgroundOf } from '../../model/backgroundOf'
 import { nodeStandingTopY } from '../../model/geometry'
 import { isLayerVisible } from '../../model/layers'
 import { connectorTextSize } from '../../model/textSize'
@@ -232,7 +233,7 @@ export function HereMarker() {
     const hop = hopNow({ pulses: marker.pulses, by: bearer.by, elapsed: now - arrived.current.at, lessMotion: prefersReducedMotion(), standsBack: strength < 1 })
     // Whole while it lands, so that it is found; from then on what it lies on is read through it, also while it hops on.
     const through = hop.landed && neighboursSeen(doc, drawnRoutes(doc), bearer, seen.around.own, root, camera, size).some((box) => lieOn(standing.box, box))
-    paintMarker(made, { marker, canvas: doc.settings.background, side: standing.side, count, through, resolution: Math.max(1, Math.min(4, Math.ceil(stageFrame.pixelRatio.value * 2))) })
+    paintMarker(made, { marker, canvas: backgroundOf(doc), side: standing.side, count, through, resolution: Math.max(1, Math.min(4, Math.ceil(stageFrame.pixelRatio.value * 2))) })
     // A hop lifts the picture away from the item: up where the marker stands over it, down where it stands under it.
     const away = standing.side === 'down' ? 1 : -1
     made.uniforms.anchor.value.copy(pinned.set(seen.anchor.x, seen.anchor.y, seen.anchor.z))

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { laidHomeLoops, lessMotionHolds } from '../../sim/loopsPlay'
 import { somethingPlays, speedInUse } from '../../sim/pulse'
 import { loopsShown, shownOnStage } from '../../sim/shownAlone'
+import { backgroundOf } from '../../model/backgroundOf'
 import { hoverColor, selectionColor } from '../../model/colors'
 import { homeLoopsOf } from '../../model/homeLoop'
 import type { Color, ID } from '../../model/types'
@@ -131,7 +132,7 @@ export function HomeLoopsView() {
   // Kept while the document and what is shown stand: a pick lays out nothing anew.
   const toDraw = useMemo(() => loopsToDraw(doc, laidHomeLoops(doc, shown), DEPTH_SLOTS, arched).filter((one) => one.id !== carried), [doc, shown, arched, carried])
   // The one writer of the arrays: taking the same loops and the same mark a second time writes nothing.
-  const marked = (id: ID | null, colorOn: (background: string) => Color) => (id === null ? null : { id, color: colorOn(doc.settings.background) })
+  const marked = (id: ID | null, colorOn: (background: string) => Color) => (id === null ? null : { id, color: colorOn(backgroundOf(doc)) })
   drawn.take(toDraw, marked(picked, selectionColor), marked(lit, hoverColor))
   return (
     // Where each drawn loop stands hangs on the group, for whoever asks the scene what it draws.

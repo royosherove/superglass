@@ -235,4 +235,6 @@ hand. The operations
 [`setPhase`](api.md#setphase) and [`removePhase`](api.md#removephase) make, rename, reorder and remove phases, and
 `phase` and `until` on a shape or a connector say which phase it comes in with and which it is gone from: through
 the API, `superglass apply` and the MCP tool `apply_ops` alike. What an operation draws with neither is there
-from the first phase.
+from the first phase. A change that an operation makes counts in every phase, unless it says `fromPhase`:
+[`updateShape`](api.md#updateshape) with that word gives a shape a name, a place, a size or a kind from that phase
+on, as you do with the phase shown.

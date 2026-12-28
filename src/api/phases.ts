@@ -124,7 +124,7 @@ export function phaseStepped(phases: readonly Phase[], inHand: ID | null, step: 
 const NO_PHASE_TO_STEP_TO = 'This drawing has no phases, so there is none to step to.'
 
 /** A phase as an answer names it: its id, then its name. */
-const named = (phase: Phase): string => `${saidBare(oneLine(phase.id, Number.POSITIVE_INFINITY))} ${nameSaid(phase.name)}`
+export const named = (phase: Phase): string => `${saidBare(oneLine(phase.id, Number.POSITIVE_INFINITY))} ${nameSaid(phase.name)}`
 
 /**
  * What is said of a word that names no phase: the model's sentence with the phases there are, then the names
@@ -162,7 +162,7 @@ export function phaseAsked(doc: Pick<ArchDocument, 'phases'>, word: string, refu
 }
 
 /** The phase that a field of an operation names. Where the word is the id of one phase and the name of another, a warning says which was meant. */
-function phaseOfField(door: PhaseDoor, field: string, word: string): Phase {
+export function phaseOfField(door: PhaseDoor, field: string, word: string): Phase {
   const phase = phaseMeant(door.doc, word, (why) => door.fail(`"${field}": ${why}`))
   const other = phase.id === word ? phaseNamed({ phases: phasesOf(door.doc).filter((one) => one !== phase) }, word) : undefined
   if (other) door.warn(`"${field}" ${show(word)} is the id of ${named(phase)} and the name of ${named(other)}: an id is read first, so ${named(phase)} was meant.`)

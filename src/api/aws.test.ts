@@ -437,12 +437,13 @@ describe('an operation takes an AWS concept', () => {
       ['S3', 'aws-simple-storage-service'],
       ['SQS', 'aws-simple-queue-service'],
       ['ECS', 'aws-elastic-container-service'],
-      ['VPC', 'aws-virtual-private-cloud'],
       ['SES', 'aws-simple-email-service'],
       ['ECS Anywhere', 'aws-ecs-anywhere'],
     ] as const) {
       expect(suggested(written), written).toEqual([id])
     }
+    // Google Cloud VPC says the word whole in its name: it is named behind the service of AWS.
+    expect(suggested('VPC')).toEqual(['aws-virtual-private-cloud', 'gcp-virtual-private-cloud'])
     // Where nothing is called so: one letter away first, then the concepts that hold the word, the catalogue's first
     // and a shape that names a product after AWS's.
     expect(suggested('agents')).toEqual(['agent', 'spawn-sub-agents', 'aws-bedrock-agents'])

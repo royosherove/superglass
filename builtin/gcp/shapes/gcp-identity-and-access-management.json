@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud IAM",
+  "label": "Cloud IAM",
+  "hint": "Says who may do what on Google Cloud, by their roles",
+  "like": "access-policy",
+  "glyph": "custom:person-key",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 5480
+}

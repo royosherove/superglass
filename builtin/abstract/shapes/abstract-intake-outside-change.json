@@ -1,0 +1,10 @@
+{
+  "name": "Contributed change intake",
+  "label": "Contributed change",
+  "hint": "Takes in a change that someone wrote outside the factory; it goes straight to Verify",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings contribution patch commit push",
+  "order": 3374
+}

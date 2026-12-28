@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Ref, RefObject } from 'react'
 import * as THREE from 'three'
+import { backgroundOf } from '../../../model/backgroundOf'
 import { inkFor } from '../../../model/colors'
 import type { ID } from '../../../model/types'
 import { usePartOnStage } from '../../../store/shapeOnStage'
@@ -59,7 +60,7 @@ function Plate({ ref, layerId, says, font, showing, renderOrder }: Omit<MoreName
   const drawn = useRef<THREE.Group>(null)
   const plate = useRef<THREE.MeshBasicMaterial>(null)
   const words = useRef<THREE.Group>(null)
-  const background = usePartOnStage((stage) => stage.settings.background)
+  const background = usePartOnStage((stage) => backgroundOf(stage))
   // The plate of a layer out of focus with no colour of a layer in it, and the ink of a name that is not in hand.
   const fill = sheetColors(background, inkFor(background), false, true).tab
   const ink = sheetColors(background, inkFor(background), false, false).tabText

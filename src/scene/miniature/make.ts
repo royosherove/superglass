@@ -5,6 +5,7 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
 import { shapeThemesVersion } from '../../art/registry'
 import { getRoutes } from '../../geometry/routing'
+import { backgroundOf } from '../../model/backgroundOf'
 import { hoverColor } from '../../model/colors'
 import { diagramAsDocument, subDiagramsOf } from '../../model/diagrams'
 import { dropHomeLoops, homeLoopsOf } from '../../model/homeLoop'
@@ -44,7 +45,7 @@ function linesOf(inside: ArchDocument): LineSegments2 | null {
     const route = routes.get(edge.id)
     if (!route) continue
     const segments = segmentsOf(route.samples.flatMap((point) => [point.x, point.y, point.z]), false)
-    const colour = new Color(edgeLook(edge, inside.settings.background, AT_REST).line)
+    const colour = new Color(edgeLook(edge, backgroundOf(inside), AT_REST).line)
     for (const value of segments) places.push(value)
     for (let end = 0; end < segments.length / 3; end++) colours.push(colour.r, colour.g, colour.b)
   }
@@ -91,7 +92,7 @@ function assemble(inside: ArchDocument, { buildModel, GLB_SCALE }: Export): Mode
   })
   const lines = linesOf(inside)
   if (lines) group.add(lines)
-  const tray = trayUnder(new Box3().setFromObject(group), inside.settings.background)
+  const tray = trayUnder(new Box3().setFromObject(group), backgroundOf(inside))
   group.add(tray)
   group.traverse((part) => {
     part.raycast = noRaycast

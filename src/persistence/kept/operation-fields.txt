@@ -318,6 +318,7 @@ saveView projection: refused
 saveView slowTurn: refused
 saveView start: refused
 saveView target: refused
+saveView view: refused
 saveView zoom: refused
 setDecision by: kept
 setDecision connectors: refused
@@ -338,11 +339,17 @@ setDecision shapes[]: refused
 setDecision state: refused
 setDecision title: kept
 setDecision why: kept
+setFactory cover (a name): refused
+setFactory cover.by: kept
+setFactory cover.for: kept
+setFactory cover.intro: kept
+setFactory cover: refused
 setFactory diagram: refused
 setFactory office (a name): refused
 setFactory office.from: refused
 setFactory office.to: refused
 setFactory office.weekends: refused
+setFactory office: refused
 setFactory op: refused
 setFactory picture: refused
 setMovie addMark (a name): refused
@@ -921,6 +928,7 @@ updateShape flow.rate: refused
 updateShape flow.role: refused
 updateShape flow.routing: refused
 updateShape flow: refused
+updateShape fromPhase: refused
 updateShape in: refused
 updateShape kind: refused
 updateShape label: kept

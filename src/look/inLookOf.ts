@@ -1,3 +1,4 @@
+import { documentBackground } from '../model/backgroundOf'
 import type { ArchDocument, DrawingLook } from '../model/types'
 import { keptOf, withKept } from './kept'
 import { applyLook, lookOfTheCanvas, LOOKS } from './palette'
@@ -25,9 +26,9 @@ export function inLookOf(older: ArchDocument, newer: ArchDocument): ArchDocument
   const look = newer.settings.palette
   if (older.settings.palette === look || !turns(older.settings.palette) || !turns(look)) return older
   const own = look !== undefined && newer.settings.paletteOver === undefined && lookOfTheCanvas(newer.settings) === undefined
-  const turn = applyLook(older, look ?? 'none', keptOf(older.settings), own ? newer.settings.background : undefined)
+  const turn = applyLook(older, look ?? 'none', keptOf(older.settings), own ? documentBackground(newer) : undefined)
   const { doc } = turn
   const kept = keptOf(newer.settings)
   const laid = kept?.over === undefined ? kept : turn.kept?.over === undefined ? { look: kept.look } : { look: kept.look, over: turn.kept.over }
-  return { ...doc, settings: withKept(own ? { ...doc.settings, background: older.settings.background } : doc.settings, laid) }
+  return { ...doc, settings: withKept(own ? { ...doc.settings, background: documentBackground(older) } : doc.settings, laid) }
 }

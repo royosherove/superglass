@@ -1,3 +1,4 @@
+import { namesInFile } from './conditionValues'
 import { READ_BOUNDS } from './definitionText'
 import { PACK_PREFIX, PART, CARD_SHAPE, entryOf, formsOf } from './map'
 import type { DefinitionMap } from './map'
@@ -201,7 +202,7 @@ export function definitionDrawn(head: readonly Pair[], map: DefinitionMap, groun
   if (shapes > READ_BOUNDS.shapes || connectors > READ_BOUNDS.connectors) return { refused: { kind: 'tooMany', shapes, connectors, most: shapes > READ_BOUNDS.shapes ? READ_BOUNDS.shapes : READ_BOUNDS.connectors } }
 
   /* The standing checks, in the order of the file: an id is taken by the first that says it, and those that a drawing has no room for are counted. */
-  const around: Around = { map, said: sentences(String), forAll: new Map(), axes: new Set(), keys: [], gone: [] }
+  const around: Around = { map, said: sentences(String), forAll: new Map(), axes: new Set(), inFile: () => namesInFile([]), rules: [], keys: [], gone: [] }
   const invariants = stated.get(HEAD.invariants)
   if (invariants !== undefined && invariants.kind !== 'list') leave(LEFT_OUT.invariants)
   const saidIds = new Set<string>()

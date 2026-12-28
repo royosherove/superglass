@@ -7,7 +7,7 @@ Azure's services as shapes drawn by Superglass: code, data, networks, identity, 
 **How the shapes go together.** A request comes through Front Door, API Management or a Load Balancer to App Service, Functions, Container Apps or Kubernetes
 Service. The code uses Blob Storage, SQL Database, Cosmos DB and Service Bus and takes its secrets from Key Vault.
 
-- Pack `azure`: 41 shapes, in the categories Triggers (`superglass catalogue --group Triggers`), Workflows (`--group Workflows`), Models (`--group Models`),
+- Pack `azure`: 42 shapes, in the categories Triggers (`superglass catalogue --group Triggers`), Workflows (`--group Workflows`), Models (`--group Models`),
   Tools (`--group Tools`), CI/CD (`--group CI/CD`), Environments (`--group Environments`), Access and safety (`--group "Access and safety"`), Flow
   (`--group Flow`) and Architecture (`--group Architecture`). `--group` lists a whole category, from every pack.
 - In the simple UI: the button "Shape…", under Azure services.
@@ -118,6 +118,8 @@ Service. The code uses Blob Storage, SQL Database, Cosmos DB and Service Bus and
   - Outline: rounded box. Category: Models. Label: Foundry.
 - **Azure Machine Learning** (`azure-machine-learning`): Trains machine-learning models on Azure and deploys them.
   - Outline: rounded box. Category: Models. Label: Machine Learning.
+- **Azure Data Factory** (`azure-data-factory`): Moves data between stores on Azure and reshapes it.
+  - Outline: rounded box. Category: Architecture. Label: Data Factory.
 
 Microsoft, Azure and the names of the Azure services are trademarks of the Microsoft group of companies. PostgreSQL and MySQL are names of others, trademarks of
 their own owners. The shapes in this pack are Superglass's own drawings, not Microsoft's icons. Superglass is not affiliated with Microsoft or endorsed by it.

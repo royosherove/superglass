@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { canonicalChord, getCommand, liveChord, onCommandsChanged, singleKeysEnabled } from '../../commands/registry'
+import { backgroundOf } from '../../model/backgroundOf'
 import { isDark } from '../../model/colors'
 import type { NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -94,7 +95,7 @@ function TwoKeys() {
 
 export function FirstRunHints({ hidden = false }: { hidden?: boolean }) {
   const empty = useDoc((s) => isEmpty(s.doc.nodes))
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   // Both null at the root. Picked one by one: each is a plain string, so nothing re-renders until one changes.
   const shape = useDoc((s) => diagramPlace(s.doc)?.shape ?? null)
   const parent = useDoc((s) => diagramPlace(s.doc)?.parent ?? null)

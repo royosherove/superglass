@@ -159,6 +159,30 @@ describe('an icon of draw.io’s Google Cloud set that is named by a service of 
     expect(elsewhere.map(ourShapeOf).filter((shape) => shape !== undefined)).toEqual([])
   })
 
+  it('opens as Google Cloud VPC by the words of its id, of its label and of its name, whatever their order and their case, and vpc alone finds what it found', () => {
+    const named = ['virtual_private_cloud', 'google_virtual_private_cloud', 'cloud_virtual_private', 'VIRTUAL.private.CLOUD', 'cloud_vpc', 'google_cloud_vpc']
+    expect(named.map(gcp)).toEqual(named.map(() => 'gcp-virtual-private-cloud'))
+    expect(gcp('vpc')).toBe('boundary')
+    const elsewhere = ['mxgraph.aws4.virtual_private_cloud', 'mxgraph.azure.virtual_private_cloud', 'virtual_private_cloud']
+    expect(elsewhere.map(ourShapeOf).filter((shape) => shape === 'gcp-virtual-private-cloud')).toEqual([])
+  })
+
+  it('opens as Google Cloud IAM by the words of its id, of its label and of its name, whatever their order and their case, and iam alone finds what it found', () => {
+    const named = ['identity_and_access_management', 'google_identity_and_access_management', 'access_and_identity_management', 'IDENTITY.and.access.MANAGEMENT', 'cloud_iam', 'google_cloud_iam']
+    expect(named.map(gcp)).toEqual(named.map(() => 'gcp-identity-and-access-management'))
+    expect(gcp('iam')).toBe(undefined)
+    const elsewhere = ['mxgraph.aws4.identity_and_access_management', 'mxgraph.azure.identity_and_access_management', 'identity_and_access_management']
+    expect(elsewhere.map(ourShapeOf).filter((shape) => shape === 'gcp-identity-and-access-management')).toEqual([])
+  })
+
+  it('opens as Google Cloud NAT by the words of its id, of its label and of its name, whatever their order and their case, and nat alone finds what it found', () => {
+    const named = ['cloud_nat', 'google_cloud_nat', 'nat_cloud', 'CLOUD.nat']
+    expect(named.map(gcp)).toEqual(named.map(() => 'gcp-cloud-nat'))
+    expect(gcp('nat')).toBe(undefined)
+    const elsewhere = ['mxgraph.aws4.cloud_nat', 'mxgraph.azure.cloud_nat', 'cloud_nat']
+    expect(elsewhere.map(ourShapeOf).filter((shape) => shape === 'gcp-cloud-nat')).toEqual([])
+  })
+
   it('finds no shape where an icon says gemini alone, platform alone, vertex alone, ai_platform or ai_platform_unified', () => {
     expect(['gemini', 'platform', 'vertex', 'ai_platform', 'ai_platform_unified'].map(gcp).filter((shape) => shape !== undefined)).toEqual([])
   })

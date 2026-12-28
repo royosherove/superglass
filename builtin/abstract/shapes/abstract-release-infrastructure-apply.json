@@ -1,0 +1,10 @@
+{
+  "name": "Infrastructure release",
+  "label": "Infra release",
+  "hint": "Applies a reviewed plan of infrastructure changes to an environment and records what exists",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings provision drift iac declarative",
+  "order": 3380
+}

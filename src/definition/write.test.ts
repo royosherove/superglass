@@ -252,7 +252,7 @@ describe('a slot', () => {
     for (const letters of [80, 81]) {
       const file = written([gate('a'.repeat(letters))], map)
       expect(body(file), String(letters)).toEqual(['line: []', 'gates: { merge: { is: gate-merge, needs: { mode: automated } } }'])
-      expect(file.leftOut, String(letters)).toEqual(['"Merge gate" is not joined into the line.', '"Merge gate": "exception-rule" is left out with "change-risk": it takes the key "at-least" alone.'])
+      expect(file.leftOut, String(letters)).toEqual(['"Merge gate": "exception-rule" is left out with "change-risk": it takes the key "at-least" alone. So no condition of this gate sends a change to a person.', '"Merge gate" is not joined into the line.'])
     }
   })
 
@@ -283,6 +283,19 @@ describe('a slot', () => {
       expect(body(file)).toEqual(['line: []', 'product:', '  uploads:', '    is: durable-store', '    parts: { files: { is: object-storage } }', '    uses: [product.uploads.files]'])
       expect(file.leftOut).toEqual([])
     })
+  })
+
+  it('says once each path under uses that the file does not take, however often it is stated: its own path and one that is not in the file, at the slot and where it differs', () => {
+    const stated = '[product.uploads, product.gone, product.uploads, platform.workspace, product.gone, platform.workspace]'
+    const file = written([
+      shape('card', 'abstract-definition', 'City bikes', { 'scopes.environment.dev': '{}' }),
+      store({ per: '[environment]', uses: stated, 'scopes.environment.dev': `{ uses: ${stated} }` }),
+      slot('ws', 'Workspace', { is: 'agent-workspace' }),
+    ])
+    expect(file.text.match(/uses: .*?\]/g)).toEqual(['uses: [platform.workspace]', 'uses: [platform.workspace]'])
+    expect(file.leftOut).toEqual(
+      ['"Uploads"', '"Uploads" in "dev"'].flatMap((where) => [`${where} uses "product.uploads": a slot cannot use itself.`, `${where} uses "product.gone", which is not in the file.`]),
+    )
   })
 
   it('leaves out a part whose name has more than 80 letters, and says so', () => {

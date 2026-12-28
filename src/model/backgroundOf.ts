@@ -16,3 +16,11 @@ function canvasOf(doc: Pick<ArchDocument, 'settings'>): CanvasWords {
 export function backgroundOf(doc: Pick<ArchDocument, 'settings'>): Color {
   return canvasOf(doc).background
 }
+
+/**
+ * The background that the document says in its settings, whichever of its diagrams is on the stage. What is SEEN
+ * asks `backgroundOf`; who writes, keeps, compares or lists the word of the document asks here.
+ */
+export function documentBackground(doc: Pick<ArchDocument, 'settings'>): Color {
+  return doc.settings.background
+}

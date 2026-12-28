@@ -2,6 +2,7 @@ import { CLASSIC_THEME } from '../art/registry'
 import { glowOf } from '../look/glow'
 import type { SaysGlow } from '../look/glow'
 import { INKS_DRAWN } from '../look/labelInks'
+import { documentBackground } from '../model/backgroundOf'
 import { DRAWING_LOOKS, GRID_STYLES, NODE_ROLES, NODE_ROUTINGS, PROJECTIONS } from '../model/choices'
 import { isHexColor } from '../model/colors'
 import { readRadiusWord } from '../model/radiusWord'
@@ -669,7 +670,7 @@ export function describeDocument(doc: ArchDocument): string {
   const lines = [
     `Diagram ${quotedWhole(flat.name)} (document ${flat.id})`,
     counts.join(', '),
-    `Settings: ${[`shape theme ${shapeThemeOf(flat)}`, `background ${colour(flat.settings.background)}`, ...canvasGradient(flat.settings), `grid size ${number(flat.settings.gridSize)}`, `layer spacing ${number(flat.settings.layerSpacing)}`, ...otherSettings(flat.settings)].join(', ')}`,
+    `Settings: ${[`shape theme ${shapeThemeOf(flat)}`, `background ${colour(documentBackground(flat))}`, ...canvasGradient(flat.settings), `grid size ${number(flat.settings.gridSize)}`, `layer spacing ${number(flat.settings.layerSpacing)}`, ...otherSettings(flat.settings)].join(', ')}`,
     // At the head: whoever reads the outline cut at a bound loses what stands last.
     phases.length > 0 ? `Phases: ${phases.map((phase) => `${phase.id} ${quotedWhole(phase.name)}`).join(', ')}` : `Phases: none. ${ADD_A_PHASE}`,
     ...statesLine([flat, ...subs]),

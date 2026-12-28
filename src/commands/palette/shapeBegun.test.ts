@@ -126,15 +126,17 @@ const HAND = 'hand: tool.hand' // Handoff, Handoff from an agent
 const HOLD = 'hold: run.follow' // Holdout scenarios
 const LINE_COLOUR = 'line: style.line.ink' // Linear. The classic Basic list leads with the colour of a line where the others lead with the tool that draws one.
 const OPEN = 'open: file.open' // OpenCode, OpenRouter, OpenAI in AWS Bedrock, Open 3D Engine
+const STOP = 'stop: agent.stop' // Stop and ask
+const STOP_AND = 'stop and: flow.stop' // Stop and ask. Its first two words: the lists of Basic offer the command.
 const TOP = 'top: view.top' // Topic
 const WHAT = 'what: whatIs.open' // WhatsApp
 
 /** Which of them each list holds, in the order of the letters. */
 const STAYS_A_COMMAND: Record<string, readonly string[]> = {
-  'full B0': [CHANGE, CHAT, FACTORY, HAND, HOLD, LEARN, LINE, NEW, OPEN, PACK, SHARE, TOP, TRACE, WHAT],
-  'full BASIC': [AGENT, CHANGE, FACTORY, HAND, LEARN, LINE_COLOUR, OPEN, PACK, TOP, TRACE, WHAT],
-  'lean B0': [CHANGE, CHAT, FACTORY, HAND, HOLD, LEARN, LINE, NEW, OPEN, PACK, SHARE, TOP, TRACE, WHAT],
-  'lean BASIC': [CHANGE, CHAT, FACTORY, HAND, LEARN, LINE, NEW, OPEN, PACK, SHARE, TOP, TRACE, WHAT],
+  'full B0': [CHANGE, CHAT, FACTORY, HAND, HOLD, LEARN, LINE, NEW, OPEN, PACK, SHARE, STOP, TOP, TRACE, WHAT],
+  'full BASIC': [AGENT, CHANGE, FACTORY, HAND, LEARN, LINE_COLOUR, OPEN, PACK, STOP_AND, STOP, TOP, TRACE, WHAT],
+  'lean B0': [CHANGE, CHAT, FACTORY, HAND, HOLD, LEARN, LINE, NEW, OPEN, PACK, SHARE, STOP, TOP, TRACE, WHAT],
+  'lean BASIC': [CHANGE, CHAT, FACTORY, HAND, LEARN, LINE, NEW, OPEN, PACK, SHARE, STOP_AND, STOP, TOP, TRACE, WHAT],
 }
 
 describe('the list as “/” opens it, the key that adds a shape by its name', () => {

@@ -1,0 +1,9 @@
+{
+  "name": "Briefing",
+  "hint": "The step before an agent starts: collects and screens what its task needs to know",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings line hydration context enrichment prompt",
+  "order": 3382
+}

@@ -1,3 +1,4 @@
+import type { ValueKind } from './conditionValues'
 import { byNumber } from './oneLine'
 import type { Axis } from './words'
 
@@ -15,11 +16,27 @@ export type Say = (word: string) => string
 /** The most that one file holds. */
 export const MOST = { slots: 5000, letters: 2_000_000, key: 80 } as const
 
+/** The most letters of a sentence about a rule, and the most conditions that it names. */
+const RULE_SAID = { letters: 400, names: 3 } as const
+
 const grouped = (count: number): string => count.toLocaleString('en-US')
 
 /** An axis in everyday words, and its values as the card names them. */
 const AXIS_SAID: Readonly<Record<Axis, string>> = { environment: 'environment', lane: 'kind of change', tenant: 'tenant', region: 'region' }
 const AXIS_VALUES_SAID: Readonly<Record<Axis, string>> = { environment: 'environments', lane: 'kinds of change', tenant: 'tenants', region: 'regions' }
+
+/** What the value of a condition is, by its kind, and one example as a person types it. */
+const VALUE_SAID: Readonly<Record<ValueKind, readonly [what: string, example: string]>> = {
+  level: ['low, medium or high', 'high'],
+  names: ['a list of names', '[billing]'],
+  lines: ['an amount in lines', '400 lines'],
+  count: ['a whole number', '3'],
+  slots: ['a list of slots of this file, or of line, gates, platform and product', '[platform]'],
+  classes: ['a list of kinds of data that a slot holds', '[invoices]'],
+  moves: ['a list of kinds of move', '[replace]'],
+  size: ['an amount of data', '500 GB'],
+  sentence: ['a sentence', '"A supplier asks for it"'],
+}
 
 /** A count with its thing: `1 slot`, `7 slots`. */
 const counted = (count: number, one: string): string => `${grouped(count)} ${one}${count === 1 ? '' : 's'}`
@@ -27,9 +44,9 @@ const counted = (count: number, one: string): string => `${grouped(count)} ${one
 /** The parts of a list as a sentence joins them: `a`, `a and b`, `a, b and c`. */
 const joined = (parts: readonly string[]): string => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`)
 
-/** The names of a list as a sentence says them: the first three, then how many more. */
-function firstOf(names: readonly string[], say: Say): string {
-  const first = names.slice(0, 3).map((name) => say(name))
+/** The names of a list as a sentence says them: the first three, or the first `most`, then how many more. */
+function firstOf(names: readonly string[], say: Say, most = 3): string {
+  const first = names.slice(0, most).map((name) => say(name))
   const more = names.length - first.length
   return joined(more > 0 ? [...first, `${grouped(more)} more`] : first)
 }
@@ -49,12 +66,29 @@ export const REFUSED = {
 /** U+FFFE and U+FFFF, which are no letters. */
 const NO_LETTERS = /[\ufffe\uffff]/g
 
+/** The conditions of a rule that one sentence leaves out: the slot and the need that say the rule, the names of the conditions, and whether none of the rule is left, so that the rule is not written. `means` ends the sentence. */
+export interface RuleLeft {
+  readonly label: string
+  readonly need: string
+  readonly names: readonly string[]
+  readonly none: boolean
+  readonly means?: string
+}
+
 /** The sentences for what is not in the file, each for the words that `handed` says, with no such mark as it came. */
 export function sentences(handed: Say) {
   const say: Say = (word) => handed(word).replace(NO_LETTERS, (mark) => byNumber(mark.charCodeAt(0)))
   const notOf = (label: string, value: string, thing: string): string => `${say(label)}: ${say(value)} is no ${thing} of this definition.`
-  /** How a sentence about the conditions of a rule begins: the slot, the need, and the first three names with how many more. */
-  const ruleLeaves = (label: string, need: string, names: readonly string[], none: boolean): string => `${say(label)}: ${say(need)} ${none ? 'is left out with' : 'leaves out'} ${firstOf(names, say)}: `
+  const ended = (sentence: string, means?: string): string => (means === undefined ? sentence : `${sentence} ${means}`)
+  /** A sentence about the conditions of a rule: the slot, the need, the first names with how many more, and why, for those that it names. It names three conditions, or fewer where three would make it longer than such a sentence is. */
+  const ruleLeaves = ({ label, need, names, none, means }: RuleLeft, why: (named: readonly string[]) => string): string => {
+    const naming = (most: number): string => ended(`${say(label)}: ${say(need)} ${none ? 'is left out with' : 'leaves out'} ${firstOf(names, say, most)}: ${why(names.slice(0, most))}`, means)
+    let most: number = Math.min(RULE_SAID.names, names.length)
+    while (most > 1 && naming(most).length > RULE_SAID.letters) most -= 1
+    return naming(most)
+  }
+  /** What each of the named conditions takes; of a condition that is left out alone, what "it" takes. */
+  const eachTakes = (left: RuleLeft, takes: (name: string) => string): string => ruleLeaves(left, (named) => (left.names.length === 1 ? `it takes ${takes(named[0])}.` : `${named.map((name) => `${say(name)} takes ${takes(name)}`).join('; ')}.`))
   return {
     /* How a word of the drawing is said: for the reader of a value, whose sentence stands beside these. */
     say,
@@ -79,7 +113,7 @@ export function sentences(handed: Say) {
     /* A key or a need of a slot. */
     noSuchNeed: (label: string, key: string, clause: string, needs: readonly string[]): string => `${say(label)} needs ${say(key)}, ${clause}.${needs.length > 0 ? ` Its needs: ${firstOf(needs, say)}.` : ''}`,
     statedElsewhere: (label: string, key: string): string => `${say(label)} needs ${say(key)}: a definition does not state it, because its values name products.`,
-    notTaken: (label: string, key: string, text: string, takes: string): string => `${say(label)}: ${say(key)} is ${say(text)}. ${takes}`,
+    notTaken: (label: string, key: string, text: string, takes: string, means?: string): string => ended(`${say(label)}: ${say(key)} is ${say(text)}. ${takes}`, means),
     noValue: (label: string, key: string): string => `${say(label)}: ${say(key)} has no value.`,
     noText: (label: string, fact: string): string => `${say(label)}: ${say(fact)} is no text. A fact takes one line of text.`,
     againstAll: (label: string, key: string, text: string, forAll: string): string => `${say(label)}: ${say(key)} is ${say(text)}, and the definition says ${say(forAll)} for every slot.`,
@@ -96,14 +130,23 @@ export function sentences(handed: Say) {
     },
     shortNames: `A name in it holds ${MOST.key} letters at the most.`,
 
-    /* The conditions of a gate's rule that are left out, one sentence a reason: `none` where no condition of the rule is left, so that the rule is not written. */
-    conditionsNotListed: (label: string, need: string, names: readonly string[], none: boolean, own?: { readonly when: string; readonly key: string }): string =>
-      `${ruleLeaves(label, need, names, none)}a file knows no such condition.${own ? ` Use ${say(own.when)} with a sentence under ${say(own.key)}.` : ''}`,
-    conditionsOfOtherGates: (label: string, need: string, names: readonly string[], none: boolean, gate: string): string => `${ruleLeaves(label, need, names, none)}a ${say(gate)} does not read ${names.length === 1 ? 'it' : 'them'}.`,
-    conditionsWithOtherKeys: (label: string, need: string, names: readonly string[], none: boolean, keys: readonly string[]): string => {
-      const takes = keys.length === 0 ? 'no key beside its name' : `the key${keys.length === 1 ? '' : 's'} ${joined(keys.map((key) => say(key)))} alone`
-      return `${ruleLeaves(label, need, names, none)}${names.length === 1 ? 'it takes' : 'each takes the keys of its kind: the first takes'} ${takes}.`
-    },
+    /* The conditions of a gate's rule that are left out, one sentence a reason; and what it means that a rule is not written. */
+    conditionsNotListed: (left: RuleLeft, own?: { readonly when: string; readonly key: string }): string => ruleLeaves(left, () => `a file knows no such condition.${own ? ` Use ${say(own.when)} with a sentence under ${say(own.key)}.` : ''}`),
+    conditionsOfOtherGates: (left: RuleLeft, gate: string): string => ruleLeaves(left, () => `a ${say(gate)} does not read ${left.names.length === 1 ? 'it' : 'them'}.`),
+    conditionsWithOtherKeys: (left: RuleLeft, keysOf: (name: string) => readonly string[]): string =>
+      eachTakes(left, (name) => {
+        const keys = keysOf(name)
+        return keys.length === 0 ? 'no key beside its name' : `the key${keys.length === 1 ? '' : 's'} ${joined(keys.map((key) => say(key)))} alone`
+      }),
+    conditionsWithOtherValues: (left: RuleLeft, valueOf: (name: string) => { readonly key: string; readonly kind: ValueKind }): string =>
+      eachTakes(left, (name) => {
+        const { key, kind } = valueOf(name)
+        const [what, example] = VALUE_SAID[kind]
+        return `${what} under ${say(key)}, such as ${example}`
+      }),
+    noConditionLeft: 'So no condition of this gate sends a change to a person.',
+    ownRuleHolds: 'The rule of the slot itself holds there.',
+    approvalNotSaid: 'So the file does not say when approval is asked here.',
     nothingToDoWithout: 'The map names nothing that it could do without.',
     nameNotWritten: (name: string): string => `The name ${say(name)} is not in the file: a file may read such a word as yes or no.`,
     aWholeNumber: 'It takes a whole number from 1 to 999,999,999,999,999.',

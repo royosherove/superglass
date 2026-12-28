@@ -837,3 +837,22 @@ Observability and spend	abstract-platform-observability-cost
 Orchestration	abstract-platform-orchestration
 Isolated runtime	abstract-platform-isolated-runtime
 Google Cloud Gemini platform	gcp-vertex-ai
+Direct request intake	abstract-intake-direct-request
+Contributed change intake	abstract-intake-outside-change
+Service release	abstract-release-service-rollout
+Database change release	abstract-release-schema-change
+App build release	abstract-release-client-build
+Package release	abstract-release-package-publish
+Docs release	abstract-release-docs-publish
+Infrastructure release	abstract-release-infrastructure-apply
+Admission	abstract-line-admission
+Briefing	abstract-line-hydration
+Reply in place	abstract-line-reply-in-place
+Change evidence	abstract-line-change-evidence
+Stop and ask	abstract-line-mid-run-stop
+Rules checkpoint	abstract-line-standards-checkpoint
+Risk triage	abstract-line-risk-router
+Google Cloud VPC	gcp-virtual-private-cloud
+Google Cloud IAM	gcp-identity-and-access-management
+Google Cloud NAT	gcp-cloud-nat
+Azure Data Factory	azure-data-factory

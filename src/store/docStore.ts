@@ -40,6 +40,7 @@ import { withPrompt } from '../model/prompt'
 import { barsOf, patchedSankey, sankeyOf, sankeysCarried, sankeysHeld, sankeysOf, withSankey } from '../model/sankey'
 import { themeDealt } from '../model/sankeyColours'
 import type { SankeyPatch } from '../model/sankey'
+import { renameSavedView } from '../model/savedViewNamed'
 import { shapesBecome } from '../model/shapesBecome'
 import { shapesSettled } from '../model/shapesSettled'
 import { kindsSettled } from '../model/wentWithKind'
@@ -1437,9 +1438,7 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
 
   renameView: (id, name) =>
     get().apply((d) => {
-      const view = d.views.find((v) => v.id === id)
-      const next = nameTyped(name)
-      if (view && next) view.name = next
+      renameSavedView(d.views, id, name)
     }),
 
   setStartView: (to) => {

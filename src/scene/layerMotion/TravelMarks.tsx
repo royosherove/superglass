@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { Fragment, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import type { ComponentRef } from 'react'
 import type { Group } from 'three'
+import { backgroundOf } from '../../model/backgroundOf'
 import { inkFor } from '../../model/colors'
 import { nodeBaseY } from '../../model/geometry'
 import { layerById } from '../../model/layers'
@@ -63,7 +64,7 @@ function Ring({ id }: { id: ID }) {
   // The colour of the layer the shape lands on, as that layer's sheet wears it in hand.
   const colour = useDoc((s) => {
     const layer = layerById(s.doc, s.doc.nodes[id]?.layerId ?? '')
-    return layer ? sheetColors(s.doc.settings.background, layer.color, true, false).border : null
+    return layer ? sheetColors(backgroundOf(s.doc), layer.color, true, false).border : null
   })
   const line = useRef<MarkLine>(null)
 
@@ -103,7 +104,7 @@ function Ring({ id }: { id: ID }) {
 function PlaceLeft({ id }: { id: ID }) {
   const landing = useLanding(id)
   // The ink of the stage, as the carry's outline wears it (../layerCarry/CarryPlate.tsx says why).
-  const ink = useDoc((s) => inkFor(s.doc.settings.background))
+  const ink = useDoc((s) => inkFor(backgroundOf(s.doc)))
   const marks = useRef<Group>(null)
   const outlineAt = useRef<MarkLine>(null)
   const uprightAt = useRef<MarkLine>(null)

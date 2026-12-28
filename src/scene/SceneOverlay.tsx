@@ -1,6 +1,7 @@
 import './overlay/overlay.css'
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
+import { backgroundOf } from '../model/backgroundOf'
 import { selectionColor } from '../model/colors'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
@@ -28,7 +29,7 @@ import { trackPresses } from './overlay/stageDom'
  */
 export function SceneOverlay() {
   const root = useRef<HTMLDivElement>(null)
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   const exporting = useUI((s) => s.exporting)
   const swapping = useUI((s) => s.diagramTransition !== null)
   const [filesHeld, setFilesHeld] = useState(false)

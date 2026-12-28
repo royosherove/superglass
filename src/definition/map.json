@@ -6781,7 +6781,9 @@
    "admit": "The version is older than the cool-off age; advisories outrank plain version bumps; updates of one group travel as one task."
   },
   "intake-direct-request": {
-   "name": "Intake: direct request",
+   "shape": "abstract-intake-direct-request",
+   "name": "Direct request intake",
+   "label": "Direct request",
    "part": "form",
    "of": "station-intake",
    "admit": "The caller is known and may start work for the repository named; the request fits a lane; a webhook's signature is checked."
@@ -6795,7 +6797,9 @@
    "admit": "Assigned or labelled for the factory; names a repository; not a duplicate of an open task; inside the lane's budget."
   },
   "intake-outside-change": {
-   "name": "Intake: outside change",
+   "shape": "abstract-intake-outside-change",
+   "name": "Contributed change intake",
+   "label": "Contributed change",
    "part": "form",
    "of": "station-intake",
    "admit": "The author is known and may propose changes here; the change says what it is for; text from outside the company passes Untrusted-input screen."
@@ -7468,7 +7472,9 @@
    ]
   },
   "line-admission": {
+   "shape": "abstract-line-admission",
    "name": "Admission",
+   "label": "Admission",
    "part": "further-part",
    "block": "line",
    "arity": "one",
@@ -7528,7 +7534,9 @@
    ]
   },
   "line-change-evidence": {
+   "shape": "abstract-line-change-evidence",
    "name": "Change evidence",
+   "label": "Change evidence",
    "part": "further-part",
    "block": "line",
    "arity": "one",
@@ -7580,7 +7588,9 @@
    ]
   },
   "line-hydration": {
-   "name": "Hydration",
+   "shape": "abstract-line-hydration",
+   "name": "Briefing",
+   "label": "Briefing",
    "part": "further-part",
    "block": "line",
    "arity": "one",
@@ -7655,7 +7665,9 @@
    ]
   },
   "line-mid-run-stop": {
-   "name": "Mid-run stop",
+   "shape": "abstract-line-mid-run-stop",
+   "name": "Stop and ask",
+   "label": "Stop and ask",
    "part": "further-part",
    "block": "line",
    "arity": "one",
@@ -7713,7 +7725,9 @@
    ]
   },
   "line-reply-in-place": {
+   "shape": "abstract-line-reply-in-place",
    "name": "Reply in place",
+   "label": "Reply",
    "part": "further-part",
    "block": "line",
    "arity": "set",
@@ -7771,7 +7785,9 @@
    ]
   },
   "line-risk-router": {
-   "name": "Change risk router",
+   "shape": "abstract-line-risk-router",
+   "name": "Risk triage",
+   "label": "Risk triage",
    "part": "further-part",
    "block": "line",
    "arity": "one",
@@ -7821,7 +7837,9 @@
    ]
   },
   "line-standards-checkpoint": {
-   "name": "Standards checkpoint",
+   "shape": "abstract-line-standards-checkpoint",
+   "name": "Rules checkpoint",
+   "label": "Rules checkpoint",
    "part": "further-part",
    "block": "line",
    "arity": "set",
@@ -10474,13 +10492,17 @@
    ]
   },
   "release-client-build": {
-   "name": "Release: client build",
+   "shape": "abstract-release-client-build",
+   "name": "App build release",
+   "label": "App build",
    "part": "form",
    "of": "station-release",
    "admit": "The build is signed; versions still in the field keep working with the new backend; the outside review's lead time is planned."
   },
   "release-docs-publish": {
-   "name": "Release: docs publish",
+   "shape": "abstract-release-docs-publish",
+   "name": "Docs release",
+   "label": "Docs release",
    "part": "form",
    "of": "station-release",
    "admit": "The site builds without a broken link; the pages match the released version of the code."
@@ -10578,25 +10600,33 @@
    ]
   },
   "release-infrastructure-apply": {
-   "name": "Release: infrastructure apply",
+   "shape": "abstract-release-infrastructure-apply",
+   "name": "Infrastructure release",
+   "label": "Infra release",
    "part": "form",
    "of": "station-release",
    "admit": "The plan was made from the merged commit and shown at the deploy gate; nothing is destroyed that the plan did not name."
   },
   "release-package-publish": {
-   "name": "Release: package publish",
+   "shape": "abstract-release-package-publish",
+   "name": "Package release",
+   "label": "Package release",
    "part": "form",
    "of": "station-release",
    "admit": "The version is new and follows the versioning rule; the artefact is signed with its provenance; a published version is never overwritten."
   },
   "release-schema-change": {
-   "name": "Release: schema change",
+   "shape": "abstract-release-schema-change",
+   "name": "Database change release",
+   "label": "Database change",
    "part": "form",
    "of": "station-release",
    "admit": "The migration ran on a copy of the database; each step can be undone or is marked as having no way back."
   },
   "release-service-rollout": {
-   "name": "Release: service rollout",
+   "shape": "abstract-release-service-rollout",
+   "name": "Service release",
+   "label": "Service release",
    "part": "form",
    "of": "station-release",
    "admit": "The artefact is the one that passed Verify, by digest; health signals and a tested way back exist for the target."

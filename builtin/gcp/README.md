@@ -7,7 +7,7 @@ Google Cloud's services as shapes drawn by Superglass: code, data, tasks, schedu
 **How the shapes go together.** A request comes through Cloud DNS, Cloud Load Balancing and Cloud CDN to Cloud Run, Kubernetes Engine or Compute Engine. The
 code uses Cloud Storage, Cloud SQL and Firestore and sends messages by Pub/Sub. BigQuery holds data for reports.
 
-- Pack `gcp`: 35 shapes, in the categories Triggers (`superglass catalogue --group Triggers`), Workflows (`--group Workflows`), Models (`--group Models`), CI/CD
+- Pack `gcp`: 38 shapes, in the categories Triggers (`superglass catalogue --group Triggers`), Workflows (`--group Workflows`), Models (`--group Models`), CI/CD
   (`--group CI/CD`), Environments (`--group Environments`), Access and safety (`--group "Access and safety"`), Flow (`--group Flow`) and Architecture
   (`--group Architecture`). `--group` lists a whole category, from every pack.
 - In the simple UI: the button "Shape…", under Google Cloud services.
@@ -105,6 +105,12 @@ code uses Cloud Storage, Cloud SQL and Firestore and sends messages by Pub/Sub. 
   - Outline: box. Category: CI/CD. Label: Cloud Logging. Also found by: gcp.
 - **Google Cloud Gemini platform** (`gcp-vertex-ai`): Runs and tunes AI models on Google Cloud, known before as Vertex AI.
   - Outline: rounded box. Category: Models. Label: Gemini platform. Also found by: gcp.
+- **Google Cloud VPC** (`gcp-virtual-private-cloud`): A private network of your own on Google Cloud.
+  - Outline: rounded box. Category: Architecture. Label: Cloud VPC. Also found by: gcp.
+- **Google Cloud IAM** (`gcp-identity-and-access-management`): Says who may do what on Google Cloud, by their roles.
+  - Outline: hexagon. Category: Access and safety. Label: Cloud IAM. Ends as allowed or denied when a diagram runs. Also found by: gcp.
+- **Google Cloud NAT** (`gcp-cloud-nat`): The way out to the internet for private machines on Google Cloud.
+  - Outline: rounded box. Category: Architecture. Label: Cloud NAT. Also found by: gcp.
 
 Google Cloud and the names of its services are trademarks of Google. The shapes in this pack are Superglass's own drawings, not Google's icons. Superglass is
 not affiliated with Google or endorsed by it.

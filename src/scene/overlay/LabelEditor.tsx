@@ -7,6 +7,7 @@ import '../../assets/fonts/dejavu-sans-mono/mono.css'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { TEXT_FIELD } from '../../commands/defs/homeLoopWords'
+import { backgroundOf } from '../../model/backgroundOf'
 import { edgeTextColors, inkFor } from '../../model/colors'
 import { homeLoopsOf } from '../../model/homeLoop'
 import { isMoneySign } from '../../model/sankey'
@@ -61,7 +62,7 @@ function OpenEditor({ target: asked }: { target: EditingTarget }) {
   const edge = useDoc((s) => (type === 'edge' || amount ? s.doc.edges[id] : undefined))
   const unit = useDoc((s) => (amount ? amountUnit(s.doc, id) : undefined))
   const homeLoop = useDoc((s) => (type === 'loop' ? homeLoopsOf(s.doc).find((one) => one.id === id) : undefined))
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   // Near level, the scene stands every name up; the field is told as the names are, so it stands where they do.
   const low = useLowView()
   const [initial] = useState(() => currentLabel(target) ?? '')

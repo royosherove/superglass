@@ -89,6 +89,16 @@ const DRAWINGS: ReadonlyArray<readonly [what: string, drawing: (slots: number) =
       ],
     }),
   ],
+  [
+    'gates whose rules each name a slot of the file',
+    (slots) => copied(each(slots, (n): Slot => [`g${n}`, '', { is: 'gate-merge', 'needs.mode': 'human-on-exception', 'needs.exception-rule': `[{ when: slot-is, any-of: [gates.slot-g${n}] }]` }]), []),
+    (slots) => ({
+      slots,
+      forms: 0,
+      text: expect.stringContaining(`\n      exception-rule: [{ when: slot-is, any-of: [gates.slot-g${slots - 1}] }]\n`),
+      leftOut: each(slots, (n) => `"Slot g${n}" is not joined into the line.`),
+    }),
+  ],
 ]
 
 const FEW = 120

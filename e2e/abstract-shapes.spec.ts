@@ -47,6 +47,21 @@ const SHAPES = [
   { concept: 'abstract-platform-isolated-runtime', title: 'Isolated runtime' },
   { concept: 'abstract-platform-models-tools-identity', title: 'Access and identity' },
   { concept: 'abstract-platform-observability-cost', title: 'Observability and spend' },
+  { concept: 'abstract-intake-direct-request', title: 'Direct request intake' },
+  { concept: 'abstract-intake-outside-change', title: 'Contributed change intake' },
+  { concept: 'abstract-release-service-rollout', title: 'Service release' },
+  { concept: 'abstract-release-schema-change', title: 'Database change release' },
+  { concept: 'abstract-release-client-build', title: 'App build release' },
+  { concept: 'abstract-release-package-publish', title: 'Package release' },
+  { concept: 'abstract-release-docs-publish', title: 'Docs release' },
+  { concept: 'abstract-release-infrastructure-apply', title: 'Infrastructure release' },
+  { concept: 'abstract-line-admission', title: 'Admission' },
+  { concept: 'abstract-line-hydration', title: 'Briefing' },
+  { concept: 'abstract-line-reply-in-place', title: 'Reply in place' },
+  { concept: 'abstract-line-change-evidence', title: 'Change evidence' },
+  { concept: 'abstract-line-mid-run-stop', title: 'Stop and ask' },
+  { concept: 'abstract-line-standards-checkpoint', title: 'Rules checkpoint' },
+  { concept: 'abstract-line-risk-router', title: 'Risk triage' },
 ]
 const INTAKE = { concept: 'abstract-station-intake', label: 'Intake', kind: 'art', art: 'tiles/abstract-station-intake', fill: ORANGE }
 const MERGE_GATE = { concept: 'abstract-gate-merge', label: 'Merge gate', kind: 'art', art: 'tiles/abstract-gate-merge', fill: ORANGE }

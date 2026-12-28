@@ -13,6 +13,7 @@ import { useLabelWithLink } from '../../ui/linkedDiagram/workspaceNames'
 import { useZoneWallsInUse } from '../../ui/settings/zoneWallChoices'
 import { lineColor } from '../../freehand/ink'
 import { wireframeFace, wireframeFill } from '../../freehand/wireframe'
+import { backgroundOf } from '../../model/backgroundOf'
 import { hoverColor, inkFor, isDark, labelOnBackground, resolveTextColor, selectionColor } from '../../model/colors'
 import { nodeLabelPlacement } from '../../model/defaults'
 import { shapeFillRun } from '../../model/fillRun'
@@ -492,7 +493,7 @@ function LiveNode({ node }: { node: NodeItem }) {
   const { id, layerId } = node
   const elevation = useDoc((s) => layerElevation(s.doc, layerId))
   const rank = useDoc((s) => stackRank(s.doc, id))
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   const layerLocked = useDoc((s) => isLayerLocked(s.doc, layerId))
   const billboardLabels = useDoc((s) => labelFloats(s.doc, node))
   const passes = useDoc((s) => penPasses(s.doc, node))
@@ -539,7 +540,7 @@ export const LeavingNodeMesh = memo(function LeavingNodeMesh({ node, doc, leavin
     () => ({
       elevation: layerElevation(doc, node.layerId),
       rank: stackRank(doc, node.id),
-      background: doc.settings.background,
+      background: backgroundOf(doc),
       layerLocked: true,
       billboardLabels: labelFloats(doc, node),
       passes: penPasses(doc, node),

@@ -1,0 +1,10 @@
+{
+  "name": "Database change release",
+  "label": "Database change",
+  "hint": "Changes the tables of a live database in safe steps: first add the new, last remove the old",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings expand contract column backfill",
+  "order": 3376
+}

@@ -1,3 +1,4 @@
+import { documentBackground } from '../model/backgroundOf'
 import { DRAWING_LOOKS } from '../model/choices'
 import { contrast, labelOnBackground, mix } from '../model/colors'
 import { DEFAULT_NODE_STYLE, KINDS, PALETTE } from '../model/defaults'
@@ -413,13 +414,13 @@ function everyDiagram(doc: ArchDocument, node: (node: NodeItem) => NodeItem, edg
 }
 
 function withGround(doc: ArchDocument, ground: Color): ArchDocument {
-  return same(doc.settings.background, ground) ? doc : { ...doc, settings: { ...doc.settings, background: ground } }
+  return same(documentBackground(doc), ground) ? doc : { ...doc, settings: { ...doc.settings, background: ground } }
 }
 
 /** The drawing read back from the look that it is in. */
 function undress(doc: ArchDocument, kept: LookKept, count: LookCount): ArchDocument {
   const table = TABLES[kept.look]
-  const ground = doc.settings.background
+  const ground = documentBackground(doc)
   const next = everyDiagram(doc, (node) => undressNode(node, table, ground, count), (edge) => undressEdge(edge, table, count))
   // The background comes back only where it still is the ground of the look: one that a person chose since is theirs.
   return kept.over !== undefined && same(ground, table.ground) ? withGround(next, kept.over) : next
@@ -434,7 +435,7 @@ function dress(doc: ArchDocument, look: Look, first: boolean, over: Color | unde
   const ground = background ?? table.ground
   const next = everyDiagram(doc, (node) => dressedNode(node, table, ground, first, count), (edge) => dressedEdge(edge, table, ground, first, count))
   // What the ground of the look replaces is kept for the way back; a background given in the same turn is not the look's.
-  const was = doc.settings.background
+  const was = documentBackground(doc)
   const replaced = background !== undefined ? undefined : same(was, table.ground) ? over : was
   return { doc: withGround(next, ground), kept: replaced === undefined ? { look } : { look, over: replaced }, count }
 }

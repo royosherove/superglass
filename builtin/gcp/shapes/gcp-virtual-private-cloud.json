@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud VPC",
+  "label": "Cloud VPC",
+  "hint": "A private network of your own on Google Cloud",
+  "like": "service",
+  "glyph": "custom:room-in-cloud",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 5470
+}

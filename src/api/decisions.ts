@@ -41,7 +41,7 @@ export interface DecisionDone {
 const HALF = /\p{Surrogate}/u
 
 /** Words that hold no mark that nobody sees; refused with the mark written out, as `show` writes one, where they hold one. */
-function seenWhole(fail: Fail, path: string, words: string | undefined): string | undefined {
+export function seenWhole(fail: Fail, path: string, words: string | undefined): string | undefined {
   if (words === undefined) return undefined
   const obeyed = words.search(OBEYED)
   const at = obeyed >= 0 ? obeyed : words.search(HALF)

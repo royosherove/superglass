@@ -4,9 +4,10 @@ import type { ArchDocument, Vec2 } from '../model/types'
 import { applyOps } from './ops'
 
 /*
- * What an answer says of a later phase. An operation knows no phase that is shown and writes for every phase;
- * where the drawing says that a shape stands elsewhere from a later phase on, the answer says from which phase
- * on what was written is not drawn. "Review" stands in another place from "Pilot" on (`phasesFixtureMoved`).
+ * What an answer says of a later phase. An operation knows no phase that is shown and writes for every phase,
+ * but for an updateShape that says "fromPhase" (./shapeFromPhase.test.ts); where the drawing says that a shape
+ * stands elsewhere from a later phase on, the answer says from which phase on what was written is not drawn.
+ * "Review" stands in another place from "Pilot" on (`phasesFixtureMoved`).
  */
 
 const { pilot: PILOT, scale: SCALE } = FIXTURE_PHASES

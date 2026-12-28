@@ -1,0 +1,9 @@
+{
+  "name": "Azure Data Factory",
+  "label": "Data Factory",
+  "hint": "Moves data between stores on Azure and reshapes it",
+  "like": "service",
+  "glyph": "custom:saw-roof",
+  "style": { "fill": "#0078ae" },
+  "order": 5500
+}

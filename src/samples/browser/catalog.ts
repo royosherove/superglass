@@ -1,3 +1,4 @@
+import { documentBackground } from '../../model/backgroundOf'
 import { createDocument } from '../../model/defaults'
 import type { ArchDocument, Color } from '../../model/types'
 import { CATEGORIES } from '../categories'
@@ -58,7 +59,7 @@ export function buildExample(id: string): ArchDocument | null {
 }
 
 function cardFor({ id, name, description, category }: SampleInfo, doc: ArchDocument): ExampleCard {
-  return { id, name, description, category: category ?? null, meta: summaryText(summarize(doc)), background: doc.settings.background }
+  return { id, name, description, category: category ?? null, meta: summaryText(summarize(doc)), background: documentBackground(doc) }
 }
 
 let cards: ExampleCard[] | null = null
@@ -77,7 +78,7 @@ export function exampleCards(): readonly ExampleCard[] {
     description: 'An empty sheet to draw your own diagram on.',
     category: null,
     meta: '',
-    background: createDocument().settings.background,
+    background: documentBackground(createDocument()),
   })
   cards = inOrder
   return cards

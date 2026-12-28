@@ -2,6 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Group } from 'three'
 import { useShallow } from 'zustand/react/shallow'
+import { backgroundOf } from '../model/backgroundOf'
 import { rectUnion } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { layerElevation } from '../model/layers'
@@ -92,7 +93,8 @@ export function LayerSheets() {
   const rims = usePartOnStage(useShallow((drawn) => drawn.layers.map((l) => layerRim(drawn, l.id))))
   // The rim that the name of each layer hangs from, where it hangs from one.
   const nameRims = usePartOnStage(useShallow((drawn) => drawn.layers.map((l) => nameRim(drawn, l.id))))
-  const { background, showLayerPlanes: showSheets, showGrid, showShadows, gridSize, gridColor, gridStyle } = usePartOnStage((drawn) => drawn.settings)
+  const background = usePartOnStage((drawn) => backgroundOf(drawn))
+  const { showLayerPlanes: showSheets, showGrid, showShadows, gridSize, gridColor, gridStyle } = usePartOnStage((drawn) => drawn.settings)
   // The names of the layers stay without the sheets, unless a person switched that off in Settings.
   const showTabs = useNameTabsOnStage()
   const activeLayerId = useUI((s) => s.activeLayerId)
@@ -232,7 +234,7 @@ export function LayerSheets() {
           {...noTab}
           rect={layerSheet(doc, layer.id)}
           elevation={layerElevation(doc, layer.id)}
-          background={doc.settings.background}
+          background={backgroundOf(doc)}
           active={false}
           lit={editing}
           gone

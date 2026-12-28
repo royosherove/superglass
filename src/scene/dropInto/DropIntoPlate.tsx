@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import * as THREE from 'three'
+import { backgroundOf } from '../../model/backgroundOf'
 import { inkFor, selectionColor } from '../../model/colors'
 import { footprintCorners, nodeBaseY, nodeRotationY, nodeTopY } from '../../model/geometry'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
@@ -266,7 +267,7 @@ export function DropIntoPlate() {
   const shownId: ID | undefined = (offer ?? landed)?.targetId
   const node = useDoc((s) => (shownId ? s.doc.nodes[shownId] : undefined))
   const y = useDoc((s) => (shownId && s.doc.nodes[shownId] ? nodeTopY(s.doc, s.doc.nodes[shownId]) : 0))
-  const color = useDoc((s) => selectionColor(s.doc.settings.background))
+  const color = useDoc((s) => selectionColor(backgroundOf(s.doc)))
   useEffect(answerScripts, [])
   useLandedEnds(landed)
   if (!node) return null

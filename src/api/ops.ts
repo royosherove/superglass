@@ -51,6 +51,7 @@ import { keepIconMode, layFillRun, layFrame, layTitleAs, lookLinesAtEnd, movemen
 import type { WrittenFont, WrittenIconMode } from '../look/fields'
 import { connectorsTakingFont, sayFontLeftOnBand, sayFontOffBand } from '../look/fields'
 import { takesPoint } from '../startEnd/points'
+import { noteDataFlow, packetsLineAtEnd } from './packetsShow'
 import { POINT_WORDS } from './pointWords'
 import type { PointKey } from './pointWords'
 import { GLOW_BOUNDS, HALO_GONE } from '../look/glow'
@@ -62,8 +63,10 @@ import { applyLook, lookOfTheCanvas, shapeIntoLook, shapeOutOfLook } from '../lo
 import type { LookAsked } from '../look/palette'
 import { canvasGradientSays, leftToTheme, lookLaidSays } from '../look/words'
 import { FONT_NOT_ON_A_BAND, FONT_WENT_WITH_THE_BAND } from '../look/words'
+import { documentBackground } from '../model/backgroundOf'
 import { GRID_STYLES, MARK_FORMS } from '../model/choices'
 import { isHexColor, NO_TEXT_PLATE } from '../model/colors'
+import type { Cover } from '../model/cover'
 import { nameIn } from '../model/decisions'
 import type { Considered, DecisionState } from '../model/decisions'
 import { followDecisions } from '../model/decisionsFollow'
@@ -106,6 +109,7 @@ import { countHomeLoops, createHomeLoop, dropHomeLoops, HOME_LOOP_BEND_BY_MOST, 
 import type { HomeLoopCounts, HomeLoopTrip, LeftMember, LostBend } from '../model/homeLoop'
 import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { reversedInPlace } from '../model/reverse'
+import { renameSavedView } from '../model/savedViewNamed'
 import { SANKEY_LIMITS, asPlainConnector, createSankey, isBandBow, isSankey, isSankeyUnit, lockedBarsOf, patchedSankey, readSankeys, sankeyHandOf, sankeysCarried, sankeysHeld, sankeysMadeTrue, sankeysOf, withSankey, withoutSankeys } from '../model/sankey'
 import type { Band, SankeyPatch, SankeysRead } from '../model/sankey'
 import { themeDealt } from '../model/sankeyColours'
@@ -192,6 +196,7 @@ import { copiesLaidSaid } from './copiesLaidSaid'
 import { arrangingCures, checkContent, checkWork, columnsWidth, loopsLeft, summarizeFindings } from './check'
 import type { LoopsKept } from './check'
 import { findConcept } from './conceptNamed'
+import { writeCover } from './coverDoor'
 import { removeDecisionNamed, setDecision as setDecisionBy } from './decisions'
 import { CONNECTOR_TEXT_COLOURS } from './diff'
 import type { DecisionDoor } from './decisions'
@@ -297,6 +302,8 @@ import { barsNotFollowed, handOfBar, sankeyNamed } from './sankeyRead'
 import { outlinesSaid, pictureForBatch, withPackShapesLaid } from './packsForBatch'
 import { layPhaseMarks, PHASES_BY_SET_PHASE, readPhaseMarks, removePhase as removePhaseBy, setPhase as setPhaseBy } from './phases'
 import type { PhaseDoor } from './phases'
+import { editShapesFromPhase, firstPhaseSaid, readFromPhase } from './shapeFromPhase'
+import type { SentFromPhase, ShapeDoor } from './shapeFromPhase'
 import { markEveryIntended } from './markEveryIntended'
 import type { FindingLeft } from './markEveryIntended'
 import { SIDES_WORK_AT_MOST, sidesNotChosen } from './reroute'
@@ -612,6 +619,12 @@ export interface UpdateShapeOp extends Targeted {
   /** One shape, or `shapes`: a list of them, or `"all"` for every shape of the diagram (to restyle them together). */
   shape?: ShapeRef
   shapes?: ShapeRef[] | 'all'
+  /**
+   * The id or the name of a phase of the drawing: the `label`, `position`, `size` and `concept` or `kind` sent with
+   * it count from that phase on, and earlier phases keep the shape as it was. Every other field counts in every
+   * phase and is refused beside it (./shapeFromPhase.ts). Without it, as with null, an operation is of every phase.
+   */
+  fromPhase?: string | null
   /**
    * On a sticky note with pictures, which a person lays there, it keeps a line of its own for each picture that
    * reads `![what it shows](picture 1)`: no operation writes `pictures`, and none takes a picture off a note.
@@ -1100,9 +1113,14 @@ export interface UngroupShapesOp extends Targeted {
   shapes?: ShapeRef[]
 }
 
-/** Saves a camera position: a ready-made `look` at the whole diagram, or an explicit pose. */
+/**
+ * Saves a camera position: a ready-made `look` at the whole diagram, or an explicit pose. With `view` it changes
+ * the saved view of that id or name and makes none: a view that is named so keeps its camera unless one is sent.
+ */
 export interface SaveViewOp extends Targeted {
   op: 'saveView'
+  /** The saved view to change, by its id or its name; `name` is then its new name. */
+  view?: string
   name?: string
   look?: ViewLook
   position?: [number, number, number]
@@ -1425,11 +1443,13 @@ export interface RemoveWorkKindOp {
   id: WorkKindId
 }
 
-/** What holds for the whole document as a factory: its office hours. One of the two fields at least: `picture` is the key of an older script. */
+/** What holds for the whole document: its office hours and the first page of its design document. One of the fields at least: `picture` is the key of an older script. */
 export interface SetFactoryOp {
   op: 'setFactory'
   /** When shapes whose hours are "office" work. */
   office?: { from?: number; to?: number; weekends?: boolean }
+  /** The first page of the design document (src/api/coverDoor.ts): a part that is left out stays, and an empty text takes it off. */
+  cover?: Cover
   /** The key of an older script, true or false: it is taken, written nowhere and changes nothing, and the answer says so. */
   picture?: boolean
 }
@@ -1618,7 +1638,8 @@ export interface OpResult {
    * and linkSubDiagram: only where connectors no longer say where they go in or come out. setScenario: only with
    * "addStep", "setStep", "removeSteps" or "removeWhatIf": what was done, in the story's numbers after the
    * change, and the ids of all its steps in order (src/api/steps.ts). addShape and updateShape: for a shape of
-   * "parts": what was built, how large it stands and how to look at it (src/api/sentParts.ts); addShape also where a
+   * "parts": what was built, how large it stands and how to look at it (src/api/sentParts.ts); updateShape with
+   * "fromPhase": always, what counts from which phase on and what earlier phases keep (src/api/shapeFromPhase.ts); addShape also where a
    * concept alone drew a zone: that it did, and the field that draws a plain shape (src/api/zoneConcepts.ts); behind
    * these, and from updateWhere too, where the style said "picture" or "pictureTile": how many shapes wear the
    * picture, its file, the width of a tile, and how many shapes were passed over (src/api/pictureOnShapes.ts). addLoop, updateLoop
@@ -1630,12 +1651,15 @@ export interface OpResult {
    * the phase by its id and its name, and what came of the things that named a removed one (src/api/phases.ts).
    * layout: with "shapes": how many shapes were arranged, or that they were left where they are; with
    * "connectorsOnly": always, how many connectors were tidied of how many, in counts alone (src/api/connectorsAlone.ts).
+   * saveView: a view's old and new name where "view" gave it a new one, and what became of the start view and the slow turn.
    * setSankey and removeSankey: always, the Sankey by its id and how much it holds (src/api/sankeySaid.ts; `id` is
    * the Sankey; `ids` the bars that setSankey made or that removeSankey took away).
    * addLegend: always, each row as a reader who sees no picture reads it, how many styles are not listed, what
    * it replaced, how many connectors went with that, how many shapes of the old legend were changed
    * since and stay, and how the legend is made again (`id` is the zone; `ids` the zone, then the sample and the
    * text of each row; `removedShapes` the shapes of the legend that stood, `removedConnectors` what ended at them).
+   * setFactory: with "cover": which parts were written or taken off, by their names and never by their words
+   * (src/api/coverDoor.ts); with "picture": that it changes nothing.
    */
   say?: string
 }
@@ -1803,7 +1827,10 @@ export const TOO_MUCH_ARRANGING = 'this batch asks for more arranging than one b
  * reads, behind the bound of marking (`INTENDED_WORK_AT_MOST`). A picture or a file that an operation brings as a
  * card tells 7 units (`CARD_ENTRY_WORK`) for each entry that the table of files holds, 2 where the table holds its
  * file already, and 3 for each entry and each shape of every diagram where room is made in a table that cannot
- * take it: told and asked at the judge of the card (./files), before the table and the shapes are walked for it.
+ * take it: told and asked at the judge of the card (./files), before the table and the shapes are walked for it. An
+ * updateShape that says "fromPhase" tells each shape of every diagram once for each time that the shapes of a phase
+ * are read, and 600 units (`NAMED_SHAPE_WORK`, ./shapeFromPhase) for each shape that it names, twice that where it
+ * sends a kind or a concept: told and asked before the first reading.
  * 2,000 new pictures that each bring another card tell 14 million between them.
  * By measure a unit takes about 200 nanoseconds where the layers and the copies are told (160 to 460 on a busy
  * machine of 2026). The dearest
@@ -3995,6 +4022,7 @@ const addShape: Handler = (c, f, scope) => {
     if (!isAccountZone(node)) c.fail(`"${f.path('accountId')}" is the id of an account zone: give ${byAccountConcept(f)} with it, or leave "${f.path('accountId')}" out.`)
     node.accountId = accountId
   }
+  noteDataFlow(c.warnings, sim)
   if (factory) mergeFactory(node, factory)
   if (mark) layMark(c, node, mark)
   const grid = Math.max(1, c.doc.settings.gridSize)
@@ -4353,6 +4381,7 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
     }
     if (rotation !== undefined) node.rotation = rotation
     if (sim) node.sim = { ...node.sim, ...sim }
+    noteDataFlow(c.warnings, sim)
     if (clearFactory) delete node.factory
     else if (factory) mergeFactory(node, factory)
     if (clearMark) delete node.mark
@@ -4461,19 +4490,41 @@ function repaint(c: Context, node: NodeItem, artSvg: string): void {
   delete node.file
 }
 
-const updateShape: Handler = (c, f, scope) => {
+/** The shapes that an `updateShape` names, and whether it names every one of the diagram. */
+function shapesToUpdate(c: Context, f: Fields, scope: Scope): { every: boolean; nodes: NodeItem[] } {
   const every = f.peek('shapes') === 'all'
   const nodes = every ? Object.values(scope.content.nodes) : shapesOf(c, f, scope)
   if (every && f.peek('shape') !== undefined) c.fail('give either "shape" or "shapes", not both.')
-  const label = f.text('label', { max: LABEL_MAX, kept: 'label' })
-  const labelAs = readLabelAs(f)
-  const sentSvg = readSentArtwork(f)
-  const sentFigure = readSentParts(f)
-  const sized = f.peek('size') !== undefined
+  return { every, nodes }
+}
+
+/** The label that an `updateShape` sends, cleaned as a file's reader cleans one. */
+const readLabel = (f: Fields): string | undefined => f.text('label', { max: LABEL_MAX, kept: 'label' })
+
+/** The place that an `updateShape` sends: either of its two numbers, or both. */
+function readPlace(f: Fields): Partial<Vec2> {
   const position = f.object('position')
   const x = position?.number('x', -WORLD, WORLD)
   const z = position?.number('z', -WORLD, WORLD)
   position?.finish()
+  return { x, z }
+}
+
+/** A name and a place are of one shape: several that are sent one are refused. */
+function ofOneShape(c: Context, nodes: readonly NodeItem[], label: string | undefined, { x, z }: Partial<Vec2>): void {
+  if (nodes.length > 1 && (label !== undefined || x !== undefined || z !== undefined)) {
+    c.fail(`"label" and "position" belong to one shape, and this operation names ${nodes.length}: change those one shape at a time.`)
+  }
+}
+
+const updateShape: Handler = (c, f, scope) => {
+  const { every, nodes } = shapesToUpdate(c, f, scope)
+  const label = readLabel(f)
+  const labelAs = readLabelAs(f)
+  const sentSvg = readSentArtwork(f)
+  const sentFigure = readSentParts(f)
+  const sized = f.peek('size') !== undefined
+  const { x, z } = readPlace(f)
   const picture = pictureOnShapes(c, !every)
   const change = readShapeChange(c, f, scope, () => nodes, picture, !every && nodes.length === 1)
   const explain = readExplained(c, f, scope)
@@ -4484,9 +4535,7 @@ const updateShape: Handler = (c, f, scope) => {
   const zoneReference = f.peek('in')
   const zone = zoneReference === undefined ? undefined : resolveZone(c, scope, zoneReference, 'in')
   f.finish()
-  if (nodes.length > 1 && (label !== undefined || x !== undefined || z !== undefined)) {
-    c.fail(`"label" and "position" belong to one shape, and this operation names ${nodes.length}: change those one shape at a time.`)
-  }
+  ofOneShape(c, nodes, label, { x, z })
   if (zone && layer && layer.id !== zone.layerId) {
     c.fail(`"in" ${show(zoneReference)} is on layer ${show(layerName(scope.content, zone.layerId))}, not on ${show(layer.name)}: a shape is inside a zone of its own layer. Leave "layer" out.`)
   }
@@ -5035,6 +5084,7 @@ function readConnectorChange(c: Context, f: Fields): ConnectorChange | null {
     noteHeadsSaid(edge, style)
     noteMovement(c, edge.id, style)
     if (flow) edge.flow = { ...edge.flow, ...flow }
+    noteDataFlow(c.warnings, flow)
     if (clearFactory) delete edge.factory
     else if (factory) mergeFactory(edge, factory)
     // A share or a role that was written is held against what the connector now is.
@@ -5375,6 +5425,7 @@ const connect: Handler = (c, f, scope) => {
   scope.content.edges[id] = edge
   noteHeadsSaid(edge, written)
   noteMovement(c, id, written)
+  noteDataFlow(c.warnings, flow)
   explain?.([], [id])
   phases?.([], [id])
   if (factory && factoryFields) shareFits(c, scope.content, edge, edge.factory?.share, undefined, factoryFields.path('share'))
@@ -6771,6 +6822,41 @@ const updateShapeOrBar: Handler = (c, f, scope) => {
   return sayingToo(result, [...said, ...barsGoBackSaid(stood.length, [...(tooTall ? ['height'] : []), ...asked.goBack])])
 }
 
+/**
+ * `updateShape` as it is sent: with "fromPhase" what it sends counts from that phase on, by the writer that the
+ * edit of a person goes through (./shapeFromPhase.ts). With the first phase named, and without the word, it is
+ * `updateShapeOrBar`.
+ */
+const updateShapeFromPhase: Handler = (c, f, scope) => {
+  const from = readFromPhase(f, phaseDoor(c), NULL_TAKES_OFF.updateShape)
+  if (from === undefined) return updateShapeOrBar(c, f, scope)
+  if (from.first) return sayingToo(updateShapeOrBar(c, f, scope), [firstPhaseSaid(from.phase)])
+  const { every, nodes } = shapesToUpdate(c, f, scope)
+  const concept = f.text('concept')
+  const sent: SentFromPhase = { label: readLabel(f), ...readPlace(f), size: readSize(f.object('size')), concept: concept === undefined ? undefined : findConcept(c.fail, concept).id, kind: f.oneOf('kind', SHAPE_KINDS) }
+  ofOneShape(c, nodes, sent.label, sent)
+  const door: ShapeDoor = {
+    ...phaseDoor(c),
+    nameShape,
+    labelKept: (node, label) => labelKept(c, node, label),
+    signFits: (node, was) => void (node.style.prompt !== undefined && node.style.prompt !== was.style.prompt && withinLabelOf(c, was, promptSwapped(was.label, was.style.prompt, node.style.prompt))),
+    keepPictures: (node) => keepPicturesAtHome(c, node),
+    kindWent: (node) => wentWithKind(c, node),
+    pictureWent: (node) => ownPictureWent(c, node),
+    sayColumns: (node) => sayColumns(c, node),
+    barsAmong: (shapes) => new Set(sankeysHeld(scope.content) === 0 ? [] : barsAmong(c, scope.content, shapes).map(({ id }) => id)),
+    tellWork: (units) => {
+      c.walking.work += units
+      c.askTheCount()
+    },
+  }
+  const { say, drawn } = editShapesFromPhase(door, scope, nodes, from.phase, sent)
+  const built = nodes.length === 1 && sent.size !== undefined ? builtParts(drawn[0]) : null
+  return nodes.length === 1 && !every
+    ? { op: 'updateShape', id: nodes[0].id, ...(built && { size: built.size }), say: built ? `${built.note} ${say}` : say }
+    : { op: 'updateShape', ids: nodes.map((node) => node.id), say }
+}
+
 /** What an operation of a connector says of a band: its amount, that it is a plain connector again, whether it goes back, and its bend. */
 interface BandAsked {
   amount?: number
@@ -6954,7 +7040,7 @@ function bundlesSaid(f: Fields, bundles: boolean | undefined, was: boolean, undr
 
 /** What `setSettings` answers where it lays a colour of the grid that the stage does not draw: the drawing keeps it and shows the usual grid. */
 function gridColourSaid(settings: DocSettings, laid: Color | null | undefined): string | undefined {
-  return laid && !gridColourReads(settings.background, laid) ? `The grid colour ${laid} is kept, but it is too close to the canvas colour to show, so the usual grid is drawn.` : undefined
+  return laid && !gridColourReads(documentBackground({ settings }), laid) ? `The grid colour ${laid} is kept, but it is too close to the canvas colour to show, so the usual grid is drawn.` : undefined
 }
 
 /**
@@ -7044,7 +7130,7 @@ function canvasGradientAsked(c: Context, f: Fields, background: Color | undefine
     write: () => {
       // Where the canvas shows no gradient the usual direction is said, so a direction that stood unseen goes off.
       c.doc.settings = withCanvasRun(c.doc.settings, { from: first, to: last, direction: direction ?? (shown ? undefined : FILL_DIRECTION_USUAL) })
-      return direction !== undefined && from === undefined ? says.turned(direction) : says.laid(c.doc.settings.background)
+      return direction !== undefined && from === undefined ? says.turned(direction) : says.laid(documentBackground(c.doc))
     },
   }
 }
@@ -7148,6 +7234,7 @@ const setSettings: Handler = (c, f, scope) => {
   if (maxPackets !== undefined) settings.sim.maxPackets = maxPackets
   if (seed !== undefined) settings.sim.seed = seed
   if (showCounters !== undefined) settings.sim.showCounters = showCounters
+  noteDataFlow(c.warnings, { speed, maxPackets, seed, showCounters })
   if (dimLevel === DIM_AUTO) delete settings.dimLevel
   else if (dimLevel !== undefined) settings.dimLevel = dimLevel
   if (connectorFontSize === null) delete settings.connectorFontSize
@@ -7165,7 +7252,7 @@ const setSettings: Handler = (c, f, scope) => {
   // Last, on the drawing as the fields above left it: a background of this operation stands in place of the ground of the look.
   // What the batch wrote up to here is a hand's, settled before the look is laid; the hand begins again on what the look leaves.
   const turn = applyLook(handWins(began(c.hand, c.doc), c.doc), palette, keptOf(settings), background)
-  const canvas = turn.doc.settings.background !== settings.background
+  const canvas = documentBackground(turn.doc) !== documentBackground({ settings })
   c.doc.settings = withKept(turn.doc.settings, turn.kept)
   c.doc.nodes = turn.doc.nodes
   c.doc.edges = turn.doc.edges
@@ -7737,8 +7824,47 @@ function turnSaid(c: Context, scope: Scope, was: TurnWas, asked: boolean | undef
   return undefined
 }
 
+/** The saved view of one diagram that a reference means: by its id, else the first by its name. Refused, with what is there, where none is meant. */
+function savedViewMeant(c: Context, scope: Scope, reference: string): SavedView {
+  const views = scope.content.views
+  const view = views.find((v) => v.id === reference) ?? views.find((v) => normal(v.name) === normal(reference))
+  return (
+    view ??
+    c.fail(
+      `"view" ${show(reference)} is not a saved view of ${scope.where}.` +
+        (views.length > 0 ? ` Saved views: ${listed(views.map((v) => `${show(v.name)} (${v.id})`))}.` : ' There are no saved views.'),
+    )
+  )
+}
+
+/** Refused: a saveView that names a view and nothing to change of it. */
+const VIEW_ALONE = '"view" names the saved view to change: send with it "name" (its new name), a camera ("look", or "position" and "target"), "start" or "slowTurn".'
+
+/** Names a view anew, by the model's one rename, and answers the sentence for it: none where that was its name already. */
+function renameAsAsked(views: readonly SavedView[], view: SavedView, name: string): string | undefined {
+  const old = view.name
+  renameSavedView(views, view.id, name)
+  return view.name === old ? undefined : `Renamed the saved view ${view.id} from ${show(old)} to ${show(view.name)}.`
+}
+
+/** What a saveView sends of the camera. */
+type CameraSent = Partial<CameraPose> & { look?: ViewLook }
+
+/** The camera that a saveView asks for: its position and target, or a look at the whole diagram, "iso" where it names none. */
+function poseAsked(c: Context, scope: Scope, { look, position, target, projection, zoom }: CameraSent): CameraPose {
+  if (position || target) {
+    if (look) c.fail('give either "look" or "position" and "target", not both.')
+    if (!position || !target) return c.fail('"position" and "target" go together: where the camera is and what it looks at, each as [x, y, z].')
+    if (position.every((n, i) => n === target[i])) c.fail('"position" and "target" are the same point: the camera needs something to look at.')
+    return { position, target, projection: projection ?? 'perspective', zoom: zoom ?? 1 }
+  }
+  const pose = lookAt(c, scope, look ?? 'iso')
+  return { ...pose, projection: projection ?? pose.projection, zoom: zoom ?? pose.zoom }
+}
+
 const saveView: Handler = (c, f, scope) => {
   const views = scope.content.views
+  const reference = f.text('view', { empty: false })
   const written = f.text('name', { max: NAME_MAX, empty: false, kept: 'name' })?.replace(/\s+/g, ' ').trim()
   const look = f.oneOf('look', VIEW_LOOKS)
   const position = readTriple(c, f, 'position')
@@ -7749,31 +7875,27 @@ const saveView: Handler = (c, f, scope) => {
   const slowTurn = f.boolean('slowTurn')
   f.finish()
 
-  let pose: CameraPose
-  if (position || target) {
-    if (look) c.fail('give either "look" or "position" and "target", not both.')
-    if (!position || !target) return c.fail('"position" and "target" go together: where the camera is and what it looks at, each as [x, y, z].')
-    if (position.every((n, i) => n === target[i])) c.fail('"position" and "target" are the same point: the camera needs something to look at.')
-    pose = { position, target, projection: projection ?? 'perspective', zoom: zoom ?? 1 }
-  } else {
-    pose = lookAt(c, scope, look ?? 'iso')
-    if (projection !== undefined) pose.projection = projection
-    if (zoom !== undefined) pose.zoom = zoom
-  }
+  const camera: CameraSent = { look, position, target, projection, zoom }
+  const cameraSent = Object.values(camera).some((field) => field !== undefined)
+  const aboutMark = (start ?? slowTurn) !== undefined
+  const meant = reference === undefined ? undefined : savedViewMeant(c, scope, reference)
+  if (meant && written === undefined && !cameraSent && !aboutMark) c.fail(VIEW_ALONE)
+  const asked = cameraSent ? poseAsked(c, scope, camera) : undefined
   const name = written ?? (look ? `${look[0].toUpperCase()}${look.slice(1)}` : `View ${views.length + 1}`)
-  let view = views.find((v) => normal(v.name) === normal(name))
+  let view = meant ?? views.find((v) => normal(v.name) === normal(name))
   const was = turnOf(views)
   if (slowTurn !== undefined && !(start ?? (view !== undefined && view === was.start))) c.fail(TURN_SAID.needsStart)
-  // "start" or "slowTurn" with nothing of the camera is about the mark alone: a view that is there keeps the camera it has.
-  const markAlone = (start ?? slowTurn) !== undefined && [look, position, target, projection, zoom].every((field) => field === undefined)
   if (!view) {
     if (views.length >= LIMITS.views) c.fail(`a diagram keeps ${LIMITS.views} saved views at most.`)
-    view = { id: c.ids.make('v'), name, pose }
+    view = { id: c.ids.make('v'), name, pose: asked ?? poseAsked(c, scope, camera) }
     views.push(view)
-  } else if (!markAlone) view.pose = pose
+  } else if (asked) view.pose = asked
+  // With nothing of the camera, a new name, "start" and "slowTurn" are about the view alone: it keeps the camera it has.
+  else if (!meant && !aboutMark) view.pose = poseAsked(c, scope, camera)
+  const renamed = meant && written !== undefined ? renameAsAsked(views, meant, written) : undefined
   const marked = start === undefined ? undefined : markAsAsked(scope, view, start).say
   if (slowTurn !== undefined) turnStartView(views, slowTurn)
-  const say = [marked, turnSaid(c, scope, was, slowTurn, start === true)].filter(Boolean).join(' ')
+  const say = [renamed, marked, turnSaid(c, scope, was, slowTurn, start === true)].filter(Boolean).join(' ')
   return { op: 'saveView', id: view.id, ...(say ? { say } : {}) }
 }
 
@@ -7781,13 +7903,7 @@ const removeView: Handler = (c, f, scope) => {
   const reference = f.requiredText('view', 'the id or name of a saved view')
   f.finish()
   const views = scope.content.views
-  const view = views.find((v) => v.id === reference) ?? views.find((v) => normal(v.name) === normal(reference))
-  if (!view) {
-    return c.fail(
-      `"view" ${show(reference)} is not a saved view of ${scope.where}.` +
-        (views.length > 0 ? ` Saved views: ${listed(views.map((v) => `${show(v.name)} (${v.id})`))}.` : ' There are no saved views.'),
-    )
-  }
+  const view = savedViewMeant(c, scope, reference)
   const was = turnOf(views)
   views.splice(views.indexOf(view), 1)
   const say = turnSaid(c, scope, was, undefined, false)
@@ -9423,18 +9539,20 @@ const removeWorkKind: Handler = (c, f, scope) => {
 }
 
 const setFactory: Handler = (c, f, scope) => {
-  wholeDocument(c, scope, 'office hours')
+  wholeDocument(c, scope, 'office hours and the first page of the design document')
   const office = f.object('office')
   const from = office?.number('from', 0, 24)
   const to = office?.number('to', 0, 24)
   const weekends = office?.boolean('weekends')
   office?.finish()
+  const firstPage = writeCover(f, c)
   const picture = f.boolean('picture')
   f.finish()
   const hours = office !== undefined && (from !== undefined || to !== undefined || weekends !== undefined)
-  if (!hours && picture === undefined) {
+  if (!hours && firstPage === undefined && picture === undefined) {
     return c.fail(
-      '"office" is required: it is when shapes whose hours are "office" work, like { "office": { "from": 9, "to": 17, "weekends": false } } (hours of the day, 0 to 24).',
+      '"office" is required: it is when shapes whose hours are "office" work, like { "office": { "from": 9, "to": 17, "weekends": false } } (hours of the day, 0 to 24). ' +
+        '"cover" does too: it is the first page of the design document, like { "cover": { "for": "The team", "by": "Design", "intro": "What we build first." } }.',
     )
   }
   // The factory part is made where hours are set: the key of an older script alone lays nothing on the drawing.
@@ -9444,10 +9562,10 @@ const setFactory: Handler = (c, f, scope) => {
     if (!(next.from < next.to)) c.fail(`"office" must open before it closes: "from" ${next.from} is not earlier than "to" ${next.to}. Hours are of one day, 0 to 24.`)
     own.office = next
   }
-  if (picture === undefined) return { op: 'setFactory' }
+  if (firstPage === undefined && picture === undefined) return { op: 'setFactory' }
   // The key of an older script is taken and written nowhere; the answer's line says that it decides nothing.
-  const taken = 'took "picture" as an older script sends it, which changes nothing now: whether the findings about running a drawing are listed is read from what it holds'
-  return { op: 'setFactory', say: hours ? `set the office hours, and ${taken}` : taken }
+  const taken = picture === undefined ? undefined : 'took "picture" as an older script sends it, which changes nothing now: whether the findings about running a drawing are listed is read from what it holds'
+  return { op: 'setFactory', say: [hours ? 'set the office hours' : undefined, firstPage, taken].filter(Boolean).join(', and ') }
 }
 
 /**
@@ -9541,7 +9659,7 @@ const HANDLERS: Record<OpName, Handler> = {
   mergeLayers,
   splitLayer,
   addShape,
-  updateShape: updateShapeOrBar,
+  updateShape: updateShapeFromPhase,
   updateWhere,
   removeShape: takingBarsToo(removeShape),
   moveToLayer,
@@ -9933,6 +10051,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
     sayAsRead(work, results, connectorsNoted)
     lookLinesAtEnd(warnings, work.settings.palette)
     movementLinesAtEnd(warnings, [work, ...Object.values(work.diagrams ?? {})])
+    packetsLineAtEnd(warnings)
     warnings.push(...scenarioWarnings(work, scenariosSet))
     warnings.push(...scenariosLeftBroken(doc, work, scenariosSet))
     warnings.push(...outlinesSaid(doc, work))

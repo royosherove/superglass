@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { Vector3 } from 'three'
 import type { Camera, OrthographicCamera, PerspectiveCamera } from 'three'
 import type { RoutedEdge } from '../../geometry/routeTypes'
+import { backgroundOf } from '../../model/backgroundOf'
 import { isDark } from '../../model/colors'
 import type { ArchDocument, Color, ID } from '../../model/types'
 import { colourShown, shownOnStage, someShownAlone } from '../../sim/shownAlone'
@@ -151,7 +152,7 @@ function PacketMeshes({ capacity }: { capacity: number }) {
     const doc = diagramAsDrawn()
     const packets = flowEngine.packets
     const routes = packets.length > 0 ? routesOf(doc) : NO_ROUTES
-    const background = doc.settings.background
+    const background = backgroundOf(doc)
     const last = drawn.current
     const look = scratch.current
     const alone = shownOnStage()

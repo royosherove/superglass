@@ -877,7 +877,8 @@ const WAYS: AgentWayTable['ways'] = {
   'definition.save': { person: 'browser' },
   // Opens the design document for the person; an agent takes its text by the tool that exports ("document" as
   // "md"), which the chat of the app does not have. The tool does less than the window: it makes the text alone.
-  // The file with its pictures, what a person types into the window and the sections they choose are the window's.
+  // What a person types into the window an agent writes by setFactory ("cover"); the file with its pictures and
+  // the sections they choose are the window's.
   'deliver.document': { tool: 'export_diagram', chat: false },
   // What a shape stands for in AWS is a fact written on it: "factory".
   'aws.standsFor': { op: 'updateShape' },
@@ -1017,7 +1018,7 @@ const OWED: AgentWayTable['owed'] = {
   'edit.redo': 'unplanned',
   'arrange.lanes.team': 'unplanned',
   'arrange.lanes.back': 'unplanned',
-  // No action writes or takes back what a shape says from a later phase on.
+  // "fromPhase" of updateShape writes what a shape says from a later phase on. No action takes a word of a phase back by its name, or makes every phase draw what one draws.
   'phase.takeBack': 'fromPhase',
   'phase.same': 'fromPhase',
   // The business case is made on the page of the person: no tool, no route of the server and no command of the command line makes it.

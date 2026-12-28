@@ -39,7 +39,7 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
 [The way to draw a diagram](../skills/superglass/SKILL.md#the-way-to-draw-a-diagram) for an agent.
 
 <!-- packs:start -->
-- [Abstract bindings](abstract/README.md) (`abstract`, 28 shapes): The parts of a software factory with no product named: stations, gates and slots to bind to
+- [Abstract bindings](abstract/README.md) (`abstract`, 43 shapes): The parts of a software factory with no product named: stations, gates and slots to bind to
   products later.
 - [Access and safety](access-and-safety/README.md) (`access-and-safety`, 8 shapes): What keeps agents in bounds: an identity, access rules, secrets, a network
   exit, an audit log, a budget, a kill switch.
@@ -48,7 +48,7 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
 - [Agents](agents/README.md) (`agents`, 20 shapes): Agents by lifetime and by job, the runtime that holds one, and named always-on agents such as OpenClaw.
 - [Architecture](architecture/README.md) (`architecture`, 18 shapes): Building blocks of software: clients, services, functions, data stores, a queue, an AI
   model and boundaries round them.
-- [Azure services](azure/README.md) (`azure`, 41 shapes): Azure's services as shapes drawn by Superglass: code, data, networks, identity, monitoring and AI.
+- [Azure services](azure/README.md) (`azure`, 42 shapes): Azure's services as shapes drawn by Superglass: code, data, networks, identity, monitoring and AI.
 - [C4 model](c4/README.md) (`c4`, 10 shapes): The C4 model as shapes, from a person and a software system down to a component, with a boundary and deployment
   nodes.
 - [Channels](channels/README.md) (`channels`, 15 shapes): Where people and agents meet: chat apps, email, text messages, voice, an inbox of what waits for
@@ -72,7 +72,7 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   and custom agents.
 - [Flow](flow/README.md) (`flow`, 8 shapes): Shapes for any process: steps by people, systems, automation or an AI agent, a decision, a result and a linked
   diagram.
-- [Google Cloud services](gcp/README.md) (`gcp`, 35 shapes): Google Cloud's services as shapes drawn by Superglass: code, data, tasks, schedules, steps and what
+- [Google Cloud services](gcp/README.md) (`gcp`, 38 shapes): Google Cloud's services as shapes drawn by Superglass: code, data, tasks, schedules, steps and what
   stands in front.
 - [Harnesses](harnesses/README.md) (`harnesses`, 13 shapes): The programs that an agent runs in: named products for the terminal, the desktop and the editor,
   and general ones.
@@ -377,7 +377,7 @@ nothing): it draws each picture of `pictograms` again with the app's pen. Its `G
 1. Make `builtin/<id>/` (lower-case letters, digits and hyphens) with a small file, `superglass-pack.json`, like the
    one above, and give `order` the place the set takes in the list.
 2. Draw `builtin/<id>/iconSet/<concept id>.svg`. The sets here each hold the same 196 files: `slate/iconSet/`
-   shows which. `tiles/iconSet/` holds 114 more: for shapes that wear another's picture in a set that has not
+   shows which. `tiles/iconSet/` holds 129 more: for shapes that wear another's picture in a set that has not
    drawn them, and for shapes of a product whose one picture every set takes from that file.
 3. `node scripts/art-check.mjs builtin/<id>/iconSet` holds the files to the artwork format, and
    `node scripts/art-sheet.mjs builtin/<id>/iconSet --out tmp/<id>.png` draws them all on one sheet, as the app

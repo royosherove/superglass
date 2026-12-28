@@ -1,0 +1,9 @@
+{
+  "name": "Stop and ask",
+  "hint": "In the middle of a task the agent stops, asks a person one question and goes on with the answer",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings line pause clarify hold escalate",
+  "order": 3385
+}

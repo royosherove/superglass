@@ -4,6 +4,7 @@ import { drawsWord } from '../look/dashesTravel'
 import { inLookOf } from '../look/inLookOf'
 import { INKS_DRAWN } from '../look/labelInks'
 import type { SankeyLaid } from '../geometry/sankeyLaid'
+import { documentBackground } from '../model/backgroundOf'
 import { DRAWING_LOOKS } from '../model/choices'
 import { isHexColor, NO_TEXT_PLATE } from '../model/colors'
 import { decisionsOf, tagOf } from '../model/decisions'
@@ -400,7 +401,7 @@ function settingsLines(before: ArchDocument, after: ArchDocument, lookWas: unkno
   const b = after.settings
   if (shapeThemeOf(before) !== shapeThemeOf(after)) lines.push(`shape theme is now ${shapeThemeOf(after)}`)
   if (lookWas !== b.palette) lines.push(lookLine(b.palette))
-  if (!same(a.background, b.background)) lines.push(`background is now ${keptSaid(b.background)}`)
+  if (!same(documentBackground(before), documentBackground(after))) lines.push(`background is now ${keptSaid(documentBackground(after))}`)
   // The canvas that a look keeps for the way back: said where the newer version keeps one that is not the older one's.
   if (b.paletteOver !== undefined && !same(a.paletteOver, b.paletteOver)) lines.push(`background is now ${keptSaid(b.paletteOver)}${AS_DRAWN}`)
   lines.push(...canvasGradientLines(a, b))

@@ -13,6 +13,7 @@ import type { MaybeMixed } from '../inspector/mixed'
 import { Button, Field, IconButton, MenuButton, NumberField, Segmented, Select, TextField } from '../kit'
 import type { MenuItem } from '../kit'
 import { HOW_MANY_ANSWERS, WHO_DECIDES_ANSWERS } from './answers'
+import { placeAfterPart } from './afterPart'
 import { Conditions } from './Conditions'
 import { ListField } from './ListField'
 import { FLAG, IT_IS_PLACE, MOST_COUNT, countSaid, entriesWith, hasNameInFile, holdsCard, isSaid, itIsNames, itIsPlace, needsShown, oneLine, saysRarer } from './needs'
@@ -401,6 +402,14 @@ export function NeedsBody({ nodes }: { nodes: NodeItem[] }) {
   const names = useMemo(() => (map ? itIsNames(map) : []), [map])
   /** The cross of what the shapes are was pressed with the keyboard on it. */
   const toItIs = useRef(false)
+  /** Where the keyboard goes should that press take the whole part away: a shape may be a slot only by what it says it is. */
+  const afterPart = useRef<ReturnType<typeof placeAfterPart>>(undefined)
+  useEffect(
+    () => () => {
+      if (toItIs.current) afterPart.current?.()?.focus()
+    },
+    [],
+  )
   const say: Say = (fact, text) => sayToSlots(nodes, map, fact, text)
   const sayEach: SayEach = (fact, next) => {
     const says = nodes.flatMap((node) => {
@@ -438,7 +447,10 @@ export function NeedsBody({ nodes }: { nodes: NodeItem[] }) {
     <ItIs
       picked={isMixed(is) || is === '' ? undefined : (names.find((each) => each.value === is)?.label ?? is)}
       said={is !== ''}
-      onRemove={() => setFact(ids, FACT.is, '')}
+      onRemove={(cross) => {
+        afterPart.current = placeAfterPart(cross)
+        setFact(ids, FACT.is, '')
+      }}
       note={rests(FACT.is) ? noRoomToSay(nodes.length, FACTORY_LIMITS.facts) : undefined}
       keyboardRef={toItIs}
     >

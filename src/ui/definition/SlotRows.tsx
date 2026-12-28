@@ -30,7 +30,7 @@ interface ItIsProps {
   picked?: string
   /** A shape says what it is: the cross takes that back. */
   said: boolean
-  onRemove: () => void
+  onRemove: (cross: HTMLElement) => void
   /** Why the list rests; nothing where it does not. */
   note?: string
   /** The cross was pressed with the keyboard on it: the keyboard goes to the list, wherever the row then stands. */
@@ -61,7 +61,7 @@ export function ItIs({ picked, said, onRemove, note, keyboardRef, children }: It
             tooltipSide="left"
             onClick={(event) => {
               keyboardRef.current = document.activeElement === event.currentTarget
-              onRemove()
+              onRemove(event.currentTarget)
             }}
           />
         )}

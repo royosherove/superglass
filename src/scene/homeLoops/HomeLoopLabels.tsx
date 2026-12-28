@@ -2,6 +2,7 @@ import { useThree } from '@react-three/fiber'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Vector3 } from 'three'
 import type { Group, Intersection, Raycaster } from 'three'
+import { backgroundOf } from '../../model/backgroundOf'
 import { homeLoopsOf } from '../../model/homeLoop'
 import type { HomeLoopTrip } from '../../model/homeLoop'
 import type { Color, ID } from '../../model/types'
@@ -146,6 +147,6 @@ export function HomeLoopLabels({ drawn, flat, standing }: { drawn: readonly Loop
   const texts = useMemo(() => homeLoopTextsOnStage(homeLoopsOf(doc), drawn), [doc, drawn])
   return texts.map(({ id, trip, text, color, asDrawn }) => {
     if (editing?.type === 'loop' && editing.id === id && editing.trip === trip) return null
-    return <HomeLoopLabel key={`${id} ${trip}`} id={id} trip={trip} text={text} asDrawn={asDrawn} color={color} background={doc.settings.background} fontSize={fontSize} flat={flat} standing={standing} />
+    return <HomeLoopLabel key={`${id} ${trip}`} id={id} trip={trip} text={text} asDrawn={asDrawn} color={color} background={backgroundOf(doc)} fontSize={fontSize} flat={flat} standing={standing} />
   })
 }

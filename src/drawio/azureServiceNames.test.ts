@@ -105,6 +105,13 @@ describe('an icon of draw.io’s Azure set that is named by a service of the pac
     expect(['microsoft_entra_id', 'microsoft_foundry'].map(azure)).toEqual(['azure-entra-id', 'azure-foundry'])
   })
 
+  it('opens as Data Factory by the words of its label and of its name, whatever their order and their case, and by its plural as no shape', () => {
+    const named = ['data_factory', 'azure_data_factory', 'factory_data', 'DATA.factory']
+    expect(named.map(azure)).toEqual(named.map(() => 'azure-data-factory'))
+    expect(['data_factories', 'factory'].map(azure)).toEqual([undefined, undefined])
+    expect(['mxgraph.aws4.data_factory', 'mxgraph.gcp2.data_factory', 'data_factory'].map(ourShapeOf)).toEqual([undefined, undefined, undefined])
+  })
+
   it('finds no shape, as before, where an icon of another set or of no set says monitor, foundry or machine_learning', () => {
     const icons = ['mxgraph.aws4.monitor', 'mxgraph.gcp2.monitor', 'monitor', 'mxgraph.aws4.foundry', 'mxgraph.gcp2.machine_learning', 'machine_learning']
     expect(icons.map(ourShapeOf).filter((shape) => shape !== undefined)).toEqual([])

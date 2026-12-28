@@ -72,6 +72,7 @@ const AZURE_NAMES: ReadonlyArray<readonly [name: string, shape: string]> = [
   ['Entra_Managed_Identities', 'azure-managed-identities'],
   ['Azure_Active_Directory', 'azure-entra-id'],
   ['Azure_Data_Explorer_Clusters', 'azure-data-explorer'],
+  ['Data_Factories', 'azure-data-factory'],
   ['Azure_Databricks', 'databricks'],
 ]
 const GOOGLE_NAMES: ReadonlyArray<readonly [name: string, shape: string]> = [
@@ -242,13 +243,13 @@ describe('the icon of a service of Azure or Google Cloud, in each form that a dr
     made.mockRestore()
   })
 
-  it('opens as the shape of its service by each of forty-five names that the libraries write otherwise than the catalogue', async () => {
+  it('opens as the shape of its service by each of forty-six names that the libraries write otherwise than the catalogue', async () => {
     const written = [
       ...AZURE_NAMES.map(([name, shape]) => [pictured(`img/lib/azure2/other/${name}.svg`), shape]),
       ...GOOGLE_NAMES.map(([name, shape]) => [inSet(`gcp2.${name}`), shape]),
     ]
     const { nodes, leftOut } = await opened(drawn(...written.map(([style], at) => icon(at, style))))
-    expect(written).toHaveLength(45)
+    expect(written).toHaveLength(46)
     expect(nodes.map(({ concept }) => concept)).toEqual(written.map(([, shape]) => shape))
     expect(leftOut).toEqual([])
   })
@@ -257,7 +258,7 @@ describe('the icon of a service of Azure or Google Cloud, in each form that a dr
     const table = [...AZURE_FILE_NAMES, ...GOOGLE_FILE_NAMES]
     expect(table.map(([, shape]) => conceptById(shape)?.id)).toEqual(table.map(([, shape]) => shape))
     const spelled = [...AZURE_NAMES, ...GOOGLE_NAMES].map(([name]) => name.toLowerCase().replaceAll('_', ' '))
-    expect(new Set(spelled).size).toBe(45)
+    expect(new Set(spelled).size).toBe(46)
     expect(table.map(([name]) => name)).toEqual(spelled)
   })
 

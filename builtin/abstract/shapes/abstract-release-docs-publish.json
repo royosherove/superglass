@@ -1,0 +1,9 @@
+{
+  "name": "Docs release",
+  "hint": "Builds the documentation from the merged source and sends it online, with a way back",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings publish reference guide portal handbook",
+  "order": 3379
+}

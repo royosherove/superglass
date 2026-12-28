@@ -236,6 +236,226 @@ describe('glyphs', () => {
     expect(skull - Math.hypot(ringX - midX, ringY - midY) - ringR).toBeGreaterThanOrEqual(4)
   })
 
+  it('draws a sign of its own for a new version of a service that goes out: a server of two units of one height under a wide arrow that points up', () => {
+    expect(hasGlyph('custom:server-up')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:server-up']
+    const [stem, head, server, middle] = nodes
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path', 'rect', 'path'])
+    expect([stem[1].d, head[1].d, middle[1].d]).toEqual(['M12 9V3', 'M7 8l5-5 5 5', 'M3 17h18'])
+    // Each drawer sets one stroke for every sign: no element of this one says a stroke, a stroke width or a fill.
+    expect(nodes.flatMap(([, attrs]) => Object.keys(attrs)).filter((key) => ['stroke', 'stroke-width', 'fill'].includes(key))).toEqual([])
+    // The server fills the grid from side to side, 18 units wide, and the line across it parts it into two units of four.
+    const [x, y, width, height] = [server[1].x, server[1].y, server[1].width, server[1].height].map(Number)
+    const [lineX, lineY, across] = middle[1].d.match(/^M(\d+) (\d+)h(\d+)$/)!.slice(1).map(Number)
+    expect([width, lineX, across]).toEqual([18, x, width])
+    expect([lineY - y, y + height - lineY]).toEqual([4, 4])
+    // The arrow stands over the middle of the server: its tip is the end of its stem, and four units of air are left under its foot.
+    const [stemX, foot, tip] = stem[1].d.match(/^M(\d+) (\d+)V(\d+)$/)!.slice(1).map(Number)
+    const [headX, headY, right, up] = head[1].d.match(/^M(\d+) (\d+)l(\d+)-(\d+) \3 \4$/)!.slice(1).map(Number)
+    expect([headX + right, headY - up]).toEqual([stemX, tip])
+    expect([stemX, y - foot]).toEqual([x + width / 2, 4])
+    expect(y + height - tip).toBe(18)
+  })
+
+  it('draws a sign of its own for a package that bears its version: a box open at its upper right corner, and in that corner a tag with one pointed end', () => {
+    expect(hasGlyph('custom:tagged-box')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:tagged-box']
+    const [box, tag] = nodes
+    expect(nodes.map(([name]) => name)).toEqual(['path', 'path'])
+    expect([box[1].d, tag[1].d]).toEqual(['M9 7H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4', 'M13 7l4-4h4v8h-4Z'])
+    // Each drawer sets one stroke for every sign: no element of this one says a stroke, a stroke width or a fill.
+    expect(nodes.flatMap(([, attrs]) => Object.keys(attrs)).filter((key) => ['stroke', 'stroke-width', 'fill'].includes(key))).toEqual([])
+    // The tag is closed and lies level: its point looks to the left, half way between its upper and its lower edge.
+    const [pointX, pointY, slant, rise, long, tall] = tag[1].d.match(/^M(\d+) (\d+)l(\d+)-(\d+)h(\d+)v(\d+)h-\5Z$/)!.slice(1).map(Number)
+    expect(rise).toBe(tall / 2)
+    // The box is one stroke that stays open: it ends four units before the point of the tag and begins again four units under the tag.
+    const [topEnd, top, left, corner, side, foot, up] = box[1].d.match(/^M(\d+) (\d+)H(\d+)a(\d+) \4 0 0 0-\4 \4v(\d+)a\4 \4 0 0 0 \4 \4h(\d+)a\4 \4 0 0 0 \4-\4v-(\d+)$/)!.slice(1).map(Number)
+    const sideEnd = top + corner + side - up
+    expect([pointX - topEnd, sideEnd - (pointY + rise)]).toEqual([4, 4])
+    // The two fill the grid together, 18 units wide and 18 high.
+    expect([pointX + slant + long - (left - corner), top + corner + side + corner - (pointY - rise)]).toEqual([18, 18])
+    expect(foot).toBe(side)
+  })
+
+  it('draws a sign of its own for pages that go out to their readers: an open book of two like pages with its spine, and an arrow over it to the upper right', () => {
+    expect(hasGlyph('custom:book-out')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:book-out']
+    const [book, spine, stem, head] = nodes
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path', 'path', 'path'])
+    expect(nodes.map(([, attrs]) => attrs.d)).toEqual(['M3 11c4 0 7 .5 9 2 2-1.5 5-2 9-2v8c-4 0-7 .5-9 2-2-1.5-5-2-9-2Z', 'M12 13v8', 'M13 7l5-5', 'M13.5 2H18v4.5'])
+    // Each drawer sets one stroke for every sign: no element of this one says a stroke, a stroke width or a fill.
+    expect(nodes.flatMap(([, attrs]) => Object.keys(attrs)).filter((key) => ['stroke', 'stroke-width', 'fill'].includes(key))).toEqual([])
+    // The book is one closed outline: two pages of nine units each, which meet where the spine begins and eight units lower, where it ends.
+    const [left, top, page, dip, wide, side] = book[1].d.match(/^M(\d+) (\d+)c4 0 7 \.5 (\d+) (\d+) 2-1\.5 5-2 (\d+)-\4v(\d+)c-4 0-7 \.5-\5 \4-2-1\.5-5-2-\3-\4Z$/)!.slice(1).map(Number)
+    const [spineX, spineY, long] = spine[1].d.match(/^M(\d+) (\d+)v(\d+)$/)!.slice(1).map(Number)
+    expect([page, wide]).toEqual([9, 9])
+    expect([spineX, spineY, long]).toEqual([left + page, top + dip, side])
+    // The arrow leaves to the upper right: as far to the right as up, its tip the corner of its head, with four units and more of air over the page.
+    const [fromX, fromY, right, up] = stem[1].d.match(/^M(\d+) (\d+)l(\d+)-(\d+)$/)!.slice(1).map(Number)
+    const [barb, headY, tip, down] = head[1].d.match(/^M([\d.]+) (\d+)H(\d+)v([\d.]+)$/)!.slice(1).map(Number)
+    expect([fromX + right, fromY - up]).toEqual([tip, headY])
+    expect([right, tip - barb]).toEqual([up, down])
+    expect(top - (headY + down)).toBeGreaterThanOrEqual(4)
+    // The form fills the grid: 18 units wide and 19 high.
+    expect([page + wide, spineY + long - headY]).toEqual([18, 19])
+  })
+
+  it('draws a sign of its own for a change that somebody outside wrote: a frame, and to the left of it one dot at the height of its middle', () => {
+    expect(hasGlyph('custom:outside-dot')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:outside-dot']
+    const [dot, frame] = nodes
+    expect(nodes.map(([tag]) => tag)).toEqual(['circle', 'rect'])
+    expect([dot[1], frame[1]]).toEqual([{ cx: '3', cy: '12', r: '1.5' }, { x: '9', y: '5', width: '12', height: '14', rx: '2' }])
+    // Each drawer sets one stroke for every sign: no element of this one says a stroke, a stroke width or a fill.
+    expect(nodes.flatMap(([, attrs]) => Object.keys(attrs)).filter((key) => ['stroke', 'stroke-width', 'fill'].includes(key))).toEqual([])
+    const [cx, cy, r] = [dot[1].cx, dot[1].cy, dot[1].r].map(Number)
+    const [x, y, width, height] = [frame[1].x, frame[1].y, frame[1].width, frame[1].height].map(Number)
+    // The dot stands outside the frame, four units and more from it, half way between its head and its foot.
+    expect(x - (cx + r)).toBeGreaterThanOrEqual(4)
+    expect(cy).toBe(y + height / 2)
+    // The two fill the grid from side to side, and nothing stands in the frame.
+    expect(x + width - (cx - r)).toBeGreaterThanOrEqual(18)
+    expect(nodes).toHaveLength(2)
+  })
+
+  it('draws a sign of its own for the one door to the work: a post on a line of ground and one arm that rises from it over the way', () => {
+    expect(hasGlyph('custom:entry-arm')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:entry-arm']
+    const [post, arm, ground] = nodes
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path', 'path'])
+    expect(nodes.map(([, attrs]) => attrs.d)).toEqual(['M3 21V11h5v10', 'M8 13l13-7', 'M2 21h20'])
+    // Each drawer sets one stroke for every sign: no element of this one says a stroke, a stroke width or a fill.
+    expect(nodes.flatMap(([, attrs]) => Object.keys(attrs)).filter((key) => ['stroke', 'stroke-width', 'fill'].includes(key))).toEqual([])
+    // The post stands on the ground: both its sides end on that line.
+    const [left, foot, top, wide, side] = post[1].d.match(/^M(\d+) (\d+)V(\d+)h(\d+)v(\d+)$/)!.slice(1).map(Number)
+    const [groundX, groundY, along] = ground[1].d.match(/^M(\d+) (\d+)h(\d+)$/)!.slice(1).map(Number)
+    expect([foot, top + side]).toEqual([groundY, groundY])
+    // One arm: it begins on the right side of the post, near its head, and rises to the upper right, longer than it is high, to where the ground ends.
+    const [fromX, fromY, right, up] = arm[1].d.match(/^M(\d+) (\d+)l(\d+)-(\d+)$/)!.slice(1).map(Number)
+    expect(fromX).toBe(left + wide)
+    expect([fromY > top, fromY < foot, right > up]).toEqual([true, true, true])
+    expect(groundX + along - (fromX + right)).toBe(1)
+    // The ground fills the grid, 20 units, and the way under the arm is eight units high where it is lowest.
+    expect([along, groundY - fromY]).toEqual([20, 8])
+  })
+
+  it('draws a sign of its own for the proof that comes with a change: a sheet with a paper clip over its upper edge and one written line', () => {
+    expect(hasGlyph('custom:clipped-sheet')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:clipped-sheet']
+    const [sheet, clip, written] = nodes
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path', 'path'])
+    expect(nodes.map(([, attrs]) => attrs.d)).toEqual(['M9 7H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-4', 'M9 13V5a2 2 0 0 1 4 0v6', 'M9 17h6'])
+    // Each drawer sets one stroke for every sign: no element of this one says a stroke, a stroke width or a fill.
+    expect(nodes.flatMap(([, attrs]) => Object.keys(attrs)).filter((key) => ['stroke', 'stroke-width', 'fill'].includes(key))).toEqual([])
+    // The clip is one stroke of two legs, the left the longer, joined by half a circle over the edge of the sheet.
+    const [clipX, longFoot, bend, radius, gap, shortLeg] = clip[1].d.match(/^M(\d+) (\d+)V(\d+)a(\d+) \4 0 0 1 (\d+) 0v(\d+)$/)!.slice(1).map(Number)
+    expect(gap).toBe(2 * radius)
+    expect(longFoot).toBeGreaterThan(bend + shortLeg)
+    // The sheet's upper edge is open between the two legs: it begins at the one and ends at the other.
+    const [openX, top, left, corner, side, foot, sideEnd] = sheet[1].d.match(/^M(\d+) (\d+)H(\d+)a(\d+) \4 0 0 0-\4 \4v(\d+)a\4 \4 0 0 0 \4 \4h(\d+)a\4 \4 0 0 0 \4-\4V(\d+)a\4 \4 0 0 0-\4-\4h-\d+$/)!.slice(1).map(Number)
+    const [sheetX, sheetFoot] = [left - corner, top + corner + side + corner]
+    expect([openX, sideEnd]).toEqual([clipX, top + corner])
+    expect(bend).toBeLessThan(top)
+    // Four units of air to the left of the clip, and four between its foot and the written line, which has four more to the foot of the sheet.
+    const [lineX, lineY] = written[1].d.match(/^M(\d+) (\d+)h(\d+)$/)!.slice(1).map(Number)
+    expect([clipX - sheetX, lineY - longFoot, sheetFoot - lineY, lineX]).toEqual([4, 4, 4, clipX])
+    // From the head of the clip to the foot of the sheet the form fills the grid, 18 units; the sheet is 14 wide.
+    expect([sheetFoot - (bend - radius), foot + 2 * corner]).toEqual([18, 14])
+  })
+
+  it('draws a sign of its own for work that is sent on by its risk: a way that parts into two arrows, with an exclamation mark over it before it parts', () => {
+    expect(hasGlyph('custom:risk-fork')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:risk-fork']
+    const [upper, lower, upperHead, lowerHead, bar, dot] = nodes
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path', 'path', 'path', 'path', 'path'])
+    expect(nodes.map(([, attrs]) => attrs.d)).toEqual(['M3 14h4l5-5h9', 'M7 14l5 5h9', 'M18 6l3 3-3 3', 'M18 16l3 3-3 3', 'M5 3v3', 'M5 10h.01'])
+    // Each drawer sets one stroke for every sign: no element of this one says a stroke, a stroke width or a fill.
+    expect(nodes.flatMap(([, attrs]) => Object.keys(attrs)).filter((key) => ['stroke', 'stroke-width', 'fill'].includes(key))).toEqual([])
+    // One way, and two that leave it at one point: the one as far up as the other goes down, both as long.
+    const [fromX, way, before, right, up, on] = upper[1].d.match(/^M(\d+) (\d+)h(\d+)l(\d+)-(\d+)h(\d+)$/)!.slice(1).map(Number)
+    expect(lower[1].d).toBe(`M${fromX + before} ${way}l${right} ${up}h${on}`)
+    // Each ends in the tip of its arrow head, and four units of air and more are left between the two heads.
+    const heads = [upperHead, lowerHead].map(([, attrs]) => attrs.d.match(/^M(\d+) (\d+)l(\d+) (\d+)-\3 \4$/)!.slice(1).map(Number))
+    const end = fromX + before + right + on
+    expect(heads.map(([x, y, along, down]) => [x + along, y + down])).toEqual([[end, way - up], [end, way + up]])
+    expect(heads[1][1] - (heads[0][1] + 2 * heads[0][3])).toBeGreaterThanOrEqual(4)
+    // The mark stands over the one way, between its beginning and the point where it parts: a bar, four units under it a dot, and four more to the way.
+    const [barX, barY, long] = bar[1].d.match(/^M(\d+) (\d+)v(\d+)$/)!.slice(1).map(Number)
+    const [dotX, dotY] = dot[1].d.match(/^M(\d+) (\d+)h\.01$/)!.slice(1).map(Number)
+    expect([barX, dotY - (barY + long), way - dotY]).toEqual([dotX, 4, 4])
+    expect([barX > fromX, barX < fromX + before]).toEqual([true, true])
+    // The form fills the grid: 18 units wide and 19 high.
+    expect([end - fromX, heads[1][1] + 2 * heads[1][3] - barY]).toEqual([18, 19])
+  })
+
+  /** The straight strokes of a path that is written with M, H, V, h and v alone: each as [from x, from y, to x, to y]. */
+  const straightStrokes = (d: string): number[][] => {
+    const strokes: number[][] = []
+    let [x, y] = [0, 0]
+    for (const [, step, numbers] of d.matchAll(/([MHVhv])([-\d. ]+)/g)) {
+      const from = [x, y]
+      const [a, b] = numbers.trim().split(' ').map(Number)
+      if (step === 'M') [x, y] = [a, b]
+      else if (step === 'H') x = a
+      else if (step === 'V') y = a
+      else if (step === 'h') x += a
+      else y += a
+      if (step !== 'M') strokes.push([...from, x, y])
+    }
+    return strokes
+  }
+
+  it('draws a sign of its own for a network of your own inside the cloud: one wide closed cloud and one small room in it', () => {
+    expect(hasGlyph('custom:room-in-cloud')).toBe(true)
+    const [cloud, room] = CUSTOM_GLYPHS['custom:room-in-cloud']
+    expect(CUSTOM_GLYPHS['custom:room-in-cloud'].map(([tag]) => tag)).toEqual(['path', 'rect'])
+    // One outline of three round parts that closes along a flat foot.
+    expect([cloud[1].d.match(/a/gi)?.length, cloud[1].d.endsWith('19.5Z')]).toEqual([3, true])
+    expect(room[1]).toEqual({ x: '9', y: '10.5', width: '6', height: '5', rx: '1' })
+    // The room stands midway across the grid, four units above the foot of the cloud.
+    expect([Number(room[1].x) + Number(room[1].width) / 2, 19.5 - Number(room[1].y) - Number(room[1].height)]).toEqual([12, 4])
+  })
+
+  it('draws a sign of its own for who may do what: the head and shoulders of a person, and beside them one key that stands upright with two teeth to the right', () => {
+    expect(hasGlyph('custom:person-key')).toBe(true)
+    const [head, shoulders, key] = CUSTOM_GLYPHS['custom:person-key']
+    expect(CUSTOM_GLYPHS['custom:person-key'].map(([tag]) => tag)).toEqual(['circle', 'path', 'path'])
+    expect([head[1].cx, head[1].cy, head[1].r]).toEqual(['7', '6.5', '3.5'])
+    // The shoulders stay open at the foot, on the line on which the key stands.
+    expect([shoulders[1].d.startsWith('M2 21v'), shoulders[1].d.endsWith('V21'), /z/i.test(shoulders[1].d)]).toEqual([true, true, false])
+    // The key: a ring, a shaft down from it to that line, a tooth at its foot and one five units above it, five units clear of the shoulders.
+    expect(key[1].d).toBe('M18 11a3 3 0 1 1 .01 0V21h3.5M18 16h3.5')
+  })
+
+  it('draws a sign of its own for the way out: an upright wall with a gap in its middle and one arrow that goes out through the gap to the right', () => {
+    expect(hasGlyph('custom:way-out')).toBe(true)
+    const [wall, arrow] = CUSTOM_GLYPHS['custom:way-out']
+    expect(CUSTOM_GLYPHS['custom:way-out'].map(([tag]) => tag)).toEqual(['path', 'path'])
+    const [above, below] = straightStrokes(wall[1].d)
+    const [shaft] = straightStrokes(arrow[1].d)
+    expect([above, below, shaft]).toEqual([[11, 3, 11, 8], [11, 16, 11, 21], [2, 12, 21, 12]])
+    // The arrow runs through the middle of the gap, four units from either part of the wall, and its head stands at its right end.
+    expect([shaft[1] - above[3], below[1] - shaft[1]]).toEqual([4, 4])
+    expect(arrow[1].d.endsWith('M17 8l4 4-4 4')).toBe(true)
+  })
+
+  it('draws a sign of its own for a service that moves and works on data: a hall with a roof of three saw teeth and one level line in it', () => {
+    expect(hasGlyph('custom:saw-roof')).toBe(true)
+    const [hall, belt] = CUSTOM_GLYPHS['custom:saw-roof']
+    expect(CUSTOM_GLYPHS['custom:saw-roof'].map(([tag]) => tag)).toEqual(['path', 'path'])
+    expect([hall[1].d, belt[1].d]).toEqual(['M3 21V10l6-5v5l6-5v5l6-5v16Z', 'M7 16h10'])
+    // Three teeth of one size, each six units wide and five high, over a hall of eighteen units.
+    expect(hall[1].d.match(/l6-5/g)?.length).toBe(3)
+    // The line stands midway, four units clear of both walls and five above the foot.
+    expect(straightStrokes(belt[1].d)).toEqual([[7, 16, 17, 16]])
+  })
+
+  it.each(['custom:room-in-cloud', 'custom:person-key', 'custom:way-out', 'custom:saw-roof'])('%s is drawn with three elements at the most and says no stroke, stroke width or fill of its own', (id) => {
+    const nodes = CUSTOM_GLYPHS[id]
+    expect(nodes.length).toBeLessThanOrEqual(3)
+    expect(nodes.flatMap(([, attrs]) => Object.keys(attrs)).filter((key) => ['stroke', 'stroke-width', 'fill'].includes(key))).toEqual([])
+  })
+
   it('copies no drawing of its own from the installed glyph library: no path of an own glyph longer than a short stroke is a path of an icon there', () => {
     const icons = fileURLToPath(new URL('../../node_modules/lucide-react/dist/esm/icons', import.meta.url))
     const theirs = new Set(readdirSync(icons).flatMap((file) => [...readFileSync(`${icons}/${file}`, 'utf8').matchAll(/\bd: "([^"]+)"/g)].map(([, d]) => d)))

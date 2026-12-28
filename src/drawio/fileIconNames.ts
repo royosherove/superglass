@@ -44,6 +44,7 @@ export const AZURE_FILE_NAMES: ReadonlyMap<string, string> = new Map([
   ['entra managed identities', 'azure-managed-identities'],
   ['azure active directory', 'azure-entra-id'],
   ['azure data explorer clusters', 'azure-data-explorer'],
+  ['data factories', 'azure-data-factory'],
   ['azure databricks', 'databricks'],
 ])
 

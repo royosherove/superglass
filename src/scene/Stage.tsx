@@ -1,3 +1,4 @@
+import { backgroundOf } from '../model/backgroundOf'
 import { useDoc } from '../store/docStore'
 import { Backdrop } from './stage/Backdrop'
 import { CameraRig } from './stage/CameraRig'
@@ -18,7 +19,7 @@ import { ViewCube } from './stage/ViewCube'
  * stage/viewState.ts.
  */
 export function Stage() {
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   return (
     <>
       <color attach="background" args={[background]} />

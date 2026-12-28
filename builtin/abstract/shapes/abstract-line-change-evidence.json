@@ -1,0 +1,9 @@
+{
+  "name": "Change evidence",
+  "hint": "The proof that comes with a change: reports, screenshots, clips and scan results",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings line artifacts logs attachments",
+  "order": 3384
+}

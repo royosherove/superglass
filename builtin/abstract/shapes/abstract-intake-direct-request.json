@@ -1,0 +1,10 @@
+{
+  "name": "Direct request intake",
+  "label": "Direct request",
+  "hint": "Takes a task handed straight to the factory through its own command, endpoint or form",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings cli api button submit manual webhook",
+  "order": 3373
+}

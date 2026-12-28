@@ -3,6 +3,7 @@ import type { ArchHeights, LoopTrip, PassedFoot, PassedHeights, Storey } from '.
 import type { HomeLoopSpan, LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import { risenPieces, risingWayBack, writeRisen } from '../../geometry/homeLoopRise'
 import type { RisingWayBack } from '../../geometry/homeLoopRise'
+import { backgroundOf } from '../../model/backgroundOf'
 import { hiddenHomeLoopTrip, homeLoopsOf } from '../../model/homeLoop'
 import type { HomeLoopTrip } from '../../model/homeLoop'
 import { layerElevation } from '../../model/layers'
@@ -93,7 +94,7 @@ function shareLap(loops: LoopToDraw[]): LoopToDraw[] {
  * draws it. The loops of one home share a lap out among them (`shareLap`).
  */
 export function loopsToDraw(doc: ArchDocument, laid: ReadonlyMap<ID, LaidHomeLoop>, slots: number, arched = false): LoopToDraw[] {
-  const { background } = doc.settings
+  const background = backgroundOf(doc)
   // The height of a layer is asked once for each layer: the answer walks every shape of the diagram.
   const levels = new Map<ID, number>()
   const levelOf = (layerId: ID): number => {

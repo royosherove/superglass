@@ -1,6 +1,7 @@
 import { Line } from '@react-three/drei'
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { nodeFootprint } from '../../geometry/outline'
+import { backgroundOf } from '../../model/backgroundOf'
 import { selectionColor } from '../../model/colors'
 import type { Color, ID, NodeItem } from '../../model/types'
 import { onPeeked, peekedNow } from '../../peek/peeked'
@@ -53,7 +54,7 @@ function bandRound(node: NodeItem, color: Color): RingMesh | null {
 /** The band, put into the shape's own group so that it stands and turns with the shape. */
 function Band({ shape }: { shape: ID }) {
   const node = useDoc((s) => s.doc.nodes[shape])
-  const color = useDoc((s) => selectionColor(s.doc.settings.background))
+  const color = useDoc((s) => selectionColor(backgroundOf(s.doc)))
   useEffect(() => {
     const group = node && bridge.root?.scene.getObjectByName(`node:${node.id}`)
     const band = group && bandRound(node, color)
@@ -74,7 +75,7 @@ function Lines({ peeked }: { peeked: Peeked }) {
   const doc = useDoc((s) => s.doc)
   const routes = useDrawnRoutes(doc)
   const lit = useMemo(() => litRoutes(doc.edges, routes, peeked, isEdgeShown), [doc.edges, routes, peeked])
-  const color = selectionColor(doc.settings.background)
+  const color = selectionColor(backgroundOf(doc))
   return lit.map(({ id, look, points }) => (
     <Line
       key={id}

@@ -1,3 +1,4 @@
+import type { NamesInFile } from './conditionValues'
 import { asData, asText } from './kinds'
 import type { Value } from './kinds'
 import { NEED_TYPE, allowedNeeds, entryOf } from './map'
@@ -6,8 +7,8 @@ import { isPlainWord, readLine } from './oneLine'
 import type { Line, Pair } from './oneLine'
 import { keysListed, ownCondition, ruleHeld } from './ruleByList'
 import { MOST } from './said'
-import type { Sentences } from './said'
-import { ARITY, AXIS, FACT, OPEN, SLOT, asKey, conditionOf, needOf, partOf } from './words'
+import type { RuleLeft, Sentences } from './said'
+import { ARITY, AXIS, FACT, GATE_NEED, OPEN, SLOT, asKey, conditionOf, needOf, partOf } from './words'
 import type { Axis } from './words'
 
 /**
@@ -29,7 +30,12 @@ export interface Around {
   readonly axes: ReadonlySet<Axis>
   /** Whether the slot is read as it differs for one value of an axis: there a need that is set to ~ is written, and takes the need away. */
   readonly there?: boolean
-  /** The sentences about a key or a need, and those about what names a thing that is not in the file. */
+  /** Read so: the needs that the slot itself writes and that hold there as long as what differs says no other. */
+  readonly holding?: ReadonlySet<string>
+  /** The things of the file that a condition of a rule can name. */
+  readonly inFile: () => NamesInFile
+  /** The sentences about the rules that are not written, about a key or a need, and about what names a thing that is not in the file. */
+  readonly rules: string[]
   readonly keys: string[]
   readonly gone: string[]
 }
@@ -90,20 +96,34 @@ function statedNeeds(facts: Facts): [string, string][] {
   return [...stated]
 }
 
+/** What it means that the rule of a slot is not written, as the end of its sentence, and the list that takes that sentence: the one that stands in front of all others, unless the slot itself has such a rule that holds there. */
+function ruleNotWritten(key: string, { said, holding, rules }: Around, into: string[]): { readonly means: string; readonly into: string[] } {
+  if (holding?.has(key)) return { means: said.ownRuleHolds, into }
+  return { means: key === GATE_NEED.exceptionRule ? said.noConditionLeft : said.approvalNotSaid, into: rules }
+}
+
 /**
  * The rule of a gate with the conditions that the form lists for what the slot `is`: a condition that the list
- * does not name, that is read at other gates or that says other keys is left out, and one sentence a reason says
- * which. Nothing where no condition is left of a rule that said some: the need is then not written. Any other
- * value, and a rule that says no condition, is as it came.
+ * does not name, that is read at other gates or that says other keys or a value of another kind is left out, and one sentence a reason says
+ * which. Nothing where no condition is left of a rule that said some: the need is then not written, and the first
+ * of those sentences says what that means. Any other value, and a rule that says no condition, is as it came.
  */
-function ruleWritten(label: string, key: string, value: Value, is: string | undefined, { map, said }: Around, into: string[]): Value | undefined {
+function ruleWritten(label: string, key: string, value: Value, is: string | undefined, around: Around, into: string[]): Value | undefined {
+  const { map, said } = around
   if (value.kind !== NEED_TYPE.conditions || value.rows.length === 0) return value
-  const { kept, left } = ruleHeld(value.rows, is, map)
+  const { kept, left } = ruleHeld(value.rows, is, map, around.inFile)
   const none = kept.length === 0
-  const once = (names: readonly string[]): string[] => [...new Set(names)]
-  if (left.name.length > 0) into.push(said.conditionsNotListed(label, key, once(left.name), none, ownCondition(map)))
-  if (left.gate.length > 0) into.push(said.conditionsOfOtherGates(label, key, once(left.gate), none, entryOf(map, is ?? '')?.name ?? is ?? ''))
-  if (left.keys.length > 0) into.push(said.conditionsWithOtherKeys(label, key, once(left.keys), none, keysListed(map, left.keys[0])))
+  const reasons: [readonly string[], (left: RuleLeft) => string][] = [
+    [left.name, (names) => said.conditionsNotListed(names, ownCondition(map))],
+    [left.gate, (names) => said.conditionsOfOtherGates(names, entryOf(map, is ?? '')?.name ?? is ?? '')],
+    [left.keys, (names) => said.conditionsWithOtherKeys(names, (name) => keysListed(map, name))],
+    [left.value.map((wrong) => wrong.when), (names) => said.conditionsWithOtherValues(names, (name) => left.value.find((wrong) => wrong.when === name) ?? left.value[0])],
+  ]
+  const gone = none ? ruleNotWritten(key, around, into) : undefined
+  for (const [at, [names, says]] of reasons.filter(([names]) => names.length > 0).entries()) {
+    const first = at === 0 ? gone : undefined
+    ;(first?.into ?? into).push(says({ label, need: key, names: [...new Set(names)], none, means: first?.means }))
+  }
   if (none) return undefined
   return kept.length === value.rows.length ? value : { kind: NEED_TYPE.conditions, rows: kept }
 }
@@ -116,6 +136,11 @@ function ruleWritten(label: string, key: string, value: Value, is: string | unde
 export function needsWritten(label: string, facts: Facts, allowed: ReadonlyMap<string, Need>, clause: string, around: Around, into: string[], is?: string): Pair[] {
   const { map, said } = around
   const pairs: Pair[] = []
+  /** Says that the file does not take the text of a need; of a rule, what that means as well. */
+  const refuse = (need: Need, text: string, why: string): void => {
+    const gone = need.type === NEED_TYPE.conditions ? ruleNotWritten(need.key, around, into) : undefined
+    ;(gone?.into ?? into).push(said.notTaken(label, need.key, text, why, gone?.means))
+  }
   for (const [key, text] of statedNeeds(facts)) {
     const need = allowed.get(key)
     if (need === undefined) {
@@ -123,7 +148,7 @@ export function needsWritten(label: string, facts: Facts, allowed: ReadonlyMap<s
       continue
     }
     const taken = asData(text, need, map.form.units, said.say)
-    if ('refused' in taken) into.push(said.notTaken(label, key, text, taken.refused))
+    if ('refused' in taken) refuse(need, text, taken.refused)
     else if (taken.value.kind === 'nothing' && !around.there) into.push(said.noValue(label, key))
     else {
       const value = ruleWritten(label, key, taken.value, is, around, into)
@@ -132,7 +157,7 @@ export function needsWritten(label: string, facts: Facts, allowed: ReadonlyMap<s
       const forAll = around.forAll.get(key)
       const read = readLine(written)
       if (forAll !== undefined && forAll !== written) into.push(said.againstAll(label, key, text, forAll))
-      else if ('line' in read && hasLongKey(read.line)) into.push(said.notTaken(label, key, text, said.shortNames))
+      else if ('line' in read && hasLongKey(read.line)) refuse(need, text, said.shortNames)
       else if ('line' in read) pairs.push([key, read.line])
     }
   }
@@ -219,8 +244,9 @@ function axisRefused(item: string, label: string, { said, axes, gone }: Around):
 /** Why no part is written under this name: a file names a part by small letters, digits and hyphens. Nothing where the name is so. `label` names what holds the part. */
 export const partNameRefused = (label: string, part: string, said: Sentences): string | undefined => (part !== '' && asKey(part) === part ? undefined : said.partName(label, part, asKey(part)))
 
-/** The parts of a slot, each by a slot's rules from the facts that name it. */
-function partsWritten(label: string, facts: Facts, around: Around): Pair[] {
+/** The parts of a slot, each by a slot's rules from the facts that name it. Where the slot differs, its parts there stand for all of its own: no need of those holds. */
+function partsWritten(label: string, facts: Facts, slot: Around): Pair[] {
+  const around: Around = { ...slot, holding: undefined }
   const byPart = new Map<string, Record<string, string>>()
   for (const [fact, text] of Object.entries(facts)) {
     const part = partOf(fact)

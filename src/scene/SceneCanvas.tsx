@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { PointerEvent, RefObject } from 'react'
 import { holdInput, shortcutLabel } from '../commands/registry'
 import { RENAME } from '../commands/renameId'
+import { backgroundOf } from '../model/backgroundOf'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { saidInUse } from '../ui/chrome/leanPlace'
@@ -76,7 +77,7 @@ function BridgeSync() {
 /** The curtain that comes down over the stage while one diagram is swapped for another. */
 function DiagramVeil() {
   const veil = useDiagramTransition((s) => s.veil)
-  const background = useDoc((s) => s.doc.settings.background)
+  const background = useDoc((s) => backgroundOf(s.doc))
   return (
     <div
       className={veil ? 'app__veil app__veil--down' : 'app__veil'}

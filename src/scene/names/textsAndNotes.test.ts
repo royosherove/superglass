@@ -714,7 +714,7 @@ describe('the words and the tag of a shape whose style says how its own name is 
   it('the names’ drawing asks the one reader, of each shape, and nowhere compares the setting itself', () => {
     expect(drawing.match(/labelFloats\(/g)).toHaveLength(1)
     expect(drawing).toContain('const labelsOf = (node: NodeItem): LabelView => (labelFloats(doc, node) ? floating : lying)\n')
-    expect(drawing).toContain('tagStanding(node, labelsOf(node), doc.settings.background)')
+    expect(drawing).toContain('tagStanding(node, labelsOf(node), backgroundOf(doc))')
     expect(drawing).toContain('wordsStanding(node, labelsOf(node))')
     expect(drawing).not.toMatch(/settings\.labelMode/)
   })

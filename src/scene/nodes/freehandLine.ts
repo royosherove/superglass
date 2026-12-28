@@ -9,6 +9,7 @@ import { bodyOutlines, outlineHeight } from '../../geometry/shapes3d'
 import { joinRibbons, strokeRibbon } from '../../geometry/strokeRibbon'
 import { NO_ZONE_WALLS, zoneDashLengths, zoneDashThick } from '../../geometry/zoneWall'
 import type { StrokeRibbon } from '../../geometry/strokeRibbon'
+import { backgroundOf } from '../../model/backgroundOf'
 import { nodeLabelPlacement } from '../../model/defaults'
 import type { CornerHanded } from '../../model/radiusWord'
 import type { ArchDocument, ID, NodeItem, ShapeDash, ShapeKind, Size3 } from '../../model/types'
@@ -101,7 +102,7 @@ export function outlineByHand(id: ID, kind: ShapeKind, size: Size3, strokeWidth:
 export function filledByHand(doc: Pick<ArchDocument, 'settings' | 'nodes' | 'edges'>, node: NodeItem): boolean {
   const plan = freehandPlan(doc.settings, freehandLoad(doc))
   // Asked of every shape at every change of the drawing: the colours are weighed for a shape of a filled kind alone.
-  return byHand(plan, 'hatch', node.kind) && fillByHand(plan, node.kind, node.style.strokeWidth, lineColor(node, doc.settings.background, true), node.style.fill)
+  return byHand(plan, 'hatch', node.kind) && fillByHand(plan, node.kind, node.style.strokeWidth, lineColor(node, backgroundOf(doc), true), node.style.fill)
 }
 
 /** Asked at every render of a filled shape: reckoned once for a shape as it is. */

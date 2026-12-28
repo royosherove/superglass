@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { hideRun, restorePlayback, snapshotPlayback, useRun } from '../factory'
 import { FIT_MARGIN } from '../geometry/fitMargin'
 import { exactRoutes } from '../geometry/routing'
+import { documentBackground } from '../model/backgroundOf'
 import { isDark, isHexColor, parseHex, toHex } from '../model/colors'
 import { contentBounds, nodeBaseY, shapeBoxes } from '../model/geometry'
 import { layerElevation, visibleEdges, visibleNodes } from '../model/layers'
@@ -274,6 +275,24 @@ export function borrowDocument(putBack: (draft: ArchDocument) => void): Document
       })
     },
   }
+}
+
+/**
+ * Lends the document the page of a picture on another background, so that automatic ink is drawn for that page.
+ * Nothing is lent where the document's own background is right as it is. `layBack` is handed the giving back
+ * before the page is lent, so a lending that throws is taken back too.
+ */
+export function lendPage(mode: CaptureBackground, layBack: (giveBack: () => void) => void): void {
+  const own = documentBackground(useDoc.getState().doc)
+  const page = inkBackground(mode, own)
+  if (!page) return
+  const loan = borrowDocument((draft) => {
+    draft.settings.background = own
+  })
+  layBack(loan.giveBack)
+  loan.change((draft) => {
+    draft.settings.background = page
+  })
 }
 
 /**
@@ -979,17 +998,7 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
     const mode = request.background ?? 'document'
     // The canvas picture is of the drawing's own background: over another one it is left out for as long as the capture lasts.
     if (leavesCanvasPictureOut(mode)) undo.push(hideGroundPicture())
-    const own = useDoc.getState().doc.settings.background
-    const page = inkBackground(mode, own)
-    if (page) {
-      const loan = borrowDocument((draft) => {
-        draft.settings.background = own
-      })
-      undo.push(loan.giveBack)
-      loan.change((draft) => {
-        draft.settings.background = page
-      })
-    }
+    lendPage(mode, (giveBack) => undo.push(giveBack))
 
     initial.invalidate()
     await nextFrame()

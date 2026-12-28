@@ -40,6 +40,9 @@ function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`
 }
 
+/** Whether a field of an operation says something: one that is left out, or sent as null, does not. */
+const isSent = (field: unknown): boolean => field !== undefined && field !== null
+
 /** The most of a kept run's name that a line of the chat says. */
 const KEPT_NAME = 100
 
@@ -234,7 +237,11 @@ export function describeOps(ops: unknown, answer?: string): Activity {
   // view that is there it adds nothing. So it is said once, as a change, and never counted among what was added
   // (the line read "Added 1 saved view" over an answer that said the view is no longer the start view).
   const marks = list.filter((op) => op.op === 'saveView' && op.start !== undefined).length
-  if (count('saveView') > marks) added.push(plural(count('saveView') - marks, 'saved view'))
+  // One that names a "view" changes that view, most often its name, and adds none.
+  const viewsChanged = list.filter((op) => op.op === 'saveView' && op.start === undefined && isSent(op.view))
+  const viewsRenamed = viewsChanged.filter((op) => isSent(op.name)).length
+  const viewsAdded = count('saveView') - marks - viewsChanged.length
+  if (viewsAdded > 0) added.push(plural(viewsAdded, 'saved view'))
 
   // An update that writes only an explanation, only run properties or only facts changes nothing a person sees
   // on the stage: the line says which it was, where "Changed 3 shapes" left them to guess:
@@ -255,8 +262,12 @@ export function describeOps(ops: unknown, answer?: string): Activity {
   if (count('updateLayer') > 0) changed.push(plural(count('updateLayer'), 'layer'))
   if (count('setSettings') > 0) changed.push('the settings')
   if (count('setWorkKind') > 0) changed.push(plural(count('setWorkKind'), 'kind of work', 'kinds of work'))
-  if (count('setFactory') > 0) changed.push('the office hours')
+  // A setFactory is about the office hours, but for one that sends the first page of the design document alone.
+  const firstPages = list.filter((op) => op.op === 'setFactory' && isSent(op.cover))
+  if (count('setFactory') > firstPages.filter((op) => !isSent(op.office)).length) changed.push('the office hours')
+  if (firstPages.length > 0) changed.push('the first page of the design document')
   if (marks > 0) changed.push('the start view')
+  if (viewsChanged.length > viewsRenamed) changed.push(plural(viewsChanged.length - viewsRenamed, 'saved view'))
   other.push(...explanationsSaid(list))
   if (behaves.length > 0) other.push(`changed how ${itemsIn(behaves)} ${behaves.length === 1 && shapesOf(behaves[0]) === 1 ? 'behaves' : 'behave'} in a run`)
   if (noted.length > 0) other.push(`noted facts about ${itemsIn(noted)}`)
@@ -283,6 +294,7 @@ export function describeOps(ops: unknown, answer?: string): Activity {
   if (given.length > 0) other.push(`gave ${shapesIn(given)} an inner diagram that was there already`)
   if (taken.length > 0) other.push(`took the inner diagram off ${shapesIn(taken)}`)
   if (count('rename') > 0) other.push('renamed the diagram')
+  if (viewsRenamed > 0) other.push(`renamed ${plural(viewsRenamed, 'saved view')}`)
   if (count('mergeLayers') > 0) other.push('merged layers')
   if (count('splitLayer') > 0) other.push(count('splitLayer') === 1 ? 'split a layer' : 'split layers')
   // Made or changed: the operation is the same for both, so the line says neither. One that adds a what-if

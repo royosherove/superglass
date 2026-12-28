@@ -1,6 +1,7 @@
 import { glowOf, haloWearers } from '../../look/glow'
 import type { HaloIds } from '../../look/glow'
 import { haloReadsAsLight } from '../../look/haloLight'
+import { backgroundOf } from '../../model/backgroundOf'
 import { resolveEdgeColor } from '../../model/colors'
 import { visibleEdges, visibleNodes } from '../../model/layers'
 import type { ArchDocument, Selection } from '../../model/types'
@@ -16,7 +17,7 @@ type Glowing = Pick<ArchDocument, 'nodes' | 'edges' | 'layers' | 'settings'>
  * says glow and whose colour reads as light on the canvas, the selected first, up to the bound (`haloWearers`).
  */
 export function haloWearersOf(doc: ArchDocument, selection: Selection): HaloIds<ReadonlySet<string>> {
-  const canvas = doc.settings.background
+  const canvas = backgroundOf(doc)
   const shapes = visibleNodes(doc).filter((node) => wearsHalo(node) && haloReadsAsLight(shapeHaloInk(node, canvas), canvas))
   const connectors = visibleEdges(doc).filter((edge) => glowOf(edge.style) > 0 && haloReadsAsLight(resolveEdgeColor(edge, canvas), canvas))
   return haloWearers(

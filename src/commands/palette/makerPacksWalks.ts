@@ -66,6 +66,10 @@ const CLOUD_CDN = `cloud cdn: ${c('c4-deployment-node')} -> ${c('gcp-cloud-cdn')
 const CLOUD_DN = `cloud dn: ${c('c4-deployment-node')} -> ${c('gcp-cloud-dns')}`
 /** ON THE WAY TO “cloud pub/sub”, where Public subnet led, found by the name of its pack and its own begun name. */
 const CLOUD_PUB = `cloud pub: ${c('cloud-public-subnet')} -> ${c('gcp-pubsub')}`
+/** A WHOLE LABEL of Google Cloud services, “Cloud VPC”, where the VPC of AWS led, found by two words of its name: the label leads to its own shape, and the VPC of AWS stands right under it (./stepsAside.ts). */
+const CLOUD_VPC = `cloud vpc: ${c('aws-virtual-private-cloud')} -> ${c('gcp-virtual-private-cloud')}`
+/** A WHOLE LABEL of Azure services, “Data Factory”, where the command that opens the Basic interface led: the label leads to its own shape, and the command stands right under it (./stepsAside.ts). */
+const DATA_FACTORY = `data factory: factory.interface.basic -> ${c('azure-data-factory')}`
 /** ON THE WAY TO “kubernetes engine”, where the C4 deployment node led, found by two of its everyday words, the second begun: “kubernetes environment”. */
 const KUBERNETES_EN = `kubernetes en: ${c('c4-deployment-node')} -> ${c('gcp-kubernetes-engine')}`
 
@@ -108,10 +112,10 @@ const APPL = `appl: ${c('aws-application-auto-scaling')} -> ${c('azure-applicati
 
 /** What is said of each list, opened by “/” or by any other door: the typings that lead to a shape of a maker's pack where another row led, each with what led. */
 const SAID_OF: Record<string, readonly string[]> = {
-  'full B0': [APPL, ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DATABASE_FOR_P, DDO, DN, ...ENTRA, ...FOU, FOUND, KU, KUBERNETES_EN, NETWORK_INT, PRIVATE_L, PRIVATE_LI, SPECT, ...VPN_GATEWAY, WAN, WORKERS, WORKERS_A],
-  'full BASIC': [APPL, ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DATABASE_FOR_P_IN_BASIC, DDO, DN, ...ENTRA, ...FOU, FOUND, LOAD_BA, ...LOAD_BALANCER, NETWORK_INT, PRIVATE_L, PRIVATE_LI, SPECT, ...VPN_GATEWAY, WAN],
-  'lean B0': [APPL, ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DATABASE_FOR_P, DDO, DN, ...ENTRA, ...FOU, FOUND, KU, KUBERNETES_EN, NETWORK_INT, PRIVATE_L, PRIVATE_LI, SPECT, ...VPN_GATEWAY, WAN, WORKERS, WORKERS_A],
-  'lean BASIC': [APPL, ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DATABASE_FOR_P, DDO, DN, ...ENTRA, ...FOU, FOUND, KUBERNETES_EN, LOAD_BA, NETWORK_INT, PRIVATE_L, PRIVATE_LI, SPECT, ...VPN_GATEWAY, WAN, WORKERS, WORKERS_A],
+  'full B0': [APPL, ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, CLOUD_VPC, DATA_FACTORY, DATABASE_FOR_P, DDO, DN, ...ENTRA, ...FOU, FOUND, KU, KUBERNETES_EN, NETWORK_INT, PRIVATE_L, PRIVATE_LI, SPECT, ...VPN_GATEWAY, WAN, WORKERS, WORKERS_A],
+  'full BASIC': [APPL, ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, CLOUD_VPC, DATA_FACTORY, DATABASE_FOR_P_IN_BASIC, DDO, DN, ...ENTRA, ...FOU, FOUND, LOAD_BA, ...LOAD_BALANCER, NETWORK_INT, PRIVATE_L, PRIVATE_LI, SPECT, ...VPN_GATEWAY, WAN],
+  'lean B0': [APPL, ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, CLOUD_VPC, DATA_FACTORY, DATABASE_FOR_P, DDO, DN, ...ENTRA, ...FOU, FOUND, KU, KUBERNETES_EN, NETWORK_INT, PRIVATE_L, PRIVATE_LI, SPECT, ...VPN_GATEWAY, WAN, WORKERS, WORKERS_A],
+  'lean BASIC': [APPL, ARG, BOT_MA, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, CLOUD_VPC, DATA_FACTORY, DATABASE_FOR_P, DDO, DN, ...ENTRA, ...FOU, FOUND, KUBERNETES_EN, LOAD_BA, NETWORK_INT, PRIVATE_L, PRIVATE_LI, SPECT, ...VPN_GATEWAY, WAN, WORKERS, WORKERS_A],
 }
 
 /** The command that each of these words leads to, typed whole, in every list, opened by “/” and by any other door. */
@@ -409,9 +413,9 @@ export const LATER_SETS: readonly ReadonlySet<string>[] = [
   'azure-virtual-machines', // the second set of Azure services
   'azure-managed-redis', // its third set: events and networks
   'gcp-app-engine', // the second set of Google Cloud services
-  'azure-entra-id', // the fourth set of Azure services: identity, monitoring and AI
+  'azure-entra-id', // the fourth set of Azure services: identity, monitoring and AI, then the service that moves data
   'gcp-cloud-tasks', // the third set of Google Cloud services: tasks, schedules, steps and APIs
-  'gcp-cloud-armor', // its fourth set: what guards the way in, a line of your own to the cloud, a locked line between networks, where secrets are kept, where keys are made and kept, where the security findings of a cloud are gathered, where its metrics and alerts are shown, where its logs are kept and where its AI models and agents are run and tuned
+  'gcp-cloud-armor', // its fourth set: what guards the way in, a line of your own to the cloud, a locked line between networks, where secrets are kept, where keys are made and kept, where the security findings of a cloud are gathered, where its metrics and alerts are shown, where its logs are kept, where its AI models and agents are run and tuned, a private network of your own, who may do what there and the way out to the internet
 ].map((first) => setThatBeginsWith(first))
 /** Whether a shape came after the set at this place: such a shape is left out of what stood before that set came. */
 export const cameAfterSet = (at: number) => (shape: string): boolean => LATER_SETS.slice(at + 1).some((set) => set.has(shape))
@@ -466,9 +470,9 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     'azure-virtual-machines': ['azure mac', 'azure mach', 'azure machi', 'azure machin', 'azure vi', 'azure vir', 'azure virt', 'azure virtu', 'azure virtua', 'azure virtual', 'azure virtual n', 'azure virtual ne'],
     // On the way to “event grid”, where Google Cloud Run functions led, found by two begun words of its hint.
     'gcp-cloud-run-functions': ['event gr'],
-    // “azure database” begins the names of the two databases of the second set, where Azure SQL Database led by two words of its name. The walk makes its
-    // list without the shapes of Data platforms: with them, Azure SQL Database keeps “azure da”, “azure dat” and “azure data” (./stepsAside.ts).
-    'azure-sql-database': ['azure da', 'azure dat', 'azure data', 'azure datab', 'azure databa', 'azure databas', 'azure database', 'azure database for', 'azure q'],
+    // “azure database” begins the names of the two databases of the second set, where Azure SQL Database led by two words of its name. It
+    // keeps “azure da”, “azure dat” and “azure data” (./stepsAside.ts).
+    'azure-sql-database': ['azure datab', 'azure databa', 'azure databas', 'azure database', 'azure database for', 'azure q'],
     'azure-cosmos-db': ['azure database for m', 'azure mo'],
     // On the way to “database for postgresql”, where Cloudflare Hyperdrive led once it had come; from “cloud hy” on it is on the way to “cloud hyperdisk”.
     'cloudflare-hyperdrive': ['cloud hy', 'cloud hyp', 'cloud hype', 'cloud hyper', 'cloud hyperd', 'database for p'],
@@ -499,6 +503,8 @@ export const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary
     // and “cloud sch” to Google Cloud Scheduler, and “google cloud w” and “cloud workf” to Google Cloud Workflows.
     'cloudflare-api-shield': ['cloud sch', 'cloud sche'],
     'cloudflare-workflows': ['cloud workf', 'cloud workfl', 'cloud workflo', 'cloud workflow', 'cloud workflows'],
+    // “google cloud na” is on the way to “google cloud nat”, a name of the fourth set, where Google Cloud DNS led before that set by the word “names” of its hint.
+    'gcp-cloud-dns': ['google cloud na'],
     // “google cloud ge” is on the way to “google cloud gemini platform”, a name of the fourth set, where Google App Engine led, found by scattered letters.
     'gcp-app-engine': ['google cloud ap', 'google cloud api', 'google cloud ge'],
     'gcp-batch': ['google cloud t'],

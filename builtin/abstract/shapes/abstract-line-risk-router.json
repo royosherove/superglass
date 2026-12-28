@@ -1,0 +1,9 @@
+{
+  "name": "Risk triage",
+  "hint": "Sorts each task and change by risk and sends it to the gates and reviewers that match it",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings line router blast radius tier owner",
+  "order": 3387
+}

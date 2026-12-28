@@ -732,14 +732,114 @@ describe('Google Cloud Gemini platform in the Library, beside the services of AW
   })
 })
 
+/** Typings that say a word of Google Cloud VPC or stand on the way to its name, each with the shape that the Library lit before that shape came. */
+const LIT_BEFORE_CLOUD_VPC: readonly (readonly [typed: string, first: string])[] = [
+  ['vpc', 'aws-virtual-private-cloud'],
+  ['VPC', 'aws-virtual-private-cloud'],
+  ['aws vpc', 'aws-virtual-private-cloud'],
+  ['private', 'cloud-private-subnet'],
+  ['virtual', 'cloud-virtual-network'],
+  ['virtual private cloud', 'aws-virtual-private-cloud'],
+  ['network', 'cloud-virtual-network'],
+  ['private network', 'cloud-private-subnet'],
+  ['google cloud v', 'gcp-cloud-vpn'],
+  ['gcp v', 'gcp-cloud-vpn'],
+]
+
+describe('Google Cloud VPC in the Library, beside the services of AWS', () => {
+  it('lights Google Cloud VPC where its whole label or its whole name is typed, in small letters and in capitals, and for google vpc and gcp vpc', () => {
+    const typed = ['cloud vpc', 'CLOUD VPC', 'google cloud vpc', 'GOOGLE CLOUD VPC', 'google vpc', 'gcp vpc']
+    expect(typed.map(inLibrary)).toEqual(typed.map(() => 'gcp-virtual-private-cloud'))
+  })
+
+  it('leaves every shorter typing where another shape led with that shape after Google Cloud VPC came: every one of them lights what it lit', () => {
+    expect(LIT_BEFORE_CLOUD_VPC.map(([typed]) => [typed, inLibrary(typed)])).toEqual(LIT_BEFORE_CLOUD_VPC)
+  })
+})
+
+/** Typings that say a word of Google Cloud IAM or stand on the way to its name, each with the shape that the Library lit before that shape came. */
+const LIT_BEFORE_CLOUD_IAM: readonly (readonly [typed: string, first: string])[] = [
+  ['iam', 'aws-identity-and-access-management'],
+  ['IAM', 'aws-identity-and-access-management'],
+  ['aws iam', 'aws-identity-and-access-management'],
+  ['identity', 'identity'],
+  ['access', 'access-policy'],
+  ['management', 'cloudflare-bot-management'],
+  ['identity and access management', 'aws-identity-and-access-management'],
+  ['iam role', 'aws-identity-and-access-management'],
+  ['iam policy', 'access-policy'],
+  ['roles', 'aws-identity-and-access-management'],
+  ['google cloud i', 'gcp-cloud-interconnect'],
+  ['gcp i', 'gcp-cloud-interconnect'],
+  ['cloud i', 'computer'],
+]
+
+describe('Google Cloud IAM in the Library, beside the services of AWS', () => {
+  it('lights Google Cloud IAM where its whole label or its whole name is typed, in small letters and in capitals, and for google iam and gcp iam', () => {
+    const typed = ['cloud iam', 'CLOUD IAM', 'google cloud iam', 'GOOGLE CLOUD IAM', 'google iam', 'gcp iam']
+    expect(typed.map(inLibrary)).toEqual(typed.map(() => 'gcp-identity-and-access-management'))
+  })
+
+  it('leaves every shorter typing where another shape led with that shape after Google Cloud IAM came: every one of them lights what it lit', () => {
+    expect(LIT_BEFORE_CLOUD_IAM.map(([typed]) => [typed, inLibrary(typed)])).toEqual(LIT_BEFORE_CLOUD_IAM)
+  })
+})
+
+/** Typings that say a word of Google Cloud NAT or stand on the way to its name, each with the shape that the Library lit before that shape came. */
+const LIT_BEFORE_CLOUD_NAT: readonly (readonly [typed: string, first: string])[] = [
+  ['nat', 'aws-res-vpc-nat-gateway'],
+  ['NAT', 'aws-res-vpc-nat-gateway'],
+  ['aws nat', 'aws-res-vpc-nat-gateway'],
+  ['nat gateway', 'aws-res-vpc-nat-gateway'],
+  ['internet', 'net-internet'],
+  ['machines', 'cloud-security-group'],
+  ['way out', 'egress-gateway'],
+  ['google cloud n', 'gcp-cloud-cdn'],
+  ['gcp n', 'gcp-cloud-cdn'],
+  ['cloud n', 'c4-deployment-node'],
+]
+
+describe('Google Cloud NAT in the Library, beside the services of AWS', () => {
+  it('lights Google Cloud NAT where its whole label or its whole name is typed, in small letters and in capitals, and for google nat and gcp nat', () => {
+    const typed = ['cloud nat', 'CLOUD NAT', 'google cloud nat', 'GOOGLE CLOUD NAT', 'google nat', 'gcp nat']
+    expect(typed.map(inLibrary)).toEqual(typed.map(() => 'gcp-cloud-nat'))
+  })
+
+  it('leaves every shorter typing where another shape led with that shape after Google Cloud NAT came: every one of them lights what it lit', () => {
+    expect(LIT_BEFORE_CLOUD_NAT.map(([typed]) => [typed, inLibrary(typed)])).toEqual(LIT_BEFORE_CLOUD_NAT)
+  })
+})
+
+/** Typings that say a word of Azure Data Factory or stand on the way to its name, each with the shape that the Library lit before that shape came. */
+const LIT_BEFORE_DATA_FACTORY: readonly (readonly [typed: string, first: string])[] = [
+  ['data', 'database'],
+  ['factory', 'factory-engineer'],
+  ['data f', 'programs-data-file'],
+  ['data file', 'programs-data-file'],
+  ['azure d', 'azure-devops'],
+  ['azure data', 'azure-data-explorer'],
+  ['azure data f', 'azure-database-for-postgresql'],
+]
+
+describe('Azure Data Factory in the Library, beside the services of AWS', () => {
+  it('lights Azure Data Factory where its whole label or its whole name is typed, in small letters and in capitals, and for azure data fa', () => {
+    const typed = ['data factory', 'DATA FACTORY', 'azure data factory', 'AZURE DATA FACTORY', 'azure data fa']
+    expect(typed.map(inLibrary)).toEqual(typed.map(() => 'azure-data-factory'))
+  })
+
+  it('leaves every shorter typing where another shape led with that shape after Azure Data Factory came: every one of them lights what it lit', () => {
+    expect(LIT_BEFORE_DATA_FACTORY.map(([typed]) => [typed, inLibrary(typed)])).toEqual(LIT_BEFORE_DATA_FACTORY)
+  })
+})
+
 /** Every beginning of a text, in small letters and without a blank at its end, each once. */
 const beginningsOf = (text: string): string[] => [...new Set([...text].map((_letter, at) => text.slice(0, at + 1).toLowerCase().trim()))]
 
 describe('a shape that leads only for its whole name or label', () => {
-  it('is Google Cloud Secret Manager, Google Cloud KMS, Google Cloud Security Command Center, Google Cloud Monitoring, Google Cloud Logging or Google Cloud Gemini platform, and is the first neither in the Library nor in the search of the catalogue where the Library finds another shape that is not passed over for what was typed', () => {
+  it('is one of the shapes of Google Cloud and of Azure that are named below, and is the first neither in the Library nor in the search of the catalogue where the Library finds another shape that is not passed over for what was typed', () => {
     const held = catalogue.filter((entry) => leadsOnlyTypedOut(entry.id))
-    // In the order of the Library: the family Models, which holds Google Cloud Gemini platform, is listed before CI/CD, which holds Google Cloud Monitoring and Google Cloud Logging, and CI/CD before Access and safety, which holds the other three.
-    expect(held.map((entry) => entry.id)).toEqual(['gcp-vertex-ai', 'gcp-cloud-monitoring', 'gcp-cloud-logging', 'gcp-secret-manager', 'gcp-cloud-kms', 'gcp-security-command-center'])
+    // In the order of the Library: by family, and in a family by the order of its pack.
+    expect(held.map((entry) => entry.id)).toEqual(['gcp-vertex-ai', 'gcp-cloud-monitoring', 'gcp-cloud-logging', 'gcp-secret-manager', 'gcp-cloud-kms', 'gcp-security-command-center', 'gcp-identity-and-access-management', 'gcp-virtual-private-cloud', 'gcp-cloud-nat', 'azure-data-factory'])
     for (const entry of held) {
       const label = conceptById(entry.id)?.label ?? ''
       const whole = [entry.name, label].map((said) => said.toLowerCase())

@@ -246,4 +246,70 @@ export const CUSTOM_GLYPHS: Readonly<Record<string, readonly GlyphNode[]>> = {
     ['path', { d: 'M8 21v-3.6A8 8 0 1 1 20 10l1.5 3.5h-2V16a2 2 0 0 1-2 2H15v3' }],
     ['circle', { cx: '12.5', cy: '10', r: '2.5' }],
   ],
+  // A server of two units, one on the other, under a wide arrow that points up: a new version of a running service goes out.
+  'custom:server-up': [
+    ['path', { d: 'M12 9V3' }],
+    ['path', { d: 'M7 8l5-5 5 5' }],
+    ['rect', { x: '3', y: '13', width: '18', height: '8', rx: '2' }],
+    ['path', { d: 'M3 17h18' }],
+  ],
+  // A box that is open at its upper right corner, where a tag with one pointed end hangs: a package that bears its version.
+  'custom:tagged-box': [
+    ['path', { d: 'M9 7H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4' }],
+    ['path', { d: 'M13 7l4-4h4v8h-4Z' }],
+  ],
+  // An open book, two pages that meet at a spine, and an arrow over it that leaves to the upper right: the pages go out to their readers.
+  'custom:book-out': [
+    ['path', { d: 'M3 11c4 0 7 .5 9 2 2-1.5 5-2 9-2v8c-4 0-7 .5-9 2-2-1.5-5-2-9-2Z' }],
+    ['path', { d: 'M12 13v8' }],
+    ['path', { d: 'M13 7l5-5' }],
+    ['path', { d: 'M13.5 2H18v4.5' }],
+  ],
+  // A frame and, to the left of it, one dot that stands outside: a change that somebody wrote who is not of the house.
+  'custom:outside-dot': [
+    ['circle', { cx: '3', cy: '12', r: '1.5' }],
+    ['rect', { x: '9', y: '5', width: '12', height: '14', rx: '2' }],
+  ],
+  // A way in with one arm: a post on a line of ground, and the arm that rises from it to the upper right over the way: who comes is let in one at a time.
+  'custom:entry-arm': [
+    ['path', { d: 'M3 21V11h5v10' }],
+    ['path', { d: 'M8 13l13-7' }],
+    ['path', { d: 'M2 21h20' }],
+  ],
+  // A sheet with a paper clip over its upper edge, left of the middle, and one written line: what is handed over together with a change.
+  'custom:clipped-sheet': [
+    ['path', { d: 'M9 7H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-4' }],
+    ['path', { d: 'M9 13V5a2 2 0 0 1 4 0v6' }],
+    ['path', { d: 'M9 17h6' }],
+  ],
+  // A way from the left that parts into two arrows, and an exclamation mark over it before it parts: the risk says which way work goes on.
+  'custom:risk-fork': [
+    ['path', { d: 'M3 14h4l5-5h9' }],
+    ['path', { d: 'M7 14l5 5h9' }],
+    ['path', { d: 'M18 6l3 3-3 3' }],
+    ['path', { d: 'M18 16l3 3-3 3' }],
+    ['path', { d: 'M5 3v3' }],
+    ['path', { d: 'M5 10h.01' }],
+  ],
+  // A wide cloud in one closed outline with one small room in it: a network of your own inside the cloud.
+  'custom:room-in-cloud': [
+    ['path', { d: 'M6.5 19.5a4.5 4.5 0 0 1-.4-8.98A5.9 5.9 0 0 1 17.5 9.5A5.05 5.05 0 0 1 16.5 19.5Z' }],
+    ['rect', { x: '9', y: '10.5', width: '6', height: '5', rx: '1' }],
+  ],
+  // The head and shoulders of a person, and beside them one key that stands upright with two teeth to the right: who may do what.
+  'custom:person-key': [
+    ['circle', { cx: '7', cy: '6.5', r: '3.5' }],
+    ['path', { d: 'M2 21v-2.5a4.5 4.5 0 0 1 4.5-4.5h2a4.5 4.5 0 0 1 4.5 4.5V21' }],
+    ['path', { d: 'M18 11a3 3 0 1 1 .01 0V21h3.5M18 16h3.5' }],
+  ],
+  // An upright wall with a gap in its middle and one arrow that goes out through the gap to the right: the way out, and no way in.
+  'custom:way-out': [
+    ['path', { d: 'M11 3v5M11 16v5' }],
+    ['path', { d: 'M2 12h19M17 8l4 4-4 4' }],
+  ],
+  // A hall with a roof of three saw teeth and one level line in it, the belt that the goods run on: what is brought in, worked on and sent on.
+  'custom:saw-roof': [
+    ['path', { d: 'M3 21V10l6-5v5l6-5v5l6-5v16Z' }],
+    ['path', { d: 'M7 16h10' }],
+  ],
 }

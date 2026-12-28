@@ -5,6 +5,7 @@ const firstTwo = (typed: string): string[] =>
   findConcepts(typed)
     .slice(0, 2)
     .map((concept) => concept.id)
+const firstOf = (typed: string): string | undefined => firstTwo(typed)[0]
 
 /**
  * Fourteen typings that find one of the eleven shapes that came later to the pack "Azure services", each with what the search listed first
@@ -221,6 +222,59 @@ const LED_BEFORE_CLOUD_MONITORING: readonly (readonly [typed: string, first: str
   ['on', 'always-on-agent'],
   ['google', 'gcp-cloud-run'],
   ['cloud', 'cloud-session'],
+]
+
+/** Typings that say a word of Google Cloud VPC or stand on the way to its name, each with the shape that the search listed first before that shape came. */
+const LED_BEFORE_CLOUD_VPC: readonly (readonly [typed: string, first: string])[] = [
+  ['vpc', 'aws-virtual-private-cloud'],
+  ['VPC', 'aws-virtual-private-cloud'],
+  ['aws vpc', 'aws-virtual-private-cloud'],
+  ['private', 'cloud-private-subnet'],
+  ['virtual', 'cloud-virtual-network'],
+  ['virtual private cloud', 'aws-virtual-private-cloud'],
+  ['network', 'cloud-virtual-network'],
+  ['private network', 'cloud-virtual-network'],
+  ['google cloud v', 'gcp-cloud-run-functions'],
+  ['gcp v', 'gcp-cloud-vpn'],
+]
+
+/** Typings that say a word of Google Cloud IAM or stand on the way to its name, each with the shape that the search listed first before that shape came. */
+const LED_BEFORE_CLOUD_IAM: readonly (readonly [typed: string, first: string])[] = [
+  ['iam', 'aws-identity-and-access-management'],
+  ['IAM', 'aws-identity-and-access-management'],
+  ['aws iam', 'aws-identity-and-access-management'],
+  ['identity', 'identity'],
+  ['access', 'access-policy'],
+  ['management', 'cloudflare-bot-management'],
+  ['identity and access management', 'aws-identity-and-access-management'],
+  ['iam role', 'aws-identity-and-access-management'],
+  ['iam policy', 'access-policy'],
+  ['roles', 'aws-identity-and-access-management'],
+  ['google cloud i', 'gcp-cloud-run-functions'],
+  ['gcp i', 'gcp-cloud-run-functions'],
+  ['cloud i', 'cloud-session'],
+]
+
+/** Typings that say a word of Google Cloud NAT or stand on the way to its name, each with the shape that the search listed first before that shape came. */
+const LED_BEFORE_CLOUD_NAT: readonly (readonly [typed: string, first: string])[] = [
+  ['nat gateway', 'llm-gateway'],
+  ['internet', 'net-internet'],
+  ['machines', 'cloud-security-group'],
+  ['way out', 'llm-gateway'],
+  ['google cloud n', 'gcp-cloud-run'],
+  ['gcp n', 'gcp-cloud-run'],
+  ['cloud n', 'cloud-session'],
+]
+
+/** Typings that say a word of Azure Data Factory or stand on the way to its name, each with the shape that the search listed first before that shape came. */
+const LED_BEFORE_DATA_FACTORY: readonly (readonly [typed: string, first: string])[] = [
+  ['data', 'database'],
+  ['factory', 'factory-engineer'],
+  ['data f', 'programs-data-file'],
+  ['data file', 'programs-data-file'],
+  ['azure d', 'azure-devops'],
+  ['azure data', 'azure-data-explorer'],
+  ['azure data f', 'azure-database-for-postgresql'],
 ]
 
 /**
@@ -478,6 +532,42 @@ describe('a search of the catalogue that finds a shape of a maker that came late
   it('leads with Google Cloud Gemini platform for a typing on the way to its label, its name or the words of its id where no other shape holds every word', () => {
     const typed = ['gemini p', 'gemini pl', 'google cloud gemini', 'google cloud gemini p', 'gcp gemini', 'gcp gemini platform', 'vertex', 'VERTEX', 'vertex a', 'google vertex ai', 'google cloud vertex ai', 'gcp vertex', 'gcp vertex ai', 'known']
     expect(typed.map((onTheWay) => firstTwo(onTheWay)[0])).toEqual(typed.map(() => 'gcp-vertex-ai'))
+  })
+
+  it('leads with Google Cloud VPC where its whole label or its whole name is typed, in small letters and in capitals, and for google vpc and gcp vpc', () => {
+    const typed = ['cloud vpc', 'CLOUD VPC', 'google cloud vpc', 'GOOGLE CLOUD VPC', 'google vpc', 'gcp vpc']
+    expect(typed.map(firstOf)).toEqual(typed.map(() => 'gcp-virtual-private-cloud'))
+  })
+
+  it('leaves every shorter typing where another shape led with that shape after Google Cloud VPC came: vpc typed alone leads with the VPC of AWS, and gcp v with Google Cloud VPN', () => {
+    expect(LED_BEFORE_CLOUD_VPC.map(([typed]) => [typed, firstOf(typed)])).toEqual(LED_BEFORE_CLOUD_VPC)
+  })
+
+  it('leads with Google Cloud IAM where its whole label or its whole name is typed, in small letters and in capitals, and for google iam and gcp iam', () => {
+    const typed = ['cloud iam', 'CLOUD IAM', 'google cloud iam', 'GOOGLE CLOUD IAM', 'google iam', 'gcp iam']
+    expect(typed.map(firstOf)).toEqual(typed.map(() => 'gcp-identity-and-access-management'))
+  })
+
+  it('leaves every shorter typing where another shape led with that shape after Google Cloud IAM came: iam typed alone leads with the IAM of AWS', () => {
+    expect(LED_BEFORE_CLOUD_IAM.map(([typed]) => [typed, firstOf(typed)])).toEqual(LED_BEFORE_CLOUD_IAM)
+  })
+
+  it('leads with Google Cloud NAT where its whole label or its whole name is typed, in small letters and in capitals, and for google nat and gcp nat', () => {
+    const typed = ['cloud nat', 'CLOUD NAT', 'google cloud nat', 'GOOGLE CLOUD NAT', 'google nat', 'gcp nat']
+    expect(typed.map(firstOf)).toEqual(typed.map(() => 'gcp-cloud-nat'))
+  })
+
+  it('leaves every shorter typing where another shape led with that shape after Google Cloud NAT came: nat gateway leads with what it led with', () => {
+    expect(LED_BEFORE_CLOUD_NAT.map(([typed]) => [typed, firstOf(typed)])).toEqual(LED_BEFORE_CLOUD_NAT)
+  })
+
+  it('leads with Azure Data Factory where its whole label or its whole name is typed, in small letters and in capitals, and for azure data fa', () => {
+    const typed = ['data factory', 'DATA FACTORY', 'azure data factory', 'AZURE DATA FACTORY', 'azure data fa']
+    expect(typed.map(firstOf)).toEqual(typed.map(() => 'azure-data-factory'))
+  })
+
+  it('leaves every shorter typing where another shape led with that shape after Azure Data Factory came: azure data leads with Azure Data Explorer', () => {
+    expect(LED_BEFORE_DATA_FACTORY.map(([typed]) => [typed, firstOf(typed)])).toEqual(LED_BEFORE_DATA_FACTORY)
   })
 
   it('leads with a shape of that set where the typing names its maker, and with no shape of another maker that bears the same label', () => {

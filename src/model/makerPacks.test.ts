@@ -167,4 +167,18 @@ describe('the shapes of a cloud maker’s services', () => {
     expect(Object.keys(again.doc.nodes)).toHaveLength(1)
     expect([again.doc.nodes[node.id].concept, again.doc.nodes[node.id].label, again.warnings]).toEqual(['gcp-vertex-ai', 'Quarry bell rota', []])
   })
+
+  it.each([
+    ['gcp-virtual-private-cloud', 'Quayside herb plot'],
+    ['gcp-identity-and-access-management', 'Lamp store rota'],
+    ['gcp-cloud-nat', 'Weir sluice'],
+    ['azure-data-factory', 'Cider press yard'],
+  ])('a drawing written with the id %s as the concept of a shape opens with its one shape, under that concept, with its label', (concept, label) => {
+    const doc = createDocument()
+    const node = createNode({ concept: 'service', layerId: doc.groundLayerId })
+    doc.nodes[node.id] = { ...node, concept, label }
+    const again = parseDocument(JSON.parse(JSON.stringify(doc)))
+    expect(Object.keys(again.doc.nodes)).toHaveLength(1)
+    expect([again.doc.nodes[node.id].concept, again.doc.nodes[node.id].label, again.warnings]).toEqual([concept, label, []])
+  })
 })

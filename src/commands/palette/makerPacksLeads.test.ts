@@ -31,6 +31,8 @@ const IN_THE_LIBRARY: Record<string, readonly string[]> = {
   'grok-bot': ['ai g'],
   // On the way to “cloud app engine”, a name of Google Cloud services, where OpenClaw led.
   openclaw: ['cloud ap', 'cloud app'],
+  // “cloud vpc” is the whole label of Google Cloud VPC, where Virtual network led by “cloud”, a word of its hint, and “vpc”, a word of its own.
+  'cloud-virtual-network': ['cloud vpc'],
 }
 
 /** The older shape that each of these words leads to in the Library, typed whole. */

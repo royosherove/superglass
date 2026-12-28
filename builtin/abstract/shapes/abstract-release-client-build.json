@@ -1,0 +1,10 @@
+{
+  "name": "App build release",
+  "label": "App build",
+  "hint": "Sends a signed app build to testers, through a store's review and out to phones in stages",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings mobile desktop update ota",
+  "order": 3377
+}
