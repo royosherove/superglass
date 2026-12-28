@@ -130,12 +130,25 @@ describe('shapes that an agent moves into the diagram inside a shape', () => {
     expect(results[0].say).toMatch(new RegExp(` That diagram had some of these ids already: n4 is ${id} there\\.$`))
   })
 
-  it('leave their loops behind, and the answer names them', () => {
+  it('take a loop between them along, and the answer names those that are let go', () => {
     const loops = [{ op: 'addLoop', id: 'h1', home: 'Lint', end: 'Unit' }, { op: 'addLoop', id: 'h2', home: 'Agent', end: 'Unit' }, { op: 'addLoop', id: 'h3', home: 'Agent', end: 'Deploy' }]
     const { doc, results } = applyOps(line(loops), [into(['Lint', 'Unit'], 'CI')])
     expect(homeLoopsOf(doc).map((loop) => loop.id)).toEqual(['h3'])
-    expect(results[0].say).toMatch(/ 2 loops \(h1, h2\) were let go: a loop does not go inside with its shapes\.$/)
-    expect(lastOf(line(loops), [into(['Lint'], 'CI')]).say).toContain(' 1 loop (h1) was let go: ')
+    expect(homeLoopsOf(innerOf(doc, 'n5')).map((loop) => loop.id)).toEqual(['h1'])
+    expect(results[0].say).toMatch(/ 1 loop \(h2\) was let go: its two shapes are no longer in one diagram\.$/)
+    expect(lastOf(line(loops), [into(['Unit'], 'CI')]).say).toContain(' 2 loops (h1, h2) were let go: their two shapes are no longer in one diagram.')
+    expect(lastOf(line(loops), [into(['Lint', 'Unit', 'Agent', 'Deploy'], 'CI')]).say).not.toContain('loop')
+  })
+
+  it('and the answer says the id of a loop that is another one inside', () => {
+    const doc = line([into(['Lint', 'Unit'], 'CI'), { op: 'addLoop', id: 'h1', home: 'Agent', end: 'Deploy' }])
+    const inner = innerOf(doc, 'n5')
+    const [home, end] = Object.keys(inner.nodes)
+    inner.loops = { h1: { id: 'h1', home, end, color: '#ff8fb1' } }
+    const { doc: after, results } = applyOps(doc, [into(['Agent', 'Deploy'], 'CI')])
+    const [, came] = homeLoopsOf(innerOf(after, 'n5'))
+    expect(came.id).not.toBe('h1')
+    expect(results[0].say).toContain(`h1 is ${came.id} there`)
   })
 
   it('take their decisions with them, and a layer that they leave empty goes', () => {

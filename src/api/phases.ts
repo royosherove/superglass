@@ -1,6 +1,6 @@
 import { diagramsById, layPhases, layRemoval, noSuchPhase, phaseNamed, phasesOf, planRemovePhase, planSetPhaseOf, planSetPhases } from '../model/phases'
 import type { MergeInto, PhaseInput, PhaseNewsItem, PhaseRemoval } from '../model/phases'
-import type { ArchDocument, ID, Phase } from '../model/types'
+import type { ArchDocument, ID, NodeItem, Phase } from '../model/types'
 import { LIMITS } from '../model/validate'
 import { didYouMean, insideCurlyMarks, LONGEST_SHOWN, show, showBare } from './fields'
 import type { Fail, Fields } from './fields'
@@ -203,19 +203,29 @@ const KEPT_BY_ITS_KIND = [
   ['parts', 'parts'],
 ] as const
 
+/** A shape that may be of another kind from its start once a change is laid: as it stands before, and under which id and in which diagram it stands after. */
+export interface MaySettle {
+  before: NodeItem
+  id: ID
+  diagram: ID | null
+  nodes: Readonly<Record<ID, NodeItem>>
+}
+
+/** Every shape of the drawing, where it stands. */
+const everyShape = (doc: ArchDocument): MaySettle[] => [...diagramsById(doc)].flatMap(([diagram, { nodes }]) => Object.values(nodes).map((before) => ({ before, id: before.id, diagram, nodes })))
+
 /**
- * Lays a plan. A shape whose change from a phase on becomes its own by it may be of another kind from its start,
- * and what only its old kind has goes from it (`settleShape`): the answer says so, a sentence for each of them.
+ * Lays a change of what is there in which phase. A shape whose change from a phase on becomes its own by it may be
+ * of another kind from its start, and what only its old kind has goes from it (`settleShape`): the answer says so,
+ * a sentence for each of them. `shapes`: those that the change may settle, where it is not every one.
  */
-function layAndSay(door: PhaseDoor, lay: () => void): void {
-  const had = [...diagramsById(door.doc)].flatMap(([diagram, { nodes }]) =>
-    Object.values(nodes)
-      .filter((node) => node.later !== undefined)
-      .flatMap((node) => KEPT_BY_ITS_KIND.filter(([key]) => node[key] !== undefined).map(([key]) => ({ key, nodes, item: { id: node.id, name: node.label, diagram } }))),
-  )
+export function layAndSay(door: PhaseDoor, lay: () => void, shapes: readonly MaySettle[] = everyShape(door.doc)): void {
+  const had = shapes
+    .filter(({ before }) => before.later !== undefined)
+    .flatMap(({ before, id, diagram, nodes }) => KEPT_BY_ITS_KIND.filter(([key]) => before[key] !== undefined).map(([key]) => ({ key, nodes, item: { id, name: before.label, diagram } })))
   lay()
   for (const [key, word] of KEPT_BY_ITS_KIND) {
-    const lost = had.filter((one) => one.key === key && one.nodes[one.item.id] !== undefined && one.nodes[one.item.id][key] === undefined)
+    const lost = had.filter((one) => one.key === key && Object.hasOwn(one.nodes, one.item.id) && one.nodes[one.item.id][key] === undefined)
     if (lost.length === 0) continue
     const { named: which, more } = firstSaid(lost.map(({ item }) => item))
     door.warn(`${lost.length === 1 ? 'A shape is' : `${lost.length} shapes are`} of another kind from the start now, which has no ${word}: gone from ${which}${more > 0 ? ` and ${more} more` : ''}.`)

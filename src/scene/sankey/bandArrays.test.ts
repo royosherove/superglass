@@ -383,6 +383,28 @@ describe('a bar that stands by hand on a staircase', () => {
     expectTheOthersAsIn(plain, doc, 'e-d-c')
   })
 
+  it('a band over a column in which no bar stands runs between its own two bars, and falls there as over any other', () => {
+    const doc = stairs([['a', 'b', 100], ['b', 'c', 100]], 40, { columns: { c: 3 } })
+    const lines = sankeyLaid(doc, 'sk1')!.columnLines
+    expect([...lines.keys()].sort()).toEqual([0, 1, 3])
+    const gaps = gapsDrawn(doc, 'sk1')
+    for (const { at } of gaps) expect(Object.values(at).every(Number.isFinite)).toBe(true)
+    const [before, after] = [pointsIn(gaps[1], 'e-b-c'), pointsIn(gaps[2], 'e-b-c')]
+    expectBetweenItsBars(doc, [...before, ...after], ['b', 'c'])
+    const middle = (lines.get(1)! + lines.get(3)!) / 2
+    expect(before[BAND_ROOM.points - 1].x).toBeCloseTo(middle, 1)
+    expect(after[0].x).toBeCloseTo(middle, 1)
+    expect(after[0].y).toBeCloseTo((hangsAt(doc, 'b') + hangsAt(doc, 'c')) / 2, 2)
+  })
+
+  it('a Sankey whose first column is empty is drawn with every band between its bars', () => {
+    const doc = stairs([['a', 'b', 100], ['b', 'c', 100]], 40, { columns: { a: 1, b: 2, c: 3 } })
+    const gaps = gapsDrawn(doc, 'sk1')
+    for (const { at } of gaps) expect(Object.values(at).every(Number.isFinite)).toBe(true)
+    for (const gap of gaps) for (const { id } of gap.bands) expectBetweenItsBars(doc, pointsIn(gap, id), [id.split('-')[1], id.split('-')[2]])
+    expect(gaps.flatMap(({ bands }) => bands.map(({ id }) => id)).sort()).toEqual(['e-a-b', 'e-b-c'])
+  })
+
   /** A bar more in the first column and one more in the last, made after the others. */
   const MORE: readonly Link[] = [
     ['e', 'b', 50],

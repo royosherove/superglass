@@ -5,6 +5,7 @@ import { doc, press, resetApp, select, toasts, ui } from '../../commands/defs/te
 import { installHotkeys } from '../../commands/registry'
 import { readFactory } from '../../factory/engine'
 import { createDocument, createNode } from '../../model/defaults'
+import { homeLoopsOf } from '../../model/homeLoop'
 import { lostInsides } from '../../model/insideEnds'
 import { sankeysOf } from '../../model/sankey'
 import { applyOps } from '../../api/ops'
@@ -90,6 +91,23 @@ describe('the door: shapes go into the diagram inside a shape', () => {
     expect(says('Reviewer', 'Coding agent')).toBe(`Made a diagram inside Coding agent and moved Reviewer into it. 2 connectors between them were removed. ${WAYS}`)
     // The other, of hand-offs that carry no work: it alone.
     expect(says('Conversation', 'Reviewer')).toBe(`Made a diagram inside Reviewer and moved Conversation into it. 2 connectors that leave Reviewer now carry no work: nothing inside ends “approved” or “changed” yet. ${WAYS}`)
+  })
+
+  it('takes along a loop between two of them, says how many others were let go, and one Undo gives all of it back', () => {
+    const loop = (home: ID, end: ID): void => void useDoc.getState().addHomeLoop({ home, end })
+    loop('n_tools', 'n_computers')
+    loop('n_tools', 'n_reviewer_agent')
+    loop('n_computers', 'n_pull_request')
+    const before = doc()
+    const steps = useDoc.getState().past.length
+    moveShapesInto(['n_tools', 'n_computers'], 'n_ci')
+    const inner = doc().diagrams![doc().nodes.n_ci.explodesTo as ID]
+    expect(homeLoopsOf(inner)).toEqual([homeLoopsOf(before)[0]])
+    expect(homeLoopsOf(doc())).toEqual([])
+    expect(toasts().at(-1)).toContain(' 2 loops were let go: their two shapes are no longer in one diagram. Ctrl+Enter opens it')
+    expect(useDoc.getState().past.length).toBe(steps + 1)
+    useDoc.getState().undo()
+    expect(doc()).toEqual(before)
   })
 
   it('says nothing of a run in Basic, and the document is the same', () => {

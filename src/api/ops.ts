@@ -98,10 +98,10 @@ import { keepSheet, keepSheetBox, keepSheetGlow, keepSheetShape, keepSheetTint, 
 import type { SheetBox, SheetShape } from '../model/layerSheet'
 import { keptSheetMargin, rectSheetBox, sheetBoxRect } from '../model/sheetPlace'
 import { dropWhatItsKindHad } from '../model/wentWithKind'
-import { applyMoveInto, moveIntoRefusal, readyMoveInto } from '../model/moveInto'
+import { applyMoveInto, idInside, moveIntoRefusal, readyMoveInto } from '../model/moveInto'
 import { applyWrap, planWrap, wrapShape } from '../model/wrap'
 import { ZONE_STRENGTH_BOUNDS, ZONE_STRENGTHS_TAKEN, zoneStrengthSent } from '../model/zoneStrengths'
-import { homeLoopsLeftBehindSentence, homeLoopsLetGoSentence, homeLoopsUnwrappedSentence } from '../model/homeLoopTravel'
+import { homeLoopsLetGoSentence, homeLoopsUnwrappedSentence } from '../model/homeLoopTravel'
 import { homeLoopsCopied, layCopies, shiftOnto, storeysLacking } from '../model/copy'
 import { applyUnwrap, planUnwrap, unwrapRefusal, wayOutFor } from '../model/unwrap'
 import { EXPLAIN_TITLES, explainItems, explanationOf, sameWords, withoutUnshown } from '../model/explanation'
@@ -118,7 +118,7 @@ import { renameSavedView } from '../model/savedViewNamed'
 import { SANKEY_LIMITS, asPlainConnector, createSankey, isBandBow, isSankey, isSankeyUnit, lockedBarsOf, patchedSankey, readSankeys, sankeyHandOf, sankeysCarried, sankeysHeld, sankeysMadeTrue, sankeysOf, withSankey, withoutSankeys } from '../model/sankey'
 import type { Band, SankeyPatch, SankeysRead } from '../model/sankey'
 import { themeDealt } from '../model/sankeyColours'
-import { sankeysCopied, sankeysLeftSentence } from '../model/sankeyTravel'
+import { READINGS_OF_A_MOVE, sankeysCopied, sankeysLeftSentence } from '../model/sankeyTravel'
 import { barKey, sankeyMade, sankeyMerged, withSankeyParts } from '../model/sankeyMade'
 import type { SankeyMadeRead } from '../model/sankeyMade'
 import { SANKEY_STYLES, SANKEY_THEMES } from '../model/sankeyStyle'
@@ -307,7 +307,7 @@ import { barsOfSankeys, type BarsOfSankeys } from './sankeyBarsAmong'
 import type { BarSaid, LinksLeftOut } from './sankeySaid'
 import { barsNotFollowed, handOfBar, sankeyNamed } from './sankeyRead'
 import { outlinesSaid, pictureForBatch, withPackShapesLaid } from './packsForBatch'
-import { layPhaseMarks, PHASES_BY_SET_PHASE, readPhaseMarks, removePhase as removePhaseBy, setPhase as setPhaseBy } from './phases'
+import { layAndSay, layPhaseMarks, PHASES_BY_SET_PHASE, readPhaseMarks, removePhase as removePhaseBy, setPhase as setPhaseBy } from './phases'
 import type { PhaseDoor } from './phases'
 import { editShapesFromPhase, firstPhaseSaid, readFromPhase } from './shapeFromPhase'
 import type { SentFromPhase, ShapeDoor } from './shapeFromPhase'
@@ -6257,9 +6257,9 @@ function tellSankeyWork(c: Context, content: DiagramContent, readings: number, b
   if (c.arranging.work > BATCH_LAYOUT_WORK_AT_MOST) c.fail(TOO_MUCH_ARRANGING)
 }
 
-/** Tells it of the readings that shapes going from one diagram to another ask of those of the two that hold a Sankey (model/sankeyTravel.ts). */
+/** Tells it of the readings that shapes going from one diagram to another ask of those of the two that hold a Sankey, however many each holds (`READINGS_OF_A_MOVE`). */
 function tellSankeysMoved(c: Context, ...diagrams: ReadonlyArray<DiagramContent | undefined>): void {
-  for (const diagram of diagrams) if (diagram && sankeysHeld(diagram) > 0) tellSankeyWork(c, diagram, 3)
+  for (const diagram of diagrams) if (diagram && sankeysHeld(diagram) > 0) tellSankeyWork(c, diagram, READINGS_OF_A_MOVE)
 }
 
 /**
@@ -7651,9 +7651,15 @@ const unwrapShape: Handler = (c, f, scope) => {
   // What a connector of the shape to itself says of its logic, which it may say no more when it joins two shapes.
   const saidLogic = new Map(plan.ends.map(({ edge }) => [edge, scope.content.edges[edge]?.logic]))
   let sankeys = ''
-  applyUnwrap(c.doc, scope.content, scope.diagramId, plan, (left) => {
-    sankeys = sankeysLeftSentence(left, true)
-  })
+  // What comes out of a shape of a later phase comes in with that phase, and may be of another kind from its start by it.
+  layAndSay(
+    phaseDoor(c),
+    () =>
+      applyUnwrap(c.doc, scope.content, scope.diagramId, plan, (left) => {
+        sankeys = sankeysLeftSentence(left, true)
+      }),
+    plan.shapes.map(({ from, id }) => ({ before: inner.nodes[from], id, diagram: scope.diagramId, nodes: scope.content.nodes })),
+  )
   const came = plan.shapes.map((one) => one.id)
   const said = (id: ID): string => (scope.content.nodes[id] ? sayShape(scope.content.nodes[id]) : id)
   const are = came.length === 1 ? 'is' : 'are'
@@ -7727,9 +7733,6 @@ const moveInto: Handler = (c, f, scope) => {
     }
   }
   const wentInside = c.interface === 'factory' && !plan.makes && goesInside()
-  // A loop stands with its two shapes and does not go inside: it is let go here, as the end of the batch would.
-  const loops = homeLoopsOf(scope.content).flatMap((loop) => (among.has(loop.home) || among.has(loop.end) ? [loop.id] : []))
-  dropHomeLoops(scope.content, loops)
   tellSankeysMoved(c, scope.content, inner)
   let sankeys = ''
   applyMoveInto(c.doc, scope.content, scope.diagramId, plan, ready.ids, (left) => {
@@ -7739,18 +7742,20 @@ const moveInto: Handler = (c, f, scope) => {
   return {
     op: 'moveInto',
     id: target.id,
-    ids: plan.going.map((id) => ready.ids.shapes[id] ?? id),
-    say: [movedIntoSays(ready, name, going, run, loops, c.doc.diagrams?.[scope.content.nodes[target.id].explodesTo as ID] as SubDiagram), sankeys].filter(Boolean).join(' '),
+    ids: plan.going.map((id) => idInside(ready.ids.shapes, id)),
+    say: [movedIntoSays(ready, name, going, run, c.doc.diagrams?.[scope.content.nodes[target.id].explodesTo as ID] as SubDiagram), sankeys].filter(Boolean).join(' '),
   }
 }
 
 /** The answer of a moveInto: the sentences of the app's message with every connector by its id, the diagram inside by its name, and what a person does not read there: the loops that were let go, and the ids that are others inside. */
-function movedIntoSays({ plan, ids }: NonNullable<ReturnType<typeof readyMoveInto>>, target: string, going: readonly NodeItem[], run: boolean, loops: readonly ID[], inner: SubDiagram): string {
+function movedIntoSays({ plan, ids }: NonNullable<ReturnType<typeof readyMoveInto>>, target: string, going: readonly NodeItem[], run: boolean, inner: SubDiagram): string {
   const which = (these: readonly ID[]): string => ` (${listed(these)})`
   const [moved, ...became] = movedWords(plan, target, going.map(nameShape), run, { which, joins: ({ at }) => nameShape(inner.nodes[at]), whole: true })
   const says = [moved, `The diagram is ${show(inner.name)} (${inner.id}).`, ...became]
-  if (loops.length > 0) says.push(homeLoopsLeftBehindSentence(loops.length, listed(loops)))
-  const others = [...Object.entries(ids.shapes), ...Object.entries(ids.edges)].map(([was, is]) => `${was} is ${is} there`)
+  const loops = homeLoopsLetGoSentence(ids.homeLoops, which)
+  if (loops) says.push(loops)
+  const loopsRenamed = ids.homeLoops.go.flatMap(({ from, id }): Array<[ID, ID]> => (from === id ? [] : [[from, id]]))
+  const others = [...Object.entries(ids.shapes), ...Object.entries(ids.edges), ...loopsRenamed].map(([was, is]) => `${was} is ${is} there`)
   if (others.length > 0) says.push(`That diagram had some of these ids already: ${listed(others)}.`)
   return says.join(' ')
 }

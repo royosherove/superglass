@@ -21,6 +21,16 @@ describe('the Sankeys of a diagram', () => {
     expect(bandsOf(doc, 'sk3')).toEqual([])
   })
 
+  it('are read with their bars in one walk of the shapes, however many Sankeys are asked for theirs', () => {
+    const doc = createDocument()
+    for (let i = 0; i < 40; i++) withSankeyOf(doc, [[`From ${i}`, `To ${i}`, 5]], `flow${i}`)
+    let walks = 0
+    const nodes = new Proxy(doc.nodes, { ownKeys: (held) => (walks++, Reflect.ownKeys(held)) })
+    const read = readSankeys({ ...doc, nodes })
+    expect(read.sankeys.map(({ id }) => ids(read.barsOf(id)))).toEqual(Array.from({ length: 40 }, (_, i) => [`From ${i}`, `To ${i}`]))
+    expect(walks).toBe(1)
+  })
+
   it('are none where the diagram has no record, and what memory holds in the place of a record is none', () => {
     expect(sankeysOf(createDocument())).toEqual([])
     const doc = budget()

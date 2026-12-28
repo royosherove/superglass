@@ -36,9 +36,11 @@ export const WILL_MAKE = 'A diagram will be made'
  * it warns, the two sentences that only confirm what the eye sees (the connectors that now end at the shape;
  * work that now goes inside it) are not said: the warning says more, and a message is read in twelve seconds.
  * `going`: the names of the shapes that went; `run`: in AI factory, a run now sends work inside the shape and did
- * not before; `open` and `undo`: the chords as the registry prints them, where the commands have one.
+ * not before; `open` and `undo`: the chords as the registry prints them, where the commands have one; `besides`:
+ * what the model says of the loops that were let go and of the Sankeys (`homeLoopsLetGoSentence`,
+ * `sankeysLeftSentence`), empty when there is nothing to say.
  */
-export function movedToast(plan: MoveIntoPlan, target: string, going: readonly string[], run: boolean, open: string | undefined, undo: string | undefined, sankeys = ''): string {
+export function movedToast(plan: MoveIntoPlan, target: string, going: readonly string[], run: boolean, open: string | undefined, undo: string | undefined, besides = ''): string {
   const back = `${undo ?? 'Undo'} puts everything back.`
-  return [...movedWords(plan, target, going, run), ...(sankeys ? [sankeys] : []), open ? `${open} opens it, ${back}` : back].join(' ')
+  return [...movedWords(plan, target, going, run), ...(besides ? [besides] : []), open ? `${open} opens it, ${back}` : back].join(' ')
 }

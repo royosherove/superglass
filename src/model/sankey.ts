@@ -225,12 +225,24 @@ export function readSankeys(content: Held): SankeysRead {
     bands.set(sankey.id, mine)
   }
   const edges = content.edges ?? {}
+  // The bars of every Sankey, from one walk of the shapes: asked for one Sankey after another, they are not walked again.
+  let bars: Map<ID, ID[]> | undefined
+  const barIdsOf = (sankey: ID): readonly ID[] => {
+    if (!bars) {
+      bars = new Map(sankeys.map(({ id }) => [id, []]))
+      for (const id of Object.keys(nodes)) {
+        const holder = ofBar.get(id)
+        if (holder) bars.get(holder.id)?.push(id)
+      }
+    }
+    return bars.get(sankey) ?? []
+  }
   return {
     sankeys,
     sankeyOf: (id) => byId.get(id) ?? ofBar.get(id) ?? (Object.hasOwn(edges, id) ? ofBand.get(edges[id]) : undefined),
     sankeyOfBar: (shape) => ofBar.get(shape),
     bandsOf: (sankey) => bands.get(sankey) ?? [],
-    barsOf: (sankey) => Object.entries(nodes).flatMap(([id, node]) => (ofBar.get(id)?.id === sankey ? [node] : [])),
+    barsOf: (sankey) => barIdsOf(sankey).flatMap((id) => (Object.hasOwn(nodes, id) ? [nodes[id]] : [])),
     isBand: (edge): edge is Band => ofBand.has(edge),
   }
 }

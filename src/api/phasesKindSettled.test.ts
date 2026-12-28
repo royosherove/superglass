@@ -57,6 +57,27 @@ describe('what only its old kind has, where a change of shape from a phase on be
     expect(readAgain(doc)).toMatchObject(READ_AS_WRITTEN)
   })
 
+  it('goes from a note that comes out of a shape of that phase, and is said by the id that it has there', () => {
+    const { doc: made } = applyOps(drawing(), [{ op: 'wrapShapes', shapes: ['note', 'still'], id: 'box', label: 'Yard' }, { op: 'updateShape', shape: 'box', phase: 'p2' }, { op: 'addShape', id: 'other', label: 'Other' }])
+    // Two drawings that were put together can say one id in two diagrams: the note gets another one where it comes out.
+    const start = JSON.parse(JSON.stringify(made).replaceAll('"other"', '"note"')) as ArchDocument
+    const { doc, results, warnings } = applyOps(start, [{ op: 'unwrapShape', shape: 'box' }])
+    const [came] = results[0].ids!
+    expect(came).not.toBe('note')
+    expect([doc.nodes[came].concept, ...ofItsKind(doc.nodes[came])]).toEqual(['database', undefined, undefined])
+    expect(ofItsKind(doc.nodes.still)).toEqual(['markdown', [PNG]])
+    expect(warnings).toHaveLength(2)
+    for (const word of ['pictures', '"labelAs"']) expect(warnings.join('\n')).toContain(`A shape is of another kind from the start now, which has no ${word}: gone from ${came} "Seen`)
+    expect(readAgain(doc)).toMatchObject(READ_AS_WRITTEN)
+  })
+
+  it('stays on a note that comes out of a shape that is there from the start', () => {
+    const { doc: made } = applyOps(drawing(), [{ op: 'wrapShapes', shapes: ['note', 'still'], id: 'box' }])
+    const { doc, warnings } = applyOps(made, [{ op: 'unwrapShape', shape: 'box' }])
+    expect(ofItsKind(doc.nodes.note)).toEqual(['markdown', [PNG]])
+    expect(warnings).toEqual([])
+  })
+
   it('goes from a copy that comes in with the phase of the change, and stays on what was copied', () => {
     const doc = drawing()
     const copy = structuredClone(doc.nodes.note)

@@ -198,11 +198,17 @@ function columnsOf({ layout }: SankeyLaid, band: SankeyLaid['bands'][number]): {
   return { first: Math.min(from, to), last: Math.max(from, to), forward: from <= to }
 }
 
-/** Where the line of each column of a laid Sankey stands along the flow in the drawing: where the layout lays the middle of its bars, wherever one of them stands by hand. */
+/**
+ * Where the line of each column of a laid Sankey stands along the flow in the drawing: where the layout lays the
+ * middle of its bars, wherever one of them stands by hand. The columns stand evenly, so a column in which no bar
+ * stands has its line where the first and the last of the others put it.
+ */
 function columnsAlong({ sankey, columnLines }: SankeyLaid): number[] {
-  const along: number[] = []
-  for (const [column, line] of columnLines) along[column] = sankey.at.x + line
-  return along
+  const known = [...columnLines.keys()]
+  const [first, last] = [Math.min(...known), Math.max(...known)]
+  const [start, end] = [columnLines.get(first) ?? 0, columnLines.get(last) ?? 0]
+  const pitch = last > first ? (end - start) / (last - first) : 0
+  return Array.from({ length: Math.max(0, last + 1) }, (_, column) => sankey.at.x + (columnLines.get(column) ?? start + (column - first) * pitch))
 }
 
 /**

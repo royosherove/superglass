@@ -6,6 +6,8 @@ import { newId } from './ids'
 import { insideShape } from './insideEnds'
 import { layLayers } from './layerList'
 import { layerCopied } from './layerSheet'
+import { carryHomeLoops, homeLoopsTravel } from './homeLoopTravel'
+import type { HomeLoopsTravel } from './homeLoopTravel'
 import { nameByWords } from './nameByWords'
 import { carrySankeys, sankeysTravel } from './sankeyTravel'
 import type { SankeysLeft } from './sankeyTravel'
@@ -87,11 +89,16 @@ export interface MoveIntoIds {
   /** The shapes and the connectors that go and whose id G has: the id each goes in under. */
   shapes: Record<ID, ID>
   edges: Record<ID, ID>
+  /** The loops that go, those whose two shapes go, each with the id it goes in under; and those that are let go. */
+  homeLoops: HomeLoopsTravel
   /** M4: how far every shape that goes, and every bend point between two of them, moves. Zero: they keep their places. */
   move: Vec2
 }
 
 const has = <T>(map: Record<ID, T>, id: ID): boolean => Object.hasOwn(map, id)
+
+/** The id that a shape or a connector goes in under (`MoveIntoIds.shapes`, `edges`): the new one that it was given, else its own. */
+export const idInside = (after: Readonly<Record<ID, ID>>, id: ID): ID => (Object.hasOwn(after, id) ? after[id] : id)
 
 /** T, G as it stands (undefined: T has none) and the shapes of C among the ids, in the order asked. */
 interface Asked {
@@ -280,7 +287,7 @@ function moveInside(inner: SubDiagram | undefined, going: readonly NodeItem[], g
 }
 
 /** What makes the ids of a move: of a shape, a connector, a diagram or a layer. */
-type MakesId = (prefix: 'n' | 'e' | 'g' | 'l') => ID
+type MakesId = (prefix: 'n' | 'e' | 'g' | 'l' | 'h') => ID
 
 /** A new id that none of `taken` is, which then is taken too. */
 function fresh(make: MakesId, prefix: 'n' | 'e', taken: Set<ID>): ID {
@@ -301,13 +308,17 @@ export function readyMoveInto(doc: ArchDocument, ids: readonly ID[], targetId: I
   const { plan, found } = reckoned
   const shapeIds = new Set([...Object.keys(found.inner?.nodes ?? {}), ...plan.going])
   const edgeIds = new Set([...Object.keys(found.inner?.edges ?? {}), ...plan.between, ...plan.joined.map((one) => one.edge)])
+  const diagram = id('g')
+  const layers = Array.from({ length: plan.layersAdded }, () => id('l'))
+  const shapes = Object.fromEntries(reckoned.shapesTaken.map((taken) => [taken, fresh(id, 'n', shapeIds)]))
   return {
     plan,
     ids: {
-      diagram: id('g'),
-      layers: Array.from({ length: plan.layersAdded }, () => id('l')),
-      shapes: Object.fromEntries(reckoned.shapesTaken.map((taken) => [taken, fresh(id, 'n', shapeIds)])),
+      diagram,
+      layers,
+      shapes,
       edges: Object.fromEntries(reckoned.edgesTaken.map((taken) => [taken, fresh(id, 'e', edgeIds)])),
+      homeLoops: homeLoopsTravel(content, found.inner ?? null, new Map(plan.going.map((shape) => [shape, idInside(shapes, shape)])), () => id('h')),
       move: moveInside(found.inner, found.going, hints.grid),
     },
   }
@@ -409,10 +420,10 @@ function rolesKept(content: DiagramContent, inner: SubDiagram, plan: MoveIntoPla
   // stays and whose id G has too is left out: that id names two connectors, and neither is the other.
   const was: RolesRead = { links: new Map(), shapes: new Map() }
   for (const [id, role] of read.links) {
-    if (wentInside.has(id)) was.links.set(newIds.edges[id] ?? id, role)
+    if (wentInside.has(id)) was.links.set(idInside(newIds.edges, id), role)
     else if (!has(inner.edges, id)) was.links.set(id, role)
   }
-  for (const [id, role] of read.shapes) was.shapes.set(newIds.shapes[id] ?? id, role)
+  for (const [id, role] of read.shapes) was.shapes.set(idInside(newIds.shapes, id), role)
   const roles: Roles = { edges: {}, nodes: {} }
   for (let round = 0; round < ROUNDS; round++) {
     const outer = copy(content)
@@ -426,7 +437,8 @@ function rolesKept(content: DiagramContent, inner: SubDiagram, plan: MoveIntoPla
 /**
  * Carries a planned move out in place, on a document and one of its diagrams (`content`: the document itself
  * for the diagram that is open in the store; `diagramId`: null for the main diagram): the shapes and the
- * connectors between them go into the diagram inside T, which T gets where it has none; every connector to a
+ * connectors between them go into the diagram inside T, which T gets where it has none, and with them each loop
+ * whose two shapes go (one of which a single shape goes is let go: model/homeLoopTravel.ts); every connector to a
  * shape that stays ends at T and says the shape it had; one to T itself joins a shape inside or is removed; and
  * every reference follows before this ends: what the scenarios say of what went inside they say of it there,
  * what they said of a connector that is removed goes with it, and an end of the diagram above that said a
@@ -438,10 +450,11 @@ export function applyMoveInto(doc: ArchDocument, content: DiagramContent, diagra
   if (!inner) return
   const wentInside = new Set([...plan.between, ...plan.joined.map((one) => one.edge)])
   const roles = rolesKept(content, inner, plan, newIds, wentInside)
-  const under = (ids: Iterable<ID>, after: Readonly<Record<ID, ID>>): Map<ID, ID> => new Map([...ids].map((id) => [id, has(after, id) ? after[id] : id]))
+  const under = (ids: Iterable<ID>, after: Readonly<Record<ID, ID>>): Map<ID, ID> => new Map([...ids].map((id) => [id, idInside(after, id)]))
   const went = { shapes: under(plan.going, newIds.shapes), edges: under(wentInside, newIds.edges) }
   const sankeys = sankeysTravel(content, went)
   carryOut(content, inner, plan, newIds, roles)
+  carryHomeLoops(content, inner, went.shapes, newIds.homeLoops)
   const left = carrySankeys(content, inner, sankeys, went, newIds.move)
   sankeysLeft?.(left)
   if (!doc.diagrams) doc.diagrams = {}

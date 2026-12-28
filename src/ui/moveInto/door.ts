@@ -4,7 +4,8 @@ import { shortcutLabel } from '../../commands/registry'
 import { worksInside } from '../../factory/build/movedInside'
 import { readFactory } from '../../factory/engine'
 import { liveDiagrams } from '../../model/insideEnds'
-import { applyMoveInto, readyMoveInto } from '../../model/moveInto'
+import { applyMoveInto, idInside, readyMoveInto } from '../../model/moveInto'
+import { homeLoopsLetGoSentence } from '../../model/homeLoopTravel'
 import { sankeysLeftSentence } from '../../model/sankeyTravel'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { historyStep, useDoc } from '../../store/docStore'
@@ -119,7 +120,7 @@ export function moveShapesInto(ids: readonly ID[], targetId: ID): boolean {
   const target = doc.nodes[targetId]
   if (doc === before || !target?.explodesTo) return false
 
-  moves.push({ target: targetId, going: [...plan.going], diagram: doc.openDiagramId ?? null, inner: target.explodesTo, inside: plan.going.map((id) => ready.ids.shapes[id] ?? id) })
+  moves.push({ target: targetId, going: [...plan.going], diagram: doc.openDiagramId ?? null, inner: target.explodesTo, inside: plan.going.map((id) => idInside(ready.ids.shapes, id)) })
   if (moves.length > REMEMBERED) moves.shift()
   follow()
 
@@ -129,6 +130,6 @@ export function moveShapesInto(ids: readonly ID[], targetId: ID): boolean {
   revealNodes([targetId])
   // Said only where a run changes: work goes inside now and did not before (a diagram in which nothing takes part changes nothing).
   const run = inFactory() && (plan.makes || !workGoesInside(before, targetId)) && workGoesInside(doc, targetId)
-  toast(movedToast(plan, shapeName(target), names, run, shortcutLabel('diagram.open'), shortcutLabel('edit.undo'), sankeys), 'success')
+  toast(movedToast(plan, shapeName(target), names, run, shortcutLabel('diagram.open'), shortcutLabel('edit.undo'), [homeLoopsLetGoSentence(ready.ids.homeLoops), sankeys].filter(Boolean).join(' ')), 'success')
   return true
 }

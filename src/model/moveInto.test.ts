@@ -3,10 +3,12 @@ import { ticketToPullRequest } from '../samples/factory/ticketToPullRequest'
 import { createDocument, createEdge, createLayer, createNode } from './defaults'
 import { DEFAULT_FACTORY_DOC, resolveEdgeFactory } from './factory'
 import { footprintBounds, rectsIntersect } from './geometry'
+import { homeLoopsOf, putHomeLoop } from './homeLoop'
 import { lostInsides } from './insideEnds'
 import { applyMoveInto, moveIntoRefusal, planMoveInto, readyMoveInto } from './moveInto'
 import type { MoveIntoHints, MoveIntoIds, MoveIntoPlan } from './moveInto'
 import { NOTE_WORDS, stickyNote } from './testing/documentNote'
+import { withSankeyOf } from './testing/sankeys'
 import type { ArchDocument, ID, Scenario, SubDiagram } from './types'
 import { applyUnwrap, planUnwrap, wayOutFor } from './unwrap'
 import { LIMITS, parseDocument, serializeDocument } from './validate'
@@ -361,6 +363,83 @@ describe('what read one way in a run still reads that way (M9)', () => {
     const { next } = moved(doc, ['b'], 't')
     expect(next.edges.tx).toEqual(doc.edges.tx)
     expect(inside(next, 't').edges.tx).toEqual(g.edges.tx)
+  })
+})
+
+describe('the loops of the shapes that go', () => {
+  /** The yard with a loop from A to B that passes X, one from B to X and one from X to T. */
+  function looped(): ArchDocument {
+    const doc = yard()
+    putHomeLoop(doc, { id: 'h1', home: 'a', end: 'b', color: '#ff8fb1', out: ['x'], outLabel: 'pears' })
+    putHomeLoop(doc, { id: 'h2', home: 'b', end: 'x', color: '#8fb4ff' })
+    putHomeLoop(doc, { id: 'h3', home: 'x', end: 't', color: '#8fd9a8' })
+    return doc
+  }
+
+  it('go with them where both their shapes go, without a shape on the way that stays; one of which a single shape goes is let go', () => {
+    const doc = looped()
+    const { next, ids } = moved(doc, ['a', 'b'], 't')
+    expect(ids.homeLoops).toEqual({ go: [{ from: 'h1', id: 'h1' }], split: ['h2'], full: [] })
+    expect(homeLoopsOf(inside(next, 't'))).toEqual([{ id: 'h1', home: 'a', end: 'b', color: '#ff8fb1', outLabel: 'pears' }])
+    expect(homeLoopsOf(next)).toEqual([doc.loops!.h3])
+    readsBack(next)
+  })
+
+  it('go into a diagram that is made for them, and one to the shape that takes them is let go', () => {
+    const doc = looped()
+    const { next, ids } = moved(doc, ['a', 'b', 'x'], 't')
+    expect([ids.homeLoops.go.map((one) => one.from), ids.homeLoops.split]).toEqual([['h1', 'h2'], ['h3']])
+    expect(homeLoopsOf(inside(next, 't')).map((loop) => [loop.id, loop.out])).toEqual([['h1', ['x']], ['h2', undefined]])
+    expect(next.loops).toBeUndefined()
+    readsBack(next)
+  })
+
+  it('go in under a new id where that diagram has a loop of theirs, from and to the shapes as they are called there', () => {
+    const doc = looped()
+    const g = doc.diagrams!.g
+    g.nodes.a = { ...g.nodes.first, id: 'a', label: 'Other', position: { x: 0, z: 600 } }
+    putHomeLoop(g, { id: 'h1', home: 'first', end: 'last', color: '#ff8fb1' })
+    const { next, ids } = moved(doc, ['a', 'b'], 't')
+    const [{ from, id }] = ids.homeLoops.go
+    expect([from, id === 'h1']).toEqual(['h1', false])
+    expect(homeLoopsOf(inside(next, 't')).map((loop) => [loop.id, loop.home, loop.end])).toEqual([['h1', 'first', 'last'], [id, ids.shapes.a, 'b']])
+    readsBack(next)
+  })
+})
+
+describe('a shape or a connector whose id is a word that every object knows', () => {
+  /** The move with ids that are made in one order, so that two moves can be held against each other. */
+  const counted = (doc: ArchDocument, ids: readonly ID[], target: ID): ArchDocument => {
+    let made = 0
+    const ready = readyMoveInto(doc, ids, target, {}, { id: (prefix) => `${prefix}-new-${++made}` })!
+    const next = structuredClone(doc)
+    applyMoveInto(next, next, null, ready.plan, ready.ids)
+    return next
+  }
+  /** A drawing with one id in the place of another, everywhere. */
+  const called = (doc: ArchDocument, was: ID, is: ID): ArchDocument => JSON.parse(JSON.stringify(doc).replaceAll(`"${was}"`, `"${is}"`)) as ArchDocument
+
+  /** A ring of two boxes and a cylinder, each handing work to the next, beside the shape that takes two of them. */
+  const ring = (): ArchDocument => {
+    const doc = createDocument('Ring')
+    for (const [i, id] of ['one', 'two', 'three', 'store'].entries()) doc.nodes[id] = createNode({ id, kind: id === 'three' ? 'cylinder' : 'box', layerId: doc.groundLayerId, x: 300 * i, z: 0 })
+    for (const [source, target] of [['one', 'two'], ['two', 'three'], ['three', 'one']]) doc.edges[`${source}-${target}`] = createEdge({ id: `${source}-${target}`, source, target })
+    return doc
+  }
+
+  it.each(['toString', 'constructor', 'hasOwnProperty'])('goes inside with the role that it had: %s', (word) => {
+    const doc = ring()
+    expect(inside(counted(doc, ['one', 'two'], 'store'), 'store').nodes.one.factory?.role).toBe('work')
+    expect(counted(called(doc, 'one', word), [word, 'two'], 'store')).toEqual(called(counted(doc, ['one', 'two'], 'store'), 'one', word))
+    expect(inside(counted(doc, ['two', 'three'], 'store'), 'store').edges['two-three'].factory?.role).toBe('flow')
+    expect(counted(called(doc, 'two-three', word), ['two', 'three'], 'store')).toEqual(called(counted(doc, ['two', 'three'], 'store'), 'two-three', word))
+  })
+
+  it('keeps its column and its place by hand in its Sankey', () => {
+    const doc = withSankeyOf(yard(), [['c', 'b', 4]])
+    doc.sankeys!.sk1 = { ...doc.sankeys!.sk1, columns: { c: 2 }, hand: { c: { height: 40 } } }
+    const { sankeys } = inside(counted(called(doc, 'c', 'toString'), ['toString', 'b'], 'x'), 'x')
+    expect(sankeys?.sk1).toMatchObject({ columns: { toString: 2 }, hand: { toString: { height: 40 } } })
   })
 })
 

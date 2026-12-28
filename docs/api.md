@@ -2221,11 +2221,12 @@ same diagram, as dropping them on that shape in the app does. A shape with nothi
 The connectors between the moved shapes go with them. A connector from a moved shape to one that stays now ends
 at `into` and says the shape inside (`toInside`, `fromInside`: see [`connect`](#connect)). A connector between a
 moved shape and `into` becomes one inside, or goes where nothing inside can take its place. What the scenarios say
-of the shapes follows them. A loop at a moved shape is let go.
+of the shapes follows them. A loop whose home and end both move goes inside with them, as
+[`wrapShapes`](#wrapshapes) takes it; a loop of which only one of the two moves is let go.
 
 The result has `id` (the shape), `ids` (the moved shapes as they are called inside) and `say`: the diagram by its
-name and id, the connectors that now end elsewhere, those that went, and each id that is another one inside
-because the diagram had it already. One undo takes the whole move back.
+name and id, the connectors that now end elsewhere, those that went, the loops that were let go, and each id that
+is another one inside because the diagram had it already. One undo takes the whole move back.
 
 Refused, with one sentence and nothing changed: a locked shape or layer, a shape that would go inside itself or
 inside a diagram that it holds, and an `into` that opens no diagram: a zone, or a note, a text or a picture that

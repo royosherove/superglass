@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- In a Sankey where an agent puts a bar into a later column and leaves the one before it without a bar, the
+  bands that pass the empty column are drawn on the stage. They were missing there; a saved SVG file had them.
+- Shapes that you move into the diagram inside a shape take the loops between them along. A loop from one of
+  them to a shape that stays outside is let go, and the message says how many. Undo gives them all back. An
+  agent's `moveInto` does the same and names the loops that were let go.
+- Wrapping, unwrapping and moving shapes inside is quick again in a drawing with many Sankeys.
+- When an agent unwraps a shape that comes in with a later phase, the answer says which notes became another
+  kind of shape and lost their pictures by it.
 - Under the icon set Hand-drawn, the name and the amount beside each bar of a Sankey are written by hand too,
   on the stage and in a saved picture, SVG, PDF and video. Where a name has a letter that is not written by
   hand, such as a Hebrew one, its amount stays printed with it. Names with an accent that some programs paste

@@ -4,7 +4,8 @@ import type { DiagramContent, HomeLoop, ID } from './types'
 import { count, LIMITS } from './validate'
 
 /**
- * Loops travel with their shapes: where shapes of one diagram go into another (a wrap, an Unwrap), a loop whose
+ * Loops travel with their shapes: where shapes of one diagram go into another (a wrap, an Unwrap, a move into the
+ * diagram inside a shape), a loop whose
  * home and end both go is moved with them, whole; a loop of which one of the two goes is let go. Where shapes are
  * copied (./copy.ts), a loop whose home and end are both copied is copied with them, and its original stays. The
  * one rule of it, in two halves: `homeLoopsTravel` reckons and changes nothing, `carryHomeLoops` moves what was
@@ -87,15 +88,18 @@ export function homeLoopsAt(content: Loops, shape: ID): ID[] {
   return homeLoopsOf(content).filter((loop) => loop.home === shape || loop.end === shape).map((loop) => loop.id)
 }
 
-const counted = (n: number, why: string, whyOfOne: string): string => (n === 0 ? '' : n === 1 ? `1 loop was let go: ${whyOfOne}.` : `${count(n)} loops were let go: ${why}.`)
+/** The loops that were let go for one reason, counted; `which` says after the count which ones they are. */
+function counted(gone: readonly ID[], which: (ids: readonly ID[]) => string, why: string, whyOfOne = why): string {
+  return gone.length === 0 ? '' : gone.length === 1 ? `1 loop${which(gone)} was let go: ${whyOfOne}.` : `${count(gone.length)} loops${which(gone)} were let go: ${why}.`
+}
 
 /**
  * What is said of the loops that a move of shapes into another diagram let go, by the app and in the answer of
- * the operation: those that were split, then those that found no room. Empty when none was let go.
+ * the operation: those that were split, then those that found no room. Empty when none was let go. `which` says
+ * after each count which loops they are, where an answer names them.
  */
-export function homeLoopsLetGoSentence({ split, full }: Pick<HomeLoopsTravel, 'split' | 'full'>): string {
-  const room = `a diagram keeps ${count(LIMITS.loops)} loops at the most`
-  return [counted(split.length, 'their two shapes are no longer in one diagram', 'its two shapes are no longer in one diagram'), counted(full.length, room, room)].filter((said) => said !== '').join(' ')
+export function homeLoopsLetGoSentence({ split, full }: Pick<HomeLoopsTravel, 'split' | 'full'>, which: (ids: readonly ID[]) => string = () => ''): string {
+  return [counted(split, which, 'their two shapes are no longer in one diagram', 'its two shapes are no longer in one diagram'), counted(full, which, `a diagram keeps ${count(LIMITS.loops)} loops at the most`)].filter((said) => said !== '').join(' ')
 }
 
 /**
@@ -105,14 +109,6 @@ export function homeLoopsLetGoSentence({ split, full }: Pick<HomeLoopsTravel, 's
 export function homeLoopsNotCopiedSentence(past: number): string {
   const room = `a diagram keeps ${count(LIMITS.loops)} loops at the most, and a document ${count(LIMITS.loopsInAll)}`
   return past === 0 ? '' : past === 1 ? `1 loop was not copied: ${room}.` : `${count(past)} loops were not copied: ${room}.`
-}
-
-/**
- * What the answer of the operation says of the loops that a move of shapes into the diagram inside another shape
- * let go, each by its id in `named`. Empty when none was let go.
- */
-export function homeLoopsLeftBehindSentence(gone: number, named: string): string {
-  return gone === 0 ? '' : `${gone === 1 ? '1 loop' : `${count(gone)} loops`} (${named}) ${gone === 1 ? 'was' : 'were'} let go: a loop does not go inside with its shapes.`
 }
 
 /**

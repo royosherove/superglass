@@ -52,6 +52,13 @@ export function sankeysCopied(content: Pick<DiagramContent, 'nodes' | 'edges' | 
 /** A corner of a frame moved as the copies are, held to the furthest that a corner stands. */
 export const cornerMoved = (at: number, by: number): number => Math.max(-SANKEY_LIMITS.at, Math.min(SANKEY_LIMITS.at, at + by))
 
+/**
+ * How often shapes that go from one diagram into another have the shapes and the connectors of those two read for
+ * their Sankeys, at the most: what a batch of operations is told for it. The same number for one Sankey and for as
+ * many as a diagram keeps.
+ */
+export const READINGS_OF_A_MOVE = 3
+
 type Holds = Pick<DiagramContent, 'nodes' | 'edges' | 'sankeys'>
 
 /** Under which id each shape and each connector that goes stands where it goes. */

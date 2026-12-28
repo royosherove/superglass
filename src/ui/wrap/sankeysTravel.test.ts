@@ -44,3 +44,13 @@ it('the message after a wrap counts the column that went with a bar whose band c
   wrapShapes(['House', 'Coal'].map(named), { concept: 'step', label: 'Mixed' })
   expect(toasts().at(-1)).toContain('1 column or place by hand of a bar is gone: a shape that is no bar of the Sankey any more keeps none.')
 })
+
+it('the message after a wrap counts the bands that are plain connectors now, beside the columns that went', () => {
+  resetApp(applyOps(doc(), [{ op: 'setSankey', id: 'heat', links: [{ from: 'Boiler', to: 'Pipe', value: 5 }] }]).doc)
+  const before = doc()
+  wrapShapes(['Roof', 'House', 'Pipe'].map(named), { concept: 'step', label: 'Mixed' })
+  expect(toasts().at(-1)).toContain('1 band of a Sankey is a plain connector now: ')
+  expect(toasts()).toHaveLength(1)
+  useDoc.getState().undo()
+  expect(doc()).toEqual(before)
+})
