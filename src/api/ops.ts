@@ -19,6 +19,8 @@ import type { ShapeParts } from '../solid/parts'
 import { canvasPictureSent } from '../files/words'
 import { keptFile, layFiles, sentPicture, takeFile } from './files'
 import type { SentFile } from './files'
+import { layLink, readSentLink, warnAddressesGone } from './linkSentForShape'
+import { layAddedPictures, readAddPictures } from './picturesForNote'
 import { callAloneWords } from '../factory/advice/callAlone'
 import { startsAgainAt } from '../factory/advice/startAgain'
 import { isStickyNote, readsAsMarkdown } from '../model/noteDoc'
@@ -578,6 +580,12 @@ export interface AddShapeOp extends Targeted {
    * Markdown; null or nothing, a plain note. `label` alone never changes it.
    */
   labelAs?: 'markdown' | null
+  /**
+   * On a sticky note alone: one to four pictures that the note keeps from then on, each the id of a file of the
+   * drawing or a card with the picture as `data`. The note reads as Markdown, and a line of its label names each by
+   * its number, `![what it shows](picture 1)`: one that the label does not name gets a line at the end.
+   */
+  addPictures?: SentFile[]
   /** Default: the ground layer. */
   layer?: LayerRef
   /** Centre of the shape on its layer, or `"auto"` (default): the next free spot. */
@@ -601,6 +609,11 @@ export interface AddShapeOp extends Targeted {
   state?: string
   /** The id of the account that an account zone stands for, as text: "123456789012". Only with a concept that is an account zone. */
   accountId?: string
+  /**
+   * On a Diagram shape alone (`concept` "linked-diagram"): the diagram of the workspace that the shape links to, by
+   * its id or by its file. No operation links one to a web address.
+   */
+  linkedDiagram?: string
   /** true: a run starts at this shape; false: none starts here, whatever the drawing reads. Not for a text or a note. */
   startPoint?: boolean
   /** true: a run ends at this shape; false: none ends here, whatever the drawing reads. Not for a text or a note. */
@@ -638,8 +651,8 @@ export interface UpdateShapeOp extends Targeted {
    */
   fromPhase?: string | null
   /**
-   * On a sticky note with pictures, which a person lays there, it keeps a line of its own for each picture that
-   * reads `![what it shows](picture 1)`: no operation writes `pictures`, and none takes a picture off a note.
+   * On a sticky note with pictures it keeps a line of its own for each picture that reads
+   * `![what it shows](picture 1)`: `addPictures` adds one, and no operation takes a picture off a note.
    */
   label?: string
   /**
@@ -647,6 +660,11 @@ export interface UpdateShapeOp extends Targeted {
    * Markdown; null makes the note plain again. `label` alone never changes it.
    */
   labelAs?: 'markdown' | null
+  /**
+   * Pictures for ONE sticky note, as in `addShape`: they land behind those that the note has, and the answer says
+   * the number of each. `label` in the same operation may name the new numbers.
+   */
+  addPictures?: SentFile[]
   /**
    * A new picture for ONE shape that is artwork (kind "art"), as SVG text, judged as `addShape` judges it. The
    * shape keeps its id, its connectors and its places in the scenarios; its size follows the picture where it
@@ -682,6 +700,8 @@ export interface UpdateShapeOp extends Targeted {
   state?: string | null
   /** The id of the account that an account zone stands for, as text; null takes the id off. Only on a shape whose concept is an account zone. */
   accountId?: string | null
+  /** The diagram of the workspace that a Diagram shape links to, as in `addShape`; null takes the link off. */
+  linkedDiagram?: string | null
   /** true: a run starts at the shape; false: none starts there, whatever the drawing reads; null takes the word off. Not for a text or a note. */
   startPoint?: boolean | null
   /** true: a run ends at the shape; false: none ends there, whatever the drawing reads; null takes the word off. Not for a text or a note. */
@@ -1711,6 +1731,11 @@ export interface ApplyOptions {
    * read from no request. Absent: a drawing with no workspace, for which no pack is read.
    */
   packsOf?: string
+  /**
+   * Whether that workspace has a diagram of this id: asked where an operation links a shape to one, so that the
+   * answer says where there is none. It opens no diagram. Absent: nobody knows, and the answer says nothing of it.
+   */
+  hasDiagram?: (id: string) => boolean
 }
 
 export interface ApplyResult {
@@ -1864,7 +1889,9 @@ export const TOO_MUCH_ARRANGING = 'this batch asks for more arranging than one b
  * reads, behind the bound of marking (`INTENDED_WORK_AT_MOST`). A picture or a file that an operation brings as a
  * card tells 7 units (`CARD_ENTRY_WORK`) for each entry that the table of files holds, 2 where the table holds its
  * file already, and 3 for each entry and each shape of every diagram where room is made in a table that cannot
- * take it: told and asked at the judge of the card (./files), before the table and the shapes are walked for it. An
+ * take it: told and asked at the judge of the card (./files), before the table and the shapes are walked for it.
+ * Pictures for a sticky note tell their characters, 5 units for each shape of every diagram and each block of an
+ * explanation, and the letters of the note's label each time that it is read (./picturesForNote). An
  * updateShape that says "fromPhase" tells each shape of every diagram once for each time that the shapes of a phase
  * are read, and 800 units (`NAMED_SHAPE_WORK`, ./shapeFromPhase) for each shape that it names, twice that where it
  * sends a kind or a concept, and the letters of the names and of the pictures that it reads: told and asked before the first reading.
@@ -2195,6 +2222,8 @@ interface Context {
   headsRead?: Map<DiagramContent, DiagramContent>
   /** The loops of the working copy counted once, while one addLoop follows another; absent, a loop is counted as it comes. Only addLoop reads it. */
   loopCounts?: HomeLoopCounts
+  /** Whether the workspace of the batch has a diagram of this id (`ApplyOptions`); absent where nobody knows. */
+  hasDiagram?: (id: string) => boolean
   /** The interface the batch draws for: what `connect` gives a new connector, and what `reverse` lays and says of a run (12.1). */
   interface: 'factory' | 'basic'
   warnings: string[]
@@ -2248,12 +2277,12 @@ function layLabelAs(c: Context, node: NodeItem, said: LabelAsSaid, isNot: string
 }
 
 /** Why no operation takes a picture off a sticky note: the end of each sentence that refuses one. */
-const PICTURES_STAY = 'an operation cannot take a picture off a note or lay one on it'
+const PICTURES_STAY = 'no operation takes a picture off a note'
 /**
  * And "pictures", the list of a sticky note's pictures, is no field of any operation, whatever is written under
- * it: a person lays a picture on a note, and what an operation may write of a note is its words and its marks.
+ * it: an operation adds pictures behind those that are there, and writes the list no other way.
  */
-const PICTURES_ARE_A_PERSONS = `A person adds the pictures of a sticky note in the app, and ${PICTURES_STAY}: leave "pictures" out.`
+const PICTURES_BY_ADDING = `"addPictures" of addShape and updateShape adds pictures to a sticky note, and ${PICTURES_STAY}: leave "pictures" out.`
 
 /**
  * A label that an operation wrote on a sticky note still names every picture that the note has: an operation
@@ -2263,7 +2292,7 @@ const PICTURES_ARE_A_PERSONS = `A person adds the pictures of a sticky note in t
  */
 function keepPicturesNamed(c: Context, node: NodeItem, before: string): void {
   const [gone] = goneNewlyNamed(node.label, before, node.pictures ?? [])
-  if (gone !== undefined) c.fail(`"label" has a line for picture ${gone} of the sticky note ${show(node.id)}, which is gone, and ${PICTURES_STAY}: leave that line out.`)
+  if (gone !== undefined) c.fail(`"label" has a line for picture ${gone} of the sticky note ${show(node.id)}, which is gone: leave that line out.`)
   const missed = picturesNotNamed(node.label, node.pictures ?? [])
   if (missed.length === 0) return
   const which = missed.length === 1 ? `picture ${missed[0]}` : `pictures ${missed.join(', ')}`
@@ -3503,7 +3532,7 @@ const EXPLANATION_IS_A_FIELD = 'On a shape or a connector, the words its card sh
  */
 const WORDS_FOR_AN_EXPLANATION = ['explanation', 'explainedBy', 'explain', 'description', 'desc', 'comment', 'comments', 'tooltip', 'note', 'notes', 'summary', 'details', 'info', 'annotation', 'remark', 'remarks', 'documentation']
 /** And "phases" is no field of any operation: the phases of a drawing are made one by one, by an operation of their own. Nor is "pictures". */
-const ROADS: Roads = { ...Object.fromEntries(WORDS_FOR_AN_EXPLANATION.map((word) => [word, EXPLANATION_IS_A_FIELD])), phases: PHASES_BY_SET_PHASE, pictures: PICTURES_ARE_A_PERSONS }
+const ROADS: Roads = { ...Object.fromEntries(WORDS_FOR_AN_EXPLANATION.map((word) => [word, EXPLANATION_IS_A_FIELD])), phases: PHASES_BY_SET_PHASE, pictures: PICTURES_BY_ADDING }
 /** At the top of setScenario "notes" means a step's, which that operation takes one level down: the road is to the step, not to a shape's card. */
 const SCENARIO_ROADS: Roads = {
   ...ROADS,
@@ -4027,6 +4056,7 @@ const addShape: Handler = (c, f, scope) => {
   const concept = conceptName === undefined ? undefined : findConcept(c.fail, conceptName)
   const label = f.text('label', { max: LABEL_MAX, kept: 'label' })
   const labelAs = readLabelAs(f)
+  const addPictures = readAddPictures(c, f)
   const layerReference = f.peek('layer')
   const layer = layerReference === undefined ? groundLayerOf(scope.content) : resolveLayer(c, scope, layerReference, 'layer')
   const placing = f.peek('position')
@@ -4047,6 +4077,7 @@ const addShape: Handler = (c, f, scope) => {
   const locked = f.boolean('locked')
   const state = readState(c, f, 'leave "state" out')
   const accountId = readAccountId(c, f, 'leave "accountId" out')
+  const link = readSentLink(c, f)
   const points = readPoints(c, f, false)
   const explain = readExplained(c, f, scope)
   const image = f.text('image', { max: Number.MAX_SAFE_INTEGER })
@@ -4097,6 +4128,7 @@ const addShape: Handler = (c, f, scope) => {
   sayColumns(c, node)
   takeFile(node, file, c.doc.files, size)
   layLabelAs(c, node, labelAs, 'this shape is not: leave "labelAs" out')
+  const pictures = layAddedPictures(c, node, addPictures, 'this shape is not: leave "addPictures" out', labelAs === null)
   if (locked) node.locked = true
   layPoints(c, f, node, points, 'give another "kind"')
   if (state !== undefined) node.state = state
@@ -4104,6 +4136,7 @@ const addShape: Handler = (c, f, scope) => {
     if (!isAccountZone(node)) c.fail(`"${f.path('accountId')}" is the id of an account zone: give ${byAccountConcept(f)} with it, or leave "${f.path('accountId')}" out.`)
     node.accountId = accountId
   }
+  layLink(c, node, link)
   noteDataFlow(c.warnings, sim)
   if (factory) mergeFactory(node, factory)
   if (mark) layMark(c, node, mark)
@@ -4139,7 +4172,7 @@ const addShape: Handler = (c, f, scope) => {
   // A concept alone made the shape a zone: the answer says so, and the field that draws a plain shape.
   const zoneByConcept = kind === undefined && image === undefined && concept !== undefined && isDrawnAsZone(concept) && node.kind === 'zone'
   const said = zoneByConcept ? DREW_A_ZONE : built?.note
-  const behind = saidBehind(madeRoomSaid(room), picture.said())
+  const behind = saidBehind(madeRoomSaid(room), picture.said(), pictures)
   return { op: 'addShape', id, position: { ...node.position }, ...(built && { size: built.size, say: built.note }), ...(zoneByConcept && { say: DREW_A_ZONE }), ...(behind && { say: said ? `${said}${zoneByConcept ? '.' : ''} ${behind}` : behind }) }
 }
 
@@ -4272,7 +4305,7 @@ function layMark(c: Context, node: NodeItem, change: MarkChange): void {
  * written. For whoever says in a line what an update did (server/agent/activity.ts).
  */
 export const NULL_TAKES_OFF: Readonly<Record<'updateShape' | 'updateConnector', readonly string[]>> = {
-  updateShape: ['concept', 'factory', 'mark', 'state', 'accountId', 'startPoint', 'endPoint', 'labelAs', 'in', 'phase', 'until'],
+  updateShape: ['concept', 'factory', 'mark', 'state', 'accountId', 'linkedDiagram', 'startPoint', 'endPoint', 'labelAs', 'in', 'phase', 'until'],
   updateConnector: ['fromOffset', 'toOffset', 'factory', 'fromInside', 'toInside', 'labelAlong', 'means', 'waypoints', 'value', 'back', 'bow', 'phase', 'until'],
 }
 
@@ -4610,6 +4643,8 @@ const updateShape: Handler = (c, f, scope) => {
   const { every, nodes } = shapesToUpdate(c, f, scope)
   const label = readLabel(f)
   const labelAs = readLabelAs(f)
+  const addPictures = readAddPictures(c, f)
+  const link = readSentLink(c, f)
   const sentSvg = readSentArtwork(f)
   const sentFigure = readSentParts(f)
   const sized = f.peek('size') !== undefined
@@ -4625,6 +4660,7 @@ const updateShape: Handler = (c, f, scope) => {
   const zone = zoneReference === undefined ? undefined : resolveZone(c, scope, zoneReference, 'in')
   f.finish()
   ofOneShape(c, nodes, label, { x, z })
+  if (addPictures !== undefined && nodes.length > 1) c.fail(`"addPictures" belongs to one sticky note, and this operation names ${nodes.length} shapes: send it for one at a time.`)
   if (zone && layer && layer.id !== zone.layerId) {
     c.fail(`"in" ${show(zoneReference)} is on layer ${show(layerName(scope.content, zone.layerId))}, not on ${show(layer.name)}: a shape is inside a zone of its own layer. Leave "layer" out.`)
   }
@@ -4636,6 +4672,8 @@ const updateShape: Handler = (c, f, scope) => {
   const grid = Math.max(1, c.doc.settings.gridSize)
   const room = noRoomMade()
   const searched = spotBudget(c, TOO_MUCH_SEARCHING_TO_LEAVE)
+  let pictures: string | undefined
+  const addressesGone: NodeItem[] = []
   for (const node of nodes) {
     const labelBefore = node.label
     // A label that is sent is laid as it came before the change, and after it with the prompt that the shape then says.
@@ -4645,10 +4683,13 @@ const updateShape: Handler = (c, f, scope) => {
     if (parts !== undefined) takeParts(node, parts)
     change?.(node)
     if (label !== undefined && change) node.label = labelKept(c, node, label)
-    // After the change: a shape that becomes a sticky note in this operation may take the word with it.
+    // After the change: a shape that becomes a Diagram shape or a sticky note in this operation may take the link or the word with it.
+    if (layLink(c, node, link, nameShape(node))) addressesGone.push(node)
     layLabelAs(c, node, labelAs, `${nameShape(node)} is not: leave "labelAs" out, or name sticky notes alone`)
     if (change || labelAs !== undefined) keepPicturesAtHome(c, node)
     if (label !== undefined) keepPicturesNamed(c, node, labelBefore)
+    // After both: they are asked of the pictures that the note had.
+    pictures = layAddedPictures(c, node, addPictures, `${nameShape(node)} is not: leave "addPictures" out, or name a sticky note`, labelAs === null)
     if (label !== undefined || change) sayColumns(c, node)
     // A figure stands on its base: reckoned again where its parts or its size came.
     if (parts !== undefined || sized) standOnBase(node)
@@ -4663,11 +4704,12 @@ const updateShape: Handler = (c, f, scope) => {
       node.position = freeSpot(spotsOfALayer(footprintsOn(scope.content, node.layerId), searched), node, grid, searched)
     }
   }
+  warnAddressesGone(c, addressesGone)
   explain?.(nodes.map((node) => node.id), [])
   phases?.(nodes.map((node) => node.id), [])
   if (zone) warnOutsideZone(c, zone, nodes)
   const built = nodes.length === 1 && (parts !== undefined || sized) ? builtParts(nodes[0]) : null
-  const behind = saidBehind(madeRoomSaid(room), picture.said())
+  const behind = saidBehind(madeRoomSaid(room), picture.said(), pictures)
   return nodes.length === 1 && !every
     ? { op: 'updateShape', id: nodes[0].id, ...(built && { size: built.size, say: built.note }), ...(behind && { say: built?.note ? `${built.note} ${behind}` : behind }) }
     : { op: 'updateShape', ids: nodes.map((n) => n.id), ...(behind && { say: behind }) }
@@ -10182,7 +10224,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
         if (walking.work > BATCH_WORK_AT_MOST && index > 0) fail(walking.cards ? `${TOO_MUCH_WORK} ${CARD_BY_ITS_ID}` : TOO_MUCH_WORK)
       }
       const firstMarking = name === 'markIntended' && intended.work === 0
-      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, searching, walking, askTheCount, intended, zonesCounted, loopsFound, laidOnOriginals, hand, loopCounts, labelled, byName, spots, spotsSure, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, searching, walking, askTheCount, intended, zonesCounted, loopsFound, laidOnOriginals, hand, loopCounts, labelled, byName, spots, spotsSure, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, hasDiagram: opts.hasDiagram, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
       // Where the operation before said a bar by hand or gave one a column, the bars follow now: this operation meets
       // the drawing that one operation a batch leaves. A diagram that the batch holds no more is left.
       for (const content of barsBehind) if (diagramIdIn(work, content) !== undefined) laySankeysNow(c, content)

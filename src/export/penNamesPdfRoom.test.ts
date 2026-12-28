@@ -19,7 +19,6 @@ import { penPart } from './testing/penPart'
 /*
  * One written PDF has one room of pen strokes for all its pages: the open diagram, each diagram inside it and
  * each of their layers draw on the same room, and a page that finds it spent prints its names. Held by counts.
- * The rows take names as a part by hand, which the one place does not say.
  */
 
 vi.mock('../freehand/on', async (original) => (await import('./testing/penPart')).penPartTaken(await original<typeof import('../freehand/on')>()))
@@ -47,7 +46,7 @@ function yardOfDoors(inside: number, names: number): ArchDocument {
   return doc
 }
 
-/** The same file with every name printed: the one place asked as it is. */
+/** The same file with every name printed. */
 async function printedPdf(doc: ArchDocument): Promise<string> {
   penPart.taken = false
   try {

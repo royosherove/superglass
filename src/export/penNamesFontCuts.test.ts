@@ -10,7 +10,7 @@ import { penPart } from './testing/penPart'
 /*
  * A saved SVG that carries its font carries a cut for a label that is printed in it, and none for a name that
  * the pen writes: such a name is strokes. A name that the pen was to write and that is printed after all keeps
- * its cut. The rows take names as a part by hand, which the one place does not say.
+ * its cut.
  */
 
 vi.mock('../freehand/on', async (original) => (await import('./testing/penPart')).penPartTaken(await original<typeof import('../freehand/on')>()))
@@ -24,11 +24,11 @@ vi.mock('../scene/nodes/fontMetrics', async (original) => {
 
 const text = (id: string, label: string, style: MadeShape['style'] = {}): MadeShape => ({ id, kind: 'text', label, style })
 /** A sign that the pen does not write: a name that holds it is printed. */
-const E_ACUTE = String.fromCharCode(0xe9)
+const PRIME = String.fromCharCode(8242)
 const rules = (svg: string): string[] => svg.match(/@font-face\{[^}]*?font-style:(\w+);font-weight:(\d+)/g) ?? []
 const carried = (doc: ArchDocument): string => renderSvg(doc, { embedFont: true }).svg
 
-/** The file as the one place, asked as it is, has it written. */
+/** The file with every name printed. */
 function printed(doc: ArchDocument): string {
   penPart.taken = false
   try {
@@ -54,11 +54,11 @@ describe('the font cuts of a saved SVG with names by the pen', () => {
   })
 
   it('a file with a printed name beside the names by the pen carries the cut of the printed name alone', () => {
-    const doc = penDrawing([text('plain', 'Sort by door', { bold: false }), text('slanted', 'Pack by van', { bold: false, italic: true }), text('bold', `Caf${E_ACUTE} of the yard`, { bold: true })])
+    const doc = penDrawing([text('plain', 'Sort by door', { bold: false }), text('slanted', 'Pack by van', { bold: false, italic: true }), text('bold', `Caf${PRIME} of the yard`, { bold: true })])
     expect(rules(printed(doc))).toHaveLength(3)
     const pen = carried(doc)
     expect(rules(pen)).toHaveLength(1)
-    expect(rules(pen)[0]).toBe(rules(printed(penDrawing([text('bold', `Caf${E_ACUTE} of the yard`, { bold: true })])))[0])
+    expect(rules(pen)[0]).toBe(rules(printed(penDrawing([text('bold', `Caf${PRIME} of the yard`, { bold: true })])))[0])
     expect(pen.indexOf('@font-face')).toBeLessThan(pen.indexOf('role="img"'))
   })
 
@@ -84,7 +84,7 @@ describe('the font cuts of a saved SVG with names by the pen', () => {
     expect(usedFontCuts(flat, new Set(one && two ? [one, two] : []))).toEqual(new Set())
   })
 
-  it('with the one place asked as it is, the file with its font is written as before: a cut for each printed name', () => {
+  it('with every name printed, the file with its font carries a cut for each printed name', () => {
     const doc = penDrawing([text('plain', 'Sort by door', { bold: false }), text('bold', 'Weigh the trays', { bold: true })])
     expect(rules(printed(doc))).toHaveLength(2)
     expect(printed(doc).indexOf('<defs><style>')).toBe(printed(doc).indexOf('</title>') + '</title>\n  '.length)

@@ -6,7 +6,7 @@ import { OpError } from './fields'
 import { applyOps } from './ops'
 
 /*
- * The pictures of a sticky note and the operations: no operation writes the list, and none takes a picture off
+ * The pictures of a sticky note and the operations: no operation writes the list itself ("addPictures" adds to it: ./picturesForNote.test.ts), and none takes a picture off
  * a note, by a label that names it no more or by making the note something that keeps no pictures.
  */
 
@@ -37,10 +37,10 @@ const refusal = (doc: ArchDocument, ops: unknown[]): string => {
   return 'applied'
 }
 
-const STAY = 'an operation cannot take a picture off a note or lay one on it'
+const STAY = 'no operation takes a picture off a note'
 
 /** What an operation that names the list is refused with, before the list of the fields it does take. */
-const REFUSED = `unknown field "pictures". A person adds the pictures of a sticky note in the app, and ${STAY}: leave "pictures" out. Fields here: `
+const REFUSED = `unknown field "pictures". "addPictures" of addShape and updateShape adds pictures to a sticky note, and ${STAY}: leave "pictures" out. Fields here: `
 
 describe('the list of pictures in an operation', () => {
   it.each([
@@ -184,7 +184,7 @@ describe('a label that an operation writes with a line for a picture that is gon
   it('is refused where the label did not name that picture before, in one sentence, and nothing changes', () => {
     const doc = start()
     expect(refusal(doc, [{ op: 'updateShape', shape: 'note', label: `${NAMED}\n\n${LANE}` }])).toBe(
-      `ops[0] (updateShape): "label" has a line for picture 2 of the sticky note "note", which is gone, and ${STAY}: leave that line out.`,
+      `ops[0] (updateShape): "label" has a line for picture 2 of the sticky note "note", which is gone: leave that line out.`,
     )
     expect(doc.nodes.note.label).toBe(NAMED)
   })

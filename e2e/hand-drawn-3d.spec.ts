@@ -480,4 +480,39 @@ test.describe('the names of a drawing by hand in the 3D view', () => {
     await expect.poll(() => namesPainted(page)).toEqual(lying(0))
     expect(errors).toEqual([])
   })
+
+  test('every name but that of a note is written by the pen, from the front, from behind and where names face the camera; under another set each is printed', async ({ page }) => {
+    const note = { id: 'n_note', kind: 'note', x: 460, z: 260, label: 'Call the miller' }
+    const byPen = (): Promise<string[]> =>
+      page.evaluate(() => {
+        type Drawn = { name: string; parent: Drawn | null; traverse(each: (object: Drawn) => void): void }
+        const written: string[] = []
+        window.__app.bridge.root.scene.traverse((object: Drawn) => {
+          if (object.name !== 'pen-text') return
+          let shape: Drawn | null = object
+          while (shape && !shape.name.startsWith('node:')) shape = shape.parent
+          written.push(shape?.name.slice('node:'.length) ?? 'no shape')
+        })
+        return written.sort()
+      })
+    const named = NAMED.map(({ id }) => id).sort()
+    const errors = await openApp(page, 'sample=tiny&mode=3d')
+    await drawShapes(page, [...NAMED, note])
+    await settled(page)
+    expect(await byPen()).toEqual([])
+
+    await page.keyboard.press('Shift+T')
+    await expect.poll(byPen).toEqual(named)
+    await page.evaluate(() => window.__app.bridge.camera.orbitBy(180, 0, { animate: false }))
+    await expect.poll(byPen).toEqual(named)
+    await page.evaluate(() => window.__app.useDoc.getState().updateSettings({ labelMode: 'billboard' }))
+    await expect.poll(byPen).toEqual(named)
+    await setView(page, '2d')
+    await expect.poll(byPen).toEqual(named)
+
+    await page.keyboard.press('ControlOrMeta+z')
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(byPen).toEqual([])
+    expect(errors).toEqual([])
+  })
 })

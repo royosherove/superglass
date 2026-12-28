@@ -9,7 +9,7 @@ const set = (id: string, name: string) => ({ id, name, description: '' })
 describe('the list of shape themes that an agent is given', () => {
   it('says of a set that draws lines by hand, beside its name, that it does', () => {
     const text = themeText({ theme: 'classic', themes: [set('classic', 'Classic shapes'), set('quill', 'Quill'), set('slate', 'Slate')] })
-    expect(text.split('\n')[1]).toMatch(/: classic \(Classic shapes\), quill \(Quill; lines drawn by hand too\), slate \(Slate\)\.$/)
+    expect(text.split('\n')[1]).toMatch(/: classic \(Classic shapes\), quill \(Quill; lines and names drawn by hand too\), slate \(Slate\)\.$/)
   })
 
   it('says nothing more of a list in which no set does', () => {

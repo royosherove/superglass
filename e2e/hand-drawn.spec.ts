@@ -174,3 +174,81 @@ test.describe('lines drawn by hand', () => {
     expect(errors).toEqual([])
   })
 })
+
+/** Names of a drawing by the painter that they get: the first four the pen's, the last three the usual letters. The second holds an e with an acute accent and a dash, the last a letter of another writing. */
+const NAMED = [
+  { id: 'n_face', kind: 'box', x: 0, z: 0, label: 'Proof box' },
+  { id: 'n_accent', kind: 'box', x: 260, z: 0, label: `Caf${String.fromCharCode(233)} ${String.fromCharCode(8211)} 2` },
+  { id: 'n_under', kind: 'person', x: 520, z: 0, label: 'Night baker' },
+  { id: 'n_title', kind: 'zone', x: 100, z: 320, label: 'Bakery', size: { width: 300, depth: 200, height: 4 } },
+  { id: 'n_note', kind: 'note', x: 420, z: 260, label: 'Call the miller' },
+  { id: 'n_small', kind: 'box', x: 680, z: 260, label: 'Timer' },
+  { id: 'n_other', kind: 'box', x: 780, z: 0, label: `Oven ${String.fromCharCode(1488)}` },
+]
+const BY_PEN = ['n_accent', 'n_face', 'n_title', 'n_under']
+
+/** The shapes whose name is written by the pen, and those whose name stands in the usual letters. */
+const namesWritten = (page: Page): Promise<{ pen: string[]; usual: string[] }> =>
+  page.evaluate((ids) => {
+    type Drawn = { name: string; traverse(each: (object: Drawn) => void): void }
+    const pen: string[] = []
+    for (const id of ids) {
+      const shape = window.__app.bridge.root.scene.getObjectByName(`node:${id}`) as Drawn | undefined
+      shape?.traverse((object) => {
+        if (object.name === 'pen-text') pen.push(id)
+      })
+    }
+    return { pen: pen.sort(), usual: ids.filter((id) => !pen.includes(id)).sort() }
+  }, NAMED.map(({ id }) => id))
+
+test.describe('names drawn by hand', () => {
+  test('Shift+T to the set writes each name with the pen but that of a note, a small one and one of another writing, says so, and Undo prints them again', async ({ page }) => {
+    const errors = await openApp(page, 'sample=tiny&mode=2d')
+    const before = await drawShapes(page, NAMED)
+    await page.evaluate(() => window.__app.useDoc.getState().updateNodes(['n_small'], { style: { fontSize: 11 } }))
+    const all = NAMED.map(({ id }) => id).sort()
+    await expect.poll(() => namesWritten(page)).toEqual({ pen: [], usual: all })
+
+    await page.keyboard.press('Shift+T')
+    await expect.poll(() => setNow(page)).toBe(SET)
+    await expect.poll(() => namesWritten(page)).toEqual({ pen: BY_PEN, usual: all.filter((id) => !BY_PEN.includes(id)) })
+    await expect(page.getByText('Lines and names are drawn by hand too.')).toBeVisible()
+
+    // The names are the same words in the file: nothing of a shape changed.
+    expect(await page.evaluate((ids) => ids.map((id) => window.__app.useDoc.getState().doc.nodes[id].label), NAMED.map(({ id }) => id))).toEqual(NAMED.map(({ label }) => label))
+
+    await page.keyboard.press('ControlOrMeta+Z')
+    await expect.poll(() => setNow(page)).toBe(before)
+    await expect.poll(() => namesWritten(page)).toEqual({ pen: [], usual: all })
+    expect(errors).toEqual([])
+  })
+})
+
+/** The larger copy of each name that the stage shows, by the painter that it got; empty while the names are as large as they are read. */
+const copiesWritten = (page: Page): Promise<{ pen: string[]; usual: string[] }> =>
+  page.evaluate(() => {
+    const pen: string[] = []
+    const usual: string[] = []
+    for (const plate of window.__app.bridge.root.scene.getObjectByName('shape-names')?.children ?? []) {
+      if (!plate.visible || !(plate.userData.shown >= 1)) continue
+      ;(plate.userData.pen ? pen : usual).push(plate.name.slice('name:'.length))
+    }
+    return { pen: pen.sort(), usual: usual.sort() }
+  })
+
+test('zoomed out, the larger copy of a name is written by the pen where the name itself is, and Undo prints it again', async ({ page }) => {
+  const errors = await openApp(page, 'sample=tiny&mode=2d')
+  await drawShapes(page, NAMED)
+  await page.evaluate(() => window.__app.useDoc.getState().updateNodes(['n_small'], { style: { fontSize: 11 } }))
+  const copied = NAMED.map(({ id }) => id).filter((id) => id !== 'n_note').sort()
+  await page.keyboard.press('Shift+T')
+  await expect.poll(() => setNow(page)).toBe(SET)
+  await expect.poll(() => copiesWritten(page)).toEqual({ pen: [], usual: [] })
+
+  await page.evaluate(() => window.__app.bridge.camera.zoomTo(50, { animate: false }))
+  await expect.poll(() => copiesWritten(page)).toEqual({ pen: BY_PEN, usual: copied.filter((id) => !BY_PEN.includes(id)) })
+
+  await page.keyboard.press('ControlOrMeta+Z')
+  await expect.poll(() => copiesWritten(page)).toEqual({ pen: [], usual: copied })
+  expect(errors).toEqual([])
+})

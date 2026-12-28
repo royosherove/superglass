@@ -110,9 +110,9 @@ export const BATCH_KINDS_TELL: Readonly<Record<OpName, KindTells>> = {
   removeLayer: NOTHING_MORE,
   mergeLayers: NOTHING_MORE,
   splitLayer: NOTHING_MORE,
-  // A card that it brings as its `file` or as the picture of its style, as `CARD_ENTRY_WORK`: told before the card is held against the table.
+  // A card that it brings as its `file` or as the picture of its style, as `CARD_ENTRY_WORK`: told before the card is held against the table. And the pictures that it adds to a sticky note (./picturesForNote).
   addShape: tells(0, 0, true),
-  // A card that it brings as the picture of its style, and each shape that it writes where it names several (`writtenWork`).
+  // A card that it brings as the picture of its style, each shape that it writes where it names several (`writtenWork`), and the pictures that it adds to a sticky note.
   updateShape: tells(0, 0, true),
   // Each shape or connector of each diagram that its rule is held against, as `RULE_THING_WORK`, each shape that it writes (`writtenWork`), and a card that it brings as the picture of its style.
   updateWhere: tells(0, 0, true),

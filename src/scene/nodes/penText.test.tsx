@@ -265,7 +265,7 @@ describe('the painter of a name in the letters of the pen', () => {
   })
 
   it('leaves words that the pen does not lay to the usual letters, whole: nothing of its own and no block told', () => {
-    show(pen({ text: `Caf${String.fromCharCode(233)}` }))
+    show(pen({ text: `Caf${String.fromCharCode(1488)}` }))
     expect(ribbons()).toHaveLength(0)
     expect(usual()).toBe(1)
     expect(told).toEqual([])

@@ -17,8 +17,7 @@ import { baselineOf, measureTextFromTable } from './text'
 
 /*
  * A name by the pen in a saved SVG: one group with the words of the name as its title and all its lines as one
- * path of round strokes. The rows take names as a part by hand, which the one place does not say; every file is
- * read again by a reader of XML.
+ * path of round strokes. Every file is read again by a reader of XML.
  */
 
 vi.mock('../freehand/on', async (original) => (await import('./testing/penPart')).penPartTaken(await original<typeof import('../freehand/on')>()))
@@ -57,7 +56,7 @@ function written(doc: ArchDocument, measured = false, carriesBold = true): Writt
   return { flat, svg, dom, pens: [...dom.querySelectorAll('g[role="img"]')] }
 }
 
-/** The file as the one place, asked as it is, has it written. */
+/** The file with every name printed. */
 function printed(doc: ArchDocument): Written {
   penPart.taken = false
   try {

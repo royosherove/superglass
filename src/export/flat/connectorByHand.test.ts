@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { CLASSIC_THEME } from '../../art/registry'
 import { CUBIC, FREEHAND } from '../../freehand/line'
 import { FREEHAND_FULL } from '../../freehand/on'
+import { nameSeed } from '../../freehand/penWords'
 import { strokesOf } from '../../freehand/pieces'
 import { CABLE } from '../../geometry/bundles'
 import { exactRoutes } from '../../geometry/routing'
@@ -138,7 +139,9 @@ describe('the line of a connector in the flat drawing, under a set that draws li
     expect(heads(byHand)).toEqual(heads(exact))
     const [drawn] = connectorsOf(drawing(edges))
     const [ruled] = connectorsOf(drawing(edges, CLASSIC_THEME))
-    expect({ ...drawn, byHand: undefined }).toEqual({ ...ruled, byHand: undefined })
+    // The label says the seed text of the pen, and is the label of the exact drawing else.
+    expect(drawn.label?.penSeed).toBe(nameSeed('e-line'))
+    expect({ ...drawn, byHand: undefined, label: { ...drawn.label, penSeed: undefined } }).toEqual({ ...ruled, byHand: undefined, label: { ...ruled.label, penSeed: undefined } })
     expect(drawn.byHand?.passes).toBe(2)
     expect(ruled.byHand).toBeUndefined()
   })

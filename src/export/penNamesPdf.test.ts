@@ -13,8 +13,8 @@ import { penPart } from './testing/penPart'
 
 /*
  * A PDF is the SVG of the drawing converted: a name by the pen is curves with round ends in it, and its words
- * stand in the file once more as a text that is not painted, a text a line. The rows take names as a part by
- * hand, which the one place does not say; every file is read again by a reader of its objects and its texts.
+ * stand in the file once more as a text that is not painted, a text a line. Every file is read again by a reader
+ * of its objects and its texts.
  */
 
 vi.mock('../freehand/on', async (original) => (await import('./testing/penPart')).penPartTaken(await original<typeof import('../freehand/on')>()))
@@ -44,6 +44,7 @@ const HOSTILE: readonly string[] = [
   `${signs(LESS)}g onload=x${signs(OPEN, CLOSE, MORE, LESS)}a href=${HOST}/x${signs(MORE)}`,
   signs(LESS, 47) + 'title' + signs(MORE, LESS) + 'script' + signs(MORE) + 'z' + signs(OPEN, CLOSE, LESS, 47) + 'script' + signs(MORE),
   'Sort by door\nthen by van',
+  `Caf${signs(0xe9)} in the Stra${signs(0xdf)}e ${signs(0x2013)} 12${signs(0xb0)}`,
   `${signs(CLOSE)} Tj ET Q ${signs(OPEN, BACK, BACK, CLOSE)} ${signs(BACK)}`,
   `ET endstream endobj ${signs(MORE, MORE)}`,
   `${signs(LESS, LESS)}/S /JavaScript /JS ${signs(OPEN)}x${signs(CLOSE, MORE, MORE)}`,
@@ -55,7 +56,7 @@ const HOSTILE: readonly string[] = [
  * Names that the pen does not write: a sign beyond its table, and more signs than it lays for one name. The ends of
  * the lines that a name is broken into are no signs of it.
  */
-const PRINTED: readonly string[] = [`Caf${signs(0xe9)} of the yard`, signs(LESS).repeat(201)]
+const PRINTED: readonly string[] = [`${signs(0x201a)}Caf of the yard`, signs(LESS).repeat(201)]
 /** The keys by which a dictionary of a PDF names an action, an address or a file. */
 const ACTS = ['/URI', '/JS', '/JavaScript', '/Launch', '/AA', '/EmbeddedFile', '/SubmitForm', '/GoToR', '/RichMedia', '/XFA', '/Annots']
 
@@ -81,7 +82,7 @@ describe('a name by the pen in a PDF', () => {
     expect(wordsOf(pen, true)).toEqual(wordsOf(bare, true))
   })
 
-  it('with the one place asked as it is, the name is painted as a text, adds no curve, and no text of the file is unpainted', async () => {
+  it('with every name printed, the name is painted as a text, adds no curve, and no text of the file is unpainted', async () => {
     penPart.taken = false
     const bare = await writtenPdf(named(''))
     const usual = await writtenPdf(named('Sort by door'))

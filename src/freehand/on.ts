@@ -244,9 +244,8 @@ const FREEHAND_KINDS: ReadonlySet<ShapeKind | undefined> = new Set<ShapeKind>(['
 const WIRE_KINDS: ReadonlySet<ShapeKind | undefined> = new Set<ShapeKind>(['box', 'roundedBox', 'diamond', 'ellipse', 'hexagon', 'parallelogram', 'cloud', 'cylinder'])
 
 const YES = (): boolean => true
-const NO = (): boolean => false
 
-/** Each part with whether it is drawn by hand under a plan: one line a part, and a part is "no" until its painter is there. */
+/** Each part with whether it is drawn by hand under a plan: one line a part. */
 const BY_HAND: Readonly<Record<Part, (kind: ShapeKind | undefined) => boolean>> = {
   outline: (kind) => FREEHAND_KINDS.has(kind),
   zone: YES,
@@ -255,7 +254,7 @@ const BY_HAND: Readonly<Record<Part, (kind: ShapeKind | undefined) => boolean>> 
   head: YES,
   edges: (kind) => WIRE_KINDS.has(kind),
   hatch: (kind) => FILL_KINDS.has(kind),
-  names: NO,
+  names: (kind) => kind !== 'note',
 }
 
 /**

@@ -9,8 +9,8 @@ import { penPart } from './testing/penPart'
 /*
  * A PDF that cannot carry the label font writes its words in the font that every reader of PDF has, each as a
  * string in round brackets. The words of a name by the pen stand there too, unpainted, with their brackets and
- * their backslash escaped as the writer of PDF escapes every string. The rows take names as a part by hand, and
- * the files of the label font are not to be had.
+ * their backslash escaped as the writer of PDF escapes every string. The files of the label font are not to be
+ * had here.
  */
 
 vi.mock('../freehand/on', async (original) => (await import('./testing/penPart')).penPartTaken(await original<typeof import('../freehand/on')>()))

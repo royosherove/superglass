@@ -4,7 +4,7 @@ import { CUBIC, FREEHAND } from './line'
 const MOST_PIECES = 64
 
 /** Whether cubic `at` begins where the cubic before it ends, to the bit. */
-function goesOn(cubics: Float64Array, at: number): boolean {
+export function goesOn(cubics: Float64Array, at: number): boolean {
   const start = at * CUBIC
   return cubics[start - 2] === cubics[start] && cubics[start - 1] === cubics[start + 1]
 }

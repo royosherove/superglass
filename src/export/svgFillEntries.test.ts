@@ -250,7 +250,8 @@ describe('a saved SVG of a zone whose fill runs', () => {
     expect(floor).toContain(' fill-opacity="0.5"')
     expect(floor).not.toContain(' stroke=')
     expect(others).toEqual(coldOthers)
-    expect(others.filter((path) => path.includes(' stroke-linecap="round"'))).toHaveLength(1)
+    // The line round the zone and its name are the two that the pen draws.
+    expect(others.filter((path) => path.includes(' stroke-linecap="round"'))).toHaveLength(2)
     expect(svg).not.toMatch(/stroke="url\(/)
   })
 

@@ -21,6 +21,7 @@ import { floorOpacity } from '../../model/floorOpacity'
 import { nodeRotationY, nodeStandingHeight } from '../../model/geometry'
 import { labelFloats } from '../../model/labelFloats'
 import { isLayerLocked, layerElevation } from '../../model/layers'
+import { hasLineUnderName } from '../../model/linkedDiagram'
 import { readsAsMarkdown } from '../../model/noteDoc'
 import { cornerHanded } from '../../model/radiusWord'
 import { zoneStrengths } from '../../model/zoneStrengths'
@@ -447,7 +448,8 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             face={face && standingFaceSpot(node, face)}
             nodeId={leaving ? undefined : id}
             // The pen writes the label of the file: a name that is drawn with a line of a link or of an id keeps the usual letters.
-            penId={drawnLabel === node.label ? id : undefined}
+            // Both are asked: a link to a diagram whose name is blank draws no line, and the names are weighed without it.
+            penId={drawnLabel === node.label && !hasLineUnderName(node) ? id : undefined}
             lit={factory ? named : undefined}
             signWidth={sign?.side}
           />

@@ -125,12 +125,12 @@ describe('straight connectors between two boxes two million apart, as a file bri
     expectBounded(drawing)
   })
 
-  it.each([1_000, 4_000, 9_000, 30_000])('%d of them weigh more than the most: their lines are exact, the SVG is the exact one but for the border of the two boxes', (connectors) => {
+  it.each([1_000, 4_000, 9_000, 30_000])('%d of them weigh more than the most: their lines are exact, the SVG is the exact one but for the border and the names of the two boxes', (connectors) => {
     const drawing = measured(farConnectors(connectors, 2_000_000, true))
     expect(drawing.load).toBe(connectors * 776 + 16)
     expect(drawing.passes).toBe(0)
     expect(drawing.pointsByHand).toBe(drawing.pointsExact)
-    expect(drawing.byHand - drawing.exact).toBeLessThan(1_000)
+    expect(drawing.byHand - drawing.exact).toBeLessThan(2_000)
     expectBounded(drawing)
   })
 
@@ -244,11 +244,11 @@ describe('connectors over waypoints, 200 each, as many as a file may bring to on
     expectBounded(heavier)
   })
 
-  it('250 curved ones on one place weigh more than the most: their lines are exact, the SVG is the exact one but for the border of the two boxes', () => {
+  it('250 curved ones on one place weigh more than the most: their lines are exact, the SVG is the exact one but for the border and the names of the two boxes', () => {
     const drawing = measured(drawingOf(NEAR, 250, 'curved', { waypoints: ON_ONE_PLACE }))
     expect([drawing.load, drawing.passes]).toEqual([811_516, 0])
     expect(drawing.pointsByHand).toBe(drawing.pointsExact)
-    expect(drawing.byHand - drawing.exact).toBeLessThan(1_000)
+    expect(drawing.byHand - drawing.exact).toBeLessThan(2_000)
     expectBounded(drawing)
   })
 
@@ -300,7 +300,7 @@ describe('40,000 connectors, as many as a file may bring', () => {
     expect(Object.keys(doc.edges)).toHaveLength(40_000)
     const exact = lettersOf(underSet(doc, EXACT_SET))
     expect(exact).toBeGreaterThan(40_000 * 200)
-    expect(lettersOf(doc) - exact).toBeLessThan(1_000)
+    expect(lettersOf(doc) - exact).toBeLessThan(2_000)
   })
 })
 

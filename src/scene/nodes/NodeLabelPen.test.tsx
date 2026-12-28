@@ -7,14 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 /**
  * Which painter writes the name of a shape, on the stage of the rings' tests: the real shape components on the
  * real stores, each of the three painters of words counted where it is asked, by the words that it is asked
- * with. Names are no part by hand in the one place, so every name keeps the usual letters; the rows that hold
- * the way to the pen take the part as yes for themselves and keep every other reason of the one place.
+ * with. The one place answers for each name; a row takes no more than the weight of the names for itself.
  */
 
 /** The words that each painter was asked with, how often the weight of the names of a drawing was asked, and how often the one place was asked about a name. */
 const asked = vi.hoisted(() => ({ pen: [] as string[], renderer: [] as string[], system: [] as string[], weights: 0, onePlace: 0 }))
-/** What a row takes in the place of the one place: the part as yes, and a weight of the names of every drawing. */
-const taken = vi.hoisted(() => ({ part: false, weight: null as number | null, weightOf: null as ((content: { nodes: unknown }) => number) | null, line: null as string | null }))
+/** What a row takes in the place of the one place: a weight of the names of every drawing. */
+const taken = vi.hoisted(() => ({ weight: null as number | null, weightOf: null as ((content: { nodes: unknown }) => number) | null, line: null as string | null }))
 
 vi.mock('../../factory/stage', async () => (await import('./ringLooks.testkit')).stage)
 vi.mock('../../sim/pulse', async () => (await import('./ringLooks.testkit')).pulse)
@@ -56,14 +55,14 @@ vi.mock('../../freehand/on', async (original) => {
   const real = await original<typeof import('../../freehand/on')>()
   return {
     ...real,
-    namesByHand: (...call: Parameters<typeof real.namesByHand>) => (asked.onePlace++, taken.part || real.namesByHand(...call)),
-    nameByHand: (...call: Parameters<typeof real.nameByHand>) => (asked.onePlace++, taken.part ? real.usualLetters(true, ...call) === null : real.nameByHand(...call)),
+    namesByHand: (...call: Parameters<typeof real.namesByHand>) => (asked.onePlace++, real.namesByHand(...call)),
+    nameByHand: (...call: Parameters<typeof real.nameByHand>) => (asked.onePlace++, real.nameByHand(...call)),
     freehandNames: (...call: Parameters<typeof real.freehandNames>) => (asked.weights++, taken.weightOf?.(call[0]) ?? taken.weight ?? real.freehandNames(...call)),
   }
 })
 
 import { FREEHAND_SETS, SHIPPED_SETS } from '../../art/shippedSets'
-import { FREEHAND_NAME_LINES, FREEHAND_NAMES, freehandSet } from '../../freehand/on'
+import { FREEHAND_NAME_LINES, FREEHAND_NAME_SIZE, FREEHAND_NAMES, freehandSet } from '../../freehand/on'
 import { CODE_INKS } from '../../look/labelInks'
 import { createDocument, createNode, nodeLabelPlacement } from '../../model/defaults'
 import type { ArchDocument, NodeItem } from '../../model/types'
@@ -80,12 +79,13 @@ import { closeStage, frame, mount, openStage, shape, show, state } from './ringS
 const sign = (code: number): string => String.fromCharCode(code)
 const byHand = freehandSet()!
 
-/** The names that the pen writes where names are a part by hand: on a face, under a figure, the bold title of a zone, a text shape. */
+/** Names that the pen writes: on a face, under a figure, the bold title of a zone, a text shape, a name with signs beyond ASCII. */
 const BY_PEN: Readonly<Record<string, Partial<NodeItem>>> = {
   face: { kind: 'box', label: 'Proof box' },
   under: { kind: 'person', label: 'Night baker' },
   title: { kind: 'zone', label: 'Bakery', size: { width: 440, depth: 300, height: 4 }, style: { bold: true } as NodeItem['style'] },
   text: { kind: 'text', label: 'Weigh and pack' },
+  accents: { kind: 'box', label: `Caf${sign(233)} ${sign(8211)} 180 ${sign(176)}` },
 }
 
 /** The names that keep the usual letters, whole, each for one reason of the one place. */
@@ -93,7 +93,7 @@ const USUAL: Readonly<Record<string, Partial<NodeItem>>> = {
   note: { kind: 'note', label: 'Call the miller' },
   mono: { kind: 'box', label: 'oven 3', style: { font: 'mono' } as NodeItem['style'] },
   inks: { kind: 'box', label: 'const trays = 12', style: { inks: CODE_INKS } as NodeItem['style'] },
-  past: { kind: 'box', label: `Caf${sign(233)}` },
+  past: { kind: 'box', label: `Caf${sign(1488)}` },
   small: { kind: 'box', label: 'Timer', style: { fontSize: 11 } as NodeItem['style'] },
   long: { kind: 'text', label: 'w'.repeat(201) },
   document: { kind: 'note', label: '# Plan\n\n- knead\n- proof', labelAs: 'markdown' },
@@ -156,55 +156,53 @@ const usualLetters = (): string[] => sorted([...asked.renderer, ...asked.system]
 
 beforeEach(openStage)
 afterEach(() => {
-  taken.part = false
   taken.weight = null
   taken.weightOf = null
   taken.line = null
   closeStage()
 })
 
-describe('names are no part by hand: every name keeps the usual letters', () => {
+describe('the shipped examples', () => {
   it.each(SAMPLES.map(({ id }) => id))(
-    'for the example %s the pen painter is asked 0 times, as it stands and under the set by hand, and no label is walked for the weight of the names',
+    'for the example %s the pen painter is asked 0 times and no label is walked as it stands, and under the set by hand the pen writes names and no note',
     (id) => {
-      for (const set of [undefined, byHand]) {
+      const example = (set?: string): void => {
         act(() => {
           useDoc.getState().setDocument(loadSample(id)!)
           if (set) useDoc.getState().setShapeTheme(set)
         })
         forget()
         mount(Object.keys(useDoc.getState().doc.nodes))
-        expect([asked.pen, asked.weights]).toEqual([[], 0])
       }
+      example()
+      expect([asked.pen, asked.weights]).toEqual([[], 0])
+      const printed = [...asked.renderer, ...asked.system]
+      example(byHand)
+      const nodes = Object.values(useDoc.getState().doc.nodes)
+      const strokes = (which: (node: NodeItem) => boolean): number => nodes.filter(which).reduce((sum, node) => sum + shape(node.id).getObjectsByProperty('name', PEN_TEXT).length, 0)
+      expect(strokes((node) => node.kind === 'note')).toBe(0)
+      // The bars of a Sankey draw no name of their own: their words stand beside them, printed (../sankey/SankeyLabels.tsx).
+      const large = nodes.some(({ kind, label, style }) => kind !== 'note' && style.fontSize >= FREEHAND_NAME_SIZE && printed.includes(label))
+      expect(strokes((node) => node.kind !== 'note') > 0).toBe(large)
     },
     240_000,
   )
-
-  it('the names that the pen would write keep the usual letters under the set by hand', () => {
-    staged(BY_PEN, byHand)
-    expect(asked.pen).toEqual([])
-    expect(usualLetters()).toEqual(sorted(labels(BY_PEN)))
-  })
 })
 
-describe('with names taken as a part by hand', () => {
-  beforeEach(() => {
-    taken.part = true
-  })
-
+describe('names by hand', () => {
   it('the shapes of the rows are named where the rows expect them: under a figure, in the corner of a zone', () => {
     const { nodes } = diagram(BY_PEN)
     expect([nodeLabelPlacement(nodes.under), nodeLabelPlacement(nodes.title)]).toEqual(['below', 'corner'])
   })
 
-  it('under the set by hand a name on a face, a name under a figure, the bold title of a zone and a text shape go to the pen painter and to no usual painter', () => {
+  it('under the set by hand a name on a face, a name under a figure, the bold title of a zone, a text shape and a name with accents go to the pen painter and to no usual painter', () => {
     staged(BY_PEN, byHand)
     expect(sorted(asked.pen)).toEqual(sorted(labels(BY_PEN)))
     expect(usualLetters()).toEqual([])
     for (const id of Object.keys(BY_PEN)) expect(shape(id).getObjectsByProperty('name', PEN_TEXT)).toHaveLength(1)
   })
 
-  it('a plain note, a name in the monospace font, a name of two inks, a name with a sign past ASCII, a name drawn under the least size, a name of 201 inked signs and a note that is a document keep the painters of today, whole', () => {
+  it('a plain note, a name in the monospace font, a name of two inks, a name with a sign of another writing, a name drawn under the least size, a name of 201 inked signs and a note that is a document keep the painters of today, whole', () => {
     staged(USUAL, byHand)
     for (const id of Object.keys(USUAL)) expect(shape(id).getObjectsByProperty('name', PEN_TEXT)).toHaveLength(0)
     const { document: _document, ...names } = USUAL
@@ -347,16 +345,12 @@ describe('with names taken as a part by hand', () => {
     expect(asked.pen).toEqual(['Mixer'])
   })
 
-  it('a text that hands no id asks the one place nothing: a note of fifty blocks, under the part and without it; a name asks it', () => {
+  it('a text that hands no id asks the one place nothing: a note of fifty blocks; a name asks it', () => {
     const blocks = Array.from({ length: 50 }, (_, at) => `Step ${at + 1}`).join('\n\n')
     const note = { document: { kind: 'note' as const, label: blocks, labelAs: 'markdown' as const } }
     staged(note, byHand)
     expect(asked.renderer.length).toBeGreaterThan(1)
     expect([asked.onePlace, asked.weights, asked.pen]).toEqual([0, 0, []])
-    taken.part = false
-    staged(note, byHand)
-    expect([asked.onePlace, asked.weights, asked.pen]).toEqual([0, 0, []])
-    taken.part = true
     staged({ face: BY_PEN.face }, byHand)
     expect(asked.onePlace).toBeGreaterThan(0)
   })

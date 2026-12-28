@@ -67,8 +67,8 @@ function laidOfTable(): { asked: PenTextAsked; laid: PenTextLaid }[] {
 describe('the name of a shape as the pen lays it', () => {
   const TABLE = laidOfTable()
 
-  it('lays 487 texts of the table, each at three anchors', () => {
-    expect(TABLE.length).toBe(487 * ANCHORS.length)
+  it('lays 523 texts of the table, each at three anchors', () => {
+    expect(TABLE.length).toBe(523 * ANCHORS.length)
   })
 
   it('reports the block that the layout of the text reckons, to a millionth, by its two anchors', () => {
@@ -174,7 +174,7 @@ describe('the name of a shape as the pen lays it', () => {
   })
 
   it('lays nothing for words that the pen does not write whole, for a size that is no size and for a ribbon that cannot be made', () => {
-    expect(lay({ text: `Caf${sign(233)} 12` })).toBeNull()
+    expect(lay({ text: `Caf${sign(1488)} 12` })).toBeNull()
     expect(lay({ fontSize: Number.NaN })).toBeNull()
     expect(lay({ fontSize: 0 })).toBeNull()
     expect(lay({ fontSize: Infinity })).toBeNull()

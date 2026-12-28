@@ -6,15 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
  * Which painter writes the label of a connector: the real label on the real stores, each of the three painters of
- * words counted where it is asked, by the words that it is asked with. Names are no part by hand in the one
- * place, so every label keeps the usual letters; the rows that hold the way to the pen take the part as yes for
- * themselves and keep every other reason of the one place.
+ * words counted where it is asked, by the words that it is asked with. The one place answers for each label; a
+ * row takes no more than the weight of the names for itself.
  */
 
 /** The words that each painter was asked with, how often the weight of the names of a drawing was asked, and how often the one place was asked about the words of a label. */
 const asked = vi.hoisted(() => ({ pen: [] as string[], seeds: [] as string[], renderer: [] as string[], system: [] as string[], weights: 0, words: 0 }))
-/** What a row takes in the place of the one place: the part as yes, and a weight of the names of every drawing. */
-const taken = vi.hoisted(() => ({ part: false, weight: null as number | null, weightOf: null as ((content: { edges: unknown }) => number) | null }))
+/** What a row takes in the place of the one place: a weight of the names of every drawing. */
+const taken = vi.hoisted(() => ({ weight: null as number | null, weightOf: null as ((content: { edges: unknown }) => number) | null }))
 
 vi.mock('@react-three/drei', async () => {
   const { drei } = await import('../nodes/ringLooks.testkit')
@@ -43,8 +42,7 @@ vi.mock('../../freehand/on', async (original) => {
   const real = await original<typeof import('../../freehand/on')>()
   return {
     ...real,
-    namesByHand: (...call: Parameters<typeof real.namesByHand>) => taken.part || real.namesByHand(...call),
-    nameByHand: (...call: Parameters<typeof real.nameByHand>) => (asked.words++, taken.part ? real.usualLetters(true, ...call) === null : real.nameByHand(...call)),
+    nameByHand: (...call: Parameters<typeof real.nameByHand>) => (asked.words++, real.nameByHand(...call)),
     freehandNames: (...call: Parameters<typeof real.freehandNames>) => (asked.weights++, taken.weightOf?.(call[0]) ?? taken.weight ?? real.freehandNames(...call)),
   }
 })
@@ -151,16 +149,15 @@ beforeEach(async () => {
   tint = null
 })
 afterEach(() => {
-  taken.part = false
   taken.weight = null
   taken.weightOf = null
   resetLiveChanges()
   closeStage()
 })
 
-describe('names are no part by hand: every label keeps the usual letters', () => {
+describe('the shipped examples', () => {
   it.each(SAMPLES.map(({ id }) => id))(
-    'for the example %s the pen painter and the one place are asked 0 times about a label, as it stands and under the set by hand, and no label is walked for the weight of the names',
+    'for the example %s the pen painter is asked 0 times about a label and no label is walked as it stands, and under the set by hand every label is written',
     (id) => {
       for (const set of [undefined, byHand]) {
         act(() => {
@@ -172,26 +169,15 @@ describe('names are no part by hand: every label keeps the usual letters', () =>
         const labelled = Object.values(edges).filter((edge) => edge.label.trim() !== '')
         show(<>{labelled.map((edge) => label(edge.label.trim(), { id: edge.id, font: edge.style.font, fontSize: connectorTextSize(edge, settings) }))}</>)
         frame()
-        expect([asked.pen, asked.words, asked.weights]).toEqual([[], 0, 0])
-        expect(usualLetters()).toEqual(sorted(labelled.map((edge) => edge.label.trim())))
+        if (set === undefined) expect([asked.pen, asked.weights]).toEqual([[], 0])
+        expect(sorted([...asked.pen, ...usualLetters()])).toEqual(sorted(labelled.map((edge) => edge.label.trim())))
       }
     },
     240_000,
   )
-
-  it('a label that the pen would write keeps the usual letters under the set by hand', () => {
-    under(byHand)
-    staged('ships to', { id: 'ab' })
-    expect([asked.pen, asked.words, strokes().length]).toEqual([[], 0, 0])
-    expect(usualLetters()).toEqual(['ships to'])
-  })
 })
 
-describe('with names taken as a part by hand', () => {
-  beforeEach(() => {
-    taken.part = true
-  })
-
+describe('labels by hand', () => {
   it('under the set by hand a label goes to the pen painter and to no usual painter, with the id of its connector as its seed', () => {
     under(byHand)
     staged('ships to', { id: 'ab' })
@@ -232,7 +218,7 @@ describe('with names taken as a part by hand', () => {
   it.each([
     ['in the monospace font', 'oven 3', { font: 'mono' as const }],
     ['drawn under the least size', 'proofs', { fontSize: 11 }],
-    ['with a sign past ASCII', `caf${sign(233)}`, {}],
+    ['with a sign that the pen does not write', `caf${sign(8242)}`, {}],
     ['with a sign of another writing', `${sign(1513)}${sign(1500)}${sign(1493)}${sign(1501)}`, {}],
     ['of 201 inked signs', 'w'.repeat(201), {}],
   ])('a label %s is printed whole by a painter of today', (_why, text, given) => {

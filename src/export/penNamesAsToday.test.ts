@@ -50,6 +50,7 @@ const names = drawing('names', [
   { id: 'in-mono', kind: 'box', label: 'bay_04', x: 900, z: 300, style: { font: 'mono' } },
   { id: 'two-inks', kind: 'box', label: 'const trays = 4', x: 0, z: 600, style: { font: 'mono', inks: 'code' } },
   { id: 'past-ascii', kind: 'box', label: `Caf${String.fromCharCode(0xe9)} of the yard`, x: 300, z: 600 },
+  { id: 'another-writing', kind: 'box', label: `Yard ${String.fromCharCode(1488)}`, x: 600, z: 600 },
 ])
 
 const lines = drawing(

@@ -5,6 +5,7 @@ import { beginPaint } from '../factory/plate'
 import type { Plate } from '../factory/plate'
 import { labelFontFamily } from '../fonts'
 import { systemFont } from '../nodes/labelText'
+import { strokePenName } from './nameByPen'
 import { monoLineWidth, NAME_LINE, NAME_PAD, NAME_RIM, NAME_TIE_INK, NAME_TIE_LENGTH, NAME_TIE_WIDE, nameBlock, readHex, tiePaint } from './nameRules'
 import type { NameTie, TabSeen } from './nameRules'
 
@@ -42,6 +43,8 @@ export interface NameWords {
   tab?: NameTab | null
   /** The name is painted in the monospace font (`nameInMono`): its lines begin at one left edge, each as wide as its letters. */
   mono?: boolean
+  /** The seed text of a name that the pen writes (`penSeedOfName`), whose lines stand as the usual letters do; none for the usual letters. */
+  pen?: string
 }
 
 /** The font a canvas is given for a name: the monospace face in its regular or its bold cut, never slanted, or the label font. */
@@ -196,7 +199,7 @@ export function paintName(plate: Plate, words: NameWords): { width: number; heig
   const linkFrom = words.linkFrom ?? lines.length
   const widths = lines.map((line) => measureName(line, size, bold, italic, mono))
   const block = nameBlock(widths, size)
-  const key = `${lines.join('\n')}|${size}|${bold}|${italic}|${ink}|${rim}|${align}|${resolution}|${block.width}|${tie ?? ''}|${linkFrom}|${tabKey(tab)}${mono ? '|mono' : ''}`
+  const key = `${lines.join('\n')}|${size}|${bold}|${italic}|${ink}|${rim}|${align}|${resolution}|${block.width}|${tie ?? ''}|${linkFrom}|${tabKey(tab)}${mono ? '|mono' : ''}${words.pen === undefined ? '' : `|pen ${words.pen}`}`
   if (plate.painted === key) return block
   const sideways = tie === 'left' || tie === 'right' ? NAME_TIE_REACH : 0
   const reach = tabReach(tab, block)
@@ -241,6 +244,7 @@ export function paintName(plate: Plate, words: NameWords): { width: number; heig
     else context.fillRect(left + block.width, middle, NAME_TIE_LENGTH, NAME_TIE_WIDE)
     context.globalAlpha = 1
   }
+  if (words.pen !== undefined && strokePenName(context, { seed: words.pen, lines, widths, size, bold, italic, ink, rim, leftOf: (width) => (align === 'left' ? x : x - width / 2), baseline })) return block
   // The rim: every line's words drawn wide in the colour behind them, soft at its edge; then the words.
   context.strokeStyle = rim
   context.shadowColor = rim

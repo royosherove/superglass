@@ -29,7 +29,7 @@ import {
   type Part,
   type UsualLetters,
 } from './on'
-import { PEN_LETTERS } from './penSigns'
+import { PEN_LETTERS, penSteps } from './penSigns'
 import { penWords } from './penWords'
 import { chance, seedOf } from './seed'
 
@@ -512,9 +512,9 @@ describe('with shipped sets that say that their lines are drawn by hand', () => 
     expect(on.byHand(plan, 'edges', 'zone')).toBe(false)
     expect(on.byHand(plan, 'edges')).toBe(false)
     expect(on.byHand(plan, 'edges', 'constructor' as ShapeKind)).toBe(false)
-    const others = PARTS.filter((part) => part !== 'outline' && part !== 'zone' && part !== 'dashes' && part !== 'connector' && part !== 'head' && part !== 'edges').flatMap((part) => [undefined, ...KINDS].map((kind) => on.byHand(plan, part, kind)))
-    expect(others).toHaveLength(2 * (KINDS.length + 1))
-    expect(others.filter(Boolean)).toEqual([])
+    // A name is by hand on every kind but a note.
+    expect([undefined, ...KINDS].filter((kind) => !on.byHand(plan, 'names', kind))).toEqual(['note'])
+    expect([undefined, ...KINDS].filter((kind) => on.byHand(plan, 'hatch', kind))).toEqual([])
   })
 
   it('the foot and the uprights of a shape weigh nothing in the load, and over the most that a drawing weighs with every line by hand they are exact', async () => {
@@ -531,10 +531,10 @@ describe('with shipped sets that say that their lines are drawn by hand', () => 
     expect(on.lineByHand(notEvery, 'roundedBox')).toBe(true)
   })
 
-  it('under a plan that does not say every line, the outlines and the solid line of a zone stay by hand, and the dashes of a zone, the line of a connector and an arrowhead are exact', async () => {
+  it('under a plan that does not say every line, the outlines, the solid line of a zone and the names stay by hand, and the dashes of a zone, the line of a connector and an arrowhead are exact', async () => {
     const on = await theOnePlace()
     const plan: FreehandPlan = { passes: 1, every: false, hatch: false }
-    expect(PARTS.filter((part) => [undefined, ...KINDS].some((kind) => on.byHand(plan, part, kind)))).toEqual(['outline', 'zone'])
+    expect(PARTS.filter((part) => [undefined, ...KINDS].some((kind) => on.byHand(plan, part, kind)))).toEqual(['outline', 'zone', 'names'])
     expect(KINDS.filter((kind) => on.byHand(plan, 'outline', kind))).toEqual(KINDS.filter((kind) => OUTLINED.includes(kind)))
     expect(KINDS.filter((kind) => on.lineByHand(plan, kind))).toEqual(KINDS.filter((kind) => OUTLINED.includes(kind) || kind === 'zone'))
     expect((['dashed', 'dotted'] as const).map((dash) => on.lineByHand(plan, 'zone', dash))).toEqual([false, false])
@@ -591,7 +591,7 @@ describe('the names of a drawing by the pen', () => {
     ['line', { text: { line: true } }],
     ['inks', { text: { inks: true } }],
     ['long', { text: { words: 'ab\n'.repeat(FREEHAND_NAME_LINES) } }],
-    ['signs', { text: { words: `Caf${sign(233)}` } }],
+    ['signs', { text: { words: `Caf${sign(1488)}` } }],
     ['small', { text: { size: FREEHAND_NAME_SIZE - 0.01 } }],
   ]
 
@@ -604,31 +604,35 @@ describe('the names of a drawing by the pen', () => {
   const named = (labels: readonly unknown[], kind: ShapeKind = 'box'): Record<ID, NodeItem> => Object.fromEntries(labels.map((label, k) => [`shape-${k}`, { id: `shape-${k}`, kind, label } as NodeItem]))
   const labelled = (labels: readonly unknown[]): Record<ID, EdgeItem> => Object.fromEntries(labels.map((label, k) => [`line-${k}`, { id: `line-${k}`, label } as EdgeItem]))
 
-  it('names are a part by hand for no kind today, asked before any plan, and for a kind no plan says otherwise', () => {
+  it('names are a part by hand for every kind but a note, asked before any plan, and for a kind no plan says otherwise', () => {
     const kinds = [undefined, ...KINDS]
-    expect(kinds.filter((kind) => namesByHand(kind))).toEqual([])
+    expect(kinds.filter((kind) => !namesByHand(kind))).toEqual(['note'])
     expect(kinds.filter((kind) => byHand(PLAN, 'names', kind) !== namesByHand(kind))).toEqual([])
-    expect(kinds.filter((kind) => nameByHand(PLAN, 0, { ...TEXT, kind }))).toEqual([])
+    expect(kinds.filter((kind) => !nameByHand(PLAN, 0, { ...TEXT, kind }))).toEqual(['note'])
+    expect(kinds.filter((kind) => byHand(null, 'names', kind))).toEqual([])
   })
 
-  it('answers no for every name today: under every shipped set and load, for every kind, font, ink, size and name', () => {
+  it('says the pen for a name with no reason for the usual letters and for no other: under every shipped set and load, for every kind, font, ink, size and name', () => {
     const loads = [weighing(0), weighing(FREEHAND_FULL), weighing(FREEHAND_FULL + 1), weighing(FREEHAND_MOST), weighing(FREEHAND_MOST + 1), weighing(FREEHAND_MOST + 1, FREEHAND_MOST + 1)]
     const plans = SHIPPED_SETS.flatMap((set) => loads.map((load) => freehandPlan({ shapeTheme: set.id }, load)))
     expect(plans.filter((plan) => plan !== null).length).toBeGreaterThanOrEqual(loads.length - 1)
     const weights = [0, FREEHAND_NAMES, FREEHAND_NAMES + 1]
     const fonts: (ShapeFont | undefined)[] = [undefined, 'mono']
     const sizes = [6, 9, 10, 11, 13, 15, 22, 40]
-    const words = ['Mixer', 'Proof box', 'Oven 3', 'Cooling tunnel no. 4', 'Weigh and label\nevery tray', 'Pack & ship', 'Night baker', 'Timer: 45 min', 'dough', 'by 6 am', '', `Caf${sign(233)}`]
+    const words = ['Mixer', 'Proof box', 'Oven 3', 'Cooling tunnel no. 4', 'Weigh and label\nevery tray', 'Pack & ship', 'Night baker', 'Timer: 45 min', 'dough', 'by 6 am', '', `Caf${sign(233)}`, `Caf${sign(1488)}`]
     let asked = 0
     let byThePen = 0
+    const wrong: string[] = []
     for (const plan of plans) for (const names of weights) for (const kind of [undefined, ...KINDS]) for (const font of fonts) for (const inks of [false, true]) for (const size of sizes) for (const name of words) {
       asked++
-      if (nameByHand(plan, names, { words: name, kind, font, inks, size })) byThePen++
+      const usual = plan === null || names > FREEHAND_NAMES || kind === 'note' || font === 'mono' || inks || size < 12 || name.endsWith(sign(1488))
+      const answer = nameByHand(plan, names, { words: name, kind, font, inks, size })
+      if (answer) byThePen++
+      if (answer === usual) wrong.push([kind, font, inks, size, name].join(' '))
     }
     expect(asked).toBe(plans.length * weights.length * (KINDS.length + 1) * fonts.length * 2 * sizes.length * words.length)
-    expect(byThePen).toBe(0)
-    const every: (FreehandPlan | null)[] = [null, PLAN, { passes: 2, every: true, hatch: false }, { passes: 1, every: true, hatch: false }, { passes: 1, every: false, hatch: false }]
-    expect(every.flatMap((plan) => [undefined, ...KINDS].map((kind) => byHand(plan, 'names', kind))).filter(Boolean)).toEqual([])
+    expect(wrong).toEqual([])
+    expect(byThePen).toBeGreaterThan(0)
   })
 
   it('names each reason for the usual letters alone, the first in the rank where two meet, and none where the pen writes', () => {
@@ -664,7 +668,7 @@ describe('the names of a drawing by the pen', () => {
   })
 
   it.each([
-    ['a letter past ASCII', 233],
+    ['a mark that comes after its letter as a sign of its own', 769],
     ['a tab', 9],
     ['a no-break space', 160],
     ['a letter of another writing', 1488],
@@ -707,6 +711,11 @@ describe('the names of a drawing by the pen', () => {
     expect([reasons, weight, lists, listsOfAName]).toEqual([['long', 'long'], 2 * FREEHAND_NAME_LINES * signs, 0, 1])
   })
 
+  it('lets the pen write a name with accents, quotation marks, a dash or a degree sign', () => {
+    // An e with an acute accent, a u with two dots, a sharp s, an o with a stroke; then the signs of a text.
+    expect([233, 252, 223, 248, 8217, 8220, 8221, 8211, 8212, 8230, 183, 176].filter((code) => reasonOf({ text: { words: `Oven${sign(code)}3` } }) !== null)).toEqual([])
+  })
+
   /** Signs that are drawn as nothing or taken off the ends of a name: white space of every width, marks of direction and of joining. */
   const UNSEEN = [9, 10, 11, 12, 13, 32, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8202, 8203, 8204, 8205, 8206, 8232, 8233, 8239, 8287, 8288, 12288, 65038, 65039, 65279, 6158]
 
@@ -723,13 +732,13 @@ describe('the names of a drawing by the pen', () => {
   it('weighs every sign that the pen writes and no other, in one walk: 6,000 seeded labels with strangers among their signs never weigh under what the pen lays for their signs', () => {
     let seed = 20261227
     const next = (): number => (seed = (seed * 1103515245 + 12345) % 2147483648)
-    const strangers = [...UNSEEN, 233, 1488, 8594]
+    const strangers = [...UNSEEN, 233, 223, 8212, 1488, 8594]
     let under = 0
     for (let k = 0; k < 6000; k++) {
       let label = ''
       const length = 1 + (next() % 24)
       for (let at = 0; at < length; at++) label += next() % 5 === 0 ? sign(strangers[next() % strangers.length]) : sign(33 + (next() % 94))
-      const written = [...label].filter((one) => one.charCodeAt(0) >= 33 && one.charCodeAt(0) <= 126).join('')
+      const written = [...label].filter((one) => penSteps(one.charCodeAt(0)) > 0).join('')
       if (freehandNames({ nodes: named([label]), edges: {} }) < cubicsOf(written)) under++
     }
     expect(under).toBe(0)
@@ -756,7 +765,8 @@ describe('the names of a drawing by the pen', () => {
     expect(freehandNames({ nodes: named(['Oven 3'], 'note'), edges: {} })).toBe(0)
     expect(freehandNames({ nodes: named(['a'.repeat(PEN_LETTERS.signs + 1)]), edges: {} })).toBe(0)
     // A name with a sign that the pen does not write stays printed and weighs the signs that it does write: never under what is laid.
-    expect(freehandNames({ nodes: named([`Caf${sign(233)}`]), edges: {} })).toBe(cubicsOf('Caf'))
+    expect(freehandNames({ nodes: named([`Caf${sign(1488)}`]), edges: {} })).toBe(cubicsOf('Caf'))
+    expect(freehandNames({ nodes: named([`Caf${sign(233)}`]), edges: {} })).toBe(cubicsOf(`Caf${sign(233)}`))
     const odd = { ['__proto__']: { id: '__proto__', kind: 'box', label: 'hot' }, constructor: { id: 'constructor', kind: 'box', label: 'hot' } } as unknown as Record<ID, NodeItem>
     expect(Object.keys(odd)).toHaveLength(2)
     expect(freehandNames({ nodes: odd, edges: {} })).toBe(2 * cubicsOf('hot'))
@@ -800,7 +810,7 @@ describe('the names of a drawing by the pen', () => {
   it('never gives the pen a name that the pen refuses: a thousand seeded names', () => {
     const next = chance(seedOf('a thousand names for the pen and the one place'))
     const held = [...Array.from({ length: 95 }, (_, k) => 32 + k), 32, 32, 32, 10, 10]
-    const pools = [held, [...held, 9, 160, 233, 1488]]
+    const pools = [held, [...held, 233, 223, 8212, 9, 160, 1488]]
     let given = 0
     let refused = 0
     for (let name = 0; name < 1000; name++) {

@@ -6,6 +6,7 @@ import path from 'node:path'
 import { PastBound, textUpTo } from '../cli/io'
 import { applyOps, checkReport, createFromOps, summarize, withKeptRun, withKeptRunsOf } from '../src/api'
 import type { CheckAsked, CheckReport, OpResult } from '../src/api'
+import type { ApplyOptions } from '../src/api/ops'
 import { isFoundId, isPlainId, LONGEST_ID, show, showId, showLines } from '../src/api/fields'
 import { drawingTooLong, notWritten } from '../src/api/tooLongSaid'
 import { unreadBendAnswer } from '../src/api/unreadBend'
@@ -547,6 +548,11 @@ export class Workspace {
     return lyingIn(this.dir, id).length > 0
   }
 
+  /** What a batch is told of this workspace: the folder of its packs, and whether it has a diagram of an id. */
+  private get known(): Pick<ApplyOptions, 'packsOf' | 'hasDiagram'> {
+    return { packsOf: this.dir, hasDiagram: (id) => this.exists(id) }
+  }
+
   /** The document a create or replace request describes, with what the validator and the ops had to say. */
   private build(input: NewDiagram): { doc: ArchDocument; warnings: string[]; results?: OpResult[] } {
     // The name as a file keeps one, so that the file holds what every reader of it keeps and no reading repairs it.
@@ -555,13 +561,13 @@ export class Workspace {
       if (input.document === undefined) {
         // A blank diagram is made the way one built from ops is, so its first layer has the id ops promise (l1).
         if (input.ops === undefined) return { doc: createFromOps(name, []).doc, warnings: [] }
-        const made = createFromOps(name, input.ops, { packsOf: this.dir })
+        const made = createFromOps(name, input.ops, this.known)
         return { doc: made.doc, warnings: made.warnings, results: made.results }
       }
       const parsed = parseDocument(input.document)
       if (name) parsed.doc.name = name
       if (input.ops === undefined) return { doc: parsed.doc, warnings: parsed.warnings }
-      const applied = applyOps(parsed.doc, input.ops, { packsOf: this.dir })
+      const applied = applyOps(parsed.doc, input.ops, this.known)
       return { doc: applied.doc, warnings: [...parsed.warnings, ...applied.warnings], results: applied.results }
     } catch (error) {
       throw Workspace.refused(error)
@@ -649,7 +655,7 @@ export class Workspace {
       Workspace.check(id, current, options)
       let applied
       try {
-        applied = applyOps(current.doc, ops, { packsOf: this.dir, ...(options.interface === undefined ? {} : { interface: options.interface }) })
+        applied = applyOps(current.doc, ops, { ...this.known, ...(options.interface === undefined ? {} : { interface: options.interface }) })
       } catch (error) {
         throw Workspace.refused(error)
       }

@@ -12,6 +12,9 @@ import { count } from './validate'
 /** A picture that is gone. It keeps its place in the list, so that no line comes to name another picture. */
 export const PICTURE_GONE = ''
 
+/** What the line of a new picture says that it shows, until somebody writes that. */
+export const PICTURE_SHOWS = 'what it shows'
+
 /** How many pictures of a list are there: none for a shape without a list, and a picture that is gone is none. */
 export const picturesThere = (pictures: readonly string[] | undefined): number => (pictures ?? []).filter((picture) => picture !== PICTURE_GONE).length
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FILL, freehandFill } from '../../freehand/fillLines'
-import { FREEHAND_FULL, freehandLoad, freehandPlan, freehandSet } from '../../freehand/on'
+import { FREEHAND_FULL, FREEHAND_NAMES, freehandLoad, freehandPlan, freehandSet } from '../../freehand/on'
 import { bodyOutlines } from '../../geometry/shapes3d'
 import { createDocument, createNode } from '../../model/defaults'
 import type { ArchDocument, NodeItem, ShapeKind } from '../../model/types'
@@ -257,6 +257,9 @@ function mostFilled(one: ArchDocument): number {
 /** The most letters of an SVG by hand without its fill parts, by the letters of the exact SVG of the same drawing (`mostLetters` of src/export/penBound.test.ts): the drawings of these rows keep it with them. */
 const mostLetters = (exact: number): number => 12 * exact + 4_000_000
 
+/** The most letters of all the names by the pen in one drawing: as many cubics as they may weigh, each six numbers of up to nine letters with a blank, and its letter. */
+const NAMES_LETTERS = FREEHAND_NAMES * (6 * 10 + 1)
+
 describe('the letters of an SVG whose shapes keep their fill lines', () => {
   /** Whether the drawing is filled with lines, and how many letters its SVG has by hand and exact. */
   function weighed(doc: ArchDocument): { filled: boolean; byHand: number; exact: number } {
@@ -270,10 +273,10 @@ describe('the letters of an SVG whose shapes keep their fill lines', () => {
     expect(byHand).toBeLessThanOrEqual(mostLetters(exact))
   })
 
-  it('stay under the bound for boxes 100,000 wide with names, each with the most lines of a shape', () => {
+  it('stay under the bound for boxes 100,000 wide with names, each with the most lines of a shape, and that of their names by the pen', () => {
     const { filled, byHand, exact } = weighed(manyShapes(mostFilled(manyShapes(1, 'box', 100_000)), 'box', 100_000))
     expect(filled).toBe(true)
-    expect(byHand).toBeLessThanOrEqual(mostLetters(exact))
+    expect(byHand).toBeLessThanOrEqual(mostLetters(exact) + NAMES_LETTERS)
   })
 
   it('stay under the bound for clouds with names of three lines', () => {

@@ -23,19 +23,22 @@ describe('what the app says when the lines of a drawing change', () => {
   })
 
   it('says each sentence to the letter: to a person, to an agent, under the field and in a list', () => {
-    expect(LINES_SAID).toEqual({ freehand: 'Lines are drawn by hand too.', exact: 'Lines are exact again.' })
-    expect(LINES_ANSWERED).toEqual({ freehand: 'Lines are now drawn by hand. Nothing of them changed in the file.', exact: 'Lines are exact again.' })
-    expect(DRAWS_BY_HAND).toBe('Draws pictures and lines by hand. Your diagram stays as it is.')
-    expect(BY_HAND_IN_A_LIST).toBe('lines drawn by hand too')
+    expect(LINES_SAID).toEqual({ freehand: 'Lines and names are drawn by hand too.', exact: 'Lines are exact and names are printed again.' })
+    expect(LINES_ANSWERED).toEqual({ freehand: 'Lines and names are now drawn by hand. Nothing of them changed in the file. A PowerPoint deck and a 3D model file keep printed names.', exact: 'Lines are exact and names are printed again.' })
+    expect(DRAWS_BY_HAND).toBe('Draws pictures, lines and names by hand. Your diagram stays as it is.')
+    expect(BY_HAND_IN_A_LIST).toBe('lines and names drawn by hand too')
   })
 
   it('finds such a set by three everyday words', () => {
     expect(BY_HAND_WORDS.split(' ')).toEqual(['sketch', 'pen', 'wobbly'])
   })
 
-  it('every sentence is one short line that ends as a sentence does', () => {
-    for (const sentence of [...Object.values(LINES_SAID), ...Object.values(LINES_ANSWERED), DRAWS_BY_HAND]) {
-      expect(sentence).toMatch(/^[A-Z][^\n]{0,78}\.$/)
+  it('every sentence is short and ends as a sentence does: one or two on one line for a person, no more than three for an agent', () => {
+    for (const sentence of [...Object.values(LINES_SAID), DRAWS_BY_HAND]) expect(sentence).toMatch(/^[A-Z][^\n]{0,78}\.$/)
+    for (const answer of Object.values(LINES_ANSWERED)) {
+      const sentences = answer.split(/(?<=\.) /)
+      expect(sentences.length).toBeLessThanOrEqual(3)
+      for (const sentence of sentences) expect(sentence).toMatch(/^[A-Z][^\n]{0,78}\.$/)
     }
   })
 })

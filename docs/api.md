@@ -1053,7 +1053,8 @@ Any of: `kind`, `concept` (id or name from the catalogue), `label`, `labelAs` (`
 alone, which is `kind` `"note"` with no concept: the label is then a small document, read as Markdown with
 headings, lists, strong words, code, links and blocks of code between two fences, and it keeps its line
 breaks; a link is shown and never opened;
-any other shape refuses it), `layer` (default: the ground layer),
+any other shape refuses it), `addPictures` (one to four pictures for a sticky note, [below](#updateshape)),
+`layer` (default: the ground layer),
 `position` (`{ "x", "z" }`, or `"auto"`, the default: the next free spot), `size` (`width`, `depth`,
 `height`), `style` (`fill`, `stroke`, `strokeWidth`, `textColor`, `fontSize`, `bold`, `italic`, `opacity`;
 `glow`, a number over 0 up to 1: how strongly a soft halo in the shape's own colour is drawn round it; `null`
@@ -1159,7 +1160,7 @@ its kind's; `form`, `dot | diamond | triangle`, in place of the usual tile. In B
 colour; where data starts at two or more shapes, a starting shape with no `mark` colours its dots by itself and the
 file says nothing of it), `locked`, `state` (a short word of your own on where the shape stands, 24 characters
 at the most: `planned`, `built`, `tested`, `open`, `closed` or any other; one line: where a line break, a tab or a
-control character was sent, a warning says the state that is kept. It is kept in the file, read by rules and by show-only, said in the outline, and drawn as a small mark at the bottom left of the shape: on the stage and in a picture of it wherever the shape is not too small on the screen (zoomed far out the mark is left out), and in SVG, PDF, slides and the 3D model file), `accountId` (for an account zone, a shape whose concept is `cloud-account` or `aws-account`: the id of the account that the zone stands for, as text in quotes such as `"123456789012"`, 40 characters at the most. A number is refused, since an id may begin with 0, and so is an id on a shape of another concept: give the concept with it. It is one line, as a state is. It is kept in the file, said in the outline and drawn as a second line under the name of the zone: on the stage, in a picture of it, and in SVG, PDF and slides. An id that is too long for the row of the zone's title ends in "…". The [design document](design-document.md) says the id after the name of the zone, as in "Payments (account id 123456789012)", and its pictures draw the line), `startPoint`, `endPoint` (`true`: a run starts, or ends, at this shape; `false`: none does, whatever the drawing reads; left out, the shape is what the drawing reads. The word is kept in the file and said in the outline. A text and a note take neither: with one of them the operation is refused), `explanation` (below), `image` (for kind `image`: a `data:image/…;base64,` URL), `artSvg`,
+control character was sent, a warning says the state that is kept. It is kept in the file, read by rules and by show-only, said in the outline, and drawn as a small mark at the bottom left of the shape: on the stage and in a picture of it wherever the shape is not too small on the screen (zoomed far out the mark is left out), and in SVG, PDF, slides and the 3D model file), `accountId` (for an account zone, a shape whose concept is `cloud-account` or `aws-account`: the id of the account that the zone stands for, as text in quotes such as `"123456789012"`, 40 characters at the most. A number is refused, since an id may begin with 0, and so is an id on a shape of another concept: give the concept with it. It is one line, as a state is. It is kept in the file, said in the outline and drawn as a second line under the name of the zone: on the stage, in a picture of it, and in SVG, PDF and slides. An id that is too long for the row of the zone's title ends in "…". The [design document](design-document.md) says the id after the name of the zone, as in "Payments (account id 123456789012)", and its pictures draw the line), `linkedDiagram` (on a Diagram shape, `"concept": "linked-diagram"`: the diagram of the workspace that the shape [links to](linked-diagrams.md), by its id, `"billing"`, or by its file, `"billing.superglass.json"`. The answer says where the workspace has no such diagram, and keeps the link. A path out of the workspace's folder is refused, and so is a web address: a person types one in the options of the shape), `startPoint`, `endPoint` (`true`: a run starts, or ends, at this shape; `false`: none does, whatever the drawing reads; left out, the shape is what the drawing reads. The word is kept in the file and said in the outline. A text and a note take neither: with one of them the operation is refused), `explanation` (below), `image` (for kind `image`: a `data:image/…;base64,` URL), `artSvg`,
 `phase`, `until` (below), `id`.
 
 `phase` and `until` say the [phases](phases.md) of the shape: the phase it comes in with and the phase it is gone
@@ -1340,7 +1341,7 @@ Leave the placing to `"auto"` and finish the batch with `layout`: that is the ea
 `shape` (or `shapes`: a list, or `"all"`), then any of `label`, `labelAs` (as in [`addShape`](#addshape), on sticky
 notes alone; `null` makes the note plain again, and is nothing to any other shape; `label` alone never changes
 it, so a note that reads as Markdown stays one; a note that becomes a shape that is no sticky note does not
-keep the word, and the answer says so), `artSvg`, `kind`, `concept`, `position` (`x` and /
+keep the word, and the answer says so), `addPictures` (below), `artSvg`, `kind`, `concept`, `position` (`x` and /
 or `z`), `size`, `style` (as in [`addShape`](#addshape); `"picture": null` takes a picture off; `"glow": null` or `0` takes a glow off; `"radius": null` or `0` takes a corner radius off; `"corner": "round"` or `null` gives round corners back; `"labelMode": null` gives the name of the shape back to the label mode of the diagram; `"prompt": null` takes the prompt of the shape off, and the sign at the head of its first line; `"frame": "whole"` or `null` takes corner brackets off; `"titleAs": "corner"` or `null` takes the title of a zone off its tab; `"fillOpacity": null`, `"strokeOpacity": null` or `"labelOpacity": null` takes that strength of a zone off, and the floor is drawn by `opacity` again, the frame whole;
 on a shape that has a gradient `fillTo` alone keeps
 the first colour, and `fillFrom` or `fillDirection` alone changes where it starts or which way it runs: on a
@@ -1350,7 +1351,7 @@ Neon look `fillTo` alone is refused where the look coloured the fill: send `fill
 `rotation`, `flow`, `mark` (as in [`addShape`](#addshape): the parts given are set and the
 rest of the mark stays; `null` for `glyph` or `form` takes that part off again, `null` for `mark` takes the mark
 away; a shape with no mark needs `color`), `locked`, `state` (as in [`addShape`](#addshape); `null` takes it
-off), `accountId` (as in [`addShape`](#addshape), on an account zone or with `concept` in the same operation; `null` takes it off any shape; a zone that becomes a shape that is no account zone does not keep its id, and the answer says so), `startPoint`, `endPoint` (as in [`addShape`](#addshape); `null` takes the word off, and the shape is again what the drawing reads; a text or a note that the operation names alone is refused, among several shapes it is left as it is and the answer counts how many), `explanation` (as in [`addShape`](#addshape): the words
+off), `accountId` (as in [`addShape`](#addshape), on an account zone or with `concept` in the same operation; `null` takes it off any shape; a zone that becomes a shape that is no account zone does not keep its id, and the answer says so), `linkedDiagram` (as in [`addShape`](#addshape), on Diagram shapes or with `concept` in the same operation; `null` takes the link off any shape), `startPoint`, `endPoint` (as in [`addShape`](#addshape); `null` takes the word off, and the shape is again what the drawing reads; a text or a note that the operation names alone is refused, among several shapes it is left as it is and the answer counts how many), `explanation` (as in [`addShape`](#addshape): the words
 its card shows; several shapes named here share the one, `null` takes it off), `layer` (moves it), `in` (a zone;
 `null` takes it out), `phase`, `until` (as in [`addShape`](#addshape); `null` takes one off), `fromPhase` (the
 [phase](phases.md) from which the change counts, below).
@@ -1359,7 +1360,20 @@ A sticky note can hold up to four pictures. A person adds them in the note's edi
 a picture file on the editor or with "Add a picture". The app draws each picture again and keeps it in the
 drawing. Each has a line of its own in
 the label: an exclamation mark, what the picture shows in square brackets, then `(picture 1)` for the first.
-An operation cannot add or remove a picture: `pictures` is refused, a new `label` must keep the line of every
+
+`addPictures` adds pictures to one sticky note, behind those that it has. It is a list of one to four, each a
+PNG, JPEG, GIF or WebP of up to 1,500,000 characters as text (about 1.1 MB):
+
+- a card with the picture inside: `{ "name": "gate.png", "data": "data:image/png;base64,…" }`;
+- or the id of a file of the drawing (`"f3"`), where the drawing holds its bytes. The card that an upload
+  answers has no bytes and is refused, because a note keeps its pictures itself.
+
+The answer says the number of each. The `label` of the same operation may name the new numbers; a picture that
+it does not name gets a line at the end. A plain note then reads as Markdown, and the answer says so. More
+pictures than the note or the drawing has room for are refused, and none is added. For example:
+`{ "op": "updateShape", "shape": "Plan", "addPictures": [{ "name": "gate.png", "data": "data:image/png;base64,…" }] }`.
+
+No operation removes a picture: `pictures` is refused, a new `label` must keep the line of every
 picture and add no line for a picture that is gone, and such a note cannot be made plain or turned into
 another shape, by `updateShape` or by `updateWhere`. [`copyShapes`](#copyshapes) copies the pictures with the
 note while the drawing has room for them (20,000,000 characters of pictures in all): a picture that finds no

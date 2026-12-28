@@ -58,6 +58,8 @@ const inTheFont = (group: Element): Array<{ words: string; width: number; x: num
   [...group.querySelectorAll('text')].filter((text) => text.getAttribute('font-family') === MONO_FONT_FAMILY).map((text) => ({ words: text.textContent ?? '', width: number(text, 'textLength'), x: number(text, 'x') }))
 /** The lines of a label in the usual font, as the file writes them. */
 const usualLines = (group: Element): string[] => [...group.querySelectorAll('tspan')].map((span) => span.textContent ?? '')
+/** Whether the words of a label are written by the pen: strokes under a title, and no text. */
+const byPen = (group: Element): boolean => group.querySelector('title') !== null && group.querySelector('text') === null
 /** The numbers of the line of a connector, the first path of its group, in the order of the file. */
 const lineOf = (svg: string, id: string): number[] => (read(svg).querySelector(`g[data-id="${id}"] path`)!.getAttribute('d')!.match(/-?\d+(\.\d+)?/g) ?? []).map(Number)
 
@@ -234,7 +236,8 @@ describe('a drawing that says the monospace font for a label still saves as an S
     if (lines === 0) return expect(typed).toBe(usual)
     const set = inTheFont(labelGroup(typed, 'typed'))
     // The file joins and breaks the words as it does in the usual font, and reckons each line from the letters that it writes.
-    expect(set.map(({ words: line }) => line)).toEqual(usualLines(labelGroup(usual, 'typed')))
+    const before = labelGroup(usual, 'typed')
+    expect(set.map(({ words: line }) => line)).toEqual(byPen(before) ? [WORDS] : usualLines(before))
     expect(set).toHaveLength(lines)
     const { fontSize } = labelOf(buildFlatDiagram(cidery(true)), 'typed')
     for (const line of set) expect(line.width).toBeCloseTo(reckoned(line.words, fontSize), 2)

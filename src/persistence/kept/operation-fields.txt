@@ -9,6 +9,7 @@ addLayer sheetTint: refused
 addLayer visible: refused
 addLayer where: refused
 addLegend accountId: refused
+addLegend addPictures: refused
 addLegend artSvg: refused
 addLegend at (a name): refused
 addLegend at.x: refused
@@ -28,6 +29,7 @@ addLegend label: refused
 addLegend labelAs: refused
 addLegend layer: refused
 addLegend lift: refused
+addLegend linkedDiagram: refused
 addLegend locked: refused
 addLegend mark: refused
 addLegend op: refused
@@ -58,6 +60,7 @@ addLoop outLabel: kept
 addLoop out[]: refused
 addLoop wide: refused
 addShape accountId: kept
+addShape addPictures: refused
 addShape artSvg: refused
 addShape concept: refused
 addShape diagram: refused
@@ -104,6 +107,7 @@ addShape label: kept
 addShape labelAs: refused
 addShape layer: refused
 addShape lift: refused
+addShape linkedDiagram: refused
 addShape locked: refused
 addShape mark (a name): refused
 addShape mark.color: refused
@@ -899,6 +903,7 @@ updateLoop outLabel: kept
 updateLoop reverse: refused
 updateLoop wide: refused
 updateShape accountId: kept
+updateShape addPictures: refused
 updateShape artSvg: refused
 updateShape concept: refused
 updateShape diagram: refused
@@ -943,6 +948,7 @@ updateShape label: kept
 updateShape labelAs: refused
 updateShape layer: refused
 updateShape lift: refused
+updateShape linkedDiagram: refused
 updateShape locked: refused
 updateShape mark (a name): refused
 updateShape mark.color: refused

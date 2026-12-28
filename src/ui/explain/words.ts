@@ -172,8 +172,8 @@ export function sameHint(pending: number, replaces: number): string {
 
 /** The dialog's button that adds a picture: the marks' reader names it in a sentence of its own, so it is said in the model. */
 export { ADD_PICTURE }
-/** What the line of a new picture says until the person has typed what it shows: it is selected, so the next key replaces it. */
-export const PICTURE_SHOWS = 'what it shows'
+/** What the line of a new picture says until the person has typed what it shows: it is selected, so the next key replaces it. An operation writes the same line. */
+export { PICTURE_SHOWS } from '../../model/noteDocPictures'
 /** Under the field once the dialog has a picture in hand. */
 export const PICTURE_HELP = 'A picture is a line of its own. Type what it shows between the square brackets; move the line to move the picture.'
 /** Under the field, where a file that was chosen or pasted did not come in: `into` is what it was meant for, "an explanation". */

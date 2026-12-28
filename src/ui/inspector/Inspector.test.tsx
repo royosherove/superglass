@@ -1054,7 +1054,7 @@ describe('Inspector', () => {
     })
 
     it('says under the field that pictures and lines are drawn by hand while the drawing is in a set that draws them so', () => {
-      const BY_HAND = 'Draws pictures and lines by hand. Your diagram stays as it is.'
+      const BY_HAND = 'Draws pictures, lines and names by hand. Your diagram stays as it is.'
       const EXACT = 'Changes how concept shapes are drawn. Your diagram stays as it is.'
       expect(panel().textContent).not.toContain(BY_HAND)
       act(() => useDoc.getState().setShapeTheme('panel-test'))

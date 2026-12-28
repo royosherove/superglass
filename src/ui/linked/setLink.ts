@@ -2,10 +2,11 @@ import type { ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 
 /**
- * THE ONE WRITER OF A SHAPE'S LINK (src/model/linkedDiagram.ts). The options of a Diagram shape write the link
+ * THE ONE WRITER OF A SHAPE'S LINK ON THE PAGE (src/model/linkedDiagram.ts). The options of a Diagram shape write the link
  * that a person chose or typed there (src/ui/inspector/LinkedDiagram.tsx), and the question about a linked
- * address writes the address that a host named, at a person's press (./LinkedQuestion.tsx). No other file of the
- * app assigns the link of a shape, but the reader of a drawing's file.
+ * address writes the address that a host named, at a person's press (./LinkedQuestion.tsx). Beside it the reader of
+ * a drawing's file assigns the link of a shape, and an operation does (src/api/linkSentForShape.ts), which takes a
+ * diagram of the workspace and no address.
  */
 
 /** The shape links to `file` from here on (a path, or an address as it is kept), or to nothing: one undo step. */

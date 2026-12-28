@@ -6,8 +6,8 @@ import { applyOps } from './ops'
 // A stand-in of the shipped sets: Slate and Pictograms say that their lines are drawn by hand. No set of the build says it yet.
 vi.mock('../art/shippedSets', async (original) => ({ ...(await original<typeof import('../art/shippedSets')>()), FREEHAND_SETS: new Set(['slate', 'pictograms']) }))
 
-const BY_HAND = 'Lines are now drawn by hand. Nothing of them changed in the file.'
-const EXACT = 'Lines are exact again.'
+const BY_HAND = 'Lines and names are now drawn by hand. Nothing of them changed in the file. A PowerPoint deck and a 3D model file keep printed names.'
+const EXACT = 'Lines are exact and names are printed again.'
 
 /** A drawing of two plain boxes, a concept shape and a connector, in that icon set. */
 function drawing(shapeTheme: string): ArchDocument {
@@ -26,7 +26,7 @@ const set = (doc: ArchDocument, settings: Record<string, unknown>) => {
 }
 
 describe('what setSettings answers when a change of icon set turns the lines', () => {
-  it('says that lines are now drawn by hand, and nothing of a plain shape or a connector changed in the file', () => {
+  it('says that lines and names are now drawn by hand, and nothing of a plain shape or a connector changed in the file', () => {
     const before = drawing('classic')
     const { after, answer } = set(before, { shapeTheme: 'slate' })
     expect(answer).toEqual({ op: 'setSettings', say: BY_HAND })
@@ -34,7 +34,7 @@ describe('what setSettings answers when a change of icon set turns the lines', (
     expect(after.settings).toEqual({ ...before.settings, shapeTheme: 'slate' })
   })
 
-  it('says that lines are exact again on the way back', () => {
+  it('says that lines are exact and names printed again on the way back', () => {
     expect(set(drawing('pictograms'), { shapeTheme: 'classic' }).answer).toEqual({ op: 'setSettings', say: EXACT })
     expect(set(drawing('slate'), { shapeTheme: 'tiles' }).answer).toEqual({ op: 'setSettings', say: EXACT })
   })
@@ -54,6 +54,6 @@ describe('what setSettings answers when a change of icon set turns the lines', (
     const look = set(drawing('slate'), { palette: 'dark' }).answer.say
     expect(look).toMatch(/^The drawing is in the dark look/)
     expect(set(drawing('classic'), { shapeTheme: 'slate', palette: 'dark' }).answer.say).toBe(`${BY_HAND} ${look}`)
-    expect(set(drawing('slate'), { shapeTheme: 'classic', palette: 'dark' }).answer.say).toMatch(/^Lines are exact again\. The drawing is in the dark look/)
+    expect(set(drawing('slate'), { shapeTheme: 'classic', palette: 'dark' }).answer.say).toMatch(/^Lines are exact and names are printed again\. The drawing is in the dark look/)
   })
 })

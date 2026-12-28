@@ -41,6 +41,8 @@ import { signEndsAt, signSide } from '../cornerMarks/zoneSignRules'
 import { captionWidth, cornerTitle, faceLabelBox, nameTop, standingSize } from '../nodes/labelLayout'
 import { displayText, wrapLines } from '../nodes/labelText'
 import { lowView } from '../nodes/labelView'
+import { nameLoadNow } from '../nodes/nameLoad'
+import type { NameLoad } from '../nodes/nameLoad'
 import { litNameClear } from '../nodes/ring'
 import { fontVariant } from '../nodes/textFit'
 import { cubeCorner } from '../stage/cubeShown'
@@ -59,6 +61,7 @@ import type { SmallName } from './index'
 import { barredPlaces, barsAfter, barsAsLinesStand, barsBefore, drawingBegins, drawingLaidOut, NO_BARS, STAGE_UNSEEN, triesAgainAt } from './nameBars'
 import type { NameBars, StageStood } from './nameBars'
 import { readableName } from './firstLine'
+import { penSeedOfName } from './nameByPen'
 import { backAsSeen, barsByHand, sidesAsLaid } from './sideAsLaid'
 import { lineInRoom, lineUnderSaid, measuredLine, nameBlocks } from './nameLink'
 import type { MeasuredLine } from './nameLink'
@@ -100,8 +103,8 @@ import { drawnBaseY } from './travelling'
  * Each readable name is a mesh `name:<shape id>` in the group `shape-names`; its `userData` says `box` (pixels
  * of the stage, y down), `place`, `hand`, `near` (its middle is nearest its own shape), `strength`, `shown`
  * (how far it has come, 0 to 1), `out` (how far beyond its place a name in hand stands that found none of its
- * places free), `tie` (the hairline to its shape where it does not stand under it) and `lines` (the words it is
- * painted in, line by line). The group says what the
+ * places free), `tie` (the hairline to its shape where it does not stand under it), `lines` (the words it is
+ * painted in, line by line) and `pen` (true where the pen writes it). The group says what the
  * drawing was laid out among: `signs`, `piles` (the work that rests at the shapes, as it is drawn), `tabs`,
  * `before`; with a choice of "Shapes show" on `hung` (every line of the stage with its shape, where it hangs once
  * the names stand), `over` (the shapes whose line hangs over them for want of room under their name) and
@@ -150,6 +153,8 @@ interface Named {
   saysMono: boolean
   /** It is broken, measured and painted in the monospace font (`nameInMono`). */
   mono: boolean
+  /** Its seed text where the pen writes it (`penSeedOfName`), with what that was answered for; null until it is asked. */
+  pen: { load: NameLoad; drawnAt: number; seed: string | undefined } | null
   ink: string
   rim: string
   /**
@@ -166,6 +171,8 @@ interface Named {
   /** The size its lines and its block were made for, the width of the picture before it then, and what they came to. */
   madeFor: number
   madeSign: number
+  /** The room that broke its lines then. */
+  wrapAt: number
   lines: string[]
   width: number
   height: number
@@ -504,6 +511,7 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
       italic: node.style.italic,
       saysMono,
       mono,
+      pen: null,
       ink: resolveTextColor(node, background),
       rim,
       // The title of a zone has a floor, laid over what the stage draws under its zone: said in each drawing in which that turns (`readTitles`).
@@ -515,6 +523,7 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
       index: at,
       madeFor: -1,
       madeSign: 0,
+      wrapAt: 0,
       lines: [],
       width: 0,
       height: 0,
@@ -581,12 +590,20 @@ function makeBlock(named: Named, drawnAt: number): void {
   const own = wrapLines(named.text, wrapAt, breakMeasure(named.mono, drawnAt, variant))
   named.madeFor = drawnAt
   named.madeSign = signBefore(named)
+  named.wrapAt = wrapAt
   named.under.measured = null
   named.under.line = lineUnderNow(named)
   const blocks = blocksOf(named, own)
   named.drawn = { own, width: blocks.first.width, height: blocks.first.height }
   named.beforeMark = ''
   takeBlocks(named, blocks)
+}
+
+/** The seed text of a name whose block is made, where the pen writes it: asked anew only where the drawing or the size of the name has changed. */
+function penOf(named: Named, load: NameLoad): string | undefined {
+  const { node, madeFor: drawnAt, wrapAt, ink, rim: ground } = named
+  if (named.pen?.load !== load || named.pen.drawnAt !== drawnAt) named.pen = { load, drawnAt, seed: penSeedOfName(load, { node, drawnAt, wrapAt, ink, ground }) }
+  return named.pen.seed
 }
 
 /** How wide a line of a name is at the size its readable words are painted at. */
@@ -675,6 +692,7 @@ function Names() {
   const namedRef = useRef<Map<ID, Named>>(new Map())
   const madeFor = useRef<{ doc: ArchDocument | null; links: WorkspaceNames; handed: number; fonts: number; under: string }>({ doc: null, links: undefined, handed: -1, fonts: 0, under: '' })
   const fonts = useRef(0)
+  const load = useRef<NameLoad | null>(null)
   /**
    * What the first layout of a drawing left for the second. `both`: a choice of "Shapes show" is on, and both
    * layouts were made at the first one's turn, before the lines (the names first, the lines after); `lines`:
@@ -1581,7 +1599,7 @@ function Names() {
       if (next.put === put) plate.uniforms.shiftPixels.value.set(put.box.x + put.box.width / 2 + plateOffset(named.tie, reach) - named.spot.x, named.spot.y - (put.box.y - plateOver(reach)))
       const strength = small.strength * (small.words ?? 1) * named.through * next.shown
       setPlate(plate, { opacity: strength })
-      plate.mesh.userData = { box: next.put.box, place: next.put.place, hand: next.put.hand, near: next.put.near, strength, forced: next.put.forced, out: next.put.out ?? 0, shown: next.shown, tie: named.tie, tab: named.tab, lines, font: named.mono ? 'mono' : undefined }
+      plate.mesh.userData = { box: next.put.box, place: next.put.place, hand: next.put.hand, near: next.put.near, strength, forced: next.put.forced, out: next.put.out ?? 0, shown: next.shown, tie: named.tie, tab: named.tab, lines, font: named.mono ? 'mono' : undefined, pen: named.words?.pen !== undefined }
       if (next.put.hand) inHand.push(next.put.box)
       // The drawing's own name is what the readable one leaves of it; at nothing it leaves the drawing. A label
       // that holds more than its readable name says stays whole, but for one whose tag gives way in this picture.
@@ -1678,6 +1696,8 @@ function Names() {
       noteLines(NOTHING_SAID)
       return
     }
+    // Of the drawing as the file keeps it: what the name of the drawing itself is asked by.
+    const asked = (load.current = nameLoadNow(load.current))
     const resolution = Math.max(1, Math.min(4, Math.ceil(stageFrame.pixelRatio.value)))
     for (const entry of named.values()) {
       const small = smallName(entry.id)
@@ -1705,6 +1725,7 @@ function Names() {
         bold: entry.bold,
         italic: entry.italic,
         mono: entry.mono,
+        pen: penOf(entry, asked),
         ink: entry.ink,
         rim: readAgainst(entry.against, entry.shown.put ? entry.shown.put.place : entry.place, entry.tab !== null),
         align: entry.lies === 'corner' ? 'left' : 'center',

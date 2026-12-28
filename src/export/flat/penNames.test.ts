@@ -19,10 +19,7 @@ import { measurePenName } from './penNames'
 import { TAB_ROLE } from './symbols'
 import type { FlatLabel } from './types'
 
-/*
- * The names that the flat drawing gives to the pen. The rows take names as a part by hand, which the one place
- * does not say: its line of the parts is not turned here.
- */
+/* The names that the flat drawing gives to the pen. */
 
 vi.mock('../../freehand/on', async (original) => (await import('../testing/penPart')).penPartTaken(await original<typeof import('../../freehand/on')>()))
 
@@ -33,7 +30,7 @@ function labelOf(doc: ArchDocument, id: string, options?: FlatOptions): FlatLabe
     .find((drawn) => drawn.id === id)?.label
 }
 
-/** The label as the one place, asked as it is, has it built. */
+/** The label with every name printed. */
 function printed(doc: ArchDocument, id: string, options?: FlatOptions): FlatLabel | null | undefined {
   penPart.taken = false
   try {
@@ -72,7 +69,7 @@ describe('which names the flat drawing gives to the pen', () => {
     ['in the monospace font', { id: 'mono', kind: 'box', label: 'bay_04', style: { font: 'mono' } }],
     ['of a note', { id: 'note', kind: 'note', label: 'Ask the yard before nine' }],
     ['of two inks', { id: 'inks', kind: 'box', label: 'const trays = 4', style: { inks: 'code' } }],
-    ['with a sign past ASCII', { id: 'accent', kind: 'box', label: `Caf${String.fromCharCode(0xe9)}` }],
+    ['with a sign that the pen does not write', { id: 'prime', kind: 'box', label: `Caf${String.fromCharCode(8242)}` }],
     ['of 201 inked signs', { id: 'long', kind: 'text', label: 'a'.repeat(201) }],
     ['set under the least size', { id: 'small', kind: 'box', label: 'Weigh', style: { fontSize: 11 } }],
     ['shrunk under the least size', { id: 'shrunk', kind: 'box', label: 'Weigh and label every tray of the morning twice', size: { width: 80, depth: 40 } }],

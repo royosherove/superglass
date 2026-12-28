@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- An agent can now link a Diagram shape to another diagram of your workspace, so you can go from one drawing
+  that it makes to the next. It sends `linkedDiagram` with the id of the diagram, and the answer says when
+  there is no such diagram. It cannot link a shape to a web address: you type one in the options of the shape.
+- An agent can now add pictures to a sticky note, up to the four that a note holds. They come after the ones
+  that are there, each with a line of its own, and an agent cannot take one off. It sends `addPictures` with
+  the pictures themselves. The agent in the chat cannot do this with a picture that you paste there.
+- Names in every drawing under the icon set Hand-drawn are written by hand now, on the stage, in 3D and in
+  a saved picture, PDF and video, and nothing in the file changes. Letters with accents, quotation marks,
+  dashes and the degree sign are written by hand too. Notes, code, text at a size under 12, letters beyond
+  the Latin ones, such as Hebrew, the names of layers and the words beside the bars of a Sankey stay
+  printed. The larger copy of a name that you see while zoomed out has the same letters as the name, also
+  in a picture saved from there. A drawing with very many names, a PowerPoint deck and a 3D model file have
+  printed names. To have printed names back, choose another icon set.
 - A saved recording with Handles turned on in the Export window now shows the card that names what
   you pointed at. Where the pointer rested on a shape until its card came up, the video has a small
   panel next to the pointer with the name and the kind of the shape, for as long as the pointer

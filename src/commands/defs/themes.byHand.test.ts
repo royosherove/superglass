@@ -46,17 +46,17 @@ function saidAfter(document: ArchDocument, ...sets: string[]): string {
 const undo = (): string => `Undo${keyHint('edit.undo')} brings back`
 
 describe('what is said after a change of icon set that turns the lines', () => {
-  it('says that lines are drawn by hand too, in place of the sentence that no shape changes', () => {
-    expect(saidAfter(plain(), 'toys')).toBe(`Icon set: Toys. Lines are drawn by hand too. ${undo()} Classic shapes.`)
+  it('says that lines and names are drawn by hand too, in place of the sentence that no shape changes', () => {
+    expect(saidAfter(plain(), 'toys')).toBe(`Icon set: Toys. Lines and names are drawn by hand too. ${undo()} Classic shapes.`)
   })
 
   it('says it too where shapes of the concept library were drawn anew', () => {
-    expect(saidAfter(plain(true), 'toys')).toBe(`Icon set: Toys. Lines are drawn by hand too. ${undo()} Classic shapes.`)
+    expect(saidAfter(plain(true), 'toys')).toBe(`Icon set: Toys. Lines and names are drawn by hand too. ${undo()} Classic shapes.`)
   })
 
   it('says that lines are exact again on the way back to a set that draws them exact', () => {
-    expect(saidAfter(plain(), 'toys', 'crates')).toBe(`Icon set: Crates. Lines are exact again. ${undo()} Toys.`)
-    expect(saidAfter(plain(true), 'quill', 'classic')).toBe(`Icon set: Classic shapes. Lines are exact again. ${undo()} Quill.`)
+    expect(saidAfter(plain(), 'toys', 'crates')).toBe(`Icon set: Crates. Lines are exact and names are printed again. ${undo()} Toys.`)
+    expect(saidAfter(plain(true), 'quill', 'classic')).toBe(`Icon set: Classic shapes. Lines are exact and names are printed again. ${undo()} Quill.`)
   })
 
   it('says nothing new from one set to another with the same lines', () => {
@@ -70,7 +70,7 @@ describe('what is said after a change of icon set that turns the lines', () => {
     const longest = Math.max(...shapeThemes().map((set) => set.name.length))
     for (const said of [saidAfter(plain(), 'toys'), saidAfter(plain(), 'toys', 'classic')]) {
       expect(said).not.toContain('\n')
-      const names = said.includes('Lines are exact again.') ? 'Classic shapes'.length + 'Toys'.length : 'Toys'.length + 'Classic shapes'.length
+      const names = said.includes('Lines are exact and names are printed again.') ? 'Classic shapes'.length + 'Toys'.length : 'Toys'.length + 'Classic shapes'.length
       expect(said.length - names + 2 * longest).toBeLessThanOrEqual(120)
     }
   })

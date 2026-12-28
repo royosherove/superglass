@@ -185,16 +185,15 @@ test('a reload switches the wireframe off: the same drawing under the set by han
   expect(errors).toEqual([])
 })
 
-/** The ink of the name that lies on the face of a shape, as its text on the stage has it. */
+/** The ink of the name that lies on the face of a shape, as the strokes of the pen on the stage have it. */
 const inkOfName = (page: Page, id: string): Promise<string | undefined> =>
   page.evaluate((shapeId) => {
-    type Piece = { name: string; text?: string; color?: unknown; traverse(visit: (piece: Piece) => void): void }
-    const label = window.__app.useDoc.getState().doc.nodes[shapeId].label
+    type Piece = { name: string; material?: { color?: { getHexString(): string } }; traverse(visit: (piece: Piece) => void): void }
     let ink: string | undefined
     window.__app.bridge.root.scene.traverse((shape: Piece) => {
       if (shape.name !== `node:${shapeId}`) return
       shape.traverse((piece) => {
-        if (piece.text === label && typeof piece.color === 'string') ink = piece.color
+        if (piece.name === 'pen-text') ink = piece.material?.color?.getHexString()
       })
     })
     return ink

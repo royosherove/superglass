@@ -220,8 +220,15 @@ describe('the pen for words', () => {
     expect(spaces.width).toBeCloseTo((3 * (bundledAdvance(32, 'regular') ?? 0) * 15) / UNITS, 9)
   })
 
+  it('lays a letter with an accent as one sign: the strokes of its letter, then those of its mark', () => {
+    const [plain, marked] = ['Cafe 3', `Caf${signOf(233)} 3`].map((name) => lay([name])[0])
+    expect(marked.inked).toBe(plain.inked)
+    expect((marked.cubics.length - plain.cubics.length) / CUBIC).toBe(stepsOf(233) - stepsOf(101))
+    expect(stepsOf(233)).toBeGreaterThan(stepsOf(101))
+  })
+
   it.each([
-    ['a letter past ASCII', 233],
+    ['a mark that comes after its letter as a sign of its own', 769],
     ['a tab', 9],
     ['a line feed', 10],
     ['a no-break space', 160],

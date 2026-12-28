@@ -14,7 +14,7 @@ import { penPart } from './testing/penPart'
 /*
  * What the names by the pen may cost a saved file, held by counts: a long name and a drawing of many names are
  * never handed to the pen, and one written file holds no more cubics of names than the names of a drawing may
- * weigh. The rows take names as a part by hand, which the one place does not say.
+ * weigh.
  */
 
 vi.mock('../freehand/on', async (original) => (await import('./testing/penPart')).penPartTaken(await original<typeof import('../freehand/on')>()))

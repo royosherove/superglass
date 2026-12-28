@@ -3,10 +3,11 @@ import { act, createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
- * What the stage asks of its two painters of words for every example, pinned: how often the text renderer and
- * the painter with the fonts of the system are asked while the shapes of the diagram that opens are put on the
+ * What the stage asks of its painters of words for every example, pinned: how often the text renderer and the
+ * painter with the fonts of the system are asked while the shapes of the diagram that opens are put on the
  * stage, and the sum of the sizes that they are asked with; in the flat view and in 3D, as the example stands and
- * under the set that draws by hand. The real shape components on the real stores, on the stage of the rings' tests.
+ * under the set that draws by hand, where a name that the pen writes counts for the renderer: the pen is asked in
+ * its place, once and at the same size, and never while the example stands. The real shape components on the real stores, on the stage of the rings' tests.
  */
 
 /** How often a painter was asked, and the sum of the sizes that it was asked with. */
@@ -15,7 +16,7 @@ interface Asked {
   sizes: number
 }
 
-const painters = vi.hoisted(() => ({ renderer: { times: 0, sizes: 0 }, system: { times: 0, sizes: 0 } }))
+const painters = vi.hoisted(() => ({ renderer: { times: 0, sizes: 0 }, system: { times: 0, sizes: 0 }, pen: { times: 0, sizes: 0 } }))
 
 vi.mock('../../factory/stage', async () => (await import('./ringLooks.testkit')).stage)
 vi.mock('../../sim/pulse', async () => (await import('./ringLooks.testkit')).pulse)
@@ -39,6 +40,15 @@ vi.mock('./systemText', async (original) => {
   }
   return { ...real, SystemText }
 })
+vi.mock('./penText', async (original) => {
+  const real = await original<typeof import('./penText')>()
+  const PenText = (asked: Parameters<typeof real.PenText>[0]) => {
+    painters.pen.times++
+    painters.pen.sizes += asked.fontSize
+    return createElement(real.PenText, asked)
+  }
+  return { ...real, PenText }
+})
 
 import { freehandSet } from '../../freehand/on'
 import { loadSample, SAMPLES } from '../../samples'
@@ -49,13 +59,14 @@ import { closeStage, mount, openStage, show } from './ringStage.testkit'
 /** Renderer: times, sizes; system: times, sizes. The sizes in thousandths. */
 type Counts = readonly [number, number, number, number]
 
-const counts = ({ renderer, system }: { renderer: Asked; system: Asked }): Counts => [renderer.times, Math.round(renderer.sizes * 1000), system.times, Math.round(system.sizes * 1000)]
+const counts = ({ renderer, system, pen }: Record<'renderer' | 'system' | 'pen', Asked>): Counts => [renderer.times + pen.times, Math.round((renderer.sizes + pen.sizes) * 1000), system.times, Math.round(system.sizes * 1000)]
 
 /** What the painters are asked while every shape of the diagram on the stores is put on an empty stage. */
 function asked(): Counts {
   show(null)
   painters.renderer = { times: 0, sizes: 0 }
   painters.system = { times: 0, sizes: 0 }
+  painters.pen = { times: 0, sizes: 0 }
   mount(Object.keys(useDoc.getState().doc.nodes))
   return counts(painters)
 }
@@ -70,8 +81,12 @@ function askedIn(id: string, viewMode: '2d' | '3d'): InView {
     useDoc.getState().setDocument(loadSample(id)!)
   })
   const stands = asked()
+  expect(painters.pen.times).toBe(0)
   act(() => useDoc.getState().setShapeTheme(freehandSet()!))
-  return [stands, asked()]
+  const byHand = asked()
+  // The bars of a Sankey draw no name of their own, so an example of bars alone asks no painter here.
+  expect(painters.pen.times > 0).toBe(stands[0] > 0)
+  return [stands, byHand]
 }
 
 /** What the painters are asked for an example: in the flat view, then in 3D. */
@@ -145,7 +160,7 @@ const PINNED: Readonly<Record<string, { flat: InView; in3d: InView }>> = {
 beforeEach(openStage)
 afterEach(closeStage)
 
-describe('what the stage asks of its two painters of words', () => {
+describe('what the stage asks of its painters of words', () => {
   it('every example has its counts', () => {
     expect(SAMPLES.map(({ id }) => id).sort()).toEqual(Object.keys(PINNED).sort())
   })

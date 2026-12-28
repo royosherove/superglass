@@ -25,7 +25,7 @@ const PAINTERS = ['src/scene', 'src/export', 'src/geometry', 'src/ui']
 const THE_TABLE = 'src/freehand/penSigns.ts'
 const THE_PEN = 'src/freehand/penWords.ts'
 /** The files that read the pen for words, in the order of their paths: each lays the names of one painter or writer. */
-const READ_THE_PEN = ['src/export/flat/penNames.ts', 'src/scene/nodes/penTextLaid.ts']
+const READ_THE_PEN = ['src/export/flat/penNames.ts', 'src/scene/names/nameByPen.ts', 'src/scene/nodes/penTextLaid.ts']
 
 /** The source files that import a file. */
 const importersOf = (target: string): string[] => SOURCES.flatMap(sourcesOf).filter((file) => importsOf(file).some(({ from }) => fileOf(from, file) === target))

@@ -31,12 +31,15 @@ export const FIELD_EXAMPLES: Record<OpName, Example[]> = {
     { id: 'p', parts: FIGURE },
     // An account zone: the one shape that takes an account id.
     { id: 'acct', concept: 'cloud-account', label: 'Account' },
+    // A Diagram shape: the one shape that takes a link.
+    { id: 'link', concept: 'linked-diagram', label: 'Link', linkedDiagram: 'payments' },
   ],
   updateShape: [
     { shape: 'a', phase: 'Scale' }, { shape: 'b', until: 'Scale' }, { shape: 'b', fromPhase: 'Pilot', position: { x: 5, z: 5 } },
     { shape: 'a', label: 'Again', factory: { facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } }, style: {}, flow: {}, mark: { color: '#cc79a7' }, position: { x: 1, z: 1 }, size: {} },
     { shape: 'g', parts: FIGURE },
     { shape: 'c', concept: 'cloud-account' },
+    { shape: 'c', concept: 'linked-diagram', linkedDiagram: 'payments' },
   ],
   updateWhere: [{ shapes: { label: 'A', among: ['a', 'b'], not: { among: ['b'], not: { among: ['c'] } } }, set: { phase: 'Scale', locked: true, concept: 'cloud-account', factory: { facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } }, flow: {}, mark: { color: '#cc79a7' }, size: {}, style: {} } }],
   removeShape: [{ shape: 'a' }],

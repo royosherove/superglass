@@ -21,10 +21,11 @@ const PLAIN = 'ePlain'
 const BAND = 'eBand'
 /** The fields that are said of a band, each with the connector that it is tried on and a value that lays what its null takes off. */
 const OF_A_BAND: Record<string, { connector: string; laid: unknown }> = { value: { connector: PLAIN, laid: 7 }, back: { connector: BAND, laid: true }, bow: { connector: BAND, laid: 6 } }
-/** An account zone and a sticky note, and the fields that are said of one such shape alone, each with the shape that it is tried on and a value that lays what its null takes off. */
+/** An account zone, a sticky note and a Diagram shape, and the fields that are said of one such shape alone, each with the shape that it is tried on and a value that lays what its null takes off. */
 const ACCOUNT = 'Billing account'
 const NOTE = 'Shift notes'
-const OF_ONE_SHAPE: Record<string, { shape: string; laid: unknown }> = { accountId: { shape: ACCOUNT, laid: 'acct-prod-01' }, labelAs: { shape: NOTE, laid: 'markdown' } }
+const DIAGRAM = 'Payments'
+const OF_ONE_SHAPE: Record<string, { shape: string; laid: unknown }> = { accountId: { shape: ACCOUNT, laid: 'acct-prod-01' }, labelAs: { shape: NOTE, laid: 'markdown' }, linkedDiagram: { shape: DIAGRAM, laid: 'payments' } }
 /** How each of the two operations names what it changes. */
 const NAMED: Record<Update, Record<string, string>> = { updateShape: { shape: CODE }, updateConnector: { connector: TRIAL } }
 
@@ -34,6 +35,7 @@ function factory(): ArchDocument {
     { op: 'addShape', kind: 'zone', label: 'Team', size: { width: 400, depth: 300 } },
     { op: 'addShape', concept: 'aws-account', label: ACCOUNT },
     { op: 'addShape', kind: 'note', label: NOTE },
+    { op: 'addShape', concept: 'linked-diagram', label: DIAGRAM },
     { op: 'connect', from: 'CI pipeline', to: 'Deploy pipeline', id: TRIAL, label: 'Ready', fromSide: 'e', toSide: 'w' },
     { op: 'setPhase', name: 'Today' },
     { op: 'setPhase', name: 'Pilot' },

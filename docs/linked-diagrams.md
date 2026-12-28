@@ -7,7 +7,7 @@ A Diagram shape links to another diagram: one in your workspace, or one at a web
 
 Add the shape "Diagram", right-click it and choose "Options…". The tab "Linked diagram" has two fields:
 
-- "Links to": pick a diagram from your workspace.
+- "Links to": pick a diagram from your workspace. An agent can do this too ([`addShape`](api.md#addshape)).
 - "Its file in the workspace, or a web address": type a file name, such as `billing.superglass.json`, or an
   address such as `https://diagrams.example.com/billing.superglass.json`.
   [SECURITY.md](../SECURITY.md#what-it-calls-outside-your-computer) says which web addresses are allowed.

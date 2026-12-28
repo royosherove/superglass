@@ -26,6 +26,15 @@ vi.mock('@react-three/drei', async () => {
   }
   return { ...drei, Text }
 })
+// A name by the pen is asked in an ink too, and stands in the same list.
+vi.mock('./penText', async (original) => {
+  const real = await original<typeof import('./penText')>()
+  const PenText = (asked: Parameters<typeof real.PenText>[0]) => {
+    inks.push({ text: asked.text, color: asked.color })
+    return createElement(real.PenText, asked)
+  }
+  return { ...real, PenText }
+})
 
 import { lineColor } from '../../freehand/ink'
 import { freehandSet } from '../../freehand/on'

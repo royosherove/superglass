@@ -1,9 +1,9 @@
 /**
- * The letters of the pen: the inked signs of ASCII as strokes of the centre of a pen. They are our own drawing,
- * in the widths of the label font: a sign stands in the advance that the regular cut of the label font gives
- * it, so the table says no width. The letters and the digits are drawn as a hand prints them with a marker:
- * they lean a little to the right, a bowl does not close where it began, a bar runs past its stem, and a
- * stroke may end a little beside the cell of its sign.
+ * The letters of the pen: the inked signs of ASCII, and the signs beyond it that the label font has, as strokes
+ * of the centre of a pen. They are our own drawing, in the widths of the label font: a sign stands in the
+ * advance that the regular cut of the label font gives it, so the table says no width. The letters and the
+ * digits are drawn as a hand prints them with a marker: they lean a little to the right, a bowl does not close
+ * where it began, a bar runs past its stem, and a stroke may end a little beside the cell of its sign.
  *
  * A sign is one to four strokes, written as one text of M (a stroke begins), L (a straight line to a point) and
  * Q (a curve by one bending point to a point). Every number is whole and stands on a grid of ten, in thousandths
@@ -11,7 +11,9 @@
  * are about 500 high, capitals, digits and tall stems about 700, and a tail reaches about 200 under the line.
  * A dot is a short stroke of its own, so that it has a length. The space has no entry: it is its advance alone.
  *
- * The signs are keyed by their number, so this file stays plain ASCII.
+ * A letter with a mark (an e with an acute accent) has no entry: it is its letter and its mark, each drawn once
+ * (`PEN_MARKS`), and may so have more than four strokes. The signs are keyed by their number, so this file stays
+ * plain ASCII.
  */
 
 /** The numbers that the letters are drawn for. */
@@ -34,7 +36,7 @@ export const PEN_LETTERS = {
 /** The four cuts of a name, named as the table of the widths of the label font names them. */
 export type PenCut = 'regular' | 'bold' | 'italic' | 'boldItalic'
 
-/** The strokes of every sign, by the number of the sign. */
+/** The strokes of every sign that is drawn whole, by the number of the sign. */
 export const PEN_SIGNS: Readonly<Record<number, string>> = {
   33: 'M 150 700 L 150 220 M 140 20 L 160 20', // !
   34: 'M 80 720 L 80 520 M 210 720 L 210 520', // "
@@ -130,7 +132,117 @@ export const PEN_SIGNS: Readonly<Record<number, string>> = {
   124: 'M 90 780 L 90 -230', // |
   125: 'M 60 770 Q 160 770 160 640 L 160 380 Q 160 270 250 270 Q 160 270 160 160 L 160 -100 Q 160 -230 60 -230', // }
   126: 'M 70 250 Q 160 400 250 300 Q 330 200 420 350', // ~
+  161: 'M 140 490 L 160 490 M 150 300 L 140 -190', // the exclamation mark turned over
+  162: 'M 400 380 Q 380 510 250 500 Q 80 480 60 240 Q 50 0 230 0 Q 340 0 400 140 M 270 640 L 200 -130', // cent
+  163: 'M 460 590 Q 430 720 310 710 Q 170 690 180 530 L 200 240 Q 200 60 70 10 L 470 10 M 70 330 L 370 350', // pound
+  165: 'M 110 710 L 310 370 M 520 720 L 310 370 L 290 0 M 120 300 L 480 320 M 120 160 L 470 180', // yen
+  166: 'M 90 760 L 90 360 M 90 190 L 90 -210', // the broken bar
+  167: 'M 350 620 Q 330 720 210 710 Q 80 690 90 590 Q 100 510 230 460 Q 370 400 370 300 Q 360 210 250 210 M 190 480 Q 70 440 70 340 Q 80 260 200 210 Q 340 160 340 50 Q 330 -60 200 -60 Q 90 -60 60 40', // section
+  168: 'M 70 690 L 90 710 M 250 690 L 270 710', // the two dots alone
+  169: 'M 500 690 Q 80 730 80 350 Q 80 0 420 0 Q 760 0 760 350 Q 760 700 390 720 M 550 460 Q 520 540 420 530 Q 280 510 270 350 Q 270 170 420 170 Q 520 170 560 260', // copyright
+  170: 'M 230 640 Q 210 710 140 700 Q 50 690 50 560 Q 50 430 120 430 Q 200 430 220 570 M 250 710 L 230 490 Q 230 430 270 450', // the small raised a
+  171: 'M 230 440 L 80 250 L 230 60 M 420 440 L 270 250 L 420 60', // <<
+  172: 'M 70 360 L 400 360 L 390 180', // not
+  174: 'M 260 700 Q 50 710 50 520 Q 50 340 220 340 Q 390 340 390 520 Q 390 700 210 710 M 170 620 L 160 430 M 160 610 Q 290 640 280 560 Q 270 520 170 510 M 210 510 L 290 430', // registered
+  175: 'M 70 700 L 290 710', // the bar above
+  176: 'M 180 720 Q 70 720 70 610 Q 70 500 180 500 Q 290 500 290 610 Q 290 720 180 720', // degree
+  177: 'M 70 370 L 400 370 M 240 530 L 240 210 M 70 50 L 400 50', // plus or minus
+  178: 'M 60 620 Q 80 720 160 710 Q 250 700 240 610 Q 230 540 50 380 L 250 390', // the raised 2
+  179: 'M 70 660 Q 120 730 180 710 Q 270 680 130 560 Q 250 550 240 470 Q 220 380 140 380 Q 70 380 50 440', // the raised 3
+  180: 'M 70 620 L 150 740', // the acute accent alone
+  181: 'M 90 490 L 40 -200 M 70 170 Q 80 0 220 0 Q 360 0 410 230 M 430 510 L 400 0', // micro
+  182: 'M 290 700 Q 80 720 80 530 Q 80 340 290 350 M 300 700 L 290 -60 M 290 700 L 480 710 M 430 700 L 420 -60', // paragraph
+  183: 'M 100 290 L 120 290', // the dot in the middle
+  184: 'M 80 0 L 50 -70 Q 130 -60 110 -130 Q 90 -180 20 -160', // the cedilla alone
+  185: 'M 40 620 L 120 710 L 90 380', // the raised 1
+  186: 'M 190 690 Q 60 710 50 560 Q 50 430 150 430 Q 260 430 270 570 Q 270 690 140 710', // the small raised o
+  187: 'M 80 440 L 230 250 L 80 60 M 270 440 L 420 250 L 270 60', // >>
+  188: 'M 60 620 L 150 700 L 120 370 M 570 720 L 180 -10 M 590 340 L 450 120 L 680 130 M 620 210 L 590 -10', // 1/4
+  189: 'M 60 620 L 150 700 L 120 370 M 560 720 L 170 -10 M 460 250 Q 480 340 560 330 Q 650 320 640 240 Q 620 170 440 0 L 660 10', // 1/2
+  190: 'M 60 650 Q 120 730 180 700 Q 260 670 130 560 Q 250 550 240 460 Q 210 370 130 370 Q 70 370 50 430 M 660 720 L 270 -10 M 680 340 L 540 120 L 770 130 M 710 210 L 680 -10', // 3/4
+  191: 'M 370 -40 Q 370 -200 220 -200 Q 70 -200 70 -40 Q 70 100 220 160 L 220 290 M 210 480 L 230 480', // the question mark turned over
+  198: 'M 40 0 L 410 710 L 760 710 M 420 710 L 410 0 L 750 10 M 180 240 L 410 240 M 410 380 L 690 390', // AE
+  208: 'M 130 710 L 80 0 M 90 690 L 270 700 Q 540 700 510 350 Q 480 0 210 0 L 50 10 M 20 360 L 290 370', // Eth
+  215: 'M 80 450 L 330 160 M 340 450 L 70 150', // times
+  216: 'M 380 690 Q 110 730 80 350 Q 60 0 270 0 Q 490 0 520 350 Q 540 690 290 740 M 500 740 L 90 -40', // O with a stroke
+  222: 'M 110 710 L 50 0 M 100 560 L 270 560 Q 470 550 460 370 Q 440 190 250 180 L 80 180', // Thorn
+  223: 'M 60 0 L 110 540 Q 130 730 270 720 Q 420 710 390 570 Q 370 460 270 410 Q 450 380 440 210 Q 420 0 220 10', // sharp s
+  230: 'M 370 370 Q 330 500 210 480 Q 60 460 50 230 Q 40 0 170 0 Q 310 0 370 240 M 390 500 L 360 140 Q 380 0 510 0 Q 630 0 690 130 M 370 230 L 680 320 Q 700 530 560 510 Q 400 490 370 250', // ae
+  240: 'M 420 330 Q 370 480 240 470 Q 70 450 60 230 Q 50 0 230 0 Q 430 0 420 330 Q 400 610 200 750 M 160 590 L 360 700', // eth
+  247: 'M 70 300 L 400 300 M 230 480 L 250 480 M 230 120 L 250 120', // divided by
+  248: 'M 320 470 Q 80 530 60 240 Q 50 0 230 0 Q 410 0 430 260 Q 440 480 240 550 M 410 560 L 70 -60', // o with a stroke
+  254: 'M 110 730 L 30 -210 M 70 290 Q 110 510 280 500 Q 450 490 430 240 Q 410 0 230 0 Q 130 0 80 60', // thorn
+  305: 'M 120 480 L 100 70 Q 100 0 160 20', // i without its dot
+  338: 'M 400 690 Q 90 730 70 350 Q 50 0 290 0 Q 370 0 410 20 M 740 710 L 430 700 L 400 0 L 720 10 M 410 370 L 670 380', // OE
+  339: 'M 310 480 Q 80 520 60 240 Q 50 0 210 0 Q 380 0 390 250 Q 390 480 240 530 M 390 220 L 700 310 Q 720 530 580 510 Q 420 500 390 250 Q 380 0 530 0 Q 650 0 710 130', // oe
+  699: 'M 50 730 L 100 590', // the turned comma of a letter
+  700: 'M 110 730 L 60 590', // the apostrophe of a letter
+  710: 'M 40 640 L 140 740 L 230 640', // the circumflex alone
+  730: 'M 140 760 Q 70 760 70 690 Q 70 620 140 620 Q 210 620 210 690 Q 210 760 140 760', // the ring alone
+  732: 'M 50 670 Q 110 760 170 710 Q 230 660 290 740', // the tilde alone
+  8211: 'M 50 270 L 360 280', // the short dash
+  8212: 'M 50 270 L 580 280', // the long dash
+  8216: 'M 50 730 L 100 590', // a quotation mark opens
+  8217: 'M 110 730 L 60 590', // a quotation mark closes, the apostrophe of a text
+  8220: 'M 60 730 L 110 590 M 180 730 L 230 590', // quotation marks open
+  8221: 'M 110 730 L 60 590 M 230 730 L 180 590', // quotation marks close
+  8222: 'M 110 40 L 60 -110 M 230 40 L 180 -110', // quotation marks open on the line
+  8226: 'M 120 320 L 180 320 M 180 250 L 120 250', // bullet
+  8230: 'M 110 20 L 130 20 M 350 20 L 370 20 M 590 20 L 610 20', // ellipsis
+  8249: 'M 230 440 L 90 250 L 230 60', // <
+  8250: 'M 90 440 L 240 250 L 90 60', // >
+  8260: 'M -40 -20 L 260 710', // the stroke of a fraction
+  8364: 'M 490 570 Q 460 720 330 710 Q 140 690 130 350 Q 120 0 320 0 Q 430 0 480 120 M 40 430 L 390 450 M 40 270 L 370 290', // euro
+  8482: 'M 40 690 L 240 710 M 150 700 L 130 400 M 290 400 L 320 700 L 410 500 L 510 710 L 530 400', // trade mark
+  8722: 'M 70 300 L 400 300', // minus
+  8725: 'M 110 -20 L 390 710', // the stroke of a division
 }
+
+/**
+ * The marks that a Latin letter wears, by the number of the mark as a sign that joins the letter before it. A
+ * mark is drawn once, about the middle of its letter (x is nought there), and stands clear of a small letter.
+ */
+export const PEN_MARKS: Readonly<Record<number, string>> = {
+  768: 'M -60 770 L 40 660', // grave
+  769: 'M -30 660 L 70 770', // acute
+  770: 'M -100 660 L 10 770 L 90 660', // circumflex
+  771: 'M -120 680 Q -60 770 0 720 Q 60 670 120 750', // tilde
+  776: 'M -110 690 L -90 710 M 90 690 L 110 710', // two dots, apart enough for the pen of a bold name
+  778: 'M 0 780 Q -60 780 -60 720 Q -60 660 0 660 Q 60 660 60 720 Q 60 780 0 780', // ring
+  807: 'M 10 0 L -20 -70 Q 70 -60 50 -130 Q 30 -180 -50 -160', // cedilla, under its letter
+}
+
+/** The number of the cedilla: the one mark under its letter, which moves nothing. */
+const CEDILLA = 807
+
+/** The letters that wear a mark, by their number, each with the x of its middle, where the mark stands. */
+const MIDDLES: ReadonlyMap<number, number> = new Map([
+  [65, 310], // A
+  [67, 270], // C
+  [69, 290], // E
+  [73, 140], // I
+  [78, 320], // N
+  [79, 290], // O
+  [85, 310], // U
+  [89, 300], // Y
+  [97, 250], // a
+  [99, 230], // c
+  [101, 260], // e
+  [105, 120], // i
+  [110, 260], // n
+  [111, 260], // o
+  [117, 260], // u
+  [121, 260], // y
+])
+
+/** The i, which loses its dot under a mark, and the i without one. */
+const [DOTTED_I, DOTLESS_I] = [105, 305]
+
+/** A capital under a mark: how high it stands as a share of its height without one, and how much higher its mark stands than over a small letter. */
+const UNDER_A_MARK = { capital: 0.88, up: 110 } as const
+
+/** The letters of the Latin alphabets with a mark, from the capital A with a grave accent to the y with two dots: the numbers that are a letter of the table and a mark of the table in one. */
+const MARKED = { first: 192, last: 255 } as const
 
 /** A straight line to a point (x, y), or a curve by one bending point to a point (the bend's x and y, then x, y). */
 export type PenStep = readonly [number, number] | readonly [number, number, number, number]
@@ -187,13 +299,38 @@ export function penStrokesRead(text: string): PenStroke[] | null {
 let read: ReadonlyMap<number, PenStroke[]> | undefined
 
 function signsRead(): ReadonlyMap<number, PenStroke[]> {
-  read ??= new Map(
-    Object.entries(PEN_SIGNS).flatMap(([code, text]) => {
-      const strokes = penStrokesRead(text)
-      return strokes ? [[Number(code), strokes] as const] : []
-    }),
-  )
-  return read
+  if (read) return read
+  const signs = new Map<number, PenStroke[]>()
+  for (const [code, text] of Object.entries(PEN_SIGNS)) {
+    const strokes = penStrokesRead(text)
+    if (strokes) signs.set(Number(code), strokes)
+  }
+  for (let code = MARKED.first; code <= MARKED.last; code++) {
+    const strokes = signs.has(code) ? null : markedStrokes(code, signs)
+    if (strokes) signs.set(code, strokes)
+  }
+  return (read = signs)
+}
+
+/** Strokes with every point moved: across by `right`, and up by `up` after its height is taken by the share `tall`. */
+function moved(strokes: readonly PenStroke[], right: number, up: number, tall: number): PenStroke[] {
+  const x = (value: number): number => value + right
+  const y = (value: number): number => value * tall + up
+  return strokes.map(({ from, steps }) => ({
+    from: [x(from[0]), y(from[1])],
+    steps: steps.map((step) => (step.length === 2 ? [x(step[0]), y(step[1])] : [x(step[0]), y(step[1]), x(step[2]), y(step[3])])),
+  }))
+}
+
+/** The strokes of a letter with a mark: those of the letter, then those of its mark; null for a sign that is no such pair of the tables. */
+function markedStrokes(code: number, signs: ReadonlyMap<number, PenStroke[]>): PenStroke[] | null {
+  const [letter, mark, more] = Array.from(String.fromCharCode(code).normalize('NFD'), (sign) => sign.charCodeAt(0))
+  const middle = MIDDLES.get(letter)
+  const strokes = signs.get(letter === DOTTED_I ? DOTLESS_I : letter)
+  const above = penStrokesRead(PEN_MARKS[mark] ?? '')
+  if (middle === undefined || !strokes || !above || more !== undefined) return null
+  const raised = letter < 97 && mark !== CEDILLA
+  return raised ? [...moved(strokes, 0, 0, UNDER_A_MARK.capital), ...moved(above, middle, UNDER_A_MARK.up, 1)] : [...strokes, ...moved(above, middle, 0, 1)]
 }
 
 /** The strokes of a sign by its number; null for a sign that the table lacks. */
@@ -222,7 +359,7 @@ export function penInked(lines: readonly string[]): number | null {
     for (let at = 0; at < line.length; at++) {
       const code = line.charCodeAt(at)
       if (code === SPACE) continue
-      if (!Object.hasOwn(PEN_SIGNS, code) || ++inked > PEN_LETTERS.signs) return null
+      if (!signsRead().has(code) || ++inked > PEN_LETTERS.signs) return null
     }
   }
   return inked

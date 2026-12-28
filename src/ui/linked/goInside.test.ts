@@ -140,9 +140,9 @@ describe('who writes the link of a shape', () => {
     expect(importersOf('setLink', 'src/ui/linked/setLink.ts')).toEqual(['src/ui/inspector/LinkedDiagram.tsx', 'src/ui/linked/LinkedQuestion.tsx'])
   })
 
-  it('is the one file of the app that assigns or removes the link of a shape, beside the reader of a file', () => {
+  it('is the one file of the app that assigns or removes the link of a shape, beside the reader of a file and the reader of an operation, which takes no address', () => {
     const writes = /\.linkedDiagram\s*=(?!=)|\bdelete\s+[\w.]+\.linkedDiagram\b/
-    expect(sourcesOf('src').filter((file) => writes.test(readFileSync(file, 'utf8')))).toEqual(['src/model/validate.ts', 'src/ui/linked/setLink.ts'])
+    expect(sourcesOf('src').filter((file) => writes.test(readFileSync(file, 'utf8')))).toEqual(['src/api/linkSentForShape.ts', 'src/model/validate.ts', 'src/ui/linked/setLink.ts'])
   })
 })
 

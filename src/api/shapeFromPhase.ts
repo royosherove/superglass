@@ -35,7 +35,7 @@ const WHICH = ['op', 'diagram', 'shape', 'shapes', FROM_PHASE] as const
 
 /** Every other field of the operation: each counts in every phase and is refused beside the word. A field that is in no list here is refused as an unknown one. */
 const OF_EVERY_PHASE = [
-  ...['labelAs', 'artSvg', 'parts', 'style', 'lift', 'rotation', 'flow', 'factory', 'mark', 'locked', 'state', 'accountId'],
+  ...['labelAs', 'addPictures', 'artSvg', 'parts', 'style', 'lift', 'rotation', 'flow', 'factory', 'mark', 'locked', 'state', 'accountId', 'linkedDiagram'],
   ...['startPoint', 'endPoint', 'explanation', 'layer', 'in', 'phase', 'until'],
 ]
 
