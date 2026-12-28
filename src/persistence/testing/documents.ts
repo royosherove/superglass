@@ -612,6 +612,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
     g_inside: {
       id: 'g_inside',
       name: 'Inside the first shape',
+      background: '#14202e',
       layers: [{ id: 'l_base', name: 'Inner', visible: true, locked: true, color: '#2fc5a0', solid: 0.5, sheetDepth: 600.5, sheetWidth: 800, sheetX: 0, sheetZ: 0, sheetShape: 'diamond', sheetGlow: 0.15 }],
       groundLayerId: 'l_base',
       nodes: {
@@ -806,6 +807,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
     g_shared: {
       id: 'g_shared',
       name: 'Shared by two shapes',
+      background: '#efe6d2',
       layers: [{ id: 'l_only', name: 'Only', visible: false, locked: false, color: '#f6a23c', outlineOnly: true, sheetDepth: 480, sheetWidth: 640, sheetX: -20, sheetZ: 20, sheetShape: 'hexagon', sheetGlow: 0.75 }],
       groundLayerId: 'l_only',
       nodes: {
@@ -1840,7 +1842,8 @@ export function problems(doc: ArchDocument): string[] {
     check(Object.keys(doc.diagrams).length <= 1000, 'diagram count')
     for (const [key, diagram] of Object.entries(doc.diagrams)) {
       const w = `diagram ${key}`
-      if (!plain(diagram, w, ['id', 'name', 'layers', 'groundLayerId', 'nodes', 'edges', 'views'], ['loops', 'sankeys'], true)) continue
+      if (!plain(diagram, w, ['id', 'name', 'layers', 'groundLayerId', 'nodes', 'edges', 'views'], ['background', 'loops', 'sankeys'], true)) continue
+      if (diagram.background !== undefined) check(hex(diagram.background), `${w} has a background that is no colour`)
       check(diagram.id === key && id(key), `${w} id`)
       check(name(diagram.name), `${w} name`)
       content(diagram, `${w}: `)

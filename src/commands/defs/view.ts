@@ -1,5 +1,6 @@
 import { NOT_BUNDLED } from '../../api/bundlesSaid'
 import { whyNoCable } from '../../geometry/routing'
+import { backgroundOf } from '../../model/backgroundOf'
 import { BACKGROUNDS } from '../../model/defaults'
 import type { ID } from '../../model/types'
 import { bridge } from '../../scene/bridge'
@@ -19,6 +20,7 @@ import { labelsSayWithOwn } from '../../ui/look/words'
 import { sidePanelOnScreen, toggleSidePanel } from '../../ui/sidePanel/away'
 import { SIDE_PANEL } from '../../ui/sidePanel/words'
 import { LARGER_TEXT_TITLE, SMALLER_TEXT_TITLE } from '../../ui/settings/textSizeCommands'
+import { setCanvasColour } from '../canvasColour'
 import { currentDoc, keyHint, toast } from '../context'
 import type { CommandDef } from '../meta'
 import { shortcutLabel } from '../registry'
@@ -150,8 +152,8 @@ function backgroundCommand(preset: (typeof BACKGROUNDS)[number]): CommandDef {
     title: `${CANVAS_COLOUR}: ${preset.name}`,
     group: 'View',
     keywords: `backdrop colour color canvas stage paper ${preset.id}`,
-    run: () => useDoc.getState().updateSettings({ background: preset.color }),
-    checked: () => currentDoc().settings.background.toLowerCase() === preset.color.toLowerCase(),
+    run: () => setCanvasColour(preset.color),
+    checked: () => backgroundOf(currentDoc()).toLowerCase() === preset.color.toLowerCase(),
     meta: { swatch: preset.color },
   }
 }

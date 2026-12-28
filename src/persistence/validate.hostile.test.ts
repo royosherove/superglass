@@ -305,7 +305,8 @@ describe('parseDocument survives a wrong value in any place', () => {
         // phase need not say what it is about nor change a number, and a change need not say why.
         '|(diagrams\\.\\w+\\.)?(nodes|edges)\\.\\w+\\.(phase|until)' +
         '|phases\\.\\d+\\.(about|changes(\\.\\d+\\.(say|set\\.\\w+))?)' +
-        '|diagrams\\.\\w+\\.id' +
+        // The background of a diagram inside a shape: one that says none is drawn on that of the document.
+        '|diagrams\\.\\w+\\.(id|background)' +
         // The artwork shape of the diagram inside may go whole, and so may the word of a group on any shape of
         // that diagram: its three shapes are one group, and two of them are a group still. (In the main diagram
         // the group has two shapes: with one of them or its word gone, the other is ungrouped, and that is said.)

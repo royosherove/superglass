@@ -1,3 +1,4 @@
+import { backgroundOf } from './backgroundOf'
 import { KINDS, nodeLabelPlacement } from './defaults'
 import type { ArchDocument, AutoColor, Color, EdgeItem, NodeItem, ShapeKind } from './types'
 
@@ -149,5 +150,5 @@ export function resolveAuto(color: AutoColor, fallback: Color): Color {
 export function resolvePacketColor(edge: EdgeItem, doc: ArchDocument): Color {
   const c = edge.flow?.color
   if (c && c !== 'auto') return c
-  return resolveEdgeColor(edge, doc.settings.background)
+  return resolveEdgeColor(edge, backgroundOf(doc))
 }

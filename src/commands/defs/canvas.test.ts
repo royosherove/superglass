@@ -226,7 +226,7 @@ describe('the store’s action behind them', () => {
 describe('the commands behind the right-click menu’s other rows', () => {
   it('are of the View group, in both interfaces, after the start view’s two', () => {
     const ids = allCommands().map((command) => command.id)
-    expect(ids.slice(ids.indexOf(CLEAR) + 1, ids.indexOf(CLEAR) + 10)).toEqual([COLOUR, CANVAS_GRADIENT_COMMAND, PICTURE, ...GRID_STYLES.map(gridStyleCommand), GRID_COLOUR_COMMAND, PROPERTIES, MENU])
+    expect(ids.slice(ids.indexOf(CLEAR) + 1, ids.indexOf(CLEAR) + 11)).toEqual([COLOUR, CANVAS_GRADIENT_COMMAND, PICTURE, ...GRID_STYLES.map(gridStyleCommand), GRID_COLOUR_COMMAND, PROPERTIES, 'view.background.onlyHere', MENU])
     for (const id of [COLOUR, PICTURE, PROPERTIES, MENU]) expect(getCommand(id)).toMatchObject({ group: 'View' })
     useUI.setState({ appMode: 'basic' })
     expect([COLOUR, PICTURE, PROPERTIES, MENU].map(enabled)).toEqual([true, true, true, true])

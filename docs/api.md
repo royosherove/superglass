@@ -540,6 +540,14 @@ count of all.
 `diagrams`. `src/model/types.ts` describes it. You rarely need it: read the [outline](#the-outline), change
 things with [operations](#operations).
 
+A diagram under `diagrams` may have a `background` of its own, a colour such as `"#14202e"`: it is then drawn on
+that colour alone, without the picture or the gradient of the drawing. Without the word it has the background
+of the drawing, and the looks Dark and Neon cover it. [`setSettings`](#setsettings) with a `diagram` sets it.
+
+```json
+{ "diagrams": { "g_shed": { "id": "g_shed", "name": "Inside the shed", "background": "#14202e", "…": "…" } } }
+```
+
 ### PUT /api/diagrams/:id
 
 Replaces the diagram with the document in the body (the document itself, or `{ "document": … }`). The
@@ -875,7 +883,8 @@ An operation is a JSON object with an `op` name. Operations are what `POST /api/
 
 **Working inside a shape's own diagram.** A shape can "explode" into a diagram of its own (a sub-diagram).
 Every op except `setSettings` takes `"diagram": "<sub-diagram id or name>"` and then works inside that
-diagram: its layers, its shapes. Without `diagram` an op works on the main diagram.
+diagram: its layers, its shapes. Without `diagram` an op works on the main diagram. `setSettings` takes it
+beside `background` alone.
 
 **Colours** are `#rgb` / `#rrggbb`, or a name from the catalogue: `white, smoke, slate, ink, red, orange,
 yellow, green, teal, sky, blue, violet, pink` for fills; `ink, white, slate, red, orange, yellow, green, teal,
@@ -1999,7 +2008,7 @@ or loses its last band, what the Sankey said of it goes too: its column and its 
 
 ### setSettings
 
-Document settings (no `diagram`): `background` (a colour, or `blueprint`, `paper`, `graphite`, `white`,
+Document settings: `background` (a colour, or `blueprint`, `paper`, `graphite`, `white`,
 `black`), `layerSpacing` (0 to 2000; 0 flattens the stack), `showLayerPlanes`, `showGrid`, `showShadows`,
 `gridSize` (1 to 200), `snapToGrid`, `gridColor` (`#` and three or six hex digits; `null` goes back to the usual colour),
 `gridStyle` (`"lines"`, `"dots"`, `"scanlines"`; `null` goes back to lines), `bundles` (`true`, `false`), `labelMode` (`flat`, `billboard`), `shapeTheme`, `palette` (`"dark"`, `"neon"`, `"none"`), `dimLevel` (`"auto"`, or
@@ -2009,6 +2018,12 @@ every text on every shape gets larger or smaller by the same share; `null` goes 
 `backgroundPicture` (the picture of the canvas: the id of a file of the drawing, the card an upload answered, or `null`),
 `backgroundPictureTile` (the width of one tile of that picture, 5 to 100,000),
 `backgroundFrom`, `backgroundTo` and `backgroundDirection` (a gradient of the canvas: its two colours and which way it runs), `sim` (`speed`, `maxPackets`, `seed`, `showCounters`; [`connect`](#connect) says where packets show).
+
+With `"diagram": "<sub-diagram id or name>"` and no other setting, `background` is the colour of that diagram
+alone, and `null` takes it off again. The answer says which colour the diagram has now, and when the look Dark
+or Neon covers it. In the app, go inside the shape: under "Canvas colour" of the Design tab the switch "Only
+this diagram" gives the diagram the colour that you see, and every canvas colour that you choose there changes
+it alone until you turn the switch off. The command "Only this diagram: canvas colour" does the same.
 
 `gridColor` and `gridStyle` say how the grid looks: a colour of its own in place of the one reckoned from the
 canvas colour, and a style: `"dots"` draws a dot where the lines would cross in place of the lines, and
@@ -2082,6 +2097,7 @@ take in shapes copied in an older version of the app. In the app it is "Drawing 
 { "op": "setSettings", "background": "paper", "layerSpacing": 320, "sim": { "speed": 1.5 } }
 { "op": "setSettings", "shapeTheme": "classic" }
 { "op": "setSettings", "palette": "dark" }
+{ "op": "setSettings", "diagram": "g1", "background": "#14202e" }
 ```
 
 ### rename
@@ -3894,6 +3910,8 @@ A line of a shape that says `name floats` or `name lies flat` has `"billboard"` 
 A line of a shape that says `prompt "$"` has that sign as the `prompt` of its `style`: the first line of its label that is not empty begins with it once the label is typed or sent. Send `"prompt": null` in its `style` to take the prompt off, and the sign with it where it stands alone or has a space behind it. A line that says `inks "shell"` has that word as the `inks` of its `style`: its label is coloured like the lines of a shell. A line that says `inks "code"` has that word there: the comments, the quoted texts and the numbers of its label each have a colour of their own. Send `"inks": null` to draw it in one colour again.
 A line of a shape that says `corners cut` tells that the `corner` of the `style` of the shape says cut in the drawing file: a box, a rounded box or a zone that has a corner radius is drawn with its corners cut straight instead of round, and no other shape draws a cut.
 A line of a connector that says `movement march` has dashes that travel while the drawing is open in the app, and one that says `movement pulse` has a glow that breathes: send `"animate": "march"` in its `style` to make a dashed or dotted line move, `"animate": "pulse"` to make the glow of a glowing line breathe, and `"still"` or `null` to stop it; a solid line that says `march` and a line with no glow that says `pulse` keep the word and stand still.
+
+A line `Sub-diagram` that ends with `background #14202e` is of a diagram with a colour of its own: `setSettings` takes its id as `diagram` beside `background`.
 
 The settings on the line `Settings:`, and what to send to `setSettings` for each:
 

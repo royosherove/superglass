@@ -3,7 +3,7 @@ import type { HandSaid } from '../api/view'
 import { isTextInput } from '../commands/registry'
 import { useTake } from '../record/takeSession'
 import { bridge } from '../scene/bridge'
-import { useDoc } from '../store/docStore'
+import { stageIsLent, useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 
 /**
@@ -67,8 +67,8 @@ if (typeof window !== 'undefined') {
   window.addEventListener('blur', lostWindow)
 }
 
-/** True while a drag, a resize, a connector being drawn or a selection box holds the document open. */
-export const shapeInHand = (): boolean => useDoc.getState().inGesture()
+/** True while a drag, a resize, a connector being drawn or a selection box holds the document open, or a capture has it. */
+export const shapeInHand = (): boolean => useDoc.getState().inGesture() || stageIsLent()
 
 /** True while a shape is in hand or a name is being typed on the stage: the stage is not given to another diagram then. */
 export const stageInHand = (): boolean => shapeInHand() || useUI.getState().editing !== null

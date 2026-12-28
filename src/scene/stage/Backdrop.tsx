@@ -1,6 +1,8 @@
 import { memo, useEffect, useMemo } from 'react'
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Matrix4, MeshBasicMaterial } from 'three'
 import type { Camera, Object3D, Scene } from 'three'
+import { useShallow } from 'zustand/react/shallow'
+import { canvasOf } from '../../model/backgroundOf'
 import type { RunInSeat } from '../../model/fillRun'
 import { useDoc } from '../../store/docStore'
 import { BACKDROP, backdropBands, backdropRun, backdropShows, sameBackdrop } from './backdropBands'
@@ -81,7 +83,7 @@ const Bands = memo(
  * run, and whatever reads it reads it as ever. Nothing is mounted where the canvas is one colour.
  */
 export function Backdrop() {
-  const settings = useDoc((s) => s.doc.settings)
-  const run = useMemo(() => backdropRun(settings), [settings])
+  const canvas = useDoc(useShallow((s) => canvasOf(s.doc)))
+  const run = useMemo(() => backdropRun(canvas), [canvas])
   return run ? <Bands run={run} /> : null
 }

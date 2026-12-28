@@ -1,3 +1,4 @@
+import { backgroundOf } from '../../model/backgroundOf'
 import { isHexColor, parseHex, toHex } from '../../model/colors'
 import { BACKGROUNDS } from '../../model/defaults'
 import { openDiagramName } from '../../model/diagrams'
@@ -39,7 +40,8 @@ export function resolvePageBackground(doc: ArchDocument, value: unknown): Color 
   if (value === 'light') return LIGHT_PAGE
   if (value === 'dark') return DARK_PAGE
   if (typeof value === 'string' && isHexColor(value)) return toHex(parseHex(value))
-  return isHexColor(doc.settings.background) ? toHex(parseHex(doc.settings.background)) : LIGHT_PAGE
+  const seen = backgroundOf(doc)
+  return isHexColor(seen) ? toHex(parseHex(seen)) : LIGHT_PAGE
 }
 
 export interface Rect {

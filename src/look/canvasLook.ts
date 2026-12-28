@@ -18,3 +18,6 @@ export const canvasIsOfTheLook = (look: string, asDrawn: string): string => `The
 
 /** That sentence for a look that colours a canvas, in the names that a person reads. */
 export const canvasWaitsUnder = (look: Exclude<keyof typeof LOOK_NAMES, 'none'>): string => canvasIsOfTheLook(LOOK_NAMES[look], LOOK_NAMES.none)
+
+/** Why a diagram inside a shape shows no colour of its own under a look of the drawing, with the same way out. */
+export const drawingIsOfTheLook = (look: Exclude<keyof typeof LOOK_NAMES, 'none'>): string => `The look ${LOOK_NAMES[look]} colours every diagram: choose ${LOOK_NAMES.none} first`

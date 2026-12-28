@@ -5,6 +5,7 @@ import { showFilmOf } from '../factory/movie/driving'
 import { filmSecond, filmTimes } from '../factory/movie/times'
 import type { FilmTimes } from '../factory/movie/times'
 import { exactRoutes } from '../geometry/routing'
+import { backgroundOf } from '../model/backgroundOf'
 import { parseHex } from '../model/colors'
 import { contentBounds, DEG2RAD } from '../model/geometry'
 import { layerElevation, visibleNodes } from '../model/layers'
@@ -1053,7 +1054,7 @@ export async function createGifSink(canvas: HTMLCanvasElement, plan: VideoPlan):
   let matte: [number, number, number] | undefined
   const page = (): [number, number, number] => {
     if (!matte) {
-      const { r, g, b } = parseHex(useDoc.getState().doc.settings.background)
+      const { r, g, b } = parseHex(backgroundOf(useDoc.getState().doc))
       matte = [r, g, b]
     }
     return matte
@@ -1969,6 +1970,7 @@ async function record(
       // A movie's path says the whole of its picture: the capture takes no zoom of its own for it.
       zoom: filmed ? undefined : framing.zoom,
       run: plan.run,
+      travels: true,
     })
     const restore: Array<() => void> = [
       // Runs last of all, once the stage has its own fade back. A dive sends layers through "ghost", and the

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { openScenario, runBeats, stageScope, useRun } from '../../factory'
 import { filmStops } from '../../factory/movie/times'
+import { backgroundOf } from '../../model/backgroundOf'
 import { isDark } from '../../model/colors'
 import { openDiagramName } from '../../model/diagrams'
 import { scenariosOf } from '../../model/factory'
@@ -196,7 +197,7 @@ export function useExportContext(): ExportContext {
  */
 export function useDarkDiagram(): boolean {
   // Subscribed to both, so the answer is asked for again whenever either changes.
-  useDoc((s) => s.doc.settings.background)
+  useDoc((s) => backgroundOf(s.doc))
   useUI((s) => s.exporting)
   return ownBackgroundIsDark()
 }
@@ -205,7 +206,7 @@ export function useDarkDiagram(): boolean {
 let knownDark: boolean | null = null
 
 function ownBackgroundIsDark(): boolean {
-  if (knownDark === null || !useUI.getState().exporting) knownDark = isDark(useDoc.getState().doc.settings.background)
+  if (knownDark === null || !useUI.getState().exporting) knownDark = isDark(backgroundOf(useDoc.getState().doc))
   return knownDark
 }
 

@@ -10,6 +10,7 @@ import { keptOf, withKept } from '../../look/kept'
 import { applyLook, lookGround } from '../../look/palette'
 import type { LookAsked } from '../../look/palette'
 import { createNode } from '../../model/defaults'
+import { newSubDiagram } from '../../model/diagrams'
 import { CANVAS_RUN_WORDS, canvasRun, withCanvasRun, withoutCanvasRun } from '../../model/fillRun'
 import type { FillDirection } from '../../model/fillRun'
 import type { Color, DocSettings } from '../../model/types'
@@ -221,6 +222,21 @@ describe('a canvas of one colour mounts no backdrop', () => {
     expect(settings().background).toBe(BETWEEN)
     expect(objects()).toBe(holds)
     expect(render()).toBe(true)
+  })
+
+  it('inside a shape whose diagram has a colour of its own nothing is mounted, also where it is the middle of the run; outside again the backdrop is back', async () => {
+    for (const own of ['#14202e', BETWEEN]) {
+      const doc = useDoc.getState().doc
+      const layerId = doc.layers[0].id
+      const nodes = { ...doc.nodes, kiln: { ...createNode({ id: 'kiln', layerId }), explodesTo: 'g_kiln' } }
+      act(() => useDoc.setState({ doc: { ...doc, nodes, diagrams: { g_kiln: { ...newSubDiagram('Inside the kiln', 'g_kiln'), background: own } } } }))
+      run()
+      expect(backdrop()).toBeDefined()
+      act(() => useDoc.getState().enterDiagram('kiln'))
+      expect(backdrop()).toBeUndefined()
+      act(() => useDoc.getState().exitDiagram())
+      expect(backdrop()).toBeDefined()
+    }
   })
 
   it('a drawing with no such word holds not one object and not one frame hook more for the backdrop', () => {

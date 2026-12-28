@@ -14,6 +14,7 @@ import { buildStoryboard, storyScript } from '../factory/story'
 import type { Storyboard } from '../factory/story'
 import { changedShape, constraintOf } from '../factory/waits'
 import type { Constraint } from '../factory/waits'
+import { backgroundOf } from '../model/backgroundOf'
 import { flattenToRoot, openDiagramName } from '../model/diagrams'
 import { hasLoad, isTour } from '../model/factory'
 import { fileEndWritten } from '../model/fileEnds'
@@ -718,7 +719,7 @@ async function produceStory(
     onProgress?.(0.9, format === 'pptx' ? 'Building the slides' : 'Laying out the pages')
     const { buildStoryPdf, buildStoryPptx } = await import('./story/slides')
     const build = format === 'pptx' ? buildStoryPptx : buildStoryPdf
-    return typed(await build(board, pictures, defined({ background: doc.settings.background, fontFace: text(options.fontFace) })), EXPORT_FORMATS[format].mime)
+    return typed(await build(board, pictures, defined({ background: backgroundOf(doc), fontFace: text(options.fontFace) })), EXPORT_FORMATS[format].mime)
   }
   onProgress?.(0.5, 'Writing the story')
   return markdown(exportText('story', steps))

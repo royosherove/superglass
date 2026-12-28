@@ -1,5 +1,6 @@
 import { entryOf } from '../../files/table'
 import { fileWords } from '../../files/words'
+import { canvasOf } from '../../model/backgroundOf'
 import { insideCurlyMarks } from '../../model/line'
 import { PICTURE_TILE, canvasPictureFill, canvasPictureId } from '../../model/pictureFill'
 import { useCanvasPicture } from '../../remote/files'
@@ -58,8 +59,11 @@ function Standing() {
   )
 }
 
-/** The Design tab's rows of the canvas picture, between "Canvas colour" and "Grid size": there only while the drawing names a picture for its canvas. */
+/**
+ * The Design tab's rows of the canvas picture, between "Canvas colour" and "Grid size": there only while the drawing
+ * names a picture for its canvas, and not in a diagram with a colour of its own, which shows no picture.
+ */
 export function CanvasPictureRow() {
-  const named = useDoc((s) => canvasPictureId(s.doc.settings) !== undefined)
+  const named = useDoc((s) => canvasPictureId(canvasOf(s.doc)) !== undefined)
   return named ? <Standing /> : null
 }

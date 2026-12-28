@@ -5,7 +5,7 @@ import { START_VIEW_NAME, startViewOf } from '../../model/startView'
 import type { GridStyle } from '../../model/types'
 import { bridge } from '../../scene/bridge'
 import { MENU_COMMAND, openMenuByKey } from '../../scene/overlay/menuByKey'
-import { showCanvasProperties } from '../../scene/overlay/showProperties'
+import { CANVAS_COLOUR, showCanvasProperties } from '../../scene/overlay/showProperties'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { chooseCanvasPicture } from '../../ui/canvas/canvasPicture'
@@ -13,6 +13,7 @@ import { openCanvasColour, openGridColour } from '../../ui/canvas/colourPanel'
 import { GRID_COLOUR, GRID_COLOUR_COMMAND, GRID_COLOUR_OFFERS, GRID_STYLE_DRAWS, GRID_STYLE_NAMES, gridStyleCommand } from '../../ui/canvas/gridStyleSaid'
 import { MENU_WHILE_PRESENTING } from '../../ui/modes/words'
 import { NAME_ROOM_ALONE, shortName } from '../../ui/phases/words'
+import { hasOwnCanvas, ONLY_THIS_DIAGRAM, turnOnlyThisDiagram, whyNoCanvasOfTheDrawing, whyNotOnlyThis } from '../canvasColour'
 import { currentDoc, toast } from '../context'
 import type { CommandDef } from '../meta'
 import { canvasGradientCommand } from './canvasGradientCommand'
@@ -124,8 +125,8 @@ export function canvasCommands(): CommandDef[] {
       group: 'View',
       keywords: 'background image wallpaper tile photo',
       run: () => void chooseCanvasPicture(),
-      enabled: stageIsUp,
-      meta: { hint: 'A picture from your computer, repeated behind the drawing' },
+      enabled: () => stageIsUp() && whyNoCanvasOfTheDrawing(currentDoc()) === undefined,
+      meta: { hint: 'A picture from your computer, repeated behind the drawing', unavailable: () => whyNoCanvasOfTheDrawing(currentDoc()) },
     },
     ...GRID_STYLES.map(gridStyleDef),
     {
@@ -144,6 +145,19 @@ export function canvasCommands(): CommandDef[] {
       keywords: `canvas properties settings background grid ${OLD_WORDS}`,
       run: showCanvasProperties,
       meta: { hint: `Grid size, shadows, labels and the ${ICON_SET.toLowerCase()}, in the Design tab` },
+    },
+    {
+      id: 'view.background.onlyHere',
+      title: `${ONLY_THIS_DIAGRAM}: ${CANVAS_COLOUR.toLowerCase()}`,
+      group: 'View',
+      keywords: 'background backdrop own inside inner sub-diagram room',
+      run: () => toast(turnOnlyThisDiagram() ? 'The canvas colour now changes this diagram alone.' : 'This diagram has the canvas colour of the drawing again.', 'success'),
+      enabled: () => whyNotOnlyThis(currentDoc()) === undefined,
+      checked: () => hasOwnCanvas(currentDoc()),
+      meta: {
+        hint: () => (hasOwnCanvas(currentDoc()) ? 'It takes the canvas colour of the drawing again' : 'Give this diagram a canvas colour of its own'),
+        unavailable: () => whyNotOnlyThis(currentDoc()),
+      },
     },
     {
       id: MENU_COMMAND,

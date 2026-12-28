@@ -102,3 +102,24 @@ describe('a gradient of the canvas on the command line', () => {
     expect(OPS.find((doc) => doc.op === 'setSettings')?.signature).toContain(CANVAS_GRADIENT_IS)
   })
 })
+
+describe('the background of one diagram inside a shape on the command line', () => {
+  it('superglass apply gives it, the outline says it, and null takes it off', async () => {
+    const batch = path.join(root, 'inside.json')
+    await writeFile(batch, JSON.stringify([{ op: 'setSettings', palette: 'none' }, { op: 'createSubDiagram', shape: 'crane', name: 'Inside' }]))
+    expect((await superglass(['apply', file, batch])).code).toBe(EXIT.ok)
+    const inside = async () => JSON.parse(await readFile(file, 'utf8')).diagrams.g1.background
+    const drawing = (await saved()).background
+
+    const given = await settings({ diagram: 'Inside', background: '#14202e' })
+    expect([given.code, await inside(), (await saved()).background]).toEqual([EXIT.ok, '#14202e', drawing])
+    expect(given.out).toContain('The background of sub-diagram "Inside" (g1) is now #14202e')
+    expect((await superglass(['outline', file])).out).toMatch(/^Sub-diagram "Inside" \(g1\).*, background #14202e$/m)
+
+    const refused = await settings({ diagram: 'Inside', background: '#ffffff', showGrid: false })
+    expect([refused.code === EXIT.ok, await inside()]).toEqual([false, '#14202e'])
+    expect(refused.err).toContain('a sub-diagram says "background" for itself and no other setting')
+
+    expect([(await settings({ diagram: 'g1', background: null })).code, await inside()]).toEqual([EXIT.ok, undefined])
+  })
+})

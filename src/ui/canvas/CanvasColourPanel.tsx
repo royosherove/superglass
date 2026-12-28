@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
+import { setCanvasColour } from '../../commands/canvasColour'
 import { backgroundOf } from '../../model/backgroundOf'
 import { BACKGROUNDS } from '../../model/defaults'
 import { CANVAS_COLOUR } from '../../scene/overlay/showProperties'
 import { useDoc } from '../../store/docStore'
 import { oneUndoStep } from '../inspector/bind'
-import { patchSettings } from '../inspector/edits'
 import { ColorPanel, PopoverAt, sameColor } from '../kit'
 import type { ColorSwatch } from '../kit'
 import { closeCanvasColour, useCanvasColour } from './colourPanel'
@@ -12,8 +12,8 @@ import { closeCanvasColour, useCanvasColour } from './colourPanel'
 /**
  * "Choose a canvas colour…": the kit's colour palette in the kit's popover, where the canvas was right-clicked
  * (asked for from the list of commands or the View menu: at the middle of the stage). The ready-made colours, a
- * field for a colour's code and the system's picker, with the keyboard in it. It writes the document's one canvas
- * colour as the Design tab's field "Canvas colour" does: a change is one undo step, and so is a whole drag
+ * field for a colour's code and the system's picker, with the keyboard in it. It writes the canvas
+ * colour that is seen, as the Design tab's field "Canvas colour" does (`setCanvasColour`): a change is one undo step, and so is a whole drag
  * in the system's picker. It needs no side panel, so it works with a shape selected and with the interface hidden.
  */
 
@@ -45,7 +45,7 @@ export default function CanvasColourPanel() {
       {({ close }) => (
         <ColorPanel
           value={background}
-          onChange={(color) => patchSettings({ background: color })}
+          onChange={setCanvasColour}
           {...oneUndoStep}
           label={CANVAS_COLOUR}
           swatches={swatches}

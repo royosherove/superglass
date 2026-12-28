@@ -31,7 +31,7 @@ import type { Phased } from '../model/phases'
 import { opensTurning, startViewOf } from '../model/startView'
 import { newShapeTextSize } from '../model/textSize'
 import { shapeThemeOf } from '../model/themes'
-import type { ArchDocument, CameraPose, DiagramContent, DocSettings, EdgeItem, EdgeStyle, HomeLoop, ID, Layer, NodeItem, NodeSim, NodeStyle, Projection, SavedView, SimSettings } from '../model/types'
+import type { ArchDocument, CameraPose, DiagramContent, DocSettings, EdgeItem, EdgeStyle, HomeLoop, ID, Layer, NodeItem, NodeSim, NodeStyle, Projection, SavedView, SimSettings, SubDiagram } from '../model/types'
 import { namesModel } from '../solid/body'
 import { markSaid } from '../workMark/words'
 import { QUIET_LINE, quietWithShapes } from '../factory/whileQuiet'
@@ -659,6 +659,12 @@ function statesLine(contents: readonly DiagramContent[]): string[] {
   return [`States: ${rows.map((row) => `${quotedWhole(row.word)} ${row.count}`).join(', ')}${more > 0 ? `, and ${more} more` : ''}`]
 }
 
+/** The background that a sub-diagram says for itself, and whether the look of the drawing covers it; nothing where it says none. */
+function ownBackgroundSaid({ settings }: ArchDocument, { background }: SubDiagram): string {
+  if (background === undefined) return ''
+  return `, background ${colour(background)}${settings.palette ? ` (not seen under the look ${settings.palette})` : ''}`
+}
+
 /** The outline of a document: the root diagram, then every sub-diagram, indented. */
 export function describeDocument(doc: ArchDocument): string {
   const flat = flattenToRoot(doc)
@@ -690,7 +696,7 @@ export function describeDocument(doc: ArchDocument): string {
   }
   for (const sub of subs) {
     const from = openers.get(sub.id) ?? []
-    lines.push('', `Sub-diagram ${quotedWhole(sub.name)} (${sub.id})${from.length > 0 ? `, opened from ${from.join(', ')}` : ''}`)
+    lines.push('', `Sub-diagram ${quotedWhole(sub.name)} (${sub.id})${from.length > 0 ? `, opened from ${from.join(', ')}` : ''}${ownBackgroundSaid(flat, sub)}`)
     lines.push(...describeContent(flat, sub, '  '))
   }
   const scenarios = scenarioOutline(flat)

@@ -4,6 +4,7 @@ import { PlaneGeometry } from 'three'
 import type { Group, Mesh } from 'three'
 import type { DocFile } from '../../../files/table'
 import { fileWords } from '../../../files/words'
+import { canvasOf } from '../../../model/backgroundOf'
 import type { Rect2 } from '../../../model/geometry'
 import { canvasPictureFill, PICTURE_TILE } from '../../../model/pictureFill'
 import { useCanvasPicture } from '../../../remote/files'
@@ -113,12 +114,13 @@ function HeldGround({ file, box, height, tile }: { file: DocFile; box: Rect2 | n
  * from the origin of the drawing under the lowest sheet and under the grid, as far as the ground reaches, in the
  * 3D view and in the flat view alike, with the sheets shown or not. It is the canvas: it fades with no layer and
  * stays in a picture, a film and a presented stage. It comes through the door of a picture shape and within
- * its bound; where it cannot be drawn the colour of the canvas stays and one sentence says why.
+ * its bound; where it cannot be drawn the colour of the canvas stays and one sentence says why. A diagram
+ * inside a shape that is drawn on a colour of its own shows none.
  *
  * `box`: the ground, the box of every sheet that shows; `height`: where the lowest of them lies.
  */
 export function GroundPicture({ box, height }: { box: Rect2 | null; height: number }) {
-  const file = usePartOnStage((drawn) => canvasPictureFill(drawn, drawn.settings)?.entry)
-  const tile = usePartOnStage((drawn) => canvasPictureFill(drawn, drawn.settings)?.tile ?? PICTURE_TILE.usual)
+  const file = usePartOnStage((drawn) => canvasPictureFill(drawn, canvasOf(drawn))?.entry)
+  const tile = usePartOnStage((drawn) => canvasPictureFill(drawn, canvasOf(drawn))?.tile ?? PICTURE_TILE.usual)
   return file === undefined ? null : <HeldGround file={file} box={box} height={height} tile={tile} />
 }

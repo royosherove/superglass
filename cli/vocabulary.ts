@@ -301,7 +301,7 @@ export const OPS: readonly OpDoc[] = [
   },
   {
     op: 'setSettings',
-    does: 'document settings (takes no "diagram")',
+    does: 'document settings; with "diagram", the background of that sub-diagram alone',
     // One setting a line: two changes of different settings then touch different lines.
     fields: [
       'background',
@@ -328,7 +328,7 @@ export const OPS: readonly OpDoc[] = [
       'sim',
     ],
     signature: [
-      'background (a colour, or blueprint|paper|graphite|white|black)',
+      'background (a colour, or blueprint|paper|graphite|white|black; with "diagram" and no other setting it is that sub-diagram\'s own, and null takes it off)',
       CANVAS_GRADIENT_IS,
       'layerSpacing (0 flattens the stack)',
       'showLayerPlanes',
@@ -576,7 +576,7 @@ export const OPS_RULES = [
   'A shape is named by its id (n4) or its label ("API gateway"); a layer by its id (l2) or its name; a connector by its id (e3), its label, or { "from": …, "to": … }. A reference must fit exactly one thing.',
   'New ids come back in the results: n1, n2… shapes, e1… connectors, l1… layers, g1… sub-diagrams, v1… saved views, p1… phases, u1… groups. An id that an earlier operation of the same batch removed (a shape, a connector, a layer, an unwrapped shape) stays in use until the batch has ended, and a new thing under it is refused: to change the picture of a shape and keep the shape, updateShape with artSvg; to put another thing under the id, send a second batch.',
   'A batch is applied as a whole or not at all; the message of a refused batch names the operation by its position.',
-  'Every operation except setSettings (and removeScenario, setMovie, removeMovie, adoptWhatIf, setWorkKind, removeWorkKind, setFactory, markIntended, removeDecision, setPhase, removePhase, which are about the whole document) takes "diagram": "<sub-diagram id or name>" to work inside the diagram a shape explodes into.',
+  'Every operation except removeScenario, setMovie, removeMovie, adoptWhatIf, setWorkKind, removeWorkKind, setFactory, markIntended, removeDecision, setPhase, removePhase, which are about the whole document, takes "diagram": "<sub-diagram id or name>" to work inside the diagram a shape explodes into (setSettings: for "background" alone).',
   'Colours are #rrggbb or a name: white, smoke, slate, ink, red, orange, yellow, green, teal, sky, blue, violet, pink (fills); ink, white, slate, red, orange, yellow, green, teal, blue, violet, pink or auto (lines, outlines, text).',
   'Positions are the centre of a shape on its layer: x runs right, z runs down the page. One unit is about a pixel; a box is 160 x 80; the grid is 20. The catalogue gives the size of every kind and concept.',
   'A zone holds the shapes whose centre is inside it: put a shape in with "in": "<zone>" on addShape or updateShape. layout keeps a zone and its shapes together.',

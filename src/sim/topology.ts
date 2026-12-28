@@ -1,4 +1,5 @@
 import type { RoutedEdge } from '../geometry/routeTypes'
+import { backgroundOf } from '../model/backgroundOf'
 import { NODE_ROUTINGS } from '../model/choices'
 import { isDark, resolvePacketColor } from '../model/colors'
 import { DEFAULT_EDGE_FLOW, DEFAULT_NODE_SIM, DEFAULT_SETTINGS, resolveEdgeFlow, resolveNodeSim } from '../model/defaults'
@@ -465,7 +466,7 @@ export function buildTopology(
     })
   }
   const assembled = (bars?: ReadonlyMap<ID, Partial<FlowNodeSpec>>): FlowTopology =>
-    assembleTopology(bars ? nodeSpecs.map((spec) => ({ ...spec, ...bars.get(spec.id) })) : nodeSpecs, edgeSpecs, doc.settings.sim, isDark(doc.settings.background), comesIn)
+    assembleTopology(bars ? nodeSpecs.map((spec) => ({ ...spec, ...bars.get(spec.id) })) : nodeSpecs, edgeSpecs, doc.settings.sim, isDark(backgroundOf(doc)), comesIn)
   if (playing.length === 0) return assembled()
   const silent = new Map<ID, Partial<FlowNodeSpec>>()
   for (const { from, to } of playing) for (const bar of [from, to]) silent.set(bar, { rate: 0 })

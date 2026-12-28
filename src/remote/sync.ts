@@ -21,7 +21,7 @@ import { runsTriedInAll } from '../factory/begunByAList'
 import { useRun } from '../factory/runStore'
 import { takeIsShown } from '../record/takeSession'
 import { playbackIsAnimating } from '../factory/stage'
-import { beforeGesture, HISTORY_LIMIT, historyStep, keptNow, useDoc } from '../store/docStore'
+import { asKept, beforeGesture, HISTORY_LIMIT, historyStep, keptNow, useDoc } from '../store/docStore'
 import { noteOutsideChange } from '../store/flags'
 import { useMotionHeld } from '../store/motionHeld'
 import { useRunDebug } from '../store/runDebug'
@@ -923,7 +923,7 @@ class Session {
         // Looked at first: the diagram inside a shape may have been open, and a new one opens on its main diagram.
         if (state.doc.id !== this.synced.id && !state.dirty && state.past.length === 0) {
           // An edit of this diagram made a moment ago was still waiting to be sent: it goes to the file first.
-          this.sendLast(previous.doc)
+          this.sendLast(asKept(previous.doc))
           this.detach(OTHER_DIAGRAM(this.id))
           return
         }
@@ -933,7 +933,8 @@ class Session {
         if ((state.doc.openDiagramId ?? null) !== (previous.doc.openDiagramId ?? null) && historyStep() === null) {
           // The file's version, seen from the other diagram: still what unsaved work is told apart from. Another
           // document of its drawing is that version only where the file is known to hold it (`fileHolds`).
-          if ((previous.doc === this.synced || this.fileHolds(previous.doc)) && state.doc.id === previous.doc.id) this.synced = state.doc
+          const left = asKept(previous.doc)
+          if ((left === this.synced || this.fileHolds(left)) && state.doc.id === left.id) this.synced = asKept(state.doc)
           return
         }
         this.status('unsaved')
@@ -1185,15 +1186,16 @@ class Session {
       return
     }
     const state = useDoc.getState()
-    // Mid-drag the diagram changes with every pointer move; wait for the gesture to end.
-    if (state.inGesture() && !leaving) {
+    // Mid-drag the diagram changes with every pointer move, and a film has its page under it; wait for the end.
+    if (shapeInHand() && !leaving) {
       this.schedule(SAVE_DELAY_MS)
       return
     }
     // What an export lays on the drawing for its own frames is no version of it: while one has the stage, the
     // drawing as it stood when the export took it is what the file is asked about and what is sent. Neither is
     // what a drag only shows before its release (`keptNow`).
-    const doc = (useUI.getState().exporting ? beforeGesture() : null) ?? keptNow().doc
+    const found = useUI.getState().exporting ? beforeGesture() : null
+    const doc = found ? asKept(found) : keptNow().doc
     // Where the file holds that drawing and the stage holds more (what the export laid on it, a drag of the
     // person's that is still held), the stage is asked about again after the usual wait: a move is sent once
     // its drag is over.

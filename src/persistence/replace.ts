@@ -2,7 +2,7 @@ import { forgetPhotoHeads } from '../art/photoSize'
 import type { ArchDocument, ID } from '../model/types'
 import { serializeDocument } from '../model/validate'
 import { bridge } from '../scene/bridge'
-import { useDoc } from '../store/docStore'
+import { asKept, useDoc } from '../store/docStore'
 import type { DocState } from '../store/docStore'
 import { forgetCopiesOfExample } from './builtInExample'
 import { hadAgainOf } from './hadAgain'
@@ -272,7 +272,8 @@ function listOutgoing(doc: ArchDocument, work: boolean): Kept {
  *   out with unsaved changes
  */
 export function replaceDocument(next: ArchDocument, options: { unsaved?: boolean } = {}): Outgoing {
-  const { doc, dirty } = useDoc.getState()
+  const { doc: stage, dirty } = useDoc.getState()
+  const doc = asKept(stage)
   // Written to the autosave slot first: should the diagram be too large to be kept twice, the slot's copy is
   // what is moved to the recent diagrams, and it must be the diagram as it is now.
   flushSlot()
@@ -351,7 +352,7 @@ function putAwayReplaced(doc: ArchDocument, dirty: boolean): void {
  */
 export function putAwayStage(): void {
   const { doc, dirty } = useDoc.getState()
-  putAwayReplaced(doc, dirty)
+  putAwayReplaced(asKept(doc), dirty)
 }
 
 /**
@@ -361,7 +362,7 @@ export function putAwayStage(): void {
 export function watchReplacements(): () => void {
   return useDoc.subscribe((state, previous) => {
     if (replacing || !wasReplaced(state, previous)) return
-    putAwayReplaced(previous.doc, previous.dirty)
+    putAwayReplaced(asKept(previous.doc), previous.dirty)
     forgetSlotVersion(state.doc.id)
   })
 }

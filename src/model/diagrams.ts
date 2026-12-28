@@ -1,3 +1,4 @@
+import { settingsInside } from './backgroundOf'
 import { createLayer } from './defaults'
 import { newId } from './ids'
 import { sankeysCarried } from './sankey'
@@ -130,14 +131,15 @@ export function flattenToRoot(doc: ArchDocument): ArchDocument {
 /**
  * A stand-alone document that shows one sub-diagram as if it were the root (for exporters and thumbnails).
  * Uses the live content when that sub-diagram is the open one, and never carries the room under layers of the
- * diagram on the stage. Null when the id is unknown.
+ * diagram on the stage. A colour that the sub-diagram is drawn on alone is the background of the document that
+ * is made. Null when the id is unknown.
  */
 export function diagramAsDocument(doc: ArchDocument, diagramId: ID): ArchDocument | null {
   const flat = flattenToRoot(doc)
   // An id may be any word: the drawing's own entries alone are asked.
   const sub = Object.hasOwn(subDiagramsOf(flat), diagramId) ? subDiagramsOf(flat)[diagramId] : undefined
   if (!sub) return null
-  return { ...asDrawn(flat), ...contentOf(sub), id: sub.id, name: sub.name }
+  return { ...asDrawn(flat), ...contentOf(sub), settings: settingsInside(flat.settings, sub), id: sub.id, name: sub.name }
 }
 
 export interface PlacedNode {

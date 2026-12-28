@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { seenOnItsOwn } from '../../model/backgroundOf'
+import { isInsideSubDiagram } from '../../model/diagrams'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { artworkFor } from '../../art'
 import { isFull, isPinned, TABS_WITH_A_KEY } from '../../docTabs/tabs'
@@ -160,6 +162,10 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   // "Play all the work from the start" is offered from the first paint, and says why it cannot run.
   [new RegExp(`^${NO_LOAD_TO_PLAY}$`), () => !hasLoad(openScenario())],
   [/^There is nothing to redo$/, () => useDoc.getState().future.length === 0],
+  // "Only this diagram" and what waits for it: the main diagram is open; a look colours the drawing; the diagram has a colour of its own.
+  [/^Go into the diagram inside a shape first$/, () => !isInsideSubDiagram(useDoc.getState().doc)],
+  [/^The look (Dark|Neon) colours every diagram: choose As drawn first$/, () => useDoc.getState().doc.settings.palette !== undefined],
+  [/^Only this diagram is on: turn it off first$/, () => seenOnItsOwn(useDoc.getState().doc)],
   [new RegExp(`^${NO_PASTED_SANKEY}$`), () => !canPasteAsText()],
   [new RegExp(`^${NO_TABLE_AS_TEXT}$`), () => !canMakeSankey()],
   // The commands of a picked Sankey (./sankey.ts): no picked shape is a bar and no picked connector a band.

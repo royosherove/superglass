@@ -31,7 +31,7 @@ import { reversedEdge } from '../model/reverse'
 import { takesPoint } from '../startEnd/points'
 import { shapeTextSize, withShapeTextSize } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
-import type { ArchDocument, DiagramContent, EdgeItem, ID, Layer, NodeItem, NodeStyle, EdgeStyle, Phase, Sankey, Scenario, WhatIf } from '../model/types'
+import type { ArchDocument, DiagramContent, DocSettings, EdgeItem, ID, Layer, NodeItem, NodeStyle, EdgeStyle, Phase, Sankey, Scenario, SubDiagram, WhatIf } from '../model/types'
 import { BRACKETS, TAB } from '../model/zoneWords'
 import { markSaid } from '../workMark/words'
 import { decisionOutline } from './decisions'
@@ -392,6 +392,12 @@ function canvasGradientLines(a: CanvasSaid, b: CanvasSaid): string[] {
   if (was === is) return sameCanvasGradientWords(a, b) ? [] : ['changed the words of the gradient of the canvas, and what they draw is as it was']
   if (is === undefined) return ['the canvas shows no gradient any more']
   return [was === undefined ? `the canvas now has a gradient: ${is}` : `the gradient of the canvas is now ${is}`]
+}
+
+/** The background that a diagram inside a shape says now, as a line says it; under a look of the drawing the diagram shows the one of the look. */
+function ownBackgroundSaid({ background }: SubDiagram, { palette }: DocSettings): string {
+  const said = background === undefined ? 'background is that of the drawing again' : `background is now ${keptSaid(background)}`
+  return palette === undefined ? said : `${said}${AS_DRAWN}`
 }
 
 /** `before`: the older version in the look of the newer one; `lookWas`: the look that it said as it stood. */
@@ -1298,6 +1304,7 @@ export function describeChanges(before: ArchDocument, after: ArchDocument, optio
     }
     const where = `in sub-diagram ${sub.id} ${quotedWhole(sub.name)}: `
     if (old.name !== sub.name) lines.push(`renamed sub-diagram ${sub.id} ${quotedWhole(old.name)} to ${quotedWhole(sub.name)}`)
+    if (!same(old.background, sub.background)) lines.push(`${where}${ownBackgroundSaid(sub, b.settings)}`)
     lines.push(...[...contentLines(old, sub, b), ...startViewLines(old, sub)].map((line) => where + line))
   }
   for (const sub of Object.values(subsBefore)) {

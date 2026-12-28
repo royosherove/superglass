@@ -103,3 +103,19 @@ describe('a gradient of the canvas through the MCP server', () => {
     expect((await call('get_catalogue', { operation: 'setSettings' })).text).toContain(CANVAS_GRADIENT_IS)
   })
 })
+
+describe('the background of one diagram inside a shape through the MCP server', () => {
+  const inside = async () => (await (await backend.connect()).client.get('harbour')).document.diagrams?.g1.background
+
+  it('apply_ops gives it, says that a look covers it, and null takes it off', async () => {
+    expect((await call('apply_ops', { id: 'harbour', ops: [{ op: 'createSubDiagram', shape: 'crane', name: 'Inside' }, { op: 'setSettings', palette: 'dark' }] })).isError).toBeFalsy()
+    const given = await settings({ diagram: 'g1', background: '#14202e' })
+    expect([given.isError ?? false, await inside()]).toEqual([false, '#14202e'])
+    expect(given.text).toContain('The background of sub-diagram "Inside" (g1) is now #14202e. It is kept and not seen: the look Dark colours the whole drawing')
+    expect([(await settings({ diagram: 'g1', background: null })).isError ?? false, await inside()]).toEqual([false, undefined])
+  })
+
+  it('get_catalogue says that setSettings takes "diagram" beside the background', async () => {
+    expect((await call('get_catalogue', { operation: 'setSettings' })).text).toContain('with "diagram" and no other setting')
+  })
+})

@@ -6,7 +6,7 @@ import { useKeeping } from '../../persistence/status'
 import { putView, takeView } from '../../persistence/view'
 import { poseOnStage } from '../../docTabs/pose'
 import { bridge } from '../../scene/bridge'
-import { useDoc } from '../../store/docStore'
+import { asKept, useDoc } from '../../store/docStore'
 import type { DocState } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { givePlayed, takePlayed } from './playing'
@@ -53,7 +53,7 @@ const stageHeight = (): number | null => bridge.root?.size?.height ?? null
 export function takeOf(stood: Stood): Kept {
   const ui = useUI.getState()
   return {
-    doc: stood.doc,
+    doc: asKept(stood.doc),
     past: stood.past,
     future: stood.future,
     dirty: stood.dirty,

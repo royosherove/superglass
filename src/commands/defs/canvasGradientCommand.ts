@@ -4,6 +4,7 @@ import { documentBackground } from '../../model/backgroundOf'
 import { canvasRun, FILL_DIRECTION_USUAL, fillRunShade, withCanvasRun, withoutCanvasRun } from '../../model/fillRun'
 import type { DocSettings } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { whyNoCanvasOfTheDrawing } from '../canvasColour'
 import type { CommandDef } from '../meta'
 import { getCommand, registerCommands } from '../registry'
 import { ADD_CANVAS_GRADIENT, CANVAS_GRADIENT_COMMAND, CANVAS_GRADIENT_KEYWORDS, REMOVE_CANVAS_GRADIENT } from './canvasGradientWords'
@@ -25,8 +26,14 @@ import { ADD_GRADIENT_AGAIN, REMOVE_GRADIENT_AGAIN } from './gradientWords'
 
 const settingsNow = (): DocSettings => useDoc.getState().doc.settings
 
-/** Why no gradient is laid on the canvas or taken off it: the look of the drawing colours the canvas. Asked and said where the operation of an agent asks and says it (../../look). */
+/**
+ * Why no gradient is laid on the canvas or taken off it: the diagram on the stage has a colour of its own, or the
+ * look of the drawing colours the canvas, which is asked and said where the operation of an agent asks and says it
+ * (../../look).
+ */
 export function whyNoCanvasGradient(): string | undefined {
+  const itsOwn = whyNoCanvasOfTheDrawing(useDoc.getState().doc)
+  if (itsOwn !== undefined) return itsOwn
   const look = lookOfTheCanvas(settingsNow())
   return look && canvasWaitsUnder(look)
 }

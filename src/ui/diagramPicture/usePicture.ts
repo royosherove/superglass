@@ -30,7 +30,7 @@ const asAddress = (svg: string): string => `data:image/svg+xml;charset=utf-8,${e
 /**
  * The small picture of a diagram inside the document, as the address of an `<img>`; null until it is there, and
  * for a diagram the document lacks or that cannot be drawn. It is made when its reader comes and made again only
- * when what it shows is another object: that diagram's shapes, connectors or layers, or the drawing's settings.
+ * when what it shows is another object: that diagram's shapes, connectors, layers or own background, or the drawing's settings.
  * Nothing is kept once the reader has gone: no picture outlives a change of the shape theme, of the canvas
  * colour or of an icon somebody added, and none is held for a diagram nobody looks at.
  */
@@ -60,5 +60,5 @@ export function usePicture(diagramId: ID): string | null {
       return null
     }
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- the document is read inside: these are what the picture changes with (a new name of the diagram alone draws no new picture)
-  }, [maker, diagramId, diagram?.nodes, diagram?.edges, diagram?.layers, settings])
+  }, [maker, diagramId, diagram?.nodes, diagram?.edges, diagram?.layers, diagram?.background, settings])
 }

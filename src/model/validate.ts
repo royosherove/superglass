@@ -4307,9 +4307,11 @@ function buildDiagrams(report: Report, found: Collected, whole: Whole): Record<I
     const r = new Reader(report, `Diagram ${quote(item.id)}`, 'a diagram inside a shape', item.raw)
     r.peek('id')
     const name = r.required('name', text(LIMITS.name, 'name'), 'Diagram')
+    const background = r.optional('background', color)
     const drawing = buildDrawing(report, r, item.id, whole)
     const views = buildViews(report, r)
     const diagram: SubDiagram = { id: item.id, name, ...drawing, views }
+    put(diagram, 'background', background)
     r.finish(diagram, FRAME_NAMES)
     diagrams[item.id] = diagram
   }
@@ -5135,7 +5137,7 @@ type SavedDocument = Omit<ArchDocument, 'openDiagramId' | 'trail'>
 // Small, document-level things first, so they are in view when the file is opened in an editor; then the content
 // of the main diagram; then the diagrams inside its shapes, each in the same order.
 const DOCUMENT_KEYS = keysOf<SavedDocument>()(['format', 'version', 'id', 'name', 'settings', 'factory', 'explanations', 'decisions', 'cover', 'phases', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys', 'diagrams', 'files', 'factoryFolder'])
-const DIAGRAM_KEYS = keysOf<SubDiagram>()(['id', 'name', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys'])
+const DIAGRAM_KEYS = keysOf<SubDiagram>()(['id', 'name', 'background', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys'])
 const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'gridColor', 'gridStyle', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'bundles', 'sim', 'backgroundPicture', 'backgroundPictureTile', 'backgroundDirection', 'backgroundFrom', 'backgroundTo'])
 const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 'showCounters'])
 // The box of its sheet, in the order in which a build that does not know the four writes them back (by name), then

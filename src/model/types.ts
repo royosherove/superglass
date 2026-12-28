@@ -637,6 +637,8 @@ export interface DiagramContent {
 export interface SubDiagram extends DiagramContent {
   id: ID
   name: string
+  /** The colour that this diagram is drawn on, alone: without the picture and the run of the document's canvas. Absent: the background of the document. A look of the drawing covers it. Read through ./backgroundOf.ts. */
+  background?: Color
 }
 
 /** One level of the trail back to the root while a sub-diagram is open: the diagram that was left to get here. */

@@ -5,7 +5,7 @@ import { serializeDocument, writtenTooLong } from '../../model/validate'
 import { NAME } from '../../name.mjs'
 import { isExample } from '../../persistence/builtInExample'
 import { askedNow, openWorkspaceDiagram } from '../../remote'
-import { useDoc } from '../../store/docStore'
+import { asKept, useDoc } from '../../store/docStore'
 import { forgetFolder } from './folderMemory'
 
 /**
@@ -43,7 +43,7 @@ export async function saveToWorkspace(): Promise<string> {
   // The link is asked for now, on this drawing: the server takes its time over the save too, and the person may go on.
   const asked = askedNow()
   // The whole document, inner diagrams included, whichever of them is open right now.
-  const doc = flattenToRoot(useDoc.getState().doc)
+  const doc = flattenToRoot(asKept(useDoc.getState().doc))
   // Asked here as Save to a file asks it, so that a drawing the workspace would refuse does not leave the page.
   const tooLong = writtenTooLong(doc)
   if (tooLong) throw new Error(fileTooLong(tooLong, 'saved'))

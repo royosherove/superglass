@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useReducer } from 'react'
 import { ICON_SET, NEXT_ICON_SET } from '../../commands/defs/themeWords'
+import { hasOwnCanvas, ONLY_THIS_DIAGRAM, setCanvasColour, turnOnlyThisDiagram, whyNotOnlyThis } from '../../commands/canvasColour'
 import { DRAWS_BY_HAND, drawsByHand } from '../../freehand/words'
-import { backgroundOf } from '../../model/backgroundOf'
+import { backgroundOf, seenOnItsOwn } from '../../model/backgroundOf'
 import { BACKGROUNDS, conceptById } from '../../model/defaults'
 import { isInsideSubDiagram } from '../../model/diagrams'
 import { canvasRun } from '../../model/fillRun'
@@ -37,7 +38,8 @@ import { themeSamples } from './shapeThemes'
  *
  * The theme, the canvas and the data flow are settings of the document: every diagram in it uses them. While
  * the diagram inside a shape is open the panel's header names that diagram, so the panel says whose the
- * settings are (`WholeDocumentNote`). The saved views really are the open diagram's own.
+ * settings are (`WholeDocumentNote`). The saved views really are the open diagram's own, and so is the canvas
+ * colour where "Only this diagram" is on.
  *
  * The data flow is the Basic interface's. AI factory neither draws it nor steps it (docs/design/ai-factory-core.md,
  * 1.5), so there its section is not in the panel at all: nothing offers its settings or speaks of it. What AI
@@ -91,11 +93,12 @@ export function DiagramSections({ shown, factory }: DiagramSectionsProps) {
  */
 export function WholeDocumentNote() {
   const documentName = useDoc((s) => (isInsideSubDiagram(s.doc) ? s.doc.name : null))
+  const ownCanvas = useDoc((s) => seenOnItsOwn(s.doc))
   if (documentName === null) return null
   return (
     <p className="insp-note insp__scope" data-testid="whole-document-note">
-      These settings are for the whole document, “{documentName}”: every diagram in it uses them. Saved views
-      belong to this diagram.
+      {ownCanvas ? `${CANVAS_COLOUR} is for this diagram alone. The other` : 'These'} settings are for the whole document, “{documentName}”: every
+      diagram in it uses them. Saved views belong to this diagram.
     </p>
   )
 }
@@ -145,10 +148,29 @@ function ShapeTheme() {
   )
 }
 
-/** The gradient that the canvas of the drawing draws, asked again where the settings of the drawing changed; nothing where the canvas is one colour. */
+/** The gradient that is seen on the canvas, asked again where the settings of the drawing changed; nothing where the canvas is one colour. */
 function useCanvasRun(): RunInSeat | undefined {
   const settings = useDoc((s) => s.doc.settings)
-  return useMemo(() => canvasRun(settings), [settings])
+  const ownCanvas = useDoc((s) => seenOnItsOwn(s.doc))
+  return useMemo(() => (ownCanvas ? undefined : canvasRun(settings)), [settings, ownCanvas])
+}
+
+/**
+ * Whether the canvas colour is of this diagram alone: there only while the diagram inside a shape is open. It waits
+ * under a look of the drawing, which colours every diagram, and says so.
+ */
+function OnlyThisDiagram() {
+  const inside = useDoc((s) => isInsideSubDiagram(s.doc))
+  const own = useDoc((s) => hasOwnCanvas(s.doc))
+  const waits = useDoc((s) => whyNotOnlyThis(s.doc))
+  if (!inside) return null
+  return (
+    <Field label={ONLY_THIS_DIAGRAM} hint={waits}>
+      <Tip text="Give this diagram a canvas colour of its own">
+        <Switch checked={own} disabled={waits !== undefined} aria-label={ONLY_THIS_DIAGRAM} onChange={turnOnlyThisDiagram} />
+      </Tip>
+    </Field>
+  )
 }
 
 function Canvas() {
@@ -180,7 +202,7 @@ function Canvas() {
                 color={preset.color}
                 label={preset.name}
                 selected={preset.color.toLowerCase() === current}
-                onClick={() => runOr(`view.background.${preset.id}`, () => patchSettings({ background: preset.color }))}
+                onClick={() => runOr(`view.background.${preset.id}`, () => setCanvasColour(preset.color))}
               />
             ))}
             <ColorField
@@ -189,12 +211,13 @@ function Canvas() {
               swatches={BACKGROUNDS}
               showValue
               align="end"
-              onChange={(color) => patchSettings({ background: color })}
+              onChange={setCanvasColour}
               {...oneUndoStep}
             />
           </Row>
         </Field>
       )}
+      <OnlyThisDiagram />
       <CanvasPictureRow />
       <Field label="Grid size">
         <NumberField

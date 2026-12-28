@@ -2,6 +2,7 @@ import { Color as Paint } from 'three'
 import { bandBetween, bandCuts, bandOutline, bandPoint, type Band } from '../../geometry/sankeyBand'
 import { sankeyLaid, type SankeyLaid } from '../../geometry/sankeyLaid'
 import type { Hears } from '../../art/drawn'
+import { shownOnPage } from '../../model/backgroundOf'
 import { inkFor, isHexColor, parseHex, toHex } from '../../model/colors'
 import { sankeysOf } from '../../model/sankey'
 import { bandStrengthOn, sankeyColours } from '../../model/sankeyColours'
@@ -141,7 +142,7 @@ function stripsOf(line: ThinBand): PathCommand[] {
 
 /** The drawing as the page shows it to the stage: on the colour of the page, and a layer seen where the page draws it. */
 function asThePageShows(doc: ArchDocument, { layers, canvas }: SankeyPage): ArchDocument {
-  return { ...doc, layers: doc.layers.map((layer) => ({ ...layer, visible: layers.has(layer.id) })), settings: { ...doc.settings, background: canvas } }
+  return { ...shownOnPage(doc, canvas), layers: doc.layers.map((layer) => ({ ...layer, visible: layers.has(layer.id) })) }
 }
 
 /** The bands of one Sankey as the page lays them: the wide ones widest first, two of one width in the order made, then the thin ones. */

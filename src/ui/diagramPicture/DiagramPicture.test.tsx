@@ -103,6 +103,22 @@ describe('the small picture of a diagram, on the page', () => {
     expect(decodeURIComponent(address())).toContain('fill="#fafafa"')
   })
 
+  it('is made again when that diagram gets a background of its own and when it loses it, and shows it', async () => {
+    await show()
+    const first = address()
+    const say = (background?: string) =>
+      act(() =>
+        store().apply((draft) => {
+          if (background) draft.diagrams![diagram].background = background
+          else delete draft.diagrams![diagram].background
+        }),
+      )
+    say('#14202e')
+    expect(address()).toContain(encodeURIComponent('#14202e'))
+    say()
+    expect(address()).toBe(first)
+  })
+
   it('keeps nothing once its reader has gone: the next reader’s picture is made anew', async () => {
     await show()
     act(() => root.render(null))

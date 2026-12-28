@@ -9,7 +9,7 @@ import { notify } from '../../persistence/notify'
 import { picturesRestored } from '../../persistence/pictures'
 import { inPractice } from '../../persistence/practice'
 import { replaceDocument } from '../../persistence/replace'
-import { useDoc } from '../../store/docStore'
+import { asKept, useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { savedToWorkspace } from '../agent/words'
 import { SavedNotOpened, saveToWorkspace } from '../agent/workspace'
@@ -149,7 +149,7 @@ export async function duplicateTab(key = front()): Promise<void> {
   const ofWorkspace = isOfWorkspace(key)
   if (key !== front() && !(await cameToFront(key))) return
   landNext('tab')
-  replaceDocument(duplicateOf(useDoc.getState().doc, openNames()), { unsaved: true })
+  replaceDocument(duplicateOf(asKept(useDoc.getState().doc), openNames()), { unsaved: true })
   // The ids inside the copy are those of the first, so what was selected and in focus there would stay so here.
   const ui = useUI.getState()
   ui.clearSelection()

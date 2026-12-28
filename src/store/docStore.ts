@@ -735,6 +735,29 @@ export function beforeGesture(): ArchDocument | null {
   return gestureBase
 }
 
+/** Takes off a document what a capture laid on the drawing for its own frames; null while no capture has it. */
+let takeLoanOff: ((doc: ArchDocument) => ArchDocument) | null = null
+
+/**
+ * A capture says how what it laid on the drawing comes off a document again, for as long as it has the drawing
+ * (`borrowDocument`), and null as it gives it back. A document with nothing of it goes through as the object it is.
+ */
+export function lendStage(takeOff: typeof takeLoanOff): void {
+  takeLoanOff = takeOff
+}
+
+/**
+ * A document of the stage as it is kept: without what a capture laid on it. Whoever saves such a document, puts it
+ * away or holds on to it as a step of Undo asks here, so that the page of a picture or a film is in none of them.
+ */
+export const asKept = (doc: ArchDocument): ArchDocument => takeLoanOff?.(doc) ?? doc
+
+/** Whether the stage shows what a capture laid on the drawing. */
+export function stageIsLent(): boolean {
+  const { doc } = useDoc.getState()
+  return asKept(doc) !== doc
+}
+
 /** The base of the open bracket while it holds a preview alone (`previewHeld`). */
 let previewOf: ArchDocument | null = null
 
@@ -789,12 +812,13 @@ export function previewHeld(held: boolean): void {
 /**
  * The drawing to keep in the browser and to send to its file now, with whether it has unsaved changes: the
  * document of the store, as it stands in mid drag too. While the open bracket holds a preview alone it is the
- * document and the mark of before the bracket: what a preview shows is nobody's work until its release.
+ * document and the mark of before the bracket: what a preview shows is nobody's work until its release. What a
+ * capture laid on the drawing is in neither (`asKept`).
  */
 export function keptNow(): { doc: ArchDocument; dirty: boolean } {
-  if (gestureBase !== null && gestureBase === previewOf) return { doc: gestureBase, dirty: gestureDirty }
+  if (gestureBase !== null && gestureBase === previewOf) return { doc: asKept(gestureBase), dirty: gestureDirty }
   const { doc, dirty } = useDoc.getState()
-  return { doc, dirty }
+  return { doc: asKept(doc), dirty }
 }
 
 /**
@@ -940,7 +964,7 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
       const left = withoutLayersLeftEmpty(prev, next)
       set((s) => ({
         doc: left ?? next,
-        past: [...s.past, prev, ...(left ? [next] : [])].slice(-HISTORY_LIMIT),
+        past: [...s.past, asKept(prev), ...(left ? [asKept(next)] : [])].slice(-HISTORY_LIMIT),
         future: [],
         revision: s.revision + 1,
         dirty: true,
@@ -967,7 +991,7 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
     const left = withoutLayersLeftEmpty(base, doc)
     set((s) => ({
       ...((left || doc !== held) && { doc: left ?? doc, revision: s.revision + 1 }),
-      past: [...s.past, base, ...(left ? [doc] : [])].slice(-HISTORY_LIMIT),
+      past: [...s.past, asKept(base), ...(left ? [asKept(doc)] : [])].slice(-HISTORY_LIMIT),
       future: [],
     }))
   },
@@ -992,7 +1016,8 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
   undo: () => {
     // A drag or a slider is still held: the step belongs to it, and whoever holds it will close it. Stepping
     // back now would take the drag and the step before it, and leave the rest of the drag outside any gesture.
-    if (gestureBase) return
+    // A step back while a capture has the drawing would take its page off in the middle of the film.
+    if (gestureBase || stageIsLent()) return
     const { past, doc, future } = get()
     const prev = past[past.length - 1]
     if (!prev) return
@@ -1011,7 +1036,7 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
   },
 
   redo: () => {
-    if (gestureBase) return
+    if (gestureBase || stageIsLent()) return
     const { past, doc, future } = get()
     const next = future[0]
     if (!next) return

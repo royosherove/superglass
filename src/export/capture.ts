@@ -1,9 +1,10 @@
 import { flushSync } from '@react-three/fiber'
+import { produce } from 'immer'
 import * as THREE from 'three'
 import { hideRun, restorePlayback, snapshotPlayback, useRun } from '../factory'
 import { FIT_MARGIN } from '../geometry/fitMargin'
 import { exactRoutes } from '../geometry/routing'
-import { documentBackground } from '../model/backgroundOf'
+import { backgroundOf, hasOtherBackgrounds, onePage } from '../model/backgroundOf'
 import { isDark, isHexColor, parseHex, toHex } from '../model/colors'
 import { contentBounds, nodeBaseY, shapeBoxes } from '../model/geometry'
 import { layerElevation, visibleEdges, visibleNodes } from '../model/layers'
@@ -23,7 +24,7 @@ import { nameTabsOnStage } from '../scene/stage/sheets/nameTabs'
 import { layerSheet, nameRim } from '../scene/stage/sheets/sheetBox'
 import { MORE_NAMES, nameColumns, namePlate, plateCorners, platesOf } from '../scene/stage/sheets/namePlate'
 import { roughTabWidth, tabLabel } from '../scene/stage/sheets/tabSlide'
-import { stillOnStage, useDoc } from '../store/docStore'
+import { asKept, beforeGesture, lendStage, stillOnStage, useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { ALONE_MARGIN, aloneSize, drawnAlone } from './shapesAlone'
 
@@ -85,6 +86,8 @@ export interface CaptureRequest extends PixelSize {
    * drawing is in it, and it is framed to them wherever the view stands (./shapesAlone.ts). `framing` is not read.
    */
   only?: readonly ID[]
+  /** The stage may go into a shape and out of one while the capture lasts, as in a film (`borrowDocument`). */
+  travels?: boolean
 }
 
 export interface CaptureSession extends PixelSize {
@@ -184,16 +187,18 @@ export interface DocumentLoan {
 }
 
 interface Lent {
-  /** The capture opened the gesture itself: nobody else was holding the document open. */
+  /** Nobody else was holding the document open: the capture opened a gesture of its own, or needs none. */
   own: boolean
+  /** The capture holds no gesture: the stage may change diagram, and that would end one. */
+  travels: boolean
   /** The document as it was found. */
   found: ArchDocument
   /** The document as the capture last left it in the store: any other one there was put by somebody else. */
   last: ArchDocument
   /** Nobody else has changed the document since the capture took it. */
   alone: boolean
-  /** How many parts of the capture still hold it. */
-  borrowers: number
+  /** What undoes, by value, the changes of each part of the capture that still holds it. */
+  putBacks: ((draft: ArchDocument) => void)[]
 }
 
 /** The loan that is out (captures run one at a time, and the parts of one capture share it); null when none is. */
@@ -218,22 +223,43 @@ function alter(recipe: (draft: ArchDocument) => void, loan: Lent | null): void {
   if (loan) loan.last = useDoc.getState().doc
 }
 
-/** Ends the gesture a capture opened, with the document it found back in the store. */
-function handBack(loan: Lent): void {
+/**
+ * How what the capture laid comes off a document (`asKept`): the very document that was found while the stage
+ * holds that and the capture's changes alone, else the changes undone by value. Whoever asks twice of one document
+ * has one object.
+ */
+function takeOff(loan: Lent): (doc: ArchDocument) => ArchDocument {
+  const answers = new WeakMap<ArchDocument, ArchDocument>()
+  return (doc) => {
+    if (doc.id !== loan.found.id) return doc
+    const asLeft = doc === loan.last || (doc === useDoc.getState().doc && stillOnStage(loan.last))
+    if (loan.alone && asLeft) return loan.found
+    const kept = answers.get(doc) ?? produce(doc, (draft) => loan.putBacks.forEach((putBack) => putBack(draft)))
+    answers.set(doc, kept)
+    return kept
+  }
+}
+
+/**
+ * Ends what a capture opened, with the document it found back in the store. `kept` is the document on the stage
+ * without what the capture laid on it.
+ */
+function handBack(loan: Lent, kept: ArchDocument): void {
   const store = useDoc.getState()
   // Somebody else's gesture, or ours ended by somebody else: what was changed goes back by value instead.
-  if (!loan.own || !store.inGesture()) return
-  if (loan.alone && stillOnStage(loan.last) && store.doc !== loan.found && !store.dirty) {
-    // The very object that was found goes back, in two changes neither of which reads as something it is not
+  if (!loan.own || store.inGesture() === loan.travels) return
+  if ((loan.travels || (loan.alone && stillOnStage(loan.last))) && store.doc !== kept && !store.dirty) {
+    // The very object goes back, in two changes neither of which reads as something it is not
     // (see `alter`): the content first, marked as any change is, then the mark off with the object itself.
     // Left to the store's `cancel()`, the mark would have to be set first and would then be cleared on its own.
-    useDoc.setState((s) => ({ doc: { ...loan.found }, dirty: true, revision: s.revision + 1 }))
-    useDoc.setState((s) => ({ doc: loan.found, dirty: false, revision: s.revision + 1 }))
+    useDoc.setState((s) => ({ doc: { ...kept }, dirty: true, revision: s.revision + 1 }))
+    useDoc.setState((s) => ({ doc: kept, dirty: false, revision: s.revision + 1 }))
   }
   // Closes the gesture. Whatever is still to be taken back (the document had unsaved changes to begin with, so
   // the mark stayed set throughout, or somebody else changed it meanwhile and their change goes with ours) the
   // store takes back, as it always did.
-  useDoc.getState().cancel()
+  if (!loan.travels) return useDoc.getState().cancel()
+  if (store.dirty && store.doc !== kept) useDoc.setState((s) => ({ doc: kept, revision: s.revision + 1 }))
 }
 
 /**
@@ -247,26 +273,46 @@ function handBack(loan: Lent): void {
  * The parts of one capture share a loan, and the document goes back when the last of them is done. `putBack`
  * undoes this part's changes by value, for when that is all that can be done: the gesture was somebody else's
  * or was ended by somebody else, or the capture goes on with another part still holding the document.
+ *
+ * A capture that `travels` may go into a shape and out of one. Going in cancels an open gesture, which would take
+ * the change off half-way, and going out makes an undo step of it: such a loan opens none. Its changes are no undo
+ * steps either way, and go back by value where the stage changed diagram.
+ *
+ * For as long as the loan is out the store knows how the changes come off (`lendStage`): what is saved, put away or
+ * kept as a step of Undo meanwhile is the drawing without them, and a change that somebody else makes then is a
+ * step of its own on that drawing.
  */
-export function borrowDocument(putBack: (draft: ArchDocument) => void): DocumentLoan {
+export function borrowDocument(putBack: (draft: ArchDocument) => void, travels = false): DocumentLoan {
   const store = useDoc.getState()
-  const loan = (lent ??= { own: !store.inGesture(), found: store.doc, last: store.doc, alone: true, borrowers: 0 })
-  if (loan.borrowers === 0 && loan.own) store.begin()
-  loan.borrowers += 1
+  const loan = (lent ??= { own: !store.inGesture(), travels, found: store.doc, last: store.doc, alone: true, putBacks: [] })
+  if (loan.putBacks.length === 0 && loan.own && !travels) store.begin()
+  loan.putBacks = [...loan.putBacks, putBack]
+  lendStage(takeOff(loan))
   let returned = false
   return {
     change: (recipe) => {
-      // Once the document has gone back there is nobody left to take a change out of it again.
-      if (!returned) flushSync(() => alter(recipe, lent === loan ? loan : null))
+      // Once the document has gone back there is nobody left to take a change out of it again; and another diagram
+      // that came onto the stage meanwhile is not the one that was lent.
+      if (returned || useDoc.getState().doc.id !== loan.found.id) return
+      flushSync(() => alter(recipe, lent === loan ? loan : null))
     },
     giveBack: () => {
       if (returned) return
       returned = true
       flushSync(() => {
-        loan.borrowers -= 1
-        if (loan.borrowers === 0 && lent === loan) {
+        const { doc, rebaseGesture } = useDoc.getState()
+        const kept = asKept(doc)
+        const base = beforeGesture()
+        const others = loan.putBacks.filter((other) => other !== putBack)
+        if (others.length === 0 && lent === loan) {
+          // A gesture of somebody else that goes on after the capture began on the drawing without its changes.
+          if (base) rebaseGesture(asKept(base))
           lent = null
-          handBack(loan)
+          lendStage(null)
+          handBack(loan, kept)
+        } else if (lent === loan) {
+          loan.putBacks = others
+          lendStage(takeOff(loan))
         }
         // Another diagram came onto the stage meanwhile: nothing of this one's is put on it.
         if (useDoc.getState().doc.id !== loan.found.id) return
@@ -279,20 +325,21 @@ export function borrowDocument(putBack: (draft: ArchDocument) => void): Document
 
 /**
  * Lends the document the page of a picture on another background, so that automatic ink is drawn for that page.
- * Nothing is lent where the document's own background is right as it is. `layBack` is handed the giving back
- * before the page is lent, so a lending that throws is taken back too.
+ * Nothing is lent where the background that the stage shows is right as it is, unless another diagram of the
+ * drawing has another one: a film may go there (`travels`), and stays on the page that it began on. `layBack` is
+ * handed the giving back before the page is lent, so a lending that throws is taken back too.
  */
-export function lendPage(mode: CaptureBackground, layBack: (giveBack: () => void) => void): void {
-  const own = documentBackground(useDoc.getState().doc)
-  const page = inkBackground(mode, own)
+export function lendPage(mode: CaptureBackground, layBack: (giveBack: () => void) => void, travels = false): void {
+  const found = useDoc.getState().doc
+  const seen = backgroundOf(found)
+  const onAPage = mode === 'transparent' || isHexColor(mode)
+  const page = inkBackground(mode, seen) ?? (onAPage && hasOtherBackgrounds(found) ? seen : null)
   if (!page) return
-  const loan = borrowDocument((draft) => {
-    draft.settings.background = own
-  })
+  const { lay, giveBack } = onePage(found, page)
+  // A drawing with no diagram inside has nowhere to go: its film holds a gesture, as a picture does.
+  const loan = borrowDocument(giveBack, travels && Object.keys(found.diagrams ?? {}).length > 0)
   layBack(loan.giveBack)
-  loan.change((draft) => {
-    draft.settings.background = page
-  })
+  loan.change(lay)
 }
 
 /**
@@ -998,7 +1045,7 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
     const mode = request.background ?? 'document'
     // The canvas picture is of the drawing's own background: over another one it is left out for as long as the capture lasts.
     if (leavesCanvasPictureOut(mode)) undo.push(hideGroundPicture())
-    lendPage(mode, (giveBack) => undo.push(giveBack))
+    lendPage(mode, (giveBack) => undo.push(giveBack), request.travels)
 
     initial.invalidate()
     await nextFrame()
@@ -1063,7 +1110,7 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
     let background: THREE.Color | null | undefined
     if (mode === 'transparent') background = null
     else if (isHexColor(mode)) background = new THREE.Color(mode.trim())
-    else if (!scene.background) background = new THREE.Color(useDoc.getState().doc.settings.background)
+    else if (!scene.background) background = new THREE.Color(backgroundOf(useDoc.getState().doc))
     if (background !== undefined) {
       const override = background
       const previousBackground = scene.background

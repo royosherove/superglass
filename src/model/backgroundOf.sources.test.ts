@@ -20,28 +20,41 @@ import { withoutComments } from '../testing/quotedTexts'
  */
 const ASK_THE_READER = [
   'src/api',
+  'src/embed',
+  'src/export',
   'src/look',
   'src/samples',
   'src/scene',
+  'src/sim',
   'src/ui',
 ]
 
 /** The files under those folders that stay as they are, each with its count of readings. */
 const STAY = [
   { file: 'src/look/hand.ts', readings: 1, because: 'its caller hands it the look together with the background of the document' },
+  { file: 'src/export/dialog/settings.ts', readings: 1, because: 'the settings of its dialog say the page that a person chose for a file' },
+  { file: 'src/export/testing/printShop.ts', readings: 1, because: 'it lays the settings of a drawing that tests make' },
 ]
 
-/** The files that write, keep, compare or list the background of the document. `both`: the file may ask for what is seen too. */
-const ASK_THE_DOCUMENT: { file: string; because: string; both?: true }[] = [
+/** The files that write, keep, compare or list the background of the document. */
+const ASK_THE_DOCUMENT = [
   { file: 'src/look/palette.ts', because: 'a look replaces the background of the document and gives it back' },
   { file: 'src/look/inLookOf.ts', because: 'two versions of a document are compared in one look' },
   { file: 'src/ui/look/drawingLook.ts', because: 'the message of a look says whether the background of the document changed' },
   { file: 'src/samples/browser/catalog.ts', because: 'the card of an example lists the background of its document' },
   { file: 'src/commands/defs/canvasGradientCommand.ts', because: 'the first colour of a gradient is written from the background of the document' },
-  { file: 'src/export/capture.ts', because: 'the document gets its own background back after a picture on another page', both: true },
   { file: 'src/api/diff.ts', because: 'what changed between two versions of a document is said' },
   { file: 'src/api/outline.ts', because: 'the outline lists the settings of the document' },
   { file: 'src/api/ops.ts', because: 'an operation answers what it wrote into the settings of the document' },
+]
+
+/** The files that draw the picture or the run of the canvas: they ask for the canvas of the diagram on the stage. */
+const DRAW_THE_CANVAS = ['src/scene/stage/sheets/GroundPicture.tsx', 'src/scene/stage/Backdrop.tsx', 'src/export/flat/build.ts', 'src/export/glb.ts']
+
+/** The files that lay a page of their own under a drawing: each by the writer of the file of the reader, so that a diagram inside a shape stands on it too. */
+const LAY_A_PAGE = [
+  { file: 'src/export/capture.ts', call: 'onePage(found, page)' },
+  { file: 'src/export/flat/sankey.ts', call: 'shownOnPage(doc, canvas)' },
 ]
 
 /** The files that hand the settings on whole and ask neither: a picture that the document names is used and packed whichever diagram is open. */
@@ -141,10 +154,22 @@ describe('the background of the settings is read by one file', () => {
 })
 
 describe('the background of the document is asked by its own name', () => {
-  it.each(ASK_THE_DOCUMENT)('$file: $because', ({ file, both }) => {
+  it.each(ASK_THE_DOCUMENT)('$file: $because', ({ file }) => {
     const code = codeOf(file)
     expect(code).toMatch(/\bdocumentBackground\(/)
-    if (!both) expect(code).not.toMatch(/(?<!\/)\bbackgroundOf\b/)
+    expect(code).not.toMatch(/(?<!\/)\bbackgroundOf\b/)
+  })
+
+  it.each(DRAW_THE_CANVAS)('%s draws the canvas of the diagram on the stage', (file) => {
+    const code = codeOf(file)
+    expect(code).toMatch(/\bcanvasOf\(/)
+    expect(code).not.toMatch(/\b(?:canvasRunForAFile|canvasPictureFill|backdropRun)\([^)]*\bsettings\b/)
+  })
+
+  it.each(LAY_A_PAGE)('$file lays its page by $call, and writes no background itself', ({ file, call }) => {
+    const code = codeOf(file)
+    expect(code).toContain(call)
+    expect(code).not.toMatch(/\bsettings\.background\s*=(?!=)|\.settings,\s*background\b/)
   })
 
   it.each(HAND_THE_SETTINGS_ON)('$file hands the settings of the document on whole', ({ file, call }) => {

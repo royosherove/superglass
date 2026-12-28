@@ -15,7 +15,7 @@ import { fileEndsRead } from '../model/fileEnds'
 import type { ArchDocument, ID } from '../model/types'
 import { DocumentError, LIMITS, mostFileBytes, parseDocument, serializeDocument, writtenTooLong } from '../model/validate'
 import { NAME } from '../name.mjs'
-import { useDoc } from '../store/docStore'
+import { asKept, useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { noteSetAsideDownloaded } from './aside'
 import { barGoes, convert, useConverting } from './converting'
@@ -195,7 +195,7 @@ export async function placeText(fileName: string, text: string, sort: FileSort, 
 function finishSave(doc: ArchDocument, message: string, tone: 'success' | 'info' = 'success'): void {
   // Writing takes a moment. If the diagram changed meanwhile, those changes are not in the file. (Opening or
   // closing the diagram inside a shape meanwhile changes nothing that was written.)
-  if (sameContent(useDoc.getState().doc, doc)) useDoc.getState().markSaved()
+  if (sameContent(asKept(useDoc.getState().doc), doc)) useDoc.getState().markSaved()
   notify(message, tone)
 }
 
@@ -211,7 +211,8 @@ function finishSave(doc: ArchDocument, message: string, tone: 'success' | 'info'
  *   file becomes the diagram's file, as in any editor, and is proposed with the ending of a newly saved diagram.
  */
 export async function saveDocumentToFile(options: { as?: boolean } = {}): Promise<SaveOutcome> {
-  const { doc } = useDoc.getState()
+  // Save works while a film is made too: the file gets the drawing without the page of the film.
+  const doc = asKept(useDoc.getState().doc)
   // Asked before the text is made and before anything is asked of the browser: a file longer than this is not opened again.
   const tooLong = writtenTooLong(doc)
   if (tooLong) {
@@ -236,7 +237,7 @@ export async function saveDocumentToFile(options: { as?: boolean } = {}): Promis
   if (!handle) {
     download(fileName, text)
     // The browser decides where a download lands and what it is finally called; this is the name it was given.
-    if (sameContent(useDoc.getState().doc, doc)) rememberFileName(fileName)
+    if (sameContent(asKept(useDoc.getState().doc), doc)) rememberFileName(fileName)
     finishSave(doc, `Downloaded ${downloadSaid(fileName)}.`)
     return 'downloaded'
   }

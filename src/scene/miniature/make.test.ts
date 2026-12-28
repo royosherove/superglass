@@ -121,6 +121,13 @@ describe('the small model of a diagram inside a shape', () => {
     expect(Math.min(...model.corners.map((corner) => corner.y))).toBeLessThan(-8)
   })
 
+  it('stands on a tray for the colour that the diagram says of its own', async () => {
+    const model = (await real().make(withInside({ background: '#f4f1e8' }), AGENT)) as Model
+    const colour = (materialsOf(trayOf(model))[0] as Material & { color: { getHexString: () => string } }).color.getHexString()
+    expect(colour).toBe(hoverColor('#f4f1e8').slice(1).toLowerCase())
+    expect(hoverColor('#f4f1e8')).not.toBe(hoverColor(inside.settings.background))
+  })
+
   it('every mesh is drawn last and takes no ray', async () => {
     const model = await made()
     const parts = drawn(model)
@@ -185,6 +192,7 @@ describe('the small model of a diagram inside a shape', () => {
       () => withInside({ nodes: { ...diagram.nodes } }),
       () => withInside({ edges: { ...diagram.edges } }),
       () => withInside({ layers: [...diagram.layers] }),
+      () => withInside({ background: '#14202e' }),
       () => ({ ...doc, settings: { ...doc.settings } }),
       () => {
         vi.spyOn(themes, 'shapeThemesVersion').mockReturnValue(themes.shapeThemesVersion() + 1)

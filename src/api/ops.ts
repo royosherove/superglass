@@ -48,6 +48,7 @@ import { sankeyOrder } from '../geometry/sankeyOrder'
 import { withBarsInHand, withSankeysSettled } from '../geometry/sankeySettle'
 import { glyphIds, hasGlyph } from '../glyphs'
 import { keepIconMode, layFillRun, layFrame, layTitleAs, lookLinesAtEnd, movementLinesAtEnd, noteMovement, present, readCorner, readFillRun, readFont, readFrame, readGlow, readIconMode, readInks, readLabelMode, readPrompt, readMovement, readRadius, readTitleAs, sayCameInLook, sayCornerKept, sayCounted, sayFontWraps, sayRadiusKept } from '../look/fields'
+import { LOOK_NAMES } from '../look/canvasLook'
 import type { WrittenFont, WrittenIconMode } from '../look/fields'
 import { connectorsTakingFont, sayFontLeftOnBand, sayFontOffBand } from '../look/fields'
 import { takesPoint } from '../startEnd/points'
@@ -63,7 +64,7 @@ import { applyLook, lookOfTheCanvas, shapeIntoLook, shapeOutOfLook } from '../lo
 import type { LookAsked } from '../look/palette'
 import { canvasGradientSays, leftToTheme, lookLaidSays } from '../look/words'
 import { FONT_NOT_ON_A_BAND, FONT_WENT_WITH_THE_BAND } from '../look/words'
-import { documentBackground } from '../model/backgroundOf'
+import { documentBackground, layOwn } from '../model/backgroundOf'
 import { GRID_STYLES, MARK_FORMS } from '../model/choices'
 import { isHexColor, NO_TEXT_PLATE } from '../model/colors'
 import type { Cover } from '../model/cover'
@@ -942,11 +943,13 @@ export interface RemoveSankeyOp extends Targeted {
   keepShapes?: boolean
 }
 
-/** Document settings. They belong to the whole document, so this op takes no `diagram`. */
+/** Document settings. They belong to the whole document, but for the background: with `diagram` that is of one sub-diagram. */
 export interface SetSettingsOp {
   op: 'setSettings'
-  /** A colour, or the id of a background preset such as `"paper"`. */
-  background?: ColorInput
+  /** A sub-diagram by its id or name, sent with `background` and no other setting. */
+  diagram?: string
+  /** A colour, or the id of a background preset such as `"paper"`; with `diagram` null takes the sub-diagram's own off, and it is drawn on that of the document again. */
+  background?: ColorInput | null
   /** Where the gradient of the canvas starts: a colour as `background` takes it, sent together with `backgroundTo`; the canvas colour is then the middle of the two and is written by the app. */
   backgroundFrom?: ColorInput
   /** Where the gradient of the canvas ends: a colour, sent together with `backgroundFrom`; null takes the gradient off, and the canvas has its first colour again. */
@@ -7186,8 +7189,29 @@ function sentences(...said: Array<string | undefined>): string | undefined {
   return said.filter((one) => one !== undefined).join(' ') || undefined
 }
 
+/**
+ * The background of one sub-diagram, the one setting that it may say for itself. The answer says what it is drawn on
+ * now, and where the look of the drawing covers the colour that it says.
+ */
+function setOwnBackground(c: Context, f: Fields, id: ID, where: string): OpResult {
+  const off = f.isNull('background')
+  const color = f.color('background', { names: BACKGROUNDS })
+  if ((!off && color === undefined) || Object.keys(f.source()).some((key) => !OF_ONE_DIAGRAM.includes(key))) {
+    c.fail('a sub-diagram says "background" for itself and no other setting. The other settings belong to the whole document, not to one sub-diagram: remove "diagram".')
+  }
+  const stood = c.doc.diagrams![id].background
+  layOwn(c.doc, id, color)
+  const { settings } = c.doc
+  const says = color === undefined ? `that of the drawing${stood === undefined ? '' : ' again'}: ${documentBackground(c.doc)}` : `now ${color}`
+  const covered = color !== undefined && settings.palette ? `It is kept and not seen: the look ${LOOK_NAMES[settings.palette]} colours the whole drawing until "palette": "none".` : undefined
+  const alone = color !== undefined && !covered && (canvasPictureId(settings) !== undefined || canvasRun(settings)) ? 'The picture and the gradient of the canvas are not drawn there.' : undefined
+  return { op: 'setSettings', say: sentences(`The background of ${where} is ${says}.`, covered, alone) }
+}
+/** What an operation says beside a setting of one sub-diagram. */
+const OF_ONE_DIAGRAM: readonly string[] = ['op', 'diagram', 'background']
+
 const setSettings: Handler = (c, f, scope) => {
-  if (scope.diagramId !== null) c.fail('settings belong to the whole document, not to one sub-diagram: remove "diagram".')
+  if (scope.diagramId !== null) return setOwnBackground(c, f, scope.diagramId, scope.where)
   const drawnIn = { shapeTheme: c.doc.settings.shapeTheme }
   const background = f.color('background', { names: BACKGROUNDS })
   const layerSpacing = f.number('layerSpacing', 0, 2000)

@@ -35,6 +35,7 @@ import { artworkParts, kindHasBody, nodeParts, topFaceInset } from '../geometry/
 import type { ArtworkParts, NodeParts } from '../geometry/shapes3d'
 import { zoneSignSide, zoneTitle } from '../geometry/zoneTitle'
 import { ZONE_WALL, ZONE_WALLS_USUAL, zoneDashPaint, zoneTabStrength, zoneWallStrength } from '../geometry/zoneWall'
+import { backgroundOf, canvasOf } from '../model/backgroundOf'
 import { edgeTextColors, INK_DARK, INK_LIGHT, inkFor, isDark, mix, parseHex, resolveStroke, resolveTextColor } from '../model/colors'
 import { KINDS } from '../model/defaults'
 import { openDiagramName } from '../model/diagrams'
@@ -664,7 +665,7 @@ function createKit(doc: ArchDocument, paint: LabelPainter | null, images: Kit['i
   }
   return {
     doc,
-    background: doc.settings.background,
+    background: backgroundOf(doc),
     paint,
     marks,
     squares: new Map(),
@@ -1615,7 +1616,7 @@ function bandsInFile(doc: ArchDocument, layers: readonly Layer[], isShown: (node
   const page = {
     shapes: new Map(Object.values(doc.nodes).flatMap((node) => (inSight.has(node.layerId) && isShown(node.id) ? [[node.id, node] as const] : []))),
     layers: new Map(layers.map((layer) => [layer.id, doc.layers.indexOf(layer)])),
-    canvas: doc.settings.background,
+    canvas: backgroundOf(doc),
     nameOf: (node: NodeItem) => plainName(labelWords(node), 'Shape'),
   }
   const laid = new Map(sankeyBandsOnPage(doc, page).bands.map(({ band }) => [band.id, band]))
@@ -1673,10 +1674,10 @@ export function buildModel(
       new THREE.BoxGeometry(rect.maxX - rect.minX + BASE_MARGIN * 2, BASE_THICKNESS, rect.maxZ - rect.minZ + BASE_MARGIN * 2),
     )
     kit.owned.push(geometry)
-    const base = new THREE.Mesh(geometry, kit.solid(doc.settings.background))
+    const base = new THREE.Mesh(geometry, kit.solid(kit.background))
     base.name = 'Base'
     // The plate is one colour: a canvas that runs on the stage is its background here, and whoever makes the export hears of it.
-    if (canvasRunForAFile(doc.settings, doc.settings.background)) tellLeftOut('run-one-colour', CANVAS_TOLD_AS)
+    if (canvasRunForAFile(canvasOf(doc), kit.background)) tellLeftOut('run-one-colour', CANVAS_TOLD_AS)
     at(base, (rect.minX + rect.maxX) / 2, lowest - SHEET_THICKNESS - BASE_THICKNESS / 2 - 0.6, (rect.minZ + rect.maxZ) / 2)
     root.add(base)
   }

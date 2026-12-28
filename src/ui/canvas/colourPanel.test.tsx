@@ -173,6 +173,20 @@ describe('the canvas’s colour panel', () => {
     expect(background()).toBe('#0f2440')
   })
 
+  it('changes the open diagram where it is drawn on a colour of its own, a whole drag in one step, and leaves the one of the drawing', async () => {
+    const store = () => useDoc.getState()
+    const shed = store().addNode({ layerId: store().doc.layers[0].id, label: 'Shed' })
+    const inside = store().createSubDiagram(shed, 'Inside the shed')!
+    store().apply((draft) => void (draft.diagrams![inside].background = '#14202e'))
+    store().enterDiagram(shed)
+    await opened()
+    const before = store().past.length
+    pick('#2a4d3a')
+    pick('#2a6d5a')
+    act(() => void picker().dispatchEvent(new Event('change', { bubbles: true })))
+    expect([store().doc.diagrams![inside].background, background(), store().past.length]).toEqual(['#2a6d5a', '#0f2440', before + 1])
+  })
+
   it('closes on Escape and hands the keyboard back to the page', async () => {
     await opened()
     act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })))

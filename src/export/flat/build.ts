@@ -15,6 +15,7 @@ import { exactRoutes } from '../../geometry/routing'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { zoneSignSide } from '../../geometry/zoneTitle'
 import { zoneDashPaint, zoneTabStrength, zoneWallStrength } from '../../geometry/zoneWall'
+import { canvasOf } from '../../model/backgroundOf'
 import { edgeTextColors, inkFor, isHexColor, labelOnBackground, luminance, mix, parseHex, resolveEdgeColor, resolveTextColor, toHex } from '../../model/colors'
 import { KINDS, nodeLabelPlacement } from '../../model/defaults'
 import type { LabelPlacement } from '../../model/defaults'
@@ -938,7 +939,7 @@ export function buildFlatDiagram(asHanded: ArchDocument, options: FlatOptions = 
     bounds: toBounds(box, padding),
     layers,
   }
-  const canvas = canvasRunForAFile(doc.settings, background)
+  const canvas = canvasRunForAFile(canvasOf(doc), background)
   if (canvas) page.canvasRun = canvas
   return options.states ? withStatesKey(page, padding) : page
 }

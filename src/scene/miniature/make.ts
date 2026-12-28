@@ -112,13 +112,13 @@ function assemble(inside: ArchDocument, { buildModel, GLB_SCALE }: Export): Mode
 }
 
 /**
- * What a model of that diagram shows of the drawing: the diagram's shapes, connectors and layers, the drawing's
- * settings and the shape themes. A model is good for as long as each of them is the same: an edit of anything
+ * What a model of that diagram shows of the drawing: the diagram's shapes, connectors, layers and own background,
+ * the drawing's settings and the shape themes. A model is good for as long as each of them is the same: an edit of anything
  * else makes no model anew.
  */
 function shownBy(doc: ArchDocument, diagramId: ID): readonly unknown[] {
   const diagram = subDiagramsOf(doc)[diagramId]
-  return [diagram?.nodes, diagram?.edges, diagram?.layers, diagram?.groundLayerId, doc.settings, shapeThemesVersion()]
+  return [diagram?.nodes, diagram?.edges, diagram?.layers, diagram?.groundLayerId, diagram?.background, doc.settings, shapeThemesVersion()]
 }
 
 /** Whoever asked for a model last, by the word that says whether they still wait for it. */

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- When you save a drawing to a file while a film of it on another background is being made, the file now
+  has the colours of the drawing. Before, it had the background of the film.
+- A diagram inside a shape can have a background colour of its own: a dark room in a light drawing, or the
+  other way round. You see it when you go inside, in the small pictures of the diagram, and in what you
+  save of it, and names and lines are drawn in colours that read on it. Go inside the shape and turn on
+  Only this diagram under Canvas colour in the Design tab: the canvas colours you choose then change
+  that diagram alone. The list of commands has it too, and an agent sends `setSettings` with the
+  `diagram` and a `background`. The looks Dark and Neon cover it, and As drawn shows it again. A film on
+  another background that goes inside a shape now keeps that background, and leaves no empty step in Undo.
 - `superglass pack check` now also says what an install would not add, and then ends with exit code 1: a
   view with the name of one that comes with Superglass, two views of one name, files in `extensions/`
   whose name does not end in `.superglass-ext.json`, and extension files of a pack whose
