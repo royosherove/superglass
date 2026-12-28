@@ -913,3 +913,33 @@ Agent framework	abstract-agent-framework
 Company knowledge	abstract-company-knowledge
 Web search	abstract-web-search
 Document parsing	abstract-document-parsing
+Message broker	abstract-messaging
+API gateway service	abstract-api-ingress
+CDN and DNS	abstract-cdn-and-dns
+Customer notifications	abstract-outbound-comms
+Tool connection	abstract-tool-connectivity
+Private networking	abstract-private-networking
+Customer sign-in	abstract-auth-identity
+Workload identity	abstract-workload-agent-identity
+Secrets service	abstract-secrets-config
+Policy as code	abstract-policy-as-code
+User permissions	abstract-app-authorization
+Agent guardrails	abstract-ai-guardrails
+Vulnerability scanning	abstract-security-scanning
+Build provenance	abstract-supply-chain-attestation
+Employee sign-in	abstract-workforce-identity
+Encryption key service	abstract-encryption-key-service
+Audit evidence	abstract-audit-evidence
+Sensitive data masking	abstract-sensitive-data
+Intrusion detection	abstract-runtime-security
+Monitoring service	abstract-observability
+Spend tracking	abstract-cost-finops
+Approval channels	abstract-human-channels
+Work tracker	abstract-work-tracking
+Payments and billing	abstract-payments-billing
+Spec store	abstract-spec-store
+Service inventory	abstract-software-catalog
+Incident management	abstract-incident-response
+Product analytics	abstract-product-analytics
+Agent payments	abstract-agent-payments
+Support desk	abstract-support-desk

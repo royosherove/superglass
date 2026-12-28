@@ -11,6 +11,7 @@ import { idSaid } from '../../src/extend/packs/card'
 import { PACK_ROWS_MOST } from '../../src/extend/packs/manifest'
 import type { PackListing, PackRow } from '../../src/extend/packs/manifest'
 import { YOUR_PACKS } from '../../src/extend/packs/yourPacks'
+import { awsPackLaysShapes } from '../../src/model/defaults'
 import { packFacts, setFacts } from '../../src/model/packFacts'
 import type { PackFacts, SetFacts } from '../../src/model/packFacts'
 import { NAME } from '../../src/name.mjs'
@@ -361,6 +362,54 @@ function awsCount(set: AwsSet): string {
   return `${plural(set.concepts, 'concept')} in ${set.categories} ${set.categories === 1 ? 'category' : 'categories'}`
 }
 
+/** The parts of the help that speak of AWS's set, as they read with the pack of AWS and in a copy of the app without it. */
+const HELP_OF_AWS = awsPackLaysShapes()
+  ? {
+      about: `AWS's services and their parts (AWS Bedrock and the models it serves, AgentCore, Nova, Lambda, S3…) are
+concepts too, each drawn with AWS's own icon. They are not listed unless asked for: one line says how many
+there are. Their ids begin "aws-" (AWS Bedrock is "bedrock"). The resource types of AWS CloudFormation are
+concepts as well, each by AWS's own name of it ("AWS::S3::Bucket").
+
+`,
+      groups: `                         Architecture. Or AWS: the ids of AWS's services, one line a category. Or one
+                         of AWS's categories ("Artificial Intelligence", Compute, Storage…): what each
+                         of its concepts is. A beginning is enough ("arch", "artificial").
+`,
+      search: `                         ("tmux"). AWS's services are looked through as well: "lambda" finds
+                         aws-lambda and then function. After them come AWS's resource icons that every
+                         word names (a bucket, a role, a table: "s3 bucket"), forty at the most.
+                         Written as AWS writes a resource type ("AWS::S3"), it also lists that
+                         service's types of AWS CloudFormation, forty at the most. A search has 200
+                         letters at the most. Exits with 3 when nothing matches.
+`,
+      json: `                         catalogue: also AWS's services under "aws", the named colours, the values
+                         of enumerated fields and the operation names); with --packs { packs, sets }
+`,
+      examples: `Examples
+  ${NAME.command} catalogue --group Architecture
+  ${NAME.command} catalogue --search "vector store"
+  ${NAME.command} catalogue --group AWS
+  ${NAME.command} catalogue --group "Artificial Intelligence"
+  ${NAME.command} catalogue --search "agentcore runtime"
+  ${NAME.command} catalogue --search "AWS::S3"
+`,
+    }
+  : {
+      about: '',
+      groups: `                         Architecture. A beginning is enough ("arch").
+`,
+      search: `                         ("tmux"). A search has 200 letters at the most. Exits with 3 when nothing
+                         matches.
+`,
+      json: `                         catalogue: also the named colours, the values of enumerated fields and the
+                         operation names); with --packs { packs, sets }
+`,
+      examples: `Examples
+  ${NAME.command} catalogue --group Architecture
+  ${NAME.command} catalogue --search "vector store"
+`,
+    }
+
 export const catalogueCommand: Command = {
   name: 'catalogue',
   group: 'Reference',
@@ -371,28 +420,14 @@ ready-made shape with a colour, a size (listed, width x depth), a label and data
 factories (agents, harnesses, triggers, models, CI/CD, tests…) and for architecture (service, database, queue…).
 Prefer concepts: a diagram made of them reads well with no styling. Needs no server.
 
-AWS's services and their parts (AWS Bedrock and the models it serves, AgentCore, Nova, Lambda, S3…) are
-concepts too, each drawn with AWS's own icon. They are not listed unless asked for: one line says how many
-there are. Their ids begin "aws-" (AWS Bedrock is "bedrock"). The resource types of AWS CloudFormation are
-concepts as well, each by AWS's own name of it ("AWS::S3::Bucket").
-
-Options
+${HELP_OF_AWS.about}Options
   --group <section>      only the concepts of one section: Agents, "Agent processes", People, Channels,
                          Triggers, Workflows, Harnesses, Models, Decisions, Context, Extensions, Tools,
                          "Work and code", CI/CD, Tests, Environments, "Access and safety", Flow,
-                         Architecture. Or AWS: the ids of AWS's services, one line a category. Or one
-                         of AWS's categories ("Artificial Intelligence", Compute, Storage…): what each
-                         of its concepts is. A beginning is enough ("arch", "artificial").
-  --search <words>       what matches the words, best first: everything that matches all of them, then
+${HELP_OF_AWS.groups}  --search <words>       what matches the words, best first: everything that matches all of them, then
                          what matches some. Everyday words work ("nightly" finds schedule). A shape is
                          also found by the words that the page of its pack lists after "Also found by"
-                         ("tmux"). AWS's services are looked through as well: "lambda" finds
-                         aws-lambda and then function. After them come AWS's resource icons that every
-                         word names (a bucket, a role, a table: "s3 bucket"), forty at the most.
-                         Written as AWS writes a resource type ("AWS::S3"), it also lists that
-                         service's types of AWS CloudFormation, forty at the most. A search has 200
-                         letters at the most. Exits with 3 when nothing matches.
-  --kinds                only the shape kinds
+${HELP_OF_AWS.search}  --kinds                only the shape kinds
   --theme <theme>        sizes as this shape theme draws the concepts: tiles (the default for new
                          diagrams), notation, schematic, slate, pictograms, silhouettes,
                          factory-floor, hand-drawn, or classic (plain basic shapes). A diagram's theme is
@@ -404,20 +439,11 @@ Options
   --pack <folder>        one pack: what it is, when to use it and what each of its shapes means; its
                          folder (c4, kiro, ci-cd) or its name, or the id of an installed pack
   --json                 print { kinds, concepts, groups, categories } (with no filter the whole
-                         catalogue: also AWS's services under "aws", the named colours, the values
-                         of enumerated fields and the operation names); with --packs { packs, sets }
-                         (and "yours" where the workspace has packs), with --pack { pack } or, for
+${HELP_OF_AWS.json}                         (and "yours" where the workspace has packs), with --pack { pack } or, for
                          an icon set, { set } or, for an installed pack, { yours }
   -h, --help             show this help
 
-Examples
-  ${NAME.command} catalogue --group Architecture
-  ${NAME.command} catalogue --search "vector store"
-  ${NAME.command} catalogue --group AWS
-  ${NAME.command} catalogue --group "Artificial Intelligence"
-  ${NAME.command} catalogue --search "agentcore runtime"
-  ${NAME.command} catalogue --search "AWS::S3"
-  ${NAME.command} catalogue --kinds --json
+${HELP_OF_AWS.examples}  ${NAME.command} catalogue --kinds --json
   ${NAME.command} catalogue --packs
   ${NAME.command} catalogue --pack c4`,
   options: { group: { type: 'string' }, search: { type: 'string' }, kinds: { type: 'boolean' }, theme: { type: 'string' }, packs: { type: 'boolean' }, pack: { type: 'string' } },

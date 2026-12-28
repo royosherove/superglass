@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { addDecision, decisionsOf } from '../../model/decisions'
 import { about, drawing, fields } from '../../model/decisions.testkit'
-import { formOf, hasWords, newForm, readForm, withAbout, withAnotherOption, withOption, withoutOption, withState } from './form'
+import { formOf, hasWords, newForm, readForm, saysTheSame, typedIn, typedOver, withAbout, withAnotherOption, withOption, withoutOption, withState } from './form'
 import { REPLACED_BY_NEEDED } from './words'
 
 const TODAY = '2026-11-27'
@@ -70,5 +70,43 @@ describe('the form of a decision', () => {
     const form = newForm([about(doc, { node: 'a' })], TODAY)
     expect(withAbout(form, [about(doc, { node: 'a' }), about(doc, { edge: 'ab' })]).about).toEqual([{ node: 'a', name: 'Gateway' }, { edge: 'ab', name: 'calls' }])
     expect(withAbout(form, [about(doc, { node: 'a' })])).toBe(form)
+  })
+})
+
+describe('the form over a decision', () => {
+  const doc = drawing()
+  addDecision(doc, 'k1', fields('Old way'))
+  addDecision(doc, 'k2', fields('One gateway', { considered: [{ what: 'Direct calls' }], about: [about(doc, { node: 'a' })] }))
+  const [old, record] = decisionsOf(doc)
+  const form = formOf(record)
+
+  it('holds only what a change typed: a state that becomes "decided" brings its day, a replacement its state', () => {
+    expect(typedIn(form, form)).toEqual({})
+    expect(typedIn(form, { ...form, title: 'A gateway' })).toEqual({ title: 'A gateway' })
+    expect(typedIn(form, withState(form, 'decided', TODAY))).toEqual({ on: TODAY })
+    expect(typedIn({ ...form, state: 'replaced' }, { ...form, state: 'replaced', replacedBy: 'k1' })).toEqual({ state: 'replaced', replacedBy: 'k1' })
+  })
+
+  it('lays the typed fields over the decision as it stands', () => {
+    expect(typedOver({ ...form, why: 'Keys' }, { title: 'A gateway' }, [old])).toEqual({ ...form, why: 'Keys', title: 'A gateway' })
+  })
+
+  it.each([
+    [[old], 'k1'],
+    [[], ''],
+  ])('a replacement chosen here holds while its decision is in the drawing', (others, replacedBy) => {
+    expect(typedOver(form, { state: 'replaced', replacedBy: 'k1' }, others).replacedBy).toBe(replacedBy)
+  })
+
+  it.each([
+    ['an empty option more', withAnotherOption(form), true],
+    ['another name kept of the same shape', { ...form, about: [{ node: 'a', name: 'Another name' }] }, true],
+    ['a replacement without its state', { ...form, replacedBy: 'k1' }, true],
+    ['another title', { ...form, title: 'A gateway' }, false],
+    ['an option with words more', withOption(form, 1, { what: 'A sidecar', why: '' }), false],
+    ['another shape', { ...form, about: [about(doc, { node: 'b' })] }, false],
+    ['a shape less', { ...form, about: [] }, false],
+  ])('says the same decision or another one: %s', (_, other, same) => {
+    expect(saysTheSame(form, other)).toBe(same)
   })
 })

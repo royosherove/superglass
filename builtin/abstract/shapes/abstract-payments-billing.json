@@ -1,0 +1,9 @@
+{
+  "name": "Payments and billing",
+  "hint": "Takes money from customers: card and bank transfers, recurring plans, usage and tax",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings invoice checkout purchase merchant",
+  "order": 6103
+}

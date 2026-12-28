@@ -1,0 +1,9 @@
+{
+  "name": "Spend tracking",
+  "hint": "Cost before deploy, spend as it happens, each sum traced to a tenant or task, and hard limits",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings budget allocation invoice chargeback",
+  "order": 6100
+}

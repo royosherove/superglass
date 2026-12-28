@@ -1,0 +1,9 @@
+{
+  "name": "Vulnerability scanning",
+  "hint": "Finds weak spots, harmful packages and leaked secrets in code, images and running systems",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings sast sca dast pentest",
+  "order": 6092
+}

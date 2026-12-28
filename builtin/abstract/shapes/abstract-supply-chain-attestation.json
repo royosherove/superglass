@@ -1,0 +1,9 @@
+{
+  "name": "Build provenance",
+  "hint": "Proves where a build came from and what is in it, by signatures and a list of its parts",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings signing sbom chain origin",
+  "order": 6093
+}

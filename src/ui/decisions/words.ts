@@ -61,6 +61,10 @@ export const saved = (record: Decision): string => `${tagOf(record)} saved: ${re
 export const deleted = (record: Decision): string => `${tagOf(record)} deleted. Undo brings it back.`
 export const copied = (n: number): string => `Copied ${n === 1 ? '1 decision' : `${n} decisions`} as text.`
 export const unsaved = (what: string): string => `Save or cancel your changes to ${what} first.`
+/** Said of a decision that something else than this window took off the drawing while its form was open. */
+export const gone = (tag: string): string => `${tag} is no longer in this drawing.`
+/** After `gone`, where the form holds typed words. */
+export const SAVE_AS_NEW = 'Save again to add this as a new decision.'
 export const DISCARD = 'Discard them'
 /** What a tag on the stage says to whoever cannot see it. */
 export const tagSays = (headLine: string): string => `${headLine}. Press to open the decision.`

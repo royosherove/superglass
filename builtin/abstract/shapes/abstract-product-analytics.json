@@ -1,0 +1,9 @@
+{
+  "name": "Product analytics",
+  "hint": "Records what users do in the product and shows which features they use and where they give up",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings events funnel retention cohorts engagement usage",
+  "order": 6107
+}

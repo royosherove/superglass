@@ -1,0 +1,9 @@
+{
+  "name": "API gateway service",
+  "hint": "The way in for requests: routes and balances them, checks who is calling and caps the load",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings proxy edge ingress throttling",
+  "order": 6081
+}

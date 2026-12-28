@@ -3,7 +3,8 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { HIGHEST_NUMBER, addDecision, decisionsOf, takesNoneSays } from '../../model/decisions'
+import { HIGHEST_NUMBER, addDecision, changeDecision, decisionOf, decisionsOf, removeDecision, takesNoneSays } from '../../model/decisions'
+import type { DecisionFields } from '../../model/decisions'
 import { about, drawing, fields } from '../../model/decisions.testkit'
 import type { ArchDocument } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -11,7 +12,7 @@ import { useUI } from '../../store/uiStore'
 import { DecisionsDialog } from './DecisionsDialog'
 import { openDecisions } from './store'
 import type { Asked } from './store'
-import { CANCEL, DISCARD, KEYS_LINE, NEW_RECORD, removeConsidered, removedConsidered, saved, unsaved } from './words'
+import { CANCEL, DISCARD, gone, KEYS_LINE, NEW_RECORD, PART, removeAbout, removeConsidered, removedConsidered, REPLACED_BY_NEEDED, SAVE_AS_NEW, saved, unsaved } from './words'
 
 /**
  * The dialog of decisions in a DOM without layout, on the real stores: when a form is open under the list and
@@ -297,5 +298,188 @@ describe('the list alone, and the list beside an open form', () => {
     open(asked)
     expect(listAlone()).toBe(false)
     expect(part('form')).not.toBeNull()
+  })
+})
+
+/** What the drawing holds of D1 or D2. */
+const held = (id: string) => decisionOf(useDoc.getState().doc, id)
+/** Another window or an agent changes parts of a decision; every other part stays as the drawing has it. */
+const byAnother = (id: string, parts: Partial<DecisionFields>) => act(() => useDoc.getState().apply((d) => void changeDecision(d as ArchDocument, id, { ...decisionOf(d as ArchDocument, id)!, ...parts })))
+const takenOff = (id: string) => act(() => useDoc.getState().apply((d) => removeDecision(d as ArchDocument, id)))
+const undo = () => act(() => useDoc.getState().undo())
+const discard = () => act(() => [...part('says')!.querySelectorAll('button')].find((button) => button.textContent === DISCARD)!.click())
+const titleSays = () => part<HTMLInputElement>('title')!.value
+const whySays = () => document.querySelector<HTMLTextAreaElement>('[data-decisions="why"]')!.value
+const stateSays = () => document.querySelector(`[aria-label="${PART.state}"] [aria-checked="true"], [aria-label="${PART.state}"] [aria-pressed="true"]`)!.textContent
+const choose = (state: string) => act(() => [...document.querySelectorAll<HTMLElement>(`[aria-label="${PART.state}"] button`)].find((one) => one.textContent === state)!.click())
+
+describe('what the drawing is given while a decision is open', () => {
+  beforeEach(() => {
+    decide()
+    open({ record: 'k1' })
+  })
+
+  it('shows in every field that nobody typed in, and Esc asks nothing', () => {
+    byAnother('k1', { title: 'One gateway for all', state: 'proposed', why: 'Keys in one place', about: [] })
+    expect([titleSays(), stateSays(), whySays()]).toEqual(['One gateway for all', 'Proposed', 'Keys in one place'])
+    expect(part('about')!.textContent).not.toContain('Gateway')
+    esc()
+    expect(isOpen()).toBe(false)
+  })
+
+  it('Save writes the field typed here and leaves the others as the drawing has them, as one undo step', () => {
+    type('One gateway for every model')
+    byAnother('k1', { state: 'proposed', why: 'Keys in one place' })
+    const before = held('k1')!
+    press('save')
+    expect(held('k1')).toEqual({ ...before, title: 'One gateway for every model' })
+    undo()
+    expect(held('k1')).toEqual(before)
+  })
+
+  it('Save with nothing typed writes nothing', () => {
+    byAnother('k1', { why: 'Keys in one place' })
+    const before = useDoc.getState().doc
+    press('save')
+    expect(useDoc.getState().doc).toBe(before)
+    expect(listAlone()).toBe(true)
+  })
+
+  it('a field typed here keeps its words where the drawing changed it too, and "Discard them" shows the drawing', () => {
+    type('One gateway for every model')
+    byAnother('k1', { title: 'A gateway a team' })
+    expect(titleSays()).toBe('One gateway for every model')
+    esc()
+    discard()
+    expect(titleSays()).toBe('A gateway a team')
+    expect(held('k1')!.title).toBe('A gateway a team')
+  })
+
+  it('typed words that the drawing now says too are nothing to lose: Esc closes at once', () => {
+    type('One gateway for every model')
+    byAnother('k1', { title: 'One gateway for every model' })
+    esc()
+    expect(isOpen()).toBe(false)
+  })
+
+  it('the list About is one field: once an entry is taken off here, Save writes the list as the form has it', () => {
+    act(() => document.querySelector<HTMLButtonElement>(`[aria-label="${removeAbout('Gateway')}"]`)!.click())
+    byAnother('k1', { about: [about(useDoc.getState().doc, { node: 'a' }), about(useDoc.getState().doc, { node: 'b' })], why: 'Keys in one place' })
+    press('save')
+    expect(held('k1')).toMatchObject({ about: [], why: 'Keys in one place' })
+  })
+
+  it('an option removed here can be put back after the drawing changed another field', () => {
+    byAnother('k1', { considered: [{ what: 'Direct calls' }, { what: 'A sidecar' }] })
+    act(() => document.querySelector<HTMLButtonElement>(`[aria-label="${removeConsidered(2)}"]`)!.click())
+    byAnother('k1', { why: 'Keys in one place' })
+    key(part('follows')!, ctrlZ)
+    expect(options().map((field) => field.value)).toEqual(['Direct calls', 'A sidecar', ''])
+    expect(whySays()).toBe('Keys in one place')
+  })
+
+  it('a state chosen here stays, and one that the drawing sets brings the decision that replaced it', () => {
+    byAnother('k1', { state: 'replaced', replacedBy: 'k2' })
+    expect(stateSays()).toBe('Replaced')
+    type('The old gateway')
+    press('save')
+    expect(held('k1')).toMatchObject({ title: 'The old gateway', state: 'replaced', replacedBy: 'k2' })
+    press('edit')
+    choose('Proposed')
+    byAnother('k1', { state: 'decided', replacedBy: undefined })
+    press('save')
+    expect(held('k1')!.state).toBe('proposed')
+  })
+
+  it('a new decision keeps what it was opened with, whatever the drawing is given', () => {
+    press('add')
+    type('Keys live in the vault')
+    byAnother('k1', { title: 'A gateway a team' })
+    takenOff('k2')
+    expect(titleSays()).toBe('Keys live in the vault')
+    press('save')
+    expect(decisionsOf(useDoc.getState().doc).map((record) => record.title)).toEqual(['A gateway a team', 'Keys live in the vault'])
+  })
+})
+
+describe('a decision that is taken off the drawing while its form is open', () => {
+  beforeEach(() => {
+    decide()
+    open({ record: 'k1' })
+  })
+
+  it('with nothing typed the window goes back to the list and says so, the keyboard in the search', () => {
+    takenOff('k1')
+    expect(listAlone()).toBe(true)
+    expect(document.activeElement).toBe(part('search'))
+    expect(document.querySelector('[data-decisions="row"][aria-selected="true"]')!.textContent).toContain('Keys rotate monthly')
+    expect(said()).toEqual([gone('D1')])
+  })
+
+  it('with typed words the form keeps them, and Save says that the decision is gone and writes nothing', () => {
+    type('One gateway for every model')
+    takenOff('k1')
+    const before = useDoc.getState().doc
+    expect(part('which')!.textContent).toBe('D1 One gateway')
+    press('save')
+    expect(useDoc.getState().doc).toBe(before)
+    expect(part('says')!.textContent).toBe(`${gone('D1')} ${SAVE_AS_NEW}`)
+    expect(titleSays()).toBe('One gateway for every model')
+    expect(said()).toEqual([])
+  })
+
+  it('a second Save adds the form as a new decision under the next number, as one undo step', () => {
+    type('One gateway for every model')
+    takenOff('k1')
+    press('save')
+    press('save')
+    expect(decisionsOf(useDoc.getState().doc).map(({ number, title }) => [number, title])).toEqual([[2, 'Keys rotate monthly'], [3, 'One gateway for every model']])
+    expect(decisionsOf(useDoc.getState().doc)[1].about).toEqual([{ node: 'a', name: 'Gateway' }])
+    expect(listAlone()).toBe(true)
+    undo()
+    expect(decisionsOf(useDoc.getState().doc).map(({ number }) => number)).toEqual([2])
+  })
+
+  it('"Discard them" goes back to the list', () => {
+    type('One gateway for every model')
+    takenOff('k1')
+    esc()
+    discard()
+    expect(listAlone()).toBe(true)
+  })
+
+  it('a decision that comes back is written again, and Save asks anew where it goes a second time', () => {
+    type('One gateway for every model')
+    takenOff('k1')
+    press('save')
+    undo()
+    expect(part('says')!.textContent).toBe('')
+    takenOff('k1')
+    press('save')
+    expect(part('says')!.textContent).toContain(gone('D1'))
+    undo()
+    press('save')
+    expect(held('k1')!.title).toBe('One gateway for every model')
+  })
+
+  it('on a drawing that takes no new decision Save says that too, and offers none', () => {
+    act(() => useDoc.getState().apply((d) => void ((d as ArchDocument).decisions!.given = HIGHEST_NUMBER)))
+    type('One gateway for every model')
+    takenOff('k1')
+    press('save')
+    expect(part('says')!.textContent).toBe(gone('D1') + takesNoneSays(useDoc.getState().doc))
+    press('save')
+    expect(decisionsOf(useDoc.getState().doc)).toHaveLength(1)
+    expect(titleSays()).toBe('One gateway for every model')
+  })
+
+  it('a replacement that was chosen here and is taken off is asked for again', () => {
+    choose('Replaced')
+    act(() => document.querySelector<HTMLElement>(`[aria-label="${PART.replacedBy}"]`)!.click())
+    act(() => [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((one) => one.textContent!.includes('D2') && !one.dataset.decisions)!.click())
+    takenOff('k2')
+    press('save')
+    expect(part('says')!.textContent).toContain(REPLACED_BY_NEEDED)
+    expect(held('k1')!.state).toBe('decided')
   })
 })

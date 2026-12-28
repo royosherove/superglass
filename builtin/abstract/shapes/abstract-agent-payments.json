@@ -1,0 +1,9 @@
+{
+  "name": "Agent payments",
+  "hint": "An agent spends on services, data or goods within limits a person sets, each purchase traced",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings commerce marketplace checkout wallet",
+  "order": 6108
+}

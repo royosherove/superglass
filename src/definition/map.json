@@ -1047,7 +1047,9 @@
    ]
   },
   "agent-payments": {
-   "name": "Agent payments & machine commerce",
+   "shape": "abstract-agent-payments",
+   "name": "Agent payments",
+   "label": "Agent payments",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -1405,7 +1407,9 @@
    ]
   },
   "ai-guardrails": {
-   "name": "AI & agent guardrails",
+   "shape": "abstract-ai-guardrails",
+   "name": "Agent guardrails",
+   "label": "Agent guardrails",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -1888,7 +1892,9 @@
    ]
   },
   "api-ingress": {
-   "name": "API gateway and ingress",
+   "shape": "abstract-api-ingress",
+   "name": "API gateway service",
+   "label": "API gateway service",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -1990,7 +1996,9 @@
    ]
   },
   "app-authorization": {
-   "name": "Application authorization",
+   "shape": "abstract-app-authorization",
+   "name": "User permissions",
+   "label": "User permissions",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -2306,7 +2314,9 @@
    ]
   },
   "audit-evidence": {
-   "name": "Audit trail & evidence",
+   "shape": "abstract-audit-evidence",
+   "name": "Audit evidence",
+   "label": "Audit evidence",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -2422,7 +2432,9 @@
    ]
   },
   "auth-identity": {
-   "name": "Customer authentication & identity",
+   "shape": "abstract-auth-identity",
+   "name": "Customer sign-in",
+   "label": "Customer sign-in",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -2792,7 +2804,9 @@
    ]
   },
   "cdn-dns": {
-   "name": "CDN, DNS and certificates",
+   "shape": "abstract-cdn-and-dns",
+   "name": "CDN and DNS",
+   "label": "CDN and DNS",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -3720,7 +3734,9 @@
    ]
   },
   "cost-finops": {
-   "name": "Cost telemetry and FinOps",
+   "shape": "abstract-cost-finops",
+   "name": "Spend tracking",
+   "label": "Spend tracking",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -6320,7 +6336,9 @@
    ]
   },
   "human-channels": {
-   "name": "Human ask & approval channels",
+   "shape": "abstract-human-channels",
+   "name": "Approval channels",
+   "label": "Approval channels",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -6707,7 +6725,9 @@
    ]
   },
   "incident-response": {
-   "name": "Incident response & on-call",
+   "shape": "abstract-incident-response",
+   "name": "Incident management",
+   "label": "Incident management",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -6995,7 +7015,9 @@
    ]
   },
   "key-management": {
-   "name": "Key management, HSM & PKI",
+   "shape": "abstract-encryption-key-service",
+   "name": "Encryption key service",
+   "label": "Encryption key service",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -8248,7 +8270,9 @@
    ]
   },
   "messaging": {
-   "name": "Messaging and events",
+   "shape": "abstract-messaging",
+   "name": "Message broker",
+   "label": "Message broker",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -8643,7 +8667,9 @@
    ]
   },
   "observability": {
-   "name": "Observability",
+   "shape": "abstract-observability",
+   "name": "Monitoring service",
+   "label": "Monitoring service",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -8850,7 +8876,9 @@
    ]
   },
   "outbound-comms": {
-   "name": "Email, SMS, push and chat apps",
+   "shape": "abstract-outbound-comms",
+   "name": "Customer notifications",
+   "label": "Customer notifications",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -8948,7 +8976,9 @@
    ]
   },
   "payments-billing": {
-   "name": "Payments & billing",
+   "shape": "abstract-payments-billing",
+   "name": "Payments and billing",
+   "label": "Payments and billing",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -9701,7 +9731,9 @@
    ]
   },
   "policy-as-code": {
+   "shape": "abstract-policy-as-code",
    "name": "Policy as code",
+   "label": "Policy as code",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -9917,7 +9949,9 @@
    ]
   },
   "private-networking": {
-   "name": "Private networking & egress",
+   "shape": "abstract-private-networking",
+   "name": "Private networking",
+   "label": "Private networking",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -10019,7 +10053,9 @@
    ]
   },
   "product-analytics": {
-   "name": "Product analytics & customer data",
+   "shape": "abstract-product-analytics",
+   "name": "Product analytics",
+   "label": "Product analytics",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -11063,7 +11099,9 @@
    ]
   },
   "runtime-security": {
-   "name": "Runtime security & posture",
+   "shape": "abstract-runtime-security",
+   "name": "Intrusion detection",
+   "label": "Intrusion detection",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -11542,7 +11580,9 @@
    ]
   },
   "secrets-config": {
-   "name": "Secrets & config",
+   "shape": "abstract-secrets-config",
+   "name": "Secrets service",
+   "label": "Secrets service",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -11641,7 +11681,9 @@
    ]
   },
   "security-scanning": {
-   "name": "Security scanning",
+   "shape": "abstract-security-scanning",
+   "name": "Vulnerability scanning",
+   "label": "Vulnerability scanning",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -11752,7 +11794,9 @@
    ]
   },
   "sensitive-data": {
-   "name": "Sensitive-data protection",
+   "shape": "abstract-sensitive-data",
+   "name": "Sensitive data masking",
+   "label": "Sensitive data masking",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -12131,7 +12175,9 @@
    ]
   },
   "software-catalog": {
-   "name": "Software catalog",
+   "shape": "abstract-software-catalog",
+   "name": "Service inventory",
+   "label": "Service inventory",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -12326,7 +12372,9 @@
    ]
   },
   "spec-store": {
+   "shape": "abstract-spec-store",
    "name": "Spec store",
+   "label": "Spec store",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -13264,7 +13312,9 @@
    ]
   },
   "supply-chain-attestation": {
-   "name": "Supply-chain attestation",
+   "shape": "abstract-supply-chain-attestation",
+   "name": "Build provenance",
+   "label": "Build provenance",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -13377,7 +13427,9 @@
    ]
   },
   "support-desk": {
-   "name": "Support desk & feedback",
+   "shape": "abstract-support-desk",
+   "name": "Support desk",
+   "label": "Support desk",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -13790,7 +13842,9 @@
    ]
   },
   "tool-connectivity": {
-   "name": "Tool connectivity",
+   "shape": "abstract-tool-connectivity",
+   "name": "Tool connection",
+   "label": "Tool connection",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -14469,7 +14523,9 @@
    ]
   },
   "work-tracking": {
-   "name": "Work tracking & backlog",
+   "shape": "abstract-work-tracking",
+   "name": "Work tracker",
+   "label": "Work tracker",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -14673,7 +14729,9 @@
    ]
   },
   "workforce-identity": {
-   "name": "Workforce identity & SSO",
+   "shape": "abstract-workforce-identity",
+   "name": "Employee sign-in",
+   "label": "Employee sign-in",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -14773,7 +14831,9 @@
    ]
   },
   "workload-agent-identity": {
-   "name": "Workload & agent identity",
+   "shape": "abstract-workload-agent-identity",
+   "name": "Workload identity",
+   "label": "Workload identity",
    "part": "capability",
    "block": "platform",
    "arity": "one",

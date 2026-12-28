@@ -15,10 +15,10 @@ import type { ConceptSpec } from './defaults'
 
 /**
  * The shapes of the pack "Abstract bindings" (builtin/abstract): the parts of a software factory with no
- * product named. A card "Definition", a plain "Slot", seven stations, five gates, forms of intake, forms of verify, forms of learn, forms of release, parts of a platform, further parts of the line, tools of delivery and of testing, capabilities of stored and moving data and capabilities of running code and of models. Orange is
+ * product named. A card "Definition", a plain "Slot", seven stations, five gates, forms of intake, forms of verify, forms of learn, forms of release, parts of a platform, further parts of the line, tools of delivery and of testing, capabilities of stored and moving data, capabilities of running code and of models and capabilities of network, trust and operations. Orange is
  * the line, where work moves: a rounded square is a station, a diamond a gate, a circle a form of intake, of verify, of learn or of release, drawn
  * beside the others and joined into its station, a square a part of the platform that the line runs on
- * or a further part that stands along the line. A blue hexagon is a capability: a tool that a factory is built with, or a service that keeps or moves data, runs code or serves models. Icon tiles draws each with a tile of its own; the other
+ * or a further part that stands along the line. A blue hexagon is a capability: a tool that a factory is built with, or a service of data, running code, models, network, trust or operations. Icon tiles draws each with a tile of its own; the other
  * sets show the picture of the built-in shape it is most like.
  */
 const YELLOW = '#ffd23f'
@@ -105,7 +105,7 @@ const LINE_PARTS = [
   linePart('risk-router', 'Risk triage', 'Risk triage', 'risk-router'),
 ]
 const capability = (part: string, name: string, label: string, wears: string) => ({ id: `abstract-${part}`, name, label, kind: 'hexagon', fill: SKY, wears })
-/** The tools that a factory delivers and tests with, then the services that keep and move data, then those that run code and serve models, in the order of their files. */
+/** The tools that a factory delivers and tests with, then the services that keep and move data, then those that run code and serve models, then those of network, trust and operations, in the order of their files. */
 const CAPABILITIES = [
   capability('source-control', 'Code host', 'Code host', 'source-control'),
   capability('ci-build', 'CI service', 'CI service', 'ci-pipeline'),
@@ -147,6 +147,36 @@ const CAPABILITIES = [
   capability('company-knowledge', 'Company knowledge', 'Company knowledge', 'context-graph'),
   capability('web-search', 'Web search', 'Web search', 'mcp-server'),
   capability('document-parsing', 'Document parsing', 'Document parsing', 'llm-inference'),
+  capability('messaging', 'Message broker', 'Message broker', 'queue'),
+  capability('api-ingress', 'API gateway service', 'API gateway service', 'gateway'),
+  capability('cdn-and-dns', 'CDN and DNS', 'CDN and DNS', 'gateway'),
+  capability('outbound-comms', 'Customer notifications', 'Customer notifications', 'email'),
+  capability('tool-connectivity', 'Tool connection', 'Tool connection', 'tool-gateway'),
+  capability('private-networking', 'Private networking', 'Private networking', 'egress-gateway'),
+  capability('auth-identity', 'Customer sign-in', 'Customer sign-in', 'access-policy'),
+  capability('workload-agent-identity', 'Workload identity', 'Workload identity', 'credential-vault'),
+  capability('secrets-config', 'Secrets service', 'Secrets service', 'credential-vault'),
+  capability('policy-as-code', 'Policy as code', 'Policy as code', 'access-policy'),
+  capability('app-authorization', 'User permissions', 'User permissions', 'access-policy'),
+  capability('ai-guardrails', 'Agent guardrails', 'Agent guardrails', 'guardrail'),
+  capability('security-scanning', 'Vulnerability scanning', 'Vulnerability scanning', 'security-scan'),
+  capability('supply-chain-attestation', 'Build provenance', 'Build provenance', 'package'),
+  capability('workforce-identity', 'Employee sign-in', 'Employee sign-in', 'access-policy'),
+  capability('encryption-key-service', 'Encryption key service', 'Encryption key service', 'credential-vault'),
+  capability('audit-evidence', 'Audit evidence', 'Audit evidence', 'audit-log'),
+  capability('sensitive-data', 'Sensitive data masking', 'Sensitive data masking', 'guardrail'),
+  capability('runtime-security', 'Intrusion detection', 'Intrusion detection', 'security-scan'),
+  capability('observability', 'Monitoring service', 'Monitoring service', 'monitoring'),
+  capability('cost-finops', 'Spend tracking', 'Spend tracking', 'budget'),
+  capability('human-channels', 'Approval channels', 'Approval channels', 'inbox'),
+  capability('work-tracking', 'Work tracker', 'Work tracker', 'task-board'),
+  capability('payments-billing', 'Payments and billing', 'Payments and billing', 'external'),
+  capability('spec-store', 'Spec store', 'Spec store', 'spec'),
+  capability('software-catalog', 'Service inventory', 'Service inventory', 'context-graph'),
+  capability('incident-response', 'Incident management', 'Incident management', 'on-call'),
+  capability('product-analytics', 'Product analytics', 'Product analytics', 'monitoring'),
+  capability('agent-payments', 'Agent payments', 'Agent payments', 'external'),
+  capability('support-desk', 'Support desk', 'Support desk', 'conversation'),
 ]
 const SHAPES = [
   { id: 'abstract-definition', name: 'Factory definition', label: 'Definition', kind: 'note', fill: YELLOW, wears: 'spec' },
@@ -186,7 +216,7 @@ function vendorsIn(...texts: string[]): string[] {
 }
 
 describe('the shapes of the pack "Abstract bindings"', () => {
-  it('are the files of the pack, in the order of a factory\'s line: the card and the slot, the stations from intake to learn, the gates, the forms of intake, the parts of a platform, the forms of verify, the forms of learn, the parts that belong to no one station, the later forms of intake, the forms of release, the further parts of the line, the tools of delivery and of testing, the services of stored and moving data, then those of running code and of models', () => {
+  it('are the files of the pack, in the order of a factory\'s line: the card and the slot, the stations from intake to learn, the gates, the forms of intake, the parts of a platform, the forms of verify, the forms of learn, the parts that belong to no one station, the later forms of intake, the forms of release, the further parts of the line, the tools of delivery and of testing, the services of stored and moving data, those of running code and of models, then those of network, trust and operations', () => {
     const pack = SHIPPED_PACKS.find((taken) => taken.id === 'abstract')
     expect(pack?.name).toBe('Abstract bindings')
     expect(pack?.about).toBe('The parts of a software factory with no product named: stations, gates and slots to bind to products later.')

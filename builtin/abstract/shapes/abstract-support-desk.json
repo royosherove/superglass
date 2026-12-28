@@ -1,0 +1,9 @@
+{
+  "name": "Support desk",
+  "hint": "Customer conversations and feature requests followed to an answer, by people or agents",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings inbox feedback votes complaints",
+  "order": 6109
+}

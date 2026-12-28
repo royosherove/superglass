@@ -1,0 +1,9 @@
+{
+  "name": "Sensitive data masking",
+  "hint": "Finds personal and other protected data and masks or removes it before it spreads",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings pii dlp redaction tokenization protection",
+  "order": 6097
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Agent guardrails",
+  "hint": "Limits on what a model or an agent may read, say and call, enforced outside the model",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings prompt injection jailbreak moderation filter",
+  "order": 6091
+}

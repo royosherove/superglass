@@ -1,0 +1,9 @@
+{
+  "name": "Monitoring service",
+  "hint": "Collects logs, metrics, traces and errors of the running system for people and agents to search",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings observability alerts dashboards slo telemetry",
+  "order": 6099
+}

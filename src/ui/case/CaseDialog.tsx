@@ -17,7 +17,7 @@ import { CasePicture } from './CasePicture'
 import { caseOf, ranFor, scenariosFor, withToday } from './make'
 import type { Ran } from './make'
 import { copyPage, savePage } from './save'
-import { FIELD_KINDS, todayTyped, typedOf } from './typed'
+import { FIELD_KINDS, todayTyped, typedOver } from './typed'
 import type { Typed } from './typed'
 import { COPY_TEXT, DIALOG_ABOUT, DONE, KEPT_LABEL, KEPT_LINE, keptChoices, KEYS_LINE, NOT_KEPT, notTakenSays, PAGE_LABEL, SAVE_PDF, SCENARIO_LABEL, TODAY_HEAD, WORKING } from './words'
 
@@ -34,12 +34,15 @@ function keptIn(doc: ArchDocument, typed: Today): boolean {
   return JSON.stringify(tidyToday(typed) ?? {}) === JSON.stringify(tidyToday(todayOf(factoryOf(doc))) ?? {})
 }
 
-/** Writes today into the file as ONE undo step, where it differs from what the file holds. */
-function keep(typed: Today): void {
-  if (keptIn(useDoc.getState().doc, typed)) return
+/** Writes the fields that were typed in into the file as ONE undo step, where they differ from what the file holds now. */
+function keep(written: Partial<Typed>): void {
+  const doc = useDoc.getState().doc
+  const inFile = todayOf(factoryOf(doc))
+  const { today } = todayTyped(typedOver(inFile, written), inFile)
+  if (keptIn(doc, today)) return
   useDoc.getState().apply((draft) => {
     if (!draft.factory) draft.factory = { scenarios: [], kinds: [], office: { ...DEFAULT_FACTORY_DOC.office }, kept: [] }
-    setToday(draft.factory, typed)
+    setToday(draft.factory, today)
   })
 }
 
@@ -52,14 +55,15 @@ export function CaseDialog() {
 /**
  * LEFT, today: what a change takes, how many are done a day, what one costs and how much of people's time it
  * takes, as the client says them; who gave them; or a kept run as today; and the scenario the factory is run
- * in. RIGHT, the page as it will be saved, live with every key. The form is written into the file as ONE undo
- * step when the dialog is left by a save or by "Done". TYPED NUMBERS ARE NEVER LEFT IN SILENCE: Esc, the "x" and
+ * in. RIGHT, the page as it will be saved, live with every key. The fields that were typed in are written into the
+ * file as ONE undo step by "Done", a save or a copy. TYPED NUMBERS ARE NEVER LEFT IN SILENCE: Esc, the "x" and
  * a press beside the dialog ask once before they close without them (`useLeaveAsking`, as the design document). THE
  * KEYBOARD: it opens in "A change takes"; Tab goes from field to field; Enter in a field saves the PDF.
  */
 function CaseForm() {
   const doc = useDoc((s) => s.doc)
-  const [typed, setTyped] = useState<Typed>(() => typedOf(todayOf(factoryOf(doc))))
+  // Only what was typed here is held here: a field that nobody typed in reads the drawing, also after it changed.
+  const [written, setWritten] = useState<Partial<Typed>>({})
   const scenarios = useMemo(() => scenariosFor(doc), [doc])
   const [chosen, setChosen] = useState(() => openScenario().id)
   const scenario = scenarios.find((one) => one.id === chosen) ?? scenarios[0]
@@ -80,6 +84,7 @@ function CaseForm() {
   const ran = worked !== null && worked.doc === doc && worked.scenario === scenario ? worked.ran : null
 
   const inFile = useMemo(() => todayOf(factoryOf(doc)), [doc])
+  const typed = useMemo(() => typedOver(inFile, written), [inFile, written])
   const { today, wrong } = useMemo(() => todayTyped(typed, inFile), [typed, inFile])
   const answer = useMemo(() => (ran === null ? null : caseOf(withToday(doc, today), ran, made)), [doc, ran, made, today])
   const page = answer !== null && 'page' in answer ? answer.page : null
@@ -94,21 +99,23 @@ function CaseForm() {
   const { asked, leave, answered } = useLeaveAsking(unkept, close)
   const asking = asked && unkept
   const discard = (): void => {
-    setTyped(typedOf(todayOf(factoryOf(doc))))
+    setWritten({})
     answered()
     first.current?.focus()
   }
 
   const done = (): void => {
     if (unread !== null) return
-    keep(today)
+    keep(written)
     close()
   }
   const act = async (what: 'pdf' | 'copy'): Promise<void> => {
     if (!idle || page === null) return
     setBusy(true)
     try {
-      keep(today)
+      keep(written)
+      // The drawing holds them now; what was typed since the press stays.
+      setWritten((was) => (was === written ? {} : was))
       if (what === 'copy') await copyPage(page)
       else await savePage(doc, page)
     } finally {
@@ -128,7 +135,7 @@ function CaseForm() {
   const set =
     (field: keyof Typed) =>
     (words: string): void => {
-      setTyped((was) => ({ ...was, [field]: words }))
+      setWritten((was) => ({ ...was, [field]: words }))
       answered()
     }
   const kept = factoryOf(doc).kept

@@ -132,8 +132,8 @@ describe('the shapes of the pack "Identity parts"', () => {
     expect(offered('policy')).toEqual(['access-policy'])
     const named = CONCEPTS.filter((spec) => /\bpolicy\b/i.test(spec.name) && !spec.id.startsWith('aws-')).map((spec) => spec.id)
     expect(named.filter((id) => !cameAfterEveryPack(id))).toEqual(['access-policy'])
-    // One shape past the first set of its pack holds the word in its name, and stands behind the Access policy.
-    expect(named.filter(cameAfterEveryPack)).toEqual(['abstract-platform-policy-governance'])
+    // Two shapes past the first set of their pack hold the word in their names, and stand behind the Access policy.
+    expect(named.filter(cameAfterEveryPack)).toEqual(['abstract-platform-policy-governance', 'abstract-policy-as-code'])
   })
 
   it('leave the first answer of the catalogue as it was for the words that an agent or a script asked before they came', () => {

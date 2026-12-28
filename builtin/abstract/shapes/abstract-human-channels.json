@@ -1,0 +1,9 @@
+{
+  "name": "Approval channels",
+  "hint": "Where the factory asks a person to agree, choose or correct, and takes the answer back",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings notify chat email inbox review",
+  "order": 6101
+}

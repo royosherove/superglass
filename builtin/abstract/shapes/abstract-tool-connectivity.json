@@ -1,0 +1,9 @@
+{
+  "name": "Tool connection",
+  "hint": "Joins agents to tools, outside services and other agents, with credentials and rules",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings integration gateway registry adapters",
+  "order": 6084
+}

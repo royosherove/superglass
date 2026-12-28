@@ -1,0 +1,9 @@
+{
+  "name": "Customer sign-in",
+  "hint": "Signs the product's users in and tells the application who each one is",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings login authentication sso signup identity",
+  "order": 6086
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Spec store",
+  "hint": "Where requirements, designs and decisions are written, agreed and kept true to the code",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings prd adr docs wiki repository",
+  "order": 6104
+}

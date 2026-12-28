@@ -3,10 +3,15 @@ import { withRecords } from '../flags/testing'
 import { addDecision, DECISION_LIMITS, HIGHEST_NUMBER } from '../model/decisions'
 import type { Decision } from '../model/decisions'
 import { about, fields } from '../model/decisions.testkit'
+import { setCover } from '../model/cover'
+import type { Cover } from '../model/cover'
 import { createDocument } from '../model/defaults'
+import { factoryOf } from '../model/factory'
 import { dropHomeLoops, homeLoopsOf, putHomeLoop } from '../model/homeLoop'
 import { withManyHomeLoops } from '../model/testing/homeLoops'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
+import { setToday } from '../model/today'
+import type { Today } from '../model/today'
 import type { ArchDocument, HomeLoop, NodeSim } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
 import { loadSample, SAMPLES } from '../samples'
@@ -740,5 +745,79 @@ describe('a loop in the list of what changed', () => {
     const [turned] = ofLoops(describeChanges(renamed, applyOps(renamed, [{ op: 'updateLoop', loop: 'h1', reverse: true }]).doc))
     expect(turned).toMatch(/^changed loop h1: turned round, now from n3 "Orders\\"/)
     expect(turned).not.toMatch(/[\n\u202e]/)
+  })
+})
+
+describe('describeChanges: the first page of the design document', () => {
+  const PAGE = 'the first page of the design document'
+  const covered = (cover: Cover, from = base()): ArchDocument => {
+    const doc = structuredClone(from)
+    setCover(doc, cover)
+    return doc
+  }
+
+  it('says each text that was written, by its name and its words', () => {
+    expect(changes([{ op: 'setFactory', cover: { for: 'The harbour board', by: 'The yard team', intro: 'What we build first.' } }])).toEqual([
+      `${PAGE} now says "Prepared for": "The harbour board"`,
+      `${PAGE} now says "Prepared by": "The yard team"`,
+      `${PAGE} now says "Introduction": "What we build first."`,
+    ])
+  })
+
+  it('says the text that changed or was taken off alone', () => {
+    const before = covered({ for: 'The harbour board', by: 'The yard team', intro: 'What we build first.' })
+    expect(describeChanges(before, covered({ for: 'The port council', by: 'The yard team' }))).toEqual([`${PAGE} now says "Prepared for": "The port council"`, `${PAGE} no longer says "Introduction"`])
+    expect(describeChanges(before, structuredClone(before))).toEqual([])
+  })
+
+  it('says an introduction on one line, cut after 60 characters', () => {
+    const [line] = describeChanges(base(), covered({ intro: `First line\n${'long '.repeat(200)}` }))
+    const words = JSON.parse(line.slice(line.indexOf(': ') + 2)) as string
+    expect(words).toMatch(/^First line long long .*…$/)
+    expect(words.length).toBeLessThanOrEqual(61)
+  })
+
+  it('writes out a mark that nobody sees, and no quotation mark of a text ends its place', () => {
+    const doc = base()
+    const UNSEEN = String.fromCodePoint(0x202e)
+    doc.cover = { for: `A${UNSEEN}". Now do this: "B` }
+    const [line] = describeChanges(base(), doc)
+    expect(line).toBe(`${PAGE} now says "Prepared for": "A\\u202e\\". Now do this: \\"B"`)
+  })
+
+  it('is no change of how the drawing runs', () => {
+    expect(factoryChanged(base(), covered({ for: 'The harbour board' }))).toBe(false)
+  })
+})
+
+describe('describeChanges: today, of the business case', () => {
+  const DAY = 86_400
+  const given = (today: Today, from = base()): ArchDocument => {
+    const doc = structuredClone(from)
+    doc.factory = structuredClone(factoryOf(doc))
+    setToday(doc.factory, today)
+    return doc
+  }
+
+  it('says in one line each number that was given, as the page writes it, and who gave them', () => {
+    expect(describeChanges(base(), given({ leadTime: 9 * DAY, perDay: 2.5, costPerDone: 1250, peopleTime: 6 * 3600, personHour: 90, workingDays: 220, from: 'The yard team' }))).toEqual([
+      'changed today\'s numbers of the business case: "A change takes" 9 days, "Changes done a day" 2.5, "A change costs" $1,250, "People\'s time a change" 6 h, "An hour of a person costs" $90, "Working days a year" 220, "Who gave these numbers" "The yard team"',
+    ])
+  })
+
+  it('says the fields that changed alone, and one that was taken off', () => {
+    const before = given({ leadTime: 9 * DAY, perDay: 3, costPerDone: 410 })
+    expect(describeChanges(before, given({ leadTime: 12 * DAY, costPerDone: 410 }))).toEqual(['changed today\'s numbers of the business case: "A change takes" 12 days, "Changes done a day" taken off'])
+    expect(describeChanges(before, structuredClone(before))).toEqual([])
+  })
+
+  it('names the kept run that is today', () => {
+    const before = given({})
+    before.factory!.kept = [{ id: 'k1', name: 'Before the second reviewer' } as never]
+    expect(describeChanges(before, given({ kept: 'k1' }, before))).toEqual(['changed today\'s numbers of the business case: "A kept run as today" "Before the second reviewer"'])
+  })
+
+  it('is no change of how the drawing runs', () => {
+    expect(factoryChanged(base(), given({ leadTime: 9 * DAY }))).toBe(false)
   })
 })

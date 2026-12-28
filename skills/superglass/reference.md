@@ -653,8 +653,18 @@ run code or serve models (`abstract-compute`, `abstract-sandbox-service`, `abstr
 `abstract-jobs-and-workflows`, `abstract-media-processing`, `abstract-gpu-capacity`,
 `abstract-dev-environments`, `abstract-model-service`, `abstract-model-gateway`, `abstract-agent-memory`,
 `abstract-agent-evaluation`, `abstract-code-writing-agent`, `abstract-agent-framework`,
-`abstract-company-knowledge`, `abstract-web-search`, `abstract-document-parsing`), `abstract-durable-store`,
-`abstract-invariant` for a standing check and `abstract-slot` for every other slot.
+`abstract-company-knowledge`, `abstract-web-search`, `abstract-document-parsing`), thirty services of
+network, trust and operations (`abstract-messaging`, `abstract-api-ingress`, `abstract-cdn-and-dns`,
+`abstract-outbound-comms`, `abstract-tool-connectivity`, `abstract-private-networking`,
+`abstract-auth-identity`, `abstract-workload-agent-identity`, `abstract-secrets-config`,
+`abstract-policy-as-code`, `abstract-app-authorization`, `abstract-ai-guardrails`,
+`abstract-security-scanning`, `abstract-supply-chain-attestation`, `abstract-workforce-identity`,
+`abstract-encryption-key-service`, `abstract-audit-evidence`, `abstract-sensitive-data`,
+`abstract-runtime-security`, `abstract-observability`, `abstract-cost-finops`, `abstract-human-channels`,
+`abstract-work-tracking`, `abstract-payments-billing`, `abstract-spec-store`, `abstract-software-catalog`,
+`abstract-incident-response`, `abstract-product-analytics`, `abstract-agent-payments`,
+`abstract-support-desk`), `abstract-durable-store`, `abstract-invariant` for a standing check and
+`abstract-slot` for every other slot.
 
 **What is what.** The card is the shape `abstract-definition`, and its label names the factory. A slot is any
 other shape of the pack, or any shape that says `is`. A shape that says `check` is a standing check and no slot.

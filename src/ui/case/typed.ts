@@ -78,7 +78,7 @@ const WHOLE: Kind = { ...NUMBER, read: whole, hint: WHOLE_HINT }
 
 export const FIELD_KINDS: Readonly<Record<TodayNumber, Kind>> = { leadTime: TIME, perDay: NUMBER, costPerDone: MONEY, peopleTime: PEOPLE_TIME, personHour: MONEY, workingDays: WHOLE }
 
-/** The form as it opens on what the file holds: an empty field where nothing was given. */
+/** The form as the file fills it: an empty field where nothing was given. */
 export function typedOf(today: Today): Typed {
   const typed: Typed = { leadTime: '', perDay: '', costPerDone: '', peopleTime: '', personHour: '', workingDays: '', from: today.from ?? '', kept: today.kept ?? '' }
   for (const field of TODAY_NUMBERS) {
@@ -86,6 +86,11 @@ export function typedOf(today: Today): Typed {
     if (value !== undefined) typed[field] = FIELD_KINDS[field].say(value)
   }
   return typed
+}
+
+/** The form over a drawing: the fields that were typed in, and every other field as the drawing has it. */
+export function typedOver(today: Today, written: Partial<Typed>): Typed {
+  return { ...typedOf(today), ...written }
 }
 
 /** One field's text as its number, or the sentence that says why the field does not take it. */

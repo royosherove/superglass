@@ -1,0 +1,9 @@
+{
+  "name": "Work tracker",
+  "hint": "The queue of work: issues and planned items, each given to a person or an agent",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings board epics planning kanban roadmap stories",
+  "order": 6102
+}

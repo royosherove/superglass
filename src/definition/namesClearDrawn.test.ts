@@ -104,6 +104,21 @@ const RUN_WORKS: Works = {
     learn: ['platform.agent-memory'],
   },
 }
+const TRUST_WORKS: Works = {
+  key: 'bell-works',
+  name: 'Bell works',
+  blocks: {
+    platform: ['tool-connectivity', 'workload-agent-identity', 'policy-as-code', 'ai-guardrails', 'security-scanning', 'supply-chain-attestation', 'workforce-identity', 'audit-evidence', 'cost-finops', 'human-channels', 'work-tracking', 'spec-store', 'software-catalog', 'incident-response', 'agent-payments'],
+    product: ['messaging', 'api-ingress', 'cdn-dns', 'outbound-comms', 'private-networking', 'auth-identity', 'secrets-config', 'app-authorization', 'key-management', 'sensitive-data', 'runtime-security', 'observability', 'payments-billing', 'product-analytics', 'support-desk'],
+  },
+  usedBy: {
+    specify: ['platform.work-tracking', 'platform.spec-store', 'platform.software-catalog', 'product.support-desk'],
+    build: ['platform.tool-connectivity', 'platform.workload-agent-identity', 'platform.ai-guardrails', 'product.secrets-config', 'product.messaging', 'product.payments-billing'],
+    verify: ['platform.policy-as-code', 'platform.security-scanning', 'platform.supply-chain-attestation', 'platform.human-channels', 'product.sensitive-data', 'product.app-authorization'],
+    release: ['platform.workforce-identity', 'platform.audit-evidence', 'product.api-ingress', 'product.cdn-dns', 'product.private-networking', 'product.auth-identity', 'product.key-management', 'product.outbound-comms'],
+    learn: ['platform.cost-finops', 'platform.incident-response', 'platform.agent-payments', 'product.runtime-security', 'product.observability', 'product.product-analytics'],
+  },
+}
 /** A slot goes by the name of its shape in a made-up file. */
 const keyOf = (is: string): string => asKey(conceptById(map.is[is].shape ?? '')?.name ?? is)
 const fileOf = ({ key, name, blocks, usedBy }: Works): string =>
@@ -205,6 +220,7 @@ describe.each([
   ['the tools of delivery and of testing', TOOL_WORKS],
   ['the services of stored and moving data', DATA_WORKS],
   ['the services that run code and serve models', RUN_WORKS],
+  ['the services of network, trust and operations', TRUST_WORKS],
 ])('a definition file that names %s', (_said, works) => {
   const named = Object.values(works.blocks).flat()
 

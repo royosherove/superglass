@@ -14,7 +14,7 @@ import { fileOf, importsOf } from '../../testing/imports'
 import { CASE_OPEN, CASE_SAVE, caseCommands } from './commands'
 import { caseOf, ranFor, scenariosFor, withToday } from './make'
 import { caseFileName } from './save'
-import { todayTyped, typedOf } from './typed'
+import { todayTyped, typedOf, typedOver } from './typed'
 import { KEPT_LINE, KEPT_NONE, keptChoices, KEYWORDS, MARKED_SAYS, mostSays, NO_UNIT, NOT_WHOLE, TWO_WAYS } from './words'
 
 const SOFTWARE = 'ai-software-factory'
@@ -158,6 +158,11 @@ describe('the form as text (typed.ts)', () => {
     const inFile = { leadTime: 0.0004, costPerDone: 0.12345678 }
     expect(todayTyped(typedOf(inFile), inFile)).toEqual({ today: inFile, wrong: new Map() })
     expect(todayTyped(typedOf(inFile), {}).today).not.toEqual(inFile)
+  })
+
+  it('a kept run that is chosen stands beside the numbers typed here, and every other field is the drawing\'s', () => {
+    const typed = typedOver(NORTHWIND, { kept: 'run_1', perDay: '5' })
+    expect(todayTyped(typed, NORTHWIND)).toEqual({ today: { ...NORTHWIND, kept: 'run_1', perDay: 5 }, wrong: new Map() })
   })
 })
 

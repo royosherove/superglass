@@ -1,0 +1,9 @@
+{
+  "name": "Private networking",
+  "hint": "Lets people, services and agents reach private systems and limits which outside hosts they call",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings vpn mesh egress allowlist secure connectivity",
+  "order": 6085
+}

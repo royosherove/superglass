@@ -115,10 +115,10 @@ const FILM_BOX = `${HOOKS.card} [data-tutorial-clip]`
  * the card one height at every task. The stage keeps the drawing clear of the card, so beside a card without the
  * box the drawing stands where no person sees it beside a film, and a checkout that is filmed for the first time
  * has no film yet. So the page's request for the record of the clips (src/tutorials/clipFiles.ts) is answered
- * here: every tutorial has been filmed, and no film is there to play under the hidden card.
+ * here: every tutorial has been filmed, and every film is an empty file, so none plays under the hidden card.
  */
 export const cardAsFilmed = (context) =>
-  context.route('**/src/tutorials/clipFiles.ts*', (route) => route.fulfill({ contentType: 'text/javascript', body: 'export const clipAddress = () => null\nexport const hasClips = () => true\n' }))
+  context.route('**/src/tutorials/clipFiles.ts*', (route) => route.fulfill({ contentType: 'text/javascript', body: 'export const clipAddress = () => "data:video/webm,"\nexport const hasClips = () => true\n' }))
 
 /** Waits until the card on a page holds the film's box; false where it did not come. */
 export const filmBoxComes = (page) => holds(page, (box) => document.querySelector(box) !== null, FILM_BOX)

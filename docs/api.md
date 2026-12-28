@@ -2961,7 +2961,8 @@ window "Design document": `for` (Prepared for) and `by` (Prepared by), 80 charac
 (Introduction), 1,500 at the most, which keeps its line breaks. A part that is left out stays as it is, and an
 empty text takes it off. A text that is longer is refused, and so is one with a mark that nobody sees. The result says
 in `say` which parts were written, which of them held other words before, and which were taken off; it repeats none
-of the words.
+of the words. The list of what changed between two versions says each part that was written, with its first
+60 characters, and each that was taken off. It says in one line which numbers of the window "Business case" changed.
 
 `picture` (`true` or `false`) is still taken from an older script and changes nothing: the answer says so.
 `office`, `cover` or `picture` is required. A file of an older copy of the app may hold the key `picture` in its

@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- The window "Decisions" follows the drawing while a decision is open in it. When another window or an agent
+  changes the decision meanwhile, you see the change, and "Save" writes only the fields that you changed. Before,
+  it wrote the older text of all the others back. If the decision is taken off the drawing meanwhile, your words
+  stay in the form: "Save" says that the decision is gone, and "Save" again adds them as a new one.
+- The built-in pack Abstract bindings has thirty more shapes, 130 in all: the services of network, trust and
+  operations. They are Message broker, API gateway service, CDN and DNS, Customer notifications, Tool
+  connection, Private networking, Customer sign-in, Workload identity, Secrets service, Policy as code, User
+  permissions, Agent guardrails, Vulnerability scanning, Build provenance, Employee sign-in, Encryption key
+  service, Audit evidence, Sensitive data masking, Intrusion detection, Monitoring service, Spend tracking,
+  Approval channels, Work tracker, Payments and billing, Spec store, Service inventory, Incident management,
+  Product analytics, Agent payments and Support desk. To place one, press / on the drawing and type its
+  whole name. Each is a blue hexagon with a tile of its own in Icon tiles. A definition file that names one
+  opens with its shape, where it opened with a plain Slot.
+- The window "Business case" follows the drawing while it is open. When another window changes the numbers under Today
+  meanwhile, you see the new ones, and "Done", "Save as PDF" and "Copy as text" keep only what you typed.
+  Before, they wrote all the older numbers back. An agent that reads what changed in a drawing is now also told
+  what was written on the first page of the design document, and which numbers of the business case changed.
 - The built-in pack Abstract bindings has sixteen more shapes, 100 in all: the services that run code and
   serve models. They are App hosting, Sandbox service, Browsing sandbox, Jobs and workflows, Media
   conversion, GPU capacity, Coding environment, Model service, Model gateway, Agent memory, Agent

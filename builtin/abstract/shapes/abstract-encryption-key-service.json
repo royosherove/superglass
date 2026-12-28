@@ -1,0 +1,9 @@
+{
+  "name": "Encryption key service",
+  "hint": "Keeps cryptographic keys, signs and decrypts without showing them, and issues certificates",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings kms hsm signing ciphers decrypt cryptography",
+  "order": 6095
+}

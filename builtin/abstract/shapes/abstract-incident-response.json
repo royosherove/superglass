@@ -1,0 +1,9 @@
+{
+  "name": "Incident management",
+  "hint": "Pages a person, runs the incident, finds the cause, tells customers and opens follow-up work",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings oncall paging escalation runbook postmortem outage handling",
+  "order": 6106
+}

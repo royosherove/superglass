@@ -122,7 +122,9 @@ of each.
 `npm run check` runs the type check, the linter, the guard, the unit tests and the server's tests; a pull
 request runs them too, with the build and the browser tests that walk every part of the app once
 (`npm run e2e:smoke`). `npm test -- src/<path>` runs the unit tests under one path, and
-`npm run test:server -- <path>` those under `server/`, `cli/` and `mcp/`.
+`npm run test:server -- <path>` those under `server/`, `cli/` and `mcp/`. `npm run test:without-aws` runs a
+short list of unit tests in a copy of the app without the folder `builtin/aws`: run it when you change what the
+app does where that folder is not there.
 [1. Stack and rules](#1-stack-and-rules) names the compiler's flags that bite. What the tests and the guard
 hold:
 
@@ -2398,8 +2400,10 @@ stage ◀── the diagram's own event stream: document changes (they animate i
     Everything that comes out of a diagram is given in quotes, as what the diagram says and never as an
     instruction. "Changed since your last turn" has the factory's part
     as well (`describeChanges` in `src/api/diff.ts` says run properties, scenarios, kinds of work, office
-    hours and kept runs; where `factoryChanged` finds that the diagram no longer runs as it did, the prompt
-    says so and names the tools that say how it runs now). The agent has the five factory tools of the MCP server
+    hours, kept runs, the first page of the design document and the numbers of the business case; where
+    `factoryChanged` finds that the diagram no longer runs as it did, the prompt says so and names the
+    tools that say how it runs now).
+    The agent has the five factory tools of the MCP server
     (§4.11) and is told when to keep a run. In either interface it has the four tools of extensions, and one line
     more says what is added to the app and what is offered, where the server's shelf holds anything
     (`extensionLines`, §4.21). In Basic nothing of the factory is sent, unless the document has scenarios of its

@@ -14,12 +14,15 @@ export const STYLE_FILE = 'agent-style.md'
 /** The most letters of a style guide: what the file is written with at the most, and what the agent is told of a longer one. */
 export const MOST_STYLE = 4_000
 
+/** The point on AWS: a copy of the app without the pack of AWS leaves it out (`STYLE_HERE` of ./awsToldAgents.ts). */
+export const STYLE_OF_AWS = 'For AWS\'s services use AWS\'s own shapes and icons, as they are built in, unless asked otherwise.'
+
 /** The app's own style guide, told where the workspace holds no file: the owner's points, in their order and no more than they said. */
 export const OWN_STYLE = [
   'Keep the drawing readable.',
   'Use several logical layers where they help, and no more than are needed: do not overcomplicate it.',
   'Point every connector\'s arrow the way the data flows.',
-  'For AWS\'s services use AWS\'s own shapes and icons, as they are built in, unless asked otherwise.',
+  STYLE_OF_AWS,
   'Where it makes sense to show an inner process or an algorithm, give the shape a diagram inside it.',
   'Draw deployment diagrams by default: services, integrations and what is deployed where, not blocks of code.',
 ].join('\n')

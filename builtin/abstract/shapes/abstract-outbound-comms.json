@@ -1,0 +1,9 @@
+{
+  "name": "Customer notifications",
+  "hint": "Sends the product's own messages to its users by email, text, push and chat apps",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings sms outbound mailer deliverability campaigns",
+  "order": 6083
+}

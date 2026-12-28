@@ -1,0 +1,9 @@
+{
+  "name": "CDN and DNS",
+  "hint": "Gives the product its domain name, its certificate and a fast, filtered path to its servers",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings domain hostname caching acceleration edge delivery",
+  "order": 6082
+}

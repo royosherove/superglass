@@ -48,7 +48,7 @@ import type { ArchDocument, NodeItem, Projection } from '../src/model/types'
 import { duplicateOf } from '../src/docTabs/duplicate'
 import { withoutKeptText, writtenWithKeptFiles } from '../src/model/factoryFolder'
 import { documentAnswered } from '../src/model/validate'
-import { AWS_BY_MCP } from '../src/api/awsToldAgents'
+import { AWS_BY_MCP, AWS_IN_GROUPS, AWS_IN_THE_CATALOGUE, AWS_IN_THE_FIRST_STEP } from '../src/api/awsToldAgents'
 import { catalogue, FACTORY_LENS_IDS, FACTORY_PARTS, isTooLongToSearch, listKinds, LONGEST_SEARCH, MAX_OPS, OP_NAMES, PICTURE_SIZE, pictureNames, SEARCH_TOO_LONG } from '../src/api'
 import type { UiFactoryLens } from '../src/api'
 import { MOST_STYLE, STYLE_ADDRESS, STYLE_TOOL } from '../src/api/agentStyle'
@@ -855,7 +855,9 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Shapes and concepts',
       description:
-        'What a diagram can be made of. With no arguments: the shape kinds, the named colours and the ids of the ready-made concepts by section (agents, harnesses such as claude-code and kiro-cli, triggers, models, CI/CD, tests, and architecture such as service, database, queue, gateway). With "group" or "search": what each matching concept is. AWS\'s services and their parts (AWS Bedrock and the models it serves, AgentCore, Nova, Lambda, S3…) are concepts too, each drawn with AWS\'s own icon; the overview names them in one line and lists none: ask with group "AWS" for their ids by category, with a category for what each is, or with "search". The parts of a service (a bucket, a role, a table\'s item) have AWS\'s icons too and stand in no group: "search" finds them ("s3 bucket"). The concepts of the sections come in packs (such as c4, kiro, triggers): "packs" lists them and the packs installed in this workspace, and "pack" says what one pack is, when to use it, how its shapes go together and what each shape means. ' +
+        'What a diagram can be made of. With no arguments: the shape kinds, the named colours and the ids of the ready-made concepts by section (agents, harnesses such as claude-code and kiro-cli, triggers, models, CI/CD, tests, and architecture such as service, database, queue, gateway). With "group" or "search": what each matching concept is. ' +
+        AWS_IN_THE_CATALOGUE +
+        'The concepts of the sections come in packs (such as c4, kiro, triggers): "packs" lists them and the packs installed in this workspace, and "pack" says what one pack is, when to use it, how its shapes go together and what each shape means. ' +
         PATTERN.catalogue +
         ' It also answers what apply_ops takes: "operations" lists its operations, and "operation" gives one of them whole. Call it before drawing. Prefer concepts to bare kinds: a concept comes with a shape, a colour, a size and a label, so the diagram reads well with no styling.',
       inputSchema: z.strictObject({
@@ -863,7 +865,9 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         group: z
           .string()
           .optional()
-          .describe('One section: Agents, Agent processes, People, Channels, Triggers, Workflows, Harnesses, Models, Decisions, Context, Extensions, Tools, Work and code, CI/CD, Tests, Environments, Access and safety, Flow, Architecture. Or "AWS": the ids of AWS\'s services, by category. Or one of AWS\'s categories, such as "Artificial Intelligence", "Compute", "Storage" or "Security & Identity": what each of its concepts is. A beginning is enough.'),
+          .describe('One section: Agents, Agent processes, People, Channels, Triggers, Workflows, Harnesses, Models, Decisions, Context, Extensions, Tools, Work and code, CI/CD, Tests, Environments, Access and safety, Flow, Architecture.' +
+              AWS_IN_GROUPS +
+              ' A beginning is enough.'),
         details: z.boolean().optional().describe('With no search or group: true lists what every concept is (long). Default false: ids only.'),
         id: z.string().optional().describe('A diagram: sizes are then given as that diagram\'s shape theme draws the concepts (themes differ in size). Give it when you place shapes by hand in an existing diagram.'),
         packs: z.boolean().optional().describe('true lists the packs of shapes that come with the app, its icon sets and, under "Your packs", the packs installed in this workspace: each folder with its name, its count of shapes and what it is in one sentence. Give nothing else with it.'),
@@ -1719,7 +1723,9 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
             text:
               `Draw this in ${NAME.display}${name ? `, as a diagram called ${showWhole(name)}` : ''}:\n\n${showLines(description.replaceAll('\r\n', '\n'))}\n\n` +
               'Work like this:\n' +
-              '1. Call get_catalogue (and again with "search" where you need a specific concept, or with group "AWS" or one of its categories where the system runs on AWS) and pick a concept for every part.\n' +
+              '1. Call get_catalogue (and again with "search" where you need a specific concept' +
+              AWS_IN_THE_FIRST_STEP +
+              ') and pick a concept for every part.\n' +
               '2. Decide the layers: one per tier or concern (for example Clients, Services, Data; or People, Agents, Tools), top first. A simple flow needs only one.\n' +
               '   Put shapes that feed the same shape on one layer, and connect neighbouring layers: that is what lays out cleanly.\n' +
               '3. create_diagram with the name and the layers.\n' +

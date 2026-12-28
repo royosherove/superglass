@@ -1,0 +1,9 @@
+{
+  "name": "Policy as code",
+  "hint": "Rules that a computer enforces on what may be merged, deployed or changed in infrastructure",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings admission compliance guardrails rules",
+  "order": 6089
+}

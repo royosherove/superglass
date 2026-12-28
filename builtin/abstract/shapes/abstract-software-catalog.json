@@ -1,0 +1,9 @@
+{
+  "name": "Service inventory",
+  "hint": "Which services exist, who runs each, how critical it is and what it depends on, for gates to read",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings catalog ownership portal scorecards registry",
+  "order": 6105
+}

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import architecture from '../../../docs/ARCHITECTURE.md?raw'
+import { shapesPastFirstSets } from '../../model/arrivals'
 import { FACTORY_VIEWS, useUI } from '../../store/uiStore'
 import type { FactoryView } from '../../store/uiStore'
 import { registerFactoryView } from '../../ui/factory/slots'
@@ -370,7 +371,8 @@ describe('the palette, with the views’ commands in it', () => {
         // Its chord is another command's key in the open view, or nobody's: the row prints none.
         expect(rows[at], command.id).toMatchObject({ enabled: false, blocked: true, groupName: VIEW_NAMES[view], otherView: true })
         expect(rows[at].hint, command.id).toMatch(new RegExp(`^Go to ${VIEW_NAMES[view]} first`))
-        const below = rows.slice(at).filter((row) => row.enabled)
+        // A shape that came to a growing pack later stands under what led before it came, also under a greyed row.
+        const below = rows.slice(at).filter((row) => row.enabled && !shapesPastFirstSets().has(row.command.id.replace('insert.concept.', '')))
         expect(below.map((row) => row.command.id), `${command.id}: these can run and stand below it`).toEqual([])
       }
     }

@@ -5,7 +5,7 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { example, NORTHWIND } from '../../factory/case/testkit'
 import { factoryOf } from '../../model/factory'
-import { todayOf } from '../../model/today'
+import { setToday, todayOf } from '../../model/today'
 import type { Today } from '../../model/today'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -175,5 +175,98 @@ describe('a number the page cannot take', () => {
     expect(part('leadTime')!.getAttribute('aria-invalid')).toBe('true')
     expect(part('reason')!.textContent).toBe(notTakenSays('A change takes', says))
     for (const button of ['done', 'copy', 'pdf']) expect(part<HTMLButtonElement>(button)!.disabled).toBe(true)
+  })
+})
+
+describe('what the drawing is given while the window is open', () => {
+  const DAY = 86_400
+  /** Another window or an agent writes today: what is left out stays as the drawing has it. */
+  const byAnother = (words: Today) => act(() => useDoc.getState().apply((draft) => setToday(draft.factory!, { ...todayOf(draft.factory), ...words })))
+  const press = (name: string) => act(() => part(name)!.click())
+  /** Lets the run of the scenario be worked out, so that the page stands and its buttons can be pressed. */
+  const pageStands = () => act(() => void vi.advanceTimersByTime(100))
+  const undo = () => act(() => useDoc.getState().undo())
+
+  it('shows in a field that nobody typed in, and Esc asks nothing', () => {
+    open(NORTHWIND)
+    byAnother({ leadTime: 12 * DAY, from: 'The yard team' })
+    expect([field('leadTime'), field('from')]).toEqual(['12 days', 'The yard team'])
+    leaveBy('Esc')
+    expect(isOpen()).toBe(false)
+  })
+
+  it('"Done" writes the field typed here and leaves the others as the drawing has them, as one undo step', () => {
+    open(NORTHWIND)
+    type('perDay', '5')
+    byAnother({ leadTime: 12 * DAY, from: 'The yard team' })
+    expect([field('perDay'), field('leadTime')]).toEqual(['5', '12 days'])
+    press('done')
+    expect(inFile()).toEqual({ ...NORTHWIND, perDay: 5, leadTime: 12 * DAY, from: 'The yard team' })
+    undo()
+    expect(inFile()).toEqual({ ...NORTHWIND, leadTime: 12 * DAY, from: 'The yard team' })
+  })
+
+  it('"Done" with nothing typed writes nothing', () => {
+    open(NORTHWIND)
+    byAnother({ leadTime: 12 * DAY })
+    const written = useDoc.getState().doc
+    press('done')
+    expect(useDoc.getState().doc).toBe(written)
+  })
+
+  it('keeps the words of a field that was typed here and that the drawing changed too', () => {
+    open(NORTHWIND)
+    type('leadTime', '20 days')
+    byAnother({ leadTime: 12 * DAY })
+    expect(field('leadTime')).toBe('20 days')
+    leaveBy('Esc')
+    expect(asks()).toContain(NOT_KEPT)
+    press('done')
+    expect(inFile()).toEqual({ ...NORTHWIND, leadTime: 20 * DAY })
+  })
+
+  it('keeps a field emptied here empty', () => {
+    open(NORTHWIND)
+    type('from', '')
+    byAnother({ leadTime: 12 * DAY })
+    press('done')
+    const { from: _emptied, ...rest } = NORTHWIND
+    expect(inFile()).toEqual({ ...rest, leadTime: 12 * DAY })
+  })
+
+  it('asks nothing where the drawing came to say what was typed here', () => {
+    open(NORTHWIND)
+    type('leadTime', '12 days')
+    byAnother({ leadTime: 12 * DAY })
+    leaveBy('Esc')
+    expect(isOpen()).toBe(false)
+  })
+
+  it('"Discard them" goes back to the drawing as it stands now', () => {
+    open(NORTHWIND)
+    type('leadTime', '20 days')
+    byAnother({ leadTime: 12 * DAY })
+    leaveBy('Esc')
+    press('discard')
+    expect(field('leadTime')).toBe('12 days')
+  })
+
+  it('an undo shows in a field that nobody typed in', () => {
+    open(NORTHWIND)
+    byAnother({ leadTime: 12 * DAY })
+    expect(field('leadTime')).toBe('12 days')
+    undo()
+    expect(field('leadTime')).toBe('9 days')
+  })
+
+  it('shows also after "Copy as text" kept what was typed here', async () => {
+    open(NORTHWIND)
+    type('leadTime', '20 days')
+    byAnother({ perDay: 7 })
+    pageStands()
+    await act(async () => part('copy')!.click())
+    expect(inFile()).toEqual({ ...NORTHWIND, leadTime: 20 * DAY, perDay: 7 })
+    byAnother({ leadTime: 12 * DAY })
+    expect(field('leadTime')).toBe('12 days')
   })
 })

@@ -1,0 +1,9 @@
+{
+  "name": "User permissions",
+  "hint": "Decides inside the product who may do what to which resource",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings authz roles rbac access rules",
+  "order": 6090
+}

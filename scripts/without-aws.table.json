@@ -1,0 +1,84 @@
+[
+  {
+    "why": "The name of an account zone that is read from afar has the account's id under it.",
+    "files": [
+      "src/scene/names/nameLink.test.ts"
+    ]
+  },
+  {
+    "why": "The design document says the account's id of a zone, whole or by its last four digits, as it was asked for.",
+    "files": [
+      "src/api/document/states.test.ts"
+    ]
+  },
+  {
+    "why": "The pages made from a drawing say the account's id of a zone.",
+    "files": [
+      "src/api/scaffold/pages/docs.test.ts"
+    ]
+  },
+  {
+    "why": "The pictures of the design document draw the account's id of a zone.",
+    "files": [
+      "src/ui/deliver/make.zoneId.test.ts"
+    ]
+  },
+  {
+    "why": "Settings lists the packs that come with the app and opens every part. PacksTab.dom.test.tsx and commands.test.ts of the same folder count the shapes of the pack or look for one, so they are not here.",
+    "files": [
+      "src/ui/settings/AgentStylePart.dom.test.tsx",
+      "src/ui/settings/AgentVoicePart.dom.test.tsx",
+      "src/ui/settings/CardPicture.dom.test.tsx",
+      "src/ui/settings/CardStayPart.dom.test.tsx",
+      "src/ui/settings/ConnectionsPart.dom.test.tsx",
+      "src/ui/settings/ConnectionsSpeech.dom.test.tsx",
+      "src/ui/settings/DrawingLookPart.dom.test.tsx",
+      "src/ui/settings/GesturePicture.dom.test.tsx",
+      "src/ui/settings/HearsPart.dom.test.tsx",
+      "src/ui/settings/LayerNamesPart.dom.test.tsx",
+      "src/ui/settings/LineTextSizePart.dom.test.tsx",
+      "src/ui/settings/LoopArchPart.dom.test.tsx",
+      "src/ui/settings/MarkerPart.dom.test.tsx",
+      "src/ui/settings/MarkerPlayPicture.dom.test.tsx",
+      "src/ui/settings/ScrollRow.dom.test.tsx",
+      "src/ui/settings/SettingsDialog.dom.test.tsx",
+      "src/ui/settings/SettingsDoor.dom.test.tsx",
+      "src/ui/settings/ShapeTextSizePart.dom.test.tsx",
+      "src/ui/settings/SheetFitPart.dom.test.tsx",
+      "src/ui/settings/StartEndPart.dom.test.tsx",
+      "src/ui/settings/TextSizePart.dom.test.tsx",
+      "src/ui/settings/TypedLettersPart.dom.test.tsx",
+      "src/ui/settings/ZoneWallPart.dom.test.tsx",
+      "src/ui/settings/cardAppearsChoices.test.ts",
+      "src/ui/settings/cardSketch.test.ts",
+      "src/ui/settings/cardStayChoices.test.ts",
+      "src/ui/settings/choices.test.ts",
+      "src/ui/settings/closedLine.dom.test.tsx",
+      "src/ui/settings/closedLine.test.ts",
+      "src/ui/settings/firstDownload.test.ts",
+      "src/ui/settings/footReset.dom.test.tsx",
+      "src/ui/settings/gestureSketch.test.ts",
+      "src/ui/settings/layerNameChoices.test.ts",
+      "src/ui/settings/lineTextSize.css.test.ts",
+      "src/ui/settings/loopArchChoices.test.ts",
+      "src/ui/settings/markerChoices.test.ts",
+      "src/ui/settings/markerSketch.test.ts",
+      "src/ui/settings/openAt.dom.test.tsx",
+      "src/ui/settings/partInOneInterface.dom.test.tsx",
+      "src/ui/settings/scrollChoices.test.ts",
+      "src/ui/settings/scrollCommands.test.ts",
+      "src/ui/settings/scrollSaid.test.ts",
+      "src/ui/settings/shapeTextSize.sources.test.ts",
+      "src/ui/settings/sheetFitChoices.test.ts",
+      "src/ui/settings/startEndChoices.test.ts",
+      "src/ui/settings/styleLateAnswers.dom.test.tsx",
+      "src/ui/settings/tabs.test.ts",
+      "src/ui/settings/textSizeChoice.test.ts",
+      "src/ui/settings/textSizeChoices.test.ts",
+      "src/ui/settings/textSizeCommands.test.ts",
+      "src/ui/settings/thisDrawingBySetSettings.test.ts",
+      "src/ui/settings/zoneWallChoices.test.ts",
+      "src/ui/settings/zoneWallSketch.test.ts"
+    ]
+  }
+]

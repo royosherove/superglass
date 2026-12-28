@@ -2,7 +2,8 @@ import { randomBytes } from 'node:crypto'
 import { constants } from 'node:fs'
 import { mkdir, open, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { MOST_STYLE, OWN_STYLE, STYLE_FILE } from '../../src/api/agentStyle'
+import { MOST_STYLE, STYLE_FILE } from '../../src/api/agentStyle'
+import { STYLE_HERE } from '../../src/api/awsToldAgents'
 import { MOST_SUGGESTED, ownWords, standingIn } from '../../src/api/suggestedWords'
 import { withoutAddresses } from '../../src/api/webStands'
 import { formatCount } from '../../src/factory/words'
@@ -46,7 +47,7 @@ const MOST_BYTES = (MOST_STYLE + 1) * 4
 /** The most bytes of a request that sets the style guide: the bound's letters as JSON writes them at their longest, with room. */
 export const MOST_STYLE_BODY = 64 * 1024
 
-const NOT_TEXT: StyleRead = { text: OWN_STYLE, own: true, problem: 'not-text' }
+const NOT_TEXT: StyleRead = { text: STYLE_HERE, own: true, problem: 'not-text' }
 
 /** The file's first bytes, and whether they are all of it; null where a plain file is not what stands there. */
 async function firstBytes(file: string): Promise<{ bytes: Uint8Array; whole: boolean } | null> {
@@ -83,7 +84,7 @@ export async function readStyle(dir: string): Promise<StyleRead> {
   try {
     read = await firstBytes(styleFile(dir))
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? { text: OWN_STYLE, own: true } : NOT_TEXT
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? { text: STYLE_HERE, own: true } : NOT_TEXT
   }
   const text = read === null ? null : asText(read.bytes, read.whole)
   if (read === null || text === null) return NOT_TEXT

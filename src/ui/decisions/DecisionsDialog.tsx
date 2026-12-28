@@ -18,14 +18,14 @@ import { OPEN_AFTER_DECISION, OPEN_TITLE } from '../deliver/words'
 import { copyDecisions } from './commands'
 import { DecisionForm } from './DecisionForm'
 import './decisions.css'
-import { formOf, newForm, readForm } from './form'
-import type { Form } from './form'
+import { formOf, newForm, readForm, saysTheSame, typedIn, typedOver } from './form'
+import type { Form, Typed } from './form'
 import { goToDecision } from './go'
 import { sayOfDecisions } from './said'
 import { narrowed } from './search'
 import { selectedAbout, useDecisionsAsked } from './store'
 import { todayIs } from './today'
-import { ADD_BUTTON, CANCEL, COPY_BUTTON, DELETE, deleted, DIALOG_TITLE, DISCARD, EDIT, GO, KEYS_LINE, NEW_RECORD, NONE_FOUND, NONE_YET, SAVE, saved, SEARCH, unsaved } from './words'
+import { ADD_BUTTON, CANCEL, COPY_BUTTON, DELETE, deleted, DIALOG_TITLE, DISCARD, EDIT, GO, gone, KEYS_LINE, NEW_RECORD, NONE_FOUND, NONE_YET, SAVE, SAVE_AS_NEW, saved, SEARCH, unsaved } from './words'
 
 const close = (): void => useUI.getState().openDialog(null)
 
@@ -48,6 +48,10 @@ type InHand = ID | 'new'
  * STEP; Cancel, Esc and a press beside the dialog change nothing. A FORM WITH CHANGES IS NEVER LEFT IN SILENCE:
  * another row is taken in hand only after Save or Discard, and Esc, the "x" and a press beside the dialog ask
  * that same question first; asked a second time they close and the words are left. Going on writing answers it.
+ * THE FORM FOLLOWS THE DRAWING: only the fields that were typed in are held here, every other one shows the
+ * decision as it stands, and a save writes the typed ones alone. Where the decision itself is taken off the
+ * drawing meanwhile, a form with nothing typed gives way to the list; one with typed words stays, Save says that
+ * the decision is gone, and a second Save adds the form as a new one.
  */
 function Decisions() {
   const doc = useDoc((s) => s.doc)
@@ -57,13 +61,10 @@ function Decisions() {
   const [typed, setTyped] = useState('')
   const [tried, setTried] = useState(false)
   const [blocked, setBlocked] = useState(false)
-  const startOf = (id: InHand, about = asked.about ?? []): Form => {
-    const record = decisionOf(useDoc.getState().doc, id)
-    return record ? formOf(record) : newForm(about, today)
-  }
   const [inHand, setInHand] = useState<InHand>(() => (asked.record !== undefined && (asked.record === 'new' || decisionOf(doc, asked.record)) ? asked.record : (records[0]?.id ?? 'new')))
-  const [start, setStart] = useState<Form>(() => startOf(inHand))
-  const [form, setForm] = useState<Form>(start)
+  /** The form that a new decision starts from; it follows nothing. */
+  const [blank, setBlank] = useState<Form>(() => newForm(asked.about ?? [], today))
+  const [written, setWritten] = useState<Typed>({})
   const [adding] = useState(inHand === 'new')
   // Opened as the list, no form is open until one is asked for; a drawing with no decision offers the form of its first.
   const [formAsked, setFormAsked] = useState(asked.record !== undefined)
@@ -74,19 +75,29 @@ function Decisions() {
   const shown = useMemo(() => narrowed(doc, records, typed), [doc, records, typed])
   const read = useMemo(() => aboutReader(doc), [doc])
   const record = decisionOf(doc, inHand)
-  const what = record ? tagOf(record) : NEW_RECORD.toLowerCase()
-  const dirty = JSON.stringify(form) !== JSON.stringify(start)
+  // The decision in hand as the drawing last had it: what its form stands on where it is taken off meanwhile.
+  const [seen, setSeen] = useState(record)
+  if (record && record !== seen) setSeen(record)
+  const taken = inHand === 'new' ? undefined : (record ?? seen)
+  const isGone = taken !== undefined && record === undefined
+  /** True once Save has said that the decision is gone: the next one adds the form as a new decision. */
+  const [goneSaid, setGoneSaid] = useState(false)
+  if (goneSaid && !isGone) setGoneSaid(false)
+  const others = records.filter((one) => one.id !== inHand)
+  const start = useMemo(() => (taken ? formOf(taken) : blank), [taken, blank])
+  const form = typedOver(start, written, others)
+  const what = taken ? tagOf(taken) : NEW_RECORD.toLowerCase()
+  const dirty = !saysTheSame(form, start)
   const { fields, cuts, notes } = readForm(form)
   const tableFull = takesNoDecision(doc)
   // A new record that cannot be added is said when the form opens, not only at Save.
-  const said = [...(tableFull && inHand === 'new' ? [takesNoneSays(doc)] : []), ...cuts, ...(tried ? notes : [])]
+  const said = [...(goneSaid ? [tableFull ? gone(what) : `${gone(what)} ${SAVE_AS_NEW}`] : []), ...(tableFull && (inHand === 'new' || goneSaid) ? [takesNoneSays(doc)] : []), ...cuts, ...(tried ? notes : [])]
 
   /** Puts a record (or a new one) in hand with its form as it stands in the drawing. */
   const show = (id: InHand, about?: Form['about']): void => {
-    const next = startOf(id, about)
     setInHand(id)
-    setStart(next)
-    setForm(next)
+    setBlank(newForm(about ?? asked.about ?? [], today))
+    setWritten({})
     setTried(false)
     setBlocked(false)
   }
@@ -125,18 +136,28 @@ function Decisions() {
   }
   /** Words typed into the form. Going on writing answers the question, so that it is asked again before they are left. */
   const write = (next: Form): void => {
-    setForm(next)
+    setWritten((was) => ({ ...was, ...typedIn(form, next) }))
     setBlocked(false)
   }
 
   const save = (): void => {
     if (!formOpen) return
     setTried(true)
+    if (isGone && !goneSaid) {
+      setGoneSaid(true)
+      return
+    }
     if (!fields || cuts.length > 0 || notes.length > 0) return
+    // The drawing says all of it already: there is nothing to write, and no undo step.
+    if (record && !dirty) {
+      sayOfDecisions(saved(record), 'success')
+      backToList(record.id)
+      return
+    }
     let made: { id: ID; says: string } | null = null
     useDoc.getState().apply((draft) => {
-      const written = inHand === 'new' ? addDecision(draft as ArchDocument, newId('dec'), fields) : changeDecision(draft as ArchDocument, inHand, fields)
-      if (written) made = { id: written.id, says: saved(written) }
+      const kept = record ? changeDecision(draft as ArchDocument, record.id, fields) : addDecision(draft as ArchDocument, newId('dec'), fields)
+      if (kept) made = { id: kept.id, says: saved(kept) }
     })
     const done = made as { id: ID; says: string } | null
     if (!done) {
@@ -168,6 +189,18 @@ function Decisions() {
     // Only when what the search found changes: `show` and `dirty` are read as they stand then.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [first, shown.length, typed])
+
+  // The decision in hand was taken off the drawing and nothing typed is lost with it: back to the list, in a word.
+  useEffect(() => {
+    if (!isGone || dirty) return
+    show(first ?? records[0]?.id ?? 'new')
+    if (!formOpen) return
+    setFormAsked(false)
+    sayOfDecisions(gone(what))
+    focusOn('search')
+    // Only when the decision goes, or its typed words do: the rest is read as it stands then.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [isGone, dirty])
 
   const list = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -279,10 +312,10 @@ function Decisions() {
         {formOpen && (
           <>
           <h3 className="decisions__which" data-decisions="which">
-            {record ? `${tagOf(record)} ${record.title}` : NEW_RECORD}
+            {taken ? `${tagOf(taken)} ${taken.title}` : NEW_RECORD}
           </h3>
           <div className="decisions__fields">
-            <DecisionForm doc={doc} form={form} onChange={write} others={records.filter((one) => one.id !== inHand)} today={today} autofocus={adding} tooLong={(part) => cuts.some((cut) => cut.startsWith(`"${part}`))} />
+            <DecisionForm doc={doc} form={form} onChange={write} others={others} today={today} autofocus={adding} tooLong={(part) => cuts.some((cut) => cut.startsWith(`"${part}`))} />
           </div>
           <div className="decisions__says" role="alert" data-decisions="says">
             {blocked && (

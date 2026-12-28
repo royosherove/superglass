@@ -3,7 +3,7 @@ import { cfnTypes } from '../model/cfn'
 import { namesCfnType } from '../model/cfnFind'
 import { offeredLateShapesLast } from '../model/arrivals'
 import { cloudMakers } from '../model/cloudMakers'
-import { AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS, conceptById, CONCEPTS } from '../model/defaults'
+import { AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS, conceptById, CONCEPTS, isAwsIdAway } from '../model/defaults'
 import type { ConceptSpec } from '../model/defaults'
 import { aProductGivesWay } from '../model/productShapes'
 import { nameKey } from '../model/shapeFilter'
@@ -11,15 +11,16 @@ import { NAME } from '../name.mjs'
 import { packOfCopiedShape } from '../packs/id'
 import type { PackStands } from '../packs/packStands'
 import { ALSO_CALLED, awsResourceDrawn } from './awsResourceIcons'
+import { AWS_PACK_AWAY } from './awsToldAgents'
 import { closest, distance, show } from './fields'
 import type { Fail } from './fields'
 import { batchKeepsAPackShape, packForBatch } from './packsForBatch'
 import { isTooLongToSearch } from './searchWords'
 
-/** The one sentence for a concept that is not in the catalogue, with those that were most likely meant. */
+/** The one sentence for a concept that is not in the catalogue, with those that were most likely meant; an id of the pack of AWS is told that this copy has no such pack. */
 function notInCatalogue(written: string, ids: readonly string[]): string {
   return (
-    `"concept" ${show(written)} is not in the catalogue.${ids.length > 0 ? ` Did you mean ${ids.map((id) => `"${id}"`).join(' or ')}?` : ''} ` +
+    `"concept" ${show(written)} is not in the catalogue${isAwsIdAway(written) ? `: ${AWS_PACK_AWAY}` : ''}.${ids.length > 0 ? ` Did you mean ${ids.map((id) => `"${id}"`).join(' or ')}?` : ''} ` +
     `Search the concepts with the catalogue command ("${NAME.command} catalogue --search …"), the get_catalogue tool or GET /api/catalogue.`
   )
 }

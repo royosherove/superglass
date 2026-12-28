@@ -3,10 +3,12 @@ import type { DecisionPart } from '../flags/whatChanged'
 import { drawsWord } from '../look/dashesTravel'
 import { inLookOf } from '../look/inLookOf'
 import { INKS_DRAWN } from '../look/labelInks'
+import { formatAverage, formatMoney, formatSpan } from '../factory/words/format'
 import type { SankeyLaid } from '../geometry/sankeyLaid'
 import { documentBackground } from '../model/backgroundOf'
 import { DRAWING_LOOKS } from '../model/choices'
 import { isHexColor, NO_TEXT_PLATE } from '../model/colors'
+import { COVER_FIELDS, COVER_NAMES, coverOf } from '../model/cover'
 import { decisionsOf, tagOf } from '../model/decisions'
 import type { Decision } from '../model/decisions'
 import { conceptById } from '../model/defaults'
@@ -31,13 +33,15 @@ import { reversedEdge } from '../model/reverse'
 import { takesPoint } from '../startEnd/points'
 import { shapeTextSize, withShapeTextSize } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
+import { TODAY_NAMES, TODAY_NUMBERS, todayOf } from '../model/today'
+import type { TodayNumber } from '../model/today'
 import type { ArchDocument, DiagramContent, DocSettings, EdgeItem, ID, Layer, NodeItem, NodeStyle, EdgeStyle, Phase, Sankey, Scenario, SubDiagram, WhatIf } from '../model/types'
 import { BRACKETS, TAB } from '../model/zoneWords'
 import { markSaid } from '../workMark/words'
 import { decisionOutline } from './decisions'
 import { show } from './fields'
 import { homeLoopChangedLine, homeLoopListedChange, homeLoopsCounted } from './homeLoopSaid'
-import { quotedWhole, sayShapeInside } from './labelSaid'
+import { quoted, quotedWhole, sayShapeInside } from './labelSaid'
 import { POINT_WORDS } from './pointWords'
 import { sheetKeptChanges } from './sheetSaid'
 import { farEndSaid } from './loopSaid'
@@ -60,6 +64,8 @@ import type { SankeysSaid } from './sankeyRead'
  *   added decision D3 decided "One queue for every agent", about n20 "Queue" in g1
  *   changed decision D1 replaced by D3 "A queue for each agent", about n4 "Planner": its state, what replaced it
  *   changed decision D7 decided "A person reviews every merge", about n4 "Reviewer": its tag (it was D2)
+ *   the first page of the design document now says "Prepared for": "The harbour board"
+ *   changed today's numbers of the business case: "A change takes" 12 days, "Changes done a day" taken off
  *   in sub-diagram g1 "Inside Orders": added shape n20 "Queue" (queue) on "Layer 1"
  *
  * And what changed in the diagram as a factory (the AI factory interface), in lines like the others:
@@ -106,6 +112,8 @@ export interface DescribeChangesOptions {
 const LIST_UP_TO = 3
 /** Additions and removals are worth their names for longer. */
 const NAME_UP_TO = 8
+/** A text that is a sentence and no name is said up to this many characters. */
+const TEXT_UP_TO = 60
 
 function number(value: number): string {
   return String(Math.round(value * 100) / 100)
@@ -211,7 +219,7 @@ function runFields(before: object | undefined, after: object | undefined, known:
     const to = now[key]
     if (to === undefined || to === null) out.push(`${key} back to its usual`)
     else if (typeof to === 'number' || typeof to === 'boolean') out.push(`${key} ${String(to)}`)
-    else if (typeof to === 'string') out.push(`${key} ${quotedWhole(to.length > 60 ? `${to.slice(0, 60)}…` : to)}`)
+    else if (typeof to === 'string') out.push(`${key} ${quotedWhole(to.length > TEXT_UP_TO ? `${to.slice(0, TEXT_UP_TO)}…` : to)}`)
     else out.push(key)
   }
   if (other) out.push('another field')
@@ -1138,6 +1146,32 @@ function decisionLines(before: ArchDocument, after: ArchDocument): string[] {
   ]
 }
 
+/** The first page of the design document (model/cover.ts): a line for each of its texts that was written, changed or taken off. */
+function firstPageLines(before: ArchDocument, after: ArchDocument): string[] {
+  const [was, now] = [coverOf(before), coverOf(after)]
+  return COVER_FIELDS.filter((field) => was[field] !== now[field]).map((field) => {
+    const words = now[field]
+    const name = `"${COVER_NAMES[field]}"`
+    return `the first page of the design document ${words === undefined ? `no longer says ${name}` : `now says ${name}: ${quoted(words, TEXT_UP_TO)}`}`
+  })
+}
+
+/** How a number of today is said: as the page of the business case writes them. */
+const TODAY_SAID: Readonly<Record<TodayNumber, (value: number) => string>> = { leadTime: formatSpan, perDay: formatAverage, costPerDone: formatMoney, peopleTime: formatSpan, personHour: formatMoney, workingDays: number }
+
+/** Today, the left column of the business case (model/today.ts): one line that names each of its fields that changed, with what it says now. */
+function todayLines(before: ArchDocument, after: ArchDocument): string[] {
+  const factory = factoryOf(after)
+  const [was, now] = [todayOf(factoryOf(before)), todayOf(factory)]
+  const field = (key: keyof typeof TODAY_NAMES, said: string | undefined): string[] => (was[key] === now[key] ? [] : [`"${TODAY_NAMES[key]}" ${said ?? 'taken off'}`])
+  const fields = [
+    ...TODAY_NUMBERS.flatMap((key) => field(key, now[key] === undefined ? undefined : TODAY_SAID[key](now[key]))),
+    ...field('from', now.from === undefined ? undefined : quoted(now.from, TEXT_UP_TO)),
+    ...field('kept', now.kept === undefined ? undefined : quotedWhole(String(factory.kept.find((run) => run.id === now.kept)?.name ?? now.kept))),
+  ]
+  return fields.length > 0 ? [`changed today's numbers of the business case: ${fields.join(', ')}`] : []
+}
+
 /**
  * The lines of the things that run from one shape out to another and back: one that is new or gone with its trip,
  * one that differs with what stands of it now (`homeLoopsCompared`, the one comparison of them, which the flags
@@ -1265,11 +1299,12 @@ function withinBounds(lines: readonly string[], limit: number): string[] {
 
 /**
  * What changed from `before` to `after`, most telling first: the document itself (its name, its settings, its
- * decisions, then its scenarios, kinds of work, office hours and kept runs, and its phases), the root diagram,
- * then each sub-diagram (its lines start "in sub-diagram g1 "Name": "). A decision is rarer than a change of the
- * factory and weighs more: its lines stand where no number of other changes pushes them past the bound. The run
- * properties of a shape or a connector are said with the diagram it is in. At most `limit` lines of
- * `MAX_CHANGE_CHARACTERS` characters together, and one that counts the rest (`withinBounds`).
+ * decisions, the first page of its design document and today of its business case, then its scenarios, kinds of
+ * work, office hours and kept runs, and its phases), the root diagram, then each sub-diagram (its lines start
+ * "in sub-diagram g1 "Name": "). A decision is rarer than a change of the factory and weighs more: its lines
+ * stand where no number of other changes pushes them past the bound. The run properties of a shape or a connector
+ * are said with the diagram it is in. At most `limit` lines of `MAX_CHANGE_CHARACTERS` characters together, and
+ * one that counts the rest (`withinBounds`).
  */
 export function describeChanges(before: ArchDocument, after: ArchDocument, options: DescribeChangesOptions = {}): string[] {
   const limit = Math.max(1, Math.floor(options.limit ?? MAX_CHANGE_LINES))
@@ -1282,7 +1317,7 @@ export function describeChanges(before: ArchDocument, after: ArchDocument, optio
   // A turn of the look restyles the whole drawing: say it once, among the settings, and compare the rest in the newer look.
   const lookWas = a.settings.palette
   a = inLookOf(a, b)
-  lines.push(...settingsLines(a, b, lookWas), ...decisionLines(a, b))
+  lines.push(...settingsLines(a, b, lookWas), ...decisionLines(a, b), ...firstPageLines(a, b), ...todayLines(a, b))
   const factory = factoryDocLines(a, b)
   lines.push(...factory.design, ...factory.kept)
   lines.push(...phaseLines(a, b))

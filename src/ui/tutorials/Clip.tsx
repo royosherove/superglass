@@ -21,12 +21,14 @@ import './clip.css'
  * card's last before what is said to a screen reader, so the keyboard walks the card's foot first.
  *
  * Where clips are not shown it draws NOTHING, and the card is the card without clips: in a tutorial that has not
- * been filmed, in a browser that cannot play the file, while single-key shortcuts are off (the film would show a
- * key that then does nothing), once the tutorial was left or has ended, when the person switched the clips off,
- * and when they asked their machine for less motion. In a card too narrow for it the element stays (the card is
- * measured as it is drawn) and its sheet gives it no room: then nothing of it is told, fetched or played, until
- * the film is asked for. While the pointer rests on the card above its buttons, or the keyboard is in the card,
- * the sheet shows the film beside the card at the file's own size, and it is fetched and played for as long.
+ * been filmed, at a task whose film is not in the build (what it shows has changed since it was made, or a pack
+ * that colours a shape of the practice drawing is not there), in a browser that cannot play the file, while
+ * single-key shortcuts are off (the film would show a key that then does nothing), once the tutorial was left or
+ * has ended, when the person switched the clips off, and when they asked their machine for less motion. In a card
+ * too narrow for it the element stays (the card is measured as it is drawn) and its sheet gives it no room: then
+ * nothing of it is told, fetched or played, until the film is asked for. While the pointer rests on the card above
+ * its buttons, or the keyboard is in the card, the sheet shows the film beside the card at the file's own size,
+ * and it is fetched and played for as long.
  *
  * The clip is fetched when its task is shown and never before, and it is told what to show by the card as the
  * card draws it: the card holds its state still under a press, and a clip read from the store would change
@@ -166,11 +168,12 @@ export function Clip({ tutorial, index, phase, doing }: ClipProps) {
 
   const inHand = phase === 'task' || phase === 'opening'
   if (!task || digest === null || !inHand || !plays || !shown || lessMotion || !singleKeysEnabled()) return null
+  const address = clipAddress(tutorial.id, task.id, digest, theme)
+  if (address === null) return null
   return (
     <Film
       key={`${task.id} ${theme} ${digest}`}
-      // Where the build has no file at this digest (a key moved and the clips were not made anew) the box shows its ground and says nothing.
-      address={clipAddress(tutorial.id, task.id, digest, theme)}
+      address={address}
       name={`Shown: ${wordsAsText(task.say)}`}
       still={doing || phase === 'opening'}
     />
@@ -178,7 +181,7 @@ export function Clip({ tutorial, index, phase, doing }: ClipProps) {
 }
 
 interface FilmProps {
-  address: string | null
+  address: string
   /** The picture's name for a screen reader. */
   name: string
   /** The film does not move: the drawing is being put back, or the task is being done for the person. */
@@ -196,7 +199,7 @@ function empty(el: HTMLVideoElement): void {
   el.load()
 }
 
-/** One task's film: the box at its final size from the first paint, with or without a file. */
+/** One task's film: the box at its final size from the first paint, before the film has come. */
 function Film({ address, name, still }: FilmProps) {
   const group = useRef<HTMLDivElement>(null)
   const video = useRef<HTMLVideoElement>(null)
@@ -211,7 +214,7 @@ function Film({ address, name, still }: FilmProps) {
   // One fetch, handed to the video as a blob of the film's own type: the server need not know the kind of file.
   // The film is held only while the clip has room, and a film that failed is not asked for a second time.
   useEffect(() => {
-    if (address === null || !room || failed) return
+    if (!room || failed) return
     const givenUp = new AbortController()
     let blob: string | null = null
     fetch(address, { signal: givenUp.signal })

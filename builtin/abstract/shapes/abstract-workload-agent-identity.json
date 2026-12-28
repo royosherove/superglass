@@ -1,0 +1,9 @@
+{
+  "name": "Workload identity",
+  "hint": "Short-lived, narrow credentials for services, tasks and agents, as themselves or for a person",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings federation token nonhuman serviceaccount workloads",
+  "order": 6087
+}

@@ -31,19 +31,24 @@ interface DecisionFormProps {
  * considered, what follows, the state, who and when, what it is about. TAB WALKS FROM FIELD TO FIELD: no button
  * stands between two fields (a space typed in passing would press it), so the options come and go by keys of
  * their own, said under them, and by buttons that Tab passes by. It keeps nothing of the record: every key hands
- * the whole form to `onChange`; all it remembers is the option removed last, to put it back.
+ * the whole form to `onChange`; all it remembers is the option removed last, to put it back, until the next key.
  */
-export function DecisionForm({ doc, form, onChange, others, today, autofocus, tooLong }: DecisionFormProps) {
+export function DecisionForm({ doc, form, onChange: hand, others, today, autofocus, tooLong }: DecisionFormProps) {
   const id = useId()
+  /** The option removed last that had words, until the person changes anything else: one Ctrl+Z puts it back. */
+  const [removed, setRemoved] = useState<{ at: number; row: Option; left: Form['considered'] } | null>(null)
+  // What the drawing changes in another field meanwhile leaves the way back open; other options than those left close it.
+  const toPutBack = removed?.left === form.considered ? removed : null
+  const onChange = (next: Form): void => {
+    setRemoved(null)
+    hand(next)
+  }
   const set = (part: Partial<Form>): void => onChange({ ...form, ...part })
   const setRow = (at: number, part: Partial<Form['considered'][number]>): void => set({ considered: form.considered.map((row, n) => (n === at ? { ...row, ...part } : row)) })
   const read = aboutReader(doc)
   const selected = selectedAbout()
   const full = form.considered.length >= DECISION_LIMITS.considered
   const options = useRef<HTMLDivElement>(null)
-  /** The option removed last that had words, while the form is as its removal left it: one Ctrl+Z puts it back. */
-  const [removed, setRemoved] = useState<{ at: number; row: Option; left: Form } | null>(null)
-  const toPutBack = removed?.left === form ? removed : null
 
   const toOption = (at: number): void => options.current?.querySelectorAll<HTMLInputElement>('[data-decisions="considered-what"]')[at]?.focus()
   /** Changes the rows and hands the keyboard to one of them: a row that comes or goes never leaves it outside the form. */
@@ -55,8 +60,8 @@ export function DecisionForm({ doc, form, onChange, others, today, autofocus, to
   const removeOption = (at: number): void => {
     const row = form.considered[at]
     const left = withoutOption(form, at)
-    setRemoved(hasWords(row) ? { at, row, left } : null)
     setRows(left, Math.max(at - 1, 0))
+    if (hasWords(row)) setRemoved({ at, row, left: left.considered })
   }
   const putBack = (): void => {
     if (toPutBack) setRows(withOption(form, toPutBack.at, toPutBack.row), toPutBack.at)

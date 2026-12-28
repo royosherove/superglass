@@ -1,0 +1,9 @@
+{
+  "name": "Intrusion detection",
+  "hint": "Detects attacks on running systems and cloud accounts, and checks both for unsafe settings",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings runtime posture hardening intruders",
+  "order": 6098
+}

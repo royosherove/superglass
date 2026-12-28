@@ -1822,15 +1822,16 @@ harness that cannot resume also gets the earlier turns, shortened. Then the mess
 What changed is said by one writer, `describeChanges` in `src/api/diff.ts`, in the same lines the API and the
 command line give: the drawing, with a phase that was added, removed, renamed, moved in the order or changed in
 what it is about or holds, and a decision that was added, changed or removed, in the outline's own line of it
-(nine such lines at the most: more than three of a sort are counted and named by their tags); and the diagram as
-a factory: the run properties of shapes and connectors as they are now; scenarios added, removed, renamed and
-changed; the kinds of work; the office hours; runs that were kept and kept runs that are gone. When how the
-diagram runs has changed (`factoryChanged` in the same file: a run property, a scenario, a kind of work or the
-office hours; not a kept run, which is a record, and not the drawing alone), the list ends by saying so and that
-`get_factory` and `run_scenario` say how it runs now. A what-if that was added, changed or taken away is listed
-like any change to a scenario, and is not said to change how the diagram runs: it is kept in its scenario and
-changes a run only while it is on the stage (the chat asks `factoryChanged` of the two versions without their
-what-ifs).
+(nine such lines at the most: more than three of a sort are counted and named by their tags), each text on the
+first page of the design document that was written or taken off, and the numbers of the business case that
+changed; and the diagram as a factory: the run properties of shapes and connectors as they are now; scenarios
+added, removed, renamed and changed; the kinds of work; the office hours; runs that were kept and kept runs that
+are gone. When how the diagram runs has changed (`factoryChanged` in the same file: a run property, a scenario,
+a kind of work or the office hours; not a kept run, which is a record, and not the drawing alone), the list ends
+by saying so and that `get_factory` and `run_scenario` say how it runs now. A what-if that was added, changed or
+taken away is listed like any change to a scenario, and is not said to change how the diagram runs: it is kept
+in its scenario and changes a run only while it is on the stage (the chat asks `factoryChanged` of the two
+versions without their what-ifs).
 
 ```
 Changed since your last turn (by the person or by someone else):

@@ -49,6 +49,30 @@ export function formOf(record: Decision): Form {
   }
 }
 
+/** The fields of the form that were typed in: all that the window holds of a decision while it is open. */
+export type Typed = Partial<Form>
+
+/** What a change of the form typed. A replacement is chosen for the state that needs one: the two are typed together. */
+export function typedIn(before: Form, after: Form): Typed {
+  const typed = Object.fromEntries(Object.entries(after).filter(([field, value]) => value !== before[field as keyof Form])) as Typed
+  return typed.replacedBy === undefined ? typed : { ...typed, state: after.state }
+}
+
+/**
+ * The form over a decision: the fields that were typed in, and every other field as the decision has it. A
+ * replacement that was chosen here and is no longer in the drawing (`others`) is chosen no more.
+ */
+export function typedOver(form: Form, typed: Typed, others: readonly Decision[]): Form {
+  const over = { ...form, ...typed }
+  return typed.replacedBy && !others.some((record) => record.id === typed.replacedBy) ? { ...over, replacedBy: '' } : over
+}
+
+/** True where two forms say the same decision: an empty option, the name kept of an item and a replacement that the state does not have say nothing. */
+export function saysTheSame(a: Form, b: Form): boolean {
+  const says = (form: Form): string => JSON.stringify({ ...form, considered: form.considered.filter(hasWords), replacedBy: form.state === 'replaced' ? form.replacedBy : '', about: undefined })
+  return says(a) === says(b) && a.about.length === b.about.length && a.about.every((entry, n) => sameItem(entry, b.about[n]))
+}
+
 /** The form with another state. The day a decision becomes "decided" is `today`, where no day was typed. */
 export function withState(form: Form, state: DecisionState, today: string): Form {
   return { ...form, state, on: state === 'decided' && form.on === '' ? today : form.on }

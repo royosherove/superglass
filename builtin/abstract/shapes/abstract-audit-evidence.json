@@ -1,0 +1,9 @@
+{
+  "name": "Audit evidence",
+  "hint": "A sealed record of who did what, for whom and with which approval, kept as proof for auditors",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings log siem compliance retention trail",
+  "order": 6096
+}

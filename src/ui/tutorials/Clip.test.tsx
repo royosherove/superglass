@@ -262,12 +262,19 @@ describe('a task’s clip', () => {
     expect(record.asked.at(-1)).toBe(`made/grow.dark.${now}`)
   })
 
-  it('shows the box and asks for nothing where the build has no file at the digest', async () => {
+  it('draws nothing and asks for nothing where the build has no file at the digest', async () => {
     record.address = null
     await draw()
-    expect(clip()).not.toBeNull()
+    expect(clip()).toBeNull()
     expect(browser.fetch).not.toHaveBeenCalled()
-    expect(clip()!.textContent).toBe('')
+  })
+
+  it('draws the film of the next task where the one before has no file', async () => {
+    record.address = null
+    await draw()
+    record.address = '/clips/made.webm'
+    await draw({ index: 1 })
+    expect(video()?.getAttribute('src')).toBe('blob:made')
   })
 })
 

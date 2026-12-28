@@ -1,0 +1,9 @@
+{
+  "name": "Message broker",
+  "hint": "Queues and topics that pass work and events between parts that need not run at the same time",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings topic pubsub bus async messaging",
+  "order": 6080
+}

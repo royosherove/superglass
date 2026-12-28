@@ -1,0 +1,9 @@
+{
+  "name": "Employee sign-in",
+  "hint": "Signs employees in once for all internal tools and keeps the list of people, groups and devices",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings sso workforce idp groups identity",
+  "order": 6094
+}

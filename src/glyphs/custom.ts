@@ -527,4 +527,113 @@ export const CUSTOM_GLYPHS: Readonly<Record<string, readonly GlyphNode[]>> = {
     ['path', { d: 'M2 10h16M10 2c3.5 5 3.5 11 0 16-3.5-5-3.5-11 0-16' }],
     ['path', { d: 'M16 16l6 6' }],
   ],
+  // A letter with two more in line behind it: work that waits its turn.
+  'custom:letter-line': [
+    ['rect', { x: '2', y: '9', width: '13', height: '11' }],
+    ['path', { d: 'M2 9l6.5 6L15 9' }],
+    ['path', { d: 'M18.5 7v13M22 5v15' }],
+  ],
+  // A doorway with an arrow into it: the one way in for requests.
+  'custom:door-in': [
+    ['path', { d: 'M3 21V3h18v18' }],
+    ['path', { d: 'M12 22V9' }],
+    ['path', { d: 'M7.5 13.5L12 9l4.5 4.5' }],
+  ],
+  // A globe that wears a name tag: a domain name on the web.
+  'custom:name-globe': [
+    ['path', { d: 'M17.5 9A7.5 7.5 0 1 0 10 16.5' }],
+    ['path', { d: 'M2.5 9h15M10 1.5c-3 5-3 10 0 15' }],
+    ['path', { d: 'M12 14h7l3 4-3 4h-7Z' }],
+  ],
+  // A castle wall with one door in it: what is behind it is reached by that door alone.
+  'custom:castle-wall': [
+    ['path', { d: 'M2 21V4h5v4h3V4h4v4h3V4h5v17Z' }],
+    ['path', { d: 'M9 21v-5a3 3 0 0 1 6 0v5' }],
+  ],
+  // A field with three dots in it: a value that is typed or read and never shown.
+  'custom:hidden-letters': [
+    ['rect', { x: '1', y: '5', width: '22', height: '14' }],
+    ['path', { d: 'M5.5 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M16.5 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0' }],
+  ],
+  // A scale with two pans: a rule that a machine weighs.
+  'custom:plain-scale': [
+    ['path', { d: 'M12 3v18M7 21h10' }],
+    ['path', { d: 'M4 6h16' }],
+    ['path', { d: 'M1.5 13a3 3 0 0 0 5.5 0L4.2 6ZM17 13a3 3 0 0 0 5.5 0L19.8 6Z' }],
+  ],
+  // A shield with a crack in it: a weak spot that is found.
+  'custom:cracked-shield': [
+    ['path', { d: 'M12 2l8.5 3v6c0 5.5-3.5 9-8.5 11-5-2-8.5-5.5-8.5-11V5Z' }],
+    ['path', { d: 'M12 2l-2.5 7 5 2.5L12 17' }],
+  ],
+  // A rosette with a tick in it: where a thing came from is proven.
+  'custom:rosette-tick': [
+    ['circle', { cx: '12', cy: '9', r: '7' }],
+    ['path', { d: 'M8 15l-1.5 7.5L12 20l5.5 2.5L16 15' }],
+    ['path', { d: 'M9 9l2.2 2.2L15 7.5' }],
+  ],
+  // A key in a box: a key that is used where it lies and never handed out.
+  'custom:key-box': [
+    ['rect', { x: '2', y: '2', width: '20', height: '20' }],
+    ['circle', { cx: '8.5', cy: '12', r: '3' }],
+    ['path', { d: 'M11.5 12H18v3.5' }],
+  ],
+  // A sheet with a seal on it: a record that stands as proof.
+  'custom:seal-sheet': [
+    ['path', { d: 'M19 8V2H4v19h6' }],
+    ['path', { d: 'M8 7h7M8 12h3' }],
+    ['path', { d: 'M16.5 11a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7M14.5 17.5V23l2-1.5 2 1.5v-5.5' }],
+  ],
+  // A sheet with one line blacked out: what is private is not read.
+  'custom:black-line': [
+    ['path', { d: 'M4 2h16v20H4Z' }],
+    ['path', { d: 'M8 6.5h8M8 17.5h5' }],
+    ['path', { d: 'M7.5 10.8h9M7.5 12h9M7.5 13.2h9' }],
+  ],
+  // A mask with two eyes: one who came in without leave is seen.
+  'custom:eye-mask': [
+    ['path', { d: 'M1 7c4-1.5 7-.5 11 1 4-1.5 7-2.5 11-1 0 7-2 11-6 11-2.5 0-3.5-3-5-3s-2.5 3-5 3c-4 0-6-4-6-11Z' }],
+    ['circle', { cx: '7', cy: '11.5', r: '1.2' }],
+    ['circle', { cx: '17', cy: '11.5', r: '1.2' }],
+  ],
+  // A screen with a pulse on it: a running system that is watched.
+  'custom:pulse-screen': [
+    ['rect', { x: '2', y: '3', width: '20', height: '14' }],
+    ['path', { d: 'M5 10h3l2.5-4 3 8 2-4H19' }],
+    ['path', { d: 'M8 21.5h8' }],
+  ],
+  // A bill with a torn edge: what was spent, line by line.
+  'custom:torn-bill': [
+    ['path', { d: 'M4 2h16v20l-4-3-4 3-4-3-4 3Z' }],
+    ['path', { d: 'M8 7h8M8 12h5' }],
+  ],
+  // A question in a speech bubble: a person is asked and answers.
+  'custom:ask-bubble': [
+    ['path', { d: 'M2 3h20v14H11l-5 5v-5H2Z' }],
+    ['path', { d: 'M9.3 7.8C9.3 6.5 10.5 6 12 6s2.8.7 2.8 2c0 1.6-2.8 1.6-2.8 3.2' }],
+    ['path', { d: 'M12 14h.01' }],
+  ],
+  // Two coins, one before the other: money that changes hands.
+  'custom:coin-pair': [
+    ['circle', { cx: '9', cy: '9', r: '7' }],
+    ['path', { d: 'M18.5 9.5A6.8 6.8 0 1 1 10 18.8' }],
+    ['path', { d: 'M9 6v6' }],
+  ],
+  // A binder with three rings and lines in it: where what was decided is kept.
+  'custom:ring-binder': [
+    ['rect', { x: '5', y: '2', width: '16', height: '20' }],
+    ['path', { d: 'M2.5 7h5M2.5 12h5M2.5 17h5' }],
+    ['path', { d: 'M12 7h5M12 12h5' }],
+  ],
+  // Three bars with a pointer before them: what users press, counted.
+  'custom:pointer-bars': [
+    ['path', { d: 'M3 21V12M9 21V7M15 9V2' }],
+    ['path', { d: 'M13 12l9 3.5-4 1.5-1.5 4Z' }],
+  ],
+  // A purse with its clasp: money that an agent may spend.
+  'custom:open-purse': [
+    ['rect', { x: '2', y: '7', width: '20', height: '14' }],
+    ['path', { d: 'M4 7l13-5v5' }],
+    ['path', { d: 'M22 11.5h-6v5h6' }],
+  ],
 }

@@ -7,7 +7,7 @@ The parts of a software factory with no product named: stations, gates and slots
 **How the shapes go together.** Start with the factory definition. Put the stations in a line from intake to learn, with the spec gate before build, the merge
 gate before accept and the deploy gate before release. Add a slot wherever a product will be chosen later.
 
-- Pack `abstract`: 100 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every
+- Pack `abstract`: 130 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every
   pack.
 - In the simple UI: the button "Shape…", under Abstract bindings.
 - In the advanced UI: the Library, under Abstract bindings.
@@ -232,5 +232,65 @@ gate before accept and the deploy gate before release. Add a slot wherever a pro
   - Outline: hexagon. Also found by: scrape fetch citations crawl.
 - **Document parsing** (`abstract-document-parsing`): Turns PDFs, scans and office files into clean text, with sections and tables kept.
   - Outline: hexagon. Also found by: extract markdown invoice ocr.
+- **Message broker** (`abstract-messaging`): Queues and topics that pass work and events between parts that need not run at the same time.
+  - Outline: hexagon. Also found by: topic pubsub bus async messaging.
+- **API gateway service** (`abstract-api-ingress`): The way in for requests: routes and balances them, checks who is calling and caps the load.
+  - Outline: hexagon. Also found by: proxy edge ingress throttling.
+- **CDN and DNS** (`abstract-cdn-and-dns`): Gives the product its domain name, its certificate and a fast, filtered path to its servers.
+  - Outline: hexagon. Also found by: domain hostname caching acceleration edge delivery.
+- **Customer notifications** (`abstract-outbound-comms`): Sends the product's own messages to its users by email, text, push and chat apps.
+  - Outline: hexagon. Also found by: sms outbound mailer deliverability campaigns.
+- **Tool connection** (`abstract-tool-connectivity`): Joins agents to tools, outside services and other agents, with credentials and rules.
+  - Outline: hexagon. Also found by: integration gateway registry adapters.
+- **Private networking** (`abstract-private-networking`): Lets people, services and agents reach private systems and limits which outside hosts they call.
+  - Outline: hexagon. Also found by: vpn mesh egress allowlist secure connectivity.
+- **Customer sign-in** (`abstract-auth-identity`): Signs the product's users in and tells the application who each one is.
+  - Outline: hexagon. Also found by: login authentication sso signup identity.
+- **Workload identity** (`abstract-workload-agent-identity`): Short-lived, narrow credentials for services, tasks and agents, as themselves or for a person.
+  - Outline: hexagon. Also found by: federation token nonhuman serviceaccount workloads.
+- **Secrets service** (`abstract-secrets-config`): Secrets and settings handed to code by reference, rotated and audited.
+  - Outline: hexagon. Also found by: vault env credentials apikeys parameters.
+- **Policy as code** (`abstract-policy-as-code`): Rules that a computer enforces on what may be merged, deployed or changed in infrastructure.
+  - Outline: hexagon. Also found by: admission compliance guardrails rules.
+- **User permissions** (`abstract-app-authorization`): Decides inside the product who may do what to which resource.
+  - Outline: hexagon. Also found by: authz roles rbac access rules.
+- **Agent guardrails** (`abstract-ai-guardrails`): Limits on what a model or an agent may read, say and call, enforced outside the model.
+  - Outline: hexagon. Also found by: prompt injection jailbreak moderation filter.
+- **Vulnerability scanning** (`abstract-security-scanning`): Finds weak spots, harmful packages and leaked secrets in code, images and running systems.
+  - Outline: hexagon. Also found by: sast sca dast pentest.
+- **Build provenance** (`abstract-supply-chain-attestation`): Proves where a build came from and what is in it, by signatures and a list of its parts.
+  - Outline: hexagon. Also found by: signing sbom chain origin.
+- **Employee sign-in** (`abstract-workforce-identity`): Signs employees in once for all internal tools and keeps the list of people, groups and devices.
+  - Outline: hexagon. Also found by: sso workforce idp groups identity.
+- **Encryption key service** (`abstract-encryption-key-service`): Keeps cryptographic keys, signs and decrypts without showing them, and issues certificates.
+  - Outline: hexagon. Also found by: kms hsm signing ciphers decrypt cryptography.
+- **Audit evidence** (`abstract-audit-evidence`): A sealed record of who did what, for whom and with which approval, kept as proof for auditors.
+  - Outline: hexagon. Also found by: log siem compliance retention trail.
+- **Sensitive data masking** (`abstract-sensitive-data`): Finds personal and other protected data and masks or removes it before it spreads.
+  - Outline: hexagon. Also found by: pii dlp redaction tokenization protection.
+- **Intrusion detection** (`abstract-runtime-security`): Detects attacks on running systems and cloud accounts, and checks both for unsafe settings.
+  - Outline: hexagon. Also found by: runtime posture hardening intruders.
+- **Monitoring service** (`abstract-observability`): Collects logs, metrics, traces and errors of the running system for people and agents to search.
+  - Outline: hexagon. Also found by: observability alerts dashboards slo telemetry.
+- **Spend tracking** (`abstract-cost-finops`): Cost before deploy, spend as it happens, each sum traced to a tenant or task, and hard limits.
+  - Outline: hexagon. Also found by: budget allocation invoice chargeback.
+- **Approval channels** (`abstract-human-channels`): Where the factory asks a person to agree, choose or correct, and takes the answer back.
+  - Outline: hexagon. Also found by: notify chat email inbox review.
+- **Work tracker** (`abstract-work-tracking`): The queue of work: issues and planned items, each given to a person or an agent.
+  - Outline: hexagon. Also found by: board epics planning kanban roadmap stories.
+- **Payments and billing** (`abstract-payments-billing`): Takes money from customers: card and bank transfers, recurring plans, usage and tax.
+  - Outline: hexagon. Also found by: invoice checkout purchase merchant.
+- **Spec store** (`abstract-spec-store`): Where requirements, designs and decisions are written, agreed and kept true to the code.
+  - Outline: hexagon. Also found by: prd adr docs wiki repository.
+- **Service inventory** (`abstract-software-catalog`): Which services exist, who runs each, how critical it is and what it depends on, for gates to read.
+  - Outline: hexagon. Also found by: catalog ownership portal scorecards registry.
+- **Incident management** (`abstract-incident-response`): Pages a person, runs the incident, finds the cause, tells customers and opens follow-up work.
+  - Outline: hexagon. Also found by: oncall paging escalation runbook postmortem outage handling.
+- **Product analytics** (`abstract-product-analytics`): Records what users do in the product and shows which features they use and where they give up.
+  - Outline: hexagon. Also found by: events funnel retention cohorts engagement usage.
+- **Agent payments** (`abstract-agent-payments`): An agent spends on services, data or goods within limits a person sets, each purchase traced.
+  - Outline: hexagon. Also found by: commerce marketplace checkout wallet.
+- **Support desk** (`abstract-support-desk`): Customer conversations and feature requests followed to an answer, by people or agents.
+  - Outline: hexagon. Also found by: inbox feedback votes complaints.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->
