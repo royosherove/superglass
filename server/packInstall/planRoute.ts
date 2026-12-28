@@ -39,7 +39,7 @@ import type { Planned } from './write'
  * many folders it did not look at, for each pack its card with what an install would do with it (`does`) and,
  * where an install would write it, the files of its samples as text (`sampleFiles`, ./sampleFiles.ts), a few
  * files of its icon set as the check of a set wrote them out (`iconSetFiles`, ./setShown.ts) and the views and
- * rules that it brings as the command names them (`extensions`, `membersShown`: an install adds none), and a
+ * rules that it brings as the command names them (`extensions`, `membersShown`: this route adds none), and a
  * random word under which the server keeps what this answer showed (./installShown.ts).
  *
  * THE SECOND REQUEST is `{ "word": "<the word of an answer>", "write": [{ "id", "does" }] }` and no other

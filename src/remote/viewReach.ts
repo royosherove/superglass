@@ -10,7 +10,7 @@ import type { ArchDocument, ID, Layer } from '../model/types'
 import { bridge, worldToScreen } from '../scene/bridge'
 import { layersAboveCut } from '../scene/layerDive'
 import { ISO_AZIMUTH, ISO_POLAR, MAX_POLAR } from '../scene/stage/constants'
-import { cutLayerOf } from '../scene/stage/sheets/layerCut'
+import { cutLayerOf, pinCut } from '../scene/stage/sheets/layerCut'
 import { useDoc } from '../store/docStore'
 import { hiddenByPerson, useUI } from '../store/uiStore'
 import { handNow } from './hand'
@@ -200,6 +200,17 @@ export function setLayersAside(ids: readonly ID[]): void {
     ui.toast(message)
     saidHidden.push({ message, ids: newly.map((layer) => layer.id) })
   }
+}
+
+/**
+ * Cuts the stack at a layer, as the person's own command pins it, and then lets go of what the cut took off the
+ * stage, as for a hide: the cut stands first, so the layer that comes into hand is one that it leaves. A layer in
+ * hand that still shows stays in hand.
+ */
+export function layCut(at: ID): void {
+  const { doc } = useDoc.getState()
+  pinCut(at)
+  leaveLayers(doc, layersAboveCut(doc, at))
 }
 
 /** The names of the layers that the person hid on this page themselves, in the layers' own order: of every layer, or of these alone. */

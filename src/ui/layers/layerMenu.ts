@@ -241,8 +241,9 @@ export function layerMenuItems(id: ID): MenuItem[] {
         else if (cutHere) toggleCut(id)
         else {
           // The cut first and then the row, as a hold does: made active first, a row above the pinned cut would
-          // carry the pin up with it and the command would then take it off. The layer the cut is pinned at is
-          // the active one after every way of pinning, so `layer.cut` again (Alt+B, the Layers menu) takes it away.
+          // carry the pin up with it and the command would then take it off. A person who pins the cut has its layer
+          // active, so `layer.cut` again (Alt+B, the Layers menu) takes it away; a cut that an agent lays leaves the
+          // active layer as it is, and the command then moves the cut to that layer.
           pinCut(id)
           activateLayer(id)
         }

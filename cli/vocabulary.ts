@@ -427,14 +427,15 @@ export const OPS: readonly OpDoc[] = [
   {
     op: 'layout',
     does: 'arrange the diagram: a flow or a grid of equal cells, a band per layer, zones around their shapes; warns about what is left to fix; with "connectorsOnly" tidies the connectors alone and moves no shape',
-    fields: ['layer', 'shapes', 'direction', 'strategy', 'spacing', 'force', 'connectorsOnly'],
+    fields: ['layer', 'shapes', 'direction', 'strategy', 'spacing', 'force', 'connectorsOnly', 'connectors'],
     signature:
       'layer (default: every layer), shapes [two or more ids or labels: only those are arranged, among themselves, and nothing else moves; not with layer], ' +
       `direction: ${LAYOUT_DIRECTIONS.join('|')} (default ${LAYOUT_DIRECTIONS[0]}), ` +
       `strategy: ${LAYOUT_STRATEGY_NAMES.map((name) => `${name} (${LAYOUT_STRATEGIES[name].use})`).join(' | ')} (default ${DEFAULT_LAYOUT_STRATEGY}), ` +
       'spacing {rank, node}, force: true (arrange even a diagram the check finds nothing wrong with; without it such a diagram is left as it is), ' +
       'connectorsOnly: true (no shape moves: the connectors are tidied as Tidy the connectors does in the app with nothing selected; ' +
-      'not with layer, shapes, direction, strategy, spacing or force; the answer names the connectors that changed in rerouted and says the counts)',
+      'not with layer, shapes, direction, strategy, spacing or force; the answer names the connectors that changed in rerouted and says the counts), ' +
+      'connectors [ids, one or more, no labels; only with connectorsOnly: true: these alone are tidied, given up whole as when they are selected in the app, and every other one stands]',
     example: { op: 'layout' },
   },
   {

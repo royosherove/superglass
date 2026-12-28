@@ -327,11 +327,11 @@ function staysOffBar(raw: Record<string, unknown>, left: string[]): boolean {
 /** What the small file of a set that comes with the app says of the set beside its contract: its place in a chooser, and how its lines are drawn. */
 const SAID_OF_SHIPPED_SET: readonly string[] = ['order', 'lines']
 
-/** The keys under "brings" for what no pack holds: a view and a rule are each a file of their own, added by a person. What stands under such a key is not read. */
-const ADDED_FROM_A_FILE: readonly string[] = ['views', 'rules']
+/** The keys under "brings" that a pack may say for its views and rules and that are not read: both come under `extensions`. */
+const COME_AS_EXTENSIONS: readonly string[] = ['views', 'rules']
 
-/** Said once of a file that names such a key, in fixed words: the two ways to add a file are worded as the card words them for a folder of extension files. */
-const NOT_IN_A_PACK = `Views and rules do not come in a pack: add each of their files with File, Extensions, "Add from a file", or with ${NAME.command} extension add <file>.`
+/** Said once of a file that names such a key, in fixed words: the folder that the files go into, and the key that is read. */
+const GO_INTO_EXTENSIONS = `Views and rules go into the pack's folder "extensions": put "extensions": { "contract": ${BRINGS.extensions} } under "brings" in place of "views" and "rules".`
 
 /**
  * What a word under "brings" says beside its contract: its first such key, and how many more there are. The keys
@@ -360,8 +360,8 @@ function bringsOf(raw: unknown, kinds: readonly PackKind[], shipped: boolean, fa
   }
   const taken: PackKind[] = []
   for (const [kind, said] of Object.entries(raw)) {
-    if (ADDED_FROM_A_FILE.includes(kind)) {
-      if (!left.includes(NOT_IN_A_PACK)) left.push(NOT_IN_A_PACK)
+    if (COME_AS_EXTENSIONS.includes(kind)) {
+      if (!left.includes(GO_INTO_EXTENSIONS)) left.push(GO_INTO_EXTENSIONS)
       continue
     }
     const contract = isRecord(said) ? said.contract : undefined

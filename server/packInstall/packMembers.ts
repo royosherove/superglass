@@ -70,6 +70,8 @@ export interface ExtensionsHeld {
    * The folders are let go when it answers.
    */
   read: (names: readonly string[], bytesAt?: typeof bytesOf) => MembersRead | null
+  /** Of files in memory: the member of an id read again from the bytes in hand, for as long as the pack is kept. Not there for a folder of a disk (`memberAgain`). */
+  again?: (id: string) => MemberRead | null
   /** Lets the folders go where nothing is read. A second call does nothing. */
   close: () => void
 }

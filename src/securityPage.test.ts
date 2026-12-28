@@ -280,8 +280,8 @@ describe('what SECURITY.md says of a pack from GitHub', () => {
     expect(said).toContain(`waits ${ZIP_AT_MOST_MS / 1000} seconds at the most`)
   })
 
-  it('says how many files of the folder "extensions" of a pack are read, how long each may be and that they count toward the bytes of one install, each by what the code holds', () => {
-    expect(said).toContain(`up to ${PACK_LIMITS.extensionFiles} files of its folder \`extensions/\`, each up to ${counted(PACK_LIMITS.extensionBytes)} bytes, are read to say what they are, and none is written or added.`)
+  it('says how many files of the folder "extensions" of a pack are read, how long each may be, when one is added and that they count toward the bytes of one install, each by what the code holds', () => {
+    expect(said).toContain(`up to ${PACK_LIMITS.extensionFiles} files of its folder \`extensions/\`, each up to ${counted(PACK_LIMITS.extensionBytes)} bytes, are read to say what they are. The command adds one only after your yes to it, typed at its question or as \`--yes\` at a terminal; the window of the app adds none.`)
     expect(said).toContain(`They count toward the ${ARCHIVE_LIMITS.unpackedBytes / (1024 * 1024)} MB that one reading of the zip unpacks; an install reads the zip twice at the most.`)
   })
 

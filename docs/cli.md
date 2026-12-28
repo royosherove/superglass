@@ -780,9 +780,9 @@ view and rule after the card: its kind, its name and its id, then `In this pack,
 and what it does. A file that is not a view or a rule gets a `Left out:` line that says why. So does a pack
 that says it brings extensions and has no such file. Links in that folder are counted in one `Left out:` line,
 and folders, pipes and other names that are no plain file in another: none of them is opened or named.
-One more `Left out:` line counts the files and says how to add each, because a check and an install add none
-of them yet. The exit code is then 1. `--json` lists them for each such pack under `extensions`, with `id`,
-`kind`, `name` and `says`. `superglass pack install <folder>` prints the same lines in its list, except those
+One more `Left out:` line counts the files and says how to add each, because a check adds none of them. The
+exit code is then 1. `--json` lists them for each such pack under `extensions`, with `id`, `kind`, `name` and
+`says`. `superglass pack install <folder>` prints the same lines in its list, except those
 two counts: its list counts links and such names in lines of its own. There each line of a view or a rule has
 one sentence more, which says what the workspace keeps under that id today:
 `In this workspace today: Nothing is kept under this id.`, or that the same one is added, that one of this id
@@ -823,7 +823,8 @@ workspace. The folder is one pack, or holds several. Start its path with `./`, `
     Install this pack into "<workspace>/packs"?
     Type y and Enter (anything else: nothing is installed).
 
-After y it writes each pack whole and says so. If the app is open, go back to its window: a card names the new
+After y it writes each pack whole and says so. For a pack that brings views and rules it asks once more first
+(below). If the app is open, go back to its window: a card names the new
 pack, and its shapes are in the list of commands. Click the card to see the pack in the Library, where you can
 drag its shapes onto the drawing. A pack that brings only icons opens in My shapes, and so does every pack
 while the Library is not on screen. When several packs are new, the card says how many and names the first
@@ -844,6 +845,24 @@ The card says how many were left, names the first three and says why:
 
 Save such a picture as plain SVG in a drawing program, or copy the pack's folder into `packs/` yourself: a
 pack that you copy keeps its files as they are.
+
+When the packs you install bring views or rules that the workspace does not have, the command asks a second
+time after your y, and writes nothing until you answered. It names each view and rule of the packs, once for
+all of them:
+
+    View "Firings" (x-firings): Adds it, switched on.
+    Rule "Checked first" (x-checked-first): Adds it, switched on.
+    One yes adds 1 view and 1 rule, each switched on at once. Each rule then flags in every drawing of the workspace. File, Extensions switches one off or takes it out.
+    Type y and Enter (anything else: the pack is installed without them).
+
+After y the packs are written, then their views and rules are added, and a line says what became of each. When
+the app does not answer within 30 seconds, the line says that it is not known whether it was added. A
+view or a rule that the workspace keeps and that differs says `Not added.` and why. With `--replace` it says
+`Changes the one that is kept under this id.`, and it stays switched on or off as it was. One that is offered
+and waits for its button is changed and added. One that was changed or switched on or off after the question
+was shown is left, and its line says so. Where there is nothing to add or change, there is no second question. Any other answer installs the packs without the views
+and rules, and the last line says how to add them. When you chose packs by their numbers, the question is
+about those packs alone.
 
 A pack that brings an icon set is installed with it. Its card names the set before the question:
 
@@ -885,9 +904,17 @@ want, such as `2 4`. A repository that is one pack itself is installed under its
 
 - A name that is also a folder or a file where you run the command is not asked of GitHub: put `./` before
   it to install the folder, or paste the address from GitHub.
-- `--dry-run` prints the list and installs nothing. `--yes` installs without the question. `--only a,b`
-  installs only the packs in the folders `a` and `b`. `--json` prints one object, and needs `--yes` or
-  `--dry-run`.
+- `--dry-run` prints the list, installs nothing and asks nothing. `--yes` installs without the questions.
+  `--only a,b` installs only the packs in the folders `a` and `b`. `--json` prints one object, and needs
+  `--yes` or `--dry-run`.
+- Views and rules are added only where the command runs at a terminal. With `--yes` there, also in a script
+  that you start there, the command prints the lines of the second question to standard error, asks nothing
+  and adds them. With `--yes` and no terminal, as in a scheduled job, the packs are installed without them,
+  and the last line says how a person adds them.
+- For packs that bring views or rules, `--json` also has `added` and `notAdded`, each a list with
+  `pack`, `id`, `kind`, `name` and `says`. One that the workspace has already as it is stands in neither. One
+  of which it is not known whether it was added stands in `notAdded`, and `says` tells so. With
+  `--dry-run`, `added` is empty and `notAdded` holds those that an install would leave.
 - A dry run of an address that would install something ends with how to install the commit you were
   shown. If you gave none of `--dir`, `--only` and `--server`, it is a command to copy: the same addresses
   with `@` and the commit's 40 digits, and `--yes`. If you gave one of them, it is those addresses alone:
@@ -902,7 +929,7 @@ want, such as `2 4`. A repository that is one pack itself is installed under its
 - Under a pack that brings views and rules, the line of each ends with what the workspace keeps under its
   id today: nothing, the same one, one that differs, or what else is kept there. With several packs in one
   install, a later pack is told when a pack before it brings one of the same id. If the workspace's
-  `extensions` folder cannot be read, each line says so. The install adds none of them.
+  `extensions` folder cannot be read, each line says so.
 - A folder with extension files and no pack is not installed. The list says how to add each file:
   `superglass extension add <file>`.
 - A repository with extension files at its top and no pack is not installed either. The command says how
@@ -935,15 +962,17 @@ want, such as `2 4`. A repository that is one pack itself is installed under its
   workspace of the app that runs on this computer, else `./diagrams`. A server on another computer is
   refused: run the command there.
 - Exit codes:
-  - 0: every pack you asked for is installed, or it was a dry run.
+  - 0: every pack you asked for is installed, also when you said no to its views and rules, or it was a dry
+    run.
   - 1: a write failed, or the folder is a link or a file.
   - 2: the command line is wrong, what you typed is neither a path that starts with `./`, `/` or `~` nor
     an address on GitHub, or the addresses name more than one repository or branch.
   - 3: the folder, the workspace or a pack of `--only` is not there, GitHub has no such repository, branch
     or folder, or the repository holds no pack where the command looks for one.
-  - 4: you said no, nobody could be asked, a pack was left out, a folder was passed over because its name
-    cannot be shown on one line, a repository that is one pack has a name that cannot be the id of a pack,
-    the app is on another computer, or what GitHub sent was not taken.
+  - 4: you said no to the packs, nobody could be asked for them, a pack was left out, a view or a rule was
+    not added after your yes to it or it is not known whether it was, a folder was passed over because its name cannot be shown on one line, a
+    repository that is one pack has a name that cannot be the id of a pack, the app is on another computer,
+    or what GitHub sent was not taken.
   - 5: GitHub was not reached, did not answer in time, or answered with an error.
 - Installing packs was tested on Linux only.
 

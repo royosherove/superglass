@@ -70,10 +70,10 @@ afterAll(async () => {
 })
 
 describe('focus_layers that raises a layer', () => {
-  it('takes the three arguments beside the four that stood, and says that a second call does more', async () => {
+  it('takes the three arguments and the cut beside the four that stood, and says that a second call does more', async () => {
     for (const client of [outside, chat]) {
       const tool = await focusLayers(client)
-      expect(Object.keys(tool.inputSchema.properties ?? {})).toEqual(['id', 'layers', 'hide', 'show', 'raise', 'letDown', 'putAllBack', 'diagram'])
+      expect(Object.keys(tool.inputSchema.properties ?? {})).toEqual(['id', 'layers', 'hide', 'show', 'raise', 'letDown', 'putAllBack', 'cut', 'diagram'])
       expect(tool.annotations?.idempotentHint).toBe(false)
     }
   })

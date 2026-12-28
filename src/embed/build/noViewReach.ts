@@ -18,6 +18,7 @@ export const shapesNotAside: typeof App.shapesNotAside = cannot
 export const shapesOfArea: typeof App.shapesOfArea = cannot
 export const layersOnStage: typeof App.layersOnStage = cannot
 export const setLayersAside: typeof App.setLayersAside = cannot
+export const layCut: typeof App.layCut = cannot
 export const hiddenByPersonNamed: typeof App.hiddenByPersonNamed = cannot
 export const hideLayersAsPerson: typeof App.hideLayersAsPerson = cannot
 export const bringLayerBack: typeof App.bringLayerBack = cannot

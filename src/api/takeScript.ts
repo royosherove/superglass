@@ -126,6 +126,7 @@ const SAYS = {
   ids: (held: number): string => `the view commands of a script show, frame and focus ${SCRIPT_BOUNDS.ids} shapes and layers at the most in all: with this step they come to ${held}.`,
   kind: `${THE_KINDS}, and no other kind.`,
   tab: '"tab" gives the diagram a tab on a page that a person looks at, and the page that films has none: leave "tab" out.',
+  cut: '"cut" cuts the stack on a page that a person looks at, and a film does not hold a cut: hide the layers above with "hide" instead.',
   besideOps: 'a script with a step of "ops" does not go into a diagram or out of one yet: leave out the steps with "ops", or this view command.',
   batchStep: 'a step with "ops" holds "at" (seconds from the start) and "ops" (a list of one operation or more), and nothing else.',
 } as const
@@ -345,7 +346,7 @@ function diagramOn(document: ArchDocument, way: readonly string[]): DiagramConte
   return (last === undefined ? undefined : subDiagramById(document, last)) ?? document
 }
 
-/** The refusal of the view commands of one step by what needs no drawing: a list of none or of more than the reader of view commands takes at once, a kind that a script does not take, the word "tab" in a going in. */
+/** The refusal of the view commands of one step by what needs no drawing: a list of none or of more than the reader of view commands takes at once, a kind that a script does not take, the word "tab" in a going in, the word "cut" in a focus. */
 function actionsRefused(number: number, actions: unknown[]): Refused | undefined {
   if (actions.length === 0) return atStep(number, SAYS.none)
   if (actions.length > MAX_UI_ACTIONS) return atStep(number, SAYS.many(actions.length))
@@ -353,6 +354,7 @@ function actionsRefused(number: number, actions: unknown[]): Refused | undefined
     const kind = kindOf(action)
     if (kind === undefined || !SCRIPT_TAKES[kind]) return atStep(number, `actions[${place}]${kind ? ` (${kind})` : ''}: ${SAYS.kind}`)
     if (kind === 'openDiagram' && isRecord(action) && Object.hasOwn(action, 'tab')) return atStep(number, `actions[${place}] (${kind}): ${SAYS.tab}`)
+    if (kind === 'focusLayers' && isRecord(action) && Object.hasOwn(action, 'cut')) return atStep(number, `actions[${place}] (${kind}): ${SAYS.cut}`)
   }
   return undefined
 }

@@ -1,0 +1,271 @@
+import { createHash } from 'node:crypto'
+import * as fs from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { registerBuiltInKinds } from '../src/extend/builtInKinds'
+import { kinds, workOf } from '../src/extend/kinds'
+import type { ShelfAnswer } from '../src/extend/shelf'
+import costs from '../src/extend/view/examples/costs.superglass-ext.json'
+import { startServer } from './app'
+import { ExtensionShelf } from './extensions'
+
+/**
+ * What stood is kept before a change is written: each way that changes an extension of a workspace either
+ * leaves a state to put back, or changes nothing and says so. The trade of these rows is a lighthouse.
+ */
+
+/** What happens to a file of the history as it is opened to be written, by the row; nothing where it is null. */
+const disk = vi.hoisted((): { opens: ((file: string) => void) | null; full: boolean } => ({ opens: null, full: false }))
+
+vi.mock('node:fs', async (original) => {
+  const real = await original<typeof import('node:fs')>()
+  return {
+    ...real,
+    openSync: (file: string, ...more: [string]) => {
+      if (String(file).includes('.history')) disk.opens?.(file)
+      return real.openSync(file, ...more)
+    },
+    writeFileSync: (file: string | number, ...more: [string]) => {
+      if (typeof file !== 'number' || !disk.full) return real.writeFileSync(file, ...more)
+      real.writeFileSync(file, 'half')
+      throw Object.assign(new Error('no space left'), { code: 'ENOSPC' })
+    },
+  }
+})
+
+const ID = 'x-lamps-lit'
+const FILE = `extensions/${ID}.superglass-ext.json`
+const HISTORY = `extensions/.history/${ID}`
+const CANNOT_KEEP = `The state of "${ID}" before this change could not be kept in "extensions/.history", so nothing was changed. Make that a folder that this server may write to, or move it out of "extensions", then send this again.`
+const CANNOT_WRITE = 'This workspace cannot keep extensions: "extensions" in its folder cannot be written to. Make it a folder that this server may write to, then send this again.'
+const lamps = (about: string, id = ID): Record<string, unknown> => ({ ...costs, id, name: 'Lamps lit', about })
+const aboutOf = (shelf: ExtensionShelf): unknown => shelf.read(ID)?.about
+const refused = (error: string): ShelfAnswer => ({ ok: false, status: 409, error })
+
+let root: string
+let made = 0
+/** The folders that a row closed: they are opened again after it. */
+const closed: string[] = []
+
+beforeAll(async () => {
+  root = fs.mkdtempSync(path.join(tmpdir(), 'lighthouse-shelf-'))
+  registerBuiltInKinds()
+  await Promise.all(kinds().map((kind) => workOf(kind.id)))
+})
+
+beforeEach(() => {
+  disk.opens = null
+  disk.full = false
+})
+
+afterEach(() => {
+  for (const folder of closed.splice(0)) fs.chmodSync(folder, 0o755)
+})
+
+afterAll(() => {
+  fs.rmSync(root, { recursive: true, force: true })
+})
+
+const fresh = (name: string): string => {
+  const folder = path.join(root, `${name}-${(made += 1)}`)
+  fs.mkdirSync(folder)
+  return folder
+}
+
+const close = (folder: string): void => {
+  fs.chmodSync(folder, 0o555)
+  closed.push(folder)
+}
+
+/** Every name under a folder: a link by where it leads, a file by the SHA-256 of its bytes. */
+const lies = (folder: string): string[] =>
+  (fs.readdirSync(folder, { recursive: true }) as string[]).sort().map((name) => {
+    const at = path.join(folder, name)
+    const info = fs.lstatSync(at)
+    if (info.isSymbolicLink()) return `${name} -> ${fs.readlinkSync(at)}`
+    return info.isFile() ? `${name} ${createHash('sha256').update(fs.readFileSync(at)).digest('hex')}` : `${name}/`
+  })
+
+/** A workspace where the view was changed twice and put back once: it is on, with a state behind it and one ahead. */
+function lighthouse(): string {
+  const workspace = fresh('workspace')
+  const shelf = new ExtensionShelf(workspace)
+  for (const about of ['First.', 'Second.', 'Third.']) expect(shelf.put(lamps(about), 'person', { accept: true })).toMatchObject({ ok: true })
+  expect(shelf.putBack(ID)).toMatchObject({ ok: true, extension: { about: 'Second.' } })
+  return workspace
+}
+
+/** Each way that changes an extension that stands, with the pile that what stood goes to and the way back from it. */
+const WAYS: [string, (shelf: ExtensionShelf) => ShelfAnswer, '.json' | '.ahead.json'][] = [
+  ['a change', (shelf) => shelf.put(lamps('New.'), 'person', { accept: true }), '.json'],
+  ['a switch', (shelf) => shelf.setState(ID, { on: false }, 'person'), '.json'],
+  ['a removal', (shelf) => shelf.remove(ID, 'person'), '.json'],
+  ['a put back', (shelf) => shelf.putBack(ID), '.ahead.json'],
+  ['a newer brought back', (shelf) => shelf.putNewer(ID), '.json'],
+]
+const wayBack = (shelf: ExtensionShelf, pile: string): ShelfAnswer => (pile === '.json' ? shelf.putBack(ID) : shelf.putNewer(ID))
+
+describe.each(WAYS)('%s of an extension that stands', (_way, change, pile) => {
+  /** The names of the pile that what stood goes to. */
+  const pileIn = (workspace: string): string[] => fs.readdirSync(path.join(workspace, HISTORY)).filter((name) => name.endsWith('.ahead.json') === (pile === '.ahead.json'))
+
+  it('keeps what stood: the way back brings it, word for word', () => {
+    const workspace = lighthouse()
+    const stood = fs.readFileSync(path.join(workspace, FILE), 'utf8')
+    expect(change(new ExtensionShelf(workspace))).toMatchObject({ ok: true })
+    expect(wayBack(new ExtensionShelf(workspace), pile)).toMatchObject({ ok: true })
+    expect(fs.readFileSync(path.join(workspace, FILE), 'utf8')).toBe(stood)
+  })
+
+  it('answers one sentence and changes nothing where the history cannot be written to', () => {
+    const workspace = lighthouse()
+    close(path.join(workspace, HISTORY))
+    const before = lies(workspace)
+    const shelf = new ExtensionShelf(workspace)
+    const news: unknown[] = []
+    shelf.on((one) => news.push(one))
+    expect(change(shelf)).toEqual(refused(CANNOT_KEEP))
+    expect([lies(workspace), aboutOf(shelf), news]).toEqual([before, 'Second.', []])
+  })
+
+  it('answers the same where the disk is full: no half of a state is left', () => {
+    const workspace = lighthouse()
+    const before = lies(workspace)
+    disk.full = true
+    expect(change(new ExtensionShelf(workspace))).toEqual(refused(CANNOT_KEEP))
+    expect(lies(workspace)).toEqual(before)
+  })
+
+  it('leaves the history as it was where the file itself cannot be written', () => {
+    const workspace = lighthouse()
+    close(path.join(workspace, 'extensions'))
+    const before = lies(workspace)
+    expect(change(new ExtensionShelf(workspace))).toEqual(refused(CANNOT_WRITE))
+    expect(lies(workspace)).toEqual(before)
+  })
+
+  it.each([
+    ['a file lies there', true],
+    ['none lies there', false],
+  ])('keeps it in a file of its own, and nothing outside the workspace moves: %s', (_to, there) => {
+    const [workspace, outside] = [lighthouse(), fresh('outside')]
+    if (there) fs.writeFileSync(path.join(outside, 'log.txt'), 'Fog since dawn.')
+    fs.writeFileSync(path.join(workspace, HISTORY, `999999999999999${pile}`), '{}')
+    fs.symlinkSync(path.join(outside, 'log.txt'), path.join(workspace, HISTORY, `1000000000000000${pile}`))
+    const before = lies(outside)
+    const stood = fs.readFileSync(path.join(workspace, FILE), 'utf8')
+    expect(change(new ExtensionShelf(workspace))).toMatchObject({ ok: true })
+    expect(lies(outside)).toEqual(before)
+    expect(wayBack(new ExtensionShelf(workspace), pile)).toMatchObject({ ok: true })
+    expect([fs.readFileSync(path.join(workspace, FILE), 'utf8'), lies(outside)]).toEqual([stood, before])
+  })
+
+  it('takes the next free name where one is laid in the same moment, and leaves that one as it is', () => {
+    const [workspace, outside] = [lighthouse(), fresh('outside')]
+    const laid: string[] = []
+    disk.opens = (file) => {
+      if (laid.length === 7) return
+      laid.push(path.basename(file))
+      fs.symlinkSync(path.join(outside, 'log.txt'), file)
+    }
+    expect(change(new ExtensionShelf(workspace))).toMatchObject({ ok: true })
+    disk.opens = null
+    expect([laid.length, fs.readdirSync(outside)]).toEqual([7, []])
+    expect(pileIn(workspace)).toEqual(expect.arrayContaining(laid.slice(-1)))
+    expect(wayBack(new ExtensionShelf(workspace), pile)).toMatchObject({ ok: true })
+    expect(aboutOf(new ExtensionShelf(workspace))).toBe('Second.')
+  })
+
+  it('changes nothing where eight names in a row are taken so', () => {
+    const [workspace, outside] = [lighthouse(), fresh('outside')]
+    let tried = 0
+    disk.opens = (file) => {
+      tried += 1
+      fs.symlinkSync(path.join(outside, 'log.txt'), file)
+    }
+    const stood = fs.readFileSync(path.join(workspace, FILE), 'utf8')
+    expect(change(new ExtensionShelf(workspace))).toEqual(refused(CANNOT_KEEP))
+    expect([tried, fs.readdirSync(outside), fs.readFileSync(path.join(workspace, FILE), 'utf8')]).toEqual([8, [], stood])
+  })
+
+  it('changes nothing where the history holds the last number that a name can have', () => {
+    const workspace = lighthouse()
+    fs.writeFileSync(path.join(workspace, HISTORY, `${Number.MAX_SAFE_INTEGER}${pile}`), '{}')
+    const before = lies(workspace)
+    expect(change(new ExtensionShelf(workspace))).toEqual(refused(CANNOT_KEEP))
+    expect(lies(workspace)).toEqual(before)
+  })
+})
+
+it('where the history cannot be written to, a new id is added, and an offer is added', () => {
+  const workspace = lighthouse()
+  expect(new ExtensionShelf(workspace).put(lamps('Offered.', 'x-fog-horns'), 'agent')).toMatchObject({ ok: true, what: 'offered' })
+  close(path.join(workspace, 'extensions/.history'))
+  const shelf = new ExtensionShelf(workspace)
+  expect(shelf.put(lamps('New.', 'x-keepers'), 'person', { accept: true })).toMatchObject({ ok: true, what: 'accepted' })
+  expect(shelf.setState('x-fog-horns', { accepted: true }, 'person')).toMatchObject({ ok: true, what: 'accepted' })
+})
+
+it('the oldest state goes only once the change is done', () => {
+  const workspace = fresh('workspace')
+  const shelf = new ExtensionShelf(workspace)
+  for (let at = 0; at < 11; at += 1) shelf.put(lamps(`State ${at}.`), 'person', { accept: true })
+  const before = lies(workspace)
+  close(path.join(workspace, 'extensions'))
+  expect(shelf.put(lamps('One more.'), 'person')).toEqual(refused(CANNOT_WRITE))
+  expect(lies(workspace)).toEqual(before)
+  expect(fs.readdirSync(path.join(workspace, HISTORY))).toHaveLength(10)
+})
+
+it('the routes of a server answer the sentence with 409, and nothing is changed', async () => {
+  const [workspace, appDir] = [lighthouse(), fresh('app')]
+  fs.writeFileSync(path.join(appDir, 'index.html'), '<!doctype html><title>Lighthouse</title>')
+  const running = await startServer({ dir: workspace, port: 0, appDir })
+  try {
+    close(path.join(workspace, HISTORY))
+    const before = lies(path.join(workspace, 'extensions'))
+    const asked = async (method: string, address: string, body?: unknown): Promise<[number, unknown]> => {
+      const answer = await fetch(`${running.url}/api/extensions/${ID}${address}`, { method, headers: { 'Content-Type': 'application/json', 'X-Superglass-Client': 'cli' }, ...(body !== undefined && { body: JSON.stringify(body) }) })
+      return [answer.status, await answer.json()]
+    }
+    const said = [409, { error: CANNOT_KEEP }]
+    expect(await asked('PUT', '?accept=1', lamps('New.'))).toEqual(said)
+    expect(await asked('POST', '/state', { on: false })).toEqual(said)
+    expect(await asked('DELETE', '')).toEqual(said)
+    expect(await asked('POST', '/undo')).toEqual(said)
+    expect(await asked('POST', '/redo')).toEqual(said)
+    expect(lies(path.join(workspace, 'extensions'))).toEqual(before)
+  } finally {
+    await running.close()
+  }
+})
+
+describe('a removal in a workspace whose history holds ten ids of a later time', () => {
+  const taken = ['x-lamps-lit', 'x-fog-horn']
+
+  it.each(['999999999999999', '001999999999999', String(Date.now() + 86_400_000).padStart(15, '0')])('keeps each view that is taken out, one after the other (%s)', (number) => {
+    const workspace = fresh('workspace')
+    for (let n = 0; n < 10; n += 1) {
+      const pile = path.join(workspace, `extensions/.history/x-old-${n}`)
+      fs.mkdirSync(pile, { recursive: true })
+      fs.writeFileSync(path.join(pile, `${number}.json`), '{}')
+    }
+    const shelf = new ExtensionShelf(workspace)
+    for (const id of taken) expect(shelf.put(lamps('Mine.', id), 'person', { accept: true })).toMatchObject({ ok: true })
+    for (const id of taken) expect(shelf.remove(id, 'person')).toMatchObject({ ok: true })
+    for (const id of taken) expect(shelf.putBack(id)).toMatchObject({ ok: true, extension: { id, about: 'Mine.' } })
+  })
+
+  it('still switches one off where another id has the last number that a name can have; only a removal is refused', () => {
+    const workspace = fresh('workspace')
+    const shelf = new ExtensionShelf(workspace)
+    expect(shelf.put(lamps('Mine.'), 'person', { accept: true })).toMatchObject({ ok: true })
+    const pile = path.join(workspace, 'extensions/.history/x-old')
+    fs.mkdirSync(pile, { recursive: true })
+    fs.writeFileSync(path.join(pile, `${Number.MAX_SAFE_INTEGER}.json`), '{}')
+    expect(shelf.setState(ID, { on: false }, 'person')).toMatchObject({ ok: true })
+    expect(shelf.remove(ID, 'person')).toEqual(refused(CANNOT_KEEP))
+    expect(aboutOf(shelf)).toBe('Mine.')
+  })
+})

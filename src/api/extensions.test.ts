@@ -157,6 +157,12 @@ describe('what an answer says', () => {
     expect(shelf.read('x-costs')?.accepted).toBe(true)
   })
 
+  it.each([['nothing', undefined], ['null', null], ['a text', 'costs'], ['a number', 7]])('where the read of the id answers %s, the answer of the put is what is said', async (_what, read) => {
+    const port: ExtensionsPort = { ...portOn(new MemoryShelf(), 'agent'), read: async () => read as unknown as Refused }
+    expect(await setExtension(port, { extension: costs, accept: true }, 'tool')).toMatchObject({ ok: false, status: 403, text: ONLY_THE_PERSON })
+    expect(await setExtension(port, { extension: costs }, 'tool')).toMatchObject({ ok: true, text: expect.stringContaining(EXTENSION_WORDS.offered('Costs', 'tool')) })
+  })
+
   it('an agent that asks to accept is refused in the shelf\'s sentence', async () => {
     const shelf = new MemoryShelf()
     const refused = await setExtension(portOn(shelf, 'agent'), { extension: costs, accept: true }, 'tool')
@@ -500,7 +506,7 @@ describe('what there is, as text', () => {
 
   /** A shelf whose one place is held by a file that the door does not read, with the fault it is listed with. */
   const shelfWithAFileNotRead = (fault: string): Shelf => {
-    const keeper: ShelfKeeper = { entries: () => [{ id: 'x-costs', extension: null, fault }], read: () => undefined, write: () => null, remove: () => null, remember: () => {}, recall: () => undefined, newest: () => undefined, remembered: () => [], forget: () => {} }
+    const keeper: ShelfKeeper = { entries: () => [{ id: 'x-costs', extension: null, fault }], read: () => undefined, write: () => null, remove: () => null, remember: () => null, trim: () => {}, recall: () => undefined, newest: () => undefined, remembered: () => [], forget: () => {} }
     return new Shelf(keeper, 'workspace')
   }
   const notReadSaid = (fault: string): string => `"x-costs" is kept here as a file that this app does not read: ${fault} Mend that file or remove it, then send this again.`

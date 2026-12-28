@@ -22,9 +22,12 @@ const CONTENT = { title: 'Costs', columns: ['step', 'cost'], order: { by: 'cost'
 const mark = (number: number): string => String.fromCodePoint(number)
 const written = (numbers: readonly number[]): string => numbers.map(mark).join('')
 
+/** The name of what a row names by its id alone: each id has one of its own. */
+const nameOf = (id: string): string => `Costs of ${id}`
+
 /** An extension as the door makes one of a file that anyone sends: the plain stamps. */
 function made(id: string, over: Partial<Extension> = {}): Extension {
-  return { format: EXTENSION_FORMAT, version: EXTENSION_VERSION, id, kind: 'view', contract: 1, name: 'Costs', about: 'What each step costs.', by: 'person', made: '', changed: '', accepted: false, on: true, content: structuredClone(CONTENT), ...over }
+  return { format: EXTENSION_FORMAT, version: EXTENSION_VERSION, id, kind: 'view', contract: 1, name: nameOf(id), about: 'What each step costs.', by: 'person', made: '', changed: '', accepted: false, on: true, content: structuredClone(CONTENT), ...over }
 }
 const member = (id: string, over: Partial<Extension> = {}): PackMember => ({ extension: made(id, over), says: 'It adds a tab.' })
 /** What the port reads of an id that stands: the extension as it is kept, with the stamps of the shelf. */
@@ -37,7 +40,7 @@ const keptWithout = (id: string, key: keyof Extension): Partial<Extension> => {
 
 type Row = Record<string, unknown>
 /** A row of the listing for something that passed the door and is added. */
-const row = (id: string, over: Row = {}): Row => ({ id, kind: 'view', name: 'Costs', about: '', by: 'person', made: 'then', changed: 'then', accepted: true, on: true, ...over })
+const row = (id: string, over: Row = {}): Row => ({ id, kind: 'view', name: nameOf(id), about: '', by: 'person', made: 'then', changed: 'then', accepted: true, on: true, ...over })
 const faultRow = (id: string): Row => row(id, { kind: null, by: null, accepted: false, on: false, fault: 'The text is not JSON.' })
 const gone = (id: string): Row => ({ id, kind: 'view', name: 'Costs', accepted: true })
 const standing = (count: number): Row[] => Array.from({ length: count }, (_, index) => row(`x-old-${index}`))
@@ -320,7 +323,7 @@ describe('the plan of what an install does with each view and rule of a pack', (
       extensions: [row('x-stands', { name: theirs, about: theirs }), row('x-other', { kind: theirs, name: theirs }), { ...faultRow('x-bad'), fault: theirs }],
       takenOut: [{ ...gone('x-gone'), name: theirs }],
     })
-    const members = ['x-new', 'x-stands', 'x-other', 'x-bad', 'x-gone', 'x-ships', 'x-new'].map((id) => member(id, strange))
+    const members = ['x-new', 'x-stands', 'x-other', 'x-bad', 'x-gone', 'x-ships', 'x-new'].map((id) => member(id, { ...strange, name: `${theirs} ${id}` }))
     const reasons: string[] = Object.values(PLAN_SAYS)
     for (const replace of EITHER) {
       const plan = planMembers([...members, member('x-named', { name: `ZQXJ ${theirs}` })], stands, [kept('x-stands', { ...strange, content: { title: `${theirs}2` } })], replace)
@@ -493,13 +496,44 @@ describe('the plan, where the name of a member draws as a name that the workspac
     })
   })
 
-  it('adds a member with the same letters as one that is kept under another id, and leaves it where a third is written in other letters', () => {
+  it('leaves a member with the very letters of one that is kept under another id, in a sentence of its own, also where a third is written in other letters', () => {
     const same = row('x-same', { name: 'kiln!' })
     const third = row('x-third', { name: KILN })
     for (const replace of EITHER) {
-      expect(planOf(named('Kiln'), keeps(same), replace)).toStrictEqual(adds('x-a'))
-      for (const rows of [[same, third], [third, same]]) expect(planOf(named('Kiln'), keeps(...rows), replace)).toStrictEqual(alike('x-a'))
+      for (const rows of [[same], [same, third], [third, same]]) expect(planOf(named('Kiln'), keeps(...rows), replace)).toStrictEqual(left('x-a', PLAN_SAYS.keptName))
+      expect(planOf(named(`Ki${mark(0xad)}ln`), keeps(same), replace)).toMatchObject(left('x-a', PLAN_SAYS.keptName))
+      expect(planOf(named('Kiln'), keeps(row('x-same', { name: 'Kiln', accepted: false })), replace)).toStrictEqual(left('x-a', PLAN_SAYS.keptName))
+      // Letters in circles have the plain letters as their plain form.
+      expect(planOf(named(written([0x24c0, 0x24be, 0x24c1, 0x24c3])), keeps(same), replace)).toMatchObject(left('x-a', PLAN_SAYS.keptName))
     }
+  })
+
+  it('with replace a member that brings its row\'s name in other capitals is changed, and is held to the names of the others as any other name', () => {
+    const read = [kept('x-a', { name: 'kiln' })]
+    const own = row('x-a', { name: 'kiln' })
+    expect(planOf(named('Kiln'), keeps(own), true, read)).toStrictEqual({ id: 'x-a', does: 'change' })
+    expect(planOf(named('Kiln'), keeps(own), false, read)).toStrictEqual(left('x-a', PLAN_SAYS.added))
+    expect(planOf(named('Kiln'), keeps(own, row('x-b', { name: 'KILN' })), true, read)).toStrictEqual(left('x-a', PLAN_SAYS.keptName))
+    // A small eta is drawn as an n and its capital as an H.
+    const [small, capital] = [`${mark(0x3b7)}ouse`, `${mark(0x397)}ouse`]
+    const house = row('x-b', { name: 'House' })
+    expect(planOf(named(capital), keeps(row('x-a', { name: small }), house), true, [kept('x-a', { name: small })])).toMatchObject(alike('x-a'))
+    expect(planOf(named(small), keeps(row('x-a', { name: small }), house), true, [kept('x-a', { name: small, about: 'Other words.' })])).toMatchObject({ id: 'x-a', does: 'change' })
+  })
+
+  it.each<[string, readonly number[]]>([
+    ['white letters on black circles', [0x1f15a, 0x1f158, 0x1f15b, 0x1f15d]],
+    ['white letters on black squares', [0x1f17a, 0x1f178, 0x1f17b, 0x1f17d]],
+    ['the letters of flags', [0x1f1f0, 0x1f1ee, 0x1f1f1, 0x1f1f3]],
+    ['letters of Old Italic', [0x1030a, 0x10309, 0x1030b, 0x1030d]],
+    ['small capitals with a capital of one', [0x1d0b, 0xa7ae, 0x029f, 0x0274]],
+  ])('leaves a member whose name reads as a kept one in %s', (_letters, numbers) => {
+    for (const replace of EITHER) expect(planOf(named(written(numbers)), keeps(row('x-old', { name: 'Kiln' })), replace)).toMatchObject(alike('x-a'))
+  })
+
+  it('leaves a name that ships in white letters on black squares, and in letters of Deseret', () => {
+    expect(planOf(named(written([0x1f171, 0x1f184, 0x1f178, 0x1f17b, 0x1f173])), keeps(), false)).toMatchObject(left('x-a', PLAN_SAYS.shipsNameDrawn))
+    expect(planMembers([member('x-a', { name: written([0x10415, 0x10404, 0x10448, 0x1041b]) })], listing({ builtIn: [{ kind: 'view', id: 'cosl', name: 'Cosl' }] }), [], false)).toMatchObject([left('x-a', PLAN_SAYS.shipsNameDrawn)])
   })
 
   it('adds a member named with letters that draw nothing beside a kept name of signs alone, and the other way round', () => {
@@ -573,8 +607,10 @@ describe('the plan, where the names of two members of one install draw alike', (
     }
   })
 
-  it('adds both where they have the same letters, and leaves a third that is written in others', () => {
-    expect(planMembers([named('x-a', 'Kiln'), named('x-b', 'kiln!'), named('x-c', KILN)], listing(), [], false)).toStrictEqual([adds('x-a'), adds('x-b'), second('x-c')])
+  it('adds the first and leaves the second where they have the same letters, in a sentence of its own, in one pack and in two', () => {
+    const twin = left('x-b', PLAN_SAYS.earlierName)
+    expect(planMembers([named('x-a', 'Kiln'), named('x-b', 'kiln!'), named('x-c', KILN)], listing(), [], false)).toStrictEqual([adds('x-a'), twin, second('x-c')])
+    expect(planMembersOfInstall([[named('x-a', 'Kiln')], [named('x-b', 'Kiln')]], listing(), [], false)).toStrictEqual([[adds('x-a')], [twin]])
   })
 
   it('adds both where they are two words of one script', () => {
@@ -589,7 +625,7 @@ describe('the plan, where the names of two members of one install draw alike', (
   it('says a name that is kept before one of the install, and one of the install before a full workspace', () => {
     const stands = (...rows: Row[]): Row => listing({ extensions: rows })
     const cyrillic = `${mark(0x43a)}${mark(0x456)}ln`
-    expect(planMembers([named('x-a', 'Kiln'), named('x-b', KILN)], stands(row('x-old', { name: 'KILN' })), [], false)).toStrictEqual([adds('x-a'), left('x-b', PLAN_SAYS.keptNameDrawn)])
+    expect(planMembers([named('x-a', 'Kiln'), named('x-b', KILN)], stands(row('x-old', { name: 'KILN' })), [], false)).toStrictEqual([left('x-a', PLAN_SAYS.keptName), left('x-b', PLAN_SAYS.keptNameDrawn)])
     expect(planMembers([named('x-a', 'Kiln'), named('x-b', KILN), named('x-c', 'Slip')], stands(...standing(MOST - 1)), [], false)).toStrictEqual([adds('x-a'), second('x-b'), left('x-c', PLAN_SAYS.full)])
     expect(planMembers([named('x-a', KILN), named('x-b', cyrillic)], stands(), [], false)).toStrictEqual([adds('x-a'), { ...second('x-b'), note: CARD_SAYS.lookAlike }])
   })

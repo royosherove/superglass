@@ -71,12 +71,14 @@ export interface ShelfKeeper {
   write(extension: Extension): string | null
   /** Takes the present state of an id away. Answers what is in the way, in one sentence, where it cannot. */
   remove(id: string): string | null
-  /** Lays a state on a pile of its id: of one pile the newest `most` stay. */
-  remember(pile: Pile, state: Extension, most: number): void
+  /** Lays a state on a pile of its id, as its newest. Answers what is in the way, in one sentence, where it cannot be kept: the pile is then as it was. With `lastOfAll` its id is the last one of `remembered` after it. */
+  remember(pile: Pile, state: Extension, lastOfAll?: boolean): string | null
+  /** Leaves the newest `most` states on a pile of an id. */
+  trim(pile: Pile, id: string, most: number): void
   /** The newest state on a pile of an id, taken off it; undefined where none is kept. */
   recall(pile: Pile, id: string): Extension | undefined
-  /** The newest earlier state of an id, left where it is. */
-  newest(id: string): Extension | undefined
+  /** The same, left where it is. */
+  newest(pile: Pile, id: string): Extension | undefined
   /** The ids that have a state on this pile; the one whose pile was laid on last comes last. */
   remembered(pile: Pile): string[]
   /** Empties a pile of an id. */
@@ -214,7 +216,7 @@ export class Shelf {
   /** What was taken out and can be put back: the last state of each, in the order they went. */
   takenOut(): TakenOut[] {
     return this.idsOut().flatMap((id) => {
-      const last = this.keeper.newest(id)
+      const last = this.keeper.newest('behind', id)
       return last ? [{ id, kind: last.kind, name: last.name, accepted: last.accepted }] : []
     })
   }
@@ -260,9 +262,9 @@ export class Shelf {
     const piles = (): void => {
       // An offer leaves what was taken out where it is: only what a person adds takes its place for good.
       if (!before && next.accepted) this.keeper.forget('behind', id)
-      this.afterAChange(id, before)
+      this.keeper.forget('ahead', id)
     }
-    return this.keep(next, what, by, piles, sent.notes)
+    return this.keep(next, what, by, before, piles, sent.notes)
   }
 
   /** Switches it on or off; and, for a person, adds what was offered. */
@@ -276,16 +278,18 @@ export class Shelf {
     const what: NewsWhat = accepted !== before.accepted ? 'accepted' : on ? 'on' : 'off'
     if (on === before.on && accepted === before.accepted) return { ok: true, id, what, extension: before, notes: [] }
     // A switch is a change to put back; adding what was offered is not a state to go back to, and leaves the piles.
-    return this.keep({ ...before, on, accepted }, what, by, on !== before.on ? () => this.afterAChange(id, before) : undefined)
+    const next = { ...before, on, accepted }
+    return on === before.on ? this.keep(next, what, by) : this.keep(next, what, by, before, () => this.keeper.forget('ahead', id))
   }
 
   /** Takes it out. It can be put back. */
   remove(id: string, by: Asker): ShelfAnswer {
     const before = this.keeper.read(id)
     if (!before) return refusal(404, this.noSuch(id))
-    const inTheWay = this.keeper.remove(id)
+    // Last of all: of what is taken out the oldest goes for good, and that is never this one.
+    const inTheWay = this.keeping('behind', before, () => this.keeper.remove(id), true)
     if (inTheWay) return refusal(409, inTheWay)
-    this.afterAChange(id, before)
+    this.keeper.forget('ahead', id)
     this.forgetTheOldestOut()
     this.tell({ id, kind: before.kind, what: 'removed', by })
     return { ok: true, id, what: 'removed', extension: before, notes: [] }
@@ -314,16 +318,16 @@ export class Shelf {
     if (unread) return unread
     const now = this.keeper.read(id)
     if (!now && this.isFull(entries)) return refusal(409, shelfFull(this.where))
-    const kept = this.keeper.recall(from, id)
-    if (!kept) return nothing
+    const kept = this.keeper.newest(from, id)
+    const takenOff = (): void => void this.keeper.recall(from, id)
+    if (!kept) {
+      // Nothing on the pile is a state that can be read: it goes, so that the way is not shown as open.
+      takenOff()
+      return nothing
+    }
     const { next, what } = afterStep(kept, now, by, from)
     // The id was this shelf's while the state lay on its pile: nothing outside the shelf is asked.
-    const answer = this.settle(next, what, by, () => {
-      if (now) this.lay(ACROSS[from], now)
-    })
-    // Nothing was done: the state goes back on the pile it came from.
-    if (!answer.ok) this.lay(from, kept)
-    return answer
+    return this.settle(next, what, by, { pile: ACROSS[from], state: now }, takenOff)
   }
 
   /**
@@ -336,31 +340,36 @@ export class Shelf {
   }
 
   /** Keeps `next` as `settle` does, unless its id is taken outside the shelf (`refusedElsewhere`). */
-  private keep(next: Extension, what: NewsWhat, by: Asker, piles: () => void = () => {}, notes: string[] = []): ShelfAnswer {
-    return this.refusedElsewhere(next) ?? this.settle(next, what, by, piles, notes)
+  private keep(next: Extension, what: NewsWhat, by: Asker, before?: Extension, piles: () => void = () => {}, notes: string[] = []): ShelfAnswer {
+    return this.refusedElsewhere(next) ?? this.settle(next, what, by, { pile: 'behind', state: before }, piles, notes)
   }
 
   /**
-   * Writes `next` as the present state of its id and tells of it. `piles` lays the id's piles as they are after
-   * it: once the state is kept, before anybody is told, so that whoever hears reads which ways are open.
+   * Writes `next` as the present state of its id and tells of it. What stood before it is kept on its pile first.
+   * `piles` lays the id's piles as they are after it: once the state is kept, before anybody is told, so that
+   * whoever hears reads which ways are open.
    */
-  private settle(next: Extension, what: NewsWhat, by: Asker, piles: () => void, notes: string[] = []): ShelfAnswer {
-    const inTheWay = this.keeper.write(next)
+  private settle(next: Extension, what: NewsWhat, by: Asker, before: { pile: Pile; state: Extension | undefined }, piles: () => void, notes: string[] = []): ShelfAnswer {
+    const inTheWay = this.keeping(before.pile, before.state, () => this.keeper.write(next))
     if (inTheWay) return refusal(409, inTheWay)
     piles()
     this.tell({ id: next.id, kind: next.kind, what, by })
     return { ok: true, id: next.id, what, extension: next, notes }
   }
 
-  /** The piles of an id after a change (not a step): what it held before is the newest state to put back, and nothing is ahead. */
-  private afterAChange(id: string, before: Extension | undefined): void {
-    if (before) this.lay('behind', before)
-    this.keeper.forget('ahead', id)
-  }
-
-  /** Lays a state on a pile of its id, which holds as many states as the kind keeps. */
-  private lay(pile: Pile, state: Extension): void {
-    this.keeper.remember(pile, state, keepsOf(state.kind))
+  /**
+   * Keeps what stood on a pile of its id, then does the step that takes its place: where it cannot be kept the
+   * step is not done, and where the step cannot be done the pile is as it was. The pile holds as many states as
+   * the kind keeps, and the oldest goes only once the step is done. Answers what is in the way.
+   */
+  private keeping(pile: Pile, stood: Extension | undefined, step: () => string | null, lastOfAll = false): string | null {
+    if (!stood) return step()
+    const notKept = this.keeper.remember(pile, stood, lastOfAll)
+    if (notKept) return notKept
+    const inTheWay = step()
+    if (inTheWay) this.keeper.recall(pile, stood.id)
+    else this.keeper.trim(pile, stood.id, keepsOf(stood.kind))
+    return inTheWay
   }
 
   /** What the kind makes of `sent` laid over `before`, through the door again; `sent` as it is where the kind merges nothing. */
@@ -421,10 +430,16 @@ class MemoryKeeper implements ShelfKeeper {
     return null
   }
 
-  remember(pile: Pile, state: Extension, most: number): void {
-    const states = [...(this.piles[pile].get(state.id) ?? []), state].slice(-most)
+  remember(pile: Pile, state: Extension): null {
+    const states = [...(this.piles[pile].get(state.id) ?? []), state]
     this.piles[pile].delete(state.id)
     this.piles[pile].set(state.id, states)
+    return null
+  }
+
+  trim(pile: Pile, id: string, most: number): void {
+    const states = this.piles[pile].get(id)
+    states?.splice(0, Math.max(0, states.length - most))
   }
 
   recall(pile: Pile, id: string): Extension | undefined {
@@ -434,8 +449,8 @@ class MemoryKeeper implements ShelfKeeper {
     return newest
   }
 
-  newest(id: string): Extension | undefined {
-    return this.piles.behind.get(id)?.at(-1)
+  newest(pile: Pile, id: string): Extension | undefined {
+    return this.piles[pile].get(id)?.at(-1)
   }
 
   remembered(pile: Pile): string[] {

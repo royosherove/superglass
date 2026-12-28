@@ -44,17 +44,19 @@ export const PLAN_SAYS = {
   added: 'One of this id is added already and differs from this one.',
   offered: 'One of this id is offered and not added.',
   keptNameDrawn: 'Its name reads as the name of one that is kept here, written in other letters, and a pack adds nothing under such a name.',
+  keptName: 'One that is kept here has this name under another id, and a pack adds no second one under a name that is kept.',
   full: `The workspace would hold more than ${EXTENSION_LIMITS.extensions} extensions, the most there can be: take one out first.`,
   second: 'A member before it in this pack has the same id.',
   earlierPack: 'A pack before this one in the same install brings one of this id.',
   earlierNameDrawn: 'Its name reads as the name of one before it in this install, written in other letters, and such a name is added once.',
+  earlierName: 'One before it in this install has this name under another id, and a name is added once.',
   pastTheMost: `A pack brings ${PACK_LIMITS.extensionFiles} extensions at the most, and this one comes after them.`,
   unknown: 'What the workspace holds could not be read, so nothing is added.',
   notAMember: 'This is not a view or a rule as the check of a pack reads one.',
 } as const
 
-/** What stands under an id: null for a file that the door does not read, else its kind, whether a person added it, and its name where that is a text. */
-type Stands = { kind: string; accepted: boolean; name?: NameDrawn } | null
+/** What stands under an id: null for a file that the door does not read, else its kind, whether a person added it, and its name as it is written where that is a text. */
+type Stands = { kind: string; accepted: boolean; name?: string } | null
 
 /**
  * Ids as they are written, and each beside it in the form in which a disk compares names (`onADisk`): a disk
@@ -99,12 +101,11 @@ class NamesDrawn {
     else if (spelling.id !== id) spelling.id = null
   }
 
-  /** Whether another id bears a name that draws as this one and is written in other letters. */
-  meetsInOtherLetters(name: NameDrawn, id: string): boolean {
-    for (const spelling of this.spellings.get(name.drawn)?.values() ?? []) {
-      if (spelling.id !== id && spelling.name.letters !== name.letters && drawAlike(spelling.name, name)) return true
-    }
-    return false
+  /** How another id bears this name: in its very letters, else in other letters that draw as it; null where none does. */
+  bears(name: NameDrawn, id: string): 'its letters' | 'other letters' | null {
+    const others = [...(this.spellings.get(name.drawn)?.values() ?? [])].filter((spelling) => spelling.id !== id && drawAlike(spelling.name, name))
+    if (others.length === 0) return null
+    return others.some((spelling) => spelling.name.letters === name.letters) ? 'its letters' : 'other letters'
   }
 }
 
@@ -152,8 +153,8 @@ function workspaceOf(listing: unknown): Workspace | null {
       continue
     }
     const said = row.name
-    const name = typeof said === 'string' ? nameDrawn(said) : undefined
-    if (name) names.keep(name, row.id)
+    const name = typeof said === 'string' ? said : undefined
+    if (name !== undefined) names.keep(nameDrawn(name), row.id)
     stands.set(row.id, { kind: row.kind, accepted: row.accepted, name })
   }
   const takenOut = new IdsKept()
@@ -236,18 +237,18 @@ function madeByTheDoor(member: unknown): Extension | null {
  * after the most a pack brings; all, where the listing cannot be read; a second member of one id in its pack; an
  * id that an earlier pack of the install planned; the name or the id of something that ships; an id kept as a file that the door does not read; as another kind; an id that
  * was taken out; an id that stands added and of which no read was handed. Then: the same as what stands added:
- * `same`; an id that stands: `change` with `replace`, else left; a name that draws as one that is kept,
- * then as one that this install brings before it: left; a
+ * `same`; an id that stands: `change` with `replace`, else left; a name that is one that is kept,
+ * then one that this install brings before it: left; a
  * new id past the most of a workspace, with what this install adds before it: left; else `add`.
  *
  * A name is that of something that ships by its letters and digits alone (`lettersAlone`), and also where it
  * only draws as one: with each letter of another script turned to the Latin letter that it draws as
  * (`nameDrawn`), under a sentence of its own.
  *
- * A name draws as one that is kept where another id bears that name in other letters (`drawAlike`). It is asked
- * of a new id, and with `replace` of an id that stands where the member brings a name that its row does not
- * have. The same letters under another id have no say: two that are kept may have one name. Then the same is asked
- * of the names that this install adds or changes before it, in this pack and in the packs before.
+ * A name is one that is kept where another id bears it, in its very letters or in other letters that draw as it
+ * (`drawAlike`): each has its sentence. It is asked of a new id, and with `replace` of an id that stands where
+ * the member brings a name that is written otherwise than its row's. Then the same is asked of the names that
+ * this install adds or changes before it, in this pack and in the packs before.
  *
  * An id is met as it is written and as a disk compares names (`onADisk`): one that ships or was taken out under
  * other capitals is that id, and a row under other capitals is a file that is not read, whatever the row says,
@@ -260,9 +261,13 @@ export function planMembersOfInstall(packs: readonly (readonly PackMember[])[], 
   let adds = 0
   /** The names of the members that this install adds or changes. */
   const brought = new NamesDrawn()
-  /** Why a name is left that draws as the name of another, one that is kept first; null where it draws as none. */
-  const drawnAsAnother = (name: NameDrawn, id: string): string | null =>
-    workspace?.names.meetsInOtherLetters(name, id) ? PLAN_SAYS.keptNameDrawn : brought.meetsInOtherLetters(name, id) ? PLAN_SAYS.earlierNameDrawn : null
+  /** Why a name is left that is the name of another or draws as it, one that is kept first; null where no other has it. */
+  const nameOfAnother = (name: NameDrawn, id: string): string | null => {
+    const kept = workspace?.names.bears(name, id)
+    if (kept) return kept === 'its letters' ? PLAN_SAYS.keptName : PLAN_SAYS.keptNameDrawn
+    const earlier = brought.bears(name, id)
+    return earlier && (earlier === 'its letters' ? PLAN_SAYS.earlierName : PLAN_SAYS.earlierNameDrawn)
+  }
   // `Array.from` and not `map`: it gives an empty place of a list its row too.
   return Array.from(listOf(packs), (members) => {
     const planned = new Set<string>()
@@ -293,13 +298,13 @@ export function planMembersOfInstall(packs: readonly (readonly PackMember[])[], 
           if (sameAsRead(made, kept)) return { id, does: 'same', ...note }
         }
         if (replace !== true) return left(stands.accepted ? PLAN_SAYS.added : PLAN_SAYS.offered)
-        const asAnother = stands.name?.letters === drawn.letters ? null : drawnAsAnother(drawn, id)
-        if (asAnother) return left(asAnother)
+        const taken = stands.name === name ? null : nameOfAnother(drawn, id)
+        if (taken) return left(taken)
         brought.keep(drawn, id)
         return { id, does: 'change', ...note }
       }
-      const asAnother = drawnAsAnother(drawn, id)
-      if (asAnother) return left(asAnother)
+      const taken = nameOfAnother(drawn, id)
+      if (taken) return left(taken)
       if (workspace.passed + adds >= EXTENSION_LIMITS.extensions) return left(PLAN_SAYS.full)
       adds += 1
       brought.keep(drawn, id)

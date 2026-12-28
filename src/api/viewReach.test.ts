@@ -160,7 +160,7 @@ describe('focusLayers: a layer set aside with nothing saved', () => {
   it('refuses a layer to hide that is not there, and names the three fields', () => {
     expect(refused({ type: 'focusLayers', hide: ['Nowhere'] })).toMatch(/"hide": "Nowhere" is not the id or the name of a layer/)
     expect(refused({ type: 'focusLayers', hide: 'People and surfaces' })).toMatch(/"hide" must be a list of layer names or ids \(an empty list ends the hiding\)/)
-    expect(refused({ type: 'focusLayers', layers: [], dim: true })).toContain('Fields here: "layers", "hide", "show", "evenPresenting".')
+    expect(refused({ type: 'focusLayers', layers: [], dim: true })).toContain('Fields here: "layers", "hide", "show", "cut", "evenPresenting".')
   })
 
   it('takes "show" alone or beside "hide", by name or id, and then says nothing of the focus', () => {

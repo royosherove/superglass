@@ -221,6 +221,7 @@ import { legendsStanding } from './legendStanding'
 import { LEGEND_SAMPLE, lineLegendRows } from './lineLegendRows'
 import type { Count } from './layoutShapes'
 import { tidyConnectorsAlone } from './connectorsAlone'
+import { connectorsNamed } from './connectorsNamed'
 import { writeRoute } from './connectorTidy'
 import { DEFAULT_LAYOUT_STRATEGY, LAYOUT_STRATEGIES, LAYOUT_STRATEGY_NAMES } from './layoutStrategies'
 import { farEndSaid, isLoop } from './loopSaid'
@@ -1174,6 +1175,11 @@ export interface LayoutOp extends Targeted {
    * `spacing` or `force`: each of them says how shapes are arranged. False is as left out.
    */
   connectorsOnly?: boolean
+  /**
+   * With `connectorsOnly` true: the ids of the connectors to tidy (api/connectorsNamed.ts). They are given up whole
+   * and take the best way anew, as in the app when they are selected, and every other connector stands.
+   */
+  connectors?: ID[]
 }
 
 /** The ways of `alignShapes`: a side or the middles on one line, or equal gaps. The sides are those of the drawing, as the flat view has them. */
@@ -8039,10 +8045,10 @@ const SHAPES_ARE_ARRANGED_BY = ['layer', 'shapes', 'direction', 'strategy', 'spa
 /**
  * `layout` with "connectorsOnly": writes the plan of a tidy into the connectors of the scope and nothing else.
  * The plan ends at the bound that a choosing of sides has, and tells the budget of the batch its work; where
- * the connectors alone reach that bound there is no plan and nothing is written.
+ * the connectors alone reach that bound there is no plan and nothing is written. `named`: those alone.
  */
-function connectorsTidiedAlone(c: Context, scope: Scope): OpResult {
-  const { plan, changed, say } = tidyConnectorsAlone(drawnAsItStands(c, scope), SIDES_WORK_AT_MOST, budgetOf(c))
+function connectorsTidiedAlone(c: Context, scope: Scope, named?: readonly ID[]): OpResult {
+  const { plan, changed, say } = tidyConnectorsAlone(drawnAsItStands(c, scope), SIDES_WORK_AT_MOST, budgetOf(c), named)
   if (plan) for (const id of changed) writeRoute(scope.content.edges[id], plan.edges[id])
   return { op: 'layout', ids: [], rerouted: changed, say }
 }
@@ -8061,11 +8067,12 @@ const layout: Handler = (c, f, scope) => {
   // A null is as left out for every field: here that would arrange the shapes, so it is refused as every value that is not true or false.
   if (f.isNull('connectorsOnly')) c.fail('"connectorsOnly" must be true or false, not null.')
   const connectorsOnly = f.boolean('connectorsOnly')
+  const connectors = connectorsNamed(f, connectorsOnly, scope.content.edges, scope.where, c.fail)
   f.finish()
   if (connectorsOnly) {
     const beside = SHAPES_ARE_ARRANGED_BY.find((field) => f.wrote(field))
     if (beside) c.fail(`"connectorsOnly" moves no shape and "${beside}" says how shapes are arranged: send one of the two.`)
-    return connectorsTidiedAlone(c, scope)
+    return connectorsTidiedAlone(c, scope, connectors)
   }
   if (written !== undefined && reference !== undefined) {
     c.fail('"shapes" and "layer" both say what to arrange: give one of them ("layer" for a whole layer, "shapes" for those shapes alone).')

@@ -2341,6 +2341,13 @@ of the drawing, for shapes that no connector orders. Another name is refused.
   connectors once more; where it did not end early, the same operation again changes nothing. A drawing whose
   connectors alone are more than that amount of work is answered at once: nothing changes, and `say` says that
   the tidy ended early. For one connector use `updateConnector` with `fromSide`, `toSide` or `waypoints`.
+- `"connectors"` beside `"connectorsOnly": true` names the connectors to tidy, as a list of one id or more (ids
+  only, no labels). They are tidied as Tidy the connectors does in the app with those connectors selected: each
+  gives up its sides and its bend points and takes the best way anew, so there can be more crossings afterwards
+  than before, and `say` gives both counts. Every other connector stays exactly as it is. `say` counts the named
+  connectors only; one on a hidden layer is left out and counted. In a very large drawing, where giving up the
+  bend points would leave no work to find a new way, the named connectors keep them and `say` says that the tidy
+  ended early.
 - A layout that would set a shape outside what a position may be (-1000000 to 1000000), or make a zone larger
   than a side may be, is refused and changes nothing; so is a layout of zones more than 100 deep inside one
   another.
@@ -2384,7 +2391,7 @@ of the drawing, for shapes that no connector orders. Another name is refused.
   layer connect to its steps. A zone with nothing in it is set past the far end of its layer.
 - The same diagram always gives the same result, and laying out twice changes nothing more.
 
-Result: `ids` (the shapes that moved), `layers`, `strategy` (where the operation named one), `findings` (left out when a layout with `shapes` gave up finding room), `rerouted`, `sidesReset` with `sidesResetCount`, `kept`; with `shapes` also `say`: how many shapes were arranged, or that they were left where they are; with `connectorsOnly` only `ids` (empty), `rerouted` and `say`.
+Result: `ids` (the shapes that moved), `layers`, `strategy` (where the operation named one), `findings` (left out when a layout with `shapes` gave up finding room), `rerouted`, `sidesReset` with `sidesResetCount`, `kept`; with `shapes` also `say`: how many shapes were arranged, or that they were left where they are; with `connectorsOnly`, with or without `connectors`, only `ids` (empty), `rerouted` and `say`.
 
 ```json
 { "op": "layout" }
@@ -2392,6 +2399,7 @@ Result: `ids` (the shapes that moved), `layers`, `strategy` (where the operation
 { "op": "layout", "shapes": ["Lint", "Unit tests", "Build"] }
 { "op": "layout", "strategy": "grid" }
 { "op": "layout", "connectorsOnly": true }
+{ "op": "layout", "connectorsOnly": true, "connectors": ["e1", "e2"] }
 ```
 
 ### alignShapes
@@ -4135,7 +4143,8 @@ steps at second 0 are done before the first picture. A later step shows from the
 **Six kinds of view command** go in a step: `view`, `showOnly`, `showAll`, `focusLayers`, `openDiagram` and
 `closeDiagram`. Write each as [POST /api/diagrams/:id/ui](#post-apidiagramsidui) takes it. `openDiagram` goes
 into the diagram inside a shape and `closeDiagram` comes back out, each as a cut. The steps after a step that
-goes in are about the diagram inside, until a step comes back out. In a script `openDiagram` takes no `tab`.
+goes in are about the diagram inside, until a step comes back out. In a script `openDiagram` takes no `tab`,
+and `focusLayers` takes no `cut`: hide the layers above with `hide`.
 Every other kind of view command is refused. So is a step with `ops`: a script takes no batches of operations.
 
 **Beside `script`** the options take `duration`, `viewport` and `timeout`. Every other option is refused by
@@ -4241,6 +4250,8 @@ simulate, observe, bottleneck, movie, phases; added: x-costs ("Costs").`
 
 A pack is a folder in `packs/` of the workspace, one that a person copies in or installs with
 `superglass pack install` ([cli.md](cli.md)): pictures to place as shapes, and shapes written as small files.
+A pack that is installed with that command can also bring views and rules, which it adds after a question of
+its own; a pack that is copied in adds none ([extensions.md](extensions.md), "Views and rules in a pack").
 It is data, never a program: nothing of a pack is run. The server reads packs, and writes one only for
 `POST /api/pack-install` ([below](#what-an-install-from-github-would-do)). An install writes each picture
 as Superglass writes pictures out, or leaves it out ([cli.md](cli.md), `superglass pack install`). The folder
@@ -4346,11 +4357,12 @@ would be installed and installs the packs you tick. In the list of commands, Ctr
   of commands), as the pack's name with its folder: `Harbour (pack harbour)`. A drawing changes only when a
   person chooses the set or an operation sets it: `{ "op": "setSettings", "shapeTheme": "x-harbour" }` for
   the pack in `packs/harbour`, while that pack is installed. The drawing then names the set `x-<folder>`.
-- **Older and newer.** A kind in `brings` that this build does not read (it reads `icons`, `shapes` and `iconSet`), or one written for a
-  later contract, is left and said in `left`, and the rest is taken. `views` and `rules` are left with one sentence
-  for both, said once: `Views and rules do not come in a pack: add each of their files with File, Extensions,
-  "Add from a file", or with superglass extension add <file>.` A `version` above 1 leaves the
-  whole pack: `Update Superglass to take it.` A property this build does not know is passed over with a note.
+- **Older and newer.** A kind in `brings` that this build does not read (it reads `icons`, `shapes`, `iconSet`
+  and `extensions`), or one written for a later contract, is left and said in `left`, and the rest is taken.
+  `views` and `rules` are left with one sentence for both, said once: `Views and rules go into the pack's folder
+  "extensions": put "extensions": { "contract": 1 } under "brings" in place of "views" and "rules".` A `version`
+  above 1 leaves the whole pack: `Update Superglass to take it.` A property this build does not know is passed
+  over with a note.
 - **What a pack may never do.** Name a file outside its folder: the server lists the folder itself and takes
   plain files only. A link is never followed (not `packs`, a pack's folder, its `icons`, a picture or the small
   file) and a folder inside is passed over: each is said, but for a folder beside the small file. A name that
@@ -4439,7 +4451,8 @@ the commit and what it said of each pack: 8 answers at the most, each for 10 min
   replaced and that says that it brings views or rules, `extensions` lists them as
   `superglass pack install --json` does: twelve at the most, each with its `id`, its `kind`, its `name` and
   `says`, one text that says that it is in the pack and not added, what it does once you add it, and what
-  the workspace keeps under its id today. An install adds none of them. Any other pack has no `extensions`.
+  the workspace keeps under its id today. "Install packs from GitHub" adds none of them;
+  `superglass pack install` asks about them and adds them. Any other pack has no `extensions`.
   `word` is a random word of 22 letters that names this answer in the second request.
 
 **The second request** is `{ "word": "...", "write": [{ "id": "uml", "does": "install" }] }` and no other
@@ -4962,8 +4975,8 @@ that has the diagram open:
 | `{ "type": "select", "shapes": [..], "connectors": [..] }` | selects them (both empty: clears the selection) |
 | `{ "type": "select", "loops": ["h1"] }` | picks that one loop on the person's page, as a click on its line does; nothing else stays selected. `loops` takes the id of one loop of the diagram on the stage, with no shapes or connectors beside it. Only this HTTP API takes `loops`: the MCP tool `select` and the command line take no loop yet. Where the person could not click it (one of its shapes is not shown or is on a hidden layer, a layer is out of focus, both layers are locked, other things stand out for a while, or they hold a tool that does not select) or while they present, nothing is picked and the answer says why |
 | `{ "type": "showOnly", "shapes": [..] }` | shows only these shapes and the connectors between them. In the place of `shapes`, `"where": { "family": "Agents" }` shows every shape that matches a rule with `concept`, `kind`, `family`, `does` or `state`, as in the table of rules for shapes under [`updateWhere`](#updatewhere). A `state` that no shape of the diagram has is refused, and the refusal names the states that are there. The `actions` of the answer name the shapes that matched; a rule that matches no shape is refused and the view stays as it is |
-| `{ "type": "showAll" }` | shows everything again, a layer that `focusLayers.hide` took off the screen too |
-| `{ "type": "focusLayers", "layers": [..], "hide": [..], "show": [..] }` | `layers`: puts these layers in focus, the others dimmed (empty: focus off). `hide`: takes these layers off the screen of every tab that has the diagram open at that moment, with nothing saved (empty: they are back). `show`: brings these layers back on the screen and leaves the others hidden. `layers` may be left out with `hide` or `show`: the focus then stays as it is. See [A layer hidden on the screen](#a-layer-hidden-on-the-screen-and-a-layer-hidden-for-good) |
+| `{ "type": "showAll" }` | shows everything again, a layer that `focusLayers.hide` took off the screen too. A `cut` stays: `focusLayers` with `"cut": null` takes it away |
+| `{ "type": "focusLayers", "layers": [..], "hide": [..], "show": [..], "cut": "…" }` | `layers`: puts these layers in focus, the others dimmed (empty: focus off). `hide`: takes these layers off the screen of every tab that has the diagram open at that moment, with nothing saved (empty: they are back). `show`: brings these layers back on the screen and leaves the others hidden. `layers` may be left out with `hide` or `show`: the focus then stays as it is. `cut` (alone in its action, one name or id; a name that several layers have is refused with their ids): only this layer and the layers beneath it show; `null`: the cut is taken away. See [A layer hidden on the screen](#a-layer-hidden-on-the-screen-and-a-layer-hidden-for-good) |
 | `{ "type": "raiseLayer", "do": "raise" \| "letDown" \| "putAllBack", "layer": "…" }` | raises a layer to look under it, as the person's own "Raise layer" does. `raise`: in the 3D view the layer named (`layer`: one name or id; a name that several layers have is refused with their ids) goes up by one step, with every layer above it. `letDown`: it comes one step down again. `putAllBack` names no layer: every raised layer comes down and every layer hidden on that page is back. Nothing is written into the diagram: nothing is saved, Undo gets no step, the active layer of the person stays, and a reload ends it. Its word says where the layer stands, as the status bar does (`done; Data raised 240`, `done; Data is down again`), `nothing to do; …`, or `refused: …` with the reason of the person's greyed command (the flat view, the bottom layer, a diagram of one layer, a layer that is as high as it goes or rests on a raised one). Where the layers lie together (a Spread of 0) a raise is refused and spreads nothing: `setSettings` with `layerSpacing` spreads them. It never waits for the person's hand |
 | `{ "type": "view", "mode": "2d" \| "3d", "preset": "iso" \| "top" \| "front" \| "side", "fit": "all" \| "selection" \| [..], "layers": [..], "keepZoom": true, "zoom": "in" \| "out" \| 100, "pan": "left" \| "right" \| "up" \| "down", "orbit": "left" \| "right" \| "up" \| "down", "projection": "perspective" \| "orthographic" }` | the flat or the 3D view, a viewpoint, and what to frame (any of them, applied in this order). `layers` (names or ids): the shapes of those layers are framed, with the shapes of `fit` when both are given; a layer with no shapes, a hidden one and one hidden on the screen are left out and said. A zone is a shape: name it in `fit`. `keepZoom`: the least move that brings the shapes or layers named into the window, at the zoom the person has (nothing moves when they are in sight). A shape in `fit` (or in `select`) that is on a layer hidden on the screen is left out and said. `"saved": "Overview"`: a saved view of the diagram, by its name or id: the person's camera goes there as their own press on it does, in the 2D or 3D view it was saved in (alone, or with `zoom` or `pan`; one that is not there is refused with the saved views that are; one from which the stage would show nothing of the diagram is dropped, the page says so, and the person's camera stays). So "keep this view as Overview" is `GET …/ui`, then the operation `saveView` with its `camera`, and "back to Overview" is `saved`. `"pose": { "position": [x, y, z], "target": [x, y, z], "projection": "perspective" \| "orthographic", "zoom": 1 }`: the whole camera in one step, written as the `camera` of `GET …/ui` and as the `pose` of a saved view: the camera flies there as to a saved view, in the 2D or the 3D view that the pose is of, and stands as near to the pose as the view allows: the view keeps its own limits of zoom, distance and angle, and `GET …/ui` says where the camera stands. A pose that would show nothing of the diagram is dropped by the page and nothing moves. One request holds four flights of the camera at the most, a `pose` and a `saved` view counted together: a fifth is refused whole before anything moves (alone, or with `phase`; each coordinate is a number from -10000000 to 10000000 and the zoom one from 0.0001 to 1000000; a number outside, a text for a number, a missing field or an unknown one is refused whole and nothing moves). `"phase": "Pilot"`: the phase shown on the canvas, by its name or id, as the person's press on the phase bar; `null` shows every phase again; a phase that the drawing does not have is refused with the phases it has. `"phase": "next"` and `"phase": "back"` step one phase on or back from the phase in hand, as the arrows of the phase bar: from every phase to the first or the last, and at an end it stays. The answer names the phase now in hand and its place (`done; the phase in hand is “Pilot”, phase 2 of 3`), or the end at which it stayed. A phase of the drawing with such a name or id comes first, and a drawing with no phases refuses the step. The tab stays where it is and nothing presents. Nothing is written into the drawing: a scenario that belongs to the phase comes into hand with it, and the browser keeps that choice as it keeps the person's own. A take that is being recorded holds both. `zoom`: one step closer or further out, as the person's own key, or a percent as the status bar shows it (5 to 800; anything else is refused with the range); after a `fit` it leaves what was framed in the middle. `pan`: one step sideways, as the person's arrow key. `orbit`: one step round the diagram in the 3D view, as the person's own key: `left` and `right` go round it, `up` looks more from above, `down` more from the side; one request holds four such steps at the most: for a far turn send `preset` or `saved`. `projection`: the 3D view with perspective, or `orthographic` without it (parallel lines stay parallel). Both are of the 3D view: with `"mode": "2d"` they are refused, and where the person is in the flat view the tab refuses them: nothing changes, and the answer says to send `"mode": "3d"` with them. A step `up` at the top, or `down` at the bottom, turns nothing, and the answer says so |
 | `{ "type": "view", "theme": "dark" \| "light" }`, `{ "type": "view", "waits": true \| false }`, `{ "type": "view", "spotlight": true \| false }` | turns a switch of the person's page, as their own command does: dark or light, the signs that a run draws for waiting work in AI factory, the spotlight while presenting. One of the three, with no other field, as the one action of its list; it is done at once or not at all, on one page, and the answer says what the page did (see below) |
@@ -5162,6 +5175,14 @@ and the answer names it, in one sentence: twelve
 by name, then how many more. `show` and `showAll`
 bring it back, and the answer says that the person had hidden it: `"Data" is back: the person had hidden it`.
 A `playback` action with `pick` of a shape on that layer brings the layer back too, and its answer says the same.
+`{ "type": "focusLayers", "cut": "Data" }` shows only that layer and the layers beneath it, as the person's own
+"Show this layer and those beneath" does. A layer that stands beside it at the same height stays too. Nothing
+is saved, the focus and the hidden layers stay as they are, and what was selected on a layer that goes is let
+go. The answer says what shows: `done; Showing "Data" and the 2 layers beneath it`. The same `cut` again is
+`nothing to do`; another layer moves it, also where the person had set it. `"cut": null` takes it away,
+whoever set it. The person takes it away with Esc or "Show all layers". Their own "Show this layer and those
+beneath" moves it to the layer they work on, which a `cut` leaves as it is wherever that layer still shows.
+`showAll` leaves a `cut` standing. A reload or another diagram ends it.
 For good, saved in the diagram, seen in every export and taken back with one undo, it is the operation
 [`updateLayer`](#updatelayer) with `"visible": false`.
 

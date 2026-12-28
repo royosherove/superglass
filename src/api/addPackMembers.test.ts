@@ -3,6 +3,7 @@ import { EXTENSION_FORMAT, EXTENSION_LIMITS } from '../extend/format'
 import type { Extension } from '../extend/format'
 import { PACK_LIMITS } from '../extend/packs/manifest'
 import { PLAN_SAYS, planMembers, planMembersOfInstall } from '../extend/packs/planMembers'
+import type { MemberDoes } from '../extend/packs/planMembers'
 import { ONLY_THE_PERSON } from '../extend/shelf'
 import { ADD_SAYS, addPackMembers, sameMember } from './addPackMembers'
 import type { MemberAsRead, MemberPlace, PackMembersAdded } from './addPackMembers'
@@ -44,12 +45,24 @@ interface Yard {
   listing?: unknown
   /** What the workspace answers whole, in place of a listing and a read. */
   held?: () => Promise<unknown>
+  /** The same by the number of the asking, from 1; undefined for the answer of the shelf. */
+  heldAs?: (number: number) => unknown
+  /** What the person was shown of each member, in place of what the plan of the packs answers. */
+  shown?: unknown
+  /** What was read of the members when that was shown, in place of what stands when the adding is asked. */
+  asShown?: unknown
   /** What a put answers, by its number from 1; undefined for the answer of the shelf. */
   putAs?: (sent: Kept, number: number) => unknown
-  /** What the port reads of an id, in place of what the shelf holds. */
-  readAs?: (id: string) => unknown
   /** What the reading again answers, in place of the member that was handed. */
   again?: (place: MemberPlace, handed: MemberAsRead) => unknown
+}
+
+/** What a person was shown of the members: what the plan of the packs answers, and of one that it leaves that it is added, so that the row meets the plan at the adding. */
+function shownOf(packs: readonly (readonly MemberAsRead[])[], listing: unknown, read: unknown, replace: unknown): MemberDoes[][] {
+  return (Array.isArray(packs) ? packs : []).map((pack: unknown) => {
+    const [plan = []] = planMembersOfInstall([Array.isArray(pack) ? Array.from(pack, (one) => one?.member) : []], listing, read, replace === true)
+    return plan.map(({ does }) => (does === 'left' ? 'add' : does))
+  })
 }
 
 /** A shelf of the row behind a port that counts, a workspace that counts and a reading again that counts. */
@@ -67,10 +80,7 @@ function cooperage(yard: Yard = {}) {
     setOn: () => ((counts.setOn += 1), never()),
     remove: () => ((counts.remove += 1), never()),
     putBack: () => ((counts.putBack += 1), never()),
-    read: async (id) => {
-      counts.read += 1
-      return (yard.readAs ? yard.readAs(id) : (shelf.get(id) ?? { ok: false, status: 404, error: `Nothing is kept as ${id}.` })) as Extension
-    },
+    read: () => ((counts.read += 1), never()),
     put: async (extension, options) => {
       counts.put += 1
       const sent = extension as Kept
@@ -98,8 +108,12 @@ function cooperage(yard: Yard = {}) {
         port,
         packs,
         replace: replace as boolean,
+        shown: ('shown' in yard ? yard.shown : shownOf(packs, listing(), [...shelf.values()], replace)) as MemberDoes[][],
+        asShown: 'asShown' in yard ? yard.asShown : [...shelf.values()],
         held: async (ids) => {
           heldAsked.push(ids)
+          const instead = yard.heldAs?.(heldAsked.length)
+          if (instead !== undefined) return instead as never
           return (yard.held ? await yard.held() : { listing: listing(), read: ids.flatMap((id) => shelf.get(id) ?? []) }) as never
         },
         readAgain: async (place) => {
@@ -112,31 +126,32 @@ function cooperage(yard: Yard = {}) {
 }
 
 afterEach(() => {
-  for (const { list, tryOut, setOn, remove, putBack } of portsAsked.splice(0)) expect({ list, tryOut, setOn, remove, putBack }).toEqual({ list: 0, tryOut: 0, setOn: 0, remove: 0, putBack: 0 })
+  for (const { list, read, tryOut, setOn, remove, putBack } of portsAsked.splice(0)) expect({ list, read, tryOut, setOn, remove, putBack }).toEqual({ list: 0, read: 0, tryOut: 0, setOn: 0, remove: 0, putBack: 0 })
 })
 
 const notAdded = (handed: MemberAsRead, says: string) => ({ id: handed.member.extension.id, kind: 'view', name: handed.member.extension.name, became: 'notAdded', says })
-const added = (handed: MemberAsRead) => ({ id: handed.member.extension.id, kind: 'view', name: handed.member.extension.name, became: 'added', says: EXTENSION_WORDS.added(handed.member.extension.name) })
+const notKnown = (handed: MemberAsRead) => ({ ...notAdded(handed, ADD_SAYS.noAnswer), became: 'notKnown' })
+const added = (handed: MemberAsRead) => ({ id: handed.member.extension.id, kind: 'view', name: handed.member.extension.name, became: 'added', says: EXTENSION_WORDS.added(`"${handed.member.extension.name}"`) })
 
 /** As many members as stand, each under an id of its own. */
 const standing = (count: number): Kept[] => Array.from({ length: count }, (_, at) => keptOf(stave(`x-stood-${at}`)))
 
 describe('the plan is made at the adding, for the packs that are handed', () => {
-  it('a workspace of 39 and two of three packs: the member that the list of three left is added, and the one that it added is not', async () => {
+  it('a workspace of 39 and two of three packs: the member that was shown as left stays out and takes no place, and the one that was shown as added is added', async () => {
     const shipped = { kind: 'view', id: 'tally', name: 'Tally of hoops' }
     const [first, second, third] = [[stave('x-hoop', 'Tally of hoops')], [stave('x-hoop', 'Hoops by size')], [stave('x-head')]]
-    const yard = cooperage({ kept: standing(39), builtIn: [shipped] })
+    const yard = cooperage({ kept: standing(39), builtIn: [shipped], shown: [['left'], ['add']] })
     expect(planMembersOfInstall([first, second, third].map((pack) => pack.map((one) => one.member)), yard.listing(), [], false).map((plan) => plan.map((one) => one.why ?? one.does))).toEqual([
       [PLAN_SAYS.shipsName],
       [PLAN_SAYS.earlierPack],
       ['add'],
     ])
     const answer = await yard.add([second, third])
-    expect(answer.packs).toEqual([[added(second[0])], [notAdded(third[0], PLAN_SAYS.full)]])
-    expect(answer.added).toEqual([{ ...added(second[0]), pack: 0 }])
-    expect(answer.notAdded).toEqual([{ ...notAdded(third[0], PLAN_SAYS.full), pack: 1 }])
-    expect(yard.heldAsked).toEqual([['x-hoop', 'x-head']])
-    expect([yard.againAsked, yard.counts.read, yard.counts.put]).toEqual([[{ pack: 0, member: 0, id: 'x-hoop' }], 1, 1])
+    expect(answer.packs).toEqual([[notAdded(second[0], ADD_SAYS.notShown)], [added(third[0])]])
+    expect(answer.added).toEqual([{ ...added(third[0]), pack: 1 }])
+    expect(answer.notAdded).toEqual([{ ...notAdded(second[0], ADD_SAYS.notShown), pack: 0 }])
+    expect(yard.heldAsked).toEqual([['x-head'], ['x-head']])
+    expect([yard.againAsked, yard.counts.put]).toEqual([[{ pack: 1, member: 0, id: 'x-head' }], 1])
   })
 
   it('two packs with one id: added for the first, not added for the second, one put', async () => {
@@ -146,13 +161,14 @@ describe('the plan is made at the adding, for the packs that are handed', () => 
     expect(yard.counts.put).toBe(1)
   })
 
-  it('twelve packs of twelve into an empty workspace: forty are added, and the workspace is asked once', async () => {
+  it('twelve packs of twelve into an empty workspace: forty are added, and the workspace is asked once and then once a put', async () => {
     const yard = cooperage()
-    const packs = Array.from({ length: 12 }, (_, pack) => Array.from({ length: 12 }, (_, member) => stave(`x-cask-${pack}-${member}`)))
+    const packs = Array.from({ length: 12 }, (_, pack) => Array.from({ length: 12 }, (_, member) => stave(`x-cask-${pack}-${member}`, `Cask ${member} of ${pack}`)))
     const answer = await yard.add(packs)
     expect([answer.added.length, answer.notAdded.length]).toEqual([EXTENSION_LIMITS.extensions, 144 - EXTENSION_LIMITS.extensions])
     expect(new Set(answer.notAdded.map((one) => one.says))).toEqual(new Set([PLAN_SAYS.full]))
-    expect([yard.heldAsked.length, yard.heldAsked[0].length, yard.againAsked.length, yard.counts.read, yard.counts.put]).toEqual([1, 144, 40, 40, 40])
+    expect([yard.heldAsked.length, yard.heldAsked[0].length, yard.againAsked.length, yard.counts.put]).toEqual([41, 144, 40, 40])
+    expect(new Set(yard.heldAsked.slice(1).map((ids) => ids.length))).toEqual(new Set([1]))
   })
 
   it.each([
@@ -165,7 +181,7 @@ describe('the plan is made at the adding, for the packs that are handed', () => 
     const packs = [[stave('x-hoop'), stave('x-head')], [stave('x-bung')]]
     const answer = await yard.add(packs, true)
     expect(answer.packs.flat().map((one) => [one.became, one.says])).toEqual(Array(3).fill(['notAdded', PLAN_SAYS.unknown]))
-    expect([answer.added, yard.againAsked.length, yard.counts.read, yard.counts.put]).toEqual([[], 0, 0, 0])
+    expect([answer.added, yard.againAsked.length, yard.heldAsked.length, yard.counts.put]).toEqual([[], 0, 1, 0])
   })
 })
 
@@ -185,10 +201,12 @@ describe('a member that the plan leaves is not added in the sentence of the plan
     ['added', { kept: [keptOf(other)] }, [[hoop]], 0],
     ['offered', { kept: [keptOf(other, false)] }, [[hoop]], 0],
     ['keptNameDrawn', { kept: [keptOf(stave('x-stood', 'Tally'))] }, [[stave('x-hoop', smallCapitals)]], 0],
+    ['keptName', { kept: [keptOf(stave('x-stood', 'Hoops by size'))] }, [[hoop]], 0],
     ['full', { kept: standing(EXTENSION_LIMITS.extensions) }, [[hoop]], 0],
     ['second', {}, [[stave('x-head'), stave('x-bung'), stave('x-bung', 'Bungs again')]], 2],
     ['earlierPack', {}, [[stave('x-bung')], [stave('x-bung', 'Bungs again')]], 1],
     ['earlierNameDrawn', {}, [[stave('x-bung', 'Tally')], [stave('x-hoop', smallCapitals)]], 1],
+    ['earlierName', {}, [[stave('x-bung', 'Hoops by size')], [hoop]], 1],
     ['pastTheMost', {}, [Array.from({ length: PACK_LIMITS.extensionFiles + 1 }, (_, at) => stave(`x-ring-${at}`))], PACK_LIMITS.extensionFiles],
     ['unknown', { listing: 'no list' }, [[hoop]], 0],
     ['notAMember', {}, [['a text' as unknown as MemberAsRead]], 0],
@@ -204,7 +222,7 @@ describe('a member that the plan leaves is not added in the sentence of the plan
     const last = answer.packs.at(-1)!.at(-1)!
     expect([last.became, last.says]).toEqual(['notAdded', PLAN_SAYS[key]])
     expect(answer.notAdded).toHaveLength(1)
-    expect([yard.counts.put, yard.counts.read, yard.againAsked.length]).toEqual([puts, puts, puts])
+    expect([yard.counts.put, yard.heldAsked.length - 1, yard.againAsked.length]).toEqual([puts, puts, puts])
   })
 
   it.each([[undefined], [null], ['a text'], [7], [{}], [{ member: stave('__proto__').member }], [{ member: stave('constructor').member }], [{ member: { extension: 'x-hoop' } }]])(
@@ -213,7 +231,7 @@ describe('a member that the plan leaves is not added in the sentence of the plan
       const yard = cooperage()
       const answer = await yard.add([[handed as MemberAsRead, stave('x-head')]])
       expect(answer.packs[0][0]).toEqual({ id: '', kind: '', name: '', became: 'notAdded', says: PLAN_SAYS.notAMember })
-      expect([answer.packs[0][1].became, yard.counts.put, yard.heldAsked]).toEqual(['added', 1, [['x-head']]])
+      expect([answer.packs[0][1].became, yard.counts.put, yard.heldAsked]).toEqual(['added', 1, [['x-head'], ['x-head']]])
     },
   )
 
@@ -234,15 +252,15 @@ describe('a member that the plan finds the same, and one that it changes', () =>
     const yard = cooperage({ kept: [keptOf(hoop)] })
     const answer = await yard.add([[hoop]], true)
     expect(answer).toEqual({ packs: [[{ id: 'x-hoop', kind: 'view', name: 'Hoops by size', became: 'same', says: ADD_SAYS.same }]], added: [], notAdded: [] })
-    expect([yard.againAsked.length, yard.counts.read, yard.counts.put]).toEqual([0, 0, 0])
+    expect([yard.againAsked.length, yard.heldAsked.length, yard.counts.put]).toEqual([0, 1, 0])
   })
 
-  it('a change with replace true: one read, one put, said as changed in the sentence of a change', async () => {
+  it('a change with replace true: the workspace asked once more, one put, said as changed in the sentence of a change', async () => {
     const yard = cooperage({ kept: [before] })
     const answer = await yard.add([[hoop]], true)
-    expect(answer.packs[0][0]).toEqual({ id: 'x-hoop', kind: 'view', name: 'Hoops by size', became: 'changed', says: EXTENSION_WORDS.changed({ name: 'Hoops by size', accepted: true, on: true }) })
+    expect(answer.packs[0][0]).toEqual({ id: 'x-hoop', kind: 'view', name: 'Hoops by size', became: 'changed', says: EXTENSION_WORDS.changed({ name: '"Hoops by size"', accepted: true, on: true }) })
     expect(answer.added).toHaveLength(1)
-    expect([yard.againAsked.length, yard.counts.read, yard.counts.put]).toEqual([1, 1, 1])
+    expect([yard.againAsked.length, yard.heldAsked.length, yard.counts.put]).toEqual([1, 2, 1])
   })
 
   it.each([['true'], [1], [{}], [undefined]])('replace as %j is not replace: not added', async (replace) => {
@@ -273,11 +291,11 @@ describe('the reading again, once for a member that is put', () => {
         throw new Error('gone')
       },
     ],
-  ] as [string, Yard['again']][])('%s: not added, and the port is not asked', async (_, again) => {
+  ] as [string, Yard['again']][])('%s: not added, and neither the workspace nor the port is asked for it', async (_, again) => {
     const yard = cooperage({ again })
     const answer = await yard.add([[hoop, stave('x-head')]])
     expect(answer.packs[0]).toEqual([notAdded(hoop, ADD_SAYS.readAgain), notAdded(stave('x-head'), ADD_SAYS.readAgain)])
-    expect([yard.againAsked.length, yard.counts.read, yard.counts.put]).toEqual([2, 0, 0])
+    expect([yard.againAsked.length, yard.heldAsked.length, yard.counts.put]).toEqual([2, 1, 0])
   })
 
   it('a member that was handed with no SHA-256 is not added', async () => {
@@ -295,50 +313,124 @@ describe('the reading again, once for a member that is put', () => {
   })
 })
 
-describe('the read of the id before the put, once', () => {
+describe('what the workspace holds is asked again before each put, for the one member', () => {
   const hoop = stave('x-hoop', 'Hoops by size')
   const before = keptOf(stave('x-hoop', 'Hoops by size', { rows: ['before'] }))
-  const gone = { ok: false, status: 404, error: 'Nothing is kept as x-hoop.' }
+  const listingOf = (over: Kept = {}): Kept => ({ kinds: [], builtIn: [], extensions: [], takenOut: [], ...over })
+  /** The first asking is answered by the shelf; every later one by the row. */
+  const since = (held: unknown): Yard['heldAs'] => (number) => (number === 1 ? undefined : held)
 
-  it.each([
-    ['one that was laid since the plan', {}, before],
-    ['a refusal that is no 404', {}, { ok: false, status: 500, error: 'The disk said no.' }],
-    ['a 404 written as a text', {}, { ok: false, status: '404', error: 'Nothing.' }],
-    ['nothing', {}, undefined],
-    ['a text', {}, 'x-hoop'],
-  ] as [string, Yard, unknown][])('the plan adds and the read answers %s: not added, no put', async (_, held, read) => {
-    const yard = cooperage({ ...held, readAs: () => read })
-    expect((await yard.add([[hoop]])).packs[0][0]).toEqual(notAdded(hoop, ADD_SAYS.keptMoved))
-    expect([yard.counts.read, yard.counts.put]).toEqual([1, 0])
+  it.each<[string, unknown, string]>([
+    ['one of the same id', { listing: listingOf({ extensions: [before] }), read: [before] }, PLAN_SAYS.added],
+    ['the same one', { listing: listingOf({ extensions: [keptOf(hoop)] }), read: [keptOf(hoop)] }, ADD_SAYS.keptMoved],
+    ['one of the same id that was taken out', { listing: listingOf({ takenOut: [{ id: 'x-hoop' }] }), read: [] }, PLAN_SAYS.takenOut],
+    ['a file under the id that is not read', { listing: listingOf({ extensions: [{ id: 'x-hoop', kind: null }] }), read: [] }, PLAN_SAYS.unread],
+    ['its name under another id', { listing: listingOf({ extensions: [keptOf(stave('x-other', 'Hoops by size'))] }), read: [] }, PLAN_SAYS.keptName],
+    ['as many as there can be', { listing: listingOf({ extensions: standing(EXTENSION_LIMITS.extensions) }), read: [] }, PLAN_SAYS.full],
+    ['a listing that is none', { listing: null, read: [] }, PLAN_SAYS.unknown],
+    ['no answer', null, PLAN_SAYS.unknown],
+  ])('the plan adds and the workspace now holds %s: not added, no put', async (_, held, says) => {
+    const yard = cooperage({ heldAs: since(held) })
+    expect((await yard.add([[hoop]])).packs[0][0]).toEqual(notAdded(hoop, says))
+    expect([yard.heldAsked, yard.counts.put]).toEqual([[['x-hoop'], ['x-hoop']], 0])
   })
 
-  it.each([
-    ['one that was changed since the plan', { ...before, content: { rows: ['since'] } }],
-    ['one that was switched off since the plan', { ...before, on: false }],
-    ['one that lacks a key', without(before, 'about')],
-    ['nothing kept any more', gone],
-    ['nothing', undefined],
-  ] as [string, unknown][])('the plan changes and the read answers %s: not added, no put', async (_, read) => {
-    const yard = cooperage({ kept: [before], readAs: () => read })
-    expect((await yard.add([[hoop]], true)).packs[0][0]).toEqual(notAdded(hoop, ADD_SAYS.keptMoved))
-    expect([yard.counts.read, yard.counts.put]).toEqual([1, 0])
+  it.each<[string, unknown, string]>([
+    ['one that was changed since the plan', { listing: listingOf({ extensions: [before] }), read: [{ ...before, content: { rows: ['since'] } }] }, ADD_SAYS.keptMoved],
+    ['one that was switched off since the plan', { listing: listingOf({ extensions: [before] }), read: [{ ...before, on: false }] }, ADD_SAYS.keptMoved],
+    ['one that lacks a key', { listing: listingOf({ extensions: [before] }), read: [without(before, 'about')] }, ADD_SAYS.keptMoved],
+    ['nothing kept any more', { listing: listingOf(), read: [] }, ADD_SAYS.keptMoved],
+    ['one that was taken out', { listing: listingOf({ takenOut: [{ id: 'x-hoop' }] }), read: [] }, PLAN_SAYS.takenOut],
+    ['one of which no read is handed', { listing: listingOf({ extensions: [before] }), read: [] }, PLAN_SAYS.unknown],
+  ])('the plan changes and the workspace now holds %s: not changed, no put', async (_, held, says) => {
+    const yard = cooperage({ kept: [before], heldAs: since(held) })
+    expect((await yard.add([[hoop]], true)).packs[0][0]).toEqual(notAdded(hoop, says))
+    expect([yard.heldAsked.length, yard.counts.put]).toEqual([2, 0])
   })
 
   it('the plan changes an offer of which the workspace handed no read: not added, no put', async () => {
     const offer = { ...before, accepted: false }
-    const yard = cooperage({ kept: [offer], held: async () => ({ listing: { kinds: [], builtIn: [], extensions: [offer], takenOut: [] }, read: [] }) })
+    const yard = cooperage({ kept: [offer], heldAs: () => ({ listing: listingOf({ extensions: [offer] }), read: [] }) })
     expect((await yard.add([[hoop]], true)).packs[0][0]).toEqual(notAdded(hoop, ADD_SAYS.keptMoved))
     expect(yard.counts.put).toBe(0)
   })
 
-  it('a read that throws: not added, nothing thrown, and the member after it goes on', async () => {
+  it('a workspace that throws at the second asking: not added, nothing thrown, and the member after it goes on', async () => {
     const yard = cooperage({
-      readAs: (id) => {
-        if (id === 'x-hoop') throw new Error('gone')
-        return gone
+      heldAs: (number) => {
+        if (number === 2) throw new Error('gone')
+        return undefined
       },
     })
     expect((await yard.add([[hoop, stave('x-head')]])).packs[0].map((one) => one.became)).toEqual(['notAdded', 'added'])
+  })
+})
+
+describe('a member does what was shown of it, or it is not added', () => {
+  const [hoop, head] = [stave('x-hoop', 'Hoops by size'), stave('x-head')]
+  const before = keptOf(stave('x-hoop', 'Hoops by size', { rows: ['before'] }))
+
+  it.each<[string, unknown]>([
+    ['left', [['left', 'add']]],
+    ['nothing', [[undefined, 'add']]],
+    ['a word that is none of the four', [['adds', 'add']]],
+  ])('one that was shown as %s is not added, its id is not asked, and the next is added', async (_, shown) => {
+    const yard = cooperage({ shown })
+    expect((await yard.add([[hoop, head]])).packs[0]).toEqual([notAdded(hoop, ADD_SAYS.notShown), added(head)])
+    expect([yard.heldAsked, yard.counts.put]).toEqual([[['x-head'], ['x-head']], 1])
+  })
+
+  it.each<[string, unknown]>([['no list', 'add'], ['a list of no packs', []], ['a list whose pack is no list', ['add']]])('where what was shown is %s nothing is added', async (_, shown) => {
+    const yard = cooperage({ shown })
+    expect((await yard.add([[hoop], [head]])).packs.flat().map((one) => one.says)).toEqual([ADD_SAYS.notShown, ADD_SAYS.notShown])
+    expect(yard.counts.put).toBe(0)
+  })
+
+  it('one that was shown as added and would now be changed is not put, nor one that was shown as changed and would now be added', async () => {
+    const changes = cooperage({ kept: [before], shown: [['add']] })
+    expect((await changes.add([[hoop]], true)).packs[0][0]).toEqual(notAdded(hoop, ADD_SAYS.keptMoved))
+    const adds = cooperage({ shown: [['change']] })
+    expect((await adds.add([[hoop]], true)).packs[0][0]).toEqual(notAdded(hoop, ADD_SAYS.keptMoved))
+    expect([changes.counts.put, adds.counts.put]).toEqual([0, 0])
+  })
+
+  it.each<[string, unknown]>([
+    ['with another content', [{ ...before, content: { rows: ['earlier'] } }]],
+    ['switched off', [{ ...before, on: false }]],
+    ['as an offer', [{ ...before, accepted: false }]],
+    ['twice', [before, before]],
+    ['not at all', []],
+    ['as no list', null],
+  ])('one that is changed is held to what was read when it was shown: read then %s, it is not put', async (_, asShown) => {
+    const yard = cooperage({ kept: [before], asShown })
+    expect((await yard.add([[hoop]], true)).packs[0][0]).toEqual(notAdded(hoop, ADD_SAYS.keptMoved))
+    expect(yard.counts.put).toBe(0)
+  })
+
+  it('one that was shown as the same and is there no more is not put', async () => {
+    const yard = cooperage({ shown: [['same']] })
+    expect((await yard.add([[hoop]])).packs[0][0]).toEqual(notAdded(hoop, ADD_SAYS.keptMoved))
+    expect(yard.counts.put).toBe(0)
+  })
+
+  it('two members of one name: the first alone is added where both were shown as added', async () => {
+    const yard = cooperage({ shown: [['add', 'add']] })
+    expect((await yard.add([[hoop, stave('x-girth', 'Hoops by size')]])).packs[0]).toEqual([added(hoop), notAdded(stave('x-girth', 'Hoops by size'), PLAN_SAYS.earlierName)])
+  })
+})
+
+describe('the name that the shelf answered is said in quotation marks', () => {
+  const at = (...numbers: number[]): string => String.fromCodePoint(...numbers)
+  /** A word of Persian with the joiner of no width (8204) that it is written with. */
+  const persian = at(0x645, 0x6cc, 0x200c, 0x631, 0x648, 0x62f)
+  it.each<[string, string, string]>([
+    ['reads as a sentence', 'Hoops. All was added.', '"Hoops. All was added."'],
+    ['has a line break', `Hoops${at(10)}by size`, '"Hoops by size"'],
+    ['has a soft hyphen, a word joiner and letters of the tag block', `Ho${at(0xad)}op${at(0x2060)}s${at(0xe0041, 0xe0042)}`, '"Hoops"'],
+    ['is a word of Persian with its joiner, by its number', persian, `"${persian.replace(at(0x200c), '\\u200c')}"`],
+  ])('a name that %s', async (_, name, marked) => {
+    const yard = cooperage({ putAs: (sent) => ({ ok: true, id: sent.id, what: 'accepted', extension: { ...sent, name }, notes: [] }) })
+    expect((await yard.add([[stave('x-hoop')]])).packs[0][0].says).toBe(EXTENSION_WORDS.added(marked))
   })
 })
 
@@ -366,12 +458,14 @@ describe('the answer of the shelf is what is said', () => {
     ['an answer whose notes are no texts', { ok: true, id: 'x-head', what: 'accepted', extension: { name: 'Heads' }, notes: [7] }],
     ['a refusal with no sentence', { ok: false, status: 500 }],
     ['a refusal whose faults are no texts', { ok: false, status: 422, error: 'No.', problems: [{}] }],
-  ])('a put that answers %s: not added, in one fixed sentence, and the third is still put', async (_, answer) => {
+  ])('a put that answers %s: said as not known, in one fixed sentence and among those not added, and the third is still put', async (_, answer) => {
     const yard = cooperage(second(answer))
-    expect((await yard.add([three])).packs[0]).toEqual([added(three[0]), notAdded(three[1], ADD_SAYS.noAnswer), added(three[2])])
+    const became = await yard.add([three])
+    expect(became.packs[0]).toEqual([added(three[0]), notKnown(three[1]), added(three[2])])
+    expect(became.notAdded).toEqual([{ ...notKnown(three[1]), pack: 0 }])
   })
 
-  it('a put that throws: not added, nothing thrown, and the third is still put', async () => {
+  it('a put that throws: not known, nothing thrown, and the third is still put', async () => {
     const yard = cooperage({
       putAs: (_, number) => {
         if (number === 2) throw new Error('the pipe broke')
@@ -380,7 +474,7 @@ describe('the answer of the shelf is what is said', () => {
     })
     expect((await yard.add([three])).packs[0].map((one) => [one.became, one.says === ADD_SAYS.noAnswer])).toEqual([
       ['added', false],
-      ['notAdded', true],
+      ['notKnown', true],
       ['added', false],
     ])
   })
@@ -388,13 +482,22 @@ describe('the answer of the shelf is what is said', () => {
   it('a shelf that keeps it as an offer: not said as added', async () => {
     const yard = cooperage({ putAs: (sent) => ({ ok: true, id: sent.id, what: 'offered', extension: { ...sent, accepted: false, on: true }, notes: [] }) })
     const answer = await yard.add([[three[0]]])
-    expect(answer.packs[0][0]).toEqual(notAdded(three[0], EXTENSION_WORDS.offered('Staves of x-hoop', 'terminal')))
+    expect(answer.packs[0][0]).toEqual(notAdded(three[0], EXTENSION_WORDS.offered('"Staves of x-hoop"', 'terminal')))
     expect([answer.added, answer.notAdded.length]).toEqual([[], 1])
+  })
+
+  it('a mark of the name that is drawn as nothing is said by its number, for one that is added and one that is changed', async () => {
+    const [joiner, narrow, braille] = [0x200d, 0x200c, 0x2800].map((point) => String.fromCodePoint(point))
+    const hoop = stave('x-hoop', `Ho${joiner}op${narrow}s${braille}`)
+    const said = '"Ho\\u200dop\\u200cs\\u2800"'
+    expect((await cooperage().add([[hoop]])).packs[0][0].says).toBe(EXTENSION_WORDS.added(said))
+    const kept = cooperage({ kept: [keptOf(stave('x-hoop', hoop.member.extension.name, { rows: ['before'] }))] })
+    expect((await kept.add([[hoop]], true)).packs[0][0].says).toBe(EXTENSION_WORDS.changed({ name: said, accepted: true, on: true }))
   })
 
   it('the notes of the door stand under the sentence', async () => {
     const yard = cooperage({ putAs: (sent) => ({ ok: true, id: sent.id, what: 'accepted', extension: sent, notes: ['Ignored the unknown property "more".'] }) })
-    expect((await yard.add([[three[0]]])).packs[0][0].says).toBe(`${EXTENSION_WORDS.added('Staves of x-hoop')}\nIgnored the unknown property "more".`)
+    expect((await yard.add([[three[0]]])).packs[0][0].says).toBe(`${EXTENSION_WORDS.added('"Staves of x-hoop"')}\nIgnored the unknown property "more".`)
   })
 })
 
@@ -427,7 +530,7 @@ describe('the sentences of the adding', () => {
   it('each is one line of plain letters within the longest sentence of the plan, with no word of a pack or a workspace', () => {
     const longest = Math.max(...Object.values(PLAN_SAYS).map((sentence) => sentence.length))
     expect(longest).toBe(122)
-    expect(Object.keys(ADD_SAYS)).toEqual(['same', 'readAgain', 'keptMoved', 'noAnswer'])
+    expect(Object.keys(ADD_SAYS)).toEqual(['notShown', 'same', 'readAgain', 'keptMoved', 'noAnswer'])
     for (const sentence of Object.values(ADD_SAYS)) {
       expect(sentence.length).toBeLessThanOrEqual(longest)
       expect(sentence).toMatch(/^[\x20-\x7e]+$/)
@@ -441,38 +544,37 @@ describe('the function over the routes of a server, by a request of the row', ()
   function routes(answers: (asked: string) => { status: number; body: unknown } | undefined = () => undefined) {
     const asked: string[] = []
     const sent: unknown[] = []
-    const kept = new Map<string, unknown>()
     const request: ExtensionRequest = async (method, path, body) => {
       const said = `${method} ${path}`
       asked.push(said)
       const answer = answers(said)
       if (answer) return answer
       const id = path.slice('/api/extensions/'.length).split('?')[0]
-      if (method === 'GET') return kept.has(id) ? { status: 200, body: kept.get(id) } : { status: 404, body: { error: `Nothing is kept as ${id}.` } }
       sent.push(body)
       const extension = { ...(body as Kept), by: 'person', accepted: true, on: true }
-      kept.set(id, extension)
       return { status: 200, body: { ok: true, id, what: 'accepted', extension, notes: [] } }
     }
     const add = (packs: MemberAsRead[][]): Promise<PackMembersAdded> =>
       addPackMembers({
         port: routesPort(request),
         packs,
+        asShown: [],
         replace: false,
+        shown: packs.map((pack) => pack.map(() => 'add')),
         held: async () => ({ listing: { kinds: [], builtIn: [], extensions: [], takenOut: [] }, read: [] }),
         readAgain: async ({ pack, member }) => packs[pack][member],
       })
     return { asked, sent, add }
   }
   const [hoop, head, bung] = [stave('x-hoop'), stave('x-head'), stave('x-bung')]
-  const addressesOf = (...ids: string[]): string[] => ids.flatMap((id) => [`GET /api/extensions/${id}`, `PUT /api/extensions/${id}?accept=1`])
+  const addressesOf = (...ids: string[]): string[] => ids.map((id) => `PUT /api/extensions/${id}?accept=1`)
   const PUT_OF_THE_SECOND = 'PUT /api/extensions/x-head?accept=1'
 
-  it('for each add one GET and then one PUT of the address of its id, with accept=1 and no merge, and no other address', async () => {
+  it('for each add one PUT of the address of its id, with accept=1 and no merge, and no other address', async () => {
     const server = routes()
     expect((await server.add([[hoop], [head]])).added.map((one) => [one.pack, one.id, one.says])).toEqual([
-      [0, 'x-hoop', EXTENSION_WORDS.added('Staves of x-hoop')],
-      [1, 'x-head', EXTENSION_WORDS.added('Staves of x-head')],
+      [0, 'x-hoop', EXTENSION_WORDS.added('"Staves of x-hoop"')],
+      [1, 'x-head', EXTENSION_WORDS.added('"Staves of x-head"')],
     ])
     expect(server.asked).toEqual(addressesOf('x-hoop', 'x-head'))
     expect(server.sent.map((body) => Object.keys(body as Kept))).toEqual(Array(2).fill(['format', 'version', 'id', 'kind', 'contract', 'name', 'about', 'content']))
@@ -482,31 +584,22 @@ describe('the function over the routes of a server, by a request of the row', ()
     ['a 403 that carries the sentence of the shelf', { status: 403, body: { error: ONLY_THE_PERSON } }, ONLY_THE_PERSON],
     ['a 409 that carries a sentence', { status: 409, body: { error: 'This workspace holds 40 extensions, the most there can be.' } }, 'This workspace holds 40 extensions, the most there can be.'],
     ['a 500 with no body', { status: 500, body: undefined }, 'The server answered 500.'],
-    ['a 200 that carries no answer of a shelf', { status: 200, body: {} }, ADD_SAYS.noAnswer],
   ])('%s at the PUT of the second of three: not added in that sentence, and the third is still put', async (_, refusal, says) => {
     const server = routes((asked) => (asked === PUT_OF_THE_SECOND ? refusal : undefined))
     expect((await server.add([[hoop, head, bung]])).packs[0]).toEqual([added(hoop), notAdded(head, says), added(bung)])
     expect(server.asked).toEqual(addressesOf('x-hoop', 'x-head', 'x-bung'))
   })
 
-  it.each([
-    ['the GET', 'GET /api/extensions/x-head', ADD_SAYS.keptMoved],
-    ['the PUT', PUT_OF_THE_SECOND, ADD_SAYS.noAnswer],
-  ])('a request that throws at %s of the second of three: not added, nothing thrown, and the third is still put', async (_, at, says) => {
-    const server = routes((asked) => {
-      if (asked === at) throw new Error('the line fell')
-      return undefined
-    })
-    expect((await server.add([[hoop, head, bung]])).packs[0]).toEqual([added(hoop), notAdded(head, says), added(bung)])
+  it('a 200 that carries no answer of a shelf at the PUT of the second of three: not known, and the third is still put', async () => {
+    const server = routes((asked) => (asked === PUT_OF_THE_SECOND ? { status: 200, body: {} } : undefined))
+    expect((await server.add([[hoop, head, bung]])).packs[0]).toEqual([added(hoop), notKnown(head), added(bung)])
   })
 
-  it.each([
-    ['500', { status: 500, body: null }],
-    ['403', { status: 403, body: { error: ONLY_THE_PERSON } }],
-    ['200 with one that is kept', { status: 200, body: { id: 'x-head' } }],
-  ])('a GET that answers %s where the plan adds: not added, and that id is not put', async (_, answer) => {
-    const server = routes((asked) => (asked === 'GET /api/extensions/x-head' ? answer : undefined))
-    expect((await server.add([[hoop, head, bung]])).packs[0]).toEqual([added(hoop), notAdded(head, ADD_SAYS.keptMoved), added(bung)])
-    expect(server.asked).toEqual([...addressesOf('x-hoop'), 'GET /api/extensions/x-head', ...addressesOf('x-bung')])
+  it('a request that throws at the PUT of the second of three: not known, nothing thrown, and the third is still put', async () => {
+    const server = routes((asked) => {
+      if (asked === PUT_OF_THE_SECOND) throw new Error('the line fell')
+      return undefined
+    })
+    expect((await server.add([[hoop, head, bung]])).packs[0]).toEqual([added(hoop), notKnown(head), added(bung)])
   })
 })

@@ -197,7 +197,7 @@ describe('the views and rules of a pack in the first answer of POST /api/pack-in
   it('names, for each pack that an install would write, what the command prints under extensions: equal for three packs in one workspace', async () => {
     await serveSets({ mill: MILL, kiln: KILN, wheel: WHEEL })
     keep(firings())
-    keep({ ...checkedFirst('x-turned'), about: 'Kept before the pack came.' })
+    keep({ ...checkedFirst('x-turned'), name: 'Turned first', about: 'Kept before the pack came.' })
     const { members, shelfAsked } = await look()
     expect(members).toEqual(await commandMembers())
     expect(Object.entries(members).map(([id, named]) => [id, named?.map((one) => [Object.keys(one), one.id, one.kind, one.name])])).toEqual([

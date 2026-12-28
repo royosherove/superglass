@@ -35,6 +35,7 @@ import { FREE_HAND, handBusySaid, waitsForHand, whenHandFree } from './hand'
 import type { HandAnswer } from './hand'
 import { LATER_OF_KIND_SAID, laterOfKind } from './laterOfKind'
 import { applyLuck, LUCK_SAID, lucksBehindLater } from './luckAsked'
+import { applyCut } from './cutAsked'
 import { applyRaise } from './raiseAsked'
 import { applyBurst, applyRoute, applySendOne } from './sendAsked'
 import { applyRecord, recordNow } from './recordAsked'
@@ -685,7 +686,7 @@ function told(result: boolean | string, waited: boolean): Applied {
 function stateNow(): string {
   const ui = useUI.getState()
   const run = useRun.getState()
-  return JSON.stringify([ui.selection, ui.shownNodeIds, ui.focusLayerIds, ui.asideLayerIds, ui.viewMode, ui.appMode, ui.factoryView, ui.scenarioId, ui.lens, ui.presenting, useDoc.getState().doc.openDiagramId ?? null, run.playing, run.time, run.beat, run.part, run.whatIf, run.followCase, flowWords(), ui.pickedHomeLoopId, ui.phaseAt])
+  return JSON.stringify([ui.selection, ui.shownNodeIds, ui.focusLayerIds, ui.asideLayerIds, ui.layerCutId, ui.viewMode, ui.appMode, ui.factoryView, ui.scenarioId, ui.lens, ui.presenting, useDoc.getState().doc.openDiagramId ?? null, run.playing, run.time, run.beat, run.part, run.whatIf, run.followCase, flowWords(), ui.pickedHomeLoopId, ui.phaseAt])
 }
 
 /** True for an action that moves the camera or says something: it is done whatever the stores hold afterwards. */
@@ -1291,6 +1292,8 @@ async function applyOne(action: unknown, begun: ListCount): Promise<boolean | st
       return didAnd(was, backSaid(theirs))
     }
     case 'focusLayers': {
+      // The cut stands alone in its action: the focus and what is hidden here are left as they are.
+      if (a.cut !== undefined) return applyCut(a.cut)
       const was = stateNow()
       // With `hide` or `show` alone the focus is left as it is.
       if ((a.hide === undefined && a.show === undefined) || a.layers !== undefined) ui.setFocusLayers(ids(a.layers).filter((id) => doc.layers.some((l) => l.id === id)))

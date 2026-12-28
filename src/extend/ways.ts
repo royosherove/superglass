@@ -70,7 +70,7 @@ export const EXTRA_SHAPES = 'https://github.com/royosherove/superglass-extra-sha
 export const PACK_WAY: WayRow = {
   id: 'pack',
   name: 'Pack',
-  about: 'New shapes, pictures to place and an icon set, in a folder that you install.',
+  about: 'New shapes, pictures, an icon set, views and rules, in a folder that you install.',
   ask: 'make me a pack of shapes for ...',
   whoMakes: 'ownAgentOrHand',
   whoAdds: `You install the folder: ${NAME.command} pack install <folder>.`,
@@ -78,7 +78,7 @@ export const PACK_WAY: WayRow = {
   door: 'settings.iconPacks',
   page: { file: 'extend.md', heading: 'A pack' },
   examples: () => Promise.resolve(['hello']),
-  cannot: 'A pack brings shapes, pictures and an icon set: it runs no code and changes no shape that ships.',
+  cannot: 'A pack is data: it runs no code and changes no shape that ships.',
 }
 
 /** The row of a kind, made from the kind's own row in the registry. */
@@ -98,7 +98,7 @@ function wayOfKind(kind: KindRow): WayRow {
   }
 }
 
-/** The kinds that have a row of their own: every kind that is registered now and that no pack brings. */
+/** The kinds that have a row of their own: every kind that is registered now and that the row of the pack does not carry. */
 export function kindsWithRow(): readonly KindRow[] {
   return kinds().filter((kind) => kind.inPack !== true)
 }

@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- An agent can now tidy just the connectors it names. It sends their ids as `connectors` beside
+  `"connectorsOnly": true`, and they are tidied as if you had selected them and pressed Tidy the
+  connectors: they give up their bend points and take the best way anew, and nothing else changes. An
+  agent can also show only one layer and the layers beneath it on your screen, as Show this layer and
+  those beneath does, and take that away again. This only changes what you see: the drawing stays as
+  it is, and Esc shows everything.
+- Help, Extend Superglass and `superglass extend` now say that a pack can bring views and rules, beside
+  shapes, pictures and an icon set. A pack whose `superglass-pack.json` lists `views` or `rules` under
+  `brings` is told what to write: put the files into the pack's folder `extensions/`, and say
+  `extensions` under `brings`. The page on extensions says what an install adds, changes and leaves.
+  "Install packs from GitHub" and a pack that you copy by hand still add no view and no rule.
+- `superglass pack install` can now add the views and rules that a pack brings. After your y to the
+  packs it asks once more: it names each view and rule that it adds, changes or leaves, and one y adds
+  them, switched on. Any other answer installs the packs without them. With `--replace` it also changes
+  the ones you have that differ, and leaves each switched on or off as it was. With `--yes` it adds
+  them without asking when it runs at a terminal, also in a script that you start there. With no
+  terminal, as in a scheduled job, it installs the packs alone, and a line says how you add the rest.
 - When you save a definition file and a gate loses its whole rule, the message now says that first,
   and what it means: `So no condition of this gate sends a change to a person.` Where the rule is left
   out for one environment alone, it says that the rule of the slot itself holds there. A condition
@@ -60,7 +77,7 @@
   written in other letters, and a pack adds nothing under such a name.`, and the window that installs
   packs says `Reads as one you have`. Of two such names in one install, the second is said to read as
   the one before it. A name in another alphabet that looks like none of these is listed like any
-  other. An install still adds no view and no rule.
+  other.
 - A pack of your own can hold a short word in the picture of a shape, or in a picture to place by
   itself: a `<text>` element, in no group, with one line of plain letters, 40 at most, and at most
   200 letters in a picture. Superglass draws the word as the outlines of its letters, flat and
@@ -141,8 +158,7 @@
   `A pack before this one in the same install brings one of this id.` Where an earlier pack's view
   would take the last free place of the workspace, the later one is told that the workspace would
   hold more than 40. Where the workspace's `extensions` folder cannot be read, each line ends
-  `What the workspace holds could not be read, so nothing is added.` An install still adds no view
-  and no rule.
+  `What the workspace holds could not be read, so nothing is added.`
 - In Settings, Packs, the window Install packs from GitHub shows each view and rule of a pack as
   one short line: its kind, its name and a few words about what your workspace keeps under its id,
   such as "Not in your workspace". Press the few words to unfold the id and the whole sentence
@@ -156,15 +172,14 @@
   the crossings now and before. Connectors between locked layers and locked shapes are tidied too.
   On a very large drawing the tidy stops at a fixed amount of work and the answer says that it ended
   early; a drawing with more connectors than that work allows is answered at once with nothing
-  changed. Not yet: `superglass layout` and the tool `layout_diagram` do not take the word, and an
-  agent cannot name the connectors to tidy.
+  changed. Not yet: `superglass layout` and the tool `layout_diagram` do not take the word.
 - `superglass pack install` of a folder of this computer opens the folder of each pack once and reads
   its list and its files through it, from the list that it shows to the files that it writes: the pack
   that it showed is the pack that it installs. A pack whose folder changed while it was read, or
   between the list and the install, is not installed, and the command says to run it again.
 - In Settings, Packs, the window Install packs from GitHub lists under a pack each view and rule
   that the pack brings: its kind, its name, its id and what your workspace keeps under that id
-  today. The install adds none of them.
+  today. The window adds none of them.
 - When an agent or another program writes a drawing that you have open in a tab and leaves the
   drawing as it was, no step is added to Undo, unless a change of yours was still on its way to
   the file. A change that moves the drawing is one step of Undo.
@@ -239,7 +254,7 @@
 - `superglass pack install` with a GitHub address lists the views and rules that a pack brings, as
   it does for a folder of this computer: a line for each, with what the workspace keeps under that
   id today, and one line that counts their files and says how to add each. `--json` has them under
-  `extensions`. The install adds none of them and writes none of their files.
+  `extensions`.
 - The name of any shape can stand in the monospace font, where every letter is as wide as the
   next. Select shapes, open the list of commands and pick `Monospace font`: the name of each box,
   zone, person or icon is set in the font, and so is the small readable name that takes its place
@@ -303,7 +318,7 @@
   `The same one is added.`, `One of this id is added already and differs from this one.`, or
   `A file that the app does not read is kept under this id.` A view whose name only looks like the name of
   one that ships, written in letters of another alphabet, is said too. `--json` has the sentence in `says`.
-  The install adds no view and no rule, and `superglass pack check` prints no such sentence.
+  `superglass pack check` prints no such sentence.
 - When you add a shape to a cloud pack that comes with the app, `npm run shape:owes` and
   `builtin/README.md` name the files that are still typed by hand, and the files where the newest
   shapes of the pack added rows of their own.
@@ -387,7 +402,7 @@
   `<id>.superglass-ext.json`, and add `"extensions": { "contract": 1 }` to `brings` in
   `superglass-pack.json`. `superglass pack check` reads up to 12 such files and prints a line for each
   view and rule, or says why a file was left out. `superglass pack install` prints the same lines
-  before it asks, each with what the workspace keeps under that id. Neither adds them yet: each of those lines begins `In this pack, not added.`, and one
+  before it asks, each with what the workspace keeps under that id. Each of those lines begins `In this pack, not added.`, and one
   more line counts the files and says how to add each, with File, Extensions, "Add from a file", or
   with `superglass extension add <file>`. `pack check` also counts the links, folders and pipes that
   it passed over in that folder. This is for a pack in a folder of this computer and for a pack at a GitHub address.

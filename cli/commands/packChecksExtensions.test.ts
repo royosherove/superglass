@@ -228,12 +228,14 @@ describe('the doors that open no file of a pack\'s extensions', () => {
   it('the list before an install says the lines of the check with what the workspace keeps, opens one file for each that counts, and the install writes no file of the folder into the workspace', async () => {
     const workspace = fresh('ws')
     const kept = `${IN_WORKSPACE_FIRST} ${NOTHING_KEPT}`
+    const NOBODY_ASKED = `1 view and 1 rule were not added: no person could be asked. A person can add each with File, Extensions, "Add from a file", or with ${NAME.command} extension add <file>.`
     const from = pack(path.join(fresh('from'), 'pottery'))
     const dry = await ranCounting(['install', from, '--dir', workspace, '--dry-run'])
     expect(dry.out.filter((line) => line.includes('extension') || line.includes('x-'))).toEqual([`${RULE_LINE} ${kept}`, `${VIEW_LINE} ${kept}`, REFUSED_LINE, COUNT_LINE])
     expect(fs.readdirSync(workspace)).toEqual([])
     const installed = await ranCounting(['install', from, '--dir', workspace, '--yes'])
-    expect(installed.out.filter((line) => line.includes('extension') || line.includes('x-'))).toEqual([`${RULE_LINE} ${kept}`, `${VIEW_LINE} ${kept}`, REFUSED_LINE, COUNT_LINE])
+    // Nobody sits at a terminal: the last line says that the view and the rule were not added, and how a person adds them.
+    expect(installed.out.filter((line) => line.includes('extension') || line.includes('x-'))).toEqual([`${RULE_LINE} ${kept}`, `${VIEW_LINE} ${kept}`, REFUSED_LINE, COUNT_LINE, NOBODY_ASKED])
     // A file that the door refuses never refuses the pack and never turns the exit code of an install.
     expect([dry.openedOfExtensions.length, installed.openedOfExtensions.length, dry.code, installed.code]).toEqual([3, 3, EXIT.ok, EXIT.ok])
     const [listed] = jsonOf(await ran(['install', from, '--dir', workspace, '--dry-run', '--json'])).packs

@@ -270,6 +270,8 @@ export const EXTENSION_WORDS = {
   changed: ({ name, on }: Stands): string =>
     on ? `Changed ${name}. The person sees it at once and can put it back.` : `Changed ${name}. It is switched off, so it shows nowhere until it is switched on; the person can put it back.`,
   added: (name: string): string => `Added ${name}. It shows in the app now; File, Extensions switches it off or takes it out.`,
+  /** Of an offer that was switched off before it was added. */
+  addedOff: (name: string): string => `Added ${name}. It is switched off, so it shows nowhere until it is switched on.`,
   /** An offer shows nowhere, on or off, until the person's button. */
   switched: ({ name, accepted, on }: Stands): string =>
     accepted ? `Switched ${on ? 'on' : 'off'} ${name}.` : `Switched ${on ? 'on' : 'off'} the offer ${name}. It still waits for the person's button on its card and shows nowhere until then.`,
@@ -453,8 +455,8 @@ export async function setExtension(port: ExtensionsPort, ask: SetExtension, voic
   }
   // Whether the id was on the shelf before: a new offer and a changed one are both answered "offered".
   const id = idOf(ask.extension)
-  const before = id === null ? null : await port.read(id)
-  return putSaid(await port.put(ask.extension, { accept: ask.accept, merge: ask.merge }), before !== null && !('ok' in before), voice)
+  const before: unknown = id === null ? null : await port.read(id)
+  return putSaid(await port.put(ask.extension, { accept: ask.accept, merge: ask.merge }), isRecord(before) && !('ok' in before), voice)
 }
 
 /**
@@ -469,7 +471,9 @@ export function putSaid(kept: ShelfAnswer, wasThere: boolean, voice: Voice): Sai
     kept.what === 'changed'
       ? EXTENSION_WORDS.changed(kept.extension)
       : kept.what === 'accepted'
-        ? EXTENSION_WORDS.added(name)
+        ? kept.extension.on === false
+          ? EXTENSION_WORDS.addedOff(name)
+          : EXTENSION_WORDS.added(name)
         : wasThere
           ? EXTENSION_WORDS.changedOffer(name)
           : EXTENSION_WORDS.offered(name, voice)

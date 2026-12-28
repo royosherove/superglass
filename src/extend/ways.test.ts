@@ -7,7 +7,7 @@ import { registerBuiltInKinds } from './builtInKinds'
 import { iconsKind } from './icons/kind'
 import { kinds } from './kinds'
 import { noteRow, registerNoteKind } from './testKind'
-import { byItselfHead, EXTRA_SHAPES, everyWay, oneOf, PACK_WAY, WHO_ADDS, ways } from './ways'
+import { byItselfHead, EXTRA_SHAPES, everyWay, kindsWithRow, oneOf, PACK_WAY, WHO_ADDS, ways } from './ways'
 
 /** The one table of what a person can add of their own: the pack, then a row for every kind of the registry. */
 
@@ -18,7 +18,7 @@ afterEach(() => {
 })
 
 describe('the table of what can be added', () => {
-  it('has three rows: the pack first, then the kinds that no pack brings, in the order of the registry', () => {
+  it('has three rows: the pack first, then the kinds that its row does not carry, in the order of the registry', () => {
     expect(ways().map((row) => row.id)).toEqual(['pack', ...kinds().filter((kind) => kind.inPack !== true).map((kind) => kind.id)])
     expect(ways().map((row) => row.name)).toEqual(['Pack', 'View', 'Rule'])
   })
@@ -41,10 +41,12 @@ describe('the table of what can be added', () => {
     expect([byItselfHead({ name: 'Icon set' }), byItselfHead({ name: 'Rule' })]).toEqual(['An icon set by itself', 'A rule by itself'])
   })
 
-  it('says of the pack the three things that it brings, the icon set by the name of its kind, and that it is installed', () => {
-    expect(PACK_WAY.about).toBe('New shapes, pictures to place and an icon set, in a folder that you install.')
+  it('says of the pack all that it brings, each kind by its own name, and that it is installed', () => {
+    expect(PACK_WAY.about).toBe('New shapes, pictures, an icon set, views and rules, in a folder that you install.')
     expect(PACK_WAY.page.heading).toBe('A pack')
-    for (const said of [PACK_WAY.about, PACK_WAY.cannot]) expect(said).toContain(oneOf(iconsKind))
+    expect(PACK_WAY.about).toContain(oneOf(iconsKind))
+    for (const kind of kindsWithRow()) expect(PACK_WAY.about, kind.id).toContain(`${kind.name.toLowerCase()}s`)
+    expect(PACK_WAY.cannot).toBe('A pack is data: it runs no code and changes no shape that ships.')
     expect([PACK_WAY.name, PACK_WAY.page.heading].join(' ')).not.toMatch(/icon/i)
   })
 

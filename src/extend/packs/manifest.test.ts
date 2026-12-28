@@ -2,8 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { marksRead, markWritten } from '../../model/formatMarks'
 import { NAME, TECH } from '../../name.mjs'
-import { CARD_SAYS } from './card'
-import { lineOf, nameOf, NO_MANIFEST, PACK_FILE, PACK_FILES_READ, PACK_LIMITS, readManifest, SERVED_KINDS } from './manifest'
+import { FOLDER_KINDS, lineOf, nameOf, NO_MANIFEST, PACK_FILE, PACK_FILES_READ, PACK_LIMITS, readManifest, SERVED_KINDS } from './manifest'
 import type { ManifestRead, PackSaid } from './manifest'
 
 /** The small file of a pack, as text: the good one with what a case changes laid over it. */
@@ -76,28 +75,27 @@ describe('the small file of a pack', () => {
 
   describe('that names views or rules among what it brings', () => {
     const CONTRACT = { contract: 1 }
-    const ADDED_FROM_A_FILE = 'Views and rules do not come in a pack: add each of their files with File, Extensions, "Add from a file", or with superglass extension add <file>.'
+    const GO_INTO_EXTENSIONS = `Views and rules go into the pack's folder "extensions": put "extensions": { "contract": 1 } under "brings" in place of "views" and "rules".`
     const notKnown = (key: string): string => `This pack brings ${JSON.stringify(key)}, which this Superglass does not know: it was left. Update Superglass to take it.`
-    const fromTheMenu = (sentence: string): string => sentence.slice(sentence.indexOf('File, Extensions'))
 
     it.each([
       ['views', { icons: CONTRACT, views: CONTRACT }],
       ['rules', { icons: CONTRACT, rules: CONTRACT }],
       ['views, then rules', { views: CONTRACT, icons: CONTRACT, rules: CONTRACT }],
       ['rules, then views', { rules: CONTRACT, views: CONTRACT, icons: CONTRACT }],
-    ])('%s: the rest is taken and one sentence says where such a file is added', (_, brings) => {
+    ])('%s: the rest is taken and one sentence says where such a file goes', (_, brings) => {
       const said = taken(readManifest(file({ brings })))
       expect(said.brings).toEqual(['icons'])
-      expect(said.left).toEqual([ADDED_FROM_A_FILE])
+      expect(said.left).toEqual([GO_INTO_EXTENSIONS])
     })
 
     it('says the sentence where the first of the two keys stands in the file', () => {
       const said = taken(readManifest(file({ brings: { sounds: CONTRACT, rules: CONTRACT, icons: { contract: 3 }, views: CONTRACT } })))
-      expect(said.left).toEqual([notKnown('sounds'), ADDED_FROM_A_FILE, 'The icons of this pack were written for contract 3; this app reads contract 1 of a pack\'s icons: they were left. Update Superglass to take them.'])
+      expect(said.left).toEqual([notKnown('sounds'), GO_INTO_EXTENSIONS, 'The icons of this pack were written for contract 3; this app reads contract 1 of a pack\'s icons: they were left. Update Superglass to take them.'])
     })
 
     it('promises nothing and names no update', () => {
-      for (const word of ['yet', 'run as code', 'does not know', 'Update']) expect(ADDED_FROM_A_FILE).not.toContain(word)
+      for (const word of ['yet', 'run as code', 'does not know', 'Update']) expect(GO_INTO_EXTENSIONS).not.toContain(word)
     })
 
     it.each([
@@ -115,7 +113,7 @@ describe('the small file of a pack', () => {
       for (const key of ['views', 'rules']) {
         const said = taken(readManifest(file({ brings: { icons: CONTRACT, [key]: under } })))
         expect(said.brings).toEqual(['icons'])
-        expect(said.left).toEqual([ADDED_FROM_A_FILE])
+        expect(said.left).toEqual([GO_INTO_EXTENSIONS])
         expect(said.left[0]).toMatch(/^[\x20-\x7e]+$/)
       }
     })
@@ -126,9 +124,14 @@ describe('the small file of a pack', () => {
       expect(said.left).toEqual([notKnown(key)])
     })
 
-    it('names the two ways to add a file as the sentence of a folder of extension files names them', () => {
-      expect(ADDED_FROM_A_FILE.indexOf('File, Extensions')).toBeGreaterThan(0)
-      expect(fromTheMenu(ADDED_FROM_A_FILE)).toBe(fromTheMenu(CARD_SAYS.extensionFiles(2)))
+    it('names a key that a pack can say, which is then read beside the two and changes nothing of the sentence', () => {
+      const brings = JSON.parse(`{ ${GO_INTO_EXTENSIONS.slice(GO_INTO_EXTENSIONS.indexOf('"extensions": {'), GO_INTO_EXTENSIONS.indexOf('}') + 1)} }`) as Record<string, unknown>
+      const said = taken(readManifest(file({ brings: { ...brings, views: CONTRACT, rules: CONTRACT } }), FOLDER_KINDS))
+      expect([said.brings, said.left]).toEqual([['extensions'], [GO_INTO_EXTENSIONS]])
+    })
+
+    it('fits the row of the app: under 200 letters', () => {
+      expect(GO_INTO_EXTENSIONS.length).toBeLessThan(200)
     })
   })
 

@@ -10,7 +10,7 @@ For a shape in ONE diagram no pack is needed: `addShape` with `"artSvg"` or `"pa
 <!-- ways:start -->
 | What | What it is | The person says | Who makes it | The check | The steps |
 | --- | --- | --- | --- | --- | --- |
-| Pack | New shapes, pictures to place and an icon set, in a folder that you install. | "make me a pack of shapes for ..." | The person's own agent with a terminal, or the person by hand | `superglass pack check <folder>` | `extend.md`, "A pack" |
+| Pack | New shapes, pictures, an icon set, views and rules, in a folder that you install. | "make me a pack of shapes for ..." | The person's own agent with a terminal, or the person by hand | `superglass pack check <folder>` | `extend.md`, "A pack" |
 | View | A tab of your own that shows the numbers of a run your way. | "make me a view that ..." | The chat's agent, or the person's own | `superglass extension try <file>` | `extensions.md`, "The path, every time" |
 | Rule | A check of your own: each shape that breaks it is marked on the drawing and listed in Build under “To fix”. | "flag every ... that ..." | The chat's agent, or the person's own | `superglass extension try <file>` | `extensions.md`, "The path, every time" |
 <!-- ways:end -->
@@ -126,8 +126,9 @@ Stop when the check takes the folder. Give the person the path of the folder and
 path begun with `./`, `/` or `~`: `superglass pack install ./my-pack`
 That line is the person's to type. Never run it yourself.
 
-The command shows them the pack and asks once before it writes. Afterwards the pack is listed under
-Settings, Packs. They place a shape with "/" and its name, and a picture with Insert, My shapes.
+The command shows them the pack and asks before it writes, and once more for the views and rules of the
+pack. Afterwards the pack is listed under Settings, Packs. They place a shape with "/" and its name, and a
+picture with Insert, My shapes.
 
 Once installed, `superglass catalogue --pack <folder>` lists its shapes by id:
 `addShape` with one as concept places it.
@@ -147,7 +148,6 @@ yourself: copy no icon and no logo of a product.
 
 - **Code that runs.** No plugin, script or program of a stranger runs inside Superglass.
 - **A button, a command or a key of its own.** A view shows a diagram and its run. It changes neither.
-- **A view or a rule inside a pack.** A pack brings shapes, pictures and an icon set.
 - **A change to a shape that comes with Superglass.** A pack adds shapes. It replaces none.
 
 Asked for one, say so and make the nearest thing that can.

@@ -198,8 +198,11 @@ export type UiAction =
    * Puts these layers in focus (the others are dimmed). An empty list turns focus off. `hide`: sets these layers
    * aside on every page that has the diagram open at that moment, with nothing saved (an empty list ends it).
    * `show`: brings these layers back on those pages where they are set aside, and leaves the others aside.
+   * `cut` stands alone in its action: it cuts the stack at one layer (by id; from outside by its name too), so that
+   * this layer and those beneath it show, as the person's own command, with nothing saved; null takes the cut away,
+   * whoever laid it. The page says what shows then.
    */
-  | ({ type: 'focusLayers'; layers?: ID[]; hide?: ID[]; show?: ID[] } & EvenPresenting)
+  | ({ type: 'focusLayers'; layers?: ID[]; hide?: ID[]; show?: ID[]; cut?: ID | null } & EvenPresenting)
   /**
    * Raises a layer to look under it, as the person's own commands: `raise` and `letDown` name one layer (`layer`,
    * by id; from outside by its name too) and take it one step up or down in the 3D view, with every layer above
@@ -316,8 +319,14 @@ const OF_FACTORY = ['scenario', 'view', 'part', 'whatIf', 'lens', 'play', 'beat'
 /** The arguments of such a call that say where it goes: each may be absent, and none is read here but for whether it is asked. */
 type TabAsked = { readonly [field in (typeof OF_FACTORY)[number] | 'present' | 'slide']?: unknown }
 
-/** True for the word of `work` that follows nothing: "none", however it is written, lets go of the piece of work that is followed. */
-export const letsWorkGo = (work: unknown): boolean => typeof work === 'string' && work.trim().toLowerCase() === 'none'
+/** True for the word "none", however it is written: an argument of a tool that names a thing says so that there is to be none. */
+const saysNone = (word: unknown): boolean => typeof word === 'string' && word.trim().toLowerCase() === 'none'
+
+/** True for the word of `work` that follows nothing: it lets go of the piece of work that is followed. */
+export const letsWorkGo = saysNone
+
+/** True for the word of `cut` of the tool focus_layers that takes the cut of layers away: the action itself takes null. */
+export const endsCut = saysNone
 
 /** The first thing of AI factory that a call asks; undefined where it asks none. A piece of work let go is none: it takes the tab nowhere. */
 export const factoryAsked = (wanted: TabAsked): (typeof OF_FACTORY)[number] | undefined =>
@@ -1174,6 +1183,14 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
       const spelling = normal(reference)
       return content.layers.filter((l) => normal(l.name) === spelling).map((l) => l.id).reverse()
     }
+    /** The one layer that a field names, by id or by name, as its id: a name that several layers bear is refused with their ids. `needs` is what is said of what names none. */
+    const oneLayerNamed = (value: unknown, field: string, needs: string): ID => {
+      if (typeof value !== 'string' || value.trim() === '') return fail(`${needs}, not ${show(value)}.`)
+      short(value, field)
+      const bear = layersBearing(value)
+      if (bear.length > 1) return fail(`"${field}" ${show(value)} is ambiguous: ${bear.length} layers in ${where} have that name (top first: ${showSome(bear, showBare, MOST_TWINS_SHOWN)}). Use the id of the layer that is meant.`)
+      return layerNamed(value, field)
+    }
     /** The layers a list names, by id or by name, as ids; `empty` says what a list with nothing in it does. */
     const layersNamed = (value: unknown, field: string, empty: string): ID[] => {
       const written = strings(value)
@@ -1216,7 +1233,12 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         known([])
         return { type: 'showAll' }
       case 'focusLayers': {
-        known(['layers', 'hide', 'show', 'evenPresenting'])
+        known(['layers', 'hide', 'show', 'cut', 'evenPresenting'])
+        if (raw.cut !== undefined) {
+          const beside = ['layers', 'hide', 'show'].find((field) => raw[field] !== undefined)
+          if (beside) return fail(`"cut" stands alone in its action, so it was not taken beside "${beside}": send two actions in one list to do both.`)
+          return { type: 'focusLayers', cut: raw.cut === null ? null : oneLayerNamed(raw.cut, 'cut', '"cut" needs the name of one layer, or its id, or null to take the cut away'), ...even() }
+        }
         const hide = raw.hide === undefined ? undefined : layersNamed(raw.hide, 'hide', 'an empty list ends the hiding')
         const back = raw.show === undefined ? undefined : layersNamed(raw.show, 'show', 'name the layers to bring back')
         if (back?.length === 0) return fail('"show" is empty: name the layers to bring back, or use { "type": "showAll" } to bring every layer back.')
@@ -1235,11 +1257,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
           return { type: 'raiseLayer', do: verb, ...even() }
         }
         if (Array.isArray(layer)) return fail(`"layer" is one layer by its name or its id, not a list: the ${layer.length} of it were not taken. Send one action for each layer.`)
-        if (typeof layer !== 'string' || layer.trim() === '') return fail(`"${verb}" needs "layer": the name of one layer, or its id, not ${show(layer)}.`)
-        short(layer, 'layer')
-        const bear = layersBearing(layer)
-        if (bear.length > 1) return fail(`"layer" ${show(layer)} is ambiguous: ${bear.length} layers in ${where} have that name (top first: ${showSome(bear, showBare, MOST_TWINS_SHOWN)}). Use the id of the layer that is meant.`)
-        return { type: 'raiseLayer', do: verb, layer: layerNamed(layer, 'layer'), ...even() }
+        return { type: 'raiseLayer', do: verb, layer: oneLayerNamed(layer, 'layer', `"${verb}" needs "layer": the name of one layer, or its id`), ...even() }
       }
       case 'view': {
         known(['mode', 'preset', 'fit', 'layers', 'keepZoom', 'saved', 'pose', 'zoom', 'pan', 'orbit', 'projection', 'phase', ...SWITCH_WORDS, 'evenPresenting'])

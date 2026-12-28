@@ -168,7 +168,7 @@ describe('the dialog that says what a person can add', () => {
       expect(text(row.querySelector('.xg__about')), way.id).toBe(way.about)
       expect([...row.querySelectorAll('button')], way.id).toEqual([names()[at], doors()[at], copies()[at], ...(at === 0 ? [alsoDoor(), alsoCopy()] : [])])
     }
-    expect(text(rows()[0].querySelector('.xg__about'))).toBe('New shapes, pictures to place and an icon set, in a folder that you install.')
+    expect(text(rows()[0].querySelector('.xg__about'))).toBe('New shapes, pictures, an icon set, views and rules, in a folder that you install.')
     expect(doors().map(text)).toEqual([packsTitle(), 'Extensions', 'Extensions'])
     expect(doors().map((door) => door.getAttribute('aria-label'))).toEqual([`${packsTitle()}: Pack`, 'Extensions: View', 'Extensions: Rule'])
   })

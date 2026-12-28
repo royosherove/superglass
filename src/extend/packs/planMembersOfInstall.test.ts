@@ -15,12 +15,12 @@ const MOST = EXTENSION_LIMITS.extensions
 const MOST_OF_A_PACK = PACK_LIMITS.extensionFiles
 
 function made(id: string, over: Partial<Extension> = {}): Extension {
-  return { format: EXTENSION_FORMAT, version: EXTENSION_VERSION, id, kind: 'view', contract: 1, name: 'Honey', about: 'What each hive gave.', by: 'person', made: '', changed: '', accepted: false, on: true, content: { title: 'Honey', columns: ['hive', 'jars'] }, ...over }
+  return { format: EXTENSION_FORMAT, version: EXTENSION_VERSION, id, kind: 'view', contract: 1, name: `Honey of ${id}`, about: 'What each hive gave.', by: 'person', made: '', changed: '', accepted: false, on: true, content: { title: 'Honey', columns: ['hive', 'jars'] }, ...over }
 }
 const member = (id: string, over: Partial<Extension> = {}): PackMember => ({ extension: made(id, over), says: 'It adds a tab.' })
 
 type Row = Record<string, unknown>
-const row = (id: string): Row => ({ id, kind: 'view', name: 'Honey', about: '', by: 'person', made: 'then', changed: 'then', accepted: true, on: true })
+const row = (id: string): Row => ({ id, kind: 'view', name: `Honey of ${id}`, about: '', by: 'person', made: 'then', changed: 'then', accepted: true, on: true })
 const standing = (count: number): Row[] => Array.from({ length: count }, (_, index) => row(`x-frame-${index}`))
 const SHIPS: Row[] = [{ kind: 'view', id: 'build', name: 'Build' }]
 const listing = (over: Row = {}): Row => ({ kinds: [], builtIn: SHIPS, extensions: [], takenOut: [], ...over })

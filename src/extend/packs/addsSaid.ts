@@ -1,40 +1,57 @@
 import { ruleKind } from '../rule/kind'
 import { kindsWithRow } from '../ways'
+import { memberLine } from './card'
+import { addFromAFile, was } from './leftSays'
 import { PLAN_SAYS } from './planMembers'
-import type { MemberDoes, MemberPlanned } from './planMembers'
+import type { MemberDoes } from './planMembers'
 
 /**
- * What an install says of the views and rules that it adds: the first words of the line of a member in the
- * list before the question, by the plan of the install, and the sentence that the one question gains. It names
- * a kind by its row, so it stands apart from the card (./card.ts), which the viewer of embedded diagrams reads.
+ * What an install says of the views and rules that it adds: a line for each before the question, by the plan of
+ * the install, the question itself, and a line for each after the answer. It names a kind by its row, so it
+ * stands apart from the card (./card.ts), which the viewer of embedded diagrams reads.
  *
  * Pure: it reads no folder and no clock.
  */
 
-/** What an install does with a member, by what the plan answers for it. Fixed words: none says a name or an id. */
+/** What an install does with a member, in fixed words: none says a name or an id. */
 export const ADDS_SAYS = {
   add: 'Adds it, switched on.',
-  change: 'Changes the one that is kept under this id: Put back brings the old one.',
-  same: 'The same one is added: nothing changes.',
+  change: 'Changes the one that is kept under this id.',
+  staysOn: 'It stays switched on.',
+  staysOff: 'It stays switched off.',
+  offerOn: 'Changes the one that is offered under this id and adds it, switched on.',
+  offerOff: 'Changes the one that is offered under this id and adds it, switched off.',
   left: 'Not added.',
-} as const satisfies Record<MemberDoes, string>
+} as const
 
-/** The first words of the line of a member by its plan; of one that is left, with the sentence of the plan. */
-export function addsSaid({ does, why }: Pick<MemberPlanned, 'does' | 'why'>): string {
-  return does === 'left' ? `${ADDS_SAYS.left} ${why ?? PLAN_SAYS.unknown}` : ADDS_SAYS[does]
-}
-
-/** A member as the question counts it: its kind, and what the plan does with it. */
-export interface MemberCounted {
+/** A member as the person is shown it: what it is, what the plan does with it, and the switch of the one that is kept under its id. */
+export interface MemberShown {
+  id: string
   kind: string
+  name: string
   does: MemberDoes
+  /** Of one that is left: why. */
+  why?: string
+  /** Of one that is changed: false where the kept one is switched off. */
+  on?: boolean
+  /** Of one that is changed: true where the kept one is an offer that waits, so that the yes adds it. */
+  offered?: boolean
 }
 
-/** What the question says beside the counts where a member of a kind is added or changed, by the kind's id. */
-const ALSO_AT_THE_YES: Readonly<Record<string, string>> = { [ruleKind.id]: 'Each rule then flags in every drawing of the workspace.' }
+/** What the line of a member says that the install does with it; null for one that is the same as the one that is added. */
+function doesSaid({ does, why, on, offered }: Pick<MemberShown, 'does' | 'why' | 'on' | 'offered'>): string | null {
+  if (does === 'same') return null
+  if (does === 'add') return ADDS_SAYS.add
+  if (does === 'change' && offered) return on === false ? ADDS_SAYS.offerOff : ADDS_SAYS.offerOn
+  if (does === 'change') return `${ADDS_SAYS.change} ${on === false ? ADDS_SAYS.staysOff : ADDS_SAYS.staysOn}`
+  return `${ADDS_SAYS.left} ${why ?? PLAN_SAYS.unknown}`
+}
+
+/** What the question says beside the counts where a member of a kind is added, or is changed and switched on, by the kind's id; `alone` where the yes is about one member. */
+const ALSO_AT_THE_YES: Readonly<Record<string, (alone: boolean) => string>> = { [ruleKind.id]: (alone) => `${alone ? 'It' : 'Each rule'} then flags in every drawing of the workspace.` }
 
 /** Where a person switches one off or takes it out after the yes. */
-const AFTER_THE_YES = 'File, Extensions switches one off or takes it out.'
+const afterTheYes = (alone: boolean): string => `File, Extensions switches ${alone ? 'it' : 'one'} off or takes it out.`
 
 /** How many of each kind that has a row, in the order of the rows, as "2 views and 1 rule"; '' where there is none. */
 function kindsCounted(kinds: readonly string[]): string {
@@ -47,18 +64,46 @@ function kindsCounted(kinds: readonly string[]): string {
 
 /**
  * The sentence that the one question of an install gains: how many views and rules one yes adds and changes,
- * that what is added is switched on at once, what follows for a kind, and where one is switched off or taken
- * out. Nothing where the plan adds and changes none.
+ * that what is added is switched on at once, what follows for a kind where one of it is then switched on, and
+ * where one is switched off or taken out. Nothing where the plan adds and changes none.
  */
-export function yesAdds(members: readonly MemberCounted[]): string {
-  const kindsOf = (does: MemberDoes): string[] => members.filter((member) => member.does === does).map((member) => member.kind)
-  const [adds, changes] = [kindsOf('add'), kindsOf('change')]
-  const does = [[adds, (counts: string) => `adds ${counts}, each switched on at once`] as const, [changes, (counts: string) => `changes ${counts}`] as const].flatMap(([kinds, say]) => {
+function yesAdds(members: readonly MemberShown[]): string {
+  // An offer that is on begins to show with the yes, as one that is added does; one that is off shows nowhere yet.
+  const isAdded = ({ does, on, offered }: MemberShown): boolean => does === 'add' || (does === 'change' && offered === true && on !== false)
+  const kindsOf = (which: (member: MemberShown) => boolean): string[] => members.filter(which).map(({ kind }) => kind)
+  const [adds, changes] = [kindsOf(isAdded), kindsOf((member) => member.does === 'change' && !isAdded(member))]
+  const does = [[adds, (counts: string) => `adds ${counts}, ${adds.length === 1 ? '' : 'each '}switched on at once`] as const, [changes, (counts: string) => `changes ${counts}`] as const].flatMap(([kinds, say]) => {
     const counts = kindsCounted(kinds)
     return counts === '' ? [] : [say(counts)]
   })
   if (does.length === 0) return ''
-  const touched = new Set([...adds, ...changes])
-  const also = kindsWithRow().flatMap((row) => (touched.has(row.id) && Object.hasOwn(ALSO_AT_THE_YES, row.id) ? [ALSO_AT_THE_YES[row.id]] : []))
-  return [`One yes ${does.join(', and ')}.`, ...also, AFTER_THE_YES].join(' ')
+  const alone = adds.length + changes.length === 1
+  const working = new Set(members.filter(({ does, on }) => does === 'add' || (does === 'change' && on !== false)).map(({ kind }) => kind))
+  const also = kindsWithRow().flatMap((row) => (working.has(row.id) && Object.hasOwn(ALSO_AT_THE_YES, row.id) ? [ALSO_AT_THE_YES[row.id](alone)] : []))
+  return [`One yes ${does.join(', and ')}.`, ...also, afterTheYes(alone)].join(' ')
+}
+
+/** What the install does with the members: a line for each but one that is the same, then what one yes does. Nothing where it adds and changes none: then there is nothing to ask. */
+export function addsList(members: readonly MemberShown[]): string[] {
+  const yes = yesAdds(members)
+  if (yes === '') return []
+  const lines = members.flatMap((member) => {
+    const says = doesSaid(member)
+    return says === null ? [] : [memberLine({ ...member, says })]
+  })
+  return [...lines, yes]
+}
+
+/** The question for the views and rules of so many packs: the list, and what a y and any other answer do. */
+export const addsQuestion = (members: readonly MemberShown[], packs: number): string =>
+  [...addsList(members), `Type y and Enter (anything else: ${packs === 1 ? 'the pack is' : 'the packs are'} installed without them).`].join('\n')
+
+/** The line of a member that was not added, after the answer. */
+export const notAddedLine = (member: Pick<MemberShown, 'id' | 'kind' | 'name'>, says: string): string => memberLine({ ...member, says: `${ADDS_SAYS.left} ${says}` })
+
+/** What is said last where the packs are installed without the members that the install would add or change; `asked` is false where no person could be asked. */
+export function withoutThem(members: readonly MemberShown[], asked: boolean): string {
+  const kinds = members.filter(({ does }) => does === 'add' || does === 'change').map(({ kind }) => kind)
+  const add = addFromAFile(kinds.length)
+  return `${kindsCounted(kinds)} ${was(kinds.length)} not added: ${asked ? add : `no person could be asked. A person can ${add}`}`
 }

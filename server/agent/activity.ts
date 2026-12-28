@@ -3,7 +3,7 @@ import { kindWord } from '../../src/api/extensions'
 import { NULL_TAKES_OFF } from '../../src/api/ops'
 import { removedBySankeySentence } from '../../src/api/sankeySaid'
 import { showLines, showWhole } from '../../src/api/fields'
-import { BREAKPOINT_VERBS, didSomething, factoryAsked, FACTORY_VIEW_NAMES, letsWorkGo, phaseFromOutside, phaseStepOf, presentsAlone, readSlide, RECORD_VERBS, slideAsked, stepOrNamedSaid, SWITCH_WORDS, WINDOW_WORDS } from '../../src/api/view'
+import { BREAKPOINT_VERBS, didSomething, endsCut, factoryAsked, FACTORY_VIEW_NAMES, letsWorkGo, phaseFromOutside, phaseStepOf, presentsAlone, readSlide, RECORD_VERBS, slideAsked, stepOrNamedSaid, SWITCH_WORDS, WINDOW_WORDS } from '../../src/api/view'
 import type { UiBreakpointVerb, UiRecordVerb, UiWindow } from '../../src/api/view'
 import { EXTENSION_LIMITS } from '../../src/extend/format'
 import { knownById, takenOut } from '../../src/extend/known'
@@ -494,22 +494,23 @@ function becameOf(answer: string): { did: boolean; why: string | undefined } {
   return { did: became !== undefined && didSomething(became), why: became ?? (lines.length === 1 ? answer : undefined) }
 }
 
-/** What a call of focus_layers asks of the height of the layers, and the line once the page did it. Fixed words, and never the name of the layer. */
+/** What a call of focus_layers asks of the height of the layers or of their cut, and the line once the page did it. Fixed words, and never the name of the layer. */
 interface RaiseSaid {
   ask: string
   done: string
 }
 
-/** The raises that a call of focus_layers asks for, in the forms that the tool takes. */
+/** The raises and the cut that a call of focus_layers asks for, in the forms that the tool takes. */
 function raisesAsked(input: Input): RaiseSaid[] {
   return [
     ...(typeof input.raise === 'string' ? [{ ask: 'raise a layer', done: 'Raised a layer' }] : []),
     ...(typeof input.letDown === 'string' ? [{ ask: 'let a layer down', done: 'Let a layer down' }] : []),
     ...(input.putAllBack === true ? [{ ask: 'put all layers back', done: 'Put all layers back' }] : []),
+    ...(typeof input.cut === 'string' ? [endsCut(input.cut) ? { ask: 'take the cut of layers away', done: 'Took the cut of layers away' } : { ask: 'show one layer and those beneath it', done: 'Showed one layer and those beneath it' }] : []),
   ]
 }
 
-/** The line of a call that asked for one raise, or for one switch of the page: what was asked until the tool has answered, then what became of it by the word of the answer, each mark of that word that no person sees written out by its number. */
+/** The line of a call that asked for one raise, for one cut, or for one switch of the page: what was asked until the tool has answered, then what became of it by the word of the answer, each mark of that word that no person sees written out by its number. */
 function raiseLine({ ask, done }: RaiseSaid, answer: string | undefined): string {
   if (answer === undefined) return `Asked to ${ask}`
   const { did, why } = becameOf(answer)
@@ -795,7 +796,7 @@ export function describeToolCall(name: string, input: unknown, answer?: string):
         ...(back === null ? [] : [`brought ${plural(back, 'layer')} back into view`]),
       ]
       const raises = raisesAsked(args)
-      // One raise alone is the form that the tool sends: its line says what became of it.
+      // One raise or one cut alone is the form that the tool sends: its line says what became of it.
       if (raises.length === 1 && did.length === 0) return { line: raiseLine(raises[0], answer), kind: 'view' }
       const asked = [...did, ...raises.map(({ ask }) => `was asked to ${ask}`)]
       return { line: asked.length === 0 ? 'Brought every layer back into focus' : sentenceOf(asked), kind: 'view' }
@@ -867,7 +868,7 @@ export function describeToolCall(name: string, input: unknown, answer?: string):
 
 /**
  * The line of a call made anew once the tool has answered, for the calls whose line says what the answer says
- * (a batch of operations counted, a window of the app opened or not, a layer raised or not); undefined for every other call, whose
+ * (a batch of operations counted, a window of the app opened or not, a layer raised or cut at or not); undefined for every other call, whose
  * line is the one made of the call.
  */
 export function describedByAnswer(name: string, input: unknown): ((answer: string) => Activity) | undefined {

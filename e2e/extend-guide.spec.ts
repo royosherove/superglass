@@ -94,7 +94,7 @@ test('the three rows are the pack and the kinds that no pack brings, each with i
     ['rule', 3],
   ])
   // Of the pack itself no word names the chat: the agent of the chat writes no file. The line under it says what the chat makes.
-  await expect(page.locator(`${ROWS}[data-extend-way="pack"] .xg__text`)).toContainText('New shapes, pictures to place and an icon set, in a folder that you install.')
+  await expect(page.locator(`${ROWS}[data-extend-way="pack"] .xg__text`)).toContainText('New shapes, pictures, an icon set, views and rules, in a folder that you install.')
   await expect(page.locator(`${ROWS}[data-extend-way="pack"] .xg__text`)).not.toContainText(/chat/i)
   await expect(page.locator(`${ICONS_LINE} p`)).toHaveText('An icon set by itself: ask in the chat “make me a set of icons like ...”')
   await expect(page.locator(`${ICONS_LINE} button`)).toHaveCount(2)

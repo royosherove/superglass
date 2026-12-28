@@ -245,7 +245,7 @@ const WAYS: AgentWayTable['ways'] = {
   'arrange.shapes.down': { op: 'layout' },
   'arrange.layer.right': { op: 'layout' },
   'arrange.layer.down': { op: 'layout' },
-  // "connectorsOnly" tidies every connector of the diagram: a selection of a person is not carried.
+  // "connectorsOnly" tidies every connector of the diagram, and with "connectors" the ones it names, as a selection.
   'arrange.tidyConnectors': { op: 'layout' },
   'style.bold': { op: 'updateShape' },
   'style.italic': { op: 'updateShape' },
@@ -331,7 +331,7 @@ const WAYS: AgentWayTable['ways'] = {
   // Which layers show is written in the drawing: an agent writes it layer by layer.
   'layer.solo': { op: 'updateLayer' },
   'layer.showAll': { op: 'updateLayer' },
-  // The cut writes nothing in the drawing: it is a way of looking.
+  // The cut writes nothing in the drawing: it is a way of looking, laid and taken away by "cut" of the same action.
   'layer.cut': { view: 'focusLayers' },
   // Hiding a layer in one window writes nothing in the drawing either: an agent hides layers on the page with the same action.
   'layer.hideHere': { view: 'focusLayers' },

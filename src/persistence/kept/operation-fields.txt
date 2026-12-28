@@ -238,7 +238,9 @@ groupShapes id: refused
 groupShapes op: refused
 groupShapes shape: refused
 groupShapes shapes[]: refused
+layout connectors: refused
 layout connectorsOnly: refused
+layout connectors[]: refused
 layout diagram: refused
 layout direction: refused
 layout force: refused

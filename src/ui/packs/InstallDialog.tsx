@@ -165,7 +165,7 @@ interface MembersProps {
 }
 
 /**
- * The views and rules that a pack brings: once, that an install adds none of them, then one line each in the
+ * The views and rules that a pack brings: once, that this window adds none of them, then one line each in the
  * order of the answer. The word of a line is the name of the row of its kind among the kinds of the app, and one
  * of a kind that has no row there has no line: a word of an answer is never shown as a word of the app. A
  * listener hears the lines of a pack as one group. The lines of a pack are one stop of the Tab key, the first

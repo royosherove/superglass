@@ -2,20 +2,23 @@ import { isLoop } from '../model/loopLogic'
 import { readSankeys } from '../model/sankey'
 import type { ArchDocument, ID } from '../model/types'
 import { drawnConnectors } from './connectorCrossings'
-import { planTidy, TIDY_WEIGHTS } from './connectorTidy'
+import { givenUp, planTidy, TIDY_WEIGHTS } from './connectorTidy'
 import type { TidyPlan } from './connectorTidy'
 import type { Count } from './layoutShapes'
 
 /**
  * The connectors of a diagram tidied alone, for the operation `layout` with "connectorsOnly": the plan of "Tidy
- * the connectors" with nothing selected (./connectorTidy.ts, the careful way), asked for every drawn connector
- * of the diagram, under a bound of work. Where the count of those connectors alone reaches the bound, no plan
- * is made. Pure: the document is read and never written, and no shape is in a plan.
+ * the connectors" (./connectorTidy.ts) under a bound of work. With no connector named it is the careful way, asked
+ * for every drawn connector of the diagram, as with nothing selected; the ones that "connectors" names are given
+ * up whole, as a selection is, and every other one stands. Where the count of the drawn connectors alone reaches
+ * the bound, no plan is made. Pure: the document is read and never written, and no shape is in a plan.
  */
 
 /** What one tidy came to, in counts: what its sentence is made of. */
 export interface TidyCounts {
-  /** The connectors that were asked: the drawn ones. */
+  /** True where the operation named the connectors to tidy. */
+  named?: boolean
+  /** The connectors that were asked: the drawn ones, or those of them that were named. */
   asked: number
   /** Those that changed. */
   changed: number
@@ -25,7 +28,7 @@ export interface TidyCounts {
   crossings: number
   /** Those that run through a shape afterwards. */
   through: number
-  /** Those left out because a layer of theirs is hidden. */
+  /** Those left out because a layer of theirs is hidden: of the named ones, where some were named. */
   hidden: number
   /** True where every connector asked goes from a shape to itself or is the band of a Sankey: a plan passes over them. */
   nothingToChoose: boolean
@@ -36,7 +39,7 @@ export interface TidyCounts {
 }
 
 export interface TidiedAlone {
-  /** The plan, or null where none was made: the count of the connectors alone reached the bound. */
+  /** The plan, or null where none was made: the count of the connectors alone reached the bound, or none of the named ones has a way to choose. */
   plan: TidyPlan | null
   /** The connectors that changed, by id: those of `plan.edges`. */
   changed: ID[]
@@ -58,6 +61,7 @@ export function tidiedAloneSays(counts: TidyCounts): string {
     if (counts.handMadeGone > 0) said.push(`${counts.handMadeGone} lost ${counts.handMadeGone === 1 ? 'its ' : ''}hand-made bend points.`)
     if (counts.crossings !== counts.crossingsBefore) said.push(`${of(counts.crossings, 'crossing', 'crossings')} now, ${counts.crossingsBefore} before.`)
   } else if (counts.endedEarly) said.push('No connector changed.')
+  else if (counts.asked === 0 && counts.named) said.push('None of the connectors named is drawn: nothing changed.')
   else if (counts.asked === 0) said.push('No connector is drawn here: nothing changed.')
   else if (counts.nothingToChoose) said.push('A connector from a shape to itself or the band of a Sankey stays as it is: nothing changed.')
   else said.push('The connectors are tidy already: nothing changed.')
@@ -85,12 +89,20 @@ function leastWorkOf(connectors: number): number {
  * Where the least work of so many connectors reaches the bound already, a plan would read the whole drawing and
  * then ask no connector: none is made. That work is told, every connector that a plan asks is due (one from a
  * shape to itself and the band of a Sankey are not), and nothing is said of what only a reading knows.
+ *
+ * `named`: ids of connectors of `doc`, each once: they alone are asked, and given up whole. Their least work is
+ * that of all the drawn connectors, for a plan reads the whole drawing whatever it is asked for; and twice that
+ * where one of them has something to give up, for the drawing is then read again without it before the first
+ * connector is asked: a connector never loses its bend points where no new way could be asked for.
  */
-export function tidyConnectorsAlone(doc: ArchDocument, workAtMost: number, told?: Count): TidiedAlone {
-  const asked = drawnConnectors(doc)
+export function tidyConnectorsAlone(doc: ArchDocument, workAtMost: number, told?: Count, named?: readonly ID[]): TidiedAlone {
+  const drawn = drawnConnectors(doc)
+  const among = named && new Set(named)
+  const asked = among ? drawn.filter((edge) => among.has(edge.id)) : drawn
   const { isBand } = readSankeys(doc)
-  const choosable = asked.filter((edge) => !isLoop(edge) && !isBand(edge)).length
-  const least = leastWorkOf(asked.length)
+  const choosable = asked.filter((edge) => !isLoop(edge) && !isBand(edge))
+  const readings = among && choosable.some((edge) => givenUp(edge) !== edge) ? 2 : 1
+  const least = leastWorkOf(drawn.length) * readings
   let heard = 0
   let due = 0
   const hears: Count = (units) => {
@@ -98,11 +110,13 @@ export function tidyConnectorsAlone(doc: ArchDocument, workAtMost: number, told?
     told?.(units)
   }
   let plan: TidyPlan | null = null
-  if (least < workAtMost) {
+  if (among && choosable.length === 0) {
+    // Every connector named stays as it is: there is nothing to read the drawing for.
+  } else if (least < workAtMost) {
     plan = planTidy(
       doc,
       asked.map((edge) => edge.id),
-      false,
+      !!among,
       TIDY_WEIGHTS,
       hears,
       workAtMost,
@@ -110,18 +124,19 @@ export function tidyConnectorsAlone(doc: ArchDocument, workAtMost: number, told?
     )
   } else {
     hears(least)
-    due = choosable
+    due = choosable.length
   }
   const changed = Object.keys(plan?.edges ?? {})
   const counts: TidyCounts = {
+    ...(among && { named: true }),
     asked: asked.length,
     changed: changed.length,
     handMadeGone: plan?.handMadeGone ?? 0,
     crossingsBefore: plan?.before.crossings ?? 0,
     crossings: plan?.after.crossings ?? 0,
     through: plan?.through ?? 0,
-    hidden: Object.keys(doc.edges).length - asked.length,
-    nothingToChoose: asked.length > 0 && choosable === 0,
+    hidden: (among ? among.size : Object.keys(doc.edges).length) - asked.length,
+    nothingToChoose: asked.length > 0 && choosable.length === 0,
     endedEarly: heard >= workAtMost,
     due,
   }

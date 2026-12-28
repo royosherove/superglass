@@ -24,6 +24,7 @@ import { bytesOf, heldFolder, KIND_FOLDER_SAYS, leftWhole, ownPictureLine, packO
 import type { FolderNotHeld, HeldFolder, ReadPack } from '../packs'
 import { enteredAsListed, entriesOfFolder, extensionsOfFolder, listedOf } from './folder'
 import type { ExtensionsHeld, FolderEntry, FolderHeld } from './folder'
+import { memberAgain } from './memberAgain'
 import type { MemberRead, MembersRead } from './packMembers'
 
 /**
@@ -121,6 +122,8 @@ interface LookedOf<E extends LookEntry, F extends string | null> {
    * its card left out.
    */
   members?: MemberRead[]
+  /** Of a pack with members whose folder a look holds, or whose files are in memory: the member of an id read again through that folder (`memberAgain`) or from those bytes, for whoever adds it once the pack stands. */
+  memberAgain?: (id: string) => MemberRead | null
   /**
    * Of a pack whose icon set is taken: its row, its card and its files where the set is left because the shelf
    * of a workspace's extensions holds the id of the set (`inWorkspace`). A look knows no workspace.
@@ -258,7 +261,7 @@ function* packRead<E extends LookEntry, F extends string | null>(folder: F, id: 
     if (!beside.held) return { row: read.row, card, folder, small: small !== null, files }
     // With no file that counts nothing is opened: what the folder holds instead is said by the judge's own lines.
     if (members === undefined) members = beside.held.not === 'moved' ? null : counted.length > 0 ? beside.held.read(counted) : { members: [], left: [] }
-    if (members !== null) return { row: read.row, card: { ...card, left: [...members.left, ...card.left] }, folder, small: small !== null, files, members: members.members }
+    if (members !== null) return { row: read.row, card: { ...card, left: [...members.left, ...card.left] }, folder, small: small !== null, files, members: members.members, ...(beside.held.again && members.members.length > 0 && { memberAgain: beside.held.again }) }
     // The folder did not stay: neither a member nor the count of its files is said.
     const bare = packed(false)
     const bareCard = cardOf(bare)
@@ -543,7 +546,7 @@ function heldOnDisk(folder: string, held: HeldOrNot, holdings: Holdings): Folder
 function lookedAgain(pack: LookedPack, held: HeldFolder | undefined): LookedPack {
   if (!held || pack.row.faults.length > 0) return pack
   const stayed = (): boolean => !held.held() || (held.byNames ? held.wholeStayed() : held.untouched())
-  if (stayed()) return { ...pack, stayed }
+  if (stayed()) return { ...pack, stayed, ...(pack.members && { memberAgain: (id) => memberAgain(held, id) }) }
   const small = pack.files.find(({ kind }) => kind === 'manifest')?.entry ?? null
   return refusedPack(pack.row.id, pack.folder, small, KIND_FOLDER_SAYS.packMoved)
 }

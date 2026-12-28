@@ -1,6 +1,7 @@
 import { lstatSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { heldForPlan } from '../../server/packInstall/heldForPlan'
+import type { HeldForPlan } from '../../server/packInstall/heldForPlan'
 import { cardOf, inWorkspace, lookHeld } from '../../server/packInstall/look'
 import type { Looked } from '../../server/packInstall/look'
 import { NOT_TRIED, TOP, addressOf, lookAtAddress, namedIn } from '../../server/packInstall/lookAddress'
@@ -19,6 +20,7 @@ import { registerBuiltInKinds } from '../../src/extend/builtInKinds'
 import { EXTRA_SHAPES_TYPED } from '../../src/extend/exampleTable'
 import { capProblems, describe } from '../../src/extend/format'
 import { workOf } from '../../src/extend/kinds'
+import { addsList, addsQuestion, withoutThem } from '../../src/extend/packs/addsSaid'
 import { ADDRESS_SAYS as FOLDER_SAYS, readPackAddress } from '../../src/extend/packs/address'
 import { asideLines, cardLines, cardLinesToInstall, idSaid } from '../../src/extend/packs/card'
 import type { PackCard } from '../../src/extend/packs/card'
@@ -49,6 +51,9 @@ import type { NewPackRefused } from '../packNewFolder'
 import { packageRoot } from '../paths'
 import { pathInMarks } from '../pathSaid'
 import { expandHome, resolveWhere } from '../where'
+import type { Where as Place } from '../where'
+import { addsAny, bringsMembers, membersAdded, membersShown, NOT_ADDED_SAYS, noneAdded, withoutByHand } from './packMembersAdded'
+import type { MemberJson, MembersShown } from './packMembersAdded'
 
 /**
  * `superglass pack new <folder>`: the files of the starter pack of this copy of the app, written into one folder
@@ -64,6 +69,10 @@ import { expandHome, resolveWhere } from '../where'
  * written before the yes: not by the list, a dry run, a typed no or a refusal. Where standard input is no
  * terminal, nothing is read from it and nothing is installed unless `--yes` is given. A pack that would replace
  * one that stands is left out unless `--replace` is given. The command writes on this computer only.
+ *
+ * Where the packs bring views and rules there is one question more, before anything is written: it names
+ * each that is added, changed or left, and a y adds them once the packs stand (./packMembersAdded.ts). Any other
+ * line, or nobody at a terminal, installs the packs without them.
  *
  * `superglass pack install <address> ...`: the same for one folder of a repository on GitHub, by its address, or
  * for several folders of one repository at one branch, an address each, or for a whole repository, by its
@@ -201,17 +210,18 @@ const cardShown = ({ card, members }: Pick<ShownPack, 'card' | 'members'>, plann
  * today. The packs that the install would write (`written`) are planned as one install, in the order of the
  * list: a later one is told of an id and of a place that an earlier one takes. Every other pack is planned
  * alone: it adds nothing, so it takes no id and no place from another. The shelf of the workspace is asked
- * once, and not at all where no pack has a member. Nothing is added, so the plan is asked with no replace,
- * whatever the line says.
+ * once, and not at all where no pack has a member; what it answered is handed on. The list says what the
+ * workspace keeps today, so the plan is asked with no replace, whatever the line says.
  */
-async function membersPlanned(workspace: string, packs: readonly ShownPack[], written: ReadonlySet<ShownPack>): Promise<Map<ShownPack, MemberPlanned[]>> {
+async function membersPlanned(workspace: string, packs: readonly ShownPack[], written: ReadonlySet<ShownPack>): Promise<{ today: Map<ShownPack, MemberPlanned[]>; held: HeldForPlan | null }> {
   const withMembers = packs.flatMap((pack) => (pack.members && pack.members.length > 0 ? [{ pack, members: pack.members.map(({ member }) => member) }] : []))
-  if (withMembers.length === 0) return new Map()
-  const { listing, read } = await heldForPlan(workspace, withMembers.flatMap(({ members }) => members.map((member) => member.extension.id)))
+  if (withMembers.length === 0) return { today: new Map(), held: null }
+  const held = await heldForPlan(workspace, withMembers.flatMap(({ members }) => members.map((member) => member.extension.id)))
+  const { listing, read } = held
   const ofInstall = withMembers.filter(({ pack }) => written.has(pack))
   const asOne = planMembersOfInstall(ofInstall.map(({ members }) => members), listing, read, false)
   const alone = withMembers.filter(({ pack }) => !written.has(pack))
-  return new Map([...ofInstall.map(({ pack }, at) => [pack, asOne[at]] as const), ...alone.map(({ pack, members }) => [pack, planMembers(members, listing, read, false)] as const)])
+  return { today: new Map([...ofInstall.map(({ pack }, at) => [pack, asOne[at]] as const), ...alone.map(({ pack, members }) => [pack, planMembers(members, listing, read, false)] as const)]), held }
 }
 
 /** How many lines of these cards say that something was left out. */
@@ -294,6 +304,12 @@ const INSTALL_SAYS = {
   noSuchPack: (id: string, held: readonly string[], where: Where): string => `${HOLDS[where][0]} no pack ${describe(id)}.${held.length > 0 ? ` ${HOLDS[where][1]}: ${held.map(describe).join(', ')}.` : ''}`,
 } as const
 
+/** A workspace folder that stands, and the place that it was resolved from. */
+interface WorkspaceStands {
+  dir: string
+  where: Place
+}
+
 /** Whether a folder stands under a path, also where the path is a link to one: a workspace may be. */
 function isFolder(folder: string): boolean {
   try {
@@ -307,26 +323,29 @@ function isFolder(folder: string): boolean {
  * The workspace folder that an install writes into: the folder of `--dir`, or the one that a command works on
  * with no server; of a server, its workspace only where the server is on this computer and that folder stands
  * here. The folder itself is never made: where a command with no server works on a folder that does not stand,
- * `missing` names it.
+ * `missing` names it. `where` is the place as it was resolved, for whoever opens the shelf of its extensions.
  */
-async function workspaceAsked(ctx: Context): Promise<{ dir: string } | { missing: string }> {
+async function workspaceAsked(ctx: Context): Promise<WorkspaceStands | { missing: string }> {
   const where = await resolveWhere(ctx.globals, ctx.io)
   if (where.kind === 'server') {
     if (!onThisComputer(where.client.url) || !isFolder(where.health.workspace)) throw new CliError(INSTALL_SAYS.elsewhere(where.client.url), EXIT.refused)
-    return { dir: where.health.workspace }
+    return { dir: where.health.workspace, where }
   }
-  return isFolder(where.workspace.dir) ? { dir: where.workspace.dir } : { missing: where.workspace.dir }
+  return isFolder(where.workspace.dir) ? { dir: where.workspace.dir, where } : { missing: where.workspace.dir }
 }
 
 /** How a command ends where its workspace folder does not stand. */
 const noWorkspace = (folder: string): CliError => new CliError(INSTALL_SAYS.noWorkspace(folder), EXIT.notFound)
 
-/** The workspace folder of `workspaceAsked`; a command that can say nothing without it ends where it does not stand. */
-export async function workspaceHere(ctx: Context): Promise<string> {
+/** The answer of `workspaceAsked`; a command that can say nothing without a workspace ends where it does not stand. */
+async function workspaceStanding(ctx: Context): Promise<WorkspaceStands> {
   const asked = await workspaceAsked(ctx)
   if ('missing' in asked) throw noWorkspace(asked.missing)
-  return asked.dir
+  return asked
 }
+
+/** The workspace folder of `workspaceStanding`. */
+export const workspaceHere = async (ctx: Context): Promise<string> => (await workspaceStanding(ctx)).dir
 
 /**
  * The packs that `--only` names of those that were looked at, in the order of the list; all of them without the
@@ -370,7 +389,7 @@ interface Source {
   /** What `--json` says of where the packs come from. */
   from: { from: string; commit?: string }
   /** The workspace, where it was asked for before the look. */
-  workspace?: string
+  workspace?: WorkspaceStands
   /** The addresses that name the commit that was looked at, as they can be typed: only of addresses, and only where the zip named a commit by its 40 digits. */
   exactly?: readonly string[]
   /** True where the top of a repository was looked at: its packs are chosen by their numbers. */
@@ -438,11 +457,11 @@ async function fromAddress(ctx: Context, typed: readonly string[]): Promise<Sour
   }
   const download = readPackAddresses(typed)
   if ('refused' in download) usage(addressRefusal(typed, download.refused, download.said))
-  const workspace = await workspaceHere(ctx)
+  const workspace = await workspaceStanding(ctx)
   const folders = namedIn(download)
   const top = folders[0] === TOP
   const repository = sourceSaid(download)
-  // With `--json` standard error holds a failure alone, as one object: the line is for a person who reads.
+  // With `--json` this line is not printed: it is for a person who reads.
   if (!ctx.json) ctx.io.err(INSTALL_SAYS.downloading(repository, new URL(download.zipAddress).host))
   // Nobody ends the request early: the command ends as any command ends, and nothing is written before the answer.
   const answer = await lookAtAddress(download, new AbortController().signal)
@@ -489,7 +508,7 @@ async function installHolding(ctx: Context, args: Parsed, words: readonly string
   // Every pack that was asked for: with no `--only`, the packs of every folder, also those that one look does not
   // take, and a folder that was passed over for a name that cannot be shown: nobody saw what it is.
   const allLookedAt = args.values.only !== undefined || source.parts.every(({ look }) => look.notLookedAt === 0 && look.unseen === 0)
-  const here = source.workspace === undefined ? await workspaceAsked(ctx) : { dir: source.workspace }
+  const here = source.workspace ?? (await workspaceAsked(ctx))
   if ('missing' in here) {
     // Outside a workspace the list still stands on the screen before the sentence that ends the command: each pack
     // by its card alone, since what an install does with a pack is said of a workspace.
@@ -508,7 +527,14 @@ async function installHolding(ctx: Context, args: Parsed, words: readonly string
   // A pack that would replace one is written only where the line says so: the plan with what `--replace` allows.
   const does = plan.map((planned): Planned => (planned.does === 'replace' && !replace ? { does: 'left-out', why: INSTALL_SAYS.stands(planned.replaces) } : planned))
   const offered = packs.flatMap((pack, at) => (does[at].does === 'install' || does[at].does === 'replace' ? [{ pack, planned: does[at] }] : []))
-  const membersDo = await membersPlanned(workspace, packs, new Set(offered.map(({ pack }) => pack)))
+  const { today: membersDo, held } = await membersPlanned(workspace, packs, new Set(offered.map(({ pack }) => pack)))
+  // What the install would do with the views and rules of the packs that it would write: the list says the hand's way for none of them where a yes, or a line with --yes at a terminal, adds them.
+  const wouldAdd = membersShown(offered.map(({ pack }) => pack), held, replace)
+  const canAdd = !dryRun && atTerminal(ctx.io) && addsAny(wouldAdd)
+  const cardListed = (pack: ShownPack): PackCard => {
+    const card = cardShown(pack, membersDo.get(pack))
+    return canAdd && wouldAdd.has(pack) ? { ...card, left: withoutByHand(card.left) } : card
+  }
   // The packs of a whole repository were found by the look and named by nobody: where an install would write two
   // or more of them, each has a number in the list, and the question takes the numbers of some.
   const numbered = source.top === true && args.values.only === undefined && offered.length > 1
@@ -519,8 +545,10 @@ async function installHolding(ctx: Context, args: Parsed, words: readonly string
   const originNotKept: string[] = []
   // The files that an install of a pack writes are those that the writer is handed; none of a pack that is not written.
   const written = new Map(offered.map(({ pack }) => [pack, pack.files.length]))
+  // Only of an install that takes a pack with views or rules: what became of them. None is added before the packs stand.
+  let members: { added: MemberJson[]; notAdded: MemberJson[] } | null = packs.some(bringsMembers) ? { added: [], notAdded: noneAdded(wouldAdd, null) } : null
   const answer = (asked: 'yes' | 'no' | 'no-terminal' | 'dry-run', last: readonly string[], exit: Outcome['exit']): Outcome => ({
-    json: { ...source.from, folder: into, asked, said, packs: packs.map((pack, at) => ({ ...cardShown(pack, membersDo.get(pack)), ...does[at], files: written.get(pack) ?? 0 })), installed, replaced, notInstalled, originNotKept },
+    json: { ...source.from, folder: into, asked, said, packs: packs.map((pack, at) => ({ ...cardListed(pack), ...does[at], files: written.get(pack) ?? 0 })), installed, replaced, notInstalled, originNotKept, ...members },
     text: last.join('\n'),
     exit,
   })
@@ -530,7 +558,7 @@ async function installHolding(ctx: Context, args: Parsed, words: readonly string
     const files = written.get(pack)
     // The packs that come with the app are read only where a pack is written.
     const own = files === undefined ? undefined : packOfTheApp(pack.row.id)
-    const [head, ...under] = cardLinesToInstall(cardShown(pack, membersDo.get(pack)))
+    const [head, ...under] = cardLinesToInstall(cardListed(pack))
     const number = numbered && files !== undefined ? `${numberSaid(offered.findIndex((offer) => offer.pack === pack))}. ` : ''
     return [`${number}${head}`, ...under, ...planned.map((line) => `  ${line}`), ...(files === undefined ? [] : [`  ${INSTALL_SAYS.writes(files, pack.row.id)}`]), ...(own === undefined ? [] : [`  ${INSTALL_SAYS.besideOwn(own)}`])]
   }
@@ -559,8 +587,13 @@ async function installHolding(ctx: Context, args: Parsed, words: readonly string
   // A line of numbers that leaves a pack out names its packs as --only does: the command ends by them alone.
   const byNumbers = toWrite.length < offered.length
 
+  // The views and rules of the packs that were chosen, all in one question before anything is written. With --yes at a terminal the same lines are printed and nothing is asked; where no person can be asked, none is added.
+  const adds = membersShown(toWrite.map(({ pack }) => pack), held, replace)
+  const membersAnswer = addsAny(adds) ? await membersAsked(ctx, adds, yes) : 'nothing-to-ask'
+
   const installing = startInstall(workspace)
   const last: string[] = []
+  let failure: string[] | null = null
   for (const [at, { pack, planned }] of toWrite.entries()) {
     const { id } = pack.row
     // A pack of an address keeps where it came from: the folder that was named for the look that holds it.
@@ -569,16 +602,47 @@ async function installHolding(ctx: Context, args: Parsed, words: readonly string
     if (!written.ok) {
       const after = toWrite.slice(at + 1).map((left) => left.pack.row.id)
       notInstalled.push({ id, why: written.said }, ...after.map((left) => ({ id: left, why: INSTALL_SAYS.afterFailure })))
-      return answer('yes', [...last, INSTALL_SAYS.failed(id, written.said), ...(after.length > 0 ? [INSTALL_SAYS.notTried(after)] : [])], EXIT.failed)
+      failure = [INSTALL_SAYS.failed(id, written.said), ...(after.length > 0 ? [INSTALL_SAYS.notTried(after)] : [])]
+      break
     }
     installed.push(id)
     if (written.moved !== null) replaced.push({ id, to: written.moved })
     if (written.originNotKept) originNotKept.push(id)
     last.push(INSTALL_SAYS.installed(id), ...(written.moved === null ? [] : [INSTALL_SAYS.replaced(written.moved)]), ...(written.originNotKept ? [INSTALL_SAYS.originNotKept] : []))
   }
+  // The packs that stand now, also those before one that could not be written.
+  const standing = new Set(toWrite.slice(0, installed.length).map(({ pack }) => pack))
+  const without: string[] = []
+  let everyAdded = true
+  if (membersAnswer === 'yes') {
+    // The packs stand: that is said before their views and rules are tried, since a server may take its time over each.
+    if (!ctx.json && last.length > 0) ctx.io.out(last.splice(0).join('\n'))
+    const became = await membersAdded({ where: here.where, workspace, shown: adds, held, standing, replace })
+    members = { added: became.added, notAdded: became.notAdded }
+    last.push(...became.lines)
+    everyAdded = became.every
+  } else if (members !== null) {
+    members = { added: [], notAdded: noneAdded(adds, NOT_ADDED_SAYS.nobodyAsked) }
+    const left = [...adds].flatMap(([pack, ofPack]) => (standing.has(pack) ? ofPack : []))
+    if (left.some(({ does }) => does === 'add' || does === 'change')) without.push(withoutThem(left, membersAnswer === 'no'))
+  }
+  if (failure !== null) return answer('yes', [...last, ...failure, ...without], EXIT.failed)
   // A folder that was passed over because nobody can be shown its name ends the command 4, unless --only named the packs: the reason is said once more, last.
   const unseen = args.values.only === undefined && !byNumbers ? parts.reduce((sum, { look }) => sum + look.unseen, 0) : 0
-  return { ...answer('yes', [...last, INSTALL_SAYS.done(installed.length)], byNumbers || (notInstalled.length === 0 && allLookedAt) ? EXIT.ok : EXIT.refused), ...(unseen > 0 && { warnings: [INSTALL_SAYS.unseen(unseen)] }) }
+  return { ...answer('yes', [...last, INSTALL_SAYS.done(installed.length), ...without], everyAdded && (byNumbers || (notInstalled.length === 0 && allLookedAt)) ? EXIT.ok : EXIT.refused), ...(unseen > 0 && { warnings: [INSTALL_SAYS.unseen(unseen)] }) }
+}
+
+/** Asks once for the views and rules that the chosen packs bring, or with `yes` says what is added and asks nothing; "nobody" where no person sits at a terminal. */
+async function membersAsked(ctx: Context, adds: MembersShown, yes: boolean): Promise<'yes' | 'no' | 'nobody'> {
+  if (!atTerminal(ctx.io)) return 'nobody'
+  const shown = [...adds.values()].flat()
+  if (yes) {
+    // With `--json` too: what is added is said to the person at the terminal before it is.
+    ctx.io.err(addsList(shown).join('\n'))
+    return 'yes'
+  }
+  ctx.io.err(addsQuestion(shown, adds.size))
+  return (await typedLine()).trim().toLowerCase() === 'y' ? 'yes' : 'no'
 }
 
 const LIST_SAYS = {
@@ -768,6 +832,8 @@ installs one from a folder of a repository on GitHub, and lists or removes the p
                          would when the folder is copied into packs/ of a workspace. Nothing is written.
   install <folder>       prints the card of each pack, asks once, and writes each pack whole into packs/ of the
                          workspace. An open app shows them when you go back to its window.
+                         For the views and rules of those packs it asks a second time: a y adds them,
+                         anything else installs the packs without them.
   install <address>...   does the same for a folder of a repository on GitHub, or for several folders of one
                          repository, an address each. It downloads the repository once, as one zip file, and
                          installs only the folders you name. It needs no git. For a whole repository
@@ -794,10 +860,10 @@ Options of install
   --dry-run              print the list and install nothing; for an address that would install something,
                          it ends with how to install the commit that was shown: a line to copy, or after
                          --dir, --only or --server the addresses to put into your own line
-  --yes                  install without the question
+  --yes                  install without the questions; views and rules are added only at a terminal
   --only <ids>           install only these packs, by their folders' names, with commas between them
   --replace              replace a pack of the same name in packs/: the old one is moved to packs/.removed/,
-                         never deleted
+                         never deleted; also change a view or a rule that is kept and differs
 
 Options of remove
   --yes                  remove without the question
@@ -823,9 +889,10 @@ the app reads its own way, or one that is drawn without a word that it holds. It
 Exit code of install: 0 when every pack you asked for is installed, and after a dry run; 1 when a write failed,
 or the folder is a link or a file; 2 when the command line is wrong; 3 when the folder, the workspace or a pack
 of --only is not there, GitHub has no such repository, branch or folder, or the repository holds no pack; 4
-when you said no, nobody could be asked, a pack was left out, a folder was passed over because its name cannot
-be shown on one line, a repository that is one pack has a name that cannot be the id of a pack, or what GitHub
-sent was not taken; 5 when GitHub was not reached or answered with an error.
+when you said no to the packs, nobody could be asked for them, a pack was left out, a view or a rule was not
+added after your yes to it, a folder was passed over because its name cannot be shown on one line, a repository
+that is one pack has a name that cannot be the id of a pack, or what GitHub sent was not taken; 5 when GitHub
+was not reached or answered with an error.
 Exit code of list: 0 when packs/ was read, also with no pack in it; 1 when packs/ is a link or a file, or
 cannot be listed; 3 when the workspace is not there.
 Exit code of remove: 0 when the pack was moved; 1 when the disk refused; 2 when the command line is wrong; 3

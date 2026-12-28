@@ -72,8 +72,9 @@ attempt in a sentence.
 
 This is a rule for those agents and not a fence. A program that can run commands on this machine, or write the
 workspace's folder, can add an extension as it can change a drawing: at a terminal `superglass extension add <file>
---accept` adds at once, as the person at that terminal. Since an extension is data that the app reads, what it
-can do then is what a view can do.
+--accept` adds at once, as the person at that terminal, and `superglass pack install` adds the views and rules of
+a pack after a question of its own. Since an extension is data that the app reads, what it can do then is what a
+view can do.
 
 ## The four tools of the MCP server
 
@@ -381,11 +382,36 @@ key there, and `superglass pack check` says so in one line when it finds one.
 
 `superglass pack check <folder>` reads each file and prints a line for each view and rule, or says why a file
 was left out. Each line says first that the view or rule is in the pack and not added, then what it does once
-you add it. `superglass pack install <folder>` lists them the same way and counts them, and each of its lines
-ends with what the workspace keeps under that id today: nothing, the same one, or what is kept there
-instead. It adds none of them yet: add each with File, Extensions, "Add from a file", or with
-`superglass extension add <file>`. An install from a GitHub address lists them the same way. From a folder
-or from an address, an install writes none of the files in `extensions/`.
+you add it. A check adds none: one more line counts the files, and the exit code is then 1.
+
+`superglass pack install` takes a folder or an address on GitHub. It asks about the packs first. When a pack
+that it will write brings views or rules that you do not have, it asks a second time and says for each what
+your yes does:
+
+- `Adds it, switched on.` A rule then flags in every drawing of the workspace.
+- `Changes the one that is kept under this id.` This needs `--replace`. It stays switched on or off as it was,
+  and "Put back" in File, Extensions brings the old one back.
+- `Not added.`, with the reason. Without `--replace`, one of yours that differs is left as it is.
+
+After y the packs are written, then the views and rules are added, and a line says what became of each. When a
+pack could not be written, its views and rules are not tried. When one cannot be added, the others still are.
+Any other answer installs the packs without them. Afterwards File, Extensions switches each one off or takes
+it out.
+
+- **What is read:** the files in the pack's folder, or one zip file of the repository.
+- **What is written:** the pack into `packs/`, and each view and rule into `extensions/` of the workspace. The
+  app writes them out itself and copies no file of `extensions/` in the pack.
+- **What is run:** nothing of the pack.
+
+`--dry-run` adds nothing. `--yes` adds them at a terminal; in a script, with no terminal, the packs are
+installed without them. To add them later: File, Extensions, "Add from a file", or
+`superglass extension add <file>`.
+
+When a pack is installed already and its other files are the same, the command does not ask about its views and
+rules, also with `--replace`.
+
+"Install packs from GitHub" in Settings, Packs, lists the views and rules of a pack and adds none of them. A
+pack that you copy into `packs/` by hand adds none either.
 
 <!-- contract:rule:start -->
 ## A rule

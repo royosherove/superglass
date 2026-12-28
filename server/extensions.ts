@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import { AGENT_LABEL } from '../src/api/agentLabel.mjs'
@@ -21,6 +21,7 @@ import { fileNameParts, fileNameWritten, fileNamesRead } from '../src/model/file
 import type { ArchDocument } from '../src/model/types'
 import { noRouteSaid } from './addressWritten'
 import { HISTORY_FOLDER } from './history'
+import { isOwnFolder, seenAt } from './keptFolder'
 import { packWithSet } from './packs'
 import { EXTENSIONS_FOLDER, FilesRead, namesIn, PILE_SUFFIX, pileOf, shelfFileText } from './shelfFiles'
 
@@ -32,7 +33,8 @@ import { EXTENSIONS_FOLDER, FilesRead, namesIn, PILE_SUFFIX, pileOf, shelfFileTe
  *   as offered, who may add, what a put back brings. Here is only WHERE the states lie: a keeper on a folder.
  * - A file's name is made from the checked id and from nothing a request chose (`agent.json` in the workspace
  *   starts programs). It is written through a temporary file and a rename, so a reader never sees half of one.
- * - Before a file changes or goes, what it held is kept under `extensions/.history/<id>/`, newest last: as many
+ * - Before a file changes or goes, what it held is kept under `extensions/.history/<id>/`, newest last, in a file
+ *   that was not there; where it cannot be kept, nothing is changed and the answer says so. There are as many
  *   states as the kind says (10 of a view, 3 of an icon set), so that the folder a person copies stays small.
  *   What a put back replaced lies beside them (`….ahead.json`), as many again, until a new change. Of what was
  *   taken out, the last ten ids keep their states.
@@ -50,6 +52,34 @@ import { EXTENSIONS_FOLDER, FilesRead, namesIn, PILE_SUFFIX, pileOf, shelfFileTe
  *   of this workspace goes by while that set stands (`packSetInTheWay`; ./packs.ts leaves the set of a pack
  *   where the shelf was first).
  */
+
+/** How many names are tried for one state: another process may lay one of the same id in the same moment. */
+const STATE_NAMES_TRIED = 8
+
+/** The number that the name of a state begins with, by which the states of a pile are ordered; 0 for a name with none. */
+const stampOf = (name: string | undefined): number => Number.parseInt(name ?? '', 10) || 0
+
+/** Two names of states, the older first. */
+const byStamp = (a: string, b: string): number => Math.sign(stampOf(a) - stampOf(b)) || a.localeCompare(b)
+
+/** Writes a file that is not there yet, and never writes over what bears its name. "taken" where the name is borne; "failed" where it could not be written whole: then nothing of it is left. */
+function layNew(file: string, text: string): 'laid' | 'taken' | 'failed' {
+  let handle: number
+  try {
+    handle = openSync(file, 'wx')
+  } catch (error) {
+    return (error as { code?: unknown } | null)?.code === 'EEXIST' ? 'taken' : 'failed'
+  }
+  try {
+    writeFileSync(handle, text, 'utf8')
+    return 'laid'
+  } catch {
+    drop(file)
+    return 'failed'
+  } finally {
+    closeSync(handle)
+  }
+}
 
 /** Removes a file that may not be there, or may not be removable: what is left behind is passed over when the folder is read. */
 function drop(file: string): void {
@@ -92,6 +122,13 @@ function byArrival(a: Known, b: Known): number {
 /** What the keeper answers where the folder cannot take a file: the machine's own error and path stay out of it. */
 const CANNOT_WRITE = `This workspace cannot keep extensions: "${EXTENSIONS_FOLDER}" in its folder cannot be written to. Make it a folder that this server may write to, then send this again.`
 
+/** What the keeper answers where what stood could not be kept before a change of it. `id` is that of an extension, so it is said as it is. */
+const cannotKeep = (id: string): string =>
+  `The state of "${id}" before this change could not be kept in "${EXTENSIONS_FOLDER}/${HISTORY_FOLDER}", so nothing was changed. Make that a folder that this server may write to, or move it out of "${EXTENSIONS_FOLDER}", then send this again.`
+
+/** What the keeper answers where one of its folders is a link: each is a folder of the workspace itself. `named` is that folder from the workspace. */
+const linkSaid = (named: string): string => `"${named}" in the workspace is a link, not a real folder, so nothing is kept there.`
+
 /**
  * What is said of a file that a person copied into the folder: the shelf never wrote it, and a put over it is
  * refused. A tool reads this sentence as the page does, so it says who can move the file out and add it.
@@ -113,9 +150,17 @@ function markOf(text: string): string {
   return createHash('sha1').update(text).digest('base64url').slice(0, 16)
 }
 
-/** Where the workspace's shelf keeps its states: the folder `extensions/`, and `.history/<id>/` inside it. */
+/**
+ * Where the workspace's shelf keeps its states: the folder `extensions/`, and `.history/<id>/` inside it.
+ *
+ * Each of the three folders is a folder of the workspace itself, or is not there yet. That is asked again at
+ * every write, and of a link in place of one nothing is written, taken out or read of the history through it. An
+ * extension in a folder `extensions` that is a link is still read and listed.
+ */
 class FolderKeeper implements ShelfKeeper {
   private readonly dir: string
+  /** The folder of the earlier states, inside the folder of the shelf. */
+  private readonly history: string
   /** The files of the shelf as they were last read: what each is to the list, and the mark of its text. */
   private readonly seen = new FilesRead<{ entry: Known | null; mark: string }>()
   /** The states of the piles that were read: the last state of what was taken out is asked for at every list. */
@@ -125,6 +170,7 @@ class FolderKeeper implements ShelfKeeper {
 
   constructor(dir: string) {
     this.dir = dir
+    this.history = path.join(dir, HISTORY_FOLDER)
   }
 
   entries(): Known[] {
@@ -144,6 +190,8 @@ class FolderKeeper implements ShelfKeeper {
 
   write(extension: Extension): string | null {
     if (!isExtensionId(extension.id)) throw new Error(`"${extension.id}" cannot be a file of this shelf.`)
+    const inTheWay = this.inTheWay(extension.id)
+    if (inTheWay !== null) return inTheWay
     const lying = this.lying(extension.id)
     if (lying.length > 1) return severalFiles(`"${extension.id}"`, lying)
     const file = this.fileOf(extension.id, lying)
@@ -151,7 +199,7 @@ class FolderKeeper implements ShelfKeeper {
     const temporary = path.join(this.dir, `.${extension.id}.${randomBytes(6).toString('hex')}.tmp`)
     try {
       mkdirSync(this.dir, { recursive: true })
-      writeFileSync(temporary, text, 'utf8')
+      writeFileSync(temporary, text, { encoding: 'utf8', flag: 'wx' })
       renameSync(temporary, file)
     } catch {
       drop(temporary)
@@ -163,6 +211,8 @@ class FolderKeeper implements ShelfKeeper {
 
   remove(id: string): string | null {
     if (!isExtensionId(id)) return null
+    const inTheWay = this.inTheWay(id)
+    if (inTheWay !== null) return inTheWay
     const lying = this.lying(id)
     if (lying.length > 1) return severalFiles(`"${id}"`, lying)
     const file = this.fileOf(id, lying)
@@ -175,21 +225,41 @@ class FolderKeeper implements ShelfKeeper {
     return null
   }
 
-  remember(pile: Pile, state: Extension, most: number): void {
-    const folder = this.pilesOf(state.id)
+  remember(pile: Pile, state: Extension, lastOfAll = false): string | null {
+    const { id } = state
+    const inTheWay = this.inTheWay(id)
+    if (inTheWay !== null) return inTheWay
+    const text = serializeExtension(state)
     try {
-      mkdirSync(folder, { recursive: true })
-      const kept = this.states(pile, state.id)
-      const newest = Number.parseInt(kept.at(-1) ?? '', 10)
-      // Names sort by time, and never twice the same: two states of one millisecond stay two, and of two ids
-      // whose piles were laid on in one millisecond the later still comes last (`remembered`).
-      const stamp = Math.max(Date.now(), this.lastStamp + 1, Number.isFinite(newest) ? newest + 1 : 0)
-      this.lastStamp = stamp
-      writeFileSync(path.join(folder, `${String(stamp).padStart(15, '0')}${PILE_SUFFIX[pile]}`), serializeExtension(state), 'utf8')
-      for (const old of kept.slice(0, Math.max(0, kept.length + 1 - most))) this.dropState(state.id, old)
+      mkdirSync(this.pilesOf(id), { recursive: true })
     } catch {
-      // A folder that cannot be written to costs the way back, not the change.
+      return cannotKeep(id)
     }
+    // Names are ordered by time, and never twice the same: two states of one millisecond stay two, and of two ids
+    // whose piles were laid on in one millisecond the later still comes last (`remembered`). What must come last of
+    // all does so too where a name in the history says a later time than the clock.
+    const before = [id, ...(lastOfAll ? this.remembered(pile).slice(-1) : [])]
+    const first = Math.max(Date.now(), this.lastStamp + 1, ...before.map((one) => stampOf(this.states(pile, one).at(-1)) + 1))
+    for (let stamp = first; stamp < first + STATE_NAMES_TRIED && Number.isSafeInteger(stamp); stamp += 1) {
+      const name = `${String(stamp).padStart(15, '0')}${PILE_SUFFIX[pile]}`
+      const laid = layNew(path.join(this.pilesOf(id), name), text)
+      if (laid === 'taken') continue
+      if (laid === 'failed') break
+      // Kept is what a put back would find: the newest of its pile, and one that reads.
+      if (this.states(pile, id).at(-1) === name && this.stateIn(id, name) !== undefined) {
+        this.lastStamp = stamp
+        return null
+      }
+      this.dropState(id, name)
+      break
+    }
+    this.tidy(id)
+    return cannotKeep(id)
+  }
+
+  trim(pile: Pile, id: string, most: number): void {
+    const kept = this.states(pile, id)
+    for (const old of kept.slice(0, Math.max(0, kept.length - most))) this.dropState(id, old)
   }
 
   recall(pile: Pile, id: string): Extension | undefined {
@@ -204,18 +274,22 @@ class FolderKeeper implements ShelfKeeper {
     return found
   }
 
-  newest(id: string): Extension | undefined {
-    const name = this.states('behind', id).at(-1)
-    return name === undefined ? undefined : this.stateIn(id, name)
+  newest(pile: Pile, id: string): Extension | undefined {
+    for (const name of this.states(pile, id).reverse()) {
+      const state = this.stateIn(id, name)
+      if (state) return state
+    }
+    return undefined
   }
 
   remembered(pile: Pile): string[] {
-    return namesIn(path.join(this.dir, HISTORY_FOLDER))
+    if (!isOwnFolder(this.dir) || !isOwnFolder(this.history)) return []
+    return namesIn(this.history)
       .flatMap((id) => {
         const newest = this.states(pile, id).at(-1)
         return newest === undefined ? [] : [{ id, newest }]
       })
-      .sort((a, b) => a.newest.localeCompare(b.newest) || a.id.localeCompare(b.id))
+      .sort((a, b) => stampOf(a.newest) - stampOf(b.newest) || a.id.localeCompare(b.id))
       .map((one) => one.id)
   }
 
@@ -234,17 +308,39 @@ class FolderKeeper implements ShelfKeeper {
     return path.join(this.dir, lying[0] ?? fileNameWritten('extension', id))
   }
 
+  /** The folders that the states of an id lie in, each inside the one before it: the shelf's, the history's and that of the id's piles. */
+  private foldersOf(id: string): string[] {
+    return [this.dir, this.history, this.pilesOf(id)]
+  }
+
   /** The folder that holds both piles of an id. */
   private pilesOf(id: string): string {
-    return path.join(this.dir, HISTORY_FOLDER, id)
+    return path.join(this.history, id)
+  }
+
+  /** Whether the piles of an id lie in the workspace itself: each folder on the way to them is there, and none is a link. */
+  private holdsPiles(id: string): boolean {
+    return this.foldersOf(id).every(isOwnFolder)
+  }
+
+  /** Why nothing is written for an id: the first of its folders that is there and is no folder of its own. Null where there is none. */
+  private inTheWay(id: string): string | null {
+    for (const folder of this.foldersOf(id)) {
+      const seen = seenAt(folder)
+      if (seen === undefined) return null
+      if (seen === 'unseen') return CANNOT_WRITE
+      if (seen.isSymbolicLink()) return linkSaid(path.relative(path.dirname(this.dir), folder).split(path.sep).join('/'))
+      if (!seen.isDirectory()) return CANNOT_WRITE
+    }
+    return null
   }
 
   /** The names of the states on a pile of an id, oldest first. */
   private states(pile: Pile, id: string): string[] {
-    if (!isExtensionId(id)) return []
+    if (!isExtensionId(id) || !this.holdsPiles(id)) return []
     return namesIn(this.pilesOf(id))
       .filter((name) => pileOf(name) === pile)
-      .sort()
+      .sort(byStamp)
   }
 
   private stateIn(id: string, name: string): Extension | undefined {
@@ -257,6 +353,7 @@ class FolderKeeper implements ShelfKeeper {
   }
 
   private dropState(id: string, name: string): void {
+    if (!this.holdsPiles(id)) return
     const file = path.join(this.pilesOf(id), name)
     drop(file)
     this.seenStates.forget(file)
@@ -264,6 +361,7 @@ class FolderKeeper implements ShelfKeeper {
 
   /** The folder of an id's piles goes with its last state. */
   private tidy(id: string): void {
+    if (!this.holdsPiles(id)) return
     try {
       rmdirSync(this.pilesOf(id))
     } catch {

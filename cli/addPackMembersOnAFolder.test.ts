@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -12,7 +12,7 @@ import { registerBuiltInKinds } from '../src/extend/builtInKinds'
 import { EXTENSION_LIMITS } from '../src/extend/format'
 import { kinds, workOf } from '../src/extend/kinds'
 import { packExtensions } from '../src/extend/packs/packExtensions'
-import { PLAN_SAYS } from '../src/extend/packs/planMembers'
+import { PLAN_SAYS, planMembersOfInstall } from '../src/extend/packs/planMembers'
 import gate from '../src/extend/rule/examples/gate-before-production.superglass-ext.json'
 import { ONLY_THE_PERSON } from '../src/extend/shelf'
 import costs from '../src/extend/view/examples/costs.superglass-ext.json'
@@ -82,12 +82,17 @@ async function extension(...words: string[]): Promise<{ code: number; out: strin
 }
 
 /** The function on the folder of the row: the port of the command, and what the folder holds as an install is handed it. */
-async function add(packs: MemberAsRead[][], replace = false, port?: PackMembersAsk['port']): Promise<PackMembersAdded> {
+async function add(packs: MemberAsRead[][], replace = false, port?: PackMembersAsk['port'], between: (id: string) => Promise<unknown> = async () => undefined): Promise<PackMembersAdded> {
+  const { listing, read } = await heldForPlan(dir, packs.flat().map((one) => one.member.extension.id))
+  // What is left at the showing is handed as added, so that the row meets the plan at the adding.
+  const shown = planMembersOfInstall(packs.map((pack) => pack.map((one) => one.member)), listing, read, replace).map((plan) => plan.map(({ does }) => (does === 'left' ? 'add' : does)))
   return addPackMembers({
     port: port ?? (await portOf(await resolveWhere({ dir }, io()))),
     held: (ids) => heldForPlan(dir, ids),
     packs,
-    readAgain: async ({ pack, member }) => packs[pack][member],
+    shown,
+    asShown: read,
+    readAgain: async ({ pack, member, id }) => (await between(id), packs[pack][member]),
     replace,
   })
 }
@@ -114,8 +119,8 @@ describe('the members of packs are added through the shelf of a workspace folder
   it('a view and a rule of two packs are both added: the shelf opened anew holds each as added by a person and on, and the command lists them under Added', async () => {
     const answer = await add([[memberOf(VIEW)], [memberOf(RULE)]])
     expect(became(answer)).toEqual([
-      ['added', EXTENSION_WORDS.added('Staves by cask')],
-      ['added', EXTENSION_WORDS.added('Hoops before heads')],
+      ['added', EXTENSION_WORDS.added('"Staves by cask"')],
+      ['added', EXTENSION_WORDS.added('"Hoops before heads"')],
     ])
     const anew = new ExtensionShelf(dir)
     expect([VIEW.id, RULE.id].map((id) => anew.read(id)).map((kept) => [kept?.by, kept?.accepted, kept?.on])).toEqual([
@@ -146,7 +151,7 @@ describe('the members of packs are added through the shelf of a workspace folder
     expect(became(await add([[memberOf(VIEW_WIDER)]]))).toEqual([['notAdded', PLAN_SAYS.added]])
     expect((await keptFile(VIEW.id)).equals(before)).toBe(true)
 
-    expect(became(await add([[memberOf(VIEW_WIDER)]], true))).toEqual([['changed', EXTENSION_WORDS.changed({ name: 'Staves by cask', accepted: true, on: true })]])
+    expect(became(await add([[memberOf(VIEW_WIDER)]], true))).toEqual([['changed', EXTENSION_WORDS.changed({ name: '"Staves by cask"', accepted: true, on: true })]])
     expect(new ExtensionShelf(dir).read(VIEW.id)?.content).toEqual(VIEW_WIDER.content)
     expect((await extension('undo', VIEW.id)).code).toBe(EXIT.ok)
     expect(new ExtensionShelf(dir).read(VIEW.id)?.content).toEqual(VIEW.content)
@@ -159,6 +164,36 @@ describe('the members of packs are added through the shelf of a workspace folder
     expect(await underExtensions().then((files) => Object.keys(files).includes(fileOf(VIEW.id)))).toBe(false)
     expect((await extension('undo', VIEW.id)).code).toBe(EXIT.ok)
     expect(new ExtensionShelf(dir).read(VIEW.id)).toMatchObject({ accepted: true, content: VIEW.content })
+  })
+
+  it('one that comes and is taken out between the plan and the put: not added, and undo still puts it back', async () => {
+    const between = async (): Promise<void> => {
+      new ExtensionShelf(dir).put(VIEW_WIDER, 'person', { accept: true })
+      expect((await extension('remove', VIEW.id)).code).toBe(EXIT.ok)
+    }
+    expect(became(await add([[memberOf(VIEW)]], false, undefined, between))).toEqual([['notAdded', PLAN_SAYS.takenOut]])
+    expect((await extension('undo', VIEW.id)).code).toBe(EXIT.ok)
+    expect(new ExtensionShelf(dir).read(VIEW.id)).toMatchObject({ content: VIEW_WIDER.content })
+  })
+
+  it('a file that is laid by hand under the name between the plan and the put, whose text says another id: not added, and its bytes stay', async () => {
+    const text = JSON.stringify({ ...VIEW, id: 'x-another' })
+    const between = async (): Promise<void> => {
+      await mkdir(path.join(dir, 'extensions'), { recursive: true })
+      await writeFile(path.join(dir, 'extensions', fileOf(VIEW.id)), text)
+    }
+    expect(became(await add([[memberOf(VIEW)]], true, undefined, between))).toEqual([['notAdded', PLAN_SAYS.unread]])
+    expect(await keptFile(VIEW.id)).toEqual(Buffer.from(text))
+  })
+
+  it('one whose name comes to be kept under another id between the plan and the put: not added, and the member after it is', async () => {
+    const between = async (id: string): Promise<void> => {
+      if (id === VIEW.id) new ExtensionShelf(dir).put({ ...VIEW, id: 'x-by-hand' }, 'person', { accept: true })
+    }
+    expect(became(await add([[memberOf(VIEW), memberOf(RULE)]], false, undefined, between))).toEqual([
+      ['notAdded', PLAN_SAYS.keptName],
+      ['added', EXTENSION_WORDS.added('"Hoops before heads"')],
+    ])
   })
 
   it('a kept file of that id under other capitals of its name: not added, and that file stays to the byte', async () => {
@@ -180,10 +215,30 @@ describe('the members of packs are added through the shelf of a workspace folder
   it('the shelf asked as an agent: every member is not added in the sentence of the shelf, and no file is written', async () => {
     const shelf = await openExtensionShelf(dir)
     const asAnAgent: PackMembersAsk['port'] = {
-      read: async (id) => shelf.read(id) ?? { ok: false, status: 404, error: shelf.noSuch(id) },
       put: async (sent, options) => shelf.put(sent, 'agent', options),
     }
     expect(became(await add([[memberOf(VIEW)], [memberOf(RULE)]], false, asAnAgent))).toEqual(Array(2).fill(['notAdded', ONLY_THE_PERSON]))
     expect(await underExtensions()).toEqual({})
+  })
+})
+
+describe('superglass extension on a workspace where a folder of the extensions is a link', () => {
+  it.each(['extensions', 'extensions/.history', `extensions/.history/${VIEW.id}`])('%s: add says one sentence, remove says it too, undo finds nothing to put back, and the folder that the link leads to stays as it is', async (place) => {
+    await add([[memberOf(VIEW)]])
+    await add([[memberOf(VIEW_WIDER)]], true)
+    const outside = path.join(await mkdtemp(path.join(root, 'outside-')), 'kept')
+    await rename(path.join(dir, place), outside)
+    await symlink(outside, path.join(dir, place))
+    const files = async (): Promise<unknown> => [await readdir(outside, { recursive: true }), await underExtensions()]
+    const before = await files()
+    const source = path.join(root, `sent-${path.basename(dir)}.json`)
+    await writeFile(source, JSON.stringify(VIEW))
+    const sentence = `"${place}" in the workspace is a link, not a real folder, so nothing is kept there.`
+    for (const words of [['add', source, '--accept'], ['remove', VIEW.id]]) {
+      const answer = await extension(...words)
+      expect([answer.code, answer.out]).toEqual([EXIT.refused, expect.stringContaining(sentence)])
+    }
+    expect((await extension('undo', VIEW.id)).code).toBe(EXIT.refused)
+    expect(await files()).toEqual(before)
   })
 })

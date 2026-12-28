@@ -2,35 +2,29 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { registerBuiltInKinds } from '../builtInKinds'
 import { EXTENSION_LIMITS } from '../format'
 import { workOf } from '../kinds'
-import { RULE_LEVELS } from '../rule/vocabulary'
 import { noteRow, registerNoteKind } from '../testKind'
 import { kindsWithRow } from '../ways'
-import { ADDS_SAYS, addsSaid, yesAdds } from './addsSaid'
-import type { MemberCounted } from './addsSaid'
-import { CARD_SAYS, memberLine } from './card'
-import { MEMBER_SAYS_MOST } from './install'
+import { ADDS_SAYS, addsList, addsQuestion, notAddedLine, withoutThem } from './addsSaid'
+import type { MemberShown } from './addsSaid'
 import { PACK_LIMITS } from './manifest'
-import { cardMember } from './memberOnCard'
-import { packExtensions } from './packExtensions'
-import type { PackMember } from './packExtensions'
 import { PLAN_SAYS } from './planMembers'
-import type { MemberDoes, MemberPlanned } from './planMembers'
-import { checkedFirst, firings } from './testing/potteryMembers'
+import type { MemberDoes } from './planMembers'
 
-/** What an install says of the views and rules that it adds: the first words of a member by its plan, and the sentence of the question. */
+/** What an install says of the views and rules that it adds: the line of a member by its plan, the question, and what follows the answer. */
 
 const RULE_SENTENCE = 'Each rule then flags in every drawing of the workspace.'
 const AFTER = 'File, Extensions switches one off or takes it out.'
-/** The words of the card of today that the first words take the place of. */
-const NOT_ADDED = 'In this pack, not added.'
+/** The same where the yes is about one member. */
+const [ITS_SENTENCE, AFTER_ONE] = ['It then flags in every drawing of the workspace.', 'File, Extensions switches it off or takes it out.']
 const plain = /^[\x20-\x7e]+$/
-/** The longest that a member says and the longest line of a member with each of the first words: counted, then pinned. */
-const SAYS_LONGEST = 493
-const LINE_LONGEST = 561
-/** The longest sentence of the question for the kinds of today: counted, then pinned. */
-const QUESTION_LONGEST = 203
+/** The longest line of a member and the longest sentence of the yes for the kinds of today: counted, then pinned. */
+const LINE_LONGEST = 201
+const YES_LONGEST = 203
 
-const counted = (...members: [string, MemberDoes][]): MemberCounted[] => members.map(([kind, does]) => ({ kind, does }))
+/** Members of these kinds that the install does this with, each under a name and an id of its own. */
+const counted = (...members: [kind: string, does: MemberDoes, on?: boolean][]): MemberShown[] => members.map(([kind, does, on], at) => ({ id: `x-glaze-${at}`, kind, name: `Glaze ${at}`, does, ...(on !== undefined && { on }) }))
+/** What one yes does, as the list ends with it; '' for no list. */
+const yesAdds = (members: readonly MemberShown[]): string => addsList(members).at(-1) ?? ''
 
 let takeBack: (() => void) | undefined
 
@@ -44,60 +38,48 @@ afterEach(() => {
   takeBack = undefined
 })
 
-describe('the first words of a member, by its plan', () => {
-  it('each answer of the plan has its line', () => {
-    expect(addsSaid({ does: 'add' })).toBe('Adds it, switched on.')
-    expect(addsSaid({ does: 'change' })).toBe('Changes the one that is kept under this id: Put back brings the old one.')
-    expect(addsSaid({ does: 'same' })).toBe('The same one is added: nothing changes.')
-    for (const why of Object.values(PLAN_SAYS)) expect(addsSaid({ does: 'left', why })).toBe(`Not added. ${why}`)
-    expect(addsSaid({ does: 'left' })).toBe(`Not added. ${PLAN_SAYS.unknown}`)
+describe('the line of a member before the question', () => {
+  const lineOf = (over: Partial<MemberShown>): string => addsList([{ id: 'x-firings', kind: 'view', name: 'Firings', does: 'add', ...over }, ...counted(['view', 'add'])])[0]
+
+  it('says its kind, its name in marks, its id and what the install does with it', () => {
+    expect(lineOf({})).toBe('View "Firings" (x-firings): Adds it, switched on.')
+    expect(lineOf({ does: 'change', on: true })).toBe('View "Firings" (x-firings): Changes the one that is kept under this id. It stays switched on.')
+    expect(lineOf({ does: 'change', on: false, kind: 'rule' })).toBe('Rule "Firings" (x-firings): Changes the one that is kept under this id. It stays switched off.')
+    expect(lineOf({ does: 'change', on: true, offered: true })).toBe('View "Firings" (x-firings): Changes the one that is offered under this id and adds it, switched on.')
+    expect(lineOf({ does: 'change', on: false, offered: true })).toBe('View "Firings" (x-firings): Changes the one that is offered under this id and adds it, switched off.')
+    for (const why of Object.values(PLAN_SAYS)) expect(lineOf({ does: 'left', why })).toBe(`View "Firings" (x-firings): Not added. ${why}`)
+    expect(lineOf({ does: 'left' })).toBe(`View "Firings" (x-firings): Not added. ${PLAN_SAYS.unknown}`)
   })
 
-  it('each is plain letters within the longest sentence of the plan, and says no word of a pack', () => {
-    const room = Math.max(...Object.values(PLAN_SAYS).map((sentence) => sentence.length))
-    expect(Object.keys(ADDS_SAYS)).toEqual(['add', 'change', 'same', 'left'])
+  it('a member that is the same gets no line', () => {
+    expect(addsList(counted(['view', 'same'], ['rule', 'add'], ['view', 'same']))).toEqual(['Rule "Glaze 1" (x-glaze-1): Adds it, switched on.', `One yes adds 1 rule, switched on at once. ${ITS_SENTENCE} ${AFTER_ONE}`])
+  })
+
+  it('a name cannot close its marks, and what a terminal draws as nothing stands by its number', () => {
+    expect(lineOf({ name: 'Fired" (x-other): Adds it.' })).toMatch(/^View "Fired[^"]*" \(x-firings\): Adds it, switched on\.$/)
+    expect(lineOf({ name: `Fi${String.fromCharCode(0x200d)}red` })).toContain('"Fi\\u200dred"')
+  })
+
+  it('the longest line stands inside a sentence of a pack, and the fixed words are plain letters that say no word of a pack', () => {
+    const [name, id] = ['N'.repeat(EXTENSION_LIMITS.name), `x-${'i'.repeat(30)}`]
+    const longest = Math.max(...Object.values(PLAN_SAYS).map((why) => lineOf({ name, id, does: 'left', why }).length), lineOf({ name, id, does: 'change', on: false }).length)
+    expect(longest).toBe(LINE_LONGEST)
+    expect(longest).toBeLessThanOrEqual(PACK_LIMITS.sentence)
     for (const words of Object.values(ADDS_SAYS)) {
-      expect(words.length).toBeLessThanOrEqual(room)
       expect(words).toMatch(plain)
-      expect(words).not.toMatch(/pack/i)
+      expect(words).not.toMatch(/pack|put back/i)
     }
-    expect(Object.values(ADDS_SAYS).map((words) => words.length)).toEqual([21, 72, 39, 10])
-  })
-
-  it('the longest line of a member with each of the first words in place of the words of today stands inside what the page takes of a member and inside a sentence of a pack', () => {
-    const longestName = 'N'.repeat(EXTENSION_LIMITS.name)
-    const longestId = `x-${'i'.repeat(30)}`
-    const members = [firings(longestId, longestName), ...RULE_LEVELS.map((level) => ({ ...checkedFirst(longestId, level), name: longestName }))].map((extension): PackMember => {
-      const [judged] = packExtensions([{ name: `${longestId}.superglass-ext.json`, text: JSON.stringify(extension) }])
-      if ('left' in judged) throw new Error(judged.left)
-      return judged.member
-    })
-    const plans = [
-      ...Object.values(PLAN_SAYS).map((why): MemberPlanned => ({ id: longestId, does: 'left', why, note: CARD_SAYS.lookAlike })),
-      ...(['add', 'change', 'same'] as const).map((does): MemberPlanned => ({ id: longestId, does, note: CARD_SAYS.lookAlike })),
-    ]
-    const cards = members.flatMap((member) =>
-      plans.flatMap((planned) => {
-        const card = cardMember(member, planned)
-        expect(card.says.startsWith(NOT_ADDED)).toBe(true)
-        return Object.values(ADDS_SAYS).map((first) => ({ ...card, says: card.says.replace(NOT_ADDED, first) }))
-      }),
-    )
-    const saysLongest = Math.max(...cards.map((card) => card.says.length))
-    const lineLongest = Math.max(...cards.map((card) => memberLine(card).length))
-    expect([saysLongest, lineLongest]).toEqual([SAYS_LONGEST, LINE_LONGEST])
-    expect(saysLongest).toBeLessThanOrEqual(MEMBER_SAYS_MOST)
-    expect(lineLongest).toBeLessThanOrEqual(PACK_LIMITS.sentence)
+    expect(Object.values(ADDS_SAYS).map((words) => words.length)).toEqual([21, 43, 21, 22, 71, 72, 10])
   })
 })
 
 describe('the sentence that the one question gains', () => {
   it.each([
-    ['one view', counted(['view', 'add']), `One yes adds 1 view, each switched on at once. ${AFTER}`],
+    ['one view', counted(['view', 'add']), `One yes adds 1 view, switched on at once. ${AFTER_ONE}`],
     ['two rules', counted(['rule', 'add'], ['rule', 'add']), `One yes adds 2 rules, each switched on at once. ${RULE_SENTENCE} ${AFTER}`],
     ['both', counted(['rule', 'add'], ['view', 'add'], ['view', 'add']), `One yes adds 2 views and 1 rule, each switched on at once. ${RULE_SENTENCE} ${AFTER}`],
-    ['a change alone', counted(['view', 'change']), `One yes changes 1 view. ${AFTER}`],
-    ['adds and changes', counted(['view', 'add'], ['rule', 'change'], ['view', 'same'], ['rule', 'left']), `One yes adds 1 view, each switched on at once, and changes 1 rule. ${RULE_SENTENCE} ${AFTER}`],
+    ['a change alone', counted(['view', 'change']), `One yes changes 1 view. ${AFTER_ONE}`],
+    ['adds and changes', counted(['view', 'add'], ['rule', 'change'], ['view', 'same'], ['rule', 'left']), `One yes adds 1 view, switched on at once, and changes 1 rule. ${RULE_SENTENCE} ${AFTER}`],
   ])('%s', (_, members, sentence) => {
     expect(yesAdds(members)).toBe(sentence)
   })
@@ -110,11 +92,20 @@ describe('the sentence that the one question gains', () => {
     expect(yesAdds(members)).toBe('')
   })
 
-  it('the sentence of the rule stands where a rule is added or changed, and nowhere else', () => {
+  it('the sentence of the rule stands where a rule is added, or changed and switched on, and nowhere else', () => {
     const does: MemberDoes[] = ['add', 'change', 'same', 'left']
     for (const view of does) {
-      for (const rule of does) expect(yesAdds(counted(['view', view], ['rule', rule])).includes(RULE_SENTENCE)).toBe(rule === 'add' || rule === 'change')
+      for (const rule of does) expect(yesAdds(counted(['view', view], ['rule', rule])).includes('flags in every drawing')).toBe(rule === 'add' || rule === 'change')
     }
+    expect(yesAdds(counted(['rule', 'change', true]))).toBe(`One yes changes 1 rule. ${ITS_SENTENCE} ${AFTER_ONE}`)
+    expect(yesAdds(counted(['rule', 'change', false]))).toBe(`One yes changes 1 rule. ${AFTER_ONE}`)
+    expect(yesAdds(counted(['rule', 'change', false], ['rule', 'add']))).toContain(RULE_SENTENCE)
+  })
+
+  it('an offer that is added switched on is counted among the added, and one that stays switched off among the changed', () => {
+    const [on, off] = counted(['rule', 'change', true], ['rule', 'change', false]).map((member): MemberShown => ({ ...member, offered: true }))
+    expect(yesAdds([on])).toBe(`One yes adds 1 rule, switched on at once. ${ITS_SENTENCE} ${AFTER_ONE}`)
+    expect(yesAdds([off])).toBe(`One yes changes 1 rule. ${AFTER_ONE}`)
   })
 
   it('a kind that is registered later is counted under the name of its row', () => {
@@ -123,12 +114,32 @@ describe('the sentence that the one question gains', () => {
   })
 
   it('twelve packs of twelve, all added and all changed: plain letters inside its room of 300', () => {
-    const all = (['add', 'change'] as const).flatMap((does) => Array.from({ length: 144 }, (_, at): MemberCounted => ({ kind: at % 2 ? 'view' : 'rule', does })))
+    const all = (['add', 'change'] as const).flatMap((does) => Array.from({ length: 144 }, (_, at): MemberShown => ({ id: `x-${at}`, kind: at % 2 ? 'view' : 'rule', name: `Glaze ${at}`, does })))
     const sentence = yesAdds(all)
     expect(sentence).toBe(`One yes adds 72 views and 72 rules, each switched on at once, and changes 72 views and 72 rules. ${RULE_SENTENCE} ${AFTER}`)
-    expect(sentence.length).toBe(QUESTION_LONGEST)
+    expect(sentence.length).toBe(YES_LONGEST)
     expect(sentence.length).toBeLessThanOrEqual(300)
     expect(sentence).toMatch(plain)
     expect(sentence).not.toMatch(/pack|x-/i)
+  })
+})
+
+describe('the question, and what is said after the answer', () => {
+  const two = counted(['view', 'add'], ['rule', 'left'])
+
+  it('ends with what a y and any other answer do, for one pack and for several', () => {
+    expect(addsQuestion(two, 1)).toBe([...addsList(two), 'Type y and Enter (anything else: the pack is installed without them).'].join('\n'))
+    expect(addsQuestion(two, 3).split('\n').at(-1)).toBe('Type y and Enter (anything else: the packs are installed without them).')
+  })
+
+  it('a member that was not added has its line with why', () => {
+    expect(notAddedLine(two[1], 'No answer came back.')).toBe('Rule "Glaze 1" (x-glaze-1): Not added. No answer came back.')
+  })
+
+  it('packs that are installed without them: how many, and how a person adds each', () => {
+    const how = 'with File, Extensions, "Add from a file", or with superglass extension add <file>.'
+    expect(withoutThem(two, true)).toBe(`1 view was not added: add it ${how}`)
+    expect(withoutThem(counted(['view', 'add'], ['rule', 'change'], ['rule', 'same']), true)).toBe(`1 view and 1 rule were not added: add each ${how}`)
+    expect(withoutThem(counted(['view', 'add'], ['view', 'add']), false)).toBe(`2 views were not added: no person could be asked. A person can add each ${how}`)
   })
 })

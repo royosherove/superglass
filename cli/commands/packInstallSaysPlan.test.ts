@@ -98,7 +98,7 @@ describe(`${NAME.command} pack install of a folder says what the workspace keeps
     ['the view, added and other by one word', (shelf) => added(shelf, { ...firings(), about: 'What each kiln took in one run.' }), PLAN_SAYS.added],
     ['the view as an offer', (shelf) => expect(shelf.put(firings(), 'agent')).toMatchObject({ ok: true }), PLAN_SAYS.offered],
     ['a file that is not read', (_shelf, folder) => laid(folder, `x-firings${END}`, 'no JSON'), PLAN_SAYS.unread],
-    ['an extension of another kind', (shelf) => added(shelf, checkedFirst('x-firings')), PLAN_SAYS.otherKind],
+    ['an extension of another kind', (shelf) => added(shelf, { ...checkedFirst('x-firings'), name: 'Fired twice' }), PLAN_SAYS.otherKind],
     ['the view, taken out', (shelf) => (added(shelf, firings()), expect(shelf.remove('x-firings', 'person')).toMatchObject({ ok: true })), PLAN_SAYS.takenOut],
     ['as many as a workspace takes', (shelf) => Array.from({ length: EXTENSION_LIMITS.extensions }, (_, at) => added(shelf, firings(`x-old-${at}`, `Old ${at}`))), PLAN_SAYS.full, PLAN_SAYS.full],
     ['a file under the id in capitals that passes the door', (_shelf, folder) => laid(folder, `X-FIRINGS${END}`, keptText()), PLAN_SAYS.unread],

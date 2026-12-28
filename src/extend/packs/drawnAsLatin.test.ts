@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { EXTENSION_LIMITS } from '../format'
-import { drawnAsLatin, LETTERS_DRAWN_AS_LATIN } from './drawnAsLatin'
+import { drawnAsLatin, LETTERS_DRAWN_AS_LATIN, SIGNS_OF_LATIN } from './drawnAsLatin'
 
 /** The table of the letters of other scripts that are drawn as a Latin letter or a digit, and the one walk that turns a name by it. */
 
@@ -11,10 +11,12 @@ const SCRIPTS: readonly (readonly [string, number, readonly (readonly [number, n
   ['Greek', 35, [[0x370, 0x3ff]]],
   ['Cyrillic', 61, [[0x400, 0x52f]]],
   ['Armenian', 18, [[0x530, 0x58f]]],
-  ['Latin', 32, [[0x100, 0x2af], [0x1d00, 0x1d7f], [0xa720, 0xa7ff]]],
+  ['Latin', 37, [[0x100, 0x2af], [0x1d00, 0x1d7f], [0x2c60, 0x2c7f], [0xa720, 0xa7ff]]],
   ['Cherokee', 58, [[0x13a0, 0x13ff], [0xab70, 0xabbf]]],
   ['Lisu', 25, [[0xa4d0, 0xa4ff]]],
   ['Coptic', 24, [[0x2c80, 0x2cff]]],
+  ['Old Italic', 25, [[0x10300, 0x1032f]]],
+  ['Deseret', 26, [[0x10400, 0x1044f]]],
 ]
 const within = (number: number, blocks: readonly (readonly [number, number])[]): boolean => blocks.some(([from, to]) => number >= from && number <= to)
 
@@ -25,24 +27,24 @@ describe('the letters that are drawn as a Latin letter or a digit', () => {
     for (const [, latin] of LETTERS_DRAWN_AS_LATIN) expect(latin).toMatch(/^[a-z0-9]$/)
   })
 
-  it('holds letters of Greek, Cyrillic, Armenian, Latin, Cherokee, Lisu and Coptic alone, each in the form that a name is asked in', () => {
+  it('holds letters of Greek, Cyrillic, Armenian, Latin, Cherokee, Lisu, Coptic, Old Italic and Deseret alone, each in the form that a name is asked in', () => {
     for (const [number] of LETTERS_DRAWN_AS_LATIN) {
       expect(SCRIPTS.some(([, , blocks]) => within(number, blocks))).toBe(true)
       expect(mark(number).normalize('NFKC')).toBe(mark(number))
-      expect(mark(number)).toMatch(/^\p{L}$/u)
+      expect(mark(number)).toMatch(/^[\p{L}\p{N}]$/u)
     }
   })
 
-  it('holds 253 letters: as many of each script as are counted here', () => {
+  it('holds 309 letters: as many of each script as are counted here', () => {
     const counted = SCRIPTS.map(([script, , blocks]) => [script, LETTERS_DRAWN_AS_LATIN.filter(([number]) => within(number, blocks)).length])
     expect(counted).toEqual(SCRIPTS.map(([script, count]) => [script, count]))
-    expect(LETTERS_DRAWN_AS_LATIN.length).toBe(253)
+    expect(LETTERS_DRAWN_AS_LATIN.length).toBe(309)
   })
 
-  it('holds the small letter of each capital of Cherokee and of Coptic under the same Latin letter', () => {
+  it('holds the small letter of each capital of Cherokee, of Coptic and of Deseret under the same Latin letter', () => {
     const latinOf = new Map(LETTERS_DRAWN_AS_LATIN)
-    const capitals = LETTERS_DRAWN_AS_LATIN.filter(([number]) => /[\p{Script=Cherokee}\p{Script=Coptic}]/u.test(mark(number)) && mark(number).toLowerCase() !== mark(number))
-    expect(capitals.length).toBe(29 + 12)
+    const capitals = LETTERS_DRAWN_AS_LATIN.filter(([number]) => /[\p{Script=Cherokee}\p{Script=Coptic}\p{Script=Deseret}]/u.test(mark(number)) && mark(number).toLowerCase() !== mark(number))
+    expect(capitals.length).toBe(29 + 12 + 13)
     for (const [number, latin] of capitals) expect(latinOf.get(mark(number).toLowerCase().codePointAt(0)!)).toBe(latin)
   })
 
@@ -60,6 +62,14 @@ describe('the letters that are drawn as a Latin letter or a digit', () => {
     ['capitals and small letters of Coptic', written(0x2c94, 0x2c93, 0x2c98, 0x2c9f), 'kimo'],
   ])('turns a name in %s to its Latin word', (_letters, name, latin) => {
     expect(drawnAsLatin(name)).toBe(latin)
+  })
+
+  it('turns each of the signs that show a whole Latin letter, in the order of A to Z, and holds none that has a plain form', () => {
+    for (const first of SIGNS_OF_LATIN) {
+      const signs = Array.from({ length: 26 }, (_, at) => mark(first + at)).join('')
+      expect(signs.normalize('NFKC')).toBe(signs)
+      expect(drawnAsLatin(signs)).toBe('abcdefghijklmnopqrstuvwxyz')
+    }
   })
 
   it('turns the capital of Greek that is drawn as a C before its plain form, which is sigma, and leaves sigma', () => {

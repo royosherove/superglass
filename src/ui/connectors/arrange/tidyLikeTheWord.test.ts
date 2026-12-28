@@ -10,6 +10,7 @@ import { runCommand } from '../../../commands/registry'
 import type { ArchDocument } from '../../../model/types'
 import { serializeDocument } from '../../../model/validate'
 import { loadSample } from '../../../samples'
+import { useUI } from '../../../store/uiStore'
 
 vi.mock('../../../export', async () => (await import('../../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../../persistence', async () => (await import('../../../commands/defs/standIns')).persistenceStandIn())
@@ -45,5 +46,18 @@ describe('the command by hand and the word of an agent', () => {
     const byHand = serializeDocument(doc())
     expect(byHand).not.toBe(asItStood)
     expect(serializeDocument(applyOps(before, [TIDY_ALONE]).doc)).toBe(byHand)
+  })
+  it.each(DRAWINGS)('%s: with connectors selected the command writes the bytes of the operation that names them', (_name, make) => {
+    const before = make()
+    // Every third connector that has a pair of sides to choose.
+    const named = drawnConnectors(before).filter((edge) => edge.source.nodeId !== edge.target.nodeId).filter((_, at) => at % 3 === 1).map((edge) => edge.id)
+    expect(named.length).toBeGreaterThan(1)
+    resetApp(structuredClone(before))
+    const asItStood = serializeDocument(doc())
+    useUI.getState().select({ nodeIds: [], edgeIds: named })
+    runCommand('arrange.tidyConnectors')
+    const byHand = serializeDocument(doc())
+    expect(byHand).not.toBe(asItStood)
+    expect(serializeDocument(applyOps(before, [{ ...TIDY_ALONE, connectors: named }]).doc)).toBe(byHand)
   })
 })

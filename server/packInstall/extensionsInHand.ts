@@ -5,6 +5,7 @@ import { extensionFilesCounted } from '../../src/extend/packs/tree'
 import { sha256Of } from '../linkedCopies'
 import { textIn } from '../packs'
 import { bytesOfEntry } from './look'
+import { memberIn } from './memberAgain'
 import type { ExtensionsHeld } from './packMembers'
 
 /**
@@ -18,6 +19,8 @@ import type { ExtensionsHeld } from './packMembers'
  *   was handed with.
  * - THE ONE DOOR MAKES THE MEMBERS (`packExtensions`), each with the SHA-256 of the bytes that were read. A
  *   file that counts and was handed without bytes is said as a file that cannot be read.
+ * - ONE MEMBER IS READ AGAIN FROM THE SAME BYTES (`again`), for whoever adds it once the pack stands: nothing is
+ *   asked of the zip for it.
  */
 export function extensionsInHand(entries: ArchiveEntry[]): { entries: ArchiveEntry[]; cut: false; held: ExtensionsHeld } {
   const byName = new Map(entries.map((entry) => [entry.name, entry]))
@@ -38,6 +41,13 @@ export function extensionsInHand(entries: ArchiveEntry[]): { entries: ArchiveEnt
       left: judged.flatMap((one) => ('left' in one ? [one.left] : [])),
     }
   }
+  const countedOnce: ExtensionsHeld['counted'] = () => {
+    if (counted === undefined) {
+      const { counted: files, left } = extensionFilesCounted(names, sizeOf)
+      counted = { files: files.map(({ name }) => name), left }
+    }
+    return counted
+  }
   return {
     entries,
     cut: false,
@@ -45,14 +55,9 @@ export function extensionsInHand(entries: ArchiveEntry[]): { entries: ArchiveEnt
       names,
       cut: false,
       sizeOf,
-      counted: () => {
-        if (counted === undefined) {
-          const { counted: files, left } = extensionFilesCounted(names, sizeOf)
-          counted = { files: files.map(({ name }) => name), left }
-        }
-        return counted
-      },
+      counted: countedOnce,
       read,
+      again: (id) => memberIn({ counted: countedOnce, read }, id),
       close: () => {},
     },
   }

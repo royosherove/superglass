@@ -14,8 +14,9 @@ import type { MemberPlanned } from './planMembers'
 const ALSO_SAID: Readonly<Record<string, string>> = { [ruleKind.id]: 'It checks every drawing of the workspace.' }
 
 /**
- * The first words of what a card says of a member: a check and an install read the file and add nothing, so the
- * sentence of the kind, which says what the member does where it is added, stands behind them.
+ * The first words of what a card says of a member: a check and the window that installs packs add none, and
+ * the command adds one only after its own question (./addsSaid.ts). So the sentence of the kind, which says
+ * what the member does where it is added, stands behind them.
  */
 const NOT_ADDED_FIRST = 'In this pack, not added. Once you add it:'
 
