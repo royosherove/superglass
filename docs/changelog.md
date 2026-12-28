@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Under the icon set Hand-drawn, the name and the amount beside each bar of a Sankey are written by hand too,
+  on the stage and in a saved picture, SVG, PDF and video. Where a name has a letter that is not written by
+  hand, such as a Hebrew one, its amount stays printed with it. Names with an accent that some programs paste
+  as a sign of its own after the letter are now written by hand as well. The names of layers stay printed.
+- The built-in pack Abstract bindings has 27 more shapes, 157 in all: what a product promises and the factory
+  keeps to. They are Recoverable database, Fast read copy, Searchable documents, Reporting data, Stateful
+  worker, Saga transaction, Event backbone, Reliable endpoint, Guarded entry point, Staged app rollout, User
+  session, Tenant isolation, Personal data request, Metered API, Upload pipeline, Customer entitlements,
+  In-product assistant, Customer webhooks, Admin panel, Fine-tuned model, Stable API, Fallback provider, Human
+  approval, Budgeted model calls, Hard spending limit, Short-lived credential and Tool access. To place one,
+  press / on the drawing and type its whole name. Each is a violet square with a tile of its own in Icon
+  tiles. A definition file that names one opens with its shape, where it opened with a plain Slot.
 - `superglass pack check` now says more of what `superglass pack install` would say. A pack that is too large
   to install does not pass the check either, with the same sentence. The file of a view or a rule that lies
   outside the pack's `extensions/` folder is counted, and the line says where to put it. A view or a rule

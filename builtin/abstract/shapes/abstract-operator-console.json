@@ -1,0 +1,9 @@
+{
+  "name": "Admin panel",
+  "hint": "The one guarded way for staff to reach customer data: with a reason, a second person and a record",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction backoffice impersonation operator console",
+  "order": 6138
+}

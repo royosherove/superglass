@@ -1701,7 +1701,9 @@
    ]
   },
   "analytics-sink": {
-   "name": "Analytics sink",
+   "shape": "abstract-analytics-sink",
+   "name": "Reporting data",
+   "label": "Reporting data",
    "part": "abstraction",
    "block": "product",
    "arity": "set",
@@ -2740,7 +2742,9 @@
    ]
   },
   "budget-envelope": {
-   "name": "Budget envelope",
+   "shape": "abstract-budget-envelope",
+   "name": "Hard spending limit",
+   "label": "Hard spending limit",
    "part": "abstraction",
    "block": "platform",
    "arity": "one",
@@ -3029,7 +3033,9 @@
    ]
   },
   "client-release-train": {
-   "name": "Client release train",
+   "shape": "abstract-client-release-train",
+   "name": "Staged app rollout",
+   "label": "Staged app rollout",
    "part": "abstraction",
    "block": "product",
    "arity": "set",
@@ -3651,7 +3657,9 @@
    ]
   },
   "cost-capped-inference": {
-   "name": "Cost-capped inference",
+   "shape": "abstract-cost-capped-inference",
+   "name": "Budgeted model calls",
+   "label": "Budgeted model calls",
    "part": "abstraction",
    "block": "platform",
    "arity": "ladder",
@@ -3833,7 +3841,9 @@
    ]
   },
   "customer-webhooks": {
+   "shape": "abstract-customer-webhooks",
    "name": "Customer webhooks",
+   "label": "Customer webhooks",
    "part": "abstraction",
    "block": "product",
    "arity": "one",
@@ -5003,7 +5013,9 @@
    ]
   },
   "edge-front-door": {
-   "name": "Edge front door",
+   "shape": "abstract-guarded-entry-point",
+   "name": "Guarded entry point",
+   "label": "Guarded entry point",
    "part": "abstraction",
    "block": "product",
    "arity": "one",
@@ -5390,7 +5402,9 @@
    ]
   },
   "event-backbone": {
+   "shape": "abstract-event-backbone",
    "name": "Event backbone",
+   "label": "Event backbone",
    "part": "abstraction",
    "block": "product",
    "arity": "one",
@@ -6254,7 +6268,9 @@
    ]
   },
   "human-approval-gate": {
-   "name": "Human approval gate",
+   "shape": "abstract-human-approval-gate",
+   "name": "Human approval",
+   "label": "Human approval",
    "part": "abstraction",
    "block": "platform",
    "arity": "one",
@@ -6538,7 +6554,9 @@
    ]
   },
   "in-product-assistant": {
+   "shape": "abstract-in-product-assistant",
    "name": "In-product assistant",
+   "label": "In-product assistant",
    "part": "abstraction",
    "block": "product",
    "arity": "ladder",
@@ -6921,7 +6939,9 @@
    "admit": "Reproduced on the main branch; not caused by a change still open; one task for each failing check, not for each run."
   },
   "interface-contract": {
-   "name": "Interface contract",
+   "shape": "abstract-interface-contract",
+   "name": "Stable API",
+   "label": "Stable API",
    "part": "abstraction",
    "block": "product",
    "arity": "set",
@@ -7989,7 +8009,9 @@
    ]
   },
   "low-latency-read-model": {
-   "name": "Low-latency read model",
+   "shape": "abstract-low-latency-read-model",
+   "name": "Fast read copy",
+   "label": "Fast read copy",
    "part": "abstraction",
    "block": "product",
    "arity": "ladder",
@@ -8374,7 +8396,9 @@
    ]
   },
   "metered-api": {
+   "shape": "abstract-metered-api",
    "name": "Metered API",
+   "label": "Metered API",
    "part": "abstraction",
    "block": "product",
    "arity": "one",
@@ -8780,7 +8804,9 @@
    ]
   },
   "operator-console": {
-   "name": "Operator console",
+   "shape": "abstract-operator-console",
+   "name": "Admin panel",
+   "label": "Admin panel",
    "part": "abstraction",
    "block": "product",
    "arity": "one",
@@ -9082,7 +9108,9 @@
    ]
   },
   "personal-data-request": {
-   "name": "Personal-data request",
+   "shape": "abstract-personal-data-request",
+   "name": "Personal data request",
+   "label": "Personal data request",
    "part": "abstraction",
    "block": "product",
    "arity": "one",
@@ -9177,7 +9205,9 @@
    ]
   },
   "plan-entitlement": {
-   "name": "Plan entitlement",
+   "shape": "abstract-plan-entitlement",
+   "name": "Customer entitlements",
+   "label": "Customer entitlements",
    "part": "abstraction",
    "block": "product",
    "arity": "set",
@@ -10420,7 +10450,9 @@
    ]
   },
   "recoverable-database": {
+   "shape": "abstract-recoverable-database",
    "name": "Recoverable database",
+   "label": "Recoverable database",
    "part": "abstraction",
    "block": "product",
    "arity": "one",
@@ -10752,7 +10784,9 @@
    "admit": "The artefact is the one that passed Verify, by digest; health signals and a tested way back exist for the target."
   },
   "retrieval-corpus": {
-   "name": "Retrieval corpus",
+   "shape": "abstract-retrieval-corpus",
+   "name": "Searchable documents",
+   "label": "Searchable documents",
    "part": "abstraction",
    "block": "product",
    "arity": "one",
@@ -11207,7 +11241,9 @@
    ]
   },
   "saga-workflow": {
-   "name": "Saga workflow",
+   "shape": "abstract-saga-transaction",
+   "name": "Saga transaction",
+   "label": "Saga transaction",
    "part": "abstraction",
    "block": "product",
    "arity": "one",
@@ -11402,7 +11438,9 @@
    ]
   },
   "scoped-credential-lease": {
-   "name": "Scoped credential lease",
+   "shape": "abstract-scoped-credential-lease",
+   "name": "Short-lived credential",
+   "label": "Short-lived credential",
    "part": "abstraction",
    "block": "platform",
    "arity": "set",
@@ -12003,7 +12041,9 @@
    ]
   },
   "signed-in-session": {
-   "name": "Signed-in session",
+   "shape": "abstract-signed-in-session",
+   "name": "User session",
+   "label": "User session",
    "part": "abstraction",
    "block": "product",
    "arity": "set",
@@ -12090,7 +12130,9 @@
    ]
   },
   "slo-guarded-endpoint": {
-   "name": "SLO-guarded endpoint",
+   "shape": "abstract-slo-guarded-endpoint",
+   "name": "Reliable endpoint",
+   "label": "Reliable endpoint",
    "part": "abstraction",
    "block": "product",
    "arity": "one",
@@ -12555,7 +12597,9 @@
    ]
   },
   "standby-binding": {
-   "name": "Standby binding",
+   "shape": "abstract-standby-binding",
+   "name": "Fallback provider",
+   "label": "Fallback provider",
    "part": "abstraction",
    "block": "product",
    "arity": "ladder",
@@ -12731,7 +12775,9 @@
    ]
   },
   "stateful-worker": {
+   "shape": "abstract-stateful-worker",
    "name": "Stateful worker",
+   "label": "Stateful worker",
    "part": "abstraction",
    "block": "product",
    "arity": "one",
@@ -13641,7 +13687,9 @@
    ]
   },
   "tenant-cell": {
-   "name": "Tenant cell",
+   "shape": "abstract-tenant-cell",
+   "name": "Tenant isolation",
+   "label": "Tenant isolation",
    "part": "abstraction",
    "block": "product",
    "arity": "one",
@@ -13942,7 +13990,9 @@
    ]
   },
   "tool-grant": {
-   "name": "Tool grant",
+   "shape": "abstract-tool-access",
+   "name": "Tool access",
+   "label": "Tool access",
    "part": "abstraction",
    "block": "platform",
    "arity": "set",
@@ -14034,7 +14084,9 @@
    ]
   },
   "tuned-model-release": {
-   "name": "Tuned model release",
+   "shape": "abstract-tuned-model-release",
+   "name": "Fine-tuned model",
+   "label": "Fine-tuned model",
    "part": "abstraction",
    "block": "product",
    "arity": "one",
@@ -14167,7 +14219,9 @@
    ]
   },
   "upload-pipeline": {
+   "shape": "abstract-upload-pipeline",
    "name": "Upload pipeline",
+   "label": "Upload pipeline",
    "part": "abstraction",
    "block": "product",
    "arity": "one",

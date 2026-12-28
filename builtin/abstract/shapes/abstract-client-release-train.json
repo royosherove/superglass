@@ -1,0 +1,9 @@
+{
+  "name": "Staged app rollout",
+  "hint": "An app build goes to testers, store review, then more and more users, and halts if it crashes",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction mobile desktop phased train client",
+  "order": 6129
+}

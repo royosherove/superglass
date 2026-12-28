@@ -7,7 +7,7 @@ The parts of a software factory with no product named: stations, gates and slots
 **How the shapes go together.** Start with the factory definition. Put the stations in a line from intake to learn, with the spec gate before build, the merge
 gate before accept and the deploy gate before release. Add a slot wherever a product will be chosen later.
 
-- Pack `abstract`: 130 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every
+- Pack `abstract`: 157 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every
   pack.
 - In the simple UI: the button "Shape…", under Abstract bindings.
 - In the advanced UI: the Library, under Abstract bindings.
@@ -292,5 +292,59 @@ gate before accept and the deploy gate before release. Add a slot wherever a pro
   - Outline: hexagon. Also found by: commerce marketplace checkout wallet.
 - **Support desk** (`abstract-support-desk`): Customer conversations and feature requests followed to an answer, by people or agents.
   - Outline: hexagon. Also found by: inbox feedback votes complaints.
+- **Recoverable database** (`abstract-recoverable-database`): A database that can go back to any chosen moment, from a second copy tested by restoring it.
+  - Outline: rounded box. Also found by: abstraction backup recovery pitr disaster rewindable.
+- **Fast read copy** (`abstract-low-latency-read-model`): A copy shaped to answer one question fast, and kept up to date with the data it comes from.
+  - Outline: rounded box. Also found by: abstraction cache replica materialized view.
+- **Searchable documents** (`abstract-retrieval-corpus`): Documents found by meaning or keyword, kept fresh, and shown only to those who may read them.
+  - Outline: rounded box. Also found by: abstraction retrieval corpus rag embeddings reference material.
+- **Reporting data** (`abstract-analytics-sink`): Product events and business records gathered in one place for reports, fresh and complete.
+  - Outline: rounded box. Also found by: abstraction sink tracking dashboards bi.
+- **Stateful worker** (`abstract-stateful-worker`): A small worker for each key, such as a cart or a room: it keeps its state and takes calls in turn.
+  - Outline: rounded box. Also found by: abstraction actor session entity unit.
+- **Saga transaction** (`abstract-saga-transaction`): Many steps that carry on after a crash; when one fails, the finished ones are undone in turn.
+  - Outline: rounded box. Also found by: abstraction compensation retry durable execution stepwise.
+- **Event backbone** (`abstract-event-backbone`): Each event reaches every subscriber and takes effect once; old events can be sent again.
+  - Outline: rounded box. Also found by: abstraction outbox topic stream bus.
+- **Reliable endpoint** (`abstract-slo-guarded-endpoint`): A service address that keeps up with load, meets a set target and warns people before a miss.
+  - Outline: rounded box. Also found by: abstraction slo autoscaling failover uptime.
+- **Guarded entry point** (`abstract-guarded-entry-point`): The one public way in: domain, encryption, cache and filter, with the servers closed to all else.
+  - Outline: rounded box. Also found by: abstraction firewall caching hostname edge.
+- **Staged app rollout** (`abstract-client-release-train`): An app build goes to testers, store review, then more and more users, and halts if it crashes.
+  - Outline: rounded box. Also found by: abstraction mobile desktop phased train client.
+- **User session** (`abstract-signed-in-session`): Each request says which user and customer it is for, and each guarded action checks permission.
+  - Outline: rounded box. Also found by: abstraction login sso token roles authentication.
+- **Tenant isolation** (`abstract-tenant-cell`): Keeps the data, computers, keys and logins of one customer apart, in the country set for them.
+  - Outline: rounded box. Also found by: abstraction residency silo region cell.
+- **Personal data request** (`abstract-personal-data-request`): Finds, exports or erases what is kept about one person in every copy, and keeps a record of it.
+  - Outline: rounded box. Also found by: abstraction erasure dsar subject portability.
+- **Metered API** (`abstract-metered-api`): Counts the calls of each customer, holds them to the plan and bills from that same count.
+  - Outline: rounded box. Also found by: abstraction monetization apikeys overage usage billed.
+- **Upload pipeline** (`abstract-upload-pipeline`): User files sent straight to storage, scanned before anyone reads them, then made ready to serve.
+  - Outline: rounded box. Also found by: abstraction presigned media resize transcode.
+- **Customer entitlements** (`abstract-plan-entitlement`): What each customer may use, kept in step with what was bought in every sales channel.
+  - Outline: rounded box. Also found by: abstraction seats licence upgrade plan features.
+- **In-product assistant** (`abstract-in-product-assistant`): An assistant in the product that answers from named sources and acts only as the signed-in user.
+  - Outline: rounded box. Also found by: abstraction chatbot chat rag embedded.
+- **Customer webhooks** (`abstract-customer-webhooks`): Sends signed events to the addresses that customers give, retries, logs each and can resend it.
+  - Outline: rounded box. Also found by: abstraction outbound callbacks notifications.
+- **Admin panel** (`abstract-operator-console`): The one guarded way for staff to reach customer data: with a reason, a second person and a record.
+  - Outline: rounded box. Also found by: abstraction backoffice impersonation operator console.
+- **Fine-tuned model** (`abstract-tuned-model-release`): A model trained further on examples of the team, used only if it beats the one in use.
+  - Outline: rounded box. Also found by: abstraction adapter distillation training weights.
+- **Stable API** (`abstract-interface-contract`): Keeps an API and its callers in step: breaking changes are stopped, client code is generated.
+  - Outline: rounded box. Also found by: abstraction compatibility codegen sdk contract guard.
+- **Fallback provider** (`abstract-standby-binding`): A second provider kept ready: calls go to it when the first fails, and return when that is well.
+  - Outline: rounded box. Also found by: abstraction standby failover disaster recovery.
+- **Human approval** (`abstract-human-approval-gate`): Work waits for the recorded yes or no of a named person, but only where a rule calls for one.
+  - Outline: rounded box. Also found by: abstraction signoff escalation deadline step.
+- **Budgeted model calls** (`abstract-cost-capped-inference`): Calls to AI models under a spend cap: near the cap they go to cheaper models, in a set order.
+  - Outline: rounded box. Also found by: abstraction llm token cost downgrade ladder inference.
+- **Hard spending limit** (`abstract-budget-envelope`): One limit for everything in a project or team together; when it is reached, spending stops.
+  - Outline: rounded box. Also found by: abstraction cost overrun guard budget envelope.
+- **Short-lived credential** (`abstract-scoped-credential-lease`): A credential for one task: only the rights it needs, soon expired, traced to who started it.
+  - Outline: rounded box. Also found by: abstraction scoped token temporary secret leased.
+- **Tool access** (`abstract-tool-access`): The tools an agent may call, through one gateway, as itself or on behalf of a person.
+  - Outline: rounded box. Also found by: abstraction allowlist delegated permission.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

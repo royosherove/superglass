@@ -1,0 +1,9 @@
+{
+  "name": "Stable API",
+  "hint": "Keeps an API and its callers in step: breaking changes are stopped, client code is generated",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction compatibility codegen sdk contract guard",
+  "order": 6140
+}

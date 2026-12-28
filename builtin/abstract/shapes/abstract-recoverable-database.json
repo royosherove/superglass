@@ -1,0 +1,9 @@
+{
+  "name": "Recoverable database",
+  "hint": "A database that can go back to any chosen moment, from a second copy tested by restoring it",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction backup recovery pitr disaster rewindable",
+  "order": 6120
+}

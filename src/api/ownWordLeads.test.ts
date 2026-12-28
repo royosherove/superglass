@@ -53,7 +53,8 @@ const OWN_WORD_LEADS: readonly (readonly [typed: string, ...answers: string[]])[
 
 /** Typings that Title answers by a word of its own, by the id of its pack typed whole or not at all: their first answer stays, and the two shapes that came into the pack after it stand under it for the name and the id of the pack. */
 const STAYS: readonly (readonly [typed: string, ...answers: string[]])[] = [
-  ['title', TITLE],
+  // Under it stands the shape that holds these letters inside a word of its name.
+  ['title', TITLE, 'abstract-plan-entitlement'],
   ['heading', TITLE],
   ['text blocks', TITLE, CODE_BLOCK, TERMINAL],
   ['text-blocks', TITLE, CODE_BLOCK, TERMINAL],

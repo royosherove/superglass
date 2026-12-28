@@ -3,13 +3,14 @@ import { zoneDashLengths } from '../geometry/zoneWall'
 import { READS } from '../look/palette'
 import { contrast } from '../model/colors'
 import { hasLineUnderName } from '../model/linkedDiagram'
-import type { Color, DocSettings, EdgeItem, ID, NodeItem, ShapeDash, ShapeFont, ShapeKind, Vec2 } from '../model/types'
+import { amountSaid, barAmounts, readSankeys, sankeysOf } from '../model/sankey'
+import type { Color, DiagramContent, DocSettings, EdgeItem, ID, NodeItem, ShapeDash, ShapeFont, ShapeKind, Vec2 } from '../model/types'
 import { BRACKETS } from '../model/zoneWords'
 import type { ZoneFrame } from '../model/zoneWords'
 import { DASHES_MOST } from './dashes'
 import { FILL } from './fillLines'
 import { FREEHAND } from './line'
-import { PEN_LETTERS, penInked, penSteps } from './penSigns'
+import { PEN_LETTERS, penInked, penJoined, penPair, penSteps } from './penSigns'
 import { MOST_PIECES } from './run'
 
 /**
@@ -318,42 +319,56 @@ function nameLines(words: string): string[] {
 }
 
 /**
- * What one label weighs by the pen: the cubics of every sign of it that the pen writes, in one walk that splits
- * nothing. The words are drawn without the white space round them and without signs that are not seen, and
+ * What one label weighs by the pen: the cubics of every sign of it that the pen writes, a letter and the accent after
+ * it as one, in one walk that splits nothing. The words are drawn without the white space round them and without signs that are not seen, and
  * none of those is a sign of the pen: so the weight is never under what the pen lays for the words as they are
  * drawn. Nought for a label that is no text and for one of more such signs than the pen lays in one name, which
- * stays in the usual letters; it reads no sign past the one that is too many.
+ * stays in the usual letters; it reads no sign past the one that is too many. `beside`: the words that lie beside a
+ * bar of a Sankey, which are the first line of its label, cut where it is long: as many signs as the pen lays weigh.
  */
-function nameWeight(label: unknown): number {
+function nameWeight(label: unknown, beside = false): number {
   if (typeof label !== 'string') return 0
   let cubics = 0
   let inked = 0
   for (let at = 0; at < label.length; at++) {
-    const steps = penSteps(label.charCodeAt(at))
+    const pair = penPair(label.charCodeAt(at), label.charCodeAt(at + 1))
+    const steps = penSteps(pair || label.charCodeAt(at))
+    if (pair) at++
+    if (beside && inked > 0 && label.charCodeAt(at) === LINE_FEED) break
     if (steps === 0) continue
-    if (++inked > PEN_LETTERS.signs) return 0
+    if (++inked > PEN_LETTERS.signs) return beside ? cubics : 0
     cubics += steps
   }
   return cubics
 }
 
-/** The weights of names that were reckoned, by the table of shapes: for which table of connectors, and the sum. */
-const namesReckoned = new WeakMap<object, { edges: object; names: number }>()
+/** The tables of a diagram that hold its names. */
+type NamesHeld = Pick<DiagramContent, 'nodes' | 'edges' | 'sankeys'>
+
+/** The weights of names that were reckoned, by the table of shapes: for which tables of connectors and of Sankeys, and the sum. */
+const namesReckoned = new WeakMap<object, { edges: object; records: object | undefined; names: number }>()
 
 /**
  * What the names of a diagram weigh by the pen: the sum over the labels of its shapes and connectors, hidden or
  * shown, of the cubics of the signs that the pen writes. A note and a shape that is drawn with a line of a link or of an
  * id under its name are never written by the pen and weigh nought: so a drawing weighs the same as the file keeps it and
- * with its names as they are drawn. It stands aside from the load of the lines: no plan reads it. Counted on the file in one walk, so it is the same
+ * with its names as they are drawn. A bar of a Sankey draws no name: it weighs the words that lie beside it, its name and
+ * its amount. It stands aside from the load of the lines: no plan reads it. Counted on the file in one walk, so it is the same
  * at every zoom and in every view, and remembered for the very tables it was asked with.
  */
-export function freehandNames(content: { nodes: Record<ID, NodeItem>; edges: Record<ID, EdgeItem> }): number {
-  const kept = namesReckoned.get(content.nodes)
-  if (kept?.edges === content.edges) return kept.names
+export function freehandNames(content: NamesHeld): number {
+  const { nodes, edges, sankeys: records } = content
+  const kept = namesReckoned.get(nodes)
+  if (kept?.edges === edges && kept.records === records) return kept.names
+  const read = readSankeys(content)
   let names = 0
-  for (const shape of Object.values(content.nodes)) if (shape.kind !== 'note' && !hasLineUnderName(shape)) names += nameWeight(shape.label)
-  for (const connector of Object.values(content.edges)) names += nameWeight(connector.label)
-  namesReckoned.set(content.nodes, { edges: content.edges, names })
+  for (const [id, shape] of Object.entries(nodes)) {
+    if (read.sankeyOfBar(id)) names += nameWeight(shape.label, true)
+    else if (shape.kind !== 'note' && !hasLineUnderName(shape)) names += nameWeight(shape.label)
+  }
+  for (const { id, unit } of sankeysOf(content)) for (const { amount } of barAmounts(content, id, read).values()) names += nameWeight(amountSaid(amount, unit))
+  for (const connector of Object.values(edges)) names += nameWeight(connector.label)
+  namesReckoned.set(nodes, { edges, records, names })
   return names
 }
 
@@ -384,7 +399,8 @@ export type UsualLetters = 'part' | 'plan' | 'weight' | 'mono' | 'note' | 'line'
 
 /**
  * The first reason, in that rank, for which a text keeps the usual letters; null where the pen writes it.
- * `part` is whether names are a part by hand, `names` what the names of the drawing weigh (`freehandNames`).
+ * `part` is whether names are a part by hand, `names` what the names of the drawing weigh (`freehandNames`). The words
+ * are read with each letter and the accent after it as one sign.
  */
 export function usualLetters(part: boolean, plan: FreehandPlan | null, names: number, text: NameText): UsualLetters | null {
   if (!part) return 'part'
@@ -394,8 +410,9 @@ export function usualLetters(part: boolean, plan: FreehandPlan | null, names: nu
   if (text.kind === 'note') return 'note'
   if (text.line) return 'line'
   if (text.inks) return 'inks'
-  if (nameLong(text.words)) return 'long'
-  if (penInked(nameLines(text.words)) === null) return 'signs'
+  const words = penJoined(text.words)
+  if (nameLong(words)) return 'long'
+  if (penInked(nameLines(words)) === null) return 'signs'
   if (!(text.size >= FREEHAND_NAME_SIZE)) return 'small'
   return null
 }

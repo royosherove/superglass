@@ -120,6 +120,7 @@ const CHAT = 'chat: agent.chat' // Chat message, ChatGPT Desktop
 const LINE = 'line: tool.connect' // Linear
 const NEW = 'new: file.new' // New ticket
 const PACK = 'pack: insert.myShapes' // Package
+const SEARCH = 'search: select.byName' // Searchable documents
 const SHARE = 'share: file.export' // Shared filesystem
 const BACKWARD = 'backward: select.previous' // Backward compatibility check. The lists of Basic step to the shape before.
 const STEP_BACKWARD = 'backward: run.stepBack' // Backward compatibility check. The other two step back in the run.
@@ -133,13 +134,16 @@ const STOP = 'stop: agent.stop' // Stop and ask
 const STOP_AND = 'stop and: flow.stop' // Stop and ask. Its first two words: the lists of Basic offer the command.
 const TOP = 'top: view.top' // Topic
 const WHAT = 'what: whatIs.open' // WhatsApp
+// A BEGINNING THAT THE SAMPLE MEETS, of a shape that leads only where it is named (`onlyNamed` of ./stepsAside.ts): the command that led before it came leads.
+const FAS = 'fas: run.faster' // Fast read copy
+const FAS_IN_BASIC = 'fas: flow.faster' // Fast read copy. The lists of Basic play the data flow faster where the other two play the scenario.
 
 /** Which of them each list holds, in the order of the letters. */
 const STAYS_A_COMMAND: Record<string, readonly string[]> = {
-  'full B0': [BACK, STEP_BACKWARD, CHANGE, CHAT, FACTORY, HAND, HOLD, LEARN, LINE, NEW, OPEN, PACK, SHARE, STOP, TOP, TRACE, WHAT],
-  'full BASIC': [AGENT, BACK, BACKWARD, CHANGE, FACTORY, HAND, LEARN, LINE_COLOUR, OPEN, PACK, STOP_AND, STOP, TOP, TRACE, WHAT],
-  'lean B0': [BACK, STEP_BACKWARD, CHANGE, CHAT, FACTORY, HAND, HOLD, LEARN, LINE, NEW, OPEN, PACK, SHARE, STOP, TOP, TRACE, WHAT],
-  'lean BASIC': [BACK, BACKWARD, CHANGE, CHAT, FACTORY, HAND, LEARN, LINE, NEW, OPEN, PACK, SHARE, STOP_AND, STOP, TOP, TRACE, WHAT],
+  'full B0': [BACK, STEP_BACKWARD, CHANGE, CHAT, FACTORY, FAS, HAND, HOLD, LEARN, LINE, NEW, OPEN, PACK, SEARCH, SHARE, STOP, TOP, TRACE, WHAT],
+  'full BASIC': [AGENT, BACK, BACKWARD, CHANGE, FACTORY, FAS_IN_BASIC, HAND, LEARN, LINE_COLOUR, OPEN, PACK, STOP_AND, STOP, TOP, TRACE, WHAT],
+  'lean B0': [BACK, STEP_BACKWARD, CHANGE, CHAT, FACTORY, FAS, HAND, HOLD, LEARN, LINE, NEW, OPEN, PACK, SEARCH, SHARE, STOP, TOP, TRACE, WHAT],
+  'lean BASIC': [BACK, BACKWARD, CHANGE, CHAT, FACTORY, FAS_IN_BASIC, HAND, LEARN, LINE, NEW, OPEN, PACK, SEARCH, SHARE, STOP_AND, STOP, TOP, TRACE, WHAT],
 }
 
 describe('the list as “/” opens it, the key that adds a shape by its name', () => {

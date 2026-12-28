@@ -663,8 +663,17 @@ network, trust and operations (`abstract-messaging`, `abstract-api-ingress`, `ab
 `abstract-runtime-security`, `abstract-observability`, `abstract-cost-finops`, `abstract-human-channels`,
 `abstract-work-tracking`, `abstract-payments-billing`, `abstract-spec-store`, `abstract-software-catalog`,
 `abstract-incident-response`, `abstract-product-analytics`, `abstract-agent-payments`,
-`abstract-support-desk`), `abstract-durable-store`, `abstract-invariant` for a standing check and
-`abstract-slot` for every other slot.
+`abstract-support-desk`), 27 things that a product promises (`abstract-recoverable-database`,
+`abstract-low-latency-read-model`, `abstract-retrieval-corpus`, `abstract-analytics-sink`,
+`abstract-stateful-worker`, `abstract-saga-transaction`, `abstract-event-backbone`,
+`abstract-slo-guarded-endpoint`, `abstract-guarded-entry-point`, `abstract-client-release-train`,
+`abstract-signed-in-session`, `abstract-tenant-cell`, `abstract-personal-data-request`,
+`abstract-metered-api`, `abstract-upload-pipeline`, `abstract-plan-entitlement`,
+`abstract-in-product-assistant`, `abstract-customer-webhooks`, `abstract-operator-console`,
+`abstract-tuned-model-release`, `abstract-interface-contract`, `abstract-standby-binding`,
+`abstract-human-approval-gate`, `abstract-cost-capped-inference`, `abstract-budget-envelope`,
+`abstract-scoped-credential-lease`, `abstract-tool-access`), `abstract-durable-store`, `abstract-invariant`
+for a standing check and `abstract-slot` for every other slot.
 
 **What is what.** The card is the shape `abstract-definition`, and its label names the factory. A slot is any
 other shape of the pack, or any shape that says `is`. A shape that says `check` is a standing check and no slot.

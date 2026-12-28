@@ -1019,7 +1019,176 @@ describe('glyphs', () => {
     expect(clasp[1].d).toBe('M22 11.5h-6v5h6')
   })
 
-  it.each(['custom:room-in-cloud', 'custom:person-key', 'custom:way-out', 'custom:saw-roof', 'custom:pillared-house', 'custom:code-tick', 'custom:screen-run', 'custom:level-ruler', 'custom:shield-scan', 'custom:right-wrong', 'custom:plug-in-socket', 'custom:dumbbell', 'custom:field-glasses', 'custom:lens-alert', 'custom:card-plus', 'custom:left-note', 'custom:peak-flag', 'custom:tick-loop', 'custom:safe', 'custom:floor-plan', 'custom:swallowtail-flag', 'custom:column-move', 'custom:brace-lines', 'custom:screens-tick', 'custom:file-drawers', 'custom:bolt-box', 'custom:loose-sheets', 'custom:dot-lens', 'custom:sum-columns', 'custom:bent-pipe', 'custom:box-return', 'custom:folder-drive', 'custom:house-play', 'custom:jar-prompt', 'custom:clock-steps', 'custom:picture-sizes', 'custom:fan-card', 'custom:plus-spark', 'custom:one-to-three', 'custom:ribbon-book', 'custom:grade-plus', 'custom:globe-lens', 'custom:letter-line', 'custom:door-in', 'custom:name-globe', 'custom:castle-wall', 'custom:hidden-letters', 'custom:plain-scale', 'custom:cracked-shield', 'custom:rosette-tick', 'custom:key-box', 'custom:seal-sheet', 'custom:black-line', 'custom:eye-mask', 'custom:pulse-screen', 'custom:torn-bill', 'custom:ask-bubble', 'custom:coin-pair', 'custom:ring-binder', 'custom:pointer-bars', 'custom:open-purse'])('%s is drawn with three elements at the most and says no stroke, stroke width or fill of its own', (id) => {
+  it('draws a sign of its own for data that goes back to an earlier moment: a drum with an arrow that turns back', () => {
+    expect(hasGlyph('custom:drum-back')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:drum-back']
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path', 'path'])
+    const [lid, side, arrow] = nodes
+    expect(lid[1].d).toBe('M3 5a7 2.5 0 1 0 14 0a7 2.5 0 1 0-14 0')
+    expect(side[1].d).toBe('M3 5v13c0 1.4 3 2.5 7 2.5M17 5v4')
+    expect(arrow[1].d).toBe('M21.5 21a5 5 0 1 0-7.5-5M13 12.5v4h4')
+  })
+
+  it('draws a sign of its own for data that answers fast: a drum with a stopwatch beside it', () => {
+    expect(hasGlyph('custom:drum-stopwatch')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:drum-stopwatch']
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path', 'path'])
+    const [lid, side, watch] = nodes
+    expect(lid[1].d).toBe('M2 5a6 2.3 0 1 0 12 0a6 2.3 0 1 0-12 0')
+    expect(side[1].d).toBe('M2 5v13c0 1.3 2.5 2.3 5 2.3M14 5v3')
+    expect(watch[1].d).toBe('M16.5 11a5.5 5.5 0 1 0 0 11 5.5 5.5 0 1 0 0-11M16.5 13.5v3l2 1.5')
+  })
+
+  it('draws a sign of its own for documents that are searched: two sheets with a lens over them', () => {
+    expect(hasGlyph('custom:sheets-lens')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:sheets-lens']
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path', 'path'])
+    const [behind, front, lens] = nodes
+    expect(behind[1].d).toBe('M8 6V2h13v15h-3')
+    expect(front[1].d).toBe('M12 20H3V6h11v3')
+    expect(lens[1].d).toBe('M14 10.8a3.7 3.7 0 1 0 0 7.4 3.7 3.7 0 1 0 0-7.4M17 17.5l4.5 4.5')
+  })
+
+  it('draws a sign of its own for figures gathered for a report: a sheet with three bars on it', () => {
+    expect(hasGlyph('custom:bar-sheet')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:bar-sheet']
+    expect(nodes.map(([tag]) => tag)).toEqual(['rect', 'path'])
+    const [sheet, bars] = nodes
+    expect(sheet[1]).toEqual({ x: '2', y: '2', width: '20', height: '20' })
+    expect(bars[1].d).toBe('M7 17v-3M12 17V7M17 17v-7')
+    // The three bars stand on one line.
+    expect(bars[1].d.match(/ 17[vV]/g)).toHaveLength(3)
+  })
+
+  it('draws a sign of its own for a worker who keeps what is theirs: someone at a desk with a drawer', () => {
+    expect(hasGlyph('custom:desk-drawer')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:desk-drawer']
+    expect(nodes.map(([tag]) => tag)).toEqual(['circle', 'path', 'path'])
+    const [head, desk, handle] = nodes
+    expect(head[1]).toEqual({ cx: '12', cy: '4.8', r: '3.3' })
+    expect(desk[1].d).toBe('M2 22V12h20v10Z')
+    expect(straightStrokes(handle[1].d)).toEqual([[9, 17, 15, 17]])
+  })
+
+  it('draws a sign of its own for an event that reaches all who asked for it: one line with three ends that leave it', () => {
+    expect(hasGlyph('custom:event-spine')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:event-spine']
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path', 'circle'])
+    const [line, above, below] = nodes
+    expect(below[1]).toEqual({ cx: '12', cy: '19.5', r: '2.5' })
+    expect(above[1].d).toBe('M3.5 4.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M15.5 4.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0')
+    expect(straightStrokes(line[1].d)).toEqual([[2, 12, 22, 12], [6, 7, 6, 12], [18, 7, 18, 12], [12, 12, 12, 17]])
+  })
+
+  it('draws a sign of its own for the one way in, guarded: a door with a shield before it', () => {
+    expect(hasGlyph('custom:shielded-door')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:shielded-door']
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path', 'path'])
+    const [door, knob, shield] = nodes
+    expect(door[1].d).toBe('M3 22V2h11v6M3 22h9')
+    expect(knob[1].d).toBe('M7.5 12v.5')
+    expect(shield[1].d).toBe('M17.5 10.5l5 1.9V16c0 3-2 5-5 6-3-1-5-3-5-6v-3.6Z')
+  })
+
+  it('draws a sign of its own for someone who is let in for a time: a person with a clock', () => {
+    expect(hasGlyph('custom:person-clock')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:person-clock']
+    expect(nodes.map(([tag]) => tag)).toEqual(['circle', 'path', 'path'])
+    const [head, shoulders, clock] = nodes
+    expect(head[1]).toEqual({ cx: '8', cy: '6.5', r: '3.8' })
+    expect(shoulders[1].d).toBe('M1.5 21v-1a6 6 0 0 1 8-5.7')
+    expect(clock[1].d).toBe('M17 11.5a5 5 0 1 0 0 10 5 5 0 1 0 0-10M17 14v2.8l1.8 1')
+  })
+
+  it('draws a sign of its own for what each keeps apart from the other: two people with a wall between them', () => {
+    expect(hasGlyph('custom:wall-between')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:wall-between']
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path', 'path'])
+    const [wall, left, right] = nodes
+    expect(left[1].d).toBe('M2.8 8a2.7 2.7 0 1 0 5.4 0a2.7 2.7 0 1 0-5.4 0M1.5 18.5a4 4 0 0 1 8 0')
+    expect(right[1].d).toBe('M15.8 8a2.7 2.7 0 1 0 5.4 0a2.7 2.7 0 1 0-5.4 0M14.5 18.5a4 4 0 0 1 8 0')
+    expect(straightStrokes(wall[1].d)).toEqual([[12, 1.5, 12, 22.5]])
+  })
+
+  it('draws a sign of its own for what is kept about one person, looked up: a lens with a person in it', () => {
+    expect(hasGlyph('custom:person-lens')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:person-lens']
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'circle', 'path'])
+    const [lens, head, shoulders] = nodes
+    expect(head[1]).toEqual({ cx: '10', cy: '8', r: '2.3' })
+    expect(lens[1].d).toBe('M10 2a8 8 0 1 0 0 16 8 8 0 1 0 0-16M16 16l6 6')
+    expect(shoulders[1].d).toBe('M6 14.2a4 4 0 0 1 8 0')
+  })
+
+  it('draws a sign of its own for an assistant inside a product: a window with a speech bubble at its corner', () => {
+    expect(hasGlyph('custom:bubble-window')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:bubble-window']
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path', 'path'])
+    const [window, bar, bubble] = nodes
+    expect(window[1].d).toBe('M9 20H2V3h20v5')
+    expect(bubble[1].d).toBe('M12 11.5h10.5V19h-5l-3 3v-3H12Z')
+    expect(straightStrokes(bar[1].d)).toEqual([[2, 8, 9, 8]])
+  })
+
+  it('draws a sign of its own for both sides that stay in step: an equals sign between two angle brackets', () => {
+    expect(hasGlyph('custom:equal-code')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:equal-code']
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path'])
+    const [brackets, equals] = nodes
+    expect(brackets[1].d).toBe('M7 4.5L1.5 12 7 19.5M17 4.5l5.5 7.5-5.5 7.5')
+    expect(straightStrokes(equals[1].d)).toEqual([[9.5, 9.7, 14.5, 9.7], [9.5, 14.3, 14.5, 14.3]])
+  })
+
+  it('draws a sign of its own for calls that go another way when the first fails: a line that turns from a cross to an arrow', () => {
+    expect(hasGlyph('custom:turned-line')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:turned-line']
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path', 'path'])
+    const [cross, line, head] = nodes
+    expect(cross[1].d).toBe('M15 2.5L20.5 8M20.5 2.5L15 8')
+    expect(line[1].d).toBe('M2 5.5h4c5 0 3 12.5 8 12.5h7.5')
+    expect(head[1].d).toBe('M17.5 14l4 4-4 4')
+  })
+
+  it('draws a sign of its own for a model that may cost so much and no more: a spark under a line', () => {
+    expect(hasGlyph('custom:capped-spark')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:capped-spark']
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path'])
+    const [line, spark] = nodes
+    expect(spark[1].d).toBe('M12 6.5l2.2 5.8 5.8 2.2-5.8 2.2L12 22.5l-2.2-5.8L4 14.5l5.8-2.2Z')
+    expect(straightStrokes(line[1].d)).toEqual([[2, 3, 22, 3]])
+  })
+
+  it('draws a sign of its own for spending that ends here: a stop sign with the mark of money in it', () => {
+    expect(hasGlyph('custom:stop-coin')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:stop-coin']
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path', 'path'])
+    const [sign, curve, bar] = nodes
+    expect(sign[1].d).toBe('M7.5 1.5h9l6 6v9l-6 6h-9l-6-6v-9Z')
+    expect(curve[1].d).toBe('M15 8.5c-.8-1.2-5.5-1.5-5.5 1 0 2.7 5.5 1.7 5.5 4.5 0 2.5-5 2.5-6 .8')
+    expect(straightStrokes(bar[1].d)).toEqual([[12, 6, 12, 18]])
+  })
+
+  it('draws a sign of its own for a key that works for a short time: a key with a clock', () => {
+    expect(hasGlyph('custom:key-clock')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:key-clock']
+    expect(nodes.map(([tag]) => tag)).toEqual(['circle', 'path', 'path'])
+    const [bow, bit, clock] = nodes
+    expect(bow[1]).toEqual({ cx: '6', cy: '6', r: '4' })
+    expect(bit[1].d).toBe('M10 6h12v4.5M17 6v3')
+    expect(clock[1].d).toBe('M15.5 12.5a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 1 0 0-9.6M15.5 15v2.5l1.5 1')
+  })
+
+  it('draws a sign of its own for the tools that are lent out: a box with a handle and a latch', () => {
+    expect(hasGlyph('custom:toolbox')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:toolbox']
+    expect(nodes.map(([tag]) => tag)).toEqual(['rect', 'path', 'path'])
+    const [box, handle, latch] = nodes
+    expect(box[1]).toEqual({ x: '2', y: '8', width: '20', height: '13' })
+    expect(handle[1].d).toBe('M8 8V3.5h8V8')
+    expect(latch[1].d).toBe('M2 14h7M15 14h7M9 12h6v4H9Z')
+  })
+
+  it.each(['custom:room-in-cloud', 'custom:person-key', 'custom:way-out', 'custom:saw-roof', 'custom:pillared-house', 'custom:code-tick', 'custom:screen-run', 'custom:level-ruler', 'custom:shield-scan', 'custom:right-wrong', 'custom:plug-in-socket', 'custom:dumbbell', 'custom:field-glasses', 'custom:lens-alert', 'custom:card-plus', 'custom:left-note', 'custom:peak-flag', 'custom:tick-loop', 'custom:safe', 'custom:floor-plan', 'custom:swallowtail-flag', 'custom:column-move', 'custom:brace-lines', 'custom:screens-tick', 'custom:file-drawers', 'custom:bolt-box', 'custom:loose-sheets', 'custom:dot-lens', 'custom:sum-columns', 'custom:bent-pipe', 'custom:box-return', 'custom:folder-drive', 'custom:house-play', 'custom:jar-prompt', 'custom:clock-steps', 'custom:picture-sizes', 'custom:fan-card', 'custom:plus-spark', 'custom:one-to-three', 'custom:ribbon-book', 'custom:grade-plus', 'custom:globe-lens', 'custom:letter-line', 'custom:door-in', 'custom:name-globe', 'custom:castle-wall', 'custom:hidden-letters', 'custom:plain-scale', 'custom:cracked-shield', 'custom:rosette-tick', 'custom:key-box', 'custom:seal-sheet', 'custom:black-line', 'custom:eye-mask', 'custom:pulse-screen', 'custom:torn-bill', 'custom:ask-bubble', 'custom:coin-pair', 'custom:ring-binder', 'custom:pointer-bars', 'custom:open-purse', 'custom:drum-back', 'custom:drum-stopwatch', 'custom:sheets-lens', 'custom:bar-sheet', 'custom:desk-drawer', 'custom:event-spine', 'custom:shielded-door', 'custom:person-clock', 'custom:wall-between', 'custom:person-lens', 'custom:bubble-window', 'custom:equal-code', 'custom:turned-line', 'custom:capped-spark', 'custom:stop-coin', 'custom:key-clock', 'custom:toolbox'])('%s is drawn with three elements at the most and says no stroke, stroke width or fill of its own', (id) => {
     const nodes = CUSTOM_GLYPHS[id]
     expect(nodes.length).toBeLessThanOrEqual(3)
     expect(nodes.flatMap(([, attrs]) => Object.keys(attrs)).filter((key) => ['stroke', 'stroke-width', 'fill'].includes(key))).toEqual([])

@@ -27,16 +27,20 @@ export interface NameOfDrawing {
   ink: Color
   /** The colour that its words lie on. */
   ground: Color
+  /** Whether the pen writes the words that lie beside it, where it is a bar of a Sankey (`SmallName.besideByPen`). */
+  besideByPen?: boolean
 }
 
 /**
  * The seed text of the readable name of a shape where the pen writes it; undefined where it keeps the usual
  * letters. It is asked of the whole label at the size of the drawing, never of the readable words nor of their
- * size: so a name is by the pen at every zoom or at none.
+ * size: so a name is by the pen at every zoom or at none. A bar of a Sankey draws no name: its readable name is by
+ * the pen where the words beside it are.
  */
-export function penSeedOfName({ plan, names }: NameLoad, { node, drawnAt, wrapAt, ink, ground }: NameOfDrawing): string | undefined {
+export function penSeedOfName({ plan, names }: NameLoad, { node, drawnAt, wrapAt, ink, ground, besideByPen }: NameOfDrawing): string | undefined {
   if (!plan) return undefined
   const { style, kind, id } = node
+  if (besideByPen !== undefined) return besideByPen ? nameSeed(id) : undefined
   const words = displayText(node.label, style.font)
   if (!nameByHand(plan, names, { words, font: style.font, kind, line: hasLineUnderName(node), inks: labelInks(words, style, ink, ground) !== undefined, size: drawnAt })) return undefined
   // Fewer letters than the most lines cannot be broken into more: most names are not broken for this.

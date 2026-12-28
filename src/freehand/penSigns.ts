@@ -345,6 +345,37 @@ export function penSteps(code: number): number {
   return steps
 }
 
+/** From this number on a sign can be an accent that comes after its letter. */
+const FIRST_ACCENT = 768
+
+/**
+ * The number of the one letter that a letter and the sign after it make: some programs write an accent as a sign
+ * of its own after its letter. Nought where the two make no letter that the pen has.
+ */
+export function penPair(letter: number, after: number): number {
+  if (!(after >= FIRST_ACCENT) || !Object.hasOwn(PEN_MARKS, after)) return 0
+  const one = String.fromCharCode(letter, after).normalize('NFC')
+  return one.length === 1 && signsRead().has(one.charCodeAt(0)) ? one.charCodeAt(0) : 0
+}
+
+/**
+ * Words with each letter and its accent as one sign (`penPair`): the words as the pen reads them. The very words
+ * where they hold no such pair, and where they are too long for the pen even with every two signs as one.
+ */
+export function penJoined(words: string): string {
+  if (words.length > 2 * PEN_LETTERS.signs) return words
+  let joined = ''
+  let from = 0
+  for (let at = 0; at + 1 < words.length; at++) {
+    const one = penPair(words.charCodeAt(at), words.charCodeAt(at + 1))
+    if (one === 0) continue
+    joined += words.slice(from, at) + String.fromCharCode(one)
+    from = at + 2
+    at++
+  }
+  return from === 0 ? words : joined + words.slice(from)
+}
+
 /** The number of the space: it is its advance and no ink. */
 const SPACE = 32
 

@@ -1,0 +1,9 @@
+{
+  "name": "Event backbone",
+  "hint": "Each event reaches every subscriber and takes effect once; old events can be sent again",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction outbox topic stream bus",
+  "order": 6126
+}

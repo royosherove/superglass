@@ -1,0 +1,9 @@
+{
+  "name": "In-product assistant",
+  "hint": "An assistant in the product that answers from named sources and acts only as the signed-in user",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction chatbot chat rag embedded",
+  "order": 6136
+}

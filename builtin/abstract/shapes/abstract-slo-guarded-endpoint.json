@@ -1,0 +1,9 @@
+{
+  "name": "Reliable endpoint",
+  "hint": "A service address that keeps up with load, meets a set target and warns people before a miss",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction slo autoscaling failover uptime",
+  "order": 6127
+}

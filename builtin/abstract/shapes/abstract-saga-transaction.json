@@ -1,0 +1,9 @@
+{
+  "name": "Saga transaction",
+  "hint": "Many steps that carry on after a crash; when one fails, the finished ones are undone in turn",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction compensation retry durable execution stepwise",
+  "order": 6125
+}

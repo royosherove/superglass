@@ -1,0 +1,9 @@
+{
+  "name": "Fallback provider",
+  "hint": "A second provider kept ready: calls go to it when the first fails, and return when that is well",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction standby failover disaster recovery",
+  "order": 6141
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Guarded entry point",
+  "hint": "The one public way in: domain, encryption, cache and filter, with the servers closed to all else",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction firewall caching hostname edge",
+  "order": 6128
+}

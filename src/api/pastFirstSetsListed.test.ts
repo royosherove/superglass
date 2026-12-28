@@ -4,10 +4,10 @@ import { conceptById } from '../model/defaults'
 import { namedWhole, shapesOfPack, walksPastFirstSets } from '../testing/pastFirstSetsWalk'
 import { findConcepts, isAwsConcept } from './catalogue'
 import type { ConceptInfo } from './catalogue'
-import { askedOfAws, wholeText } from './searchWords'
+import { askedOfAws, wholeText, wordsOf } from './searchWords'
 
 const WALKS = walksPastFirstSets()
-const wordsOf = (text: string): string[] => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+const partsOf = (text: string): string[] => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
 
 /**
  * Whether a concept holds every typed word, as a reader of the answer would judge it: a concept of the catalogue by the letters of its id, name,
@@ -21,7 +21,7 @@ function holdsEvery(concept: ConceptInfo, typed: readonly string[]): boolean {
     const begins = (parts: readonly string[], word: string): boolean => parts.some((part) => part.startsWith(word))
     return askedOfAws(typed).every((word) => begins(names, word) || (word.length > 2 && begins(hint, word)) || category.includes(word))
   }
-  const everyday = wordsOf(conceptById(concept.id)?.words ?? '')
+  const everyday = partsOf(conceptById(concept.id)?.words ?? '')
   return typed.every((word) => own.includes(word) || everyday.some((part) => part.startsWith(word)))
 }
 

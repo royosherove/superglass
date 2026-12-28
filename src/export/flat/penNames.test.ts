@@ -65,6 +65,18 @@ describe('which names the flat drawing gives to the pen', () => {
     expect(printed(doc, 'hands')?.penSeed).toBeUndefined()
   })
 
+  it('a name and a label whose accents come after their letters are those of one sign a letter, and the drawing keeps its words', () => {
+    const cafe = `Caf${String.fromCharCode(233)}`
+    const drawn = (label: string) => penDrawing([{ id: 'cafe', kind: 'box', label }, ...TWO_ENDS], [createEdge({ id: 'hands', source: 'porter', target: 'clerk', label })])
+    const apart = drawn(cafe.normalize('NFD'))
+    for (const id of ['cafe', 'hands']) {
+      expect(labelOf(apart, id)?.penSeed).toBe(`${id}|name`)
+      expect(labelOf(apart, id)).toEqual(labelOf(drawn(cafe), id))
+      expect(printed(apart, id)?.text).toBe(cafe.normalize('NFD'))
+    }
+    expect(apart.nodes.cafe.label).toBe(cafe.normalize('NFD'))
+  })
+
   it.each<[string, MadeShape]>([
     ['in the monospace font', { id: 'mono', kind: 'box', label: 'bay_04', style: { font: 'mono' } }],
     ['of a note', { id: 'note', kind: 'note', label: 'Ask the yard before nine' }],

@@ -1,0 +1,9 @@
+{
+  "name": "Searchable documents",
+  "hint": "Documents found by meaning or keyword, kept fresh, and shown only to those who may read them",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction retrieval corpus rag embeddings reference material",
+  "order": 6122
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Metered API",
+  "hint": "Counts the calls of each customer, holds them to the plan and bills from that same count",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction monetization apikeys overage usage billed",
+  "order": 6133
+}

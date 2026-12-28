@@ -1,5 +1,5 @@
 import { FREEHAND_NAME_LINES, nameLong } from '../../freehand/on'
-import { nameSeed, penWidth, penWords } from '../../freehand/penWords'
+import { nameSeed, penJoined, penWidth, penWords } from '../../freehand/penWords'
 import { strokesOf } from '../../freehand/pieces'
 import { seedOf } from '../../freehand/seed'
 import { strokeRibbon } from '../../geometry/strokeRibbon'
@@ -54,7 +54,8 @@ export interface PenTextLaid {
  * again by the lines that the room breaks them into; the pen for words says which other words it leaves, and
  * a ribbon that cannot be made is one more.
  */
-export function penTextLaid({ text, fontSize, bold, italic, maxWidth, anchorX, anchorY, shapeId }: PenTextAsked): PenTextLaid | null {
+export function penTextLaid({ text: said, fontSize, bold, italic, maxWidth, anchorX, anchorY, shapeId }: PenTextAsked): PenTextLaid | null {
+  const text = penJoined(said)
   if (nameLong(text)) return null
   const cut = fontVariant(bold, italic)
   const broken = textLines(text, fontSize, maxWidth, cut)

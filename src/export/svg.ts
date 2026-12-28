@@ -180,7 +180,7 @@ export function usedFontCuts(flat: FlatDiagram, byPen: ReadonlySet<FlatLabel> = 
   for (const layer of flat.layers) {
     for (const { label } of layer.shapes) if (printed(label)) cuts.add(cutOf(label.bold, label.italic))
     for (const { label } of layer.connectors) if (printed(label)) cuts.add(cutOf(label.bold, label.italic))
-    for (const words of layer.barWords ?? []) for (const line of words.lines) cuts.add(cutOf(line.bold, line.italic))
+    for (const words of layer.barWords ?? []) for (const line of words.lines) if (printed(line)) cuts.add(cutOf(line.bold, line.italic))
   }
   if (flat.states) for (const label of keyLabels(flat.states)) cuts.add(cutOf(label.bold, label.italic))
   return cuts
@@ -477,14 +477,20 @@ function bandSvg(band: FlatBand, ctx: Context): string[] {
   return out
 }
 
-/** The words beside a bar of a Sankey: each line as text, over a piece of the page where bands run under them. */
+/**
+ * The words beside a bar of a Sankey: each line as text, over a piece of the page where bands run under them. By the
+ * pen where every line of them is: a line that finds no room left for the pen in this file prints the others too.
+ */
 function barWordsSvg(words: FlatBarWords, ctx: Context): string[] {
   const out: string[] = [`<g${attrs({ id: ctx.id('words', words.lines[0]?.text ?? '', 'words'), 'data-words-for': words.barId })}>`]
   if (words.plate) {
     const { x, y, width, height, color } = words.plate
     out.push(`  <rect${attrs({ x, y, width, height, fill: color })}/>`)
   }
-  for (const line of words.lines) out.push(...indent(labelSvg(line, ctx), 1))
+  const laid = words.lines.map((line) => layoutLabel(line, ctx))
+  const pens = words.lines.map((line, at) => penOf(line, laid[at], ctx))
+  const byPen = pens.every((pen) => pen !== null)
+  words.lines.forEach((line, at) => out.push(...indent(labelSvg(line, ctx, laid[at], byPen ? pens[at] : null), 1)))
   out.push('</g>')
   return out
 }
@@ -808,14 +814,18 @@ function lineWords(line: string, stretches: readonly InkStretch[] | null | undef
     .join('')
 }
 
-function labelSvg(label: FlatLabel, ctx: Context, layout: LabelLayout = layoutLabel(label, ctx)): string[] {
+/** The strokes of a label that says the pen, where it stands; null where it is written in the usual letters (`penNamePath`). */
+function penOf(label: FlatLabel, { lines, top }: LabelLayout, ctx: Context): PenNamePath | null {
+  return label.raster || label.strength === 0 ? null : penNamePath(label, lines, top, ctx.penRoom)
+}
+
+function labelSvg(label: FlatLabel, ctx: Context, layout: LabelLayout = layoutLabel(label, ctx), pen: PenNamePath | null = penOf(label, layout, ctx)): string[] {
   // A title at a share of nought has no words in the file: a text that nobody sees would still be found there.
   if (label.strength === 0) return []
   if (label.raster) {
     const { x, y, width, height, href } = label.raster
     return [`<image${attrs({ x, y, width, height, 'xlink:href': href })}/>`]
   }
-  const pen = penNamePath(label, layout.lines, layout.top, ctx.penRoom)
   const baseline = (i: number) => baselineOf(i, layout.top, label.fontSize, label.lineHeight)
   if (pen) {
     ctx.byPen.add(label)

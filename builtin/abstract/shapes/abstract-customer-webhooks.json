@@ -1,0 +1,9 @@
+{
+  "name": "Customer webhooks",
+  "hint": "Sends signed events to the addresses that customers give, retries, logs each and can resend it",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction outbound callbacks notifications",
+  "order": 6137
+}

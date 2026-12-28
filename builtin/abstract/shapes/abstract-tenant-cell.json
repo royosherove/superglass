@@ -1,0 +1,9 @@
+{
+  "name": "Tenant isolation",
+  "hint": "Keeps the data, computers, keys and logins of one customer apart, in the country set for them",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction residency silo region cell",
+  "order": 6131
+}

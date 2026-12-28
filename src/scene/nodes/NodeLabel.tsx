@@ -148,6 +148,8 @@ interface LabelTextProps {
   ground?: Color
   /** The shape whose name the text is, with its kind: its words are written by the pen where the drawing writes its names so (src/freehand/on.ts). */
   name?: { id: ID; kind: ShapeKind }
+  /** The id by which the pen writes the words, where whoever lays the text has asked the one place for them (the words beside a bar of a Sankey). */
+  penId?: ID
 }
 
 /** What the text renderer's object exposes that a label sets directly. */
@@ -214,7 +216,8 @@ function TextBody({ text, style, fontSize, color, opacity, maxWidth, anchorX, an
  * asked first and of the kind alone: where they are not, a name reads nothing of its drawing.
  */
 export function LabelText(props: LabelTextProps) {
-  const { name } = props
+  const { name, penId } = props
+  if (penId !== undefined) return penText(props, penId)
   if (name && namesByHand(name.kind)) return <NameText {...props} name={name} />
   return usualText(props)
 }
@@ -225,19 +228,23 @@ export function LabelText(props: LabelTextProps) {
  * asked about once for words as they are.
  */
 function NameText(props: LabelTextProps & { name: NonNullable<LabelTextProps['name']> }) {
-  const { text, style, fontSize, color, opacity, maxWidth, anchorX, anchorY, pickable, onSync, ground, name } = props
+  const { text, style, fontSize, color, ground, name } = props
   const { plan, names } = useNameLoad()
-  const { font, inks, prompt, bold, italic } = style
+  const { font, inks, prompt } = style
   const { id, kind } = name
   const byPen = useMemo(
     () => nameByHand(plan, names, { words: text, font, kind, inks: ground !== undefined && labelInks(text, { inks, prompt }, color, ground) !== undefined, size: fontSize }),
     [plan, names, text, font, kind, inks, prompt, color, ground, fontSize],
   )
-  const usual = usualText(props)
-  if (!byPen) return usual
+  return byPen ? penText(props, id) : usualText(props)
+}
+
+/** A text in the letters of the pen, by the id that names its strokes: in the usual letters where the pen does not lay it. */
+function penText(props: LabelTextProps, id: ID): ReactElement {
+  const { text, style, fontSize, color, opacity, maxWidth, anchorX, anchorY, pickable, onSync } = props
   return (
-    <PenText text={text} fontSize={fontSize} bold={bold} italic={italic} color={color} opacity={opacity} maxWidth={maxWidth} anchorX={anchorX} anchorY={anchorY} pickable={pickable} onSync={onSync} shapeId={id}>
-      {usual}
+    <PenText text={text} fontSize={fontSize} bold={style.bold} italic={style.italic} color={color} opacity={opacity} maxWidth={maxWidth} anchorX={anchorX} anchorY={anchorY} pickable={pickable} onSync={onSync} shapeId={id}>
+      {usualText(props)}
     </PenText>
   )
 }

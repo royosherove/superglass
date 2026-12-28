@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ASCII_ADVANCES, BUNDLED_CODE_RANGES, bundledAdvance, type FontVariant } from '../scene/nodes/fontMetrics'
 import { FREEHAND } from './line'
-import { PEN_LETTERS, PEN_MARKS, PEN_SIGNS, type PenCut, type PenStroke, penInked, penSteps, penStretch, penStrokes, penStrokesRead, penWidth } from './penSigns'
+import { PEN_LETTERS, PEN_MARKS, PEN_SIGNS, type PenCut, type PenStroke, penInked, penJoined, penPair, penSteps, penStretch, penStrokes, penStrokesRead, penWidth } from './penSigns'
 
 /** The cuts of the table of widths: the letters of the pen name the same four. */
 const CUTS: readonly PenCut[] = Object.keys(ASCII_ADVANCES) as FontVariant[]
@@ -191,5 +191,30 @@ describe('the letters of the pen', () => {
     expect(penInked(['a'.repeat(PEN_LETTERS.signs)])).toBe(PEN_LETTERS.signs)
     expect(penInked(['a'.repeat(PEN_LETTERS.signs - 1), ' a', 'a'])).toBeNull()
     for (const code of [9, 10, 127, 160, 173, 769, 1488]) expect(penInked([`Oven${String.fromCharCode(code)}`]), String(code)).toBeNull()
+  })
+})
+
+describe('a letter and an accent that comes after it as a sign of its own', () => {
+  const said = (...codes: number[]): string => String.fromCharCode(...codes)
+
+  it('make the one letter that the pen has, for every letter with a mark, and no other sign', () => {
+    const apart = MARKED.map((code) => said(code).normalize('NFD'))
+    expect(apart.every((pair) => pair.length === 2)).toBe(true)
+    expect(apart.map((pair) => penPair(pair.charCodeAt(0), pair.charCodeAt(1)))).toEqual(MARKED)
+    // A letter that takes no such mark, one whose letter with it the pen lacks, a letter of another writing with its mark, two letters, an accent alone, the end of the words.
+    expect([[98, 769], [115, 769], [1488, 1463], [101, 101], [769, 769], [101, Number.NaN]].map(([letter, after]) => penPair(letter, after))).toEqual([0, 0, 0, 0, 0, 0])
+  })
+
+  it('are one sign of the words, and words without such a pair are given back as they are', () => {
+    expect(penJoined(said(67, 97, 102, 101, 769, 32, 117, 776, 98, 769))).toBe(said(67, 97, 102, 233, 32, 252, 98, 769))
+    // A second mark on the same letter stays a sign of its own.
+    expect(penJoined(said(101, 769, 770))).toBe(said(233, 770))
+    expect(['', 'e', 'Proof box', said(769)].map(penJoined)).toEqual(['', 'e', 'Proof box', said(769)])
+  })
+
+  it('are left apart in words that are too long for the pen even with every two signs as one', () => {
+    const most = said(101, 769).repeat(PEN_LETTERS.signs)
+    expect(penJoined(most)).toHaveLength(PEN_LETTERS.signs)
+    expect(penJoined(`${most}e`)).toBe(`${most}e`)
   })
 })

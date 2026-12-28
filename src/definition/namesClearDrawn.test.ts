@@ -119,6 +119,21 @@ const TRUST_WORKS: Works = {
     learn: ['platform.cost-finops', 'platform.incident-response', 'platform.agent-payments', 'product.runtime-security', 'product.observability', 'product.product-analytics'],
   },
 }
+const PROMISE_WORKS: Works = {
+  key: 'lamp-works',
+  name: 'Lamp works',
+  blocks: {
+    platform: ['human-approval-gate', 'cost-capped-inference', 'budget-envelope', 'scoped-credential-lease', 'tool-grant'],
+    product: ['recoverable-database', 'low-latency-read-model', 'retrieval-corpus', 'analytics-sink', 'stateful-worker', 'saga-workflow', 'event-backbone', 'slo-guarded-endpoint', 'edge-front-door', 'client-release-train', 'signed-in-session', 'tenant-cell', 'personal-data-request', 'metered-api', 'upload-pipeline', 'plan-entitlement', 'in-product-assistant', 'customer-webhooks', 'operator-console', 'tuned-model-release', 'interface-contract', 'standby-binding'],
+  },
+  usedBy: {
+    specify: ['product.analytics-sink', 'product.retrieval-corpus', 'product.plan-entitlement', 'product.interface-contract'],
+    build: ['platform.cost-capped-inference', 'platform.scoped-credential-lease', 'platform.tool-grant', 'product.stateful-worker', 'product.low-latency-read-model', 'product.tuned-model-release'],
+    verify: ['platform.budget-envelope', 'product.tenant-cell', 'product.personal-data-request', 'product.signed-in-session', 'product.upload-pipeline'],
+    release: ['platform.human-approval-gate', 'product.client-release-train', 'product.edge-front-door', 'product.standby-binding', 'product.recoverable-database', 'product.saga-workflow', 'product.customer-webhooks'],
+    learn: ['product.slo-guarded-endpoint', 'product.event-backbone', 'product.metered-api', 'product.in-product-assistant', 'product.operator-console'],
+  },
+}
 /** A slot goes by the name of its shape in a made-up file. */
 const keyOf = (is: string): string => asKey(conceptById(map.is[is].shape ?? '')?.name ?? is)
 const fileOf = ({ key, name, blocks, usedBy }: Works): string =>
@@ -221,6 +236,7 @@ describe.each([
   ['the services of stored and moving data', DATA_WORKS],
   ['the services that run code and serve models', RUN_WORKS],
   ['the services of network, trust and operations', TRUST_WORKS],
+  ['what a product promises', PROMISE_WORKS],
 ])('a definition file that names %s', (_said, works) => {
   const named = Object.values(works.blocks).flat()
 

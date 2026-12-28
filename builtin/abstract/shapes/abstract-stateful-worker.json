@@ -1,0 +1,9 @@
+{
+  "name": "Stateful worker",
+  "hint": "A small worker for each key, such as a cart or a room: it keeps its state and takes calls in turn",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction actor session entity unit",
+  "order": 6124
+}

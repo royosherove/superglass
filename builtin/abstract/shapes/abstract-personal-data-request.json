@@ -1,0 +1,9 @@
+{
+  "name": "Personal data request",
+  "hint": "Finds, exports or erases what is kept about one person in every copy, and keeps a record of it",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction erasure dsar subject portability",
+  "order": 6132
+}

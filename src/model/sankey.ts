@@ -610,10 +610,10 @@ export function sankeysMadeTrue(content: Pick<DiagramContent, 'nodes' | 'edges' 
 
 /**
  * What each bar of a Sankey takes in and gives out, by the id of its shape, in the order of the bars. A band
- * that goes back counts as every band does: out of the bar it leaves and into the bar it reaches.
+ * that goes back counts as every band does: out of the bar it leaves and into the bar it reaches. Whoever has a
+ * reading of the diagram hands it in.
  */
-export function barAmounts(content: Held, sankey: ID): Map<ID, BarAmount> {
-  const read = readSankeys(content)
+export function barAmounts(content: Held, sankey: ID, read: SankeysRead = readSankeys(content)): Map<ID, BarAmount> {
   const amounts = new Map<ID, BarAmount>()
   const of = (bar: ID): BarAmount => {
     let amount = amounts.get(bar)

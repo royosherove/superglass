@@ -41,6 +41,9 @@ const { size: SIZE, line: LINE, platePad: PAD } = SANKEY_PICTURE.words
 /** At how many even steps a band that turns from one colour to another says its colour, both ends among them. */
 const BLEND_STEPS = 5
 
+/** One line of the words beside a bar by the pen: its text as the pen reads it, and its seed text. */
+export type PenLineBeside = Pick<FlatLabel, 'text'> & Required<Pick<FlatLabel, 'penSeed'>>
+
 /** What of a drawing a page shows. */
 export interface SankeyPage {
   /** The shapes that the page draws, by their ids. */
@@ -51,6 +54,8 @@ export interface SankeyPage {
   canvas: Color
   /** The short name of a shape, as a file can carry it. */
   nameOf: (shape: NodeItem) => string
+  /** The lines of the words beside a bar where the pen writes them, else null. Handed in, so that a file without words loads no pen; none for a page whose words keep the usual letters. */
+  byPen?: (words: BarWords) => readonly PenLineBeside[] | null
 }
 
 /** The bands and the words of a page, each with the layer it lies with. */
@@ -215,16 +220,17 @@ function askingOnceABar(shown: ArchDocument, whileWorking: () => void): ArchDocu
   })
 }
 
-/** The words beside one bar as labels of one line each. */
-function wordsOf(words: BarWords, color: Color, canvas: Color): FlatBarWords {
+/** The words beside one bar as labels of one line each. The pen stands its signs in the widths that the words were placed by, so a line by the pen keeps its place and its width. */
+function wordsOf(words: BarWords, color: Color, canvas: Color, byPen: SankeyPage['byPen']): FlatBarWords {
   const { min, max } = words.box
   const lineHeight = SIZE * LINE
+  const pen = byPen?.(words)
   return {
     barId: words.id,
     plate: words.plate ? { x: min.x - PAD, y: min.z - PAD, width: max.x - min.x + PAD * 2, height: max.z - min.z + PAD * 2, color: canvas } : null,
-    lines: words.lines.map((line): FlatLabel => {
-      const text = xmlSafe(line.text)
-      return { text, lines: [text], x: line.x, y: line.z, align: 'start', valign: 'middle', maxWidth: Infinity, fontSize: SIZE, lineHeight, bold: line.bold, italic: false, color, width: line.width, height: lineHeight }
+    lines: words.lines.map((line, nth): FlatLabel => {
+      const text = xmlSafe(pen?.[nth].text ?? line.text)
+      return { text, lines: [text], x: line.x, y: line.z, align: 'start', valign: 'middle', maxWidth: Infinity, fontSize: SIZE, lineHeight, bold: line.bold, italic: false, color, ...(pen && { penSeed: pen[nth].penSeed }), width: line.width, height: lineHeight }
     }),
   }
 }
@@ -251,7 +257,7 @@ export function sankeysOnPage(doc: ArchDocument, page: SankeyPage, whileWorking?
       const places = words.lines.flatMap((line) => [line.x, line.z, line.width])
       if (!bar || !words.fits || !places.every(Number.isFinite)) continue
       const { theme, style } = laid.sankey
-      on.words.push({ layerId: bar.layerId, words: wordsOf(words, sound(sankeyColours({ theme, style, fill: barHue(shown, bar), canvas: page.canvas }).words), page.canvas) })
+      on.words.push({ layerId: bar.layerId, words: wordsOf(words, sound(sankeyColours({ theme, style, fill: barHue(shown, bar), canvas: page.canvas }).words), page.canvas, page.byPen) })
     }
   }
   return on

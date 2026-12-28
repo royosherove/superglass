@@ -1,9 +1,9 @@
 import { FREEHAND } from './line'
-import { PEN_LETTERS, type PenCut, type PenStroke, penInked, penStretch, penStrokes, penWidth } from './penSigns'
+import { PEN_LETTERS, type PenCut, type PenStroke, penInked, penJoined, penStretch, penStrokes, penWidth } from './penSigns'
 import { chance, seedOf, within, type Next } from './seed'
 
-/** The width of the pen for a name of a size, for whoever strokes the lines that this pen lays. */
-export { penWidth }
+/** The words of a name as the pen reads them and the width of the pen for a name of a size, for whoever breaks and strokes the lines that this pen lays. */
+export { penJoined, penWidth }
 
 /*
  * The pen for words: the lines of a name as strokes of the letters of the pen (penSigns.ts). Each sign stands in
@@ -86,13 +86,15 @@ function laySign(strokes: readonly PenStroke[], next: Next, cell: Cell, slant: n
 /**
  * The lines of a name as the pen lays them, one answer a line; a line without an inked sign has no cubic.
  * `size` is the size of the text, `cut` its cut, `seedText` what names the name (the same text gives the same
- * strokes), and `advanceOf` the widths of the usual letters, so that a pen name is as wide as a printed one.
+ * strokes), and `advanceOf` the widths of the usual letters, so that a pen name is as wide as a printed one. A letter
+ * and the accent that comes after it as a sign of its own are laid as the one letter that they make.
  *
  * Null for a name that the pen does not lay, whole: a name with a sign that is neither a space nor a sign of the
  * table, with more inked signs than a name may have, or with a sign that has no advance; and for a size that is
  * no finite number above nought.
  */
-export function penWords(lines: readonly string[], size: number, cut: PenCut, seedText: string, advanceOf: PenAdvance): PenLine[] | null {
+export function penWords(said: readonly string[], size: number, cut: PenCut, seedText: string, advanceOf: PenAdvance): PenLine[] | null {
+  const lines = said.map(penJoined)
   if (!Number.isFinite(size) || size <= 0 || penInked(lines) === null) return null
   const unit = size / PEN_LETTERS.units
   const slant = cut === 'italic' || cut === 'boldItalic' ? PEN_LETTERS.lean : 0

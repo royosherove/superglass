@@ -40,6 +40,7 @@ import { homeLoopTextSize } from '../../scene/homeLoops/labelPlace'
 import { nameBlock } from '../../scene/nodes/freehandLine'
 import { artFaceSpot, nameOnStage, standingFaceSpot, standingSize } from '../../scene/nodes/labelLayout'
 import { lineHeightOf } from '../../scene/nodes/textFit'
+import type { BarWords } from '../../scene/sankey/labelPlace'
 import { lineInMono, measureMono, monoNameWords } from '../monoWords'
 import { inksOf } from '../savedInks'
 import { blockWidth, fitText, keepsWordsWhole, measureText, tidyLabel, wrapText } from '../text'
@@ -65,7 +66,7 @@ import { loopSign, signBox } from './loopSign'
 import { ownKeyInPlace, withStatesKey } from './key'
 import { growBox, pathBox, rotatePoint, unionBox } from './path'
 import type { Box, Pt } from './path'
-import { fitName, measurePenName, penNamesOf, penSeedOf } from './penNames'
+import { fitName, measurePenName, penLinesBeside, penNamesOf, penSeedOf, wordsWritten } from './penNames'
 import type { PenNames } from './penNames'
 import { pictureBox, pictureSize } from './pictureSize'
 import { canvasRunForAFile, fillRunForAFile } from './runsOff'
@@ -283,8 +284,8 @@ function shapeLabel(node: NodeItem, inkBackground: Color, art: Artwork | null, s
   // A label on a shape shrinks to stay on it, as it does in the app; captions and titles keep their size. A name
   // that the pen writes is fitted by the measure of the pen.
   const asked = { words: text, font: node.style.font, kind: node.kind, line: hasLineUnderName(node), inks: inks !== null, size: node.style.fontSize }
-  const fit = (measure: typeof usual) => fitText(text, node.style.fontSize, box.width, box.height, bold, { italic, measure, wholeWords })
-  const { fitted, measure, penSeed } = fitName(names, node.id, asked, usual, fit)
+  const fit = (measure: typeof usual, said: string) => fitText(said, node.style.fontSize, box.width, box.height, bold, { italic, measure, wholeWords })
+  const { fitted, words, measure, penSeed } = fitName(names, node.id, asked, usual, fit)
   const { fontSize, lines } = fitted
   const lineHeight = fontSize * lineOf(name)
   let y = box.y
@@ -301,7 +302,7 @@ function shapeLabel(node: NodeItem, inkBackground: Color, art: Artwork | null, s
     if (depth - height > 1e-9) height = depth
   }
   return {
-    text,
+    text: words,
     lines,
     x: box.x,
     y,
@@ -654,7 +655,7 @@ function connectorLabel(text: string, anchor: Pt, edge: EdgeItem, inkBackground:
   const { text: color, plate, noPlate } = edgeTextColors(edge, inkBackground)
   const mono = lineInMono(edge, text)
   const penSeed = penSeedOf(names, edge.id, { words: text, font: edge.style.font, inks: false, size: fontSize })
-  const label = lineLabel(text, anchor, color, plate, fontSize, mono, penSeed)
+  const label = lineLabel(wordsWritten(penSeed, text), anchor, color, plate, fontSize, mono, penSeed)
   return noPlate && label.plate ? { ...label, plate: { ...label.plate, notDrawn: true } } : label
 }
 
@@ -908,7 +909,7 @@ export function buildFlatDiagram(asHanded: ArchDocument, options: FlatOptions = 
   for (const mark of marks) mark()
 
   if (sankeys) {
-    const page = { shapes: nodes, layers: new Map(layers.map((layer) => [layer.id, layer.index])), canvas: inkBackground, nameOf: shapeName }
+    const page = { shapes: nodes, layers: new Map(layers.map((layer) => [layer.id, layer.index])), canvas: inkBackground, nameOf: shapeName, byPen: (beside: BarWords) => penLinesBeside(names, beside) }
     const { bands, words, farOut } = options.bands === 'alone' ? { ...sankeyBandsOnPage(doc, page, options.whileWorking), words: [] } : sankeysOnPage(doc, page, options.whileWorking)
     for (const band of farOut) (options.tell ?? tellLeftOut)('band-no-place', band)
     for (const { layerId, band } of bands) {

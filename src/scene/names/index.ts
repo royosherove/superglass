@@ -25,6 +25,8 @@ export interface SmallName {
   strength: number
   /** The share of that strength at which its words are painted, where its style says one (the title of a zone). Absent: the whole. */
   words?: number
+  /** Its words lie beside a bar of a Sankey: whether the pen writes them, which the words of the bar were asked for. Absent: the name itself is asked. */
+  besideByPen?: boolean
 }
 
 const small = new Map<ID, SmallName>()

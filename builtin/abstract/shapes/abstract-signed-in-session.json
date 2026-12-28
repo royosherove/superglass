@@ -1,0 +1,9 @@
+{
+  "name": "User session",
+  "hint": "Each request says which user and customer it is for, and each guarded action checks permission",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction login sso token roles authentication",
+  "order": 6130
+}

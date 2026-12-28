@@ -123,6 +123,13 @@ describe('the name of a shape as the pen lays it', () => {
     expect(Math.min(...first.map(({ x }) => x))).toBeGreaterThan(-(CORNER_REACH * penWidth(15, false) + WOBBLE.across * 15))
   })
 
+  it('lays a name whose accents come after their letters as the name of one sign a letter, in the same lines', () => {
+    const whole = `Caf${sign(233)} M${sign(252)}ller am Hof`
+    expect(lay({ text: whole.normalize('NFD'), maxWidth: 60 })).toEqual(lay({ text: whole, maxWidth: 60 }))
+    const most = sign(233).repeat(PEN_LETTERS.signs)
+    expect(lay({ text: most.normalize('NFD') })?.block).toEqual(lay({ text: most })?.block)
+  })
+
   it('centres each line by its own inked width under a centre anchor', () => {
     const laid = lay({ text: 'HHHHHH\nH', anchorX: 'center', anchorY: 'top' })!
     const second = corners(laid).filter(({ y }) => y < -LINE_HEIGHT * 15)

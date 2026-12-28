@@ -228,7 +228,7 @@ describe('the pen for words', () => {
   })
 
   it.each([
-    ['a mark that comes after its letter as a sign of its own', 769],
+    ['a mark after a letter with which it makes no letter of the pen', 803],
     ['a tab', 9],
     ['a line feed', 10],
     ['a no-break space', 160],
@@ -237,6 +237,11 @@ describe('the pen for words', () => {
     ['half of a pair', 55357],
   ])('refuses the whole name for %s', (_, code) => {
     expect(penWords(['Oven 3', `no${signOf(code)}4`], 15, 'regular', 'shape-1|name', bundledAdvance)).toBeNull()
+  })
+
+  it('lays a letter and the accent after it as the one letter that they make, stroke for stroke', () => {
+    const whole = `Caf${signOf(233)} 3`
+    expect(lay([whole.normalize('NFD')])).toEqual(lay([whole]))
   })
 
   it('refuses the whole name for a sign without an advance, in its cut or in the regular one, and for a size that is no finite number above nought', () => {

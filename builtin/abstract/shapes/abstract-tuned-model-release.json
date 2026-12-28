@@ -1,0 +1,9 @@
+{
+  "name": "Fine-tuned model",
+  "hint": "A model trained further on examples of the team, used only if it beats the one in use",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction adapter distillation training weights",
+  "order": 6139
+}

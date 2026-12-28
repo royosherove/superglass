@@ -154,7 +154,7 @@ interface Named {
   /** It is broken, measured and painted in the monospace font (`nameInMono`). */
   mono: boolean
   /** Its seed text where the pen writes it (`penSeedOfName`), with what that was answered for; null until it is asked. */
-  pen: { load: NameLoad; drawnAt: number; seed: string | undefined } | null
+  pen: { load: NameLoad; drawnAt: number; besideByPen: boolean | undefined; seed: string | undefined } | null
   ink: string
   rim: string
   /**
@@ -600,9 +600,9 @@ function makeBlock(named: Named, drawnAt: number): void {
 }
 
 /** The seed text of a name whose block is made, where the pen writes it: asked anew only where the drawing or the size of the name has changed. */
-function penOf(named: Named, load: NameLoad): string | undefined {
+function penOf(named: Named, load: NameLoad, { besideByPen }: SmallName): string | undefined {
   const { node, madeFor: drawnAt, wrapAt, ink, rim: ground } = named
-  if (named.pen?.load !== load || named.pen.drawnAt !== drawnAt) named.pen = { load, drawnAt, seed: penSeedOfName(load, { node, drawnAt, wrapAt, ink, ground }) }
+  if (named.pen?.load !== load || named.pen.drawnAt !== drawnAt || named.pen.besideByPen !== besideByPen) named.pen = { load, drawnAt, besideByPen, seed: penSeedOfName(load, { node, drawnAt, wrapAt, ink, ground, besideByPen }) }
   return named.pen.seed
 }
 
@@ -1725,7 +1725,7 @@ function Names() {
         bold: entry.bold,
         italic: entry.italic,
         mono: entry.mono,
-        pen: penOf(entry, asked),
+        pen: penOf(entry, asked, small),
         ink: entry.ink,
         rim: readAgainst(entry.against, entry.shown.put ? entry.shown.put.place : entry.place, entry.tab !== null),
         align: entry.lies === 'corner' ? 'left' : 'center',

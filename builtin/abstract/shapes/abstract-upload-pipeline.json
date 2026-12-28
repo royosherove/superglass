@@ -1,0 +1,9 @@
+{
+  "name": "Upload pipeline",
+  "hint": "User files sent straight to storage, scanned before anyone reads them, then made ready to serve",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction presigned media resize transcode",
+  "order": 6134
+}

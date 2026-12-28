@@ -1,0 +1,9 @@
+{
+  "name": "Human approval",
+  "hint": "Work waits for the recorded yes or no of a named person, but only where a rule calls for one",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction signoff escalation deadline step",
+  "order": 6142
+}

@@ -1,19 +1,22 @@
 import { CUBIC } from '../../freehand/line'
 import { FREEHAND_NAME_LINES, FREEHAND_NAMES, freehandNames, nameByHand } from '../../freehand/on'
 import type { FreehandPlan, NameText } from '../../freehand/on'
-import { nameSeed, penWidth, penWords } from '../../freehand/penWords'
+import { nameSeed, penJoined, penWidth, penWords } from '../../freehand/penWords'
 import type { ArchDocument } from '../../model/types'
 import { bundledAdvance, UNITS_PER_EM } from '../../scene/nodes/fontMetrics'
 import { fontVariant } from '../../scene/nodes/textFit'
+import { barPenIds } from '../../scene/sankey/barPen'
+import type { BarWords } from '../../scene/sankey/labelPlace'
 import { baselineOf } from '../text'
 import type { TextMeasurer } from '../text'
 import { cubicsPath } from './freehand'
 import type { PathCommand } from './path'
+import type { PenLineBeside } from './sankey'
 import type { FlatLabel } from './types'
 
 /*
- * The names that a saved drawing writes by the pen: the name of a shape and the label of a connector, where the
- * one place says so (src/freehand/on.ts). The flat drawing asks here whether a name is the pen's and measures
+ * The names that a saved drawing writes by the pen: the name of a shape, the label of a connector and the words
+ * beside a bar of a Sankey, where the one place says so (src/freehand/on.ts). The flat drawing asks here whether a name is the pen's and measures
  * such a name by the advances that the pen stands its signs in; its label then says the seed text of the name
  * and holds no stroke. A writer asks here for the strokes of such a label, as the commands of one path.
  */
@@ -25,7 +28,7 @@ export interface PenNames {
 }
 
 /** The names of a drawing for its flat drawing, weighed once; null for a drawing without a plan, whose names all keep the usual letters. */
-export function penNamesOf(plan: FreehandPlan | null, doc: Pick<ArchDocument, 'nodes' | 'edges'>): PenNames | null {
+export function penNamesOf(plan: FreehandPlan | null, doc: Pick<ArchDocument, 'nodes' | 'edges' | 'sankeys'>): PenNames | null {
   return plan && { plan, weight: freehandNames(doc) }
 }
 
@@ -37,6 +40,17 @@ export function penSeedOf(names: PenNames | null, id: string, text: NameText): s
   return names && nameByHand(names.plan, names.weight, text) ? nameSeed(id) : undefined
 }
 
+/** Each line of the words beside a bar as the pen writes it, with its seed text, the same as on the stage; null where they keep the usual letters, all of them. */
+export function penLinesBeside(names: PenNames | null, words: BarWords): readonly PenLineBeside[] | null {
+  const ids = names && barPenIds(names.plan, names.weight, words)
+  return ids && words.lines.map((line, nth) => ({ text: penJoined(line.text), penSeed: nameSeed(ids[nth]) }))
+}
+
+/** The words of a label by its seed text: where the pen writes them, with each letter and the accent after it as one sign. */
+export function wordsWritten(penSeed: string | undefined, words: string): string {
+  return penSeed === undefined ? words : penJoined(words)
+}
+
 /** The width of one line of a pen name: the sum of the advances that the pen stands its signs in. No canvas is asked. */
 export const measurePenName: TextMeasurer = (text, fontSize, bold, italic) => {
   const cut = fontVariant(bold, italic)
@@ -45,9 +59,10 @@ export const measurePenName: TextMeasurer = (text, fontSize, bold, italic) => {
   return units * (fontSize / UNITS_PER_EM)
 }
 
-/** A name as it was fitted, who measured it, and its seed text where the pen writes it. */
+/** A name as it was fitted, its words, who measured it, and its seed text where the pen writes it. */
 export interface FittedName<Fit> {
   fitted: Fit
+  words: string
   measure: TextMeasurer
   penSeed?: string
 }
@@ -55,21 +70,23 @@ export interface FittedName<Fit> {
 /**
  * The fit of the name of a shape. A name that the pen writes at the size that its style says is fitted by the
  * measure of the pen, and asked for again as it was fitted: one that the fit made too small for the pen, or broke
- * into more lines than the pen lays, is fitted anew by `usual`, as every name in the usual letters is.
+ * into more lines than the pen lays, is fitted anew by `usual`, as every name in the usual letters is. The words of a
+ * name by the pen hold each letter and the accent after it as one sign.
  */
 export function fitName<Fit extends { fontSize: number; lines: readonly string[] }>(
   names: PenNames | null,
   id: string,
   text: NameText,
   usual: TextMeasurer,
-  fit: (measure: TextMeasurer) => Fit,
+  fit: (measure: TextMeasurer, words: string) => Fit,
 ): FittedName<Fit> {
   if (penSeedOf(names, id, text) !== undefined) {
-    const fitted = fit(measurePenName)
+    const words = penJoined(text.words)
+    const fitted = fit(measurePenName, words)
     const penSeed = fitted.lines.length > FREEHAND_NAME_LINES ? undefined : penSeedOf(names, id, { ...text, size: fitted.fontSize })
-    if (penSeed !== undefined) return { fitted, measure: measurePenName, penSeed }
+    if (penSeed !== undefined) return { fitted, words, measure: measurePenName, penSeed }
   }
-  return { fitted: fit(usual), measure: usual }
+  return { fitted: fit(usual, text.words), words: text.words, measure: usual }
 }
 
 /** How many cubics the pen names of one written file may still hold: together no more than the names of a drawing may weigh. */

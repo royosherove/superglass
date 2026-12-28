@@ -51,6 +51,12 @@ describe('which readable names the pen writes', () => {
     expect(seedIn(drawing(), 11.9)).toBeUndefined()
   })
 
+  it('of a bar of a Sankey are those of the words beside it: by the pen where these are, whatever the bar says of its own name', () => {
+    const { doc, node } = drawing({ style: { font: 'mono' } })
+    const beside = (besideByPen: boolean, one = node) => penSeedOfName(nameLoadOf(doc), { node: one, drawnAt: 14, wrapAt: 400, ink: INK, ground: GROUND, besideByPen })
+    expect([beside(true), beside(false), beside(false, drawing().node)]).toEqual([nameSeed('oven'), undefined, undefined])
+  })
+
   it('are asked of the whole label: a label that the pen does not write has no readable first line by the pen', () => {
     expect(seedIn(drawing({ label: `Oven\nthree\n${String.fromCharCode(1488)}` }))).toBeUndefined()
   })

@@ -943,3 +943,30 @@ Incident management	abstract-incident-response
 Product analytics	abstract-product-analytics
 Agent payments	abstract-agent-payments
 Support desk	abstract-support-desk
+Recoverable database	abstract-recoverable-database
+Fast read copy	abstract-low-latency-read-model
+Searchable documents	abstract-retrieval-corpus
+Reporting data	abstract-analytics-sink
+Stateful worker	abstract-stateful-worker
+Saga transaction	abstract-saga-transaction
+Event backbone	abstract-event-backbone
+Reliable endpoint	abstract-slo-guarded-endpoint
+Guarded entry point	abstract-guarded-entry-point
+Staged app rollout	abstract-client-release-train
+User session	abstract-signed-in-session
+Tenant isolation	abstract-tenant-cell
+Personal data request	abstract-personal-data-request
+Metered API	abstract-metered-api
+Upload pipeline	abstract-upload-pipeline
+Customer entitlements	abstract-plan-entitlement
+In-product assistant	abstract-in-product-assistant
+Customer webhooks	abstract-customer-webhooks
+Admin panel	abstract-operator-console
+Fine-tuned model	abstract-tuned-model-release
+Stable API	abstract-interface-contract
+Fallback provider	abstract-standby-binding
+Human approval	abstract-human-approval-gate
+Budgeted model calls	abstract-cost-capped-inference
+Hard spending limit	abstract-budget-envelope
+Short-lived credential	abstract-scoped-credential-lease
+Tool access	abstract-tool-access

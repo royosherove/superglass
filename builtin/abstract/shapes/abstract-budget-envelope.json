@@ -1,0 +1,9 @@
+{
+  "name": "Hard spending limit",
+  "hint": "One limit for everything in a project or team together; when it is reached, spending stops",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction cost overrun guard budget envelope",
+  "order": 6144
+}

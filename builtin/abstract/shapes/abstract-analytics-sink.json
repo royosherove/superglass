@@ -1,0 +1,9 @@
+{
+  "name": "Reporting data",
+  "hint": "Product events and business records gathered in one place for reports, fresh and complete",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction sink tracking dashboards bi",
+  "order": 6123
+}

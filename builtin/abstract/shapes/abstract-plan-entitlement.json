@@ -1,0 +1,9 @@
+{
+  "name": "Customer entitlements",
+  "hint": "What each customer may use, kept in step with what was bought in every sales channel",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction seats licence upgrade plan features",
+  "order": 6135
+}

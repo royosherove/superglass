@@ -1,0 +1,9 @@
+{
+  "name": "Tool access",
+  "hint": "The tools an agent may call, through one gateway, as itself or on behalf of a person",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction allowlist delegated permission",
+  "order": 6146
+}

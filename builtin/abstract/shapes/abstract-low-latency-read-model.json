@@ -1,0 +1,9 @@
+{
+  "name": "Fast read copy",
+  "hint": "A copy shaped to answer one question fast, and kept up to date with the data it comes from",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction cache replica materialized view",
+  "order": 6121
+}

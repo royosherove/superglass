@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SHIPPED_SETS } from '../art/shippedSets'
 import { LINKED_DIAGRAM_CONCEPT } from '../model/linkedDiagram'
+import { budget } from '../model/testing/sankeys'
 import type { EdgeItem, ID, NodeItem, ShapeDash, ShapeFont, ShapeKind, Vec2 } from '../model/types'
 import { BRACKETS } from '../model/zoneWords'
 import { bundledAdvance } from '../scene/nodes/fontMetrics'
@@ -716,6 +717,16 @@ describe('the names of a drawing by the pen', () => {
     expect([233, 252, 223, 248, 8217, 8220, 8221, 8211, 8212, 8230, 183, 176].filter((code) => reasonOf({ text: { words: `Oven${sign(code)}3` } }) !== null)).toEqual([])
   })
 
+  it('reads a letter and the accent after it as one sign: the pen writes the name, which weighs what the name of one sign weighs', () => {
+    const whole = `Caf${sign(233)} M${sign(252)}ller`
+    const apart = whole.normalize('NFD')
+    expect(apart.length).toBe(whole.length + 2)
+    expect(reasonOf({ text: { words: apart } })).toBeNull()
+    expect(reasonOf({ text: { words: sign(233).normalize('NFD').repeat(PEN_LETTERS.signs) } })).toBeNull()
+    expect(reasonOf({ text: { words: `Ove${sign(770)}${sign(769)}n` } })).toBe('signs')
+    expect(freehandNames({ nodes: named([apart]), edges: labelled([apart]) })).toBe(2 * cubicsOf(whole))
+  })
+
   /** Signs that are drawn as nothing or taken off the ends of a name: white space of every width, marks of direction and of joining. */
   const UNSEEN = [9, 10, 11, 12, 13, 32, 133, 160, 173, 5760, 8192, 8193, 8194, 8195, 8202, 8203, 8204, 8205, 8206, 8232, 8233, 8239, 8287, 8288, 12288, 65038, 65039, 65279, 6158]
 
@@ -770,6 +781,24 @@ describe('the names of a drawing by the pen', () => {
     const odd = { ['__proto__']: { id: '__proto__', kind: 'box', label: 'hot' }, constructor: { id: 'constructor', kind: 'box', label: 'hot' } } as unknown as Record<ID, NodeItem>
     expect(Object.keys(odd)).toHaveLength(2)
     expect(freehandNames({ nodes: odd, edges: {} })).toBe(2 * cubicsOf('hot'))
+  })
+
+  it('weighs a bar of a Sankey by the words that lie beside it: the first line of its name and its amount, each once', () => {
+    const doc = budget()
+    const { nodes, edges } = doc
+    doc.sankeys!.sk1.unit = 'kg'
+    const amounts = ['80 kg', '20 kg', '100 kg', '30 kg', '10 kg', '15 kg', '25 kg', '15 kg', '5 kg']
+    const labels = Object.keys(nodes)
+    const all = [...labels, ...amounts].reduce((sum, words) => sum + cubicsOf(words), 0)
+    expect(freehandNames(doc)).toBe(all)
+    // The same shapes and connectors without the record of the Sankey are plain ones, and are asked anew.
+    expect(freehandNames({ nodes, edges })).toBe(labels.reduce((sum, words) => sum + cubicsOf(words), 0))
+    const Rent = (label: string): Record<ID, NodeItem> => ({ ...nodes, Rent: { ...nodes.Rent, label } })
+    expect(freehandNames({ ...doc, nodes: Rent('\n Rent\nof the whole house') })).toBe(all)
+    // Words of any length lie beside a bar, cut: as many signs as the pen lays weigh.
+    expect(freehandNames({ ...doc, nodes: Rent('l'.repeat(5000)) })).toBe(all - cubicsOf('Rent') + cubicsOf('l'.repeat(PEN_LETTERS.signs)))
+    const linked = { ...nodes, Rent: { ...nodes.Rent, concept: LINKED_DIAGRAM_CONCEPT, linkedDiagram: 'rent.superglass.json' } }
+    expect(freehandNames({ ...doc, nodes: linked })).toBe(all)
   })
 
   it('weighs 20,000 shapes in one walk, and walks nothing when it is asked again with the same tables', () => {
