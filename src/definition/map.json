@@ -955,7 +955,9 @@
    ]
   },
   "agent-pack": {
-   "name": "Agent pack",
+   "shape": "abstract-agent-pack",
+   "name": "Agent preset",
+   "label": "Agent preset",
    "part": "abstraction",
    "block": "platform",
    "arity": "one",
@@ -1150,7 +1152,9 @@
    ]
   },
   "agent-roster": {
+   "shape": "abstract-agent-roster",
    "name": "Agent roster",
+   "label": "Agent roster",
    "part": "abstraction",
    "block": "platform",
    "arity": "one",
@@ -1240,7 +1244,9 @@
    ]
   },
   "agent-team": {
+   "shape": "abstract-agent-team",
    "name": "Agent team",
+   "label": "Agent team",
    "part": "abstraction",
    "block": "platform",
    "arity": "set",
@@ -1315,7 +1321,9 @@
    ]
   },
   "agent-workspace": {
-   "name": "Agent workspace",
+   "shape": "abstract-agent-workspace",
+   "name": "Task workspace",
+   "label": "Task workspace",
    "part": "abstraction",
    "block": "platform",
    "arity": "one",
@@ -4123,7 +4131,9 @@
    ]
   },
   "decision-ledger": {
-   "name": "Decision ledger",
+   "shape": "abstract-decision-ledger",
+   "name": "Decision log",
+   "label": "Decision log",
    "part": "abstraction",
    "block": "platform",
    "arity": "one",
@@ -4200,7 +4210,9 @@
    ]
   },
   "dependency-twin": {
-   "name": "Dependency twin",
+   "shape": "abstract-dependency-twin",
+   "name": "Mock service",
+   "label": "Mock service",
    "part": "abstraction",
    "block": "platform",
    "arity": "one",
@@ -4816,7 +4828,9 @@
    ]
   },
   "drift-sentinel": {
-   "name": "Drift sentinel",
+   "shape": "abstract-drift-sentinel",
+   "name": "Drift detection",
+   "label": "Drift detection",
    "part": "abstraction",
    "block": "platform",
    "arity": "set",
@@ -5116,7 +5130,9 @@
    ]
   },
   "emergency-stop": {
+   "shape": "abstract-emergency-stop",
    "name": "Emergency stop",
+   "label": "Emergency stop",
    "part": "abstraction",
    "block": "platform",
    "arity": "set",
@@ -5206,7 +5222,9 @@
    ]
   },
   "eval-gated-model-slot": {
-   "name": "Eval-gated model slot",
+   "shape": "abstract-eval-gated-model-slot",
+   "name": "Eval-gated model",
+   "label": "Eval-gated model",
    "part": "abstraction",
    "block": "platform",
    "arity": "one",
@@ -6187,7 +6205,9 @@
    ]
   },
   "guarded-rollout": {
-   "name": "Guarded rollout",
+   "shape": "abstract-guarded-rollout",
+   "name": "Gradual rollout",
+   "label": "Gradual rollout",
    "part": "abstraction",
    "block": "platform",
    "arity": "one",
@@ -6649,7 +6669,9 @@
    ]
   },
   "incident-loop": {
-   "name": "Incident loop",
+   "shape": "abstract-incident-loop",
+   "name": "Live fault handling",
+   "label": "Live fault handling",
    "part": "abstraction",
    "block": "platform",
    "arity": "ladder",
@@ -7349,7 +7371,9 @@
    ]
   },
   "landing-zone": {
+   "shape": "abstract-landing-zone",
    "name": "Landing zone",
+   "label": "Landing zone",
    "part": "abstraction",
    "block": "platform",
    "arity": "one",
@@ -7494,7 +7518,9 @@
    "admit": "The signal is tied to one release by its version; a regression inside the watch time opens one task."
   },
   "leased-worker": {
-   "name": "Leased worker",
+   "shape": "abstract-leased-worker",
+   "name": "Supervised worker",
+   "label": "Supervised worker",
    "part": "abstraction",
    "block": "platform",
    "arity": "one",
@@ -8093,7 +8119,9 @@
    ]
   },
   "masked-data-copy": {
+   "shape": "abstract-masked-data-copy",
    "name": "Masked data copy",
+   "label": "Masked data copy",
    "part": "abstraction",
    "block": "platform",
    "arity": "one",
@@ -10178,7 +10206,9 @@
    ]
   },
   "promotion-pipeline": {
+   "shape": "abstract-promotion-pipeline",
    "name": "Promotion pipeline",
+   "label": "Promotion pipeline",
    "part": "abstraction",
    "block": "platform",
    "arity": "one",
@@ -10264,7 +10294,9 @@
    ]
   },
   "provider-watch": {
+   "shape": "abstract-provider-watch",
    "name": "Provider watch",
+   "label": "Provider watch",
    "part": "abstraction",
    "block": "platform",
    "arity": "set",
@@ -10660,7 +10692,9 @@
    "admit": "The site builds without a broken link; the pages match the released version of the code."
   },
   "release-dossier": {
-   "name": "Release dossier",
+   "shape": "abstract-release-dossier",
+   "name": "Release record",
+   "label": "Release record",
    "part": "abstraction",
    "block": "platform",
    "arity": "one",
@@ -10869,7 +10903,9 @@
    ]
   },
   "reversible-cutover": {
-   "name": "Reversible cut-over",
+   "shape": "abstract-reversible-cutover",
+   "name": "Reversible cutover",
+   "label": "Reversible cutover",
    "part": "abstraction",
    "block": "platform",
    "arity": "one",
@@ -10965,7 +11001,9 @@
    ]
   },
   "run-console": {
-   "name": "Run console",
+   "shape": "abstract-run-console",
+   "name": "Factory control room",
+   "label": "Factory control room",
    "part": "abstraction",
    "block": "platform",
    "arity": "one",
@@ -11046,7 +11084,9 @@
    ]
   },
   "run-record": {
-   "name": "Run record",
+   "shape": "abstract-run-record",
+   "name": "Run log",
+   "label": "Run log",
    "part": "abstraction",
    "block": "platform",
    "arity": "one",
@@ -11946,7 +11986,9 @@
    ]
   },
   "shared-memory": {
-   "name": "Shared memory",
+   "shape": "abstract-shared-memory",
+   "name": "Team memory",
+   "label": "Team memory",
    "part": "abstraction",
    "block": "platform",
    "arity": "set",
@@ -12508,7 +12550,9 @@
    ]
   },
   "staffed-role": {
+   "shape": "abstract-staffed-role",
    "name": "Staffed role",
+   "label": "Staffed role",
    "part": "abstraction",
    "block": "platform",
    "arity": "one",
@@ -12686,7 +12730,9 @@
    ]
   },
   "standing-agent": {
-   "name": "Standing agent",
+   "shape": "abstract-standing-agent",
+   "name": "Persistent agent",
+   "label": "Persistent agent",
    "part": "abstraction",
    "block": "platform",
    "arity": "one",
@@ -13581,7 +13627,9 @@
    ]
   },
   "target-onboarding": {
-   "name": "Target onboarding",
+   "shape": "abstract-target-onboarding",
+   "name": "Repository onboarding",
+   "label": "Repository onboarding",
    "part": "abstraction",
    "block": "platform",
    "arity": "one",
@@ -14134,7 +14182,9 @@
    ]
   },
   "untrusted-input-screen": {
-   "name": "Untrusted-input screen",
+   "shape": "abstract-untrusted-input-screen",
+   "name": "Untrusted-input filter",
+   "label": "Untrusted-input filter",
    "part": "abstraction",
    "block": "platform",
    "arity": "set",
@@ -14380,7 +14430,9 @@
    "admit": "Each comment cites a written standard; the reviewer is not the builder's own session; blocking standards are marked as such."
   },
   "web-lookup": {
-   "name": "Cited web lookup",
+   "shape": "abstract-cited-web-research",
+   "name": "Cited web research",
+   "label": "Cited web research",
    "part": "abstraction",
    "block": "platform",
    "arity": "one",

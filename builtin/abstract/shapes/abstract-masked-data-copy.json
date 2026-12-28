@@ -1,0 +1,9 @@
+{
+  "name": "Masked data copy",
+  "hint": "A recent copy of production data for tests, without the names and numbers that point to a person",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction staging pii synthetic sanitised",
+  "order": 6175
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Reversible cutover",
+  "hint": "Swaps a product that holds data for another while it runs, with a way back until the last step",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction swap dual shadow backfill",
+  "order": 6165
+}

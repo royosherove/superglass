@@ -134,6 +134,20 @@ const PROMISE_WORKS: Works = {
     learn: ['product.slo-guarded-endpoint', 'product.event-backbone', 'product.metered-api', 'product.in-product-assistant', 'product.operator-console'],
   },
 }
+const TEAM_WORKS: Works = {
+  key: 'reed-works',
+  name: 'Reed works',
+  blocks: {
+    platform: ['agent-workspace', 'leased-worker', 'eval-gated-model-slot', 'promotion-pipeline', 'guarded-rollout', 'reversible-cutover', 'shared-memory', 'decision-ledger', 'drift-sentinel', 'incident-loop', 'agent-roster', 'untrusted-input-screen', 'emergency-stop', 'run-record', 'dependency-twin', 'masked-data-copy', 'staffed-role', 'agent-pack', 'target-onboarding', 'run-console', 'standing-agent', 'agent-team', 'web-lookup', 'release-dossier', 'provider-watch', 'landing-zone'],
+  },
+  usedBy: {
+    specify: ['platform.agent-roster', 'platform.target-onboarding', 'platform.web-lookup', 'platform.decision-ledger', 'platform.shared-memory'],
+    build: ['platform.agent-workspace', 'platform.leased-worker', 'platform.agent-pack', 'platform.agent-team', 'platform.standing-agent', 'platform.eval-gated-model-slot'],
+    verify: ['platform.dependency-twin', 'platform.masked-data-copy', 'platform.untrusted-input-screen', 'platform.staffed-role'],
+    release: ['platform.promotion-pipeline', 'platform.guarded-rollout', 'platform.reversible-cutover', 'platform.release-dossier', 'platform.landing-zone', 'platform.emergency-stop'],
+    learn: ['platform.run-record', 'platform.run-console', 'platform.drift-sentinel', 'platform.incident-loop', 'platform.provider-watch'],
+  },
+}
 /** A slot goes by the name of its shape in a made-up file. */
 const keyOf = (is: string): string => asKey(conceptById(map.is[is].shape ?? '')?.name ?? is)
 const fileOf = ({ key, name, blocks, usedBy }: Works): string =>
@@ -237,6 +251,7 @@ describe.each([
   ['the services that run code and serve models', RUN_WORKS],
   ['the services of network, trust and operations', TRUST_WORKS],
   ['what a product promises', PROMISE_WORKS],
+  ['how a team and its agents work', TEAM_WORKS],
 ])('a definition file that names %s', (_said, works) => {
   const named = Object.values(works.blocks).flat()
 

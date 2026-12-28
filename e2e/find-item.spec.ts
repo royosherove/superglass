@@ -52,9 +52,10 @@ async function typeInList(page: Page, typed: string): Promise<void> {
 }
 
 /** The rows of the list a person can choose, from the top: an item of the drawing by its name, a command by its id. */
-const rows = (page: Page) =>
-  page.getByRole('listbox', { name: 'Commands' }).getByRole('option').evaluateAll((options) =>
-    options.slice(0, 6).map((option) => (option.hasAttribute('data-item') ? `item: ${option.querySelector('.palette__title')?.textContent}` : `command: ${option.getAttribute('data-command')}`)),
+const rows = (page: Page, most = 6) =>
+  page.getByRole('listbox', { name: 'Commands' }).getByRole('option').evaluateAll((options, most) =>
+    options.slice(0, most).map((option) => (option.hasAttribute('data-item') ? `item: ${option.querySelector('.palette__title')?.textContent}` : `command: ${option.getAttribute('data-command')}`)),
+    most,
   )
 
 /** Whether a shape stands whole inside the stage: its middle well within it. */
@@ -781,7 +782,7 @@ for (const shell of ['classic', 'simple'] as const) {
     await typeAfterSlash(page, 'guardrail')
     await expect(page.locator(ELSEWHERE)).toHaveText(/^Inside shapes(: \d of \d+)?$/)
     await expect(page.locator(HEADING), 'nothing on the top drawing is called so').toHaveCount(0)
-    const listed = await rows(page)
+    const listed = await rows(page, 20)
     const found = listed.indexOf('item: Guardrail')
     expect(found, 'the shape inside is listed').toBeGreaterThan(0)
     expect(listed.slice(0, found).filter((row) => !row.startsWith('command: ') || !/guardrail/.test(`${row} ${wordsOf(row)}`)), 'every row above it is a command that says “guardrail”, where it stood: Return still adds a guardrail').toEqual([])

@@ -672,8 +672,16 @@ network, trust and operations (`abstract-messaging`, `abstract-api-ingress`, `ab
 `abstract-in-product-assistant`, `abstract-customer-webhooks`, `abstract-operator-console`,
 `abstract-tuned-model-release`, `abstract-interface-contract`, `abstract-standby-binding`,
 `abstract-human-approval-gate`, `abstract-cost-capped-inference`, `abstract-budget-envelope`,
-`abstract-scoped-credential-lease`, `abstract-tool-access`), `abstract-durable-store`, `abstract-invariant`
-for a standing check and `abstract-slot` for every other slot.
+`abstract-scoped-credential-lease`, `abstract-tool-access`), 26 ways in which a team and its agents work
+(`abstract-agent-workspace`, `abstract-leased-worker`, `abstract-eval-gated-model-slot`,
+`abstract-promotion-pipeline`, `abstract-guarded-rollout`, `abstract-reversible-cutover`,
+`abstract-shared-memory`, `abstract-decision-ledger`, `abstract-drift-sentinel`, `abstract-incident-loop`,
+`abstract-agent-roster`, `abstract-untrusted-input-screen`, `abstract-emergency-stop`, `abstract-run-record`,
+`abstract-dependency-twin`, `abstract-masked-data-copy`, `abstract-staffed-role`, `abstract-agent-pack`,
+`abstract-target-onboarding`, `abstract-run-console`, `abstract-standing-agent`, `abstract-agent-team`,
+`abstract-cited-web-research`, `abstract-release-dossier`, `abstract-provider-watch`,
+`abstract-landing-zone`), `abstract-durable-store`, `abstract-invariant` for a standing check and
+`abstract-slot` for every other slot.
 
 **What is what.** The card is the shape `abstract-definition`, and its label names the factory. A slot is any
 other shape of the pack, or any shape that says `is`. A shape that says `check` is a standing check and no slot.

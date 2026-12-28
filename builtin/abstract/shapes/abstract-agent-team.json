@@ -1,0 +1,9 @@
+{
+  "name": "Agent team",
+  "hint": "Several agents with named roles on one task, each with its own identity, tools and spending limit",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction swarm orchestrator subagents planner",
+  "order": 6181
+}

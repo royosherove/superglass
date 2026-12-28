@@ -1,0 +1,9 @@
+{
+  "name": "Drift detection",
+  "hint": "Compares the running system with its written definition at set times and reports each difference",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction sentinel reconcile desired probe watch",
+  "order": 6168
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Untrusted-input filter",
+  "hint": "Outside text is screened and marked as untrusted before a model that holds tools may read it",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction prompt injection jailbreak quarantine sanitise firewall",
+  "order": 6171
+}

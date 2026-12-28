@@ -970,3 +970,29 @@ Budgeted model calls	abstract-cost-capped-inference
 Hard spending limit	abstract-budget-envelope
 Short-lived credential	abstract-scoped-credential-lease
 Tool access	abstract-tool-access
+Task workspace	abstract-agent-workspace
+Supervised worker	abstract-leased-worker
+Eval-gated model	abstract-eval-gated-model-slot
+Promotion pipeline	abstract-promotion-pipeline
+Gradual rollout	abstract-guarded-rollout
+Reversible cutover	abstract-reversible-cutover
+Team memory	abstract-shared-memory
+Decision log	abstract-decision-ledger
+Drift detection	abstract-drift-sentinel
+Live fault handling	abstract-incident-loop
+Agent roster	abstract-agent-roster
+Untrusted-input filter	abstract-untrusted-input-screen
+Emergency stop	abstract-emergency-stop
+Run log	abstract-run-record
+Mock service	abstract-dependency-twin
+Masked data copy	abstract-masked-data-copy
+Staffed role	abstract-staffed-role
+Agent preset	abstract-agent-pack
+Repository onboarding	abstract-target-onboarding
+Factory control room	abstract-run-console
+Persistent agent	abstract-standing-agent
+Agent team	abstract-agent-team
+Cited web research	abstract-cited-web-research
+Release record	abstract-release-dossier
+Provider watch	abstract-provider-watch
+Landing zone	abstract-landing-zone

@@ -1,0 +1,9 @@
+{
+  "name": "Decision log",
+  "hint": "Each decision, who or what made it and on which evidence; entries are added, never changed",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction history immutable audit",
+  "order": 6167
+}

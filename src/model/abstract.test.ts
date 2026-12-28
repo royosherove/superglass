@@ -15,10 +15,10 @@ import type { ConceptSpec } from './defaults'
 
 /**
  * The shapes of the pack "Abstract bindings" (builtin/abstract): the parts of a software factory with no
- * product named. A card "Definition", a plain "Slot", seven stations, five gates, forms of intake, forms of verify, forms of learn, forms of release, parts of a platform, further parts of the line, tools of delivery and of testing, capabilities of stored and moving data, capabilities of running code and of models, capabilities of network, trust and operations and promises of a product. Orange is
+ * product named. A card "Definition", a plain "Slot", seven stations, five gates, forms of intake, forms of verify, forms of learn, forms of release, parts of a platform, further parts of the line, tools of delivery and of testing, capabilities of stored and moving data, capabilities of running code and of models, capabilities of network, trust and operations, promises of a product and ways in which a team and its agents work. Orange is
  * the line, where work moves: a rounded square is a station, a diamond a gate, a circle a form of intake, of verify, of learn or of release, drawn
  * beside the others and joined into its station, a square a part of the platform that the line runs on
- * or a further part that stands along the line. A blue hexagon is a capability: a tool that a factory is built with, or a service of data, running code, models, network, trust or operations. A violet rounded square is a promise: what a product or its factory keeps to, whatever it is built with; the durable store is one too. Icon tiles draws each with a tile of its own; the other
+ * or a further part that stands along the line. A blue hexagon is a capability: a tool that a factory is built with, or a service of data, running code, models, network, trust or operations. A violet rounded square is a promise: what a product, its factory or the team keeps to, whatever it is built with; the durable store is one too. Icon tiles draws each with a tile of its own; the other
  * sets show the picture of the built-in shape it is most like.
  */
 const YELLOW = '#ffd23f'
@@ -209,6 +209,35 @@ const PROMISES = [
   promise('scoped-credential-lease', 'Short-lived credential', 'credential-vault'),
   promise('tool-access', 'Tool access', 'tool-gateway'),
 ]
+/** How a team and its agents work, in the order of their files. */
+const TEAMWORK = [
+  promise('agent-workspace', 'Task workspace', 'dev-environment'),
+  promise('leased-worker', 'Supervised worker', 'computer'),
+  promise('eval-gated-model-slot', 'Eval-gated model', 'llm-inference'),
+  promise('promotion-pipeline', 'Promotion pipeline', 'cd-pipeline'),
+  promise('guarded-rollout', 'Gradual rollout', 'feature-flag'),
+  promise('reversible-cutover', 'Reversible cutover', 'deploy'),
+  promise('shared-memory', 'Team memory', 'long-term-memory'),
+  promise('decision-ledger', 'Decision log', 'audit-log'),
+  promise('drift-sentinel', 'Drift detection', 'monitor'),
+  promise('incident-loop', 'Live fault handling', 'always-on-agent'),
+  promise('agent-roster', 'Agent roster', 'skill-registry'),
+  promise('untrusted-input-screen', 'Untrusted-input filter', 'guardrail'),
+  promise('emergency-stop', 'Emergency stop', 'kill-switch'),
+  promise('run-record', 'Run log', 'audit-log'),
+  promise('dependency-twin', 'Mock service', 'service-twin'),
+  promise('masked-data-copy', 'Masked data copy', 'database'),
+  promise('staffed-role', 'Staffed role', 'human-in-the-loop'),
+  promise('agent-pack', 'Agent preset', 'plugin'),
+  promise('target-onboarding', 'Repository onboarding', 'access-policy'),
+  promise('run-console', 'Factory control room', 'agent-console'),
+  promise('standing-agent', 'Persistent agent', 'always-on-agent'),
+  promise('agent-team', 'Agent team', 'swarm'),
+  promise('cited-web-research', 'Cited web research', 'egress-gateway'),
+  promise('release-dossier', 'Release record', 'audit-log'),
+  promise('provider-watch', 'Provider watch', 'monitor'),
+  promise('landing-zone', 'Landing zone', 'access-policy'),
+]
 const SHAPES = [
   { id: 'abstract-definition', name: 'Factory definition', label: 'Definition', kind: 'note', fill: YELLOW, wears: 'spec' },
   { id: 'abstract-slot', name: 'Slot', label: 'Slot', kind: 'hexagon', fill: SMOKE, wears: 'external' },
@@ -234,6 +263,7 @@ const SHAPES = [
   ...LINE_PARTS,
   ...CAPABILITIES,
   ...PROMISES,
+  ...TEAMWORK,
 ]
 const IDS: readonly string[] = SHAPES.map((shape) => shape.id)
 const concept = (id: string): ConceptSpec => conceptById(id)!
@@ -248,7 +278,7 @@ function vendorsIn(...texts: string[]): string[] {
 }
 
 describe('the shapes of the pack "Abstract bindings"', () => {
-  it('are the files of the pack, in the order of a factory\'s line: the card and the slot, the stations from intake to learn, the gates, the forms of intake, the parts of a platform, the forms of verify, the forms of learn, the parts that belong to no one station, the later forms of intake, the forms of release, the further parts of the line, the tools of delivery and of testing, the services of stored and moving data, those of running code and of models, those of network, trust and operations, then what a product promises', () => {
+  it('are the files of the pack, in the order of a factory\'s line: the card and the slot, the stations from intake to learn, the gates, the forms of intake, the parts of a platform, the forms of verify, the forms of learn, the parts that belong to no one station, the later forms of intake, the forms of release, the further parts of the line, the tools of delivery and of testing, the services of stored and moving data, those of running code and of models, those of network, trust and operations, what a product promises, then how a team and its agents work', () => {
     const pack = SHIPPED_PACKS.find((taken) => taken.id === 'abstract')
     expect(pack?.name).toBe('Abstract bindings')
     expect(pack?.about).toBe('The parts of a software factory with no product named: stations, gates and slots to bind to products later.')
@@ -345,7 +375,7 @@ describe('how an abstract binding is drawn', () => {
     const mine = IDS.map((id) => SIGNS[id]?.glyph)
     expect(mine.filter((sign) => typeof sign !== 'string')).toEqual([])
     expect(new Set(mine).size).toBe(IDS.length)
-    const mayShare = new Set([...CAPABILITIES, ...PROMISES].map((shape) => SIGNS[shape.id]?.glyph))
+    const mayShare = new Set([...CAPABILITIES, ...PROMISES, ...TEAMWORK].map((shape) => SIGNS[shape.id]?.glyph))
     const services = new Set(cloudMakers().flatMap((maker) => maker.shapes.map((shape) => shape.id)))
     const neighbours = CONCEPTS.filter((spec) => (spec.group === 'Architecture' || spec.group === 'Flow') && !IDS.includes(spec.id))
     const alike = neighbours.filter((spec) => mine.includes(SIGNS[spec.id]?.glyph))
@@ -383,12 +413,12 @@ describe('finding the abstract bindings', () => {
   })
 
   it('the whole name of each shape after the gates leads to it in the Library', () => {
-    const named = [...FORMS, ...PLATFORM_PARTS, ...CHECKS, ...LESSONS, ...OTHERS, ...LATER_FORMS, ...RELEASES, ...LINE_PARTS, ...CAPABILITIES, ...PROMISES]
+    const named = [...FORMS, ...PLATFORM_PARTS, ...CHECKS, ...LESSONS, ...OTHERS, ...LATER_FORMS, ...RELEASES, ...LINE_PARTS, ...CAPABILITIES, ...PROMISES, ...TEAMWORK]
     expect(named.map((shape) => leads(shape.name.toLowerCase()))).toEqual(named.map((shape) => shape.id))
   })
 
   it('the whole label of each part of a platform and of each shape after them leads to it in the Library', () => {
-    const labelled = [...PLATFORM_PARTS, ...CHECKS, ...LESSONS, ...OTHERS, ...LATER_FORMS, ...RELEASES, ...LINE_PARTS, ...CAPABILITIES, ...PROMISES]
+    const labelled = [...PLATFORM_PARTS, ...CHECKS, ...LESSONS, ...OTHERS, ...LATER_FORMS, ...RELEASES, ...LINE_PARTS, ...CAPABILITIES, ...PROMISES, ...TEAMWORK]
     expect(labelled.map((shape) => leads(shape.label.toLowerCase()))).toEqual(labelled.map((shape) => shape.id))
   })
 

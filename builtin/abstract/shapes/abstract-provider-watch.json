@@ -1,0 +1,9 @@
+{
+  "name": "Provider watch",
+  "hint": "Reads the notices of the providers in use and proposes a change before a product ends",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction deprecation sunset vendor lifecycle",
+  "order": 6184
+}

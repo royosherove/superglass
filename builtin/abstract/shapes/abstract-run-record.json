@@ -1,0 +1,9 @@
+{
+  "name": "Run log",
+  "hint": "Every step, model call and change of one run under one id, kept for as long as the team says",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction trace transcript session timeline",
+  "order": 6173
+}

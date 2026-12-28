@@ -39,7 +39,7 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
 [The way to draw a diagram](../skills/superglass/SKILL.md#the-way-to-draw-a-diagram) for an agent.
 
 <!-- packs:start -->
-- [Abstract bindings](abstract/README.md) (`abstract`, 157 shapes): The parts of a software factory with no product named: stations, gates and slots to bind to
+- [Abstract bindings](abstract/README.md) (`abstract`, 183 shapes): The parts of a software factory with no product named: stations, gates and slots to bind to
   products later.
 - [Access and safety](access-and-safety/README.md) (`access-and-safety`, 8 shapes): What keeps agents in bounds: an identity, access rules, secrets, a network
   exit, an audit log, a budget, a kill switch.

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- The built-in pack Abstract bindings has 26 more shapes, 183 in all: how a team and its agents work. They are
+  Task workspace, Supervised worker, Eval-gated model, Promotion pipeline, Gradual rollout, Reversible
+  cutover, Team memory, Decision log, Drift detection, Live fault handling, Agent roster, Untrusted-input
+  filter, Emergency stop, Run log, Mock service, Masked data copy, Staffed role, Agent preset, Repository
+  onboarding, Factory control room, Persistent agent, Agent team, Cited web research, Release record, Provider
+  watch and Landing zone. To place one, press / on the drawing and type its whole name. Each is a violet
+  square with a tile of its own in Icon tiles. A definition file that names one opens with its shape, where it
+  opened with a plain Slot.
 - In a Sankey where an agent puts a bar into a later column and leaves the one before it without a bar, the
   bands that pass the empty column are drawn on the stage. They were missing there; a saved SVG file had them.
 - Shapes that you move into the diagram inside a shape take the loops between them along. A loop from one of

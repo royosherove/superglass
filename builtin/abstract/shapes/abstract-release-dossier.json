@@ -1,0 +1,9 @@
+{
+  "name": "Release record",
+  "hint": "One signed file per release that ties requirement, spec, tests, commits and approvals together",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction traceability audit regulated compliance evidence dossier",
+  "order": 6183
+}

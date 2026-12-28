@@ -1,0 +1,9 @@
+{
+  "name": "Gradual rollout",
+  "hint": "A change reaches more and more users in steps, each judged on live signals and undone if it harms",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction canary progressive delivery rollback automatic",
+  "order": 6164
+}

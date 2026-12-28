@@ -1,0 +1,9 @@
+{
+  "name": "Repository onboarding",
+  "hint": "The one step by which a repository or service enters the factory, with owner, checks and limits",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction enrol allowlist activation bootstrap",
+  "order": 6178
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Agent roster",
+  "hint": "The list of agents allowed to act, each with an owner, a role and an identity",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction registry inventory fleet offboarding",
+  "order": 6170
+}

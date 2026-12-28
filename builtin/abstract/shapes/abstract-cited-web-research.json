@@ -1,0 +1,9 @@
+{
+  "name": "Cited web research",
+  "hint": "Searches the web for agents, logs each query, leaks no private name and keeps every source",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction citations fetch scrape egress",
+  "order": 6182
+}

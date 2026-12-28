@@ -1,0 +1,9 @@
+{
+  "name": "Factory control room",
+  "hint": "One place where people see every run, queue and waiting approval and can answer, cancel or stop",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction mission dashboard steer fleet run console",
+  "order": 6179
+}

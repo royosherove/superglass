@@ -1,0 +1,9 @@
+{
+  "name": "Live fault handling",
+  "hint": "Gives each fault in production an owner, an agent that looks into it, a page and follow-up work",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction incident oncall alert mitigate escalation runbook",
+  "order": 6169
+}

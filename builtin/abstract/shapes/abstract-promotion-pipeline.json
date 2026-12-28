@@ -1,0 +1,9 @@
+{
+  "name": "Promotion pipeline",
+  "hint": "Builds once, then moves that same signed build from one environment to the next",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction cd artifact digest stages",
+  "order": 6163
+}

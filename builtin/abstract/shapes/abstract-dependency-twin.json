@@ -1,0 +1,9 @@
+{
+  "name": "Mock service",
+  "hint": "Stands in for an outside service so that tests run freely, and is checked against the real one",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction emulator stub fake simulator external twin",
+  "order": 6174
+}

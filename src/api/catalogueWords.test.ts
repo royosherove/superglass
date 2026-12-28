@@ -107,6 +107,7 @@ const AWS_LEADS: Record<string, string> = {
   rerank: 'aws-bedrock-cohere',
   retrieval: 'aws-bedrock-titan-text-embeddings',
   roles: 'aws-identity-and-access-management',
+  rota: 'aws-secrets-manager',
   runbook: 'aws-systems-manager',
   s3: 'aws-simple-storage-service',
   saas: 'aws-appflow',

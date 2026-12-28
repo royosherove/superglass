@@ -1,0 +1,9 @@
+{
+  "name": "Emergency stop",
+  "hint": "One command halts every run in a project at once; none starts again until a named person says so",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction kill switch freeze pause lockdown",
+  "order": 6172
+}

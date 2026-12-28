@@ -7,7 +7,7 @@ The parts of a software factory with no product named: stations, gates and slots
 **How the shapes go together.** Start with the factory definition. Put the stations in a line from intake to learn, with the spec gate before build, the merge
 gate before accept and the deploy gate before release. Add a slot wherever a product will be chosen later.
 
-- Pack `abstract`: 157 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every
+- Pack `abstract`: 183 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every
   pack.
 - In the simple UI: the button "Shape…", under Abstract bindings.
 - In the advanced UI: the Library, under Abstract bindings.
@@ -346,5 +346,57 @@ gate before accept and the deploy gate before release. Add a slot wherever a pro
   - Outline: rounded box. Also found by: abstraction scoped token temporary secret leased.
 - **Tool access** (`abstract-tool-access`): The tools an agent may call, through one gateway, as itself or on behalf of a person.
   - Outline: rounded box. Also found by: abstraction allowlist delegated permission.
+- **Task workspace** (`abstract-agent-workspace`): A place for one task: a copy of the code, its own credentials, a limited network, then removed.
+  - Outline: rounded box. Also found by: abstraction isolated worktree container sandbox agent workbench.
+- **Supervised worker** (`abstract-leased-worker`): One computer for one run, taken from a ready pool, watched, and replaced when it stalls.
+  - Outline: rounded box. Also found by: abstraction heartbeat stuck timeout.
+- **Eval-gated model** (`abstract-eval-gated-model-slot`): A model in a named role: the model, its prompt and its tools change only when the evals pass.
+  - Outline: rounded box. Also found by: abstraction pin regression upgrade deprecation.
+- **Promotion pipeline** (`abstract-promotion-pipeline`): Builds once, then moves that same signed build from one environment to the next.
+  - Outline: rounded box. Also found by: abstraction cd artifact digest stages.
+- **Gradual rollout** (`abstract-guarded-rollout`): A change reaches more and more users in steps, each judged on live signals and undone if it harms.
+  - Outline: rounded box. Also found by: abstraction canary progressive delivery rollback automatic.
+- **Reversible cutover** (`abstract-reversible-cutover`): Swaps a product that holds data for another while it runs, with a way back until the last step.
+  - Outline: rounded box. Also found by: abstraction swap dual shadow backfill.
+- **Team memory** (`abstract-shared-memory`): What the agents and people of a team have learned, kept by project and recalled for each task.
+  - Outline: rounded box. Also found by: abstraction shared knowledge wiki conventions brain common.
+- **Decision log** (`abstract-decision-ledger`): Each decision, who or what made it and on which evidence; entries are added, never changed.
+  - Outline: rounded box. Also found by: abstraction history immutable audit.
+- **Drift detection** (`abstract-drift-sentinel`): Compares the running system with its written definition at set times and reports each difference.
+  - Outline: rounded box. Also found by: abstraction sentinel reconcile desired probe watch.
+- **Live fault handling** (`abstract-incident-loop`): Gives each fault in production an owner, an agent that looks into it, a page and follow-up work.
+  - Outline: rounded box. Also found by: abstraction incident oncall alert mitigate escalation runbook.
+- **Agent roster** (`abstract-agent-roster`): The list of agents allowed to act, each with an owner, a role and an identity.
+  - Outline: rounded box. Also found by: abstraction registry inventory fleet offboarding.
+- **Untrusted-input filter** (`abstract-untrusted-input-screen`): Outside text is screened and marked as untrusted before a model that holds tools may read it.
+  - Outline: rounded box. Also found by: abstraction prompt injection jailbreak quarantine sanitise firewall.
+- **Emergency stop** (`abstract-emergency-stop`): One command halts every run in a project at once; none starts again until a named person says so.
+  - Outline: rounded box. Also found by: abstraction kill switch freeze pause lockdown.
+- **Run log** (`abstract-run-record`): Every step, model call and change of one run under one id, kept for as long as the team says.
+  - Outline: rounded box. Also found by: abstraction trace transcript session timeline.
+- **Mock service** (`abstract-dependency-twin`): Stands in for an outside service so that tests run freely, and is checked against the real one.
+  - Outline: rounded box. Also found by: abstraction emulator stub fake simulator external twin.
+- **Masked data copy** (`abstract-masked-data-copy`): A recent copy of production data for tests, without the names and numbers that point to a person.
+  - Outline: rounded box. Also found by: abstraction staging pii synthetic sanitised.
+- **Staffed role** (`abstract-staffed-role`): A named role, such as release manager, that always has enough people present, none overloaded.
+  - Outline: rounded box. Also found by: abstraction oncall rota deputy duty roster.
+- **Agent preset** (`abstract-agent-pack`): The rules, skills, hooks and tool settings that an agent starts with, kept as one version.
+  - Outline: rounded box. Also found by: abstraction pack steering instructions harness.
+- **Repository onboarding** (`abstract-target-onboarding`): The one step by which a repository or service enters the factory, with owner, checks and limits.
+  - Outline: rounded box. Also found by: abstraction enrol allowlist activation bootstrap.
+- **Factory control room** (`abstract-run-console`): One place where people see every run, queue and waiting approval and can answer, cancel or stop.
+  - Outline: rounded box. Also found by: abstraction mission dashboard steer fleet run console.
+- **Persistent agent** (`abstract-standing-agent`): An agent that lives on between tasks, with one identity, inbox, timetable and memory.
+  - Outline: rounded box. Also found by: abstraction standing daemon heartbeat background.
+- **Agent team** (`abstract-agent-team`): Several agents with named roles on one task, each with its own identity, tools and spending limit.
+  - Outline: rounded box. Also found by: abstraction swarm orchestrator subagents planner.
+- **Cited web research** (`abstract-cited-web-research`): Searches the web for agents, logs each query, leaks no private name and keeps every source.
+  - Outline: rounded box. Also found by: abstraction citations fetch scrape egress.
+- **Release record** (`abstract-release-dossier`): One signed file per release that ties requirement, spec, tests, commits and approvals together.
+  - Outline: rounded box. Also found by: abstraction traceability audit regulated compliance evidence dossier.
+- **Provider watch** (`abstract-provider-watch`): Reads the notices of the providers in use and proposes a change before a product ends.
+  - Outline: rounded box. Also found by: abstraction deprecation sunset vendor lifecycle.
+- **Landing zone** (`abstract-landing-zone`): A new cloud account or project that comes with identity, network rules, logs and limits in place.
+  - Outline: rounded box. Also found by: abstraction vending guardrails secure baseline.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

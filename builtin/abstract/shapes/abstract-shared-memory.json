@@ -1,0 +1,9 @@
+{
+  "name": "Team memory",
+  "hint": "What the agents and people of a team have learned, kept by project and recalled for each task",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction shared knowledge wiki conventions brain common",
+  "order": 6166
+}

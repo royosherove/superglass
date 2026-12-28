@@ -1,0 +1,9 @@
+{
+  "name": "Eval-gated model",
+  "hint": "A model in a named role: the model, its prompt and its tools change only when the evals pass",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction pin regression upgrade deprecation",
+  "order": 6162
+}

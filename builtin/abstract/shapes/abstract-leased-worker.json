@@ -1,0 +1,9 @@
+{
+  "name": "Supervised worker",
+  "hint": "One computer for one run, taken from a ready pool, watched, and replaced when it stalls",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction heartbeat stuck timeout",
+  "order": 6161
+}

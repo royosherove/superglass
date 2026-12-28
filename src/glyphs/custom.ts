@@ -735,4 +735,117 @@ export const CUSTOM_GLYPHS: Readonly<Record<string, readonly GlyphNode[]>> = {
     ['path', { d: 'M8 8V3.5h8V8' }],
     ['path', { d: 'M2 14h7M15 14h7M9 12h6v4H9Z' }],
   ],
+  // A workbench with a box on it: a place of its own for one task.
+  'custom:work-bench': [
+    ['path', { d: 'M1.5 11.5h21M4.5 11.5V22M19.5 11.5V22M4.5 17h15' }],
+    ['path', { d: 'M8 11.5V4h8v7.5' }],
+  ],
+  // An eye above a computer: a run that someone watches over.
+  'custom:eye-screen': [
+    ['path', { d: 'M4 5.5c3.5-4.5 12.5-4.5 16 0-3.5 4.5-12.5 4.5-16 0Z' }],
+    ['circle', { cx: '12', cy: '5.5', r: '1' }],
+    ['path', { d: 'M2 13h20v6H2ZM8 22.5h8' }],
+  ],
+  // A spark with a tick: a model that passed its checks.
+  'custom:tick-spark': [
+    ['path', { d: 'M9 1.5l2 5.5 5.5 2-5.5 2-2 5.5L7 11 1.5 9 7 7Z' }],
+    ['path', { d: 'M12.5 18l3.5 3.5 6.5-7.5' }],
+  ],
+  // A box under two chevrons: one build that is raised from step to step.
+  'custom:raised-box': [
+    ['rect', { x: '4', y: '15.5', width: '16', height: '7' }],
+    ['path', { d: 'M6 5.5L12 1l6 4.5' }],
+    ['path', { d: 'M6 11.5L12 7l6 4.5' }],
+  ],
+  // Three rings, each larger than the one before: a change that reaches more and more users.
+  'custom:growing-rings': [
+    ['circle', { cx: '2.6', cy: '12', r: '1.4' }],
+    ['circle', { cx: '9', cy: '12', r: '3' }],
+    ['circle', { cx: '18', cy: '12', r: '4.8' }],
+  ],
+  // Two drums with an arrow each way: data that moves over and can go back.
+  'custom:two-drums': [
+    ['path', { d: 'M1.5 4.5a4 1.7 0 1 0 8 0a4 1.7 0 1 0-8 0M1.5 4.5v7c0 1 1.8 1.7 4 1.7s4-.7 4-1.7v-7' }],
+    ['path', { d: 'M14.5 12.5a4 1.7 0 1 0 8 0a4 1.7 0 1 0-8 0M14.5 12.5v7c0 1 1.8 1.7 4 1.7s4-.7 4-1.7v-7' }],
+    ['path', { d: 'M14 5h7v3.5M10 19.5H3V16' }],
+  ],
+  // A person with a bookmark: what someone learned, marked for the next.
+  'custom:person-bookmark': [
+    ['circle', { cx: '7', cy: '6', r: '3.3' }],
+    ['path', { d: 'M1.5 20a5.5 5.5 0 0 1 11 0' }],
+    ['path', { d: 'M15 2.5h7v11l-3.5-3-3.5 3Z' }],
+  ],
+  // A line that leaves another and ends in a dot: what runs has moved away from what was written.
+  'custom:drift-line': [
+    ['path', { d: 'M2 8h20' }],
+    ['path', { d: 'M2 8h4c7 0 9 4 11 10' }],
+    ['circle', { cx: '18', cy: '20.5', r: '1.8' }],
+  ],
+  // Two robot heads, each with a line beside it: the list of agents.
+  'custom:bot-list': [
+    ['path', { d: 'M2 4h7v6H2ZM5.5 1.5V4' }],
+    ['path', { d: 'M2 15h7v6H2ZM5.5 12.5V15' }],
+    ['path', { d: 'M13 7h9M13 18h9' }],
+  ],
+  // A sieve with drops under it: what comes from outside is let through only when it is screened.
+  'custom:sieve': [
+    ['path', { d: 'M2 5h20c0 6-4 10-10 10S2 11 2 5Z' }],
+    ['path', { d: 'M7 9h.01M12 9h.01M17 9h.01' }],
+    ['path', { d: 'M7 19v3M12 19v3M17 19v3' }],
+  ],
+  // A play sign with lines beside and under it: a run, written down.
+  'custom:play-lines': [
+    ['path', { d: 'M2 2.5L9 7l-7 4.5Z' }],
+    ['path', { d: 'M13 7h9M2 16h20M2 21h13' }],
+  ],
+  // A mask of the stage that smiles: one that plays the part of another.
+  'custom:stage-mask': [
+    ['path', { d: 'M3 3c6 2 12 2 18 0v9c0 6-4 9-9 10-5-1-9-4-9-10Z' }],
+    ['path', { d: 'M7.5 9.5h2M14.5 9.5h2' }],
+    ['path', { d: 'M8 15c2 2.5 6 2.5 8 0' }],
+  ],
+  // A drum with a bar across it: data with the names taken out.
+  'custom:barred-drum': [
+    ['path', { d: 'M3 5a9 3 0 1 0 18 0a9 3 0 1 0-18 0' }],
+    ['path', { d: 'M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5' }],
+    ['rect', { x: '7.5', y: '13', width: '9', height: '2' }],
+  ],
+  // A folder with an arrow that goes into it: a repository that comes in.
+  'custom:folder-in': [
+    ['path', { d: 'M8 20h14V7h-8.5L11 4H4v5' }],
+    ['path', { d: 'M2 14h10M8.5 10.5L12 14l-3.5 3.5' }],
+  ],
+  // A desk under a wall of three screens: the room where every run is seen.
+  'custom:control-desk': [
+    ['path', { d: 'M2 2h20v9H2Z' }],
+    ['path', { d: 'M8.7 2v9M15.3 2v9' }],
+    ['path', { d: 'M4 22l1.5-6h13L20 22Z' }],
+  ],
+  // A robot head above a loop without an end: an agent that lives on between tasks.
+  'custom:bot-loop': [
+    ['rect', { x: '5', y: '2', width: '14', height: '9' }],
+    ['path', { d: 'M9.5 6v1M14.5 6v1' }],
+    ['path', { d: 'M2 18.5c0-5 6-3.5 10 0s10 5 10 0-6-3.5-10 0-10 5-10 0Z' }],
+  ],
+  // A robot head with another behind it: several agents on one task.
+  'custom:bot-pair': [
+    ['path', { d: 'M1.5 8h12v11H1.5ZM7.5 4.5V8' }],
+    ['path', { d: 'M5.5 12.5v2M9.5 12.5v2M18.5 12.5v2' }],
+    ['path', { d: 'M17 8h5.5v11H17M19 4.5V8' }],
+  ],
+  // A globe with quotation marks: what the web says, with where it was said.
+  'custom:globe-quote': [
+    ['path', { d: 'M21.5 11A9.5 9.5 0 1 0 11 21.5M2.5 9h18M9.5 21c-4-5-4-13 1.5-18.5 3 2.5 4 5 4 7' }],
+    ['path', { d: 'M17.5 14c-2 .5-2.8 1.8-2.8 3.7v2.8h3v-3h-3M22.8 14c-2 .5-2.8 1.8-2.8 3.7v2.8h3v-3h-3' }],
+  ],
+  // A folder with a tick in it: all that belongs to a release, together and signed.
+  'custom:folder-tick': [
+    ['path', { d: 'M2 20.5v-17h7.5l2.5 3h10v14Z' }],
+    ['path', { d: 'M8 13.5l3 3 5.5-5.5' }],
+  ],
+  // A round pad with the letter of a landing place: a place made ready before anyone comes.
+  'custom:landing-pad': [
+    ['circle', { cx: '12', cy: '12', r: '10' }],
+    ['path', { d: 'M8.5 7v10M15.5 7v10M8.5 12h7' }],
+  ],
 }

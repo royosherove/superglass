@@ -1,0 +1,9 @@
+{
+  "name": "Persistent agent",
+  "hint": "An agent that lives on between tasks, with one identity, inbox, timetable and memory",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction standing daemon heartbeat background",
+  "order": 6180
+}

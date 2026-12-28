@@ -1,0 +1,9 @@
+{
+  "name": "Staffed role",
+  "hint": "A named role, such as release manager, that always has enough people present, none overloaded",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction oncall rota deputy duty roster",
+  "order": 6176
+}

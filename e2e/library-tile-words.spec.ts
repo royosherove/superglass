@@ -78,8 +78,8 @@ test('at the largest text the line of the lit tile says the longest names and hi
   const line = page.locator('[data-library-detail] .rail-about')
 
   for (const name of longest) {
+    // The closest match is lit as it is typed: a step down would go to the next shape that answers.
     await field.fill(name)
-    await page.keyboard.press('ArrowDown')
     await expect(line.locator('.rail-library__detail-name')).toHaveText(name)
     expect(await line.evaluate((about) => about.scrollHeight - about.clientHeight), name).toBeLessThanOrEqual(1)
   }

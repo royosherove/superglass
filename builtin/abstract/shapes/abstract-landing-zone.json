@@ -1,0 +1,9 @@
+{
+  "name": "Landing zone",
+  "hint": "A new cloud account or project that comes with identity, network rules, logs and limits in place",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction vending guardrails secure baseline",
+  "order": 6185
+}

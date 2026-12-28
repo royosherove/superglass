@@ -1,0 +1,9 @@
+{
+  "name": "Task workspace",
+  "hint": "A place for one task: a copy of the code, its own credentials, a limited network, then removed",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings abstraction isolated worktree container sandbox agent workbench",
+  "order": 6160
+}
