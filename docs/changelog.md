@@ -21,7 +21,8 @@
   there is no such diagram. It cannot link a shape to a web address: you type one in the options of the shape.
 - An agent can now add pictures to a sticky note, up to the four that a note holds. They come after the ones
   that are there, each with a line of its own, and an agent cannot take one off. It sends `addPictures` with
-  the pictures themselves. The agent in the chat cannot do this with a picture that you paste there.
+  the pictures themselves. The agent in the chat can do this with a picture that you paste there, if it is
+  no larger than about 1.1 MB: ask it to put the picture in a note.
 - Names in every drawing under the icon set Hand-drawn are written by hand now, on the stage, in 3D and in
   a saved picture, PDF and video, and nothing in the file changes. Letters with accents, quotation marks,
   dashes and the degree sign are written by hand too. Notes, code, text at a size under 12, letters beyond

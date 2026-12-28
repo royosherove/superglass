@@ -27,7 +27,7 @@ export function sizeWords(bytes: number): string {
  * where the size's own words are the bound's (a file a few bytes over 2 MB is "2 MB" too), and where the size
  * was never said.
  */
-function overWords(bytes: number | null, bound: number): string {
+export function overWords(bytes: number | null, bound: number): string {
   const most = sizeWords(bound)
   const size = bytes === null ? most : sizeWords(bytes)
   return size === most ? `larger than ${most}` : size

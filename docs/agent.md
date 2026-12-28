@@ -1525,16 +1525,20 @@ Not tried. TWO things are the same for every harness, and nothing is done for on
   messages alone; an MCP client you connect yourself has no tool that reaches a chat. It answers with a picture as
   an image, the way `screenshot_diagram` does, and is asked once for each picture. It is the one tool this
   feature adds to the chat's allow-list; no harness is given a file tool for it, and safety rules 2 and 4 hold.
-- **How a picture gets into the diagram.** Beside each picture the tool says a card: the number of the message
-  and the picture's place in it, `{ "turn": 3, "picture": 1 }`. In that process `apply_ops`, `add_shapes` and
-  `update_where` take the card as the picture on a shape or a zone, as the picture behind the diagram, or as a
-  new picture shape, which has the proportions of the picture where no size is sent. The card names a picture of
-  this chat and no other. A picture that is gone, or that went to another agent, is refused in the words of the
-  tool. The process asks the server for the picture, tries the operations with it, and stores it among the files
-  of the workspace only when they are taken. The agent is still given no file tool. The picture is laid whole,
-  with everything it shows, a key or a password too; the block above your message still tells the agent to copy
-  no key, password or token that a picture shows into a diagram. The page sends a pasted picture as a JPEG on
-  white, so a see-through ground is not kept.
+- **How a picture gets into the diagram.** Beside each picture the tool says a card: the number of the message and
+  the picture's place in it, `{ "turn": 3, "picture": 1 }`. In that process `apply_ops`, `add_shapes` and
+  `update_where` take the card as the picture on a shape or a zone, as the picture behind the diagram, or as a new
+  picture shape, which has the proportions of the picture where no size is sent. `apply_ops` and `add_shapes` also
+  take it in `addPictures`, the list of pictures for a sticky note. The card names a picture of this chat and no
+  other. A picture that is gone, or that went to another agent, is refused in the words of the tool. The process
+  asks the server for the picture, tries the operations with it, and stores it among the files of the workspace
+  only when they are taken. A sticky note keeps its pictures itself, so a picture that only a note takes is not
+  stored there. A note takes a picture of about 1.1 MB at the most, and a message may bring one of 2 MB: the agent
+  is then told to ask you for a smaller one. A note shows only the pictures that it has room for whole, so a note
+  with several needs a larger size. The agent is still given no file tool. The picture is laid whole, with
+  everything it shows, a key or a password too; the block above your message still tells the agent to copy no key,
+  password or token that a picture shows into a diagram. The page sends a pasted picture as a JPEG on white, so a
+  see-through ground is not kept.
 
 | Agent | The path in the prompt | The tool |
 | --- | --- | --- |

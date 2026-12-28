@@ -2541,7 +2541,8 @@ stage ◀── the diagram's own event stream: document changes (they animate i
   lists those alone, described for the chat, and sends no instructions of its own) and it answers for that chat
   and no other. The place of a picture in that chat (`turn`, `picture`), which the tool says beside each, is what
   that process takes where an operation takes a picture (`mcp/pastedPictureLaid.ts`): it asks the server for the
-  picture again, tries the operations dry with its card, and only then stores it and applies them. The
+  picture again, tries the operations dry with its card, and only then stores it and applies them. A sticky
+  note is sent the bytes in its card, and the store gets none for it. The
   working folder holds the person's pictures, so no line the server makes of what an agent did names it:
   `run` takes the folder off each line, as the disk really names it and as it was made, and `end` off the
   sentence a turn fails with. Where an agent whose

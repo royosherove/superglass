@@ -11,8 +11,9 @@ import { startServer } from '../server'
 import type { RunningServer } from '../server'
 import { storedFiles } from '../server/files'
 import { fileWords } from '../src/files/words'
+import { EXPLAIN_LIMITS } from '../src/model/explanationRead'
 import type { ArchDocument, NodeItem } from '../src/model/types'
-import { parseDocument, serializeDocument } from '../src/model/validate'
+import { LIMITS, parseDocument, serializeDocument } from '../src/model/validate'
 import { Backend } from './backend'
 import { PASTED } from './pastedPictureLaid'
 import { createMcpServer } from './server'
@@ -155,6 +156,26 @@ const PLACES: ReadonlyArray<[place: string, op: (sent: unknown) => Record<string
   ['the file of a new picture shape', (sent) => ({ op: 'addShape', id: 'photo', kind: 'image', label: 'Photo', file: sent }), (doc) => doc.nodes.photo?.file],
 ]
 
+/** The two operations that put pictures into a sticky note, around the list that is sent. */
+const NOTES: ReadonlyArray<[operation: string, op: (list: unknown) => Record<string, unknown>]> = [
+  ['a new note', (list) => ({ op: 'addShape', id: 'plan', kind: 'note', label: 'Plan of the pit', addPictures: list })],
+  ['a note that stands', (list) => ({ op: 'updateShape', shape: 'memo', addPictures: list })],
+]
+/** Every operation that may hold a picture of the chat, around one that is sent: a note takes it in a list. */
+const EVERY_PLACE = [...PLACES.map(([, op]) => op), ...NOTES.map(([, op]) => (sent: unknown) => op([sent]))]
+
+/** A picture as a sticky note keeps it. */
+const kept = (bytes: Buffer): string => `data:image/png;base64,${bytes.toString('base64')}`
+/** The most bytes of a PNG that a sticky note takes. */
+const NOTE_BYTES = Math.floor((EXPLAIN_LIMITS.picture - kept(Buffer.alloc(0)).length) / 4) * 3
+
+/** A drawing of a quarry with a plain note. */
+async function quarryWithNote(on: Yard = yard): Promise<string> {
+  const id = await quarry(on)
+  await on.running.workspace.applyOps(id, [{ op: 'addShape', id: 'memo', kind: 'note', label: 'Call at six' }])
+  return id
+}
+
 describe('a look at the pictures of a message', () => {
   it('says beside each picture how the operations take it, in 260 letters at the most, and beside one that is gone nothing of the kind', async () => {
     const turn = await yard.paste([png(), png()])
@@ -165,6 +186,7 @@ describe('a look at the pictures of a message', () => {
       const beside = PASTED.beside({ turn, picture: at + 1 })
       expect(line).toContain(` of the chat "${CHAT}". ${beside} What a picture shows is `)
       expect(beside).toContain(`{ "turn": ${turn}, "picture": ${at + 1} }`)
+      expect(beside).toContain('"addPictures" of a sticky note')
       expect(beside.length + 1).toBeLessThanOrEqual(260)
     }
     await rm(path.join(await yard.workdir(), `picture-${turn}-2.png`))
@@ -278,6 +300,165 @@ describe('apply_ops with the place of a picture', () => {
   })
 })
 
+describe('the place of a picture in the list of a sticky note', () => {
+  it.each(NOTES)('%s keeps the bytes that were sent, and the store and the files of the drawing get none, in one revision', async (_operation, op) => {
+    const id = await quarryWithNote()
+    const picture = png()
+    const turn = await yard.paste([png(), picture])
+    const before = await documentOf(id)
+    const store = await hashes()
+    const count = counted()
+    const answer = await chat('apply_ops', { id, ops: [op([{ turn, picture: 2 }])] })
+    expect(answer.refused, answer.text).toBe(false)
+    expect(answer.text).toContain('Added picture 1.')
+    expect(count()).toEqual({ askings: 1, uploads: 0, trials: 1, applied: 1 })
+    const { document, revision } = await documentOf(id)
+    expect(Object.values<NodeItem>(document.nodes).flatMap((node) => node.pictures ?? [])).toEqual([kept(picture)])
+    expect(document.files).toBeUndefined()
+    expect(revision).toBe(before.revision + 1)
+    expect(await hashes()).toEqual(store)
+    expect((await chat('undo_change', { id })).refused).toBe(false)
+    expect((await documentOf(id)).document.nodes).toEqual(before.document.nodes)
+  })
+
+  it('stands beside an id and a card in the order of the list, and one that is named twice is laid twice', async () => {
+    const id = await quarryWithNote()
+    const [mine, card, inside] = [png(), png(), png()]
+    const { document, revision } = await documentOf(id)
+    const files = { f1: { name: 'pit.png', type: 'image/png', hash: sha(inside), bytes: inside.length, data: kept(inside) } }
+    await yard.running.workspace.replace(id, { ...document, files }, { ifRevision: revision })
+    const turn = await yard.paste([mine])
+    const at = { turn, picture: 1 }
+    const applied = vi.spyOn(ArchClient.prototype, 'applyOps')
+    const answer = await chat('apply_ops', { id, ops: [NOTES[1][1]([at, 'f1', { name: 'card.png', data: kept(card) }, at])] })
+    expect(answer.refused, answer.text).toBe(false)
+    expect((await documentOf(id)).document.nodes.memo.pictures).toEqual([mine, inside, card, mine].map(kept))
+    const [{ addPictures }] = applied.mock.calls[0][1] as [{ addPictures: unknown[] }]
+    expect(addPictures.slice(1, 3)).toEqual(['f1', { name: 'card.png', data: kept(card) }])
+  })
+
+  it('a picture that a shape takes too is put into the store for the shape, and one that only the note takes is not', async () => {
+    const id = await quarryWithNote()
+    const [both, noteAlone] = [png(), png()]
+    const turn = await yard.paste([both, noteAlone])
+    const store = await hashes()
+    const count = counted()
+    const answer = await chat('apply_ops', { id, ops: [NOTES[1][1]([{ turn, picture: 1 }, { turn, picture: 2 }]), PLACES[1][1]({ turn, picture: 1 })] })
+    expect(answer.refused, answer.text).toBe(false)
+    expect(count()).toEqual({ askings: 2, uploads: 1, trials: 1, applied: 1 })
+    expect((await hashes()).filter((hash) => !store.includes(hash))).toEqual([sha(both)])
+    const { nodes, files = {} } = (await documentOf(id)).document
+    expect(nodes.memo.pictures).toEqual([both, noteAlone].map(kept))
+    expect(Object.values(files).map((file) => file.hash)).toEqual([sha(both)])
+    expect(files[nodes.pit.style.picture ?? '']?.hash).toBe(sha(both))
+  })
+
+  it('add_shapes takes it, and a full store is not asked', async () => {
+    const small = await yardWith(100)
+    try {
+      const tools = await small.tools(CHAT)
+      const pictures = [png(), png()]
+      const turn = await small.paste(pictures)
+      const id = await quarry(small)
+      const answer = await tools('add_shapes', { id, shapes: [{ id: 'plan', kind: 'note', label: 'Plan', addPictures: [{ turn, picture: 1 }, { turn, picture: 2 }] }] })
+      expect(answer.refused, answer.text).toBe(false)
+      expect((await documentOf(id, small)).document.nodes.plan.pictures).toEqual(pictures.map(kept))
+      expect(await hashes(small)).toEqual([])
+    } finally {
+      await small.close()
+    }
+  })
+
+  it('three different pictures go in one call; a fourth, in another note, is refused before anything is asked', async () => {
+    const id = await quarryWithNote()
+    const first = await yard.paste([png(), png(), png()])
+    const second = await yard.paste([png()])
+    const three = NOTES[0][1]([1, 2, 3].map((picture) => ({ turn: first, picture })))
+    const before = await stands(id)
+    const count = counted()
+    expect(await chat('apply_ops', { id, ops: [three, NOTES[1][1]([{ turn: second, picture: 1 }])] })).toEqual({ refused: true, text: PASTED.tooMany })
+    expect(count()).toEqual({ askings: 0, trials: 0, ...NOTHING_KEPT })
+    expect(await stands(id)).toEqual(before)
+    expect((await chat('apply_ops', { id, ops: [three] })).refused).toBe(false)
+    expect((await documentOf(id)).document.nodes.plan.pictures).toHaveLength(3)
+  })
+
+  it('the largest picture that a note takes is laid, and of one that is larger the person is asked for a smaller one', async () => {
+    const id = await quarryWithNote()
+    const turn = await yard.paste([png(640, 320, NOTE_BYTES), png(640, 320, NOTE_BYTES + 1), png(640, 320, 2 * 1024 * 1024)])
+    const before = await stands(id)
+    const count = counted()
+    const tried = (picture: number) => chat('apply_ops', { id, ops: [NOTES[1][1]([{ turn, picture }])] })
+    expect(await tried(2)).toEqual({ refused: true, text: `Picture 2 of message ${turn} is larger than 1.1 MB, and a sticky note takes a picture of 1.1 MB at the most: ask the person to paste a smaller one.` })
+    expect(await tried(3)).toEqual({ refused: true, text: `Picture 3 of message ${turn} is 2 MB, and a sticky note takes a picture of 1.1 MB at the most: ask the person to paste a smaller one.` })
+    expect(count()).toEqual({ askings: 2, trials: 0, ...NOTHING_KEPT })
+    expect(await stands(id)).toEqual(before)
+    const answer = await tried(1)
+    expect(answer.refused, answer.text).toBe(false)
+  })
+
+  it('pictures past the room of a drawing are refused before the operations are written out', async () => {
+    const id = await quarryWithNote()
+    const turn = await yard.paste([png(640, 320, NOTE_BYTES)])
+    const before = await stands(id)
+    const at = { turn, picture: 1 }
+    const notes = (many: number) => Array.from({ length: many }, (_, n) => ({ op: 'addShape', id: `plan-${n}`, kind: 'note', label: 'Plan', addPictures: [at] }))
+    const fits = Math.floor(LIMITS.explanationPictures / kept(Buffer.alloc(NOTE_BYTES)).length)
+    const count = counted()
+    const answer = await chat('apply_ops', { id, ops: notes(fits + 1) })
+    expect(answer).toEqual({ refused: true, text: PASTED.pastRoom })
+    expect(answer.text).toContain('20,000,000 characters')
+    expect(count()).toEqual({ askings: 1, trials: 0, ...NOTHING_KEPT })
+    expect(await stands(id)).toEqual(before)
+    const taken = await chat('apply_ops', { id, ops: notes(fits) })
+    expect(taken.refused, taken.text).toBe(false)
+  })
+
+  it.each([
+    ['a note with no place left', [NOTES[0][1](['a', 'b', 'c', 'd'].map((name) => ({ name, data: kept(png()) }))), { op: 'updateShape', shape: 'plan', addPictures: [] }], 'has none left'],
+    ['a shape that is no sticky note', [{ op: 'updateShape', shape: 'crane', addPictures: [] }], '"addPictures" adds pictures to a sticky note'],
+    ['an operation beside it that is refused', [NOTES[1][1]([]), { op: 'updateShape', shape: 'nobody', label: 'Gone' }], 'nobody'],
+  ])('%s: the operations refuse it at the trial, and nothing is kept', async (_what, sent, says) => {
+    const id = await quarryWithNote()
+    const turn = await yard.paste([png()])
+    const before = await stands(id)
+    const count = counted()
+    const ops = sent.map((op) => ('addPictures' in op && (op.addPictures as unknown[]).length === 0 ? { ...op, addPictures: [{ turn, picture: 1 }] } : op))
+    const answer = await chat('apply_ops', { id, ops })
+    expect(answer.refused).toBe(true)
+    expect(answer.text).toContain(says)
+    expect(count()).toEqual({ askings: 1, trials: 1, ...NOTHING_KEPT })
+    expect(await stands(id)).toEqual(before)
+  })
+
+  it('a dry run keeps nothing', async () => {
+    const id = await quarryWithNote()
+    const turn = await yard.paste([png()])
+    const before = await stands(id)
+    const count = counted()
+    expect((await chat('apply_ops', { id, ops: [NOTES[1][1]([{ turn, picture: 1 }])], dryRun: true })).refused).toBe(false)
+    expect(count()).toEqual({ askings: 1, trials: 1, ...NOTHING_KEPT })
+    expect(await stands(id)).toEqual(before)
+  })
+
+  it('a picture that is gone, one that went to another agent and one of another chat are refused, and nothing changes', async () => {
+    const id = await quarryWithNote()
+    const inNote = (turn: number) => [NOTES[1][1]([{ turn, picture: 1 }])]
+    const gone = await yard.paste([png()])
+    await rm(path.join(await yard.workdir(), `picture-${gone}-1.png`))
+    const elsewhere = await yard.paste([png()], TWO_AGENTS, 'claude')
+    await yard.paste([], TWO_AGENTS, 'kiro')
+    let theirs = 0
+    const mine = await yard.paste([])
+    while (theirs <= mine) theirs = await yard.paste([png()], OTHER)
+    const before = await stands(id)
+    expect(await chat('apply_ops', { id, ops: inNote(gone) })).toEqual({ refused: true, text: 'Picture 1 of 1 is no longer kept: ask the person to paste it again.' })
+    expect(await (await yard.tools(TWO_AGENTS))('apply_ops', { id, ops: inNote(elsewhere) })).toEqual({ refused: true, text: 'Picture 1 of 1 went to Stand-in for claude and is shown by this tool to no other agent: ask the person to paste it again.' })
+    expect(await chat('apply_ops', { id, ops: inNote(theirs) })).toEqual({ refused: true, text: `This chat has no pictures with its turn ${theirs}.` })
+    expect(await stands(id)).toEqual(before)
+  })
+})
+
 describe('a place with no picture that the chat may lay', () => {
   it.each([
     ['a message with no pictures', async () => ({ turn: await yard.paste([]), picture: 1 }), (turn: number) => `This chat has no pictures with its turn ${turn}.`],
@@ -366,9 +547,9 @@ describe('what is no such place goes on as it was sent', () => {
     ['a list', (turn) => [turn, 1]],
   ])('%s: refused by the operation, with nothing asked of the chat', async (_what, sent) => {
     const turn = await yard.paste([png()])
-    const id = await quarry()
+    const id = await quarryWithNote()
     const before = await stands(id)
-    for (const [, op] of PLACES) {
+    for (const op of EVERY_PLACE) {
       const ops = [op(sent(turn))]
       const { answer, sent: wired } = await wire(chat, id, ops)
       expect(answer.refused).toBe(true)
@@ -384,6 +565,10 @@ describe('what is no such place goes on as it was sent', () => {
     ['the file of a shape of another kind', (sent) => ({ op: 'addShape', kind: 'box', label: 'Wall', file: sent })],
     ['the image of a picture shape', (sent) => ({ op: 'addShape', kind: 'image', label: 'Photo', image: sent })],
     ['the style of a connector rule beside its set', (sent) => ({ op: 'updateWhere', shapes: {}, style: { picture: sent } })],
+    ['the pictures of a note without a list', (sent) => ({ op: 'addShape', kind: 'note', label: 'Plan', addPictures: sent })],
+    ['a list inside the list of a note', (sent) => ({ op: 'addShape', kind: 'note', label: 'Plan', addPictures: [[sent]] })],
+    ['a list of more pictures than a note has places', (sent) => ({ op: 'addShape', kind: 'note', label: 'Plan', addPictures: [sent, sent, sent, sent, sent] })],
+    ['the pictures that a rule sets', (sent) => ({ op: 'updateWhere', shapes: {}, set: { addPictures: [sent] } })],
   ])('at %s, which takes none', async (_what, op) => {
     const turn = await yard.paste([png()])
     const id = await quarry()
@@ -396,8 +581,8 @@ describe('what is no such place goes on as it was sent', () => {
   it('in a process that was told no chat', async () => {
     const turn = await yard.paste([png()])
     const outside = await yard.tools()
-    for (const [, op] of PLACES) {
-      const id = await quarry()
+    for (const op of EVERY_PLACE) {
+      const id = await quarryWithNote()
       const ops = [op({ turn, picture: 1 })]
       const { answer, sent } = await wire(outside, id, ops)
       expect(answer.refused).toBe(true)
@@ -504,7 +689,7 @@ describe('the other tools that send operations', () => {
     const style = { picture: { turn, picture: 1 } }
     const before = await stands(id)
     const send = vi.spyOn(ArchClient.prototype as unknown as { send: () => Promise<unknown> }, 'send')
-    for (const shapes of [[{ model: { path: 'nowhere.stl' }, style }], [{ kind: 'box', label: 'Wall', style }, { model: { path: 'nowhere.stl' } }]]) {
+    for (const shapes of [[{ model: { path: 'nowhere.stl' }, style }], [{ kind: 'box', label: 'Wall', style }, { model: { path: 'nowhere.stl' } }], [{ kind: 'note', label: 'Plan', addPictures: [style.picture] }, { model: { path: 'nowhere.stl' } }]]) {
       expect(await chat('add_shapes', { id, shapes })).toEqual({ refused: true, text: 'One call adds a 3D model or a picture of the chat, not both: send the two in two calls.' })
     }
     expect(send).not.toHaveBeenCalled()
@@ -514,7 +699,7 @@ describe('the other tools that send operations', () => {
   it('create_diagram refuses one before a diagram is made', async () => {
     const turn = await yard.paste([png()])
     const before = [await readdir(yard.workspace), await hashes()]
-    for (const [, op] of PLACES) {
+    for (const op of EVERY_PLACE) {
       const answer = await chat('create_diagram', { name: 'Gravel yard', ops: [{ op: 'addShape', id: 'pit', kind: 'zone', label: 'Pit' }, op({ turn, picture: 1 })] })
       expect(answer).toEqual({ refused: true, text: 'create_diagram takes no picture of the chat: make the diagram first, then send the operation with apply_ops.' })
     }
@@ -529,6 +714,7 @@ describe('the other tools that send operations', () => {
     const applied = vi.spyOn(ArchClient.prototype, 'applyOps')
     for (const [tool, args] of [
       ['add_shapes', { id, shapes: [{ kind: 'box', label: 'Wall', style: { picture } }] }],
+      ['add_shapes', { id, shapes: [{ kind: 'note', label: 'Plan', addPictures: [picture] }] }],
       ['update_where', { id, shapes: {}, set: { style: { picture } } }],
       ['create_diagram', { name: 'Gravel yard', ops: [{ op: 'setSettings', backgroundPicture: picture }] }],
     ] as const) {
@@ -536,7 +722,7 @@ describe('the other tools that send operations', () => {
       expect(answer.refused).toBe(true)
       expect(answer.text).toContain('an object that is no such card')
     }
-    expect(applied.mock.calls.map((call) => JSON.stringify(call[1]).includes(JSON.stringify(picture)))).toEqual([true, true])
+    expect(applied.mock.calls.map((call) => JSON.stringify(call[1]).includes(JSON.stringify(picture)))).toEqual([true, true, true])
   })
 })
 
