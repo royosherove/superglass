@@ -1,5 +1,5 @@
 import { glowOf } from '../../../look/glow'
-import { INK_DARK, INK_LIGHT, inkFor, isDark, luminance, mix } from '../../../model/colors'
+import { INK_DARK, INK_LIGHT, inkFor, isDark, luminance, mix, quietInkFor } from '../../../model/colors'
 import type { Color } from '../../../model/types'
 
 export { GRID_CONTRAST_FLOOR, gridColors, gridColourReads } from '../../../model/gridLook'
@@ -141,14 +141,92 @@ export const OUTLINE = {
  * `wash` is the opacity of the glass sheet's wash. Returns the colour and the opacity of ONE blended surface
  * that paints exactly that: at 0 the layer's colour at `wash` (the sheet as it always was, to the pixel), at 1
  * the floor's tone at full strength.
+ *
+ * `dyed` is how much of that ground is in the layer's colour (`dyeOf`): 0 for a layer that wears no more of it. It
+ * turns the ground alone, so it shows by as much as the sheet is solid and hides nothing more.
  */
-export function solidFill(background: Color, tint: Color, wash: number, solid: number): { fill: Color; fillOpacity: number } {
+export function solidFill(background: Color, tint: Color, wash: number, solid: number, dyed = 0): { fill: Color; fillOpacity: number } {
   const s = solidity(solid)
   if (s === 0) return { fill: tint, fillOpacity: wash }
   // below × (1 - s)(1 - wash) + ground × s(1 - wash) + tint × wash, written as one surface over what is below.
   const ground = s * (1 - wash)
   const fillOpacity = wash + ground
-  return { fill: fillOpacity > 0 ? mix(tint, background, ground / fillOpacity) : tint, fillOpacity }
+  return { fill: fillOpacity > 0 ? mix(tint, background, (ground * (1 - dyed)) / fillOpacity) : tint, fillOpacity }
+}
+
+/**
+ * The contrast that the automatic ink of a name keeps on the strongest colour a floor can wear, and the one that
+ * the quieter automatic ink keeps. An ink that has less than that on the canvas itself keeps what it has there.
+ */
+const NAME_CONTRAST = 4.5
+const QUIET_CONTRAST = 3
+
+/** The strongest colour is looked for in steps of this share of the layer's colour. */
+const SHARE_STEPS = 200
+
+/** The strongest shares found so far, by canvas and colour: a stage asks for the same few in every sheet and every title. */
+const sharesFound = new Map<string, number>()
+const MOST_SHARES_KEPT = 64
+
+/**
+ * How much of a layer's colour the strongest floor of this canvas has, 0 (the canvas) … 1 (the colour itself): as
+ * far as the colour can be mixed onto the canvas with every automatic ink still reading on it, all the way there.
+ */
+export function strongestShare(background: Color, tint: Color): number {
+  const asked = `${background} ${tint}`
+  const found = sharesFound.get(asked) ?? shareSought(background, tint)
+  if (sharesFound.size >= MOST_SHARES_KEPT) sharesFound.clear()
+  sharesFound.set(asked, found)
+  return found
+}
+
+function shareSought(background: Color, tint: Color): number {
+  const inks = [
+    { ink: inkFor(background), atLeast: NAME_CONTRAST },
+    { ink: quietInkFor(background), atLeast: QUIET_CONTRAST },
+  ].map(({ ink, atLeast }) => ({ ink, atLeast: Math.min(atLeast, contrast(ink, background)) }))
+  let step = 0
+  while (step < SHARE_STEPS) {
+    const floor = mix(tint, background, 1 - (step + 1) / SHARE_STEPS)
+    if (inks.some(({ ink, atLeast }) => contrast(ink, floor) < atLeast)) break
+    step++
+  }
+  return step / SHARE_STEPS
+}
+
+/**
+ * How much of the ground of a solid sheet is in the layer's colour (`solidFill`), where the layer says that its
+ * floor goes `worn` of the way, 0 … 1, from the quiet wash to the strongest colour of this canvas. A wash that is
+ * as strong as that already stays as it is. A layer out of focus has half of what it wears.
+ */
+function dyeOf(background: Color, tint: Color, active: boolean, dimmed: boolean, worn: number): number {
+  if (!(worn > 0)) return 0
+  const quiet = washOf(background, active, false)
+  const share = (quiet + Math.min(1, worn) * Math.max(0, strongestShare(background, tint) - quiet)) * strengthOf(dimmed)
+  const wash = washOf(background, active, dimmed)
+  return (share - wash) / (1 - wash)
+}
+
+/** What lies on the canvas: a surface over it, as one colour. */
+function toneOver(background: Color, { fill, fillOpacity }: { fill: Color; fillOpacity: number }): Color {
+  return mix(background, fill, fillOpacity)
+}
+
+/** A mark goes toward the ink by this share at a time until it tells from the floor. */
+const MARK_STEP = 0.05
+
+/**
+ * A line of a sheet as it is drawn on a floor that wears more of the layer's colour: it tells from that floor as
+ * well as it tells from the quiet one, which it would otherwise sink into, for both are the layer's colour. It goes
+ * toward the ink of the canvas, and no further than that needs.
+ */
+function markOn(floor: Color, quiet: Color, mark: Color, ink: Color): Color {
+  const needed = contrast(mark, quiet)
+  for (let share = 0; share < 1; share += MARK_STEP) {
+    const lifted = share === 0 ? mark : mix(mark, ink, share)
+    if (contrast(lifted, floor) >= needed) return lifted
+  }
+  return ink
 }
 
 /**
@@ -237,14 +315,15 @@ function glowingEdge(background: Color, tint: Color, dimmed: boolean, glow: numb
 /**
  * How a layer's sheet is drawn: with its surface (the glass sheet at `solid` 0, a floor at 1), or, where the
  * layer is outline only, with nothing but its striped edge. The name tab is the same either way. `glow` is the
- * glowing edge that the layer says (`Layer.sheetGlow`), 0 for none: a sheet with a surface has that light while it
+ * glowing edge that the layer says (`Layer.sheetGlow`), 0 for none, and `worn` how much more of its colour its solid
+ * sheet wears (`sheetTintOf`), 0 for the quiet wash. A sheet with a surface has the light of its edge while it
  * is not in hand (in hand it is drawn as it is without one), a sheet that is outline only in hand or not.
  */
-export function sheetColors(background: Color, tint: Color, active: boolean, dimmed: boolean, solid = 0, outlineOnly = false, glow = 0): SheetColors {
+export function sheetColors(background: Color, tint: Color, active: boolean, dimmed: boolean, solid = 0, outlineOnly = false, glow = 0, worn = 0): SheetColors {
   const edge = glowOf({ glow })
   // An outline-only sheet has no number: whatever comes with it is not read.
-  if (outlineOnly) return edgeAlone(surfaceColors(background, tint, active, dimmed, 0, 0), background, tint, active, dimmed, edge)
-  return surfaceColors(background, tint, active, dimmed, solid, edge)
+  if (outlineOnly) return edgeAlone(surfaceColors(background, tint, active, dimmed, 0, 0, 0), background, tint, active, dimmed, edge)
+  return surfaceColors(background, tint, active, dimmed, solid, edge, worn)
 }
 
 /**
@@ -269,13 +348,17 @@ function edgeAlone(sheet: SheetColors, background: Color, tint: Color, active: b
 }
 
 /** A sheet with its surface: the glass sheet, a floor, and everything between. Not in hand, it wears the glowing edge that its layer says. */
-function surfaceColors(background: Color, tint: Color, active: boolean, dimmed: boolean, solid: number, glow: number): SheetColors {
+function surfaceColors(background: Color, tint: Color, active: boolean, dimmed: boolean, solid: number, glow: number, worn: number): SheetColors {
   const dark = isDark(background)
   const ink = inkFor(background)
   const line = lineOf(background, tint)
   const strength = strengthOf(dimmed)
   const cover = solidity(solid)
-  const surface = solidFill(background, tint, washOf(background, active, dimmed), cover)
+  const wash = washOf(background, active, dimmed)
+  const dyed = cover > 0 ? dyeOf(background, tint, active, dimmed, worn) : 0
+  const surface = solidFill(background, tint, wash, cover, dyed)
+  /** A line of the sheet as it is drawn on this surface: as it is where the surface wears no more of its colour. */
+  const drawn = (mark: Color): Color => (dyed > 0 ? markOn(toneOver(background, surface), toneOver(background, solidFill(background, tint, wash, cover)), mark, ink) : mark)
   if (active) {
     // The tab is filled with the layer's colour, and its name is in the ink that reads on that colour.
     // It reads at least as well as the names of the other layers do on their tabs.
@@ -286,9 +369,9 @@ function surfaceColors(background: Color, tint: Color, active: boolean, dimmed: 
     return {
       ...surface,
       cover,
-      border: mix(background, line, strength),
+      border: drawn(mix(background, line, strength)),
       borderWidth: ACTIVE.borderWidth,
-      glow: lineOfLight(background, tint, dimmed),
+      glow: drawn(lineOfLight(background, tint, dimmed)),
       glowWidth: ACTIVE.glowWidth,
       tab,
       tabHover: contrast(tabText, hover) >= 4.5 ? hover : mix(tab, tabText === INK_DARK ? '#ffffff' : '#000000', 0.1),
@@ -298,7 +381,7 @@ function surfaceColors(background: Color, tint: Color, active: boolean, dimmed: 
       borderPulse: 0,
     }
   }
-  const border = mix(background, line, INACTIVE.borderStrength * strength)
+  const border = drawn(mix(background, line, INACTIVE.borderStrength * strength))
   return {
     ...surface,
     cover,
@@ -321,7 +404,6 @@ function surfaceColors(background: Color, tint: Color, active: boolean, dimmed: 
  * layer in hand, is seen against it. The sheet at its full wash: a sheet out of focus stands between this and the
  * canvas.
  */
-export function sheetTone(background: Color, tint: Color, active: boolean, solid = 0, outlineOnly = false): Color {
-  const { fill, fillOpacity } = sheetColors(background, tint, active, false, solid, outlineOnly)
-  return mix(background, fill, fillOpacity)
+export function sheetTone(background: Color, tint: Color, active: boolean, solid = 0, outlineOnly = false, worn = 0): Color {
+  return toneOver(background, sheetColors(background, tint, active, false, solid, outlineOnly, 0, worn))
 }

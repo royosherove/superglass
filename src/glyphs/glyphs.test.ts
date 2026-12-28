@@ -468,7 +468,153 @@ describe('glyphs', () => {
     expect(straightStrokes(belt[1].d)).toEqual([[7, 16, 17, 16]])
   })
 
-  it.each(['custom:room-in-cloud', 'custom:person-key', 'custom:way-out', 'custom:saw-roof'])('%s is drawn with three elements at the most and says no stroke, stroke width or fill of its own', (id) => {
+  it('draws a sign of its own for the rules that hold for everything: a low roof on two pillars that stand on one line of ground', () => {
+    expect(hasGlyph('custom:pillared-house')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:pillared-house']
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path', 'path'])
+    const [roof, pillars, ground] = nodes
+    expect(roof[1].d).toBe('M2 8l10-6 10 6Z')
+    // Each pillar runs from the foot of the roof to the ground, both as far from the middle.
+    const [left, right] = straightStrokes(pillars[1].d)
+    const [floor] = straightStrokes(ground[1].d)
+    expect([left, right, floor]).toEqual([[7, 8, 7, 21], [17, 8, 17, 21], [3, 21, 21, 21]])
+  })
+
+  it('draws a sign of its own for code that passed: a tick between two angle brackets', () => {
+    expect(hasGlyph('custom:code-tick')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:code-tick']
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path', 'path'])
+    // The brackets are one another's mirror about the middle of the grid, and the tick stands clear of both.
+    expect(nodes.map(([, attrs]) => attrs.d)).toEqual(['M6 6l-5 6 5 6', 'M8.5 12l2.5 3 4.5-6', 'M18 6l5 6-5 6'])
+  })
+
+  it('draws a sign of its own for a change that is shown running: a square screen with a play mark in it', () => {
+    expect(hasGlyph('custom:screen-run')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:screen-run']
+    expect(nodes.map(([tag]) => tag)).toEqual(['rect', 'path'])
+    const [screen, mark] = nodes
+    expect(screen[1]).toEqual({ x: '3', y: '3', width: '18', height: '18' })
+    // The mark is closed and points to the right, half way down the screen.
+    expect(mark[1].d).toBe('M9 8v8l7-4Z')
+  })
+
+  it('draws a sign of its own for work that is held to a written measure: a level ruler with three marks on its upper edge', () => {
+    expect(hasGlyph('custom:level-ruler')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:level-ruler']
+    expect(nodes.map(([tag]) => tag)).toEqual(['rect', 'path'])
+    const [ruler, marks] = nodes
+    expect(ruler[1]).toEqual({ x: '1', y: '7', width: '22', height: '10' })
+    // Each mark hangs from the upper edge; the middle one is longer and stands in the middle.
+    expect(straightStrokes(marks[1].d)).toEqual([[6.5, 7, 6.5, 11], [12, 7, 12, 12], [17.5, 7, 17.5, 11]])
+  })
+
+  it('draws a sign of its own for a scan for weak places: a closed shield and one level line across it that runs out at both sides', () => {
+    expect(hasGlyph('custom:shield-scan')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:shield-scan']
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path'])
+    const [shield, line] = nodes
+    expect(shield[1].d).toBe('M5 5l7-3 7 3v7c0 5-3 8-7 10-4-2-7-5-7-10Z')
+    // The line runs from side to side of the grid, four units past the shield at either end.
+    expect(straightStrokes(line[1].d)).toEqual([[1, 11, 23, 11]])
+  })
+
+  it('draws a sign of its own for cases that are marked: a tick and a cross side by side', () => {
+    expect(hasGlyph('custom:right-wrong')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:right-wrong']
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path'])
+    // Four units of air stand between the two.
+    expect(nodes.map(([, attrs]) => attrs.d)).toEqual(['M1 13l4 4L11 7', 'M15 8l8 8M23 8l-8 8'])
+  })
+
+  it('draws a sign of its own for a part that still fits: a piece with one tongue that goes into the open side of a larger piece', () => {
+    expect(hasGlyph('custom:plug-in-socket')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:plug-in-socket']
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path'])
+    const [piece, socket] = nodes
+    // The piece is closed and the socket is open at its left, both of one height.
+    expect([piece[1].d, socket[1].d]).toEqual(['M1 5h6v4h8v6H7v4H1Z', 'M11 5h12v14H11'])
+  })
+
+  it('draws a sign of its own for how much a system carries: two upright weights on one level bar', () => {
+    expect(hasGlyph('custom:dumbbell')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:dumbbell']
+    expect(nodes.map(([tag]) => tag)).toEqual(['rect', 'path', 'rect'])
+    const [left, bar, right] = nodes
+    expect([left[1], right[1]]).toEqual(['3', '17'].map((x) => ({ x, y: '6', width: '4', height: '12' })))
+    // The bar joins the inner edges of the two half way up.
+    expect(straightStrokes(bar[1].d)).toEqual([[7, 12, 17, 12]])
+  })
+
+  it('draws a sign of its own for a release that is watched: field glasses with two round lenses and one bridge', () => {
+    expect(hasGlyph('custom:field-glasses')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:field-glasses']
+    expect(nodes.map(([tag]) => tag)).toEqual(['circle', 'circle', 'path'])
+    const [left, right, barrels] = nodes
+    // The two lenses are of one size on one level, as far from the middle.
+    expect([left[1], right[1]]).toEqual(['6', '18'].map((cx) => ({ cx, cy: '16', r: '4' })))
+    expect(barrels[1].d).toBe('M2.5 14L5 5h4v7h6V5h4l2.5 9')
+  })
+
+  it('draws a sign of its own for a close look at what went wrong: a magnifying glass with an exclamation mark in it', () => {
+    expect(hasGlyph('custom:lens-alert')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:lens-alert']
+    expect(nodes.map(([tag]) => tag)).toEqual(['circle', 'path', 'path'])
+    const [lens, handle, mark] = nodes
+    expect([lens[1], handle[1].d]).toEqual([{ cx: '11', cy: '11', r: '8' }, 'M17 17l5 5'])
+    // The mark stands in the middle of the lens, a bar over a dot.
+    expect(mark[1].d).toBe('M11 7v4M11 14.5h.01')
+  })
+
+  it('draws a sign of its own for a case that is added: a card with a plus on it and the edge of one more behind it', () => {
+    expect(hasGlyph('custom:card-plus')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:card-plus']
+    expect(nodes.map(([tag]) => tag)).toEqual(['rect', 'path', 'path'])
+    const [card, behind, plus] = nodes
+    expect([card[1], behind[1].d]).toEqual([{ x: '3', y: '9', width: '12', height: '12' }, 'M9 3h12v12'])
+    // The plus stands in the middle of the front card.
+    expect(straightStrokes(plus[1].d)).toEqual([[9, 12, 9, 18], [6, 15, 12, 15]])
+  })
+
+  it('draws a sign of its own for a note that is left for the next run: a square note with a turned corner and one written line', () => {
+    expect(hasGlyph('custom:left-note')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:left-note']
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path', 'path'])
+    const [note, corner, line] = nodes
+    // The corner that is turned up closes the square where the outline of the note cuts it off.
+    expect([note[1].d, corner[1].d]).toEqual(['M14 21H3V3h18v11Z', 'M14 21v-7h7'])
+    expect(straightStrokes(line[1].d)).toEqual([[7.5, 8, 16.5, 8]])
+  })
+
+  it('draws a sign of its own for a goal that was reached: a peak with a pennant on its top', () => {
+    expect(hasGlyph('custom:peak-flag')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:peak-flag']
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path'])
+    const [peak, pennant] = nodes
+    // The pole stands on the tip of the peak.
+    expect([peak[1].d, pennant[1].d]).toEqual(['M2 21L12 10l10 11Z', 'M12 10V2l6 2.5L12 7'])
+  })
+
+  it('draws a sign of its own for a rule that is checked again and again: a tick between two arrows that run round it', () => {
+    expect(hasGlyph('custom:tick-loop')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:tick-loop']
+    expect(nodes.map(([tag]) => tag)).toEqual(['path', 'path', 'path'])
+    const [tick, over, under] = nodes
+    expect(tick[1].d).toBe('M8 12l3 3 5-6')
+    // The one arrow is the other turned half round about the middle of the grid.
+    expect([over[1].d, under[1].d]).toEqual(['M3 11V5h17M17 2l3 3-3 3', 'M21 13v6H4M7 16l-3 3 3 3'])
+  })
+
+  it('draws a sign of its own for what is kept for years: a safe on two short feet with one round dial in its door', () => {
+    expect(hasGlyph('custom:safe')).toBe(true)
+    const nodes = CUSTOM_GLYPHS['custom:safe']
+    expect(nodes.map(([tag]) => tag)).toEqual(['rect', 'circle', 'path'])
+    const [door, dial, feet] = nodes
+    // The dial stands in the middle of the door.
+    expect([door[1], dial[1]]).toEqual([{ x: '3', y: '3', width: '18', height: '14' }, { cx: '12', cy: '10', r: '3' }])
+    expect(straightStrokes(feet[1].d)).toEqual([[7, 17, 7, 21], [17, 17, 17, 21]])
+  })
+
+  it.each(['custom:room-in-cloud', 'custom:person-key', 'custom:way-out', 'custom:saw-roof', 'custom:pillared-house', 'custom:code-tick', 'custom:screen-run', 'custom:level-ruler', 'custom:shield-scan', 'custom:right-wrong', 'custom:plug-in-socket', 'custom:dumbbell', 'custom:field-glasses', 'custom:lens-alert', 'custom:card-plus', 'custom:left-note', 'custom:peak-flag', 'custom:tick-loop', 'custom:safe'])('%s is drawn with three elements at the most and says no stroke, stroke width or fill of its own', (id) => {
     const nodes = CUSTOM_GLYPHS[id]
     expect(nodes.length).toBeLessThanOrEqual(3)
     expect(nodes.flatMap(([, attrs]) => Object.keys(attrs)).filter((key) => ['stroke', 'stroke-width', 'fill'].includes(key))).toEqual([])

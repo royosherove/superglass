@@ -10,7 +10,7 @@ import { readCopiedShape } from '../packs/copied'
 import { copiedShapeId } from '../packs/id'
 import type { ShapeLists } from '../packs/shape'
 import { shippedPacks } from '../packs/shipped'
-import { ofAPackAfter } from '../testing/cameAfterAPack'
+import { cameAfterEveryPack, ofAPackAfter } from '../testing/cameAfterAPack'
 import { cloudMakers } from './cloudMakers'
 import { conceptById, conceptLook, CONCEPTS, createDocument, createNode, KINDS, SHIPPED_PACKS } from './defaults'
 import type { ConceptSpec } from './defaults'
@@ -130,7 +130,10 @@ describe('the shapes of the pack "Identity parts"', () => {
   it('leave an Access policy the first answer for “policy” and a User for “user”: neither word gets a new shape', () => {
     expect(['policy', 'polic', 'access policy', 'user'].map(first)).toEqual(['access-policy', 'access-policy', 'access-policy', 'user'])
     expect(offered('policy')).toEqual(['access-policy'])
-    expect(CONCEPTS.filter((spec) => /\bpolicy\b/i.test(spec.name) && !spec.id.startsWith('aws-')).map((spec) => spec.id)).toEqual(['access-policy'])
+    const named = CONCEPTS.filter((spec) => /\bpolicy\b/i.test(spec.name) && !spec.id.startsWith('aws-')).map((spec) => spec.id)
+    expect(named.filter((id) => !cameAfterEveryPack(id))).toEqual(['access-policy'])
+    // One shape past the first set of its pack holds the word in its name, and stands behind the Access policy.
+    expect(named.filter(cameAfterEveryPack)).toEqual(['abstract-platform-policy-governance'])
   })
 
   it('leave the first answer of the catalogue as it was for the words that an agent or a script asked before they came', () => {

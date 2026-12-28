@@ -3,7 +3,7 @@ import { TECH } from '../name.mjs'
 import { conceptById, createDocument, createNode } from './defaults'
 import { LINK_ADDRESS_SAYS } from './linkAddress'
 import type { LinkAddressRule } from './linkAddress'
-import { documentAsDrawn, isLinkedDiagramShape, isLinkText, LINK_MAX_LENGTH, LINKED_DIAGRAM_CONCEPT, linkAsKept, linkLine, nameAsDrawn, opensItsLink, placeOfLink } from './linkedDiagram'
+import { documentAsDrawn, hasLineUnderName, isLinkedDiagramShape, isLinkText, LINK_MAX_LENGTH, LINKED_DIAGRAM_CONCEPT, linkAsKept, linkLine, nameAsDrawn, opensItsLink, placeOfLink } from './linkedDiagram'
 import type { ArchDocument, NodeItem } from './types'
 import { parseDocument, serializeDocument } from './validate'
 
@@ -275,6 +275,21 @@ describe('what a Diagram shape says under its own name', () => {
   it('leaves a drawing with no Diagram shape the very document it was', () => {
     const doc = createDocument()
     expect(documentAsDrawn(doc, NAMES)).toBe(doc)
+  })
+})
+
+describe('a shape that is drawn with a line under its name', () => {
+  const sheet = (linkedDiagram?: string): NodeItem => drawing(linkedDiagram).nodes.sheet
+  const account = { ...createNode({ layerId: 'l', id: 'account', concept: 'aws-account', label: 'Payments' }), accountId: 'acct-prod-0042' }
+
+  it('is a Diagram shape with a link or without one, and an account zone that says an id', () => {
+    const { accountId: _, ...bare } = account
+    expect([sheet('payments.superglass.json'), sheet(), account, bare, drawing().nodes.plain].map(hasLineUnderName)).toEqual([true, true, true, false, false])
+  })
+
+  it('is one in the document as it is drawn too', () => {
+    const drawn = documentAsDrawn(drawing('payments.superglass.json'), NAMES)
+    expect([drawn.nodes.sheet, drawn.nodes.plain].map(hasLineUnderName)).toEqual([true, false])
   })
 })
 

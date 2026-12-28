@@ -1,0 +1,9 @@
+{
+  "name": "Standing check",
+  "hint": "A rule that a machine checks all the time, and what happens when it breaks",
+  "group": "Architecture",
+  "kind": "note",
+  "style": { "fill": "#ffd23f" },
+  "words": "abstract bindings invariant guard always constraint watch",
+  "order": 3372
+}

@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 /** The words that each painter was asked with, how often the weight of the names of a drawing was asked, and how often the one place was asked about the words of a label. */
 const asked = vi.hoisted(() => ({ pen: [] as string[], seeds: [] as string[], renderer: [] as string[], system: [] as string[], weights: 0, words: 0 }))
 /** What a row takes in the place of the one place: the part as yes, and a weight of the names of every drawing. */
-const taken = vi.hoisted(() => ({ part: false, weight: null as number | null }))
+const taken = vi.hoisted(() => ({ part: false, weight: null as number | null, weightOf: null as ((content: { edges: unknown }) => number) | null }))
 
 vi.mock('@react-three/drei', async () => {
   const { drei } = await import('../nodes/ringLooks.testkit')
@@ -45,7 +45,7 @@ vi.mock('../../freehand/on', async (original) => {
     ...real,
     namesByHand: (...call: Parameters<typeof real.namesByHand>) => taken.part || real.namesByHand(...call),
     nameByHand: (...call: Parameters<typeof real.nameByHand>) => (asked.words++, taken.part ? real.usualLetters(true, ...call) === null : real.nameByHand(...call)),
-    freehandNames: (...call: Parameters<typeof real.freehandNames>) => (asked.weights++, taken.weight ?? real.freehandNames(...call)),
+    freehandNames: (...call: Parameters<typeof real.freehandNames>) => (asked.weights++, taken.weightOf?.(call[0]) ?? taken.weight ?? real.freehandNames(...call)),
   }
 })
 vi.mock('./EdgeHit', () => ({ EdgeHit: () => null }))
@@ -60,6 +60,8 @@ import { connectorTextSize } from '../../model/textSize'
 import type { ArchDocument, Color, ShapeFont } from '../../model/types'
 import { loadSample, SAMPLES } from '../../samples'
 import { useDoc } from '../../store/docStore'
+import { EdgesView } from '../EdgesView'
+import { noteDocumentChange, resetLiveChanges } from '../liveChanges'
 import { PEN_TEXT } from '../nodes/penText'
 import { penTextLaid } from '../nodes/penTextLaid'
 import { closeStage, frame, openStage, show, state } from '../nodes/ringStage.testkit'
@@ -151,6 +153,8 @@ beforeEach(async () => {
 afterEach(() => {
   taken.part = false
   taken.weight = null
+  taken.weightOf = null
+  resetLiveChanges()
   closeStage()
 })
 
@@ -227,7 +231,7 @@ describe('with names taken as a part by hand', () => {
 
   it.each([
     ['in the monospace font', 'oven 3', { font: 'mono' as const }],
-    ['drawn under the least size', 'proofs', { fontSize: 9 }],
+    ['drawn under the least size', 'proofs', { fontSize: 11 }],
     ['with a sign past ASCII', `caf${sign(233)}`, {}],
     ['with a sign of another writing', `${sign(1513)}${sign(1500)}${sign(1493)}${sign(1501)}`, {}],
     ['of 201 inked signs', 'w'.repeat(201), {}],
@@ -287,6 +291,17 @@ describe('with names taken as a part by hand', () => {
     expect([strokes()[0].material.opacity, strokes()[0].renderOrder]).toEqual([1, 0])
   })
 
+  it('a faint label whose words change keeps its strength before the next frame, and at no strength its strokes are not drawn', () => {
+    under(byHand)
+    staged('ships to', { id: 'ab', opacity: 0.22 })
+    show(label('ships by', { id: 'ab', opacity: 0.22 }))
+    expect(strokes()[0].material.opacity).toBeCloseTo(0.22, 6)
+    staged('ships by', { id: 'ab', opacity: 0 })
+    expect(strokes().map((mesh) => mesh.visible)).toEqual([false])
+    staged('ships by', { id: 'ab' })
+    expect(strokes().map((mesh) => [mesh.visible, mesh.material.opacity])).toEqual([[true, 1]])
+  })
+
   it('the pen strokes take the colour of the lens when the lens gives one, the colour of the connector when it lets go, and the colour of a selected connector', () => {
     under(byHand)
     staged('ships to', { id: 'ab' })
@@ -309,13 +324,38 @@ describe('with names taken as a part by hand', () => {
     expect(ink()).toBe('#1a73e8')
   })
 
-  it('a connector on the stage hands its label its own id', () => {
-    const doc: ArchDocument = createDocument('pair')
+  /** Two shapes with a connector between them that says a label, under the set by hand. */
+  function pair(): ArchDocument {
+    const doc = createDocument('pair')
     doc.settings.shapeTheme = byHand
     const layer = doc.layers[0].id
     doc.nodes.a = createNode({ id: 'a', x: 0, z: 0, layerId: layer })
     doc.nodes.b = createNode({ id: 'b', x: 600, z: 0, layerId: layer })
     doc.edges.ab = { ...createEdge({ id: 'ab', source: 'a', target: 'b' }), label: 'ships to' }
+    return doc
+  }
+
+  it.each<[string, number, readonly string[]]>([
+    ['one cubic over the most keeps the painters of today', FREEHAND_NAMES + 1, []],
+    ['at the most keeps the pen', FREEHAND_NAMES, ['ships to']],
+  ])('the label of a connector that was removed from a drawing whose names weigh %s, whatever the drawing weighs without it', (_, weight, byPen) => {
+    const doc = pair()
+    const without: ArchDocument = { ...doc, edges: {} }
+    act(() => useDoc.getState().setDocument(doc))
+    forget()
+    noteDocumentChange(doc, without, { now: performance.now(), animate: true })
+    act(() => useDoc.setState({ doc: without }))
+    taken.weightOf = ({ edges }) => (edges === doc.edges ? weight : FREEHAND_NAMES + 1 - weight)
+    show(<EdgesView />)
+    frame()
+    expect(state().scene.getObjectByName('edge-leaving:ab')).toBeDefined()
+    expect(sorted(asked.pen)).toEqual(byPen)
+    expect(usualLetters()).toEqual(byPen.length > 0 ? [] : ['ships to'])
+  })
+
+  it('a connector on the stage hands its label its own id', () => {
+    const doc = pair()
+    const layer = doc.layers[0].id
     act(() => useDoc.getState().setDocument(doc))
     forget()
     const route = getRoutes(doc).get('ab')!

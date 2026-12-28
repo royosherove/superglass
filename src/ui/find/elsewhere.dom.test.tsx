@@ -8,7 +8,7 @@ import { ui } from '../../commands/defs/testkit'
 import { ELSEWHERE } from '../../commands/palette/onDrawing'
 import { recentCommandIds } from '../../commands/palette/recent'
 import { ALL_LISTS_HERE, allOfThemHere, GO_TO, IN_OTHER_DRAWINGS, INSIDE_SHAPES, SHOW_ALL } from '../../find/words'
-import { createNode } from '../../model/defaults'
+import { conceptById, createNode } from '../../model/defaults'
 import { trailOf } from '../../model/diagrams'
 import { serializeDocument } from '../../model/validate'
 import { openDiagramOf } from '../../scene/diagramTransition'
@@ -88,7 +88,9 @@ describe('a shape of a diagram inside a shape, in the list of commands of the to
     const listed = rows()
     const at = listed.indexOf(`heading: ${INSIDE_SHAPES}`)
     expect(at).toBeGreaterThan(0)
-    expect(listed.slice(0, at).filter((row) => !/^command: .*guardrail/.test(row))).toEqual([])
+    // A command says the word by its id or, where it places a shape, by the words that find that shape.
+    const says = (row: string): boolean => /guardrail/.test(`${row} ${conceptById(row.replace('command: insert.concept.', ''))?.words ?? ''}`)
+    expect(listed.slice(0, at).filter((row) => !row.startsWith('command: ') || !says(row))).toEqual([])
     expect(listed.slice(at + 1).filter((row) => /guardrail/.test(row) || row === GUARDRAIL)).toEqual([GUARDRAIL])
     expect(listed[at + 1]).toBe(GUARDRAIL)
     expect(document.querySelector(`[data-heading="${ELSEWHERE}"]`)?.textContent).toBe(INSIDE_SHAPES)

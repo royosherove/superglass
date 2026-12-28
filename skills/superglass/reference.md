@@ -245,8 +245,8 @@ A list of JSON objects, each with an `op`. A batch is applied in order, as a who
 
 | `op` | Fields |
 | --- | --- |
-| `addLayer` | `name`, `where`: `above` (default) \| `below`, `relativeTo` (a layer; without it: top or bottom of the stack), `color`, `visible`, `locked`, `id` |
-| `updateLayer` | `layer`!, `name`, `color`, `visible`, `locked`, `index` (place in the stack, 0 = bottom), `ground: true`, `solid` (its sheet in the 3D view: 0 see-through … 1 solid, a floor that hides what lies under it), `outlineOnly: true` (nothing of its sheet but a striped outer edge and its name; `false`, or a number for `solid`, brings the sheet back), `moveBy: { x, z }` (moves the layer across its plane with its shapes that are not locked; the answer says how many moved and how many stayed; refused past 1,000,000 from the middle), `sheet: { x, z, width, depth }` (the middle and the size of its sheet in the 3D view; refused where a shape of the layer would be left out: the refusal says a box that holds them and is taken when it is sent; refused on a locked layer: unlock it in the same operation or before; `null`: the size that fits its shapes again), `sheetShape` (the outline of its sheet: `square`, `rounded`, `circle`, `diamond`, `hexagon`; `null` takes the outline off, as `square` does; a locked layer takes it too), `sheetGlow` (a glowing edge of its sheet in the 3D view: over 0.004 up to 1; `null` or 0 takes it off; the sheet of the layer in hand keeps its own look) |
+| `addLayer` | `name`, `where`: `above` (default) \| `below`, `relativeTo` (a layer; without it: top or bottom of the stack), `color`, `visible`, `locked`, `sheetTint` (as in `updateLayer`: it shows once the sheet is solid), `id` |
+| `updateLayer` | `layer`!, `name`, `color`, `visible`, `locked`, `index` (place in the stack, 0 = bottom), `ground: true`, `solid` (its sheet in the 3D view: 0 see-through … 1 solid, a floor that hides what lies under it), `outlineOnly: true` (nothing of its sheet but a striped outer edge and its name; `false`, or a number for `solid`, brings the sheet back), `moveBy: { x, z }` (moves the layer across its plane with its shapes that are not locked; the answer says how many moved and how many stayed; refused past 1,000,000 from the middle), `sheet: { x, z, width, depth }` (the middle and the size of its sheet in the 3D view; refused where a shape of the layer would be left out: the refusal says a box that holds them and is taken when it is sent; refused on a locked layer: unlock it in the same operation or before; `null`: the size that fits its shapes again), `sheetShape` (the outline of its sheet: `square`, `rounded`, `circle`, `diamond`, `hexagon`; `null` takes the outline off, as `square` does; a locked layer takes it too), `sheetGlow` (a glowing edge of its sheet in the 3D view: over 0.004 up to 1; `null` or 0 takes it off; the sheet of the layer in hand keeps its own look), `sheetTint` (how much more of the layer's colour its solid sheet wears in the 3D view: over 0 up to 1, the strongest colour on which names stay easy to read; `null` or 0: the quiet wash of its colour again) |
 | `removeLayer` | `layer`! (its shapes and their connectors go with it; the last layer cannot be removed) |
 | `mergeLayers` | `layers`! (two or more, by id or name), `into` (the one of them that stays; default: the topmost). The shapes of the others move onto it and those layers go |
 | `splitLayer` | `layer`!, `shapes` (shapes of that layer that go to a new layer beside it, at the same height; not all of them; left out: the new layer is empty), `name` (of the new layer), `id`. A locked shape stays. `mergeLayers` of the two is the way back |
@@ -626,15 +626,22 @@ You draw it with the shapes of the pack Abstract bindings: the card `abstract-de
 `abstract-intake-production-signal`, `abstract-intake-customer-voice`, `abstract-intake-product-owner`,
 `abstract-intake-test-finding`, `abstract-intake-schedule`, `abstract-intake-review-comment`,
 `abstract-intake-dependency-feed`, `abstract-intake-agent-handoff`, `abstract-intake-direct-request`,
-`abstract-intake-outside-change`), six forms of release (`abstract-release-service-rollout`,
+`abstract-intake-outside-change`), eight forms of verify (`abstract-verify-build-and-unit`,
+`abstract-verify-acceptance-scenarios`, `abstract-verify-preview-run`,
+`abstract-verify-standards-review`, `abstract-verify-security-scan`, `abstract-verify-eval-suite`,
+`abstract-verify-compatibility`, `abstract-verify-load-check`), six forms of learn
+(`abstract-learn-release-watch`, `abstract-learn-incident-review`, `abstract-learn-eval-harvest`,
+`abstract-learn-memory-write`, `abstract-learn-outcome-signal`, `abstract-learn-lane-scorecard`), six
+forms of release (`abstract-release-service-rollout`,
 `abstract-release-schema-change`, `abstract-release-client-build`, `abstract-release-package-publish`,
 `abstract-release-docs-publish`, `abstract-release-infrastructure-apply`), seven further parts of the line
 (`abstract-line-admission`, `abstract-line-hydration`, `abstract-line-reply-in-place`,
 `abstract-line-change-evidence`, `abstract-line-mid-run-stop`, `abstract-line-standards-checkpoint`,
-`abstract-line-risk-router`), five parts of a platform (`abstract-platform-orchestration`,
+`abstract-line-risk-router`), six parts of a platform (`abstract-platform-orchestration`,
 `abstract-platform-context-memory`, `abstract-platform-isolated-runtime`,
-`abstract-platform-models-tools-identity`, `abstract-platform-observability-cost`) and `abstract-slot` for
-every other slot.
+`abstract-platform-models-tools-identity`, `abstract-platform-policy-governance`,
+`abstract-platform-observability-cost`), `abstract-durable-store`, `abstract-invariant` for a standing
+check and `abstract-slot` for every other slot.
 
 **What is what.** The card is the shape `abstract-definition`, and its label names the factory. A slot is any
 other shape of the pack, or any shape that says `is`. A shape that says `check` is a standing check and no slot.
@@ -642,12 +649,11 @@ other shape of the pack, or any shape that says `is`. A shape that says `check` 
 **What a shape says.** A shape says things as facts: `"factory": { "facts": { "is": "file-storage" } }` in
 `addShape` and `updateShape`, each value a text. A slot's facts go by these names: `is`, `kind`, `about`,
 `arity`, `per`, `prefer`, `holds`, `without`, `admit`, `key`. `is` says what the slot stands for by an id of
-the app's map of slots, as `file-storage`; a station, a gate, a form of intake or of release, a further part of
-the line or a part of a platform of the pack says it by its shape. A need is a
-fact named `needs.` and the key of the need: `needs.max-wait`. On the card the facts are `factory`, `revision`,
-`prefer` and, for a need that holds for every slot, `constraints.` and its key: `constraints.max-duration`.
-`facts` in `updateShape` replaces the whole map of the shape: send the facts that stay with the one that you
-change.
+the app's map of slots, as `file-storage`; a station, a gate, a form of a station, a further part of the
+line, a part of a platform or the store of the pack says it by its shape. A need is a fact named `needs.`
+and the key of the need: `needs.max-wait`. On the card the facts are `factory`, `revision`, `prefer` and,
+for a need that holds for every slot, `constraints.` and its key: `constraints.max-duration`. `facts` in
+`updateShape` replaces the whole map of the shape: send the facts that stay with the one that you change.
 
 **How a value is written.** Write a flag as `true` or `false`, a count as a whole number (`4`), an amount as a
 number and its unit (`2 h`), a word as it stands (`in-repo`) and a list in square brackets

@@ -183,7 +183,7 @@ export function sheetsTooltip(ticked: number): string {
 }
 
 /** The ticked layers a row sets together, as a sentence names them: "both ticked layers", "all 3 ticked layers". */
-function tickedTogether(count: number): string {
+export function tickedTogether(count: number): string {
   return count === 2 ? 'both ticked layers' : `all ${count} ticked layers`
 }
 

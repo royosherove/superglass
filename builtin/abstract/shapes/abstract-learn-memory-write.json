@@ -1,0 +1,9 @@
+{
+  "name": "Memory update",
+  "hint": "Writes what a run learned about the code and the team where the next run reads it",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings learn lesson note knowledge",
+  "order": 3367
+}

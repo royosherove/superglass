@@ -2,6 +2,7 @@ import { FREEHAND_SETS, SHIPPED_SETS } from '../art/shippedSets'
 import { zoneDashLengths } from '../geometry/zoneWall'
 import { READS } from '../look/palette'
 import { contrast } from '../model/colors'
+import { hasLineUnderName } from '../model/linkedDiagram'
 import type { Color, DocSettings, EdgeItem, ID, NodeItem, ShapeDash, ShapeFont, ShapeKind, Vec2 } from '../model/types'
 import { BRACKETS } from '../model/zoneWords'
 import type { ZoneFrame } from '../model/zoneWords'
@@ -293,7 +294,7 @@ export function fillByHand(plan: FreehandPlan | null, kind: ShapeKind, strokeWid
 export const FREEHAND_NAMES = 100_000
 
 /** The least size that a text is drawn at by the pen, in units of the drawing: a smaller text keeps the usual letters. */
-export const FREEHAND_NAME_SIZE = 10
+export const FREEHAND_NAME_SIZE = 12
 
 /** The most lines that a name has by the pen: a name of more keeps the usual letters. */
 export const FREEHAND_NAME_LINES = 40
@@ -342,15 +343,16 @@ const namesReckoned = new WeakMap<object, { edges: object; names: number }>()
 
 /**
  * What the names of a diagram weigh by the pen: the sum over the labels of its shapes and connectors, hidden or
- * shown, of the cubics of the signs that the pen writes; a note, which is never written by the pen, weighs nought. It
- * stands aside from the load of the lines: no plan reads it. Counted on the file in one walk, so it is the same
+ * shown, of the cubics of the signs that the pen writes. A note and a shape that is drawn with a line of a link or of an
+ * id under its name are never written by the pen and weigh nought: so a drawing weighs the same as the file keeps it and
+ * with its names as they are drawn. It stands aside from the load of the lines: no plan reads it. Counted on the file in one walk, so it is the same
  * at every zoom and in every view, and remembered for the very tables it was asked with.
  */
 export function freehandNames(content: { nodes: Record<ID, NodeItem>; edges: Record<ID, EdgeItem> }): number {
   const kept = namesReckoned.get(content.nodes)
   if (kept?.edges === content.edges) return kept.names
   let names = 0
-  for (const shape of Object.values(content.nodes)) if (shape.kind !== 'note') names += nameWeight(shape.label)
+  for (const shape of Object.values(content.nodes)) if (shape.kind !== 'note' && !hasLineUnderName(shape)) names += nameWeight(shape.label)
   for (const connector of Object.values(content.edges)) names += nameWeight(connector.label)
   namesReckoned.set(content.nodes, { edges: content.edges, names })
   return names
@@ -364,6 +366,8 @@ export interface NameText {
   font?: ShapeFont
   /** The kind of its shape; none for the label of a connector. */
   kind?: ShapeKind
+  /** Whether a line of a link or of an id is drawn under the name of its shape, or in its place (`hasLineUnderName`). */
+  line?: boolean
   /** Whether its words wear more than one ink. */
   inks: boolean
   /** The size that it is drawn at, by the file: its size times its fit, whatever the zoom. */
@@ -372,11 +376,12 @@ export interface NameText {
 
 /**
  * Why a text keeps the usual letters: its part is not by hand, the drawing has no plan, the names of the drawing
- * weigh too much, its style says the monospace font, it is a note, its words wear several inks, they are too
+ * weigh too much, its style says the monospace font, it is a note, a line of a link or of
+ * an id stands under it, its words wear several inks, they are too
  * long (more signs than the pen lays in one name, counted with their spaces and line feeds, or more lines than
  * a name has by the pen), they hold a sign that the pen does not write, or it is drawn too small.
  */
-export type UsualLetters = 'part' | 'plan' | 'weight' | 'mono' | 'note' | 'inks' | 'long' | 'signs' | 'small'
+export type UsualLetters = 'part' | 'plan' | 'weight' | 'mono' | 'note' | 'line' | 'inks' | 'long' | 'signs' | 'small'
 
 /**
  * The first reason, in that rank, for which a text keeps the usual letters; null where the pen writes it.
@@ -388,6 +393,7 @@ export function usualLetters(part: boolean, plan: FreehandPlan | null, names: nu
   if (!(names <= FREEHAND_NAMES)) return 'weight'
   if (text.font === 'mono') return 'mono'
   if (text.kind === 'note') return 'note'
+  if (text.line) return 'line'
   if (text.inks) return 'inks'
   if (nameLong(text.words)) return 'long'
   if (penInked(nameLines(text.words)) === null) return 'signs'

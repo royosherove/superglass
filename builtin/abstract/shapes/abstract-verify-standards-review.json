@@ -1,0 +1,9 @@
+{
+  "name": "Standards review",
+  "hint": "A reviewer that did not build the change reads it for breaches of the written standards",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings verify code conventions diff guidelines",
+  "order": 3359
+}

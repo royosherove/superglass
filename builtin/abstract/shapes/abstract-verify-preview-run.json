@@ -1,0 +1,10 @@
+{
+  "name": "Preview run check",
+  "label": "Preview run",
+  "hint": "Uses the change as a user does, in a copy of the system made for it",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings verify browser ephemeral smoke",
+  "order": 3358
+}

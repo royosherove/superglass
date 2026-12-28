@@ -834,6 +834,7 @@ palette open (to try several), Enter applies it and closes.
 | `showValue` | `boolean` | `false` | Show the hex code (or "Auto") beside the chip and stretch to the row: for panel rows. |
 | `size` | `'sm' \| 'md'` | `'md'` | |
 | `side`, `align` | `Side`, `Align` | `'bottom'`, `'start'` | Where the palette opens. |
+| `children` | `ReactNode` | | What else is set of this colour, under the palette, such as how strongly the sheet of a layer wears it. |
 | `tooltipSide`, `disabled`, `className` | | | |
 
 What the button is called: `<label>: <swatch name>` when its colour is one of the `swatches` ("Fill: Red", "Layer

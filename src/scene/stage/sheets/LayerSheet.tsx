@@ -112,6 +112,8 @@ export interface LayerSheetProps {
   outlineOnly: boolean
   /** How strongly the edge of the sheet glows (`Layer.sheetGlow`), 0 … 1: 0 for a layer that says no glowing edge. */
   sheetGlow: number
+  /** How much more of its colour the layer's solid sheet wears, 0 … 1 (`sheetTintOf`): 0 for the quiet wash. */
+  sheetTint: number
   /** Shapes cast shadows (a document setting): the sheet catches them. */
   shadows: boolean
   /** Position in the stack, bottom = 0. */
@@ -184,7 +186,7 @@ export interface LayerSheetProps {
  * is this same component under the name `layer-sheet-leaving`, never `layer-sheet`. And a layer that stands at
  * another height because the stack changed slides there. At rest every number is the sheet's own.
  */
-export function LayerSheet({ layerId, rect, shape, elevation, name, tint, background, active, lit, gone, hidden, bare, solid, outlineOnly, sheetGlow, shadows, index, tabColumn, onTabWidth }: LayerSheetProps) {
+export function LayerSheet({ layerId, rect, shape, elevation, name, tint, background, active, lit, gone, hidden, bare, solid, outlineOnly, sheetGlow, sheetTint, shadows, index, tabColumn, onTabWidth }: LayerSheetProps) {
   const dimmed = useLayerOutOfFocus(layerId)
   /** How much of the sheet shows right now, for the name tab: the 2D ↔ 3D fade times the layer's presence. */
   const showing = useRef(0)
@@ -201,9 +203,9 @@ export function LayerSheet({ layerId, rect, shape, elevation, name, tint, backgr
   const halo = useRef<Array<ComponentRef<typeof Line> | null>>([])
   const core = useRef<ComponentRef<typeof Line>>(null)
 
-  const colors = sheetColors(background, tint, active && !hidden, dimmed, solid, outlineOnly, sheetGlow)
+  const colors = sheetColors(background, tint, active && !hidden, dimmed, solid, outlineOnly, sheetGlow, sheetTint)
   /** What the sheet is mounted in: the look of the sheet in hand while its field shows, else its own. */
-  const look = lit && !active && !hidden ? sheetColors(background, tint, true, dimmed, solid, outlineOnly, sheetGlow) : colors
+  const look = lit && !active && !hidden ? sheetColors(background, tint, true, dimmed, solid, outlineOnly, sheetGlow, sheetTint) : colors
   /** The plate of a hidden layer's tab steps back as a layer out of focus does; its name keeps its strength. */
   const tabFill = hidden ? sheetColors(background, tint, false, true).tab : colors.tab
   /** The sheet is a floor whenever it is fully there. */

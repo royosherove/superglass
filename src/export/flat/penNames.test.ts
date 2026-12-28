@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { freehandNames, nameByHand } from '../../freehand/on'
+import { FREEHAND_NAME_SIZE, freehandNames, nameByHand } from '../../freehand/on'
 import { penWords } from '../../freehand/penWords'
 import { createEdge } from '../../model/defaults'
+import { documentAsDrawn, LINKED_DIAGRAM_CONCEPT } from '../../model/linkedDiagram'
 import type { ArchDocument } from '../../model/types'
 import { bundledAdvance } from '../../scene/nodes/fontMetrics'
+import { penTextLaid } from '../../scene/nodes/penTextLaid'
 import { fontVariant } from '../../scene/nodes/textFit'
 import { EXACT_SET, manyShapes, underSet } from '../testing/penFiles'
 import { penDrawing, TWO_ENDS } from '../testing/penNameFiles'
@@ -72,7 +74,7 @@ describe('which names the flat drawing gives to the pen', () => {
     ['of two inks', { id: 'inks', kind: 'box', label: 'const trays = 4', style: { inks: 'code' } }],
     ['with a sign past ASCII', { id: 'accent', kind: 'box', label: `Caf${String.fromCharCode(0xe9)}` }],
     ['of 201 inked signs', { id: 'long', kind: 'text', label: 'a'.repeat(201) }],
-    ['set under the least size', { id: 'small', kind: 'box', label: 'Weigh', style: { fontSize: 9 } }],
+    ['set under the least size', { id: 'small', kind: 'box', label: 'Weigh', style: { fontSize: 11 } }],
     ['shrunk under the least size', { id: 'shrunk', kind: 'box', label: 'Weigh and label every tray of the morning twice', size: { width: 80, depth: 40 } }],
   ])('a name %s says no seed text and is the label of today, field by field', (_, shape) => {
     const doc = penDrawing([shape])
@@ -82,11 +84,36 @@ describe('which names the flat drawing gives to the pen', () => {
     expect(label).toEqual(printed(doc, shape.id))
   })
 
+  it('a shape that is drawn with a line of its link under its name says no seed text, in the drawing as it is kept and as it is drawn, and weighs the same in both', () => {
+    const doc = penDrawing([{ id: 'plan', kind: 'box', label: 'Yard plan' }, ...TWO_ENDS])
+    doc.nodes.plan = { ...doc.nodes.plan, concept: LINKED_DIAGRAM_CONCEPT, linkedDiagram: 'yard.superglass.json' }
+    const drawn = documentAsDrawn(doc, new Map([['yard', 'The whole of the yard']]))
+    expect(drawn.nodes.plan.label).toContain('\n')
+    for (const one of [doc, drawn]) {
+      expect(labelOf(one, 'plan')?.penSeed).toBeUndefined()
+      expect(labelOf(one, 'plan')).toEqual(printed(one, 'plan'))
+      expect(labelOf(one, 'porter')?.penSeed).toBe('porter|name')
+    }
+    expect(freehandNames(drawn)).toBe(freehandNames(doc))
+  })
+
+  it.each<[string, string, number, number, boolean]>([
+    ['40 lines is the pen\'s', Array.from({ length: 40 }, () => 'w').join(' '), 9, 40, true],
+    ['41 lines keeps the usual letters', Array.from({ length: 41 }, () => 'w').join(' '), 9, 41, false],
+    ['32 lines, in one word of 190 letters, is the pen\'s', 'w'.repeat(190), 105, 32, true],
+  ])('a name that its room breaks into %s, as on the stage', (_, label, width, lines, byPen) => {
+    const written = labelOf(penDrawing([{ id: 'narrow', kind: 'text', label, size: { width, depth: 40 } }]), 'narrow')
+    expect(written?.lines).toHaveLength(lines)
+    expect(written?.penSeed).toBe(byPen ? 'narrow|name' : undefined)
+    const asked = { text: label, fontSize: written?.fontSize ?? 0, bold: false, italic: false, maxWidth: written?.maxWidth ?? 0, anchorX: 'center', anchorY: 'middle', shapeId: 'narrow' } as const
+    expect(penTextLaid(asked) !== null).toBe(byPen)
+  })
+
   it('the rows of two inks and of a shrunk name hold what they say', () => {
     expect(labelOf(penDrawing([{ id: 'inks', kind: 'box', label: 'const trays = 4', style: { inks: 'code' } }]), 'inks')?.inks).toBeDefined()
     const shrunk = labelOf(penDrawing([{ id: 'shrunk', kind: 'box', label: 'Weigh and label every tray of the morning twice', size: { width: 80, depth: 40 } }]), 'shrunk')
     expect(shrunk?.shrunk).toBe(true)
-    expect(shrunk?.fontSize).toBeLessThan(10)
+    expect(shrunk?.fontSize).toBeLessThan(FREEHAND_NAME_SIZE)
   })
 
   it('under another set and under a writer of exact lines no label says a seed text, and each is the label of today', () => {

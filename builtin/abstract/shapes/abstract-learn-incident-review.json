@@ -1,0 +1,10 @@
+{
+  "name": "Postmortem review",
+  "label": "Incident review",
+  "hint": "Names the causes of an incident and turns each into a rule, a check or a task",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings learn retrospective blameless outage",
+  "order": 3365
+}

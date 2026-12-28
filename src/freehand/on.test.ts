@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SHIPPED_SETS } from '../art/shippedSets'
+import { LINKED_DIAGRAM_CONCEPT } from '../model/linkedDiagram'
 import type { EdgeItem, ID, NodeItem, ShapeDash, ShapeFont, ShapeKind, Vec2 } from '../model/types'
 import { BRACKETS } from '../model/zoneWords'
 import { bundledAdvance } from '../scene/nodes/fontMetrics'
@@ -587,6 +588,7 @@ describe('the names of a drawing by the pen', () => {
     ['weight', { names: FREEHAND_NAMES + 1 }],
     ['mono', { text: { font: 'mono' } }],
     ['note', { text: { kind: 'note' } }],
+    ['line', { text: { line: true } }],
     ['inks', { text: { inks: true } }],
     ['long', { text: { words: 'ab\n'.repeat(FREEHAND_NAME_LINES) } }],
     ['signs', { text: { words: `Caf${sign(233)}` } }],
@@ -654,6 +656,8 @@ describe('the names of a drawing by the pen', () => {
   })
 
   it('lets the pen write at the least size, and not just under it', () => {
+    expect(FREEHAND_NAME_SIZE).toBe(12)
+    expect([9, 10, 11, 11.99, 12, 13, 15].map((size) => reasonOf({ text: { size } }))).toEqual(['small', 'small', 'small', 'small', null, null, null])
     expect(reasonOf({ text: { size: FREEHAND_NAME_SIZE } })).toBeNull()
     expect(reasonOf({ text: { size: FREEHAND_NAME_SIZE - 0.001 } })).toBe('small')
     expect(reasonOf({ text: { size: Number.NaN } })).toBe('small')
@@ -737,6 +741,14 @@ describe('the names of a drawing by the pen', () => {
     expect(freehandNames({ nodes: named(['Oven 3', 'Proof\nbox']), edges: labelled(['hot']) })).toBe(weight)
     const hidden = Object.fromEntries(Object.entries(named(['Oven 3', 'Proof\nbox'])).map(([id, shape]) => [id, { ...shape, hidden: true } as NodeItem]))
     expect(freehandNames({ nodes: hidden, edges: labelled(['hot']) })).toBe(weight)
+  })
+
+  it('weighs nought for a shape that is drawn with a line of a link or of an id under its name, as the file keeps it and with its name as it is drawn', () => {
+    const box = named(['Oven 3'])
+    const linked = { id: 'linked', kind: 'box', label: 'Oven plan', concept: LINKED_DIAGRAM_CONCEPT, linkedDiagram: 'ovens.superglass.json' } as NodeItem
+    const kept = { ...box, linked }
+    const drawn = { ...box, linked: { ...linked, label: 'Oven plan\nAll the ovens of the town' } }
+    expect([kept, drawn].map((nodes) => freehandNames({ nodes, edges: {} }))).toEqual([cubicsOf('Oven 3'), cubicsOf('Oven 3')])
   })
 
   it('weighs nought for a label that is no text, for a note and for a name that the pen does not lay, and counts a shape whose id is a name of every object', () => {

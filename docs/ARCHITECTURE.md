@@ -1445,18 +1445,27 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   reads what may say more than a layer may keep (a file that says both is read as its number), and
   `sheetMark` is how a sheet is said ("outline only", "solid", "60% solid"). Outline only is the far left of
   a sheet's slider, one notch left of 0%, and the command `layer.sheetOutline` (section 6). Beside those two a
-  layer may keep how strongly the edge of its sheet glows (`Layer.sheetGlow`, above 0 up to 1, the last key of
-  a layer in a file): `keepSheetGlow` is its one writer and `sheetGlowOf` its one reader, both through `glowOf`
-  of `src/look/glow.ts`, so the bounds of a glow stand in one place. The reader of a file, the operation
-  `updateLayer` (`sheetGlow`) and the commands `layer.sheetGlow` and `layer.sheetsNoGlow`
-  (`src/ui/layers/sheetGlowTurn.ts`) write through it. It keeps no number that is not over the least strength
-  at which a halo is drawn (`HALO_GONE` of `src/look/glow.ts`), and the reader answers 0 for one.
+  layer may keep how strongly the edge of its sheet glows (`Layer.sheetGlow`, above 0 up to 1): `keepSheetGlow`
+  is its one writer and `sheetGlowOf` its one reader, both through `glowOf` of `src/look/glow.ts`, so the bounds
+  of a glow stand in one place. The reader of a file, the operation `updateLayer` (`sheetGlow`) and the commands
+  `layer.sheetGlow` and `layer.sheetsNoGlow` (`src/ui/layers/sheetGlowTurn.ts`) write through it. It keeps no
+  number that is not over the least strength at which a halo is drawn (`HALO_GONE` of `src/look/glow.ts`), and
+  the reader answers 0 for one.
   `src/api/sheetSaid.ts` says the edge in the outline and in the comparison of two drawings. Tests:
   `src/model/layerSheet.test.ts`, `src/model/sheetGlowLeast.test.ts`, `src/persistence/sheetGlowWord.test.ts`,
   `src/scene/sheetEdgeTooFaint.test.tsx`, `src/api/sheetGlowByOperation.test.ts`,
   `src/api/sheetGlowSaid.test.ts`, `mcp/sheetGlowDoors.test.ts`, `src/commands/defs/layerSheetGlow.test.ts`,
   `src/commands/palette/sheetGlowRows.test.ts`, `src/ui/layers/sheetOutline.test.ts`,
   `e2e/layer-outline.spec.ts`, `e2e/sheet-edge-glow.spec.ts`, `e2e/sheet-glow-doors.spec.ts`.
+  A layer may also keep how much more of its colour its solid sheet wears (`Layer.sheetTint`, above 0 up to 1,
+  the last key of a layer in a file): `keepSheetTint` is its one writer and `sheetTintOf` its one reader. The
+  number is a share of the way from the quiet wash to the strongest floor on which names and the outlines of
+  zones still read, which `strongestShare` of `src/scene/stage/sheets/palette.ts` works out for each canvas.
+  The slider and its words are `src/ui/layers/SheetTintSlider.tsx` and `src/ui/layers/sheetTint.ts`; an agent
+  sends `sheetTint` with `addLayer` and `updateLayer`. The flat view and a 3D model file do not show it. Tests:
+  `src/model/layerSheet.test.ts`, `src/scene/stage/sheets/wornFloor.test.ts`,
+  `src/persistence/sheetTintWord.test.ts`, `src/api/sheetTintByOperation.test.ts`,
+  `src/ui/layers/sheetTint.dom.test.tsx`, `e2e/sheet-colour.spec.ts`.
 - **The two keys that send shapes to another layer and the carry share one rule**
   (`src/commands/layerSend.ts`): `layer.sendUp` Shift+] and `layer.sendDown` Shift+[, and the carry with the
   pointer in the 3D view (Shift and a drag of a shape up or down the screen, §4.4). A step of them is a floor:

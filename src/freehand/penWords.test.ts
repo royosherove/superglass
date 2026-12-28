@@ -4,7 +4,7 @@ import { LINE_HEIGHT } from '../scene/nodes/textFit'
 import { fileOf, importsOf } from '../testing/imports'
 import { CUBIC, FREEHAND } from './line'
 import { PEN_LETTERS, type PenCut, penStretch, penStrokes, penWidth as widthOfTheTable } from './penSigns'
-import { type PenLine, penWidth, penWords } from './penWords'
+import { nameSeed, type PenLine, penWidth, penWords } from './penWords'
 import { strokesOf } from './pieces'
 import { chance, seedOf } from './seed'
 
@@ -129,6 +129,10 @@ function astray(code: number, cut: PenCut, seedText: string): string[] {
 }
 
 describe('the pen for words', () => {
+  it('names a name by the id of its shape or of its connector', () => {
+    expect(nameSeed('shape-1')).toBe('shape-1|name')
+  })
+
   it('lays the same strokes at every call, other strokes by another seed text, and twice the numbers at twice the size', () => {
     const lines = ['Night baker', 'no. 4']
     const first = lay(lines, 15, 'bold', 'n_baker|name')

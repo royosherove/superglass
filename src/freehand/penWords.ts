@@ -15,6 +15,11 @@ export { penWidth }
  * the same name is broken into other lines or holds more spaces.
  */
 
+/** The seed text of a name, by the id of its shape or of its connector: the same text on the stage and in every saved file, so the name has the same strokes in each. */
+export function nameSeed(id: string): string {
+  return `${id}|name`
+}
+
 /** The advance of a sign in a cut, in thousandths of the size of the text; nothing for a sign that the usual letters do not draw. */
 export type PenAdvance = (code: number, cut: PenCut) => number | undefined
 

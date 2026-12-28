@@ -856,3 +856,20 @@ Google Cloud VPC	gcp-virtual-private-cloud
 Google Cloud IAM	gcp-identity-and-access-management
 Google Cloud NAT	gcp-cloud-nat
 Azure Data Factory	azure-data-factory
+Governance and policy	abstract-platform-policy-governance
+Build and test check	abstract-verify-build-and-unit
+Acceptance scenario check	abstract-verify-acceptance-scenarios
+Preview run check	abstract-verify-preview-run
+Standards review	abstract-verify-standards-review
+Security scan check	abstract-verify-security-scan
+Eval check	abstract-verify-eval-suite
+Backward compatibility check	abstract-verify-compatibility
+Performance check	abstract-verify-load-check
+Release watch	abstract-learn-release-watch
+Postmortem review	abstract-learn-incident-review
+New eval cases	abstract-learn-eval-harvest
+Memory update	abstract-learn-memory-write
+Usage and impact	abstract-learn-outcome-signal
+Autonomy review	abstract-learn-lane-scorecard
+Durable store	abstract-durable-store
+Standing check	abstract-invariant

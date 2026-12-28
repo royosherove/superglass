@@ -1,0 +1,10 @@
+{
+  "name": "Build and test check",
+  "label": "Build check",
+  "hint": "The change compiles and passes lint, static checks and unit tests on a clean machine",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings verify ci pipeline green",
+  "order": 3356
+}

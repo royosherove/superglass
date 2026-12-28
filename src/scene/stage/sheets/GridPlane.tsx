@@ -12,7 +12,7 @@ import { gridShader, gridUniforms } from './gridMaterial'
 import type { GridUniforms } from './gridMaterial'
 import { RIM_SIDES, rimSides } from './gridRim'
 import { noRaycast } from './noRaycast'
-import { gridColors } from './palette'
+import { gridColors, gridColourReads } from './palette'
 
 /** How far under its layer's plane the grid lies, in world units: above the sheet, below everything else. */
 export const GRID_DROP = 0.3
@@ -34,6 +34,8 @@ export interface GridPlaneProps {
   gridStyle?: string
   /** The surface of the sheet that the grid lies on in the 3D view, as one colour, where it lies on a sheet. */
   sheet?: Color
+  /** That sheet wears more of the colour of its layer: a colour of the grid that does not read on it gives way to the usual grid there. */
+  sheetWorn?: boolean
   /** Height of its layer: where the grid lies in the 3D view. */
   elevation: number
   /** Height of the lowest visible layer: in the 2D view the grid lies under everything, like a whiteboard. */
@@ -55,7 +57,7 @@ export interface GridPlaneProps {
  * A grid of the stage: confined to `rect` in the 3D view, endless in the 2D view, and something in between while
  * the view is switching. It fades to a ghost with its layer when the camera dives through it.
  */
-export function GridPlane({ layerId, rect, rim = null, step, background, gridColor, gridStyle, sheet, elevation, floor, hasSheet, ground = false }: GridPlaneProps) {
+export function GridPlane({ layerId, rect, rim = null, step, background, gridColor, gridStyle, sheet, sheetWorn = false, elevation, floor, hasSheet, ground = false }: GridPlaneProps) {
   const mesh = useRef<THREE.Mesh>(null)
   const material = useRef<THREE.ShaderMaterial>(null)
   const shader = useMemo(() => gridShader(), [])
@@ -65,8 +67,9 @@ export function GridPlane({ layerId, rect, rim = null, step, background, gridCol
   // The flat view's whiteboard is the bare canvas; in the 3D view the grid may lie on a sheet and reach past it.
   const looks = useMemo(() => {
     const flat = gridColors(background, gridColor)
-    return { flat, risen: sheet ? gridColors(background, gridColor, sheet) : flat }
-  }, [background, gridColor, sheet])
+    const gridColorOnSheet = sheetWorn && sheet && !gridColourReads(sheet, gridColor) ? undefined : gridColor
+    return { flat, risen: sheet ? gridColors(background, gridColorOnSheet, sheet) : flat }
+  }, [background, gridColor, sheet, sheetWorn])
   /** Lays the ink and the strengths of the view that the stage is nearer to. */
   const layLook = useCallback(
     (u: GridUniforms) => {

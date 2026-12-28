@@ -1680,6 +1680,14 @@ label.k-iconbtn:hover {
   border-top: 1px solid var(--line);
 }
 
+/* What else is set of the colour, under the palette. It takes the palette's width and never widens it. */
+.k-colorpop__more {
+  width: 0;
+  min-width: 100%;
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--line);
+}
+
 /* The palette's keys, said under it. It takes the palette's width and never widens it. */
 .k-colorpop__keys {
   width: 0;

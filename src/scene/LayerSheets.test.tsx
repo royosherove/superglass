@@ -31,7 +31,7 @@ import { GRID_RENDER_ORDER } from './stage/sheets/GridPlane'
 import { GROUND_PICTURE, groundPictureOnItsWay, hideGroundPicture } from './stage/sheets/groundPictureShown'
 import { SHEET_RENDER_ORDER } from './stage/sheets/LayerSheet'
 import { noRaycast } from './stage/sheets/noRaycast'
-import { OUTLINE } from './stage/sheets/palette'
+import { OUTLINE, sheetTone } from './stage/sheets/palette'
 import { goTo } from './stage/sheets/pulseTesting'
 import { layerSheet } from './stage/sheets/sheetBox'
 import { endStepBack, isSteppingBack, STEP_BACK, stepBackShare } from './stage/sheets/stepBack'
@@ -877,6 +877,21 @@ describe('the colour and style that a drawing says for its grid', () => {
   }
   const OWN = { gridColor: '#3d6dff', gridStyle: 'dots' }
   const IN_OWN = { ink: '#3d6dff', minor: 0.6, major: 1, dots: 1, rows: 0, drawn: true }
+
+  it('gives way to the usual grid on a sheet that wears so much of its colour that it does not read there, and stays on the ground', () => {
+    twoGrids()
+    const upper = useDoc.getState().doc.layers[1]
+    act(() => useDoc.getState().updateLayer(upper.id, { solid: 1, sheetTint: 1 }))
+    frame()
+    const usual = grids().map((grid) => grid.ink)
+    const floor = sheetTone(useDoc.getState().doc.settings.background, upper.color, true, 1, false, 1)
+    says({ gridColor: floor })
+    frame()
+    expect(grids().map((grid) => grid.ink)).toEqual([usual[0], floor])
+    act(() => useDoc.getState().updateLayer(upper.id, { sheetTint: undefined }))
+    frame()
+    expect(grids().map((grid) => grid.ink)).toEqual([floor, floor])
+  })
   const AS_ROWS = { gridColor: '#3d6dff', gridStyle: 'scanlines' }
   const IN_ROWS = { ink: '#3d6dff', minor: 0.5, major: 1, dots: 0, rows: 1, drawn: true }
 

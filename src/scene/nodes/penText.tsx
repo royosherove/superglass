@@ -6,7 +6,7 @@ import type { StrokeRibbon } from '../../geometry/strokeRibbon'
 import type { ID } from '../../model/types'
 import { invalidate } from '../bridge'
 import { noRaycast } from './constants'
-import { penTextLaid } from './penTextLaid'
+import { PEN_BITS, penMark, penTextLaid } from './penTextLaid'
 import { usePresencePaint } from './presence'
 import type { SystemTextProps } from './systemText'
 
@@ -19,15 +19,6 @@ import type { SystemTextProps } from './systemText'
 
 /** The name of the mesh of a name in the letters of the pen, for whoever reads the stage. */
 export const PEN_TEXT = 'pen-text'
-
-/**
- * What the strokes of a name leave in the stencil where they have drawn, and draw nothing over: where two strokes
- * of a ribbon meet or cross, a see-through name is blended once, so a faint name is as faint there as on the rest
- * of its strokes. The mark is the pen's own: a name and a connector that has stepped back (edges/fade.ts) each
- * draw where the other has. It takes a stencil buffer behind the picture; where there is none every piece is
- * drawn, as without the mark.
- */
-export const PEN_LAID = 2
 
 const UNIT_PLANE = new PlaneGeometry(1, 1)
 
@@ -103,7 +94,9 @@ export function PenText({ text, fontSize, bold, italic, color, opacity, maxWidth
             polygonOffsetUnits={-2}
             stencilWrite
             stencilFunc={NotEqualStencilFunc}
-            stencilRef={PEN_LAID}
+            stencilRef={penMark(shapeId)}
+            stencilFuncMask={PEN_BITS}
+            stencilWriteMask={PEN_BITS}
             stencilZPass={ReplaceStencilOp}
           />
         </mesh>

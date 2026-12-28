@@ -99,8 +99,15 @@ export function laysOnce(fade: EdgeFade): boolean {
  */
 export const STEPPED_BACK_BIAS = -1
 
-/** What the line or an arrowhead of a stepped-back connector leaves in the stencil where it has drawn. */
+/**
+ * What the line or an arrowhead of a stepped-back connector leaves in the stencil where it has drawn: a bit of its
+ * own, the only one that it reads and writes. The other seven are the names by the pen's (nodes/penText.tsx): a
+ * name that lies over a shared stretch takes no mark away, and the stretch stays drawn once.
+ */
 export const LAID_DOWN = 1
+
+/** The mask of a material that says none: every bit of the stencil. */
+const EVERY_BIT = 0xff
 
 /**
  * Lays the line or an arrowhead of a stepped-back connector down once (`once`), or draws it as ever.
@@ -110,7 +117,7 @@ export const LAID_DOWN = 1
  * more: the strongest line on a stage where everything but what is lit is meant to be at a quarter
  * (docs/design/ai-factory-core.md 5.3). So a part that has stepped back marks the stencil where it draws and
  * draws nothing where another has: a shared trunk, a crossing and two arrowheads at one point are a quarter,
- * as each connector is by itself, over whatever lies behind them. Nothing else on the stage reads the mark.
+ * as each connector is by itself, over whatever lies behind them. The names by the pen mark other bits and read none of these.
  * Which of them draws a stretch they share is said by the turn they take (`laidOrder`).
  *
  * It takes a stencil buffer behind the picture. Where there is none the test always passes and nothing is
@@ -122,6 +129,8 @@ export function layOnce(material: Material, once: boolean): void {
   material.stencilFunc = once ? NotEqualStencilFunc : AlwaysStencilFunc
   material.stencilRef = once ? LAID_DOWN : 0
   material.stencilZPass = once ? ReplaceStencilOp : KeepStencilOp
+  material.stencilFuncMask = once ? LAID_DOWN : EVERY_BIT
+  material.stencilWriteMask = once ? LAID_DOWN : EVERY_BIT
 }
 
 /**

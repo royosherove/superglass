@@ -428,6 +428,13 @@ export interface Layer {
    * glowing edge. Never stored as 0. Read and written through src/model/layerSheet.ts.
    */
   sheetGlow?: number
+  /**
+   * How much more of the layer's colour its solid sheet wears in the 3D view, above 0 up to 1: 1 is the strongest
+   * colour on which the names on the sheet stay easy to read, which is worked out for each canvas. A layer with no
+   * number has the quiet wash of its colour. A sheet that is see-through or outline only keeps the number and does
+   * not show it. Never stored as 0. Read and written through src/model/layerSheet.ts.
+   */
+  sheetTint?: number
 }
 
 export type LabelMode = 'flat' | 'billboard'

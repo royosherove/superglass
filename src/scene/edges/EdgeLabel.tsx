@@ -4,13 +4,13 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 import { Color as ThreeColor, Quaternion, Shape, Vector3 } from 'three'
 import type { BufferGeometry, Group, Mesh, MeshBasicMaterial } from 'three'
-import { useShallow } from 'zustand/react/shallow'
-import { freehandLoad, freehandNames, freehandPlan, nameByHand, namesByHand } from '../../freehand/on'
+import { nameByHand, namesByHand } from '../../freehand/on'
 import type { Color, ID, ShapeFont, Vec3 } from '../../model/types'
-import { useDoc } from '../../store/docStore'
 import { labelFont } from '../fonts'
 import { needsSystemFont } from '../nodes/labelText'
+import { useNameLoad } from '../nodes/nameLoad'
 import { PEN_TEXT, PenText } from '../nodes/penText'
+import { createPresence, PresenceContext, setPresence } from '../nodes/presence'
 import { SystemText } from '../nodes/systemText'
 import { WordsWhenRead } from '../nodes/WordsWhenRead'
 import { FADED_ORDER, fadedOut, fadeMaterial, fadeNow } from './fade'
@@ -58,9 +58,8 @@ function noRaycast(): null {
 
 type WordsSurface = Mesh<BufferGeometry, MeshBasicMaterial>
 
-/** A surface that draws the words of a label fades with the label and stays in front of the plate. */
-function fadeWords(surface: WordsSurface, alpha: number, faded: boolean, depthBias: number): void {
-  surface.material.opacity = alpha
+/** A surface that draws the words of a label stays in front of the plate, faint or not. */
+function placeWords(surface: WordsSurface, faded: boolean, depthBias: number): void {
   surface.material.polygonOffsetUnits = depthBias - PAINTED_BIAS
   surface.renderOrder = faded ? FADED_ORDER.text : 0
 }
@@ -83,8 +82,7 @@ interface PenLabelProps {
  * drawing; the pen tells the block that it takes as the usual letters tell theirs.
  */
 function PenLabel({ id, text, fontSize, font, color, onSync, children }: PenLabelProps) {
-  const plan = useDoc(useShallow((s) => freehandPlan(s.doc.settings, freehandLoad(s.doc))))
-  const names = useDoc((s) => (plan ? freehandNames(s.doc) : 0))
+  const { plan, names } = useNameLoad()
   const byPen = useMemo(() => nameByHand(plan, names, { words: text, font, inks: false, size: fontSize }), [plan, names, text, font, fontSize])
   if (!byPen) return children
   return (
@@ -167,6 +165,8 @@ export function EdgeLabel({
   const glyphs = useRef<FadingText>(null)
   const painted = useRef<Group>(null)
   const penned = useRef<Group>(null)
+  // How strong the label stands, for the painter of the pen: told every frame.
+  const [strength] = useState(() => createPresence())
   const system = needsSystemFont(text, font)
   const pen = penId !== undefined && namesByHand() ? penId : undefined
   // The colour of the lens a painted or a pen text was last drawn in: the one thing here a lens renders anything for.
@@ -207,10 +207,15 @@ export function EdgeLabel({
     if (wanted !== paintedTint) setPaintedTint(wanted)
     // Painted text is a picture on a surface of its own, and so are the strokes of the pen.
     painted.current?.traverse((object) => {
-      if ((object as WordsSurface).isMesh) fadeWords(object as WordsSurface, alpha, faded, depthBias)
+      if (!(object as WordsSurface).isMesh) return
+      const surface = object as WordsSurface
+      surface.material.opacity = alpha
+      placeWords(surface, faded, depthBias)
     })
+    // The painter of the pen paints the strength that it is told, and draws nothing at none.
+    setPresence(strength, alpha)
     penned.current?.traverse((object) => {
-      if (object.name === PEN_TEXT) fadeWords(object as WordsSurface, alpha, faded, depthBias)
+      if (object.name === PEN_TEXT) placeWords(object as WordsSurface, faded, depthBias)
     })
     if (!material) return
     // The plate takes the colour actually behind the scene, which an export may have replaced. With no
@@ -282,9 +287,11 @@ export function EdgeLabel({
         usual(TEXT_GAP)
       ) : (
         <group ref={penned} position={[0, 0, TEXT_GAP]}>
-          <PenLabel id={pen} text={text} fontSize={fontSize} font={font} color={paintedTint ?? color} onSync={sync}>
-            {usual(0)}
-          </PenLabel>
+          <PresenceContext.Provider value={strength}>
+            <PenLabel id={pen} text={text} fontSize={fontSize} font={font} color={paintedTint ?? color} onSync={sync}>
+              {usual(0)}
+            </PenLabel>
+          </PresenceContext.Provider>
         </group>
       )}
     </group>

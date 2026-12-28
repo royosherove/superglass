@@ -166,6 +166,8 @@ describe('the surface that is said is the one the stage draws', () => {
     ['with the upper layer alone in focus', () => useUI.setState({ focusLayerIds: [layers()[1]] })],
     ['with a layer half solid', () => useDoc.getState().updateLayer(layers()[0], { solid: 0.5 })],
     ['with both layers solid', () => layers().forEach((id) => useDoc.getState().updateLayer(id, { solid: 1 }))],
+    ['with a layer half solid that wears more of its colour', () => useDoc.getState().updateLayer(layers()[0], { solid: 0.5, sheetTint: 1 })],
+    ['with both layers solid and wearing more of their colour, in a picture or a clip', () => (layers().forEach((id) => useDoc.getState().updateLayer(id, { solid: 1, sheetTint: 1 })), useUI.setState({ exporting: true }))],
     ['with a layer that is outline only', () => useDoc.getState().updateLayer(layers()[0], { outlineOnly: true })],
     ['with a layer hidden', () => useDoc.getState().updateLayer(layers()[1], { visible: false })],
     ['with the sheets hidden', () => useDoc.getState().updateSettings({ showLayerPlanes: false })],

@@ -319,4 +319,88 @@ export const CUSTOM_GLYPHS: Readonly<Record<string, readonly GlyphNode[]>> = {
     ['path', { d: 'M3 21V10l6-5v5l6-5v5l6-5v16Z' }],
     ['path', { d: 'M7 16h10' }],
   ],
+  // A house on two pillars: a low roof in one closed outline, two uprights and the ground they stand on: the rules that carry the whole.
+  'custom:pillared-house': [
+    ['path', { d: 'M2 8l10-6 10 6Z' }],
+    ['path', { d: 'M7 8v13M17 8v13' }],
+    ['path', { d: 'M3 21h18' }],
+  ],
+  // A tick between two angle brackets: code that was built and passed.
+  'custom:code-tick': [
+    ['path', { d: 'M6 6l-5 6 5 6' }],
+    ['path', { d: 'M8.5 12l2.5 3 4.5-6' }],
+    ['path', { d: 'M18 6l5 6-5 6' }],
+  ],
+  // A square screen with a play mark in it: the change is shown running, not read.
+  'custom:screen-run': [
+    ['rect', { x: '3', y: '3', width: '18', height: '18' }],
+    ['path', { d: 'M9 8v8l7-4Z' }],
+  ],
+  // A ruler that lies level, with three marks on its upper edge, the middle one longer: work is held to a measure that was written before.
+  'custom:level-ruler': [
+    ['rect', { x: '1', y: '7', width: '22', height: '10' }],
+    ['path', { d: 'M6.5 7v4M12 7v5M17.5 7v4' }],
+  ],
+  // A closed shield and one level line across it that runs out at both sides: a scan passes over what is guarded.
+  'custom:shield-scan': [
+    ['path', { d: 'M5 5l7-3 7 3v7c0 5-3 8-7 10-4-2-7-5-7-10Z' }],
+    ['path', { d: 'M1 11h22' }],
+  ],
+  // A tick and, beside it, a cross: each case of a set is marked right or wrong, and the marks make the score.
+  'custom:right-wrong': [
+    ['path', { d: 'M1 13l4 4L11 7' }],
+    ['path', { d: 'M15 8l8 8M23 8l-8 8' }],
+  ],
+  // A piece with one tongue that goes into the open side of a larger piece: what changed still fits what uses it.
+  'custom:plug-in-socket': [
+    ['path', { d: 'M1 5h6v4h8v6H7v4H1Z' }],
+    ['path', { d: 'M11 5h12v14H11' }],
+  ],
+  // A dumbbell: two upright weights on one level bar: how much a system carries.
+  'custom:dumbbell': [
+    ['rect', { x: '3', y: '6', width: '4', height: '12' }],
+    ['path', { d: 'M7 12h10' }],
+    ['rect', { x: '17', y: '6', width: '4', height: '12' }],
+  ],
+  // Field glasses, seen from the front: two round lenses under two short barrels that a bridge joins: something is watched from afar for a while.
+  'custom:field-glasses': [
+    ['circle', { cx: '6', cy: '16', r: '4' }],
+    ['circle', { cx: '18', cy: '16', r: '4' }],
+    ['path', { d: 'M2.5 14L5 5h4v7h6V5h4l2.5 9' }],
+  ],
+  // A magnifying glass over an exclamation mark: what went wrong is looked at closely.
+  'custom:lens-alert': [
+    ['circle', { cx: '11', cy: '11', r: '8' }],
+    ['path', { d: 'M17 17l5 5' }],
+    ['path', { d: 'M11 7v4M11 14.5h.01' }],
+  ],
+  // A card with a plus on it, and the edge of one more behind it: a new case goes on the pile.
+  'custom:card-plus': [
+    ['rect', { x: '3', y: '9', width: '12', height: '12' }],
+    ['path', { d: 'M9 3h12v12' }],
+    ['path', { d: 'M9 12v6M6 15h6' }],
+  ],
+  // A square note with its lower right corner turned up and one written line: what was learned is left for the next run.
+  'custom:left-note': [
+    ['path', { d: 'M14 21H3V3h18v11Z' }],
+    ['path', { d: 'M14 21v-7h7' }],
+    ['path', { d: 'M7.5 8h9' }],
+  ],
+  // A peak with a pennant on its top: the goal that the work was for was reached.
+  'custom:peak-flag': [
+    ['path', { d: 'M2 21L12 10l10 11Z' }],
+    ['path', { d: 'M12 10V2l6 2.5L12 7' }],
+  ],
+  // A tick in the middle of two arrows that run round it, one over it to the right and one under it to the left: a rule that is checked again and again.
+  'custom:tick-loop': [
+    ['path', { d: 'M8 12l3 3 5-6' }],
+    ['path', { d: 'M3 11V5h17M17 2l3 3-3 3' }],
+    ['path', { d: 'M21 13v6H4M7 16l-3 3 3 3' }],
+  ],
+  // A safe on two short feet with one round dial in its door: what is put in stays there and can be taken out again.
+  'custom:safe': [
+    ['rect', { x: '3', y: '3', width: '18', height: '14' }],
+    ['circle', { cx: '12', cy: '10', r: '3' }],
+    ['path', { d: 'M7 17v4M17 17v4' }],
+  ],
 }

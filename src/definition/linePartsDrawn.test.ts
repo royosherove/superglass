@@ -14,6 +14,10 @@ const RELEASES = ['release-service-rollout', 'release-schema-change', 'release-c
 const LINE_PARTS = ['line-admission', 'line-hydration', 'line-reply-in-place', 'line-change-evidence', 'line-mid-run-stop', 'line-standards-checkpoint', 'line-risk-router']
 /** The two forms of intake that came with them. */
 const INTAKES = ['intake-direct-request', 'intake-outside-change']
+/** The forms of verify and of learn, and what else of the map has a shape of its own: a part of the platform and a store. */
+const CHECKS = ['verify-build-and-unit', 'verify-acceptance-scenarios', 'verify-preview-run', 'verify-standards-review', 'verify-security-scan', 'verify-eval-suite', 'verify-compatibility', 'verify-load-check']
+const LESSONS = ['learn-release-watch', 'learn-incident-review', 'learn-eval-harvest', 'learn-memory-write', 'learn-outcome-signal', 'learn-lane-scorecard']
+const BESIDE_THE_LINE = ['platform-policy-governance', 'durable-store']
 const PLAIN_SLOT = 'abstract-slot'
 const shapeOf = (is: string): string => `abstract-${is}`
 const BREAK = String.fromCharCode(10)
@@ -30,6 +34,27 @@ const LAMP_WORKS = [
   '  - station: release',
   '    is: station-release',
   `    forms: { ${RELEASES.map((form) => `${form}: {}`).join(', ')} }`,
+  '',
+].join(BREAK)
+
+/** A made-up factory whose Verify and Learn stations each have every form once, with that part of the platform and a store. */
+const BELL_WORKS = [
+  'definition: 1',
+  'factory: bell-works',
+  'name: "Bell works"',
+  'map: bindings-2026-12',
+  'revision: 1',
+  'line:',
+  '  - station: verify',
+  '    is: station-verify',
+  `    forms: { ${CHECKS.map((form) => `${form}: {}`).join(', ')} }`,
+  '  - station: learn',
+  '    is: station-learn',
+  `    forms: { ${LESSONS.map((form) => `${form}: {}`).join(', ')} }`,
+  'platform:',
+  '  rules: { is: platform-policy-governance }',
+  'product:',
+  '  castings: { is: durable-store }',
   '',
 ].join(BREAK)
 
@@ -76,7 +101,24 @@ describe('a definition file that names the forms of release and the further part
   })
 })
 
-describe.each([...INTAKES, ...RELEASES, ...LINE_PARTS])('a plain Slot that says it is %s', (is) => {
+describe('a definition file that names the forms of verify and of learn, a part of the platform and a store', () => {
+  it('is drawn with a shape of its own for each of them, under the label of that shape, and with no plain Slot', () => {
+    const { made } = drawn(BELL_WORKS)
+    const shapes = shapesOf(made)
+    expect(shapes.map((each) => each.concept).sort()).toEqual(['station-verify', 'station-learn', ...CHECKS, ...LESSONS, ...BESIDE_THE_LINE].map(shapeOf).sort())
+    const forms = shapes.filter((each) => [...CHECKS, ...LESSONS].map(shapeOf).includes(each.concept))
+    expect(forms.map((each) => each.label)).toEqual([...CHECKS, ...LESSONS].map((is) => map.is[is].label))
+    expect(made).toMatchObject({ forms: CHECKS.length + LESSONS.length, checks: 0, leftOut: [] })
+  })
+
+  it('is written again as the same file to the byte', () => {
+    const text = written(drawn(BELL_WORKS).doc)
+    expect(written(drawn(text).doc)).toBe(text)
+    expect([...CHECKS, ...LESSONS, ...BESIDE_THE_LINE].filter((is) => !text.includes(is))).toEqual([])
+  })
+})
+
+describe.each([...INTAKES, ...RELEASES, ...LINE_PARTS, ...CHECKS, ...LESSONS, ...BESIDE_THE_LINE])('a plain Slot that says it is %s', (is) => {
   it('is written as the shape that stands for it is written under the same label', () => {
     expect(isOfShape(map, shapeOf(is))).toBe(is)
     const slot = written(besideStation(is, PLAIN_SLOT))

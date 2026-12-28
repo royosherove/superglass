@@ -290,7 +290,7 @@ describe('parseDocument survives a wrong value in any place', () => {
         // How solid a layer's sheet is, or that it is outline only, and its outline: a layer that does not say has the see-through, square sheet.
         // And that a layer stands beside the layer before it: one that does not say has a storey of its own.
         // And how strongly the edge of its sheet glows: one that does not say has no glowing edge.
-        '|(diagrams\\.\\w+\\.)?layers\\.\\d+\\.(solid|outlineOnly|sheetShape|beside|sheetGlow)' +
+        '|(diagrams\\.\\w+\\.)?layers\\.\\d+\\.(solid|outlineOnly|sheetShape|beside|sheetGlow|sheetTint)' +
         // The word of a slow turn: a start view without it opens still. (The mark may not go alone here: each
         // marked view says the word, which is then left out of it, and that is said.)
         '|(diagrams\\.\\w+\\.)?views\\.\\d+\\.slowTurn' +

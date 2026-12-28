@@ -845,6 +845,10 @@
   height: var(--control-h-sm);
 }
 
+.layers__sheet-colour {
+  display: block;
+}
+
 .layers__solid-end {
   flex: none;
   color: var(--text-faint);

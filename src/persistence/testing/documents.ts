@@ -369,8 +369,8 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
   id: 'd_full',
   name: 'Everything',
   layers: [
-    { id: 'l_base', name: 'Base', visible: true, locked: false, color: '#5b8cff', solid: 0.25, sheetDepth: 2400, sheetWidth: 3200, sheetX: 40, sheetZ: -60, sheetShape: 'rounded', sheetGlow: 0.4 },
-    { id: 'l_top', name: 'Top', visible: false, locked: true, color: '#abc', solid: 1, sheetDepth: 1, sheetWidth: 100000, sheetX: -1000000, sheetZ: 1000000, sheetShape: 'circle', beside: true, sheetGlow: 1 },
+    { id: 'l_base', name: 'Base', visible: true, locked: false, color: '#5b8cff', solid: 0.25, sheetDepth: 2400, sheetWidth: 3200, sheetX: 40, sheetZ: -60, sheetShape: 'rounded', sheetGlow: 0.4, sheetTint: 0.35 },
+    { id: 'l_top', name: 'Top', visible: false, locked: true, color: '#abc', solid: 1, sheetDepth: 1, sheetWidth: 100000, sheetX: -1000000, sheetZ: 1000000, sheetShape: 'circle', beside: true, sheetGlow: 1, sheetTint: 1 },
   ],
   groundLayerId: 'l_top',
   nodes: {
@@ -613,7 +613,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
       id: 'g_inside',
       name: 'Inside the first shape',
       background: '#14202e',
-      layers: [{ id: 'l_base', name: 'Inner', visible: true, locked: true, color: '#2fc5a0', solid: 0.5, sheetDepth: 600.5, sheetWidth: 800, sheetX: 0, sheetZ: 0, sheetShape: 'diamond', sheetGlow: 0.15 }],
+      layers: [{ id: 'l_base', name: 'Inner', visible: true, locked: true, color: '#2fc5a0', solid: 0.5, sheetDepth: 600.5, sheetWidth: 800, sheetX: 0, sheetZ: 0, sheetShape: 'diamond', sheetGlow: 0.15, sheetTint: 0.05 }],
       groundLayerId: 'l_base',
       nodes: {
         n_a: {
@@ -808,7 +808,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
       id: 'g_shared',
       name: 'Shared by two shapes',
       background: '#efe6d2',
-      layers: [{ id: 'l_only', name: 'Only', visible: false, locked: false, color: '#f6a23c', outlineOnly: true, sheetDepth: 480, sheetWidth: 640, sheetX: -20, sheetZ: 20, sheetShape: 'hexagon', sheetGlow: 0.75 }],
+      layers: [{ id: 'l_only', name: 'Only', visible: false, locked: false, color: '#f6a23c', outlineOnly: true, sheetDepth: 480, sheetWidth: 640, sheetX: -20, sheetZ: 20, sheetShape: 'hexagon', sheetGlow: 0.75, sheetTint: 0.6 }],
       groundLayerId: 'l_only',
       nodes: {
         n_s: {
@@ -1493,7 +1493,7 @@ export function problems(doc: ArchDocument): string[] {
     const layerIds = new Set<string>()
     check(Array.isArray(d.layers) && d.layers.length >= 1 && d.layers.length <= 200, `${of}layer count`)
     for (const layer of Array.isArray(d.layers) ? d.layers : []) {
-      if (!plain(layer, `${of}layer`, ['id', 'name', 'visible', 'locked', 'color'], ['solid', 'outlineOnly', 'sheetDepth', 'sheetWidth', 'sheetX', 'sheetZ', 'sheetShape', 'beside', 'sheetGlow'], true)) continue
+      if (!plain(layer, `${of}layer`, ['id', 'name', 'visible', 'locked', 'color'], ['solid', 'outlineOnly', 'sheetDepth', 'sheetWidth', 'sheetX', 'sheetZ', 'sheetShape', 'beside', 'sheetGlow', 'sheetTint'], true)) continue
       // The box it keeps of its sheet: four numbers or none, the middle as far as a place goes, each side as a shape's.
       const box = ['sheetDepth', 'sheetWidth', 'sheetX', 'sheetZ'].filter((key) => key in layer)
       check(box.length === 0 || box.length === 4, `${of}layer ${layer.id} sheet box of ${box.length}`)
@@ -1505,6 +1505,7 @@ export function problems(doc: ArchDocument): string[] {
       // How solid its sheet is: above 0 and up to 1. A see-through sheet keeps no number.
       if ('solid' in layer) check(num(layer.solid, 0, 1) && layer.solid !== 0, `${of}layer ${layer.id} solid`)
       // How strongly the edge of its sheet glows: a number that shows, up to 1. A sheet with no glowing edge keeps no number.
+      if ('sheetTint' in layer) check(num(layer.sheetTint, 0, 1) && layer.sheetTint !== 0, `${of}layer ${layer.id} sheetTint`)
       if ('sheetGlow' in layer) check(num(layer.sheetGlow, HALO_GONE, 1) && layer.sheetGlow !== HALO_GONE, `${of}layer ${layer.id} sheetGlow`)
       // Outline only: kept only when true, and never beside a number.
       if ('outlineOnly' in layer) check(layer.outlineOnly === true && !('solid' in layer), `${of}layer ${layer.id} outlineOnly`)

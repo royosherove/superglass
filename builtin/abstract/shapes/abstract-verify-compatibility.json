@@ -1,0 +1,10 @@
+{
+  "name": "Backward compatibility check",
+  "label": "Compatibility",
+  "hint": "The change breaks nothing that uses it: contracts hold and stored data still reads",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings verify api downstream upgrade",
+  "order": 3362
+}

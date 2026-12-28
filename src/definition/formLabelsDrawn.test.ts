@@ -40,12 +40,20 @@ const formsIn = (doc: ArchDocument): { readonly node: NodeItem; readonly is: str
 const wordsOf = (key: string): string => `${key[0].toUpperCase()}${key.slice(1).replaceAll('-', ' ')}`
 
 describe('a form of a station in a definition file', () => {
-  it('bears the label of its shape, and the words of its key where the map has no shape for it', () => {
+  it('bears the label of its shape', () => {
     const forms = formsIn(openedAs(everyForm(), map).doc)
     expect(forms).toHaveLength(Object.values(map.is).filter((entry) => entry.part === PART.form).length)
-    expect(forms.map(({ node }) => node.label)).toEqual(forms.map(({ is }) => (map.is[is].shape === undefined ? wordsOf(is) : conceptById(map.is[is].shape)?.label)))
+    expect(forms.map(({ node }) => node.label)).toEqual(forms.map(({ is }) => conceptById(map.is[is].shape ?? '')?.label ?? wordsOf(is)))
     expect(forms.find(({ is }) => is === 'release-service-rollout')?.node.label).toBe('Service release')
+    expect(forms.find(({ is }) => is === 'learn-eval-harvest')?.node.label).toBe('New evals')
+  })
+
+  it('bears the words of its key where the map has no shape for it', () => {
+    const { shape: _shape, label: _label, ...entry } = map.is['learn-eval-harvest']
+    const withoutOne: DefinitionMap = { ...map, is: { ...map.is, 'learn-eval-harvest': entry } }
+    const forms = formsIn(openedAs(everyForm(), withoutOne).doc)
     expect(forms.find(({ is }) => is === 'learn-eval-harvest')?.node.label).toBe('Learn eval harvest')
+    expect(forms.find(({ is }) => is === 'learn-memory-write')?.node.label).toBe('Memory update')
   })
 
   it('is saved to the same byte under the label of its shape as under the words of its key', () => {

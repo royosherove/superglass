@@ -1,0 +1,10 @@
+{
+  "name": "New eval cases",
+  "label": "New evals",
+  "hint": "Collects runs, failures and people's corrections as cases that the next changes are tested on",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings learn harvest traces golden",
+  "order": 3366
+}

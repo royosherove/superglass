@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- A saved recording with Handles turned on in the Export window now shows the card that names what
+  you pointed at. Where the pointer rested on a shape until its card came up, the video has a small
+  panel next to the pointer with the name and the kind of the shape, for as long as the pointer
+  stayed there. A connector gets one too if its card came up, which in Basic means that it has an
+  explanation. The panel has the name and the kind only, not the rest of the card. It works for
+  recordings that you kept earlier too, if they hold what was under the pointer.
+- The floor of a layer can wear more of the colour of its layer, so that you tell several floors apart at a
+  glance in the 3D view. Make the sheet of the layer solid, click the layer's colour in the Layers panel and
+  move **Colour on the sheet**. At 100% it is the strongest colour on which the names on that floor are still
+  easy to read, on a dark canvas and on a light one. An agent sets the same with `sheetTint`.
+- The built-in pack Abstract bindings has seventeen more shapes, 60 in all. Eight are ways to check a
+  change: Build and test check, Acceptance scenario check, Preview run check, Standards review, Security
+  scan check, Eval check, Backward compatibility check and Performance check. Six are ways to learn from
+  one: Release watch, Postmortem review, New eval cases, Memory update, Usage and impact and Autonomy
+  review. The others are Governance and policy, Durable store and Standing check. To place one, press /
+  on the drawing and type `abstract` or its whole name. Each has a tile of its own in Icon tiles. A
+  definition file that names a way to check or to learn, the store or the governance of the platform
+  opens with the shape of that name, where it opened with a plain Slot.
 - "Install packs from GitHub" in Settings, Packs, can now add the views and rules of a pack too. Under the
   list of them stands **Also add its views and rules**. It is off until you tick it. They are added after
   the pack is installed, each switched on, and the window stays open and says what became of each. A pack
@@ -163,7 +181,7 @@
   while the pointer rested on its line, with the dashed ring round the shape that it starts from.
   A recording made before holds none of it. A video still does not show the box that you drag to
   select, a connector while you pull it, a name while you type it, the heavier frame of the layer
-  that you work on, the card with the name of a shape, or the bars and menus of the app.
+  that you work on, or the bars and menus of the app.
 - The instructions that the agent in the chat starts with now name what it can do when you ask:
   open a window of the app (the shortcuts, the tutorials, Settings, the roadmap, the factory
   folders, the picture of an explanation), switch the app between dark and light, send one burst,

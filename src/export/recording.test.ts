@@ -24,9 +24,11 @@ import { loopDrawnPicked } from '../store/canvasToolsHidden'
 import type { Hover } from '../store/canvasToolsHidden'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
+import { HOVER_DELAY } from '../ui/kit/Tooltip'
 import { MODES, RECORD_TAKE, RECORDINGS_COMMAND } from '../ui/modes/words'
 import { NOTHING_RECORDED, SAVES_ON_ITS_DRAWING, SAVING_STOPPED, STAGE_IS_HELD } from '../ui/record/recordWords'
 import * as download from './download'
+import { cardAt, someCard } from './filmCard'
 import { drawLabel, labelAt } from './filmLabel'
 import { STORY_LIMITS, storyLimit } from './filmLimits'
 import { commandSaid, filmTake, filmWasEnded, frameMs, learnMs, NO_COPY_FOR_LABEL, NO_COPY_FOR_POINTER, planTakeFilm, saveTakeFilm, stageInFilm, TAKE_FILM, TAKE_FILM_FIRST, TAKE_KINDS, takeRefused, takeTooLong } from './recording'
@@ -1168,6 +1170,60 @@ describe('the label in the film of a take', () => {
     await expect(filmTake(take, hears)).rejects.toThrow(sentence)
     expect([made.sinks.length, made.captures.length]).toEqual([0, 0])
     expectSame(before, person())
+  })
+
+  describe('and the card of what the pointer rested on', () => {
+    /** The pointer comes onto the first shape of the drawing at a tenth of a second and is still on it at the end of a take of one second, in which the camera stands still. */
+    const rested = (of: () => Take = unnamed): Take => {
+      const take = of()
+      const [nodeId] = Object.keys(take.drawing.nodes)
+      return { ...take, length: 1000, poses: [], pointer: [HAND[0]], hover: [{ ms: 100, is: { nodeId, edgeId: null, loopId: null } }] }
+    }
+    /** That take with the pointer gone from the shape at `ms`. */
+    const leavingAt = (ms: number, take: Take): Take => ({ ...take, hover: [...take.hover!, { ms, is: NOTHING_HOVERED }] })
+    const CAME = 100 + HOVER_DELAY
+    const words = (lines: readonly string[], name: string): number => lines.filter((line) => line.startsWith(`words ${name} `)).length
+
+    it.each<[string, () => Take, Partial<TakeFilmChoice>]>([
+      ['the tools of the canvas are not asked for', () => rested(), {}],
+      ['they are asked of a take in which the pointer left before a card came', () => leavingAt(CAME, rested()), { canvasTools: true }],
+      ['they are asked of a take that holds no pointer', () => ({ ...rested(), pointer: undefined }), { canvasTools: true }],
+    ])('reads the canvas of the stage itself, makes no copy and asks for no letters where %s', async (_, taken, hears) => {
+      await filmTake(taken(), hears)
+      expect([made.sources.length, made.sources[0] === stage, asked, made.letters]).toEqual([1, true, [], []])
+    })
+
+    it('stands in the pictures from the millisecond that it came, on a copy, with no arrow where Pointer is not asked for', async () => {
+      const take = rested()
+      const name = cardAt(take, 999)!.name
+      await filmTake(take, { canvasTools: true })
+      const plan = planTakeFilm(take.length, CANVAS)
+      const starts = asked.flatMap((line, at) => (line === copied(plan) ? [at] : []))
+      expect(starts.map((start, at) => words(asked.slice(start, starts[at + 1]), name))).toEqual(moments(plan).map((ms) => (ms >= CAME ? 1 : 0)))
+      expect([made.sources[0] === stage, made.letters.length, order(asked).includes('tip')]).toEqual([false, 1, false])
+    })
+
+    it('is drawn after the label and before the arrow', async () => {
+      const take = rested(named)
+      await filmTake(take, { canvasTools: true, labels: true, pointer: true })
+      const plan = planTakeFilm(take.length, CANVAS)
+      const last = asked.slice(asked.lastIndexOf(copied(plan)))
+      expect(order(last)).toEqual(['picture', 'panel', 'panel', 'words', 'words', 'panel', 'words', 'tip'])
+      expect(last.findIndex((line) => line.startsWith('words Spring thaw '))).toBeLessThan(last.findIndex((line) => line.startsWith(`words ${cardAt(take, 999)!.name} `)))
+    })
+
+    it('is shown to a GIF at the last of the moments that it learns its colours from, where it stands at none of them', async () => {
+      // Of eight moments of a second the fifth is at 571 ms and the sixth at 714: the card comes at 580 and goes at 700.
+      const came = rested()
+      const take = leavingAt(700, { ...came, pointer: [{ ...HAND[0], ms: 580 - HOVER_DELAY }], hover: [{ ...came.hover![0], ms: 580 - HOVER_DELAY }] })
+      expect(Array.from({ length: 8 }, (_, moment) => cardAt(take, learnMs(take.length, moment, 8)))).toEqual(Array.from({ length: 8 }, () => null))
+      await filmTake(take, { kind: 'gif', canvasTools: true })
+      const plan = planTakeFilm(take.length, CANVAS, { kind: 'gif', size: 'recorded' })
+      const starts = asked.flatMap((line, at) => (line === copied(plan) ? [at] : []))
+      const shown = starts.map((start, at) => words(asked.slice(start, starts[at + 1]), someCard(take)!.name))
+      expect(shown.slice(0, 8)).toEqual([0, 0, 0, 0, 0, 0, 0, 1])
+      expect(shown.slice(8)).toEqual(moments(plan).map((ms) => (ms >= 580 && ms < 700 ? 1 : 0)))
+    })
   })
 
   describe('of a command that was chosen', () => {

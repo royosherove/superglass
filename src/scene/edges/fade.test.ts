@@ -362,6 +362,8 @@ describe('layOnce', () => {
     expect(material.stencilZPass).toBe(ReplaceStencilOp)
     expect(material.stencilZFail).toBe(KeepStencilOp)
     expect(material.stencilFail).toBe(KeepStencilOp)
+    // It reads and writes its own bit alone, so another mark there stays, and says nothing to it.
+    expect([material.stencilFuncMask, material.stencilWriteMask]).toEqual([LAID_DOWN, LAID_DOWN])
     // The mark is a value no material has by itself.
     expect(LAID_DOWN).not.toBe(new MeshBasicMaterial().stencilRef)
   })
@@ -376,6 +378,7 @@ describe('layOnce', () => {
     expect(material.stencilFunc).toBe(AlwaysStencilFunc)
     expect(material.stencilRef).toBe(0)
     expect(material.stencilZPass).toBe(KeepStencilOp)
+    expect([material.stencilFuncMask, material.stencilWriteMask]).toEqual([0xff, 0xff])
     expect(material.version).toBe(version)
   })
 })

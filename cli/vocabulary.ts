@@ -9,6 +9,7 @@ import { LINE_MEANINGS, meaningReads } from '../src/model/lineMeaning'
 import { LOOP_LOGIC_KINDS } from '../src/model/loopLogic'
 import { RADIUS_BOUNDS } from '../src/model/radiusWord'
 import { SANKEY_LIMITS } from '../src/model/sankey'
+import { SHEET_TINT_BOUNDS } from '../src/model/layerSheet'
 import { SANKEY_STYLES, SANKEY_THEMES } from '../src/model/sankeyStyle'
 import { ACCOUNT_ID_MAX_LENGTH, accountZoneConcepts } from '../src/model/accountId'
 import { READY_STATES, STATE_MAX_LENGTH } from '../src/model/shapeState'
@@ -164,17 +165,17 @@ export const OPS: readonly OpDoc[] = [
   {
     op: 'addLayer',
     does: 'add a layer to the stack',
-    fields: ['name', 'where', 'relativeTo', 'color', 'visible', 'locked', 'id'],
-    signature: 'name, where: above|below (default above), relativeTo (a layer; without it: top or bottom of the stack), color, visible, locked, id',
+    fields: ['name', 'where', 'relativeTo', 'color', 'visible', 'locked', 'sheetTint', 'id'],
+    signature: 'name, where: above|below (default above), relativeTo (a layer; without it: top or bottom of the stack), color, visible, locked, sheetTint (as in updateLayer: it shows once the sheet is solid), id',
     example: { op: 'addLayer', name: 'Infrastructure', where: 'below' },
   },
   {
     op: 'updateLayer',
     does: 'rename, recolour, hide, lock or move a layer, or set how solid, how large and of which outline its sheet is',
-    fields: ['layer', 'name', 'color', 'visible', 'locked', 'index', 'ground', 'solid', 'outlineOnly', 'moveBy', 'sheet', 'sheetShape', 'sheetGlow'],
+    fields: ['layer', 'name', 'color', 'visible', 'locked', 'index', 'ground', 'solid', 'outlineOnly', 'moveBy', 'sheet', 'sheetShape', 'sheetGlow', 'sheetTint'],
     signature:
       'layer!, name, color, visible, locked, index (place in the stack, 0 = bottom), ground: true, solid (its sheet in the 3D view: 0 see-through … 1 solid), outlineOnly: true (nothing of its sheet but a striped outer edge and its name; false, or a number for solid, brings the sheet back), moveBy: { x, z } (moves the layer across its plane with its shapes, as a drag of its name does), sheet: { x, z, width, depth } (the middle and the size of its sheet; refused where a shape of the layer would be left out, with a box that holds them and is taken when it is sent; refused on a locked layer; null: the size that fits its shapes again), sheetShape: square|rounded|circle|diamond|hexagon (the outline of its sheet; a locked layer takes it too; null: the square again), ' +
-      `sheetGlow (a soft light along the border of its sheet in the 3D view: over ${HALO_GONE} up to ${GLOW_BOUNDS.most}; null or 0 takes it off; the sheet of the layer in hand keeps its own look)`,
+      `sheetGlow (a soft light along the border of its sheet in the 3D view: over ${HALO_GONE} up to ${GLOW_BOUNDS.most}; null or 0 takes it off; the sheet of the layer in hand keeps its own look), sheetTint (how much more of the layer's colour its solid sheet wears in the 3D view: over ${SHEET_TINT_BOUNDS.least} up to ${SHEET_TINT_BOUNDS.most}, the strongest colour on which names stay easy to read; null or 0: the quiet wash of its colour again)`,
     example: { op: 'updateLayer', layer: 'Layer 1', name: 'Clients', color: 'teal' },
   },
   {

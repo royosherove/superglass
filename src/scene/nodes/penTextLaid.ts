@@ -1,8 +1,10 @@
 import { FREEHAND_NAME_LINES, nameLong } from '../../freehand/on'
-import { penWidth, penWords } from '../../freehand/penWords'
+import { nameSeed, penWidth, penWords } from '../../freehand/penWords'
 import { strokesOf } from '../../freehand/pieces'
+import { seedOf } from '../../freehand/seed'
 import { strokeRibbon } from '../../geometry/strokeRibbon'
 import type { StrokeRibbon } from '../../geometry/strokeRibbon'
+import type { ID } from '../../model/types'
 import { bundledAdvance } from './fontMetrics'
 import { fontVariant, LINE_HEIGHT, textLines } from './textFit'
 
@@ -57,7 +59,7 @@ export function penTextLaid({ text, fontSize, bold, italic, maxWidth, anchorX, a
   const cut = fontVariant(bold, italic)
   const broken = textLines(text, fontSize, maxWidth, cut)
   if (broken.length > FREEHAND_NAME_LINES) return null
-  const lines = penWords(broken, fontSize, cut, `${shapeId}|name`, bundledAdvance)
+  const lines = penWords(broken, fontSize, cut, nameSeed(shapeId), bundledAdvance)
   if (!lines) return null
   let width = 0
   let numbers = 0
@@ -83,4 +85,21 @@ export function penTextLaid({ text, fontSize, bold, italic, maxWidth, anchorX, a
   })
   const ribbon = strokeRibbon(strokesOf(cubics), penWidth(fontSize, bold), 0)
   return ribbon.indices.length === 0 || ribbon.left > 0 ? null : { block, ribbon }
+}
+
+/**
+ * What the strokes of a name leave in the stencil where they have drawn, and draw nothing over: where two strokes
+ * of a ribbon meet or cross, a see-through name is blended once, so a faint name is as faint there as on the rest
+ * of its strokes. The bits are the names' own, all but the one of a connector that has stepped back
+ * (edges/fade.ts): a name and a connector each draw where the other has, and take no mark of the other away. It
+ * takes a stencil buffer behind the picture; where there is none every piece is drawn, as without the mark.
+ */
+export const PEN_BITS = 0xfe
+
+/** How many marks the bits of the names tell apart. */
+const PEN_MARKS = PEN_BITS / 2
+
+/** The mark of the name of one shape: a number of its own among 127, so that a name draws where another name has. */
+export function penMark(shapeId: ID): number {
+  return 2 * (1 + (seedOf(shapeId) % PEN_MARKS))
 }

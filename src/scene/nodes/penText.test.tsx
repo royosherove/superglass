@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import type { ReactElement } from 'react'
-import { DoubleSide, KeepStencilOp, NotEqualStencilFunc, Raycaster, ReplaceStencilOp, Vector3 } from 'three'
-import type { BufferGeometry, Mesh, MeshBasicMaterial } from 'three'
+import { DoubleSide, KeepStencilOp, MeshBasicMaterial, NotEqualStencilFunc, Raycaster, ReplaceStencilOp, Vector3 } from 'three'
+import type { BufferGeometry, Material, Mesh } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
@@ -29,10 +29,11 @@ vi.mock('../../freehand/penWords', async (original) => {
 })
 vi.mock('../bridge', async (original) => ({ ...(await original<typeof import('../bridge')>()), invalidate: () => void asked.frames++ }))
 
-import { LAID_DOWN } from '../edges/fade'
+import { LAID_DOWN, layOnce } from '../edges/fade'
 import { FREEHAND_NAME_LINES } from '../../freehand/on'
 import { PEN_LETTERS } from '../../freehand/penSigns'
-import { PEN_LAID, PEN_TEXT, PenText } from './penText'
+import { PEN_TEXT, PenText } from './penText'
+import { PEN_BITS, penMark } from './penTextLaid'
 import type { PenTextProps } from './penText'
 import { createPresence, PresenceContext, setPresence } from './presence'
 import { closeStage, openStage, show, state } from './ringStage.testkit'
@@ -83,17 +84,42 @@ describe('the painter of a name in the letters of the pen', () => {
     expect(usual()).toBe(0)
   })
 
-  it('lays its strokes once: it marks the stencil where it draws and draws nothing over its own mark, at every strength, and its mark is not that of a connector', () => {
+  it('lays its strokes once: it marks the stencil where it draws and draws nothing over its own mark, at every strength, in bits that no connector marks', () => {
     const presence = createPresence()
     show(<PresenceContext.Provider value={presence}>{pen()}</PresenceContext.Provider>)
     const [{ material }] = ribbons()
     const laid = () => [material.stencilWrite, material.stencilFunc, material.stencilRef, material.stencilZPass, material.stencilFail, material.stencilZFail, material.stencilFuncMask, material.stencilWriteMask]
-    const once = [true, NotEqualStencilFunc, PEN_LAID, ReplaceStencilOp, KeepStencilOp, KeepStencilOp, 0xff, 0xff]
+    const once = [true, NotEqualStencilFunc, penMark(NAME.shapeId), ReplaceStencilOp, KeepStencilOp, KeepStencilOp, PEN_BITS, PEN_BITS]
     expect(laid()).toEqual(once)
     setPresence(presence, 0.22)
     expect(laid()).toEqual(once)
-    expect(PEN_LAID).not.toBe(LAID_DOWN)
-    expect(PEN_LAID).toBeGreaterThan(0)
+    expect([PEN_BITS & LAID_DOWN, PEN_BITS | LAID_DOWN]).toEqual([0, 0xff])
+  })
+
+  it('gives each name one of 127 marks by the id of its shape, every one within the bits of the names and none of them nought', () => {
+    const marks = new Set(Array.from({ length: 5000 }, (_, at) => penMark(`shape-${at}`)))
+    expect(marks.size).toBe(127)
+    expect([...marks].filter((mark) => mark === 0 || (mark & PEN_BITS) !== mark)).toEqual([])
+    expect(penMark('shape-7')).toBe(penMark('shape-7'))
+  })
+
+  it('a name over a stretch that connectors share is drawn whole and once, the connector after it still draws nothing there, and a name over another name is drawn whole', () => {
+    show(<>{pen({ shapeId: 'one' })}{pen({ shapeId: 'two' })}</>)
+    const [one, two] = ribbons().map(({ material }) => material)
+    const connector = new MeshBasicMaterial()
+    layOnce(connector, true)
+    expect(penMark('one')).not.toBe(penMark('two'))
+    /** What each of a list draws on one place of the stage, one after the other, by the test that its material says. */
+    const drawn = (parts: readonly Material[]): boolean[] => {
+      let kept = 0
+      return parts.map(({ stencilRef: ref, stencilFuncMask: read, stencilWriteMask: write }) => {
+        const draws = (kept & read) !== (ref & read)
+        if (draws) kept = (kept & ~write) | (ref & write)
+        return draws
+      })
+    }
+    expect(drawn([connector, one, one, connector])).toEqual([true, true, false, false])
+    expect(drawn([one, connector, two, two, connector])).toEqual([true, true, true, false, false])
   })
 
   it('tells the block that the layout of the words reckons, by its anchors, before a frame is drawn', () => {

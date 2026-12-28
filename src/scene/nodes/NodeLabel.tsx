@@ -4,9 +4,8 @@ import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, use
 import type { ReactElement, ReactNode, RefObject } from 'react'
 import { BufferAttribute, Shape, ShapeGeometry, Vector3 } from 'three'
 import type { Camera, Group, Material, MeshBasicMaterial, MeshStandardMaterial, Object3D } from 'three'
-import { useShallow } from 'zustand/react/shallow'
 import type { DocFile } from '../../files/table'
-import { freehandLoad, freehandNames, freehandPlan, nameByHand, namesByHand } from '../../freehand/on'
+import { nameByHand, namesByHand } from '../../freehand/on'
 import { sankeyLaid } from '../../geometry/sankeyLaid'
 import { ZONE_TAB } from '../../geometry/zoneTab'
 import type { ZoneTab } from '../../geometry/zoneTab'
@@ -47,6 +46,7 @@ import {
 import type { FaceSpot } from './labelLayout'
 import { displayText, needsSystemFont, wordsStayWhole } from './labelText'
 import { isTurned, labelHeading, standsUp, textFacing, useLowView } from './labelView'
+import { useNameLoad } from './nameLoad'
 import { setNameStep } from './nameStep'
 import { PenText } from './penText'
 import { paintOpacity, PresenceContext, usePresencePaint } from './presence'
@@ -221,13 +221,12 @@ export function LabelText(props: LabelTextProps) {
 
 /**
  * The name of a shape: in the letters of the pen where the one place says so for these words in this drawing,
- * else in the usual letters. The plan and the weight of the names are read from the drawing; the words are
+ * else in the usual letters. The plan and the weight of the names are those of the drawing that it stands in, or stood in while its shape leaves; the words are
  * asked about once for words as they are.
  */
 function NameText(props: LabelTextProps & { name: NonNullable<LabelTextProps['name']> }) {
   const { text, style, fontSize, color, opacity, maxWidth, anchorX, anchorY, pickable, onSync, ground, name } = props
-  const plan = useDoc(useShallow((s) => freehandPlan(s.doc.settings, freehandLoad(s.doc))))
-  const names = useDoc((s) => (plan ? freehandNames(s.doc) : 0))
+  const { plan, names } = useNameLoad()
   const { font, inks, prompt, bold, italic } = style
   const { id, kind } = name
   const byPen = useMemo(

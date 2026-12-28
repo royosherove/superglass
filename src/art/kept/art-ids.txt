@@ -1343,6 +1343,7 @@ slate/whatsapp
 slate/windsurf
 slate/work-queue
 tiles/abstract-definition
+tiles/abstract-durable-store
 tiles/abstract-gate-binding-change
 tiles/abstract-gate-deploy
 tiles/abstract-gate-merge
@@ -1359,6 +1360,13 @@ tiles/abstract-intake-production-signal
 tiles/abstract-intake-review-comment
 tiles/abstract-intake-schedule
 tiles/abstract-intake-test-finding
+tiles/abstract-invariant
+tiles/abstract-learn-eval-harvest
+tiles/abstract-learn-incident-review
+tiles/abstract-learn-lane-scorecard
+tiles/abstract-learn-memory-write
+tiles/abstract-learn-outcome-signal
+tiles/abstract-learn-release-watch
 tiles/abstract-line-admission
 tiles/abstract-line-change-evidence
 tiles/abstract-line-hydration
@@ -1371,6 +1379,7 @@ tiles/abstract-platform-isolated-runtime
 tiles/abstract-platform-models-tools-identity
 tiles/abstract-platform-observability-cost
 tiles/abstract-platform-orchestration
+tiles/abstract-platform-policy-governance
 tiles/abstract-release-client-build
 tiles/abstract-release-docs-publish
 tiles/abstract-release-infrastructure-apply
@@ -1385,6 +1394,14 @@ tiles/abstract-station-learn
 tiles/abstract-station-release
 tiles/abstract-station-specify
 tiles/abstract-station-verify
+tiles/abstract-verify-acceptance-scenarios
+tiles/abstract-verify-build-and-unit
+tiles/abstract-verify-compatibility
+tiles/abstract-verify-eval-suite
+tiles/abstract-verify-load-check
+tiles/abstract-verify-preview-run
+tiles/abstract-verify-security-scan
+tiles/abstract-verify-standards-review
 tiles/acceptance-tests
 tiles/access-policy
 tiles/agent

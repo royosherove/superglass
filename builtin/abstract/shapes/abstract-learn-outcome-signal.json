@@ -1,0 +1,10 @@
+{
+  "name": "Usage and impact",
+  "label": "Impact",
+  "hint": "Tells whether a shipped change was used and reached the goal it was built for",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings learn outcome adoption experiment",
+  "order": 3368
+}

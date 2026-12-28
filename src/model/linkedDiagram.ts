@@ -153,6 +153,11 @@ export function nameAsDrawn(node: NodeItem, names: WorkspaceNames): string {
   return node.label.trim() === '' ? line : `${node.label}\n${line}`
 }
 
+/** Whether a shape is drawn with such a line under its name, or named by the line alone: as the drawing keeps it and with its name as it is drawn alike. */
+export function hasLineUnderName(node: NodeItem): boolean {
+  return nameAsDrawn(node, null) !== node.label
+}
+
 /** The shapes of one diagram, each named as it is drawn: the very shapes where none is drawn with a line under its name. */
 function shapesAsDrawn(nodes: DiagramContent['nodes'], names: WorkspaceNames): DiagramContent['nodes'] {
   let drawn: Record<ID, NodeItem> | undefined

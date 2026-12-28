@@ -5,6 +5,7 @@ addLayer locked: refused
 addLayer name: kept
 addLayer op: refused
 addLayer relativeTo: refused
+addLayer sheetTint: refused
 addLayer visible: refused
 addLayer where: refused
 addLegend accountId: refused
@@ -873,6 +874,7 @@ updateLayer sheet.z: refused
 updateLayer sheet: refused
 updateLayer sheetGlow: refused
 updateLayer sheetShape: refused
+updateLayer sheetTint: refused
 updateLayer solid: refused
 updateLayer visible: refused
 updateLoop back: refused

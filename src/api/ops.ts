@@ -92,7 +92,7 @@ import type { AlignEdge, Axis } from '../model/lineUp'
 import { dropEmptyLayers, layersLeftEmpty, leftEmptySentence, thingsOnLayers, type Stack } from '../model/layersLeft'
 import { layerHeldBy, layerMoveReach, layerMoveSet, layerStep, moveLayer, stayedSays } from '../model/layerMove'
 import { applyLayerSplit, letGoOfSplitBox, planLayerSplit } from '../model/layerSplit'
-import { keepSheet, keepSheetBox, keepSheetGlow, keepSheetShape, SHEET_SHAPES, sheetBoxKept, sheetGlowTooFaint, sheetShapeOf } from '../model/layerSheet'
+import { keepSheet, keepSheetBox, keepSheetGlow, keepSheetShape, keepSheetTint, SHEET_SHAPES, SHEET_TINT_BOUNDS, sheetBoxKept, sheetGlowTooFaint, sheetMark, sheetShapeOf, sheetTintOf } from '../model/layerSheet'
 import type { SheetBox, SheetShape } from '../model/layerSheet'
 import { keptSheetMargin, rectSheetBox, sheetBoxRect } from '../model/sheetPlace'
 import { dropWhatItsKindHad } from '../model/wentWithKind'
@@ -475,6 +475,8 @@ export interface AddLayerOp extends Targeted {
   color?: ColorInput
   visible?: boolean
   locked?: boolean
+  /** As in `updateLayer`. The sheet of a new layer is see-through: the number shows once the sheet is made solid. */
+  sheetTint?: number | null
   id?: ID
 }
 
@@ -521,6 +523,12 @@ export interface UpdateLayerOp extends Targeted {
    * small to show; 0 or null takes the glowing edge off.
    */
   sheetGlow?: number | null
+  /**
+   * How much more of the layer's colour its solid sheet wears in the 3D view, over 0 up to 1: 1 is the strongest
+   * colour on which names stay easy to read, worked out for the canvas. A sheet that is see-through or outline
+   * only keeps the number and does not show it. 0 or null gives the sheet the quiet wash of its colour again.
+   */
+  sheetTint?: number | null
 }
 
 export interface RemoveLayerOp extends Targeted {
@@ -3608,6 +3616,20 @@ function nextLayerName(layers: readonly Layer[]): string {
   }
 }
 
+/** "sheetTint" as it is written, null as 0; undefined where the field is absent. */
+function sheetTintAsked(f: Fields): number | undefined {
+  return f.isNull('sheetTint') ? SHEET_TINT_BOUNDS.least : f.number('sheetTint', SHEET_TINT_BOUNDS.least, SHEET_TINT_BOUNDS.most)
+}
+
+/** Lets the sheet of a layer wear that much more of its colour, and says so where that sheet has no surface to show it on. */
+function wearTint(c: Context, layer: Layer, tint: number | undefined): void {
+  if (tint === undefined) return
+  keepSheetTint(layer, tint)
+  const mark = sheetMark(layer)
+  if (sheetTintOf(layer) === 0 || (mark !== null && !layer.outlineOnly)) return
+  c.warn(`"sheetTint" shows on a solid sheet alone, and the sheet of layer ${show(layer.name)} is ${mark ?? 'see-through'}: updateLayer with "solid" makes it solid.`)
+}
+
 const addLayer: Handler = (c, f, scope) => {
   const layers = scope.content.layers
   const written = f.text('name', { max: NAME_MAX, empty: false, kept: 'name' })
@@ -3616,6 +3638,7 @@ const addLayer: Handler = (c, f, scope) => {
   const color = f.color('color', { names: PALETTE })
   const visible = f.boolean('visible')
   const locked = f.boolean('locked')
+  const sheetTint = sheetTintAsked(f)
   if (layers.length >= MAX_LAYERS) c.fail(`a diagram holds ${MAX_LAYERS} layers at most.`)
   const name = written?.replace(/\s+/g, ' ').trim() ?? nextLayerName(layers)
   if (written !== undefined) uniqueLayerName(c, scope, name)
@@ -3626,6 +3649,7 @@ const addLayer: Handler = (c, f, scope) => {
   if (color !== undefined) layer.color = color
   if (visible !== undefined) layer.visible = visible
   if (locked !== undefined) layer.locked = locked
+  wearTint(c, layer, sheetTint)
   addLayerAt(layers, where === 'above' ? anchor + 1 : anchor, layer)
   return { op: 'addLayer', id }
 }
@@ -3649,6 +3673,7 @@ const updateLayer: Handler = (c, f, scope) => {
   const sheetOff = f.isNull('sheet')
   const sheet = sheetAsked(c, f.object('sheet'))
   const sheetGlow = f.isNull('sheetGlow') ? 0 : f.number('sheetGlow', GLOW_BOUNDS.least, GLOW_BOUNDS.most)
+  const sheetTint = sheetTintAsked(f)
   f.finish()
   if (sheetGlow !== undefined && sheetGlowTooFaint(sheetGlow)) c.fail(`"sheetGlow" is too faint to show: a glowing edge shows from over ${HALO_GONE}. Send a larger number, or 0 to take it off.`)
   if (by && by.x === undefined && by.z === undefined) c.fail(`"moveBy" needs "x" or "z": how far the layer goes across its plane, in units of the drawing, like ${MOVE_BY_EXAMPLE}.`)
@@ -3675,6 +3700,7 @@ const updateLayer: Handler = (c, f, scope) => {
   if (sheetShape !== undefined || sheetShapeOff) keepSheetShape(inList, sheetShape)
   if (sheet || sheetOff) sheetSized(c, scope.content, inList, sheet ?? null)
   if (sheetGlow !== undefined) keepSheetGlow(inList, sheetGlow)
+  wearTint(c, inList, sheetTint)
   const result: OpResult = { op: 'updateLayer', id: layer.id }
   return by ? { ...result, ...layerMovedBy(c, scope.content, inList, { x: by.x ?? 0, z: by.z ?? 0 }, stood) } : result
 }

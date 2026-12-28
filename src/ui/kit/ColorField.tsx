@@ -1,6 +1,6 @@
 import { Check, Hash, Pipette } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import type { ButtonHTMLAttributes, CSSProperties, KeyboardEvent, Ref } from 'react'
+import type { ButtonHTMLAttributes, CSSProperties, KeyboardEvent, ReactNode, Ref } from 'react'
 import { isImeKey } from './chord'
 import { isLightColor, normalizeHex, sameColor } from './color'
 import { cx } from './cx'
@@ -115,6 +115,8 @@ export interface ColorFieldProps {
   align?: Align
   tooltipSide?: Side
   className?: string
+  /** What else is set of this very colour, under the palette: how strongly the sheet of a layer wears it. */
+  children?: ReactNode
 }
 
 /** Columns of the palette grid; must match `--k-swatch-cols` in kit.css. */
@@ -143,6 +145,7 @@ export function ColorField({
   align,
   tooltipSide,
   className,
+  children,
 }: ColorFieldProps) {
   const auto = value === 'auto'
   const shown = auto ? autoPreview : value
@@ -185,7 +188,9 @@ export function ColorField({
           first={first}
           unchosen={unchosen}
           close={close}
-        />
+        >
+          {children}
+        </ColorPanel>
       )}
     </Popover>
   )
@@ -271,6 +276,8 @@ export interface ColorPanelProps {
   /** See `ColorFieldProps.unchosen`. */
   unchosen?: boolean
   close: () => void
+  /** See `ColorFieldProps.children`. */
+  children?: ReactNode
 }
 
 /**
@@ -289,6 +296,7 @@ export function ColorPanel({
   first,
   unchosen = false,
   close,
+  children,
 }: ColorPanelProps) {
   const grid = useRef<HTMLDivElement>(null)
   const offersAuto = allowAuto && !first
@@ -389,6 +397,7 @@ export function ColorPanel({
           onChangeEnd={onChangeEnd}
         />
       </div>
+      {children && <div className="k-colorpop__more">{children}</div>}
       <p className="k-colorpop__keys">Arrows choose, Space tries, Enter keeps, Esc closes</p>
     </>
   )

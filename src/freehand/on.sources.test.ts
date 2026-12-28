@@ -54,6 +54,11 @@ describe('the one place that says whether lines are drawn by hand, held by the s
     expect(importersOf(THE_PEN).sort()).toEqual(READ_THE_PEN)
   })
 
+  it('the seed text of a name is written in the pen for words alone', () => {
+    const written = SOURCES.flatMap(sourcesOf).filter((file) => /\|name[`'"]/.test(textOf(file)))
+    expect(written).toEqual([THE_PEN])
+  })
+
   it('no painter compares the id of the set of a drawing with a text', () => {
     const files = PAINTERS.flatMap(sourcesOf)
     expect(files.length).toBeGreaterThan(500)

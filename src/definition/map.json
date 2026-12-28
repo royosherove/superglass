@@ -4840,7 +4840,9 @@
    ]
   },
   "durable-store": {
+   "shape": "abstract-durable-store",
    "name": "Durable store",
+   "label": "Durable store",
    "part": "abstraction",
    "block": "product",
    "arity": "one",
@@ -7344,37 +7346,49 @@
    ]
   },
   "learn-eval-harvest": {
-   "name": "Learn: eval harvest",
+   "shape": "abstract-learn-eval-harvest",
+   "name": "New eval cases",
+   "label": "New evals",
    "part": "form",
    "of": "station-learn",
    "admit": "Secrets and personal data are removed; a share of cases is held out; the suite's version is frozen before use."
   },
   "learn-incident-review": {
-   "name": "Learn: incident review",
+   "shape": "abstract-learn-incident-review",
+   "name": "Postmortem review",
+   "label": "Incident review",
    "part": "form",
    "of": "station-learn",
    "admit": "The review has an owner and a date; every action item becomes a tracked task or a named rule."
   },
   "learn-lane-scorecard": {
-   "name": "Learn: lane scorecard",
+   "shape": "abstract-learn-lane-scorecard",
+   "name": "Autonomy review",
+   "label": "Autonomy review",
    "part": "form",
    "of": "station-learn",
    "admit": "Agent work and people's work are counted apart; a level changes only on a full period of data, through the binding-change gate."
   },
   "learn-memory-write": {
-   "name": "Learn: memory write",
+   "shape": "abstract-learn-memory-write",
+   "name": "Memory update",
+   "label": "Memory update",
    "part": "form",
    "of": "station-learn",
    "admit": "Written as a proposal that names its source; reviewed by a person or a second agent; it expires unless confirmed."
   },
   "learn-outcome-signal": {
-   "name": "Learn: outcome signal",
+   "shape": "abstract-learn-outcome-signal",
+   "name": "Usage and impact",
+   "label": "Impact",
    "part": "form",
    "of": "station-learn",
    "admit": "The change named its target measure before release; the comparison has a control group or a before-and-after window."
   },
   "learn-release-watch": {
-   "name": "Learn: release watch",
+   "shape": "abstract-learn-release-watch",
+   "name": "Release watch",
+   "label": "Release watch",
    "part": "form",
    "of": "station-learn",
    "admit": "The signal is tied to one release by its version; a regression inside the watch time opens one task."
@@ -9552,7 +9566,9 @@
    ]
   },
   "platform-policy-governance": {
-   "name": "Platform: policy and governance",
+   "shape": "abstract-platform-policy-governance",
+   "name": "Governance and policy",
+   "label": "Governance",
    "part": "platform-part",
    "block": "platform",
    "arity": "one",
@@ -14116,49 +14132,65 @@
    ]
   },
   "verify-acceptance-scenarios": {
-   "name": "Verify: acceptance scenarios",
+   "shape": "abstract-verify-acceptance-scenarios",
+   "name": "Acceptance scenario check",
+   "label": "Acceptance scenario check",
    "part": "form",
    "of": "station-verify",
    "admit": "Scenarios were written with the spec, before the build; the held-out share is stored where the builder cannot read it."
   },
   "verify-build-and-unit": {
-   "name": "Verify: build and unit tests",
+   "shape": "abstract-verify-build-and-unit",
+   "name": "Build and test check",
+   "label": "Build check",
    "part": "form",
    "of": "station-verify",
    "admit": "Run on the merge result in a clean runner; a flaky test is set aside and reported, not re-run until green."
   },
   "verify-compatibility": {
-   "name": "Verify: compatibility",
+   "shape": "abstract-verify-compatibility",
+   "name": "Backward compatibility check",
+   "label": "Compatibility",
    "part": "form",
    "of": "station-verify",
    "admit": "Contracts of every known caller were checked; a schema change ran on a copy of the database and can be undone."
   },
   "verify-eval-suite": {
-   "name": "Verify: eval suite",
+   "shape": "abstract-verify-eval-suite",
+   "name": "Eval check",
+   "label": "Eval check",
    "part": "form",
    "of": "station-verify",
    "admit": "Cases are frozen and versioned; pass marks were set before the run; a judging model was first compared with people."
   },
   "verify-load-check": {
-   "name": "Verify: load check",
+   "shape": "abstract-verify-load-check",
+   "name": "Performance check",
+   "label": "Load check",
    "part": "form",
    "of": "station-verify",
    "admit": "Run against a preview sized like production; compared with the main branch's last result, not with a fixed number alone."
   },
   "verify-preview-run": {
-   "name": "Verify: preview run",
+   "shape": "abstract-verify-preview-run",
+   "name": "Preview run check",
+   "label": "Preview run",
    "part": "form",
    "of": "station-verify",
    "admit": "The preview is built from the change's commit, with masked data and its own secrets; screenshots or video are attached."
   },
   "verify-security-scan": {
-   "name": "Verify: security scan",
+   "shape": "abstract-verify-security-scan",
+   "name": "Security scan check",
+   "label": "Security scan check",
    "part": "form",
    "of": "station-verify",
    "admit": "Findings are readable by machine and new in this change; a severity at or above the lane's threshold blocks."
   },
   "verify-standards-review": {
-   "name": "Verify: standards review",
+   "shape": "abstract-verify-standards-review",
+   "name": "Standards review",
+   "label": "Standards review",
    "part": "form",
    "of": "station-verify",
    "admit": "Each comment cites a written standard; the reviewer is not the builder's own session; blocking standards are marked as such."

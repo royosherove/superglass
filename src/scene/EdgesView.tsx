@@ -22,6 +22,7 @@ import { edgeLayers, edgeReachable } from './edges/rules'
 import { useDrawnRoutes } from './handles/carried'
 import { drawnRim } from './inside/rimSource'
 import { useRim } from './inside/rimState'
+import { StoodInContext } from './nodes/nameLoad'
 
 /**
  * Every visible connector: a routed line with its arrowheads and label (see scene/edges).
@@ -175,22 +176,23 @@ export function EdgesView() {
     <group name="edges">
       {!exporting &&
         departing.map(({ edge, route, layers, doc: last }, index) => (
-          <EdgeMesh
-            // Not the key it had while it was part of the diagram: undoing its removal mounts it afresh.
-            key={`gone:${edge.id}`}
-            edge={edge}
-            route={route}
-            background={backgroundOf(last)}
-            sheets={sheets}
-            sourceLayerId={layers.source}
-            targetLayerId={layers.target}
-            flat={flat}
-            interactive={false}
-            plain={false}
-            factory={factory}
-            order={drawn.length + leaving.length + index}
-            departing
-          />
+          // Not the key it had while it was part of the diagram: undoing its removal mounts it afresh.
+          <StoodInContext.Provider key={`gone:${edge.id}`} value={last}>
+            <EdgeMesh
+              edge={edge}
+              route={route}
+              background={backgroundOf(last)}
+              sheets={sheets}
+              sourceLayerId={layers.source}
+              targetLayerId={layers.target}
+              flat={flat}
+              interactive={false}
+              plain={false}
+              factory={factory}
+              order={drawn.length + leaving.length + index}
+              departing
+            />
+          </StoodInContext.Provider>
         ))}
       {drawn.map((edge, index) => {
         const route = routes.get(edge.id)

@@ -18,7 +18,7 @@ export const FROM_SHAPE = 8
 export const FROM_EDGE = 8
 
 /** Beside the pointer, `from` it each way: right of it and below it, then turned left, turned up, and both. */
-const besidePointer = (from: number): readonly PlaceOptions[] => [
+export const besidePointer = (from: number): readonly PlaceOptions[] => [
   { side: 'bottom', align: 'start', gap: from, alignOffset: from },
   { side: 'bottom', align: 'end', gap: from, alignOffset: from },
   { side: 'top', align: 'start', gap: from, alignOffset: from },

@@ -9,6 +9,7 @@ import { PANEL, PANEL_EDGE, PANEL_INK, PANEL_MUTED } from '../scene/factory/plat
 import { CAPTION_SIDES, captionHeight, captionLines, captionLower, captionMetrics } from '../scene/factory/stageText'
 import type { CaptionMetrics } from '../scene/factory/stageText'
 import { placeOf } from '../ui/phases/words'
+import type { Box } from '../ui/kit/placement'
 import type { PixelSize } from './capture'
 
 /**
@@ -164,9 +165,10 @@ function labelLengths(filmHeight: number): CaptionMetrics {
  * Draws a label into a frame of `film` pixels, and nothing where none stands: the panel of a caption with one
  * small muted line over one line of words, each cut with three dots where it is longer than a line of a caption
  * or wider than the frame leaves it. The panel is centred, its lower edge 6% of the height above the bottom.
+ * Answers the box of the panel in the film, off which a card keeps (./filmCard.ts); null where none is drawn.
  */
-export function drawLabel(pen: LabelPen, label: FilmLabel | null, film: PixelSize): void {
-  if (!label) return
+export function drawLabel(pen: LabelPen, label: FilmLabel | null, film: PixelSize): Box | null {
+  if (!label) return null
   const metrics = labelLengths(film.height)
   const room = Math.max(120, film.width - CAPTION_SIDES - metrics.padX * 2)
   /** One line in the font that the pen holds, and how wide it is drawn. */
@@ -201,4 +203,5 @@ export function drawLabel(pen: LabelPen, label: FilmLabel | null, film: PixelSiz
   pen.font = plateFont(500, metrics.font)
   pen.fillStyle = PANEL_INK
   pen.fillText(words, middle, row + metrics.line - metrics.font * 0.4)
+  return { left, top, width, height }
 }

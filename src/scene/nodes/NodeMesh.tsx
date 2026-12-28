@@ -60,6 +60,7 @@ import {
 import { artFaceSpot, nameTop, standingFaceSpot, standingSize } from './labelLayout'
 import { filledByHand, keepsDetails, nameBlock, outlineByHand, outlinePasses, withFill, zoneDashesByHand } from './freehandLine'
 import type { OutlinePasses } from './freehandLine'
+import { StoodInContext } from './nameLoad'
 import { useNameTyped } from './nameTyped'
 import { NodeArt } from './NodeArt'
 import { NodeBadge } from './NodeBadge'
@@ -550,5 +551,9 @@ export const LeavingNodeMesh = memo(function LeavingNodeMesh({ node, doc, leavin
     [doc, node],
   )
   const flags = useMemo(() => ({ ...IDLE_FLAGS, faint }), [faint])
-  return <NodeView node={node} setting={setting} flags={flags} leaving={leaving} />
+  return (
+    <StoodInContext.Provider value={doc}>
+      <NodeView node={node} setting={setting} flags={flags} leaving={leaving} />
+    </StoodInContext.Provider>
+  )
 })

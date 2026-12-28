@@ -7,7 +7,7 @@ import { rectUnion } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { layerElevation } from '../model/layers'
 import { storeyPlaces } from '../model/storey'
-import { sheetGlowOf, sheetShapeOf } from '../model/layerSheet'
+import { sheetGlowOf, sheetShapeOf, sheetTintOf } from '../model/layerSheet'
 import type { ID, Layer } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { usePartOnStage } from '../store/shapeOnStage'
@@ -45,7 +45,7 @@ import { stageView } from './stage/viewState'
 const SHEETS_FRAME_PRIORITY = -0.25
 
 /** What a sheet is handed of its layer, whether the layer is in the document or has just left it. */
-const sheetOf = (layer: Layer) => ({ layerId: layer.id, name: layer.name, tint: layer.color, solid: layer.solid ?? 0, outlineOnly: layer.outlineOnly === true, sheetGlow: sheetGlowOf(layer), shape: sheetShapeOf(layer) })
+const sheetOf = (layer: Layer) => ({ layerId: layer.id, name: layer.name, tint: layer.color, solid: layer.solid ?? 0, outlineOnly: layer.outlineOnly === true, sheetGlow: sheetGlowOf(layer), sheetTint: sheetTintOf(layer), shape: sheetShapeOf(layer) })
 
 /** A sheet that has left has no name tab, and so no width to report. */
 const noTab = { tabColumn: null, onTabWidth: () => {} }
@@ -254,7 +254,8 @@ export function LayerSheets() {
             background={background}
             gridColor={gridColor}
             gridStyle={gridStyle}
-            sheet={sheetTone(background, active.color, editing, active.solid, active.outlineOnly)}
+            sheet={sheetTone(background, active.color, editing, active.solid, active.outlineOnly, sheetTintOf(active))}
+            sheetWorn={sheetTintOf(active) > 0}
             elevation={activeElevation}
             floor={floor}
             hasSheet={active.visible && showSheets}

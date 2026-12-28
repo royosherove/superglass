@@ -26,6 +26,7 @@ import { zoneStrengths } from '../../model/zoneStrengths'
 import { halfShownEdges } from '../../model/halfShown'
 import { ownWidth, strokeWidth, twoLines } from '../../model/lineAtRest'
 import type { TwoLines } from '../../model/lineAtRest'
+import { hasLineUnderName } from '../../model/linkedDiagram'
 import { labelWords } from '../../model/noteDocPlain'
 import { cornerHanded, radiusDrawn } from '../../model/radiusWord'
 import type { CornerHanded } from '../../model/radiusWord'
@@ -281,7 +282,7 @@ function shapeLabel(node: NodeItem, inkBackground: Color, art: Artwork | null, s
   const inks = inksOf(node, color, labelOnBackground(node) ? inkBackground : node.style.fill)
   // A label on a shape shrinks to stay on it, as it does in the app; captions and titles keep their size. A name
   // that the pen writes is fitted by the measure of the pen.
-  const asked = { words: text, font: node.style.font, kind: node.kind, inks: inks !== null, size: node.style.fontSize }
+  const asked = { words: text, font: node.style.font, kind: node.kind, line: hasLineUnderName(node), inks: inks !== null, size: node.style.fontSize }
   const fit = (measure: typeof usual) => fitText(text, node.style.fontSize, box.width, box.height, bold, { italic, measure, wholeWords })
   const { fitted, measure, penSeed } = fitName(names, node.id, asked, usual, fit)
   const { fontSize, lines } = fitted

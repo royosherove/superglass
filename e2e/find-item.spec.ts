@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { nodeCount, openApp, shapeOnPage, ui } from './helpers.ts'
@@ -761,6 +762,12 @@ const kept = (page: Page) =>
     return { drawing: JSON.stringify(drawing), undo: past.length, dirty }
   })
 
+/** The words by which a command that places a shape of the pack Abstract bindings is found beside its id, as the file of the shape keeps them; none for any other row. */
+function wordsOf(row: string): string {
+  const file = new URL(`../builtin/abstract/shapes/${row.replace('command: insert.concept.', '')}.json`, import.meta.url)
+  return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as { words: string }).words : ''
+}
+
 for (const shell of ['classic', 'simple'] as const) {
   test(`inside a shape, in the ${shell} UI: “/”, “guardrail” lists “Guardrail · in Inside an agent” under “Inside shapes” below the commands that say the word; Down to it, Return opens that diagram and selects it, nothing is written, and “Go back” returns`, { tag: '@smoke' }, async ({ page }) => {
     const errors = await openApp(page, FACTORY)
@@ -777,7 +784,7 @@ for (const shell of ['classic', 'simple'] as const) {
     const listed = await rows(page)
     const found = listed.indexOf('item: Guardrail')
     expect(found, 'the shape inside is listed').toBeGreaterThan(0)
-    expect(listed.slice(0, found).filter((row) => !/^command: .*guardrail/.test(row)), 'every row above it is a command that says “guardrail”, where it stood: Return still adds a guardrail').toEqual([])
+    expect(listed.slice(0, found).filter((row) => !row.startsWith('command: ') || !/guardrail/.test(`${row} ${wordsOf(row)}`)), 'every row above it is a command that says “guardrail”, where it stood: Return still adds a guardrail').toEqual([])
     expect(listed.slice(found + 1).filter((row) => /guardrail/.test(row)), 'no such command stands under it').toEqual([])
     const first = page.locator('[data-item]').first()
     await expect(first.locator('.palette__hint')).toContainText('in Inside an agent')

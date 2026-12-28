@@ -1,0 +1,9 @@
+{
+  "name": "Release watch",
+  "hint": "Watches each release for a set time, and a regression opens a fix or a rollback",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings learn monitor bake health canary",
+  "order": 3364
+}

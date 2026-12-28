@@ -68,7 +68,7 @@ import { dropLooseWords } from './group'
 import { HOME_LOOP_BEND_BY_MOST, HOME_LOOP_BENDS, HOME_LOOP_TRIPS, HOME_LOOP_WIDE, homeLoopBends, homeLoopBendsKey, homeLoopsOf, isHomeLoopWide, tallyHomeLoops, trueHomeLoop, trueHomeLoopBends } from './homeLoop'
 import type { HomeLoopTrip, LostMember, NoHomeLoop } from './homeLoop'
 import { newId } from './ids'
-import { keepSheet, keepSheetBox, keepSheetGlow, keepSheetShape, SHEET_BOX_NAMES, SHEET_SHAPES, sheetBoxKept, sheetGlowTooFaint } from './layerSheet'
+import { keepSheet, keepSheetBox, keepSheetGlow, keepSheetShape, keepSheetTint, SHEET_BOX_NAMES, SHEET_SHAPES, SHEET_TINT_BOUNDS, sheetBoxKept, sheetGlowTooFaint } from './layerSheet'
 import type { SheetBox } from './layerSheet'
 import { keepBeside } from './storey'
 import { CLEANED_SAYS, cleanText, cutTo, insidePlainMarks } from './line'
@@ -510,6 +510,16 @@ function number(min: number, max: number): Coerce<number> {
     if (n < min) return { ok: true, value: min, note: `was ${was}, raised to ${min}` }
     if (n > max) return { ok: true, value: max, note: `was ${was}, limited to ${max}` }
     return { ok: true, value: n, note }
+  }
+}
+
+/** A number that is taken only between those bounds: one outside them is refused, not brought to the nearer bound. */
+function numberWithin(min: number, max: number): Coerce<number> {
+  const any = number(Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY)
+  return (value) => {
+    const read = any(value)
+    if (!read.ok || (read.value >= min && read.value <= max)) return read
+    return { ok: false, note: `was ${describe(value)}, not a number from ${min} to ${max}` }
   }
 }
 
@@ -1565,6 +1575,9 @@ function buildLayer(report: Report, raw: Raw, id: ID, index: number): Layer {
   const sheetGlow = r.optional('sheetGlow', number(GLOW_BOUNDS.least, GLOW_BOUNDS.most))
   if (sheetGlow !== undefined && sheetGlowTooFaint(sheetGlow)) r.warn(`"sheetGlow" was ${sheetGlow}, too faint to show; ignored.`)
   keepSheetGlow(layer, sheetGlow)
+  // How much more of its colour its solid sheet wears: a number outside the bounds is told and left out, for it says
+  // no colour that anybody chose.
+  keepSheetTint(layer, r.optional('sheetTint', numberWithin(SHEET_TINT_BOUNDS.least, SHEET_TINT_BOUNDS.most)))
   r.finish(layer)
   return layer
 }
@@ -5143,8 +5156,9 @@ const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 
 // The box of its sheet, in the order in which a build that does not know the four writes them back (by name), then
 // the outline of the sheet, where a build that knows the box and not the outline writes it back, then that it
 // stands beside the layer before it, where a build that knows the outline and not this writes it back, then the
-// glowing edge of its sheet: last, where a build that knows of standing beside and not of this writes it back.
-const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 'solid', 'outlineOnly', ...SHEET_BOX_NAMES, 'sheetShape', 'beside', 'sheetGlow'])
+// glowing edge of its sheet, where a build that knows of standing beside and not of this writes it back, then the
+// colour that its sheet wears: last, where a build that knows the glowing edge and not this writes it back.
+const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 'solid', 'outlineOnly', ...SHEET_BOX_NAMES, 'sheetShape', 'beside', 'sheetGlow', 'sheetTint'])
 const VIEW_KEYS = keysOf<SavedView>()(['id', 'name', 'pose', 'start', 'slowTurn'])
 const POSE_KEYS = keysOf<CameraPose>()(['position', 'target', 'projection', 'zoom'])
 const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'labelAs', 'pictures', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])

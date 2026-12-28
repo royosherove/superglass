@@ -1,0 +1,9 @@
+{
+  "name": "Security scan check",
+  "hint": "Scans the change's code, dependencies, secrets and images, and stops it on a severe finding",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings verify vulnerabilities sast sca",
+  "order": 3360
+}

@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 /** The words that each painter was asked with, how often the weight of the names of a drawing was asked, and how often the one place was asked about a name. */
 const asked = vi.hoisted(() => ({ pen: [] as string[], renderer: [] as string[], system: [] as string[], weights: 0, onePlace: 0 }))
 /** What a row takes in the place of the one place: the part as yes, and a weight of the names of every drawing. */
-const taken = vi.hoisted(() => ({ part: false, weight: null as number | null, line: null as string | null }))
+const taken = vi.hoisted(() => ({ part: false, weight: null as number | null, weightOf: null as ((content: { nodes: unknown }) => number) | null, line: null as string | null }))
 
 vi.mock('../../factory/stage', async () => (await import('./ringLooks.testkit')).stage)
 vi.mock('../../sim/pulse', async () => (await import('./ringLooks.testkit')).pulse)
@@ -58,7 +58,7 @@ vi.mock('../../freehand/on', async (original) => {
     ...real,
     namesByHand: (...call: Parameters<typeof real.namesByHand>) => (asked.onePlace++, taken.part || real.namesByHand(...call)),
     nameByHand: (...call: Parameters<typeof real.nameByHand>) => (asked.onePlace++, taken.part ? real.usualLetters(true, ...call) === null : real.nameByHand(...call)),
-    freehandNames: (...call: Parameters<typeof real.freehandNames>) => (asked.weights++, taken.weight ?? real.freehandNames(...call)),
+    freehandNames: (...call: Parameters<typeof real.freehandNames>) => (asked.weights++, taken.weightOf?.(call[0]) ?? taken.weight ?? real.freehandNames(...call)),
   }
 })
 
@@ -94,7 +94,7 @@ const USUAL: Readonly<Record<string, Partial<NodeItem>>> = {
   mono: { kind: 'box', label: 'oven 3', style: { font: 'mono' } as NodeItem['style'] },
   inks: { kind: 'box', label: 'const trays = 12', style: { inks: CODE_INKS } as NodeItem['style'] },
   past: { kind: 'box', label: `Caf${sign(233)}` },
-  small: { kind: 'box', label: 'Timer', style: { fontSize: 9 } as NodeItem['style'] },
+  small: { kind: 'box', label: 'Timer', style: { fontSize: 11 } as NodeItem['style'] },
   long: { kind: 'text', label: 'w'.repeat(201) },
   document: { kind: 'note', label: '# Plan\n\n- knead\n- proof', labelAs: 'markdown' },
 }
@@ -158,6 +158,7 @@ beforeEach(openStage)
 afterEach(() => {
   taken.part = false
   taken.weight = null
+  taken.weightOf = null
   taken.line = null
   closeStage()
 })
@@ -316,6 +317,24 @@ describe('with names taken as a part by hand', () => {
     frame()
     expect(asked.pen).toEqual(['Proof box'])
     expect(usualLetters()).toEqual([])
+  })
+
+  it.each<[string, number, readonly string[]]>([
+    ['one cubic over the most keeps the painters of today, though the drawing without it weighs nothing', FREEHAND_NAMES + 1, []],
+    ['at the most keeps the pen, though the drawing without it has no plan', FREEHAND_NAMES, ['Proof box']],
+  ])('a shape that was removed from a drawing whose names weigh %s', (_, weight, byPen) => {
+    staged(BY_PEN, byHand)
+    const doc = useDoc.getState().doc
+    act(() => {
+      useDoc.getState().setDocument(createDocument('Emptied'))
+      if (byPen.length === 0) useDoc.getState().setShapeTheme(byHand)
+    })
+    forget()
+    taken.weightOf = ({ nodes }) => (nodes === doc.nodes ? weight : 0)
+    show(<LeavingNodeMesh node={doc.nodes.face} doc={doc} leaving={{ progress: 0.2 }} />)
+    frame()
+    expect(sorted(asked.pen)).toEqual(byPen)
+    expect(usualLetters()).toEqual(byPen.length > 0 ? [] : ['Proof box'])
   })
 
   it('a shape that is drawn with a line under its name, or named by that line alone, keeps the painters of today and asks the one place nothing', () => {

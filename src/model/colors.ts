@@ -62,6 +62,11 @@ export function inkFor(background: string): Color {
   return isDark(background) ? INK_LIGHT : INK_DARK
 }
 
+/** The quieter automatic ink of what is drawn directly on `background`: the outline of a zone. */
+export function quietInkFor(background: string): Color {
+  return mix(inkFor(background), background, 0.35)
+}
+
 /** Colour for selection outlines and handles drawn in the scene: amber on dark backgrounds, drafting blue on light ones. */
 export function selectionColor(background: string): Color {
   return isDark(background) ? '#ffb627' : '#1f55e0'
@@ -95,7 +100,7 @@ export function resolveTextColor(node: NodeItem, background: string): Color {
 /** Concrete outline colour for a node. */
 export function resolveStroke(node: NodeItem, background: string): Color {
   if (node.style.stroke !== 'auto') return node.style.stroke
-  if (node.kind === 'zone' || node.kind === 'text') return mix(inkFor(background), background, 0.35)
+  if (node.kind === 'zone' || node.kind === 'text') return quietInkFor(background)
   const fill = node.style.fill
   // Darken light fills, lighten very dark fills, so the outline always reads.
   return luminance(fill) < 0.08 ? mix(fill, '#ffffff', 0.38) : mix(fill, '#000000', 0.42)

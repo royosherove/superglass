@@ -1,0 +1,9 @@
+{
+  "name": "Durable store",
+  "hint": "Keeps files readable for years, survives a lost zone and restores what was overwritten",
+  "group": "Architecture",
+  "kind": "roundedBox",
+  "style": { "fill": "#8f7df2" },
+  "words": "abstract bindings bucket blob backup replication archive",
+  "order": 3370
+}

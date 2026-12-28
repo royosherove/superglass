@@ -29,7 +29,9 @@ import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
  * with that tick holds the four connection dots round the shape that the pointer rested on and round the one
  * shape that was selected, in the pictures of those moments. For a take in which a loop lit up where the pointer
  * rested on its line, a film with that tick holds that loop in the ink of the highlight and the dashed ring
- * round the shape that it starts from, in the pictures of that rest.
+ * round the shape that it starts from, in the pictures of that rest. Where the pointer rested on a shape or on a
+ * connector until its card came on the canvas, a film with that tick holds the head of that card beside the place
+ * of the pointer, for as long as the pointer stayed.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -1783,5 +1785,120 @@ test('Handles is offered for a take in which a loop lit up where the pointer res
   // In every picture of the rest the line is lit and the ring stands round the soak.
   expect(Math.min(...lit.map(({ on }) => on.line))).toBeGreaterThan(8)
   expect(Math.min(...lit.map(({ on }) => on.ring))).toBeGreaterThan(40)
+  expect(errors).toEqual([])
+})
+
+/** What the case below changes of a drawing. */
+interface Drawing {
+  settings: { background: string; showGrid: boolean }
+  explanations?: object
+  nodes: Record<string, object>
+  edges: Record<string, { label: string; explainedBy?: string }>
+}
+
+/** A pale ground, on which the dark panel of a card is told from everything else by its colour. */
+const PALE = '#f4f6fa'
+
+test('Handles shows the card with the name of what the pointer rested on: a GIF saved with the tick holds a dark panel beside the pointer from the moment at which the card came on the canvas until the pointer left, for a shape with its kind and for a connector with an explanation, in the words that the card had; it holds none before, between and after, and a GIF saved without the tick holds none (the case reads the take and the card of a film from the sources in the page)', async ({ page }) => {
+  const errors = await openApp(page, BASIC)
+  await viewAtRest(page)
+  // The first shape is of a kind of the Library and has a name of its own. The first connector shows an explanation: in Basic it has a card for that.
+  const { line, shapes, middle } = await page.evaluate(async (background) => {
+    const { useDoc } = window.__app
+    const line = Object.keys(useDoc.getState().doc.edges)[0]
+    useDoc.getState().apply((draft: Drawing) => {
+      draft.settings.background = background
+      draft.settings.showGrid = false
+      draft.explanations = { why: { id: 'why', blocks: [{ block: 'text', runs: [{ text: 'Sent every morning.' }] }] } }
+      draft.edges[line].explainedBy = 'why'
+      draft.edges[line].label = ''
+      Object.assign(Object.values(draft.nodes)[0], { label: 'Front desk', concept: 'database' })
+    })
+    const { getRoutes } = await import('/src/geometry/routing.ts' as string)
+    const { points } = (getRoutes(useDoc.getState().doc) as Map<string, { points: Array<{ x: number; z: number }> }>).get(line)!
+    const legs = points.slice(1).map((to, at) => ({ from: points[at], to, long: Math.hypot(to.x - points[at].x, to.z - points[at].z) }))
+    const { from, to } = legs.sort((a, b) => b.long - a.long)[0]
+    return { line, shapes: Object.keys(useDoc.getState().doc.nodes), middle: { x: from.x + (to.x - from.x) * 0.3, z: from.z + (to.z - from.z) * 0.3 } }
+  }, PALE)
+  await viewAtRest(page)
+  const stage = (await page.locator('canvas').first().boundingBox())!
+  const shape = { id: shapes[0], on: await shapeOnPage(page, shapes[0]) }
+  const connector = { id: line, on: await onPage(page, middle) }
+  const empty = { x: stage.x + 40, y: stage.y + stage.height - 60 }
+
+  /** The card of the canvas, once it stands: its name and its kind. The card of a shape stays a while where the pointer has left it, so the one that `begins` with other words is waited for. */
+  const onCanvas = async (begins: RegExp, name: string): Promise<string[]> => {
+    const card = page.locator('.whatis')
+    await expect(card.locator('.whatis__name')).toHaveText(begins)
+    if (process.env.RECORD_KINDS_LOOK) await page.screenshot({ path: join(process.env.RECORD_KINDS_LOOK, name) })
+    return card.locator('.whatis__name, .whatis__kind').allTextContents()
+  }
+  const said: string[][] = []
+  await recorded(page, async () => {
+    await page.mouse.move(empty.x, empty.y, { steps: 3 })
+    await page.waitForTimeout(400)
+    for (const [{ on }, begins, name] of [[shape, /^Front desk$/, 'card-app-shape.png'], [connector, / to /, 'card-app-connector.png']] as const) {
+      await page.mouse.move(on.x, on.y, { steps: 6 })
+      said.push(await onCanvas(begins, name))
+      await page.waitForTimeout(700)
+    }
+    await page.mouse.move(empty.x, empty.y, { steps: 6 })
+    await page.waitForTimeout(500)
+  })
+
+  interface Hovered {
+    ms: number
+    is: { nodeId: string | null; edgeId: string | null }
+  }
+  const { track, waits, cards } = await page.evaluate(async () => {
+    const { useTake } = await import('/src/record/takeSession.ts' as string)
+    const { cardAt } = await import('/src/export/filmCard.ts' as string)
+    const { HOVER_DELAY } = await import('/src/ui/kit/Tooltip.tsx' as string)
+    const take = useTake.getState().take as { hover: Hovered[]; length: number }
+    /** The words of each card of the take, in the order in which they stood. */
+    const cards: string[][] = []
+    for (let ms = 0; ms < take.length; ms += 10) {
+      const card = cardAt(take, ms) as { name: string; kind: string } | null
+      const words = card ? [card.name, card.kind].filter((word) => word !== '') : []
+      if (card && cards.at(-1)?.join() !== words.join()) cards.push(words)
+    }
+    return { track: take.hover, waits: HOVER_DELAY as number, cards }
+  })
+  expect(cards).toEqual(said)
+  expect(cards[0]).toHaveLength(2)
+
+  await openOnTake(page)
+  await kind(page, 'gif').click()
+  const tick = exportWindow(page).getByRole('switch', { name: 'Handles', exact: true })
+  await expect(tick).not.toBeChecked()
+  const without = await savedFilm(page)
+  await openOnTake(page)
+  await tick.focus()
+  await page.keyboard.press('Space')
+  await expect(tick).toBeChecked()
+  const shown = await savedFilm(page)
+  const film = gifSaid(shown.bytes)
+  expect(gifSaid(without.bytes)).toEqual(film)
+  keepForALook(without.path, 'card-off.gif', { ...film, track, cards, shape, connector })
+  keepForALook(shown.path, 'card-on.gif', { ...film, track, cards, shape, connector })
+
+  /** The pictures in which the card of a thing stands: from a rest after the pointer came onto it until it left. */
+  const pictures = (holds: (is: Hovered['is']) => boolean): { came: number; gone: number } => {
+    const from = track.findIndex(({ is }) => holds(is))
+    const to = track.findIndex(({ is }, at) => at > from && !holds(is))
+    expect([from >= 0, to > from]).toEqual([true, true])
+    return { came: Math.ceil(((track[from].ms + waits) * film.pictures) / film.ms), gone: Math.ceil((track[to].ms * film.pictures) / film.ms) }
+  }
+  /** How many pixels of the paper of a card lie right of a place of the page and below it. */
+  const paper = async (gif: Buffer, index: number, { on }: { on: { x: number; y: number } }) => inkNear(await pictureOf(page, gif, index), '#162946', { x: on.x - stage.x + 60, y: on.y - stage.y + 45 }, 22)
+  for (const [thing, { came, gone }] of [
+    [shape, pictures((is) => is.nodeId === shape.id)],
+    [connector, pictures((is) => is.nodeId === null && is.edgeId === connector.id)],
+  ] as const) {
+    expect(gone).toBeGreaterThan(came + 2)
+    const bare = await paper(without.bytes, came, thing)
+    for (const index of [0, came - 1, gone, film.pictures - 1]) expect(await paper(shown.bytes, index, thing)).toBeLessThan(bare + 40)
+    for (const index of [came, gone - 1]) expect(await paper(shown.bytes, index, thing)).toBeGreaterThan(bare + 400)
+  }
   expect(errors).toEqual([])
 })

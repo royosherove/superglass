@@ -14,13 +14,14 @@ import type { ConceptSpec } from './defaults'
 
 /**
  * The shapes of the pack "Abstract bindings" (builtin/abstract): the parts of a software factory with no
- * product named. A card "Definition", a plain "Slot", seven stations, five gates, forms of intake, forms of release, parts of a platform and further parts of the line. Orange is
- * the line, where work moves: a rounded square is a station, a diamond a gate, a circle a form of intake or of release, drawn
+ * product named. A card "Definition", a plain "Slot", seven stations, five gates, forms of intake, forms of verify, forms of learn, forms of release, parts of a platform and further parts of the line. Orange is
+ * the line, where work moves: a rounded square is a station, a diamond a gate, a circle a form of intake, of verify, of learn or of release, drawn
  * beside the others and joined into its station, a square a part of the platform that the line runs on
  * or a further part that stands along the line. Icon tiles draws each with a tile of its own; the other
  * sets show the picture of the built-in shape it is most like.
  */
 const YELLOW = '#ffd23f'
+const VIOLET = '#8f7df2'
 const SMOKE = '#dfe5ee'
 const ORANGE = '#ff9a3d'
 const station = (part: string, wears: string) => ({ id: `abstract-station-${part}`, name: `${part[0].toUpperCase()}${part.slice(1)} station`, label: `${part[0].toUpperCase()}${part.slice(1)}`, kind: 'roundedBox', fill: ORANGE, wears })
@@ -38,14 +39,42 @@ const FORMS = [
   form('dependency-feed', 'Package update intake', 'Package update', 'webhook'),
   form('agent-handoff', 'Agent handoff intake', 'Agent handoff intake', 'agent-handoff'),
 ]
-const platformPart = (part: string, name: string, wears: string) => ({ id: `abstract-platform-${part}`, name, label: name, kind: 'box', fill: ORANGE, wears })
+const platformPart = (part: string, name: string, wears: string, label = name) => ({ id: `abstract-platform-${part}`, name, label, kind: 'box', fill: ORANGE, wears })
 /** The parts of a platform, in the order of their files. */
 const PLATFORM_PARTS = [
   platformPart('orchestration', 'Orchestration', 'code-step'),
   platformPart('context-memory', 'Context and memory', 'long-term-memory'),
   platformPart('isolated-runtime', 'Isolated runtime', 'computer'),
   platformPart('models-tools-identity', 'Access and identity', 'llm-gateway'),
+  platformPart('policy-governance', 'Governance and policy', 'access-policy', 'Governance'),
   platformPart('observability-cost', 'Observability and spend', 'monitoring'),
+]
+const check = (part: string, name: string, label: string, wears: string) => ({ ...form(part, name, label, wears), id: `abstract-verify-${part}` })
+/** The forms of verify, in the order of their files. */
+const CHECKS = [
+  check('build-and-unit', 'Build and test check', 'Build check', 'unit-tests'),
+  check('acceptance-scenarios', 'Acceptance scenario check', 'Acceptance scenario check', 'acceptance-tests'),
+  check('preview-run', 'Preview run check', 'Preview run', 'preview-environment'),
+  check('standards-review', 'Standards review', 'Standards review', 'code-review'),
+  check('security-scan', 'Security scan check', 'Security scan check', 'security-scan'),
+  check('eval-suite', 'Eval check', 'Eval check', 'evals'),
+  check('compatibility', 'Backward compatibility check', 'Compatibility', 'contract-tests'),
+  check('load-check', 'Performance check', 'Load check', 'performance-tests'),
+]
+const lesson = (part: string, name: string, label: string, wears: string) => ({ ...form(part, name, label, wears), id: `abstract-learn-${part}` })
+/** The forms of learn, in the order of their files. */
+const LESSONS = [
+  lesson('release-watch', 'Release watch', 'Release watch', 'monitoring'),
+  lesson('incident-review', 'Postmortem review', 'Incident review', 'production-issue'),
+  lesson('eval-harvest', 'New eval cases', 'New evals', 'evals'),
+  lesson('memory-write', 'Memory update', 'Memory update', 'memory-consolidation'),
+  lesson('outcome-signal', 'Usage and impact', 'Impact', 'result'),
+  lesson('lane-scorecard', 'Autonomy review', 'Autonomy review', 'evaluator'),
+]
+/** The parts of a factory that belong to no one station: a store and a rule that is checked all the time. */
+const OTHERS = [
+  { id: 'abstract-durable-store', name: 'Durable store', label: 'Durable store', kind: 'roundedBox', fill: VIOLET, wears: 'storage' },
+  { id: 'abstract-invariant', name: 'Standing check', label: 'Standing check', kind: 'note', fill: YELLOW, wears: 'guardrail' },
 ]
 /** The later forms of intake, in the order of their files, which stand after the parts of a platform. */
 const LATER_FORMS = [
@@ -90,6 +119,9 @@ const SHAPES = [
   gate('production-action', 'Production action gate', 'Ops gate'),
   ...FORMS,
   ...PLATFORM_PARTS,
+  ...CHECKS,
+  ...LESSONS,
+  ...OTHERS,
   ...LATER_FORMS,
   ...RELEASES,
   ...LINE_PARTS,
@@ -107,7 +139,7 @@ function vendorsIn(...texts: string[]): string[] {
 }
 
 describe('the shapes of the pack "Abstract bindings"', () => {
-  it('are the files of the pack, in the order of a factory\'s line: the card and the slot, the stations from intake to learn, the gates, the forms of intake, the parts of a platform, the later forms of intake, the forms of release, then the further parts of the line', () => {
+  it('are the files of the pack, in the order of a factory\'s line: the card and the slot, the stations from intake to learn, the gates, the forms of intake, the parts of a platform, the forms of verify, the forms of learn, the parts that belong to no one station, the later forms of intake, the forms of release, then the further parts of the line', () => {
     const pack = SHIPPED_PACKS.find((taken) => taken.id === 'abstract')
     expect(pack?.name).toBe('Abstract bindings')
     expect(pack?.about).toBe('The parts of a software factory with no product named: stations, gates and slots to bind to products later.')
@@ -238,13 +270,13 @@ describe('finding the abstract bindings', () => {
     expect(leads(typed)).toBe(id)
   })
 
-  it('the whole name of a form, of a part of a platform and of a further part of the line leads to it in the Library', () => {
-    const named = [...FORMS, ...PLATFORM_PARTS, ...LATER_FORMS, ...RELEASES, ...LINE_PARTS]
+  it('the whole name of each shape after the gates leads to it in the Library', () => {
+    const named = [...FORMS, ...PLATFORM_PARTS, ...CHECKS, ...LESSONS, ...OTHERS, ...LATER_FORMS, ...RELEASES, ...LINE_PARTS]
     expect(named.map((shape) => leads(shape.name.toLowerCase()))).toEqual(named.map((shape) => shape.id))
   })
 
-  it('the whole label of each shape after the parts of a platform leads to it in the Library', () => {
-    const labelled = [...LATER_FORMS, ...RELEASES, ...LINE_PARTS]
+  it('the whole label of each part of a platform and of each shape after them leads to it in the Library', () => {
+    const labelled = [...PLATFORM_PARTS, ...CHECKS, ...LESSONS, ...OTHERS, ...LATER_FORMS, ...RELEASES, ...LINE_PARTS]
     expect(labelled.map((shape) => leads(shape.label.toLowerCase()))).toEqual(labelled.map((shape) => shape.id))
   })
 

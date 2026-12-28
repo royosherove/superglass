@@ -17,6 +17,8 @@ import { MODES, RECORD_TAKE, RECORDINGS_COMMAND } from '../ui/modes/words'
 import { NOTHING_RECORDED, SAVES_ON_ITS_DRAWING, STAGE_IS_HELD } from '../ui/record/recordWords'
 import type { CaptureSession, PixelSize } from './capture'
 import { downloadBlob, exportFileName } from './download'
+import { cardAt, cardDrawer, someCard } from './filmCard'
+import type { FilmCard } from './filmCard'
 import { drawLabel, labelAt, someLabel } from './filmLabel'
 import type { CommandSays, FilmLabel } from './filmLabel'
 import { FORMAT_NAME, storyLimit } from './filmLimits'
@@ -48,12 +50,17 @@ import type { VideoFormat, VideoPlan } from './video'
  * height, at the corner that the camera of that picture gives: where the camera comes to another corner than at
  * the picture before, the page takes a turn and the stage is drawn once more for that picture (`besideStands`).
  *
- * THE POINTER AND THE LABEL ARE DRAWN ON A COPY. Where the pointer is asked for and the take holds where a hand
- * moved it, or labels are asked for and the take says one (./filmLabel.ts), each picture is copied to a canvas
- * of the film's own, the label of the take at that millisecond is drawn on the copy and over it the arrow
- * (../record/pointerMark.ts), and the sink reads the copy. The stage is never drawn on. The arrow is as
- * large beside the drawing as a pointer was on the screen, in every size of the film. A label is written in
- * the letters of the plates of the stage, which are loaded before the film waits for the stage. It says the
+ * THE CARD OF WHAT THE POINTER RESTED ON IS A TOOL OF THE CANVAS TOO. With `canvasTools`, where the pointer of
+ * the take rested on a shape or a connector until its card came, the film draws the head of that card, its name
+ * and its kind, for as long as the pointer stayed (./filmCard.ts). The card itself is of the page and in no capture.
+ *
+ * THE POINTER, THE LABEL AND THE CARD ARE DRAWN ON A COPY. Where the pointer is asked for and the take holds where
+ * a hand moved it, or labels are asked for and the take says one (./filmLabel.ts), or the tools of the canvas are
+ * asked for and a card stood in the take, each picture is copied to a canvas of the film's own, the label of the
+ * take at that millisecond is drawn on the copy, then its card and over both the arrow
+ * (../record/pointerMark.ts), and the sink reads the copy. The stage is never drawn on. The arrow and the card are
+ * as large beside the drawing as they were on the screen, in every size of the film. A label and a card are written
+ * in the letters of the plates of the stage, which are loaded before the film waits for the stage. A label says the
  * phase that held the stage and, for as long as it takes to read, the title of a command that was chosen, as
  * the table of commands of this app has it at the saving (`commandSaid`).
  *
@@ -75,7 +82,7 @@ import type { VideoFormat, VideoPlan } from './video'
  * still has the colours of what came later. No time of the flow passes in those moments, and the first picture
  * starts the flow of the take from the press anew: the film holds the packets of a film that learnt nothing.
  * In a film that shows labels the last of those moments holds the panel of one, whether the take says one
- * there or not: the colours of the panel are colours of the film.
+ * there or not, and in a film that shows a card it holds a card: their colours are colours of the film.
  *
  * A SHAPE STANDS WITH ITS PICTURE. The picture of an image shape comes after the shape: the stage answers the
  * shape in a frame, the browser reads the picture, and it is drawn at its turn, in a frame again
@@ -215,18 +222,19 @@ export const commandSaid: CommandSays = (id) => {
   return !command || command.hidden || saysNothing(id) ? null : { title: command.title, group: command.group }
 }
 
-/** What a film draws over its pictures: the arrow of the pointer, and the labels of a take that says one; `label` is one of them. */
+/** What a film draws over its pictures: the arrow of the pointer, the labels of a take that says one, and the cards of a take in which one stood; `label` and `card` are each one of them. */
 interface DrawnOver {
   readonly pointer: boolean
   readonly label: FilmLabel | null
+  readonly card: FilmCard | null
 }
 
 /**
  * The pictures of a film with what is drawn over them: a canvas of the size of the film, which the sink reads in
  * place of the stage's. `copy` lays on it the picture that the stage's canvas holds, whole, over it the label of
- * the take at `ms` and over that the mark of the pointer. With `learns` a moment that says no label holds one
- * all the same: a sink that learns its colours from the copy learns those of the panel. `stage`: the size of
- * the stage on the screen.
+ * the take at `ms`, then its card and over both the mark of the pointer. With `learns` a moment that says no label
+ * or has no card holds one all the same: a sink that learns its colours from the copy learns those of both.
+ * `stage`: the size of the stage on the screen.
  */
 function picturesDrawnOver(take: Take, drawn: HTMLCanvasElement, film: PixelSize, stage: PixelSize, onTop: DrawnOver): { canvas: HTMLCanvasElement; copy: (ms: number, learns?: boolean) => void } {
   const canvas = document.createElement('canvas')
@@ -234,16 +242,20 @@ function picturesDrawnOver(take: Take, drawn: HTMLCanvasElement, film: PixelSize
   canvas.height = film.height
   const pen = canvas.getContext('2d')
   if (!pen) throw new Error(onTop.pointer ? NO_COPY_FOR_POINTER : NO_COPY_FOR_LABEL)
-  const { scale, left, top } = stageInFilm(film, stage)
+  const held = stageInFilm(film, stage)
+  const { scale, left, top } = held
+  const drawCard = cardDrawer(stage, held)
   return {
     canvas,
     copy(ms, learns = false) {
-      // The picture takes the place of the last one, its clear pixels too; the label and the mark are laid over it.
+      // The picture takes the place of the last one, its clear pixels too; the label, the card and the mark are laid over it.
       pen.globalCompositeOperation = 'copy'
       pen.drawImage(drawn, 0, 0, film.width, film.height)
       pen.globalCompositeOperation = 'source-over'
-      if (onTop.label) drawLabel(pen, labelAt(take, ms, commandSaid) ?? (learns ? onTop.label : null), film)
-      const mark = onTop.pointer ? markAt(take, ms) : null
+      const label = onTop.label && drawLabel(pen, labelAt(take, ms, commandSaid) ?? (learns ? onTop.label : null), film)
+      const at = onTop.pointer || onTop.card ? markAt(take, ms) : null
+      if (onTop.card) drawCard(pen, cardAt(take, ms) ?? (learns ? onTop.card : null), at, label)
+      const mark = onTop.pointer ? at : null
       if (mark) drawMark(pen, mark.ring, left + mark.x * stage.width * scale, top + mark.y * stage.height * scale, scale)
     },
   }
@@ -284,7 +296,8 @@ function asClip(plan: TakeFilmPlan): VideoPlan {
  * a ring at a press; a take that holds no pointer gives the film that it gives without. With `canvasTools` it
  * shows the grid where the drawing of the take showed its grid, the outline and the handles of what the take
  * held selected, the highlight of the shape or the connector that was under the pointer, the picked loop in
- * the colour of a selection with the ring of its shape and its handles, and the view cube in the pictures of the
+ * the colour of a selection with the ring of its shape and its handles, the card with the name of what the
+ * pointer rested on, and the view cube in the pictures of the
  * 3D view, in the corner of the stage as the film holds it. With `labels` it writes, on a panel at the bottom of each picture in which a phase held the
  * stage, the name of that phase and its place among the phases, and in the pictures after a command was chosen
  * the title of that command and its group; a take that says no label gives the film that it gives without. Rejects with a sentence where the take is no film of that kind, where
@@ -298,7 +311,7 @@ function asClip(plan: TakeFilmPlan): VideoPlan {
 export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size = TAKE_FILM_FIRST.size, pointer = false, canvasTools = false, labels = false, progress, signal }: FilmHears = {}): Promise<Blob> {
   const refused = takeRefused(take.length, kind)
   if (refused) throw Object.assign(new Error(refused), { status: 400 })
-  const onTop: DrawnOver = { pointer: pointer && holdsPointer(take), label: labels ? someLabel(take, commandSaid) : null }
+  const onTop: DrawnOver = { pointer: pointer && holdsPointer(take), label: labels ? someLabel(take, commandSaid) : null, card: canvasTools ? someCard(take) : null }
   const over = new AbortController()
   const stop = (): void => over.abort()
   if (signal?.aborted) stop()
@@ -310,7 +323,7 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
     const [video, capture] = await Promise.all([import('./video'), import('./capture')])
     if (!(await video.canRecord(kind))) throw new Error(video.cannotRecordMessage(kind))
     // A pen that is asked for letters which the page has not used yet writes in others, without a word.
-    if (onTop.label) await loadPlateFonts()
+    if (onTop.label || onTop.card) await loadPlateFonts()
 
     return await capture.withCaptureLock(async () => {
       over.signal.throwIfAborted()
@@ -320,7 +333,7 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
       if (!root || !pixels) throw new Error(STAGE_IS_HELD)
       const plan = planTakeFilm(take.length, pixels, { kind, size })
       // Made first: a browser that cannot encode this size says so before the stage is touched.
-      const marked = onTop.pointer || onTop.label ? picturesDrawnOver(take, root.gl.domElement, plan, root.size, onTop) : null
+      const marked = onTop.pointer || onTop.label || onTop.card ? picturesDrawnOver(take, root.gl.domElement, plan, root.size, onTop) : null
       const canvas = marked?.canvas ?? root.gl.domElement
       const sink = kind === 'gif' ? await video.createGifSink(canvas, asClip(plan)) : await video.createVideoSink(canvas, asClip(plan), kind)
       let session: CaptureSession | null = null

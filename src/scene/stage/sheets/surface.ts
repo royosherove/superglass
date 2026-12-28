@@ -1,5 +1,6 @@
 import { backgroundOf } from '../../../model/backgroundOf'
 import { layerById } from '../../../model/layers'
+import { sheetTintOf } from '../../../model/layerSheet'
 import type { ArchDocument, Color, ID } from '../../../model/types'
 import { layerOutOfFocus } from '../../../store/selectors'
 import type { UIState } from '../../../store/uiStore'
@@ -26,7 +27,7 @@ export function sheetSurface(doc: ArchDocument, layerId: ID, ui: SheetsUI): { fi
   const layer = layerById(doc, layerId)
   if (ui.viewMode !== '3d' || !doc.settings.showLayerPlanes || !layer?.visible) return null
   const inHand = sheetsEdited(ui) && ui.activeLayerId === layerId
-  const { fill, fillOpacity } = sheetColors(backgroundOf(doc), layer.color, inHand, layerOutOfFocus(ui, layerId), layer.solid ?? 0, layer.outlineOnly === true)
+  const { fill, fillOpacity } = sheetColors(backgroundOf(doc), layer.color, inHand, layerOutOfFocus(ui, layerId), layer.solid ?? 0, layer.outlineOnly === true, 0, sheetTintOf(layer))
   return fillOpacity > 0 ? { fill, fillOpacity } : null
 }
 

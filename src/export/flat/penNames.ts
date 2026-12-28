@@ -1,7 +1,7 @@
 import { CUBIC } from '../../freehand/line'
-import { FREEHAND_NAMES, freehandNames, nameByHand } from '../../freehand/on'
+import { FREEHAND_NAME_LINES, FREEHAND_NAMES, freehandNames, nameByHand } from '../../freehand/on'
 import type { FreehandPlan, NameText } from '../../freehand/on'
-import { penWidth, penWords } from '../../freehand/penWords'
+import { nameSeed, penWidth, penWords } from '../../freehand/penWords'
 import type { ArchDocument } from '../../model/types'
 import { bundledAdvance, UNITS_PER_EM } from '../../scene/nodes/fontMetrics'
 import { fontVariant } from '../../scene/nodes/textFit'
@@ -34,7 +34,7 @@ export function penNamesOf(plan: FreehandPlan | null, doc: Pick<ArchDocument, 'n
  * every file, so the name has the same strokes in each. Undefined where the name keeps the usual letters.
  */
 export function penSeedOf(names: PenNames | null, id: string, text: NameText): string | undefined {
-  return names && nameByHand(names.plan, names.weight, text) ? `${id}|name` : undefined
+  return names && nameByHand(names.plan, names.weight, text) ? nameSeed(id) : undefined
 }
 
 /** The width of one line of a pen name: the sum of the advances that the pen stands its signs in. No canvas is asked. */
@@ -54,8 +54,8 @@ export interface FittedName<Fit> {
 
 /**
  * The fit of the name of a shape. A name that the pen writes at the size that its style says is fitted by the
- * measure of the pen, and asked for again as it was fitted: one that the fit made too small for the pen is
- * fitted anew by `usual`, as every name in the usual letters is.
+ * measure of the pen, and asked for again as it was fitted: one that the fit made too small for the pen, or broke
+ * into more lines than the pen lays, is fitted anew by `usual`, as every name in the usual letters is.
  */
 export function fitName<Fit extends { fontSize: number; lines: readonly string[] }>(
   names: PenNames | null,
@@ -66,7 +66,7 @@ export function fitName<Fit extends { fontSize: number; lines: readonly string[]
 ): FittedName<Fit> {
   if (penSeedOf(names, id, text) !== undefined) {
     const fitted = fit(measurePenName)
-    const penSeed = penSeedOf(names, id, { ...text, words: fitted.lines.join('\n'), size: fitted.fontSize })
+    const penSeed = fitted.lines.length > FREEHAND_NAME_LINES ? undefined : penSeedOf(names, id, { ...text, size: fitted.fontSize })
     if (penSeed !== undefined) return { fitted, measure: measurePenName, penSeed }
   }
   return { fitted: fit(usual), measure: usual }

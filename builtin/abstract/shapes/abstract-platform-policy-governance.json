@@ -1,0 +1,10 @@
+{
+  "name": "Governance and policy",
+  "label": "Governance",
+  "hint": "Rules outside the model that bound what an agent does, and the record of each act",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings platform guardrails permissions audit compliance controls",
+  "order": 3354
+}

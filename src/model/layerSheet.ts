@@ -14,8 +14,11 @@ import type { ID, Layer } from './types'
  *
  * And a layer may keep how strongly the edge of its sheet glows (`Layer.sheetGlow`): no number is no glowing edge.
  *
- * A copy of a layer in another diagram (`layerCopied`) takes the look, the outline and the glowing edge, and not
- * the box.
+ * And a layer may keep how much more of its colour its solid sheet wears (`Layer.sheetTint`): no number is the
+ * quiet wash.
+ *
+ * A copy of a layer in another diagram (`layerCopied`) takes the look, the outline, the glowing edge and the
+ * colour that the sheet wears, and not the box.
  */
 
 /** What a layer keeps of its sheet: nothing (the see-through sheet), a number, or that it is outline only. Never both. */
@@ -125,15 +128,34 @@ export function keepSheetGlow(layer: Layer, glow: number | undefined): void {
   else delete layer.sheetGlow
 }
 
+/** The least and the most that a sheet can wear more of its colour. */
+export const SHEET_TINT_BOUNDS = { least: 0, most: 1 } as const
+
+/**
+ * How much more of its colour the sheet of a layer wears where it is solid, 0 … 1, in hundredths, as the slider and
+ * the outline say it: 0 where the layer keeps no number. Whoever draws the sheet asks here.
+ */
+export function sheetTintOf(layer: Pick<Layer, 'sheetTint'>): number {
+  const { sheetTint } = layer
+  return typeof sheetTint === 'number' && sheetTint > 0 ? Math.round(Math.min(SHEET_TINT_BOUNDS.most, sheetTint) * 100) / 100 : 0
+}
+
+/** Makes the sheet of a layer wear that much more of its colour, or no more (nothing, 0, or what is no finite number): the one writer of the number. */
+export function keepSheetTint(layer: Layer, tint: number | undefined): void {
+  if (tint !== undefined && Number.isFinite(tint) && tint > 0) layer.sheetTint = Math.min(SHEET_TINT_BOUNDS.most, tint)
+  else delete layer.sheetTint
+}
+
 /**
  * The copy of a layer that another diagram gains, under that id: its name and its colour, shown and unlocked, with
- * the look, the outline and the glowing edge of its sheet. Not the box that the layer keeps of its sheet: the sheet
+ * the look, the outline, the glowing edge and the worn colour of its sheet. Not the box that the layer keeps of its sheet: the sheet
  * of the copy is worked out from what went with it.
  */
 export function layerCopied(layer: Layer, id: ID): Layer {
   const copy: Layer = { id, name: layer.name, visible: true, locked: false, color: layer.color, ...sheetKept(layer) }
   keepSheetShape(copy, layer.sheetShape)
   keepSheetGlow(copy, layer.sheetGlow)
+  keepSheetTint(copy, layer.sheetTint)
   return copy
 }
 

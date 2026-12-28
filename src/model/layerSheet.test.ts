@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { GLOW_BOUNDS } from '../look/glow'
 import { createLayer } from './defaults'
-import { keepSheet, keepSheetBox, keepSheetGlow, keepSheetShape, layerCopied, OUTLINE_ONLY, SHEET_BOX_NAMES, SHEET_SHAPES, sheetBoxKept, sheetGlowOf, sheetKept, sheetMark, sheetShapeOf } from './layerSheet'
+import { keepSheet, keepSheetBox, keepSheetGlow, keepSheetShape, keepSheetTint, layerCopied, OUTLINE_ONLY, SHEET_BOX_NAMES, SHEET_SHAPES, sheetBoxKept, sheetGlowOf, sheetKept, sheetMark, sheetShapeOf, sheetTintOf } from './layerSheet'
 
 describe('what a layer keeps of its sheet', () => {
   // What is said of a sheet (by a file, an operation, another layer), what a layer keeps of it, and its mark.
@@ -132,6 +132,39 @@ describe('the glowing edge that a layer keeps of its sheet', () => {
     expect(layer).toMatchObject({ outlineOnly: true, sheetShape: 'hexagon', sheetGlow: 0.35 })
     keepSheet(layer, { solid: 0.6 })
     expect(layer.sheetGlow).toBe(0.35)
+  })
+})
+
+describe('how much more of its colour a layer lets its sheet wear', () => {
+  it('a layer with no number wears no more, and a number above 0 up to 1 is kept to the digit and read in hundredths', () => {
+    const layer = createLayer('Mid', 1, 'mid')
+    expect(sheetTintOf(layer)).toBe(0)
+    for (const [tint, read] of [[0.35, 0.35], [0.996, 1], [0.004, 0], [1, 1]]) {
+      keepSheetTint(layer, tint)
+      expect(layer.sheetTint).toBe(tint)
+      expect(sheetTintOf(layer)).toBe(read)
+    }
+  })
+
+  it.each([undefined, 0, -0, -3, Number.NaN, Number.POSITIVE_INFINITY])('%s is kept as no number', (none) => {
+    const layer = createLayer('Mid', 1, 'mid')
+    keepSheetTint(layer, 0.35)
+    keepSheetTint(layer, none)
+    expect(layer).toEqual(createLayer('Mid', 1, 'mid'))
+  })
+
+  it('stays with the layer while its sheet is see-through or outline only, and is no word of how solid it is', () => {
+    const layer = createLayer('Mid', 1, 'mid')
+    keepSheetTint(layer, 0.6)
+    keepSheet(layer, { outlineOnly: true })
+    keepSheet(layer, {})
+    expect(layer.sheetTint).toBe(0.6)
+    expect(sheetMark(layer)).toBeNull()
+  })
+
+  it('goes with a copy of the layer, and none goes where the layer has none', () => {
+    expect(layerCopied({ ...createLayer('Mid', 1, 'mid'), solid: 1, sheetTint: 0.6 }, 'copy')).toMatchObject({ solid: 1, sheetTint: 0.6 })
+    expect('sheetTint' in layerCopied(createLayer('Mid', 1, 'mid'), 'copy')).toBe(false)
   })
 })
 

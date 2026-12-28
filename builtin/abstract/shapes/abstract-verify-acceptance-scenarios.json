@@ -1,0 +1,9 @@
+{
+  "name": "Acceptance scenario check",
+  "hint": "Runs the spec's scenarios against the change, a share of them hidden from the builder",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings verify holdout held-out examples end-to-end",
+  "order": 3357
+}

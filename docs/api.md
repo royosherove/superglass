@@ -906,7 +906,8 @@ hidden layer, and `splitLayer` leaves a locked shape on its layer and refuses a 
 ### addLayer
 
 `name`, `where` (`"above"` default, `"below"`), `relativeTo` (a layer; without it the new layer goes on top of
-the stack, or underneath it), `color`, `visible`, `locked`, `id`. Result: `id`.
+the stack, or underneath it), `color`, `visible`, `locked`, `sheetTint` (as in `updateLayer`: a new layer has a
+see-through sheet, so it shows once the sheet is made solid), `id`. Result: `id`.
 
 ```json
 { "op": "addLayer", "name": "Data", "where": "below" }
@@ -928,7 +929,9 @@ again), `sheetShape` (the outline of the sheet: `square`, `rounded`, `circle`, `
 takes the outline off, as `square` does), `sheetGlow` (a glowing edge of the sheet in the 3D view, a soft light
 along its border in the layer's colour: a number over 0.004 up to 1, a higher number a stronger light; `null`
 or 0 takes it off, and a number too small to show is refused; the outline says `sheet with a glowing edge of
-0.6` of such a layer).
+0.6` of such a layer), `sheetTint` (how much more of the layer's colour its solid sheet wears in the 3D view: a
+number over 0 up to 1; `null` or 0 gives the sheet the quiet wash of its colour again; the outline says `sheet
+wearing 0.6 more of its colour` of such a layer).
 
 ```json
 { "op": "updateLayer", "layer": "Layer 1", "name": "Clients", "color": "teal" }
@@ -981,6 +984,17 @@ sheet of the layer in hand keeps its own look, so the edge shows once another la
 picture; a locked layer takes it too. In the app the commands **Give this layer’s sheet a glowing edge** and
 **Take the glowing edge off every sheet** write the same word. A file whose layer says a number too small to
 show still opens whole: the word is left out, with one sentence that names the layer.
+
+A solid sheet is the canvas with a quiet wash of the layer's colour. `sheetTint` lets it wear more of that colour:
+1 is the strongest colour on which the names on the sheet stay easy to read. That colour is worked out for the
+canvas of the drawing, so the number stays right when the canvas changes. A sheet that is half solid shows half of
+it; one that is see-through or outline only keeps the number and does not show it, and the answer says so. In the
+app it is the slider **Colour on the sheet**, in the palette of the layer's colour in the Layers panel. It is a
+matter of the 3D view and of its pictures: the flat view and a 3D model file do not show it.
+
+```json
+{ "op": "updateLayer", "layer": "Data", "solid": 1, "sheetTint": 0.6 }
+```
 
 The outline says `circle sheet`, `sheet of 800 x 600 around 0,0`, or both in one, on the line of a layer that
 keeps them, and `sheet with an outline this version does not draw` for a word of a file that it does not know.

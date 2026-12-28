@@ -452,7 +452,7 @@ describe('Try a change here (Shift+Q)', () => {
     // Not yet: the shape is selected once its diagram is open.
     expect(ui().selection.nodeIds).toEqual([])
     expect(useSimulate.getState().asked).toBeNull()
-    for (let tries = 0; tries < 600 && ui().selection.nodeIds.length === 0; tries++) await new Promise((resolve) => setTimeout(resolve, 10))
+    for (let tries = 0; tries < 600 && useSimulate.getState().asked === null; tries++) await new Promise((resolve) => setTimeout(resolve, 10))
     expect(docs().doc.openDiagramId).toBe('in')
     expect(ui().selection.nodeIds).toEqual(['build'])
     expect(useSimulate.getState().asked).toMatchObject({ what: 'here' })

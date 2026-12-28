@@ -39,6 +39,7 @@ const HOSTILE: readonly string[] = [
   signs(LESS).repeat(40),
   signs(LESS).repeat(41),
   signs(LESS).repeat(180),
+  signs(LESS).repeat(200),
   `Tom ${signs(AMP)}amp; ${signs(AMP)}lt; ${signs(QUOTE)}co${signs(QUOTE)}`,
   `${signs(LESS)}g onload=x${signs(OPEN, CLOSE, MORE, LESS)}a href=${HOST}/x${signs(MORE)}`,
   signs(LESS, 47) + 'title' + signs(MORE, LESS) + 'script' + signs(MORE) + 'z' + signs(OPEN, CLOSE, LESS, 47) + 'script' + signs(MORE),
@@ -51,10 +52,10 @@ const HOSTILE: readonly string[] = [
   `ends with a sign under the space${signs(0)}`,
 ]
 /**
- * Names that the pen does not write: a sign beyond its table, and more signs than it lays for one name, where the
- * ends of the lines that the name is broken into are counted too.
+ * Names that the pen does not write: a sign beyond its table, and more signs than it lays for one name. The ends of
+ * the lines that a name is broken into are no signs of it.
  */
-const PRINTED: readonly string[] = [`Caf${signs(0xe9)} of the yard`, ...[199, 201].map((count) => signs(LESS).repeat(count))]
+const PRINTED: readonly string[] = [`Caf${signs(0xe9)} of the yard`, signs(LESS).repeat(201)]
 /** The keys by which a dictionary of a PDF names an action, an address or a file. */
 const ACTS = ['/URI', '/JS', '/JavaScript', '/Launch', '/AA', '/EmbeddedFile', '/SubmitForm', '/GoToR', '/RichMedia', '/XFA', '/Annots']
 
@@ -107,8 +108,8 @@ describe('a name by the pen in a PDF', () => {
 
   it('names of brackets, backslashes and the words of instructions are in the file as words alone, read back to the letter; no dictionary of the file names an action or an address', async () => {
     const doc = penDrawing([...HOSTILE, ...PRINTED].map((name, at) => text(`n${at}`, name)))
-    // Five in a row, so the drawing is read on one page.
-    Object.values(doc.nodes).forEach((node, at) => (node.position = { x: (at % 5) * 400, z: Math.floor(at / 5) * 400 }))
+    // Seven in a row, so the drawing is read on one page.
+    Object.values(doc.nodes).forEach((node, at) => (node.position = { x: (at % 7) * 400, z: Math.floor(at / 7) * 400 }))
     const names = namesOf(doc)
     expect(names.map((name) => name.byPen)).toEqual([...HOSTILE.map(() => true), ...PRINTED.map(() => false)])
     HOSTILE.forEach((name, at) => expect(drawnSigns(names[at].lines.join(''))).toBe(drawnSigns(name)))

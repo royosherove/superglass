@@ -31,6 +31,8 @@ import { CLICK_FOCUSES } from './focusWords'
 import { useDeletingKeyName } from './keyTakes'
 import { layerMenuItems } from './layerMenu'
 import { RowSheet } from './SheetSlider'
+import { showsSheetTint } from './sheetTint'
+import { SheetTintSlider } from './SheetTintSlider'
 import { solidSummary, solidTag, useSheetRows } from './sheetSolid'
 import {
   activateForMenu,
@@ -235,7 +237,9 @@ export const LayerRow = memo(function LayerRow({
             onChange={(color) => recolorLayer(id, color)}
             onChangeStart={() => useDoc.getState().begin()}
             onChangeEnd={() => useDoc.getState().commit()}
-          />
+          >
+            {spatial && showsSheetTint(layer) && <SheetTintSlider layer={layer} />}
+          </ColorField>
         </span>
         <span role="rowheader" className="layers__cell">
           {renaming ? (

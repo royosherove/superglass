@@ -7,7 +7,7 @@ The parts of a software factory with no product named: stations, gates and slots
 **How the shapes go together.** Start with the factory definition. Put the stations in a line from intake to learn, with the spec gate before build, the merge
 gate before accept and the deploy gate before release. Add a slot wherever a product will be chosen later.
 
-- Pack `abstract`: 43 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every pack.
+- Pack `abstract`: 60 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every pack.
 - In the simple UI: the button "Shape…", under Abstract bindings.
 - In the advanced UI: the Library, under Abstract bindings.
 - From a terminal: `superglass catalogue --pack abstract` prints this page.
@@ -84,8 +84,42 @@ gate before accept and the deploy gate before release. Add a slot wherever a pro
 - **Access and identity** (`abstract-platform-models-tools-identity`): Each agent reaches its model and each tool it may use with a short-lived identity of its
   own.
   - Outline: box. Also found by: platform gateway llm credentials tokens roles secrets.
+- **Governance and policy** (`abstract-platform-policy-governance`): Rules outside the model that bound what an agent does, and the record of each act.
+  - Outline: box. Label: Governance. Also found by: platform guardrails permissions audit compliance controls.
 - **Observability and spend** (`abstract-platform-observability-cost`): What each run did and what it cost, task by task, with a cap on the spend.
   - Outline: box. Also found by: platform traces logs telemetry budget dashboards.
+- **Build and test check** (`abstract-verify-build-and-unit`): The change compiles and passes lint, static checks and unit tests on a clean machine.
+  - Outline: ellipse. Label: Build check. Also found by: verify ci pipeline green.
+- **Acceptance scenario check** (`abstract-verify-acceptance-scenarios`): Runs the spec's scenarios against the change, a share of them hidden from the builder.
+  - Outline: ellipse. Also found by: verify holdout held-out examples end-to-end.
+- **Preview run check** (`abstract-verify-preview-run`): Uses the change as a user does, in a copy of the system made for it.
+  - Outline: ellipse. Label: Preview run. Also found by: verify browser ephemeral smoke.
+- **Standards review** (`abstract-verify-standards-review`): A reviewer that did not build the change reads it for breaches of the written standards.
+  - Outline: ellipse. Also found by: verify code conventions diff guidelines.
+- **Security scan check** (`abstract-verify-security-scan`): Scans the change's code, dependencies, secrets and images, and stops it on a severe finding.
+  - Outline: ellipse. Also found by: verify vulnerabilities sast sca.
+- **Eval check** (`abstract-verify-eval-suite`): Scored test sets for a change to a prompt, a model, a tool or an agent.
+  - Outline: ellipse. Also found by: verify evals benchmark regression quality.
+- **Backward compatibility check** (`abstract-verify-compatibility`): The change breaks nothing that uses it: contracts hold and stored data still reads.
+  - Outline: ellipse. Label: Compatibility. Also found by: verify api downstream upgrade.
+- **Performance check** (`abstract-verify-load-check`): The change is still quick and still fails rarely when many use it at once.
+  - Outline: ellipse. Label: Load check. Also found by: verify benchmark peak soak.
+- **Release watch** (`abstract-learn-release-watch`): Watches each release for a set time, and a regression opens a fix or a rollback.
+  - Outline: ellipse. Also found by: learn monitor bake health canary.
+- **Postmortem review** (`abstract-learn-incident-review`): Names the causes of an incident and turns each into a rule, a check or a task.
+  - Outline: ellipse. Label: Incident review. Also found by: learn retrospective blameless outage.
+- **New eval cases** (`abstract-learn-eval-harvest`): Collects runs, failures and people's corrections as cases that the next changes are tested on.
+  - Outline: ellipse. Label: New evals. Also found by: learn harvest traces golden.
+- **Memory update** (`abstract-learn-memory-write`): Writes what a run learned about the code and the team where the next run reads it.
+  - Outline: ellipse. Also found by: learn lesson note knowledge.
+- **Usage and impact** (`abstract-learn-outcome-signal`): Tells whether a shipped change was used and reached the goal it was built for.
+  - Outline: ellipse. Label: Impact. Also found by: learn outcome adoption experiment.
+- **Autonomy review** (`abstract-learn-lane-scorecard`): Yield and cost of every sort of change: what decides how much agents do alone.
+  - Outline: ellipse. Also found by: learn lane reverted level dashboard.
+- **Durable store** (`abstract-durable-store`): Keeps files readable for years, survives a lost zone and restores what was overwritten.
+  - Outline: rounded box. Also found by: bucket blob backup replication archive.
+- **Standing check** (`abstract-invariant`): A rule that a machine checks all the time, and what happens when it breaks.
+  - Outline: sticky note. Also found by: invariant guard always constraint watch.
 - **Direct request intake** (`abstract-intake-direct-request`): Takes a task handed straight to the factory through its own command, endpoint or form.
   - Outline: ellipse. Label: Direct request. Also found by: cli api button submit manual webhook.
 - **Contributed change intake** (`abstract-intake-outside-change`): Takes in a change that someone wrote outside the factory; it goes straight to Verify.

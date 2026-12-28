@@ -1,0 +1,9 @@
+{
+  "name": "Eval check",
+  "hint": "Scored test sets for a change to a prompt, a model, a tool or an agent",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": { "fill": "#ff9a3d" },
+  "words": "abstract bindings verify evals benchmark regression quality",
+  "order": 3361
+}

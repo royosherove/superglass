@@ -29,14 +29,14 @@ pixels and the frames per second. The video has no sound and shows only the canv
 
 To show more than the canvas, use the checkboxes under the sizes. The app calls them ticks, and says under
 them: "The video shows the canvas only. Ticks add the pointer and tools." Each one is off until you turn it
-on, and you only see the ones that your recording has something for. The next time the window opens, each
-tick is as you last saved it.
+on, and you only see the ones that your recording has something for. Each tick stays as you last saved it.
 
 - "Pointer" draws an arrow where the pointer was, with a ring at each press.
 - "Grid", "Handles", "Handles and grid" or "View cube" draws those tools as they looked in the recording.
   "Handles" draws the highlight and handles of what you selected or pointed at, the four connection dots
   and, in the 3D view, the move arrows and the height handle. A loop that lit up while the pointer rested
-  on its line is drawn lit, with the dashed ring round the shape it starts from.
+  on its line is drawn lit, with the dashed ring round the shape it starts from. If the card of a shape or
+  a connector came up, the video shows its name and kind next to the pointer.
 - "Phase name", "Commands" or "Phase name and commands" draws the phase you were on and your commands.
 
 No video shows the box that you drag to select several shapes, a connector while you pull it, a name
