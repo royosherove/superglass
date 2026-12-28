@@ -1,0 +1,9 @@
+{
+  "name": "GPU capacity",
+  "hint": "Graphics chips by the hour or booked ahead, for training and for running a model",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings accelerator inference cluster reservation",
+  "order": 6055
+}

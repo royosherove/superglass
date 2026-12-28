@@ -1,0 +1,9 @@
+{
+  "name": "Jobs and workflows",
+  "hint": "Runs jobs at set times, and work of many steps that carries on after a crash or a long wait",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings recurring timer durable dag nightly",
+  "order": 6053
+}

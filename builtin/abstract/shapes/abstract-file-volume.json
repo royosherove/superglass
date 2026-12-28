@@ -1,0 +1,9 @@
+{
+  "name": "File volume",
+  "hint": "A file tree or a disk that programs attach and use as ordinary files",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings filesystem shared network folder",
+  "order": 6049
+}

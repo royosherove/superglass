@@ -1,0 +1,9 @@
+{
+  "name": "Object store",
+  "hint": "Whole files of any size, each kept under a key and read and written over the web",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings bucket blob backups media archive",
+  "order": 6040
+}

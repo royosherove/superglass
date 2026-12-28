@@ -1,0 +1,9 @@
+{
+  "name": "Code-writing agent",
+  "hint": "A worker that reads a repository, edits it, runs programs and hands back a commit",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings developer programmer pair assistant autonomous",
+  "order": 6061
+}

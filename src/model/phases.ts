@@ -10,6 +10,7 @@ import { nameKey } from './shapeFilter'
 import { shapeThemeOf } from './themes'
 import type { ArchDocument, DiagramFrame, EdgeItem, ID, KindChoice, LaterShape, NodeItem, Phase, ScenarioChange, ShapeKind, SubDiagram } from './types'
 import { cleanText, LIMITS } from './validate'
+import { kindSettled } from './wentWithKind'
 
 /**
  * Phases: a drawing's plan in order ("Today", "Pilot", "Scale"; `ArchDocument.phases`, the first being today's).
@@ -67,7 +68,7 @@ type Content = Pick<ArchDocument, 'nodes' | 'edges'>
  * Every diagram of the document by its id (null: the main one), whichever is open: `everyContent`'s walk, each with its id.
  * A frame of the trail is told by where it stands, never by a property that it bears: a diagram inside may bear any.
  */
-function diagramsById(doc: ArchDocument): Map<ID | null, Content> {
+export function diagramsById(doc: ArchDocument): Map<ID | null, Content> {
   const [open, ...others] = everyContent(doc)
   const byId = new Map<ID | null, Content>([[doc.openDiagramId ?? null, open]])
   const frames = new Set<Content>(Array.isArray(doc.trail) ? doc.trail : [])
@@ -956,7 +957,8 @@ function takeOn(shape: NodeItem, as: NodeItem): void {
  * holds the shape's entries to what a file is held to (`sortLater`, `thatChange`), and where a file's reader
  * drops an entry that comes too early, it lays it: an entry from the phase the shape now comes in with, or from
  * an earlier one, is laid whole into the shape itself, in the order of the phases, each from the one before
- * (`laidWhole`). So the shape is from its start what was drawn there. An entry from a phase that is not there or
+ * (`laidWhole`), and what only the kind it was has goes from it (`kindSettled`). So the shape is from its start
+ * what was drawn there. An entry from a phase that is not there or
  * that the shape is gone by goes. Answers what went and is not in the shape either: a place that is laid into
  * the shape is not gone, and one where the shape then stands already is.
  */
@@ -964,7 +966,10 @@ export function settleShape(theme: string, shape: NodeItem, ranks: ReadonlyMap<I
   if (shape.later === undefined) return { changes: 0, places: 0, measures: 0 }
   const { early, standing, fell } = sortLater(shape.later, shape, ranks)
   const made = laidWhole(theme, shape, early)
-  if (made !== shape) takeOn(shape, made)
+  if (made !== shape) {
+    takeOn(shape, made)
+    kindSettled(shape)
+  }
   const { kept, same } = thatChange(theme, shape, standing)
   writeLater(shape, kept)
   const gone = [...fell.none, ...fell.gone, ...fell.twice]

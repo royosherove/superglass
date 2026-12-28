@@ -6,6 +6,8 @@ import type { HomeLoopsTravel } from './homeLoopTravel'
 import { footprintBounds, footprintUnion, rectCenter, rectsIntersect, snap } from './geometry'
 import type { Rect2 } from './geometry'
 import { newId } from './ids'
+import { carrySankeys, sankeysTravel } from './sankeyTravel'
+import type { SankeysLeft } from './sankeyTravel'
 import { addLayerAt } from './layerList'
 import { layerCopied } from './layerSheet'
 import { eachListedRef } from './stepFields'
@@ -365,7 +367,7 @@ function carryOut(content: Maps, plan: WrapPlan, ids: WrapIds): SubDiagram {
   })
   const ground = copyOf.get(content.groundLayerId) ?? layers[0].id
   const shape: NodeItem = { ...plan.shape, explodesTo: ids.diagram }
-  const inner: SubDiagram = { id: ids.diagram, name: subDiagramNameFor(shape).slice(0, LIMITS.name), layers, groundLayerId: ground, nodes: {}, edges: {}, views: [] }
+  const inner: SubDiagram = { id: ids.diagram, name: subDiagramNameFor(shape), layers, groundLayerId: ground, nodes: {}, edges: {}, views: [] }
 
   const going = new Set(plan.inside)
   const at = footprintBounds(shape)
@@ -408,14 +410,19 @@ function carryOut(content: Maps, plan: WrapPlan, ids: WrapIds): SubDiagram {
  * model/homeLoopTravel.ts); the new shape stands in their place and opens that diagram; every connector that crossed
  * ends at it and says the shape it had (`EdgeEnd.inside`); and what the scenarios say of what went inside
  * follows it there, a start among it, so that no start, step, change or expectation is lost (work that begins
- * inside leaves by the ways out said at the shape it is at).
+ * inside leaves by the ways out said at the shape it is at). The bands between them stay bands of a Sankey that
+ * looks as theirs did (model/sankeyTravel.ts): `sankeysLeft` hears what else became of them.
  *
  * A way in or out is one level deep. So where the diagram is itself inside a shape and a connector of the
  * diagram above said one of the shapes that now go a level further down, that end says the new shape, and inside
  * it the app chooses (`leadAbove`).
  */
-export function applyWrap(doc: ArchDocument, content: DiagramContent, diagramId: ID | null, plan: WrapPlan, ids: WrapIds): void {
+export function applyWrap(doc: ArchDocument, content: DiagramContent, diagramId: ID | null, plan: WrapPlan, ids: WrapIds, sankeysLeft?: (left: SankeysLeft) => void): void {
+  const went = { shapes: underOwnIds(plan.inside), edges: underOwnIds(plan.between) }
+  const sankeys = sankeysTravel(content, went)
   const inner = carryOut(content, plan, ids)
+  const left = carrySankeys(content, inner, sankeys, went)
+  sankeysLeft?.(left)
   if (!doc.diagrams) doc.diagrams = {}
   doc.diagrams[inner.id] = inner
   followInScenarios(doc, diagramId, new Set(plan.inside), new Set(plan.between), inner.id)

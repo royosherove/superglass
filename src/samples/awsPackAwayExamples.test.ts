@@ -6,14 +6,7 @@ const handed = vi.hoisted(() => ({ pack: true }))
 
 // The examples are made and read by the model, which reads the pack of AWS through the door of the packs: here a
 // row takes the table and the list away, and everything else of the packs is as it is.
-vi.mock('../packs/shipped', async (original) => {
-  const real = await original<typeof import('../packs/shipped')>()
-  return {
-    ...real,
-    shippedTable: (folder: string) => (folder === 'aws' && !handed.pack ? undefined : real.shippedTable(folder)),
-    shippedResourceTypes: (folder: string) => (folder === 'aws' && !handed.pack ? undefined : real.shippedResourceTypes(folder)),
-  }
-})
+vi.mock('../packs/shipped', async (original) => (await import('../packs/testing/withoutAws')).withoutAws(await original(), () => !handed.pack))
 
 /** The examples, the reader and the writer of a drawing as they load in a copy with the pack of AWS or without it. */
 async function loaded(pack: boolean) {

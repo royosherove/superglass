@@ -90,14 +90,15 @@ export function noMatch(text: string): string {
 
 /**
  * After a wrap. `open` and `undo` are the chords as the registry prints them, when the commands have one;
- * `loops` is what the model says of the loops that were let go (`homeLoopsLetGoSentence`), empty when none was.
+ * `besides` is what the model says of the loops that were let go and of the Sankeys (`homeLoopsLetGoSentence`,
+ * `sankeysLeftSentence`), empty when there is nothing to say.
  */
-export function wrappedToast(shapes: number, name: string, crossing: number, open: string | undefined, undo: string | undefined, loops = ''): string {
+export function wrappedToast(shapes: number, name: string, crossing: number, open: string | undefined, undo: string | undefined, besides = ''): string {
   const ends = crossing === 0 ? '' : crossing === 1 ? ' 1 connector now ends at it.' : ` ${crossing} connectors now end at it.`
   const opens = open ? `${open} opens it, ` : ''
   const back = undo ? `${undo} puts everything back.` : 'Undo puts everything back.'
   const way = opens ? `${opens}${back}` : back
-  return `Wrapped ${count(shapes, 'shape')} in “${name}”.${ends}${loops ? ` ${loops}` : ''} ${way}`
+  return `Wrapped ${count(shapes, 'shape')} in “${name}”.${ends}${besides ? ` ${besides}` : ''} ${way}`
 }
 
 /**
@@ -176,6 +177,8 @@ export interface Unwrapped {
   crowded?: { shapes: number; layer: string }
   /** What the model says of the loops that were let go and of those that went with the shape (`homeLoopsUnwrappedSentence`): empty when there was neither. */
   homeLoops?: string
+  /** What the model says of the Sankeys beside that they came out (`sankeysLeftSentence`): empty when there is nothing. */
+  sankeysSaid?: string
 }
 
 /**
@@ -210,6 +213,7 @@ export function unwrappedToast(name: string, did: Unwrapped, undo: string | unde
   if (did.sides) out.push(`${count(did.sides, 'connector')} did not get ${did.sides === 1 ? 'its' : 'their'} side back.`)
   if (did.crowded && did.crowded.shapes > 0) out.push(`A diagram holds no more layers, so ${count(did.crowded.shapes, 'shape')} ${did.crowded.shapes === 1 ? 'stands' : 'stand'} on ${did.crowded.layer}.`)
   if (did.homeLoops) out.push(did.homeLoops)
+  if (did.sankeysSaid) out.push(did.sankeysSaid)
   if (did.stories) out.push(`${count(did.stories, 'story', 'stories')} ${did.stories === 1 ? 'has' : 'have'} steps that cannot happen now.`)
   out.push(undo ? `${undo} wraps ${did.shapes === 1 ? 'it' : 'them'} again.` : `Undo wraps ${did.shapes === 1 ? 'it' : 'them'} again.`)
   return out.join(' ')

@@ -17,6 +17,18 @@ const theme = shapeThemeOf(createDocument())
 const made = (concept: string): NodeItem => createNode({ concept, theme, layerId: 'layer' })
 const spec = (concept: string) => conceptById(concept)!
 
+describe('a figure of parts becomes another sort of shape', () => {
+  const FIGURE: NonNullable<NodeItem['parts']> = { superglass: 'shape/1', parts: [{ is: 'box', at: [0, 0.5, 0], size: [1, 1, 1] }] }
+  const figure = (): NodeItem => createNode({ parts: FIGURE, layerId: 'layer' })
+
+  it.each(['step', 'text-blocks-title', 'database', 'app-container'])('has one body as %s: its parts go, and it stands as tall as its new sort does', (concept) => {
+    const node = figure()
+    become(theme, node, { concept })
+    expect({ kind: node.kind, art: node.art, parts: node.parts }).toEqual({ kind: made(concept).kind, art: made(concept).art, parts: undefined })
+    expect(node.size.height).toBe(made(concept).size.height)
+  })
+})
+
 describe('a shape becomes a ready-made shape', () => {
   it('is drawn, sized, coloured and named as a new shape of that sort where nothing was changed', () => {
     const node = made('claude-code')

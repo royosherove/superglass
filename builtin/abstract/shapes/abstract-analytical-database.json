@@ -1,0 +1,9 @@
+{
+  "name": "Analytical database",
+  "hint": "Answers questions over huge sets of events and business data with SQL",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings bi cube aggregate dashboards",
+  "order": 6044
+}

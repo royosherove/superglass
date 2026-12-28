@@ -237,7 +237,7 @@ export function readSankeys(content: Held): SankeysRead {
 
 /** The Sankeys of a diagram in the order made (`readSankeys`). */
 export function sankeysOf(content: Held): readonly Sankey[] {
-  return readSankeys(content).sankeys
+  return recordsOf(content)
 }
 
 /** The Sankey of a diagram by its id, by the id of one of its bars or by the id of one of its bands. */
@@ -362,6 +362,12 @@ export function withoutSankeys<T extends Pick<DiagramContent, 'edges' | 'sankeys
 /** The Sankeys of a diagram to lay over another diagram: the key is there also where it has none, so that it takes the other's away. */
 export function sankeysCarried(content: Pick<DiagramContent, 'sankeys'>): Pick<DiagramContent, 'sankeys'> {
   return { sankeys: content.sankeys }
+}
+
+/** Lays these records in a diagram in place of its own, in place: where there are none, the key goes too. */
+export function laySankeys(content: Pick<DiagramContent, 'sankeys'>, sankeys: DiagramContent['sankeys']): void {
+  if (sankeys) content.sankeys = sankeys
+  else delete content.sankeys
 }
 
 /** How many records of Sankeys a diagram holds, as its file counts them: no connector is walked. */

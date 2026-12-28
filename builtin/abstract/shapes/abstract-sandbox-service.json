@@ -1,0 +1,9 @@
+{
+  "name": "Sandbox service",
+  "hint": "Gives an agent a throwaway computer to run untrusted code, a build or a whole session in",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings execution microvm jail ephemeral",
+  "order": 6051
+}

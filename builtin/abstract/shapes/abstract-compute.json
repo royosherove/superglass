@@ -1,0 +1,9 @@
+{
+  "name": "App hosting",
+  "hint": "Runs the product's code: as a function, a container, a cluster or a virtual machine",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings compute serverless vm workloads paas",
+  "order": 6050
+}

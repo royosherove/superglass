@@ -1,5 +1,5 @@
 import { namesModel } from '../solid/body'
-import { conceptById, DEFAULT_EDGE_STYLE, runsLike, SHIPPED_PACKS } from './defaults'
+import { conceptById, DEFAULT_EDGE_STYLE, isAwsIdAway, runsLike, SHIPPED_PACKS } from './defaults'
 import type { ConceptGroup } from './defaults'
 import { pointInFootprint } from './geometry'
 import { headFieldsSaid, saidHeads } from './headsSaid'
@@ -286,7 +286,8 @@ const KIND_FAMILY: Partial<Record<ShapeKind, ConceptGroup>> = { person: 'People'
 /**
  * The other kinds with no concept: a pipe is a waiting place; a zone, a note, a text, an image and a picture of
  * one's own (`art`: a title sign, a dropped drawing) take no part until a role or a concept says otherwise. A 3D
- * model of one's own is no picture: it runs as a plain shape does (`PLAIN_KIND`).
+ * model of one's own is no picture: it runs as a plain shape does (`PLAIN_KIND`). So does the
+ * picture of a shape of the pack of AWS in a copy of the app without that pack.
  */
 const KIND_DEFAULTS: Partial<Record<ShapeKind, FactoryRow>> = { pipe: WAITS, zone: SCENERY, note: SCENERY, text: SCENERY, image: SCENERY, art: SCENERY }
 
@@ -529,7 +530,7 @@ function standingOf(node: NodeItem): Standing {
     }
     if (known) return known
   }
-  const kind = namesModel(node) ? PLAIN_KIND : node.kind
+  const kind = namesModel(node) || (node.kind === 'art' && isAwsIdAway(id)) ? PLAIN_KIND : node.kind
   let known = byKind.get(kind)
   if (!known) {
     // A file can hold any word for a kind, "constructor" included: only a row of the table's own counts.

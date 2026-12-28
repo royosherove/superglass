@@ -53,31 +53,71 @@ const definitionOf = (stages: readonly Stage[]): string =>
     '',
   ].join(BREAK)
 
-/** The tools of delivery and of testing, each under the block of a definition file that the map has it in, and the stations of a made-up factory that use them. */
-const TOOLS = {
-  platform: ['source-control', 'ci-build', 'artifact-registry', 'iac-provisioning', 'preview-envs', 'deploy-orchestration', 'schema-migration', 'code-transformation', 'code-review', 'test-execution'],
-  product: ['feature-flags-delivery', 'app-distribution', 'api-contracts', 'docs-publishing'],
+/** A made-up factory: what it names, each under the block of a definition file that the map has it in, and the stations that use them. */
+interface Works {
+  key: string
+  name: string
+  blocks: Record<string, string[]>
+  usedBy: Record<string, string[]>
 }
-const USED_BY = {
-  specify: ['product.api-contracts'],
-  build: ['platform.source-control', 'platform.code-transformation', 'platform.ci-build'],
-  verify: ['platform.preview-envs', 'platform.test-execution', 'platform.code-review'],
-  release: ['platform.deploy-orchestration', 'platform.artifact-registry', 'platform.iac-provisioning', 'platform.schema-migration', 'product.feature-flags-delivery', 'product.app-distribution'],
-  learn: ['product.docs-publishing'],
+const TOOL_WORKS: Works = {
+  key: 'rope-works',
+  name: 'Rope works',
+  blocks: {
+    platform: ['source-control', 'ci-build', 'artifact-registry', 'iac-provisioning', 'preview-envs', 'deploy-orchestration', 'schema-migration', 'code-transformation', 'code-review', 'test-execution'],
+    product: ['feature-flags-delivery', 'app-distribution', 'api-contracts', 'docs-publishing'],
+  },
+  usedBy: {
+    specify: ['product.api-contracts'],
+    build: ['platform.source-control', 'platform.code-transformation', 'platform.ci-build'],
+    verify: ['platform.preview-envs', 'platform.test-execution', 'platform.code-review'],
+    release: ['platform.deploy-orchestration', 'platform.artifact-registry', 'platform.iac-provisioning', 'platform.schema-migration', 'product.feature-flags-delivery', 'product.app-distribution'],
+    learn: ['product.docs-publishing'],
+  },
 }
-/** A slot goes by the name of its shape in the made-up file. */
-const keyOf = (is: string): string => asKey(conceptById(`abstract-${is}`)?.name ?? is)
-const TOOL_WORKS = [
-  'definition: 1',
-  'factory: rope-works',
-  'name: "Rope works"',
-  'map: bindings-2026-12',
-  'revision: 1',
-  'line:',
-  ...Object.entries(USED_BY).map(([key, uses]) => `  - { station: ${key}, is: station-${key}, uses: [${uses.map((path) => path.replace(/[^.]+$/, keyOf)).join(', ')}] }`),
-  ...Object.entries(TOOLS).flatMap(([block, tools]) => [`${block}:`, ...tools.map((is) => `  ${keyOf(is)}: { is: ${is} }`)]),
-  '',
-].join(BREAK)
+const DATA_WORKS: Works = {
+  key: 'salt-works',
+  name: 'Salt works',
+  blocks: {
+    product: ['object-storage', 'kv-cache', 'document-nosql', 'search-vector', 'analytics-olap', 'data-pipelines', 'realtime-sync', 'backup-recovery', 'data-catalog-quality', 'file-storage'],
+  },
+  usedBy: {
+    specify: ['product.data-catalog-quality'],
+    build: ['product.object-storage', 'product.kv-cache', 'product.document-nosql', 'product.search-vector'],
+    verify: ['product.backup-recovery'],
+    release: ['product.data-pipelines', 'product.realtime-sync', 'product.file-storage'],
+    learn: ['product.analytics-olap'],
+  },
+}
+const RUN_WORKS: Works = {
+  key: 'kite-works',
+  name: 'Kite works',
+  blocks: {
+    platform: ['code-sandbox', 'browser-sandbox', 'dev-environments', 'model-gateway', 'agent-memory', 'evals-agent-tracing', 'coding-agent', 'knowledge-context'],
+    product: ['compute', 'workflow-scheduling', 'media-processing', 'gpu-capacity', 'ai-inference', 'agent-framework', 'web-search', 'document-parsing'],
+  },
+  usedBy: {
+    specify: ['platform.knowledge-context', 'product.web-search', 'product.document-parsing'],
+    build: ['platform.coding-agent', 'platform.dev-environments', 'platform.code-sandbox', 'platform.model-gateway', 'product.agent-framework'],
+    verify: ['platform.browser-sandbox', 'platform.evals-agent-tracing'],
+    release: ['product.compute', 'product.workflow-scheduling', 'product.media-processing', 'product.gpu-capacity', 'product.ai-inference'],
+    learn: ['platform.agent-memory'],
+  },
+}
+/** A slot goes by the name of its shape in a made-up file. */
+const keyOf = (is: string): string => asKey(conceptById(map.is[is].shape ?? '')?.name ?? is)
+const fileOf = ({ key, name, blocks, usedBy }: Works): string =>
+  [
+    'definition: 1',
+    `factory: ${key}`,
+    `name: "${name}"`,
+    'map: bindings-2026-12',
+    'revision: 1',
+    'line:',
+    ...Object.entries(usedBy).map(([station, uses]) => `  - { station: ${station}, is: station-${station}, uses: [${uses.map((path) => path.replace(/[^.]+$/, keyOf)).join(', ')}] }`),
+    ...Object.entries(blocks).flatMap(([block, named]) => [`${block}:`, ...named.map((is) => `  ${keyOf(is)}: { is: ${is} }`)]),
+    '',
+  ].join(BREAK)
 
 /** The way of a connector as it is drawn, seen from above. */
 const drawnWay: PlanRoute = (doc, edge) => getRoutes(doc).get(edge.id)?.samples
@@ -161,21 +201,26 @@ describe('the connectors of a drawing that is made of a definition file', () => 
   })
 })
 
-describe('a definition file that names the tools of delivery and of testing', () => {
+describe.each([
+  ['the tools of delivery and of testing', TOOL_WORKS],
+  ['the services of stored and moving data', DATA_WORKS],
+  ['the services that run code and serve models', RUN_WORKS],
+])('a definition file that names %s', (_said, works) => {
+  const named = Object.values(works.blocks).flat()
+
   it('is drawn with the shape of each of them, under the name of that shape where the file calls it so, with no plain Slot, and with no connector through a name or a shape', () => {
-    const { doc, made } = openedAs(TOOL_WORKS, map)
-    const tools = Object.values(TOOLS).flat()
-    expect(tools.map((is) => map.is[is].block)).toEqual(Object.entries(TOOLS).flatMap(([block, named]) => named.map(() => block)))
+    const { doc, made } = openedAs(fileOf(works), map)
+    expect(named.map((is) => map.is[is].block)).toEqual(Object.entries(works.blocks).flatMap(([block, held]) => held.map(() => block)))
     const laid = new Map(Object.values(doc.nodes).map((node) => [node.concept, node.label]))
-    expect(tools.map((is) => laid.get(`abstract-${is}`)?.toLowerCase())).toEqual(tools.map((is) => conceptById(`abstract-${is}`)?.name.toLowerCase() ?? `no shape for ${is}`))
+    expect(named.map((is) => asKey(laid.get(map.is[is].shape) ?? ''))).toEqual(named.map(keyOf))
     expect([laid.has('abstract-slot'), made.leftOut]).toEqual([false, []])
     expect({ names: throughNames(doc), shapes: throughShapes(doc) }).toEqual({ names: [], shapes: [] })
   })
 
   it('is written again as the same file', () => {
-    const text = savedAs(openedAs(TOOL_WORKS, map).doc, map)
+    const text = savedAs(openedAs(fileOf(works), map).doc, map)
     expect(savedAs(openedAs(text, map).doc, map)).toBe(text)
-    expect(Object.values(TOOLS).flat().filter((is) => !text.includes(`is: ${is}`))).toEqual([])
+    expect(named.filter((is) => !text.includes(`is: ${is}`))).toEqual([])
   })
 })
 

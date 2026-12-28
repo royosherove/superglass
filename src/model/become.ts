@@ -109,8 +109,8 @@ export function becomeConcept(docTheme: string, node: NodeItem, concept: Concept
   const from = lookNow(docTheme, node)
   const to = createNode({ concept: concept.id, theme: docTheme, layerId: node.layerId })
   adopt(node, from, to)
-  // A 3D model's height was its solid's: the ready-made shape stands as tall as its own sort does.
-  if (namesModel(node)) node.size.height = to.size.height
+  // The height of a figure or of a 3D model was its solid's: the ready-made shape stands as tall as its own sort does.
+  if (bodyParts(node) || namesModel(node)) node.size.height = to.size.height
   if (JSON.stringify(node.sim ?? {}) === JSON.stringify(from.sim ?? {})) {
     if (to.sim) node.sim = { ...to.sim }
     else delete node.sim
@@ -120,6 +120,8 @@ export function becomeConcept(docTheme: string, node: NodeItem, concept: Concept
   if (to.art) node.art = to.art
   else delete node.art
   delete node.artSvg
+  // Parts are a body, and a shape has one: beside them the file would keep no picture, and a kind that is no artwork no parts.
+  delete node.parts
   // Nor does it stay the stored picture or the 3D model it was: a file would win over the ready-made shape's artwork.
   delete node.file
 }

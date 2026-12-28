@@ -3,6 +3,7 @@ import { stepsOf } from '../../model/testing/readingSteps'
 import type { ExplanationBlock, ShapeFont } from '../../model/types'
 import { cutPage, DOTS } from './noteDocCut'
 import { noteDocRows } from './noteDocRows'
+import type { NoteDocRow } from './noteDocRows'
 
 /*
  * What a block of code costs a note on the stage, counted and never timed: the steps that the rows take of its
@@ -138,5 +139,30 @@ describe.each(FONTS)('the cost of cutting a stock note of %s', (_font, font) => 
   it.each([NOTES[2], NOTES[3]])('lays the first letter and the dots, and no blank before the dots: 10,000 %s', (_name, of) => {
     const laid = cutPage(noteDocRows(block(of(MOST)), font), STOCK, { ...STYLE, fontSize: STOCK_SIZE, font }, [])
     expect(laid.map(({ row }) => row.text)).toEqual([`a${DOTS}`])
+  })
+})
+
+describe('the cost of a stock note whose four pictures are made smaller', () => {
+  const picture = (width: number, height: number): NoteDocRow => ({ text: '(picture)', scale: 1, bold: false, picture: { src: '', measure: { width, height } } })
+  /** More than a stock note holds at their own sizes with a line under them: the largest is made smaller. */
+  const PICTURES = [picture(120, 90), picture(120, 8), picture(120, 8), picture(120, 8)]
+
+  /** The letters that the layout walks where a text of `count` characters stands before the picture at `place`, or after them all. */
+  const costOf = (of: (count: number) => string, count: number, place: number): number => {
+    const words = noteDocRows(block(of(count)))
+    layout.letters = 0
+    cutPage([...PICTURES.slice(0, place), ...words, ...PICTURES.slice(place)], STOCK, { ...STYLE, fontSize: STOCK_SIZE }, [])
+    return layout.letters
+  }
+
+  it('makes them smaller where the words leave them the room', () => {
+    const laid = cutPage([...PICTURES, ...noteDocRows(block('word '.repeat(MOST / 5)))], STOCK, { ...STYLE, fontSize: STOCK_SIZE }, [])
+    expect(laid.filter(({ row }) => row.picture).map(({ by }) => by !== undefined)).toEqual([true, true, true, true])
+  })
+
+  it.each(NOTES.flatMap(([name, of]) => [0, 1, 3, 4].map((place) => [name, place, of] as const)))('asks each letter a few times at the most, and costs twice at the most for twice the text: 10,000 %s with %i pictures above it', (_name, place, of) => {
+    const whole = costOf(of, MOST, place)
+    expect(whole).toBeLessThanOrEqual(A_LETTER * MOST)
+    expect(whole).toBeLessThanOrEqual(2 * costOf(of, MOST / 2, place) + ENDS)
   })
 })

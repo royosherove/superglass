@@ -1,0 +1,9 @@
+{
+  "name": "NoSQL database",
+  "hint": "Records of any shape, or very wide rows, read by key and still quick when there are many",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings widecolumn flexible semistructured entities",
+  "order": 6042
+}

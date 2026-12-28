@@ -1,0 +1,9 @@
+{
+  "name": "Coding environment",
+  "hint": "A ready computer with the repository, tools and credentials, opened by a person or an agent",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings development devcontainer ide editor toolchain",
+  "order": 6056
+}

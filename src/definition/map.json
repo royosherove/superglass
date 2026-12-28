@@ -730,7 +730,9 @@
  "ids": [],
  "is": {
   "agent-framework": {
-   "name": "Agent framework & runtime",
+   "shape": "abstract-agent-framework",
+   "name": "Agent framework",
+   "label": "Agent framework",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -847,7 +849,9 @@
    ]
   },
   "agent-memory": {
+   "shape": "abstract-agent-memory",
    "name": "Agent memory",
+   "label": "Agent memory",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -1497,7 +1501,9 @@
    ]
   },
   "ai-inference": {
-   "name": "AI inference",
+   "shape": "abstract-model-service",
+   "name": "Model service",
+   "label": "Model service",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -1591,7 +1597,9 @@
    ]
   },
   "analytics-olap": {
-   "name": "Analytics engine",
+   "shape": "abstract-analytical-database",
+   "name": "Analytical database",
+   "label": "Analytical database",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -2504,7 +2512,9 @@
    ]
   },
   "backup-recovery": {
-   "name": "Backup & recovery",
+   "shape": "abstract-backup-recovery",
+   "name": "Backup and restore",
+   "label": "Backup and restore",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -2616,7 +2626,9 @@
    ]
   },
   "browser-sandbox": {
-   "name": "Browser / desktop / device sandbox",
+   "shape": "abstract-browser-sandbox",
+   "name": "Browsing sandbox",
+   "label": "Browsing sandbox",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -3199,7 +3211,9 @@
    ]
   },
   "code-sandbox": {
-   "name": "Code sandbox",
+   "shape": "abstract-sandbox-service",
+   "name": "Sandbox service",
+   "label": "Sandbox service",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -3406,7 +3420,9 @@
    ]
   },
   "coding-agent": {
-   "name": "Coding agent",
+   "shape": "abstract-code-writing-agent",
+   "name": "Code-writing agent",
+   "label": "Code-writing agent",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -3520,7 +3536,9 @@
    ]
   },
   "compute": {
-   "name": "Compute",
+   "shape": "abstract-compute",
+   "name": "App hosting",
+   "label": "App hosting",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -3879,7 +3897,9 @@
    ]
   },
   "data-catalog-quality": {
-   "name": "Data catalog & quality",
+   "shape": "abstract-data-catalog-quality",
+   "name": "Data inventory",
+   "label": "Data inventory",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -3978,7 +3998,9 @@
    ]
   },
   "data-pipelines": {
-   "name": "Data pipelines",
+   "shape": "abstract-data-pipelines",
+   "name": "Data pipeline",
+   "label": "Data pipeline",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -4342,7 +4364,9 @@
    ]
   },
   "dev-environments": {
-   "name": "Development environment",
+   "shape": "abstract-dev-environments",
+   "name": "Coding environment",
+   "label": "Coding environment",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -4559,7 +4583,9 @@
    ]
   },
   "document-nosql": {
-   "name": "Document & wide-column store",
+   "shape": "abstract-document-nosql",
+   "name": "NoSQL database",
+   "label": "NoSQL database",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -4653,7 +4679,9 @@
    ]
   },
   "document-parsing": {
+   "shape": "abstract-document-parsing",
    "name": "Document parsing",
+   "label": "Document parsing",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -5236,7 +5264,9 @@
    ]
   },
   "evals-agent-tracing": {
-   "name": "Evals and agent tracing",
+   "shape": "abstract-agent-evaluation",
+   "name": "Agent evaluation",
+   "label": "Agent evaluation",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -5533,7 +5563,9 @@
    ]
   },
   "file-storage": {
-   "name": "File & volume storage",
+   "shape": "abstract-file-volume",
+   "name": "File volume",
+   "label": "File volume",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -6023,7 +6055,9 @@
    ]
   },
   "gpu-capacity": {
+   "shape": "abstract-gpu-capacity",
    "name": "GPU capacity",
+   "label": "GPU capacity",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -7071,7 +7105,9 @@
    ]
   },
   "knowledge-context": {
-   "name": "Knowledge & code context",
+   "shape": "abstract-company-knowledge",
+   "name": "Company knowledge",
+   "label": "Company knowledge",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -7166,7 +7202,9 @@
    ]
   },
   "kv-cache": {
-   "name": "Key-value cache",
+   "shape": "abstract-kv-cache",
+   "name": "Cache service",
+   "label": "Cache service",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -8103,7 +8141,9 @@
    ]
   },
   "media-processing": {
-   "name": "Media processing",
+   "shape": "abstract-media-processing",
+   "name": "Media conversion",
+   "label": "Media conversion",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -8395,7 +8435,9 @@
    ]
   },
   "model-gateway": {
+   "shape": "abstract-model-gateway",
    "name": "Model gateway",
+   "label": "Model gateway",
    "part": "capability",
    "block": "platform",
    "arity": "one",
@@ -8498,7 +8540,9 @@
    ]
   },
   "object-storage": {
-   "name": "Object storage",
+   "shape": "abstract-object-store",
+   "name": "Object store",
+   "label": "Object store",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -10239,7 +10283,9 @@
    ]
   },
   "realtime-sync": {
+   "shape": "abstract-realtime-sync",
    "name": "Realtime sync",
+   "label": "Realtime sync",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -11408,7 +11454,9 @@
    ]
   },
   "search-vector": {
-   "name": "Search and vector index",
+   "shape": "abstract-search-vector",
+   "name": "Retrieval index",
+   "label": "Retrieval index",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -14311,7 +14359,9 @@
    ]
   },
   "web-search": {
-   "name": "Web search & page retrieval",
+   "shape": "abstract-web-search",
+   "name": "Web search",
+   "label": "Web search",
    "part": "capability",
    "block": "product",
    "arity": "one",
@@ -14514,7 +14564,9 @@
    ]
   },
   "workflow-scheduling": {
-   "name": "Workflow & scheduling",
+   "shape": "abstract-jobs-and-workflows",
+   "name": "Jobs and workflows",
+   "label": "Jobs and workflows",
    "part": "capability",
    "block": "product",
    "arity": "one",

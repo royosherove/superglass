@@ -5,7 +5,7 @@ import { AWS_TODAY } from '../model/aws'
 import { AWS_RESOURCE_ROWS } from '../model/awsResources'
 import { BETWEEN_TYPE_WORDS, cfnTypes } from '../model/cfn'
 import { cfnTypesByName, namesCfnType, soughtCfnTypes } from '../model/cfnFind'
-import { AWS_CATEGORIES, AWS_CONCEPTS, BACKGROUNDS, CONCEPT_GROUPS, conceptById, CONCEPTS, createNode, KINDS, LINE_COLORS, PALETTE, SHIPPED_PACKS } from '../model/defaults'
+import { AWS_CATEGORIES, AWS_CONCEPTS, awsPackLaysShapes, BACKGROUNDS, CONCEPT_GROUPS, conceptById, CONCEPTS, createNode, KINDS, LINE_COLORS, PALETTE, SHIPPED_PACKS } from '../model/defaults'
 import { MARK_FORMS } from '../model/choices'
 import type { ConceptSpec } from '../model/defaults'
 import { aProductGivesWay, aWholeLabelLeads, MAKER_SHAPES } from '../model/productShapes'
@@ -84,7 +84,7 @@ export interface Catalogue {
    * AWS's services and their parts: a list of its own beside `concepts`, which is what it was. The categories in
    * AWS's order, Artificial Intelligence first, and every concept in the order the AWS part of the library lists
    * it. AWS Bedrock, AWS CodePipeline and the SageMaker endpoint are concepts of the catalogue too and stand in
-   * both lists, under the ids they always had.
+   * both lists, under the ids they always had. Both lists are empty in a copy of the app without the pack of AWS.
    */
   aws: { categories: string[]; concepts: AwsConceptInfo[] }
   /** Names accepted wherever an op takes a fill colour. */
@@ -675,7 +675,8 @@ export function catalogue(theme?: string): Catalogue {
     kinds: listKinds(),
     concepts: listConcepts(theme),
     groups: [...CONCEPT_GROUPS],
-    aws: { categories: AWS_CATEGORIES.map((category) => category.name), concepts: listAwsConcepts(theme) },
+    // Without the pack of AWS the set is empty: the three concepts of AWS that are the app's own stand in `concepts`.
+    aws: awsPackLaysShapes() ? { categories: AWS_CATEGORIES.map((category) => category.name), concepts: listAwsConcepts(theme) } : { categories: [], concepts: [] },
     colors: named(PALETTE),
     lineColors: named(LINE_COLORS),
     backgrounds: named(BACKGROUNDS),

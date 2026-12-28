@@ -1,9 +1,11 @@
 import { settingsInside } from './backgroundOf'
 import { createLayer } from './defaults'
 import { newId } from './ids'
+import { cutTo } from './line'
 import { sankeysCarried } from './sankey'
 import { asDrawn } from './stageGaps'
 import type { ArchDocument, DiagramContent, DiagramFrame, ID, NodeItem, SubDiagram } from './types'
+import { LIMITS } from './validate'
 
 /**
  * Sub-diagrams ("exploding" a shape into a diagram of its own). Pure helpers; the store actions that use them
@@ -52,7 +54,7 @@ export function newSubDiagram(name: string, id: ID = newId('g')): SubDiagram {
 /** A good default name for the diagram inside a shape: its label on one line, or its kind. */
 export function subDiagramNameFor(node: NodeItem): string {
   const label = node.label.replace(/\s+/g, ' ').trim()
-  return label ? `Inside ${label}` : 'Inside this shape'
+  return label ? cutTo(`Inside ${label}`, LIMITS.name).trimEnd() : 'Inside this shape'
 }
 
 export interface Crumb {

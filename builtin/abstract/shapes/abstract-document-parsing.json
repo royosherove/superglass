@@ -1,0 +1,9 @@
+{
+  "name": "Document parsing",
+  "hint": "Turns PDFs, scans and office files into clean text, with sections and tables kept",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings extract markdown invoice ocr",
+  "order": 6065
+}

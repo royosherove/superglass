@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+- The built-in pack Abstract bindings has sixteen more shapes, 100 in all: the services that run code and
+  serve models. They are App hosting, Sandbox service, Browsing sandbox, Jobs and workflows, Media
+  conversion, GPU capacity, Coding environment, Model service, Model gateway, Agent memory, Agent
+  evaluation, Code-writing agent, Agent framework, Company knowledge, Web search and Document parsing. To
+  place one, press / on the drawing and type its whole name. Each is a blue hexagon with a tile of its own
+  in Icon tiles. A definition file that names one opens with its shape, where it opened with a plain Slot.
+- A drawing now opens as you left it in more cases. A Sankey that you wrap in a new shape, unwrap or move into
+  another shape keeps its unit, its colours and its columns. Before, it lost them. Where a part of it cannot be
+  kept, or comes back as a Sankey of its own, the app says so. A figure that you turn into
+  another shape looks the same when you open the drawing again, and "Add connected shape" beside a figure makes
+  the same figure and not an empty shape. Where an agent's change takes something away, such as the pictures of
+  a sticky note that is another shape from its first phase on, the answer to the agent names it.
+- The built-in pack Abstract bindings has ten more shapes, 84 in all: the services that keep and move the
+  data of a product. They are Object store, Cache service, NoSQL database, Retrieval index, Analytical
+  database, Data pipeline, Realtime sync, Backup and restore, Data inventory and File volume. To place one,
+  press / on the drawing and type its whole name. Each is a blue hexagon with a tile of its own in Icon
+  tiles. A definition file that names one opens with its shape, where it opened with a plain Slot.
+- The Design document window shows what an agent writes on the first page while the window is open. Before,
+  a button of the window wrote the older words back over it. The words that you typed there yourself stay.
+- A sticky note now shows all its pictures where they are too tall for it together. They are drawn smaller, all
+  by the same amount, on the canvas, in 3D and in a saved PNG or video. Before, a note of the usual size with
+  two pictures showed one of them and three dots. The words keep their size. Pictures that would get too small
+  to make out are not shrunk: such a note still ends in three dots, and you see them when you make it larger.
+
 ## 0.13.0
 
 - The built-in pack Abstract bindings has fourteen more shapes, 74 in all: the tools that a factory delivers

@@ -11,14 +11,7 @@ import { resetApp } from './testkit'
  * held where they are laid (./registration.test.ts).
  */
 
-vi.mock('../../packs/shipped', async (original) => {
-  const real = await original<typeof import('../../packs/shipped')>()
-  return {
-    ...real,
-    shippedTable: (folder: string) => (folder === 'aws' ? undefined : real.shippedTable(folder)),
-    shippedResourceTypes: (folder: string) => (folder === 'aws' ? undefined : real.shippedResourceTypes(folder)),
-  }
-})
+vi.mock('../../packs/shipped', async (original) => (await import('../../packs/testing/withoutAws')).withoutAws(await original()))
 vi.mock('../../export', async () => (await import('./standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('./standIns')).persistenceStandIn())
 vi.mock('../../scene/interaction', async () => (await import('./standIns')).interactionStandIn())

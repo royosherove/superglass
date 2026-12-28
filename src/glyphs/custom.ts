@@ -428,4 +428,103 @@ export const CUSTOM_GLYPHS: Readonly<Record<string, readonly GlyphNode[]>> = {
     ['path', { d: 'M5 10l3 3 5-6' }],
     ['rect', { x: '16', y: '11', width: '7', height: '11' }],
   ],
+  // A cabinet of two drawers, each with its handle: whole files are put in and taken out again.
+  'custom:file-drawers': [
+    ['rect', { x: '3', y: '2', width: '18', height: '20' }],
+    ['path', { d: 'M3 12h18M10 7h4M10 17h4' }],
+  ],
+  // A box with a bolt in it: what is kept close at hand is given at once.
+  'custom:bolt-box': [
+    ['rect', { x: '3', y: '3', width: '18', height: '18' }],
+    ['path', { d: 'M13 6.5l-4 6h6l-4 5' }],
+  ],
+  // Three sheets of unlike lengths that hang from one height: records that need not have the same fields.
+  'custom:loose-sheets': [
+    ['rect', { x: '2', y: '3', width: '5', height: '18' }],
+    ['rect', { x: '9.5', y: '3', width: '5', height: '8' }],
+    ['rect', { x: '17', y: '3', width: '5', height: '13' }],
+  ],
+  // A lens over one of three dots: of many entries, the one that is nearest to the question is found.
+  'custom:dot-lens': [
+    ['circle', { cx: '13', cy: '10', r: '7' }],
+    ['path', { d: 'M18 15l4 5' }],
+    ['path', { d: 'M12 10a1 1 0 1 0 2 0a1 1 0 1 0-2 0M2 3a1 1 0 1 0 2 0a1 1 0 1 0-2 0M2 19a1 1 0 1 0 2 0a1 1 0 1 0-2 0' }],
+  ],
+  // A sum sign beside two columns that rise: totals over a great many rows.
+  'custom:sum-columns': [
+    ['path', { d: 'M11 4H3l5 8-5 8h8' }],
+    ['path', { d: 'M16 20V11M21 20V4' }],
+  ],
+  // A wide pipe with two bends: data runs from one system down to another.
+  'custom:bent-pipe': [
+    ['path', { d: 'M2 4h12v11h8' }],
+    ['path', { d: 'M2 10h6v11h14' }],
+  ],
+  // An arrow that runs back round a box: the copy that was put by is brought back.
+  'custom:box-return': [
+    ['path', { d: 'M2 3v6h6M2.5 9.5A10 10 0 1 1 2.5 15' }],
+    ['rect', { x: '8', y: '9', width: '8', height: '6' }],
+  ],
+  // A folder that stands on a flat drive: a tree of files on a disk that a program attaches.
+  'custom:folder-drive': [
+    ['path', { d: 'M2 14V3h7l2 3h11v8Z' }],
+    ['rect', { x: '2', y: '18', width: '20', height: '4' }],
+  ],
+  // A house with a play mark in it: the place where the code of a product runs.
+  'custom:house-play': [
+    ['path', { d: 'M3 21V10l9-8 9 8v11Z' }],
+    ['path', { d: 'M9.5 11v7l6-3.5Z' }],
+  ],
+  // A glass jar that stands over a prompt: what runs in it touches nothing outside.
+  'custom:jar-prompt': [
+    ['path', { d: 'M4 18V10a8 8 0 0 1 16 0v8' }],
+    ['path', { d: 'M2 21h20' }],
+    ['path', { d: 'M10 9l4 3.5-4 3.5' }],
+  ],
+  // A clock with three steps beside it: work that begins at its hour and goes on step by step.
+  'custom:clock-steps': [
+    ['circle', { cx: '8', cy: '12', r: '6.5' }],
+    ['path', { d: 'M8 8.5V12l2.5 2' }],
+    ['path', { d: 'M18 5h4M18 12h4M18 19h4' }],
+  ],
+  // A picture and the corner of a second one behind it: one upload, made anew in other sizes and formats.
+  'custom:picture-sizes': [
+    ['rect', { x: '2', y: '2', width: '14', height: '14' }],
+    ['path', { d: 'M2 13l4.5-5 4 4 2-2 3.5 3.5' }],
+    ['path', { d: 'M20 13v9H10' }],
+  ],
+  // A graphics card with its fan and three pins.
+  'custom:fan-card': [
+    ['rect', { x: '2', y: '5', width: '20', height: '13' }],
+    ['circle', { cx: '12', cy: '11.5', r: '3.5' }],
+    ['path', { d: 'M6 18v4M12 18v4M18 18v4' }],
+  ],
+  // A spark with a small plus beside it: a model that makes an answer.
+  'custom:plus-spark': [
+    ['path', { d: 'M10 3c1 7.5 2.5 9 10 10-7.5 1-9 2.5-10 10-1-7.5-2.5-9-10-10 7.5-1 9-2.5 10-10Z' }],
+    ['path', { d: 'M20 1v6M17 4h6' }],
+  ],
+  // A gate that one line enters and three leave: one address in front of many providers.
+  'custom:one-to-three': [
+    ['rect', { x: '8', y: '2', width: '5', height: '20' }],
+    ['path', { d: 'M2 12h6' }],
+    ['path', { d: 'M13 5h9M13 12h9M13 19h9' }],
+  ],
+  // A notebook with a ribbon in it: what is written down in one session is found again in the next.
+  'custom:ribbon-book': [
+    ['rect', { x: '4', y: '2', width: '17', height: '20' }],
+    ['path', { d: 'M8 2v20' }],
+    ['path', { d: 'M13 2v10l2.5-2.5 2.5 2.5V2' }],
+  ],
+  // The best mark of a school, an A with a plus: a piece of work was judged.
+  'custom:grade-plus': [
+    ['path', { d: 'M2 21L8.5 4 15 21M4.5 15h8' }],
+    ['path', { d: 'M19 3v7M15.5 6.5h7' }],
+  ],
+  // A globe that is the glass of a lens: the whole web is looked through.
+  'custom:globe-lens': [
+    ['circle', { cx: '10', cy: '10', r: '8' }],
+    ['path', { d: 'M2 10h16M10 2c3.5 5 3.5 11 0 16-3.5-5-3.5-11 0-16' }],
+    ['path', { d: 'M16 16l6 6' }],
+  ],
 }

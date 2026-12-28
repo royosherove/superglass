@@ -1,0 +1,9 @@
+{
+  "name": "Agent evaluation",
+  "hint": "Scores prompts and agents before release, and records and scores each step in production",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings llm experiments observability feedback",
+  "order": 6060
+}

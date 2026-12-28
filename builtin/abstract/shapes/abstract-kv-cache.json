@@ -1,0 +1,9 @@
+{
+  "name": "Cache service",
+  "hint": "Quick answers by key for caches, totals, sessions, call limits and locks",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings hot volatile leaderboard dictionary",
+  "order": 6041
+}

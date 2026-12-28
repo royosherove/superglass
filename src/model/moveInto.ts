@@ -7,7 +7,9 @@ import { insideShape } from './insideEnds'
 import { layLayers } from './layerList'
 import { layerCopied } from './layerSheet'
 import { nameByWords } from './nameByWords'
-import { placesMoved } from './shapeDiffers'
+import { carrySankeys, sankeysTravel } from './sankeyTravel'
+import type { SankeysLeft } from './sankeyTravel'
+import { placeMoved, placesMoved } from './shapeDiffers'
 import type { ArchDocument, DiagramContent, EdgeItem, ID, Layer, NodeItem, SubDiagram, Vec2 } from './types'
 import { freePlace, holds, idOf, sameLayer, STEP, wayFor } from './unwrap'
 import type { UnwrapHints } from './unwrap'
@@ -339,7 +341,7 @@ function carryOut(content: Pick<DiagramContent, 'layers' | 'groundLayerId' | 'no
 
   // M3, M4: the shapes under their ids (a new one where G has that id), with all they are, the block moved as one.
   const moved = newIds.move.x !== 0 || newIds.move.z !== 0
-  const shifted = (p: Vec2): Vec2 => (moved ? { x: p.x + newIds.move.x, z: p.z + newIds.move.z } : p)
+  const shifted = (p: Vec2): Vec2 => (moved ? placeMoved(p, newIds.move, WORLD) : p)
   const shapeId = (id: ID): ID => shapeAfter.get(id) ?? id
   for (const shape of going) {
     const id = shapeId(shape.id)
@@ -391,7 +393,7 @@ function carryOut(content: Pick<DiagramContent, 'layers' | 'groundLayerId' | 'no
 /** G as a carrying-out begins on it: the diagram T has, or a new one named as the wrap names one. */
 function innerOf(doc: ArchDocument, target: NodeItem, plan: MoveIntoPlan, newIds: MoveIntoIds): SubDiagram | undefined {
   if (!plan.makes) return target.explodesTo ? doc.diagrams?.[target.explodesTo] : undefined
-  return { id: newIds.diagram, name: subDiagramNameFor(target).slice(0, LIMITS.name), layers: [], groundLayerId: '', nodes: {}, edges: {}, views: [] }
+  return { id: newIds.diagram, name: subDiagramNameFor(target), layers: [], groundLayerId: '', nodes: {}, edges: {}, views: [] }
 }
 
 /**
@@ -430,13 +432,18 @@ function rolesKept(content: DiagramContent, inner: SubDiagram, plan: MoveIntoPla
  * what they said of a connector that is removed goes with it, and an end of the diagram above that said a
  * shape that went says T (a way is one level deep).
  */
-export function applyMoveInto(doc: ArchDocument, content: DiagramContent, diagramId: ID | null, plan: MoveIntoPlan, newIds: MoveIntoIds): void {
+export function applyMoveInto(doc: ArchDocument, content: DiagramContent, diagramId: ID | null, plan: MoveIntoPlan, newIds: MoveIntoIds, sankeysLeft?: (left: SankeysLeft) => void): void {
   const target = has(content.nodes, plan.target) ? content.nodes[plan.target] : undefined
   const inner = target && innerOf(doc, target, plan, newIds)
   if (!inner) return
   const wentInside = new Set([...plan.between, ...plan.joined.map((one) => one.edge)])
   const roles = rolesKept(content, inner, plan, newIds, wentInside)
+  const under = (ids: Iterable<ID>, after: Readonly<Record<ID, ID>>): Map<ID, ID> => new Map([...ids].map((id) => [id, has(after, id) ? after[id] : id]))
+  const went = { shapes: under(plan.going, newIds.shapes), edges: under(wentInside, newIds.edges) }
+  const sankeys = sankeysTravel(content, went)
   carryOut(content, inner, plan, newIds, roles)
+  const left = carrySankeys(content, inner, sankeys, went, newIds.move)
+  sankeysLeft?.(left)
   if (!doc.diagrams) doc.diagrams = {}
   doc.diagrams[inner.id] = inner
   const wentUnder = { shapes: new Map(Object.entries(newIds.shapes)), edges: new Map(Object.entries(newIds.edges)) }

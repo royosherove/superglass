@@ -1534,11 +1534,10 @@ Not tried. TWO things are the same for every harness, and nothing is done for on
   asks the server for the picture, tries the operations with it, and stores it among the files of the workspace
   only when they are taken. A sticky note keeps its pictures itself, so a picture that only a note takes is not
   stored there. A note takes a picture of about 1.1 MB at the most, and a message may bring one of 2 MB: the agent
-  is then told to ask you for a smaller one. A note shows only the pictures that it has room for whole, so a note
-  with several needs a larger size. The agent is still given no file tool. The picture is laid whole, with
-  everything it shows, a key or a password too; the block above your message still tells the agent to copy no key,
-  password or token that a picture shows into a diagram. The page sends a pasted picture as a JPEG on white, so a
-  see-through ground is not kept.
+  is then told to ask you for a smaller one. A note draws several pictures smaller where they have no room at their
+  own size. The agent is still given no file tool. The picture is laid whole, with everything it shows, a key or a
+  password too; the block above your message still tells the agent to copy no key, password or token that a picture
+  shows into a diagram. The page sends a pasted picture as a JPEG on white, so a see-through ground is not kept.
 
 | Agent | The path in the prompt | The tool |
 | --- | --- | --- |

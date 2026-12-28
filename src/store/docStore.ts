@@ -9,7 +9,7 @@ import type { NewEdgeInput, NewNodeInput } from '../model/defaults'
 import { loopLogicOf } from '../model/loopLogic'
 import { canEnter, contentOf, countLinks, newSubDiagram, subDiagramNameFor, subDiagramsOf, trailOf } from '../model/diagrams'
 import { followDecisions } from '../model/decisionsFollow'
-import { homeLoopsCopied, layCopies, loopsOfCopies, sankeysCopied } from '../model/copy'
+import { homeLoopsCopied, layCopies, loopsOfCopies } from '../model/copy'
 import type { CopiesLaid } from '../model/copy'
 import type { Fragment } from '../model/copy'
 import { changeExplanation, explainItems, withoutUnshown } from '../model/explanation'
@@ -40,6 +40,8 @@ import { withPrompt } from '../model/prompt'
 import { barsOf, patchedSankey, sankeyOf, sankeysCarried, sankeysHeld, sankeysOf, withSankey } from '../model/sankey'
 import { themeDealt } from '../model/sankeyColours'
 import type { SankeyPatch } from '../model/sankey'
+import { sankeysCopied } from '../model/sankeyTravel'
+import type { SankeysLeft } from '../model/sankeyTravel'
 import { renameSavedView } from '../model/savedViewNamed'
 import { shapesBecome } from '../model/shapesBecome'
 import { shapesSettled } from '../model/shapesSettled'
@@ -355,7 +357,7 @@ export interface DocState {
    * nothing changed, when fewer than two of the ids are shapes of the open diagram, when `as.layerId` is no
    * layer one of them stands on, and when the document holds as many diagrams as a file may.
    */
-  wrapNodes: (ids: readonly ID[], as: WrapAs) => ID | null
+  wrapNodes: (ids: readonly ID[], as: WrapAs, sankeysLeft?: (left: SankeysLeft) => void) => ID | null
   /**
    * Inserts a block into the open diagram where `at` says: in free room, wired, its steps in the stories, what
    * lands coming in with the phase in hand (`planInsert` and `applyInsert` in model/block.ts) and in the look of
@@ -1670,13 +1672,13 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
       pruneOrphanDiagrams(d as ArchDocument)
     }),
 
-  wrapNodes: (ids, as) => {
+  wrapNodes: (ids, as, sankeysLeft) => {
     const wrap = readyWrap(get().doc, ids, as)
     if (!wrap) return null
     const comesIn = earliestOf(get().doc, wrap.plan.inside)
     const plan = { ...wrap.plan, shape: joinsLook(wrap.plan.shape, get().doc.settings) }
     get().apply((d) => {
-      applyWrap(d as ArchDocument, d as ArchDocument, d.openDiagramId ?? null, plan, wrap.ids)
+      applyWrap(d as ArchDocument, d as ArchDocument, d.openDiagramId ?? null, plan, wrap.ids, sankeysLeft)
       // The shape that holds them comes in with the earliest of them, so that none of them leaves a phase it was in.
       if (comesIn) d.nodes[wrap.plan.shape.id].phase = comesIn
     })

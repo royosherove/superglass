@@ -1,0 +1,9 @@
+{
+  "name": "Browsing sandbox",
+  "hint": "A browser, desktop or phone that an agent drives as a person does",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings headless automation gui pointer",
+  "order": 6052
+}

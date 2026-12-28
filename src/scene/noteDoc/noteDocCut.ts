@@ -16,8 +16,9 @@ import type { NoteDocRow, NotePicture } from './noteDocRows'
  * Where the font of a row draws it (`fontOf`: the font of the note, or the monospace font for a block of code),
  * the layout knows its lines and the row is cut at a whole line. A row that the system's fonts paint is as high
  * and as wide as those fonts make it, which only the painting knows: it is kept whole or left out whole, with
- * its words as they are. A picture is never drawn in part: it has its room whole or is left out, and the dots
- * stand where it would have begun.
+ * its words as they are. A picture is never drawn in part: where one has no room at its own size, all pictures of
+ * the page are drawn smaller by one measure, so that each of them stands. Where the smallest that a picture is
+ * drawn leaves one out too, all keep their own sizes and the dots stand where the first without room would begin.
  */
 
 /** What stands for the words that are left out: the one character of an ellipsis, which the label font draws. */
@@ -26,6 +27,8 @@ export const DOTS = String.fromCodePoint(0x2026)
 export const TAG_LINES = 2
 /** How high a picture is at the most, in sizes of the note's text: what the look of a note gives one. */
 export const PICTURE_HIGH = 12
+/** The lowest that a picture is made, in sizes of the note's text, so that others have room. One that is lower at its own size keeps it. */
+export const LEAST_HIGH = 3
 /** The proportion of the room of a picture whose first bytes say no measure: four across to three down. */
 const UNMEASURED = 4 / 3
 /** What a sum of heights may be over its room and still fit. */
@@ -54,6 +57,8 @@ export interface LaidRow {
    * A row that is cut, and the dots on a line of their own, are no row of the document.
    */
   whole?: number
+  /** Of a picture on a page whose pictures are drawn smaller: how many times its own size, the same for each of them. */
+  by?: number
 }
 
 const DOTS_ROW: NoteDocRow = { text: DOTS, scale: 1, bold: false }
@@ -63,13 +68,15 @@ const DOTS_ROW: NoteDocRow = { text: DOTS, scale: 1, bold: false }
  * never wider than the page and never higher than `PICTURE_HIGH` sizes of the text, in its own proportion. Known
  * from its first bytes, so a page is laid once, before a picture has loaded; one that says no measure, or none
  * that a picture can have, has the widest room of four to three and is fitted inside it when it is drawn.
+ * `by`: how many times that size the pictures of the page are drawn (`LaidRow.by`).
  */
-export function pictureRoom({ measure }: NotePicture, fontSize: number, width: number): { width: number; height: number } {
+export function pictureRoom({ measure }: NotePicture, fontSize: number, width: number, by = 1): { width: number; height: number } {
   const most = PICTURE_HIGH * fontSize
   const measured = measure !== null && measure.width >= 1 && measure.height >= 1
   const aspect = measured ? measure.width / measure.height : UNMEASURED
   const across = Math.min(width, most * aspect, measured ? measure.width : Infinity)
-  return { width: across, height: across / aspect }
+  const height = across / aspect
+  return height > LEAST_HIGH * fontSize ? { width: across * by, height: height * by } : { width: across, height }
 }
 
 /**
@@ -221,6 +228,9 @@ function cutRow(row: NoteDocRow, style: PageStyle, width: number, under: number)
   return fits(DOTS) ? { ...row, text: within(dotted(row.text, fits, (text) => lowestOf(text) > under)) } : null
 }
 
+/** How high the dots are on a line of their own. */
+const dotsHigh = (style: PageStyle, width: number): number => settingOf(DOTS_ROW, style, width).heightOf(DOTS)
+
 /**
  * The page with its end: `next`, the row that does not fit whole under the rows `laid`, cut to its lines that
  * fit. Where not one line of it fits, or the system's fonts paint it, it is left out whole and the dots stand
@@ -233,7 +243,7 @@ function ended(laid: readonly LaidRow[], next: NoteDocRow, top: number, room: La
   const kept = laid.slice()
   let at = top
   for (;;) {
-    if (settingOf(DOTS_ROW, style, room.maxWidth).heightOf(DOTS) <= under(at)) return [...kept, { row: DOTS_ROW, top: at }]
+    if (dotsHigh(style, room.maxWidth) <= under(at)) return [...kept, { row: DOTS_ROW, top: at }]
     const last = kept.pop()
     if (!last) return []
     const end = cutRow(last.row, style, room.maxWidth, under(last.top))
@@ -242,35 +252,97 @@ function ended(laid: readonly LaidRow[], next: NoteDocRow, top: number, room: La
   }
 }
 
+/** A row of words as the page sets it: no word wider than the page, and how high it stands. */
+interface SetWords {
+  row: NoteDocRow
+  height: number
+}
+
+/** The words of the row at a place in the document as the page sets them; null where they are higher than `under`. */
+type WordsWithin = (whole: number, under: number) => SetWords | null
+
 /**
- * The rows of a document as they are laid in `room`, one under the other from its top: every row whole where
- * all fit, else the rows that fit and the dots. A row is as high as its drawn text `said` it is (by its place
- * in `rows`), or as the tables of the label font say until then: they never say fewer lines than are drawn. A
- * picture is as high as its room (`pictureRoom`), whatever is said.
+ * The words of `rows` in `room`, each row laid out once however often the page is laid. A row is as high as its
+ * drawn text `said` it is (by its place in `rows`), or as the tables of the label font say until then: they
+ * never say fewer lines than are drawn.
  */
-export function cutPage(rows: readonly NoteDocRow[], room: LabelBox, style: PageStyle, said: readonly (number | undefined)[]): LaidRow[] {
+function wordsOf(rows: readonly NoteDocRow[], room: LabelBox, style: PageStyle, said: readonly (number | undefined)[]): WordsWithin {
+  const set = new Map<number, SetWords>()
+  /** Rows that are higher than so much, by their places: they are not asked again for less. */
+  const higherThan = new Map<number, number>()
+  return (whole, under) => {
+    const known = set.get(whole)
+    if (known) return known.height <= under ? known : null
+    if (under <= (higherThan.get(whole) ?? -Infinity)) return null
+    const row = rows[whole]
+    const { within, heightOf } = settingOf(row, style, room.maxWidth)
+    const fits = (text: string): boolean => heightOf(text) <= under
+    // A row that is far too long is asked by its beginnings, never walked whole.
+    const height = said[whole] ?? (longestFitting(row.text, fits) === row.text.length ? heightOf(row.text) : Infinity)
+    if (height > under) {
+      higherThan.set(whole, under)
+      return null
+    }
+    const text = within(row.text)
+    const words = { row: text === row.text ? row : { ...row, text }, height }
+    set.set(whole, words)
+    return words
+  }
+}
+
+/** The page with its pictures at their own sizes, or `by` times as large: every row whole where all fit, else the rows that fit and the dots. */
+function laidPage(rows: readonly NoteDocRow[], words: WordsWithin, room: LabelBox, style: PageStyle, by?: number): LaidRow[] {
   const gap = style.fontSize * BLOCK_GAP
   const laid: LaidRow[] = []
   let top = 0
   for (const [whole, row] of rows.entries()) {
     const under = room.maxHeight - top + SLACK
-    if (row.picture) {
-      const { height } = pictureRoom(row.picture, style.fontSize, room.maxWidth)
-      if (height > under) return ended(laid, row, top, room, style)
-      laid.push({ row, top, whole })
-      top += height + gap
-      continue
-    }
-    const { within, heightOf } = settingOf(row, style, room.maxWidth)
-    const fits = (text: string): boolean => heightOf(text) <= under
-    // A row that is far too long is asked by its beginnings, never walked whole.
-    const height = said[whole] ?? (longestFitting(row.text, fits) === row.text.length ? heightOf(row.text) : Infinity)
-    if (height > under) return ended(laid, row, top, room, style)
-    const text = within(row.text)
-    laid.push({ row: text === row.text ? row : { ...row, text }, top, whole })
-    top += height + gap
+    const set = row.picture ? { row, height: pictureRoom(row.picture, style.fontSize, room.maxWidth, by).height } : words(whole, under)
+    if (set === null || set.height > under) return ended(laid, row, top, room, style)
+    laid.push({ row: set.row, top, whole, ...(row.picture && by !== undefined && { by }) })
+    top += set.height + gap
   }
   return laid
+}
+
+const sum = (heights: readonly number[]): number => heights.reduce((all, height) => all + height, 0)
+
+/**
+ * How many times their own sizes the pictures of a page are drawn so that the `last` of them, a row by its
+ * place, stands whole at the foot of the room: reckoned in one walk of the rows down to it. A line is kept for
+ * the dots where rows follow it. None where a picture would be lower than `LEAST_HIGH`.
+ */
+function smallerBy(rows: readonly NoteDocRow[], last: number, words: WordsWithin, room: LabelBox, style: PageStyle): number | undefined {
+  const gap = style.fontSize * BLOCK_GAP
+  const least = LEAST_HIGH * style.fontSize
+  const above = rows.slice(0, last + 1)
+  const own = above.flatMap(({ picture }) => (picture ? [pictureRoom(picture, style.fontSize, room.maxWidth).height] : []))
+  const made = own.filter((height) => height > least)
+  /** What stands at its own height whatever the measure, and the air between the rows. */
+  let fixed = last * gap + sum(own.filter((height) => height <= least)) + (last < rows.length - 1 ? gap + dotsHigh(style, room.maxWidth) : 0)
+  for (const [whole, { picture }] of above.entries()) {
+    if (picture) continue
+    const set = words(whole, room.maxHeight - fixed - made.length * least + SLACK)
+    if (set === null) return undefined
+    fixed += set.height
+  }
+  const by = (room.maxHeight - fixed) / sum(made)
+  return made.length > 0 && by * Math.min(...made) >= least - SLACK ? by : undefined
+}
+
+/**
+ * The rows of a document as they are laid in `room`, one under the other from its top: every row whole where
+ * all fit, else the rows that fit and the dots. A row of words is as high as `wordsOf` says; a picture is as high
+ * as its room (`pictureRoom`), whatever is said. A page that would leave a picture out is laid once more with
+ * all its pictures smaller, where `smallerBy` finds a measure at which each stands.
+ */
+export function cutPage(rows: readonly NoteDocRow[], room: LabelBox, style: PageStyle, said: readonly (number | undefined)[]): LaidRow[] {
+  const words = wordsOf(rows, room, style, said)
+  const page = laidPage(rows, words, room, style)
+  const last = rows.findLastIndex((row) => row.picture !== undefined)
+  if (last < 0 || page.some(({ whole }) => whole === last)) return page
+  const by = smallerBy(rows, last, words, room, style)
+  return by === undefined ? page : laidPage(rows, words, room, style, by)
 }
 
 /**

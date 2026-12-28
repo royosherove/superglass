@@ -32,17 +32,18 @@ export function dropWhatItsKindHad(node: NodeItem): WentWithKind | null {
   return went.accountId === undefined && went.labelAs === undefined ? null : went
 }
 
-/**
- * The recipe that ends a change of shape made by hand for every phase: each of these shapes loses what only its
- * old kind has, and with the word of a sticky note the list of its pictures, which no other shape keeps.
- */
+/** What only its old kind has goes from a shape, and with the word of a sticky note the list of its pictures, which no other shape keeps. */
+export function kindSettled(node: NodeItem): void {
+  dropWhatItsKindHad(node)
+  if (!readsAsMarkdown(node)) delete node.pictures
+}
+
+/** The recipe that ends a change of shape made by hand for every phase: each of these shapes is settled in its new kind (`kindSettled`). */
 export function kindsSettled(ids: readonly ID[]): (draft: ArchDocument) => void {
   return (draft) => {
     for (const id of ids) {
       const node = draft.nodes[id]
-      if (!node) continue
-      dropWhatItsKindHad(node)
-      if (!readsAsMarkdown(node)) delete node.pictures
+      if (node) kindSettled(node)
     }
   }
 }

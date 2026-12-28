@@ -887,3 +887,29 @@ API contracts	abstract-api-contracts
 Docs portal	abstract-docs-publishing
 Review automation	abstract-code-review
 System testing	abstract-test-execution
+Object store	abstract-object-store
+Cache service	abstract-kv-cache
+NoSQL database	abstract-document-nosql
+Retrieval index	abstract-search-vector
+Analytical database	abstract-analytical-database
+Data pipeline	abstract-data-pipelines
+Realtime sync	abstract-realtime-sync
+Backup and restore	abstract-backup-recovery
+Data inventory	abstract-data-catalog-quality
+File volume	abstract-file-volume
+App hosting	abstract-compute
+Sandbox service	abstract-sandbox-service
+Browsing sandbox	abstract-browser-sandbox
+Jobs and workflows	abstract-jobs-and-workflows
+Media conversion	abstract-media-processing
+GPU capacity	abstract-gpu-capacity
+Coding environment	abstract-dev-environments
+Model service	abstract-model-service
+Model gateway	abstract-model-gateway
+Agent memory	abstract-agent-memory
+Agent evaluation	abstract-agent-evaluation
+Code-writing agent	abstract-code-writing-agent
+Agent framework	abstract-agent-framework
+Company knowledge	abstract-company-knowledge
+Web search	abstract-web-search
+Document parsing	abstract-document-parsing

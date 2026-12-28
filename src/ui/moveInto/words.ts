@@ -38,7 +38,7 @@ export const WILL_MAKE = 'A diagram will be made'
  * `going`: the names of the shapes that went; `run`: in AI factory, a run now sends work inside the shape and did
  * not before; `open` and `undo`: the chords as the registry prints them, where the commands have one.
  */
-export function movedToast(plan: MoveIntoPlan, target: string, going: readonly string[], run: boolean, open: string | undefined, undo: string | undefined): string {
+export function movedToast(plan: MoveIntoPlan, target: string, going: readonly string[], run: boolean, open: string | undefined, undo: string | undefined, sankeys = ''): string {
   const back = `${undo ?? 'Undo'} puts everything back.`
-  return [...movedWords(plan, target, going, run), open ? `${open} opens it, ${back}` : back].join(' ')
+  return [...movedWords(plan, target, going, run), ...(sankeys ? [sankeys] : []), open ? `${open} opens it, ${back}` : back].join(' ')
 }

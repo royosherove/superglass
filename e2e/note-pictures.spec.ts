@@ -6,10 +6,11 @@ import { openApp, viewAtRest } from './helpers.ts'
 
 /*
  * A sticky note whose file holds pictures shows them on the canvas, inside its document: whole, never wider than
- * the note, in the flat view and in 3D. A picture that is gone is its place with a sentence. Nothing is asked of
- * any server for a picture, and a note that is too far to be read holds no texture. A picture of more pixels than
- * a note draws says so in its place, a stage holds a texture for forty-eight pictures of notes at once, and a walk
- * across a drawing hands no picture to the browser twice.
+ * the note, in the flat view and in 3D; where one has no room at its own size, all are drawn smaller. A picture
+ * that is gone is its place with a sentence. Nothing is asked of any server for a picture, and a note that is too
+ * far to be read holds no texture. A picture of more pixels than a note draws says so in its place, a stage holds
+ * a texture for forty-eight pictures of notes at once, and a walk across a drawing hands no picture to the browser
+ * twice.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -285,6 +286,28 @@ for (const mode of ['2d', '3d'] as const) {
     expect(stage.words.replace(/\s+/g, ' ')).toContain(PICTURE_MISSING)
 
     expect(asked).toEqual([])
+    expect(errors).toEqual([])
+  })
+}
+
+for (const mode of ['2d', '3d'] as const) {
+  test(`${mode}: two pictures that a sticky note of the usual size has no room for at their own sizes both stand in it whole, smaller by one measure, in their own colours, and no dots stand for one`, async ({ page }) => {
+    const errors = await openApp(page, `sample=tiny&mode=${mode}`)
+    const label = 'Yard plan\n\n![before](picture 1)\n\n![after](picture 2)'
+    await openTheFile(page, [{ id: 'usual', x: 0, width: 150, depth: 150, label, pictures: [ONE, twoFields(200, 100, BLUE, RED)] }])
+
+    await expect.poll(async () => (await onStage(page)).pictures.length, { timeout: 30_000 }).toBe(2)
+    await viewAtRest(page)
+    const stage = await onStage(page)
+    expect(stage.plates).toBe(0)
+    expect(stage.pictures.every((picture) => picture.inside)).toBe(true)
+    const [before, after] = stage.pictures
+    expect(before.width).toBeCloseTo(after.width)
+    expect(before.width).toBeLessThan(130)
+    expect(near(await colourAt(page, before.left), RED)).toBe(true)
+    expect(near(await colourAt(page, after.left), BLUE)).toBe(true)
+    expect(stage.words).toContain('Yard plan')
+    expect(stage.words).not.toContain(String.fromCodePoint(0x2026))
     expect(errors).toEqual([])
   })
 }

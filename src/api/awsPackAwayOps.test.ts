@@ -2,11 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 // The model reads the pack of AWS through the door of the packs: here the door hands no table of rows and no
 // list of resource types, and everything else of the packs is as it is.
-vi.mock('../packs/shipped', async (original) => ({
-  ...(await original<typeof import('../packs/shipped')>()),
-  shippedTable: () => undefined,
-  shippedResourceTypes: () => undefined,
-}))
+vi.mock('../packs/shipped', async (original) => (await import('../packs/testing/withoutAws')).withoutAws(await original()))
 
 describe('an operation on a drawing with shapes of the pack of AWS, in a copy that does not hold that pack', () => {
   it('moves another shape and leaves every id of the pack in the drawing', async () => {

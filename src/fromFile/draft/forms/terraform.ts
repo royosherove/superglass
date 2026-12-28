@@ -1,6 +1,8 @@
 import { FACTORY_LIMITS } from '../../../model/validate'
 import { COULD_NOT_TELL, LEFT_OUT } from '../../note'
 import { JUDGED, MADE_FROM } from '../facts'
+import { saidPlain } from './saidPlain'
+import type { OtherLines } from './saidPlain'
 
 /** How the name of a Terraform file ends, in any capitals: Terraform's own form, OpenTofu's, and the JSON form of each. */
 export const TERRAFORM_ENDINGS = ['.tf', '.tofu', '.tf.json', '.tofu.json'] as const
@@ -35,3 +37,19 @@ export const TERRAFORM: readonly string[] = [
   `- The blocks data, variable, output, locals, provider and terraform are not drawn: count them in "${leftOut}" ("2 data sources, 4 variables"). Copy no default, description, comment or value of an argument into a label, a fact or the note.`,
   `- What runs through the resources is not in the file: name in "${couldNotTell}" how much work arrives and what it costs.`,
 ]
+
+/** The lines that a copy of the app without the list of resource types says another way, by how each begins. */
+const PLAIN_LINES: OtherLines = [
+  [
+    '- For a type that begins aws_ the "concept"',
+    `- Each is a plain shape ("kind": "roundedBox", no concept). Its "${MADE_FROM}" names the block ("an-example.tf, resource aws_s3_bucket.orders"), without "${JUDGED}"; cut a long address in it: a fact holds ${FACTORY_LIMITS.factValue} characters.`,
+  ],
+  ['- Where you are not sure, and for another provider', undefined],
+  [
+    '- An "aws_vpc" and an "aws_subnet" are zones',
+    '- An "aws_vpc" and an "aws_subnet" are zones: "kind": "zone", no concept; add them first. Put a subnet "in" the VPC of its vpc_id (the zone label), a resource "in" the subnet that it names where it names exactly one.',
+  ],
+]
+
+/** The same paragraph for a copy of the app that holds no resource type of AWS: every resource is a plain shape. */
+export const TERRAFORM_PLAIN: readonly string[] = saidPlain(TERRAFORM, PLAIN_LINES)

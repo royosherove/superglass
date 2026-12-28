@@ -1,0 +1,9 @@
+{
+  "name": "Web search",
+  "hint": "Searches the open web for an agent and returns the text of each page with its address",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings scrape fetch citations crawl",
+  "order": 6064
+}

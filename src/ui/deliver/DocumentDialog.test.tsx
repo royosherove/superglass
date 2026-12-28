@@ -133,3 +133,39 @@ describe('the three typed things are never left in silence', () => {
     expect(asks()).toContain(NOT_KEPT)
   })
 })
+
+describe('what an agent writes on the first page while the window is open', () => {
+  const field = (name: 'for' | 'by') => part<HTMLInputElement>(name)!.value
+  const byAgent = (words: { for?: string; by?: string }) =>
+    act(() => useDoc.getState().apply((draft) => setCover(draft, { ...coverOf(draft), ...words })))
+  const saveText = () =>
+    act(async () => {
+      part('copy')!.click()
+      await new Promise((done) => setTimeout(done, 100))
+    })
+
+  it('shows in a field that nobody typed in, and Esc asks nothing', () => {
+    open('Northwind')
+    byAgent({ for: 'The harbour council', by: 'The yard team' })
+    expect([field('for'), field('by')]).toEqual(['The harbour council', 'The yard team'])
+    esc()
+    expect(isOpen()).toBe(false)
+  })
+
+  it('is not written over by a button, while the words typed here are kept', async () => {
+    open('Northwind')
+    type('Northwind Ltd')
+    byAgent({ for: 'The harbour council', by: 'The yard team' })
+    expect([field('for'), field('by')]).toEqual(['Northwind Ltd', 'The yard team'])
+    await saveText()
+    expect(coverOf(useDoc.getState().doc)).toMatchObject({ for: 'Northwind Ltd', by: 'The yard team' })
+  })
+
+  it('shows after a button kept what was typed here too', async () => {
+    open('Northwind')
+    type('Northwind Ltd')
+    await saveText()
+    byAgent({ for: 'The harbour council' })
+    expect(field('for')).toBe('The harbour council')
+  })
+})

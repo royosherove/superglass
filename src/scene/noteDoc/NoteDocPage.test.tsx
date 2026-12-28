@@ -21,7 +21,7 @@ import { followLabelView } from '../nodes/labelView'
 import { picturesOnTheirWay } from '../nodes/imageTextures'
 import { closeStage, frame, look, mount, node, openStage, shape, state } from '../nodes/ringStage.testkit'
 import { LINE_HEIGHT } from '../nodes/textFit'
-import { DOTS, pictureRoom } from './noteDocCut'
+import { DOTS, LEAST_HIGH, pictureRoom } from './noteDocCut'
 import { PLATE_OPACITY } from './NoteDocPicture'
 import { picturesLeftBare } from './picturesLeftBare'
 import { rowInPieces } from './noteDocPieces'
@@ -883,6 +883,55 @@ describe('the pictures of a sticky note on the stage', () => {
     frame()
     expect(texts('doc').map((one) => one.text)).toContain(says)
     expect(pictures('doc').map((one) => one.drawn)).toEqual([false])
+  })
+
+  /** Two pictures under a line: more than a stock note holds at their own sizes. */
+  const TWO = 'Yard\n\n![wide](picture 1)\n\n![small](picture 2)'
+
+  const SQUARE = png(100, 100)
+
+  it('are all drawn where they have no room at their own sizes: smaller by one measure, each in its own proportion, to the foot of the page, and no dots', () => {
+    const made = pictured('doc', TWO, [WIDE, SQUARE])
+    mount(['doc'])
+    near()
+    expect(asked.map((one) => one.src)).toEqual([WIDE, SQUARE])
+    asked[0].read(400, 300)
+    asked[1].read(100, 100)
+    frame()
+    const size = made.style.fontSize
+    const room = faceLabelBox('note', made.size, size)
+    const own = pictureRoom({ src: WIDE, measure: { width: 400, height: 300 } }, size, room.maxWidth)
+    const [wide, small] = pictures('doc')
+    expect([wide.drawn, small.drawn]).toEqual([true, true])
+    expect(wide.width / wide.height).toBeCloseTo(4 / 3)
+    expect(small.width).toBeCloseTo(small.height)
+    expect(wide.height).toBeLessThan(own.height)
+    expect(small.height / 100).toBeCloseTo(wide.height / own.height)
+    expect(small.height).toBeGreaterThanOrEqual(size * LEAST_HIGH)
+    expect(small.z + small.height / 2).toBeCloseTo(room.maxHeight / 2)
+    expect(wide.x - wide.width / 2).toBeCloseTo(-room.maxWidth / 2)
+    expect(texts('doc').map((one) => one.text)).toEqual(['Yard'])
+  })
+
+  it('take one size once the text above them has said how high it is, and keep it however often it says so again', () => {
+    laying.later = true
+    pictured('doc', TWO, [WIDE, SQUARE])
+    mount(['doc'])
+    near()
+    const heights = (): number[] => pictures('doc').map((one) => one.height)
+    const before = heights()
+    expect(before).toHaveLength(2)
+    const says = laying.waiting.splice(0)
+    act(() => says.forEach((say) => say()))
+    frame()
+    const after = heights()
+    // The stand-in text is higher than the tables know: the pictures give it that room.
+    expect(after[0]).toBeLessThan(before[0])
+    for (let again = 0; again < 3; again++) {
+      act(() => [...says, ...laying.waiting.splice(0)].forEach((say) => say()))
+      frame()
+      expect(heights()).toEqual(after)
+    }
   })
 
   it('are never drawn in part: of four that do not all fit the page ends with the dots before the first that does not, and that one is not loaded', () => {

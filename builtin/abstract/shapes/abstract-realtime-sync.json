@@ -1,0 +1,9 @@
+{
+  "name": "Realtime sync",
+  "hint": "Keeps every screen in step with shared state, online and offline",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings presence live push sockets broadcast crdt",
+  "order": 6046
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Company knowledge",
+  "hint": "An index of what the organisation knows, for agents to ask: code, documents, chats and decisions",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings graph wiki search workplace",
+  "order": 6063
+}

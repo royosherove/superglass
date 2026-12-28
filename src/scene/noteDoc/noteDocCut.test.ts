@@ -3,7 +3,7 @@ import { MONO_ADVANCE, MONO_LINE_HEIGHT } from '../../look/mono'
 import { bundledAdvance, UNITS_PER_EM } from '../nodes/fontMetrics'
 import { needsSystemFont } from '../nodes/labelText'
 import { fontVariant, layoutText, LINE_HEIGHT } from '../nodes/textFit'
-import { cutPage, DOTS, PICTURE_HIGH, pictureRoom, TAG_LINES, tagWords, withDots } from './noteDocCut'
+import { cutPage, DOTS, LEAST_HIGH, PICTURE_HIGH, pictureRoom, TAG_LINES, tagWords, withDots } from './noteDocCut'
 import type { LaidRow } from './noteDocCut'
 import { HEADING_SCALES } from '../../model/noteDoc'
 import { BLOCK_GAP, CODE_SCALE, firstLineOf, noteDocRows } from './noteDocRows'
@@ -410,6 +410,139 @@ function numbers(seed: number): (under: number) => number {
     return Math.floor((state / 2 ** 32) * under)
   }
 }
+
+describe('the pictures of a page that would leave one out at their own sizes', () => {
+  const LEAST = LEAST_HIGH * STYLE.fontSize
+  /** The rooms of the pictures that are laid, down the page. */
+  const roomsOf = (laid: readonly LaidRow[]): { width: number; height: number }[] =>
+    laid.flatMap(({ row, by }) => (row.picture ? [pictureRoom(row.picture, STYLE.fontSize, WIDTH, by)] : []))
+  const two = [text('one'), picture(80, 60), picture(40, 40)]
+
+  it('are drawn smaller by one measure, each in its own proportion, and the last of them stands whole at the foot of the room', () => {
+    const height = LINE + 2 * GAP + 80
+    const laid = page(two, height)
+    expect(laid.map(({ row, whole }) => [row, whole])).toEqual(two.map((row, whole) => [row, whole]))
+    const [first, second] = roomsOf(laid)
+    expect(first).toEqual({ width: expect.closeTo(64), height: expect.closeTo(48) })
+    expect(second).toEqual({ width: expect.closeTo(32), height: expect.closeTo(32) })
+    expect(laid[1].top).toBe(LINE + GAP)
+    expect(laid[2].top + second.height).toBeCloseTo(height)
+  })
+
+  it('leave a line for what follows the last of them, which is cut as any row', () => {
+    const height = LINE + 3 * GAP + 80 + LINE
+    const cut = page([...two, text(many(60))], height)
+    expect(roomsOf(cut).map((room) => room.height)).toEqual([expect.closeTo(48), expect.closeTo(32)])
+    expect(cut).toHaveLength(4)
+    expect(cut[3].row.text).toMatch(new RegExp(`^word0.*${DOTS}$`))
+    expect(cut[3].top + LINE).toBeCloseTo(height)
+    expect(texts(page([...two, text('two')], height)).at(-1)).toBe('two')
+  })
+
+  it('are never drawn lower than three sizes of the text: where that leaves one out the page is cut with its pictures at their own sizes', () => {
+    const lowest = LINE + 2 * GAP + (LEAST / 40) * 100
+    expect(roomsOf(page(two, lowest)).at(-1)?.height).toBeCloseTo(LEAST)
+    expect(page(two, lowest - 1)).toEqual([
+      { row: two[0], top: 0, whole: 0 },
+      { row: two[1], top: LINE + GAP, whole: 1 },
+      { row: text(DOTS), top: LINE + GAP + 60 + GAP },
+    ])
+  })
+
+  it('keep the size of one that is lower than three sizes of the text as it is, and make the others smaller', () => {
+    const [banner, photo] = roomsOf(page([picture(90, 9), picture(80, 60)], 9 + GAP + 45))
+    expect(banner).toEqual({ width: 90, height: 9 })
+    expect(photo).toEqual({ width: expect.closeTo(60), height: expect.closeTo(45) })
+  })
+
+  it('are not made smaller where words alone leave no room for them', () => {
+    const rows = [picture(80, 60), text(many(200)), picture(80, 60)]
+    expect(page(rows, 100).some((one) => one.by !== undefined)).toBe(false)
+    expect(roomsOf(page(rows, 100))).toEqual([{ width: 80, height: 60 }])
+  })
+})
+
+describe('a page of made notes with pictures', () => {
+  interface Made {
+    rows: NoteDocRow[]
+    height: number
+  }
+
+  /** So many made notes of words, a heading, code and one to four pictures, in rooms from low to high. */
+  function notes(count: number): Made[] {
+    const next = numbers(3277)
+    return Array.from({ length: count }, () => {
+      const pictures = Array.from({ length: 1 + next(4) }, () => picture(10 + next(300), 4 + next(200)))
+      const words = Array.from({ length: next(5) }, () => [text(many(1 + next(12))), heading(many(1 + next(3))), text(`${ARROW} ${many(1 + next(6))}`), text(WIDE)][next(4)])
+      const rows: NoteDocRow[] = [...words]
+      for (const one of pictures) rows.splice(next(rows.length + 1), 0, one)
+      return { rows, height: 20 + next(500) }
+    })
+  }
+  const roomOf = ({ row, by }: LaidRow) => pictureRoom(row.picture!, STYLE.fontSize, WIDTH, by)
+
+  it('is laid to the number as it was where every picture stands at its own size: the digest of six thousand notes is kept', () => {
+    let digest = 0x811c9dc5
+    let stand = 0
+    for (const { rows, height } of notes(6_000)) {
+      const laid = page(rows, height)
+      if (laid.some((one) => 'by' in one) || laid.filter((one) => one.row.picture).length < rows.filter((one) => one.picture).length) continue
+      stand++
+      const said = JSON.stringify(laid.map((one) => [one.row.text, one.top, one.whole ?? -1, one.row.picture ? roomOf(one) : 0]))
+      for (let at = 0; at < said.length; at++) digest = Math.imul(digest ^ said.charCodeAt(at), 0x01000193) >>> 0
+    }
+    expect({ stand, digest: digest.toString(16) }).toEqual({ stand: 3_686, digest: 'db346548' })
+  })
+
+  it('shows every picture within the room by one measure, or is cut at the full sizes where the least size leaves one out', () => {
+    let smaller = 0
+    let cut = 0
+    for (const { rows, height } of notes(6_000)) {
+      const laid = page(rows, height)
+      const measures = new Set(laid.filter((one) => one.row.picture).map((one) => one.by))
+      const all = laid.filter((one) => one.row.picture).length === rows.filter((one) => one.picture).length
+      expect(measures.size).toBeLessThanOrEqual(1)
+      for (const one of laid) {
+        if (!one.row.picture) continue
+        expect(one.top + roomOf(one).height).toBeLessThanOrEqual(height + 1e-5)
+        expect(roomOf(one).height).toBeGreaterThanOrEqual(Math.min(LEAST_HIGH * STYLE.fontSize, roomOf({ ...one, by: undefined }).height) - 1e-5)
+      }
+      if (measures.has(undefined) && !all) cut++
+      if (![...measures].every((by) => by === undefined)) {
+        smaller++
+        expect(all).toBe(true)
+        // The largest measure: the last picture ends at the foot of the room, or a line above it where rows follow.
+        const last = laid.findLast((one) => one.row.picture)!
+        expect(last.top + roomOf(last).height).toBeCloseTo(height - (last.whole === rows.length - 1 ? 0 : GAP + LINE))
+      }
+    }
+    expect(smaller).toBeGreaterThan(600)
+    expect(cut).toBeGreaterThan(600)
+  })
+
+  it('never makes its pictures smaller while the drawn texts say one after another that they are lower than the tables know, and stands still once all have', () => {
+    let grew = 0
+    for (const { rows, height } of notes(1_500)) {
+      const said: (number | undefined)[] = []
+      const measure = (): number => {
+        const laid = page(rows, height, said)
+        const all = laid.filter((one) => one.row.picture).length === rows.filter((one) => one.picture).length
+        return all ? (laid.find((one) => one.row.picture)?.by ?? 1) : 0
+      }
+      const measures = [measure()]
+      // The texts that are laid say their heights from the foot up, each a line lower than the tables where it has two or more.
+      for (let at = rows.length - 1; at >= 0; at--) {
+        if (rows[at].picture) continue
+        said[at] = heightOf(rows[at]) - (linesOf(rows[at]) > 1 ? LINE * rows[at].scale : 0)
+        measures.push(measure())
+      }
+      for (let at = 1; at < measures.length; at++) expect(measures[at]).toBeGreaterThanOrEqual(measures[at - 1] - 1e-9)
+      if (measures.at(-1)! > measures[0]) grew++
+      expect(measure()).toBe(measures.at(-1))
+    }
+    expect(grew).toBeGreaterThan(50)
+  })
+})
 
 describe('the end of a beginning that does not stand before the dots', () => {
   /** As one pattern took it off: white space, the marks that end a clause and first halves, to the end of the text. */

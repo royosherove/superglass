@@ -1,0 +1,9 @@
+{
+  "name": "Media conversion",
+  "hint": "Turns uploaded images, video and documents into the sizes and formats that the product serves",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings resize transcode thumbnail pdf",
+  "order": 6054
+}

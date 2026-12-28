@@ -7,7 +7,8 @@ The parts of a software factory with no product named: stations, gates and slots
 **How the shapes go together.** Start with the factory definition. Put the stations in a line from intake to learn, with the spec gate before build, the merge
 gate before accept and the deploy gate before release. Add a slot wherever a product will be chosen later.
 
-- Pack `abstract`: 74 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every pack.
+- Pack `abstract`: 100 shapes, all in the category Architecture (`superglass catalogue --group Architecture`). `--group` lists a whole category, from every
+  pack.
 - In the simple UI: the button "Shape…", under Abstract bindings.
 - In the advanced UI: the Library, under Abstract bindings.
 - From a terminal: `superglass catalogue --pack abstract` prints this page.
@@ -179,5 +180,57 @@ gate before accept and the deploy gate before release. Add a slot wherever a pro
   - Outline: hexagon. Also found by: pull request quality coverage lint.
 - **System testing** (`abstract-test-execution`): Runs the built system on real screens and phones, with load and faults, and returns a verdict.
   - Outline: hexagon. Also found by: e2e browser chaos regression emulators.
+- **Object store** (`abstract-object-store`): Whole files of any size, each kept under a key and read and written over the web.
+  - Outline: hexagon. Also found by: bucket blob backups media archive.
+- **Cache service** (`abstract-kv-cache`): Quick answers by key for caches, totals, sessions, call limits and locks.
+  - Outline: hexagon. Also found by: hot volatile leaderboard dictionary.
+- **NoSQL database** (`abstract-document-nosql`): Records of any shape, or very wide rows, read by key and still quick when there are many.
+  - Outline: hexagon. Also found by: widecolumn flexible semistructured entities.
+- **Retrieval index** (`abstract-search-vector`): Finds the entries that best match a question, by keyword, by meaning or by both.
+  - Outline: hexagon. Also found by: search vector embeddings semantic neighbours.
+- **Analytical database** (`abstract-analytical-database`): Answers questions over huge sets of events and business data with SQL.
+  - Outline: hexagon. Also found by: bi cube aggregate dashboards.
+- **Data pipeline** (`abstract-data-pipelines`): Moves data from one system to another and reshapes it: loads, live changes, results sent back.
+  - Outline: hexagon. Also found by: elt cdc stream replication.
+- **Realtime sync** (`abstract-realtime-sync`): Keeps every screen in step with shared state, online and offline.
+  - Outline: hexagon. Also found by: presence live push sockets broadcast crdt.
+- **Backup and restore** (`abstract-backup-recovery`): A second copy of the data, kept apart from the first and tested by restoring it.
+  - Outline: hexagon. Also found by: recovery disaster snapshot immutable vault.
+- **Data inventory** (`abstract-data-catalog-quality`): Knows which data sets exist, what each is about and whose it is, and tests them against rules.
+  - Outline: hexagon. Also found by: quality stewardship profiling lineage.
+- **File volume** (`abstract-file-volume`): A file tree or a disk that programs attach and use as ordinary files.
+  - Outline: hexagon. Also found by: filesystem shared network folder.
+- **App hosting** (`abstract-compute`): Runs the product's code: as a function, a container, a cluster or a virtual machine.
+  - Outline: hexagon. Also found by: compute serverless vm workloads paas.
+- **Sandbox service** (`abstract-sandbox-service`): Gives an agent a throwaway computer to run untrusted code, a build or a whole session in.
+  - Outline: hexagon. Also found by: execution microvm jail ephemeral.
+- **Browsing sandbox** (`abstract-browser-sandbox`): A browser, desktop or phone that an agent drives as a person does.
+  - Outline: hexagon. Also found by: headless automation gui pointer.
+- **Jobs and workflows** (`abstract-jobs-and-workflows`): Runs jobs at set times, and work of many steps that carries on after a crash or a long wait.
+  - Outline: hexagon. Also found by: recurring timer durable dag nightly.
+- **Media conversion** (`abstract-media-processing`): Turns uploaded images, video and documents into the sizes and formats that the product serves.
+  - Outline: hexagon. Also found by: resize transcode thumbnail pdf.
+- **GPU capacity** (`abstract-gpu-capacity`): Graphics chips by the hour or booked ahead, for training and for running a model.
+  - Outline: hexagon. Also found by: accelerator inference cluster reservation.
+- **Coding environment** (`abstract-dev-environments`): A ready computer with the repository, tools and credentials, opened by a person or an agent.
+  - Outline: hexagon. Also found by: development devcontainer ide editor toolchain.
+- **Model service** (`abstract-model-service`): A model behind an endpoint: text, pictures or sound in, and text, vectors or pictures out.
+  - Outline: hexagon. Also found by: llm embeddings rerank speech tokens completion.
+- **Model gateway** (`abstract-model-gateway`): One endpoint in front of many model providers, with routing, fallback, spend caps and logs.
+  - Outline: hexagon. Also found by: llm proxy failover aggregator.
+- **Agent memory** (`abstract-agent-memory`): What an agent keeps from session to session: instructions, preferences, facts and past events.
+  - Outline: hexagon. Also found by: recall persistent checkpoints history.
+- **Agent evaluation** (`abstract-agent-evaluation`): Scores prompts and agents before release, and records and scores each step in production.
+  - Outline: hexagon. Also found by: llm experiments observability feedback.
+- **Code-writing agent** (`abstract-code-writing-agent`): A worker that reads a repository, edits it, runs programs and hands back a commit.
+  - Outline: hexagon. Also found by: developer programmer pair assistant autonomous.
+- **Agent framework** (`abstract-agent-framework`): The loop a team builds its own agents on: model calls, tools, sub-agents and state.
+  - Outline: hexagon. Also found by: sdk runtime harness toolkit.
+- **Company knowledge** (`abstract-company-knowledge`): An index of what the organisation knows, for agents to ask: code, documents, chats and decisions.
+  - Outline: hexagon. Also found by: graph wiki search workplace.
+- **Web search** (`abstract-web-search`): Searches the open web for an agent and returns the text of each page with its address.
+  - Outline: hexagon. Also found by: scrape fetch citations crawl.
+- **Document parsing** (`abstract-document-parsing`): Turns PDFs, scans and office files into clean text, with sections and tables kept.
+  - Outline: hexagon. Also found by: extract markdown invoice ocr.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npm run packs:make` writes this page. -->

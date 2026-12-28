@@ -4,8 +4,12 @@ import { registerAllCommands } from '../../commands/defs'
 import { doc, press, resetApp, select, toasts, ui } from '../../commands/defs/testkit'
 import { installHotkeys } from '../../commands/registry'
 import { readFactory } from '../../factory/engine'
-import { createNode } from '../../model/defaults'
+import { createDocument, createNode } from '../../model/defaults'
 import { lostInsides } from '../../model/insideEnds'
+import { sankeysOf } from '../../model/sankey'
+import { applyOps } from '../../api/ops'
+import { READ_AS_WRITTEN, readAgain } from '../../testing/readAgain'
+import { unwrapSelected } from '../wrap/commands'
 import type { ArchDocument, ID } from '../../model/types'
 import { loadSample } from '../../samples'
 import { ticketToPullRequest } from '../../samples/factory/ticketToPullRequest'
@@ -243,4 +247,22 @@ describe('the door on "AI software factory"', () => {
     expect(said('e_evals_to_cd_pipeline', 'source')).toBe('Comes out of Evals, inside CI pipeline.')
     expect(said('e_evals_to_coding_agent', 'source')).toBe('Comes out of Evals, inside CI pipeline.')
   })
+})
+
+it('a Sankey goes inside with its bars, and comes out again, as the Sankey that it was: one Undo for each', () => {
+  const LOOK = { unit: 'kg', style: 'paper', theme: 'pastel', fall: 30 }
+  resetApp(applyOps(createDocument('Mill'), [{ op: 'addShape', id: 'shed', label: 'Shed', position: { x: -900, z: 0 } }, { op: 'setSankey', id: 'flows', links: [{ from: 'Orchard', to: 'Press', value: 9 }], ...LOOK }]).doc)
+  const bars = Object.keys(doc().nodes).filter((id) => id !== 'shed')
+  const was = doc()
+  expect(moveShapesInto(bars, 'shed')).toBe(true)
+  expect(sankeysOf(doc().diagrams![doc().nodes.shed.explodesTo!])).toMatchObject([{ id: 'flows', ...LOOK }])
+  expect(readAgain(doc())).toMatchObject(READ_AS_WRITTEN)
+  useDoc.getState().undo()
+  expect(doc()).toEqual(was)
+  const holder = useDoc.getState().wrapNodes(bars, { label: 'Mill floor' })!
+  expect(readAgain(doc())).toMatchObject(READ_AS_WRITTEN)
+  select([holder])
+  expect(unwrapSelected()).toHaveLength(2)
+  expect(sankeysOf(doc())).toMatchObject([{ id: 'flows', ...LOOK }])
+  expect(readAgain(doc())).toMatchObject(READ_AS_WRITTEN)
 })

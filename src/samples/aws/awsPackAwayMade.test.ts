@@ -5,14 +5,7 @@ const handed = vi.hoisted(() => ({ pack: true }))
 
 // The example is made by the maker of shapes, which asks the model: here a row takes the table and the list of the
 // pack of AWS away, and everything else of the packs is as it is.
-vi.mock('../../packs/shipped', async (original) => {
-  const real = await original<typeof import('../../packs/shipped')>()
-  return {
-    ...real,
-    shippedTable: (folder: string) => (folder === 'aws' && !handed.pack ? undefined : real.shippedTable(folder)),
-    shippedResourceTypes: (folder: string) => (folder === 'aws' && !handed.pack ? undefined : real.shippedResourceTypes(folder)),
-  }
-})
+vi.mock('../../packs/shipped', async (original) => (await import('../../packs/testing/withoutAws')).withoutAws(await original(), () => !handed.pack))
 
 /** The concepts of the shapes of the example as a copy with the pack, or without it, makes it. */
 async function conceptsMade(pack: boolean): Promise<Array<string | undefined>> {

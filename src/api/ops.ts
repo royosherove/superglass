@@ -102,7 +102,7 @@ import { applyMoveInto, moveIntoRefusal, readyMoveInto } from '../model/moveInto
 import { applyWrap, planWrap, wrapShape } from '../model/wrap'
 import { ZONE_STRENGTH_BOUNDS, ZONE_STRENGTHS_TAKEN, zoneStrengthSent } from '../model/zoneStrengths'
 import { homeLoopsLeftBehindSentence, homeLoopsLetGoSentence, homeLoopsUnwrappedSentence } from '../model/homeLoopTravel'
-import { homeLoopsCopied, layCopies, sankeysCopied, shiftOnto, storeysLacking } from '../model/copy'
+import { homeLoopsCopied, layCopies, shiftOnto, storeysLacking } from '../model/copy'
 import { applyUnwrap, planUnwrap, unwrapRefusal, wayOutFor } from '../model/unwrap'
 import { EXPLAIN_TITLES, explainItems, explanationOf, sameWords, withoutUnshown } from '../model/explanation'
 import { CANVAS_RUN_WORDS, canvasRun, FILL_DIRECTION_USUAL, FILL_DIRECTIONS, withCanvasRun, withoutCanvasRun } from '../model/fillRun'
@@ -118,12 +118,13 @@ import { renameSavedView } from '../model/savedViewNamed'
 import { SANKEY_LIMITS, asPlainConnector, createSankey, isBandBow, isSankey, isSankeyUnit, lockedBarsOf, patchedSankey, readSankeys, sankeyHandOf, sankeysCarried, sankeysHeld, sankeysMadeTrue, sankeysOf, withSankey, withoutSankeys } from '../model/sankey'
 import type { Band, SankeyPatch, SankeysRead } from '../model/sankey'
 import { themeDealt } from '../model/sankeyColours'
+import { sankeysCopied, sankeysLeftSentence } from '../model/sankeyTravel'
 import { barKey, sankeyMade, sankeyMerged, withSankeyParts } from '../model/sankeyMade'
 import type { SankeyMadeRead } from '../model/sankeyMade'
 import { SANKEY_STYLES, SANKEY_THEMES } from '../model/sankeyStyle'
 import type { SankeyTableRow } from '../model/sankeyTable'
 import { markStartView, opensTurning, startViewOf, turnStartView } from '../model/startView'
-import { emptyName, isZone, lookWritten } from '../model/shapeDiffers'
+import { emptyName, isZone, lookWritten, placeMoved } from '../model/shapeDiffers'
 import { READY_STATES, STATE_MAX_LENGTH, stateOf } from '../model/shapeState'
 import { namesShape, type StepRefList } from '../model/stepFields'
 import { readingOrder } from '../commands/navigate'
@@ -2993,15 +2994,16 @@ function keepUpright(c: Context, node: NodeItem, rotation: number | undefined, w
  * and after them ONE line counts the rest, however many operations they come from, so that a rule over a large
  * drawing or a batch that adds a hundred shapes does not answer a hundred lines. A batch has one list of
  * warnings: what was said in it so far is kept by that list (`line` is where its one line stands, `head` what
- * the operation that said it put in front). The sentence of a shape's own picture that went (`ownPictureWent`)
+ * the operation that said it put in front). The sentence of a shape's own picture or parts that went (`ownBodyWent`)
  * and that of what went with a shape's old kind (`wentWithKind`) are kept short the same way.
  */
-const SAID_OF_ICONS = new WeakMap<string[], Record<'upright' | 'fill' | 'mark' | 'picture' | 'kind', { shapes: number; line: number; head: string }>>()
+type SaidOfIcon = 'upright' | 'fill' | 'mark' | 'picture' | 'parts' | 'kind'
+const SAID_OF_ICONS = new WeakMap<string[], Partial<Record<SaidOfIcon, { shapes: number; line: number; head: string }>>>()
 
-function sayOfIcon(c: Context, which: 'upright' | 'fill' | 'mark' | 'picture' | 'kind', sentence: string, rest: (more: number) => string): void {
-  const said = SAID_OF_ICONS.get(c.warnings) ?? { upright: { shapes: 0, line: -1, head: '' }, fill: { shapes: 0, line: -1, head: '' }, mark: { shapes: 0, line: -1, head: '' }, picture: { shapes: 0, line: -1, head: '' }, kind: { shapes: 0, line: -1, head: '' } }
+function sayOfIcon(c: Context, which: SaidOfIcon, sentence: string, rest: (more: number) => string): void {
+  const said = SAID_OF_ICONS.get(c.warnings) ?? {}
   SAID_OF_ICONS.set(c.warnings, said)
-  const tally = said[which]
+  const tally = (said[which] ??= { shapes: 0, line: -1, head: '' })
   tally.shapes += 1
   if (tally.shapes <= 3) {
     c.warn(sentence)
@@ -4149,7 +4151,7 @@ const addShape: Handler = (c, f, scope) => {
   } else if (position) node.position = position
   else {
     const told = spotBudget(c, TOO_MUCH_SEARCHING_FOR_ONE)
-    node.position = freeSpot(spotsKept(c, scope.content, node.layerId, told), node, grid, told)
+    node.position = placeMoved(freeSpot(spotsKept(c, scope.content, node.layerId, told), node, grid, told), { x: 0, z: 0 }, WORLD)
   }
   if (position === null) c.placedForYou.add(id)
   // Read once for a run of addShape; each new shape joins it below. An id starts with a letter, so a new shape stands after every shape that was there.
@@ -4452,7 +4454,7 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
   if (!given) return null
   return (node) => {
     const wasOfficial = hasOfficialArt(node)
-    const hadOwnPicture = node.artSvg !== undefined
+    const { artSvg: pictureWas, parts: partsWere } = node
     const hadIconMode = node.style.iconMode
     const wasZone = node.kind === 'zone'
     // In a look a shape becomes another sort as it was drawn and is laid into the look again: "As drawn" then gives what the same change makes with no look.
@@ -4469,7 +4471,7 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
     }
     // A shape that becomes one with a prompt got its sign there: a label that the sign makes too long is refused here, not cut.
     if (concept && node.style.prompt !== undefined && node.style.prompt !== promptBefore && node.label !== labelWas) withinLabelOf(c, node, promptSwapped(labelWas, promptBefore, node.style.prompt))
-    if (concept && hadOwnPicture) ownPictureWent(c, node)
+    if (concept) ownBodyWent(c, node, { artSvg: pictureWas, parts: partsWere })
     if (kind !== undefined && kind !== node.kind) changeKind(shapeThemeOf(c.doc), node, kind)
     if (!wasZone && node.kind === 'zone') noZoneRoundALoop(c, scope, node, zoneBy)
     if (size) Object.assign(node.size, size)
@@ -4539,14 +4541,20 @@ const notAlsoKind = (kind: unknown): string => `"artSvg" makes the shape artwork
 const NOT_ALSO_CONCEPT =
   '"artSvg" gives the shape a picture of its own, and "concept" has it drawn as the concept: one operation takes one of the two. Send two operations, "concept" first where the picture is to stay.'
 
-/** Says that a shape's own picture went when the shape took a concept, which is drawn in its place: kept short as `sayOfIcon` keeps a sentence. */
-function ownPictureWent(c: Context, node: NodeItem): void {
-  sayOfIcon(
-    c,
-    'picture',
-    `${show(node.id)} is drawn as its concept now: its own picture went with this operation.`,
-    (more) => `and ${more} more ${more === 1 ? 'shape lost its' : 'shapes lost their'} own picture the same way.`,
-  )
+/**
+ * Says that a shape's own picture, or its parts, went when the shape took a concept, which is drawn in their
+ * place (`was`: what the shape had before): kept short as `sayOfIcon` keeps a sentence.
+ */
+function ownBodyWent(c: Context, node: NodeItem, was: Pick<NodeItem, 'artSvg' | 'parts'>): void {
+  const say = (which: 'picture' | 'parts', what: string): void =>
+    sayOfIcon(
+      c,
+      which,
+      `${show(node.id)} is drawn as its concept now: its ${what} went with this operation.`,
+      (more) => `and ${more} more ${more === 1 ? 'shape lost its' : 'shapes lost their'} ${what} the same way.`,
+    )
+  if (was.artSvg !== undefined && node.artSvg === undefined) say('picture', 'own picture')
+  if (was.parts !== undefined && node.parts === undefined) say('parts', 'parts')
 }
 
 /** A sent picture as the document keeps it: judged in one place (`sentArtwork.ts`), refused or warned of in the operation's own answer. */
@@ -5445,6 +5453,10 @@ function readLogic(f: Fields): LoopLogic | null | undefined {
   return f.isNull('logic') ? null : f.oneOf('logic', LOOP_LOGIC_KINDS)
 }
 
+/** What is said of a connector whose word went with the loop that it was. */
+const saysItsLogicNoMore = (scope: Scope, edge: EdgeItem, said: LoopLogic): string =>
+  `${edge.id} no longer says "${said}": it joins two shapes now (${bothShapes(scope, edge)}), and only a connector from a shape to itself says its logic.`
+
 /** Why `logic` is refused on a connector between two shapes: `joins` says which two and how they came to be two, `cure` what would work. */
 function logicNeedsALoop(joins: string, cure: string): string {
   return `"logic" cannot be said here: ${joins}. A connector says its logic only where it joins a shape to itself. ${cure}`
@@ -5636,6 +5648,11 @@ const updateConnector: Handler = (c, f, scope) => {
   if (looped && scope.content.nodes[edge.source.nodeId].kind === 'zone') {
     c.fail(`that would attach both ends of ${edge.id} to the same zone (${nameShape(scope.content.nodes[edge.source.nodeId])}). ${NO_LOOP_ON_A_ZONE}`)
   }
+  // A band joins two bars: where its ends come to one shape it is a plain connector at once.
+  if (looped && edge.sankey !== undefined) {
+    layInto(edge, asPlainConnector(edge))
+    c.warn(`${edge.id} is a plain connector now and no band of a Sankey: a band joins two different shapes, and both its ends are at ${nameShape(scope.content.nodes[edge.source.nodeId])}.`)
+  }
   if (!isLoop(edge)) {
     if (logic) {
       c.fail(
@@ -5645,7 +5662,7 @@ const updateConnector: Handler = (c, f, scope) => {
       )
     }
     // The word goes with the loop, at once, as when a person drags an end to another shape: said, unless the operation took it off itself.
-    if (said !== undefined && logic === undefined) c.warn(`${edge.id} no longer says "${said}": it joins two shapes now (${bothShapes(scope, edge)}), and only a connector from a shape to itself says its logic.`)
+    if (said !== undefined && logic === undefined) c.warn(saysItsLogicNoMore(scope, edge, said))
     if (said !== undefined || logic === null) delete edge.logic
   }
   if (reattached && waypoints === undefined) delete edge.waypoints
@@ -6238,6 +6255,11 @@ function tellSankeyWork(c: Context, content: DiagramContent, readings: number, b
   const read = readings === 0 ? 0 : readings * SANKEY_READ_WORK * (Object.keys(content.nodes).length + Object.keys(content.edges).length)
   c.arranging.work += read + besides
   if (c.arranging.work > BATCH_LAYOUT_WORK_AT_MOST) c.fail(TOO_MUCH_ARRANGING)
+}
+
+/** Tells it of the readings that shapes going from one diagram to another ask of those of the two that hold a Sankey (model/sankeyTravel.ts). */
+function tellSankeysMoved(c: Context, ...diagrams: ReadonlyArray<DiagramContent | undefined>): void {
+  for (const diagram of diagrams) if (diagram && sankeysHeld(diagram) > 0) tellSankeyWork(c, diagram, 3)
 }
 
 /**
@@ -6987,7 +7009,7 @@ const updateShapeFromPhase: Handler = (c, f, scope) => {
     signFits: (node, was) => void (node.style.prompt !== undefined && node.style.prompt !== was.style.prompt && withinLabelOf(c, was, promptSwapped(was.label, was.style.prompt, node.style.prompt))),
     keepPictures: (node) => keepPicturesAtHome(c, node),
     kindWent: (node) => wentWithKind(c, node),
-    pictureWent: (node) => ownPictureWent(c, node),
+    ownBodyWent: (node, was) => ownBodyWent(c, node, was),
     sayColumns: (node) => sayColumns(c, node),
     barsAmong: (shapes) => new Set(sankeysHeld(scope.content) === 0 ? [] : barsAmong(c, scope.content, shapes).map(({ id }) => id)),
     tellWork: (units) => {
@@ -7504,6 +7526,7 @@ const wrapShapes: Handler = (c, f, scope) => {
     return c.fail(`"shapes" names ${picked.length === 1 ? `one shape, ${nameShape(picked[0])}` : 'no shape'}: wrapping takes two or more different shapes of ${scope.where}, like ${WRAP_EXAMPLE}.`)
   }
   if (concept && kind) c.fail('"concept" and "kind" both say what the new shape is: give one of them.')
+  if (kind === 'art') c.fail('a new shape becomes artwork through its concept (the shape theme draws it), not through "kind": give "concept" instead.')
   const theirs = scope.content.layers.filter((one) => picked.some((node) => node.layerId === one.id))
   if (layer && !theirs.includes(layer)) {
     c.fail(`"layer" ${show(layerReference)} is ${nameLayer(layer)}, which none of these shapes stands on: the new shape stands on one of their layers (${listed(theirs.map(nameLayer))}). Name one of those, or leave "layer" out and it stands on the one that holds most of them.`)
@@ -7513,18 +7536,22 @@ const wrapShapes: Handler = (c, f, scope) => {
   const plan = planWrap(scope.content, picked.map((node) => node.id), shape, { layerId: layer?.id, grid: c.doc.settings.snapToGrid ? c.doc.settings.gridSize : undefined })
   if (!plan) return c.fail(`these shapes cannot be wrapped: fewer than two of them are shapes of ${scope.where}.`)
   const made = { diagram: c.ids.make('g'), layers: plan.layers.map(() => c.ids.make('l')) }
-  applyWrap(c.doc, scope.content, scope.diagramId, plan, made)
+  tellSankeysMoved(c, scope.content)
+  let sankeys = ''
+  applyWrap(c.doc, scope.content, scope.diagramId, plan, made, (left) => {
+    sankeys = sankeysLeftSentence(left, true)
+  })
   laidIntoLook(c.hand, scope.content, scope.content.nodes[plan.shape.id], c.doc.settings)
   sayCameInLook(c, plan.shape, c.doc.settings.palette)
   const inner = c.doc.diagrams?.[made.diagram]
   const ends = plan.crossing.length
-  const loops = homeLoopsLetGoSentence(plan.homeLoops)
+  const besides = [homeLoopsLetGoSentence(plan.homeLoops), sankeys].filter(Boolean).join(' ')
   return {
     op: 'wrapShapes',
     id,
     ids: plan.inside,
     say:
-      `Wrapped ${plan.inside.length} shapes in ${nameShape(scope.content.nodes[id])}: they are its diagram inside, ${show(inner?.name ?? '')} (${made.diagram}).${ends === 0 ? '' : ends === 1 ? ' 1 connector now ends at it, and still leads to the shape it led to.' : ` ${ends} connectors now end at it, and each still leads to the shape it led to.`}${loops ? ` ${loops}` : ''}`,
+      `Wrapped ${plan.inside.length} shapes in ${nameShape(scope.content.nodes[id])}: they are its diagram inside, ${show(inner?.name ?? '')} (${made.diagram}).${ends === 0 ? '' : ends === 1 ? ' 1 connector now ends at it, and still leads to the shape it led to.' : ` ${ends} connectors now end at it, and each still leads to the shape it led to.`}${besides ? ` ${besides}` : ''}`,
   }
 }
 
@@ -7620,7 +7647,13 @@ const unwrapShape: Handler = (c, f, scope) => {
   // app's toast says none there), nor of a document with no AI factory part.
   const cannot = c.interface === 'factory' && c.doc.factory !== undefined ? stepsThatCannot(c.doc) : null
   const views = inner.views
-  applyUnwrap(c.doc, scope.content, scope.diagramId, plan)
+  tellSankeysMoved(c, scope.content, inner)
+  // What a connector of the shape to itself says of its logic, which it may say no more when it joins two shapes.
+  const saidLogic = new Map(plan.ends.map(({ edge }) => [edge, scope.content.edges[edge]?.logic]))
+  let sankeys = ''
+  applyUnwrap(c.doc, scope.content, scope.diagramId, plan, (left) => {
+    sankeys = sankeysLeftSentence(left, true)
+  })
   const came = plan.shapes.map((one) => one.id)
   const said = (id: ID): string => (scope.content.nodes[id] ? sayShape(scope.content.nodes[id]) : id)
   const are = came.length === 1 ? 'is' : 'are'
@@ -7639,6 +7672,8 @@ const unwrapShape: Handler = (c, f, scope) => {
   if (views.length > 0) lines.push(viewsWentWith(views))
   const loops = homeLoopsUnwrappedSentence(plan)
   if (loops) lines.push(loops)
+  if (sankeys) lines.push(sankeys)
+  for (const [edge, logic] of saidLogic) if (logic !== undefined && scope.content.edges[edge]?.logic === undefined) lines.push(saysItsLogicNoMore(scope, scope.content.edges[edge], logic))
   // The stories that have more steps that cannot happen now than they had: a story that went through the shape
   // in one step has none for what came out. Last, as in the toast.
   const stories = cannot ? storiesWorse(cannot, stepsThatCannot(c.doc)) : 0
@@ -7695,13 +7730,17 @@ const moveInto: Handler = (c, f, scope) => {
   // A loop stands with its two shapes and does not go inside: it is let go here, as the end of the batch would.
   const loops = homeLoopsOf(scope.content).flatMap((loop) => (among.has(loop.home) || among.has(loop.end) ? [loop.id] : []))
   dropHomeLoops(scope.content, loops)
-  applyMoveInto(c.doc, scope.content, scope.diagramId, plan, ready.ids)
+  tellSankeysMoved(c, scope.content, inner)
+  let sankeys = ''
+  applyMoveInto(c.doc, scope.content, scope.diagramId, plan, ready.ids, (left) => {
+    sankeys = sankeysLeftSentence(left, true)
+  })
   const run = c.interface === 'factory' && !wentInside && goesInside()
   return {
     op: 'moveInto',
     id: target.id,
     ids: plan.going.map((id) => ready.ids.shapes[id] ?? id),
-    say: movedIntoSays(ready, name, going, run, loops, c.doc.diagrams?.[scope.content.nodes[target.id].explodesTo as ID] as SubDiagram),
+    say: [movedIntoSays(ready, name, going, run, loops, c.doc.diagrams?.[scope.content.nodes[target.id].explodesTo as ID] as SubDiagram), sankeys].filter(Boolean).join(' '),
   }
 }
 

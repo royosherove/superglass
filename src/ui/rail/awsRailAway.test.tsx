@@ -20,14 +20,7 @@ import { CLOUD_AREA, cloudMakerPacks } from './packGroups'
  * is held by their own rows (../ToolRail.test.tsx, ./ConceptLibrary.test.tsx, ./AwsDoor.test.tsx).
  */
 
-vi.mock('../../packs/shipped', async (original) => {
-  const real = await original<typeof import('../../packs/shipped')>()
-  return {
-    ...real,
-    shippedTable: (folder: string) => (folder === 'aws' ? undefined : real.shippedTable(folder)),
-    shippedResourceTypes: (folder: string) => (folder === 'aws' ? undefined : real.shippedResourceTypes(folder)),
-  }
-})
+vi.mock('../../packs/shipped', async (original) => (await import('../../packs/testing/withoutAws')).withoutAws(await original()))
 
 let host: HTMLDivElement
 let root: Root

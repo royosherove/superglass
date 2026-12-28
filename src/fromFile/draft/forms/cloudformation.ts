@@ -1,5 +1,7 @@
 import { FACTORY_LIMITS } from '../../../model/validate'
 import { JUDGED, MADE_FROM } from '../facts'
+import { saidPlain } from './saidPlain'
+import type { OtherLines } from './saidPlain'
 
 /** How a resource type ends where the resource only grants or attaches: it is counted on the note, not drawn. */
 export const NOT_DRAWN_ENDINGS = ['Policy', 'Permission', 'Attachment', 'Association', 'Ingress', 'Egress'] as const
@@ -27,3 +29,19 @@ export const CLOUDFORMATION: readonly string[] = [
   '- "Parameters", "Mappings", "Conditions" and "Outputs" are not drawn: count them in "Left out" ("4 parameters, 2 outputs"). Copy no word of "Description", "Metadata", a comment or a value into a label, a fact or the note.',
   '- What runs through the resources is not in a template: name in "Could not tell" how much work arrives and what it costs.',
 ]
+
+/** The lines that a copy of the app without the list of resource types says another way, by how each begins. */
+const PLAIN_LINES: OtherLines = [
+  [
+    '- One shape for each name under "Resources"',
+    `- One plain shape ("kind": "roundedBox", no concept) for each name under "Resources", labelled with it where it is letters and digits alone (any other name is not drawn and is counted in "Left out"). Its "${MADE_FROM}" names the resource and ends with the "Type" as the file writes it ("an-example.yml, resource Orders, AWS::S3::Bucket"), without "${JUDGED}"; cut a long name in it: a fact holds ${FACTORY_LIMITS.factValue} characters at the most.`,
+  ],
+  ['- A "Type" that begins ', undefined],
+  [
+    '- An "AWS::EC2::VPC" and an "AWS::EC2::Subnet" are zones',
+    '- An "AWS::EC2::VPC" and an "AWS::EC2::Subnet" are zones: "kind": "zone", no concept; add them first. A shape stands in a zone by "in": the label of the zone. Put a subnet "in" the VPC of its "VpcId", and a resource "in" the subnet that it names where it names exactly one.',
+  ],
+]
+
+/** The same paragraph for a copy of the app that holds no resource type: every resource is a plain shape that says its type in its place. */
+export const CLOUDFORMATION_PLAIN: readonly string[] = saidPlain(CLOUDFORMATION, PLAIN_LINES)

@@ -8,10 +8,14 @@ import type { HomeLoopsTravel } from './homeLoopTravel'
 import type { Rect2 } from './geometry'
 import { followNewIds } from './decisionsFollow'
 import { newId } from './ids'
+import { isLoop } from './loopLogic'
 import { addLayerAt, layLayers } from './layerList'
 import { layerCopied } from './layerSheet'
 import { boundByHolder } from './phases'
-import { placesMoved } from './shapeDiffers'
+import { sankeysCarried } from './sankey'
+import { carrySankeys, sankeysTravel } from './sankeyTravel'
+import type { SankeysLeft } from './sankeyTravel'
+import { placeMoved, placesMoved } from './shapeDiffers'
 import { eachListedRef } from './stepFields'
 import type { ArchDocument, DiagramContent, EdgeEnd, EdgeItem, EdgeRef, ID, Layer, NodeItem, NodeRef, ScenarioChange, SubDiagram, Vec2 } from './types'
 import { LIMITS, WORLD } from './validate'
@@ -363,14 +367,16 @@ export function planUnwrap(doc: ArchDocument, content: DiagramContent, shapeId: 
  * that came out; a loop at the shape goes with it; the shape goes and its diagram leaves the document; and every
  * reference follows before this ends: what the scenarios said of the diagram inside they say of this diagram, a
  * start at the shape is a start at the way in, what else named the shape itself goes with it, and a way that
- * the diagram above said into the shape names the way in or the way out.
+ * the diagram above said into the shape names the way in or the way out. The bands that come out stay bands of a
+ * Sankey that looks as theirs did (model/sankeyTravel.ts): `sankeysLeft` hears what else became of them.
  */
-export function applyUnwrap(doc: ArchDocument, content: DiagramContent, diagramId: ID | null, plan: UnwrapPlan): void {
+export function applyUnwrap(doc: ArchDocument, content: DiagramContent, diagramId: ID | null, plan: UnwrapPlan, sankeysLeft?: (left: SankeysLeft) => void): void {
   const inner: SubDiagram | undefined = doc.diagrams?.[plan.diagram]
   if (!inner || !has(content.nodes, plan.shape)) return
   const shapeAfter = new Map(plan.shapes.map((one) => [one.from, one.id]))
   const edgeAfter = new Map(plan.edges.map((one) => [one.from, one.id]))
-  const shifted = (p: Vec2): Vec2 => (plan.moved ? { x: p.x + plan.move.x, z: p.z + plan.move.z } : p)
+  const sankeys = sankeysTravel(inner, { shapes: shapeAfter, edges: edgeAfter })
+  const shifted = (p: Vec2): Vec2 => (plan.moved ? placeMoved(p, plan.move, WORLD) : p)
 
   // What the diagram above said of W (one level deep) it says of the way in and the way out: read before W goes.
   const above = waysInto(doc, content, diagramId, [plan.shape])
@@ -414,6 +420,13 @@ export function applyUnwrap(doc: ArchDocument, content: DiagramContent, diagramI
     const end: EdgeEnd = one.said ? { nodeId: one.to, side, ...(side === was.side && was.offset !== undefined ? { offset: was.offset } : {}) } : { nodeId: one.to, side: 'auto' }
     content.edges[one.edge] = one.end === 'source' ? { ...edge, source: end } : { ...edge, target: end }
   }
+  // A connector of the shape to itself may join two shapes now, and only a loop says a logic.
+  for (const one of plan.ends) {
+    const edge = content.edges[one.edge]
+    if (edge?.logic === undefined || isLoop(edge)) continue
+    const { logic: _logic, ...joins } = edge
+    content.edges[one.edge] = joins
+  }
   dropHomeLoops(content, plan.homeLoopsAtShape)
   carryHomeLoops(inner, content, shapeAfter, plan.homeLoops)
   // What came out is there in the phases it was there in inside the shape, and in no other.
@@ -423,6 +436,8 @@ export function applyUnwrap(doc: ArchDocument, content: DiagramContent, diagramI
     delete doc.diagrams[plan.diagram]
     if (Object.keys(doc.diagrams).length === 0) delete doc.diagrams
   }
+  const left = carrySankeys({ nodes: {}, edges: {}, ...sankeysCarried(inner) }, content, sankeys, { shapes: shapeAfter, edges: edgeAfter }, plan.move)
+  sankeysLeft?.(left)
   for (const { edge, end } of above) edge[end] = { ...edge[end], inside: end === 'target' ? plan.entry : plan.exit }
   followInScenarios(doc, diagramId, plan, shapeAfter, edgeAfter)
   followNewIds(doc, plan.diagram, diagramId, { shapes: shapeAfter, edges: edgeAfter })

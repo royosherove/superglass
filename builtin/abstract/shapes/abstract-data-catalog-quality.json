@@ -1,0 +1,9 @@
+{
+  "name": "Data inventory",
+  "hint": "Knows which data sets exist, what each is about and whose it is, and tests them against rules",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings quality stewardship profiling lineage",
+  "order": 6048
+}

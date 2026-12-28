@@ -14,8 +14,8 @@ const DAIRY = applyOps(createDocument('Dairy'), [
 ]).doc
 const BAND = Object.values(DAIRY.edges).find((edge) => edge.bow !== undefined) as EdgeItem
 const edge = (doc: ArchDocument): EdgeItem => doc.edges[BAND.id]
-/** The bent band after its end was turned to its own start: the connector keeps its bend, and no Sankey draws it. */
-const TO_ITSELF = applyOps(DAIRY, [{ op: 'updateConnector', connector: BAND.id, to: 'Herd' }]).doc
+/** A drawing in hand whose bent band has both its ends at its start and still says its bend: no Sankey draws it. No operation leaves it so. */
+const TO_ITSELF: ArchDocument = { ...DAIRY, edges: { ...DAIRY.edges, [BAND.id]: { ...BAND, target: { ...BAND.target, nodeId: BAND.source.nodeId } } } }
 const SENTENCE = `Took the bend of 15 off the connector ${BAND.id}: no Sankey draws this connector, so the bend was not drawn.`
 
 describe('the bend of a connector that no Sankey draws', () => {
@@ -32,10 +32,11 @@ describe('the bend of a connector that no Sankey draws', () => {
     expect(serializeDocument(doc)).not.toContain('"bow"')
   })
 
-  it('in one operation, to its own start with bow null beside: the same sentence', () => {
-    const { doc, results } = applyOps(DAIRY, [{ op: 'updateConnector', connector: BAND.id, to: 'Herd', bow: null }])
-    expect(results[0].say).toContain(SENTENCE)
+  it.each([{}, { bow: null }])('turned to its own start by an operation with %j beside, the band is a plain connector and keeps no bend', (beside) => {
+    const { doc, results, warnings } = applyOps(DAIRY, [{ op: 'updateConnector', connector: BAND.id, to: 'Herd', ...beside }])
+    expect(warnings.join(' ')).toContain(`${BAND.id} is a plain connector now and no band of a Sankey`)
     expect(results[0].say).not.toContain('straight again')
+    expect(edge(doc).sankey).toBeUndefined()
     expect(edge(doc).bow).toBeUndefined()
     expect(serializeDocument(doc)).not.toContain('"bow"')
   })

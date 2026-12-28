@@ -296,7 +296,7 @@ describe('the work that one operation tells', () => {
       throw new Error(message)
     }
     const nothing = (): void => undefined
-    const door = { doc, fail, warn: nothing, nameShape: (shape: NodeItem) => shape.id, labelKept: (_: NodeItem, label: string) => label, signFits: nothing, keepPictures: nothing, kindWent: nothing, pictureWent: nothing, sayColumns: nothing, barsAmong: () => new Set(), tellWork: nothing } as unknown as ShapeDoor
+    const door = { doc, fail, warn: nothing, nameShape: (shape: NodeItem) => shape.id, labelKept: (_: NodeItem, label: string) => label, signFits: nothing, keepPictures: nothing, kindWent: nothing, ownBodyWent: nothing, sayColumns: nothing, barsAmong: () => new Set(), tellWork: nothing } as unknown as ShapeDoor
     editShapesFromPhase(door, { content: doc, diagramId: null }, [doc.nodes.cart], doc.phases![1], { label: 'Barrow' })
     expect(doc.nodes.cart.later).toMatchObject([{ from: SEASONS.summer, label: 'Barrow' }, { from: SEASONS.autumn }])
     expect(read).toBe(0)

@@ -1,0 +1,9 @@
+{
+  "name": "Backup and restore",
+  "hint": "A second copy of the data, kept apart from the first and tested by restoring it",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings recovery disaster snapshot immutable vault",
+  "order": 6047
+}

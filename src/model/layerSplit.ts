@@ -5,6 +5,7 @@ import { addLayerBeside } from './layerList'
 import { keepSheetBox, layerCopied, sheetBoxKept, sheetShapeOf } from './layerSheet'
 import type { SheetBox } from './layerSheet'
 import { keptSheetMargin, rectSheetBox, sheetOfShapes, sheetPlaces, takingIn } from './sheetPlace'
+import { placeMoved } from './shapeDiffers'
 import { storeyPlaces } from './storey'
 import type { ArchDocument, ID, Layer } from './types'
 import { EXTENT, LIMITS, WORLD } from './validate'
@@ -208,10 +209,10 @@ function sheetsSideBySide(of: Layer, a: Rect2 | null | undefined, b: Rect2 | nul
   return [ofA, ofB]
 }
 
-/** A sheet as the box that a layer may keep of it: no wider and no deeper than a file may say. */
+/** A sheet as the box that a layer may keep of it: no wider, no deeper and with its middle no farther out than a file may say. */
 export function boxToKeep(sheet: Rect2): SheetBox {
   const box = rectSheetBox(sheet)
-  return { ...box, width: Math.min(box.width, EXTENT), depth: Math.min(box.depth, EXTENT) }
+  return { ...placeMoved(box, { x: 0, z: 0 }, WORLD), width: Math.min(box.width, EXTENT), depth: Math.min(box.depth, EXTENT) }
 }
 
 /**

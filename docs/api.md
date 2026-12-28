@@ -1356,6 +1356,9 @@ its card shows; several shapes named here share the one, `null` takes it off), `
 `null` takes it out), `phase`, `until` (as in [`addShape`](#addshape); `null` takes one off), `fromPhase` (the
 [phase](phases.md) from which the change counts, below).
 
+A shape of `parts` that is given a `concept` is drawn as that concept from then on: its parts go, and the answer
+says so.
+
 A sticky note can hold up to four pictures. A person adds them in the note's editor: by a paste, by dropping
 a picture file on the editor or with "Add a picture". The app draws each picture again and keeps it in the
 drawing. Each has a line of its own in
@@ -2169,9 +2172,13 @@ end at the new shape, each saying the shape it led to (`toInside` on one that ar
 leaves: see [`connect`](#connect)), so that a run goes on as it went; and what the scenarios say of the shapes
 follows them inside. A loop whose home and end are both wrapped goes into the new diagram with them (a shape
 that it passed and that stays outside leaves it); a loop of which only one of the two is wrapped is let go, and
-`say` ends with the count (`1 loop was let go: its two shapes are no longer in one diagram.`). The result has `id` (the new
-shape), `ids` (the shapes inside it) and `say`. Refused, saying what is there, with fewer than two different
-shapes of the diagram, a `layer` none of them stands on, or a concept the catalogue does not have.
+`say` ends with the count (`1 loop was let go: its two shapes are no longer in one diagram.`). Bars of a Sankey that go
+inside with the bands between them are that Sankey there, with its unit, its colours and its columns. A band that
+cannot be one in its new diagram is a plain connector, and `say` counts those; so it is with `unwrapShape` and
+`moveInto`. `say` also counts the columns and the places by hand that went, since a shape that is no bar of the
+Sankey any more keeps none, and names a Sankey that has another id in its new diagram. The result has `id` (the new shape), `ids` (the shapes inside it) and `say`. Refused, saying what is
+there, with fewer than two different shapes of the diagram, a `layer` none of them stands on, a concept the
+catalogue does not have, or the kind `art` (a `concept` gives the new shape its picture).
 
 ```json
 { "op": "wrapShapes", "shapes": ["Lint", "Unit tests"], "concept": "ci-pipeline", "label": "CI pipeline" }
@@ -2187,8 +2194,9 @@ shape ends at the shape inside it said (`toInside`, `fromInside`), and one that 
 app let work in at, or starts at the last shape inside (a hand-off that waits for an outcome starts at the shape
 inside where work ends that way, so a run goes on as it went); the scenarios follow; the loops of the diagram
 inside come out with their shapes, each under its id or a new one where the diagram has that id (a loop at the
-unwrapped shape goes with it, a loop past the 2,000 that a diagram keeps is let go, and `say` counts both); the
-shape and its diagram go. The result has `ids` (the shapes that came out) and `say`:
+unwrapped shape goes with it, a loop past the 2,000 that a diagram keeps is let go, and `say` counts both); a
+connector from the shape to itself that joins two shapes afterwards no longer says its `logic`, and `say` names
+it; the shape and its diagram go. The result has `ids` (the shapes that came out) and `say`:
 `Unwrapped “Step” (n1): 3 shapes are back on “Agent platform 2027”.`, with one sentence more where connectors
 said no shape inside (`3 connectors that said no shape inside now end at "PR event" and start at "Ready for review" and "Failed build".`, the example below)
 and "…are on “…”, beside where it stood." where the shapes had to be put beside the place they had; then
@@ -3113,8 +3121,9 @@ phase, what came in with it comes in with the one before, and what was gone from
 `"into": "before"` or `"into": "after"` the phase is merged into that neighbour, as the question of the view
 Phases removes it, and a shape or a connector that is then in no phase is deleted; where there is no such
 neighbour nothing is merged and nothing is deleted. `say` tells what came of the shapes and connectors that named
-the phase and names each one that was deleted, and `removedShapes` and `removedConnectors` list their ids. With
-`"dryRun": true` the answer says the same and the drawing stays as it is. It takes no `"diagram"`.
+the phase and names each one that was deleted, and `removedShapes` and `removedConnectors` list their ids. A
+sticky note that was to become another shape in the phase that is first now is that shape from the start: it
+keeps neither `labelAs` nor its pictures, and a warning names it. With `"dryRun": true` the answer says the same and the drawing stays as it is. It takes no `"diagram"`.
 
 ---
 

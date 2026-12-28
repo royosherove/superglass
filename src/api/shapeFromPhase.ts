@@ -101,8 +101,8 @@ export interface ShapeDoor extends PhaseDoor {
   keepPictures: (shape: NodeItem) => void
   /** Takes off what only the old kind of a shape has, and says so. */
   kindWent: (shape: NodeItem) => void
-  /** Says that the shape's own picture went with its change of kind. */
-  pictureWent: (shape: NodeItem) => void
+  /** Says that the shape's own picture, or its parts, went with its change of kind (`was`: the shape before it). */
+  ownBodyWent: (shape: NodeItem, was: NodeItem) => void
   /** Says of a shape whose words are wider than it is. */
   sayColumns: (shape: NodeItem) => void
   /** Those of these shapes of the diagram that are bars of a Sankey. */
@@ -234,7 +234,7 @@ export function editShapesFromPhase(door: ShapeDoor, at: At, shapes: readonly No
     const turned = changed.filter((id) => anotherSort(stood.get(id)!, written.nodes[id]))
     for (const id of turned) {
       const [before, after] = [stood.get(id)!, written.nodes[id]]
-      if (before.artSvg !== undefined && after.artSvg === undefined && sent.concept !== undefined) door.pictureWent(after)
+      if (sent.concept !== undefined) door.ownBodyWent(after, before)
       door.kindWent(after)
     }
     kindsSettled(turned)(written)

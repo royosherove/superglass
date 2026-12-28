@@ -1,10 +1,11 @@
+import { cfnTypes } from '../../model/cfn'
 import { CONCEPTS, SHIPPED_PACKS } from '../../model/defaults'
 import type { ConceptGroup } from '../../model/defaults'
 import { MAKER_SETS } from '../../model/makerSets'
 import { makerSetOf } from '../../model/productShapes'
 import { JUDGED, MADE_FROM, NOT_KNOWN, NOT_KNOWN_WORDS } from './facts'
-import { CLOUDFORMATION } from './forms/cloudformation'
-import { TERRAFORM } from './forms/terraform'
+import { CLOUDFORMATION, CLOUDFORMATION_PLAIN } from './forms/cloudformation'
+import { TERRAFORM, TERRAFORM_PLAIN } from './forms/terraform'
 import { WORKFLOW } from './forms/workflow'
 import { idLines } from './idLines'
 import type { NamedPack } from './idLines'
@@ -25,6 +26,9 @@ export const BRACES_MOST = 600
 /** Each built form's paragraph, the first built first. */
 export const FORMS: ReadonlyArray<readonly string[]> = [WORKFLOW, CLOUDFORMATION, TERRAFORM]
 
+/** The same forms for a copy of the app that holds no resource type of AWS: every resource is a plain shape there. */
+const PLAIN_FORMS: ReadonlyArray<readonly string[]> = [WORKFLOW, CLOUDFORMATION_PLAIN, TERRAFORM_PLAIN]
+
 /** The most characters of one form's paragraph, and the bound that the whole guide stays under. */
 export const PARAGRAPH_MOST = 2400
 export const GUIDE_UNDER = 13_000
@@ -44,7 +48,7 @@ export function guide(): string[] {
     '- Copy no value of a secret, a key or an address into a label.',
     '- Take every "concept" from this list by its id; where nothing fits, draw a plain shape with "kind": "roundedBox" and no concept:',
     ...idLines(GUIDE_GROUPS, CONCEPTS, makerPacks(), (shape) => makerSetOf(shape)?.pack),
-    ...FORMS.flat(),
+    ...(cfnTypes().length > 0 ? FORMS : PLAIN_FORMS).flat(),
     `If it is another kind of file: the points before the first "If it is" alone apply, and "Left out" begins "${NO_GUIDE_YET}".`,
     `THE TAIL. End your ops with these, to the letter but for the words in braces. Fill the note's three braces with at most ${BRACES_MOST} characters together: your one sentence, then "Left out" and "Could not tell", written there ONCE and nowhere else.`,
   ]

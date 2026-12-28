@@ -1,0 +1,9 @@
+{
+  "name": "Agent framework",
+  "hint": "The loop a team builds its own agents on: model calls, tools, sub-agents and state",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings sdk runtime harness toolkit",
+  "order": 6062
+}

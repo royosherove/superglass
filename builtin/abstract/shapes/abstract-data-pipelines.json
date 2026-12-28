@@ -1,0 +1,9 @@
+{
+  "name": "Data pipeline",
+  "hint": "Moves data from one system to another and reshapes it: loads, live changes, results sent back",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings elt cdc stream replication",
+  "order": 6045
+}

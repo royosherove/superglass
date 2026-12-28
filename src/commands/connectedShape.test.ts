@@ -8,11 +8,13 @@ import { CONCEPTS, DEFAULT_EDGE_STYLE } from '../model/defaults'
 import { connectDefaults, defaultLinkRole, LINK_ROLE_STYLE } from '../model/factory'
 import { FIXTURE_PHASES, phasesFixture } from '../model/phasesFixture'
 import type { NodeItem } from '../model/types'
+import type { ShapeParts } from '../solid/parts'
 import { nameRoom } from '../scene/nodes/labelLayout'
 import { useDoc } from '../store/docStore'
 import { whileTheStoreRefuses } from '../store/testing/refuses'
 import { useUI } from '../store/uiStore'
 import { scaledFontSize, SHAPE_TEXT_SIZE } from '../model/textSize'
+import { readAgain, READ_AS_WRITTEN } from '../testing/readAgain'
 import { addConnectedShape, addPickedShape, canAddConnected, connectInOrder, connectSelection, ledToFrom, shapeAsPicked } from './connectedShape'
 import { registerAllCommands } from './defs'
 import { connectorsFrom, doc, edge, LONG_NAME, LONG_NAME_CUT, node, resetApp, select, toasts, ui } from './defs/testkit'
@@ -192,6 +194,15 @@ describe('adding a connected shape', () => {
     expect(node(id).style).toEqual(node(first).style)
     expect('art' in node(id)).toBe(false)
     expect(ui().editing).toEqual({ type: 'node', id })
+  })
+
+  it('follows a shape of parts with another of the same parts, which reads back as it was drawn', () => {
+    const parts: ShapeParts = { superglass: 'shape/1', parts: [{ is: 'box', at: [0, 0.5, 0], size: [1, 1, 1] }] }
+    const first = useDoc.getState().addNode({ id: 'first', parts, label: 'Kiosk', layerId: 'top', x: 0, z: 0 })
+    select([first])
+    const id = addConnectedShape('right')!
+    expect(node(id)).toMatchObject({ kind: 'art', parts: node(first).parts, size: node(first).size })
+    expect(readAgain(doc())).toMatchObject(READ_AS_WRITTEN)
   })
 
   it('follows a concept drawn by a shape theme with the same concept in the same theme', () => {

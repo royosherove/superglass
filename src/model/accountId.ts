@@ -17,9 +17,12 @@ export const ACCOUNT_ID_MAX_LENGTH = 40
 /** The concept that an account zone runs as. */
 const ACCOUNT_ZONE = 'cloud-account'
 
-/** True for a shape that is an account zone: one whose concept is the account zone, or runs as it (the AWS account). */
+/** The AWS account. A copy of the app without the pack of AWS keeps this id on a shape and cannot say what it runs as. */
+const AWS_ACCOUNT_ZONE = 'aws-account'
+
+/** True for a shape that is an account zone: one whose concept is the account zone, or runs as it, or is the AWS account. */
 export function isAccountZone(shape: Pick<NodeItem, 'concept'>): boolean {
-  return shape.concept !== undefined && runsLike(shape.concept) === ACCOUNT_ZONE
+  return shape.concept !== undefined && (shape.concept === AWS_ACCOUNT_ZONE || runsLike(shape.concept) === ACCOUNT_ZONE)
 }
 
 /** The ids of the shipped concepts that make an account zone of a shape, the plain one first. */

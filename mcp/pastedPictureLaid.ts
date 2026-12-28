@@ -51,7 +51,7 @@ const noteBytes = (type: string): number => Math.floor((EXPLAIN_LIMITS.picture -
 
 export const PASTED = Object.freeze({
   /** The sentence of the description of get_message_pictures. */
-  tool: 'Where the message asks for a picture in a diagram, the line beside it says how the operations take that picture. A sticky note shows only the pictures that it has room for whole: give a note of several a larger "size".',
+  tool: 'Where the message asks for a picture in a diagram, the line beside it says how the operations take that picture.',
   /** What the line beside a picture says of the way into a diagram. */
   beside: ({ turn, picture }: PictureAt): string =>
     `Where the message asks for it in a diagram, operations take { "turn": ${turn}, "picture": ${picture} } for it: as "picture" in the style of a shape or zone, "backgroundPicture" of setSettings, "file" of a new shape of kind "image", or in "addPictures" of a sticky note.`,

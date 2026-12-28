@@ -15,10 +15,10 @@ import type { ConceptSpec } from './defaults'
 
 /**
  * The shapes of the pack "Abstract bindings" (builtin/abstract): the parts of a software factory with no
- * product named. A card "Definition", a plain "Slot", seven stations, five gates, forms of intake, forms of verify, forms of learn, forms of release, parts of a platform, further parts of the line and tools of delivery and of testing. Orange is
+ * product named. A card "Definition", a plain "Slot", seven stations, five gates, forms of intake, forms of verify, forms of learn, forms of release, parts of a platform, further parts of the line, tools of delivery and of testing, capabilities of stored and moving data and capabilities of running code and of models. Orange is
  * the line, where work moves: a rounded square is a station, a diamond a gate, a circle a form of intake, of verify, of learn or of release, drawn
  * beside the others and joined into its station, a square a part of the platform that the line runs on
- * or a further part that stands along the line. A blue hexagon is a tool that a factory is built with. Icon tiles draws each with a tile of its own; the other
+ * or a further part that stands along the line. A blue hexagon is a capability: a tool that a factory is built with, or a service that keeps or moves data, runs code or serves models. Icon tiles draws each with a tile of its own; the other
  * sets show the picture of the built-in shape it is most like.
  */
 const YELLOW = '#ffd23f'
@@ -105,7 +105,7 @@ const LINE_PARTS = [
   linePart('risk-router', 'Risk triage', 'Risk triage', 'risk-router'),
 ]
 const capability = (part: string, name: string, label: string, wears: string) => ({ id: `abstract-${part}`, name, label, kind: 'hexagon', fill: SKY, wears })
-/** The tools that a factory delivers and tests with, in the order of their files. */
+/** The tools that a factory delivers and tests with, then the services that keep and move data, then those that run code and serve models, in the order of their files. */
 const CAPABILITIES = [
   capability('source-control', 'Code host', 'Code host', 'source-control'),
   capability('ci-build', 'CI service', 'CI service', 'ci-pipeline'),
@@ -121,6 +121,32 @@ const CAPABILITIES = [
   capability('docs-publishing', 'Docs portal', 'Docs portal', 'deploy'),
   capability('code-review', 'Review automation', 'Review automation', 'reviewer-agent'),
   capability('test-execution', 'System testing', 'System testing', 'e2e-tests'),
+  capability('object-store', 'Object store', 'Object store', 'storage'),
+  capability('kv-cache', 'Cache service', 'Cache service', 'cache'),
+  capability('document-nosql', 'NoSQL database', 'NoSQL database', 'database'),
+  capability('search-vector', 'Retrieval index', 'Retrieval index', 'rag-db'),
+  capability('analytical-database', 'Analytical database', 'Analytical database', 'database'),
+  capability('data-pipelines', 'Data pipeline', 'Data pipeline', 'service'),
+  capability('realtime-sync', 'Realtime sync', 'Realtime sync', 'gateway'),
+  capability('backup-recovery', 'Backup and restore', 'Backup and restore', 'storage'),
+  capability('data-catalog-quality', 'Data inventory', 'Data inventory', 'context-graph'),
+  capability('file-volume', 'File volume', 'File volume', 'storage'),
+  capability('compute', 'App hosting', 'App hosting', 'service'),
+  capability('sandbox-service', 'Sandbox service', 'Sandbox service', 'computer'),
+  capability('browser-sandbox', 'Browsing sandbox', 'Browsing sandbox', 'mcp-server'),
+  capability('jobs-and-workflows', 'Jobs and workflows', 'Jobs and workflows', 'code-step'),
+  capability('media-processing', 'Media conversion', 'Media conversion', 'service'),
+  capability('gpu-capacity', 'GPU capacity', 'GPU capacity', 'computer'),
+  capability('dev-environments', 'Coding environment', 'Coding environment', 'dev-environment'),
+  capability('model-service', 'Model service', 'Model service', 'llm-inference'),
+  capability('model-gateway', 'Model gateway', 'Model gateway', 'llm-gateway'),
+  capability('agent-memory', 'Agent memory', 'Agent memory', 'long-term-memory'),
+  capability('agent-evaluation', 'Agent evaluation', 'Agent evaluation', 'evals'),
+  capability('code-writing-agent', 'Code-writing agent', 'Code-writing agent', 'terminal-agent'),
+  capability('agent-framework', 'Agent framework', 'Agent framework', 'cloud-session'),
+  capability('company-knowledge', 'Company knowledge', 'Company knowledge', 'context-graph'),
+  capability('web-search', 'Web search', 'Web search', 'mcp-server'),
+  capability('document-parsing', 'Document parsing', 'Document parsing', 'llm-inference'),
 ]
 const SHAPES = [
   { id: 'abstract-definition', name: 'Factory definition', label: 'Definition', kind: 'note', fill: YELLOW, wears: 'spec' },
@@ -160,7 +186,7 @@ function vendorsIn(...texts: string[]): string[] {
 }
 
 describe('the shapes of the pack "Abstract bindings"', () => {
-  it('are the files of the pack, in the order of a factory\'s line: the card and the slot, the stations from intake to learn, the gates, the forms of intake, the parts of a platform, the forms of verify, the forms of learn, the parts that belong to no one station, the later forms of intake, the forms of release, the further parts of the line, then the tools of delivery and of testing', () => {
+  it('are the files of the pack, in the order of a factory\'s line: the card and the slot, the stations from intake to learn, the gates, the forms of intake, the parts of a platform, the forms of verify, the forms of learn, the parts that belong to no one station, the later forms of intake, the forms of release, the further parts of the line, the tools of delivery and of testing, the services of stored and moving data, then those of running code and of models', () => {
     const pack = SHIPPED_PACKS.find((taken) => taken.id === 'abstract')
     expect(pack?.name).toBe('Abstract bindings')
     expect(pack?.about).toBe('The parts of a software factory with no product named: stations, gates and slots to bind to products later.')
@@ -253,15 +279,15 @@ describe('how an abstract binding is drawn', () => {
     }
   })
 
-  it('has a sign that no other shape of the pack has, and no other shape of Architecture or of Flow; a tool of delivery or of testing may wear the sign of one service of a cloud maker', () => {
+  it('has a sign that no other shape of the pack has, and no other shape of Architecture or of Flow; a capability may wear the sign of one service of a cloud maker', () => {
     const mine = IDS.map((id) => SIGNS[id]?.glyph)
     expect(mine.filter((sign) => typeof sign !== 'string')).toEqual([])
     expect(new Set(mine).size).toBe(IDS.length)
-    const tools = new Set(CAPABILITIES.map((shape) => SIGNS[shape.id]?.glyph))
+    const capabilities = new Set(CAPABILITIES.map((shape) => SIGNS[shape.id]?.glyph))
     const services = new Set(cloudMakers().flatMap((maker) => maker.shapes.map((shape) => shape.id)))
     const neighbours = CONCEPTS.filter((spec) => (spec.group === 'Architecture' || spec.group === 'Flow') && !IDS.includes(spec.id))
     const alike = neighbours.filter((spec) => mine.includes(SIGNS[spec.id]?.glyph))
-    expect(alike.filter((spec) => !(services.has(spec.id) && tools.has(SIGNS[spec.id].glyph))).map((spec) => spec.id)).toEqual([])
+    expect(alike.filter((spec) => !(services.has(spec.id) && capabilities.has(SIGNS[spec.id].glyph))).map((spec) => spec.id)).toEqual([])
   })
 })
 

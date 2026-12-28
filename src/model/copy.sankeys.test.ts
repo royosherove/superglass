@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { layCopies, sankeysCopied } from './copy'
+import { layCopies } from './copy'
 import type { Fragment } from './copy'
 import { bandsOf, barsOf, SANKEY_LIMITS, sankeysMadeTrue, sankeysOf } from './sankey'
+import { sankeysCopied } from './sankeyTravel'
 import { band, budget, withSankeyOf } from './testing/sankeys'
 import type { ArchDocument, EdgeItem, ID } from './types'
 

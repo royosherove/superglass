@@ -8,7 +8,8 @@ import { carryHomeLoops, homeLoopsTravel } from './homeLoopTravel'
 import { readsAsMarkdown } from './noteDoc'
 import { shapeIdsInAll, sankeysInAll } from './held'
 import { copyMarks, copyShape } from './phases'
-import { asPlainConnector, createSankey, framesNamed, freeSankeyId, readSankeys, SANKEY_LIMITS, sankeysCarried, sankeysHeld, sankeysMadeTrue, sankeysOf, withSankey } from './sankey'
+import { asPlainConnector, createSankey, freeSankeyId, SANKEY_LIMITS, sankeysCarried, sankeysHeld, sankeysMadeTrue, sankeysOf, withSankey } from './sankey'
+import { cornerMoved, ofThese, tableOf } from './sankeyTravel'
 import { placeMoved, placesMoved } from './shapeDiffers'
 import type { ArchDocument, DiagramContent, DocSettings, EdgeItem, Explanation, HomeLoop, ID, NodeItem, Sankey, Vec2 } from './types'
 import { LIMITS, WORLD } from './validate'
@@ -109,41 +110,6 @@ export function storeysLacking(active: number, top: number, lowest: number, high
   return { above, below }
 }
 
-const tableOf = <Item extends { id: ID }>(items: readonly Item[]): Record<ID, Item> => Object.fromEntries(items.map((item) => [item.id, item]))
-
-/** Of what a Sankey says by the ids of shapes, what it says of these (`asId`: under which id each is said); nothing where none is left. */
-function ofThese<T>(said: Record<ID, T> | undefined, asId: (shape: ID) => ID | undefined): Record<ID, T> | undefined {
-  const own = Object.entries(said ?? {}).flatMap(([shape, value]): Array<[ID, T]> => {
-    const id = asId(shape)
-    return id === undefined ? [] : [[id, value]]
-  })
-  return own.length > 0 ? Object.fromEntries(own) : undefined
-}
-
-/**
- * The records to copy with shapes of a diagram (`Fragment.sankeyRecords`): one for each Sankey of the diagram
- * that a copied connector is a band of. Where not every bar of a Sankey is copied, the frame is the room round
- * the copied bars, and what the record says by the ids of bars it says of the copied bars alone.
- */
-export function sankeysCopied(content: Pick<DiagramContent, 'nodes' | 'edges' | 'sankeys'>, nodes: readonly NodeItem[], edges: readonly EdgeItem[]): Record<ID, Sankey> | undefined {
-  const read = readSankeys(content)
-  const copied = new Map<ID, Set<ID>>()
-  for (const { id } of edges) {
-    const edge = Object.hasOwn(content.edges, id) ? content.edges[id] : undefined
-    if (!edge || !read.isBand(edge)) continue
-    copied.set(edge.sankey, (copied.get(edge.sankey) ?? new Set<ID>()).add(edge.source.nodeId).add(edge.target.nodeId))
-  }
-  if (copied.size === 0) return undefined
-  const frameOf = framesNamed({ nodes: tableOf(nodes), edges: tableOf(edges) })
-  const records = [...copied].map(([id, bars]): [ID, Sankey] => {
-    const { columns, hand, ...record } = structuredClone(read.sankeyOf(id)!)
-    const whole = read.barsOf(id).length === bars.size
-    const ofCopied = { columns: ofThese(columns, (bar) => (bars.has(bar) ? bar : undefined)), hand: ofThese(hand, (bar) => (bars.has(bar) ? bar : undefined)) }
-    return [id, { ...record, ...(!whole && frameOf(id)), ...(ofCopied.columns && { columns: ofCopied.columns }), ...(ofCopied.hand && { hand: ofCopied.hand }) }]
-  })
-  return Object.fromEntries(records)
-}
-
 /**
  * The loops to copy with shapes of a diagram (`Fragment.homeLoops`): those whose home and end are both among
  * the shapes, in the order of the diagram, the very loops. Nothing where there is none.
@@ -153,9 +119,6 @@ export function homeLoopsCopied(content: Pick<DiagramContent, 'nodes' | 'loops'>
   const loops = homeLoopsOf(content).filter((loop) => among.has(loop.home) && among.has(loop.end))
   return loops.length > 0 ? tableOf(loops) : undefined
 }
-
-/** A corner of a frame moved as the copies are, held to the furthest that a corner stands. */
-const cornerMoved = (at: number, by: number): number => Math.max(-SANKEY_LIMITS.at, Math.min(SANKEY_LIMITS.at, at + by))
 
 /**
  * The copied connectors as they are laid, and the Sankeys that the bands among them are bands of. Each record

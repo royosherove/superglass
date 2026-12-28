@@ -48,6 +48,7 @@ import type { ArchDocument, NodeItem, Projection } from '../src/model/types'
 import { duplicateOf } from '../src/docTabs/duplicate'
 import { withoutKeptText, writtenWithKeptFiles } from '../src/model/factoryFolder'
 import { documentAnswered } from '../src/model/validate'
+import { AWS_BY_MCP } from '../src/api/awsToldAgents'
 import { catalogue, FACTORY_LENS_IDS, FACTORY_PARTS, isTooLongToSearch, listKinds, LONGEST_SEARCH, MAX_OPS, OP_NAMES, PICTURE_SIZE, pictureNames, SEARCH_TOO_LONG } from '../src/api'
 import type { UiFactoryLens } from '../src/api'
 import { MOST_STYLE, STYLE_ADDRESS, STYLE_TOOL } from '../src/api/agentStyle'
@@ -352,7 +353,7 @@ export function exportLines({ target, format, kind, file, handedBack, ofPhase, p
 export const INSTRUCTIONS = `${NAME.display} draws software-architecture, workflow and AI-software-factory diagrams that can be walked around in 3D: shapes on layers that stack in space, connectors within and between layers.
 
 How to draw one:
-1. get_catalogue: see the concepts (ready-made shapes such as service, database, claude-code, orchestrator). Prefer them to bare kinds. "packs" lists the packs they come in; "pack" says when to use one pack and how its shapes go together. "search" takes any words from the request. For a system on AWS: its services are concepts with AWS's own icons (group "AWS", a category such as "Artificial Intelligence", or search). The parts of a service (a bucket, a role, a table's item) have AWS's icons too and stand in no group: a search finds them ("s3 bucket", "iam role").
+1. get_catalogue: see the concepts (ready-made shapes such as service, database, claude-code, orchestrator). Prefer them to bare kinds. "packs" lists the packs they come in; "pack" says when to use one pack and how its shapes go together. "search" takes any words from the request. ${AWS_BY_MCP}
    A thing that is in no catalogue and should stand in 3D (a lego person, a bicycle, a robot arm) is a shape of your own "parts": add_shapes with "parts": ${PARTS_LIKE} and no concept. A part is { "is": "box" | "cylinder" | "cone" | "sphere" | "rod" | "outline", "at": [x, y, z], "size": [ … ], "colour": "#rrggbb" }; x is right, y is UP from the base, z is towards the reader, "at" is the part's middle. A lego person is two boxes for the legs, a box for the body, two cylinders for the arms and a cylinder for the head. A flat drawing is "artSvg".
 2. create_diagram with a name, and "layers" from the top down when the system has tiers or concerns.
 3. add_shapes: a concept and a label each, and the layer it belongs on. A group goes in a zone: add the zone (kind "zone", or the concepts sandbox and boundary), then its shapes with "in": "<zone label>".

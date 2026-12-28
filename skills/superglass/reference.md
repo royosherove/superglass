@@ -645,17 +645,26 @@ forms of release (`abstract-release-service-rollout`,
 `abstract-iac-provisioning`, `abstract-preview-envs`, `abstract-feature-flags-delivery`,
 `abstract-deploy-orchestration`, `abstract-schema-migration`, `abstract-code-transformation`,
 `abstract-app-distribution`, `abstract-api-contracts`, `abstract-docs-publishing`,
-`abstract-code-review`, `abstract-test-execution`), `abstract-durable-store`, `abstract-invariant` for a
-standing check and `abstract-slot` for every other slot.
+`abstract-code-review`, `abstract-test-execution`), ten services that keep or move data
+(`abstract-object-store`, `abstract-kv-cache`, `abstract-document-nosql`, `abstract-search-vector`,
+`abstract-analytical-database`, `abstract-data-pipelines`, `abstract-realtime-sync`,
+`abstract-backup-recovery`, `abstract-data-catalog-quality`, `abstract-file-volume`), sixteen services that
+run code or serve models (`abstract-compute`, `abstract-sandbox-service`, `abstract-browser-sandbox`,
+`abstract-jobs-and-workflows`, `abstract-media-processing`, `abstract-gpu-capacity`,
+`abstract-dev-environments`, `abstract-model-service`, `abstract-model-gateway`, `abstract-agent-memory`,
+`abstract-agent-evaluation`, `abstract-code-writing-agent`, `abstract-agent-framework`,
+`abstract-company-knowledge`, `abstract-web-search`, `abstract-document-parsing`), `abstract-durable-store`,
+`abstract-invariant` for a standing check and `abstract-slot` for every other slot.
 
 **What is what.** The card is the shape `abstract-definition`, and its label names the factory. A slot is any
 other shape of the pack, or any shape that says `is`. A shape that says `check` is a standing check and no slot.
 
-**What a shape says.** A shape says things as facts: `"factory": { "facts": { "is": "file-storage" } }` in
+**What a shape says.** A shape says things as facts: `"factory": { "facts": { "is": "relational-db" } }` in
 `addShape` and `updateShape`, each value a text. A slot's facts go by these names: `is`, `kind`, `about`,
 `arity`, `per`, `prefer`, `holds`, `without`, `admit`, `key`. `is` says what the slot stands for by an id of
-the app's map of slots, as `file-storage`; a station, a gate, a form of a station, a further part of the
-line, a part of a platform, a tool or the store of the pack says it by its shape. A need is a fact named `needs.`
+the app's map of slots, as `relational-db`; a station, a gate, a form of a station, a further part of the
+line, a part of a platform, a tool, a service of the pack or its store says it by its shape. A need is a fact
+named `needs.`
 and the key of the need: `needs.max-wait`. On the card the facts are `factory`, `revision`, `prefer` and,
 for a need that holds for every slot, `constraints.` and its key: `constraints.max-duration`. `facts` in
 `updateShape` replaces the whole map of the shape: send the facts that stay with the one that you change.

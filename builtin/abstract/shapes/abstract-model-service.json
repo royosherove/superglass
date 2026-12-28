@@ -1,0 +1,9 @@
+{
+  "name": "Model service",
+  "hint": "A model behind an endpoint: text, pictures or sound in, and text, vectors or pictures out",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings llm embeddings rerank speech tokens completion",
+  "order": 6057
+}

@@ -8,6 +8,7 @@ import { shapeThemeOf } from '../model/themes'
 import type { AnchorSide, ArchDocument, EdgeItem, ID, NodeItem, Vec2 } from '../model/types'
 import { knownEdgeStyle, knownNodeStyle } from '../model/validate'
 import { captionBlock, nameBox, nameOnStage } from '../scene/nodes/labelLayout'
+import { namesModel } from '../solid/body'
 import { useDoc } from '../store/docStore'
 import { stands } from '../store/stands'
 import { useUI } from '../store/uiStore'
@@ -49,9 +50,11 @@ function shapeLike(source: NodeItem, layerId: ID, at: Vec2): NodeItem {
   })
   if (concept) node.concept = concept.id
   // A shape made of artwork is followed by one made of the same artwork: the same concept as its theme draws
-  // it, or the same picture of the shape's own.
+  // it, the same picture of the shape's own, the same parts or the same 3D model.
   if (source.art) node.art = source.art
   if (source.artSvg) node.artSvg = source.artSvg
+  if (source.parts) node.parts = source.parts
+  if (namesModel(source)) node.file = source.file
   return node
 }
 

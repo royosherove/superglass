@@ -1,0 +1,9 @@
+{
+  "name": "Retrieval index",
+  "hint": "Finds the entries that best match a question, by keyword, by meaning or by both",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings search vector embeddings semantic neighbours",
+  "order": 6043
+}

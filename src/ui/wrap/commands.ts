@@ -5,6 +5,7 @@ import { readFactory } from '../../factory/engine'
 import { stepsThatCannot as stepsThatCannotAsRead, storiesWorse } from '../../factory/storiesCannot'
 import { subDiagramsOf, trailOf } from '../../model/diagrams'
 import { homeLoopsLetGoSentence, homeLoopsTravel, homeLoopsUnwrappedSentence } from '../../model/homeLoopTravel'
+import { sankeysLeftSentence } from '../../model/sankeyTravel'
 import { insideShape, liveDiagrams, lostInsides } from '../../model/insideEnds'
 import { resolveEdgeFactory, resolveNodeFactory } from '../../model/factory'
 import { footprintCorners, nodeBaseY } from '../../model/geometry'
@@ -176,7 +177,10 @@ export function wrapShapes(ids: readonly ID[], as: WrapAs): ID | null {
   const before = currentDoc()
   // What the diagram above says into these shapes, read before the wrap leads it to the new shape.
   const above: AboveWay[] = waysInto(before, before, before.openDiagramId ?? null, ids).map((way) => ({ diagram: way.diagram, edge: way.edge.id, end: way.end, at: way.shape.id, inside: way.edge[way.end].inside as ID }))
-  const id = useDoc.getState().wrapNodes(ids, as)
+  let sankeys = ''
+  const id = useDoc.getState().wrapNodes(ids, as, (left) => {
+    sankeys = sankeysLeftSentence(left)
+  })
   if (!id) return null
   const doc = currentDoc()
   const shape = doc.nodes[id]
@@ -210,7 +214,7 @@ export function wrapShapes(ids: readonly ID[], as: WrapAs): ID | null {
   revealNodes([id])
   // The loops that the wrap let go, reckoned by the model's one rule on the diagram as it stood.
   const loops = homeLoopsLetGoSentence(homeLoopsTravel(before, null, new Map(inside.map((one) => [one, one]))))
-  toast(wrappedToast(inside.length, shape.label.replace(/\s+/g, ' ').trim() || 'the new shape', crossing, shortcutLabel('diagram.open'), shortcutLabel('edit.undo'), loops), 'success')
+  toast(wrappedToast(inside.length, shape.label.replace(/\s+/g, ' ').trim() || 'the new shape', crossing, shortcutLabel('diagram.open'), shortcutLabel('edit.undo'), [loops, sankeys].filter(Boolean).join(' ')), 'success')
   return id
 }
 
@@ -327,8 +331,11 @@ export function unwrapSelected(): ID[] | null {
   // inside the box round the shapes) is where the connector went, and can come back with the shapes.
   const inPlace = !!wrap?.places && Object.values(inner.nodes).every((node) => wrap.places?.[node.id]?.x === node.position.x && wrap.places?.[node.id]?.z === node.position.z)
 
+  let sankeys = ''
   useDoc.getState().apply((d) => {
-    applyUnwrap(d as ArchDocument, d as ArchDocument, d.openDiagramId ?? null, plan)
+    applyUnwrap(d as ArchDocument, d as ArchDocument, d.openDiagramId ?? null, plan, (left) => {
+      sankeys = sankeysLeftSentence(left)
+    })
     // What a connector said inside a shape that this session wrapped again comes back with that shape, where
     // the shape it said is still a shape of the diagram inside it (a way is not a place: also where the shapes
     // come out beside where the shape stood).
@@ -447,6 +454,7 @@ export function unwrapSelected(): ID[] | null {
         sides,
         crowded: { shapes: plan.crowded, layer: layerName },
         homeLoops: homeLoopsUnwrappedSentence(plan),
+        sankeysSaid: sankeys,
       },
       shortcutLabel('edit.undo'),
     ),

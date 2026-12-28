@@ -1,4 +1,4 @@
-import { layPhases, layRemoval, noSuchPhase, phaseNamed, phasesOf, planRemovePhase, planSetPhaseOf, planSetPhases } from '../model/phases'
+import { diagramsById, layPhases, layRemoval, noSuchPhase, phaseNamed, phasesOf, planRemovePhase, planSetPhaseOf, planSetPhases } from '../model/phases'
 import type { MergeInto, PhaseInput, PhaseNewsItem, PhaseRemoval } from '../model/phases'
 import type { ArchDocument, ID, Phase } from '../model/types'
 import { LIMITS } from '../model/validate'
@@ -193,7 +193,33 @@ export function readPhaseMarks(f: Fields, door: PhaseDoor): PhaseMarks | null {
 export function layPhaseMarks(door: PhaseDoor, marks: PhaseMarks, items: { nodes: readonly ID[]; edges: readonly ID[] }, diagram: ID | null): void {
   const plan = planSetPhaseOf(door.doc, items, marks, { diagram, says: FIELDS_SAID })
   if (!plan.ok) return door.fail(textSaid(plan.why))
-  layPhases(door.doc, plan)
+  layAndSay(door, () => layPhases(door.doc, plan))
+}
+
+/** What only a sticky note or a figure has, as an answer says it. (An account zone has an id of its own, and no zone changes with a phase.) */
+const KEPT_BY_ITS_KIND = [
+  ['pictures', 'pictures'],
+  ['labelAs', '"labelAs"'],
+  ['parts', 'parts'],
+] as const
+
+/**
+ * Lays a plan. A shape whose change from a phase on becomes its own by it may be of another kind from its start,
+ * and what only its old kind has goes from it (`settleShape`): the answer says so, a sentence for each of them.
+ */
+function layAndSay(door: PhaseDoor, lay: () => void): void {
+  const had = [...diagramsById(door.doc)].flatMap(([diagram, { nodes }]) =>
+    Object.values(nodes)
+      .filter((node) => node.later !== undefined)
+      .flatMap((node) => KEPT_BY_ITS_KIND.filter(([key]) => node[key] !== undefined).map(([key]) => ({ key, nodes, item: { id: node.id, name: node.label, diagram } }))),
+  )
+  lay()
+  for (const [key, word] of KEPT_BY_ITS_KIND) {
+    const lost = had.filter((one) => one.key === key && one.nodes[one.item.id] !== undefined && one.nodes[one.item.id][key] === undefined)
+    if (lost.length === 0) continue
+    const { named: which, more } = firstSaid(lost.map(({ item }) => item))
+    door.warn(`${lost.length === 1 ? 'A shape is' : `${lost.length} shapes are`} of another kind from the start now, which has no ${word}: gone from ${which}${more > 0 ? ` and ${more} more` : ''}.`)
+  }
 }
 
 /** Makes a phase, or changes the one that "phase" names, or that "name" finds: a field that is left out stays. */
@@ -211,7 +237,7 @@ export function setPhase(f: Fields, door: PhaseDoor): PhaseDone {
   const input: PhaseInput = { id: target?.id, name, index, about }
   const plan = planSetPhases(door.doc, [input], door.newId)
   if (!plan.ok) return door.fail(textSaid(plan.why))
-  layPhases(door.doc, plan)
+  layAndSay(door, () => layPhases(door.doc, plan))
 
   const [id] = plan.ids
   const was = before.find((phase) => phase.id === id)
@@ -294,7 +320,7 @@ export function removePhase(f: Fields, door: PhaseDoor): PhaseDone {
   const around = { before: phases[at - 1], after: phases[at + 1] }
   const plan = planRemovePhase(door.doc, removed.id, into)
   if (!plan.ok) return door.fail(textSaid(plan.why))
-  layRemoval(door.doc, plan)
+  layAndSay(door, () => layRemoval(door.doc, plan))
   const gone = { removedShapes: plan.deleted.shapes.map((shape) => shape.id), removedConnectors: plan.deleted.connectors.map((connector) => connector.id) }
   return { id: removed.id, say: removalSaid(removed, plan, around, into, plan.phases.length), ...(gone.removedShapes.length + gone.removedConnectors.length > 0 ? gone : {}) }
 }

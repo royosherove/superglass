@@ -1,0 +1,9 @@
+{
+  "name": "Model gateway",
+  "hint": "One endpoint in front of many model providers, with routing, fallback, spend caps and logs",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings llm proxy failover aggregator",
+  "order": 6058
+}

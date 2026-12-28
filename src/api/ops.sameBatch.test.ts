@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument } from '../model/defaults'
 import { LEGO_PERSON } from '../solid/testing/figures'
+import { READ_AS_WRITTEN, readAgain } from '../testing/readAgain'
 import type { ArchDocument } from '../model/types'
 import { OpError } from './fields'
 import { applyOps } from './ops'
@@ -260,6 +261,34 @@ describe('a shape with a picture of its own that takes a concept', () => {
     expect(doc.nodes.X.artSvg).toBeUndefined()
     expect(doc.nodes.X.concept).toBe('database')
     expect(warnings).toEqual(['ops[0] (updateShape): "X" is drawn as its concept now: its own picture went with this operation.'])
+  })
+
+  it('is drawn as the concept in place of its parts too: the parts go, the answer says so, and the file reads back as the same drawing', () => {
+    const figure = applyOps(start(), [{ op: 'updateShape', shape: 'X', parts: LEGO_PERSON }]).doc
+    for (const concept of ['step', 'text-blocks-title', 'database', 'file-context']) {
+      const { doc, warnings } = applyOps(figure, [{ op: 'updateShape', shape: 'X', concept }])
+      expect(doc.nodes.X.parts).toBeUndefined()
+      expect(warnings).toContain('ops[0] (updateShape): "X" is drawn as its concept now: its parts went with this operation.')
+      expect(readAgain(doc)).toMatchObject(READ_AS_WRITTEN)
+    }
+  })
+
+  it('counts the shapes that lost their parts in one line after the third, apart from those that lost a picture', () => {
+    const figures = applyOps(start(), Array.from({ length: 5 }, (_, i) => ({ op: 'addShape', id: `figure${i}`, parts: LEGO_PERSON }))).doc
+    const { warnings } = applyOps(figures, [{ op: 'updateWhere', shapes: { kind: 'art' }, set: { concept: 'step' } }])
+    expect(warnings).toEqual([
+      'ops[0] (updateWhere): "X" is drawn as its concept now: its own picture went with this operation.',
+      ...[0, 1, 2].map((i) => `ops[0] (updateWhere): "figure${i}" is drawn as its concept now: its parts went with this operation.`),
+      'ops[0] (updateWhere): and 2 more shapes lost their parts the same way.',
+    ])
+  })
+
+  it('keeps the parts for the phases before the one from which it takes the concept, and says nothing of them', () => {
+    const phased = applyOps(start(), [{ op: 'setPhase', name: 'Pilot' }, { op: 'setPhase', name: 'Scale' }, { op: 'updateShape', shape: 'X', parts: LEGO_PERSON }]).doc
+    const { doc, warnings } = applyOps(phased, [{ op: 'updateShape', shape: 'X', concept: 'step', fromPhase: 'Scale' }])
+    expect(doc.nodes.X.parts).toBeDefined()
+    expect(warnings).toEqual([])
+    expect(readAgain(doc)).toMatchObject(READ_AS_WRITTEN)
   })
 
   it('says nothing of a shape that had no picture of its own', () => {

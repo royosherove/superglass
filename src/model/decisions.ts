@@ -116,8 +116,8 @@ export const isShape = (entry: NodeRef | EdgeRef): entry is NodeRef => 'node' in
 
 type Content = Pick<DiagramContent, 'nodes' | 'edges'>
 
-/** The name kept of an item: one line, no longer than a title, cut by whole letters. */
-const kept = (name: string): string => cutTo(name, DECISION_LIMITS.name)
+/** The name kept of an item: one line, no longer than a title, cut by whole letters and with no space after the last of them. */
+const kept = (name: string): string => cutTo(name, DECISION_LIMITS.name).trimEnd()
 
 /** What a connector is called in a sentence: its own words on one line, else the two shapes it joins. */
 function connectorName(content: Content, edge: EdgeItem): string {

@@ -52,7 +52,9 @@ function DocumentForm() {
   const doc = useDoc((s) => s.doc)
   const off = useDeliver((s) => s.off)
   const setWanted = useDeliver((s) => s.setWanted)
-  const [typed, setTyped] = useState<Cover>(() => coverOf(doc))
+  // Only what was typed here is held here: a field that nobody typed in reads the drawing, also after an agent wrote it.
+  const [written, setWritten] = useState<Cover>({})
+  const typed = useMemo<Cover>(() => ({ ...coverOf(doc), ...written }), [doc, written])
   const [preview, setPreview] = useState<DesignDocument | null>(null)
   const [busy, setBusy] = useState<Act | null>(null)
   const first = useRef<HTMLInputElement>(null)
@@ -61,7 +63,7 @@ function DocumentForm() {
   const { asked, leave, answered } = useLeaveAsking(unkept, close)
   const asking = asked && unkept
   const discard = (): void => {
-    setTyped(coverOf(doc))
+    setWritten({})
     answered()
     first.current?.focus()
   }
@@ -79,7 +81,10 @@ function DocumentForm() {
     setBusy(what)
     await painted()
     try {
-      if (!keptIn(useDoc.getState().doc, typed)) useDoc.getState().apply((draft) => setCover(draft, typed))
+      const words = { ...coverOf(useDoc.getState().doc), ...written }
+      if (!keptIn(useDoc.getState().doc, words)) useDoc.getState().apply((draft) => setCover(draft, words))
+      // The drawing holds them now; what was typed since the press stays.
+      setWritten((was) => (was === written ? {} : was))
       if (what === 'print') await printDocument(wanted)
       else if (what === 'copy') await copyDocument(wanted)
       else await saveDocument(what, wanted)
@@ -113,7 +118,7 @@ function DocumentForm() {
   }
 
   const says = (what: Act, label: string): string => (busy === what ? running(preview?.scenariosRun ?? 0) : label)
-  const field = (name: CoverField) => ({ value: typed[name] ?? '', maxLength: COVER_LIMITS[name], onChange: (words: string) => (setTyped((was) => ({ ...was, [name]: words })), answered()), 'data-deliver': name })
+  const field = (name: CoverField) => ({ value: typed[name] ?? '', maxLength: COVER_LIMITS[name], onChange: (words: string) => (setWritten((was) => ({ ...was, [name]: words })), answered()), 'data-deliver': name })
   const lines = preview ? previewLines(preview, PREVIEW_LINES) : []
   const idle = busy === null && wanted.length > 0
 

@@ -1,0 +1,9 @@
+{
+  "name": "Agent memory",
+  "hint": "What an agent keeps from session to session: instructions, preferences, facts and past events",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#45b6ff" },
+  "words": "abstract bindings recall persistent checkpoints history",
+  "order": 6059
+}

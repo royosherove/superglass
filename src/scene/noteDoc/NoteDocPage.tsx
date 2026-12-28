@@ -261,7 +261,8 @@ export interface NoteDocPageProps {
  * pages that the stage's count gives a share: the note in hand, then the pages nearest the reader. A page that
  * is thin or out of sight asks for none, and a row without its share is one text with the same line breaks.
  *
- * A picture of the note stands in a room of its own between the rows (`pictureRoom`). It is loaded only while
+ * A picture of the note stands in a room of its own between the rows (`pictureRoom`), smaller with every other
+ * picture of the page where one would have no room (`LaidRow.by`). It is loaded only while
  * the page is in sight and not thin and the stage's count of pictures gives it a share (`pictureShares`: the
  * note in hand, then the pages nearest the reader), and given back when it is not (`NoteDocPicture`): a margin
  * past each of the two edges, so a page that crosses one and comes back loads nothing a second time. The first
@@ -362,7 +363,7 @@ export function NoteDocPage({ rows, room, style, color, opacity, turn, nodeId }:
     return (
       <group key={place} position={[-maxWidth / 2, maxHeight / 2 - one.top, 0]}>
         {picture ? (
-          <NoteDocPicture picture={picture} {...pictureRoom(picture, fontSize, maxWidth)} loads={loads !== null && nth < loads} waits={nth === loads} style={style} color={color} opacity={opacity} />
+          <NoteDocPicture picture={picture} {...pictureRoom(picture, fontSize, maxWidth, one.by)} loads={loads !== null && nth < loads} waits={nth === loads} style={style} color={color} opacity={opacity} />
         ) : pieces ? (
           <NoteDocWords key={numberOf(one.row)} {...block} pieces={pieces} asPieces={made[place] === true} />
         ) : (
