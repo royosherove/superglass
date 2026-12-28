@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { quickestOf } from '../../testing/time'
-import { documentMarkdown, mdText } from './markdown'
+import { documentMarkdown } from './markdown'
+import { mdText } from './mdText'
 import type { DesignDocument, DocBlock } from './types'
 
 const written = (...blocks: DocBlock[]): string => documentMarkdown({ name: 'A drawing', made: '2026-11-27T04:00:00.000Z', scenariosRun: 0, holds: { shapes: 0, layers: 1, shapesInside: 0, diagramsInside: 0, decisions: 0, toFix: null, quiet: 0 }, sections: [{ id: 'short', blocks }] } satisfies DesignDocument)

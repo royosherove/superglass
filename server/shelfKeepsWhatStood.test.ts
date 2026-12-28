@@ -38,6 +38,7 @@ const ID = 'x-lamps-lit'
 const FILE = `extensions/${ID}.superglass-ext.json`
 const HISTORY = `extensions/.history/${ID}`
 const CANNOT_KEEP = `The state of "${ID}" before this change could not be kept in "extensions/.history", so nothing was changed. Make that a folder that this server may write to, or move it out of "extensions", then send this again.`
+const tooLarge = (id: string): string => `A file in "extensions/.history/${id}" has so large a number in its name that no state can be kept after it, so nothing was changed. Move that folder out of "extensions/.history", then send this again.`
 const CANNOT_WRITE = 'This workspace cannot keep extensions: "extensions" in its folder cannot be written to. Make it a folder that this server may write to, then send this again.'
 const lamps = (about: string, id = ID): Record<string, unknown> => ({ ...costs, id, name: 'Lamps lit', about })
 const aboutOf = (shelf: ExtensionShelf): unknown => shelf.read(ID)?.about
@@ -193,7 +194,7 @@ describe.each(WAYS)('%s of an extension that stands', (_way, change, pile) => {
     const workspace = lighthouse()
     fs.writeFileSync(path.join(workspace, HISTORY, `${Number.MAX_SAFE_INTEGER}${pile}`), '{}')
     const before = lies(workspace)
-    expect(change(new ExtensionShelf(workspace))).toEqual(refused(CANNOT_KEEP))
+    expect(change(new ExtensionShelf(workspace))).toEqual(refused(tooLarge(ID)))
     expect(lies(workspace)).toEqual(before)
   })
 })
@@ -265,7 +266,24 @@ describe('a removal in a workspace whose history holds ten ids of a later time',
     fs.mkdirSync(pile, { recursive: true })
     fs.writeFileSync(path.join(pile, `${Number.MAX_SAFE_INTEGER}.json`), '{}')
     expect(shelf.setState(ID, { on: false }, 'person')).toMatchObject({ ok: true })
-    expect(shelf.remove(ID, 'person')).toEqual(refused(CANNOT_KEEP))
+    expect(shelf.remove(ID, 'person')).toEqual(refused(tooLarge('x-old')))
     expect(aboutOf(shelf)).toBe('Mine.')
+  })
+
+  it('names the folder with the number that is too large after a change of that view too, and goes on in the same process once the folder is moved out', () => {
+    const workspace = fresh('workspace')
+    const shelf = new ExtensionShelf(workspace)
+    const [large, other] = ['x-old-lens', 'x-lens-hood']
+    for (const id of [large, other]) expect(shelf.put(lamps('Mine.', id), 'person', { accept: true })).toMatchObject({ ok: true })
+    const pile = path.join(workspace, 'extensions/.history', large)
+    fs.mkdirSync(pile, { recursive: true })
+    fs.writeFileSync(path.join(pile, `${Number.MAX_SAFE_INTEGER - 1}.json`), '{}')
+    expect(shelf.setState(large, { on: false }, 'person')).toMatchObject({ ok: true })
+
+    expect(shelf.setState(other, { on: false }, 'person')).toEqual(refused(tooLarge(large)))
+    expect(shelf.remove(other, 'person')).toEqual(refused(tooLarge(large)))
+    fs.renameSync(pile, path.join(workspace, 'moved-out'))
+    expect(shelf.remove(other, 'person')).toMatchObject({ ok: true })
+    expect(shelf.putBack(other)).toMatchObject({ ok: true, extension: { id: other, about: 'Mine.' } })
   })
 })

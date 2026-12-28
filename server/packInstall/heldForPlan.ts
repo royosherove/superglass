@@ -23,6 +23,8 @@ import { EXTENSIONS_FOLDER } from '../shelfFiles'
  *   any capitals, whose stem is the id of no row is handed as a file that is not read; and a folder of earlier
  *   states that belongs to no row and is not listed as taken out is handed as taken out. A row keeps its own
  *   earlier states in such a folder: that one is never handed.
+ * - ONE THAT WAS TAKEN OUT IS HANDED WITH THE NAMES OF ITS STATES, so that whoever holds the listing that a
+ *   person was shown against a later one sees that another of its id was taken out since. No file is opened.
  * - A FOLDER THAT CANNOT BE LISTED IS NOT A FOLDER WITH NO NAMES. Where the folder of extensions, or its folder
  *   of earlier states, is there and its names cannot be listed, the listing that is handed is none: the plan
  *   then leaves every member (`PLAN_SAYS.unknown`), and the shelf is not asked.
@@ -70,10 +72,11 @@ export async function heldForPlan(
   const stems = new Set(names.flatMap((name) => fileNameParts('extension', name, 'in any capitals')?.stem ?? []))
   const notRead = [...stems].filter((stem) => !rows.has(stem)).map((id) => ({ id, kind: null }))
 
+  const withStates = <One extends { id: string }>(one: One): One & { states: string[] | null } => ({ ...one, states: namesListed(path.join(folder, HISTORY_FOLDER, one.id), namesOf)?.sort() ?? null })
   const rowsOnADisk = new Set(listing.extensions.map((row) => onADisk(row.id)))
   const out = new Set(listing.takenOut.map((one) => one.id))
-  const statesOfNone = states.filter((name) => !rowsOnADisk.has(onADisk(name)) && !out.has(name)).map((id) => ({ id }))
+  const statesOfNone = states.filter((name) => !rowsOnADisk.has(onADisk(name)) && !out.has(name)).map((id) => withStates({ id }))
 
   const read = [...new Set(ids)].flatMap((id) => (listing.extensions.some((row) => row.id === id && row.kind !== null) ? (shelf.read(id) ?? []) : []))
-  return { listing: { ...listing, extensions: [...listing.extensions, ...notRead], takenOut: [...listing.takenOut, ...statesOfNone] }, read }
+  return { listing: { ...listing, extensions: [...listing.extensions, ...notRead], takenOut: [...listing.takenOut.map(withStates), ...statesOfNone] }, read }
 }

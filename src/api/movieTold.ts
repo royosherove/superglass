@@ -7,6 +7,7 @@ import type { CameraMark, MarkAt, Movie, MovieMode, MovieShape, MovieViewpoint }
 import type { ArchDocument, ID, Scenario } from '../model/types'
 import { filmPath, tellingOf } from './movieFilm'
 import type { FilmPath, Telling } from './movieFilm'
+import { quotedWhole } from './labelSaid'
 
 /**
  * A document's movies read back in words an agent can act on, so that an agent can author a movie
@@ -72,8 +73,6 @@ const FROM: Record<MovieViewpoint, string> = { iso: '', top: ' from the top', fr
 /** How many names a line lists before it counts the rest. */
 const NAMES_LISTED = 4
 
-const quoted = (text: string): string => JSON.stringify(text)
-
 /** The name of every shape of the document, in the main diagram and inside shapes, by its id. */
 function shapeNames(doc: ArchDocument): ReadonlyMap<ID, string> {
   const nodes = [doc, ...Object.values(doc.diagrams ?? {})].flatMap((diagram) => Object.values(diagram.nodes))
@@ -82,7 +81,7 @@ function shapeNames(doc: ArchDocument): ReadonlyMap<ID, string> {
 
 /** `"A", "B" and "C"`; past `NAMES_LISTED` names the rest are counted. */
 function listed(names: readonly string[]): string {
-  const shown = names.slice(0, NAMES_LISTED).map(quoted)
+  const shown = names.slice(0, NAMES_LISTED).map(quotedWhole)
   const more = names.length - shown.length
   if (more > 0) return `${shown.join(', ')} and ${more} more`
   return shown.length < 2 ? shown.join('') : `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}`
@@ -145,7 +144,7 @@ function thenWords({ then, orbit }: CameraMark, names: ReadonlyMap<ID, string>):
   if (then === 'follow') return 'then it follows the work'
   if (then !== 'orbit') return ''
   const about = orbit?.about ? names.get(orbit.about.node) : undefined
-  return `then it turns round ${about === undefined ? 'what it shows' : quoted(about)} at ${orbit?.degreesPerSecond ?? MOVIE_DEFAULTS.turn} degrees a second`
+  return `then it turns round ${about === undefined ? 'what it shows' : quotedWhole(about)} at ${orbit?.degreesPerSecond ?? MOVIE_DEFAULTS.turn} degrees a second`
 }
 
 /** One movie as data, and its lines of the text. */
@@ -185,9 +184,9 @@ function movieTold(movie: Movie, doc: ArchDocument, names: ReadonlyMap<ID, strin
   const mode = movie.mode ?? MOVIE_DEFAULTS.mode
   const shape = movie.shape ?? MOVIE_DEFAULTS.shape
   const [opening, ending] = [movie.opening ?? 0, movie.ending ?? 0]
-  const what = !scenario ? 'played a scenario that was removed' : run ? `plays a run of ${quoted(scenario.name)}${telling.tooLarge ? ` (${RUN_TOO_LARGE})` : ''}` : `plays the story ${quoted(scenario.name)}`
+  const what = !scenario ? 'played a scenario that was removed' : run ? `plays a run of ${quotedWhole(scenario.name)}${telling.tooLarge ? ` (${RUN_TOO_LARGE})` : ''}` : `plays the story ${quotedWhole(scenario.name)}`
   const facts = movieFacts(movie.marks.length, telling.told)
-  const head = `  ${quoted(movie.name)} (${movie.id}) ${what}: ${facts}; ${mode === '3d' ? '3D' : 'flat'}, ${shape}, opening ${opening} s, ending ${ending} s, captions ${movie.captions === false ? 'off' : 'on'}`
+  const head = `  ${quotedWhole(movie.name)} (${movie.id}) ${what}: ${facts}; ${mode === '3d' ? '3D' : 'flat'}, ${shape}, opening ${opening} s, ending ${ending} s, captions ${movie.captions === false ? 'off' : 'on'}`
   const after = [tooFastWords(film?.hurried ?? []), homelessWords(homeless(movie, doc), run)].filter((sentence) => sentence !== '').map((sentence) => `    ${sentence}`)
   const told: MovieTold = {
     id: movie.id,
@@ -210,7 +209,7 @@ export function moviesTold(doc: ArchDocument, scenario?: Scenario): MoviesTold {
   const names = shapeNames(doc)
   const all = (doc.factory?.movies ?? []).filter((movie) => !scenario || ('story' in movie.plays ? movie.plays.story : movie.plays.run) === scenario.id)
   const told = all.map((movie) => movieTold(movie, doc, names))
-  const title = scenario ? `Movies of ${quoted(scenario.name)}` : 'Movies'
+  const title = scenario ? `Movies of ${quotedWhole(scenario.name)}` : 'Movies'
   const lines = told.length === 0 ? [title, `  none. ${MAKE_A_MOVIE}`] : [title, ...told.flatMap((one) => one.lines), `  ${CHANGE_ONE}`]
   return { text: `${lines.join('\n')}\n`, movies: told.map((one) => one.told) }
 }
@@ -228,7 +227,7 @@ export function moviesNamed(doc: ArchDocument): string {
   if (movies.length === 0) return ''
   const line = (movie: Movie): string => {
     const telling = tellingOf(movie, doc)
-    return `  ${quoted(movie.name)} (${movie.id}): ${movieFacts(movie.marks.length, telling.told)}${toLookFor(movie, telling, doc)}`
+    return `  ${quotedWhole(movie.name)} (${movie.id}): ${movieFacts(movie.marks.length, telling.told)}${toLookFor(movie, telling, doc)}`
   }
   return `\nMovies\n${movies.map(line).join('\n')}\n  For each movie told whole (its camera marks, what is too fast, what is not played): "only": "movies".\n`
 }

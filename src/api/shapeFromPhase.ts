@@ -8,6 +8,7 @@ import { shapesBecome } from '../model/shapesBecome'
 import { shapesSettled } from '../model/shapesSettled'
 import type { ArchDocument, DiagramContent, DiagramFrame, ID, KindChoice, LaterShape, NodeItem, Phase, Size3, Vec2 } from '../model/types'
 import { kindsSettled } from '../model/wentWithKind'
+import { lettersWork } from './batchKindsTell'
 import { show } from './fields'
 import type { Fields } from './fields'
 import { named, phaseOfField } from './phases'
@@ -134,7 +135,10 @@ function sameShape(a: NodeItem, b: NodeItem, leftOut?: keyof NodeItem): boolean 
  * A shape that the operation names counts as so many units of the work that a batch may do: it is copied, changed,
  * settled and held against what was asked. A change of kind counts twice: the shape becomes the other kind as well.
  */
-export const NAMED_SHAPE_WORK = 600
+export const NAMED_SHAPE_WORK = 800
+
+/** So many letters of the name of such a shape are one unit. */
+export const NAME_LETTERS_A_UNIT = 25
 
 /** So many letters of a picture are one unit more where the shape becomes another kind, now or by what it says of a phase: what it started as is read from the picture. */
 export const PICTURE_LETTERS_A_UNIT = 20
@@ -186,7 +190,7 @@ export function editShapesFromPhase(door: ShapeDoor, at: At, shapes: readonly No
   const phases = phasesOf(door.doc)
   const choice: KindChoice | undefined = sent.concept !== undefined ? { concept: sent.concept } : sent.kind !== undefined ? { kind: sent.kind } : undefined
   // Which shapes are there is read once for this phase, and for each one before it here and by the writer.
-  door.tellWork((2 * phases.indexOf(phase) + 3) * shapesInAll(door.doc) + (choice ? 2 : 1) * NAMED_SHAPE_WORK * ids.length + picturesRead(shapes, choice !== undefined))
+  door.tellWork((2 * phases.indexOf(phase) + 3) * shapesInAll(door.doc) + (choice ? 2 : 1) * NAMED_SHAPE_WORK * ids.length + lettersWork(shapes, NAME_LETTERS_A_UNIT) + picturesRead(shapes, choice !== undefined))
   const file = openedApart(door.doc, at, ids)
   const drawnBy = (doc: ArchDocument, id: ID): NodeItem => shapeAsOf(doc, doc.nodes[id], phase.id)
   const was = new Map(ids.map((id) => [id, drawnBy(file, id)]))
@@ -221,7 +225,7 @@ export function editShapesFromPhase(door: ShapeDoor, at: At, shapes: readonly No
   }
 
   const earlier = new Set(drawnBefore(file, phase.id).flatMap((there) => there.shapes))
-  const written = writtenFromPhase(file, phase, ids.filter((id) => !earlier.has(id)), edit)
+  const written = editFromPhase(file, phase.id, edit).doc
   const changed = ids.filter((id) => !sameShape(written.nodes[id], stood.get(id)!))
 
   if (choice) for (const id of changed) door.keepPictures(written.nodes[id])
@@ -261,23 +265,6 @@ export function editShapesFromPhase(door: ShapeDoor, at: At, shapes: readonly No
   for (const id of changed) layOn(at.content.nodes[id], written.nodes[id])
   if (sent.label !== undefined || sent.size !== undefined || choice) for (const id of changed) door.sayColumns(now.get(id)!)
   return { say, drawn }
-}
-
-/**
- * The document as the one writer leaves it after this edit. The writer lays the edit on the shape itself where no
- * earlier phase draws it. Where such a shape has an entry of this phase or of an earlier one (its diagram comes in
- * later than the entry says), that entry would be drawn over the edit: the edit goes into the entry of this phase,
- * as the writer lays it for a shape that an earlier phase draws. So the writer is asked once more for those, with
- * their diagram there from the first phase on.
- */
-function writtenFromPhase(file: ArchDocument, phase: Phase, notEarlier: readonly ID[], edit: (drawn: ArchDocument) => ArchDocument): ArchDocument {
-  const written = editFromPhase(file, phase.id, edit).doc
-  const upTo = phasesOf(file).slice(1, phasesOf(file).indexOf(phase) + 1)
-  const saysSoon = notEarlier.filter((id) => file.nodes[id].later?.some((entry) => upTo.some((each) => each.id === entry.from)))
-  if (saysSoon.length === 0) return written
-  const there: ArchDocument = { ...file, openDiagramId: null, trail: [], diagrams: undefined }
-  const { nodes } = editFromPhase(there, phase.id, edit).doc
-  return { ...written, nodes: { ...written.nodes, ...Object.fromEntries(saysSoon.map((id) => [id, nodes[id]])) } }
 }
 
 /** The place and the size of a shape, by their numbers in one order. */
@@ -353,13 +340,18 @@ const manySaid = (door: ShapeDoor, shapes: readonly NodeItem[]): string => (shap
 /** What is said behind a sentence of one shape where it is so of others. */
 const moreSaid = (others: number): string => (others === 0 ? '' : ` So it is for ${others} more ${others === 1 ? 'shape' : 'shapes'}.`)
 
+/** The size of a shape in a sentence. */
+function measuresSaid({ size }: NodeItem): string {
+  const [width, depth, height] = [size.width, size.depth, size.height].map((n) => Math.round(n * 10) / 10)
+  return `${width} wide, ${depth} deep and ${height} high`
+}
+
 /** What is said of a figure of parts that has another size than the one that was sent, since it keeps its proportions. Undefined where every shape has what was sent. */
 function otherSizeSaid(door: ShapeDoor, phase: Phase, { size = {} }: SentFromPhase, drawn: readonly NodeItem[]): string | undefined {
   const measures = Object.keys(size) as Array<keyof Size3>
   const [first, ...others] = drawn.filter((shape) => measures.some((measure) => shape.size[measure] !== size[measure]))
   if (first === undefined) return undefined
-  const [width, depth, height] = [first.size.width, first.size.depth, first.size.height].map((n) => Math.round(n * 10) / 10)
-  return `${door.nameShape(first)} keeps its proportions: it is ${width} wide, ${depth} deep and ${height} high from ${named(phase)} on, not the size that was sent.${moreSaid(others.length)}`
+  return `${door.nameShape(first)} keeps its proportions: it is ${measuresSaid(first)} from ${named(phase)} on, not the size that was sent.${moreSaid(others.length)}`
 }
 
 /** One thing that counts from a phase on: how a sentence says it, whether two shapes differ in it, and whether an entry of `later` says it. */
@@ -386,7 +378,7 @@ interface Came {
   written: ArchDocument
 }
 
-/** What the operation says of an edit that changed something: what counts from which phase on, what earlier phases keep, what a later phase still says of its own, and what one no longer says since it is the same now. */
+/** What the operation says of an edit that changed something: what counts from which phase on, what earlier phases keep, what a later phase still says of its own and what size its own kind then has, and what one no longer says since it is the same now. */
 function saidOf(door: ShapeDoor, file: ArchDocument, phase: Phase, sent: SentFromPhase, changed: readonly ID[], { was, now, earlier, stood, written }: Came): string {
   const shapes = changed.map((id) => now.get(id)!)
   const things = THINGS.filter((thing) => thing.sent(sent) && changed.some((id) => thing.differs(was.get(id)!, now.get(id)!)))
@@ -413,6 +405,17 @@ function saidOf(door: ShapeDoor, file: ArchDocument, phase: Phase, sent: SentFro
     const [{ id, from }] = own
     says.push(`${who(id)} still has its own from ${from}${own.length > 1 ? `, and so ${own.length === 2 ? 'has 1 more shape' : `have ${own.length - 1} more shapes`}` : ''}.`)
   }
+  // The kind that a later phase says makes a shape of what the phase before it draws, and may give it another size than it made before.
+  const remade = changed.flatMap((id) => {
+    const sizes = laterPhases.flatMap((each) => {
+      if (choiceOf(entryOf(written.nodes[id], each.id) ?? { from: each.id }) === undefined) return []
+      const [before, after] = [shapeAsOf(file, stood.get(id)!, each.id), shapeAsOf(written, written.nodes[id], each.id)]
+      const other = (Object.keys(after.size) as Array<keyof Size3>).some((measure) => after.size[measure] !== before.size[measure] && sent.size?.[measure] === undefined)
+      return other ? [`${measuresSaid(after)} from ${named(each)} on`] : []
+    })
+    return sizes.length === 0 ? [] : [{ id, sizes }]
+  })
+  if (remade.length > 0) says.push(`${who(remade[0].id)} is now ${remade[0].sizes.join(', and ')}.${moreSaid(remade.length - 1)}`)
   const gone = byPhase((id, from) => wordsGone(entryOf(stood.get(id)!, from), entryOf(written.nodes[id], from)))
   if (gone.length > 0) {
     const [{ id, from, phases: count }] = gone

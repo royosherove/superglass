@@ -139,6 +139,13 @@ describe('an operation from a phase on and the hand of a person with that phase 
     expect(byOperation(deep, { open: ['press', 'screw'], diagram: idOf('Inside Screw') }, SUMMER, 'thread', { label: 'Fine thread' }).diagrams?.[idOf('Inside Screw')].nodes.thread).toMatchObject({ label: 'Thread', later: [{ from: SUMMER, label: 'Fine thread' }] })
   })
 
+  it.each([...ACTS, ALL_AT_ONCE, A_CONCEPT_AND_MORE])('leave the same file of a shape that says something of the phase with which its diagram comes in: $name', (act) => {
+    const doc = orchardYard()
+    const [insideLamp, { nodes }] = Object.entries(doc.diagrams ?? {}).find(([, inside]) => inside.name === 'Inside Lamp')!
+    nodes.wick.later = [{ from: SUMMER, kind: 'cylinder', label: 'Long wick', position: { x: 40, z: 80 }, size: { width: 200, depth: 160 } }]
+    for (const phase of [SUMMER, AUTUMN]) expectBothAlike(doc, { open: ['lamp'], diagram: insideLamp }, phase, 'wick', act)
+  })
+
   it('leave the same file of a zone in a diagram inside', () => {
     for (const phase of [SUMMER, AUTUMN]) expectBothAlike(orchardYard(), INSIDE, phase, 'tray', ACTS[0])
   })

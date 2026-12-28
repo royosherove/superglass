@@ -66,16 +66,19 @@ function kindsCounted(kinds: readonly string[]): string {
   return said.length < 2 ? said.join('') : `${said.slice(0, -1).join(', ')} and ${said.at(-1)}`
 }
 
+/** Whether the yes adds this one. An offer that is on begins to show with the yes, as one that is added does; one that is off shows nowhere yet. */
+const isAdded = ({ does, on, offered }: MemberShown): boolean => does === 'add' || (does === 'change' && offered === true && on !== false)
+/** Whether the yes changes this one that is added already, or an offer that is off. */
+const isChanged = (member: MemberShown): boolean => member.does === 'change' && !isAdded(member)
+
 /**
  * The sentence that the one question of an install gains: how many views and rules one yes adds and changes,
  * that what is added is switched on at once, what follows for a kind where one of it is then switched on, and
  * where one is switched off or taken out. Nothing where the plan adds and changes none.
  */
 function yesAdds(members: readonly MemberShown[]): string {
-  // An offer that is on begins to show with the yes, as one that is added does; one that is off shows nowhere yet.
-  const isAdded = ({ does, on, offered }: MemberShown): boolean => does === 'add' || (does === 'change' && offered === true && on !== false)
   const kindsOf = (which: (member: MemberShown) => boolean): string[] => members.filter(which).map(({ kind }) => kind)
-  const [adds, changes] = [kindsOf(isAdded), kindsOf((member) => member.does === 'change' && !isAdded(member))]
+  const [adds, changes] = [kindsOf(isAdded), kindsOf(isChanged)]
   const does = [[adds, (counts: string) => `adds ${counts}, ${adds.length === 1 ? '' : 'each '}switched on at once`] as const, [changes, (counts: string) => `changes ${counts}`] as const].flatMap(([kinds, say]) => {
     const counts = kindsCounted(kinds)
     return counts === '' ? [] : [say(counts)]
@@ -113,9 +116,10 @@ export const askedAtInstall = (kinds: readonly string[]): string => `${kindsCoun
 /** The line of a member that was not added, after the answer. */
 export const notAddedLine = (member: Pick<MemberShown, 'id' | 'kind' | 'name'>, says: string): string => memberLine({ ...member, says: `${ADDS_SAYS.left} ${says}` })
 
-/** What is said last where the packs are installed without the members that the install would add or change; `asked` is false where no person could be asked. */
+/** What is said last where nothing was done with the members that the install would add or change, with the two ways to do it later; `asked` is false where no person could be asked. */
 export function withoutThem(members: readonly MemberShown[], asked: boolean): string {
-  const kinds = members.filter(({ does }) => does === 'add' || does === 'change').map(({ kind }) => kind)
-  const add = addFromAFile(kinds.length)
-  return `${kindsCounted(kinds)} ${was(kinds.length)} not added: ${asked ? add : `no person could be asked. A person can ${add}`}`
+  const [adds, changes] = [isAdded, isChanged].map((which) => members.filter(which).map(({ kind }) => kind))
+  const said = ([[adds, 'added'], [changes, 'changed']] as const).flatMap(([kinds, done]) => (kinds.length === 0 ? [] : [`${kindsCounted(kinds)} ${was(kinds.length)} not ${done}`]))
+  const byHand = addFromAFile(adds.length + changes.length, adds.length === 0 ? 'change' : 'add')
+  return `${said.join(' and ')}: ${asked ? `run the command again to be asked again, or ${byHand}` : `no person could be asked. A person can run the command at a terminal, or ${byHand}`}`
 }

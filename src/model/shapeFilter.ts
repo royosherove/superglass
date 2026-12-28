@@ -127,11 +127,21 @@ export function matchShapes(content: DiagramContent, reference: string): NodeIte
   })
 }
 
+/** Shapes by what they are called, as they were when they were listed. */
+export interface ShapesByName {
+  /** The shapes that an id-or-label reference could mean: what `matchShapes` answers of a diagram of these shapes. */
+  called(reference: string): NodeItem[]
+  /** Lists one shape more, behind the others. */
+  add(shape: NodeItem): void
+  /** True for a listed shape that still has the label that it was listed by. */
+  asListed(shape: NodeItem): boolean
+}
+
 /**
- * The same asking for many references among shapes that stay as they are (the bars of one Sankey for every end
- * of its links): the ids, the labels and the names are listed once, so an asking walks no shape.
+ * These shapes by their ids, their labels and their names, for as long as they stay as they are or join by `add`.
  */
-export function shapesMatcher(shapes: readonly NodeItem[]): (reference: string) => NodeItem[] {
+export function shapesByName(shapes: readonly NodeItem[]): ShapesByName {
+  const labels = new Map<ID, string>()
   const byId = new Map<ID, NodeItem>()
   const labelled = new Map<string, NodeItem[]>()
   const named = new Map<string, NodeItem[]>()
@@ -140,14 +150,19 @@ export function shapesMatcher(shapes: readonly NodeItem[]): (reference: string) 
     if (list) list.push(shape)
     else lists.set(key, [shape])
   }
-  for (const shape of shapes) {
+  const add = (shape: NodeItem): void => {
     byId.set(shape.id, shape)
+    labels.set(shape.id, shape.label)
     listed(labelled, shape.label, shape)
     listed(named, nameKey(shape.label), shape)
   }
+  shapes.forEach(add)
   const lookups: ShapeLookups = { byId: (id) => byId.get(id), labelled: (label) => labelled.get(label) ?? [], named: (name) => named.get(name) ?? [] }
-  return (reference) => referredTo(reference, lookups)
+  return { called: (reference) => referredTo(reference, lookups), add, asListed: (shape) => labels.get(shape.id) === shape.label }
 }
+
+/** `shapesByName` for a list that no shape joins (the bars of one Sankey for every end of its links): the asking alone. */
+export const shapesMatcher = (shapes: readonly NodeItem[]): ShapesByName['called'] => shapesByName(shapes).called
 
 /**
  * The two tests of a label, as one asking counts them (src/model/labelPattern.ts): `label` is the whole label as
@@ -253,8 +268,9 @@ function shapeTestAt(content: DiagramContent, filter: ShapeFilter, strict: Stric
   }
   if (filter.among) {
     const ids = new Set<ID>()
+    const called = shapesMatcher(Object.values(content.nodes))
     filter.among.forEach((reference, i) => {
-      const found = matchShapes(content, reference)
+      const found = called(reference)
       if (found.length === 1) ids.add(found[0].id)
       else if (strict) ids.add(strict.shape(reference, `${path}among[${i}]`).id)
     })

@@ -1,5 +1,5 @@
 import { fileNameParts } from '../../model/fileEnds'
-import { inMarks, kindNamed, parseExtension } from '../format'
+import { capProblems, inMarks, kindNamed, parseExtension } from '../format'
 import type { Extension } from '../format'
 import { kindOf, workAtHand } from '../kinds'
 import { kindsWithRow } from '../ways'
@@ -35,14 +35,15 @@ export interface PackMember {
   says: string
 }
 
-/** What was made of one file: a member, or the sentence of why it is left. */
-export type ExtensionFileJudged = { member: PackMember } | { left: string }
+/** What was made of one file: a member, with a sentence for each thing in its file that the door passed over; or the sentence of why it is left. */
+export type ExtensionFileJudged = { member: PackMember; notes?: string[] } | { left: string }
 
 /** A file of the folder as a sentence names it: under its folder, whole, in quotation marks that it cannot close. */
 const fileSaid = (name: string): string => inMarks(`${EXTENSIONS}/${name}`)
 
-/** The sentence of a file that is left, as a sentence of a pack is said: within its room, and what is drawn as nothing by its number. */
-const leftAs = (sentence: string): ExtensionFileJudged => ({ left: boundedTo(byNumber(sentence), PACK_LIMITS.sentence) })
+/** A sentence about a file, as a sentence of a pack is said: within its room, and what is drawn as nothing by its number. */
+const saidOf = (sentence: string): string => boundedTo(byNumber(sentence), PACK_LIMITS.sentence)
+const leftAs = (sentence: string): ExtensionFileJudged => ({ left: saidOf(sentence) })
 
 function judged({ name, text }: ExtensionFileRead, ids: Set<string>): ExtensionFileJudged {
   const where = fileSaid(name)
@@ -54,12 +55,12 @@ function judged({ name, text }: ExtensionFileRead, ids: Set<string>): ExtensionF
   if (kind && !kindsWithRow().includes(kind)) return leftFor(MEMBER_LEFT.ownFolder)
   const read = parseExtension(text)
   if (!read.ok) return leftFor(read.problems[0])
-  const { extension } = read
+  const { extension, notes } = read
   if (fileNameParts('extension', name)?.stem !== extension.id) return leftFor(MEMBER_LEFT.otherId(extension.id))
   if (ids.has(extension.id)) return leftFor(MEMBER_LEFT.secondOfId(extension.id))
   ids.add(extension.id)
   // The door took the content, so the work of its kind is at hand.
-  return { member: { extension, says: workAtHand(extension.kind)!.says(extension.content) } }
+  return { member: { extension, says: workAtHand(extension.kind)!.says(extension.content) }, ...(notes.length > 0 && { notes: capProblems(notes).map((note) => saidOf(LEFT_SAYS.shapeNote(where, note))) }) }
 }
 
 /**

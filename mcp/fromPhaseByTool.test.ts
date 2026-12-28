@@ -1,15 +1,7 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { startServer } from '../server'
-import type { RunningServer } from '../server'
-import { CHAT_TOOLS } from '../server/agent/harnesses'
-import { Backend } from './backend'
-import { createMcpServer } from './server'
+import { type ChatSession, chatSession } from './testing/chatSession'
 
 /**
  * "fromPhase" of updateShape through the tools that the chat has: `apply_ops` writes the word of the phase and says
@@ -17,20 +9,8 @@ import { createMcpServer } from './server'
  */
 
 let dir: string
-let running: RunningServer
-let backend: Backend
-let server: McpServer
-let chat: Client
-
-interface Answer {
-  isError?: boolean
-  content: Array<{ type: string; text?: string }>
-}
-
-async function call(name: string, args: Record<string, unknown>): Promise<{ refused: boolean; text: string }> {
-  const answer = (await chat.callTool({ name, arguments: args })) as Answer
-  return { refused: answer.isError === true, text: answer.content.filter((block) => block.type === 'text').map((block) => block.text).join('\n') }
-}
+let call: ChatSession['call']
+let close: ChatSession['close']
 
 const START = [
   { op: 'setPhase', name: 'Spring' }, { op: 'setPhase', name: 'Summer' },
@@ -45,22 +25,10 @@ const fileOf = (): Promise<Buffer> => readFile(path.join(dir, 'ws', 'orchard.sup
 const press = async (): Promise<Record<string, unknown>> => (JSON.parse((await fileOf()).toString('utf8')) as { nodes: Record<string, Record<string, unknown>> }).nodes.press
 
 beforeAll(async () => {
-  dir = await mkdtemp(path.join(tmpdir(), 'mcp-from-phase-'))
-  running = await startServer({ dir: path.join(dir, 'ws'), port: 0, appDir: path.join(dir, 'no-app') })
-  backend = new Backend({ server: running.url, env: {} })
-  server = createMcpServer(backend, { launch: () => true, chat: CHAT_TOOLS, chatId: 'c41' })
-  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
-  chat = new Client({ name: 'from-phase-chat', version: '1.0.0' })
-  await Promise.all([server.connect(serverSide), chat.connect(clientSide)])
+  ;({ dir, call, close } = await chatSession('mcp-from-phase-'))
 })
 
-afterAll(async () => {
-  await chat.close()
-  await server.close()
-  await backend.close()
-  await running.close()
-  await rm(dir, { recursive: true, force: true })
-})
+afterAll(() => close())
 
 describe('a change from a phase on through apply_ops', () => {
   it('is said by a dry run, which writes nothing, and then written', async () => {

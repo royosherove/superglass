@@ -145,8 +145,10 @@ describe('the question, and what is said after the answer', () => {
 
   it('packs that are installed without them: how many, and how a person adds each', () => {
     const how = 'with File, Extensions, "Add from a file", or with superglass extension add <file>.'
-    expect(withoutThem(two, true)).toBe(`1 view was not added: add it ${how}`)
-    expect(withoutThem(counted(['view', 'add'], ['rule', 'change'], ['rule', 'same']), true)).toBe(`1 view and 1 rule were not added: add each ${how}`)
-    expect(withoutThem(counted(['view', 'add'], ['view', 'add']), false)).toBe(`2 views were not added: no person could be asked. A person can add each ${how}`)
+    const again = 'run the command again to be asked again, or'
+    expect(withoutThem(two, true)).toBe(`1 view was not added: ${again} add it ${how}`)
+    expect(withoutThem(counted(['view', 'add'], ['rule', 'change'], ['rule', 'same']), true)).toBe(`1 view was not added and 1 rule was not changed: ${again} add each ${how}`)
+    expect(withoutThem(counted(['view', 'change'], ['rule', 'change'], ['rule', 'left']), true)).toBe(`1 view and 1 rule were not changed: ${again} change each ${how}`)
+    expect(withoutThem(counted(['view', 'add'], ['view', 'add']), false)).toBe(`2 views were not added: no person could be asked. A person can run the command at a terminal, or add each ${how}`)
   })
 })

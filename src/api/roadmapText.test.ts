@@ -308,6 +308,23 @@ describe('the roadmap as it leaves the app', () => {
     expect(odd).not.toContain(String.fromCodePoint(0x3c, 0x62, 0x3e))
   })
 
+  it('writes a mark of Markdown in a name as it was typed: in the title, the table, the headings, the lists and what a phase is about', () => {
+    const named = phasesFixture()
+    named.name = 'Shop ![plan](a.png)'
+    named.phases![0].name = '*To* <img src="b.png">'
+    named.phases![0].about = '# Not a heading\n[more](c.html)'
+    named.nodes.n_review.label = 'Review_1 ![x](d.png)'
+    const text = roadmapMarkdown(readRoadmap(named))
+    const lines = text.split('\n')
+    expect(lines[0]).toBe('# Shop !\\[plan\\](a.png): roadmap')
+    expect(lines).toContain('## \\*To\\* &lt;img src="b.png">')
+    expect(lines.some((line) => line.startsWith('| \\*To\\* &lt;img src="b.png"> | '))).toBe(true)
+    expect(text).toContain('\n\\# Not a heading\\\n\\[more\\](c.html)\n')
+    expect(text).toContain('- New: Ticket, Build, Review\\_1 !\\[x\\](d.png), ')
+    expect(text).toContain('\n| --- | --- |')
+    expect(text).not.toMatch(/(?<!\\)\[|<img/)
+  })
+
   it('says that a drawing with no phases has none', () => {
     const plain = readRoadmap(createDocument('Plain'))
     expect(roadmapMarkdown(plain)).toBe('# Plain: roadmap\n\nThis drawing has no phases yet.\n')

@@ -379,7 +379,7 @@ interface PictureHanded {
   bound: ReturnType<typeof brokenBound>
   /** How many words were laid as paths, where `text` holds them so. */
   laid?: WordsLaid
-  /** The fixed sentence of the walk about a word that is not kept whole: `text` is the picture as it came. */
+  /** Why the words are not kept, in a fixed sentence: the walk's about a word, or that the picture with its paths is past a bound. `text` is the picture as it came. */
   notKept?: string
 }
 
@@ -394,12 +394,40 @@ function pictureHanded(came: string): PictureHanded {
   const worded = bound === null ? pictureWorded(came) : null
   if (worded?.words === 'notKept') return { text: came, bound, notKept: worded.says }
   if (worded?.words !== 'laid') return { text: came, bound }
-  const fits = Buffer.byteLength(worded.text) <= PACK_LIMITS.svgBytes && brokenBound(worded.text) === null
-  return fits ? { text: worded.text, bound, laid: worded.laid } : { text: came, bound }
+  const broken = brokenBound(worded.text)
+  const past = Buffer.byteLength(worded.text) > PACK_LIMITS.svgBytes ? LEFT_SAYS.pastPictureBytes : broken && BOUND_BROKEN[broken]
+  return past === null ? { text: worded.text, bound, laid: worded.laid } : { text: came, bound, notKept: LEFT_SAYS.withThosePaths(past) }
 }
 
+/**
+ * The pictures with words that this process handed, by the SHA-256 of their text as it came: the text with the
+ * words as paths, or null where the picture is handed as it came. To lay the words takes milliseconds a word, and
+ * a page asks for the pictures of a pack again and again. `size` is the length of all that is kept: past
+ * `HANDED_MOST` the ones that were kept first go.
+ */
+const handedBefore = { texts: new Map<string, string | null>(), size: 0 }
+const HANDED_MOST = PACK_LIMITS.packBytes
+const sizeKept = (sum: string, text: string | null): number => sum.length + (text?.length ?? 0)
+
 /** The text of a picture's file as it is handed to a page or to a batch; null where there is none. */
-const handedText = (came: string | null): string | null => (came === null ? null : pictureHanded(came).text)
+function handedText(came: string | null): string | null {
+  // A picture without the word "text" holds no words to lay: it is read faster than it is looked up.
+  if (came === null || !came.includes('text')) return came === null ? null : pictureHanded(came).text
+  const { texts } = handedBefore
+  const sum = sha256Of(came)
+  const before = texts.get(sum)
+  if (before !== undefined) return before ?? came
+  const { text } = pictureHanded(came)
+  const kept = text === came ? null : text
+  texts.set(sum, kept)
+  handedBefore.size += sizeKept(sum, kept)
+  for (const [first, old] of texts) {
+    if (handedBefore.size <= HANDED_MOST) break
+    texts.delete(first)
+    handedBefore.size -= sizeKept(first, old)
+  }
+  return text
+}
 
 /**
  * A look at every picture that was taken of a pack: each is opened once, within the bound of a pack's picture.
@@ -415,7 +443,7 @@ export function picturesNotDrawn({ small, folder, pictures, shapes }: Pick<ReadP
     if (picture === null) return
     const where = byNumber(inMarks(shown))
     if (typeof picture === 'string') {
-      // A picture with a word that is not kept whole is still drawn, as it came: one line says so, with the sentence of the walk.
+      // A picture whose words are not kept is still drawn, as it came: one line says so, with why.
       found.redrawn.push(notKept !== undefined ? LEFT_SAYS.wordsNotKept(where, notKept) : picture === 'redrawn' ? LEFT_SAYS.redrawn(where) : LEFT_SAYS.saysMore(where, picture))
       return
     }

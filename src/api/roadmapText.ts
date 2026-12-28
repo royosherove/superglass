@@ -4,6 +4,7 @@ import { isNoMoment } from '../model/phases'
 import type { PhaseNews, PhaseNewsItem, PhaseNewsList, PhaseReshaped, PhaseResized } from '../model/phases'
 import { kindName } from '../model/shapeWords'
 import type { ArchDocument, ID, Phase } from '../model/types'
+import { mdText } from './document/mdText'
 import { insideCurlyMarks, LONGEST_SHOWN } from './fields'
 import { nameInMarks, nameInMarksWhole, nameOnOneLine, saidBare } from './labelSaid'
 import type { PhaseRan, Roadmap, RoadmapPlan, RoadmapRow } from './roadmap'
@@ -303,8 +304,9 @@ function tableCells(roadmap: Roadmap): string[][] {
   })
 }
 
-const markdownCell = (text: string): string => text.replace(/\|/g, '\\|').replace(/\s+/g, ' ')
-const markdownRow = (cells: readonly string[]): string => `| ${cells.map(markdownCell).join(' | ')} |`
+/** Words of a drawing where Markdown gives them one line: a heading, a list's item, a cell. */
+const markdownLine = (words: string): string => mdText(words, 'cell')
+const markdownRow = (cells: readonly string[]): string => `| ${cells.map(markdownLine).join(' | ')} |`
 
 /** The head of the sheet's list of where the scenario does not fit the phase in hand: advice's own sentences, for the person who draws. */
 export const NOT_FITTING_HEAD = 'Where it does not fit'
@@ -331,17 +333,20 @@ function underPhase(roadmap: Roadmap, row: RoadmapRow): string[] {
 
 /**
  * The roadmap as Markdown: `# {drawing}: roadmap`, the table, then each phase with what it is about, its three
- * lists by name and its line of numbers. For a drawing with no phases: its title and that it has none.
+ * lists by name and its line of numbers. For a drawing with no phases: its title and that it has none. Every name
+ * and every sentence goes through `mdText`: a mark of Markdown in a name reads as it was typed.
  */
 export function roadmapMarkdown(roadmap: Roadmap): string {
-  const lines = [`# ${roadmap.name}: roadmap`, '']
+  const lines = [`# ${markdownLine(`${roadmap.name}: roadmap`)}`, '']
   if (roadmap.rows.length === 0) return [...lines, `${NO_PHASES_YET}.`, ''].join('\n')
-  lines.push(roadmapHead(roadmap), '', markdownRow(roadmapColumns(roadmap)), markdownRow(roadmapColumns(roadmap).map(() => '---')), ...tableCells(roadmap).map(markdownRow), '')
+  const columns = roadmapColumns(roadmap)
+  const rule = `| ${columns.map(() => '---').join(' | ')} |`
+  lines.push(markdownLine(roadmapHead(roadmap)), '', markdownRow(columns), rule, ...tableCells(roadmap).map(markdownRow), '')
   for (const row of roadmap.rows) {
-    lines.push(`## ${row.phase.name}`, '')
-    if (row.phase.about) lines.push(row.phase.about, '')
-    lines.push(...listsByName(row).map((list) => `- ${list}`))
-    lines.push('', ...underPhase(roadmap, row).flatMap((line) => [line, '']))
+    lines.push(`## ${markdownLine(row.phase.name)}`, '')
+    if (row.phase.about) lines.push(mdText(row.phase.about), '')
+    lines.push(...listsByName(row).map((list) => `- ${markdownLine(list)}`))
+    lines.push('', ...underPhase(roadmap, row).flatMap((line) => [markdownLine(line), '']))
   }
   return lines.join('\n')
 }

@@ -8,7 +8,7 @@ import type { ArchDocument } from '../model/types'
 import { roomFor } from '../testing/time'
 import { CARD_ENTRY_WORK, CARD_HELD_ENTRY_WORK, CARD_ROOM_WORK } from './batchKindsTell'
 import { OpError } from './fields'
-import { applyOps, BATCH_WORK_AT_MOST, MAX_OPS, TOO_MUCH_WORK } from './ops'
+import { applyOps, BATCH_WORK_AT_MOST, CARD_BY_ITS_ID, MAX_OPS, TOO_MUCH_WORK } from './ops'
 
 type Op = Parameters<typeof applyOps>[1][number]
 
@@ -171,7 +171,7 @@ describe('a picture or a file that an operation brings as a card tells the count
     const batch = ops()
     const said = firstPast(batch.length, tells, reckoned())
     expect(said.index).toBeGreaterThan(0)
-    expect(tried(doc, batch)).toEqual({ index: said.index, message: `ops[${said.index}] (${kind}): ${TOO_MUCH_WORK}` })
+    expect(tried(doc, batch)).toEqual({ index: said.index, message: `ops[${said.index}] (${kind}): ${TOO_MUCH_WORK} ${CARD_BY_ITS_ID}` })
     expect(heard).toEqual({ laid: said.laid, rooms: said.rooms })
     expect(JSON.stringify(doc)).toBe(before)
     const head = tried(doc, batch.slice(0, said.index))

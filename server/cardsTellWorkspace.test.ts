@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { pngHead } from '../src/art/testing/madePhotos'
 import { OpError } from '../src/api/fields'
-import { applyOps, MAX_OPS, TOO_MUCH_WORK } from '../src/api/ops'
+import { applyOps, CARD_BY_ITS_ID, MAX_OPS, TOO_MUCH_WORK } from '../src/api/ops'
 import { parseDocument } from '../src/model/validate'
 import { TECH } from '../src/name.mjs'
 import { roomFor } from '../src/testing/time'
@@ -65,7 +65,7 @@ describe('a batch of 10,000 other cards on one shape in a workspace', () => {
     workspace.onChange((event) => announced.push(event.revision ?? -1))
     const inMemory = refusedInMemory(text)
     expect(inMemory.index).toBeGreaterThan(0)
-    expect(inMemory.message).toBe(`ops[${inMemory.index}] (updateShape): ${TOO_MUCH_WORK}`)
+    expect(inMemory.message).toBe(`ops[${inMemory.index}] (updateShape): ${TOO_MUCH_WORK} ${CARD_BY_ITS_ID}`)
     for (const options of [undefined, { dryRun: true }]) {
       const refused = await workspace.applyOps('pantry', BATCH, options).then(
         () => undefined,

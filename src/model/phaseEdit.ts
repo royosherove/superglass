@@ -9,7 +9,8 @@ import { WORLD } from './validate'
  * AN EDIT MADE WHILE A LATER PHASE IS IN HAND, written so that it counts from that phase on. The edit runs on
  * the drawing as that phase draws it (`withShapesAsOf`), and what it leaves is written to the file in three ways:
  *
- * - Of a shape that an earlier phase draws, a zone too, each thing that an entry of `later` may say of it
+ * - Of a shape that an earlier phase draws, or that says something of the phase in hand or of one before it
+ *   (`saysBy`), a zone too, each thing that an entry of `later` may say of it
  *   (`laterLetsIn`) and that the edit changed goes into the shape's entry of the phase in hand. The shape's own value stays, so
  *   every earlier phase is drawn as it was, and an entry of a later phase is left as it is. So does a change of
  *   its sort into what a shape can be from a later phase on (`canBeLater`): the entry says the change alone, and
@@ -19,8 +20,9 @@ import { WORLD } from './validate'
  *   (`withShapesAsOf`), whatever the edit changed of it.
  * - Everything else is written as the edit left it and so is of every phase: whatever else the edit changed of
  *   such a shape (its colours, its turn, the name of a zone), a shape that the edit makes a zone or a picture,
- *   a zone that the edit makes another shape, a shape and a connector that no earlier phase draws, what the
- *   edit made or deleted, and all that is neither a shape nor a bend.
+ *   a zone that the edit makes another shape, a connector that no earlier phase draws and a shape that none draws
+ *   and that says nothing up to the phase in hand, what the edit made or deleted, and all that is neither a
+ *   shape nor a bend.
  *
  * Nothing that only the phase laid is written: of a shape that the phase draws otherwise than the file has it,
  * only what the edit changed, and a shape that the edit did not touch is the same object of the file.
@@ -131,6 +133,17 @@ const AS_READ: DifferFields = { place: asRead, label: asRead, size: { width: asR
 /** The things that an entry says, by their words. */
 const thingsOf = (said: LaterShape): DifferThing[] => LATER_LETS_IN.filter((thing) => Object.keys(readDiffers(said, [thing], AS_READ).differs).length > 0)
 
+/** What a shape says of later phases, as a file can hold it: whatever else memory holds there is passed over. */
+const entriesOf = (shape: NodeItem): LaterShape[] => (Array.isArray(shape.later) ? shape.later.filter((entry) => laterWritten(entry) !== undefined) : [])
+
+/**
+ * True for a shape that says something of the phase of rank `at`, or of one before it and after the one that it
+ * comes in with. That is drawn over the shape itself as of the phase, whether an earlier phase draws the shape or
+ * its diagram comes in too late for that: what an edit gives the shape is then drawn from an entry alone.
+ */
+const saysBy = (shape: NodeItem, at: number, ranks: ReadonlyMap<ID, number>): boolean =>
+  sortLater(entriesOf(shape), shape, ranks).standing.some((entry) => (ranks.get(entry.from) ?? 0) <= at)
+
 /**
  * A shape with `said` laid over its entry of that phase, key by key. The entries up to that phase are held to
  * what a file is held to (`sortLater`, `thatChange`): one for a phase, in the order of the phases, none that
@@ -139,8 +152,7 @@ const thingsOf = (said: LaterShape): DifferThing[] => LATER_LETS_IN.filter((thin
  * that a drawing has. `theme` is the shape theme of the drawing.
  */
 function withEntry(theme: string, shape: NodeItem, said: LaterShape, ranks: ReadonlyMap<ID, number>): NodeItem {
-  const held = Array.isArray(shape.later) ? shape.later.filter((entry) => laterWritten(entry) !== undefined) : []
-  const { standing } = sortLater([...placesMoved([said], { x: 0, z: 0 }, WORLD), ...held], shape, ranks)
+  const { standing } = sortLater([...placesMoved([said], { x: 0, z: 0 }, WORLD), ...entriesOf(shape)], shape, ranks)
   const at = ranks.get(said.from) ?? 0
   const upTo = standing.filter((entry) => (ranks.get(entry.from) ?? 0) <= at)
   const out: NodeItem = { ...shape, later: [...thatChange(theme, shape, upTo).kept, ...standing.slice(upTo.length)] }
@@ -184,6 +196,7 @@ export function editFromPhase(doc: ArchDocument, phaseId: ID | null, edit: (draw
   let before: ReturnType<typeof drawnEarlier> | undefined
   const earlier = (): ReturnType<typeof drawnEarlier> => (before ??= drawnEarlier(doc, phase))
   const ranks = ranksOf(phasesOf(edited))
+  const at = ranks.get(phase) ?? 0
   const theme = shapeThemeOf(edited)
 
   const nodes = written(edited.nodes, drawn.nodes, doc.nodes, (id, now, was, own) => {
@@ -192,7 +205,7 @@ export function editFromPhase(doc: ArchDocument, phaseId: ID | null, edit: (draw
     const ofEveryPhase = !sameSort(was, now) && (isZone(own) || !(sort && canBeLater(sort)))
     // No entry says the name of a sticky note: it goes into the shape of the file with all else that no entry says.
     const mayCatch = !ofEveryPhase && (sort !== undefined || saidFrom(phase, own, was, now) !== undefined)
-    if (!mayCatch || !earlier().shapes.has(id)) return shapeWritten(own, was, now)
+    if (!mayCatch || (!saysBy(own, at, ranks) && !earlier().shapes.has(id))) return shapeWritten(own, was, now)
     // What the edit left is held against the shape as the phase draws it with that change of sort alone.
     const that = sort ? shapeAsOf(edited, withEntry(theme, own, { from: phase, ...sort }, ranks), phase) : was
     const said = saidFrom(phase, own, that, now, sort)

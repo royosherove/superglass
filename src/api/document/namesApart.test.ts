@@ -5,7 +5,7 @@ import { quotedWhole } from '../labelSaid'
 import { designDocument, documentHtml, documentMarkdown } from '.'
 import type { DocBlock } from '.'
 import { htmlText } from './html'
-import { mdText } from './markdown'
+import { mdText } from './mdText'
 import { apart, bare, inQuotes } from './namesApart'
 
 const MADE = '2026-11-27T04:00:00.000Z'

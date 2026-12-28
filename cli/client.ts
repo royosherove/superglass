@@ -461,10 +461,11 @@ export class ArchClient {
   /**
    * One request to a route that has no function of its own here, under this client's label: the status, and
    * the answer as JSON (null where what answered is not JSON). A refusal is answered, not thrown: whoever asks
-   * says it in words of their own. With `within` the whole wait ends after so many ms, and the call throws.
+   * says it in words of their own. With `within` the whole wait ends after so many ms, and with `most` no more
+   * bytes of the answer are read: at either the call throws.
    */
-  async request(method: string, pathname: string, body?: unknown, within?: number): Promise<{ status: number; body: unknown }> {
-    return ArchClient.said(await this.send(method, pathname, { body, ...(within !== undefined && { signal: AbortSignal.timeout(within) }) }))
+  async request(method: string, pathname: string, body?: unknown, within?: number, most?: number): Promise<{ status: number; body: unknown }> {
+    return ArchClient.said(await this.send(method, pathname, { body, most, ...(within !== undefined && { signal: AbortSignal.timeout(within) }) }))
   }
 
   /**

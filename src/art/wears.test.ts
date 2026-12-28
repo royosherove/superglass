@@ -22,13 +22,15 @@ const wears = (id: string, worn: string | undefined): string => `${id} wears ${w
 
 /** What the files of the shapes say: each shape whose own file says what it is like and names a glyph, with that word. */
 const SAID_BY_FILES = new Map(SHIPPED_PACKS.flatMap((pack) => pack.shapes.flatMap((shape) => (shape.like === undefined || shape.glyph === undefined ? [] : [[shape.id, shape.like] as const]))))
+/** The shapes of the pack "Abstract bindings": ../model/abstract.test.ts holds each to the picture it wears. */
+const BINDINGS = new Set(SHIPPED_PACKS.filter((pack) => pack.id === 'abstract').flatMap((pack) => pack.shapes.map((shape) => shape.id)))
 const SETS = shapeThemes().filter((theme) => theme.id !== CLASSIC_THEME)
 
 // A set that has drawn the picture one of them wears, and nothing else.
 registerShapeTheme({ id: 'wears-few', name: 'Few', description: '' }, { 'kiro-web': picture('#112233') })
 
 describe('a concept that not every set has drawn yet', () => {
-  it('is one of the list by name, or a shape after them whose own file says what it is like and names a glyph; each a concept a set can draw that wears the picture of one a set has drawn', () => {
+  it('is one of the list by name, a shape of the pack "Abstract bindings", or a shape whose own file says what it is like and names a glyph; each a concept a set can draw that wears the picture of one a set has drawn', () => {
     // The list is closed: it holds the shapes that it names. Where the file of one of them says what the shape is like and names a glyph, the line is what the file says.
     const LIST = [
       'openclaw wears always-on-agent',
@@ -80,49 +82,6 @@ describe('a concept that not every set has drawn yet', () => {
       'open-factory-runner wears computer',
       'open-factory-scorer wears evaluator',
       'open-factory-benchmark wears evals',
-      'abstract-definition wears spec',
-      'abstract-slot wears external',
-      'abstract-station-intake wears trigger',
-      'abstract-station-specify wears agent-step',
-      'abstract-station-build wears agent-step',
-      'abstract-station-verify wears evaluator',
-      'abstract-station-accept wears approval-gate',
-      'abstract-station-release wears cd-pipeline',
-      'abstract-station-learn wears self-learning-loop',
-      'abstract-gate-spec wears approval-gate',
-      'abstract-gate-merge wears approval-gate',
-      'abstract-gate-deploy wears approval-gate',
-      'abstract-gate-binding-change wears approval-gate',
-      'abstract-gate-production-action wears approval-gate',
-      'abstract-intake-issue-tracker wears new-ticket',
-      'abstract-intake-production-signal wears alarm',
-      'abstract-intake-customer-voice wears customer-need',
-      'abstract-intake-product-owner wears chat-message',
-      'abstract-intake-test-finding wears failed-build',
-      'abstract-intake-schedule wears schedule',
-      'abstract-intake-review-comment wears pr-event',
-      'abstract-intake-dependency-feed wears webhook',
-      'abstract-intake-agent-handoff wears agent-handoff',
-      'abstract-platform-orchestration wears code-step',
-      'abstract-platform-context-memory wears long-term-memory',
-      'abstract-platform-isolated-runtime wears computer',
-      'abstract-platform-models-tools-identity wears llm-gateway',
-      'abstract-platform-observability-cost wears monitoring',
-      'abstract-intake-direct-request wears api-call',
-      'abstract-intake-outside-change wears code-push',
-      'abstract-release-service-rollout wears deploy',
-      'abstract-release-schema-change wears deploy',
-      'abstract-release-client-build wears cd-pipeline',
-      'abstract-release-package-publish wears package',
-      'abstract-release-docs-publish wears deploy',
-      'abstract-release-infrastructure-apply wears deploy',
-      'abstract-line-admission wears triage-agent',
-      'abstract-line-hydration wears code-step',
-      'abstract-line-reply-in-place wears post-message',
-      'abstract-line-change-evidence wears audit-log',
-      'abstract-line-mid-run-stop wears ask-person',
-      'abstract-line-standards-checkpoint wears evaluator',
-      'abstract-line-risk-router wears risk-router',
       'cloudflare-workers wears function',
       'cloudflare-pages wears service',
       'cloudflare-r2 wears storage',
@@ -286,7 +245,7 @@ describe('a concept that not every set has drawn yet', () => {
     const listed = new Set(LIST.map((line) => line.slice(0, line.indexOf(' '))))
     expect(WEARERS.filter((concept) => listed.has(concept.id)).map((concept) => wears(concept.id, wearsPictureOf(concept.id)))).toEqual(LIST)
     expect(LIST.filter((line) => SAID_BY_FILES.has(line.slice(0, line.indexOf(' '))))).toEqual(WEARERS.filter((concept) => listed.has(concept.id) && SAID_BY_FILES.has(concept.id)).map((concept) => wears(concept.id, SAID_BY_FILES.get(concept.id))))
-    for (const concept of WEARERS.filter((concept) => !listed.has(concept.id))) expect(wears(concept.id, wearsPictureOf(concept.id)), concept.id).toBe(wears(concept.id, SAID_BY_FILES.get(concept.id)))
+    for (const concept of WEARERS.filter((concept) => !listed.has(concept.id) && !BINDINGS.has(concept.id))) expect(wears(concept.id, wearsPictureOf(concept.id)), concept.id).toBe(wears(concept.id, SAID_BY_FILES.get(concept.id)))
     const inFolders = builtInFolderConcepts().map((concept) => concept.id)
     for (const concept of WEARERS) {
       expect(drawableConcepts(), concept.id).toContain(concept)

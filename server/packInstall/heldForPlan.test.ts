@@ -132,6 +132,24 @@ describe('what the shelf of a workspace holds for the plan of the members of a p
     expect(idsOf(((await heldForPlan(workspace, [])).listing as Listed).takenOut).sort()).toEqual(['X-KILNS', 'x-firings', 'x-glazes'])
   })
 
+  it('hands one that was taken out with the names of its states, which are others once it was put back and taken out again', async () => {
+    const workspace = fs.mkdtempSync(path.join(tmpdir(), 'taken-out-'))
+    try {
+      const shelf = new ExtensionShelf(workspace)
+      const row = async (): Promise<unknown> => ((await heldForPlan(workspace, [])).listing as Listed).takenOut[0]
+      shelf.put(firings(), 'person', { accept: true })
+      shelf.remove('x-firings', 'person')
+      const first = await row()
+      expect(first).toMatchObject({ id: 'x-firings', states: [expect.stringMatching(/^\d+/)] })
+      expect(await row()).toEqual(first)
+      shelf.putBack('x-firings')
+      shelf.remove('x-firings', 'person')
+      expect(await row()).not.toEqual(first)
+    } finally {
+      fs.rmSync(workspace, { recursive: true, force: true })
+    }
+  })
+
   it('hands a copy: what the shelf answered is not changed', async () => {
     const workspace = workspaceWith((_shelf, folder) => laid(folder, `X-FIRINGS${END}`, '{}'))
     const shelf = new ExtensionShelf(workspace)

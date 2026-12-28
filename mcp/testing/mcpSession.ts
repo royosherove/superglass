@@ -12,7 +12,8 @@ import { createMcpServer } from '../server'
  * folder), a backend on port 0 with an empty environment, the MCP server with a launch that opens nothing, and
  * the SDK's own client linked to it in memory. `call` asks a tool and joins the texts of its answer; `close`
  * closes all three and takes the workspace away. A new test of the MCP server asks for one in its own
- * `beforeAll` and closes it in its own `afterAll`: it writes no start of its own.
+ * `beforeAll` and closes it in its own `afterAll`: it writes no start of its own. A test of the tools that the
+ * chat has asks for `chatSession` (./chatSession).
  */
 
 export interface Answer {

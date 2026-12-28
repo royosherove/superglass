@@ -197,9 +197,9 @@ describe('the page of the skill that says how the app is extended', () => {
     expect(sentences()).toContain(`**An icon set** is \`my-pack/iconSet/grammar.json\`, \`iconSet/<concept id>.svg\` or both, with \`iconSet\` in \`brings\`: \`${NAME.command} extension contract icons\` says the rules.`)
   })
 
-  it('has one step for a view or a rule of a pack: its file and the name under "brings"; and says that the person answers both questions of the install', () => {
-    expect(viewStep()).toEqual(['my-pack/extensions/<id>.superglass-ext.json', 'extensions'])
-    expect(sentences()).toContain('Do not offer it as well: the pack brings it.')
+  it('has one step for a view or a rule of a pack: its file and the key as it is written under "brings"; and says that the person answers both questions of the install', () => {
+    expect(viewStep()).toEqual(['my-pack/extensions/<id>.superglass-ext.json', '"extensions": { "contract": 1 }'])
+    expect(sentences()).toContain('Do not offer it too: the pack brings it.')
     expect(sentences()).toContain('The person answers both, never you.')
   })
 
@@ -301,7 +301,7 @@ describe('the folder that the first step of the page writes, and its check as th
     const [file, key] = viewStep()
     const folder = path.join(root, 'with-views')
     await mkdir(path.join(folder, 'shapes'), { recursive: true })
-    await writeFile(path.join(folder, 'superglass-pack.json'), JSON.stringify({ format: 'superglass-pack', version: 1, brings: { shapes: { contract: 1 }, [key]: { contract: 1 } } }))
+    await writeFile(path.join(folder, 'superglass-pack.json'), JSON.stringify({ format: 'superglass-pack', version: 1, brings: { shapes: { contract: 1 }, ...(JSON.parse(`{${key}}`) as object) } }))
     await writeFile(path.join(folder, 'shapes', 'gate.json'), JSON.stringify({ name: 'Gate', hint: 'Lets work through when it is ready', group: 'Flow', kind: 'box' }))
     for (const member of [firings(), checkedFirst()]) {
       const at = path.join(root, file.replace('my-pack', 'with-views').replace('<id>', String(member.id)))

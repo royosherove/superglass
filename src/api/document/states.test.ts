@@ -9,7 +9,7 @@ import type { ArchDocument, NodeItem } from '../../model/types'
 import { parseDocument, serializeDocument } from '../../model/validate'
 import { designDocument, documentHtml, documentMarkdown, picturesAsked } from '.'
 import { htmlText } from './html'
-import { mdText } from './markdown'
+import { mdText } from './mdText'
 
 const MADE = '2026-11-27T04:00:00.000Z'
 

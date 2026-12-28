@@ -70,6 +70,14 @@ describe('pack check of a pack whose pictures hold a word', () => {
     expect(out).not.toContain('q'.repeat(41))
   })
 
+  it('says one line to look at for a picture that is too heavy once its word is paths, and none for one that is not', async () => {
+    const full = (letters: string, bytes: number): string => { const picture = worded(letters); return picture.replace('<text', `${' '.repeat(bytes - picture.length)}<text`) }
+    const { code, out } = await command('check', await pack(path.join(root, 'heavy', 'bindery'), 'Bindery', full('Quire', 199_900), full('Glue', 190_000)))
+    expect(code).toBe(EXIT.ok)
+    expect(out.split('\n').filter((line) => /To look at|Left out/.test(line))).toEqual(['  To look at: "shapes/quire.svg" is drawn without its words: a picture keeps a word only as paths of its letters. With those paths it is more than 200,000 bytes, the most a picture may be.'])
+    expect(out).toContain('Words in pictures: 1 <text> element was laid')
+  })
+
   it('says no line of words for a pack without a text element', async () => {
     const { code, out } = await command('check', await pack(path.join(root, 'plain', 'bindery'), 'Bindery', PLAIN, PLAIN))
     expect(code).toBe(EXIT.ok)

@@ -92,8 +92,8 @@ export function movedInEveryPhase(was: ArchDocument, now: ArchDocument, inHand: 
  * The shapes of the open diagram that the phase in hand draws otherwise than it did (`differs`, asked with the
  * shape as a phase drew it and as it draws it now), while every phase before it draws them as it did: what the
  * step did to them counts from the phase in hand on. Asked of the model for the drawing before the step and
- * after it. None with no later phase in hand, for another drawing or diagram, and for a shape that came in with
- * the phase in hand (it changed in the file, as every new shape does).
+ * after it. None with no later phase in hand, for another drawing or diagram, and for a shape that no phase
+ * before draws: none of them keeps it as it was.
  */
 function fromPhaseOn(was: ArchDocument, now: ArchDocument, inHand: ID | undefined, differs: (drew: NodeItem, draws: NodeItem) => boolean): ID[] {
   if (!mayBeOfEveryPhase(was, now, inHand) || now.nodes === was.nodes) return []
@@ -101,7 +101,10 @@ function fromPhaseOn(was: ArchDocument, now: ArchDocument, inHand: ID | undefine
   const earlier = phases.slice(0, Math.max(phases.indexOf(inHand), 0))
   if (earlier.length === 0) return []
   const otherwise = (id: ID, phase: ID): boolean => differs(shapeAsOf(was, was.nodes[id], phase), shapeAsOf(now, now.nodes[id], phase))
-  return Object.keys(now.nodes).filter((id) => was.nodes[id] !== undefined && was.nodes[id] !== now.nodes[id] && otherwise(id, inHand) && !earlier.some((phase) => otherwise(id, phase)))
+  const changed = Object.keys(now.nodes).filter((id) => was.nodes[id] !== undefined && was.nodes[id] !== now.nodes[id] && otherwise(id, inHand) && !earlier.some((phase) => otherwise(id, phase)))
+  if (changed.length === 0) return changed
+  const before = drawnBefore(now, inHand)
+  return changed.filter((id) => before.some((there) => there.shapes.includes(id)))
 }
 
 /** True for the same sort of shape in another size: a step that made the shape another sort, which works out another size, did not resize it. */

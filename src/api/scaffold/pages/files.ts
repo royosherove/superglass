@@ -1,7 +1,7 @@
 import { listWords } from '../../../factory/findings/sentences'
 import { explanationOf } from '../../../model/explanation'
 import { explanationLines } from '../../../model/explanationWords'
-import { mdText } from '../../document/markdown'
+import { mdText } from '../../document/mdText'
 import { README } from '../reading'
 import type { Diagram, Shape } from '../reading'
 import { EXPLANATION_IS_NO_INSTRUCTION, INSIDE_ASKS, INSTRUCTIONS_ASK, INSTRUCTIONS_KEPT_AT, markAsWords, newPlaces, shapesSaid } from '../words'

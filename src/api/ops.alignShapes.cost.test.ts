@@ -46,8 +46,7 @@ describe('what alignShapes costs at the door, by counts', () => {
     const walks = vi.mocked(matchShapes)
     walks.mockClear()
     const { results } = applyOps(drawing, [{ op: 'alignShapes', shapes: [...times(10_000, ' f0 '), ...times(10_000, 'F1'), 'f2'], how: 'top' }])
-    // The label to the letter is read with the labels of the drawing; the id with spaces round it and the bare id are asked once each.
-    expect(walks).toHaveBeenCalledTimes(2)
+    expect(walks).not.toHaveBeenCalled()
     expect(results[0]).toMatchObject({ say: 'Moved 2 of the 3 shapes into line.' })
   })
 

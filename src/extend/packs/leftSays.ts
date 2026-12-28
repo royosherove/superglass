@@ -2,7 +2,7 @@ import type { SaysPastFormat } from '../../art/hidesItself'
 import { formatCount } from '../../factory/words'
 import { fileEndWritten } from '../../model/fileEnds'
 import { NAME } from '../../name.mjs'
-import { AN_ICON_SET, PACK_FILE, PACK_LIMITS } from './manifest'
+import { AN_ICON_SET, EXTENSIONS_WRITTEN, PACK_FILE, PACK_LIMITS } from './manifest'
 import { EXTENSIONS, ICON_SET, ICONS, SET_BYTES_MOST, SET_GRAMMAR, SHAPES } from './packPath'
 import type { PictureLeft } from './writtenByInstall'
 
@@ -20,8 +20,8 @@ export function counted(count: number, one: string): string {
 
 export const was = (count: number): string => (count === 1 ? 'was' : 'were')
 
-/** The two ways to add so many files of extensions, as the end of a sentence: the one wording. */
-export const addFromAFile = (count: number): string => `add ${count === 1 ? 'it' : 'each'} with File, Extensions, "Add from a file", or with ${NAME.command} extension add <file>.`
+/** The two ways to add so many files of extensions, or to change what is kept by them, as the end of a sentence: the one wording. */
+export const addFromAFile = (count: number, does: 'add' | 'change' = 'add'): string => `${does} ${count === 1 ? 'it' : 'each'} with File, Extensions, "Add from a file", or with ${NAME.command} extension add <file>.`
 
 /** What a look at a folder of packs says of the folders whose names no pack can have: how many it passed over. */
 export const foldersPassedSaid = (count: number): string => `${formatCount(count)} ${count === 1 ? 'folder was' : 'folders were'} passed over: a name that begins with a dot, or that cannot be said on one line, is not read as a pack.`
@@ -114,8 +114,11 @@ export const LEFT_SAYS = {
   textCut: (key: string, had: number, kept: number): string => `"${key}" has ${formatCount(had)} characters and was cut to the first ${formatCount(kept)}.`,
   /** Of a picture of which the app makes no shape, where a look without a browser is sure of it: `where` is its file, said in quotation marks, `why` a sentence of this table. */
   notDrawn: (where: string, why: string): string => `${where} is not drawn: ${why}`,
-  /** Of a picture with a word that is not kept whole as paths of its letters, so that it is drawn as it came, without its words: `where` as above, `walked` the fixed sentence about the word. */
-  wordsNotKept: (where: string, walked: string): string => `${where} is drawn without its words: a picture keeps a word only as paths of its letters. ${walked}`,
+  /** Of a picture whose words are not kept as paths of their letters, so that it is drawn as it came, without them: `where` as above, `why` the fixed sentence about a word, or `withThosePaths`. */
+  wordsNotKept: (where: string, why: string): string => `${where} is drawn without its words: a picture keeps a word only as paths of its letters. ${why}`,
+  /** `past` ends a sentence about the picture with its words as paths: which bound it is past. */
+  withThosePaths: (past: string): string => `With those paths ${past}.`,
+  pastPictureBytes: `it is more than ${formatCount(PACK_LIMITS.svgBytes)} bytes, the most a picture may be`,
   /** `tags` are the elements that a shape is made of. */
   drawsNothing: (tags: readonly string[]): string => `It has no element that draws: no ${tags.slice(0, -1).join(', ')} or ${tags.at(-1)}.`,
   /** `bound` ends a sentence about the file: which bound of a picture's text it is past. */
@@ -151,6 +154,10 @@ export const MEMBER_LEFT = {
   links: (many: number): string => `${counted(many, 'link')} in its folder "${EXTENSIONS}" ${was(many)} passed over: ${A_LINK_POINTS_AWAY}`,
   /** Of the other names in that folder that are no plain file (a folder, a pipe, a socket), by their count alone: none is opened, and none is named. */
   notPlain: (many: number): string => `${counted(many, 'name')} in its folder "${EXTENSIONS}" that ${many === 1 ? 'is' : 'are'} no plain file ${was(many)} passed over: an extension is a plain file ${AN_EXTENSION_FILE}.`,
+  /** Of the plain files in that folder whose name is no name of an extension's file, by their count alone. A name that begins with a dot is not counted. */
+  misnamed: (many: number): string => `${counted(many, 'file')} in its folder "${EXTENSIONS}" ${was(many)} passed over: an extension is a plain file ${AN_EXTENSION_FILE}.`,
+  /** Of the extension files of a pack whose small file does not say that it brings extensions. */
+  notSaid: (many: number): string => `${counted(many, 'extension file')} in its folder "${EXTENSIONS}" ${was(many)} passed over: ${PACK_FILE} does not say that the pack brings ${many === 1 ? 'it' : 'them'}. Put ${EXTENSIONS_WRITTEN} under "brings".`,
   /** `id` is the id that the file says: the door checked it. */
   otherId: (id: string): string => `its "id" is "${id}", and an extension file of a pack is named by its id.`,
   secondOfId: (id: string): string => `another extension file of this pack has the id "${id}".`,

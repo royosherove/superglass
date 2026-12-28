@@ -4,7 +4,7 @@ import { PACK_LIMITS } from '../../src/extend/packs/manifest'
 import { packExtensions } from '../../src/extend/packs/packExtensions'
 import type { PackMember } from '../../src/extend/packs/packExtensions'
 import { EXTENSIONS } from '../../src/extend/packs/packPath'
-import { extensionFilesCounted } from '../../src/extend/packs/tree'
+import { extensionFilesCounted, leftSaid, namesAnExtensionFile } from '../../src/extend/packs/tree'
 import type { ExtensionName, TreeCounts } from '../../src/extend/packs/tree'
 import { sha256Of } from '../linkedCopies'
 import { bytesOf, entriesOf, extensionFilesSaid, extensionNamesAsked, heldInside, KIND_FOLDER_SAYS, NO_EXTENSION_FILES, textIn } from '../packs'
@@ -40,6 +40,8 @@ export interface MemberRead {
 export interface MembersRead {
   members: MemberRead[]
   left: string[]
+  /** A sentence for each thing in the file of a member that the door passed over; not there where it passed over none. */
+  notes?: string[]
 }
 
 export interface MembersOfPack extends MembersRead {
@@ -97,7 +99,8 @@ export function extensionsHeld(folder: string | HeldFolder, heldOpen?: string | 
       const opened = files.map((name) => ({ name, bytes: seen.has(name) ? bytesAt(path.join(held.through, name), PACK_LIMITS.extensionBytes, seen.get(name)) : null }))
       const judged = packExtensions(opened.map(({ name, bytes }) => ({ name, text: bytes === null ? null : textIn(bytes) })))
       const members = judged.flatMap((one, at) => ('member' in one ? [{ member: one.member, sha256: sha256Of(opened[at].bytes!) }] : []))
-      return held.stayed() ? { members, left: judged.flatMap((one) => ('left' in one ? [one.left] : [])) } : null
+      const notes = judged.flatMap((one) => ('member' in one ? (one.notes ?? []) : []))
+      return held.stayed() ? { members, left: judged.flatMap((one) => ('left' in one ? [one.left] : [])), ...(notes.length > 0 && { notes }) } : null
     } finally {
       held.close()
     }
@@ -135,6 +138,34 @@ const NOT_HELD_SAYS: Record<NotHeld, string> = {
 }
 
 /**
+ * How many extension files lie in the folder of extensions of a pack whose small file does not say that it brings
+ * them: the ones that would count if it did. No file is opened, and the folder is let go.
+ */
+export function extensionFilesUnsaid(folder: string): number {
+  const held = extensionsHeld(folder)
+  try {
+    return held.counted().files.length
+  } finally {
+    held.close()
+  }
+}
+
+/** Why a name with the ending of an extension's file is left for the name alone. */
+const NAMES_LEFT = ['long', 'unseen', 'signs', 'ending', 'device', 'twins'] as const satisfies readonly (keyof TreeCounts)[]
+
+/**
+ * What is said of the plain files of a held folder that are passed over for their names: how many have no name of
+ * an extension's file, then those with a name that not every disk keeps or that another has. A name that begins
+ * with a dot is passed over without a word, as in every folder of a pack.
+ */
+function namesLeft({ names, counted }: ExtensionsHeld): string[] {
+  const { left } = counted()
+  const misnamed = names.filter(({ name, kind }) => kind === 'file' && !name.startsWith('.') && !namesAnExtensionFile(name)).length
+  const unkept = Object.fromEntries(NAMES_LEFT.flatMap((reason) => (left[reason] === undefined ? [] : [[reason, left[reason]]])))
+  return [...(misnamed > 0 ? [MEMBER_LEFT.misnamed(misnamed)] : []), ...leftSaid(unkept)]
+}
+
+/**
  * The members of the pack whose folder of extensions is `held`, as a check of the pack says them. A pack with
  * no folder of extensions of its own, or with one that holds no file that counts, gets one sentence that says
  * so; where the folder holds a file past its bytes, names that were not asked or more names than are looked at,
@@ -149,6 +180,6 @@ export function membersOfPack(held: ExtensionsHeld, bytesAt: typeof bytesOf = by
   const { links = 0, unknown: others = 0 } = passed
   const notFiles = links + others > 0 ? { notFiles: { links, others } } : {}
   const saidByThePack = passed['heavy-extensions'] !== undefined || passed['unasked-extensions'] !== undefined
-  if (files.length === 0) return { members: [], left: saidByThePack ? [] : [MEMBER_LEFT.none], ...notFiles }
-  return { ...read, ...notFiles }
+  if (files.length === 0 && !saidByThePack) return { members: [], left: [MEMBER_LEFT.none], ...notFiles }
+  return { ...read, left: [...read.left, ...namesLeft(held)], ...notFiles }
 }

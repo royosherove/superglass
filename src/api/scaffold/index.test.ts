@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mdText } from '../document/markdown'
+import { mdText } from '../document/mdText'
 import { STANDS_FOR_FACT } from '../../aws/binding'
 import { addDecision } from '../../model/decisions'
 import { WITH_A_MARK, marksReadWhereQuoted } from '../../model/decisions.testkit'

@@ -13,7 +13,10 @@ import type { Choice } from './choice'
 import type { Listed, Thing } from './list'
 import { answersOf, detailOf, sentenceOf } from './wizard'
 
-/** What the tests of `start` and `doctor` share: a command line run in this process, and a server that offers no real agent. */
+/**
+ * What the tests of `start` and `doctor` share: a command line run in this process, and a server that offers no
+ * real agent. A test of a word of an operation calls `arch3d` too, with its operations as `stdin`.
+ */
 
 interface Ran {
   code: number
@@ -27,8 +30,8 @@ interface Ran {
 /** The streams of the command that `arch3d` runs now: the wizard of a test writes its questions there. */
 let running: Io | undefined
 
-/** Runs one command line with a home of its own under `root`, in a pipe unless `terminal` says that a person reads both streams and types at the keyboard. Nothing listens on port 1, so no test finds a server it was not pointed at. */
-export async function arch3d(root: string, args: string[], options: { cwd?: string; env?: NodeJS.ProcessEnv; terminal?: boolean } = {}): Promise<Ran> {
+/** Runs one command line with a home of its own under `root`, in a pipe unless `terminal` says that a person reads both streams and types at the keyboard. `stdin` is what the command reads from standard input. Nothing listens on port 1, so no test finds a server it was not pointed at. */
+export async function arch3d(root: string, args: string[], options: { cwd?: string; env?: NodeJS.ProcessEnv; terminal?: boolean; stdin?: string } = {}): Promise<Ran> {
   const out: string[] = []
   const err: string[] = []
   const all: string[] = []
@@ -36,7 +39,7 @@ export async function arch3d(root: string, args: string[], options: { cwd?: stri
     out: (text) => void (out.push(text), all.push(text)),
     err: (text) => void (err.push(text), all.push(text)),
     outBytes: (bytes) => out.push(Buffer.from(bytes).toString('utf8')),
-    readStdin: async () => '',
+    readStdin: async () => options.stdin ?? '',
     env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1', ...options.env },
     cwd: options.cwd ?? root,
     home: homeOf(root),

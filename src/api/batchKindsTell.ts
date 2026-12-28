@@ -40,21 +40,36 @@ export const RULE_THING_WORK = 2
  * A shape that an operation writes among several, by "shapes" of updateShape or by the rule of an updateWhere: by
  * measure so many units, and so many where it becomes another concept or another kind and is made anew.
  */
-export const WRITTEN_SHAPE_WORK = 5
-export const REMADE_SHAPE_WORK = 24
+export const WRITTEN_SHAPE_WORK = 10
+export const REMADE_SHAPE_WORK = 50
 
 /** An entry of a later phase of such a shape, held against the phases again where the operation sends "phase" or "until". */
-export const ENTRY_AGAIN_WORK = 6
+export const ENTRY_AGAIN_WORK = 12
 
-/** So many letters of the names of such shapes, whose lines are read again, are one unit. */
+/** So many letters of the names of shapes whose names are read are one unit. */
 export const LETTERS_A_UNIT = 100
+
+/** The units of the letters of these names. */
+export const lettersWork = (shapes: ReadonlyArray<{ label: string }>, letters = LETTERS_A_UNIT): number => Math.floor(shapes.reduce((all, { label }) => all + label.length, 0) / letters)
 
 /** What an operation that writes several shapes tells for them before it writes the first: by what it sends, `remade` for a concept or a kind and `phased` for "phase" or "until". */
 export function writtenWork(shapes: ReadonlyArray<{ label: string; later?: readonly unknown[] }>, { remade, phased }: { remade: boolean; phased: boolean }): number {
-  const letters = shapes.reduce((all, { label }) => all + label.length, 0)
   const entries = phased ? shapes.reduce((all, { later }) => all + (later?.length ?? 0), 0) : 0
-  return (remade ? REMADE_SHAPE_WORK : WRITTEN_SHAPE_WORK) * shapes.length + ENTRY_AGAIN_WORK * entries + Math.floor(letters / LETTERS_A_UNIT)
+  return (remade ? REMADE_SHAPE_WORK : WRITTEN_SHAPE_WORK) * shapes.length + ENTRY_AGAIN_WORK * entries + lettersWork(shapes)
 }
+
+/** What a shape stands for in a list of shapes by what they are called, beside the letters of its label. */
+export const LISTED_SHAPE_WORK = 4
+/** So many letters of such labels are one unit. */
+export const LISTED_LETTERS_A_UNIT = 25
+
+/** What a list of these shapes by what they are called stands for. */
+export function listedWork(shapes: ReadonlyArray<{ label: string }>): number {
+  return LISTED_SHAPE_WORK * shapes.length + lettersWork(shapes, LISTED_LETTERS_A_UNIT)
+}
+
+/** The operations that bring no shape, take none and write the label of none. */
+export const LEAVES_LABELS: ReadonlySet<OpName> = new Set<OpName>(['addLayer', 'updateLayer', 'moveToLayer', 'connect', 'updateConnector', 'removeConnector', 'addLoop', 'updateLoop', 'removeLoop', 'alignShapes'])
 
 /**
  * A marking reads the factory and the list of findings of the whole document: by measure each shape and connector

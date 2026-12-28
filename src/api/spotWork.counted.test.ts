@@ -4,7 +4,7 @@ import type { ArchDocument } from '../model/types'
 import { SAMPLES, loadSample } from '../samples'
 import type { SpotsTold } from './nextFreeSpot'
 import { OpError } from './fields'
-import { applyOps, MAX_OPS, OP_NAMES, SPOT_WORK_AT_MOST, TOO_MUCH_SEARCHING, TOO_MUCH_SEARCHING_FOR_ONE, TOO_MUCH_SEARCHING_TO_LEAVE, TOO_MUCH_WORK } from './ops'
+import { applyOps, CARD_BY_ITS_ID, MAX_OPS, OP_NAMES, SPOT_WORK_AT_MOST, TOO_MUCH_SEARCHING, TOO_MUCH_SEARCHING_FOR_ONE, TOO_MUCH_SEARCHING_TO_LEAVE, TOO_MUCH_WORK } from './ops'
 import { LEAVES_FOOTPRINTS, TOUCHES_FOOTPRINTS, noPlace, pairs, run, twelveMoreEverywhere } from './testing/spotDrawings'
 import type { Op } from './testing/spotDrawings'
 
@@ -148,10 +148,11 @@ describe('the bound of the searches for a free spot of one batch', () => {
   })
 
   it('the sentence of the work of one batch is the one that is said, on one line and under 260 letters after the longest head of an operation', () => {
-    expect(TOO_MUCH_WORK).toBe('this batch asks for more work than one batch may do. Send the operations before this one as one batch, and the rest after it. A picture that the drawing holds already can be sent by its id.')
+    expect(TOO_MUCH_WORK).toBe('this batch asks for more work than one batch may do. Send the operations before this one as one batch, and the rest after it.')
+    expect(CARD_BY_ITS_ID).toBe('A picture that the drawing holds already can be sent by its id.')
     expect(TOO_MUCH_WORK).not.toMatch(/\n/)
     const longestHead = Math.max(...OP_NAMES.map((name) => `ops[${MAX_OPS - 1}] (${name}): `.length))
-    expect(longestHead + TOO_MUCH_WORK.length).toBeLessThan(260)
+    expect(longestHead + `${TOO_MUCH_WORK} ${CARD_BY_ITS_ID}`.length).toBeLessThan(260)
   })
 
   it('a batch whose shapes each have a size of their own is refused where it passes the bound, the drawing stays as it was, and its two halves are carried out', () => {

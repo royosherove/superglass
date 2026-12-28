@@ -4651,7 +4651,9 @@ drawing the stage shows) and writes the result to the file in three ways. What a
 (`LATER_LETS_IN`, src/model/shapeDiffers.ts: a place, a name and a size; no entry says the name of a sticky
 note: `laterLetsIn`) of a shape that an
 earlier phase draws, and a change of its sort into something a shape can be from a later phase on, go into the
-shape's `later` entry of that phase, so every earlier phase is drawn as it was. The hand-made bends of a
+shape's `later` entry of that phase, so every earlier phase is drawn as it was. So they do for a shape that no
+earlier phase draws, because its diagram comes in later, where it has an entry of that phase or of one before
+it: that entry is drawn over the shape itself. The hand-made bends of a
 connector that an earlier phase draws are not written. Everything else goes to the file as the edit left it and
 holds in every phase. The function answers what it caught, so a door can tell the person which changes count
 from the phase on and which hold in every phase. The operation `updateShape` with `fromPhase` asks the same

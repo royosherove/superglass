@@ -57,7 +57,7 @@ export function judgeSentFile(sent: unknown, files: FileTable | undefined, roomy
 
 /** The count of the work of a batch, as its operations hand it to a judge: what they have told so far, and the asking that refuses the operation in hand past the bound. */
 export interface BatchCount {
-  walking: { work: number }
+  walking: { work: number; cards?: boolean }
   askTheCount: () => void
 }
 
@@ -73,6 +73,7 @@ function judgedFor(c: Pick<Hands, 'doc' | 'walking' | 'askTheCount'>, sent: unkn
   const tell: Tells = (units) => {
     if (c.walking === undefined || c.askTheCount === undefined) return
     c.walking.work += units
+    c.walking.cards = true
     c.askTheCount()
   }
   const roomy = (): FileTable | undefined => {

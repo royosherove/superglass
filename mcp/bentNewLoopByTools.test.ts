@@ -1,15 +1,7 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { startServer } from '../server'
-import type { RunningServer } from '../server'
-import { CHAT_TOOLS } from '../server/agent/harnesses'
-import { Backend } from './backend'
-import { createMcpServer } from './server'
+import { type ChatSession, chatSession } from './testing/chatSession'
 
 /**
  * A loop that is bent from its first operation, through the tools that the chat has: the operations of
@@ -18,20 +10,8 @@ import { createMcpServer } from './server'
  */
 
 let dir: string
-let running: RunningServer
-let backend: Backend
-let server: McpServer
-let chat: Client
-
-interface Answer {
-  isError?: boolean
-  content: Array<{ type: string; text?: string }>
-}
-
-async function call(name: string, args: Record<string, unknown>): Promise<{ refused: boolean; text: string }> {
-  const answer = (await chat.callTool({ name, arguments: args })) as Answer
-  return { refused: answer.isError === true, text: answer.content.filter((block) => block.type === 'text').map((block) => block.text).join('\n') }
-}
+let call: ChatSession['call']
+let close: ChatSession['close']
 
 const SHAPES = [{ op: 'addShape', label: 'Press' }, { op: 'addShape', label: 'Bindery' }, { op: 'addShape', label: 'Store' }]
 const POINTS = '[{"at":0.3,"by":2},{"at":0.7,"by":0.5}]'
@@ -39,22 +19,10 @@ const POINTS = '[{"at":0.3,"by":2},{"at":0.7,"by":0.5}]'
 const lineOf = (outline: string, id: string): string => outline.split('\n').find((line) => line.includes(`(${id})`)) ?? 'no such line'
 
 beforeAll(async () => {
-  dir = await mkdtemp(path.join(tmpdir(), 'mcp-bent-new-loop-'))
-  running = await startServer({ dir: path.join(dir, 'ws'), port: 0, appDir: path.join(dir, 'no-app') })
-  backend = new Backend({ server: running.url, env: {} })
-  server = createMcpServer(backend, { launch: () => true, chat: CHAT_TOOLS, chatId: 'c41' })
-  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
-  chat = new Client({ name: 'bent-new-loop-chat', version: '1.0.0' })
-  await Promise.all([server.connect(serverSide), chat.connect(clientSide)])
+  ;({ dir, call, close } = await chatSession('mcp-bent-new-loop-'))
 })
 
-afterAll(async () => {
-  await chat.close()
-  await server.close()
-  await backend.close()
-  await running.close()
-  await rm(dir, { recursive: true, force: true })
-})
+afterAll(() => close())
 
 describe('a loop made bent through the tools of the chat', () => {
   it('the operations of create_diagram make a bent loop, and get_diagram says its points', async () => {

@@ -61,7 +61,8 @@ describe('the pages, on the views and rules of a pack', () => {
     const [count] = askedAtInstall(['view', 'rule']).split(/(?<=\.) /)
     expect(read(CLI)).toContain(`\`Views and rules: ${count}\`, and that an install asks before it adds them.`)
     const view = { id: 'x-firings', kind: 'view', name: 'Firings', does: 'add' } as const
-    expect(read(CLI)).toContain([standSaid(['my-pack']), addsQuestion([view], 0)].join(' ').replace(/\s+/g, ' '))
+    expect(read(CLI)).toContain(addsQuestion([view], 0).replace(/\s+/g, ' '))
+    expect(read(CLI)).toContain(`\`${standSaid(['my-pack'])}\``)
   })
 
   it.each([EXTENSIONS, API])('%s says that a change is refused with 409 where what stood cannot be kept', (page) => {

@@ -27,6 +27,8 @@ import { withoutUnseen } from './unseen'
  * - WHAT THE SHELF ANSWERED IS WHAT IS SAID, in the sentences of `setExtension` (`putSaid`), with the name that
  *   it answered in quotation marks. A member that is refused is said in the sentence of the refusal, and the
  *   members after it go on. Nothing is rolled back.
+ * - AN APP THAT GAVE NO ANSWER IS NOT ASKED AGAIN: after a put of which it is not known what the shelf did, no
+ *   other member is put. Each that would have been is said as not tried, with the way to add it later.
  * - NOTHING IS THROWN: an asker or a port that throws, or that answers what is no answer, is a member that is
  *   not said as added. After a put with no answer that can be read it is not known what the shelf did, and that
  *   is what is said.
@@ -65,8 +67,8 @@ export interface PackMembersAsk {
   packs: readonly (readonly MemberAsRead[])[]
   /** What the person was shown that the install does with each of those members, before the yes: in the same places. */
   shown: readonly (readonly MemberDoes[])[]
-  /** The ids of those that were shown as taken out before: one that was taken out and is not among them is left. */
-  takenOutShown?: ReadonlySet<string>
+  /** Those that were shown as taken out before, by their ids, each as the listing had it then (`takenOutRow`): one that was taken out and is not among them, or is another by now, is left. */
+  takenOutShown?: ReadonlyMap<string, unknown>
   /** What was read of the members that stood when that was shown: a change is held to it. */
   asShown: unknown
   /** A member read again, with the SHA-256 of the bytes read again, or nothing where it cannot be read. */
@@ -106,6 +108,7 @@ export const ADD_SAYS = {
   same: 'The same one is added already: nothing changes.',
   readAgain: 'Its file did not read the same a second time, so it is not added.',
   keptMoved: 'What is kept under this id is not what it was when this was shown, so it is not added.',
+  notTried: 'The app did not say whether one before it was added, so it was not tried. Run the command again to be asked for it.',
   noAnswer: 'No answer came back that can be read, so it is not known whether it was added: File, Extensions shows what is added.',
 } as const
 
@@ -209,11 +212,17 @@ interface HeldTo {
   keptWhenShown: ReadonlyMap<string, Record<string, unknown>>
 }
 
-/** Whether the person was shown that one of an id was taken out. */
-const takenOutShown = (ask: PackMembersAsk) => (id: string): boolean => ask.takenOutShown?.has(id) === true
+/** What a workspace's listing says of the one of an id that was taken out; undefined where it says none. */
+export const takenOutRow = (listing: unknown, id: string): unknown => (isRecord(listing) ? listOf(listing.takenOut).find((row) => isRecord(row) && row.id === id) : undefined)
 
-/** One member: nothing is asked for one that was not shown as added, that the plan leaves or finds the same; else it is read again, the workspace is asked again, and it is put once. */
-async function memberAdded(ask: PackMembersAsk, place: Omit<MemberPlace, 'id'>, handed: unknown, heldTo: HeldTo | null): Promise<MemberSaid> {
+/** Whether the person was shown that one of an id was taken out, and that very one is what can be put back now. */
+const takenOutShown = (ask: PackMembersAsk, listing: unknown) => (id: string): boolean => {
+  const shown = ask.takenOutShown?.get(id)
+  return shown !== undefined && holdsTheSame(shown, takenOutRow(listing, id))
+}
+
+/** One member: nothing is asked for one that was not shown as added, that the plan leaves or finds the same, or that comes after a put with no answer; else it is read again, the workspace is asked again, and it is put once. */
+async function memberAdded(ask: PackMembersAsk, place: Omit<MemberPlace, 'id'>, handed: unknown, heldTo: HeldTo | null, noAnswerBefore: boolean): Promise<MemberSaid> {
   const made = extensionOf(handed)
   const named = made ? { id: made.id, kind: made.kind, name: made.name } : { id: '', kind: '', name: '' }
   const notAdded = (says: string): MemberSaid => ({ ...named, became: 'notAdded', says })
@@ -222,12 +231,13 @@ async function memberAdded(ask: PackMembersAsk, place: Omit<MemberPlace, 'id'>, 
   if (!made || planned.does === 'left') return notAdded(planned.why ?? PLAN_SAYS.unknown)
   if (planned.does === 'same') return { ...named, became: 'same', says: ADD_SAYS.same }
   if (planned.does !== shown) return notAdded(ADD_SAYS.keptMoved)
+  if (noAnswerBefore) return notAdded(ADD_SAYS.notTried)
 
   const again = sameAgain(await answerOf(() => ask.readAgain({ ...place, id: made.id })), handed, made)
   if (!again) return notAdded(ADD_SAYS.readAgain)
 
   const { listing, read } = heldOf(await answerOf(() => ask.held([made.id])))
-  const [now] = planMembers([{ extension: again, says: '' }], listing, read, ask.replace, takenOutShown(ask))
+  const [now] = planMembers([{ extension: again, says: '' }], listing, read, ask.replace, takenOutShown(ask, listing))
   if (now.does === 'left') return notAdded(now.why ?? PLAN_SAYS.unknown)
   const whenShown = keptWhenShown.get(made.id)
   const asItWas = planned.does === 'add' || (whenShown !== undefined && holdsTheSame(readsById(read).get(made.id), whenShown))
@@ -250,7 +260,7 @@ export async function addPackMembers(ask: PackMembersAsk): Promise<PackMembersAd
   const toPlan = handed.map((pack, at) => pack.flatMap((one, member) => (SHOWN_AS_ADDED.has(shownOf[at]?.[member]) ? [{ one, member }] : [])))
   const ids = new Set(toPlan.flat().flatMap(({ one }) => extensionOf(one)?.id ?? []))
   const { listing, read } = heldOf(await answerOf(() => ask.held([...ids])))
-  const plans = planMembersOfInstall(toPlan.map((pack) => pack.map(({ one }) => (isRecord(one) ? one.member : undefined) as PackMember)), listing, read, ask.replace, takenOutShown(ask))
+  const plans = planMembersOfInstall(toPlan.map((pack) => pack.map(({ one }) => (isRecord(one) ? one.member : undefined) as PackMember)), listing, read, ask.replace, takenOutShown(ask, listing))
   const keptWhenShown = readsById(ask.asShown)
   const heldToOf = (pack: number, member: number): HeldTo | null => {
     const at = toPlan[pack].findIndex((one) => one.member === member)
@@ -258,9 +268,14 @@ export async function addPackMembers(ask: PackMembersAsk): Promise<PackMembersAd
   }
 
   const packs: MemberSaid[][] = []
+  let noAnswerYet = false
   for (const [pack, ofPack] of handed.entries()) {
     const said: MemberSaid[] = []
-    for (const [member, one] of ofPack.entries()) said.push(await memberAdded(ask, { pack, member }, one, heldToOf(pack, member)))
+    for (const [member, one] of ofPack.entries()) {
+      const became = await memberAdded(ask, { pack, member }, one, heldToOf(pack, member), noAnswerYet)
+      noAnswerYet ||= became.became === 'notKnown'
+      said.push(became)
+    }
     packs.push(said)
   }
   const every = packs.flatMap((said, pack) => said.map((one): MemberOfPack => ({ ...one, pack })))

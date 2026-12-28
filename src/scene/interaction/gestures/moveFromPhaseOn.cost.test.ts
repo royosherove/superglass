@@ -88,10 +88,10 @@ afterEach(() => {
  * How often a step of a drag of one shape under "Pilot" asks each shape of the file: its walks of them all. One of
  * them is the hand of a drawing look (`handWins`), which holds each shape of the step against the shape it was.
  */
-const WALKS_OF_ONE = 21
+const WALKS_OF_ONE = 17
 /** What that step asks beside those walks, however many shapes there are. */
-const BESIDE_THE_WALKS_OF_ONE = 3
-/** How often a step of a drag of every shape under "Pilot" asks each shape of the file. */
+const BESIDE_THE_WALKS_OF_ONE = 5
+/** How often a step of a drag of every shape under "Pilot" asks each shape of the file: which shapes an earlier phase draws is asked too, for the one that comes in with "Pilot". */
 const WALKS_OF_ALL = 21
 /** What that step asks beside those walks. */
 const BESIDE_THE_WALKS_OF_ALL = 2

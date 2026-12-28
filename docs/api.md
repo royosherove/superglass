@@ -1283,8 +1283,8 @@ searches ("this batch asks for more searching for free spots than one batch may 
 One batch can only do so much work. A picture or a file that an operation brings as a card counts toward
 it, and so does each shape that an operation writes when it names several or picks them by a rule. Past that
 the batch is refused at the operation that took it past ("this batch asks for more work than one batch may
-do. Send the operations before this one as one batch, and the rest after it. A picture that the drawing holds
-already can be sent by its id."). Each part sent so is a batch of its own and ends as a batch ends.
+do. Send the operations before this one as one batch, and the rest after it."). Each part sent so is a batch of
+its own and ends as a batch ends. A picture that the drawing holds already can be sent by its id.
 
 `in` puts the shape inside a zone (the zone's id or label): on the zone's layer, in the next free spot inside it
 (or at `position`), and the zone grows when the shape does not fit. The zones around it grow with it, and what

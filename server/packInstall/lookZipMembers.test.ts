@@ -292,7 +292,7 @@ describe('the bounds of one look, with the files of "extensions" of a zip', () =
     expect([silent.notLookedAt, silent.said, silent.packs.length]).toEqual([0, [], 2])
     const saying = await ofZip({ shelf: { a: heavy('extensions'), b: heavy('extensions') } }, 'shelf')
     expect([saying.notLookedAt, saying.packs.length]).toEqual([1, 1])
-    expect(saying.said).toEqual([`One install reads ${LOOK_LIMITS.bytes / MB} MB: 1 folder was not read.`])
+    expect(saying.said).toEqual([`One install reads ${LOOK_LIMITS.bytes / MB} MB: 1 folder was not read: "b".`])
     // Of the twelve counted files of the first pack the reading of the zip had room for five: the rest are said as files that cannot be read.
     const [{ card, members }] = saying.packs
     expect([members?.length, card.left.filter((sentence) => sentence.endsWith(' cannot be read.')).length]).toEqual([5, 7])

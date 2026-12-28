@@ -2,7 +2,7 @@ import { accountIdSaid } from '../model/accountId'
 import { isAlready } from '../model/become'
 import { conceptById, KINDS } from '../model/defaults'
 import { anotherSortFrom, drawnBefore, phasesOf, shapeAsOf } from '../model/phases'
-import type { ArchDocument, ID, KindChoice, NodeItem } from '../model/types'
+import type { ArchDocument, ID, KindChoice, NodeItem, Phase } from '../model/types'
 import { wentBetween } from '../model/wentWithKind'
 import { useDoc } from '../store/docStore'
 import { shapeOnStage } from '../store/shapeOnStage'
@@ -23,15 +23,15 @@ const sortName = ({ concept, kind }: NodeItem): string => conceptById(concept)?.
  * It counts from that phase on where the phase draws one of them, a shape of an earlier phase, as another sort
  * than it did, and no earlier phase that draws one of them draws it as another sort than it did. Asked first:
  * where every phase then draws each of them as the file has it, the change was taken away and they are the
- * same in every phase again. Everywhere else the change is of every phase: with no later phase in hand, for a
- * shape that came in with the phase in hand, and for what no shape can be from a later phase on. There, for
- * one shape alone, the later phase that still draws it as another sort is named with what it is there.
+ * same in every phase again. Everywhere else the change is of every phase that draws the shape: with no later
+ * phase in hand, for a shape that no earlier phase draws, and for what no shape can be from a later phase on.
+ * There, for one shape alone, the later phase that still draws it as another sort is named with what it is there.
  */
 export function changeCounts(was: ArchDocument, now: ArchDocument, ids: readonly ID[], inHand: ID | undefined): ChangeCounts {
   const phases = phasesOf(now)
   const earlier = inHand === undefined ? [] : drawnBefore(now, inHand)
+  const another = (id: ID, phase: ID): boolean => sortOf(shapeAsOf(was, was.nodes[id], phase)) !== sortOf(shapeAsOf(now, now.nodes[id], phase))
   if (inHand !== undefined && earlier.length > 0) {
-    const another = (id: ID, phase: ID): boolean => sortOf(shapeAsOf(was, was.nodes[id], phase)) !== sortOf(shapeAsOf(now, now.nodes[id], phase))
     const drawnEarlier = (id: ID): boolean => earlier.some((there) => there.shapes.includes(id))
     const anotherEarlier = ids.some((id) => earlier.some((there, rank) => there.shapes.includes(id) && another(id, phases[rank].id)))
     if (!anotherEarlier && ids.some((id) => drawnEarlier(id) && another(id, inHand))) {
@@ -40,7 +40,13 @@ export function changeCounts(was: ArchDocument, now: ArchDocument, ids: readonly
     }
   }
   const shape = ids.length === 1 ? now.nodes[ids[0]] : undefined
-  const from = shape && anotherSortFrom(now, shape, phases.at(-1)?.id ?? null)
+  const stillFrom = (of: NodeItem): Phase | undefined => {
+    if (inHand === undefined || !another(of.id, inHand)) return anotherSortFrom(now, of, phases.at(-1)?.id ?? null)
+    // The phase in hand draws the change, from the shape itself or from what it says of that phase: only a phase after it can still draw another sort.
+    const shown = sortOf(shapeAsOf(now, of, inHand))
+    return phases.slice(phases.findIndex(({ id }) => id === inHand) + 1).find(({ id }) => sortOf(shapeAsOf(now, of, id)) !== shown)
+  }
+  const from = shape && stillFrom(shape)
   return from ? { how: 'everyPhase', still: { phase: from.name, sort: sortName(shapeAsOf(now, shape, from.id)) } } : { how: 'everyPhase' }
 }
 

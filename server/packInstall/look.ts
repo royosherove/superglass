@@ -1,7 +1,7 @@
 import type { Stats } from 'node:fs'
 import path from 'node:path'
 import { describe } from '../../src/extend/format'
-import { CARD_SAYS, notWrittenAs, packCard, passedOver } from '../../src/extend/packs/card'
+import { byNumber, CARD_SAYS, notWrittenAs, packCard, passedOver } from '../../src/extend/packs/card'
 import type { ArchiveEntry } from '../../src/extend/packs/archive'
 import type { CardShape, PackCard } from '../../src/extend/packs/card'
 import { foldersPassedSaid, LEFT_SAYS, SET_LEFT } from '../../src/extend/packs/leftSays'
@@ -161,6 +161,8 @@ export interface Looked<P = LookedPack> {
 export type Look = Looked | { refused: 'missing' | 'link' | 'file' }
 
 const MB = 1024 * 1024
+/** How many of the folders that one look has no room for are named. */
+const NAMED_OF_STOPPED = 3
 
 const SAYS = {
   more: (count: number): string => `${formatCount(count)} more ${count === 1 ? 'folder was' : 'folders were'} not read: one install takes ${LOOK_LIMITS.packs} packs. Install ${count === 1 ? 'it from its own folder' : 'them from their own folders'}.`,
@@ -168,7 +170,13 @@ const SAYS = {
   twin: (first: string): string => `Another pack of this folder, ${describe(first)}, has the same name on a disk that does not tell capitals or two forms of a letter apart, so this pack is not taken.`,
   twinInRepository: (first: string): string => `This repository holds another pack ${describe(first)}, which a disk keeps under the same name, so this pack is not taken.`,
   twinElsewhere: (first: string): string => `Another folder that was named holds a pack ${describe(first)}, which a disk keeps under the same name, so this pack is not taken.`,
-  stopped: (count: number): string => `One install reads ${LOOK_LIMITS.bytes / MB} MB: ${formatCount(count)} ${count === 1 ? 'folder was' : 'folders were'} not read.`,
+  /** Of the folder that was asked for, or one that was named among others. */
+  stopped: `One install reads ${LOOK_LIMITS.bytes / MB} MB: 1 folder was not read.`,
+  /** Of folders inside, by their names: the ones after them were read where they fit. */
+  stoppedInside: (names: readonly string[]): string => {
+    const more = names.length - NAMED_OF_STOPPED
+    return `One install reads ${LOOK_LIMITS.bytes / MB} MB: ${formatCount(names.length)} ${names.length === 1 ? 'folder was' : 'folders were'} not read: ${names.slice(0, NAMED_OF_STOPPED).map((name) => byNumber(describe(name))).join(', ')}${more > 0 ? ` and ${formatCount(more)} more` : ''}.`
+  },
   /** Of memory a file past its bound is handed as one byte over, whatever it weighs: the sentence names the bound alone. */
   smallHeavy: (file: string): string => `${file} is more than ${formatCount(PACK_LIMITS.manifestBytes)} bytes; that is the most the small file may be.`,
 } as const
@@ -436,7 +444,8 @@ export function enteredOf<T extends { name: string }>(folders: readonly T[], mos
 }
 
 /**
- * The packs in the folders of a folder that was listed, by name, as many as one look takes. Two of them that a
+ * The packs in the folders of a folder that was listed, by name, as many as one look takes. One that would
+ * take the look past its bytes is left and named, and the ones after it are read where they fit. Two of them that a
  * disk would hold as one folder (`onADisk`) are never both taken: the first by name that has no fault is, and
  * the other is refused before a file of it is read.
  */
@@ -444,19 +453,25 @@ function* packsInside<E extends LookEntry, F extends string | null>(held: Pick<E
   const { named, entered } = enteredOf(held.inside, most)
   const earlier = new Set(taken.names.keys())
   const packs: LookedOf<E, F>[] = []
+  const noRoom: string[] = []
   for (const { name, folder, enter } of entered) {
+    const before = taken.bytes
     const pack = yield* packOnce(folder, name, enter, taken, earlier, twin)
-    if (!pack) break
-    packs.push(pack)
+    if (pack) packs.push(pack)
+    else {
+      // A pack that is not taken takes no room from the ones after it.
+      taken.bytes = before
+      noRoom.push(name)
+    }
     yield
   }
   const twinsOfEarlier = packs.filter(({ row }) => earlier.has(onADisk(row.id))).length
   const links = held.entries.filter(({ kind }) => kind === 'link').length
-  const stopped = entered.length - packs.length
+  const stopped = noRoom.length
   const more = named.length - entered.length
   const passed = held.inside.length - named.length
   const unseen = held.inside.filter(({ name }) => passedOver(name) === CARD_SAYS.unseen).length
-  const said = [...(links > 0 ? [LEFT_SAYS.links(links)] : []), ...(stopped > 0 ? [SAYS.stopped(stopped)] : []), ...(more > 0 ? [SAYS.more(more)] : []), ...(passed > 0 ? [foldersPassedSaid(passed)] : [])]
+  const said = [...(links > 0 ? [LEFT_SAYS.links(links)] : []), ...(stopped > 0 ? [SAYS.stoppedInside(noRoom)] : []), ...(more > 0 ? [SAYS.more(more)] : []), ...(passed > 0 ? [foldersPassedSaid(passed)] : [])]
   return { packs, notLookedAt: stopped + more, passed, unseen, said, stopped, twinsOfEarlier }
 }
 
@@ -482,7 +497,7 @@ export function* lookIn<E extends LookEntry, F extends string | null>(held: Ente
     // A folder inside that is refused for the name of a pack of a folder looked at before was not read: it is taken for a pack.
     if (twinsOfEarlier > 0 || inside.packs.some((pack) => pack.small || (!loose && pack.row.icons.length > 0))) return { several: true, ...inside }
     // Folders that were looked at before took the bytes of this install, so no folder inside was read: what this folder is cannot be said.
-    if (before.bytes > 0 && stopped > 0 && inside.packs.length === 0) return { ...NO_PACK, notLookedAt: 1, said: [SAYS.stopped(1)] }
+    if (before.bytes > 0 && stopped > 0 && inside.packs.length === 0) return { ...NO_PACK, notLookedAt: 1, said: [SAYS.stopped] }
     // The folder is one pack: what was looked at inside it is not taken.
     Object.assign(taken, before)
   }
@@ -491,7 +506,7 @@ export function* lookIn<E extends LookEntry, F extends string | null>(held: Ente
   if (passed !== null) return { ...NO_PACK, passed: 1, said: [passed] }
   // The folder is one pack: every name that this install holds was taken by a folder before it.
   const own = yield* packOnce(held.folder, id, () => held, taken, new Set(taken.names.keys()))
-  return own ? { ...NO_PACK, packs: [own] } : { ...NO_PACK, notLookedAt: 1, said: [SAYS.stopped(1)] }
+  return own ? { ...NO_PACK, packs: [own] } : { ...NO_PACK, notLookedAt: 1, said: [SAYS.stopped] }
 }
 
 /**

@@ -14,7 +14,7 @@ import { readPack } from '../packs'
 import { LOOK_LIMITS, lookAt } from './look'
 import type { LookedFile, LookedPack } from './look'
 import { asWritten, lies } from './testing/trees'
-import { planInstall, removePack, startInstall, WRITE_SAYS, writePack } from './write'
+import { planInstall, removePack, startInstall, withRoom, WRITE_SAYS, writePack } from './write'
 import type { CameFrom, Written } from './write'
 
 /** The writer of packs: what a look showed lands whole in `packs/` of a workspace, or nothing of it does. */
@@ -220,13 +220,29 @@ describe('a pack is written into packs/ of a workspace', () => {
     expect(WRITE_SAYS.changed).toBe("Its folder changed after it was shown. Run the command again; if it says this again, copy the folder to this computer's own disk first.")
   })
 
-  it('counts the bytes that it reads toward the bytes of one look, over all packs of an install', async () => {
-    const pack = looked(copyOfHello())
+  it('counts the bytes that it writes over all packs of an install: a pack that does not fit is left whole and takes no room, and one that fits is written after it', async () => {
+    const [pack, small] = [looked(copyOfHello()), looked(copyOfHello('small'))]
     const workspace = fresh('ws')
     const install = startInstall(workspace)
+    expect(await writePack(install, small, null, NOW)).toEqual({ ok: true, moved: null })
+    expect(install.bytes).toBe(lies(path.join(workspace, 'packs', 'small')).reduce((sum, name) => sum + (name.endsWith('/') ? 0 : Number(name.split(' ').at(-1))), 0))
+
     install.bytes = LOOK_LIMITS.bytes - 100
-    expect(await writePack(install, pack, null, NOW)).toEqual({ ok: false, said: WRITE_SAYS.changed })
-    expect(lies(workspace)).toEqual(['packs/'])
+    const before = lies(workspace)
+    expect(await writePack(install, pack, null, NOW)).toEqual({ ok: false, said: WRITE_SAYS.noRoom })
+    expect([lies(workspace), install.bytes]).toEqual([before, LOOK_LIMITS.bytes - 100])
+  })
+
+  it('counts a picture by the text that is written of it, and plans no room for a pack that is left out or stands', () => {
+    const pack = looked(copyOfHello())
+    const heavy = (writes: number): LookedPack => ({ ...pack, files: [{ ...pack.files[0], writes: 'x'.repeat(writes) }] })
+    const most = LOOK_LIMITS.bytes
+    const [installs, stands, left] = [{ does: 'install' }, { does: 'same' }, { does: 'left-out', why: 'another' }] as const
+    const no = (why: string): object => ({ does: 'left-out', why })
+    expect(withRoom([heavy(most), heavy(1)], [installs, installs])).toEqual([installs, no(WRITE_SAYS.noRoom)])
+    expect(withRoom([heavy(most), heavy(most), heavy(most)], [stands, left, installs])).toEqual([stands, left, installs])
+    expect(withRoom([heavy(most - 1), heavy(2), heavy(1)], [installs, { does: 'replace', replaces: 'hello' }, installs])).toEqual([installs, no(WRITE_SAYS.noRoom), installs])
+    expect(withRoom([heavy(most + 1), heavy(most)], [installs, installs])).toEqual([no(WRITE_SAYS.tooLarge), installs])
   })
 
   it('moves a pack that stands there to packs/.removed under its own name, by the time and four hex digits, and deletes nothing', async () => {

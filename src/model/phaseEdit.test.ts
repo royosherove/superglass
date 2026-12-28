@@ -2,9 +2,10 @@ import { freeze, produce } from 'immer'
 import { describe, expect, it } from 'vitest'
 import { readAgain, READ_AS_WRITTEN } from '../testing/readAgain'
 import { createNode } from './defaults'
+import { contentOf } from './diagrams'
 import { editFromPhase } from './phaseEdit'
 import { docAsOf, phasesOf, shapeAsOf, thereIn, withShapesAsOf } from './phases'
-import { FIXTURE_MOVED, FIXTURE_PHASES, phasesFixture, phasesFixtureMoved, phasesFixtureTurned } from './phasesFixture'
+import { FIXTURE_INSIDE, FIXTURE_MOVED, FIXTURE_PHASES, phasesFixture, phasesFixtureMoved, phasesFixtureTurned } from './phasesFixture'
 import { choiceOf, LATER_LETS_IN, laterWritten } from './shapeDiffers'
 import { countingShapes } from './testing/countingShapes'
 import { becoming, dragged, PHASE_EDITS, phasesFixtureScaleSays, SCALE_SAYS } from './testing/phaseEdits'
@@ -24,12 +25,9 @@ const NOTHING_CAUGHT = { shapes: [], bends: [] }
 type Recipe = (draft: ArchDocument) => void
 
 /** How often a step of a drag asks each shape of the file: its walks of them all. */
-const WALKS = 12
-/**
- * What a step asks beside those walks: the two shapes that "Today" does not draw are asked once less, and the
- * shapes at the ends of the three bent connectors are asked five times for where they stand.
- */
-const BESIDE_THE_WALKS = 3
+const WALKS = 8
+/** What a step asks beside those walks: the shapes at the ends of the three bent connectors are asked five times for where they stand. */
+const BESIDE_THE_WALKS = 5
 
 /** The edit as the store hands it, and the drawing that it was handed. */
 function under(file: ArchDocument, phase: ID | null, recipe: Recipe) {
@@ -442,6 +440,34 @@ describe('the writer of an edit under a later phase is pure and total', () => {
     expect(caught.shapes).toEqual([{ id: REVIEW, things: ['position'], sort: false }])
     expect(doc.nodes[REVIEW].position).toEqual(file.nodes[REVIEW].position)
     expect(shapeAsOf(doc, doc.nodes[REVIEW], PILOT).position).toEqual({ x: 360, z: 480 })
+  })
+})
+
+describe('a shape of a diagram that comes in with a later phase', () => {
+  const READ = 'n_reviewer_agent_read'
+  /** The diagram inside the reviewer agent opened, with what its first shape says of later phases. */
+  function inside(later?: LaterShape[]): ArchDocument {
+    const doc = phasesFixture()
+    const sub = doc.diagrams![FIXTURE_INSIDE]
+    if (later) sub.nodes[READ].later = later
+    return { ...doc, ...contentOf(sub), openDiagramId: FIXTURE_INSIDE, trail: [{ ...contentOf(doc), diagramId: null, viaNodeId: 'n_reviewer_agent' }] }
+  }
+
+  it.each([PILOT, SCALE])('that says something of "Pilot" keeps an edit in the entry of the phase in hand: %s', (phase) => {
+    const file = inside([{ from: PILOT, position: { x: 200, z: 0 } }])
+    const { doc, caught } = under(file, phase, placed(READ, 360, 480))
+    expect(caught.shapes).toEqual([{ id: READ, things: ['position'], sort: false }])
+    expect(doc.nodes[READ]).toEqual({ ...file.nodes[READ], later: [...(phase === PILOT ? [] : (file.nodes[READ].later ?? [])), { from: phase, position: { x: 360, z: 480 } }] })
+  })
+
+  it('that says nothing up to the phase in hand is written itself, and an entry of a later phase is the same object', () => {
+    for (const later of [undefined, [{ from: SCALE, position: { x: 200, z: 0 } }]]) {
+      const file = inside(later)
+      const { doc, caught } = under(file, PILOT, placed(READ, 360, 480))
+      expect(caught).toEqual(NOTHING_CAUGHT)
+      expect(doc.nodes[READ]).toEqual({ ...file.nodes[READ], position: { x: 360, z: 480 } })
+      expect(doc.nodes[READ].later?.[0]).toBe(file.nodes[READ].later?.[0])
+    }
   })
 })
 

@@ -382,21 +382,27 @@ folder, `iconSet/`. Under `extensions` the pack file says `contract` and nothing
 key there, and `superglass pack check` says so in one line when it finds one.
 
 `superglass pack check <folder>` reads each file and prints a line for each view and rule, or says why a file
-was left out. Each line says first that the view or rule is in the pack and not added, then what it does once
-you add it. One more line says how many there are, and that `superglass pack install` asks before it adds them.
-A check adds none. When nothing was left out, its exit code is 0.
+was left out. It leaves out what no install adds: a second view of one name, or a view with the name of one
+that comes with Superglass. It counts the files in `extensions/` that do not have the ending
+`.superglass-ext.json`, and the extension files of a pack that does not say that it brings them. A key that
+the app does not know in such a file gets a line and is passed over. Each line of a view or a rule says first
+that the view or rule is in the pack and not added, then what it does once you add it. One more line says how
+many there are, and that `superglass pack install` asks before it adds them. A check adds none. When nothing
+was left out, its exit code is 0.
 
 `superglass pack install` takes a folder or an address on GitHub. It asks about the packs first. When a pack
 brings views or rules that you do not have, it asks a second time and says for each what your yes does:
 
 - `Adds it, switched on.` A rule then flags in every drawing of the workspace. When you took one of this id out
-  before, the line says that the one you took out is then gone for good. With `--yes` it is left.
+  before, the line says that the one you took out is then gone for good. With `--yes` it is left, and so it is
+  when another of that id was taken out after the question was shown.
 - `Changes the one that is kept under this id.` This needs `--replace`. It stays switched on or off as it was,
   and "Put back" in File, Extensions brings the old one back.
 - `Not added.`, with the reason. Without `--replace`, one of yours that differs is left as it is.
 
 After y the packs are written, then the views and rules are added, and a line says what became of each. When a
 pack could not be written, its views and rules are not tried. When one cannot be added, the others still are.
+When the app does not answer for one, the ones after it are not tried, and the line of each says so.
 Any other answer installs the packs without them. Afterwards File, Extensions switches each one off or takes
 it out.
 

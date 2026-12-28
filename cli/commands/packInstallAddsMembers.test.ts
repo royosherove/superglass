@@ -45,8 +45,8 @@ const ONE_PACK = 'Type y and Enter (anything else: the pack is installed without
 const ADD_LINES = ['Rule "Hoof picked" (x-hoof-picked): Adds it, switched on.', 'View "Shoes fitted" (x-shoes-fitted): Adds it, switched on.']
 const YES_ADDS = 'One yes adds 1 view and 1 rule, each switched on at once. Each rule then flags in every drawing of the workspace. File, Extensions switches one off or takes it out.'
 const BY_HAND = `add each with File, Extensions, "Add from a file", or with ${NAME.command} extension add <file>.`
-const WITHOUT = `1 view and 1 rule were not added: ${BY_HAND}`
-const NOBODY = `1 view and 1 rule were not added: no person could be asked. A person can ${BY_HAND}`
+const WITHOUT = `1 view and 1 rule were not added: run the command again to be asked again, or ${BY_HAND}`
+const NOBODY = `1 view and 1 rule were not added: no person could be asked. A person can run the command at a terminal, or ${BY_HAND}`
 
 let root: string
 let made = 0
@@ -268,7 +268,7 @@ describe('a view or a rule that the workspace keeps', () => {
   })
 
   it('a pack whose view and rule are the same as what is kept asks one question', async () => {
-    await saysWhatItSaid(farriery(), workspaceWith(SHOES, HOOF), 2)
+    await saysWhatItSaid(farriery(), workspaceWith(SHOES, HOOF), null)
   })
 
   it('a pack whose view and rule are both left asks one question', async () => {
@@ -396,7 +396,7 @@ describe('a pack that is installed already', () => {
     const workspace = await installedAlone(from)
     const before = nameSize(path.join(workspace, 'packs'))
     const ran = await install(from, workspace, ['y'])
-    expect(ran.err).toEqual([STANDS, ...ADD_LINES, YES_ADDS, NOTHING_ELSE])
+    expect(ran.err).toEqual([...ADD_LINES, YES_ADDS, NOTHING_ELSE])
     expect(ran.out.slice(-3)).toEqual([LISTED, expect.stringMatching(/^Added "Hoof picked"/), expect.stringMatching(/^Added "Shoes fitted"/)])
     expect(ran.out.join('\n')).not.toContain(LEFT_SAYS.extensionsNotAdded(2))
     expect([ran.code, questions(), kept(workspace)]).toEqual([EXIT.ok, 1, [['x-hoof-picked', true, true], ['x-shoes-fitted', true, true]]])
@@ -417,7 +417,7 @@ describe('a pack that is installed already', () => {
     const workspace = await installedAlone(from)
     expect(new ExtensionShelf(workspace).put(SHOES, 'person', { accept: true })).toMatchObject({ ok: true })
     const ran = await install(from, workspace, ['y'])
-    expect(ran.err).toEqual([STANDS, ADD_LINES[0], 'One yes adds 1 rule, switched on at once. It then flags in every drawing of the workspace. File, Extensions switches it off or takes it out.', NOTHING_ELSE])
+    expect(ran.err).toEqual([ADD_LINES[0], 'One yes adds 1 rule, switched on at once. It then flags in every drawing of the workspace. File, Extensions switches it off or takes it out.', NOTHING_ELSE])
     vi.mocked(typedLine).mockClear()
     const again = await install(from, workspace, ['y'])
     expect([again.code, questions(), again.err, again.out.slice(-2)]).toEqual([EXIT.ok, 0, [], [SAME, EVERY_PACK]])
@@ -492,7 +492,7 @@ describe('a pack that is installed already', () => {
     for (const more of [[], ['--json']]) {
       const workspace = await installedAlone(from)
       const ran = await install(from, workspace, [], '--yes', ...more)
-      expect(ran.err).toEqual([STANDS, ...ADD_LINES, YES_ADDS])
+      expect(ran.err).toEqual([...(more.length > 0 ? [STANDS] : []), ...ADD_LINES, YES_ADDS])
       expect([ran.code, questions(), ids(workspace)]).toEqual([EXIT.ok, 0, ['x-hoof-picked', 'x-shoes-fitted']])
       if (more.length > 0) expect(jsonOf(ran)).toMatchObject({ installed: [], added: [{ pack: 'farriery', id: 'x-hoof-picked' }, { pack: 'farriery', id: 'x-shoes-fitted' }], notAdded: [] })
     }
@@ -528,10 +528,26 @@ describe('a pack that is installed already', () => {
     const from = farriery()
     const workspace = await viewOf(from, lies)
     const ran = await install(from, workspace, ['y'], '--replace')
-    expect([ran.err[0], ran.err[1], ran.err.at(-1)]).toEqual([STANDS, `View "Shoes fitted" (x-shoes-fitted): ${says}`, NOTHING_ELSE])
-    expect(ran.err).toHaveLength(4)
+    expect([ran.err[0], ran.err.at(-1)]).toEqual([`View "Shoes fitted" (x-shoes-fitted): ${says}`, NOTHING_ELSE])
+    expect(ran.err).toHaveLength(3)
     expect(ran.out).toContain(LISTED)
     expect([ran.code, questions(), about(workspace, 'x-shoes-fitted'), kept(workspace)[1]]).toEqual([EXIT.ok, 1, SHOES.about, ['x-shoes-fitted', ...stands]])
+  })
+
+  it('n to a change says that the view was not changed, and how it is changed later', async () => {
+    const from = farriery()
+    const workspace = await viewOf(from, differs)
+    const ran = await install(from, workspace, ['n'], '--replace')
+    expect(ran.out.slice(-2)).toEqual(['Nothing was added or changed.', `1 view was not changed: run the command again to be asked again, or change it with File, Extensions, "Add from a file", or with ${NAME.command} extension add <file>.`])
+    expect([ran.code, about(workspace, 'x-shoes-fitted')]).toEqual([EXIT.ok, EARLIER.about])
+  })
+
+  it('the list says how a file is added by hand of the one that is not there alone', async () => {
+    const from = farriery()
+    const workspace = await installedAlone(from)
+    expect(new ExtensionShelf(workspace).put(SHOES, 'person', { accept: true })).toMatchObject({ ok: true })
+    const ran = await install(from, workspace, null, '--dry-run')
+    expect(ran.out.filter((line) => line.includes('extension file'))).toEqual([`  Left out: ${LEFT_SAYS.extensionsNotAdded(1)}`])
   })
 
   it('--replace and any other answer: the view that differs stays as it is', async () => {
@@ -560,7 +576,7 @@ describe('a pack that is installed already', () => {
     const workspace = await installedAlone(from)
     differs(new ExtensionShelf(workspace))
     const ran = await install(from, workspace, ['y'])
-    expect(ran.err.slice(0, 3)).toEqual([STANDS, ADD_LINES[0], `View "Shoes fitted" (x-shoes-fitted): Not added. ${PLAN_SAYS.added}`])
+    expect(ran.err.slice(0, 2)).toEqual([ADD_LINES[0], `View "Shoes fitted" (x-shoes-fitted): Not added. ${PLAN_SAYS.added}`])
     expect([ran.code, ids(workspace), about(workspace, 'x-shoes-fitted')]).toEqual([EXIT.ok, ['x-hoof-picked', 'x-shoes-fitted'], EARLIER.about])
   })
 
@@ -579,7 +595,7 @@ describe('a pack that is installed already', () => {
     const from = farriery()
     const workspace = await viewOf(from, takesOut)
     const ran = await install(from, workspace, ['y'])
-    expect(ran.err).toEqual([STANDS, TAKEN_OUT, 'One yes adds 1 view, switched on at once. File, Extensions switches it off or takes it out.', NOTHING_ELSE])
+    expect(ran.err).toEqual([TAKEN_OUT, 'One yes adds 1 view, switched on at once. File, Extensions switches it off or takes it out.', NOTHING_ELSE])
     expect([ran.code, about(workspace, 'x-shoes-fitted'), canPutBack(workspace)]).toEqual([EXIT.ok, SHOES.about, []])
   })
 
@@ -597,6 +613,22 @@ describe('a pack that is installed already', () => {
     const ran = await install(from, workspace, [], '--yes')
     expect(ran.err.concat(ran.out).join('\n')).toContain(`View "Shoes fitted" (x-shoes-fitted): Not added. ${PLAN_SAYS.takenOut}`)
     expect([ran.code, ids(workspace), canPutBack(workspace)]).toEqual([EXIT.ok, ['x-hoof-picked'], ['x-shoes-fitted']])
+  })
+
+  it('a view that is put back, changed and taken out again while the question stands is left, and the newest can be put back; one that did not move is added', async () => {
+    const from = farriery()
+    const workspace = await viewOf(from, takesOut)
+    const changes = (): string => {
+      const shelf = new ExtensionShelf(workspace)
+      for (const said of ['A second word.', 'A third word.']) expect(shelf.put({ ...EARLIER, about: said }, 'person', { accept: true })).toMatchObject({ ok: true })
+      expect(shelf.remove('x-shoes-fitted', 'person')).toMatchObject({ ok: true })
+      return 'y'
+    }
+    const ran = await install(from, workspace, [changes])
+    expect(ran.err).toContain(TAKEN_OUT)
+    expect(ran.out.at(-1)).toBe(`View "Shoes fitted" (x-shoes-fitted): Not added. ${PLAN_SAYS.takenOut}`)
+    expect([ran.code, ids(workspace)]).toEqual([EXIT.refused, ['x-hoof-picked']])
+    expect(new ExtensionShelf(workspace).putBack('x-shoes-fitted')).toMatchObject({ ok: true, extension: { about: 'A third word.' } })
   })
 
   it('a view that comes and is taken out while the question stands is left: it can still be put back', async () => {
@@ -704,19 +736,39 @@ describe('through the server that the workspace is open in', () => {
     expect([ran.code, server.puts, packsIn(workspace)]).toEqual([EXIT.refused, [], ['farriery']])
   })
 
-  it('a put that is never answered: after thirty seconds it is said as not known, the next is tried, and the exit code is 4', async () => {
+  it('a put that is never answered: after thirty seconds it is said as not known, the next is not tried and says how it is added later, and the exit code is 4', async () => {
     const workspace = workspaceWith()
     const server = await standIn(workspace)
     const { out, asked } = boundsRunOut()
-    let first = true
+    server.put.answer = () => out()
+    const ran = await install(farriery(), workspace, ['y', 'y'], '--server', server.url)
+    expect(ran.out.slice(-3, -1)).toEqual([`Rule "Hoof picked" (x-hoof-picked): ${ADD_SAYS.noAnswer}`, `${NOT_ADDED[1]}${ADD_SAYS.notTried}`])
+    expect([ran.code, server.puts.length, asked.filter((length) => length === 30_000).length]).toEqual([EXIT.refused, 1, 1])
+
+    // The same line again asks for both.
+    server.put.answer = undefined
+    const again = await install(farriery(), workspace, ['y'], '--server', server.url)
+    expect([again.code, server.puts.length]).toEqual([EXIT.ok, 3])
+  })
+
+  it('a put whose answer has no end: the reading stops at its bound, it is said as not known, and the next is not tried', async () => {
+    const workspace = workspaceWith()
+    const server = await standIn(workspace)
+    let sent = 0
     server.put.answer = (res) => {
-      if (first) out()
-      else res.writeHead(409, { 'Content-Type': 'application/json' }).end('{"error":"Not now."}')
-      first = false
+      const more = (): void => {
+        if (res.destroyed) return
+        sent += 65_536
+        res.write(' '.repeat(65_536), () => setImmediate(more))
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      more()
     }
     const ran = await install(farriery(), workspace, ['y', 'y'], '--server', server.url)
-    expect(ran.out.slice(-3, -1)).toEqual([`Rule "Hoof picked" (x-hoof-picked): ${ADD_SAYS.noAnswer}`, `${NOT_ADDED[1]}Not now.`])
-    expect([ran.code, server.puts.length, asked.filter((length) => length === 30_000).length]).toEqual([EXIT.refused, 2, 2])
+    expect(ran.out.slice(-3, -1)).toEqual([`Rule "Hoof picked" (x-hoof-picked): ${ADD_SAYS.noAnswer}`, `${NOT_ADDED[1]}${ADD_SAYS.notTried}`])
+    expect([ran.code, server.puts.length]).toEqual([EXIT.refused, 1])
+    // Past the bound no more is sent than the pipes between the two hold.
+    expect(sent).toBeLessThan(32 * 1024 * 1024)
   })
 
   it('the pack is said as installed before its views and rules are tried', async () => {

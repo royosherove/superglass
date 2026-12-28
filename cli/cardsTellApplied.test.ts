@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { OpError } from '../src/api/fields'
-import { applyOps, MAX_OPS, TOO_MUCH_WORK } from '../src/api/ops'
+import { applyOps, CARD_BY_ITS_ID, MAX_OPS, TOO_MUCH_WORK } from '../src/api/ops'
 import { pngHead } from '../src/art/testing/madePhotos'
 import { createDocument, createNode } from '../src/model/defaults'
 import { parseDocument, serializeDocument } from '../src/model/validate'
@@ -74,7 +74,7 @@ describe('apply by a path: a batch of 10,000 other cards on one shape', () => {
     mkdirSync(dir)
     writeFileSync(path.join(dir, FILE), text)
     const inMemory = refusedInMemory(text)
-    expect(inMemory.message).toBe(`ops[${inMemory.index}] (updateShape): ${TOO_MUCH_WORK}`)
+    expect(inMemory.message).toBe(`ops[${inMemory.index}] (updateShape): ${TOO_MUCH_WORK} ${CARD_BY_ITS_ID}`)
     for (const flags of [[], ['--dry-run']]) {
       const ran = await command(dir, ['apply', FILE, '-', ...flags], JSON.stringify(BATCH))
       expect(ran.code).toBe(EXIT.refused)

@@ -97,10 +97,10 @@ describe('a pack that was looked at in a repository zip is written into packs/ o
     const workspace = fresh()
     const install = startInstall(workspace)
     expect((await writePack(install, first, null, NOW)).ok).toBe(true)
-    expect(install.bytes).toBe(first.files.reduce((sum, { entry }) => sum + (entry.data?.length ?? 0), 0))
+    expect(install.bytes).toBe(first.files.reduce((sum, { writes, entry }) => sum + (writes === undefined ? (entry.data?.length ?? 0) : Buffer.byteLength(writes)), 0))
 
     install.bytes = LOOK_LIMITS.bytes - 100
-    expect(await writePack(install, second, null, NOW)).toEqual({ ok: false, said: WRITE_SAYS.changed })
+    expect(await writePack(install, second, null, NOW)).toEqual({ ok: false, said: WRITE_SAYS.noRoom })
     expect(fs.readdirSync(path.join(workspace, 'packs'))).toEqual(['first'])
   })
 

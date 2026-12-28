@@ -129,8 +129,8 @@ import type { TextSizeBound } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
 import { cleanText, count as counted, FACTORY_LIMITS, isFactName, isOutcomeName, isUsableId as fileKeepsId, LIMITS, writtenTooLong } from '../model/validate'
 import type { TooManyInAll } from '../model/validate'
-import { connectorTest, matchShapes, nameKey as normal, SHAPE_KINDS, shapesMatcher, shapeTest } from '../model/shapeFilter'
-import type { ColorInput, ConnectorFilter, LayerRef, ShapeFilter, ShapeRef, StrictLookups } from '../model/shapeFilter'
+import { connectorTest, matchShapes, nameKey as normal, SHAPE_KINDS, shapesByName, shapesMatcher, shapeTest } from '../model/shapeFilter'
+import type { ColorInput, ConnectorFilter, LayerRef, ShapeFilter, ShapeRef, ShapesByName, StrictLookups } from '../model/shapeFilter'
 import type { Rect2 } from '../model/geometry'
 import type {
   AnchorSide,
@@ -190,7 +190,7 @@ import type {
   WorkKindId,
 } from '../model/types'
 import { arrangedLeaves, leftToFixIn } from './arrangedLeaves'
-import { BATCH_KINDS_TELL, MARKING_THING_WORK, RULE_THING_WORK, toldBeforehand, toldOfDocument, writtenWork } from './batchKindsTell'
+import { BATCH_KINDS_TELL, LEAVES_LABELS, listedWork, MARKING_THING_WORK, RULE_THING_WORK, toldBeforehand, toldOfDocument, writtenWork } from './batchKindsTell'
 import { NOT_BUNDLED } from './bundlesSaid'
 import { copiesLaidSaid } from './copiesLaidSaid'
 import { arrangingCures, checkContent, checkWork, columnsWidth, loopsLeft, summarizeFindings } from './check'
@@ -1836,8 +1836,8 @@ export const TOO_MUCH_ARRANGING = 'this batch asks for more arranging than one b
  * file already, and 3 for each entry and each shape of every diagram where room is made in a table that cannot
  * take it: told and asked at the judge of the card (./files), before the table and the shapes are walked for it. An
  * updateShape that says "fromPhase" tells each shape of every diagram once for each time that the shapes of a phase
- * are read, and 600 units (`NAMED_SHAPE_WORK`, ./shapeFromPhase) for each shape that it names, twice that where it
- * sends a kind or a concept, and the letters of the pictures that it reads for that: told and asked before the first reading.
+ * are read, and 800 units (`NAMED_SHAPE_WORK`, ./shapeFromPhase) for each shape that it names, twice that where it
+ * sends a kind or a concept, and the letters of the names and of the pictures that it reads: told and asked before the first reading.
  * 2,000 new pictures that each bring another card tell 14 million between them.
  * By measure a unit takes about 200 nanoseconds where the layers and the copies are told (160 to 460 on a busy
  * machine of 2026). The dearest
@@ -1854,7 +1854,9 @@ export const BATCH_WORK_AT_MOST = 28_000_000
 export const ROOM_HELD_WORK = 16
 
 /** Said by the operation that takes the work of its batch past `BATCH_WORK_AT_MOST`: what to send instead, of which the first batch is carried out and the second gets on by an operation at the least. */
-export const TOO_MUCH_WORK = 'this batch asks for more work than one batch may do. Send the operations before this one as one batch, and the rest after it. A picture that the drawing holds already can be sent by its id.'
+export const TOO_MUCH_WORK = 'this batch asks for more work than one batch may do. Send the operations before this one as one batch, and the rest after it.'
+/** Said behind it where the batch brought a picture or a file as a card. */
+export const CARD_BY_ITS_ID = 'A picture that the drawing holds already can be sent by its id.'
 
 /**
  * How much the `markIntended` of one batch may read between them. Each reads the factory and the whole list of
@@ -2124,8 +2126,8 @@ interface Context {
   arranging: { work: number }
   /** What the searches for a free spot of this batch have told of their work so far, and the first operation that searched: a search goes on only while the work is no more than `SPOT_WORK_AT_MOST`. */
   searching: { work: number; first?: number }
-  /** What the operations of this batch have told of their walks of the drawing so far, in the units of `BATCH_WORK_AT_MOST`: asked after each operation. */
-  walking: { work: number }
+  /** What the operations of this batch have told of their walks of the drawing so far, in the units of `BATCH_WORK_AT_MOST`: asked after each operation. `cards`: true once one brought a picture or a file as a card. */
+  walking: { work: number; cards?: boolean }
   /**
    * Refuses the operation in hand where what its batch has told is past `BATCH_WORK_AT_MOST`, never the first of a
    * batch: for a kind that is asked at a door of its own.
@@ -2141,6 +2143,8 @@ interface Context {
   hand: BatchHand
   /** The first shape of each label, a diagram at a time, while one addShape follows another: any other operation may change a label or take a shape. Only addShape reads it. */
   labelled: Map<DiagramContent, Map<string, NodeItem>>
+  /** The shapes of a diagram by what they are called (`labelsAfter`). */
+  byName: Map<DiagramContent, ShapesByName>
   /** The footprints of each layer of a diagram as a search for a free spot read them, while one addShape follows another, with connectors drawn in between: each new shape joins them as it stands when its operation ends; any other operation may move a footprint or take one, so the next search holds them against the shapes that stand (`spotsSure`). Only addShape reads it. */
   spots: Map<DiagramContent, Map<ID, SpotsOfALayer>>
   /** The kept footprints that no operation could have touched since they were read or last held against their layer. */
@@ -2305,11 +2309,34 @@ function scopeOf(c: Context, f: Fields): Scope {
   return subScope(findSubDiagram(c, reference, 'diagram'))
 }
 
+/** The shapes of a diagram that an id-or-label reference could mean, as `matchShapes` answers. */
+function shapesCalled(c: Context, content: DiagramContent, reference: string): NodeItem[] {
+  if (Object.hasOwn(content.nodes, reference)) return [content.nodes[reference]]
+  let listed = c.byName.get(content)
+  if (listed === undefined) {
+    const shapes = Object.values(content.nodes)
+    c.walking.work += listedWork(shapes)
+    c.askTheCount()
+    listed = shapesByName(shapes)
+    c.byName.set(content, listed)
+  }
+  return listed.called(reference).map(({ id }) => content.nodes[id])
+}
+
+/** After an operation: `byName` holds only what the shapes are called now. */
+function labelsAfter({ byName }: Context, name: OpName, content: DiagramContent, { id, ids = [] }: OpResult): void {
+  if (byName.size === 0 || LEAVES_LABELS.has(name)) return
+  const ofDiagram = byName.get(content)
+  if (name === 'addShape' && id !== undefined) return ofDiagram?.add(content.nodes[id])
+  if (name === 'updateShape' && [...ids, ...(id === undefined ? [] : [id])].every((each) => ofDiagram?.asListed(content.nodes[each]) ?? true)) return
+  byName.clear()
+}
+
 function resolveShape(c: Context, scope: Scope, reference: unknown, field: string): NodeItem {
   if (typeof reference !== 'string' || reference.trim() === '') {
     return c.fail(`"${field}" must be the id or the label of a shape, not ${show(reference)}.`)
   }
-  const found = matchShapes(scope.content, reference)
+  const found = shapesCalled(c, scope.content, reference)
   if (found.length === 1) return found[0]
   if (found.length > 1) {
     return c.several(
@@ -2381,12 +2408,12 @@ function shapesOf(c: Context, f: Fields, scope: Scope): NodeItem[] {
   }
   if (one !== undefined) return [resolveShape(c, scope, one, 'shape')]
   if (!Array.isArray(many) || many.length === 0) return c.fail(`"shapes" must be a list of shape ids or labels, not ${show(many)}.`)
-  const out: NodeItem[] = []
-  many.forEach((reference, i) => {
-    const node = resolveShape(c, scope, reference, `shapes[${i}]`)
-    if (!out.includes(node)) out.push(node)
-  })
-  return out
+  return [...shapesListed(c, scope, many)]
+}
+
+/** The shapes that a list of ids and labels names, each once, in the order in which the list first names them. An entry that is no shape of the diagram is refused with its place in the list. */
+function shapesListed(c: Context, scope: Scope, written: readonly unknown[]): Set<NodeItem> {
+  return new Set(Array.from(written, (reference, i) => resolveShape(c, scope, reference, `shapes[${i}]`)))
 }
 
 function nameConnector(content: DiagramContent, edge: EdgeItem): string {
@@ -5130,7 +5157,7 @@ function wayShape(c: Context, outer: NodeItem, reference: unknown, field: 'fromI
   const inner = outer.explodesTo ? c.doc.diagrams?.[outer.explodesTo] : undefined
   if (!inner) return c.fail(`${sayShape(outer)} has no diagram inside, so "${field}" names nothing. Open one with createSubDiagram, or leave "${field}" out.`)
   if (typeof reference !== 'string' || reference.trim() === '') return c.fail(`"${field}" must be the id or the label of a shape inside ${sayShape(outer)}, not ${show(reference)}.`)
-  const found = matchShapes(inner, reference)
+  const found = shapesCalled(c, inner, reference)
   // A label that several shapes inside share is refused as a shared label is everywhere.
   if (found.length > 1) return resolveShape(c, subScope(inner), reference, field)
   const does = field === 'toInside' ? 'go in at' : 'come out of'
@@ -5882,8 +5909,11 @@ function linksSent(c: Context, f: Fields, bars: readonly NodeItem[], everyLink =
 /** The Sankey that an operation names in `field`: by its id, by the id or the label of one of its bars, or by the id of one of its bands. */
 function resolveSankey(c: Context, scope: Scope, read: SankeysRead, reference: unknown, field: string): Sankey {
   if (typeof reference !== 'string' || reference.trim() === '') return c.fail(noSankeyRef(field, show(reference)))
-  const labelled = matchShapes(scope.content, reference)
-  const found = read.sankeyOf(reference) ?? (labelled.length === 1 ? read.sankeyOfBar(labelled[0].id) : undefined)
+  const barCalled = (): Sankey | undefined => {
+    const bars = shapesCalled(c, scope.content, reference)
+    return bars.length === 1 ? read.sankeyOfBar(bars[0].id) : undefined
+  }
+  const found = read.sankeyOf(reference) ?? barCalled()
   if (found) return found
   const there = sankeysOf(scope.content).map((sankey) => sankey.id)
   return c.fail(noSankeyCalled(field, show(reference), scope.where, there, (sankey) => read.barsOf(sankey).length))
@@ -7341,11 +7371,7 @@ const WRAP_EXAMPLE = '{ "op": "wrapShapes", "shapes": ["Lint", "Unit tests"], "c
 const wrapShapes: Handler = (c, f, scope) => {
   const written = f.peek('shapes')
   if (!Array.isArray(written)) return c.fail(`"shapes" is required: the shapes to wrap, two or more of them by id or label, like ${WRAP_EXAMPLE}.`)
-  const picked: NodeItem[] = []
-  written.forEach((reference, i) => {
-    const node = resolveShape(c, scope, reference, `shapes[${i}]`)
-    if (!picked.includes(node)) picked.push(node)
-  })
+  const picked = [...shapesListed(c, scope, written)]
   const kind = f.oneOf('kind', SHAPE_KINDS)
   const conceptName = f.text('concept')
   const concept = conceptName === undefined ? undefined : findConcept(c.fail, conceptName)
@@ -7589,8 +7615,7 @@ function warnOfOwnDiagrams(c: Context, target: Scope, copies: readonly Pick<Node
 const copyShapes: Handler = (c, f, scope) => {
   const written = f.peek('shapes')
   if (!Array.isArray(written) || written.length === 0) return c.fail(`"shapes" is required: the shapes to copy, one or more of them by id or label, like ${COPY_EXAMPLE}.`)
-  const named = new Set<NodeItem>()
-  written.forEach((reference, i) => named.add(resolveShape(c, scope, reference, `shapes[${i}]`)))
+  const named = shapesListed(c, scope, written)
   const intoReference = f.text('into')
   const target = intoReference === undefined ? scope : intoReference === 'root' ? rootScope(c.doc) : subScope(findSubDiagram(c, intoReference, 'into'))
   const elsewhere = target.diagramId !== scope.diagramId
@@ -7951,22 +7976,6 @@ const FINDINGS_SHOWN = 8
 const NONE_FREE_TO_MOVE = 'moved nothing: none of the shapes named is free to move.'
 
 const LAYOUT_SHAPES_EXAMPLE = '{ "op": "layout", "shapes": ["Lint", "Unit tests"] }'
-
-/** The shapes that a list of ids and labels names, each once, in the order in which the list first names them. An entry that is no shape of the diagram is refused with its place in the list. */
-function shapesListed(c: Context, scope: Scope, written: readonly unknown[]): Set<NodeItem> {
-  // A text that was read is not looked for again: one label written ten thousand times is one walk of the drawing.
-  // And a long list of labels is one walk too: the labels are read once, and a text that is no id and is the label
-  // of one shape alone, to the letter, is that shape, as `resolveShape` answers. Every other text is asked of it.
-  const read = new Map<unknown, NodeItem>()
-  const alone = new Map<string, NodeItem | null>()
-  for (const node of Object.values(scope.content.nodes)) alone.set(node.label, alone.has(node.label) ? null : node)
-  written.forEach((reference, i) => {
-    if (read.has(reference)) return
-    const labelled = typeof reference === 'string' && reference.trim() !== '' && !Object.hasOwn(scope.content.nodes, reference) ? alone.get(reference) : null
-    read.set(reference, labelled ?? resolveShape(c, scope, reference, `shapes[${i}]`))
-  })
-  return new Set(read.values())
-}
 
 /**
  * The shapes that `shapes` of a layout names, in the order of the drawing whatever the order of the list, and
@@ -9967,7 +9976,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
     const written = { explanations: 0 }
     const arranging = { work: 0 }
     const searching: Context['searching'] = { work: 0 }
-    const walking = { work: 0 }
+    const walking: Context['walking'] = { work: 0 }
     const intended = { work: 0 }
     const zonesCounted = { work: 0 }
     const loopsFound: LoopsKept['found'] = new Map()
@@ -9975,6 +9984,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
     const hand = batchHand(start)
     let loopCounts: HomeLoopCounts | undefined
     const labelled: Context['labelled'] = new Map()
+    const byName: Context['byName'] = new Map()
     const spots: Context['spots'] = new Map()
     const spotsSure: Context['spotsSure'] = new Set()
     const barsSought: Context['barsSought'] = new Map()
@@ -10020,10 +10030,10 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
       // What is in hand before an operation is asked before it: the one that takes the count past is not carried
       // out. Never the first operation: the rest of a batch that is cut here always gets on by one.
       const askTheCount = (): void => {
-        if (walking.work > BATCH_WORK_AT_MOST && index > 0) fail(TOO_MUCH_WORK)
+        if (walking.work > BATCH_WORK_AT_MOST && index > 0) fail(walking.cards ? `${TOO_MUCH_WORK} ${CARD_BY_ITS_ID}` : TOO_MUCH_WORK)
       }
       const firstMarking = name === 'markIntended' && intended.work === 0
-      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, searching, walking, askTheCount, intended, zonesCounted, loopsFound, laidOnOriginals, hand, loopCounts, labelled, spots, spotsSure, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, searching, walking, askTheCount, intended, zonesCounted, loopsFound, laidOnOriginals, hand, loopCounts, labelled, byName, spots, spotsSure, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
       // Where the operation before said a bar by hand or gave one a column, the bars follow now: this operation meets
       // the drawing that one operation a batch leaves. A diagram that the batch holds no more is left.
       for (const content of barsBehind) if (diagramIdIn(work, content) !== undefined) laySankeysNow(c, content)
@@ -10044,6 +10054,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
       const answer = HANDLERS[name as OpName](c, f, scope)
       const said = stood ? withoutLayersLeft(c, stood, answer) : answer
       results.push(said)
+      labelsAfter(c, name as OpName, scope.content, said)
       // Each answer is counted once, as it is made, with the warnings that came since the last: the batch ends here where they pass what one batch answers.
       answered += JSON.stringify(said).length
       for (; warned < warnings.length; warned++) answered += JSON.stringify(warnings[warned]).length

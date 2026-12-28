@@ -79,6 +79,16 @@ describe('the views and rules of a pack, as the door reads their files', () => {
     expect(Object.keys(extension).sort()).toEqual(['about', 'accepted', 'by', 'changed', 'content', 'contract', 'format', 'id', 'kind', 'made', 'name', 'on', 'version'])
   })
 
+  it('a key at the top that the door does not know is said once beside the member, on one line, and no more of them than a list of faults says', () => {
+    const odd = Object.fromEntries(['a\nb', ...Array.from({ length: 40 }, (_, at) => `more-${at}`)].map((key) => [key, 1]))
+    const judged = one(`x-firings${END}`, JSON.stringify({ ...firings(), ...odd }))
+    if (!('member' in judged)) throw new Error(judged.left)
+    expect(judged.notes![0]).toBe(`"extensions/x-firings${END}": Ignored the unknown property "a b".`)
+    expect(judged.notes!.length).toBeLessThanOrEqual(13)
+    expect(judged.notes!.every((note) => !note.includes('\n') && note.length <= ROOM)).toBe(true)
+    expect(one(`x-firings${END}`, JSON.stringify(firings()))).not.toHaveProperty('notes')
+  })
+
   it('a file under the earlier ending is taken the same way: what stands before the ending is its id', () => {
     expect(EARLIER_END).not.toBe(END)
     expect(memberOf(one(`x-firings${EARLIER_END}`, JSON.stringify(firings()))).extension.id).toBe('x-firings')

@@ -128,7 +128,7 @@ describe('pack install of a GitHub address asks once for the views and rules of 
     const workspace = fresh()
     const ran = await install('octo/hawks/mews@main', workspace, ['y', ''])
     expect([ran.code, questions(), packsIn(workspace), kept(workspace)]).toEqual([EXIT.ok, 2, ['mews'], []])
-    expect(ran.out.at(-1)).toMatch(/^1 view and 1 rule were not added: add each with /)
+    expect(ran.out.at(-1)).toMatch(/^1 view and 1 rule were not added: run the command again to be asked again, or add each with /)
   })
 
   it('--yes with no terminal adds none and says how a person adds them', async () => {

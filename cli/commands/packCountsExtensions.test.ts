@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { CARD_SAYS } from '../../src/extend/packs/card'
-import { LEFT_SAYS } from '../../src/extend/packs/leftSays'
+import { LEFT_SAYS, MEMBER_LEFT } from '../../src/extend/packs/leftSays'
 import { PACK_FILE } from '../../src/extend/packs/manifest'
 import { fileEndsRead } from '../../src/model/fileEnds'
 import { markWritten } from '../../src/model/formatMarks'
@@ -131,14 +131,16 @@ describe(`${NAME.command} pack of a pack that says that it brings extensions`, (
     expect(filesUnder(path.join(workspace, 'packs', 'jugs'))).toEqual(['icons/wheel.svg', 'shapes/kiln.json', PACK_FILE].sort())
   })
 
-  it('a pack that does not say extensions and holds such a folder: check and install say and write what they do without the folder', async () => {
+  it('a pack that does not say extensions and holds such a folder: a check says one line more, and install says and writes what it does without the folder', async () => {
     const [withFolder, without] = [pack(path.join(fresh('from'), 'pottery'), { says: false }), pack(path.join(fresh('from'), 'pottery'), { says: false, files: 0 })]
     const lines = async (folder: string, ...args: string[]): Promise<[number, string]> => {
       const workspace = fresh('ws')
       const { code, out } = await ran([...args, folder, '--dir', workspace, '--json'])
       return [code, out.join('\n').replaceAll(path.dirname(folder), '<from>').replaceAll(workspace, '<workspace>').replaceAll(/"mark": ?"[0-9a-f]+"/g, '"mark"')]
     }
-    expect(await lines(withFolder, 'check')).toEqual(await lines(without, 'check'))
+    const [withIt, withoutIt] = [await lines(withFolder, 'check'), await lines(without, 'check')]
+    expect([withIt[0], withoutIt[0]]).toEqual([EXIT.failed, EXIT.ok])
+    expect(JSON.parse(withIt[1]).packs[0]).toEqual({ ...JSON.parse(withoutIt[1]).packs[0], left: [MEMBER_LEFT.notSaid(2)] })
     expect(await lines(withFolder, 'install', '--dry-run')).toEqual(await lines(without, 'install', '--dry-run'))
     const workspace = fresh('ws')
     expect((await ran(['install', withFolder, '--dir', workspace, '--yes'])).code).toBe(EXIT.ok)

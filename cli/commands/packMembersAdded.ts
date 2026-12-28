@@ -2,7 +2,7 @@ import { heldForPlan } from '../../server/packInstall/heldForPlan'
 import type { HeldForPlan } from '../../server/packInstall/heldForPlan'
 import type { MemberRead } from '../../server/packInstall/packMembers'
 import type { ShownPack } from '../../server/packInstall/write'
-import { addPackMembers } from '../../src/api/addPackMembers'
+import { addPackMembers, takenOutRow } from '../../src/api/addPackMembers'
 import { routesPort } from '../../src/api/extensions'
 import type { ExtensionsPort, Refused } from '../../src/api/extensions'
 import { addsList, notAddedLine } from '../../src/extend/packs/addsSaid'
@@ -61,11 +61,16 @@ export const addsAny = (shown: MembersShown): boolean => addsList([...shown.valu
 /** Of packs that are installed already: those with a view or a rule that a yes would add, or change where what stands is replaced. Each is planned alone. */
 export const standWithout = (packs: readonly ShownPack[], held: HeldForPlan | null, replace: boolean, asks: boolean): ShownPack[] => packs.filter((pack) => addsAny(membersShown([pack], held, replace, asks)))
 
-/** The line of a list that says how each file is added by hand, for as many files as a pack brings. */
-const BY_HAND: ReadonlySet<string> = new Set(Array.from({ length: PACK_LIMITS.extensionFiles }, (_, at) => LEFT_SAYS.extensionsNotAdded(at + 1)))
+/** The line of a list that says how each file is added by hand, with the files that it counts: for as many as a pack brings. */
+const BY_HAND: ReadonlyMap<string, number> = new Map(Array.from({ length: PACK_LIMITS.extensionFiles }, (_, at) => [LEFT_SAYS.extensionsNotAdded(at + 1), at + 1]))
 
-/** What was left out of a pack, without the line that says how each view and rule is added by hand: for a list with a question for them after it. */
-export const withoutByHand = (left: readonly string[]): string[] => left.filter((line) => !BY_HAND.has(line))
+/** What was left out of a pack, with that line said of the files alone that are not among `others`: those that are added already, or every one where a question for them comes after the list. */
+export const byHandWithout = (left: readonly string[], others: number): string[] =>
+  left.flatMap((line) => {
+    const files = BY_HAND.get(line)
+    if (files === undefined) return [line]
+    return files > others ? [LEFT_SAYS.extensionsNotAdded(files - others)] : []
+  })
 
 /** Why a view or a rule was not added, where it was not tried. */
 export const NOT_ADDED_SAYS = {
@@ -123,11 +128,13 @@ const onOneLine = (says: string): string => says.replaceAll(/\s*\n\s*/g, ' ')
 
 /** How long the answer of one put is waited for, in ms. */
 const PUT_WITHIN = 30_000
+/** The most bytes of that answer that are read. An honest one holds the extension: as many letters as its file may have, six bytes each where every one is written by its number, with room for what is said beside it. */
+const PUT_MOST = 8 * PACK_LIMITS.extensionBytes
 
 /** The shelf that the members are put on. The place is opened at the first put: a workspace where nothing is put is not opened to write. */
 function shelfOf(where: Where, workspace: string): Pick<ExtensionsPort, 'put'> {
   let port: Promise<ExtensionsPort> | undefined
-  const opened = async (): Promise<ExtensionsPort> => (where.kind === 'server' ? routesPort((method, path, body) => where.client.request(method, path, body, PUT_WITHIN)) : portOf(where))
+  const opened = async (): Promise<ExtensionsPort> => (where.kind === 'server' ? routesPort((method, path, body) => where.client.request(method, path, body, PUT_WITHIN, PUT_MOST)) : portOf(where))
   const refused = (error: string): Refused => ({ ok: false, status: 409, error })
   return {
     put: async (...handed) => {
@@ -151,7 +158,7 @@ export async function membersAdded({ where, workspace, shown, held, standing, re
     held: (ids) => heldForPlan(workspace, ids),
     packs: packs.map(({ members }) => members),
     shown: packs.map((pack) => shownOf(pack).map(({ does }) => does)),
-    takenOutShown: new Set(packs.flatMap((pack) => shownOf(pack).flatMap(({ id, takenOut }) => (takenOut ? [id] : [])))),
+    takenOutShown: new Map(packs.flatMap((pack) => shownOf(pack).flatMap(({ id, takenOut }) => (takenOut ? [[id, takenOutRow(held?.listing, id)] as const] : [])))),
     asShown: held?.read,
     readAgain: async ({ pack, id }) => packs[pack].memberAgain(id),
     replace,

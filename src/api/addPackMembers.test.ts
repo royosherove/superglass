@@ -50,7 +50,7 @@ interface Yard {
   /** What the person was shown of each member, in place of what the plan of the packs answers. */
   shown?: unknown
   /** The ids that the person was shown as taken out. */
-  takenOutShown?: ReadonlySet<string>
+  takenOutShown?: ReadonlyMap<string, unknown>
   /** What was read of the members when that was shown, in place of what stands when the adding is asked. */
   asShown?: unknown
   /** What a put answers, by its number from 1; undefined for the answer of the shelf. */
@@ -353,10 +353,12 @@ describe('what the workspace holds is asked again before each put, for the one m
 
   it('one that was taken out is put where it was shown so, and is left where it was not', async () => {
     const gone = { kinds: [], builtIn: [], extensions: [], takenOut: [{ id: 'x-hoop', kind: 'view', name: 'Hoops by size', accepted: true }] }
-    const shownSo = cooperage({ listing: gone, shown: [['add']], takenOutShown: new Set(['x-hoop']) })
+    const shownSo = cooperage({ listing: gone, shown: [['add']], takenOutShown: new Map([['x-hoop', { ...gone.takenOut[0] }]]) })
     expect((await shownSo.add([[hoop]])).packs[0][0]).toEqual(added(hoop))
-    const notShownSo = cooperage({ listing: gone, shown: [['add']], takenOutShown: new Set(['x-other']) })
+    const notShownSo = cooperage({ listing: gone, shown: [['add']], takenOutShown: new Map([['x-other', gone.takenOut[0]]]) })
     expect((await notShownSo.add([[hoop]])).packs[0][0]).toEqual(notAdded(hoop, PLAN_SAYS.takenOut))
+    const anotherSince = cooperage({ listing: gone, shown: [['add']], takenOutShown: new Map([['x-hoop', { ...gone.takenOut[0], states: ['000000000000001.json'] }]]) })
+    expect((await anotherSince.add([[hoop]])).packs[0][0]).toEqual(notAdded(hoop, PLAN_SAYS.takenOut))
     expect([shownSo.counts.put, notShownSo.counts.put]).toEqual([1, 0])
   })
 
@@ -470,14 +472,14 @@ describe('the answer of the shelf is what is said', () => {
     ['an answer whose notes are no texts', { ok: true, id: 'x-head', what: 'accepted', extension: { name: 'Heads' }, notes: [7] }],
     ['a refusal with no sentence', { ok: false, status: 500 }],
     ['a refusal whose faults are no texts', { ok: false, status: 422, error: 'No.', problems: [{}] }],
-  ])('a put that answers %s: said as not known, in one fixed sentence and among those not added, and the third is still put', async (_, answer) => {
+  ])('a put that answers %s: said as not known, in one fixed sentence and among those not added, and the third is not tried', async (_, answer) => {
     const yard = cooperage(second(answer))
     const became = await yard.add([three])
-    expect(became.packs[0]).toEqual([added(three[0]), notKnown(three[1]), added(three[2])])
-    expect(became.notAdded).toEqual([{ ...notKnown(three[1]), pack: 0 }])
+    expect(became.packs[0]).toEqual([added(three[0]), notKnown(three[1]), notAdded(three[2], ADD_SAYS.notTried)])
+    expect(became.notAdded).toEqual([{ ...notKnown(three[1]), pack: 0 }, { ...notAdded(three[2], ADD_SAYS.notTried), pack: 0 }])
   })
 
-  it('a put that throws: not known, nothing thrown, and the third is still put', async () => {
+  it('a put that throws: not known, nothing thrown, and the third is not tried', async () => {
     const yard = cooperage({
       putAs: (_, number) => {
         if (number === 2) throw new Error('the pipe broke')
@@ -487,7 +489,7 @@ describe('the answer of the shelf is what is said', () => {
     expect((await yard.add([three])).packs[0].map((one) => [one.became, one.says === ADD_SAYS.noAnswer])).toEqual([
       ['added', false],
       ['notKnown', true],
-      ['added', false],
+      ['notAdded', false],
     ])
   })
 
@@ -542,7 +544,7 @@ describe('the sentences of the adding', () => {
   it('each is one line of plain letters within the longest sentence of the plan, with no word of a pack or a workspace', () => {
     const longest = Math.max(...Object.values(PLAN_SAYS).map((sentence) => sentence.length))
     expect(longest).toBe(122)
-    expect(Object.keys(ADD_SAYS)).toEqual(['notShown', 'same', 'readAgain', 'keptMoved', 'noAnswer'])
+    expect(Object.keys(ADD_SAYS)).toEqual(['notShown', 'same', 'readAgain', 'keptMoved', 'notTried', 'noAnswer'])
     for (const sentence of Object.values(ADD_SAYS)) {
       expect(sentence.length).toBeLessThanOrEqual(longest)
       expect(sentence).toMatch(/^[\x20-\x7e]+$/)
@@ -602,16 +604,18 @@ describe('the function over the routes of a server, by a request of the row', ()
     expect(server.asked).toEqual(addressesOf('x-hoop', 'x-head', 'x-bung'))
   })
 
-  it('a 200 that carries no answer of a shelf at the PUT of the second of three: not known, and the third is still put', async () => {
+  it('a 200 that carries no answer of a shelf at the PUT of the second of three: not known, and the third is not asked for', async () => {
     const server = routes((asked) => (asked === PUT_OF_THE_SECOND ? { status: 200, body: {} } : undefined))
-    expect((await server.add([[hoop, head, bung]])).packs[0]).toEqual([added(hoop), notKnown(head), added(bung)])
+    expect((await server.add([[hoop, head, bung]])).packs[0]).toEqual([added(hoop), notKnown(head), notAdded(bung, ADD_SAYS.notTried)])
+    expect(server.asked).toEqual(addressesOf('x-hoop', 'x-head'))
   })
 
-  it('a request that throws at the PUT of the second of three: not known, nothing thrown, and the third is still put', async () => {
+  it('a request that throws at the PUT of the second of three: not known, nothing thrown, and the third is not asked for', async () => {
     const server = routes((asked) => {
       if (asked === PUT_OF_THE_SECOND) throw new Error('the line fell')
       return undefined
     })
-    expect((await server.add([[hoop, head, bung]])).packs[0]).toEqual([added(hoop), notKnown(head), added(bung)])
+    expect((await server.add([[hoop, head, bung]])).packs[0]).toEqual([added(hoop), notKnown(head), notAdded(bung, ADD_SAYS.notTried)])
+    expect(server.asked).toEqual(addressesOf('x-hoop', 'x-head'))
   })
 })

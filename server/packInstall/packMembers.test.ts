@@ -8,6 +8,7 @@ import { workOf } from '../../src/extend/kinds'
 import { LEFT_SAYS, MEMBER_LEFT } from '../../src/extend/packs/leftSays'
 import { PACK_FILE, PACK_LIMITS } from '../../src/extend/packs/manifest'
 import { checkedFirst, firings } from '../../src/extend/packs/testing/potteryMembers'
+import { leftSaid } from '../../src/extend/packs/tree'
 import { kindsWithRow } from '../../src/extend/ways'
 import { fileEndsRead } from '../../src/model/fileEnds'
 import { sha256Of } from '../linkedCopies'
@@ -104,6 +105,21 @@ describe('the members of a pack in a folder of this computer', () => {
     expect(namesOpened(opened(() => membersIn(folder)))).toEqual([VIEW_FILE])
     expect(membersIn(pottery({ [`x-pipe${END}`]: 'fifo' }))).toEqual({ members: [], left: [MEMBER_LEFT.none], notFiles: { links: 0, others: 1 } })
     expect(membersIn(pottery({ [VIEW_FILE]: VIEW })).notFiles).toBeUndefined()
+  })
+
+  it('says how many plain files have no name of an extension file, and names that not every disk keeps or that two files share as in every folder of a pack; a name with a dot in front is not said', () => {
+    const more = { 'notes.txt': 'Fired at dusk.', 'x-costs.json': VIEW, [`con${END}`]: VIEW, [`X-FIRINGS${END}`]: VIEW, '.DS_Store': '' }
+    const folder = pottery({ [VIEW_FILE]: VIEW, ...more })
+    expect(namesOpened(opened(() => membersIn(folder)))).toHaveLength(1)
+    expect(membersIn(folder).left.slice(-2)).toEqual(leftSaid({ device: 1, twins: 1 }))
+    expect(membersIn(folder).left.at(-3)).toBe(MEMBER_LEFT.misnamed(2))
+    expect(membersIn(pottery({ [`x-heavy${END}`]: PACK_LIMITS.extensionBytes + 1, 'notes.txt': '' })).left).toEqual([MEMBER_LEFT.misnamed(1)])
+    expect(membersIn(pottery({ [VIEW_FILE]: VIEW, '.DS_Store': '' })).left).toEqual([])
+  })
+
+  it('hands a sentence for a key of a member file that the door passed over, beside the member', () => {
+    const read = membersIn(pottery({ [VIEW_FILE]: JSON.stringify({ ...firings(), colour: 'red' }), [RULE_FILE]: RULE }))
+    expect([read.members.length, read.left, read.notes]).toEqual([2, [], [`"extensions/${VIEW_FILE}": Ignored the unknown property "colour".`]])
   })
 
   it('13 files: twelve are opened and twelve are members, never a thirteenth', () => {

@@ -110,9 +110,9 @@ A pack is a folder: one small file that says what the pack is, a `.json` file fo
    `brings`. The starter has `icons/crate.svg`, `icons/lighthouse.svg` and `icons/router.svg`.
 6. **An icon set** is `my-pack/iconSet/grammar.json`, `iconSet/<concept id>.svg` or both, with `iconSet` in
    `brings`: `superglass extension contract icons` says the rules.
-7. **A view or a rule** is one file, `my-pack/extensions/<id>.superglass-ext.json`, with `extensions` in `brings`.
-   Write and try it by steps 1 to 3 of `extensions.md`. Do not offer it as well: the pack brings it.
-8. **Check the pack**: `superglass pack check my-pack`. Mend what it says and check again until the last line is
+7. **A view or a rule** is one file, `my-pack/extensions/<id>.superglass-ext.json`, with
+   `"extensions": { "contract": 1 }` in `brings`. Write and try it by steps 1 to 3 of `extensions.md`. Do not offer it too: the pack brings it.
+8. **Check the pack**: `superglass pack check my-pack`. Mend what it says until the last line is
    `Superglass takes this pack.` and no line says `Left out:` or `Fault:`. The exit code is then 0. With
    `--json`: `taken` is `true` and every `left` is empty.
 9. **Write the page of the pack**, only after step 8 ends as said:

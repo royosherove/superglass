@@ -762,8 +762,9 @@ format reads, such as a fill or a style, the app redraws it. When it holds anoth
 section, the app reads it its own way: what stands inside may be drawn or left out, and a picture with a CDATA
 section and nothing else may give no shape. The picture of a shape or a picture to place that holds a short
 word is checked with the word as the outlines of its letters, and the line `Words in pictures:` under
-`Brings` says how many words were laid; where a word cannot be kept whole or stands in a group, the picture
-gets a line `To look at:` and is drawn without its words.
+`Brings` says how many words were laid; where a word cannot be kept whole or stands in a group, or where
+the picture is too heavy with its words as outlines, the picture gets a line `To look at:` and is drawn
+without its words.
 That line does not turn the exit code, so exit code
 0 means that the app takes everything of the pack that the check can judge. The check also says when a
 shape's name, hint or label was cut. Where something was left out
@@ -778,28 +779,30 @@ A pack can bring views and rules ([extensions.md](extensions.md), "Views and rul
 reads up to 12 files in the pack's folder `extensions/`, each up to 200,000 bytes, and prints a line for each
 view and rule after the card: its kind, its name and its id, then `In this pack, not added. Once you add it:`
 and what it does. A file that is not a view or a rule gets a `Left out:` line that says why. So does a pack
-that says it brings extensions and has no such file. Links in that folder are counted in one `Left out:` line,
-and folders, pipes and other names that are no plain file in another: none of them is opened or named.
-Under the views and rules one line says how many there are, such as `Views and rules: 1 view and 1 rule.`, and
-that an install asks before it adds them. It is no `Left out:` line, so a pack that was read whole ends with
-exit code 0. `--json` lists them for each such pack under
-`extensions`, with `id`, `kind`, `name` and `says`, and has the sentence of that line as `extensionsSaid`.
-`superglass pack install <folder>` prints the same line for each view and rule in its list. It counts links and
-such names in lines of its own, and where it does not ask about the views and rules, a `Left out:` line says how
-to add each by hand. There each line of a view or a rule has
-one sentence more, which says what the workspace keeps under that id today:
-`In this workspace today: Nothing is kept under this id.`, or that the same one is added, that one of this id
-is added and differs, or what else is kept under that id or that name. Where several packs are installed at
-once, it may say that a pack before this one brings one of this id. A view or a rule whose name is drawn like
-the name of one that the app ships, that the workspace keeps or that comes before it in the install, but
-written in letters of another alphabet or in small capitals, is said to be so. Where the workspace's
-`extensions` folder cannot be read, it says that instead. `--json` has the sentence in `says`.
-An install from a GitHub address prints the same lines as an install from a folder.
-`pack check` knows no workspace and says no such sentence.
-Under `extensions` in `brings` the app reads `contract` and nothing else. A pack that says another key there
-is still taken, and one `Left out:` line names the first such key and counts the others. In the folder
-`extensions/` at most 12 names that cannot be read as files are tried: one `Left out:` line counts the names
-after them that were not looked at.
+that says it brings extensions and has no such file, and a view or a rule that no install adds because it has
+the name of one that comes with Superglass or of an earlier one in the pack. One such line counts the files
+whose name does not end in `.superglass-ext.json`, and one counts the extension files of a pack whose
+`superglass-pack.json` does not say `extensions` under `brings`. A key that the app does not know at the top
+of a view's or a rule's file gets a plain line and is passed over. Links in that folder are counted in one
+`Left out:` line, and folders, pipes and other names that are no plain file in another: none of them is opened
+or named. Under the views and rules one line says how many there are, such as `Views and rules: 1 view and 1
+rule.`, and that an install asks before it adds them. It is no `Left out:` line, so a pack that was read whole
+ends with exit code 0. `--json` lists them for each such pack under `extensions`, with `id`, `kind`, `name`
+and `says`, and has the sentence of that line as `extensionsSaid`. `superglass pack install <folder>` prints
+the same line for each view and rule in its list. It counts links and such names in lines of its own, and
+where it does not ask about the views and rules, a `Left out:` line says how to add each by hand. There each
+line of a view or a rule has one sentence more, which says what the workspace keeps under that id today: `In
+this workspace today: Nothing is kept under this id.`, or that the same one is added, that one of this id is
+added and differs, or what else is kept under that id or that name. Where several packs are installed at once,
+it may say that a pack before this one brings one of this id. A view or a rule whose name is drawn like the
+name of one that the app ships, that the workspace keeps or that comes before it in the install, but written
+in letters of another alphabet or in small capitals, is said to be so. Where the workspace's `extensions`
+folder cannot be read, it says that instead. `--json` has the sentence in `says`. An install from a GitHub
+address prints the same lines as an install from a folder. `pack check` knows no workspace and says no such
+sentence. Under `extensions` in `brings` the app reads `contract` and nothing else. A pack that says another
+key there is still taken, and one `Left out:` line names the first such key and counts the others. In the
+folder `extensions/` at most 12 names that cannot be read as files are tried: one `Left out:` line counts the
+names after them that were not looked at.
 
     superglass pack check examples/packs/hello
 
@@ -859,27 +862,29 @@ all of them:
     Type y and Enter (anything else: the pack is installed without them).
 
 After y the packs are written, then their views and rules are added, and a line says what became of each. When
-the app does not answer within 30 seconds, the line says that it is not known whether it was added. A
-view or a rule that the workspace keeps and that differs says `Not added.` and why. With `--replace` it says
-`Changes the one that is kept under this id.`, and it stays switched on or off as it was. One that is offered
-and waits for its button is changed and added. One that was changed or switched on or off after the question
-was shown is left, and its line says so. One that you took out of the workspace before is asked about too:
-its line says that the one you took out is then gone for good. With `--yes` nothing is asked, so that one is
-left. Where there is nothing to add or change, there is no second question. Any other answer installs the packs without the views and rules, and the last line says
-how to add them.
+the app does not answer within 30 seconds, the line says that it is not known whether it was added, and the
+ones after it are not tried: the line of each says so. A view or a rule that the workspace keeps and that
+differs says `Not added.` and why. With `--replace` it says `Changes the one that is kept under this id.`, and
+it stays switched on or off as it was. One that is offered and waits for its button is changed and added. One
+that was changed or switched on or off after the question was shown is left, and its line says so. One that
+you took out of the workspace before is asked about too: its line says that the one you took out is then gone
+for good. When another of that id was taken out after the question was shown, it is left. With `--yes` nothing
+is asked, so that one is left. Where there is nothing to add or change, there is no second question. Any other
+answer installs the packs without the views and rules, and the last line says how to add them: run the command
+again, or add each by its file.
 
 For a pack that is installed already the command writes nothing, and asks about its views and rules all the
 same when the workspace does not have them:
 
-    "my-pack" is installed already: its files stay as they are.
     View "Firings" (x-firings): Adds it, switched on.
     One yes adds 1 view, switched on at once. File, Extensions switches it off or takes it out.
     Type y and Enter (anything else: nothing is added or changed).
 
-With `--replace` it also asks when a view or a rule differs from the one that the workspace keeps. When some
-of the packs are new, the first question is about those, and the second about the views and rules of all. When
-you chose packs by their numbers, the second question is about those packs and the ones that are installed
-already.
+With more than one pack in the list, this question first names the ones that are there already: `"my-pack" is
+installed already: its files stay as they are.` With `--replace` it also asks when a view or a rule differs
+from the one that the workspace keeps. When some of the packs are new, the first question is about those, and
+the second about the views and rules of all. When you chose packs by their numbers, the second question is
+about those packs and the ones that are installed already.
 
 A pack that brings an icon set is installed with it. Its card names the set before the question:
 
@@ -974,7 +979,9 @@ want, such as `2 4`. A repository that is one pack itself is installed under its
 - A workspace holds 20 packs: a 21st is not installed. To make room, take one out with
   `superglass pack remove`.
 - One install takes 12 packs and 16 MB, for all the folders of one line together. Of a folder or a
-  repository with more packs it takes the first by name. Install the others from their own folders.
+  repository with more packs it takes the first by name. The 16 MB count what is read and also what is
+  written, and a picture can be larger as Superglass writes it. A pack that does not fit is left out and
+  named, and the ones after it are installed where they fit. Install the others from their own folders.
 - Install, list and remove work on the workspace that every command uses
   ([Where a command works](#where-a-command-works-server-folder-or-file)): the folder of `--dir`, else the
   workspace of the app that runs on this computer, else `./diagrams`. A server on another computer is

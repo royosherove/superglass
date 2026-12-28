@@ -1,4 +1,4 @@
-import { mdText } from '../../document/markdown'
+import { mdText } from '../../document/mdText'
 import type { Shape } from '../reading'
 
 /** The way from one file of the starter to another, as a link's address: both are paths of the list, parted by "/". */

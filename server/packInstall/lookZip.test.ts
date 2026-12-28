@@ -154,11 +154,11 @@ describe('what a zip says that a folder of this computer cannot', () => {
     expect(await lookAtZip(await repositoryZip({ uml: pack('UML') }, 'no commit'), ['uml'], TOP_ID)).toEqual({ refused: 'no-commit' })
   })
 
-  it('packs that pass 16 MB together: a folder of this computer stops before the third, and a zip of them is refused whole, as one reading unpacks no more', async () => {
+  it('packs that pass 16 MB together: a folder of this computer leaves the third and reads the one after it, and a zip of them is refused whole, as one reading unpacks no more', async () => {
     const repository = { full: { a: heavy('A', 40), b: heavy('B', 40), c: heavy('C', 40), d: pack('D') } }
     made += 1
     const disk = lookAt(path.join(lay(path.join(root, `case-${made}`), repository), 'full'))
-    expect('refused' in disk ? [] : [disk.packs.map(({ row }) => row.id), disk.said]).toEqual([['a', 'b'], ['One install reads 16 MB: 2 folders were not read.']])
+    expect('refused' in disk ? [] : [disk.packs.map(({ row }) => row.id), disk.said]).toEqual([['a', 'b', 'd'], ['One install reads 16 MB: 1 folder was not read: "c".']])
     const zip = await lookAtZip(await repositoryZip(repository), ['full'], TOP_ID)
     expect(zip).toEqual({ refused: 'too-much' })
     expect(ARCHIVE_SAYS['too-much']).toBe('What you named unpacks to more than 16 MB. One install reads no more than that.')
@@ -195,12 +195,12 @@ describe('the bounds of one install are one, however many folders were named', (
 
   it('counts the bytes of the files that would be written over all named folders, also where two readings unpacked them', async () => {
     const looks = await zipLook({ a: heavy('A', 40), more: { c: heavy('C', 20), d: heavy('D', 40), e: pack('E') } }, ['a', 'more'])
-    expect(looks.map(idsOf)).toEqual([['a'], ['c']])
-    expect(looks.map(saidBy)).toEqual([[], ['One install reads 16 MB: 2 folders were not read.']])
+    expect(looks.map(idsOf)).toEqual([['a'], ['c', 'e']])
+    expect(looks.map(saidBy)).toEqual([[], ['One install reads 16 MB: 1 folder was not read: "d".']])
   })
 
   it('a folder of packs that comes when the bytes of the install are taken is said as not read, never as a pack of nothing', async () => {
-    const looks = await zipLook({ a: heavy('A', 40), b: heavy('B', 40), more: { c: heavy('C', 40), d: pack('D') } }, ['a', 'b', 'more'])
+    const looks = await zipLook({ a: heavy('A', 40), b: heavy('B', 40), more: { c: heavy('C', 40) } }, ['a', 'b', 'more'])
     expect(looks.map(idsOf)).toEqual([['a'], ['b'], []])
     expect(saidBy(looks[2])).toEqual(['One install reads 16 MB: 1 folder was not read.'])
     expect(2 * 40 * PACK_LIMITS.svgBytes).toBeLessThan(16 * MB)

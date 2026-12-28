@@ -126,6 +126,10 @@ const CANNOT_WRITE = `This workspace cannot keep extensions: "${EXTENSIONS_FOLDE
 const cannotKeep = (id: string): string =>
   `The state of "${id}" before this change could not be kept in "${EXTENSIONS_FOLDER}/${HISTORY_FOLDER}", so nothing was changed. Make that a folder that this server may write to, or move it out of "${EXTENSIONS_FOLDER}", then send this again.`
 
+/** What the keeper answers where a state in the history has so large a number that none comes after it. `holds` is the id whose folder of states has it. */
+const numberTooLarge = (holds: string): string =>
+  `A file in "${EXTENSIONS_FOLDER}/${HISTORY_FOLDER}/${holds}" has so large a number in its name that no state can be kept after it, so nothing was changed. Move that folder out of "${EXTENSIONS_FOLDER}/${HISTORY_FOLDER}", then send this again.`
+
 /** What the keeper answers where one of its folders is a link: each is a folder of the workspace itself. `named` is that folder from the workspace. */
 const linkSaid = (named: string): string => `"${named}" in the workspace is a link, not a real folder, so nothing is kept there.`
 
@@ -165,8 +169,8 @@ class FolderKeeper implements ShelfKeeper {
   private readonly seen = new FilesRead<{ entry: Known | null; mark: string }>()
   /** The states of the piles that were read: the last state of what was taken out is asked for at every list. */
   private readonly seenStates = new FilesRead<Extension | null>()
-  /** The stamp in the name of the state this keeper laid last, on whatever pile. */
-  private lastStamp = 0
+  /** The state this keeper laid last, on whatever pile, by the stamp in its name. */
+  private lastLaid: { pile: Pile; id: string; stamp: number } | null = null
 
   constructor(dir: string) {
     this.dir = dir
@@ -238,8 +242,13 @@ class FolderKeeper implements ShelfKeeper {
     // Names are ordered by time, and never twice the same: two states of one millisecond stay two, and of two ids
     // whose piles were laid on in one millisecond the later still comes last (`remembered`). What must come last of
     // all does so too where a name in the history says a later time than the clock.
-    const before = [id, ...(lastOfAll ? this.remembered(pile).slice(-1) : [])]
-    const first = Math.max(Date.now(), this.lastStamp + 1, ...before.map((one) => stampOf(this.states(pile, one).at(-1)) + 1))
+    const before = [id, ...(lastOfAll ? this.remembered(pile).slice(-1) : [])].map((one) => ({ id: one, stamp: stampOf(this.states(pile, one).at(-1)) }))
+    const last = [...before, ...this.laidLast()].reduce((one, other) => (other.stamp > one.stamp ? other : one))
+    const first = Math.max(Date.now(), last.stamp + 1)
+    if (!Number.isSafeInteger(first)) {
+      this.tidy(id)
+      return numberTooLarge(last.id)
+    }
     for (let stamp = first; stamp < first + STATE_NAMES_TRIED && Number.isSafeInteger(stamp); stamp += 1) {
       const name = `${String(stamp).padStart(15, '0')}${PILE_SUFFIX[pile]}`
       const laid = layNew(path.join(this.pilesOf(id), name), text)
@@ -247,7 +256,7 @@ class FolderKeeper implements ShelfKeeper {
       if (laid === 'failed') break
       // Kept is what a put back would find: the newest of its pile, and one that reads.
       if (this.states(pile, id).at(-1) === name && this.stateIn(id, name) !== undefined) {
-        this.lastStamp = stamp
+        this.lastLaid = { pile, id, stamp }
         return null
       }
       this.dropState(id, name)
@@ -255,6 +264,14 @@ class FolderKeeper implements ShelfKeeper {
     }
     this.tidy(id)
     return cannotKeep(id)
+  }
+
+  /** The state that this keeper laid last, for as long as a state can come after it: one whose number is too large counts only while it lies there, so that its folder can be moved out. */
+  private laidLast(): { id: string; stamp: number }[] {
+    const laid = this.lastLaid
+    if (laid === null) return []
+    const lies = Number.isSafeInteger(laid.stamp + 1) || this.states(laid.pile, laid.id).some((name) => stampOf(name) === laid.stamp)
+    return lies ? [laid] : []
   }
 
   trim(pile: Pile, id: string, most: number): void {

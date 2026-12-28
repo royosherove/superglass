@@ -330,8 +330,11 @@ const SAID_OF_SHIPPED_SET: readonly string[] = ['order', 'lines']
 /** The keys under "brings" that a pack may say for its views and rules and that are not read: both come under `extensions`. */
 const COME_AS_EXTENSIONS: readonly string[] = ['views', 'rules']
 
+/** The key under "brings" for the folder of views and rules, as a file writes it. */
+export const EXTENSIONS_WRITTEN = `"extensions": { "contract": ${BRINGS.extensions} }`
+
 /** Said once of a file that names such a key, in fixed words: the folder that the files go into, and the key that is read. */
-const GO_INTO_EXTENSIONS = `Views and rules go into the pack's folder "extensions": put "extensions": { "contract": ${BRINGS.extensions} } under "brings" in place of "views" and "rules".`
+const GO_INTO_EXTENSIONS = `Views and rules go into the pack's folder "extensions": put ${EXTENSIONS_WRITTEN} under "brings" in place of "views" and "rules".`
 
 /**
  * What a word under "brings" says beside its contract: its first such key, and how many more there are. The keys

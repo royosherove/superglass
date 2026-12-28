@@ -53,6 +53,17 @@ describe('a document’s movies read back in words', () => {
     expect(linesOf(filmed({ mode: '2d', shape: '9:16', captions: false, opening: 0, ending: 1 }))[1]).toMatch(/; flat, 9:16, opening 0 s, ending 1 s, captions off$/)
   })
 
+  it('writes a character that nobody sees by its number in the names of a movie, a story and a shape', () => {
+    const doc = structuredClone(filmed({ addMark: { at: { step: 4 }, view: { frame: ['Coding agent'], viewpoint: 'top' } } }))
+    const turned = String.fromCodePoint(0x202e)
+    doc.factory!.movies![0].name += turned
+    doc.factory!.scenarios!.find((scenario) => scenario.name === STORY)!.name += turned
+    Object.values(doc.nodes).find((node) => node.label === 'Coding agent')!.label += turned
+    const { text } = told(doc)
+    expect(text).not.toContain(turned)
+    for (const name of ['Launch film', STORY, 'Coding agent']) expect(text).toContain(`"${name}\\u202e"`)
+  })
+
   it('says what a camera mark frames, from where, how the camera comes to it and what it does there', () => {
     const doc = filmed(
       { addMark: { at: { step: 4, part: 0.5 }, view: { frame: ['Coding agent'], viewpoint: 'top' }, then: 'orbit', orbit: { about: 'Coding agent', degreesPerSecond: 12 } } },

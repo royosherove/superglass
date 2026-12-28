@@ -1,9 +1,10 @@
+import { isMainThread } from 'node:worker_threads'
 import JSZip from 'jszip'
 import { describe, expect, it, vi } from 'vitest'
 import { createDocument, createNode } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
 import { LIMITS } from '../model/validate'
-import { itByTheClock } from '../testing/time'
+import { itByTheClock, processorMs } from '../testing/time'
 import { buildPptx } from './pptx'
 
 /** How often the table of the label font is asked for the width of a character. */
@@ -69,14 +70,18 @@ describe('a deck of a drawing with long names', () => {
     expect(asked / name.length, `${asked} times for ${name.length} letters`).toBeLessThan(ASKED_A_LETTER)
   })
 
-  // 2,500 boxes of 2,000 letters: 2.1 s on a machine of 64 cores at a load of 30 (18 December 2026).
+  // 2,500 boxes of 2,000 letters: 2.7 s of the processor alone, and 2.6 s beside nine busy programs on the same four
+  // processors, where 5.5 s pass on the wall (28 December 2026). The processor's clock counts the whole process, so the
+  // bound is of the deck alone only while each test file runs in a process of its own: in a pool of threads the row's
+  // first line is red.
   itByTheClock('2,500 boxes named with 2,000 letters become a deck in under five seconds', async () => {
+    expect(isMainThread, 'this file runs in a process of its own').toBe(true)
     const doc = boxes(2_500, (at) => inWords(2_000, at))
     let quickest = Infinity
     for (let run = 0; run < 2 && quickest >= 5_000; run++) {
-      const began = performance.now()
+      const began = processorMs()
       await buildPptx(doc)
-      quickest = Math.min(quickest, performance.now() - began)
+      quickest = Math.min(quickest, processorMs() - began)
     }
     expect(quickest).toBeLessThan(5_000)
   })

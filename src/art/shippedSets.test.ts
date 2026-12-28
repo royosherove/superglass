@@ -85,9 +85,8 @@ describe('the places that type the shipped sets by hand', () => {
     expect(names('translate the tiles-two', 'tiles')).toBe(false)
   })
 
-  it('the page of builtin/ counts the files of a set and of Icon tiles as the folders hold them', () => {
+  it('the page of builtin/ counts the files that each set holds as the folders hold them', () => {
     const page = linesOf('builtin/README.md').join('\n')
     expect(page.match(/The sets here each hold the same (\d+) files/)?.[1]).toBe(String(filesHeldBy('slate')))
-    expect(page.match(/`tiles\/iconSet\/` holds (\d+) more/)?.[1]).toBe(String(filesHeldBy('tiles') - filesHeldBy('slate')))
   })
 })

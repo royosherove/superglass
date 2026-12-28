@@ -86,6 +86,26 @@ describe('a name that a later phase gives', () => {
   })
 })
 
+describe('a later phase that says a kind of its own', () => {
+  /** "Vat" is an ellipse: "Autumn" says a depth that a box has by itself, and "Winter" makes it a user. */
+  const vat = (): ArchDocument =>
+    applyOps(yardWhere('vat', [], { kind: 'ellipse', concept: undefined }), [{ op: 'setPhase', name: 'Winter' }, fromSummer({ shape: 'vat', size: { depth: 80 }, fromPhase: 'Autumn' }), update({ shape: 'vat', fromPhase: 'Winter', concept: 'user' })]).doc
+  const sizeIn = (doc: ArchDocument, phase: string) => shapeAsOf(doc, doc.nodes.vat, phase).size
+
+  it('is said with the size that it then has, where the change of kind gives it another', () => {
+    const was = vat()
+    const { doc, say } = did(was, fromSummer({ shape: 'vat', kind: 'box' }))
+    const [before, after] = [was, doc].map((drawing) => sizeIn(drawing, 'p4'))
+    expect(after).not.toEqual(before)
+    expect(say).toContain(`It is now ${after.width} wide, ${after.depth} deep and ${after.height} high from p4 “Winter” on.`)
+  })
+
+  it('is said with no size where that is what it was, and where the size is the one that was sent', () => {
+    expect(did(vat(), fromSummer({ shape: 'vat', label: 'Copper vat' })).say).not.toContain(' wide, ')
+    expect(did(vat(), fromSummer({ shape: 'vat', size: { width: 310 } })).say).not.toContain(' wide, ')
+  })
+})
+
 describe('a shape that no earlier phase draws and that says something from this phase on', () => {
   /** The yard in which "Wick", in the diagram inside "Lamp", which comes in with Summer, says this of later phases. */
   function wickWhere(later: LaterShape[], ops: Sent[] = []): ArchDocument {

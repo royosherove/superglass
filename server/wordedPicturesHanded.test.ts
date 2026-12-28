@@ -112,12 +112,33 @@ describe('a pack that stands, with a word in the picture of a shape and in a pic
     expect(readByALook('tannery')).toBe(toAPage)
   })
 
-  it('asks the reader of the words once for a picture in one request', async () => {
-    await iconOf('tannery')
-    expect([...reader.asked.values()]).toEqual([1])
-    reader.asked.clear()
-    await shapePictureOf('tannery')
-    expect([...reader.asked.values()]).toEqual([1])
+  it('asks the reader of the words once for the same picture, however often a page and a look ask for it, and again for another text under its name', async () => {
+    stands('vat-yard', worded('Alum'), worded('Oak'))
+    const first = [await iconOf('vat-yard'), await shapePictureOf('vat-yard')]
+    expect([await iconOf('vat-yard'), await shapePictureOf('vat-yard')]).toEqual(first)
+    expect(readByALook('vat-yard')).toBe(first[1])
+    expect([...reader.asked]).toEqual([[worded('Oak'), 1], [worded('Alum'), 1]])
+
+    stands('vat-yard', worded('Alum'), worded('Ash'))
+    const other = await iconOf('vat-yard')
+    expect([pathsAlone(other), other === first[0], reader.asked.get(worded('Ash'))]).toEqual([true, false, 1])
+  })
+
+  it('keeps no more of them than the pictures of one pack may weigh: past that the first is read anew', async () => {
+    const heavy = (at: number): string => worded(`No ${at}`, ' '.repeat(190_000))
+    const names = Array.from({ length: Math.ceil(PACK_LIMITS.packBytes / 190_000) }, (_, at) => `n${at}`)
+    for (const half of [0, 1]) lay(path.join(dir, PACKS_FOLDER, `heavy-${half}`), { [PACK_FILE]: smallFile(`Heavy ${half}`, 'icons'), icons: Object.fromEntries(names.flatMap((name, at) => (at % 2 === half ? [[`${name}.svg`, heavy(at)]] : []))) })
+    const ask = async (at: number): Promise<void> => void (await (await fetch(`${server.url}/api/packs/heavy-${at % 2}/icons?name=n${at}`)).text())
+    for (const at of names.keys()) await ask(at)
+    await ask(names.length - 1)
+    await ask(0)
+    expect([reader.asked.get(heavy(names.length - 1)), reader.asked.get(heavy(0))]).toEqual([1, 2])
+  })
+
+  it('asks the reader once for a picture that is handed as it came for its words, and hands it so each time', async () => {
+    stands('stiff', SVG, worded('h'.repeat(42)))
+    expect([await iconOf('stiff'), await iconOf('stiff')]).toEqual([worded('h'.repeat(42)), worded('h'.repeat(42))])
+    expect(reader.asked.get(worded('h'.repeat(42)))).toBe(1)
   })
 
   it('hands a picture with a word of 41 letters as it came, at each of the three places', async () => {

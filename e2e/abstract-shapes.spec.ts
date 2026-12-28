@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { lastNodeIds, nodeCount, openApp, stageCentre } from './helpers.ts'
@@ -17,52 +18,14 @@ const SHELLS = [
   { name: 'the classic UI', shell: 'full' },
 ]
 const ORANGE = '#ff9a3d'
-/** The shapes of the pack in the catalogue's order, each with the title of its row. */
-const SHAPES = [
-  { concept: 'abstract-definition', title: 'Factory definition' },
-  { concept: 'abstract-slot', title: 'Slot' },
-  { concept: 'abstract-station-intake', title: 'Intake station' },
-  { concept: 'abstract-station-specify', title: 'Specify station' },
-  { concept: 'abstract-station-build', title: 'Build station' },
-  { concept: 'abstract-station-verify', title: 'Verify station' },
-  { concept: 'abstract-station-accept', title: 'Accept station' },
-  { concept: 'abstract-station-release', title: 'Release station' },
-  { concept: 'abstract-station-learn', title: 'Learn station' },
-  { concept: 'abstract-gate-spec', title: 'Spec gate' },
-  { concept: 'abstract-gate-merge', title: 'Merge gate' },
-  { concept: 'abstract-gate-deploy', title: 'Deploy gate' },
-  { concept: 'abstract-gate-binding-change', title: 'Binding-change gate' },
-  { concept: 'abstract-gate-production-action', title: 'Production action gate' },
-  { concept: 'abstract-intake-issue-tracker', title: 'Issue tracker intake' },
-  { concept: 'abstract-intake-production-signal', title: 'Production alarm intake' },
-  { concept: 'abstract-intake-customer-voice', title: 'Customer feedback intake' },
-  { concept: 'abstract-intake-product-owner', title: 'Human request intake' },
-  { concept: 'abstract-intake-test-finding', title: 'Failing check intake' },
-  { concept: 'abstract-intake-schedule', title: 'Scheduled intake' },
-  { concept: 'abstract-intake-review-comment', title: 'Review comment intake' },
-  { concept: 'abstract-intake-dependency-feed', title: 'Package update intake' },
-  { concept: 'abstract-intake-agent-handoff', title: 'Agent handoff intake' },
-  { concept: 'abstract-platform-orchestration', title: 'Orchestration' },
-  { concept: 'abstract-platform-context-memory', title: 'Context and memory' },
-  { concept: 'abstract-platform-isolated-runtime', title: 'Isolated runtime' },
-  { concept: 'abstract-platform-models-tools-identity', title: 'Access and identity' },
-  { concept: 'abstract-platform-observability-cost', title: 'Observability and spend' },
-  { concept: 'abstract-intake-direct-request', title: 'Direct request intake' },
-  { concept: 'abstract-intake-outside-change', title: 'Contributed change intake' },
-  { concept: 'abstract-release-service-rollout', title: 'Service release' },
-  { concept: 'abstract-release-schema-change', title: 'Database change release' },
-  { concept: 'abstract-release-client-build', title: 'App build release' },
-  { concept: 'abstract-release-package-publish', title: 'Package release' },
-  { concept: 'abstract-release-docs-publish', title: 'Docs release' },
-  { concept: 'abstract-release-infrastructure-apply', title: 'Infrastructure release' },
-  { concept: 'abstract-line-admission', title: 'Admission' },
-  { concept: 'abstract-line-hydration', title: 'Briefing' },
-  { concept: 'abstract-line-reply-in-place', title: 'Reply in place' },
-  { concept: 'abstract-line-change-evidence', title: 'Change evidence' },
-  { concept: 'abstract-line-mid-run-stop', title: 'Stop and ask' },
-  { concept: 'abstract-line-standards-checkpoint', title: 'Rules checkpoint' },
-  { concept: 'abstract-line-risk-router', title: 'Risk triage' },
-]
+const FOLDER = new URL('../builtin/abstract/shapes/', import.meta.url)
+/** The shapes of the pack as their files say them, in the catalogue's order, each with the title of its row. */
+const SHAPES = readdirSync(FOLDER)
+  .map((file) => {
+    const { name, order } = JSON.parse(readFileSync(new URL(file, FOLDER), 'utf8')) as { name: string; order: number }
+    return { concept: file.replace(/\.json$/, ''), title: name, order }
+  })
+  .sort((one, other) => one.order - other.order)
 const INTAKE = { concept: 'abstract-station-intake', label: 'Intake', kind: 'art', art: 'tiles/abstract-station-intake', fill: ORANGE }
 const MERGE_GATE = { concept: 'abstract-gate-merge', label: 'Merge gate', kind: 'art', art: 'tiles/abstract-gate-merge', fill: ORANGE }
 
@@ -131,6 +94,10 @@ async function takeByTyping(page: Page, typed: string, title: string, concept: s
   const [id] = await lastNodeIds(page, 1)
   expect(await page.evaluate((nodeId) => window.__app.useDoc.getState().doc.nodes[nodeId].concept, id), typed).toBe(concept)
 }
+
+test('the folder of the pack has more than forty shapes', () => {
+  expect(SHAPES.length).toBeGreaterThan(40)
+})
 
 for (const { name, query } of INTERFACES) {
   for (const { name: ui, shell } of SHELLS) {

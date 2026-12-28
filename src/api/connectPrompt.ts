@@ -9,7 +9,7 @@
 import { NAME } from '../name.mjs'
 import { addressWord, commandLine, cut } from './connect'
 import type { ConnectFacts, OpenDiagram } from './connect'
-import { idToCopy, isPlainId } from './fields'
+import { idToCopy, isPlainId, showLines } from './fields'
 import { onWindows, quoted } from './lineWord'
 
 const NAME_LENGTH = 80
@@ -17,11 +17,12 @@ const NAME_LENGTH = 80
 /**
  * A diagram's name as the dialog and the prompt quote it: cut at eighty characters and ONE line that only these
  * quotes close. A name is what anybody wrote into a file: after a line break or a closing quote of its own, its
- * words would stand in the prompt as if they were the prompt's.
+ * words would stand in the prompt as if they were the prompt's. A character that nobody sees is written by its
+ * number, after the cut, so that no number is cut in two.
  */
 function quotedName(name: string): string {
   const oneLine = name.replace(/\s+/g, ' ').trim().replace(/[“”]/g, '"')
-  return `“${cut(oneLine, NAME_LENGTH)}”`
+  return `“${showLines(cut(oneLine, NAME_LENGTH))}”`
 }
 
 /** The diagram a prompt is about: the one the tab has open, or null where it has none of the workspace. */

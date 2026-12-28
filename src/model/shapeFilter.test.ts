@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createLayer, createNode, swatch } from './defaults'
-import { connectorTest, matchShapes, nameKey, sameName, shapesMatcher, shapeTest } from './shapeFilter'
+import { connectorTest, matchShapes, nameKey, sameName, shapesByName, shapesMatcher, shapeTest } from './shapeFilter'
 import type { ConnectorFilter, ShapeFilter, StrictLookups } from './shapeFilter'
+import { countingShapes } from './testing/countingShapes'
 import type { ArchDocument, DiagramContent, NodeItem } from './types'
 
 /*
@@ -320,5 +321,26 @@ describe('names, as a filter compares them', () => {
     }
     expect(among('twin').map((node) => node.id)).toEqual(['twin'])
     expect(among('Twin').map((node) => node.id)).toEqual(['worn'])
+  })
+
+  it('a shape that joins such a list is found by its id, its label and its name, behind the ones that were there; a shape renamed since is no longer as listed', () => {
+    const doc = small()
+    const listed = shapesByName(Object.values(doc.nodes))
+    const twin = createNode({ id: 'twin', kind: 'box', label: 'lonely', layerId: 'l1', x: 3000, z: 0 })
+    listed.add(twin)
+    expect(['twin', 'lonely', 'LONELY'].map((reference) => listed.called(reference).map((node) => node.id))).toEqual([['twin'], ['lonely'], ['lonely', 'twin']])
+    expect(listed.asListed(twin)).toBe(true)
+    twin.label = 'Paired'
+    expect(listed.asListed(twin)).toBe(false)
+  })
+
+  it('a rule among one label written many times picks what a rule among it once picks', () => {
+    const picked = (among: string[]) => {
+      const doc = small()
+      let asked = 0
+      const test = shapeTest({ ...doc, nodes: countingShapes(doc.nodes, (shapes) => (asked += shapes)) }, { among })
+      return { asked, ids: Object.values(doc.nodes).filter(test).map(({ id }) => id) }
+    }
+    expect(picked(Array.from({ length: 500 }, () => 'Lonely'))).toEqual(picked(['Lonely']))
   })
 })

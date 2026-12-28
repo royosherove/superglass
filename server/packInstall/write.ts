@@ -23,10 +23,12 @@ import type { LookedFile, LookedPack, LookEntry, MemoryPack } from './look'
  *   stood is put back and what this step wrote is taken away, each file by its own name.
  * - WHAT IS WRITTEN IS WHAT WAS SHOWN. Every file is opened again without following a link and without waiting,
  *   and must be the file that the look listed, within the bound of its kind, with the bytes that the look read
- *   (their SHA-256); the bytes that were read count
- *   toward the bytes of one look. The written folder is then read as the app reads a pack that stands in this
+ *   (their SHA-256). The written folder is then read as the app reads a pack that stands in this
  *   workspace, its icon set through the check of an icon set once more, and where its row or its card is not
  *   the one that was shown, nothing moves.
+ * - ONE INSTALL WRITES AS MANY BYTES AS ONE LOOK READS, COUNTED AS THEY ARE WRITTEN: a picture may be larger in
+ *   the form that the app keeps than in its file. A pack that does not fit is left out whole, by the plan
+ *   (`withRoom`) and by the writer alike, before anything of it is made, and it takes no room from another.
  * - A PICTURE IS WRITTEN AS THE APP KEEPS IT. Of a picture, and of a file of an icon set, the look says the text
  *   that is written (`LookedFile.writes`): the form that the app writes out, never a text of the file that is
  *   no part of a drawing. The file itself is still opened again and held to the bytes that the look read. The
@@ -63,6 +65,7 @@ const IN_USE = new Set(['EPERM', 'EBUSY', 'EACCES'])
 
 /** What stands under a name of the workspace where a folder of its own should, and what that stops. */
 const notAFolder = (named: string, so: string): string => `${named} in the workspace is a link or a file, not a real folder, so ${so}.`
+const MB = 1024 * 1024
 const refusedByDisk = (what: string, code: string): string => `The disk refused to ${what} it (${code}).`
 
 export const WRITE_SAYS = {
@@ -75,6 +78,10 @@ export const WRITE_SAYS = {
   full: `A workspace holds ${PACK_LIMITS.packs} packs. Take one out of "${PACKS_FOLDER}" first.`,
   moved: `${PACKS_FOLDER}/ changed after the list was shown. Run the command again.`,
   changed: "Its folder changed after it was shown. Run the command again; if it says this again, copy the folder to this computer's own disk first.",
+  /** Of a pack that would fit in an install of its own. */
+  noRoom: `One install writes ${LOOK_LIMITS.bytes / MB} MB at the most, and the packs before it leave too little of that. Install this pack by itself.`,
+  /** Of a pack that no install has room for. */
+  tooLarge: `As the app writes it, this pack is more than ${LOOK_LIMITS.bytes / MB} MB: that is the most a pack brings.`,
   inUse: 'The folder is in use. Close what has it open and try again.',
   disk: (code: string): string => refusedByDisk('write', code),
   diskKept: (code: string): string => refusedByDisk('move', code),
@@ -106,7 +113,7 @@ interface Moved {
  */
 export type Removed = { ok: true; id: string; moved: string } | { ok: false; why: 'none' | 'refused' | 'no' | 'failed'; said: string }
 
-/** One install: where it writes, and the bytes it has read so far. */
+/** One install: where it writes, and the bytes it has written so far. */
 export interface Installing {
   workspace: string
   bytes: number
@@ -206,6 +213,34 @@ export function planInstall(workspace: string, packs: readonly ShownPack[]): Pla
   return planned
 }
 
+/** How many bytes an install writes of a pack: of a file with a text of its own that text, of every other the file as the look listed it. */
+function bytesToWrite({ files }: ShownPack): number {
+  const all: readonly LookedFile<LookEntry>[] = files
+  return all.reduce((sum, { writes, entry }) => sum + (writes === undefined ? (entry.bytes ?? 0) : Buffer.byteLength(writes)), 0)
+}
+
+/** Why a pack of so many bytes does not fit after what an install has written; null where it fits. */
+function noRoomFor(bytes: number, written: number): string | null {
+  if (bytes > LOOK_LIMITS.bytes) return WRITE_SAYS.tooLarge
+  return written + bytes > LOOK_LIMITS.bytes ? WRITE_SAYS.noRoom : null
+}
+
+/**
+ * The plan with the packs left out that one install has no room for, in the order of the list: what is asked of
+ * a person is then what is written. A pack that is not written, for whatever reason, takes no room.
+ */
+export function withRoom(packs: readonly ShownPack[], plan: readonly Planned[]): Planned[] {
+  let written = 0
+  return plan.map((planned, at) => {
+    if (planned.does !== 'install' && planned.does !== 'replace') return planned
+    const bytes = bytesToWrite(packs[at])
+    const why = noRoomFor(bytes, written)
+    if (why !== null) return { does: 'left-out', why }
+    written += bytes
+    return planned
+  })
+}
+
 /** The time as a folder's name says it: 20261212T101500Z. */
 const stamp = (now: Date): string => now.toISOString().replace(/[-:]|\.\d+/g, '')
 
@@ -257,12 +292,13 @@ function writeFiles(into: Installing, packs: string, pack: ShownPack, made: stri
     const from = [folder, ...[ICONS, SHAPES, ICON_SET].filter((kind) => files.some(({ as }) => as.startsWith(`${kind}/`))).map((kind) => path.join(folder, kind))]
     if (from.some((held) => whatIs(held) !== 'folder') || pack.stayed?.() === false) throw new Stopped(WRITE_SAYS.changed)
   }
+  const noRoom = noRoomFor(bytesToWrite(pack), into.bytes)
+  if (noRoom !== null) throw new Stopped(noRoom)
   const incoming = make(path.join(packs, `.incoming-${randomBytes(6).toString('hex')}`))
   made.push(incoming)
   for (const file of files) {
     const read = again(file)
-    if (read === null || into.bytes + read.length > LOOK_LIMITS.bytes) throw new Stopped(WRITE_SAYS.changed)
-    into.bytes += read.length
+    if (read === null) throw new Stopped(WRITE_SAYS.changed)
     const bytes = meant(file, read)
     const to = inside(incoming, file.as)
     if (!made.includes(path.dirname(to))) made.push(make(path.dirname(to)))
@@ -378,6 +414,7 @@ export async function writePack(into: Installing, pack: ShownPack, replaces: str
     const as = path.join(packs, pack.row.id)
     if (whatIs(as) !== 'nothing') throw new Stopped(WRITE_SAYS.moved)
     await land(incoming, as)
+    into.bytes += rows.reduce((sum, { bytes }) => sum + bytes, 0)
     const kept = cameFrom === null || keepOrigin(packs, pack.row.id, { ...cameFrom, at: now.toISOString(), files: rows })
     return { ok: true, moved: aside?.pack?.to ?? null, ...(!kept && { originNotKept: true as const }) }
   } catch (error) {

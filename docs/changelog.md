@@ -2,12 +2,23 @@
 
 ## Unreleased
 
-- When an agent changes a shape from a phase on, a name that a later phase gives the shape is kept. A
-  change that would make such a shape a sticky note, which has one text in every phase, is refused, and
-  the message says what to send. A shape that first appears in that phase and already has a value of
-  its own for it now takes the change. The answer also says when a later phase had the same value and
-  now follows the phase before it, and what size a figure made of parts has, since it keeps its
-  proportions.
+- `superglass pack check` now also says what an install would not add, and then ends with exit code 1: a
+  view with the name of one that comes with Superglass, two views of one name, files in `extensions/`
+  whose name does not end in `.superglass-ext.json`, and extension files of a pack whose
+  `superglass-pack.json` does not say that it brings them. It says when a picture is too heavy to keep its
+  words. `superglass pack install` leaves out only the pack that does not fit in the 16 MB of one install,
+  says so by that reason, and installs the ones after it that do fit. When the app does not answer for one
+  view, it stops waiting and does not try the others. After a no it says whether a view was not added or
+  not changed, and how to be asked again. When you take a view out while the question stands, a y leaves
+  it alone, and you can still put it back.
+- **Copy the roadmap** now writes the names of a drawing so that they read as you typed them. A star, a
+  bracket or a `<` in a name no longer turns into formatting where you paste the text.
+- With a later phase shown, what you change on a shape now stays changed. Before, a shape inside a diagram
+  that first appears in that phase could jump back to its old place, size or name.
+- When an agent changes a shape from a phase on, the name that a later phase gives it is kept, or the
+  change is refused with a message that says what to send. A shape that first appears in that phase takes
+  the change too. The answer says when a later phase no longer has a value of its own. It also says when a
+  shape, then or in a later phase, has a size that the agent did not ask for.
 - A factory definition file that you open is easier to read. The forms of a station, such as the ways
   work comes in or goes out, stand beside the line that joins them to it, and more than three stand
   on both sides of it, so the line passes beside their names. Each form has the name of its shape,

@@ -7,6 +7,7 @@ import type { Laid } from '../../server/packInstall/testing/laid'
 import { listPacks } from '../../server/packs'
 import { LEFT_SAYS, MEMBER_LEFT } from '../../src/extend/packs/leftSays'
 import { PACK_FILE, PACK_LIMITS } from '../../src/extend/packs/manifest'
+import { PLAN_SAYS } from '../../src/extend/packs/planMembers'
 import { checkedFirst, firings, IN_WORKSPACE_FIRST, NOT_ADDED_FIRST, NOTHING_KEPT, RULE_ALSO, RULE_SAYS, VIEW_SAYS } from '../../src/extend/packs/testing/potteryMembers'
 import { fileEndsRead } from '../../src/model/fileEnds'
 import { markWritten } from '../../src/model/formatMarks'
@@ -122,8 +123,42 @@ describe(`${NAME.command} pack check of a pack that says that it brings extensio
     expect(checked.code).toBe(EXIT.ok)
   })
 
+  /** The lines of a check of a pack with these files of extensions that say what was left out, and its exit code. */
+  async function leftOf(extensions: { [name: string]: Laid }, key?: Record<string, unknown> | null): Promise<{ code: number; left: string[]; out: string[] }> {
+    const { code, out } = await ran(['check', pack(path.join(fresh('from'), 'pottery'), { extensions, ...(key !== undefined && { key }) })])
+    return { code, out, left: out.filter((line) => line.startsWith('  Left out: ')).map((line) => line.slice('  Left out: '.length)) }
+  }
+  const view = (id: string, over: Record<string, unknown> = {}): { [name: string]: string } => ({ [`${id}${END}`]: JSON.stringify({ ...firings(id), ...over }) })
+
+  it('says how many files of the folder have no name of an extension file, but for one that begins with a dot, and ends with exit 1', async () => {
+    const { code, left, out } = await leftOf({ ...view('x-firings'), 'x-costs.json': '{}', [`x-glazes${END.toUpperCase()}`]: '{}', '.DS_Store': '' })
+    expect([code, left]).toEqual([EXIT.failed, [MEMBER_LEFT.misnamed(2)]])
+    expect(out).toContain(`  Views and rules: 1 view. ${NAME.command} pack install asks before it adds it.`)
+    expect(await leftOf({ ...view('x-firings'), '.DS_Store': '' })).toMatchObject({ code: EXIT.ok, left: [] })
+  })
+
+  it('says a key at the top of a file that the reader of extensions passes over as a plain line, and ends with exit 0', async () => {
+    const { code, left, out } = await leftOf(view('x-firings', { colour: 'red' }))
+    expect([code, left]).toEqual([EXIT.ok, []])
+    expect(out).toContain(`  "extensions/x-firings${END}": Ignored the unknown property "colour".`)
+  })
+
+  it('leaves out a view with the name of one that the app ships, and the second of one name, in the words of an install, and ends with exit 1', async () => {
+    const { code, left, out } = await leftOf({ ...view('x-firings'), ...view('x-more', { name: 'Bottleneck' }), ...view('x-twice') })
+    expect([code, left]).toEqual([EXIT.failed, [`View "Bottleneck" (x-more): ${PLAN_SAYS.shipsName}`, `View "Firings" (x-twice): ${PLAN_SAYS.earlierName}`]])
+    expect(out).toContain(`  Views and rules: 1 view. ${NAME.command} pack install asks before it adds it.`)
+    expect(out.filter((line) => line.startsWith('  View '))).toEqual([VIEW_LINE])
+  })
+
+  it('says how many extension files lie in a pack whose pack file does not say that it brings them, and how it says so, and ends with exit 1', async () => {
+    const { code, left } = await leftOf(MEMBERS, null)
+    expect([code, left]).toEqual([EXIT.failed, [MEMBER_LEFT.notSaid(3)]])
+    expect(MEMBER_LEFT.notSaid(3)).toBe('3 extension files in its folder "extensions" were passed over: superglass-pack.json does not say that the pack brings them. Put "extensions": { "contract": 1 } under "brings".')
+    expect(await leftOf({ 'notes.txt': 'Fired at dusk.' }, null)).toMatchObject({ code: EXIT.ok, left: [] })
+  })
+
   it('more files than a pack brings: the ones that were read are counted, the rest is left out, and it ends with exit 1', async () => {
-    const thirteen = Object.fromEntries(Array.from({ length: PACK_LIMITS.extensionFiles + 1 }, (_, at) => [`x-kiln-${at}${END}`, JSON.stringify(firings(`x-kiln-${at}`))]))
+    const thirteen = Object.fromEntries(Array.from({ length: PACK_LIMITS.extensionFiles + 1 }, (_, at) => [`x-kiln-${at}${END}`, JSON.stringify(firings(`x-kiln-${at}`, `Firings ${at}`))]))
     const checked = await ran(['check', pack(path.join(fresh('from'), 'pottery'), { extensions: thirteen })])
     expect(checked.out.slice(-3)).toEqual([
       `  Views and rules: ${PACK_LIMITS.extensionFiles} views. ${NAME.command} pack install asks before it adds them.`,
@@ -150,7 +185,7 @@ describe(`${NAME.command} pack check of a pack that says that it brings extensio
     expect(fs.readdirSync(folder, { recursive: true }).sort()).toEqual(before)
   })
 
-  it('inside a folder of packs the lines stand under their own pack, and a pack that does not say the key has no key and no line', async () => {
+  it('inside a folder of packs the lines stand under their own pack, and a pack that does not say the key has no key and one line', async () => {
     const several = fresh('several')
     pack(path.join(several, 'bowls'), { key: null })
     pack(path.join(several, 'pottery'))
@@ -158,18 +193,17 @@ describe(`${NAME.command} pack check of a pack that says that it brings extensio
     const at = (line: string): number => checked.out.indexOf(line)
     expect(at('"bowls": "Pottery"')).toBeLessThan(at('"pottery": "Pottery"'))
     expect(at('"pottery": "Pottery"')).toBeLessThan(at(RULE_LINE))
-    expect(checked.out.filter((line) => line.includes('extension') || line.includes('x-') || line.includes('Views and rules'))).toEqual([RULE_LINE, VIEW_LINE, PLAIN_LINE, REFUSED_LINE])
+    expect(checked.out.filter((line) => line.includes('extension') || line.includes('x-') || line.includes('Views and rules'))).toEqual([`  Left out: ${MEMBER_LEFT.notSaid(3)}`, RULE_LINE, VIEW_LINE, PLAIN_LINE, REFUSED_LINE])
     expect(checked.openedOfExtensions).toHaveLength(3)
     const packs = jsonOf(await ran(['check', several, '--json'])).packs
     expect(packs.map(({ id, extensions }) => [id, extensions?.length])).toEqual([['bowls', undefined], ['pottery', 2]])
   })
 
-  it('a pack that does not say the key and holds such a folder: no line, no key, and no file of the folder is opened', async () => {
+  it('a pack that does not say the key and holds such a folder: one line that counts its files, no key, and no file of the folder is opened', async () => {
     const folder = pack(path.join(fresh('from'), 'pottery'), { key: null })
     const checked = await ranCounting(['check', folder])
-    expect(checked.out.filter((line) => line.includes('extension') || line.includes('x-'))).toEqual([])
-    expect(checked.out.at(-1)).toBe(`${NAME.display} takes this pack.`)
-    expect([checked.code, checked.openedOfExtensions]).toEqual([EXIT.ok, []])
+    expect(checked.out.filter((line) => line.includes('extension') || line.includes('x-'))).toEqual([`  Left out: ${MEMBER_LEFT.notSaid(3)}`])
+    expect([checked.code, checked.openedOfExtensions]).toEqual([EXIT.failed, []])
     expect(jsonOf(await ran(['check', folder, '--json'])).packs[0]).not.toHaveProperty('extensions')
   })
 
@@ -259,7 +293,7 @@ describe('the doors that open no file of a pack\'s extensions', () => {
   it('the list before an install says the lines of the check for each with what the workspace keeps, and the count by its own line, opens one file for each that counts, and the install writes no file of the folder into the workspace', async () => {
     const workspace = fresh('ws')
     const kept = `${IN_WORKSPACE_FIRST} ${NOTHING_KEPT}`
-    const NOBODY_ASKED = `1 view and 1 rule were not added: no person could be asked. A person can add each with File, Extensions, "Add from a file", or with ${NAME.command} extension add <file>.`
+    const NOBODY_ASKED = `1 view and 1 rule were not added: no person could be asked. A person can run the command at a terminal, or add each with File, Extensions, "Add from a file", or with ${NAME.command} extension add <file>.`
     const from = pack(path.join(fresh('from'), 'pottery'))
     const dry = await ranCounting(['install', from, '--dir', workspace, '--dry-run'])
     expect(dry.out.filter((line) => line.includes('extension') || line.includes('x-'))).toEqual([`${RULE_LINE} ${kept}`, `${VIEW_LINE} ${kept}`, REFUSED_LINE, COUNT_LINE])

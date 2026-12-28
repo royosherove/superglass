@@ -407,14 +407,20 @@ describe('a look at a folder of packs', () => {
     expect({ notLookedAt: look.notLookedAt, said: look.said }).toEqual({ notLookedAt: 3, said: ['3 more folders were not read: one install takes 12 packs. Install them from their own folders.'] })
   })
 
-  it('stops before the pack that would take it past 16 MB, asked of the sizes before a file of that pack is read', () => {
+  it('leaves the pack that would take it past 16 MB, asked of the sizes before a file of that pack is read, names it, and reads the ones after it that fit', () => {
     const full = (name: string): { [name: string]: Laid } => ({ [SMALL]: smallFile(name, 'icons'), icons: Object.fromEntries(Array.from({ length: 40 }, (_, at) => [`i${at}.svg`, PACK_LIMITS.svgBytes])) })
     const folder = folderOf('full', { a: full('A'), b: full('B'), c: full('C'), d: pack('D') })
     let look: Looked | undefined
     const files = filesRead(() => (look = looked(folder)))
-    expect(look?.packs.map(({ row }) => row.id)).toEqual(['a', 'b'])
-    expect({ notLookedAt: look?.notLookedAt, said: look?.said }).toEqual({ notLookedAt: 2, said: ['One install reads 16 MB: 2 folders were not read.'] })
-    expect(files.map(({ file }) => path.relative(folder, file))).not.toContain(path.join('d', SMALL))
+    expect(look?.packs.map(({ row }) => row.id)).toEqual(['a', 'b', 'd'])
+    expect({ notLookedAt: look?.notLookedAt, said: look?.said }).toEqual({ notLookedAt: 1, said: ['One install reads 16 MB: 1 folder was not read: "c".'] })
+    expect(files.map(({ file }) => path.relative(folder, file)).filter((file) => file.startsWith('c'))).toEqual([path.join('c', SMALL)])
+  })
+
+  it('names three of the folders that did not fit, and counts the rest', () => {
+    const full = { [SMALL]: smallFile('Full', 'icons'), icons: Object.fromEntries(Array.from({ length: 80 }, (_, at) => [`i${at}.svg`, PACK_LIMITS.svgBytes])) }
+    const look = looked(folderOf('heavies', Object.fromEntries(['a', 'b', 'c', 'd', 'e', 'f'].map((name) => [name, full]))))
+    expect([look.packs.length, look.notLookedAt, look.said]).toEqual([1, 5, ['One install reads 16 MB: 5 folders were not read: "b", "c", "d" and 2 more.']])
   })
 })
 
