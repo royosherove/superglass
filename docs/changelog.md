@@ -23,6 +23,10 @@
   it: the neighbour is lit in the card and marked on the drawing. This follows the tick "Hover" and needs a
   new recording, because earlier ones did not note it. In 3D the layers of the drawing stay as strong as they
   were while the view goes over to that neighbour.
+- In a saved video and in Play every layer of a 3D drawing is now as strong as it was on your screen, also
+  after "Zoom to selection", at a saved view and after a zoom. This needs a new recording, because earlier
+  ones did not note it. After you play or save a recording, the layers that had faded on your screen stay
+  faded.
 - In a saved video and in Play, cut text in a card now ends in three dots, and "and 3 more" is plain text: a
   video has nothing to click. In a 3D video with "Handles", the lower dot of a shape stands right under its
   name in every size. The card of a shape no longer covers the open list of your kept recordings.
@@ -155,8 +159,11 @@
   two pictures showed one of them and three dots. The words keep their size. Pictures that would get too small
   to make out are not shrunk: such a note still ends in three dots, and you see them when you make it larger.
 - The server keeps running when the disk refuses a file that you add, and you see the reason. Nothing of a file
-  that could not be saved stays in the workspace. What an interrupted upload left there before counts towards
-  the limit for files.
+  that could not be saved stays in the workspace.
+- Space taken by an interrupted upload counts towards the limit for files. It is freed the next time you add a
+  new file, once a day has passed.
+- A link in the workspace's `files/` folder is now ignored: add the file itself. `superglass files` gives the
+  same total whether the server runs or not.
 
 ## 0.13.0
 

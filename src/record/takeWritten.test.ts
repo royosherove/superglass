@@ -19,10 +19,10 @@ const MARK = markWritten('recording')
 const withEvents = (events: unknown[]): string => turned(stillTake(), (raw) => void (raw.events = events))
 
 /** The work of reading a text, counted, and the sentence where it is refused. */
-function workOf(text: string): Record<Exclude<TakeWork, 'flow' | 'pointer' | 'selection' | 'commands' | 'hover' | 'layer' | 'card' | 'model'>, number> & { said: string } {
+function workOf(text: string): Record<Exclude<TakeWork, 'flow' | 'pointer' | 'selection' | 'commands' | 'hover' | 'layer' | 'card' | 'model' | 'strengths'>, number> & { said: string } {
   const work = { event: 0, drawing: 0, place: 0, part: 0 }
   // The work of the data flow has its rows in ./takeWrittenFlow.test.ts, that of the pointer in ./takeWrittenPointer.test.ts, that of the selection in ./takeWrittenSelected.test.ts, that of the commands in ./takeWrittenCommands.test.ts, that of the hover in ./takeWrittenHover.test.ts, that of the layer in hand in ./takeWrittenLayer.test.ts, that of the card in ./takeWrittenCard.test.ts, that of the small model in ./takeWrittenModel.test.ts.
-  const answer = readTake(text, (what, many) => void (what !== 'flow' && what !== 'pointer' && what !== 'selection' && what !== 'commands' && what !== 'hover' && what !== 'layer' && what !== 'card' && what !== 'model' && (work[what] += many)))
+  const answer = readTake(text, (what, many) => void (what !== 'flow' && what !== 'pointer' && what !== 'selection' && what !== 'commands' && what !== 'hover' && what !== 'layer' && what !== 'card' && what !== 'model' && what !== 'strengths' && (work[what] += many)))
   return { ...work, said: answer.ok ? 'read' : answer.why }
 }
 
@@ -252,7 +252,7 @@ describe('a take read back', () => {
     expect(structuredClone(read)).toEqual(read)
     const source = readFileSync(new URL('./takeWritten.ts', import.meta.url), 'utf8')
     const brought = [...source.matchAll(/^import (type )?.* from '(.*)'$/gm)].filter((line) => line[1] === undefined).map((line) => line[2])
-    expect(brought.sort()).toEqual(['../model/colors', '../model/diagrams', '../model/formatMarks', '../model/validate', '../name.mjs', '../persistence/wholeDocument', '../remote/glide', '../sim/topology', './take', './takeCommands', './takeHover', './takeLayer', './takeSelected', './takeStanding'])
+    expect(brought.sort()).toEqual(['../model/colors', '../model/diagrams', '../model/formatMarks', '../model/validate', '../name.mjs', '../persistence/wholeDocument', '../remote/glide', '../sim/topology', './take', './takeCommands', './takeHover', './takeLayer', './takeSelected', './takeStanding', './takeStrength'])
   })
 })
 

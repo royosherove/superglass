@@ -19,7 +19,7 @@ import { layerAt } from '../record/takeLayer'
 import { NOTHING_SELECTED, selectedAt } from '../record/takeSelected'
 import { bridge } from '../scene/bridge'
 import type { CameraApi } from '../scene/bridge'
-import { diveWay } from '../scene/layerDive'
+import { diveWay, layersLaid } from '../scene/layerDive'
 import { standCorner } from '../scene/handles/crowding'
 import { filmHasModels, filmModelLaid, giveUpFilmModels, onFilmModel, sayFilmModelKeeps, sayFilmModelMade } from '../scene/miniature/filmModelLaid'
 import { cubeDrawn } from '../scene/stage/cubeShown'
@@ -226,6 +226,21 @@ describe('the film of a take in which the view went out to a neighbour', () => {
     made.between = () => void ways.push(diveWay())
     await filmTake({ ...went, card: [card(50, null)], drawing: useDoc.getState().doc })
     expect(new Set(ways)).toEqual(new Set([null]))
+  })
+})
+
+describe('the film of a take that notes how strong each layer was', () => {
+  const still = stillTake()
+  const faint = { layer: still.drawing.layers[0].id, fade: 0.25, fadeTo: 0.25, shown: 1, shownTo: 1 }
+
+  it.each(['mp4', 'gif'] as const)('lays it for each picture of the %s, with no tick on, and for none after the film', async (kind) => {
+    useDoc.getState().setDocument(still.drawing)
+    const strong: Array<number | undefined> = []
+    made.between = () => void strong.push(layersLaid()?.map(({ fade }) => fade)[0])
+    await filmTake({ ...still, length: 1000, drawing: useDoc.getState().doc, strengths: [{ ms: 0, is: [] }, { ms: 500, is: [faint] }] }, { kind })
+    const plan = planTakeFilm(1000, CANVAS, { kind, size: 'recorded' })
+    expect(strong.slice(-plan.frames)).toEqual(Array.from({ length: plan.frames }, (_, index) => (frameMs(plan, index) < 500 ? undefined : 0.25)))
+    expect(layersLaid()).toBeNull()
   })
 })
 

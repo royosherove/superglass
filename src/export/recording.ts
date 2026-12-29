@@ -28,7 +28,7 @@ import { FORMAT_NAME, storyLimit } from './filmLimits'
 import { hoverLaid } from './hoverLaid'
 import type { HoverLaid } from './hoverLaid'
 import type { VideoFormat, VideoPlan } from './video'
-import { viewOutLaid } from './viewOut'
+import { layersLaid } from './viewOut'
 
 /**
  * The film of a take (../record/take.ts): an MP4, a GIF or a WebM of the canvas alone, drawn again from the take
@@ -388,7 +388,7 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
       // Made first: a browser that cannot encode this size says so before the stage is touched.
       const photos = onTop.card && (await photosOfCards(root.gl.domElement, stageInFilm(plan, root.size).scale, over.signal))
       const hoverOnStage = hoverLaid(take, hovers, photos && { arrow: onTop.pointer })
-      const viewOut = viewOutLaid(take)
+      const layers = layersLaid(take)
       const marked = onTop.pointer || onTop.label || onTop.card ? picturesDrawnOver(take, root.gl.domElement, plan, root.size, onTop, photos, hoverOnStage.mapBeat) : null
       const canvas = marked?.canvas ?? root.gl.domElement
       const sink = kind === 'gif' ? await video.createGifSink(canvas, asClip(plan)) : await video.createVideoSink(canvas, asClip(plan), kind)
@@ -406,7 +406,7 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
         if (ui.exporting) ui.setExporting(false)
         if (ui.filmShowsTools || ui.filmShowsHover || ui.filmSelection || ui.filmLayerId) useUI.setState({ filmShowsTools: false, filmShowsHover: false, filmSelection: null, filmLayerId: null })
         hoverOnStage.back()
-        viewOut?.back()
+        layers?.back()
       }
       try {
         over.signal.throwIfAborted()
@@ -485,7 +485,7 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
           const draw = async (ms: number, seconds: number, anew = false): Promise<void> => {
             const moment = stateAt(take, ms)
             loan.at(ms, anew)
-            viewOut?.at(ms)
+            layers?.at(ms)
             // The film lays its own field: what the person points at and the loop that they picked are never written here.
             const hover = hovers || canvasTools ? hoverOnStage.at(ms) : null
             const selected = canvasTools && take.selection ? selectedAt(take, ms) : null

@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startServer } from '../../server/app'
 import type { RunningServer } from '../../server/app'
 import { sha256 } from '../../src/files/sha256'
-import { fileWords } from '../../src/files/words'
+import { fileWords, sizeWords } from '../../src/files/words'
 import { EXIT } from '../errors'
 import type { Io } from '../io'
 import { COMMANDS, run } from '../run'
@@ -81,6 +81,18 @@ describe.each([
     expect(ran.code).toBe(EXIT.ok)
     expect(ran.out).toContain(`${HASH}  image/png  17 bytes`)
     expect(ran.out).toContain('1 file, 17 bytes of 2 GB')
+  })
+
+  it('says of the store the sum that its bound is held against: what an upload that was broken off left counts too', async () => {
+    const left = path.join(dir(), 'files', '.0123456789abcdef.tmp')
+    await writeFile(left, new Uint8Array(3000))
+    try {
+      const ran = await files('--json', ...where())
+      expect(ran.json()).toMatchObject({ files: [{ hash: HASH, bytes: PNG.length }], bytes: PNG.length + 3000 })
+      expect((await files(...where())).out).toContain(`1 file, ${sizeWords(PNG.length + 3000)} of 2 GB`)
+    } finally {
+      await rm(left)
+    }
   })
 
   it('refuses a new file when the store is full, and names where the store\'s bound is set', async () => {

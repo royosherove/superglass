@@ -1,10 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { createReadStream } from 'node:fs'
-import { lstat, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import type { Stats } from 'node:fs'
+import { lstat, mkdir, open, readdir, rename, rm, unlink, writeFile } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
-import { once } from 'node:events'
+import { pipeline } from 'node:stream/promises'
 import { variableValue } from '../src/api/variables.mjs'
 import type { FileCard } from '../src/files/card'
 import { HEAD_BYTES, typeOfBytes } from '../src/files/kinds'
@@ -23,12 +24,14 @@ import { TurnsByKey } from './turnsByKey'
  *
  * - ONE FILE A HASH, in `<workspace>/files/<hash>`. The name on disk is the SHA-256 this server reckoned of the
  *   bytes as they came in, and nothing a request chose; a file is written through a temporary file and a rename,
- *   so a reader never sees half of one. The same bytes twice are one file.
+ *   so a reader never sees half of one. The same bytes twice are one file. A file of the store is a plain file:
+ *   a link or a folder under such a name is not of the store, and is not followed.
  * - A BODY IS READ AS A STREAM, its size checked as it grows: what is over the bound is never kept.
  * - A STORED FILE IS NEVER SERVED SO THAT A BROWSER RUNS IT: it is a download, of a type from this server's own
  *   list by its first bytes (an SVG and an HTML page are plain bytes), in a sandbox, for this origin alone.
  * - WHAT THE STORE HOLDS AGAINST ITS BOUND is its files and every temporary file that this server is not writing:
  *   a server that stops in the middle of an upload leaves one. A file on its way is counted once it has its place.
+ *   What was left so is taken away a day after it was last written, when a new file next asks for room.
  * - The store is one workspace's. Nothing is removed from it by an edit of a diagram.
  */
 
@@ -78,32 +81,37 @@ export function storedPath(dir: string, hash: string): string {
   return path.join(dir, FOLDER, hash)
 }
 
-async function sizeOf(file: string, look: typeof stat = stat): Promise<number | null> {
-  try {
-    const found = await look(file)
-    return found.isFile() ? found.size : null
-  } catch {
-    return null
-  }
-}
+/** What the disk says of the plain file at a path; null where something else lies there (a link is not followed) or nothing. */
+const plainAt = (file: string): Promise<Stats | null> => lstat(file).then((found) => (found.isFile() ? found : null), () => null)
 
-async function headOf(file: string): Promise<Uint8Array> {
-  const handle = await open(file, 'r')
+/** Opens for reading, never through a link and never waiting for what is no file. Windows has neither flag. */
+const READING = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)
+
+/** What the disk answers to `READING` where the file went, or a link was laid in its place, since it was looked at. */
+const NO_LONGER_THERE = new Set(['ENOENT', 'ELOOP', 'EMLINK'])
+
+/**
+ * Runs a read on a plain file that is held open, with its size, and closes it again; null where none lies there.
+ * @throws the disk's own error where a plain file is there and cannot be opened
+ */
+async function inPlainFile<T>(file: string, read: (handle: FileHandle, bytes: number) => Promise<T>): Promise<T | null> {
+  if ((await plainAt(file)) === null) return null
+  const handle = await open(file, READING).catch((error: NodeJS.ErrnoException) => {
+    if (NO_LONGER_THERE.has(error.code ?? '')) return null
+    throw error
+  })
+  if (handle === null) return null
   try {
-    const { bytesRead, buffer } = await handle.read(Buffer.alloc(HEAD_BYTES), 0, HEAD_BYTES, 0)
-    return buffer.subarray(0, bytesRead)
+    const found = await handle.stat()
+    return found.isFile() ? await read(handle, found.size) : null
   } finally {
     await handle.close()
   }
 }
 
-const namesIn = (dir: string): Promise<string[]> => readdir(path.join(dir, FOLDER)).catch(() => [])
-
-/** The files of the store by their hashes, with their sizes. What is not named by a hash (a temporary file, a stranger's) is not of the store. */
-async function sizesIn(dir: string): Promise<{ hash: string; bytes: number }[]> {
-  const names = await namesIn(dir)
-  const sized = await Promise.all(names.filter(isHash).sort().map(async (hash) => ({ hash, bytes: await sizeOf(storedPath(dir, hash)) })))
-  return sized.filter((file): file is { hash: string; bytes: number } => file.bytes !== null)
+async function typeOf(handle: FileHandle): Promise<FileType> {
+  const { bytesRead, buffer } = await handle.read(Buffer.alloc(HEAD_BYTES), 0, HEAD_BYTES, 0)
+  return typeOfBytes(buffer.subarray(0, bytesRead))
 }
 
 /** The temporary files that this process writes, or that wait for their place, by their names. */
@@ -112,26 +120,73 @@ const onTheirWay = new Set<string>()
 /** What a temporary file of the store is called. */
 const TEMPORARY = /^\.[0-9a-f]{16}\.tmp$/
 
+/** How long a temporary file that nobody writes any more is left where it lies: another server may be writing it. */
+const LEFT_FOR = 24 * 60 * MINUTE
+
+/** What the store holds against its bound, one file of it. */
+interface Held {
+  name: string
+  bytes: number
+  /** When it was last written, in ms. */
+  written: number
+}
+
 /**
- * How many bytes the store holds against its bound: its files, and each temporary file that is not on its way.
+ * What the store holds against its bound: its files, and each temporary file that is not on its way.
  * @throws the disk's own error where the folder is there and cannot be listed: what it holds is not known then
  */
-async function bytesHeld(dir: string): Promise<number> {
+async function heldIn(dir: string): Promise<Held[]> {
   const names = await readdir(path.join(dir, FOLDER)).catch((error: NodeJS.ErrnoException): string[] => {
     if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return []
     throw error
   })
-  const held = names.filter((name) => isHash(name) || (TEMPORARY.test(name) && !onTheirWay.has(name)))
-  // A link under the name of a temporary file is none of the server's: it is not followed.
-  const sizes = await Promise.all(held.map((name) => sizeOf(path.join(dir, FOLDER, name), isHash(name) ? stat : lstat)))
-  return sizes.reduce<number>((sum, size) => sum + (size ?? 0), 0)
+  const counted = names.filter((name) => isHash(name) || (TEMPORARY.test(name) && !onTheirWay.has(name)))
+  const held = await Promise.all(
+    counted.map(async (name): Promise<Held | null> => {
+      const found = await plainAt(path.join(dir, FOLDER, name))
+      return found && { name, bytes: found.size, written: found.mtimeMs }
+    }),
+  )
+  return held.filter((file) => file !== null)
+}
+
+const bytesOf = (held: readonly Held[]): number => held.reduce((sum, { bytes }) => sum + bytes, 0)
+
+/** Takes a file out of the store's folder, and says whether it is gone. */
+const takenOut = (dir: string, name: string): Promise<boolean> =>
+  unlink(path.join(dir, FOLDER, name)).then(
+    () => true,
+    (error: NodeJS.ErrnoException) => error.code === 'ENOENT',
+  )
+
+/** How many bytes the store holds once the temporary files that were left a day ago are gone. One that the disk does not let go stays, and counts. */
+async function bytesAfterClearing(dir: string): Promise<number> {
+  const old = Date.now() - LEFT_FOR
+  const stays = await Promise.all((await heldIn(dir)).map(async (file) => (TEMPORARY.test(file.name) && file.written < old && (await takenOut(dir, file.name)) ? [] : [file])))
+  return bytesOf(stays.flat())
 }
 
 /** Every file of the store: its hash, its size, and its type by its first bytes. */
 export async function storedFiles(dir: string): Promise<StoredFile[]> {
   const files: StoredFile[] = []
-  for (const file of await sizesIn(dir)) files.push({ ...file, type: typeOfBytes(await headOf(storedPath(dir, file.hash))) })
+  for (const hash of (await heldIn(dir)).map(({ name }) => name).filter(isHash).sort()) {
+    const file = await inPlainFile(storedPath(dir, hash), async (handle, bytes) => ({ hash, bytes, type: await typeOf(handle) }))
+    if (file !== null) files.push(file)
+  }
   return files
+}
+
+/** The store as a person is told of it. */
+export interface StoreList {
+  files: StoredFile[]
+  /** What is held against the bound: the files, and what uploads that were broken off left. */
+  bytes: number
+  limit: number
+}
+
+/** The list of the store: the server's answer, and the command line's where it works on a folder. */
+export async function storeList(dir: string, limit = storeLimit()): Promise<StoreList> {
+  return { files: await storedFiles(dir), bytes: bytesOf(await heldIn(dir)), limit }
 }
 
 export interface ForServerExport {
@@ -150,7 +205,7 @@ export interface ForServerExport {
 export async function withStoredPictures(doc: ArchDocument, dir: string | undefined, format: string): Promise<ForServerExport> {
   const read = async (id: string): Promise<Uint8Array | null> => {
     const hash = entryOf(doc, id)?.hash
-    return dir !== undefined && isHash(hash) ? readFile(storedPath(dir, hash)).catch(() => null) : null
+    return dir !== undefined && isHash(hash) ? inPlainFile(storedPath(dir, hash), (handle) => handle.readFile()).catch(() => null) : null
   }
   const { doc: copy, notHere, withSmall, notDrawn, leftOut } = await forExport(doc, format, read)
   const said = [notHere.length === 0 ? '' : fileWords.notHereUsed(notHere, withSmall), notDrawn, leftOut].filter(Boolean)
@@ -268,9 +323,9 @@ const settle = (dir: string, taken: Taken, name: string, limit = storeLimit()): 
 async function place(dir: string, taken: Taken, name: string, limit: number): Promise<FileCard> {
   const card: FileCard = { hash: taken.hash, bytes: taken.bytes, type: typeOfBytes(taken.head), name: cleanName(name), known: false }
   const file = storedPath(dir, taken.hash)
-  const known = (await sizeOf(file)) !== null
+  const known = (await plainAt(file)) !== null
   if (!known) {
-    if ((await bytesHeld(dir)) + taken.bytes > limit) throw new StoreFull(limit)
+    if ((await bytesAfterClearing(dir)) + taken.bytes > limit) throw new StoreFull(limit)
     await rename(taken.temporary, file)
   }
   return { ...card, known }
@@ -325,23 +380,21 @@ function namedDownload(name: string | null): string {
 
 async function download({ req, res, query, dir, fail }: FileRouteAsk, hash: string): Promise<void> {
   if (!isHash(hash)) fail(400, fileWords.notAHash)
-  const file = storedPath(dir, hash)
-  const bytes = await sizeOf(file)
-  if (bytes === null) return fail(404, fileWords.noSuchFile(hash))
-  const type = typeOfBytes(await headOf(file))
-  const etag = `"${hash}"`
-  // The bytes under a hash never change, so a browser may keep them; it asks each time whether they are still here.
-  const headers = { ...DOWNLOAD_ONLY, 'Content-Disposition': namedDownload(query.get('name')), 'Cache-Control': 'no-cache', ETag: etag }
-  if (req.headers['if-none-match'] === etag) {
-    res.writeHead(304, headers)
-    res.end()
-    return
-  }
-  res.writeHead(200, { ...headers, 'Content-Type': type === 'text/plain' ? 'text/plain; charset=utf-8' : type, 'Content-Length': bytes })
-  const stream = createReadStream(file)
-  stream.on('error', () => res.destroy())
-  stream.pipe(res)
-  await once(res, 'close')
+  const served = await inPlainFile(storedPath(dir, hash), async (handle, bytes) => {
+    const type = await typeOf(handle)
+    const etag = `"${hash}"`
+    // The bytes under a hash never change, so a browser may keep them; it asks each time whether they are still here.
+    const headers = { ...DOWNLOAD_ONLY, 'Content-Disposition': namedDownload(query.get('name')), 'Cache-Control': 'no-cache', ETag: etag }
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, headers)
+      res.end()
+      return
+    }
+    res.writeHead(200, { ...headers, 'Content-Type': type === 'text/plain' ? 'text/plain; charset=utf-8' : type, 'Content-Length': bytes })
+    // Where the reader goes, or the disk fails, in the middle: the answer is cut off there.
+    await pipeline(handle.createReadStream({ start: 0 }), res).catch(() => res.destroy())
+  })
+  if (served === null) fail(404, fileWords.noSuchFile(hash))
 }
 
 /** Everything under `/api/files`, after the checks every API request goes through. */
@@ -354,8 +407,7 @@ export async function fileRoute(ask: FileRouteAsk): Promise<void> {
   if (parts.length === 0) {
     allow('GET', 'POST')
     if (method === 'POST') return upload(ask)
-    const files = await storedFiles(dir)
-    return send(res, 200, { files, bytes: await bytesHeld(dir), limit: ask.limit ?? storeLimit() })
+    return send(res, 200, await storeList(dir, ask.limit))
   }
   if (parts.length > 1) fail(404, 'A file is asked for by its hash alone: /api/files/<hash>.')
   allow('GET')

@@ -3,6 +3,7 @@ import { layerHeights } from '../model/layerRoom'
 import { asDrawn } from '../model/stageGaps'
 import { storeyRuns, storeySpan } from '../model/storey'
 import type { ArchDocument, ID, Layer } from '../model/types'
+import { easedStrength } from './layerEase'
 import { stageIsAReaders } from './readersStage'
 import { stackSheet } from './stage/sheets/sheetBox'
 import { stepBackShare } from './stage/sheets/stepBack'
@@ -38,9 +39,6 @@ export const GHOST_THRESHOLD = 0.5
  * stops being one above `GHOST_THRESHOLD + GHOST_SLACK`, so it does not flicker in and out at the boundary.
  */
 export const GHOST_SLACK = 0.08
-
-/** Presences settle at about this rate (per second, exponential). */
-const EASE_RATE = 9
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v))
@@ -503,6 +501,8 @@ let revealSet = false
 /** Layers that count as ghosts, and as not revealed yet: decided with hysteresis, so kept from frame to frame. */
 const ghosts = new Set<ID>()
 const waiting = new Set<ID>()
+/** The last frame that stepped the two: when it was, and where they ease to (null: they stand). Null until a drawing that came has had its first. */
+let stepped: { at: number; easesTo: { fade: ReadonlyMap<ID, number> | null; shown: ReadonlyMap<ID, number> | null } | null } | null = null
 /** An exporter is flying its own camera path: the fade follows the camera, wherever it is put. */
 let following = false
 
@@ -556,7 +556,7 @@ export function unrevealedLayerIds(): ID[] {
   return cutAway.size === 0 ? [...waiting] : [...new Set([...waiting, ...cutAway])]
 }
 
-function ease(live: Map<ID, number>, doc: ArchDocument, targets: Map<ID, number> | null, k: number): boolean {
+function ease(live: Map<ID, number>, doc: ArchDocument, targets: Map<ID, number> | null, seconds: number): boolean {
   let moving = false
   const seen = new Set<ID>()
   for (const layer of doc.layers) {
@@ -564,9 +564,8 @@ function ease(live: Map<ID, number>, doc: ArchDocument, targets: Map<ID, number>
     const target = targets?.get(layer.id) ?? 1
     const current = live.get(layer.id) ?? 1
     if (current === target) continue
-    let next = current + (target - current) * k
-    if (Math.abs(target - next) < 0.004) next = target
-    else moving = true
+    const next = easedStrength(current, target, seconds)
+    if (next !== target) moving = true
     live.set(layer.id, next)
   }
   for (const id of [...live.keys()]) if (!seen.has(id)) live.delete(id)
@@ -641,7 +640,6 @@ export function stepDive(
   now: number = clock(),
 ): boolean {
   const on = zoomEffects(typeof enabled === 'boolean' ? { dive: enabled, reveal: false } : enabled)
-  const k = 1 - Math.exp(-Math.max(0, delta) * EASE_RATE)
   let fadeTargets: Map<ID, number> | null = null
   let shownTargets: Map<ID, number> | null = null
   const cutting = stepCut(doc, now)
@@ -654,7 +652,10 @@ export function stepDive(
     fadeTargets = on.dive ? presenceTargets(doc, camera) : null
     shownTargets = on.reveal ? revealTargets(doc, camera) : null
   } else {
-    if (latch.frozen) return cutting
+    if (latch.frozen) {
+      stepped = { at: now, easesTo: null }
+      return cutting
+    }
     const steep = diveSteepness(camera)
     const pinned = latch.pinned ?? NO_LAYERS
 
@@ -694,8 +695,9 @@ export function stepDive(
     }
   }
 
-  const fading = ease(fade, doc, fadeTargets, k)
-  const revealing = ease(shown, doc, shownTargets, k)
+  const fading = ease(fade, doc, fadeTargets, delta)
+  const revealing = ease(shown, doc, shownTargets, delta)
+  stepped = { at: now, easesTo: { fade: fadeTargets, shown: shownTargets } }
   classify(ghosts, fade, doc)
   classify(waiting, shown, doc)
   return fading || revealing || cutting
@@ -713,6 +715,7 @@ export function resetDive(): void {
   revealSet = false
   ghosts.clear()
   waiting.clear()
+  stepped = null
   cutLeft.clear()
   for (const id of cutAway) cutLeft.set(id, 0)
 }
@@ -787,4 +790,68 @@ export function restoreDive(snapshot: DiveSnapshot): void {
   revealSet = snapshot.revealSet
   for (const id of snapshot.ghosts) ghosts.add(id)
   for (const id of snapshot.waiting) waiting.add(id)
+  stepped = { at: clock(), easesTo: null }
+}
+
+/* ------------------------------------------------- how strong each layer is, for a recording */
+
+/**
+ * How strong one layer is drawn: how solid the fade of the zoom leaves it and how far the view has revealed it, and
+ * where each of the two is easing to. Every number is from 0 to 1. The cut is no part of it.
+ */
+export interface LayerStrength {
+  readonly layer: ID
+  readonly fade: number
+  readonly fadeTo: number
+  readonly shown: number
+  readonly shownTo: number
+}
+
+/** Each layer that is not simply whole, and when the stage came to this, on the clock of the page. */
+export interface StrengthsNow {
+  readonly at: number
+  readonly strengths: readonly LayerStrength[]
+}
+
+/** How strong the layers stand now; null from where a drawing comes to the stage until its first frame. */
+export function layerStrengths(): StrengthsNow | null {
+  if (!stepped) return null
+  const { at, easesTo } = stepped
+  const strengths: LayerStrength[] = []
+  for (const layer of new Set([...fade.keys(), ...shown.keys()])) {
+    const [solid, seen] = [fade.get(layer) ?? 1, shown.get(layer) ?? 1]
+    const [fadeTo, shownTo] = easesTo ? [easesTo.fade?.get(layer) ?? 1, easesTo.shown?.get(layer) ?? 1] : [solid, seen]
+    if (Math.min(solid, fadeTo, seen, shownTo) < 1) strengths.push({ layer, fade: solid, fadeTo, shown: seen, shownTo })
+  }
+  return { at, strengths }
+}
+
+let laid: readonly LayerStrength[] | null = null
+
+/** Lays how strong the layers of a recording were at the moment that the stage shows; null takes it back. A layer that is not named is whole. */
+export function setLayersLaid(next: readonly LayerStrength[] | null): void {
+  laid = next
+}
+
+export function layersLaid(): readonly LayerStrength[] | null {
+  return laid
+}
+
+/**
+ * Stands in for `stepDive` in a picture of a recording: the layers are as strong as they were laid, at once, and
+ * neither the camera nor the picture before has a say. A layer that the drawing does not hold is passed over. The cut
+ * is stepped as ever. Returns true while it moves.
+ */
+export function showLayersLaid(doc: ArchDocument, strengths: readonly LayerStrength[], now: number = clock()): boolean {
+  for (const live of [fade, shown, ghosts, waiting]) live.clear()
+  const held = new Set(doc.layers.map(({ id }) => id))
+  for (const { layer, fade: solid, fadeTo, shown: seen, shownTo } of strengths) {
+    if (!held.has(layer)) continue
+    fade.set(layer, solid)
+    shown.set(layer, seen)
+    // On its way back to whole a layer was a ghost until it is past the slack.
+    if (ghostNext(fadeTo > solid, solid)) ghosts.add(layer)
+    if (ghostNext(shownTo > seen, seen)) waiting.add(layer)
+  }
+  return stepCut(doc, now)
 }

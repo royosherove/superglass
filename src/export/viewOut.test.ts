@@ -3,8 +3,8 @@ import type { CameraPose } from '../model/types'
 import { REST_MS } from '../peek/rule'
 import type { At, Take } from '../record/take'
 import { stillTake } from '../record/takeWrittenTestkit'
-import { diveWay, setDiveWay } from '../scene/layerDive'
-import { viewOutLaid, viewsOut } from './viewOut'
+import { diveWay, layersLaid as laidNow, setDiveWay, setLayersLaid } from '../scene/layerDive'
+import { layersLaid, viewOutLaid, viewsOut } from './viewOut'
 
 const pose = (x: number, y: number): CameraPose => ({ position: [x, y, 100], target: [x, 0, 0], projection: 'perspective', zoom: 1 })
 const HOME = pose(0, 1000)
@@ -18,7 +18,7 @@ const takeOf = (over: Partial<Take>): Take => ({ ...stillTake(), look: { flat: f
 const OUT = [noted(1320, 5), noted(1700, 80), noted(2030, 80), noted(2250, 20), homeAt(2460)]
 const went = takeOf({ card: [card(500), card(1000, 'shed'), card(2000), gone(2900)], poses: OUT })
 
-afterEach(() => setDiveWay(null))
+afterEach(() => (setDiveWay(null), setLayersLaid(null)))
 
 describe('when the view was out in a recording', () => {
   it('is from the first pose after the rest of the hand until the camera is home', () => {
@@ -108,5 +108,58 @@ describe('the way of the camera laid for each picture', () => {
 
   it('is nothing for a recording in which no view went out', () => {
     expect(viewOutLaid({ ...went, card: [card(500), gone(2900)] })).toBeNull()
+  })
+})
+
+describe('what the layers of a recording are drawn by', () => {
+  const faint = { layer: went.drawing.layers[0].id, fade: 0.5, fadeTo: 0, shown: 1, shownTo: 1 }
+
+  it('is how strong each was where the recording notes it, and the way of its camera is not asked', () => {
+    const laid = layersLaid({ ...went, strengths: [{ ms: 0, is: [] }, { ms: 1000, is: [faint] }] })!
+    laid.at(1400)
+    expect([diveWay(), laidNow()![0].fade < 0.05]).toEqual([null, true])
+    laid.at(1000)
+    expect(laidNow()).toEqual([faint])
+    laid.at(200)
+    expect(laidNow()).toEqual([])
+    laid.back()
+    expect(laidNow()).toBeNull()
+  })
+
+  it('is one object for as long as nothing of it changes', () => {
+    const laid = layersLaid({ ...went, strengths: [{ ms: 0, is: [{ ...faint, fadeTo: 0.5 }] }] })!
+    laid.at(100)
+    const now = laidNow()
+    laid.at(3000)
+    expect(laidNow()).toBe(now)
+  })
+
+  it('is the way of the camera where the recording does not note it, and nothing where no view went out', () => {
+    layersLaid(went)!.at(1400)
+    expect([diveWay()?.out, laidNow()]).toEqual([true, null])
+    expect(layersLaid({ ...went, card: undefined })).toBeNull()
+  })
+
+  it('stands for the diagram before and the one that comes too, a frame round the change between them', () => {
+    const drawing = went.drawing
+    const inside = { ...drawing, openDiagramId: 'g', layers: [{ ...drawing.layers[0], id: 'shelf' }] }
+    const shelf = { ...faint, layer: 'shelf', fade: 0, fadeTo: 0 }
+    const laid = layersLaid({ ...went, states: [{ ms: 1000.5, is: inside }], strengths: [{ ms: 0, is: [{ ...faint, fadeTo: 0.5 }] }, { ms: 1000, is: [shelf] }] })!
+    const names = (ms: number) => (laid.at(ms), laidNow()!.map(({ layer, fade }) => [layer, fade]))
+    const [outer, inner] = [[faint.layer, 0.5], ['shelf', 0]]
+    expect([names(500), names(950), names(1010)]).toEqual([[outer], [outer, inner], [inner, outer]])
+    laid.back()
+    expect(names(1010)).toEqual([inner])
+  })
+
+  it('lets the layers of a diagram go once another diagram than the one after it is shown', () => {
+    const drawing = went.drawing
+    const inside = (id: string) => ({ ...drawing, openDiagramId: id, layers: [{ ...drawing.layers[0], id }] })
+    const faintest = (layer: string) => ({ ...faint, layer })
+    const ways = ['one', 'two', 'three']
+    const laid = layersLaid({ ...went, states: ways.map((id, at) => ({ ms: 1000 * (at + 1), is: inside(id) })), strengths: [{ ms: 0, is: [faint] }, ...ways.map((id, at) => ({ ms: 1000 * (at + 1), is: [faintest(id)] }))] })!
+    const names = (ms: number) => (laid.at(ms), laidNow()!.map(({ layer }) => layer))
+    expect([names(500), names(1500), names(2500), names(2600), names(3500)]).toEqual([[faint.layer], ['one', faint.layer], ['two', 'one'], ['two', 'one'], ['three', 'two']])
+    laid.back()
   })
 })

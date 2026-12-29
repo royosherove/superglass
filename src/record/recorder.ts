@@ -4,6 +4,8 @@ import { onPeeked, peekedNow } from '../peek/peeked'
 import { bridge } from '../scene/bridge'
 import { useVisuals } from '../scene/interaction/visuals'
 import { modelInHand, modelShape, onModelStands } from '../scene/miniature/state'
+import { layerStrengths } from '../scene/layerDive'
+import type { StrengthsNow } from '../scene/layerDive'
 import { bandPointedNow } from '../scene/sankey/bandPointed'
 import type { Hover } from '../store/canvasToolsHidden'
 import { useDoc } from '../store/docStore'
@@ -25,6 +27,7 @@ import type { ModelNoted } from './takeModel'
 import { idsIn, NOTHING_SELECTED, sameSelected, TAKE_SELECTED_IDS_MOST, TAKE_SELECTED_MOST } from './takeSelected'
 import { noteStanding, standingOf } from './takeStanding'
 import type { StandingNoted } from './takeStanding'
+import { noteStrengths } from './takeStrength'
 
 /**
  * The recorder: from the press on Record to Stop it looks once a frame at the stage and notes what changed.
@@ -42,7 +45,8 @@ import type { StandingNoted } from './takeStanding'
  * (./takeHover.ts). Of the layers it notes which one was in hand, by its id, at the press and at each change
  * (./takeLayer.ts). Of the card of an item it notes which one stood, how, and the neighbour that was pointed at in
  * it, by their ids and with the times of the changes (./takeCard.ts), and so of the small 3D model over which shape
- * it stood and whether it was in hand (./takeModel.ts). Nothing else is copied. Nothing listens before the press
+ * it stood and whether it was in hand (./takeModel.ts). Of a person's take it notes how strong the stage draws each
+ * layer that is not simply whole (./takeStrength.ts). Nothing else is copied. Nothing listens before the press
  * or after Stop.
  */
 
@@ -187,8 +191,17 @@ export interface Taking {
   end: (withDrawing?: boolean) => Take
 }
 
-/** Begins a take of the stage as it stands. `now` is the clock, in milliseconds. */
-export function beginTake(now: () => number = () => performance.now()): Taking {
+/** How strong the layers stand on the stage, by the time since the press. */
+function strengthsNow(began: number): StrengthsNow | null {
+  const now = layerStrengths()
+  return now && { ...now, at: now.at - began }
+}
+
+/**
+ * Begins a take of the stage as it stands. `now` is the clock, in milliseconds. With `strengths` the take notes how
+ * strong each layer is drawn: the stage eases a layer by the clock of the page, so only a take on that clock can.
+ */
+export function beginTake(now: () => number = () => performance.now(), { strengths: notesStrengths = false }: { strengths?: boolean } = {}): Taking {
   const began = now()
   const drawing = useDoc.getState().doc
   const pose = bridge.camera?.getPose() ?? null
@@ -224,6 +237,8 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
   if (idsIn(selected) > 0) noteSelected(0, selected)
   const hover = noteHover(hoverNow(useUI.getState()))
   const layer = noteLayer(useUI.getState().activeLayerId)
+  const strengths = notesStrengths ? noteStrengths() : null
+  strengths?.looked(0, strengthsNow(began), false)
 
   const elapsed = (): number => Math.min(now() - began, TAKE_MOST_MS)
   const flow = hearFlow(elapsed)
@@ -264,6 +279,7 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
     commands.looked()
     card.looked()
     model.looked()
+    strengths?.looked(ms, strengthsNow(began), last)
   }
   return {
     look: () => {
@@ -283,6 +299,7 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
       const pointed = hover.track.length > 0
       const cards = standingOf(card, pointed)
       const models = standingOf(model, pointed)
+      const strong = strengths?.track() ?? []
       return {
         head,
         drawing,
@@ -299,6 +316,7 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
         ...(layer.track.length > 0 && { layer: layer.track }),
         ...(cards.length > 0 && { card: cards }),
         ...(models.length > 0 && { model: models }),
+        ...(strong.length > 0 && { strengths: strong }),
         length,
         full: length >= TAKE_MOST_MS,
       }
@@ -318,7 +336,7 @@ export interface Recording {
  * that drawing nothing is taken). `ended` is told the take, once.
  */
 export function record(ended: (take: Take) => void): Recording {
-  const taking = beginTake()
+  const taking = beginTake(undefined, { strengths: true })
   const drawingId = useDoc.getState().doc.id
   let frame = 0
   let over = false

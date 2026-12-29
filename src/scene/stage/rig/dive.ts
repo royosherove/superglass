@@ -7,11 +7,13 @@ import {
   diveFollowsCamera,
   diveWay,
   ghostedLayerIds,
+  layersLaid,
   pinnedLayers,
   protectedLayers,
   resetDive,
   restoreDive,
   setDiveFollowsCamera,
+  showLayersLaid,
   snapshotDive,
   stepDive,
   zoomEffects,
@@ -56,6 +58,8 @@ let protect: ReadonlySet<ID> = NO_LAYERS
 let run = { direction: 'out' as ZoomDirection, at: -Infinity, x: 0, y: 0 }
 /** While an export renders: where the camera was when it began, whether the fade followed it, and the fade to put back afterwards. */
 let exportFrom: { y: number; forwardY: number; followed: boolean; snapshot: DiveSnapshot; cleanDue: boolean } | null = null
+/** Until the first frame after an export: where the camera was when it began, and whether a clean start was due then. */
+let backFrom: (Place & { cleanDue: boolean }) | null = null
 /** The first place of the way of a recording that is away from where its export began (-1: none is), read once for each way. */
 let firstAway: { from: object; stood: DiveWay['stood']; at: number } | null = null
 /** While a view is kept (rig/viewKept.ts): the fade the person left, to put back when the view is home. */
@@ -141,7 +145,8 @@ function readFrom(camera: Place): Place {
 
 /**
  * Advances the dive by one frame. Call after the camera has been placed for the frame and before anything
- * draws: shapes, connectors, packets and sheets read the presences in their own frame callbacks.
+ * draws: shapes, connectors, packets and sheets read the presences in their own frame callbacks. Where a recording
+ * that is shown says how strong each layer was, that is shown and nothing is read from the camera.
  */
 export function driveDive(camera: RigCamera, frame: DiveFrame, delta: number): void {
   // The zoom aims by what runs on this stage, as the fade does: on the stage of a reader neither effect.
@@ -150,6 +155,13 @@ export function driveDive(camera: RigCamera, frame: DiveFrame, delta: number): v
   revealing = on.reveal
   const ui = useUI.getState()
   const doc = diagramAsDrawn()
+  const strengths = exportFrom && layersLaid()
+  if (strengths) {
+    fresh = false
+    settled = true
+    if (showLayersLaid(doc, strengths)) camera.invalidate()
+    return
+  }
   const live: Place = { y: camera.active.position.y, forwardY: camera.forward(sight).y }
   // The fade depends on how large a layer looks, so it needs the lens: its field of view and the stage's shape.
   const lens = camera.active as { fov?: number; aspect?: number }
@@ -157,6 +169,9 @@ export function driveDive(camera: RigCamera, frame: DiveFrame, delta: number): v
     typeof lens.fov === 'number' ? { tanHalfFov: Math.tan((lens.fov * Math.PI) / 360), aspect: lens.aspect } : {}
 
   if (exportFrom) followExport(exportFrom, live)
+  // Whoever took the camera for the export puts it back: nobody was sent anywhere, and the fade is as it was left.
+  else if (backFrom && !frame.travelling && !isAway(backFrom, live)) cleanDue = backFrom.cleanDue
+  backFrom = null
 
   const whole = fresh
   // Rule 6: nothing fades or returns while a shape explodes or collapses. The diagram that comes onto the stage
@@ -202,6 +217,7 @@ export function forgetDive(): void {
   settled = true
   cleanDue = true
   fresh = true
+  backFrom = null
   protect = NO_LAYERS
   run.at = -Infinity
   useUI.getState().setGhostLayers([])
@@ -240,6 +256,7 @@ export function exportEnded(): void {
   setDiveFollowsCamera(false)
   restoreDive(exportFrom.snapshot)
   cleanDue = exportFrom.cleanDue
+  backFrom = { y: exportFrom.y, forwardY: exportFrom.forwardY, cleanDue }
   exportFrom = null
   firstAway = null
   settled = true

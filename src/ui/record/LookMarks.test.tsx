@@ -11,7 +11,7 @@ import { saveTake, useTake } from '../../record/takeSession'
 import { REST, stillTake, yard } from '../../record/takeWrittenTestkit'
 import { bridge } from '../../scene/bridge'
 import * as plate from '../../scene/factory/plate'
-import { diveWay } from '../../scene/layerDive'
+import { diveWay, layersLaid } from '../../scene/layerDive'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
@@ -189,6 +189,22 @@ describe('the canvas of the marks in the page', () => {
     expect(diveWay()?.out).toBe(false)
     press('Stop')
     expect(diveWay()).toBeNull()
+  })
+
+  it('lays how strong each layer was at the moment run to, with every tick off, and nothing after the look', async () => {
+    const faint = { layer: drawing.layers[0].id, fade: 0.25, fadeTo: 0.25, shown: 1, shownTo: 1 }
+    await inHand({ ...older, strengths: [{ ms: 0, is: [] }, { ms: 1000, is: [faint] }, { ms: 2000, is: [] }] }, { pointer: null, labels: null })
+    act(() => useRecordingEntry.setState({ hover: false }))
+    clock = 10_000
+    press('Play')
+    framesAt(10_500)
+    expect(layersLaid()).toEqual([])
+    framesAt(11_500)
+    expect(layersLaid()).toEqual([faint])
+    framesAt(12_100)
+    expect(layersLaid()).toEqual([])
+    press('Stop')
+    expect(layersLaid()).toBeNull()
   })
 
   it('draws the arrow for a tick Pointer that was turned on in a window which closed without a saving', async () => {

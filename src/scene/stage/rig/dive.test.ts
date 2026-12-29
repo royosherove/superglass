@@ -3,9 +3,9 @@ import { createDocument, createLayer, createNode } from '../../../model/defaults
 import { layerElevation } from '../../../model/layers'
 import type { ArchDocument } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
-import { diveFollowsCamera, layerPresence, setDiveFollowsCamera, setDiveWay } from '../../layerDive'
+import { diveFollowsCamera, ghostedLayerIds, layerPresence, layerStrengths, setDiveFollowsCamera, setDiveWay, setLayersLaid, unrevealedLayerIds } from '../../layerDive'
 import type { DiveWay } from '../../layerDive'
-import { driveDive, exportBegan, exportEnded, forgetDive } from './dive'
+import { cleanStart, driveDive, exportBegan, exportEnded, forgetDive } from './dive'
 import type { DiveFrame } from './dive'
 import type { RigCamera } from './RigCamera'
 
@@ -62,6 +62,7 @@ beforeEach(() => {
 afterEach(() => {
   exportEnded()
   setDiveWay(null)
+  setLayersLaid(null)
   setDiveFollowsCamera(false)
 })
 
@@ -85,6 +86,31 @@ describe('the fade in an export', () => {
     exportBegan(rig)
     expect(stands({ ...NEAR })).toEqual(faded)
     expect(diveFollowsCamera()).toBe(false)
+  })
+})
+
+describe('the fade of the person after an export', () => {
+  it('stays as they left it where the camera is put back to where it stood, and starts clean where it is sent on', () => {
+    const faded = stands(NEAR, { zoom: 'in' })
+    expect(faded[2]).toBeLessThan(0.1)
+    exportBegan(rig)
+    stands(WHOLE)
+    exportEnded()
+    cleanStart()
+    expect(stands(NEAR)).toEqual(faded)
+    exportBegan(rig)
+    exportEnded()
+    cleanStart()
+    expect(stands(NEARER)).toEqual([1, 1, 1])
+  })
+
+  it('starts clean where the camera is sent to the same place later', () => {
+    stands(NEAR, { zoom: 'in' })
+    exportBegan(rig)
+    exportEnded()
+    stands(NEAR, {}, 1)
+    cleanStart()
+    expect(stands(NEAR)).toEqual([1, 1, 1])
   })
 })
 
@@ -138,5 +164,64 @@ describe('the fade of a recording in which the view went out to a neighbour', ()
   it('is nothing to the stage while nothing is exported: a zoom fades the layers as ever', () => {
     setDiveWay({ stood: [WHOLE], upTo: 1, out: true })
     expect(stands(NEAR, { zoom: 'in' })[2]).toBeLessThan(0.1)
+  })
+})
+
+describe('the layers of a recording that says how strong each was', () => {
+  const strong = (layer: string, fade: number, fadeTo = fade, shown = 1) => ({ layer, fade, fadeTo, shown, shownTo: shown })
+
+  it('are so in the next picture wherever the camera stands, and those of the person are back at the end', () => {
+    const faded = stands(NEAR, { zoom: 'in' })
+    exportBegan(rig)
+    setLayersLaid([strong('middle', 0.25)])
+    for (const at of [NEAR, WHOLE, NEARER]) expect(stands(at, {}, 1)).toEqual([1, 0.25, 1])
+    setLayersLaid([])
+    expect(stands(NEAR, {}, 1)).toEqual([1, 1, 1])
+    setLayersLaid(null)
+    exportEnded()
+    expect(LAYERS.map((id) => layerPresence(id))).toEqual(faded)
+  })
+
+  it('pass over a layer that the drawing does not hold', () => {
+    exportBegan(rig)
+    setLayersLaid([strong('never-drawn', 0, 0, 0), strong('__proto__', 0), strong('middle', 0.25)])
+    expect(stands(NEAR, {}, 1)).toEqual([1, 0.25, 1])
+    expect([ghostedLayerIds(), layerPresence('never-drawn')]).toEqual([['middle'], 1])
+  })
+
+  it('are a ghost and out of sight by what was noted, on the way back to whole until past the slack', () => {
+    exportBegan(rig)
+    setLayersLaid([strong('top', 0.5, 0), strong('middle', 0.5, 1), strong('bottom', 1, 1, 0)])
+    stands(WHOLE, {}, 1)
+    expect([ghostedLayerIds().toSorted(), unrevealedLayerIds()]).toEqual([['bottom', 'middle'], ['bottom']])
+  })
+
+  it('leave a clip that dives as it is once they are taken back, and are nothing to the stage while nothing is exported', () => {
+    exportBegan(rig)
+    const dive = [WHOLE, NEAR, NEARER].map((at) => stands(at, {}, 3))
+    exportEnded()
+    exportBegan(rig)
+    setLayersLaid([strong('top', 0)])
+    stands(NEAR)
+    setLayersLaid(null)
+    exportEnded()
+    exportBegan(rig)
+    expect([WHOLE, NEAR, NEARER].map((at) => stands(at, {}, 3))).toEqual(dive)
+    exportEnded()
+    setLayersLaid([strong('top', 0)])
+    expect(stands(WHOLE)).toEqual([1, 1, 1])
+  })
+})
+
+describe('how strong the layers stand, for a recording', () => {
+  it('is not known until a drawing that came has been drawn, then names each layer that is not whole with where it eases to', () => {
+    forgetDive()
+    expect(layerStrengths()).toBeNull()
+    stands(WHOLE, {}, 1)
+    expect(layerStrengths()?.strengths).toEqual([])
+    stands(NEAR, { zoom: 'in' }, 1)
+    const { strengths } = layerStrengths()!
+    const top = strengths.find(({ layer }) => layer === 'top')!
+    expect([top.fade < 1, top.fadeTo < 0.1, top.shown, top.shownTo, strengths.some(({ layer }) => layer === 'bottom')]).toEqual([true, true, 1, 1, false])
   })
 })

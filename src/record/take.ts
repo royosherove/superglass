@@ -1,4 +1,5 @@
 import type { ArchDocument, CameraPose, ID, Projection, Selection } from '../model/types'
+import type { LayerStrength } from '../scene/layerDive'
 import type { FlowSnapshot } from '../sim/engine'
 import type { Hover } from '../store/canvasToolsHidden'
 import type { CardNoted } from './takeCard'
@@ -152,6 +153,12 @@ export interface Take {
    * milliseconds; null from where none stood (./takeModel.ts). One entry of nothing, and none, as the card's.
    */
   readonly model?: ReadonlyArray<At<ModelNoted | null>>
+  /**
+   * How strong each layer was drawn, at the press and at each change, in the order of their time, in whole
+   * milliseconds: the layers that were not simply whole (./takeStrength.ts reads it). None in a take that a script
+   * made, in one that met a bound of the track, and in one that was made before it was noted.
+   */
+  readonly strengths?: ReadonlyArray<At<readonly LayerStrength[]>>
   /** From the press to Stop, in milliseconds. */
   readonly length: number
   /** It ended by itself at `TAKE_MOST_MS`. */

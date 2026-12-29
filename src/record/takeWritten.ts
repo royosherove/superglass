@@ -6,6 +6,7 @@ import { CAMERA, CAMERA_LEAST_ZOOM, count, DocumentError, EXTENT, isUsableId, LI
 import { NAME } from '../name.mjs'
 import { sameContent } from '../persistence/wholeDocument'
 import { openAlong } from '../remote/glide'
+import type { LayerStrength } from '../scene/layerDive'
 import type { FlowSnapshot } from '../sim/engine'
 import { buildTopology, FLOW_LIMITS } from '../sim/topology'
 import type { Hover } from '../store/canvasToolsHidden'
@@ -19,6 +20,7 @@ import { TAKE_LAYER_MOST } from './takeLayer'
 import type { ModelNoted } from './takeModel'
 import { idsIn, TAKE_SELECTED_IDS_MOST, TAKE_SELECTED_MOST } from './takeSelected'
 import { TAKE_STANDING_MOST } from './takeStanding'
+import { TAKE_STRENGTH_LAYERS_MOST, TAKE_STRENGTHS_MOST } from './takeStrength'
 
 /**
  * A take as one JSON text, and the reader of such a text.
@@ -75,6 +77,10 @@ import { TAKE_STANDING_MOST } from './takeStanding'
  * The track of the small 3D model is `model`, a list of its own, under the same rules: a row `[ms, shape, hand]` with
  * a whole millisecond, the id of the shape that the model stands over, and 1 where it is in hand, else 0; and
  * `[ms]` where none stands.
+ * The track of how strong each layer was drawn is `strengths`, a list of its own, under the same rules and the last
+ * to be given room: a row is a whole millisecond and then a list for each layer that was not simply whole,
+ * `[layer, fade, fadeTo, shown, shownTo]`, the id and four numbers from 0 to 1, the last two only where they are not
+ * both 1; `[ms]` where every layer is whole.
  * Nothing but these is written, whatever else the take in memory carries.
  *
  * THE READER takes a text from anybody. What is no text is refused first, and a text past `TAKE_MOST_BYTES`
@@ -95,7 +101,9 @@ import { TAKE_STANDING_MOST } from './takeStanding'
  * as no band, and what it holds after its six is passed over. A track of the layer in hand that is not as it is written, or that holds more than
  * `TAKE_LAYER_MOST` rows, is dropped whole, and the take is read as one without it: a film can do without it. So is
  * a track of the card and a track of the small model, of which a take holds no more than `TAKE_STANDING_MOST` rows
- * each. A
+ * each; and so is a track of the strengths, of which a take holds no more than `TAKE_STRENGTHS_MOST` rows, a row no
+ * more layers than a drawing may have, and all of them no more than `TAKE_STRENGTH_LAYERS_MOST`, each asked before a
+ * layer is read, and no layer twice in a row. A
  * key of the text that this version does not know is passed over; a newer version is refused. The answer is a take of plain data or one sentence, never a throw.
  *
  * THE IDS OF A FLOW. What a run places is held to the drawing at the press: a packet on a connector, a wait in
@@ -172,8 +180,8 @@ interface Refused {
 export type TakeWritten = { readonly ok: true; readonly text: string } | Refused
 export type TakeRead = ({ readonly ok: true; readonly take: Take } & TakeBeside) | Refused
 
-/** What the reader does that costs: an event looked at, a whole drawing read, a place copied by a move or by a change of diagram, a part of a whole drawing, an entry of the data flow, a row of the pointer, a row of the selection and each id of one, a row of the commands, a row of the hover, a row of the layer in hand, a row of the card, a row of the small model. */
-export type TakeWork = 'event' | 'drawing' | 'place' | 'part' | 'flow' | 'pointer' | 'selection' | 'commands' | 'hover' | 'layer' | 'card' | 'model'
+/** What the reader does that costs: an event looked at, a whole drawing read, a place copied by a move or by a change of diagram, a part of a whole drawing, an entry of the data flow, a row of the pointer, a row of the selection and each id of one, a row of the commands, a row of the hover, a row of the layer in hand, a row of the card, a row of the small model, a row of the strengths and each layer of one. */
+export type TakeWork = 'event' | 'drawing' | 'place' | 'part' | 'flow' | 'pointer' | 'selection' | 'commands' | 'hover' | 'layer' | 'card' | 'model' | 'strengths'
 type Counted = (work: TakeWork, many: number) => void
 
 /* ------------------------------------------------------------------ the sentences */
@@ -218,6 +226,7 @@ const hoverSaid = (at: number): string => `the entry ${count(at + 1)} of its hov
 const LAYER = 'its track of the layer in hand'
 const CARD = 'its track of the card'
 const MODEL = 'its track of the small model'
+const STRENGTHS = 'its track of the strength of the layers'
 
 /** A take, or a text, that is refused: thrown inside this file and answered as a sentence at its two doors. */
 class Refusal extends Error {}
@@ -796,6 +805,41 @@ const modelWritten = ({ ms, is }: At<ModelNoted | null>): unknown[] => (is ? [ms
 const modelRead = (value: unknown, length: number, counted?: Counted): Array<At<ModelNoted | null>> =>
   standingRead(value, length, 'model', MODEL, counted, ([, shape, inHand]) => ({ shape: need(id(shape), MODEL), inHand: need(bit(inHand), MODEL) === 1 }))
 
+/* ------------------------------------------------------------------ how strong each layer was */
+
+/** What a layer of a row of the strengths holds: its id and its fade, and where one is not whole how far it is revealed. */
+const STRENGTH_SHORT = 3
+const STRENGTH_LONG = 5
+
+/** An entry of the strengths as its row: its time, and a list for each layer that it names. */
+const strengthsWritten = ({ ms, is }: At<readonly LayerStrength[]>): unknown[] => [
+  ms,
+  ...is.map(({ layer, fade, fadeTo, shown, shownTo }) => (shown === 1 && shownTo === 1 ? [layer, fade, fadeTo] : [layer, fade, fadeTo, shown, shownTo])),
+]
+
+/** One layer of a row, its id held to what an id may be and to nothing else: one that the drawing does not hold is kept. */
+function strengthRead(value: unknown): LayerStrength {
+  if (!Array.isArray(value) || (value.length !== STRENGTH_SHORT && value.length !== STRENGTH_LONG)) throw new Refusal(SAYS.damaged(STRENGTHS))
+  const [layer, fade, fadeTo, shown = 1, shownTo = 1] = value as unknown[]
+  const strength = (one: unknown): number => need(share(one), STRENGTHS) + 0
+  return { layer: need(id(layer), STRENGTHS), fade: strength(fade), fadeTo: strength(fadeTo), shown: strength(shown), shownTo: strength(shownTo) }
+}
+
+/** The track of the strengths of a text: its rows, the layers of a row and all the layers together are counted before a layer is read. */
+function strengthsRead(value: unknown, length: number, counted?: Counted): Array<At<readonly LayerStrength[]>> {
+  if (!Array.isArray(value) || value.length > TAKE_STRENGTHS_MOST) throw new Refusal(SAYS.damaged(STRENGTHS))
+  const layersHeld = heldTo(TAKE_STRENGTH_LAYERS_MOST, 'strengths', 'reads', counted)
+  return rowsInOrder(value, 'strengths', counted, (row, last) => {
+    if (!Array.isArray(row) || row.length - 1 > LIMITS.layers) throw new Refusal(SAYS.damaged(STRENGTHS))
+    // A text may write nought with a minus sign: it is the nought of a take.
+    const ms = rowTime(row[0], last, length, STRENGTHS, wholeFrom) + 0
+    layersHeld(row.length - 1, () => SAYS.damaged(STRENGTHS))
+    const is = Array.from(row.slice(1), strengthRead)
+    if (new Set(is.map(({ layer }) => layer)).size < is.length) throw new Refusal(SAYS.damaged(STRENGTHS))
+    return { ms, is }
+  })
+}
+
 /* ------------------------------------------------------------------ a track that a take can do without */
 
 /** The reader of a track that answers none where the track is not as it is written: the take is never refused for it. */
@@ -812,7 +856,7 @@ const orNoTrack =
 
 /* ------------------------------------------------------------------ a track under a key of its own */
 
-type TrackKey = 'pointer' | 'selection' | 'commands' | 'hover' | 'layer' | 'card' | 'model'
+type TrackKey = 'pointer' | 'selection' | 'commands' | 'hover' | 'layer' | 'card' | 'model' | 'strengths'
 
 /**
  * A track as it is laid after the pointer: its rows under a key of their own, read as the reader reads them
@@ -1039,6 +1083,7 @@ export function writeTake(take: Take, beside: TakeBeside): TakeWritten {
       trackWritten('layer', take.layer ?? [], layerWritten, (rows) => layerRead(rows, head.length)),
       trackWritten('card', take.card ?? [], cardWritten, (rows) => cardRead(rows, head.length)),
       trackWritten('model', take.model ?? [], modelWritten, (rows) => modelRead(rows, head.length)),
+      trackWritten('strengths', take.strengths ?? [], strengthsWritten, (rows) => strengthsRead(rows, head.length)),
     ]
     for (const rows of after) if (out.fits(`${rows}}`)) out.lay(rows)
     out.lay('}')
@@ -1146,9 +1191,10 @@ function read(written: string, counted?: Counted): TakeRead {
   const layer = trackOf('layer', orNoTrack(layerRead))
   const card = trackOf('card', orNoTrack(cardRead))
   const model = trackOf('model', orNoTrack(modelRead))
+  const strengths = trackOf('strengths', orNoTrack(strengthsRead))
   const run = flowAtPress?.run ? runOn(flowAtPress.run, drawing) : null
   const flow: TakeFlow | undefined = flowAtPress || controls.length > 0 ? { run, playing: flowAtPress?.playing ?? false, controls } : undefined
-  const take: Take = { ...(head && { head }), drawing, pose: poseAtPress, look: lookAtPress, states, poses, looks, ...(flow && { flow }), ...(pointer.length > 0 && { pointer }), ...(selection.length > 0 && { selection }), ...(commands.length > 0 && { commands }), ...(hover.length > 0 && { hover }), ...(layer.length > 0 && { layer }), ...(card.length > 0 && { card }), ...(model.length > 0 && { model }), length, full }
+  const take: Take = { ...(head && { head }), drawing, pose: poseAtPress, look: lookAtPress, states, poses, looks, ...(flow && { flow }), ...(pointer.length > 0 && { pointer }), ...(selection.length > 0 && { selection }), ...(commands.length > 0 && { commands }), ...(hover.length > 0 && { hover }), ...(layer.length > 0 && { layer }), ...(card.length > 0 && { card }), ...(model.length > 0 && { model }), ...(strengths.length > 0 && { strengths }), length, full }
   return { ok: true, take, made, ...(stage && { stage }) }
 }
 

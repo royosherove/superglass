@@ -1559,11 +1559,12 @@ is stored.
 
 The bounds: a file is at most 32 MB, a picture at most 4096 px on a side and 8 MB, a workspace's store 2 GB
 (`superglass serve --max-files <MB>`, or `SUPERGLASS_MAX_FILES`), and a server takes 60 uploads a minute from
-one client. A diagram that is a file of its own (`--diagram ./drawing.superglass.json`, no workspace) keeps the
-bytes inside itself: at most 2 MB a file and 16 MB in all. There the file goes by the name a card would carry:
-what follows the last slash, without control characters, at most 120 characters. A 3D model file is read up
-to 2,000,000 triangles and for at most 10 seconds; of a model it is the small form, not the file, that the 2 MB
-are asked of.
+one client. What an interrupted upload left in the store counts too, and is removed when you add a new file a
+day later or more. A diagram that is a file of its own (`--diagram ./drawing.superglass.json`, no workspace)
+keeps the bytes inside itself: at most 2 MB a file and 16 MB in all. There the file goes by the name a card
+would carry: what follows the last slash, without control characters, at most 120 characters. A 3D model file
+is read up to 2,000,000 triangles and for at most 10 seconds; of a model it is the small form, not the file,
+that the 2 MB are asked of.
 
 A shape whose file is not in the store says "File not here" on the stage, over its small picture where it has one,
 and an export names it under its `Wrote …` line (`1 file is not here: "photo.png". …`; `said` with `--json`). Store

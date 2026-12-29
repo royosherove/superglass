@@ -625,6 +625,10 @@ for no frame itself.
   A recording keeps which layer was in hand as a track of its own (`src/record/takeLayer.ts`). `layerDrawnInHand`
   (`scene/stage/sheets/surface.ts`) says whose sheet is drawn in hand: the person's at work, and in that film the
   one that it laid in `useUI.filmLayerId`.
+  The recording of a person also notes how strongly each layer was drawn (`src/record/takeStrength.ts`): an entry
+  where the easing of the stage (`src/scene/layerEase.ts`) would give another strength than the entry before it.
+  `layersLaid` of `src/export/viewOut.ts` lays the strengths for each picture of a film and of Play, and the stage
+  then shows them and reads no fade from the camera. A recording that a script made notes none.
   In its pictures of the 3D view one laid shape wears the move arrows and the handle of its height beside it, at
   the corner that the camera of each picture gives; several shapes, and a whole group beside its frame, the arrows
   and one handle of their heights (`resolveHandleTargets` of `scene/handles/targets.ts`): at rest, with no plate.

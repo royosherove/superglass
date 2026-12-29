@@ -16,8 +16,8 @@ import { cleanName } from '../../src/files/table'
 import type { FileSolid } from '../../src/files/table'
 import { fileWords, sizeWords } from '../../src/files/words'
 import { pathUnder } from '../../server/agent/file'
-import { keepFile, StoreFull, storedFiles, storeLimit } from '../../server/files'
-import type { StoredFile } from '../../server/files'
+import { keepFile, StoreFull, storeList } from '../../server/files'
+import type { StoreList } from '../../server/files'
 import { show } from '../../src/api/fields'
 import type { ModelRefusal } from '../../src/solid/model/index'
 import { NAME } from '../../src/name.mjs'
@@ -45,20 +45,13 @@ import type { DiagramHandle, Where } from '../where'
 /** The status a store with no room answers an upload with. */
 const FULL = 507
 
-interface StoreList {
-  files: StoredFile[]
-  bytes: number
-  limit: number
-}
-
 async function listed(where: Where): Promise<StoreList> {
   if (where.kind === 'server') {
     const answer = await where.client.request('GET', '/api/files')
     if (answer.status !== 200) throw new CliError(`The ${NAME.display} server at ${where.client.url} does not keep files yet: it is an older build. Start it again from this one.`, EXIT.unavailable)
     return answer.body as StoreList
   }
-  const files = await storedFiles(where.workspace.dir)
-  return { files, bytes: files.reduce((sum, file) => sum + file.bytes, 0), limit: storeLimit() }
+  return storeList(where.workspace.dir)
 }
 
 /** What the reader takes of a file that is stored: no more than a stored file's bound, refused past it in the store's own sentence. */

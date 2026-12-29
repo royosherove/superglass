@@ -1,13 +1,18 @@
 import type { CameraPose } from '../model/types'
 import { REST_MS, SLIP_MS } from '../peek/rule'
-import { countAt } from '../record/take'
+import { countAt, stateAt } from '../record/take'
 import type { At, Take } from '../record/take'
+import { strengthsAt } from '../record/takeStrength'
 import { bridge } from '../scene/bridge'
-import { setDiveWay } from '../scene/layerDive'
-import type { DiveWay } from '../scene/layerDive'
+import { setDiveWay, setLayersLaid } from '../scene/layerDive'
+import type { DiveWay, LayerStrength } from '../scene/layerDive'
 import { DURATION } from '../scene/stage/constants'
 
 /**
+ * The layers of a recording as strong as they were on the screen, for the picture that is drawn, in a video and in
+ * Play alike (`layersLaid`). A recording that notes how strong each layer was (../record/takeStrength.ts) says it for
+ * every moment. Of one that does not, the fade is read from the camera, and this says when the view was out:
+ *
  * While a recording is made and the hand rests on a neighbour in the small map of a card, the view goes out to that
  * neighbour and comes home, and the layers stay as they stood (../scene/stage/rig/dive.ts, `keptViewBegan`). This
  * says when that was, from what the recording notes of its camera and of its card, and lays it for the picture
@@ -19,7 +24,7 @@ import { DURATION } from '../scene/stage/constants'
  * within `HOME_MS` of the pointing. Where the camera does not come home in that time the person took it or went to
  * the neighbour: the view was theirs from the moment at which they pointed no more.
  *
- * A recording that names no neighbour lays nothing.
+ * A recording that notes neither lays nothing.
  */
 
 /** The longest that the view is on its way home after the hand left the neighbour: the slip of the hand, the move, and a second for a page that is busy. */
@@ -87,14 +92,14 @@ function standsAs({ position, target }: CameraPose): DiveWay['stood'][number] {
   return { y: position[1], forwardY: y / (Math.hypot(x, y, z) || 1) }
 }
 
-export interface ViewOutLaid {
-  /** Lays the way of the camera up to `ms` after the press. */
+export interface LayersLaid {
+  /** Lays what the stage draws the layers by `ms` after the press. */
   at: (ms: number) => void
   back: () => void
 }
 
 /** What lays the way of the camera of `take` for each picture that is drawn of it; null where no view went out in it. */
-export function viewOutLaid(take: Take): ViewOutLaid | null {
+export function viewOutLaid(take: Take): LayersLaid | null {
   const out = viewsOut(take)
   if (!take.pose || out.length === 0) return null
   const isOut = (ms: number): boolean => out.some(({ from, until }) => ms >= from && ms < until)
@@ -114,4 +119,47 @@ export function viewOutLaid(take: Take): ViewOutLaid | null {
       setDiveWay(null)
     },
   }
+}
+
+/** A picture of Play may be drawn so long before or after the moment that was laid for it, in milliseconds. */
+const FRAME_MS = 100
+
+/**
+ * What lays how strong each layer of `take` was, as the take notes it; null for a take that does not. In Play the
+ * stage may change to another diagram a frame before or after its layers are laid: beside the layers of the moment
+ * stand those of the diagram that was shown last and of one that comes within a frame.
+ */
+function strengthsLaid(take: Take): LayersLaid | null {
+  if (!strengthsAt(take, 0)) return null
+  let shown: { here: ReadonlySet<string>; own: readonly LayerStrength[] } = { here: new Set(), own: [] }
+  let left: readonly LayerStrength[] = []
+  let says = ''
+  return {
+    at(ms) {
+      const next = take.states[countAt(take.states, ms)]
+      const coming = next && next.ms - ms < FRAME_MS ? (strengthsAt(take, next.ms) ?? []) : []
+      const here = new Set(stateAt(take, ms).state.layers.map(({ id }) => id))
+      if (here.size !== shown.here.size || [...here].some((id) => !shown.here.has(id))) left = shown.own
+      const own = (strengthsAt(take, ms) ?? []).filter(({ layer }) => here.has(layer))
+      shown = { here, own }
+      const elsewhere = new Map([...left, ...coming].filter(({ layer }) => !here.has(layer)).map((one) => [one.layer, one]))
+      const strengths = [...own, ...elsewhere.values()]
+      const said = JSON.stringify(strengths)
+      if (said === says) return
+      says = said
+      setLayersLaid(strengths)
+      bridge.root?.invalidate()
+    },
+    back() {
+      shown = { here: new Set(), own: [] }
+      left = []
+      says = ''
+      setLayersLaid(null)
+    },
+  }
+}
+
+/** What lays the layers of `take` for each picture that is drawn of it; null where the stage is left to its camera. */
+export function layersLaid(take: Take): LayersLaid | null {
+  return strengthsLaid(take) ?? viewOutLaid(take)
 }
