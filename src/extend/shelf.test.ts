@@ -213,10 +213,10 @@ describe('over a keeper that lists something the door does not read', () => {
         present.delete(id)
         return null
       },
-      remember: () => null,
+      remember: () => ({ name: 'kept' }),
       trim: (_pile, _id, most) => void mosts.push(most),
-      recall: () => undefined,
-      newest: () => undefined,
+      newest: () => ({ state: undefined, names: [] }),
+      drop: () => {},
       remembered: () => [],
       forget: () => {},
     }

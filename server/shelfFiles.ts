@@ -10,7 +10,7 @@ import { HISTORY_FOLDER } from './history'
 
 /**
  * Where the shelf of extensions of a workspace keeps its files, and what a file there says it is. The keeper of
- * the shelf reads and writes them (./extensions.ts); the reader of packs only asks whether an id is taken there
+ * the shelf reads and writes them (./folderKeeper.ts); the reader of packs only asks whether an id is taken there
  * (./packs.ts), without opening the shelf: so both stand on this file, and neither on the other for it.
  */
 

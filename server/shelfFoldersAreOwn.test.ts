@@ -22,6 +22,7 @@ const casts = (about = 'What each bell took.', id = ID): Record<string, unknown>
 const CANNOT_WRITE = 'This workspace cannot keep extensions: "extensions" in its folder cannot be read or written to. Make it a folder that this server may read and write to, then send this again.'
 const CANNOT_READ = `What "extensions" holds under "${ID}" is a link or cannot be read, so nothing was changed. Put the file itself there or move it away, then send this again.`
 const linkSaid = (named: string): string => `"${named}" in the workspace is a link, not a real folder, so nothing is kept there.`
+const noFolderSaid = (named: string): string => `"${named}" in the workspace is not a folder, so nothing is kept there. Move it away, then send this again.`
 
 /** The three folders, each by its name from the workspace. */
 const PLACES = ['extensions', 'extensions/.history', `extensions/.history/${ID}`] as const
@@ -161,12 +162,14 @@ it('a new id is refused where the history is a link, though no state of it is ke
   expect([lies(outside), lies(workspace)]).toEqual(before)
 })
 
-it.each(PLACES)('a plain file in place of %s: the workspace cannot keep extensions, and nothing is written', (place) => {
+it.each(PLACES)('a plain file in place of %s: the answer names it, whatever is asked, and nothing is written', (place) => {
   const workspace = foundry()
   fs.renameSync(path.join(workspace, place), path.join(fresh('aside'), 'kept'))
   fs.writeFileSync(path.join(workspace, place), 'a file')
   const before = lies(workspace)
-  expect(put(new ExtensionShelf(workspace), casts('Fourth.'))).toEqual({ ok: false, status: 409, error: CANNOT_WRITE })
+  const refused = { ok: false, status: 409, error: place === 'extensions' ? CANNOT_WRITE : noFolderSaid(place) }
+  const shelf = new ExtensionShelf(workspace)
+  expect([put(shelf, casts('Fourth.')), shelf.setState(ID, { on: false }, 'person'), shelf.remove(ID, 'person'), shelf.putBack(ID), shelf.putNewer(ID)]).toEqual(Array(5).fill(refused))
   expect(lies(workspace)).toEqual(before)
 })
 

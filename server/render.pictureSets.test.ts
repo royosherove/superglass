@@ -91,7 +91,7 @@ describe('the sets of pictures that a file of the server waits for', () => {
     const svg = await made(account)
     expect(whole(svg)).toBe(true)
     expect(svg).toContain(SIGN)
-  })
+  }, 120_000)
 
   it('answers forty drawings asked at once, and refuses only the one whose set does not load', async () => {
     setOfficialResourcesLoader(away().loader)

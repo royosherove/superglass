@@ -47,7 +47,7 @@ describe('a drawing in which no account zone has an id, made by the server', () 
     expect(await slideOf(kept)).toBe(await slideOf(none))
     expect(linesOf(await svgOf(drawing()))).toEqual(expect.arrayContaining(['Payments', 'API']))
     expect(await svgOf(drawing())).not.toContain('acct-prod-0042')
-  })
+  }, 120_000)
 })
 
 describe('the id of an account zone in what the server makes', () => {

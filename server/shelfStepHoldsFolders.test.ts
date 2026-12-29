@@ -160,7 +160,7 @@ describe.each(SAID)('a step stands on the state that the workspace holds, on a d
     expect(step(shelf)).toMatchObject({ ok: true })
   })
 
-  it.each([...STEPS.slice(0, 3)])('%s is refused where the file is another one at the write than at the read', (_what, step) => {
+  it.each([...STEPS, ['a newer brought back', (shelf: ExtensionShelf) => shelf.putNewer(ID)] as const])('%s is refused where the file is another one at the write than at the read, and what was read stays kept', (what, step) => {
     const workspace = between()
     disk.says = says
     const file = path.join(workspace, 'extensions', `${ID}.superglass-ext.json`)
@@ -175,8 +175,31 @@ describe.each(SAID)('a step stands on the state that the workspace holds, on a d
     }
     expect(step(shelf)).toEqual({ ok: false, status: 409, error: `The file of "${ID}" in "extensions" was changed by something else in the same moment, so nothing was changed here. Send this again.` })
     disk.each = null
-    expect(held(workspace)).toEqual(['ahead Third. on', 'behind First. on', 'now Of another program. on'])
+    // The copy may be the only one of what the other program wrote over.
+    expect(held(workspace)).toEqual(['ahead Third. on', 'behind First. on', 'now Of another program. on', `${what === 'a put back' ? 'ahead' : 'behind'} Second. on`].sort())
   })
+})
+
+it.each([...STEPS, ['a newer brought back', (shelf: ExtensionShelf) => shelf.putNewer(ID)] as const])('%s says that the file is not there, or is another one by now, where it goes at any call of the step', (_what, step) => {
+  const counted = new ExtensionShelf(between())
+  disk.all = 0
+  expect(step(counted)).toMatchObject({ ok: true })
+  const calls = disk.all
+  const said = new Set<string>()
+  for (let at = 1; at <= calls; at += 1) {
+    const workspace = between()
+    const file = path.join(workspace, 'extensions', `${ID}.superglass-ext.json`)
+    const shelf = new ExtensionShelf(workspace)
+    Object.assign(disk, { all: 0, each: (call: number) => {
+      if (call === at && real.existsSync(file)) real.renameSync(file, path.join(fresh('aside'), 'kept'))
+    } })
+    const answer = step(shelf)
+    disk.each = null
+    said.add(answer.ok ? 'done' : answer.error)
+  }
+  said.delete('done')
+  said.delete(`There is no extension "${ID}". Extensions: none.`)
+  expect([...said]).toEqual([`The file of "${ID}" in "extensions" was changed by something else in the same moment, so nothing was changed here. Send this again.`])
 })
 
 describe('a step stands on one state of the workspace', () => {

@@ -15,18 +15,32 @@ import { ExtensionShelf } from './extensions'
  * leaves a state to put back, or changes nothing and says so. The trade of these rows is a lighthouse.
  */
 
-/** What happens to a file of the history as it is opened to be written anew, by the row; nothing where it is null. */
-const disk = vi.hoisted((): { opens: ((file: string) => void) | null; full: boolean } => ({ opens: null, full: false }))
+/** What happens to a file of the history as it is opened to be written anew, by the row; nothing where it is null. `shut` is the name of a file that cannot be opened to be read, once; `changes` runs once, before the file of an extension is written or taken out. */
+const disk = vi.hoisted((): { opens: ((file: string) => void) | null; full: boolean; shut: string | null; changes: (() => void) | null } => ({ opens: null, full: false, shut: null, changes: null }))
 
 vi.mock('node:fs', async (original) => {
   const real = await original<typeof import('node:fs')>()
+  const beforeChange = (): void => {
+    const change = disk.changes
+    disk.changes = null
+    change?.()
+  }
   return {
     ...real,
+    rmSync: (...handed: Parameters<typeof real.rmSync>) => {
+      beforeChange()
+      real.rmSync(...handed)
+    },
     openSync: (file: string, ...more: [string]) => {
       if (more[0] === 'wx') disk.opens?.(file)
+      else if (disk.shut !== null && file.endsWith(`/${disk.shut}`)) {
+        disk.shut = null
+        throw Object.assign(new Error('shut for a moment'), { code: 'EACCES' })
+      }
       return real.openSync(file, ...more)
     },
     writeFileSync: (file: string | number, ...more: [string]) => {
+      if (typeof file !== 'number') beforeChange()
       if (typeof file !== 'number' || !disk.full) return real.writeFileSync(file, ...more)
       real.writeFileSync(file, 'half')
       throw Object.assign(new Error('no space left'), { code: 'ENOSPC' })
@@ -58,6 +72,8 @@ beforeAll(async () => {
 beforeEach(() => {
   disk.opens = null
   disk.full = false
+  disk.shut = null
+  disk.changes = null
 })
 
 afterEach(() => {
@@ -159,6 +175,23 @@ describe.each(WAYS)('%s of an extension that stands', (way, change, pile) => {
     expect(lies(workspace)).toEqual(before)
   })
 
+  it('takes back the very copy that it laid where the file itself cannot be written, and leaves a state that another program laid after it', () => {
+    const workspace = lighthouse()
+    const before = lies(workspace)
+    const others = fs.readFileSync(path.join(workspace, FILE), 'utf8').replace('Second.', 'Of another program.')
+    let laid = ''
+    disk.changes = () => {
+      laid = path.join(workspace, HISTORY, `${String(Number.parseInt(pileIn(workspace).sort().at(-1) ?? '', 10) + 1).padStart(15, '0')}${pile}`)
+      fs.writeFileSync(laid, others)
+      close(path.join(workspace, 'extensions'))
+      throw Object.assign(new Error('no more'), { code: 'EACCES' })
+    }
+    expect(change(new ExtensionShelf(workspace))).toEqual(refused(CANNOT_WRITE))
+    expect(fs.readFileSync(laid, 'utf8')).toBe(others)
+    fs.renameSync(laid, path.join(root, `laid-${made}`))
+    expect(lies(workspace)).toEqual(before)
+  })
+
   it.each([
     ['a file lies there', true],
     ['none lies there', false],
@@ -237,6 +270,35 @@ describe.each([
     fs.chmodSync(newer, 0o000)
     expect(step(new ExtensionShelf(workspace))).toMatchObject({ ok: true })
     expect(pileOf(workspace)).toEqual([newer])
+  })
+
+  it('stays where its file could not be read for one moment and the one before it came back', () => {
+    const workspace = lighthouse()
+    const [older] = pileOf(workspace)
+    const newer = path.join(workspace, HISTORY, `${String(Number.parseInt(path.basename(older), 10) + 1).padStart(15, '0')}${pile}`)
+    fs.copyFileSync(older, newer)
+    fs.writeFileSync(newer, fs.readFileSync(newer, 'utf8').replace(/(First|Third)\./, 'Shut for a moment.'))
+    disk.shut = path.basename(newer)
+    expect(step(new ExtensionShelf(workspace))).toMatchObject({ ok: true, extension: { about: pile === '.json' ? 'First.' : 'Third.' } })
+    expect([disk.shut, pileOf(workspace)]).toEqual([null, [newer]])
+    expect(step(new ExtensionShelf(workspace))).toMatchObject({ ok: true, extension: { about: 'Shut for a moment.' } })
+  })
+
+  it('stays where nothing could be read for one moment: the same step brings it back when it is asked again', () => {
+    const workspace = lighthouse()
+    const [kept] = pileOf(workspace)
+    disk.shut = path.basename(kept)
+    expect(step(new ExtensionShelf(workspace))).toEqual(refused(nothing))
+    expect([disk.shut, pileOf(workspace)]).toEqual([null, [kept]])
+    expect(step(new ExtensionShelf(workspace))).toMatchObject({ ok: true, extension: { about: pile === '.json' ? 'First.' : 'Third.' } })
+  })
+
+  it('goes with those above it that were read and are none', () => {
+    const workspace = lighthouse()
+    const [older] = pileOf(workspace)
+    fs.writeFileSync(path.join(workspace, HISTORY, `${String(Number.parseInt(path.basename(older), 10) + 1).padStart(15, '0')}${pile}`), '{}')
+    expect(step(new ExtensionShelf(workspace))).toMatchObject({ ok: true, extension: { about: pile === '.json' ? 'First.' : 'Third.' } })
+    expect(pileOf(workspace)).toEqual([])
   })
 
   it('goes where it was read and is none: the way is not shown as open', () => {

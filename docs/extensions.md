@@ -38,6 +38,8 @@ A file that could be added but that you only copied into `extensions/` yourself 
 not added: File, Extensions lists it under "Files that could not be read" and says that a person can move it out
 and add it with "Add from a file". A copied file that would be refused if you added it shows its own fault there
 instead.
+An extension whose file in `extensions/` is a link is listed, and the app does not change, switch or take it out: to
+change it, put the file itself there.
 The earlier states of each extension are kept under `extensions/.history/` (the last 10 of a view), so that a
 change can be put back; that folder need not go under version control.
 
