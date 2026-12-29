@@ -18,8 +18,4 @@ describe('the table of ways: the speed of a scenario and a piece of work let go'
   it('leaves no row owed for what the playback does not do', () => {
     expect(Object.values(AGENT_WAYS.owed).filter((word) => (word as string) === 'playback')).toEqual([])
   })
-
-  it('leaves 8 rows owed', () => {
-    expect(Object.keys(AGENT_WAYS.owed)).toHaveLength(8)
-  })
 })

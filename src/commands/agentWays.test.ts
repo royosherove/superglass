@@ -92,6 +92,12 @@ describe('every command of the app', () => {
   })
 })
 
+describe('the commands that still wait for a way', () => {
+  it('are as many as this row says: whoever gives one its way takes one off here', () => {
+    expect(Object.keys(AGENT_WAYS.owed)).toHaveLength(8)
+  })
+})
+
 describe('the judgment, on made-up commands', () => {
   const IDS = ['edit.example', 'edit.other', 'insert.thing.one', 'insert.thing.own-two', 'view.top']
   const SOUND: AgentWayTable = {

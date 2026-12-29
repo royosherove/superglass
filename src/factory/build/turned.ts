@@ -3,6 +3,7 @@ import { readOtherwise } from '../../model/reverse'
 import type { ReadOtherwise, ReversedEdge } from '../../model/reverse'
 import { insideShape } from '../../model/insideEnds'
 import type { ArchDocument, DiagramContent, EdgeItem, ID, NodeItem } from '../../model/types'
+import { storiesCannotSentence } from '../../model/unwrapSaid'
 import { adviseFactory } from '../advice/advice'
 import { linkOf } from '../advice/read'
 import { waitsInVain } from '../advice/rules'
@@ -201,8 +202,8 @@ export function turnedSays(plan: TurnPlan, nameOf: NameOf): string {
     plan.asks && `${nameOf(plan.asks.asker)} now asks ${nameOf(plan.asks.asked)}.`,
     othersSay(plan, nameOf),
     neverEndsSay(plan, nameOf),
-    plan.stories > 0 ? `${counted(plan.stories, 'story has', 'stories have')} steps that cannot happen now.` : undefined,
+    storiesCannotSentence(plan.stories),
   ]
-    .filter((sentence) => sentence !== undefined)
+    .filter(Boolean)
     .join(' ')
 }

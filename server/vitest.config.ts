@@ -4,6 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import { variableNames, variableWritten } from '../src/api/variables.mjs'
+import { artworkAndPacksAsOneTable } from '../src/packs/artworkTable'
 import { SLOW_RUNNER } from './testing/slowRunner'
 
 /**
@@ -12,6 +13,8 @@ import { SLOW_RUNNER } from './testing/slowRunner'
  */
 export default defineConfig({
   root: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
+  // The artwork and the files of the packs are read as one table, as in the app's own tests (vite.config.ts).
+  plugins: [artworkAndPacksAsOneTable()],
   test: {
     environment: 'node',
     // No test asks npm's registry for a newer version, and none meets a key for a speech service that the person who runs them has set: an empty key is no key.

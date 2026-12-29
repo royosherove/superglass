@@ -1,3 +1,4 @@
+import { listWords } from '../../model/listWords'
 import type { FactoryRun, MeasureId, NodeRef, ScenarioCheck, Seconds, StationId, WorkKindId } from '../../model/types'
 import { MEASURES, measure } from '../engine'
 import type { FactoryGraph } from '../engine'
@@ -17,11 +18,8 @@ export function countOf(count: number, one: string, many: string): string {
   return `${formatCount(count)} ${count === 1 ? one : many}`
 }
 
-/** "A", "A and B", "A, B and C". */
-export function listWords(names: readonly string[]): string {
-  if (names.length <= 1) return names[0] ?? ''
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
-}
+/** The model's list of names, handed on to whoever writes a sentence with these. */
+export { listWords }
 
 /** "once", "twice", "9 times". */
 export function timesWords(count: number): string {
@@ -288,15 +286,9 @@ function endedAs(outcome: string): string {
   }
 }
 
-/** "A", "A or B", "A, B or C". */
-function eitherWords(names: readonly string[]): string {
-  if (names.length <= 1) return names[0] ?? ''
-  return `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`
-}
-
 /** The second sentence of `endedBadly`: no hand-off asks for the outcome, so the work stops at the shape. */
 export function noWayOnWords(shapes: readonly string[], outcome: string): string {
-  return `Nothing leaves ${eitherWords(shapes)} for ${endedAs(outcome)}, so the work stops there.`
+  return `Nothing leaves ${listWords(shapes, 'or')} for ${endedAs(outcome)}, so the work stops there.`
 }
 
 /**

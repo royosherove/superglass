@@ -1,3 +1,4 @@
+import { listWords } from '../../model/listWords'
 import type { EdgeRef, ID, NodeRef, Scenario, StationId, StepHop } from '../../model/types'
 import { passedOver } from '../engine/passedOver'
 import { startOf } from '../engine/toldSteps'
@@ -88,12 +89,6 @@ function nameOf(station: Station | undefined): string {
 
 function nameAt(graph: FactoryGraph, ref: NodeRef): string {
   return nameOf(shapesNamed(graph, ref)[0])
-}
-
-/** "A", "A and B", "A, B and C". */
-function listed(names: readonly string[]): string {
-  if (names.length <= 1) return names[0] ?? ''
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 }
 
 /** The story has a beginning: a step, or a start somebody chose. Until then a click says where the work starts (rule 3). */
@@ -209,7 +204,7 @@ function whereItIs(graph: FactoryGraph, here: readonly Station[], diagram: ID | 
     const name = nameOf(seenIn(graph, station, diagram))
     if (!names.includes(name)) names.push(name)
   }
-  return `The work is at ${listed(names)}`
+  return `The work is at ${listWords(names)}`
 }
 
 /** What a click that could not be taken ends on, after the reason. */

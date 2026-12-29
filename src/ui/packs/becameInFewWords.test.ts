@@ -4,7 +4,7 @@ import { WITHOUT_ITS_PACK } from '../../extend/packs/addsSaid'
 import { PLAN_SAYS } from '../../extend/packs/planMembers'
 import { becameInFewWords } from './becameInFewWords'
 
-/** What became of a view or a rule after an install, in a few words. The page keeps the standing sentences as keys of its own: these rows hold them to the makers. */
+/** What became of a view or a rule after an install, in a few words. The page looks them up by the standing sentence: these rows hold the few words of each. */
 
 const few = (says: string): string => becameInFewWords({ added: false, says })
 

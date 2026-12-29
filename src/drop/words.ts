@@ -1,6 +1,7 @@
 /** The sentences of a drop that more than one place says, and the one rule for the name of a shape made from a file. Pure. */
 
 import { cutTo, insideCurlyMarks, oneLine } from '../model/line.ts'
+import { listWords } from '../model/listWords.ts'
 import { NAME } from '../name.mjs'
 
 /**
@@ -47,7 +48,7 @@ export const EXPORT_INSTEAD: readonly string[] = ['an STL', 'an OBJ', 'a GLB']
  */
 export function exportInstead(forms: readonly OtherProgram[]): string {
   const words = Object.entries(OTHER_PROGRAMS).flatMap(([form, word]) => (forms.includes(form as OtherProgram) ? [word] : []))
-  return `${NAME.display} does not read ${inARow(words, 'or')} files: export ${inARow(EXPORT_INSTEAD, 'or')} instead.`
+  return `${NAME.display} does not read ${listWords(words, 'or')} files: export ${listWords(EXPORT_INSTEAD, 'or')} instead.`
 }
 
 /**
@@ -57,7 +58,7 @@ export function exportInstead(forms: readonly OtherProgram[]): string {
  */
 export function heldNotRead(form?: OtherProgram): string {
   if (form) return `Drop to add it as a file. ${exportInstead([form])}`
-  return `Drop to add these as files. ${NAME.display} does not read them: export ${inARow(EXPORT_INSTEAD, 'or')} instead.`
+  return `Drop to add these as files. ${NAME.display} does not read them: export ${listWords(EXPORT_INSTEAD, 'or')} instead.`
 }
 
 /** What files are told while presenting, as they come over the page: nothing changes before a room. */
@@ -290,11 +291,6 @@ const HELD_OF: Record<Sent, (count: number) => string> = {
   form: (count) => `a small form of ${count === 1 ? '1 3D model' : `${count} 3D models`}`,
 }
 
-/** Several things in a row, as a sentence says them: "a", "a and b", "a, b and c"; with `last`, "a, b or c". */
-function inARow(things: readonly string[], last = 'and'): string {
-  return things.length <= 1 ? (things[0] ?? '') : `${things.slice(0, -1).join(', ')} ${last} ${things.at(-1)}`
-}
-
 /** Where a store holds something of one file, as the end of its sentence: the file as it came, or what the page made of it. */
 function keptOf({ as, kept }: Taken): string {
   if (!kept) return ''
@@ -314,7 +310,7 @@ function whereOf(taken: readonly Taken[]): string {
   const kinds = KINDS_HELD.map((kind) => ({ kind, count: held.filter((one) => heldOf(one.as) === kind).length })).filter(({ count }) => count > 0)
   if (kinds.every(({ kind }) => kind === 'file')) return held.length === taken.length ? KEPT[store] : `, ${held.length} of them ${WHERE[store]}`
   const where = WHERE[store]
-  return `. ${where.charAt(0).toUpperCase()}${where.slice(1)}: ${inARow(kinds.map(({ kind, count }) => HELD_OF[kind](count)))}`
+  return `. ${where.charAt(0).toUpperCase()}${where.slice(1)}: ${listWords(kinds.map(({ kind, count }) => HELD_OF[kind](count)))}`
 }
 
 /**

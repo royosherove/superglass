@@ -1,6 +1,7 @@
 import { BACKGROUNDS } from '../model/defaults'
 import { CANVAS_RUN_WORDS, FILL_DIRECTIONS, FILL_RUN_WORDS } from '../model/fillRun'
 import type { FillDirection } from '../model/fillRun'
+import { listWords } from '../model/listWords'
 import { canvasWaitsUnder } from './canvasLook'
 import { madeAutomatic } from './palette'
 import type { Look, LookAsked, LookCount } from './palette'
@@ -73,9 +74,6 @@ export function cameInLookSays(look: Look, shapes: number, stands: boolean): str
 /** The figures that are not nought, each with its noun. */
 const figured = (figures: Figure[]): string[] => figures.filter(([figure]) => figure > 0).map(([figure, one, many]) => counted(figure, one, many))
 
-/** "a", "a and b", "a, b and c". */
-const listed = (parts: string[]): string => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0])
-
 /** What `none` brings back, as every page says it after the word `none` (./pagesSay.test.ts). */
 export const NONE_BRINGS_BACK = 'brings back every colour that the look turned and nobody changed since'
 
@@ -91,7 +89,7 @@ function lookOffSays(count: LookCount, canvas: boolean): string {
       [count.washes, 'zone wash', 'zone washes'],
     ]),
   ]
-  return back.length === 0 ? 'The drawing is in no look already: nothing came back.' : `The drawing is in no look now: ${listed(back)} came back.`
+  return back.length === 0 ? 'The drawing is in no look already: nothing came back.' : `The drawing is in no look now: ${listWords(back)} came back.`
 }
 
 /**
@@ -113,9 +111,9 @@ export function lookLaidSays(look: LookAsked, count: LookCount, canvas: boolean,
       [count.washes, 'zone wash', 'zone washes'],
     ]),
   ]
-  const turned = parts.length === 0 ? `The drawing is in the ${look} look already: nothing turned.` : `The drawing is in the ${look} look: ${listed(parts)} turned.`
+  const turned = parts.length === 0 ? `The drawing is in the ${look} look already: nothing turned.` : `The drawing is in the ${look} look: ${listWords(parts)} turned.`
   const gone = madeAutomatic(count)
-  const which = listed(figured([[count.ownLines, 'line'], [count.ownInks, 'connector colour'], [count.words, 'text colour']]))
+  const which = listWords(figured([[count.ownLines, 'line'], [count.ownInks, 'connector colour'], [count.words, 'text colour']]))
   const automatic = gone > 0 ? ` ${counted(gone, 'colour')} of your own became automatic (${which}).` : ''
   const drawn = toTheme === 1 ? '1 shape is drawn by its shape theme and keeps' : `${toTheme} shapes are drawn by their shape theme and keep`
   const theme = toTheme > 0 ? ` ${drawn} its colours: the shape theme "${SUITS_A_DARK_CANVAS}" suits a dark canvas (setSettings "shapeTheme": "${SUITS_A_DARK_CANVAS}").` : ''

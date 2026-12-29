@@ -1,7 +1,9 @@
 import { readingOrder } from '../../commands/navigate'
 import { conceptById, KINDS } from '../../model/defaults'
+import { listWords as listed } from '../../model/listWords'
 import { labelWords } from '../../model/noteDocPlain'
 import type { DiagramContent, ID, NodeItem } from '../../model/types'
+import { crowdedSentence, storiesCannotSentence, unsaidEndsSentence } from '../../model/unwrapSaid'
 
 /**
  * Every sentence the wrap says: in its dialog, in its toasts and where it is refused. Pure, so that a test
@@ -35,11 +37,8 @@ export function asRead(content: Pick<DiagramContent, 'layers' | 'nodes'>, ids: r
   return [...[...content.layers].reverse().flatMap((layer) => readingOrder(onLayer.get(layer.id) ?? [])), ...astray]
 }
 
-/** "A, B and C", "A and B", "A". */
-export function listed(names: readonly string[]): string {
-  if (names.length <= 1) return names[0] ?? ''
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
-}
+/** The model's list of names, under the name that the sentences of a wrap and their readers know it by. */
+export { listed }
 
 /** How many names a sentence says before it says "and {n} more". */
 export const NAMED = 3
@@ -191,13 +190,8 @@ export interface Unwrapped {
 export function unwrappedToast(name: string, did: Unwrapped, undo: string | undefined): string {
   const where = did.moved ? `${did.shapes === 1 ? 'is' : 'are'} on this diagram, beside where it stood` : `${did.shapes === 1 ? 'is' : 'are'} back on this diagram`
   const out = [`Unwrapped “${name}”: ${count(did.shapes, 'shape')} ${where}.`]
-  const unsaid = did.arriving + did.leaving
-  if (unsaid > 0) {
-    const one = unsaid === 1
-    const ends = did.arriving > 0 ? `${one ? 'ends' : 'end'} at ${did.entry}` : ''
-    const starts = did.leaving > 0 ? `${one ? 'starts' : 'start'} at ${did.exit}` : ''
-    out.push(`${count(unsaid, 'connector')} that said no shape inside now ${[ends, starts].filter(Boolean).join(' and ')}.`)
-  }
+  const unsaid = unsaidEndsSentence(did, did.entry, did.exit)
+  if (unsaid) out.push(unsaid)
   const up = did.above
   if (up && up.connectors > 0 && (up.goesIn || up.comesOut)) {
     const one = up.connectors === 1
@@ -211,10 +205,12 @@ export function unwrappedToast(name: string, did: Unwrapped, undo: string | unde
     out.push(`${count(silent.connectors, 'connector')}${of} ${silent.connectors === 1 ? 'does' : 'do'} not say ${whereWords(silent.connectors, silent.goesIn, silent.comesOut)}.`)
   }
   if (did.sides) out.push(`${count(did.sides, 'connector')} did not get ${did.sides === 1 ? 'its' : 'their'} side back.`)
-  if (did.crowded && did.crowded.shapes > 0) out.push(`A diagram holds no more layers, so ${count(did.crowded.shapes, 'shape')} ${did.crowded.shapes === 1 ? 'stands' : 'stand'} on ${did.crowded.layer}.`)
+  const crowded = did.crowded ? crowdedSentence(did.crowded.shapes, did.crowded.layer) : ''
+  if (crowded) out.push(crowded)
   if (did.homeLoops) out.push(did.homeLoops)
   if (did.sankeysSaid) out.push(did.sankeysSaid)
-  if (did.stories) out.push(`${count(did.stories, 'story', 'stories')} ${did.stories === 1 ? 'has' : 'have'} steps that cannot happen now.`)
+  const stories = storiesCannotSentence(did.stories ?? 0)
+  if (stories) out.push(stories)
   out.push(undo ? `${undo} wraps ${did.shapes === 1 ? 'it' : 'them'} again.` : `Undo wraps ${did.shapes === 1 ? 'it' : 'them'} again.`)
   return out.join(' ')
 }

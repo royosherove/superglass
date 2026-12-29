@@ -14,8 +14,7 @@ describe('the table of ways: one of the forty runs on the stage', () => {
     expect(Object.keys(AGENT_WAYS.owed)).not.toContain(id)
   })
 
-  it('leaves 8 rows owed, none of them under the word unplanned for a run', () => {
-    expect(Object.keys(AGENT_WAYS.owed)).toHaveLength(8)
+  it('leaves no command of a run owed', () => {
     expect(Object.keys(AGENT_WAYS.owed).filter((id) => id.startsWith('run.'))).toEqual([])
   })
 })

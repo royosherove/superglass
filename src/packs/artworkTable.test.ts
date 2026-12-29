@@ -4,7 +4,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { sourcesOf } from '../testing/imports'
-import { artworkAsOneTable, isArtworkFile } from './artworkTable'
+import { artworkAndPacksAsOneTable, isArtworkFile, isReadAsTable } from './artworkTable'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const HERE = 'src/packs'
@@ -19,6 +19,14 @@ const BY_THE_BUNDLER: Record<string, Record<string, Record<string, string>>> = {
   'src/art/official/loader.ts': { '../../../builtin/aws/official/first/*.svg': import.meta.glob('../../builtin/aws/official/first/*.svg', { query: '?raw', import: 'default', eager: true }) },
   'src/art/official/rest.ts': { '../../../builtin/aws/official/rest/*.svg': import.meta.glob('../../builtin/aws/official/rest/*.svg', { query: '?raw', import: 'default', eager: true }) },
   'src/art/official/resources.ts': { '../../../builtin/aws/official/resources/*.svg': import.meta.glob('../../builtin/aws/official/resources/*.svg', { query: '?raw', import: 'default', eager: true }) },
+  'src/packs/shipped.ts': {
+    '../../builtin/*/superglass-pack.json': import.meta.glob('../../builtin/*/superglass-pack.json', { query: '?raw', import: 'default', eager: true }),
+    '../../builtin/*/shapes/*.json': import.meta.glob('../../builtin/*/shapes/*.json', { query: '?raw', import: 'default', eager: true }),
+    '../../builtin/*/service-rows.json': import.meta.glob('../../builtin/*/service-rows.json', { query: '?raw', import: 'default', eager: true }),
+    '../../builtin/*/resource-types.json': import.meta.glob('../../builtin/*/resource-types.json', { query: '?raw', import: 'default', eager: true }),
+    '../../builtin/*/own-words.json': import.meta.glob('../../builtin/*/own-words.json', { query: '?raw', import: 'default', eager: true }),
+    '../../builtin/*/shapes/*.svg': import.meta.glob('../../builtin/*/shapes/*.svg', { query: '?raw', import: 'default', eager: true }),
+  },
 }
 
 /** Two folders of which one's name begins the other's, with a hyphen after it (whole paths and folders sort them differently), and a file whose name begins with a dot. */
@@ -26,7 +34,6 @@ const ORDER_BY_THE_BUNDLER: Record<string, string> = import.meta.glob('./testing
 
 /** The eager globs of raw texts that stand in files of src that are no named module, each with why it stays a glob. */
 const STAY_GLOBS: Record<string, string> = {
-  'src/packs/shipped.ts': 'the files of the packs, not artwork: each is still one module',
   'src/art/testing/setFiles.ts': 'read by tests alone',
   'src/extend/view/testing.ts': 'read by tests alone',
   'src/export/testing/accountSign.ts': 'read by tests alone',
@@ -48,7 +55,7 @@ interface Steps {
 
 /** The text of a module as the plugin hands it on, or null where the plugin leaves the module alone. */
 function answered(file: string, code: string, { watch = false } = {}): string | null {
-  const steps = artworkAsOneTable() as unknown as Steps
+  const steps = artworkAndPacksAsOneTable() as unknown as Steps
   steps.configureVitest({ vitest: { config: { watch } } })
   return steps.transform.call({ error: stops }, code, resolve(ROOT, file))?.code ?? null
 }
@@ -70,7 +77,7 @@ const rowsOf = (table: Record<string, string>, folder: string): [string, string]
 
 const aGlobOf = (pattern: string): string => `const texts = import.meta.glob('${pattern}', { query: '?raw', import: 'default', eager: true })`
 
-describe('the artwork as one table for a test run', () => {
+describe('the artwork and the files of the packs as one table for a test run', () => {
   const made: string[] = []
   afterAll(() => {
     for (const folder of made) rmSync(folder, { recursive: true, force: true })
@@ -112,11 +119,20 @@ describe('the artwork as one table for a test run', () => {
 
   it('stops the run at a named module in which no such glob stands, and at a pattern that it does not read as the bundler does', () => {
     expect(() => answered('src/art/registry.ts', 'export {}')).toThrow(/no eager glob of raw texts was found/)
-    expect(() => answered('src/art/registry.ts', aGlobOf('../../builtin/**/*.svg'))).toThrow(/is not one that artworkAsOneTable reads/)
+    expect(() => answered('src/art/registry.ts', aGlobOf('../../builtin/**/*.svg'))).toThrow(/is not one that artworkAndPacksAsOneTable reads/)
+  })
+
+  it.each(['vite.config.ts', 'server/vitest.config.ts'])('stands among the plugins of %s: every suite of tests reads the table', (file) => {
+    expect(readFileSync(join(ROOT, file), 'utf8')).toMatch(/^ *plugins: \[.*\bartworkAndPacksAsOneTable\(\)/m)
   })
 
   it('leaves every module alone that is not named', () => {
-    expect(answered('src/packs/shipped.ts', readFileSync(join(ROOT, 'src/packs/shipped.ts'), 'utf8'))).toBeNull()
+    expect(answered('src/art/testing/setFiles.ts', readFileSync(join(ROOT, 'src/art/testing/setFiles.ts'), 'utf8'))).toBeNull()
+  })
+
+  it('the module of the packs is no artwork: the worker\'s build, which leaves the artwork out, keeps the packs', () => {
+    expect(isReadAsTable('/src/packs/shipped.ts')).toBe(true)
+    expect(isArtworkFile('/src/packs/shipped.ts')).toBe(false)
   })
 
   it('leaves a named module alone where it is asked for in another form, as its text: only the module itself holds a glob that runs', () => {
@@ -130,7 +146,7 @@ describe('the artwork as one table for a test run', () => {
 
   it('every eager glob of raw texts in a file of src stands in a named module, or is said here with why it stays a glob', () => {
     const globbing = sourcesOf('src').filter((file) => patternsIn(readFileSync(join(ROOT, file), 'utf8')).length > 0)
-    expect(globbing.filter((file) => isArtworkFile(`/${file}`))).toEqual(Object.keys(BY_THE_BUNDLER).sort())
-    expect(globbing.filter((file) => !isArtworkFile(`/${file}`))).toEqual(Object.keys(STAY_GLOBS).sort())
+    expect(globbing.filter((file) => isReadAsTable(`/${file}`))).toEqual(Object.keys(BY_THE_BUNDLER).sort())
+    expect(globbing.filter((file) => !isReadAsTable(`/${file}`))).toEqual(Object.keys(STAY_GLOBS).sort())
   })
 })

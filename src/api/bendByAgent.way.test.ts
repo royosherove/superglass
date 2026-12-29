@@ -18,8 +18,4 @@ describe('the table of ways: the bend of a band', () => {
     expect(AGENT_WAYS.ways['sankey.bend.']).toEqual({ op: 'updateConnector' })
     expect(Object.keys(AGENT_WAYS.owed).filter((id) => id.startsWith('sankey.'))).toEqual([])
   })
-
-  it('leaves 8 rows owed', () => {
-    expect(Object.keys(AGENT_WAYS.owed)).toHaveLength(8)
-  })
 })

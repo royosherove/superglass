@@ -32,11 +32,20 @@ let still: { model: Pick<typeof import('../../model/defaults'), 'CONCEPTS' | 'EV
 
 beforeAll(async () => {
   vi.resetModules()
-  for (const { file, text } of SMALL_FILES) {
-    vi.doMock(`../../../${file}?raw`, () => ({ default: packWordsLeftOut(file, text, 'text') }))
-    vi.doMock(`../../../${file}`, () => ({ default: JSON.parse(packWordsLeftOut(file, text, 'object')) }))
-  }
-  for (const { file, text } of SHAPE_FILES) vi.doMock(`../../../${file}?raw`, () => ({ default: packWordsLeftOut(file, text, 'text') }))
+  for (const { file, text } of SMALL_FILES) vi.doMock(`../../../${file}`, () => ({ default: JSON.parse(packWordsLeftOut(file, text, 'object')) }))
+  // The texts are turned where the app is handed them: a test run reads the files of the packs as one table (src/packs/artworkTable.ts), not one module a file.
+  vi.doMock('../../packs/shipped', async (original) => {
+    const app = await original<typeof import('../../packs/shipped')>()
+    return {
+      ...app,
+      shippedPacks: () =>
+        app.shippedPacks().map((pack) => ({
+          ...pack,
+          manifest: packWordsLeftOut(`builtin/${pack.id}/${SMALL}`, pack.manifest, 'text'),
+          shapes: pack.shapes.map(({ id, text }) => ({ id, text: packWordsLeftOut(`builtin/${pack.id}/shapes/${id}.json`, text, 'text') })),
+        })),
+    }
+  })
   const model = await import('../../model/defaults')
   still = { model, makers: (await import('../../model/cloudMakers')).cloudMakers(), sets: await import('../../art/shippedSets') }
 })

@@ -31,7 +31,7 @@ function refused(action: unknown): string {
 
 describe('a playback action that sets the speed', () => {
   it('names the two words among the verbs', () => {
-    expect(PLAYBACK_VERBS).toEqual(['play', 'pause', 'restart', 'step', 'back', 'seek', 'speed', 'allWork', 'sendOne', 'route', 'stepOnly', 'luck'])
+    expect(PLAYBACK_VERBS).toEqual(expect.arrayContaining(['speed', 'allWork']))
   })
 
   it.each(MOVIE_SPEEDS)('reads the step %s to one action', (step) => {

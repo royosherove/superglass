@@ -1,5 +1,6 @@
 import { isBadOutcome } from '../../model/factory'
 import type { Tone } from '../../model/factory'
+import { listWords } from '../../model/listWords'
 import type { ArchDocument, Doer, FactoryRun, LinkId, RunItem, RunSpan, Seconds, StationId, WorkKindId } from '../../model/types'
 import type { FactoryLens } from '../../store/uiStore'
 import { opensAt } from '../engine/measures'
@@ -425,11 +426,8 @@ export function timesWords(count: number): string {
   return count === 1 ? 'once' : count === 2 ? 'twice' : `${countWords(count)} times`
 }
 
-/** "A", "A and B", "A, B and C". */
-export function listWords(names: readonly string[]): string {
-  if (names.length <= 1) return names[0] ?? ''
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
-}
+/** The model's list of names, handed on to whoever writes a sentence with these. */
+export { listWords }
 
 /**
  * A shape's name as it is written on it. `notThere`: what to call a shape that the graph lacks though the drawing

@@ -4,8 +4,8 @@ import { kindsWithRow } from '../ways'
 import { idSaid, memberLine } from './card'
 import { addFromAFile, LEFT_SAYS, was } from './leftSays'
 import { PACK_LIMITS } from './manifest'
-import { PLAN_SAYS } from './planMembers'
 import type { MemberDoes } from './planMembers'
+import { PLAN_SAYS } from './planSays'
 
 /**
  * What an install says of the views and rules that it adds: a line for each before the question, by the plan of
@@ -14,6 +14,8 @@ import type { MemberDoes } from './planMembers'
  *
  * Pure: it reads no folder and no clock.
  */
+
+export { WITHOUT_ITS_PACK } from './planSays'
 
 /** What an install does with a member, in fixed words: none says a name or an id. */
 export const ADDS_SAYS = {
@@ -116,9 +118,6 @@ export const askedAtInstall = (kinds: readonly string[]): string => `${kindsCoun
 
 /** The line of a member that was not added, after the answer. */
 export const notAddedLine = (member: Pick<MemberShown, 'id' | 'kind' | 'name'>, says: string): string => memberLine({ ...member, says: `${ADDS_SAYS.left} ${says}` })
-
-/** Why a member was not added where its pack was not written. */
-export const WITHOUT_ITS_PACK = 'Its pack was not installed, so this was not tried.'
 
 /** A sentence that the shelf may answer in several lines, on one. */
 export const saidOnOneLine = (says: string): string => says.replaceAll(/\s*\n\s*/g, ' ')

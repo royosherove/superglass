@@ -4,11 +4,11 @@ import type { PackDownload } from '../../src/extend/packs/source'
 import { sha256Of } from '../linkedCopies'
 import { LOOK_LIMITS } from './look'
 import type { MemoryPack } from './look'
-import { NOT_TRIED } from './lookAddress'
 import { toAdd } from './membersWithInstall'
 import type { MemberOfPlan } from './membersWithInstall'
-import { startInstall, writePack } from './write'
 import type { CameFrom, Planned } from './write'
+import { writePacks } from './writePacks'
+import type { Installed } from './writePacks'
 
 /**
  * An install of packs that an answer of this server showed: the second request of `POST /api/pack-install`.
@@ -24,8 +24,8 @@ import type { CameFrom, Planned } from './write'
  *   One pack that differs refuses them all. A tick may also say that the views and rules of its pack are added:
  *   what the plan showed of each is kept beside, and is asked once the packs stand (./membersWithInstall.ts).
  *   A pack that is installed as it is can be ticked for that alone: no file of it is written.
- * - THE WRITER IS THE WRITER OF THE COMMAND (`startInstall` and `writePack` of ./write.ts), handed packs of
- *   the new look. Of a request, only the comparison of an id reaches it: no letter becomes part of a path.
+ * - THE WRITER IS THE WRITER OF THE COMMAND (`writePacks` of ./writePacks.ts), handed packs of the new
+ *   look. Of a request, only the comparison of an id reaches it: no letter becomes part of a path.
  */
 
 /** How many plans the server keeps a word for. */
@@ -144,25 +144,5 @@ export function stillAsShown(wanted: readonly Offered[], now: readonly Offer[]):
   return wanted.every(asShown) ? now.filter(({ said }) => wanted.some(({ id }) => id === said.id)) : null
 }
 
-/** What an install wrote, in the four lists of `superglass pack install --json`, and the writer's sentence where it stopped. */
-export interface Installed {
-  lists: { installed: string[]; replaced: { id: string; to: string }[]; notInstalled: { id: string; why: string }[]; originNotKept: string[] }
-  stopped: string | null
-}
-
-/** Writes the packs one after another, each with the note of where it came from. The first that the writer refuses ends the install: the packs after it are not tried. */
-export async function install(workspace: string, offers: readonly Offer[], cameFrom: CameFrom): Promise<Installed> {
-  const installing = startInstall(workspace)
-  const lists: Installed['lists'] = { installed: [], replaced: [], notInstalled: [], originNotKept: [] }
-  for (const [at, { pack, said }] of offers.entries()) {
-    const written = await writePack(installing, pack, said.replaces, new Date(), cameFrom)
-    if (!written.ok) {
-      lists.notInstalled.push({ id: said.id, why: written.said }, ...offers.slice(at + 1).map((left) => ({ id: left.said.id, why: NOT_TRIED })))
-      return { lists, stopped: written.said }
-    }
-    lists.installed.push(said.id)
-    if (written.moved !== null) lists.replaced.push({ id: said.id, to: written.moved })
-    if (written.originNotKept) lists.originNotKept.push(said.id)
-  }
-  return { lists, stopped: null }
-}
+/** Writes the packs of these offers, all from one place. */
+export const install = (workspace: string, offers: readonly Offer[], cameFrom: CameFrom): Promise<Installed> => writePacks(workspace, offers.map(({ pack, said: { replaces } }) => ({ pack, replaces, cameFrom })))

@@ -1,5 +1,7 @@
 import { getRoutes } from '../geometry/routing'
-import type { ArchDocument, EdgeItem, Vec3 } from '../model/types'
+import { legsCut, planLegs } from '../geometry/selfCross'
+import type { PlanLeg } from '../geometry/selfCross'
+import type { ArchDocument, EdgeItem } from '../model/types'
 
 /**
  * How often connectors cross.
@@ -11,37 +13,9 @@ import type { ArchDocument, EdgeItem, Vec3 } from '../model/types'
  * among the connectors that are drawn. One number for both views.
  */
 
-/** One leg of a route seen from straight above: from one corner point to the next. */
-export interface PlanLeg {
-  ax: number
-  az: number
-  bx: number
-  bz: number
-}
-
-/** A stretch shorter than this on the plan is no leg: the riser between two layers, a corner met twice. */
-const SHORTEST = 1
-
-/** The legs of a route on the plan, from its corner points. */
-export function planLegs(points: readonly Vec3[]): PlanLeg[] {
-  const legs: PlanLeg[] = []
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1]
-    const b = points[i]
-    if (Math.hypot(b.x - a.x, b.z - a.z) >= SHORTEST) legs.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z })
-  }
-  return legs
-}
-
-/** Which side of the line through a leg a point lies on: 1, -1, or 0 for a point on the line. */
-function sideOf(leg: PlanLeg, x: number, z: number): number {
-  return Math.sign((leg.bx - leg.ax) * (z - leg.az) - (leg.bz - leg.az) * (x - leg.ax))
-}
-
-/** True when two legs cut each other: each has its two ends on different sides of the other. */
-export function legsCut(p: PlanLeg, q: PlanLeg): boolean {
-  return sideOf(p, q.ax, q.az) * sideOf(p, q.bx, q.bz) < 0 && sideOf(q, p.ax, p.az) * sideOf(q, p.bx, p.bz) < 0
-}
+/** The legs of a route, as src/geometry/selfCross.ts reads them for one route: handed on to whoever counts among several. */
+export { legsCut, planLegs }
+export type { PlanLeg }
 
 /** How often the legs of one connector cut the legs of another. */
 export function cutsBetween(a: readonly PlanLeg[], b: readonly PlanLeg[]): number {

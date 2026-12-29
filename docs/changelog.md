@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A drawing with a very large Sankey turns smoothly in 3D. With 600 bands among 300 shapes the picture is drawn
+  60 times a second while you turn it, where it was drawn 20 times before (measured on one computer with a
+  graphics card).
 - When you change, switch off, take out or put back a view, a rule or an icon set, the app looks at its file in
   your workspace's `extensions/` folder once more right before it writes. If the file or its folder is a link,
   cannot be read or was changed by something else in the same moment, nothing is changed and one sentence says

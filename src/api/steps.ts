@@ -6,6 +6,7 @@ import { namesWornAtStep, type NamesWorn } from '../factory/story/namesWorn'
 import { insertSteps, removeSteps } from '../factory/story/path'
 import { idSaid } from '../factory/advice/askedCall'
 import { nameNow } from '../factory/words/callWaits'
+import { listWords } from '../model/listWords'
 import { lookWritten } from '../model/shapeDiffers'
 import { STEP_REF_LISTS, type StepRefList } from '../model/stepFields'
 import type { ArchDocument, ID, Scenario, ScenarioStep, WhatIf } from '../model/types'
@@ -162,10 +163,6 @@ function nameToSay(name: string): string {
 /** "5 steps are left", "1 what-if is left", "No steps are left". */
 function areLeft(count: number, one: string): string {
   return count === 0 ? `No ${one}s are left` : count === 1 ? `1 ${one} is left` : `${count} ${one}s are left`
-}
-
-function listed(names: readonly string[]): string {
-  return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 }
 
 /** A shape that a sentence named by a name that it wears, with that name as the look holds it. */
@@ -333,7 +330,7 @@ export function startsAgainSaid(doc: ArchDocument, steps: readonly ScenarioStep[
   const laid = steps.flatMap((step, index) => (now.has(step.id) && was.get(step.id) !== now.get(step.id) ? [`at ${now.get(step.id)} (step ${index + 1})`] : []))
   if (laid.length === 0) return ''
   const more = laid.length - MOST_NAMED
-  return `The work starts again ${listed(laid.slice(0, MOST_NAMED))}${more > 0 ? `, and at ${more} more ${more === 1 ? 'step' : 'steps'}` : ''}.`
+  return `The work starts again ${listWords(laid.slice(0, MOST_NAMED))}${more > 0 ? `, and at ${more} more ${more === 1 ? 'step' : 'steps'}` : ''}.`
 }
 
 /** The looks of shapes that each step of a story holds, by the step's id: an empty list for a step that holds none. The lists are the story's own, not copies. */
@@ -488,12 +485,12 @@ function changedWords(was: ScenarioStep, now: ScenarioStep, fields: Record<strin
   // Lights that were given as null or as an empty list were taken off: "as given" would say that some stand.
   const lightsOff = now.lights === undefined && named.some(([key]) => key === 'lights')
   const replaced = named.filter(([key]) => !(lightsOff && key === 'lights')).map(([, words]) => words)
-  if (replaced.length > 0) parts.push(`has its ${listed(replaced)} as given`)
+  if (replaced.length > 0) parts.push(`has its ${listWords(replaced)} as given`)
   if (lightsOff) parts.push('names no lights now')
   if (given.has('id') && was.id !== now.id) parts.push(`was ${was.id} before`)
   const kept = keptWords(was, now).filter(([key]) => !given.has(key)).map(([, words]) => words)
-  const said = sentence(parts.length > 0 ? `${called(place)} ${listed(parts)}.` : `${called(place)} is as it was: the fields given change nothing of it.`)
-  return `${kept.length > 0 ? `${said} Its ${listed(kept)} are unchanged.` : said}${given.has('looks') ? `${statesGivenSaid(now)}${atStepAloneSaid(now, was)}${looksOfStepWentSaid(was, now)}` : ''}`
+  const said = sentence(parts.length > 0 ? `${called(place)} ${listWords(parts)}.` : `${called(place)} is as it was: the fields given change nothing of it.`)
+  return `${kept.length > 0 ? `${said} Its ${listWords(kept)} are unchanged.` : said}${given.has('looks') ? `${statesGivenSaid(now)}${atStepAloneSaid(now, was)}${looksOfStepWentSaid(was, now)}` : ''}`
 }
 
 /** The next free id of the form st<number>: one past the highest the story has. */
@@ -529,7 +526,7 @@ function removeWhatIfs(scenario: Scenario, named: readonly string[], scenarioNam
   if (left.length > 0) scenario.whatIfs = left
   else delete scenario.whatIfs
   const names = [...new Set(gone)].map((one) => quoted(one.name))
-  return `Removed the what-if${names.length === 1 ? '' : 's'} ${listed(names)}. ${areLeft(left.length, 'what-if')}.`
+  return `Removed the what-if${names.length === 1 ? '' : 's'} ${listWords(names)}. ${areLeft(left.length, 'what-if')}.`
 }
 
 /* ------------------------------------------------------------ laying */

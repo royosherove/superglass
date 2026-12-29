@@ -1,8 +1,8 @@
 import { ruleKind } from '../rule/kind'
 import type { CardMember } from './card'
 import type { PackMember } from './packExtensions'
-import { PLAN_SAYS } from './planMembers'
 import type { MemberPlanned } from './planMembers'
+import { IN_WORKSPACE_FIRST, KEPT_SAYS, PLAN_SAYS } from './planSays'
 
 /**
  * What the card of a pack says of a view or a rule that the pack brings. It stands apart from the card
@@ -19,15 +19,6 @@ const ALSO_SAID: Readonly<Record<string, string>> = { [ruleKind.id]: 'It checks 
  * what the member does where it is added, stands behind them.
  */
 const NOT_ADDED_FIRST = 'In this pack, not added. Once you add it:'
-
-/**
- * The first words of what a card says of a member where a workspace was asked: what follows is of that workspace
- * on this day, and no more a thing that the member does once it is added.
- */
-const IN_WORKSPACE_FIRST = 'In this workspace today:'
-
-/** What the workspace keeps under the id of a member that the plan of an install would add, and of one that it finds the same. */
-const KEPT_SAYS = { add: 'Nothing is kept under this id.', same: 'The same one is added.' } as const
 
 /**
  * What a card says of a member by the plan of an install (`planMembers`): what the workspace keeps under its

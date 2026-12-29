@@ -1,5 +1,5 @@
-import { readSankeys } from '../../model/sankey'
-import type { ArchDocument, ID } from '../../model/types'
+import type { SankeysRead } from '../../model/sankey'
+import type { ID } from '../../model/types'
 import type { Box } from '../factory/plateLayout'
 
 /**
@@ -7,10 +7,10 @@ import type { Box } from '../factory/plateLayout'
  * as they are seen, where every other shape is named by its whole body. On a Sankey that steps down a bar is
  * a wall many times as high as it is thick and its bands leave it at the top: there its name is looked for.
  * Every bar is named so, so the name stands the same way at every height. None for a shape that is no bar,
- * and while a corner of the top is out of sight.
+ * and while a corner of the top is out of sight. Asked shape by shape, of one reading of the drawing's Sankeys.
  */
-export function barTopSeen(doc: ArchDocument, id: ID, top: readonly { x: number; y: number }[]): Box | null {
-  if (top.length !== 4 || !readSankeys(doc).sankeyOfBar(id)) return null
+export function barTopSeen(sankeys: Pick<SankeysRead, 'sankeyOfBar'>, id: ID, top: readonly { x: number; y: number }[]): Box | null {
+  if (top.length !== 4 || !sankeys.sankeyOfBar(id)) return null
   const across = top.map((corner) => corner.x)
   const down = top.map((corner) => corner.y)
   const x = Math.min(...across)

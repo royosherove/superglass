@@ -135,6 +135,34 @@ describe('which card stands at a millisecond of a take', () => {
   })
 })
 
+/** The drawing with two phases, the second of which gives the crane another name and holds the stage from 2500 on. */
+const SPRING = {
+  drawing: {
+    ...drawing,
+    phases: [{ id: 'winter', name: 'Winter' }, { id: 'spring', name: 'Spring' }],
+    nodes: { ...drawing.nodes, crane: { ...drawing.nodes.crane, later: [{ from: 'spring', label: 'Electric crane' }] } },
+  } as ArchDocument,
+  looks: [{ ms: 2500, is: { flat: true, projection: 'perspective' as const, rest: { ...REST.phase, phaseHolds: { phase: 'spring', shapes: ['crane'], gone: [] } } } }],
+}
+
+/** The ids of the shapes and of the connectors that were read of a drawing. */
+interface Read {
+  shapes: ID[]
+  connectors: ID[]
+}
+
+/** A drawing that notes which of its shapes and connectors are read. */
+function readsOf(doc: ArchDocument): { doc: ArchDocument; read: () => Read } {
+  const noting = <T>(items: Record<ID, T>): [Record<ID, T>, () => ID[]] => {
+    const ids = new Set<ID>()
+    const get = (from: Record<ID, T>, id: string): T => (ids.add(id), from[id])
+    return [new Proxy(items, { get }), () => [...ids].sort()]
+  }
+  const [nodes, shapes] = noting(doc.nodes)
+  const [edges, connectors] = noting(doc.edges)
+  return { doc: { ...doc, nodes, edges }, read: () => ({ shapes: shapes(), connectors: connectors() }) }
+}
+
 describe('what the card says', () => {
   const words = (take: Take, ms = 2000): [string, string] | null => {
     const card = cardAt(take, ms)
@@ -171,17 +199,28 @@ describe('what the card says', () => {
   })
 
   it('is the name that the phase that holds the stage gives the shape', () => {
-    const phased = {
-      ...drawing,
-      phases: [{ id: 'winter', name: 'Winter' }, { id: 'spring', name: 'Spring' }],
-      nodes: { ...drawing.nodes, crane: { ...drawing.nodes.crane, later: [{ from: 'spring', label: 'Electric crane' }] } },
-    } as ArchDocument
-    const looks = [{ ms: 2500, is: { flat: true, projection: 'perspective' as const, rest: { ...REST.phase, phaseHolds: { phase: 'spring', shapes: ['crane'], gone: [] } } } }]
-    const take = taken({ drawing: phased, looks })
+    const take = taken(SPRING)
     expect([words(take, 2400), words(take, 2500)]).toEqual([
       ['Crane', ''],
       ['Electric crane', ''],
     ])
+  })
+
+  it('calls an explained connector by the name that the phase that holds the stage gives a shape at its end', () => {
+    const take = taken({ ...SPRING, hover: [on(1000, null, 'rope'), on(3000, null)] })
+    expect([words(take, 2400), words(take, 2500)]).toEqual([
+      ['Crane to Dock', ''],
+      ['Electric crane to Dock', ''],
+    ])
+  })
+
+  it.each<[string, Hover, Read]>([
+    ['the shape alone', on(1000, 'crane').is, { shapes: ['crane'], connectors: [] }],
+    ['the connector and the two shapes it joins', on(1000, null, 'rope').is, { shapes: ['crane', 'dock'], connectors: ['rope'] }],
+  ])('is worked out from %s, and from no other item of the drawing, while a phase holds the stage', (_, is, own) => {
+    const { doc, read } = readsOf(SPRING.drawing)
+    expect(cardAt(taken({ ...SPRING, drawing: doc, hover: [{ ms: 1000, is }] }), 2500)?.name).toMatch(/^Electric crane/)
+    expect(read()).toEqual(own)
   })
 
   it('is of the diagram inside a shape while that diagram is on the stage', () => {

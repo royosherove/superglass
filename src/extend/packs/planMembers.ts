@@ -6,6 +6,7 @@ import type { NameDrawn } from './drawAlike'
 import { PACK_LIMITS } from './manifest'
 import type { PackMember } from './packExtensions'
 import { onADisk } from './packPath'
+import { PLAN_SAYS } from './planSays'
 import { NAME_SHOWS_NOTHING, shown } from './whatDraws'
 
 /**
@@ -19,6 +20,8 @@ import { NAME_SHOWS_NOTHING, shown } from './whatDraws'
  * pack made them, what the port of the workspace listed (`ExtensionListing`) and read, as plain data that may
  * have come over a route: every field is asked for what it must be, and on a doubt nothing is added.
  */
+
+export { PLAN_SAYS } from './planSays'
 
 /** What an install does with one member. */
 export type MemberDoes = 'add' | 'change' | 'same' | 'left'
@@ -35,29 +38,6 @@ export interface MemberPlanned {
   /** Of one that is added: true where one of its id was taken out, which can no longer be put back once this one is added. */
   takenOut?: true
 }
-
-/** Why a member is left. Fixed words: no sentence says a name, an id or a word of a pack or of what stands. */
-export const PLAN_SAYS = {
-  shipsName: 'The app ships one under this name, and a pack adds nothing under a name that ships.',
-  shipsNameDrawn: 'Its name reads as the name of one that the app ships, written in other letters, and a pack adds nothing under such a name.',
-  shipsId: 'The app ships one under this id, and a pack adds nothing under an id that ships.',
-  unread: 'A file that the app does not read is kept under this id.',
-  otherKind: 'An extension of another kind is kept under this id, and an extension keeps its kind: take that one out first.',
-  takenOut: 'One of this id was taken out and can still be put back: adding this one would end that.',
-  added: 'One of this id is added already and differs from this one.',
-  offered: 'One of this id is offered and not added.',
-  keptNameDrawn: 'Its name reads as the name of one that is kept here, written in other letters, and a pack adds nothing under such a name.',
-  keptName: 'One that is kept here has this name under another id, and a pack adds no second one under a name that is kept.',
-  full: `The workspace would hold more than ${EXTENSION_LIMITS.extensions} extensions, the most there can be: take one out first.`,
-  linked: '"extensions" in the workspace is a link, not a real folder, so nothing is kept there.',
-  second: 'A member before it in this pack has the same id.',
-  earlierPack: 'A pack before this one in the same install brings one of this id.',
-  earlierNameDrawn: 'Its name reads as the name of one before it in this install, written in other letters, and such a name is added once.',
-  earlierName: 'One before it in this install has this name under another id, and a name is added once.',
-  pastTheMost: `A pack brings ${PACK_LIMITS.extensionFiles} extensions at the most, and this one comes after them.`,
-  unknown: 'What the workspace holds could not be read, so nothing is added.',
-  notAMember: 'This is not a view or a rule as the check of a pack reads one.',
-} as const
 
 /** What stands under an id: null for a file that the door does not read, else its kind, whether a person added it, and its name as it is written where that is a text. */
 type Stands = { kind: string; accepted: boolean; name?: string } | null

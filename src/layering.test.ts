@@ -216,7 +216,8 @@ const ROWS: Row[] = [
   {
     who: 'src/factory/findings',
     rule: 'imports the model, the engine and the words, the type of the bottleneck, and nothing else',
-    // Of the model: its types, and what an outcome's tone is (`src/model/factory.ts`, which the engine and the words read too).
+    // Of the model: its types, what an outcome's tone is (`src/model/factory.ts`, which the engine and the words read too),
+    // and how a list of names is written.
     only: [
       'src/factory/findings/types.ts',
       'src/factory/findings/thresholds.ts',
@@ -226,6 +227,7 @@ const ROWS: Row[] = [
       'src/factory/words/index.ts',
       'src/model/types.ts',
       'src/model/factory.ts',
+      'src/model/listWords.ts',
     ],
     // Of what work waits for, the type of the bottleneck alone (ai-factory-toc.md, T6.2): no code of that folder,
     // which itself reads this one.

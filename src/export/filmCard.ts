@@ -1,6 +1,6 @@
 import { connectorIn, shapeIn } from '../model/neighbours'
 import { withShapesAsOf } from '../model/phases'
-import type { ArchDocument } from '../model/types'
+import type { ArchDocument, ID } from '../model/types'
 import { POINTER_MARK } from '../record/pointerMark'
 import { countAt, stateAt } from '../record/take'
 import type { At, PointerPlace, Take } from '../record/take'
@@ -178,6 +178,18 @@ function wordsOf(doc: ArchDocument, item: WhatIsItem): Pick<FilmCard, 'name' | '
   return name === '' ? null : { name, kind: '' }
 }
 
+/**
+ * The drawing with no other shape and connector than what the card of an item asks for: the shape, or the
+ * connector and the two shapes it joins. A film asks for the card at each of its pictures, and the drawing as a
+ * phase has it is worked out shape by shape.
+ */
+function aroundItem(doc: ArchDocument, item: WhatIsItem): ArchDocument {
+  const only = <T>(items: Record<ID, T>, ids: readonly ID[]): Record<ID, T> => Object.fromEntries(ids.filter((id) => Object.hasOwn(items, id)).map((id) => [id, items[id]]))
+  const edges = 'connector' in item ? only(doc.edges, [item.connector]) : {}
+  const ends = Object.values(edges).flatMap(({ source, target }) => [source.nodeId, target.nodeId])
+  return { ...doc, nodes: only(doc.nodes, 'node' in item ? [item.node] : ends), edges }
+}
+
 /** The card that stands `ms` after the press on Record, in the words of the drawing of that moment as the phase that holds the stage draws it; null where none stands. */
 export function cardAt(take: Take, ms: number): FilmCard | null {
   const rests = restsOf(take)
@@ -185,7 +197,7 @@ export function cardAt(take: Take, ms: number): FilmCard | null {
   if (last < 0 || ms >= rests[last].is.gone) return null
   const { ms: came, is: rest } = rests[last]
   const { state, look } = stateAt(take, ms)
-  const words = wordsOf(withShapesAsOf(state, look.rest?.phaseHolds?.phase ?? null), rest.item)
+  const words = wordsOf(withShapesAsOf(aroundItem(state, rest.item), look.rest?.phaseHolds?.phase ?? null), rest.item)
   return words && { ...words, at: rest.at, came }
 }
 

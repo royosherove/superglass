@@ -1178,11 +1178,16 @@ describe('the file of POST /api/pack-install', () => {
     for (const name of ['getOutside', 'writePack', 'startInstall', 'removePack']) expect(taken).not.toContain(name)
   })
 
-  it('writes through the writer of the command and no other way: the file that installs what was shown imports of Node random bytes alone, no way out, and of the writer two functions', () => {
-    const { node, outside: wayOut, taken } = reaches('server/packInstall/installShown.ts')
-    expect([node, wayOut]).toEqual([['node:crypto'], 0])
-    expect(importsOf('server/packInstall/installShown.ts').filter(({ from }) => from === './write').map(({ takes }) => takes).join(' ')).toMatch(/^\W*startInstall\W+writePack\W+CameFrom\W+Planned\W*$/)
-    for (const name of ['getOutside', 'removePack', 'planInstall']) expect(taken).not.toContain(name)
+  it('writes through the writer of the command and no other way: the file that installs what was shown imports of Node random bytes alone, no way out, and of the writer one function; the file of that function imports nothing of Node, no way out, and two functions of the writer of one pack', () => {
+    const takes = (file: string, of: string): string => importsOf(file).filter(({ from }) => from === of).map(({ takes: names }) => names).join(' ')
+    const [SHOWN, WRITER] = ['server/packInstall/installShown.ts', 'server/packInstall/writePacks.ts']
+    const [shownFile, writerFile] = [SHOWN, WRITER].map(reaches)
+    expect([shownFile.node, shownFile.outside]).toEqual([['node:crypto'], 0])
+    expect(takes(SHOWN, './write')).toMatch(/^\W*CameFrom\W+Planned\W*$/)
+    expect(takes(SHOWN, './writePacks')).toMatch(/^\W*writePacks\W+Installed\W*$/)
+    expect([writerFile.node, writerFile.outside]).toEqual([[], 0])
+    expect(takes(WRITER, './write')).toMatch(/^\W*startInstall\W+writePack\W+CameFrom\W+ShownPack\W*$/)
+    for (const { taken } of [shownFile, writerFile]) for (const name of ['getOutside', 'removePack', 'planInstall']) expect(taken).not.toContain(name)
   })
 
   it('makes the files of the samples from what the look holds in memory: that file imports nothing of Node, no way out and no writer', () => {

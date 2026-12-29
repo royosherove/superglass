@@ -14,6 +14,7 @@ import { isLayerVisible } from '../../model/layers'
 import type { WorkspaceNames } from '../../model/linkedDiagram'
 import { shapeFacePicture } from '../../model/pictureFill'
 import { cornerDrawn, radiusDrawn } from '../../model/radiusWord'
+import { readSankeys } from '../../model/sankey'
 import type { ArchDocument, ID, NodeItem, ShapeFont, Size3 } from '../../model/types'
 import { wordsAreAll } from '../../model/wordsAreAll'
 import { titleOnTab, zoneFrame } from '../../model/zoneWords'
@@ -49,7 +50,7 @@ import { cubeCorner } from '../stage/cubeShown'
 import { handedToTheStage } from '../readersStage'
 import { wheelTurnsMade } from '../stage/framings'
 import { framingIsAutomatic, stageBetweenSizes } from '../stage/Rig'
-import { nodeThroughSheets, nodeUnderFloor, pointUnderFloor } from '../stage/sheets/floorView'
+import { nodeThroughSheets, pointUnderFloor, underFloorOf } from '../stage/sheets/floorView'
 import { surfacesKey } from '../stage/sheets/surface'
 import type { SheetsUI } from '../stage/sheets/surface'
 import { useGraphicsEpoch } from '../stageSurface'
@@ -1130,13 +1131,16 @@ function Names() {
     let othersBack = false
     /** How high each shape of the stage stands on: where a floor is asked about the place its name would take. */
     const bases = new Map<ID, number>()
+    // One reading of the Sankeys and one of the floors for the whole walk: neither changes while it runs.
+    const sankeys = readSankeys(doc)
+    const underFloor = underFloorOf(doc)
     for (const node of Object.values(doc.nodes)) {
       const { id } = node
       if (!isLayerVisible(doc, node.layerId) || !nameCounts(id)) continue
       const look = stationLook(id)
       if (look.emphasis < 0.999) othersBack = true
       // Not on a layer that is a ghost, cut away or not revealed, nor behind a floor: nobody sees the shape.
-      if (layerPresence(node.layerId) < GHOST_THRESHOLD || nodeUnderFloor(doc, node)) continue
+      if (layerPresence(node.layerId) < GHOST_THRESHOLD || underFloor(node)) continue
       const base = drawnBaseY(doc, node, wallAt.current)
       bases.set(id, base)
       const top = base + nodeStandingHeight(node)
@@ -1238,7 +1242,7 @@ function Names() {
       // Where the stage draws a picture before the title of a zone, the readable title in that corner begins past it,
       // and past the arc of a round corner at the row where the readable title stands.
       const arc = zone ? arcShare(radiusDrawn(node.kind, node.size, node.style), node.size.width, across) : 0
-      const laid = { id, lies: named.lies, shape: barTopSeen(doc, id, crown) ?? box, corners: zone && corners.length === 4 ? corners : undefined, picture: zone ? signEndsAt(node, stands, across) : 0, arc }
+      const laid = { id, lies: named.lies, shape: barTopSeen(sankeys, id, crown) ?? box, corners: zone && corners.length === 4 ? corners : undefined, picture: zone ? signEndsAt(node, stands, across) : 0, arc }
       // The tab of a zone whose title is on one goes with the readable title in that corner, which begins on it where the lying title does.
       named.tabAt = laid.corners && small.lies ? tabAsked(doc, node, stands, laid.picture > 0 ? signBefore(named) : 0, { ...laid, corners: laid.corners, width: named.width, height: named.height }, across, readableSize(small.drawnAt)) : null
       const title = { ...laid, onTab: named.tabAt?.begins }

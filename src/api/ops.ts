@@ -104,6 +104,8 @@ import { ZONE_STRENGTH_BOUNDS, ZONE_STRENGTHS_TAKEN, zoneStrengthSent } from '..
 import { homeLoopsLetGoSentence, homeLoopsUnwrappedSentence } from '../model/homeLoopTravel'
 import { homeLoopsCopied, layCopies, shiftOnto, storeysLacking } from '../model/copy'
 import { applyUnwrap, planUnwrap, unwrapRefusal, wayOutFor } from '../model/unwrap'
+import type { UnwrapPlan } from '../model/unwrap'
+import { crowdedSentence, storiesCannotSentence, unsaidEndsSentence } from '../model/unwrapSaid'
 import { EXPLAIN_TITLES, explainItems, explanationOf, sameWords, withoutUnshown } from '../model/explanation'
 import { CANVAS_RUN_WORDS, canvasRun, FILL_DIRECTION_USUAL, FILL_DIRECTIONS, withCanvasRun, withoutCanvasRun } from '../model/fillRun'
 import type { FillDirection } from '../model/fillRun'
@@ -113,6 +115,7 @@ import { grewPastInAll, grewPastSankeys, heldInAll, holdsNoMore } from '../model
 import { countHomeLoops, createHomeLoop, dropHomeLoops, HOME_LOOP_BEND_BY_MOST, homeLoopBends, homeLoopBendsKey, homeLoopsOf, isHomeLoopWide, patchedHomeLoop, putHomeLoop, trueHomeLoopBends, whyNoHomeLoop, whyNoMember, withMember, withoutLostHomeLoops, withoutMember } from '../model/homeLoop'
 import type { HomeLoopCounts, HomeLoopTrip, LeftMember, LostBend } from '../model/homeLoop'
 import { insideShape, liveDiagrams } from '../model/insideEnds'
+import { listWords } from '../model/listWords'
 import { reversedInPlace } from '../model/reverse'
 import { renameSavedView } from '../model/savedViewNamed'
 import { SANKEY_LIMITS, asPlainConnector, createSankey, isBandBow, isSankey, isSankeyUnit, lockedBarsOf, patchedSankey, readSankeys, sankeyHandOf, sankeysCarried, sankeysHeld, sankeysMadeTrue, sankeysOf, withSankey, withoutSankeys } from '../model/sankey'
@@ -7660,31 +7663,49 @@ const unwrapShape: Handler = (c, f, scope) => {
       }),
     plan.shapes.map(({ from, id }) => ({ before: inner.nodes[from], id, diagram: scope.diagramId, nodes: scope.content.nodes })),
   )
-  const came = plan.shapes.map((one) => one.id)
-  const said = (id: ID): string => (scope.content.nodes[id] ? sayShape(scope.content.nodes[id]) : id)
-  const are = came.length === 1 ? 'is' : 'are'
-  const lines = [`Unwrapped ${name}: ${came.length} ${came.length === 1 ? 'shape' : 'shapes'} ${plan.moved ? `${are} on ${curly(on)}, beside where it stood` : `${are} back on ${curly(on)}`}.`]
-  const unsaid = plan.unsaid.arriving + plan.unsaid.leaving
-  if (unsaid > 0) {
-    const one = unsaid === 1
-    // Each shape at which those that left start now, as the toast lists them: the way out and, for a connector
-    // that waited for an outcome, the shape that ends that way.
-    const starts = [...new Set(plan.ends.filter((end) => !end.said && end.end === 'source').map((end) => end.to))].map(said)
-    const startsAt = starts.length > 1 ? `${starts.slice(0, -1).join(', ')} and ${starts[starts.length - 1]}` : (starts[0] ?? said(plan.exit))
-    const ends = [plan.unsaid.arriving > 0 ? `${one ? 'ends' : 'end'} at ${said(plan.entry)}` : '', plan.unsaid.leaving > 0 ? `${one ? 'starts' : 'start'} at ${startsAt}` : ''].filter(Boolean)
-    lines.push(`${unsaid} ${one ? 'connector' : 'connectors'} that said no shape inside now ${ends.join(' and ')}.`)
-  }
-  if (plan.crowded > 0) lines.push(`A diagram holds no more layers, so ${plan.crowded} ${plan.crowded === 1 ? 'shape stands' : 'shapes stand'} on ${layer}.`)
-  if (views.length > 0) lines.push(viewsWentWith(views))
-  const loops = homeLoopsUnwrappedSentence(plan)
-  if (loops) lines.push(loops)
-  if (sankeys) lines.push(sankeys)
-  for (const [edge, logic] of saidLogic) if (logic !== undefined && scope.content.edges[edge]?.logic === undefined) lines.push(saysItsLogicNoMore(scope, scope.content.edges[edge], logic))
-  // The stories that have more steps that cannot happen now than they had: a story that went through the shape
-  // in one step has none for what came out. Last, as in the toast.
   const stories = cannot ? storiesWorse(cannot, stepsThatCannot(c.doc)) : 0
-  if (stories > 0) lines.push(`${stories} ${stories === 1 ? 'story has' : 'stories have'} steps that cannot happen now.`)
-  return { op: 'unwrapShape', ids: came, say: lines.join(' ') }
+  return { op: 'unwrapShape', ids: plan.shapes.map((one) => one.id), say: unwrappedSays(scope, plan, { name, on, layer, views, sankeys, saidLogic, stories }) }
+}
+
+/** What the answer of an unwrapShape tells and the plan does not hold: the names as it writes them, what was read before the Unwrap, and what laying it did. */
+interface UnwrapTold {
+  /** The shape that was unwrapped. */
+  name: string
+  /** The diagram that it stood on. */
+  on: string
+  /** Its layer. */
+  layer: string
+  /** The saved views of the diagram inside. */
+  views: readonly SavedView[]
+  /** What is said of the Sankeys (`sankeysLeftSentence`): empty when there is nothing. */
+  sankeys: string
+  /** What each connector of the shape to itself said of its logic. */
+  saidLogic: ReadonlyMap<ID, EdgeItem['logic']>
+  /** How many stories have more steps that cannot happen now than they had: one that went through the shape in one step has none for what came out. */
+  stories: number
+}
+
+/** The answer of an unwrapShape, once it is laid: the sentences of the toast in the order of the toast, with what an agent alone is told of the saved views and the logic. */
+function unwrappedSays(scope: Scope, plan: UnwrapPlan, { name, on, layer, views, sankeys, saidLogic, stories }: UnwrapTold): string {
+  const { nodes, edges } = scope.content
+  const said = (id: ID): string => (nodes[id] ? sayShape(nodes[id]) : id)
+  const came = plan.shapes.length
+  const are = came === 1 ? 'is' : 'are'
+  // Each shape at which those that left start now, as the toast lists them: the way out and, for a connector
+  // that waited for an outcome, the shape that ends that way.
+  const starts = [...new Set(plan.ends.filter((end) => !end.said && end.end === 'source').map((end) => end.to))].map(said)
+  return [
+    `Unwrapped ${name}: ${came} ${came === 1 ? 'shape' : 'shapes'} ${plan.moved ? `${are} on ${curly(on)}, beside where it stood` : `${are} back on ${curly(on)}`}.`,
+    unsaidEndsSentence(plan.unsaid, said(plan.entry), starts.length > 0 ? listWords(starts) : said(plan.exit)),
+    crowdedSentence(plan.crowded, layer),
+    views.length > 0 ? viewsWentWith(views) : '',
+    homeLoopsUnwrappedSentence(plan),
+    sankeys,
+    ...[...saidLogic].flatMap(([edge, logic]) => (logic !== undefined && edges[edge]?.logic === undefined ? [saysItsLogicNoMore(scope, edges[edge], logic)] : [])),
+    storiesCannotSentence(stories),
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
 const MOVE_INTO_EXAMPLE = '{ "op": "moveInto", "shapes": ["Lint", "Unit tests"], "into": "CI pipeline" }'

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { conceptById } from '../../model/defaults'
 import { chooseShell } from '../../store/shellChoice'
 import type { Shell } from '../../store/shellChoice'
-import { namedWhole, shapesOfPack, walksPastFirstSets } from '../../testing/pastFirstSetsWalk'
+import { insideDealt, namedWhole, shapesOfPack, walksPastFirstSets } from '../../testing/pastFirstSetsWalk'
 import type { Command } from '../registry'
 import type { ListState } from './firstRows'
 import { MAX_RESULTS } from './model'
@@ -18,6 +18,9 @@ import { listed } from './testkit'
  * where the first is greyed; scattered letters alone lead to nothing. Where the list without these shapes leads to a row, the list with them
  * leads to none of them.
  *
+ * Letters from inside a word of a name ("rag" of "storage") are much of the walk, and the least that a person types on purpose. They are
+ * dealt out among the four lists, each asked in one of them, so that every order of the rows meets some; every other typing is asked in all four.
+ *
  * A test file is the smallest thing that the runner hands to a worker, so each of the four lists of commands is walked in a test file of its own
  * (./pastFirstSetsBehind.fullB0.test.ts, .fullBasic, .leanB0 and .leanBasic); the cases of no single list are in the last of them.
  */
@@ -30,6 +33,24 @@ const DOORS: readonly [door: string, toAddAShape: boolean][] = [
   ['for anything', false],
   ['to add a shape', true],
 ]
+/** The four lists of commands, each walked in a test file of its own. */
+const LISTS: readonly [shell: Shell, state: ListState][] = [
+  ['full', 'B0'],
+  ['full', 'BASIC'],
+  ['lean', 'B0'],
+  ['lean', 'BASIC'],
+]
+const TYPINGS = [...new Set(WALKS.flatMap((walked) => walked.typings))]
+const INSIDE = new Set(WALKS.flatMap((walked) => walked.inside))
+const SHARES = insideDealt(WALKS, LISTS.length)
+
+/** What is typed into one list: everything but the letters from inside a word, and its own share of those. */
+function askedIn(shell: Shell, state: ListState): string[] {
+  const share = SHARES[LISTS.findIndex(([ofShell, inState]) => ofShell === shell && inState === state)]
+  if (share === undefined) throw new Error(`the list of the ${shell} UI in the state ${state} has no share of the walk`)
+  return [...TYPINGS.filter((typed) => !INSIDE.has(typed)), ...share]
+}
+
 const SUBJECT = 'a shape that came to a pack after the first set of that pack, in the list of commands'
 
 /** The cases of one list of commands, which an interface and a state make. */
@@ -42,7 +63,7 @@ export function pastFirstSetsStandBehind(shell: Shell, state: ListState): void {
         const now = offered()
         const before = now.filter((command) => !isPast(command))
         expect(WALKS.filter((walked) => walked.typings.length <= 10).map((walked) => walked.shape)).toEqual([])
-        const taken = [...new Set(WALKS.flatMap((walked) => walked.typings))].flatMap((typed) => {
+        const taken = askedIn(shell, state).flatMap((typed) => {
           const leads = leadsTo(now, typed, toAddAShape).to
           if (!isPast(leads)) return []
           const was = leadsTo(before, typed, toAddAShape).to
@@ -83,9 +104,26 @@ export function pastFirstSetsStandBehind(shell: Shell, state: ListState): void {
   })
 }
 
-/** The cases of no single list: how the shapes are kept apart, and one word that they share with an older shape. */
+/** The cases of no single list: how the walk is dealt out, how the shapes are kept apart, and one word that they share with an older shape. */
 export function pastFirstSetsInEveryList(): void {
   describe(SUBJECT, () => {
+    it('is asked for by letters from inside a word in one of the four lists, each of which has some, and by every other typing in all four', () => {
+      const asked = LISTS.map(([shell, state]) => askedIn(shell, state))
+      expect(asked.filter((typings) => !typings.some((typed) => INSIDE.has(typed)))).toEqual([])
+      const times = new Map<string, number>()
+      for (const typed of asked.flat()) times.set(typed, (times.get(typed) ?? 0) + 1)
+      expect(TYPINGS.filter((typed) => times.get(typed) !== (INSIDE.has(typed) ? 1 : LISTS.length))).toEqual([])
+      expect(times.size).toBe(TYPINGS.length)
+    })
+
+    it('counts no typing as letters from inside a word that begins a name, a label or a word of a name, or is a word of a hint, of an id or of the search words', () => {
+      const wordsOf = (text: string): string[] => text.toLowerCase().split(/[^a-z0-9]+/)
+      const shapes = WALKS.flatMap((walked) => conceptById(walked.shape) ?? [])
+      const begun = shapes.flatMap((shape) => [shape.name.toLowerCase(), shape.label.toLowerCase(), ...wordsOf(shape.name)])
+      const said = new Set(shapes.flatMap((shape) => wordsOf(`${shape.hint} ${shape.words ?? ''} ${shape.id}`)))
+      expect([...INSIDE].filter((typed) => said.has(typed) || begun.some((text) => text.startsWith(typed)))).toEqual([])
+    })
+
     it('has a family of its own that stands behind until the word of its pack is typed, made from the shapes of the pack', () => {
       expect(WALKS.length).toBeGreaterThan(0)
       const families = STANDS_BEHIND.filter((family) => family.onlyNamed)

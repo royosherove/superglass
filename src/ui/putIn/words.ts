@@ -1,3 +1,4 @@
+import { listWords } from '../../model/listWords'
 import type { PutInPlan } from '../../model/putIn'
 import type { ID, NodeItem } from '../../model/types'
 import type { BudgetChange } from './budgets'
@@ -21,11 +22,6 @@ export const MENU_LABEL = 'Put in a zone'
 export const MORE = 'More kinds of zone'
 
 const quoted = (node: NodeItem): string => `“${shapeName(node)}”`
-
-/** "A", "A and B", "A, B and C". */
-function listed(names: readonly string[]): string {
-  return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
-}
 
 /** What is selected, in a sentence: one shape by its name, several by their count. */
 const selectionSaid = (shapes: readonly NodeItem[]): string => (shapes.length === 1 ? quoted(shapes[0]) : `${shapes.length} shapes`)
@@ -64,7 +60,7 @@ export interface Told {
  */
 export function saysPut(plan: PutInPlan, { shapes, zone, nodes }: Told): string {
   const one = shapes.length === 1
-  const names = (ids: readonly ID[]): string => listed(ids.flatMap((id) => (nodes[id] ? quoted(nodes[id]) : [])))
+  const names = (ids: readonly ID[]): string => listWords(ids.flatMap((id) => (nodes[id] ? quoted(nodes[id]) : [])))
   const caught = plan.alsoInside.length
   return [
     plan.made

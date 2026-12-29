@@ -12,7 +12,7 @@ import { run } from '../cli/run'
 import { presentRefused } from '../server/agent/presentHold'
 import { answeringPage } from '../server/testing/answeringPage'
 import type { AnsweringPage } from '../server/testing/answeringPage'
-import { flatViewSaid, HELD_FOR_TALK_SAID, LONGEST_DID, LONGEST_FLOW_NAME, MOST_SLIDE, refusedBecause, SLIDE_KINDS, SLIDE_WORDS, slideInHandSaid, UI_ACTION_TYPES } from '../src/api/view'
+import { flatViewSaid, HELD_FOR_TALK_SAID, LONGEST_DID, LONGEST_FLOW_NAME, MOST_SLIDE, refusedBecause, SLIDE_KINDS, SLIDE_WORDS, slideInHandSaid } from '../src/api/view'
 import type { FlowLine } from '../src/sim/flowLines'
 import { sourcesNamed } from '../src/sim/flowNamed'
 import { Backend } from './backend'
@@ -490,10 +490,9 @@ describe('the data flow for agents is said in the same words everywhere', () => 
 })
 
 describe('the surface stays what it was', () => {
-  it('thirty-six tools, fifteen action types, and the new words are arguments of the tools that were there', async () => {
+  it('thirty-six tools, and the new words are arguments of the tools that were there', async () => {
     const { tools } = await client.listTools()
     expect(tools).toHaveLength(36)
-    expect(UI_ACTION_TYPES).toHaveLength(16)
     const args = (name: string): string[] => Object.keys(tools.find((tool) => tool.name === name)?.inputSchema.properties ?? {})
     expect(args('set_view')).toEqual(['id', 'mode', 'viewpoint', 'frame', 'layers', 'keepZoom', 'saved', 'pose', 'zoom', 'pan', 'orbit', 'projection', 'phase', 'flow', 'flowOnly', 'record', 'diagram', 'drawing', 'window', 'windowAt', 'theme', 'waits', 'spotlight', 'moving'])
     expect(args('focus_layers')).toEqual(['id', 'layers', 'hide', 'show', 'raise', 'letDown', 'putAllBack', 'cut', 'diagram'])

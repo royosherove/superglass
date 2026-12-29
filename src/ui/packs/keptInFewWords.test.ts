@@ -14,9 +14,9 @@ import { fileEndsRead } from '../../model/fileEnds'
 import { cardNoteLast, keptInFewWords } from './keptInFewWords'
 
 /**
- * The few words of a line of a view or a rule in the dialog that installs packs. The page keeps the standing
- * sentences of what a workspace keeps as its own keys: these rows hold them to the sentences of the maker of a
- * card, which the page does not read, through the maker itself.
+ * The few words of a line of a view or a rule in the dialog that installs packs. The page looks them up by the
+ * standing sentence of what a workspace keeps: these rows hold them to what the maker of a card says, which the
+ * page does not read, through the maker itself.
  */
 
 /** The few words, by the key of the standing sentence: `add` and `same` are what a plan does, the rest the keys of why a member is left. */

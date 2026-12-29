@@ -2,8 +2,9 @@ import { isExtensionId, isRecord, SAID } from '../extend/format'
 import type { Extension } from '../extend/format'
 import { byNumber } from '../extend/packs/card'
 import type { PackMember } from '../extend/packs/packExtensions'
-import { holdsTheSame, PLAN_SAYS, planMembers, planMembersOfInstall, readById, sameMember } from '../extend/packs/planMembers'
+import { holdsTheSame, planMembers, planMembersOfInstall, readById, sameMember } from '../extend/packs/planMembers'
 import type { MemberDoes, MemberPlanned } from '../extend/packs/planMembers'
+import { ADD_SAYS, PLAN_SAYS } from '../extend/packs/planSays'
 import { saidWithId } from '../extend/packs/whatDraws'
 import type { ShelfAnswer } from '../extend/shelf'
 import { putSaid } from './extensions'
@@ -40,6 +41,8 @@ import { withoutUnseen } from './unseen'
  *
  * Pure: no disk, no clock and no network of its own. It makes no path and names no file.
  */
+
+export { ADD_SAYS } from '../extend/packs/planSays'
 
 /** A member of a pack as it was read: the member that the door made, and the SHA-256 of the bytes of its file. */
 export interface MemberAsRead {
@@ -103,17 +106,6 @@ export interface PackMembersAdded {
   /** The members that were not added, or of which it is not known. One that is the same as what stands is in neither list. */
   notAdded: MemberOfPack[]
 }
-
-/** The sentences of the adding. Fixed words: none says a name or an id. */
-export const ADD_SAYS = {
-  notShown: 'What was shown before the yes did not say that this one is added, so it is not added.',
-  freeNow: 'It was shown as one that is not added. Nothing is in its way now: install again to be asked for it.',
-  same: 'The same one is added already: nothing changes.',
-  readAgain: 'Its file did not read the same a second time, so it is not added.',
-  keptMoved: 'What is kept under this id is not what it was when this was shown, so it is not added.',
-  notTried: 'The app did not say whether one before it was added, so it was not tried. Install again to be asked for it.',
-  noAnswer: 'No answer came back that can be read, so it is not known whether it was added: File, Extensions shows what is added.',
-} as const
 
 /** What was handed where it is a list, else a list of nothing; a place that holds nothing is a row too. */
 const listOf = (handed: unknown): unknown[] => (Array.isArray(handed) ? Array.from(handed as unknown[]) : [])

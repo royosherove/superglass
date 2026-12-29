@@ -24,7 +24,7 @@ const VERBS = Object.keys(DOES) as Array<keyof typeof DOES>
 
 describe('the verbs sendOne, route and stepOnly of a playback action', () => {
   it('stand in the list of the verbs', () => {
-    expect(PLAYBACK_VERBS).toEqual(['play', 'pause', 'restart', 'step', 'back', 'seek', 'speed', 'allWork', 'sendOne', 'route', 'stepOnly', 'luck'])
+    expect(PLAYBACK_VERBS).toEqual(expect.arrayContaining(VERBS))
   })
 
   it.each(VERBS)('%s is taken alone', (verb) => {

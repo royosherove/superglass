@@ -16,8 +16,15 @@ const TEAM = 'team'
 const drawn = (): string => JSON.stringify(useDoc.getState().doc)
 const shapes = (): NodeItem[] => Object.values(useDoc.getState().doc.nodes)
 
-/** The kinds of the map that have a shape of the pack: what each is, and its shape. */
-const kindsOf = (map: DefinitionMap) => Object.entries(map.is).flatMap(([is, { shape }]) => (typeof shape === 'string' ? [{ is, shape }] : []))
+/** The most kinds that are walked. Each shape is told alone and the drawing is read again after it, so the time grows by the square of the kinds. */
+const MOST_KINDS = 45
+
+/** Kinds of the map that have a shape of the pack, spread evenly over all of those: what each is, and its shape. */
+function kindsOf(map: DefinitionMap): { is: string; shape: string }[] {
+  const kinds = Object.entries(map.is).flatMap(([is, { shape }]) => (typeof shape === 'string' ? [{ is, shape }] : []))
+  const step = Math.max(1, kinds.length / MOST_KINDS)
+  return Array.from({ length: Math.min(kinds.length, MOST_KINDS) }, (_, at) => kinds[Math.floor(at * step)])
+}
 
 /**
  * Seven shapes for every kind: one says what it is, one says another fact, one holds as many facts as a file
@@ -40,6 +47,7 @@ function cannery(map: DefinitionMap): ArchDocument {
 
 it('a fact said to shapes of several kinds that do not say what they are yet asks the store once for each kind and once for the fact, in one undo step; every shape ends as when it is said alone, and taking the fact back and two undos give the drawing back to the letter', async () => {
   const map = await loadMap()
+  expect(new Set(kindsOf(map).map(({ is }) => is)).size).toBeGreaterThan(40)
   const cans = cannery(map)
   const open = () => useDoc.getState().setDocument(structuredClone(cans))
 

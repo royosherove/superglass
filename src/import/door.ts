@@ -7,6 +7,7 @@
  */
 import { LISTS, tell, TELL_BYTES } from '../drop/tell'
 import type { Lists } from '../drop/tell'
+import { listWords } from '../model/listWords'
 import type { ArchDocument } from '../model/types'
 import { NAME } from '../name.mjs'
 import { endsIn } from './endsIn'
@@ -15,14 +16,11 @@ import { endsNeverRead } from './neverRead'
 import type { NeverRead } from './neverRead'
 import { leftOutLine, leftOutSays, neverReadSays, notChangedSays, readSays, refusedSays, storyLines, storyStepsOf } from './words'
 
-/** Several things as a sentence lists them: "a", "a and b", "a, b and c". */
-const listed = (things: readonly string[], last: 'and' | 'or'): string => (things.length < 2 ? things.join('') : `${things.slice(0, -1).join(', ')} ${last} ${things.at(-1)}`)
-
 /** The formats that a door reads, each with what its files end in: "draw.io files (.drawio, .dio)". */
-export const readsSaid = (lists: Lists = LISTS): string => listed(lists.formats.filter(opensAPath).map((row) => `${row.name} files (${row.endings.join(', ')})`), 'and')
+export const readsSaid = (lists: Lists = LISTS): string => listWords(lists.formats.filter(opensAPath).map((row) => `${row.name} files (${row.endings.join(', ')})`), 'and')
 
 /** The formats that a door reads, by their names alone. */
-export const namesSaid = (lists: Lists = LISTS): string => listed(lists.formats.filter(opensAPath).map((row) => row.name), 'and')
+export const namesSaid = (lists: Lists = LISTS): string => listWords(lists.formats.filter(opensAPath).map((row) => row.name), 'and')
 
 /**
  * THE GENERAL ENDINGS OF A TEXT FILE: what any folder of a machine holds many of, written by no one diagram tool.
@@ -55,7 +53,7 @@ const withOwnEndings = (lists: Lists): Lists => ({
 const pathEndings = (lists: Lists): readonly string[] => [...lists.formats, ...lists.neverRead].flatMap(ownEndings)
 
 /** Those endings as a sentence lists them: ".drawio or .dio". */
-export const endsSaid = (lists: Lists = LISTS): string => listed(pathEndings(lists), 'or')
+export const endsSaid = (lists: Lists = LISTS): string => listWords(pathEndings(lists), 'or')
 
 /** Whether a path ends as a file of the lists may (`endsIn`). */
 export const endsAsListed = (wanted: string, lists: Lists = LISTS): boolean => endsIn(wanted, pathEndings(lists))

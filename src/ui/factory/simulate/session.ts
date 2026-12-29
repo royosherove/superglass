@@ -1,4 +1,4 @@
-import { toast } from '../../../commands/context'
+import { toast, transact } from '../../../commands/context'
 import { runCommand } from '../../../commands/registry'
 import { goingSelected } from '../../../commands/selectedByGoing'
 import { editableScenario, factoryGraph, noteTrial, openScenario, pickScenario, runNamesGraph, runReader, useRun } from '../../../factory'
@@ -152,20 +152,6 @@ function unlessRefused<T>(work: () => T): T | null {
 const TOO_MANY_CHANGES = `A what-if holds ${WHAT_IF_LIMITS.changes} changes at most.`
 const TOO_MANY_OWN = `A scenario holds ${FACTORY_LIMITS.changes} changes of its own at most.`
 
-/** Several writes as one undo step. Inside a gesture that is open already (a held arrow) they join it. Nothing is written when it throws. */
-function oneStep<T>(work: () => T): T {
-  if (useDoc.getState().inGesture()) return work()
-  useDoc.getState().begin()
-  try {
-    const result = work()
-    useDoc.getState().commit()
-    return result
-  } catch (error) {
-    useDoc.getState().cancel()
-    throw error
-  }
-}
-
 function sameValue(a: unknown, b: unknown): boolean {
   if (a === b) return true
   if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false
@@ -225,7 +211,7 @@ export function editScenario(change: (draft: Scenario) => void): ID {
   const mine = !useDoc.getState().inGesture()
   let id = hand.id
   try {
-    oneStep(() => {
+    transact(() => {
       id = editableScenario(hand.id)
       if (id !== hand.id) copiedFrom.set(id, hand.id)
       useDoc.getState().updateScenario(id, change)
@@ -1204,7 +1190,7 @@ function bring(id: StationId, then?: (there: boolean) => void, how: { byItsDoors
       tell(there)
       return there
     }
-    return how.oneStep ? oneStep(work) : work()
+    return how.oneStep ? transact(work) : work()
   }
   if (waiting === 0 && isOnStage(way, how.byItsDoors)) {
     land(way, false)

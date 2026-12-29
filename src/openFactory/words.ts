@@ -1,6 +1,7 @@
 import { LONGEST_SHOWN, show, showWhole } from '../api/fields'
 import { counted } from '../extend/packs/leftSays'
 import { formatCount } from '../factory/words'
+import { listWords } from '../model/listWords'
 import { yamlRefusedSaid } from '../yaml'
 import type { AcrossFiles, AcrossFinding } from './acrossFiles'
 import { cutMarked } from './cut'
@@ -152,9 +153,6 @@ export function warningsSaid(warnings: readonly string[]): string[] {
   return more > 0 ? [...warnings.slice(0, MOST_WARNINGS), `${counted(more, 'more warning')} ${more === 1 ? 'is' : 'are'} not shown here: --json has them all.`] : [...warnings]
 }
 
-/** "a, b and c". */
-const listed = (parts: readonly string[]): string => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`)
-
 /** Each kind of thing that stays in the folder, as one and as several. */
 const STAYS_AS: Record<keyof Stays, (count: number) => string> = {
   prompts: (count) => counted(count, 'prompt'),
@@ -169,13 +167,13 @@ const STAYS_AS: Record<keyof Stays, (count: number) => string> = {
 /** What stays in the folder and is not drawn, counted by its kind; nothing where nothing stays. */
 export function staysSaid(stays: Stays): string[] {
   const kinds = (Object.keys(STAYS_AS) as Array<keyof Stays>).filter((kind) => stays[kind] > 0)
-  return kinds.length === 0 ? [] : [`Stays in the folder, not drawn: ${listed(kinds.map((kind) => STAYS_AS[kind](stays[kind])))}.`]
+  return kinds.length === 0 ? [] : [`Stays in the folder, not drawn: ${listWords(kinds.map((kind) => STAYS_AS[kind](stays[kind])))}.`]
 }
 
 /** The lines that the files say and the drawing does not have; nothing where it has them all. */
 export function linesLeftSaid({ inside, missing }: LinesLeft): string[] {
   const parts = [...(inside > 0 ? [`${counted(inside, 'line')} to a stage inside another stage`] : []), ...(missing > 0 ? [`${counted(missing, 'line')} to something that is not in the folder`] : [])]
-  return parts.length === 0 ? [] : [`Not drawn: ${listed(parts)}.`]
+  return parts.length === 0 ? [] : [`Not drawn: ${listWords(parts)}.`]
 }
 
 /** What the files of a factory say of it in figures and names, as the answer of --json has it. */
