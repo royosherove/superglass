@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -7,7 +7,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest'
 import { fileWords } from '../src/files/words'
 import { fileRoute, keepFile, storedFiles, storedPath } from './files'
 
-/** Files that come to a store at the same time: each is given its place, or is told that the store is full, as if they had come one after the other. */
+/** What a store holds after files came to it, at the same time too: each is given its place, or is told that the store is full, as if they had come one after the other, and one that gets no place leaves nothing. */
 
 const KB = 1024
 
@@ -45,6 +45,16 @@ async function uploaded(dir: string, fill: number, limit: number): Promise<Answe
   return answered
 }
 
+/** The list of the store, as the route answers it. */
+async function listed(dir: string): Promise<unknown> {
+  let list: unknown
+  const fail = (_status: number, said: string): never => {
+    throw new Error(said)
+  }
+  await fileRoute({ req: { method: 'GET' } as IncomingMessage, res: {} as ServerResponse, parts: [], query: new URLSearchParams(), by: dir, dir, send: (_res, _status, body) => void (list = body), fail })
+  return list
+}
+
 const twelve = Array.from({ length: 12 }, (_, at) => at + 1)
 
 const bytesIn = async (dir: string): Promise<number> => (await storedFiles(dir)).reduce((sum, { bytes }) => sum + bytes, 0)
@@ -76,6 +86,46 @@ it('goes on with the next file where one cannot be given its place', async () =>
   expect(refused.status).toBe('rejected')
   expect(kept.map(({ status }) => status)).toEqual(others.map(() => 'fulfilled'))
   expect(await bytesIn(dir)).toBe(others.length * KB)
+})
+
+it('keeps nothing of an upload that cannot be given its place', async () => {
+  const dir = path.join(root, 'no-place')
+  const { hash } = await keepFile(path.join(root, 'elsewhere'), Buffer.alloc(KB, 7), 'seven.bin')
+  await mkdir(path.join(storedPath(dir, hash), 'in the way'), { recursive: true })
+  await expect(uploaded(dir, 7, 3 * KB)).rejects.toThrow()
+  expect(await readdir(path.join(dir, 'files'))).toEqual([hash])
+})
+
+it('counts a temporary file that nobody writes any more in what the store holds, and says so in its list; a file of another name is not counted', async () => {
+  const dir = path.join(root, 'left')
+  await mkdir(path.join(dir, 'files'), { recursive: true })
+  await writeFile(path.join(dir, 'files', '.0123456789abcdef.tmp'), Buffer.alloc(2 * KB))
+  await writeFile(path.join(dir, 'files', 'notes.tmp'), Buffer.alloc(9 * KB))
+  const answers = [await uploaded(dir, 1, 3 * KB), await uploaded(dir, 2, 3 * KB)]
+  expect(answers).toEqual([{ status: 201 }, { status: 507, said: fileWords.storeFull(3 * KB, 'page') }])
+  expect(await listed(dir)).toMatchObject({ files: [{ bytes: KB }], bytes: 3 * KB })
+})
+
+it.skipIf(process.platform === 'win32')('does not follow a link that lies under the name of a temporary file', async () => {
+  const dir = path.join(root, 'link')
+  await mkdir(path.join(dir, 'files'), { recursive: true })
+  await writeFile(path.join(root, 'outside.bin'), Buffer.alloc(5 * KB))
+  await symlink(path.join(root, 'outside.bin'), path.join(dir, 'files', '.0123456789abcdef.tmp'))
+  expect(await uploaded(dir, 1, KB)).toEqual({ status: 201 })
+  expect(await listed(dir)).toMatchObject({ bytes: KB })
+})
+
+it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('takes no file while its folder cannot be listed: what the store holds is not known then', async () => {
+  const dir = path.join(root, 'unlisted')
+  await uploaded(dir, 1, KB)
+  const folder = path.join(dir, 'files')
+  await chmod(folder, 0o300)
+  try {
+    await expect(uploaded(dir, 2, KB)).rejects.toThrow('EACCES')
+  } finally {
+    await chmod(folder, 0o700)
+  }
+  expect(await readdir(folder)).toHaveLength(1)
 })
 
 it('gives each store a turn of its own: one that is full stops no other', async () => {

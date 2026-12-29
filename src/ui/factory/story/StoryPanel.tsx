@@ -109,15 +109,19 @@ function readRows(
   if (!run || !reader) return null
   const read = (): StepRow[] => {
     const beats = runBeats()
-    const rows = rowsOf(doc, graph, run, reader, scenario, beats, problems)
+    // A row, and what is told with it, calls each shape as the phase in hand draws it, as the caption on the stage does.
+    const named = graphUnderPhase(graph)
+    const rows = rowsOf(doc, named, run, reader, scenario, beats, problems)
+    if (rows.every((row) => row.steps.length > 0)) return rows
     // A row that shows no step of the document is a hop the work found by itself: named by where it leaves and
     // where it arrives ("Chat message to Slack", 3.9), not by the first words of the sentence Story wrote for it.
-    // No step is told there, so no shape wears a step's name: the two are called as the phase in hand draws them.
-    const { stations } = graphUnderPhase(graph)
+    // That sentence is written into the story once the path is kept, so it has the names of the file.
+    const written = named === graph ? rows : rowsOf(doc, graph, run, reader, scenario, beats, problems)
     return rows.map((row, at) => {
-      if (row.steps.length > 0 || beats[at] === undefined) return row
-      const hop = readStep(run, graph, beats[at], reader).hop
-      return hop === null ? row : { ...row, title: `${shapeName(stations.get(hop.from.id))} to ${shapeName(stations.get(hop.to.id))}` }
+      if (row.steps.length > 0) return row
+      const { say } = written[at]
+      const hop = beats[at] === undefined ? null : readStep(run, graph, beats[at], reader).hop
+      return hop === null ? { ...row, say } : { ...row, say, title: `${shapeName(named.stations.get(hop.from.id))} to ${shapeName(named.stations.get(hop.to.id))}` }
     })
   }
   // The run fits the document for certain only when it is up to date and no gesture is changing the document.
@@ -271,7 +275,7 @@ export function StoryPanel() {
   // The graph of the document as the tab reads it: read when that document is the one on the stage, and kept with it.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const graph = useMemo(() => factoryGraph(), [doc])
-  // The head and the step call each shape as the stage draws it. The rows are read from the graph itself: the caption of a path is written into the story from them.
+  // The head and the step call each shape as the stage draws it, a name that a step gives it too.
   useNamesDrawn()
   const named = graphAsDrawn(graph)
   const read = useMemo(

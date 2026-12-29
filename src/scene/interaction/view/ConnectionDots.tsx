@@ -10,11 +10,13 @@ import { getDoc, useDoc } from '../../../store/docStore'
 import { withShapesOnStage } from '../../../store/shapeOnStage'
 import { useNodeShown, useShapeInert } from '../../../store/selectors'
 import { useUI } from '../../../store/uiStore'
+import { nameUnderInFilm } from '../../names/nameInFilm'
 import { dotHover, dotPointerDown, loopUnderPointer } from '../controller'
 import { DOT_RADIUS_PX, DOT_SIDES } from '../dots'
 import type { DotSide } from '../dots'
 import { dotsStepAside, useVisuals } from '../visuals'
 import { placeDot } from './dotPlacement'
+import type { NameUnder } from './dotPlacement'
 import { sayHeldBack } from './dotsHeldBack'
 import { askDotAtRest, dotOnAnotherShape, DOT_HALO_PX, GRAB_PX } from './dotTake'
 import { dotOnText } from './dotText'
@@ -52,12 +54,13 @@ interface DotProps {
  * (dotText.ts; the text of one of this shape's own connectors keeps it away from as far as the dot reaches). A
  * dot that only touches a text's plate, or lies on its rim, is drawn as ever. And, `atRest`, where anything
  * drawn of it would be seen on the face of another shape: a press there is that shape's (`dotOnAnotherShape`).
+ * `nameUnder`: where the names stand, for a picture that is no picture of the stage alone.
  */
-function standFor(g: THREE.Group, nodeId: ID, side: DotSide, camera: THREE.Camera, size: { width: number; height: number }, atRest: boolean): boolean | null {
+function standFor(g: THREE.Group, nodeId: ID, side: DotSide, camera: THREE.Camera, size: { width: number; height: number }, atRest: boolean, nameUnder?: NameUnder): boolean | null {
   const doc = withShapesOnStage(getDoc())
   const node = doc.nodes[nodeId]
   if (!node) return null
-  const scale = placeDot(doc, node, side, camera, size, g.position)
+  const scale = placeDot(doc, node, side, camera, size, g.position, nameUnder)
   g.scale.setScalar(scale)
   g.quaternion.copy(camera.quaternion)
   return (
@@ -90,7 +93,7 @@ function FilmedDot({ nodeId, side, color, halo }: Omit<DotProps, 'hot'>) {
   const group = useRef<THREE.Group>(null)
   useFrame(({ camera, size }) => {
     const g = group.current
-    const heldBack = g && standFor(g, nodeId, side, camera, size, true)
+    const heldBack = g && standFor(g, nodeId, side, camera, size, true, (id) => nameUnderInFilm(id, size))
     if (g && heldBack !== null) g.visible = !heldBack
   })
   return (

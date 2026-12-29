@@ -99,6 +99,8 @@ const SPENT: ReadonlySet<string> = new Set(['pointerdown', 'keydown', 'paste', '
 const REST_OF_A_PRESS = ['pointerup', 'click', 'contextmenu'] as const
 /** The longest that the rest of a spent press is waited for: a pointerup that never comes does not leave the page deaf. */
 const PRESS_MOST_MS = 2000
+/** The longest that a key which is held down takes to its next repeat, the first one too: with none in that time no key is down. */
+const REPEAT_MOST_MS = 2000
 /** A key that only holds another does nothing by itself. */
 const HOLDS = new Set(['Shift', 'Control', 'Alt', 'Meta'])
 /** The keys that press a button or walk on from it. */
@@ -170,12 +172,22 @@ function spendRestOfPress(): void {
   window.addEventListener('pointerdown', stop, true)
 }
 
-/** After a replay: the repeats of a key that is still held down are spent, until it is let go or another key is pressed. */
+/**
+ * After a replay: the repeats of a key that is still held down are spent, until it is let go, another key is
+ * pressed, or none has come for `REPEAT_MOST_MS`. So no listener of a replay outlives it on a page whose keys are up.
+ */
 function spendRepeats(): void {
-  const onKey = (event: KeyboardEvent): void => (event.repeat ? spend(event) : stop())
-  const stop = (): void => {
+  let latest = setTimeout(stop, REPEAT_MOST_MS)
+  function stop(): void {
+    clearTimeout(latest)
     window.removeEventListener('keydown', onKey, true)
     window.removeEventListener('keyup', stop, true)
+  }
+  function onKey(event: KeyboardEvent): void {
+    if (!event.repeat) return stop()
+    spend(event)
+    clearTimeout(latest)
+    latest = setTimeout(stop, REPEAT_MOST_MS)
   }
   window.addEventListener('keydown', onKey, true)
   window.addEventListener('keyup', stop, true)

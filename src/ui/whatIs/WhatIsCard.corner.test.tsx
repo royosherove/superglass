@@ -186,6 +186,21 @@ describe('where a card stands while the corner of Record is on the page', () => 
     expect(stands()).toEqual({ left: TOP_RIGHT.left, top: 54 })
   })
 
+  it('a card in the top right corner stands under the open list of the kept recordings, 8 px from it, and in its place once the list is closed', () => {
+    const list = document.createElement('div')
+    list.className = 'take-list'
+    list.getBoundingClientRect = () => new DOMRect(640, 50, 348, 60)
+    record.append(list)
+    const near = { left: 700, top: 250, width: 80, height: 60 }
+    restOnShape(near)
+    expect(stands()).toEqual({ left: TOP_RIGHT.left, top: 118 })
+    list.remove()
+    act(() => useUI.getState().setHovered({ nodeId: null, edgeId: null }))
+    rest()
+    restOnShape(near)
+    expect(stands()).toEqual({ left: TOP_RIGHT.left, top: 54 })
+  })
+
   it('a card that stands in another corner stands where it stands without Record', () => {
     restOnShape({ left: 100, top: 150, width: 80, height: 60 })
 

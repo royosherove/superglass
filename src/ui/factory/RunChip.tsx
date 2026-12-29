@@ -39,7 +39,7 @@ const SAYS_CHANGE_FOR = 6000
  *
  * It asks again when the run, its status, the document (the graph, the scenario in hand and whether the drawing
  * says how work runs are read from it), the scenario in hand, the part, the advice, the what-if, the load's
- * bottleneck or the last change is another one, when other shapes are shown (a connector that carries data may
+ * bottleneck, the phase in hand or the last change is another one, when other shapes are shown (a connector that carries data may
  * leave the stage with them), and once more when the six seconds after an edit are over.
  */
 export function RunChip() {
@@ -56,6 +56,8 @@ export function RunChip() {
   useRun((s) => s.constraint)
   // Whether a dot would travel turns on the drawing, read above, and on the shapes that are shown.
   useUI((s) => s.shownNodeIds)
+  // A phase may give the shape that the lead waited for another name, and leave the run as it is.
+  useUI((s) => s.phaseHolds?.phase)
   const now = useChipClock()
 
   const scenario = openScenario()

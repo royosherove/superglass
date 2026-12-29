@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -107,6 +107,32 @@ describe('an upload', () => {
     expect(response.status).toBe(413)
     expect(((await response.json()) as { error: string }).error).toBe('"stream.bin" is larger than 32 MB. Superglass takes files up to 32 MB.')
     expect(await stored()).toEqual(before)
+  })
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('answers an upload in parts that the disk refuses, keeps nothing of it, and takes the next one', async () => {
+    const closed = await startServer({ dir: path.join(root, 'closed'), port: 0, appDir: path.join(root, 'app') })
+    const folder = path.join(root, 'closed', 'files')
+    // The second part comes once the disk has answered to the first.
+    const inTwoParts = (): ReadableStream<Uint8Array> => new ReadableStream({
+      async start(controller) {
+        controller.enqueue(text('one '))
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        controller.enqueue(text('line'))
+        controller.close()
+      },
+    })
+    const send = (): Promise<Response> => fetch(`${closed.url}/api/files?name=one.txt`, { method: 'POST', body: inTwoParts(), duplex: 'half' } as RequestInit)
+    try {
+      await mkdir(folder)
+      await chmod(folder, 0o500)
+      const refused = await send()
+      expect([refused.status, ((await refused.json()) as { error: string }).error]).toEqual([500, expect.stringContaining('EACCES')])
+      await chmod(folder, 0o700)
+      expect(await readdir(folder)).toEqual([])
+      expect((await send()).status).toBe(201)
+    } finally {
+      await closed.close()
+    }
   })
 
   it('refuses another site’s page as every write is refused', async () => {

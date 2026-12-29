@@ -8,13 +8,13 @@ import { sameContent } from '../persistence/wholeDocument'
 import { openAlong } from '../remote/glide'
 import type { FlowSnapshot } from '../sim/engine'
 import { buildTopology, FLOW_LIMITS } from '../sim/topology'
+import type { Hover } from '../store/canvasToolsHidden'
 import { TAKE_CONTROLS_MOST, TAKE_MOST_MS, TAKE_POINTER_MOST, timeSaid } from './take'
 import type { At, FlowControl, PointerPlace, Take, TakeCommand, TakeFlow, TakeLook } from './take'
 import type { CardNoted, CardStands } from './takeCard'
 import { TAKE_COMMANDS_MOST } from './takeCommands'
 import type { LookRest, TakeHead } from './takeLooking'
 import { holdsHover, TAKE_HOVER_MOST } from './takeHover'
-import type { TakeHover } from './takeHover'
 import { TAKE_LAYER_MOST } from './takeLayer'
 import type { ModelNoted } from './takeModel'
 import { idsIn, TAKE_SELECTED_IDS_MOST, TAKE_SELECTED_MOST } from './takeSelected'
@@ -700,7 +700,7 @@ const HOVER_ROW = 4
 const idOrEmpty: Read<ID | null> = (value) => (value === '' ? null : id(value))
 
 /** An entry of the hover as its row: its time alone where it names nothing, a fifth place for its lit loop only where one is lit or a sixth follows, and a sixth for its band only where there is one. */
-function hoverWritten({ ms, is }: At<TakeHover>): unknown[] {
+function hoverWritten({ ms, is }: At<Hover>): unknown[] {
   if (!holdsHover(is)) return [ms]
   const row = [ms, is.nodeId ?? '', is.edgeId ?? '', is.loopId ?? '']
   if (is.bandId !== undefined) return [...row, is.litLoopId ?? '', is.bandId]
@@ -715,7 +715,7 @@ function hoverWritten({ ms, is }: At<TakeHover>): unknown[] {
  * names none has no key of it. The entry is made here, so nothing of the text is kept as it came. What a row holds
  * after its six is passed over.
  */
-function hoverEntryRead(row: unknown, last: number, length: number, at: number): At<TakeHover> {
+function hoverEntryRead(row: unknown, last: number, length: number, at: number): At<Hover> {
   const part = hoverSaid(at)
   if (!Array.isArray(row) || (row.length !== 1 && row.length < HOVER_ROW)) throw new Refusal(SAYS.damaged(part))
   const [time, shape, connector, loop, lit, under] = row as unknown[]
@@ -728,7 +728,7 @@ function hoverEntryRead(row: unknown, last: number, length: number, at: number):
 }
 
 /** The track of the hover of a text: a list of no more rows than a take holds entries, which is asked before a row is read; each row read as `hoverEntryRead` reads it. */
-function hoverRead(value: unknown, length: number, counted?: Counted): Array<At<TakeHover>> {
+function hoverRead(value: unknown, length: number, counted?: Counted): Array<At<Hover>> {
   if (!Array.isArray(value)) throw new Refusal(SAYS.damaged(HOVER))
   if (value.length > TAKE_HOVER_MOST) throw new Refusal(SAYS.tooManyHovers)
   return rowsInOrder(value, 'hover', counted, (row, last, at) => hoverEntryRead(row, last, length, at))

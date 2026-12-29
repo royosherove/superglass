@@ -110,11 +110,12 @@ export function inCornersOnScreen(stage: Box): Box[] {
 }
 
 /**
- * Where the corner of Record stands (src/ui/record/RecordCorner.tsx), with every button that is in it: a card
- * keeps off it in a corner of the stage and beside its item. It is no bar of the stage, so the free part of the
- * stage and the camera are the same with it as without. None where Record is off.
+ * Where the corner of Record stands (src/ui/record/RecordCorner.tsx), with every button that is in it, and the
+ * list of the kept recordings that hangs under it while it is open (src/ui/record/TakeList.tsx): a card
+ * keeps off both in a corner of the stage and beside its item. They are no bar of the stage, so the free part of
+ * the stage and the camera are the same with them as without. None where Record is off.
  */
-export const recordOnScreen = (): Box[] => boxesOnPage('.record-corner')
+export const recordOnScreen = (): Box[] => boxesOnPage('.record-corner, .take-list')
 
 /** Where the pointer rested as the card that a recording shows came, on this `stage`, as a box of no size. */
 export function pointerInFilm(stage: Box, { pointer }: FilmCardLaid): Box {

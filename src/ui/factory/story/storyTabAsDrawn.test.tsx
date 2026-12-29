@@ -134,6 +134,32 @@ describe('the Story tab under a phase that gives the shapes other names', () => 
     expect(line('.story-moves__ends')).toBe('Sieve to Long lap')
   })
 
+  it('names the shapes so in the list of steps: a step told with the one before it, and one whose sentence Story writes', () => {
+    open([{ ...steps()[0], say: '' }, { id: 's2', hops: [{ edge: 'e2' }], say: '' }])
+    act(() => goToStep(0))
+    const caption = (): HTMLTextAreaElement => host.querySelector<HTMLTextAreaElement>('[data-story-place="caption"]')!
+    const listed = (): string[] => [...[...host.querySelectorAll('.story-steps__title')].map((title) => title.textContent ?? ''), caption().placeholder]
+    const file = listed()
+    expect(file.slice(0, 2)).toEqual(['A request comes in at Chat…', 'Helper to Test bench'])
+    expect(file[2]).toContain('Chat window')
+    showPhase(LATER)
+    expect(listed()).toEqual(['A request comes in at Mail…', 'Night writer to Second look', asLater(file[2])])
+    expect(caption().value).toBe('')
+    showPhase(null)
+    expect(listed()).toEqual(file)
+  })
+
+  it('keeps the names of the file in the sentences of a path that is not a story yet: they are written into the story', () => {
+    open([])
+    act(() => useRun.getState().seekBeat(0))
+    const sentence = (): string => host.querySelector<HTMLTextAreaElement>('[data-story-place="caption"]')!.value
+    const file = sentence()
+    expect(file).toContain('Helper')
+    showPhase(LATER)
+    expect(sentence()).toBe(file)
+    expect(host.querySelector('.story-steps__title')?.textContent).toBe('Mail slot to Night writer')
+  })
+
   it('writes nothing: the story and the drawing are to the letter what they were', () => {
     open(steps())
     act(() => goToStep(0))

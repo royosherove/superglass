@@ -413,15 +413,16 @@ function useCardPlace(card: RefObject<HTMLDivElement | null>, by: WhatIsAt['by']
  * comes up beside it while the pointer rests on the item). What can be pressed in them
  * is pressed (src/ui/explain/CardWords.tsx): a link opens a new tab, a picture is shown large; a card that
  * draws one takes the pointer (`usePressable`), and words with nothing to press still let the pointer through.
+ * In the card that a recording shows (`filmed`), where nobody can press, three dots say that the words are cut.
  */
-function Words({ shows, item, by }: { shows: ID | undefined; item: WhatIsItem; by: WhatIsAt['by'] }) {
+function Words({ shows, item, by, filmed }: { shows: ID | undefined; item: WhatIsItem; by: WhatIsAt['by']; filmed: boolean }) {
   const explanation = useDoc((s) => explanationOf(s.doc, shows))
   const { box, cut } = useCut()
   if (!explanation) return null
   return (
     <>
       <CardWords blocks={explanation.blocks} box={box} cut={cut} />
-      {cut && <More item={item} by={by} />}
+      {cut && (filmed ? <span className="whatis__more">…</span> : <More item={item} by={by} />)}
     </>
   )
 }
@@ -488,7 +489,7 @@ function ConnectorCard({ at, filmed }: { at: ConnectorAt; filmed?: FilmCardLaid 
       <div ref={ref} className="whatis" data-by={at.by} data-audience={presenting ? '' : undefined} style={{ ...style, ...cardSizes(presenting, lowered) }} {...goneInto}>
         <strong className="whatis__name">{name}</strong>
         <LineSays connector={at.connector} />
-        <Words shows={edge.explainedBy} item={item} by={at.by} />
+        <Words shows={edge.explainedBy} item={item} by={at.by} filmed={filmed !== undefined} />
         <DecisionLines item={item} />
         <LineEnds connector={at.connector} by={at.by} />
       </div>
@@ -528,7 +529,7 @@ function Card({ at, filmed }: { at: ShapeAt; filmed?: FilmCardLaid }) {
         {!at.underWait && head.kind !== '' && <span className="whatis__kind">{head.kind}</span>}
         {product ? <ProductSays product={product} /> : !at.underWait && head.sentence !== '' && <span className="whatis__sentence">{head.sentence}</span>}
         {state !== '' && <span className="whatis__state">{state}</span>}
-        <Words shows={shape.explainedBy} item={item} by={at.by} />
+        <Words shows={shape.explainedBy} item={item} by={at.by} filmed={filmed !== undefined} />
         <DecisionLines item={item} />
         <InsideRow shape={shape} by={at.by} picture={picture} />
         <NeighbourMap shape={shape} by={at.by} folded={at.underWait === true} most={lowered ?? undefined} lit={filmed?.neighbour} />

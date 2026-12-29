@@ -33,6 +33,7 @@ import { FONT_NAME_HOLDS, fontName } from '../src/model/deckFont'
 import { diagramAsDocument, flattenToRoot } from '../src/model/diagrams'
 import { fileEndWritten } from '../src/model/fileEnds'
 import { hasLoad, isTour } from '../src/model/factory'
+import { cutTo } from '../src/model/line'
 import { documentAsDrawn } from '../src/model/linkedDiagram'
 import { docAsOf, thereIn } from '../src/model/phases'
 import type { ArchDocument, CameraPose, FactoryRun, Phase, Projection, SavedView, Scenario, WhatIf } from '../src/model/types'
@@ -1406,7 +1407,18 @@ function phaseAsked(doc: ArchDocument, format: ExportFormat, options: ExportRequ
 }
 
 function firstLine(error: unknown): string {
-  return (error instanceof Error ? error.message : String(error)).split('\n')[0].trim()
+  return (error instanceof Error ? error.message : String(error)).split('\n', 1)[0].trim()
+}
+
+/** The most letters of the page's own words in an answer of the server. */
+const PAGE_SAYS_MOST = 400
+
+/** What the page says, as an answer holds it: a longer text is cut at `PAGE_SAYS_MOST`, after a whole word where one ends in the second half, with the mark of the cut. */
+function wordsOfPage(said: string): string {
+  if (said.length <= PAGE_SAYS_MOST) return said
+  const head = cutTo(said, PAGE_SAYS_MOST - 1)
+  const end = head.lastIndexOf(' ')
+  return `${end > PAGE_SAYS_MOST / 2 ? head.slice(0, end) : head}…`
 }
 
 /** What the page that films a kept recording hands back in place of a film: its sentence and the kind that it bears. */
@@ -1424,11 +1436,12 @@ const PAGE_REFUSES_AS = [400, 404, 409, 504]
 
 /**
  * A refusal of the page as the server answers it: the sentence alone with its status, where the status is one
- * of `PAGE_REFUSES_AS` and the sentence one line of text; else as every other fault of the page.
+ * of `PAGE_REFUSES_AS` and the sentence one line of text; else as every other fault of the page. Its words are
+ * bounded either way (`wordsOfPage`).
  */
 function refusedByPage(format: ExportFormat, { says, status }: PageRefusal): ExportError {
   const byItsKind = typeof says === 'string' && says === firstLine(says) && PAGE_REFUSES_AS.includes(status)
-  return byItsKind ? new ExportError(says, status) : exportFailed(format, firstLine(says))
+  return byItsKind ? new ExportError(wordsOfPage(says), status) : exportFailed(format, wordsOfPage(firstLine(says)))
 }
 
 /** The slice of `window.__app` the export page uses. */
@@ -1475,7 +1488,7 @@ interface PageApp {
     /** The film of a kept recording, by the name that the server gave the recording: there in a build that films one. With ticks, every one that is on, the film and those that the recording does not hold. */
     filmOfKeptRecording?: { (take: string, kind: string): Promise<Blob>; (take: string, kind: string, ticks: readonly string[]): Promise<{ film: Blob; notRecorded: unknown }> }
     /** The ticks that the film of a kept recording takes: there in a build that takes ticks. */
-    FILM_TICKS?: readonly string[]
+    FILM_TICKS?: unknown
     /** The film of a script that the page acts itself, step by step: there in a build that films one. */
     filmOfScript?: (script: TakeScript, kind: string) => Promise<Blob>
   }
@@ -1628,7 +1641,18 @@ async function exportInPage(job: PageJob): Promise<{ base64: string; waitedOut: 
   let blob: Blob
   const { exportApi } = app
   const { take, script, ticks, named } = job
-  const takesTick = (tick: string): boolean => exportApi.FILM_TICKS?.includes(tick) === true
+  // Asked once, and taken only as a list of words: a page that says anything else takes no tick, as one of a build from before them.
+  const ticksTaken = (): string[] => {
+    try {
+      const said: unknown = exportApi.FILM_TICKS
+      const list: unknown[] = Array.isArray(said) ? [...said] : []
+      return list.every((tick) => typeof tick === 'string') ? list : []
+    } catch {
+      return []
+    }
+  }
+  const taken = ticks === undefined ? [] : ticksTaken()
+  const takesTick = (tick: string): boolean => taken.includes(tick)
   let notRecorded: unknown
   if (take === undefined && script === undefined) blob = (await exportApi.exportDiagram(job.format, job.options)).blob
   else {
@@ -2013,7 +2037,7 @@ export class Exporter {
           { timeout: 45_000 },
         )
       } catch {
-        throw new ExportError(`The web app did not start in headless Chromium${problems.length ? `: ${problems[0]}` : '.'}`, 500)
+        throw new ExportError(`The web app did not start in headless Chromium${problems.length ? `: ${wordsOfPage(problems[0])}` : '.'}`, 500)
       }
       await page.evaluate(() => document.fonts.ready.then(() => undefined))
 
@@ -2046,7 +2070,7 @@ export class Exporter {
         if (error instanceof ExportError) throw error
         // Playwright prefixes page errors with the call that failed; the app's own sentence is what matters.
         const reason = firstLine(error).replace(/^page\.evaluate:\s*/, '').replace(/^Error:\s*/, '')
-        throw exportFailed(format, reason)
+        throw exportFailed(format, wordsOfPage(reason))
       } finally {
         clearTimeout(timer)
       }

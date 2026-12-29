@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { zoneWallTop } from '../../../geometry/zoneWall'
 import { zoneWallsInUse } from '../../../ui/settings/zoneWallChoices'
 import { nodeBaseY, nodeTopY } from '../../../model/geometry'
-import type { ArchDocument, NodeItem } from '../../../model/types'
+import type { ArchDocument, ID, NodeItem } from '../../../model/types'
 import { readableNameBox } from '../../names'
 import { NAME_SIDE } from '../../nodes/labelLayout'
 import { DOT_OFFSET_PX, dotUnderName, hasTallWalls, sideAnchor } from '../dots'
@@ -13,6 +13,9 @@ import { unitsPerPixel } from './screen'
  * Where a connection dot is in the scene, for the camera in use. Shared by the dot's drawing and its hit test
  * so that the two can never disagree.
  */
+
+/** Where the readable name of a shape stands under it, in pixels of the viewport that a dot is placed in; null where none does. */
+export type NameUnder = (id: ID) => { x: number; y: number; width: number; height: number } | null
 
 /** A side seen nearly end-on would push its dot far out into the scene; it is allowed this much extra at most. */
 const MAX_STRETCH = 3
@@ -68,7 +71,8 @@ function seenFromWithin(camera: THREE.Camera, viewport: { width: number; height:
  * on: at the height of the top face it would be drawn over the name from most angles, and take the clicks
  * meant for the name. And where the shape's readable name stands under it (`readableNameBox` of the scene's
  * names, in pixels of the stage: `viewport` is the stage), the south dot stands under that name's box, as far
- * from the eye as the spot it hangs from otherwise (`dotUnderName`).
+ * from the eye as the spot it hangs from otherwise (`dotUnderName`). `nameUnder` is for who places a dot in another
+ * viewport than the one that the names are laid out in.
  *
  * A zone's wall stands up along its sides (zoneWall.ts). On a side seen from within the zone the wall's top lies
  * where a dot level with the floor would: a press on the wall, which takes the zone, would add a shape. There
@@ -88,6 +92,7 @@ export function placeDot(
   camera: THREE.Camera,
   viewport: { width: number; height: number },
   out: THREE.Vector3,
+  nameUnder: NameUnder = readableNameBox,
 ): number {
   const { point, normal, faces, belowName, standOff } = sideAnchor(node, side)
   anchor.set(point.x, belowName ? nodeBaseY(doc, node) : nodeTopY(doc, node), point.z)
@@ -98,7 +103,7 @@ export function placeDot(
     if (seenFromWithin(camera, viewport, anchor, faces.x, faces.z)) anchor.y = nodeTopY(doc, node)
   }
   const scale = unitsPerPixel(camera, viewport.height, anchor)
-  const named = side === NAME_SIDE && viewport.width > 0 && viewport.height > 0 ? readableNameBox(node.id) : null
+  const named = side === NAME_SIDE && viewport.width > 0 && viewport.height > 0 ? nameUnder(node.id) : null
   if (named) {
     a.copy(anchor).project(camera)
     b.set(anchor.x + normal.x * scale * 10, anchor.y, anchor.z + normal.z * scale * 10).project(camera)

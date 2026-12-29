@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { createReadStream, createWriteStream } from 'node:fs'
-import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { createReadStream } from 'node:fs'
+import { lstat, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import type { FileHandle } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import { once } from 'node:events'
@@ -14,6 +15,7 @@ import { isHash } from '../src/files/sha256'
 import { cleanName, entryOf } from '../src/files/table'
 import { fileWords } from '../src/files/words'
 import type { ArchDocument } from '../src/model/types'
+import { TurnsByKey } from './turnsByKey'
 
 /**
  * The workspace's store of files (everything under `/api/files`): the bytes of what a diagram's table of files
@@ -25,6 +27,8 @@ import type { ArchDocument } from '../src/model/types'
  * - A BODY IS READ AS A STREAM, its size checked as it grows: what is over the bound is never kept.
  * - A STORED FILE IS NEVER SERVED SO THAT A BROWSER RUNS IT: it is a download, of a type from this server's own
  *   list by its first bytes (an SVG and an HTML page are plain bytes), in a sandbox, for this origin alone.
+ * - WHAT THE STORE HOLDS AGAINST ITS BOUND is its files and every temporary file that this server is not writing:
+ *   a server that stops in the middle of an upload leaves one. A file on its way is counted once it has its place.
  * - The store is one workspace's. Nothing is removed from it by an edit of a diagram.
  */
 
@@ -74,9 +78,9 @@ export function storedPath(dir: string, hash: string): string {
   return path.join(dir, FOLDER, hash)
 }
 
-async function sizeOf(file: string): Promise<number | null> {
+async function sizeOf(file: string, look: typeof stat = stat): Promise<number | null> {
   try {
-    const found = await stat(file)
+    const found = await look(file)
     return found.isFile() ? found.size : null
   } catch {
     return null
@@ -93,11 +97,34 @@ async function headOf(file: string): Promise<Uint8Array> {
   }
 }
 
+const namesIn = (dir: string): Promise<string[]> => readdir(path.join(dir, FOLDER)).catch(() => [])
+
 /** The files of the store by their hashes, with their sizes. What is not named by a hash (a temporary file, a stranger's) is not of the store. */
 async function sizesIn(dir: string): Promise<{ hash: string; bytes: number }[]> {
-  const names = await readdir(path.join(dir, FOLDER)).catch(() => [])
+  const names = await namesIn(dir)
   const sized = await Promise.all(names.filter(isHash).sort().map(async (hash) => ({ hash, bytes: await sizeOf(storedPath(dir, hash)) })))
   return sized.filter((file): file is { hash: string; bytes: number } => file.bytes !== null)
+}
+
+/** The temporary files that this process writes, or that wait for their place, by their names. */
+const onTheirWay = new Set<string>()
+
+/** What a temporary file of the store is called. */
+const TEMPORARY = /^\.[0-9a-f]{16}\.tmp$/
+
+/**
+ * How many bytes the store holds against its bound: its files, and each temporary file that is not on its way.
+ * @throws the disk's own error where the folder is there and cannot be listed: what it holds is not known then
+ */
+async function bytesHeld(dir: string): Promise<number> {
+  const names = await readdir(path.join(dir, FOLDER)).catch((error: NodeJS.ErrnoException): string[] => {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return []
+    throw error
+  })
+  const held = names.filter((name) => isHash(name) || (TEMPORARY.test(name) && !onTheirWay.has(name)))
+  // A link under the name of a temporary file is none of the server's: it is not followed.
+  const sizes = await Promise.all(held.map((name) => sizeOf(path.join(dir, FOLDER, name), isHash(name) ? stat : lstat)))
+  return sizes.reduce<number>((sum, size) => sum + (size ?? 0), 0)
 }
 
 /** Every file of the store: its hash, its size, and its type by its first bytes. */
@@ -170,7 +197,18 @@ export class StoreFull extends Error {
   }
 }
 
-const temporaryIn = (folder: string): string => path.join(folder, `.${randomBytes(8).toString('hex')}.tmp`)
+/** The path of a new temporary file in the store's folder, which is on its way until `noLongerOnItsWay`. */
+function temporaryIn(folder: string): string {
+  const name = `.${randomBytes(8).toString('hex')}.tmp`
+  onTheirWay.add(name)
+  return path.join(folder, name)
+}
+
+/** Takes away what still lies at the path of a temporary file. What the disk does not let go stays, and is counted from then on. */
+async function noLongerOnItsWay(temporary: string): Promise<void> {
+  await rm(temporary, { force: true }).catch(() => undefined)
+  onTheirWay.delete(path.basename(temporary))
+}
 
 /**
  * Writes a request's body into a temporary file of the store as it comes, reckoning its hash and its size on
@@ -180,12 +218,13 @@ const temporaryIn = (folder: string): string => path.join(folder, `.${randomByte
 async function takeBody(req: IncomingMessage, folder: string): Promise<Taken | null> {
   await mkdir(folder, { recursive: true })
   const temporary = temporaryIn(folder)
-  const file = createWriteStream(temporary, { flags: 'wx' })
   const hash = createHash('sha256')
   const head: Buffer[] = []
   let bytes = 0
   let headBytes = 0
+  let file: FileHandle | undefined
   try {
+    file = await open(temporary, 'wx')
     // Left alive when the loop is left early: the sender is still writing, and must be able to read the answer.
     for await (const chunk of req.iterator({ destroyOnReturn: false })) {
       const part = chunk as Buffer
@@ -196,54 +235,44 @@ async function takeBody(req: IncomingMessage, folder: string): Promise<Taken | n
         head.push(part.subarray(0, HEAD_BYTES - headBytes))
         headBytes += part.length
       }
-      if (!file.write(part)) await once(file, 'drain')
+      await file.appendFile(part)
     }
-    file.end()
-    await once(file, 'finish')
+    await file.close()
   } catch (error) {
-    file.destroy()
-    await rm(temporary, { force: true })
+    await file?.close().catch(() => undefined)
+    // What the sender still writes is read to its end, so that it can read the answer.
+    req.resume()
+    await noLongerOnItsWay(temporary)
     throw error
   }
   if (bytes > FILE_LIMITS.file) {
     req.resume()
-    await rm(temporary, { force: true })
+    await noLongerOnItsWay(temporary)
     return null
   }
   return { temporary, hash: hash.digest('hex'), bytes, head: Buffer.concat(head) }
 }
 
-/** The last file that waits for its place in each store, by the store's folder. */
-const settling = new Map<string, Promise<unknown>>()
-
-/** Runs `task` once every task that was queued for this folder before it has ended, however it ended. */
-function inTurn<T>(folder: string, task: () => Promise<T>): Promise<T> {
-  const next = (settling.get(folder) ?? Promise.resolve()).then(task)
-  const ended = next.catch(() => undefined)
-  settling.set(folder, ended)
-  void ended.then(() => {
-    if (settling.get(folder) === ended) settling.delete(folder)
-  })
-  return next
-}
+/** The files that wait for their place, in turns by the store's folder. */
+const settling = new TurnsByKey()
 
 /**
  * Gives a file that was taken its place in the store, under its hash, and answers its card. Bytes the store
  * holds already are not kept a second time. One file after the other: the room that the store has is asked,
- * and the file gets its name, before the next one asks.
- * @throws StoreFull when the store has no room for it; nothing of it is kept then
+ * and the file gets its name, before the next one asks. Nothing of a file that gets no place is kept.
+ * @throws StoreFull when the store has no room for it
  */
-const settle = (dir: string, taken: Taken, name: string, limit = storeLimit()): Promise<FileCard> => inTurn(path.resolve(dir, FOLDER), () => place(dir, taken, name, limit))
+const settle = (dir: string, taken: Taken, name: string, limit = storeLimit()): Promise<FileCard> => settling.take(path.resolve(dir, FOLDER), () => place(dir, taken, name, limit).finally(() => noLongerOnItsWay(taken.temporary)))
 
 /** What `settle` does of one file when its turn has come. */
 async function place(dir: string, taken: Taken, name: string, limit: number): Promise<FileCard> {
   const card: FileCard = { hash: taken.hash, bytes: taken.bytes, type: typeOfBytes(taken.head), name: cleanName(name), known: false }
   const file = storedPath(dir, taken.hash)
   const known = (await sizeOf(file)) !== null
-  const full = !known && (await sizesIn(dir)).reduce((sum, stored) => sum + stored.bytes, 0) + taken.bytes > limit
-  if (known || full) await rm(taken.temporary, { force: true })
-  else await rename(taken.temporary, file)
-  if (full) throw new StoreFull(limit)
+  if (!known) {
+    if ((await bytesHeld(dir)) + taken.bytes > limit) throw new StoreFull(limit)
+    await rename(taken.temporary, file)
+  }
   return { ...card, known }
 }
 
@@ -256,7 +285,12 @@ export async function keepFile(dir: string, bytes: Uint8Array, name: string): Pr
   const folder = path.join(dir, FOLDER)
   await mkdir(folder, { recursive: true })
   const temporary = temporaryIn(folder)
-  await writeFile(temporary, bytes, { flag: 'wx' })
+  try {
+    await writeFile(temporary, bytes, { flag: 'wx' })
+  } catch (error) {
+    await noLongerOnItsWay(temporary)
+    throw error
+  }
   return settle(dir, { temporary, hash: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length, head: bytes.subarray(0, HEAD_BYTES) }, name)
 }
 
@@ -321,7 +355,7 @@ export async function fileRoute(ask: FileRouteAsk): Promise<void> {
     allow('GET', 'POST')
     if (method === 'POST') return upload(ask)
     const files = await storedFiles(dir)
-    return send(res, 200, { files, bytes: files.reduce((sum, file) => sum + file.bytes, 0), limit: ask.limit ?? storeLimit() })
+    return send(res, 200, { files, bytes: await bytesHeld(dir), limit: ask.limit ?? storeLimit() })
   }
   if (parts.length > 1) fail(404, 'A file is asked for by its hash alone: /api/files/<hash>.')
   allow('GET')

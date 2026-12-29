@@ -5,6 +5,7 @@ import { bridge } from '../scene/bridge'
 import { useVisuals } from '../scene/interaction/visuals'
 import { modelInHand, modelShape, onModelStands } from '../scene/miniature/state'
 import { bandPointedNow } from '../scene/sankey/bandPointed'
+import type { Hover } from '../store/canvasToolsHidden'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import type { UIState } from '../store/uiStore'
@@ -17,7 +18,6 @@ import type { CardNoted } from './takeCard'
 import { noteCommands, typesASign } from './takeCommands'
 import { hearFlow } from './takeFlow'
 import { hoverOf, noteHover, withBand, withLitLoop } from './takeHover'
-import type { TakeHover } from './takeHover'
 import { noteLayer } from './takeLayer'
 import { headOf, restOf } from './takeLooking'
 import { sameModel } from './takeModel'
@@ -47,7 +47,7 @@ import type { StandingNoted } from './takeStanding'
  */
 
 /** What a hand points at now: the hover of this store, with the loop that the resting pointer lights, which the store of the interaction holds, and the band of a Sankey, which the view of the bands finds. */
-function hoverNow(ui: UIState): TakeHover {
+function hoverNow(ui: UIState): Hover {
   return withBand(withLitLoop(hoverOf(ui), useVisuals.getState().litHomeLoopId), bandPointedNow())
 }
 

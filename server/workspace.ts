@@ -21,6 +21,7 @@ import { NAME } from '../src/name.mjs'
 import { DIAGRAM_FILE_BYTES } from './diagramBytes'
 import { depth, forget, remember, saidOfAStep, stepBack, stepBackFromShut, withWayOut } from './history'
 import { failureFromWorkspaceOn } from './pathFromWorkspace'
+import { TurnsByKey } from './turnsByKey'
 
 /**
  * The workspace: a folder of files, one diagram each: its id, then the ending of a drawing's file.
@@ -284,7 +285,8 @@ export class Workspace {
   private readonly entries = new Map<string, Entry>()
   /** By id, what was said of a file whose bytes came and were refused, with the file as it lay at the look before the read: its name, time, size, number on the disk and the time at which its entry last changed. */
   private readonly refusals = new Map<string, { file: string; mtimeMs: number; size: number; ino: number; ctimeMs: number; said: string; tooLarge: boolean }>()
-  private readonly queues = new Map<string, Promise<unknown>>()
+  /** What is asked of each diagram, one after the other, by its id. */
+  private readonly turns = new TurnsByKey()
   private readonly listeners = new Set<(event: ChangeEvent) => void>()
   private watcher: FSWatcher | null = null
   private readonly pending = new Map<string, ReturnType<typeof setTimeout>>()
@@ -351,18 +353,6 @@ export class Workspace {
     return path.join(this.dir, lying[0] ?? fileNameWritten('drawing', id))
   }
 
-  /** Runs `task` after everything already queued for this diagram. */
-  private queue<T>(key: string, task: () => Promise<T>): Promise<T> {
-    const previous = this.queues.get(key) ?? Promise.resolve()
-    const next = previous.then(task, task)
-    const settled = next.catch(() => undefined)
-    this.queues.set(key, settled)
-    void settled.then(() => {
-      if (this.queues.get(key) === settled) this.queues.delete(key)
-    })
-    return next
-  }
-
   private static stamp(entry: Entry): string {
     return new Date(entry.mtimeMs).toISOString()
   }
@@ -372,7 +362,7 @@ export class Workspace {
    * bytes came and were refused is answered by what was said of it for as long as the same file lies under the
    * same name as the look found it: a change of its time, its size, its rights or its place has it read again.
    * `lying` are the names of its files that are there, where the caller has just read the folder.
-   * Call inside the diagram's queue.
+   * Call inside the diagram's turn.
    */
   private async load(id: string, lying?: readonly string[]): Promise<Entry> {
     if (!isSafeName(id)) throw new WorkspaceError('not-found', `There is no diagram called ${showId(id)} in the workspace.`)
@@ -440,7 +430,7 @@ export class Workspace {
   }
 
   /**
-   * Writes the document and returns what the file now holds. Call inside the diagram's queue.
+   * Writes the document and returns what the file now holds. Call inside the diagram's turn.
    * `replacing` is the document the file held until now: it is kept, so the change can be undone.
    */
   private async store(id: string, doc: ArchDocument, revision: number, warnings: string[], replacing?: ArchDocument): Promise<Entry> {
@@ -487,7 +477,7 @@ export class Workspace {
 
   /** Looks at the file again and announces a change made on disk. Used by the watcher. */
   private refresh(id: string): Promise<void> {
-    return this.queue(id, async () => {
+    return this.turns.take(id, async () => {
       const known = this.entries.has(id)
       try {
         const entry = await this.load(id)
@@ -516,7 +506,7 @@ export class Workspace {
     for (const [id, files] of [...found].sort(([a], [b]) => a.localeCompare(b))) {
       const [file] = files
       try {
-        const entry = await this.queue(id, () => this.load(id, files))
+        const entry = await this.turns.take(id, () => this.load(id, files))
         const counts = summarize(entry.doc)
         out.push({
           id,
@@ -540,7 +530,7 @@ export class Workspace {
 
   /** @throws WorkspaceError `not-found` or `unreadable` */
   get(id: string): Promise<StoredDiagram> {
-    return this.queue(id, async () => Workspace.stored(id, await this.load(id)))
+    return this.turns.take(id, async () => Workspace.stored(id, await this.load(id)))
   }
 
   /** Whether a file of this id lies in the folder, under any ending that is read. */
@@ -592,7 +582,7 @@ export class Workspace {
     }
     const built = this.build(input)
     // One at a time, so two creations cannot settle on the same id.
-    return this.queue('\u0000create', async () => {
+    return this.turns.take('\u0000create', async () => {
       let id = input.id
       if (id !== undefined) {
         if (this.exists(id)) throw new WorkspaceError('exists', `A diagram called "${id}" already exists in the workspace. Pick another id, or replace it with PUT.`)
@@ -602,7 +592,7 @@ export class Workspace {
         for (let n = 2; this.exists(id); n++) id = `${base}-${n}`
       }
       const taken = id
-      const entry = await this.queue(taken, () => this.store(taken, built.doc, 1, built.warnings))
+      const entry = await this.turns.take(taken, () => this.store(taken, built.doc, 1, built.warnings))
       this.emit({ id: taken, kind: 'created', revision: entry.revision, by, modified: Workspace.stamp(entry) })
       return { ...Workspace.stored(taken, entry), results: built.results }
     })
@@ -625,7 +615,7 @@ export class Workspace {
    */
   async replace(id: string, document: unknown, options: WriteOptions = {}): Promise<StoredDiagram & { created: boolean; changed: boolean }> {
     const built = this.build({ document })
-    return this.queue(id, async () => {
+    return this.turns.take(id, async () => {
       let current: Entry | null = null
       try {
         current = await this.load(id)
@@ -650,7 +640,7 @@ export class Workspace {
    * @throws WorkspaceError `invalid` (carries `opIndex`), `conflict` or `not-found`
    */
   applyOps(id: string, ops: readonly unknown[], options: WriteOptions = {}): Promise<StoredDiagram & { results: OpResult[]; dryRun?: true }> {
-    return this.queue(id, async () => {
+    return this.turns.take(id, async () => {
       const current = await this.load(id)
       Workspace.check(id, current, options)
       let applied
@@ -704,7 +694,7 @@ export class Workspace {
    *   state cannot be read as a drawing
    */
   undo(id: string, options: WriteOptions = {}): Promise<StoredDiagram & { remaining: number; note?: string; unchanged?: true }> {
-    return this.queue(id, async () => {
+    return this.turns.take(id, async () => {
       const current = await this.load(id).catch((error: unknown) => {
         if (error instanceof TooLargeToOpen) return error
         throw error
@@ -737,7 +727,7 @@ export class Workspace {
    * the newest of them is stored in its place; `note` says so and names that file. The runs kept in the file that
    * was too large stay in it. Where no earlier state is kept, or the caller names a revision, which a diagram
    * that cannot be read has none of, the refusal of the diagram stands and nothing is moved.
-   * Call inside the diagram's queue.
+   * Call inside the diagram's turn.
    */
   private async undoneFromShut(id: string, options: WriteOptions, refusal: TooLargeToOpen): Promise<StoredDiagram & { remaining: number; note: string }> {
     if (options.ifRevision !== undefined) throw refusal
@@ -758,7 +748,7 @@ export class Workspace {
    * @throws WorkspaceError `not-found` or `conflict`
    */
   keepRun(id: string, summary: RunSummary, options: WriteOptions = {}): Promise<StoredDiagram> {
-    return this.queue(id, async () => {
+    return this.turns.take(id, async () => {
       const current = await this.load(id)
       Workspace.check(id, current, options)
       const entry = await this.store(id, withKeptRun(current.doc, summary), current.revision + 1, [])
@@ -774,7 +764,7 @@ export class Workspace {
    * @throws WorkspaceError `not-found` or `unreadable`; AskedError for a "diagram" that names none
    */
   check(id: string, asked: CheckAsked = {}): Promise<{ id: string; revision: number } & CheckReport & KeptNamed> {
-    return this.queue(id, async () => {
+    return this.turns.take(id, async () => {
       const entry = await this.load(id)
       return { id, revision: entry.revision, ...checkReport(entry.doc, asked), ...keptNamed(entry.kept) }
     })
@@ -782,7 +772,7 @@ export class Workspace {
 
   /** @throws WorkspaceError `not-found` or `conflict` */
   remove(id: string, options: WriteOptions = {}): Promise<{ id: string; revision: number }> {
-    return this.queue(id, async () => {
+    return this.turns.take(id, async () => {
       const current = await this.load(id)
       Workspace.check(id, current, options)
       await rm(this.fileOf(id), { force: true })

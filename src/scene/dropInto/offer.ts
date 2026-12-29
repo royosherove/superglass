@@ -51,7 +51,7 @@ export function dropBarSentence({ offer }: DropIntoState): string | null {
   return offer ? offer.bar : null
 }
 
-/** What is shown for an answer of the shape held over: its words, the bar's sentence and where they stand. */
+/** What is shown for an answer of the shape held over: its words, the bar's sentence and where they stand. `doc`: the document with each shape as the stage draws it. */
 export function offerFor(doc: ArchDocument, answer: Answer, ids: readonly ID[]): DropOffer | null {
   const target = doc.nodes[answer.targetId]
   if (!target) return null

@@ -1,7 +1,7 @@
 import type { ArchDocument, CameraPose, ID, Projection, Selection } from '../model/types'
 import type { FlowSnapshot } from '../sim/engine'
+import type { Hover } from '../store/canvasToolsHidden'
 import type { CardNoted } from './takeCard'
-import type { TakeHover } from './takeHover'
 import { sameRest } from './takeLooking'
 import type { LookRest, TakeHead } from './takeLooking'
 import type { ModelNoted } from './takeModel'
@@ -134,7 +134,7 @@ export interface Take {
    * resting pointer lit, in the order of their time, in whole milliseconds (./takeHover.ts reads it). None in a take in which nothing
    * came under the pointer and no loop was picked or lit, and in one that was made before they were noted.
    */
-  readonly hover?: ReadonlyArray<At<TakeHover>>
+  readonly hover?: ReadonlyArray<At<Hover>>
   /**
    * The layer in hand at the press and at each change, in the order of their time, in whole milliseconds
    * (./takeLayer.ts reads it). None in a take that was made before it was noted.

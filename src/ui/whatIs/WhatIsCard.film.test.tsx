@@ -13,6 +13,7 @@ import { useDoc } from '../../store/docStore'
 import type { FilmCardLaid } from '../../store/filmCardLaid'
 import { useUI } from '../../store/uiStore'
 import type { Box } from '../kit/placement'
+import { MORE } from '../explain/words'
 import { chooseCardAppears } from '../settings/cardAppearsChoices'
 import { handsNow } from './hands'
 import { card, now, pointAt, rest, says, theCardOnAPage } from './testing/cardOnPage'
@@ -171,6 +172,52 @@ describe('the card that a recording shows', () => {
     expect(row()).toEqual(['Inside the agent', '2 shapes', expect.stringMatching(/ to open/)])
     film({})
     expect(row()).toEqual(['Inside the agent', '2 shapes'])
+  })
+
+  it('says that words are cut by three dots, which nobody can press, where the card at work has "More"', () => {
+    // A page without layout cuts nothing: here the box of the card's words holds more than it shows.
+    const cut = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('explain-cut') ? 400 : 0
+    })
+    act(() =>
+      useDoc.setState(({ doc }) => ({
+        doc: { ...doc, nodes: { ...doc.nodes, agent: { ...doc.nodes.agent, explainedBy: 'why' } }, explanations: { why: { id: 'why', blocks: [{ block: 'text', runs: [{ text: 'It is wet.' }] }] } } },
+      })),
+    )
+    const under = () => [card()!.querySelector('.whatis__more')?.tagName, card()!.querySelector('.whatis__more')?.textContent]
+    pointAt('agent')
+    rest()
+    expect(under()).toEqual(['BUTTON', MORE])
+    film({})
+    expect(under()).toEqual(['SPAN', '…'])
+    cut.mockRestore()
+  })
+
+  it.each([
+    ['the row that stands for the neighbours with no row of their own', 768, '.neighbours__more', /^and \d+ more$/],
+    ['the one line of a map in a low window', 120, '.neighbours__fold', /12/],
+  ])('says in plain words what the card at work opens the whole card by: %s', (_, high, part, words) => {
+    vi.stubGlobal('innerHeight', high)
+    act(() =>
+      useDoc.setState(({ doc }) => {
+        const others = Array.from({ length: 12 }, (_, at) => createNode({ id: `other-${at}`, layerId: doc.layers[0].id }))
+        return {
+          doc: {
+            ...doc,
+            nodes: { ...doc.nodes, ...Object.fromEntries(others.map((one) => [one.id, one])) },
+            edges: Object.fromEntries(others.map(({ id }) => [`to-${id}`, createEdge({ id: `to-${id}`, source: 'agent', target: id })])),
+          },
+        }
+      }),
+    )
+    const said = () => [card()!.querySelector(part)?.tagName, card()!.querySelector(part)?.textContent]
+    pointAt('agent')
+    rest()
+    const [button, live] = said()
+    expect([button, live]).toEqual(['BUTTON', expect.stringMatching(words)])
+    film({})
+    expect(said()).toEqual(['SPAN', live])
+    vi.unstubAllGlobals()
   })
 
   it('is the card of a connector with the words of a person on it', () => {

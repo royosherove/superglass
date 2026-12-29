@@ -1584,6 +1584,8 @@ describe('the label in the film of a take', () => {
 describe.each(TAKE_KINDS)('the pictures of the shapes in the film of a take, as %s', (kind) => {
   const asked = { kind, size: 'recorded' } as const
   const pictures = (take: Take): number => planTakeFilm(take.length, CANVAS, asked).frames
+  /** Whether a timer is one of the looks for a picture on its way: the end of a film sets one of its own, for a key that is still held down. */
+  const ofALook = ([, ms]: Parameters<typeof setTimeout>): boolean => ms === 30
 
   it('learns from no moment and keeps no picture while a picture of the stage is on its way: it looks again every 30 ms', async () => {
     const take = personOnStage('changed')
@@ -1593,7 +1595,7 @@ describe.each(TAKE_KINDS)('the pictures of the shapes in the film of a take, as 
     const waits = vi.spyOn(globalThis, 'setTimeout')
     await filmTake(take, asked)
     expect(found).toEqual([0, 0, 0])
-    expect(waits.mock.calls.map(([, ms]) => ms)).toEqual([30, 30, 30])
+    expect(waits.mock.calls.filter(ofALook)).toHaveLength(3)
     expect(made.kept).toHaveLength(pictures(take))
   })
 
@@ -1623,13 +1625,13 @@ describe.each(TAKE_KINDS)('the pictures of the shapes in the film of a take, as 
     expect(atLooks.every((seconds) => seconds > 0 && seconds <= 1e-6)).toBe(true)
   })
 
-  it('sets no timer and draws the stage as often as before where no picture is on its way', async () => {
+  it('sets no timer to look again and draws the stage as often as before where no picture is on its way', async () => {
     const take = personOnStage('changed')
     const waits = vi.spyOn(globalThis, 'setTimeout')
     let looks = 0
     made.onTheirWay = () => ((looks += 1), false)
     await filmTake(take, asked)
-    expect(waits).not.toHaveBeenCalled()
+    expect(waits.mock.calls.filter(ofALook)).toEqual([])
     expect(looks).toBeGreaterThan(0)
     expect(looks).toBeLessThanOrEqual(pictures(take) + (kind === 'gif' ? made.gifLearns : 0))
   })

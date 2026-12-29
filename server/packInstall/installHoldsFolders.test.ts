@@ -424,14 +424,14 @@ describe('the pack that stands once the folder moved', () => {
     expect(disk.turned).not.toBeNull()
   })
 
-  it('is said to be another, with the place where the old pack lies', async () => {
+  it('is said to be another, with the place where the old pack lies, which nobody tried to put back', async () => {
     const workspace = await standing()
     const before = lies(path.join(workspace, 'packs', 'hello'))
     swapAtTheMove(workspace, another)
     const written = await install(workspace, hello('Third'), 'hello')
     expect(written.ok).toBe(false)
     const asides = real.readdirSync(path.join(workspace, 'packs', '.removed')).map((name) => path.join(workspace, 'packs', '.removed', name, 'hello'))
-    const told = asides.find((lie) => !written.ok && written.said === `${WRITE_SAYS.moved} ${WRITE_SAYS.aside(lie)}`)
+    const told = asides.find((lie) => !written.ok && written.said === `${WRITE_SAYS.moved} The old pack is in "${lie}".`)
     expect(told, JSON.stringify(written)).toBeDefined()
     expect(lies(told!)).toEqual(before)
     expect(lies(path.join(workspace, 'packs', 'hello'))).toEqual(['mine.txt 4'])

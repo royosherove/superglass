@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { drawnAsFile, wearNames } from '../../commands/phaseShownTestkit'
 import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
 import type { ArchDocument } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -84,6 +85,15 @@ describe('a shape dragged onto another shape and rested there', () => {
     expect(offer()).toBeNull()
     expect(doc()).toEqual(before)
     expect(steps()).toBe(stepsBefore)
+  })
+
+  it('is offered it by the names that a step of a told story gives the two shapes', () => {
+    onTestFinished(drawnAsFile)
+    wearNames({ a: 'Taster', b: 'Yard' })
+    const gesture = dragTo([0, 0], [300, 0], DROP_HOLD_MS)
+    expect(offer()?.says).toBe('Make a diagram inside Yard with Taster')
+    expect(offer()?.bar).toContain('Let go to put Taster inside Yard.')
+    gesture.cancel()
   })
 
   it('let go under the offer it goes inside as ONE undo step whose "before" is the document before the drag', () => {

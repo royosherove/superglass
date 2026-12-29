@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { registerShapeTheme } from '../../art'
 import { HEIGHT_ROW } from '../../commands/heightSays'
 import { forgetCommandMeta, splitDefs } from '../../commands/meta'
+import { drawnAsFile, showLaterNames, wearNames } from '../../commands/phaseShownTestkit'
 import { IS_MAC, installHotkeys, registerCommands, unregisterCommands } from '../../commands/registry'
 import { conceptById, createDocument, createEdge, createLayer, createNode, layCopiedConcepts } from '../../model/defaults'
 import { group } from '../../model/group'
@@ -126,6 +127,19 @@ describe('Inspector', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('says which shape, and which two shapes a connector joins, by the names of the phase and of the step shown', () => {
+    onTestFinished(() => act(drawnAsFile))
+    select({ nodeIds: ['a'] })
+    act(() => showLaterNames({ a: 'Aleph' }))
+    expect(detail()).toBe('Aleph')
+    act(() => wearNames({ a: 'Aleph at noon' }))
+    expect(detail()).toBe('Aleph at noon')
+    select({ edgeIds: ['ab'] })
+    expect(detail()).toBe('Aleph at noon to Beta')
+    act(drawnAsFile)
+    expect(detail()).toBe('Alpha to Beta')
   })
 
   it('says what is selected', () => {

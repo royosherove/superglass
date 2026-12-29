@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { NAME } from '../name.mjs'
+import type { Hover } from '../store/canvasToolsHidden'
 import { TAKE_MOST_MS } from './take'
 import type { At, Take } from './take'
 import { hoverAt, TAKE_HOVER_MOST } from './takeHover'
-import type { TakeHover } from './takeHover'
 import { bytesOfTake, takeOfBytes } from './takesKept'
 import { readTake, TAKE_MOST_BYTES, writeTake } from './takeWritten'
 import { filmOf, MADE, PROTO, refusal, richTake, stillTake, taken, turned, written } from './takeWrittenTestkit'
 import type { Raw } from './takeWrittenTestkit'
 
-type Track = ReadonlyArray<At<TakeHover>>
+type Track = ReadonlyArray<At<Hover>>
 
 const weighs = (text: string): number => new TextEncoder().encode(text).length
-const NOTHING: TakeHover = { nodeId: null, edgeId: null, loopId: null }
+const NOTHING: Hover = { nodeId: null, edgeId: null, loopId: null }
 
 /** The pointer rests on the winch, then on the cable, leaves, and comes back to the winch with the loop of the recheck picked. */
 const POINTED: Track = [
@@ -208,7 +208,7 @@ describe('the hover of a take read back', () => {
 })
 
 describe('the lit loop of a take as it is written', () => {
-  const lit = (litLoopId: string): TakeHover => ({ ...NOTHING, litLoopId })
+  const lit = (litLoopId: string): Hover => ({ ...NOTHING, litLoopId })
   /** A written take whose one row of the hover names nothing but this in its fifth place. */
   const fifth = (place: unknown): string => withRows([[40, '', '', '', place]])
 
@@ -267,7 +267,7 @@ describe('the lit loop of a take as it is written', () => {
     expect(rowsIn(written(pointing(without))).map((row) => row.length)).toEqual([1, 4, 1, 4])
   })
 
-  it.each<[string, unknown, TakeHover]>([
+  it.each<[string, unknown, Hover]>([
     ['an id of 80 letters', idOf(80), lit(idOf(80))],
     ['an id that the drawing does not hold', 'never-drawn', lit('never-drawn')],
     ['the empty text, which is none', '', NOTHING],
@@ -334,7 +334,7 @@ describe('the bound of a track of the hover, held before the work: one is counte
 })
 
 describe('a take whose track of the hover is not as a track is', () => {
-  const winch: TakeHover = { nodeId: 'winch', edgeId: null, loopId: null }
+  const winch: Hover = { nodeId: 'winch', edgeId: null, loopId: null }
 
   it.each<[string, Track]>([
     ['is out of order', [{ ms: 50, is: winch }, { ms: 40, is: winch }]],

@@ -18,8 +18,6 @@ import { cardOf, listedBytes, LOOK_LIMITS } from './look'
 import type { LookedFile, LookedPack, LookEntry, MemoryPack } from './look'
 import { Unpacked } from './unpackedFolder'
 
-export { takeAway } from './foldersHeld'
-
 /**
  * Writes the packs that a look showed into `packs/` of a workspace. No other code writes there but the two files
  * that this one works with: ./unpackedFolder.ts, the folder that a pack is unpacked into, and ./foldersHeld.ts, what
@@ -102,7 +100,9 @@ export const WRITE_SAYS = {
   inUse: 'The folder is in use. Close what has it open and try again.',
   disk: (code: string): string => refusedByDisk('write', code),
   diskKept: (code: string): string => refusedByDisk('move', code),
+  /** Of a pack that this step moved aside: where putting it back failed, and where another folder has its place, so that nothing was put back. */
   aside: (where: string): string => `The old pack could not be put back: it is in ${inMarks(where)}.`,
+  liesAside: (where: string): string => `The old pack is in ${inMarks(where)}.`,
 } as const
 
 /** A pack that a look showed: of a folder of this computer, or of memory. */
@@ -490,7 +490,7 @@ async function writeHeld(into: Installing, pack: ShownPack, replaces: string | n
     await land(incoming.folder, as, mayLand, (move) => incoming.moveLetGo(move))
     into.bytes += rows.reduce((sum, { bytes }) => sum + bytes, 0)
     // Asked only while `packs/` stands: under another folder of that name nothing is said of the pack that landed.
-    if (held.stands() && !incoming.standsAs(as)) return { ok: false, said: withOldPack(WRITE_SAYS.moved, aside?.pack) }
+    if (held.stands() && !incoming.standsAs(as)) return { ok: false, said: aside?.pack ? `${WRITE_SAYS.moved} ${WRITE_SAYS.liesAside(aside.pack.lies)}` : WRITE_SAYS.moved }
     const kept = cameFrom === null || keepOrigin(held, notes, pack.row.id, text)
     return { ok: true, moved: aside?.pack?.lies ?? null, ...(!kept && { originNotKept: true as const }) }
   } catch (error) {
@@ -505,16 +505,13 @@ async function writeHeld(into: Installing, pack: ShownPack, replaces: string | n
         renameSync(old.to, old.from)
       } catch {
         // Only a pack that lies aside is said: a note there says nothing.
-        return { ok: false, said: withOldPack(said, old) }
+        return { ok: false, said: `${said} ${WRITE_SAYS.aside(old.lies)}` }
       }
     }
     emptyAway(to.folder)
     return { ok: false, said }
   }
 }
-
-/** Why an install stopped, and after it where the pack that it replaced lies, where that one still lies aside. */
-const withOldPack = (said: string, old: { lies: string } | null | undefined): string => (old ? `${said} ${WRITE_SAYS.aside(old.lies)}` : said)
 
 /** Takes a folder that one step made away where it stands empty; what holds something stays, under a name that no reader of packs looks at. */
 function emptyAway(folder: string): void {

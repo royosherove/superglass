@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { NPM_PACKAGE } from '../src/name.mjs'
-import { DISCARD, PAUSE, PLAY, RECORD, RECORD_CORNER, SAVE, STOP } from '../src/ui/record/recordWords.ts'
+import { CLOSE, DISCARD, PAUSE, PLAY, RECORD, RECORD_CORNER, SAVE, STOP } from '../src/ui/record/recordWords.ts'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
@@ -61,8 +61,9 @@ async function takeOf(page: Page, ms: number): Promise<void> {
   await expect.poll(() => reads(page)).toEqual(HELD)
 }
 
-/** A server that says a newer version is out, and nothing else: the card of an update comes. */
+/** A server that says a newer version is out, and nothing else: the card of an update comes, and no take is kept, whatever server stands behind the page. */
 async function newsOfAnUpdate(page: Page): Promise<void> {
+  HELD = HELD.filter((words) => words !== CLOSE)
   await page.route(
     (url) => url.pathname.startsWith('/api/'),
     (route) => {

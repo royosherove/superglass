@@ -437,6 +437,57 @@ describe('a key that is held down and a replay', () => {
   })
 })
 
+describe('what a replay hears after its end', () => {
+  /** The listeners of the window that were laid since and are still there, by the kind of what they hear. */
+  const heardOnWindow = (): (() => string[]) => {
+    const laid: Array<[string, unknown]> = []
+    const [add, remove] = [window.addEventListener.bind(window), window.removeEventListener.bind(window)]
+    const adds = vi.spyOn(window, 'addEventListener').mockImplementation((kind: string, listener: EventListenerOrEventListenerObject, how?: boolean | AddEventListenerOptions) => {
+      laid.push([kind, listener])
+      add(kind, listener, how)
+    })
+    const removes = vi.spyOn(window, 'removeEventListener').mockImplementation((kind: string, listener: EventListenerOrEventListenerObject, how?: boolean | EventListenerOptions) => {
+      const at = laid.findIndex(([one, by]) => one === kind && by === listener)
+      if (at >= 0) laid.splice(at, 1)
+      remove(kind, listener, how)
+    })
+    stops.push(() => [adds, removes].forEach((spy) => spy.mockRestore()))
+    return () => laid.map(([kind]) => kind).sort()
+  }
+  /** A repeat of a key that is held down: whether it was spent. */
+  const repeat = (): boolean => {
+    const event = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true })
+    document.body.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    stops.push(() => vi.useRealTimers())
+  })
+
+  it('is nothing two seconds later, of ten replays one after the other as of one: no key has to be pressed for it', () => {
+    const take = stage('changed')
+    const heard = heardOnWindow()
+    for (let count = 0; count < 10; count += 1) begin(take).end()
+    vi.advanceTimersByTime(1_999)
+    expect(new Set(heard())).toEqual(new Set(['keydown', 'keyup']))
+    vi.advanceTimersByTime(1)
+    expect(heard()).toEqual([])
+  })
+
+  it('is a key that is still held down for as long as it repeats, and nothing once it is let go', () => {
+    const take = stage('changed')
+    const heard = heardOnWindow()
+    begin(take).end()
+    for (let held = 0; held < 4; held += 1) {
+      vi.advanceTimersByTime(1_500)
+      expect(repeat()).toBe(true)
+    }
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }))
+    expect([heard(), repeat()]).toEqual([[], false])
+  })
+})
+
 describe('a replay and what is not its own', () => {
   it('leaves another drawing that comes to the stage as it came, lays nothing on it and gives the camera and the flag back', () => {
     const take = stage('changed')

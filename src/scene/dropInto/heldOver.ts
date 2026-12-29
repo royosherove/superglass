@@ -1,5 +1,6 @@
 import type { ArchDocument, ID } from '../../model/types'
 import { getDoc, useDoc } from '../../store/docStore'
+import { withShapesOnStage } from '../../store/shapeOnStage'
 import { canBeLedTo } from '../../ui/inside/ends'
 import { moveShapesInto } from '../../ui/moveInto/door'
 import { invalidate } from '../bridge'
@@ -77,7 +78,7 @@ export function heldOverAShape(press: PressInfo, nodeId: ID, move: Gesture, fact
       return
     }
     const answer = answerAt(rested, drag.ids, nodeId)
-    const offer = answer && offerFor(getDoc(), answer, drag.ids)
+    const offer = answer && offerFor(withShapesOnStage(getDoc()), answer, drag.ids)
     if (!offer) return
     held = { targetId: offer.targetId, refused: offer.refused, makes: offer.makes, rested }
     useDropInto.setState({ offer })

@@ -22,6 +22,9 @@
 - When you point at a neighbour in the small map of a card while you record, the saved video and Play show
   it: the neighbour is lit in the card and marked on the drawing. This follows the tick "Hover" and needs a
   new recording, because earlier ones did not note it.
+- In a saved video and in Play, cut text in a card now ends in three dots, and "and 3 more" is plain text: a
+  video has nothing to click. In a 3D video with "Handles", the lower dot of a shape stands right under its
+  name in every size. The card of a shape no longer covers the open list of your kept recordings.
 - A video that an agent or the command line saves from a kept recording now shows what you pointed at too,
   as in the app. To leave it out, add `--option hover=false`, or `hover: false` through MCP and the API. The
   option `canvasTools` now draws only the tools. If your built app is too old for an option that you ask
@@ -150,6 +153,9 @@
   by the same amount, on the canvas, in 3D and in a saved PNG or video. Before, a note of the usual size with
   two pictures showed one of them and three dots. The words keep their size. Pictures that would get too small
   to make out are not shrunk: such a note still ends in three dots, and you see them when you make it larger.
+- The server keeps running when the disk refuses a file that you add, and you see the reason. Nothing of a file
+  that could not be saved stays in the workspace. What an interrupted upload left there before counts towards
+  the limit for files.
 
 ## 0.13.0
 

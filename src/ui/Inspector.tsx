@@ -3,6 +3,7 @@ import type { RefObject } from 'react'
 import { openDiagramName } from '../model/diagrams'
 import { useDoc } from '../store/docStore'
 import { useSelectedEdges, useSelectedNodes } from '../store/selectors'
+import { usePartOnStage } from '../store/shapeOnStage'
 import { useUI } from '../store/uiStore'
 import { ExplainSection } from './explain/ExplainSection'
 import { useGroupHeld } from './groups/heldNow'
@@ -54,7 +55,6 @@ function useScrollbarGutter(scroller: RefObject<HTMLElement | null>): void {
 export function Inspector() {
   const nodes = useSelectedNodes()
   const edges = useSelectedEdges()
-  const allNodes = useDoc((s) => s.doc.nodes)
   const factory = useUI((s) => s.appMode === 'factory')
   // The diagram on the stage: the document itself, or the diagram inside a shape while one is open.
   const diagramName = useDoc((s) => openDiagramName(s.doc))
@@ -67,7 +67,8 @@ export function Inspector() {
   const edgeIds = useMemo(() => edges.map((e) => e.id), [edges])
   const nothing = nodes.length === 0 && edges.length === 0
   const both = nodes.length > 0 && edges.length > 0
-  const detail = selectionDetail(nodes, edges, allNodes, diagramName)
+  // Said by the names that the stage draws: a phase, or a step of a told story, may give a shape another one.
+  const detail = usePartOnStage((drawn) => selectionDetail(nodes.map((node) => drawn.nodes[node.id] ?? node), edges, drawn.nodes, diagramName))
   const hint = factory ? selectionHint(nodes, edges) : ''
   const pack = factory ? selectionPack(nodes, edges) : ''
   const group = useGroupHeld()

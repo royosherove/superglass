@@ -31,8 +31,8 @@ vi.mock('./recordings', async (importOriginal) => {
   return { ...real, listTakes }
 })
 
-/** The stand-in of the page: the jobs it was handed, how the film was asked, how many pages were opened; `takes`: the ticks that its build says it takes, none at all in a build from before the ticks; `saysBack`: what it says beside the film that the recording does not hold. */
-const page = vi.hoisted(() => ({ jobs: [] as Array<Record<string, unknown>>, filmed: [] as unknown[][], drawn: [] as string[], opened: 0, takes: undefined as readonly string[] | undefined, saysBack: [] as unknown }))
+/** The stand-in of the page: the jobs it was handed, how the film was asked, how many pages were opened; `takes`: the ticks that its build says it takes, none at all in a build from before the ticks, and an error where asking for them throws it; `read`: how often they were asked for; `saysBack`: what it says beside the film that the recording does not hold. */
+const page = vi.hoisted(() => ({ jobs: [] as Array<Record<string, unknown>>, filmed: [] as unknown[][], drawn: [] as string[], opened: 0, takes: undefined as unknown, read: 0, saysBack: [] as unknown }))
 
 vi.mock('playwright-core', () => {
   let laid: unknown
@@ -43,6 +43,8 @@ vi.mock('playwright-core', () => {
       EXPORT_WHAT: {},
       exportDiagram: async (format: string) => (page.drawn.push(format), { blob: new Blob(['drawn']), filename: 'drawn' }),
       get FILM_TICKS() {
+        page.read += 1
+        if (page.takes instanceof Error) throw page.takes
         return page.takes
       },
       filmOfKeptRecording: async (...asked: unknown[]) => {
@@ -103,6 +105,7 @@ beforeEach(() => {
   page.drawn.length = 0
   page.opened = 0
   page.takes = FILM_TICKS
+  page.read = 0
   page.saysBack = []
 })
 
@@ -335,6 +338,25 @@ describe('a page of a build from before the ticks', () => {
     expect(await asked('gif', { what: 'recording', pointer: true })).toEqual(film(NAMED))
     expect(page.filmed).toEqual([[kept.take, 'gif', ['pointer']]])
   })
+
+  it.each<[string, unknown]>([
+    ['a number', 7],
+    ['a text that holds the names', TICKS.join(' ')],
+    ['an object with a search of its own', { includes: () => true }],
+    ['a list that holds more than words', [...TICKS, 7]],
+    ['null', null],
+    ['an error in place of a list', new Error('words of the page')],
+  ])('is a page whose ticks are no list of words: it is told to build the app again, in the words of the server alone: %s', async (_what, takes) => {
+    page.takes = takes
+    expect(await asked('gif', { what: 'recording', ...ALL_ON })).toEqual(buildAgain(...TICKS))
+    expect(page.filmed).toEqual([])
+    expect(page.drawn).toEqual([])
+  })
+})
+
+it('asks the page once which ticks it takes, however many are on', async () => {
+  expect(await asked('gif', { what: 'recording', ...ALL_ON })).toEqual(film(NAMED))
+  expect(page.read).toBe(1)
 })
 
 describe('the same words beside another export', () => {

@@ -572,8 +572,8 @@ button.neighbours__tile[aria-disabled='true'] {
 
 /*
  * "And 4 more" and the one line the map folds to: where a press opens the card of the same shape they are
- * drawn as the card's own "More" is, so that a room sees they can be pressed; on a card that is to read they
- * are quiet words.
+ * drawn as the card's own "More" is, so that a room sees they can be pressed; on a card that is to read, and on
+ * the one that a recording shows, they are quiet words.
  */
 .neighbours__more {
   display: block;

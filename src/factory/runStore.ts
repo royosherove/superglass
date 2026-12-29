@@ -1083,17 +1083,20 @@ function storeIsQuiet(): boolean {
   return saysNoWork(useDoc.getState().doc, true)
 }
 
-let drawn: { doc: ArchDocument; basis: string; key: string } | null = null
+/** Kept by the drawing: the document and the drawing of a phase are asked for in turn. */
+const drawnKeys = new WeakMap<ArchDocument, { basis: string; key: string }>()
 
 /** What is drawn, as text to compare: the basis, the diagram that is open, and the words of every diagram. */
 function drawnKey(doc: ArchDocument, found: FactoryGraph): string {
-  if (drawn && drawn.doc === doc && drawn.basis === found.basis) return drawn.key
+  const last = drawnKeys.get(doc)
+  if (last?.basis === found.basis) return last.key
   const parts: string[] = [found.basis, doc.openDiagramId ?? '', contentWords(doc)]
   for (const frame of doc.trail ?? []) parts.push(contentWords(frame))
   const inner = doc.diagrams
   if (inner) for (const id in inner) if (id !== doc.openDiagramId) parts.push(id, contentWords(inner[id]))
-  drawn = { doc, basis: found.basis, key: parts.join('\u0001') }
-  return drawn.key
+  const key = parts.join('\u0001')
+  drawnKeys.set(doc, { basis: found.basis, key })
+  return key
 }
 
 /* Where the shapes stand: advice lists its findings, and a lens names its shapes, in reading order. It is read
@@ -1740,8 +1743,8 @@ export function chipWaits(): ChipWaits {
   const load = loads ? heldLoad() : null
   const constraint = load === null ? null : (constraints.get(load) ?? null)
   const waiting = load !== null && constraint === null && constraintReader !== null && !unread.has(load)
-  // What the shapes are called is part of the answer: a rename is said at once, a drag asks nothing again.
-  const words = drawnKey(useDoc.getState().doc, graphOfRun())
+  // What the shapes are called, as the phase in hand has it, is part of the answer: a rename is said at once, a drag asks nothing again.
+  const words = drawnKey(drawingRun(), graphOfRun())
   if (chipSaid && chipSaid.run === run && chipSaid.loads === loads && chipSaid.load === load && chipSaid.constraint === constraint && chipSaid.waiting === waiting && chipSaid.words === words) return chipSaid.says
   let says = NO_CHIP_WAITS
   try {

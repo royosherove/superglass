@@ -92,6 +92,19 @@ describe('what a recording draws that its card keeps off', () => {
     expect(asked(false)).toEqual(without)
     record.remove()
   })
+
+  it('is the open list of the kept recordings too, which hangs under that corner, where the card is seen on the page', () => {
+    const card: FilmCardLaid = { item: { node: 'a' }, came: 500, stands: 'corner', pointer: { x: 0.5, y: 0.5 }, neighbour: null, viewMayBeOut: false, arrow: null, theme: 'dark', seen: false }
+    const asked = (seen: boolean) => drawnInFilm({ left: 10, top: 20, width: 800, height: 600 }, { ...card, seen })
+    const without = asked(true)
+    const list = document.createElement('div')
+    list.className = 'take-list'
+    list.getBoundingClientRect = () => new DOMRect(450, 68, 350, 120)
+    document.body.append(list)
+    expect(asked(true)).toEqual([...without, { left: 450, top: 68, width: 350, height: 120 }])
+    expect(asked(false)).toEqual(without)
+    list.remove()
+  })
 })
 
 describe('the box of a shape on the screen', () => {

@@ -212,7 +212,7 @@ interface Hands {
   lit: ID | null
   /** What a press on a neighbour's tile does; null where that tile is to read (on a card that keys brought; in front of a room, one that is not shown). */
   goTo: (tile: Tile) => (() => void) | null
-  /** What a press on "and 4 more" and on the one line does: the card of the same shape, open; null on a card that is to read. */
+  /** What a press on "and 4 more" and on the one line does: the card of the same shape, open; null on a card that is to read and on the one that a recording shows, where they are plain words. */
   openWhole: (() => void) | null
   /** The diagram above the open one, where the shapes outside stand, with its name; null at the top diagram. */
   above: ReturnType<typeof diagramAbove>
@@ -585,7 +585,8 @@ export function NeighbourMap(props: NeighbourMapProps) {
   const sides = useSides(doc, shape)
   const outside = useMemo(() => outsideRows(fromOutsideNow(file, shape.id), (other) => shapeThere(file, other)), [file, shape.id, phase])
   // Before a room and in a capture nothing leaves the diagram: the door's own condition, asked whenever the interface changes. The card that a recording shows looks as it did while it was made; it takes no press.
-  const leaves = useUI((s) => s.filmCard !== null || !nothingGoes())
+  const filmed = useUI((s) => s.filmCard !== null)
+  const leaves = useUI(() => filmed || !nothingGoes())
   const map = useRef<HTMLDivElement | null>(null)
   const travel = useTravel(map, props.open === true, by)
   const backTo = usePartOnStage((drawn) => (travel.back ? shapeIn(drawn.nodes, travel.back.to) : undefined))
@@ -607,7 +608,7 @@ export function NeighbourMap(props: NeighbourMapProps) {
     lit: props.open ? null : (props.lit ?? null),
     // In front of a room no press changes the drawing: a neighbour that is not shown is to read there.
     goTo: (tile) => (pressed && !(presenting && notShown(tile)) ? () => hop(shape.id, tile.other.id, travel.pressed()) : null),
-    openWhole: pressed ? () => openCard({ node: shape.id }, by, travel.pressed().corner ?? undefined) : null,
+    openWhole: pressed && !filmed ? () => openCard({ node: shape.id }, by, travel.pressed().corner ?? undefined) : null,
     above: diagramAbove(doc),
     // By the one door out of a diagram, which swallows the second press of a double click itself: the map leaves the page with the diagram.
     leave: (row) => (pressed && leaves ? (click) => void goOutside({ edgeId: row.ways[0].connector.id, end: row.ways[0].end }, shape.id, pressOf(click.nativeEvent)) : null),
