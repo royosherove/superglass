@@ -202,6 +202,7 @@ describe('over a keeper that lists something the door does not read', () => {
     const unread: Known = { id: 'x-broken', extension: null, fault: 'This is not an extension: the text is not JSON.' }
     return {
       mosts,
+      during: (_id, step) => step(),
       entries: () => [...[...present.values()].map((extension) => ({ id: extension.id, extension })), unread],
       read: (id) => present.get(id),
       write: (extension) => {

@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { closeSync, existsSync, mkdirSync, openSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, openSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import { AGENT_LABEL } from '../src/api/agentLabel.mjs'
@@ -21,9 +21,10 @@ import { fileNameParts, fileNameWritten, fileNamesRead } from '../src/model/file
 import type { ArchDocument } from '../src/model/types'
 import { noRouteSaid } from './addressWritten'
 import { HISTORY_FOLDER } from './history'
-import { inFolderHeld, isOwnFolder, seenAt } from './keptFolder'
+import { inFileHeld, inFolderHeld, isOwnFolder, seenAt } from './keptFolder'
 import { packWithSet } from './packs'
-import { EXTENSIONS_FOLDER, FilesRead, namesIn, PILE_SUFFIX, pileOf, shelfFileText } from './shelfFiles'
+import { EXTENSIONS_FOLDER, fileMark, FilesRead, namesIn, PILE_SUFFIX, pileOf, shelfFileText } from './shelfFiles'
+import { StepFolders } from './stepFolders'
 
 /**
  * The workspace's shelf of extensions: `<workspace>/extensions/<id>.superglass-ext.json`, one extension a file, and
@@ -90,21 +91,6 @@ function drop(file: string): void {
   }
 }
 
-/** Makes a folder inside one that is there; one that is there already is as good. */
-function madeInside(folder: string): string {
-  try {
-    mkdirSync(folder)
-  } catch (error) {
-    if ((error as { code?: unknown } | null)?.code !== 'EEXIST') throw error
-  }
-  return folder
-}
-
-/** Throws where a folder that is held stands no more under its name. */
-function stillThere(stands: () => boolean): void {
-  if (!stands()) throw new Error('Something else stands in the place of a folder of this shelf.')
-}
-
 /** The id that a name of the folder holds: none for a name that begins with a dot, or that has no ending of an extension's file. */
 function idOfFile(name: string): string | undefined {
   return name.startsWith('.') ? undefined : fileNameParts('extension', name)?.stem
@@ -135,15 +121,22 @@ function byArrival(a: Known, b: Known): number {
 }
 
 /** What the keeper answers where the folder cannot take a file: the machine's own error and path stay out of it. */
-const CANNOT_WRITE = `This workspace cannot keep extensions: "${EXTENSIONS_FOLDER}" in its folder cannot be written to. Make it a folder that this server may write to, then send this again.`
+const CANNOT_WRITE = `This workspace cannot keep extensions: "${EXTENSIONS_FOLDER}" in its folder cannot be read or written to. Make it a folder that this server may read and write to, then send this again.`
 
 /** What the keeper answers where what stood could not be kept before a change of it. `id` is that of an extension, so it is said as it is. */
 const cannotKeep = (id: string): string =>
-  `The state of "${id}" before this change could not be kept in "${EXTENSIONS_FOLDER}/${HISTORY_FOLDER}", so nothing was changed. Make that a folder that this server may write to, or move it out of "${EXTENSIONS_FOLDER}", then send this again.`
+  `The state of "${id}" before this change could not be kept in "${EXTENSIONS_FOLDER}/${HISTORY_FOLDER}", so nothing was changed. Make that a folder that this server may read and write to, or move it out of "${EXTENSIONS_FOLDER}", then send this again.`
 
 /** What the keeper answers where a state in the history has so large a number that none comes after it. `holds` is the id whose folder of states has it. */
 const numberTooLarge = (holds: string): string =>
   `A file in "${EXTENSIONS_FOLDER}/${HISTORY_FOLDER}/${holds}" has so large a number in its name that no state can be kept after it, so nothing was changed. Move that folder out of "${EXTENSIONS_FOLDER}/${HISTORY_FOLDER}", then send this again.`
+
+/** What the keeper answers where a step cannot read what its id has now: the file is a link, no file or closed to the server. `id` is that of an extension, as in `cannotKeep`. */
+const cannotRead = (id: string): string =>
+  `What "${EXTENSIONS_FOLDER}" holds under "${id}" is a link or cannot be read, so nothing was changed. Put the file itself there or move it away, then send this again.`
+
+/** What the keeper answers where the file of an id is another one at the write than the step read. */
+const changedMeanwhile = (id: string): string => `The file of "${id}" in "${EXTENSIONS_FOLDER}" was changed by something else in the same moment, so nothing was changed here. Send this again.`
 
 /** What the keeper answers where one of its folders is a link: each is a folder of the workspace itself. `named` is that folder from the workspace. */
 const linkSaid = (named: string): string => `"${named}" in the workspace is a link, not a real folder, so nothing is kept there.`
@@ -169,35 +162,105 @@ function markOf(text: string): string {
   return createHash('sha1').update(text).digest('base64url').slice(0, 16)
 }
 
+/** What the file of an id is: an extension, or a fault, or neither where its name is not its id; with the mark of its text. */
+interface Looked {
+  entry: Known | null
+  mark: string
+}
+
+/** The step that is running: its id, the folders it holds, and what the id had when it began. */
+interface Step {
+  id: string
+  folders: StepFolders
+  /** What the id has, read once as the step begins; undefined where it has no file. */
+  has: Looked | undefined
+  /** The mark of the file that was read (`fileMark`); null where there was none, or several. */
+  file: string | null
+}
+
+/** The folders of a step by their place in `StepFolders`: the shelf's, the history's and that of the id's piles. */
+const SHELF = 0
+const PAST = 1
+const PILES = 2
+
 /**
  * Where the workspace's shelf keeps its states: the folder `extensions/`, and `.history/<id>/` inside it.
  *
- * Each of the three folders is a folder of the workspace itself, or is not there yet. That is asked again at
- * every write, and of a link in place of one nothing is written, taken out or read of the history through it. An
- * extension in a folder `extensions` that is a link is still read and listed.
+ * Each of the three folders is a folder of the workspace itself, or is not there yet. Of a link in place of one
+ * nothing is written, taken out or read of the history through it. An extension in a folder `extensions` that is
+ * a link is still read and listed.
  *
- * A STEP THAT WRITES, MOVES OR TAKES OUT HOLDS ITS FOLDERS OPEN (`inFolderHeld` of ./keptFolder.ts, which says how
- * far each system lets it): it names its files beneath the folders that it opened, and asks whether those still
- * stand under their names right before a file gets its name, is kept or goes. Where they do not, nothing is.
+ * A STEP HOLDS ITS FOLDERS OPEN FROM ITS BEGINNING TO ITS END (`during`, ./stepFolders.ts): it reads the state
+ * before it beneath the folders that it opened, never through a link, and keeps, writes and takes out beneath the
+ * same ones. A folder that is a link when the step begins refuses it. Right before a file gets its name, is kept or
+ * goes, the step asks whether its folders still stand under their names, and before what the id has is written over
+ * or taken out, whether its file is still the one that was read. Where one of them is not so, nothing is.
  */
 class FolderKeeper implements ShelfKeeper {
   private readonly dir: string
   /** The folder of the earlier states, inside the folder of the shelf. */
   private readonly history: string
   /** The files of the shelf as they were last read: what each is to the list, and the mark of its text. */
-  private readonly seen = new FilesRead<{ entry: Known | null; mark: string }>()
+  private readonly seen = new FilesRead<Looked>()
   /** The states of the piles that were read: the last state of what was taken out is asked for at every list. */
   private readonly seenStates = new FilesRead<Extension | null>()
   /** The state this keeper laid last, on whatever pile, by the stamp in its name. */
   private lastLaid: { pile: Pile; id: string; stamp: number } | null = null
+  /** The step that is running; null between steps, where the list and the piles are read by the paths of their folders. */
+  private step: Step | null = null
 
   constructor(dir: string) {
     this.dir = dir
     this.history = path.join(dir, HISTORY_FOLDER)
   }
 
+  during(id: string, step: () => ShelfAnswer, refused: (inTheWay: string) => ShelfAnswer): ShelfAnswer {
+    // An id that is none has no file and no folder: the step finds nothing.
+    if (!isExtensionId(id)) return step()
+    let folders: StepFolders
+    try {
+      folders = new StepFolders(this.dir, HISTORY_FOLDER, id)
+    } catch {
+      return refused(this.inTheWay(id) ?? CANNOT_WRITE)
+    }
+    const around = this.step
+    try {
+      const began: Step = { id, folders, has: undefined, file: null }
+      if (!this.readInto(began)) return refused(cannotRead(id))
+      this.step = began
+      return step()
+    } finally {
+      this.step = around
+      folders.letGo()
+    }
+  }
+
+  /** Reads what the id of a step has now, beneath the folder that the step holds. False where something lies there that is not read: a link, no file, or one that may not be opened. */
+  private readInto(step: Step): boolean {
+    const at = step.folders.at(SHELF)
+    const lying = at === null ? [] : this.lying(step.id, at)
+    if (at === null || lying.length === 0) return true
+    if (lying.length > 1) {
+      step.has = severalLooked(step.id, lying)
+      return true
+    }
+    const has = inFileHeld(path.join(at, lying[0]), (handle, info) => {
+      step.file = fileMark(info)
+      return this.seen.lookAt(this.fileOf(step.id, lying), info, (size) => looked(step.id, handle, size))
+    })
+    if (has === 'unread') return false
+    if (has !== 'absent') step.has = has
+    return true
+  }
+
+  /** The step that is running: a state is written, kept and taken out by a step alone. */
+  private get running(): Step {
+    if (this.step === null) throw new Error('What this shelf holds changes in a step alone.')
+    return this.step
+  }
+
   entries(): Known[] {
-    const ids = new Set(namesIn(this.dir).flatMap((name) => idOfFile(name) ?? []))
+    const ids = new Set(namesIn(this.step ? this.step.folders.at(SHELF) : this.dir).flatMap((name) => idOfFile(name) ?? []))
     return [...ids].flatMap((id) => this.look(id)?.entry ?? []).sort(byArrival)
   }
 
@@ -212,68 +275,79 @@ class FolderKeeper implements ShelfKeeper {
   }
 
   write(extension: Extension): string | null {
-    if (!isExtensionId(extension.id)) throw new Error(`"${extension.id}" cannot be a file of this shelf.`)
-    const inTheWay = this.inTheWay(extension.id)
-    if (inTheWay !== null) return inTheWay
     const { id } = extension
+    const { folders } = this.running
     const text = serializeExtension(extension)
     try {
-      mkdirSync(this.dir, { recursive: true })
-      return inFolderHeld(this.dir, (at, stands) => {
-        const lying = this.lying(id, at)
-        if (lying.length > 1) return severalFiles(`"${id}"`, lying)
-        const file = this.fileOf(id, lying)
-        const temporary = path.join(at, `.${id}.${randomBytes(6).toString('hex')}.tmp`)
-        try {
-          writeFileSync(temporary, text, { encoding: 'utf8', flag: 'wx' })
-          stillThere(stands)
-          renameSync(temporary, path.join(at, path.basename(file)))
-        } catch (error) {
+      const at = folders.made(SHELF)
+      const lying = this.lying(id, at)
+      if (lying.length > 1) return severalFiles(`"${id}"`, lying)
+      const file = this.fileOf(id, lying)
+      const lies = path.join(at, path.basename(file))
+      const temporary = path.join(at, `.${id}.${randomBytes(6).toString('hex')}.tmp`)
+      try {
+        writeFileSync(temporary, text, { encoding: 'utf8', flag: 'wx' })
+        folders.mustStand()
+        if (!this.hasStill(lies)) {
           drop(temporary)
-          throw error
+          return changedMeanwhile(id)
         }
-        this.seen.wrote(file, { entry: entryOf(id, text), mark: markOf(text) })
-        return null
-      })
+        renameSync(temporary, lies)
+      } catch (error) {
+        drop(temporary)
+        throw error
+      }
+      const has: Looked = { entry: entryOf(id, text), mark: markOf(text) }
+      this.seen.wrote(file, has, lies)
+      this.running.has = has
+      return null
     } catch {
       return this.inTheWay(id) ?? CANNOT_WRITE
     }
   }
 
   remove(id: string): string | null {
-    if (!isExtensionId(id)) return null
-    const inTheWay = this.inTheWay(id)
-    if (inTheWay !== null) return inTheWay
-    if (seenAt(this.dir) === undefined) return null
+    const { folders } = this.running
+    const at = folders.at(SHELF)
+    if (at === null) return null
     try {
-      return inFolderHeld(this.dir, (at, stands) => {
-        const lying = this.lying(id, at)
-        if (lying.length > 1) return severalFiles(`"${id}"`, lying)
-        const file = this.fileOf(id, lying)
-        stillThere(stands)
-        rmSync(path.join(at, path.basename(file)), { force: true })
-        this.seen.forget(file)
-        return null
-      })
+      const lying = this.lying(id, at)
+      if (lying.length > 1) return severalFiles(`"${id}"`, lying)
+      const file = this.fileOf(id, lying)
+      const lies = path.join(at, path.basename(file))
+      folders.mustStand()
+      if (!this.hasStill(lies)) return changedMeanwhile(id)
+      rmSync(lies, { force: true })
+      this.seen.forget(file)
+      this.running.has = undefined
+      return null
     } catch {
       return this.inTheWay(id) ?? CANNOT_WRITE
     }
   }
 
+  /**
+   * Whether the file of the step's id is still what the step read, or still none. It is opened as it was for that
+   * read: a system may name the disk of a file otherwise by its path than by the open file. Where its mark is
+   * another one all the same, its text decides: not every disk says the same number and time at each look.
+   */
+  private hasStill(lies: string): boolean {
+    const { id, file, has } = this.running
+    const still = inFileHeld(lies, (handle, info) => fileMark(info) === file || (has !== undefined && has.mark !== '' && looked(id, handle, info.size).mark === has.mark))
+    return still === 'absent' ? file === null : still === true
+  }
+
   remember(pile: Pile, state: Extension, lastOfAll = false): string | null {
     const { id } = state
-    const inTheWay = this.inTheWay(id)
-    if (inTheWay !== null) return inTheWay
     try {
-      mkdirSync(this.dir, { recursive: true })
-      return this.withPilesHeld(id, 'made', (at, stands) => this.rememberIn(at, stands, pile, state, lastOfAll))
+      return this.rememberIn(this.running.folders.made(PILES), pile, state, lastOfAll)
     } catch {
       return this.inTheWay(id) ?? cannotKeep(id)
     }
   }
 
   /** Keeps a state in the folder of the piles of its id, which is held open as `at`. */
-  private rememberIn(at: string, stands: () => boolean, pile: Pile, state: Extension, lastOfAll: boolean): string | null {
+  private rememberIn(at: string, pile: Pile, state: Extension, lastOfAll: boolean): string | null {
     const { id } = state
     const text = serializeExtension(state)
     // Names are ordered by time, and never twice the same: two states of one millisecond stay two, and of two ids
@@ -288,12 +362,12 @@ class FolderKeeper implements ShelfKeeper {
     }
     for (let stamp = first; stamp < first + STATE_NAMES_TRIED && Number.isSafeInteger(stamp); stamp += 1) {
       const name = `${String(stamp).padStart(15, '0')}${PILE_SUFFIX[pile]}`
-      stillThere(stands)
+      this.running.folders.mustStand()
       const laid = layNew(path.join(at, name), text)
       if (laid === 'taken') continue
       if (laid === 'failed') break
       // Kept is what a put back would find: the newest of its pile, and one that reads.
-      if (this.states(pile, id).at(-1) === name && this.stateIn(id, name) !== undefined) {
+      if (this.states(pile, id).at(-1) === name && this.stateIn(id, name)) {
         this.lastLaid = { pile, id, stamp }
         return null
       }
@@ -318,15 +392,16 @@ class FolderKeeper implements ShelfKeeper {
   }
 
   recall(pile: Pile, id: string): Extension | undefined {
-    let found: Extension | undefined
+    let found: Extension | null | undefined
     // A state that no longer passes the door (a file changed by hand) is dropped, and the one before it is tried.
+    // One that cannot be read now is no such state: it stays, and may be read at another time.
     for (const name of this.states(pile, id).reverse()) {
       found = this.stateIn(id, name)
-      this.dropState(id, name)
+      if (found !== undefined) this.dropState(id, name)
       if (found) break
     }
     this.tidy(id)
-    return found
+    return found ?? undefined
   }
 
   newest(pile: Pile, id: string): Extension | undefined {
@@ -338,8 +413,8 @@ class FolderKeeper implements ShelfKeeper {
   }
 
   remembered(pile: Pile): string[] {
-    if (!isOwnFolder(this.dir) || !isOwnFolder(this.history)) return []
-    return namesIn(this.history)
+    if (this.step === null && !(isOwnFolder(this.dir) && isOwnFolder(this.history))) return []
+    return namesIn(this.step ? this.step.folders.at(PAST) : this.history)
       .flatMap((id) => {
         const newest = this.states(pile, id).at(-1)
         return newest === undefined ? [] : [{ id, newest }]
@@ -353,9 +428,9 @@ class FolderKeeper implements ShelfKeeper {
     this.tidy(id)
   }
 
-  /** The names of an id's files that lie in the folder (`at`, where it is held open), in the order in which the endings are read. The disk is asked at each call. */
-  private lying(id: string, at = this.dir): string[] {
-    return fileNamesRead('extension', id).filter((name) => existsSync(path.join(at, name)))
+  /** The names of an id's files that lie in the folder, in the order in which the endings are read. The disk is asked at each call. In a folder that a step holds (`at`) a link lies there too, wherever it leads. */
+  private lying(id: string, at?: string): string[] {
+    return fileNamesRead('extension', id).filter((name) => (at === undefined ? existsSync(path.join(this.dir, name)) : seenAt(path.join(at, name)) !== undefined))
   }
 
   /** The file of an id as it lies: the first of its files that are there, else the name that a new file is written with. */
@@ -373,22 +448,22 @@ class FolderKeeper implements ShelfKeeper {
     return path.join(this.history, id)
   }
 
-  /** Runs a step with the folder of the history held open inside that of the shelf. Throws where one of them is no folder of its own. */
-  private withHistoryHeld<T>(make: 'made' | 'there', step: (at: string, stands: () => boolean) => T): T {
-    return inFolderHeld(this.dir, (dir, dirStands) => {
-      const history = path.join(dir, HISTORY_FOLDER)
-      if (make === 'made') stillThere(dirStands)
-      return inFolderHeld(make === 'made' ? madeInside(history) : history, (at, stands) => step(at, () => dirStands() && stands()))
-    })
-  }
-
-  /** The same with the folder of an id's piles, held open inside the history. */
-  private withPilesHeld<T>(id: string, make: 'made' | 'there', step: (at: string, stands: () => boolean) => T): T {
-    return this.withHistoryHeld(make, (history, historyStands) => {
-      const piles = path.join(history, id)
-      if (make === 'made') stillThere(historyStands)
-      return inFolderHeld(make === 'made' ? madeInside(piles) : piles, (at, stands) => step(at, () => historyStands() && stands()))
-    })
+  /**
+   * Runs a read on the folder of an id's piles, by the way to it: in a step the folder that the step holds, or for
+   * another id the one inside the history that it holds, open for as long as the read lasts. Undefined where the id
+   * has none, or a link stands on the way to it.
+   */
+  private inPiles<T>(id: string, read: (at: string) => T): T | undefined {
+    if (!isExtensionId(id)) return undefined
+    if (this.step === null) return this.holdsPiles(id) ? read(this.pilesOf(id)) : undefined
+    const at = this.step.folders.at(id === this.step.id ? PILES : PAST)
+    if (at === null) return undefined
+    if (id === this.step.id) return read(at)
+    try {
+      return inFolderHeld(path.join(at, id), read)
+    } catch {
+      return undefined
+    }
   }
 
   /** Whether the piles of an id lie in the workspace itself: each folder on the way to them is there, and none is a link. */
@@ -410,60 +485,70 @@ class FolderKeeper implements ShelfKeeper {
 
   /** The names of the states on a pile of an id, oldest first. */
   private states(pile: Pile, id: string): string[] {
-    if (!isExtensionId(id) || !this.holdsPiles(id)) return []
-    return namesIn(this.pilesOf(id))
-      .filter((name) => pileOf(name) === pile)
-      .sort(byStamp)
+    const names = this.inPiles(id, (at) => namesIn(at)) ?? []
+    return names.filter((name) => pileOf(name) === pile).sort(byStamp)
   }
 
-  private stateIn(id: string, name: string): Extension | undefined {
-    const file = path.join(this.pilesOf(id), name)
-    const state = this.seenStates.look(file, (size) => {
-      const read = shelfFileText(file, size)
-      return 'text' in read ? (entryOf(id, read.text)?.extension ?? null) : null
-    })
-    return state ?? undefined
+  /** A state of an id as its file holds it: null where the file was read and does not pass the door, undefined where it could not be read, as of a link. */
+  private stateIn(id: string, name: string): Extension | null | undefined {
+    const state = this.inPiles(id, (at) =>
+      inFileHeld(path.join(at, name), (handle, info) =>
+        this.seenStates.lookAt(path.join(this.pilesOf(id), name), info, (size) => {
+          const read = shelfFileText(handle, size)
+          return 'text' in read ? (entryOf(id, read.text)?.extension ?? null) : null
+        }),
+      ),
+    )
+    return typeof state === 'string' ? undefined : state
   }
 
   private dropState(id: string, name: string): void {
-    try {
-      this.withPilesHeld(id, 'there', (at, stands) => {
-        stillThere(stands)
-        drop(path.join(at, name))
-      })
-    } catch {
-      // No folder of this shelf holds the state: nothing to take out.
-      return
-    }
-    this.seenStates.forget(path.join(this.pilesOf(id), name))
+    this.inPiles(id, (at) => {
+      if (!this.running.folders.stand()) return
+      drop(path.join(at, name))
+      this.seenStates.forget(path.join(this.pilesOf(id), name))
+    })
   }
 
   /** The folder of an id's piles goes with its last state. */
   private tidy(id: string): void {
+    const { folders, id: own } = this.running
+    const at = folders.at(PAST)
+    if (at === null || !folders.stand()) return
     try {
-      this.withHistoryHeld('there', (at, stands) => {
-        stillThere(stands)
-        rmdirSync(path.join(at, id))
-      })
+      rmdirSync(path.join(at, id))
     } catch {
       // Not there, or not empty: nothing to tidy.
+      return
     }
+    if (id === own) folders.letGo(PILES)
   }
 
   /**
-   * What the file of an id is now: an extension or a fault, with the mark of its text; undefined where no file is
-   * there. Where more than one file lies, none is read: the fault names them.
+   * What the file of an id is now; undefined where no file is there. Where more than one file lies, none is read:
+   * the fault names them. Of the id of a step it is what the step read as it began, or wrote since.
    */
-  private look(id: string): { entry: Known | null; mark: string } | undefined {
-    const lying = this.lying(id)
-    if (lying.length > 1) return { entry: { id, extension: null, fault: severalFiles('It', lying) }, mark: '' }
+  private look(id: string): Looked | undefined {
+    if (this.step?.id === id) return this.step.has
+    const at = this.step ? this.step.folders.at(SHELF) : this.dir
+    if (at === null) return undefined
+    const lying = this.lying(id, this.step ? at : undefined)
+    if (lying.length > 1) return severalLooked(id, lying)
     const file = this.fileOf(id, lying)
-    return this.seen.look(file, (size) => {
-      const read = shelfFileText(file, size)
-      return 'text' in read ? { entry: entryOf(id, read.text), mark: markOf(read.text) } : { entry: { id, extension: null, fault: read.unread }, mark: '' }
-    })
+    if (this.step === null) return this.seen.look(file, (size) => looked(id, file, size))
+    const has = inFileHeld(path.join(at, path.basename(file)), (handle, info) => this.seen.lookAt(file, info, (size) => looked(id, handle, size)))
+    return typeof has === 'string' ? undefined : has
   }
 }
+
+/** What the text of a file of an id is to the list: `from` is the file by its path, or held open. */
+function looked(id: string, from: string | number, size: number): Looked {
+  const read = shelfFileText(from, size)
+  return 'text' in read ? { entry: entryOf(id, read.text), mark: markOf(read.text) } : { entry: { id, extension: null, fault: read.unread }, mark: '' }
+}
+
+/** What an id with several files is to the list: none of them is read. */
+const severalLooked = (id: string, names: readonly string[]): Looked => ({ entry: { id, extension: null, fault: severalFiles('It', names) }, mark: '' })
 
 /** What an icon set would share its id with in this workspace: the icon set of a pack that stands, said in one sentence; null for any other extension. */
 function packSetInTheWay(workspaceDir: string, { id, kind }: Extension): string | null {

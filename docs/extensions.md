@@ -83,8 +83,8 @@ view can do.
 |---|---|---|
 | `get_extensions` | nothing; or `kind`; or `id` | the kinds that can be added, what is built in, what is added, what is offered and what was taken out; with `kind` that kind's contract in full with an example; with `id` one extension as kept |
 | `try_extension` | `extension`, `diagram`? | "It passes." and, with a diagram, what it would show on that diagram's run, as text; or every fault at once. Keeps nothing |
-| `set_extension` | `extension`; or `id` with `on`; `merge`? | a new one: "Kept as offered: Costs. The person sees a card in the app and adds it with a button; until then it shows nowhere." A change of one that is added: "Changed Costs. The person sees it at once and can put it back." A change of an offer: "Changed the offer Costs. It still waits for the person's button on its card, which shows again." A change of one that is switched off says that it shows nowhere until it is switched on. A switch: "Switched off Costs."; of an offer: "Switched on the offer Costs. It still waits for the person's button on its card and shows nowhere until then." |
-| `remove_extension` | `id` | "Took out Costs. The person can put it back in File, Extensions." |
+| `set_extension` | `extension`; or `id` with `on`; `merge`? | a new one: `Kept as offered: "Costs". The person sees a card in the app and adds it with a button; until then it shows nowhere.` A change of one that is added: `Changed "Costs". The person sees it at once and can put it back.` A change of an offer: `Changed the offer "Costs". It still waits for the person's button on its card, which shows again.` A change of one that is switched off says that it shows nowhere until it is switched on. A switch: `Switched off "Costs".`; of an offer: `Switched on the offer "Costs". It still waits for the person's button on its card and shows nowhere until then.` |
+| `remove_extension` | `id` | `Took out "Costs". The person can put it back in File, Extensions.` |
 
 What is built in cannot be switched off or taken out ("Build is built in and cannot be taken out.").
 

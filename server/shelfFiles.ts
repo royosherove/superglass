@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
+import type { Stats } from 'node:fs'
 import path from 'node:path'
 import { isRecord } from '../src/api/fields'
 import { textAsJson, tooLongToRead } from '../src/extend/format'
@@ -17,7 +18,8 @@ import { HISTORY_FOLDER } from './history'
 export const EXTENSIONS_FOLDER = 'extensions'
 
 /** The names in a folder; none where it is not there. */
-export function namesIn(folder: string): string[] {
+export function namesIn(folder: string | null): string[] {
+  if (folder === null) return []
   try {
     return readdirSync(folder)
   } catch {
@@ -34,13 +36,16 @@ export function pileOf(name: string): Pile | null {
   return name.endsWith(PILE_SUFFIX.behind) ? 'behind' : null
 }
 
-/** What files held when they were last read, by their path: a file is read again only when its time or size changed. */
+/** A mark of the file that lies under a name, of which file it is and of its time and size: another file, or the same one written since, has another. */
+export const fileMark = ({ dev, ino, mtimeMs, size }: Pick<Stats, 'dev' | 'ino' | 'mtimeMs' | 'size'>): string => `${dev}:${ino}:${mtimeMs}:${size}`
+
+/** What files held when they were last read, by their path: a file is read again only when another lies there, or its time or size changed. */
 export class FilesRead<T> {
-  private readonly seen = new Map<string, { mtimeMs: number; size: number; held: T }>()
+  private readonly seen = new Map<string, { mark: string; held: T }>()
 
   /** What the file holds now, read with `read` only where it is new or changed; undefined where no file is there. */
   look(file: string, read: (size: number) => T): T | undefined {
-    let info: { mtimeMs: number; size: number; isFile(): boolean }
+    let info: Stats
     try {
       info = statSync(file)
     } catch {
@@ -48,24 +53,28 @@ export class FilesRead<T> {
       return undefined
     }
     if (!info.isFile()) return undefined
-    const known = this.seen.get(file)
-    if (known && known.mtimeMs === info.mtimeMs && known.size === info.size) return known.held
-    let held: T
     try {
-      held = read(info.size)
+      return this.lookAt(file, info, read)
     } catch {
       // Gone between the look and the read.
       return undefined
     }
-    this.seen.set(file, { mtimeMs: info.mtimeMs, size: info.size, held })
+  }
+
+  /** The same of a file that was looked at already, whoever holds it open: `info` is what that look said. Throws where the read does. */
+  lookAt(file: string, info: Stats, read: (size: number) => T): T {
+    const mark = fileMark(info)
+    const known = this.seen.get(file)
+    if (known?.mark === mark) return known.held
+    const held = read(info.size)
+    this.seen.set(file, { mark, held })
     return held
   }
 
-  /** What was just written is what a fresh read of the file would give: memory and disk never disagree. */
-  wrote(file: string, held: T): void {
+  /** What was just written is what a fresh read of the file would give: memory and disk never disagree. `lies` is the way to the file where its folder is held open. */
+  wrote(file: string, held: T, lies: string): void {
     try {
-      const info = statSync(file)
-      this.seen.set(file, { mtimeMs: info.mtimeMs, size: info.size, held })
+      this.seen.set(file, { mark: fileMark(statSync(lies)), held })
     } catch {
       this.seen.delete(file)
     }
@@ -77,12 +86,12 @@ export class FilesRead<T> {
 }
 
 /**
- * The text of a file of the shelf, the file of an id or a state on a pile, at the size that a look just gave
+ * The text of a file of the shelf, by its path or held open, the file of an id or a state on a pile, at the size that a look just gave
  * it; or, in `unread`, the sentence for a file of more bytes than the app reads. The keeper of the shelf and the
  * look at it both open a file here and read its text as the door does (`textAsJson`): one file is one thing to
  * both.
  */
-export function shelfFileText(file: string, size: number): { text: string } | { unread: string } {
+export function shelfFileText(file: string | number, size: number): { text: string } | { unread: string } {
   const unread = tooLongToRead(size, 'bytes')
   return unread === null ? { text: readFileSync(file, 'utf8') } : { unread }
 }

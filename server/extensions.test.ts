@@ -461,7 +461,7 @@ describe('the folder', () => {
     expect((await call('GET', '/api/extensions')).body).toMatchObject({ extensions: [], takenOut: [] })
     expect(await call('PUT', '/api/extensions/x-costs', view(), 'mcp')).toEqual({
       status: 409,
-      body: { error: 'This workspace cannot keep extensions: "extensions" in its folder cannot be written to. Make it a folder that this server may write to, then send this again.' },
+      body: { error: 'This workspace cannot keep extensions: "extensions" in its folder cannot be read or written to. Make it a folder that this server may read and write to, then send this again.' },
     })
     expect(known()).toEqual([])
   })

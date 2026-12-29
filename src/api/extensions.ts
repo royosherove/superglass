@@ -3,7 +3,6 @@ import type { Extension, ExtensionBy } from '../extend/format'
 import { kindOf, kinds, noSuchKind, workOf } from '../extend/kinds'
 import type { KindRow } from '../extend/kinds'
 import type { Known, TakenOut } from '../extend/known'
-import { saidWithId } from '../extend/packs/whatDraws'
 import { faultsSaid, noSuchExtension } from '../extend/shelf'
 import type { ShelfAnswer } from '../extend/shelf'
 import { byItselfHead, ways } from '../extend/ways'
@@ -12,6 +11,7 @@ import type { ArchDocument } from '../model/types'
 import { NAME } from '../name.mjs'
 import { partOfAddress } from './addressPart'
 import { showBare, showLines } from './fields'
+import { quotedOrById } from './flatName'
 import { quotedName } from './traces'
 
 /**
@@ -452,7 +452,7 @@ export async function setExtension(port: ExtensionsPort, ask: SetExtension, voic
     if (typeof builtIn === 'string') return refusedWith(EXTENSION_WORDS.builtInIsOn(builtIn))
     if (builtIn !== null) return refused(builtIn)
     const switched = await port.setOn(ask.id, ask.on === true)
-    return switched.ok ? said(switched, EXTENSION_WORDS.switched(switched.extension)) : refused(switched)
+    return switched.ok ? said(switched, EXTENSION_WORDS.switched({ ...switched.extension, name: quotedOrById(switched.extension) })) : refused(switched)
   }
   // Whether the id was on the shelf before: a new offer and a changed one are both answered "offered".
   const id = idOf(ask.extension)
@@ -463,11 +463,12 @@ export async function setExtension(port: ExtensionsPort, ask: SetExtension, voic
 /**
  * What is said of the answer of a put: a refusal as a refusal is said, else the one sentence of what the shelf
  * answered, with the notes of the door under it. `wasThere`: whether the id was on the shelf before the put,
- * which tells a changed offer from a new one. A name that shows nothing is followed by its id.
+ * which tells a changed offer from a new one. The name stands in quotation marks and is followed by its id where it
+ * shows nothing (`named`): what stands behind the marks is the app's word, never a part of the name.
  */
-export function putSaid(kept: ShelfAnswer, wasThere: boolean, voice: Voice): Said {
+export function putSaid(kept: ShelfAnswer, wasThere: boolean, voice: Voice, named: (extension: Extension) => string = quotedOrById): Said {
   if (!kept.ok) return refused(kept)
-  const name = saidWithId(kept.extension.name, kept.extension.name, kept.extension.id)
+  const name = named(kept.extension)
   const sentence =
     kept.what === 'changed'
       ? EXTENSION_WORDS.changed({ ...kept.extension, name })
@@ -487,13 +488,13 @@ export async function removeExtension(port: ExtensionsPort, id: string): Promise
   if (typeof builtIn === 'string') return refusedWith(EXTENSION_WORDS.builtInStays(builtIn))
   if (builtIn !== null) return refused(builtIn)
   const removed = await port.remove(id)
-  return removed.ok ? said(removed, EXTENSION_WORDS.tookOut(removed.extension.name)) : refused(removed)
+  return removed.ok ? said(removed, EXTENSION_WORDS.tookOut(quotedOrById(removed.extension))) : refused(removed)
 }
 
 /** `superglass extension undo`: puts back what was there before the last change, switch or removal. */
 export async function putBackExtension(port: ExtensionsPort, id: string, voice: Voice): Promise<Said> {
   const back = await port.putBack(id)
   if (!back.ok) return refused(back)
-  const { name } = back.extension
+  const name = quotedOrById(back.extension)
   return said(back, back.what === 'offered' ? EXTENSION_WORDS.putBackAsOffer(name, voice) : EXTENSION_WORDS.putBack(name))
 }

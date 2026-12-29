@@ -19,7 +19,8 @@ const ID = 'x-casts-by-bell'
 const FILE = `${ID}.superglass-ext.json`
 /** A view of the foundry, with a sentence that tells one state from another. */
 const casts = (about = 'What each bell took.', id = ID): Record<string, unknown> => ({ ...costs, id, name: `Casts ${id.slice(2, 12)}`, about })
-const CANNOT_WRITE = 'This workspace cannot keep extensions: "extensions" in its folder cannot be written to. Make it a folder that this server may write to, then send this again.'
+const CANNOT_WRITE = 'This workspace cannot keep extensions: "extensions" in its folder cannot be read or written to. Make it a folder that this server may read and write to, then send this again.'
+const CANNOT_READ = `What "extensions" holds under "${ID}" is a link or cannot be read, so nothing was changed. Put the file itself there or move it away, then send this again.`
 const linkSaid = (named: string): string => `"${named}" in the workspace is a link, not a real folder, so nothing is kept there.`
 
 /** The three folders, each by its name from the workspace. */
@@ -78,6 +79,9 @@ describe.each(PLACES)('a workspace whose %s is a link to a folder outside it', (
     ['a change', (shelf) => put(shelf, casts('Fourth.'))],
     ['a removal', (shelf) => shelf.remove(ID, 'person')],
     ['a switch', (shelf) => shelf.setState(ID, { on: false }, 'person')],
+    ['a switch that has nothing to change', (shelf) => shelf.setState(ID, { on: true }, 'person')],
+    ['a put back', (shelf) => shelf.putBack(ID)],
+    ['a newer brought back', (shelf) => shelf.putNewer(ID)],
   ])('%s answers one sentence and writes nothing, in the folder outside and in the workspace', (_what, asked) => {
     const workspace = foundry()
     const outside = linked(workspace, place)
@@ -93,7 +97,7 @@ describe.each(PLACES)('a workspace whose %s is a link to a folder outside it', (
     const shelf = new ExtensionShelf(workspace)
     expect(shelf.list()).toMatchObject([{ id: ID, extension: { about: 'Third.' }, canPutBack: false, canPutNewer: false }])
     expect(shelf.takenOut()).toEqual([])
-    expect(shelf.putBack(ID)).toMatchObject({ ok: false, status: 409 })
+    expect(shelf.putBack(ID)).toEqual({ ok: false, status: 409, error: linkSaid(place) })
     expect([lies(outside), lies(workspace)]).toEqual(before)
   })
 
@@ -118,6 +122,34 @@ describe.each(PLACES)('a workspace whose %s is a link to a folder outside it', (
   it('the sentence is one line, no longer than that of a folder that cannot be written to', () => {
     expect(linkSaid(place)).toMatch(/^[\x20-\x7e]+$/)
     expect(linkSaid(place).length).toBeLessThanOrEqual(CANNOT_WRITE.length)
+  })
+})
+
+describe.each<[string, (file: string, outside: string) => void]>([
+  ['a link to a file outside', (file, outside) => {
+    fs.writeFileSync(path.join(outside, 'theirs.json'), fs.readFileSync(file, 'utf8').replace('Third.', 'Theirs.'))
+    fs.renameSync(file, path.join(outside, 'moved.json'))
+    fs.symlinkSync(path.join(outside, 'theirs.json'), file)
+  }],
+  ['a link to nothing', (file, outside) => {
+    fs.renameSync(file, path.join(outside, 'moved.json'))
+    fs.symlinkSync(path.join(outside, 'not-there.json'), file)
+  }],
+  ['a file that the server may not read', (file) => fs.chmodSync(file, 0o000)],
+])('where the file of an extension is %s', (_what, becomes) => {
+  it.each<[string, (shelf: ExtensionShelf) => ShelfAnswer]>([
+    ['a change', (shelf) => put(shelf, casts('Fourth.'))],
+    ['a removal', (shelf) => shelf.remove(ID, 'person')],
+    ['a switch', (shelf) => shelf.setState(ID, { on: false }, 'person')],
+    ['a put back', (shelf) => shelf.putBack(ID)],
+  ])('%s answers one sentence and changes nothing', (_step, asked) => {
+    const [workspace, outside] = [foundry(), fresh('outside')]
+    const file = path.join(workspace, 'extensions', FILE)
+    becomes(file, outside)
+    const names = fs.readdirSync(workspace, { recursive: true })
+    const [before, stands] = [lies(outside), fs.lstatSync(file).ino]
+    expect(asked(new ExtensionShelf(workspace))).toEqual({ ok: false, status: 409, error: CANNOT_READ })
+    expect([lies(outside), fs.lstatSync(file).ino, fs.readdirSync(workspace, { recursive: true })]).toEqual([before, stands, names])
   })
 })
 

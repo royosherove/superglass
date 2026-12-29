@@ -5,7 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startServer } from '../../server/app'
 import { PACK_PAGE } from '../../server/packInstall/testing/trees'
 import { showLines } from '../../src/api/fields'
+import { LEFT_SAYS } from '../../src/extend/packs/leftSays'
 import type { PackListing } from '../../src/extend/packs/manifest'
+import type { PictureLeft } from '../../src/extend/packs/writtenByInstall'
 import { EXIT } from '../errors'
 import type { Io } from '../io'
 import { run } from '../run'
@@ -435,22 +437,24 @@ describe('superglass pack check', () => {
       ['bytes that are no text', Uint8Array.from([0x3c, 0x73, 0x76, 0x67, 0x00, 0xff, 0xfe])],
     ]
     /** Pictures that are not in the artwork format and that the page redraws if it can: what comes of them only a browser knows. */
-    const REDRAWN: [what: string, text: string][] = [
+    const REDRAWN: [what: string, text: string, leftAtInstall?: PictureLeft][] = [
       ['an outline with a stroke of currentColor', picture('<path d="M8 8L56 56" fill="none" stroke="currentColor"/>')],
-      ['an attribute that begins with on', picture(`<rect width="8" height="8" fill="none" ${ONCLICK}="1"/>`)],
+      ['an attribute that begins with on', picture(`<rect width="8" height="8" fill="none" ${ONCLICK}="1"/>`), 'event'],
       ['a path of 195,000 bytes', picture(`<path d="${'M0 0L9 9'.repeat(24_375)}" fill="#2f6fde"/>`)],
-      ['a link around a rectangle', picture(`<a href="http://127.0.0.1:9/">${DRAWN}</a>`)],
-      ['a script element beside a rectangle', picture(`${DRAWN}<${SCRIPT}>1</${SCRIPT}>`)],
+      ['a link around a rectangle', picture(`<a href="http://127.0.0.1:9/">${DRAWN}</a>`), 'anchor'],
+      ['a script element beside a rectangle', picture(`${DRAWN}<${SCRIPT}>1</${SCRIPT}>`), 'script'],
     ]
 
-    it.each(REDRAWN)('says of the picture of a shape that holds %s to look at it in the app, counts it, and ends 0', async (what, text) => {
+    it.each(REDRAWN)('says of the picture of a shape that holds %s to look at it in the app, counts it where an install writes it, and ends 0', async (what, text, leftAtInstall) => {
       const folder = await copyOfHello(`shape-redrawn-${REDRAWN.findIndex(([name]) => name === what)}`)
       await writeFile(path.join(folder, 'shapes/router.svg'), text)
       const said = await check(folder)
-      expect(said.out).toBe(`${HELLO_CARD.replace('"hello"', `"${path.basename(folder)}"`)}\n  To look at: ${redrawnSays('shapes/router.svg')}\nSuperglass takes this pack.`)
+      const card = HELLO_CARD.replace('"hello"', `"${path.basename(folder)}"`)
+      const left = leftAtInstall === undefined ? null : LEFT_SAYS.notWritten([{ file: '"shapes/router.svg"', why: leftAtInstall }])
+      expect(said.out).toBe(`${left === null ? card : `${card.replace(', 1 with its own picture, and 3 more pictures', ' and 3 pictures')}\n  ${left}`}\n  To look at: ${redrawnSays('shapes/router.svg')}\nSuperglass takes this pack.`)
       expect(said).toMatchObject({ code: EXIT.ok, err: '' })
       const json = await check(folder, '--json')
-      expect(JSON.parse(json.out)).toMatchObject({ taken: true, packs: [{ shapes: 2, icons: 3, ownPictures: 1, left: [], redrawn: [redrawnSays('shapes/router.svg')], faults: [] }] })
+      expect(JSON.parse(json.out)).toMatchObject({ taken: true, packs: [{ shapes: 2, icons: 3, ...(left === null && { ownPictures: 1 }), left: [], redrawn: [redrawnSays('shapes/router.svg')], faults: [] }] })
       expect(json.code).toBe(EXIT.ok)
     })
 

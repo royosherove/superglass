@@ -129,7 +129,7 @@ describe('what an answer says', () => {
   it('a new extension is kept as offered, and the answer says where the button is', async () => {
     const shelf = new MemoryShelf()
     const offered = await setExtension(portOn(shelf), { extension: costs }, 'tool')
-    expect(offered.text).toBe('Kept as offered: Costs. The person sees a card in the app and adds it with a button; until then it shows nowhere.')
+    expect(offered.text).toBe('Kept as offered: "Costs". The person sees a card in the app and adds it with a button; until then it shows nowhere.')
     expect(shelf.read('x-costs')).toMatchObject({ accepted: false, by: 'agent' })
   })
 
@@ -137,7 +137,7 @@ describe('what an answer says', () => {
     const shelf = new MemoryShelf()
     await setExtension(portOn(shelf), { extension: costs }, 'tool')
     const changed = await setExtension(portOn(shelf), { extension: withTokens }, 'tool')
-    expect(changed.text).toBe("Changed the offer Costs. It still waits for the person's button on its card, which shows again.")
+    expect(changed.text).toBe("Changed the offer \"Costs\". It still waits for the person's button on its card, which shows again.")
     expect(shelf.read('x-costs')?.accepted).toBe(false)
   })
 
@@ -145,23 +145,35 @@ describe('what an answer says', () => {
     const shelf = new MemoryShelf()
     shelf.put(costs, 'person', { accept: true })
     const changed = await setExtension(portOn(shelf), { extension: withTokens }, 'tool')
-    expect(changed.text).toBe('Changed Costs. The person sees it at once and can put it back.')
+    expect(changed.text).toBe('Changed "Costs". The person sees it at once and can put it back.')
     expect(shelf.read('x-costs')?.accepted).toBe(true)
   })
 
   it('at a terminal an offer says how to add it, and --accept adds at once', async () => {
     const shelf = new MemoryShelf()
     const offered = await setExtension(portOn(shelf, 'person'), { extension: costs }, 'terminal')
-    expect(offered.text).toBe('Kept as offered: Costs. Add it with the button on its card in the app, or again with --accept.')
+    expect(offered.text).toBe('Kept as offered: "Costs". Add it with the button on its card in the app, or again with --accept.')
     const added = await setExtension(portOn(shelf, 'person'), { extension: costs, accept: true }, 'terminal')
-    expect(added.text).toBe('Added Costs. It shows in the app now; File, Extensions switches it off or takes it out.')
+    expect(added.text).toBe('Added "Costs". It shows in the app now; File, Extensions switches it off or takes it out.')
     expect(shelf.read('x-costs')?.accepted).toBe(true)
+  })
+
+  it('says a name in quotation marks, and an id behind them only as the app says it, whatever the name holds', async () => {
+    const shelf = new MemoryShelf()
+    const port = portOn(shelf, 'person')
+    const blank = String.fromCodePoint(0x2800)
+    const add = async (id: string, name: string): Promise<string> => (await setExtension(port, { extension: { ...costs, id, name }, accept: true }, 'terminal')).text.split('. ')[0]
+    expect(await add('x-first', `${blank} (x-second)`)).toBe(`Added "${blank} (x-second)"`)
+    expect(await add('x-third', blank)).toBe(`Added "${blank}" (x-third)`)
+    expect((await setExtension(port, { id: 'x-first', on: false }, 'terminal')).text).toBe(`Switched off "${blank} (x-second)".`)
+    expect((await removeExtension(port, 'x-third')).text).toMatch(`Took out "${blank}" (x-third). `)
+    expect((await putBackExtension(port, 'x-third', 'terminal')).text).toMatch(`Put back "${blank}" (x-third) as `)
   })
 
   it.each([['nothing', undefined], ['null', null], ['a text', 'costs'], ['a number', 7]])('where the read of the id answers %s, the answer of the put is what is said', async (_what, read) => {
     const port: ExtensionsPort = { ...portOn(new MemoryShelf(), 'agent'), read: async () => read as unknown as Refused }
     expect(await setExtension(port, { extension: costs, accept: true }, 'tool')).toMatchObject({ ok: false, status: 403, text: ONLY_THE_PERSON })
-    expect(await setExtension(port, { extension: costs }, 'tool')).toMatchObject({ ok: true, text: expect.stringContaining(EXTENSION_WORDS.offered('Costs', 'tool')) })
+    expect(await setExtension(port, { extension: costs }, 'tool')).toMatchObject({ ok: true, text: expect.stringContaining(EXTENSION_WORDS.offered('"Costs"', 'tool')) })
   })
 
   it('an agent that asks to accept is refused in the shelf\'s sentence', async () => {
@@ -175,9 +187,9 @@ describe('what an answer says', () => {
     const shelf = new MemoryShelf()
     shelf.put(costs, 'person', { accept: true })
     const port = portOn(shelf)
-    expect((await setExtension(port, { id: 'x-costs', on: false }, 'tool')).text).toBe('Switched off Costs.')
+    expect((await setExtension(port, { id: 'x-costs', on: false }, 'tool')).text).toBe('Switched off "Costs".')
     expect(shelf.read('x-costs')?.on).toBe(false)
-    expect((await setExtension(port, { id: 'x-costs', on: true }, 'tool')).text).toBe('Switched on Costs.')
+    expect((await setExtension(port, { id: 'x-costs', on: true }, 'tool')).text).toBe('Switched on "Costs".')
     expect(shelf.read('x-costs')?.on).toBe(true)
   })
 
@@ -186,7 +198,7 @@ describe('what an answer says', () => {
     shelf.put(costs, 'person', { accept: true })
     shelf.setState('x-costs', { on: false }, 'person')
     const changed = await setExtension(portOn(shelf), { extension: withTokens }, 'tool')
-    expect(changed.text).toBe('Changed Costs. It is switched off, so it shows nowhere until it is switched on; the person can put it back.')
+    expect(changed.text).toBe('Changed "Costs". It is switched off, so it shows nowhere until it is switched on; the person can put it back.')
     expect(shelf.read('x-costs')).toMatchObject({ accepted: true, on: false })
   })
 
@@ -194,7 +206,7 @@ describe('what an answer says', () => {
     const shelf = new MemoryShelf()
     const port = portOn(shelf)
     await setExtension(port, { extension: costs }, 'tool')
-    const stillAnOffer = " the offer Costs. It still waits for the person's button on its card and shows nowhere until then."
+    const stillAnOffer = " the offer \"Costs\". It still waits for the person's button on its card and shows nowhere until then."
     expect((await setExtension(port, { id: 'x-costs', on: false }, 'tool')).text).toBe(`Switched off${stillAnOffer}`)
     expect((await setExtension(port, { id: 'x-costs', on: true }, 'tool')).text).toBe(`Switched on${stillAnOffer}`)
     expect(shelf.read('x-costs')).toMatchObject({ accepted: false, on: true })
@@ -224,7 +236,7 @@ describe('what an answer says', () => {
   it('takes one out and says where the person puts it back', async () => {
     const shelf = new MemoryShelf()
     shelf.put(costs, 'person', { accept: true })
-    expect((await removeExtension(portOn(shelf), 'x-costs')).text).toBe('Took out Costs. The person can put it back in File, Extensions.')
+    expect((await removeExtension(portOn(shelf), 'x-costs')).text).toBe('Took out "Costs". The person can put it back in File, Extensions.')
     expect(shelf.list()).toEqual([])
   })
 
@@ -233,7 +245,7 @@ describe('what an answer says', () => {
     shelf.put(costs, 'person', { accept: true })
     shelf.remove('x-costs', 'person')
     const back = await putBackExtension(portOn(shelf, 'agent'), 'x-costs', 'tool')
-    expect(back.text).toBe('Put back Costs as an offer. The person sees a card in the app and adds it with a button; until then it shows nowhere.')
+    expect(back.text).toBe('Put back "Costs" as an offer. The person sees a card in the app and adds it with a button; until then it shows nowhere.')
     expect(shelf.read('x-costs')?.accepted).toBe(false)
   })
 
@@ -242,7 +254,7 @@ describe('what an answer says', () => {
     shelf.put(costs, 'person', { accept: true })
     shelf.remove('x-costs', 'person')
     const person = portOn(shelf, 'person')
-    expect((await putBackExtension(person, 'x-costs', 'terminal')).text).toBe('Put back Costs as it was before the last change.')
+    expect((await putBackExtension(person, 'x-costs', 'terminal')).text).toBe('Put back "Costs" as it was before the last change.')
     expect(shelf.read('x-costs')?.accepted).toBe(true)
     expect(await putBackExtension(person, 'x-costs', 'terminal')).toMatchObject({ ok: false, status: 409, text: 'Nothing to put back for "x-costs".' })
   })
@@ -507,7 +519,7 @@ describe('what there is, as text', () => {
 
   /** A shelf whose one place is held by a file that the door does not read, with the fault it is listed with. */
   const shelfWithAFileNotRead = (fault: string): Shelf => {
-    const keeper: ShelfKeeper = { entries: () => [{ id: 'x-costs', extension: null, fault }], read: () => undefined, write: () => null, remove: () => null, remember: () => null, trim: () => {}, recall: () => undefined, newest: () => undefined, remembered: () => [], forget: () => {} }
+    const keeper: ShelfKeeper = { during: (_id, step) => step(), entries: () => [{ id: 'x-costs', extension: null, fault }], read: () => undefined, write: () => null, remove: () => null, remember: () => null, trim: () => {}, recall: () => undefined, newest: () => undefined, remembered: () => [], forget: () => {} }
     return new Shelf(keeper, 'workspace')
   }
   const notReadSaid = (fault: string): string => `"x-costs" is kept here as a file that this app does not read: ${fault} Mend that file or remove it, then send this again.`

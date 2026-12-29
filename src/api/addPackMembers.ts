@@ -161,12 +161,8 @@ function shelfAnswerOf(answer: unknown, id: string): ShelfAnswer | undefined {
 /** What an asker of the workspace answered; a workspace that cannot be listed where that is no answer. */
 const heldOf = (held: unknown): HeldForAdding => (isRecord(held) ? { listing: held.listing, read: held.read } : { listing: null, read: [] })
 
-/** What a shelf answered with the name in it as a sentence says one: in quotation marks, on one line, and each mark that is drawn as nothing by its number, as the line before the question has it; the id follows a name that shows nothing. */
-function withNameQuoted(answer: ShelfAnswer): ShelfAnswer {
-  if (!answer.ok) return answer
-  const { name, id } = answer.extension
-  return { ...answer, extension: { ...answer.extension, name: saidWithId(name, byNumber(quotedName(withoutUnseen(name))), id) } }
-}
+/** A name as the sentence of a put says it, with each mark that is drawn as nothing by its number, as the line before the question has it; the id follows a name that shows nothing. */
+const namedByNumber = ({ name, id }: Extension): string => saidWithId(name, byNumber(quotedName(withoutUnseen(name))), id)
 
 /** What was shown of a member, what is planned of it now, and what the workspace held when it was shown: what a member is held to at its put. */
 interface HeldTo {
@@ -211,7 +207,7 @@ async function memberAdded(ask: PackMembersAsk, place: Omit<MemberPlace, 'id'>, 
   const answer = shelfAnswerOf(await answerOf(() => ask.port.put(sent, { accept: true })), made.id)
   if (!answer) return { ...named, became: 'notKnown', says: ADD_SAYS.noAnswer }
   const became: MemberBecame = !answer.ok ? 'notAdded' : answer.what === 'accepted' ? 'added' : answer.what === 'changed' ? 'changed' : 'notAdded'
-  return { ...named, became, says: putSaid(withNameQuoted(answer), planned.does === 'change', 'terminal').text }
+  return { ...named, became, says: putSaid(answer, planned.does === 'change', 'terminal', namedByNumber).text }
 }
 
 /** Why one that was shown as left is not added, by what the workspace holds now: the plan of it alone, or that nothing is in its way any more. */

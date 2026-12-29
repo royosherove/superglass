@@ -37,9 +37,9 @@ vi.mock('node:fs', async (original) => {
 const ID = 'x-lamps-lit'
 const FILE = `extensions/${ID}.superglass-ext.json`
 const HISTORY = `extensions/.history/${ID}`
-const CANNOT_KEEP = `The state of "${ID}" before this change could not be kept in "extensions/.history", so nothing was changed. Make that a folder that this server may write to, or move it out of "extensions", then send this again.`
+const CANNOT_KEEP = `The state of "${ID}" before this change could not be kept in "extensions/.history", so nothing was changed. Make that a folder that this server may read and write to, or move it out of "extensions", then send this again.`
 const tooLarge = (id: string): string => `A file in "extensions/.history/${id}" has so large a number in its name that no state can be kept after it, so nothing was changed. Move that folder out of "extensions/.history", then send this again.`
-const CANNOT_WRITE = 'This workspace cannot keep extensions: "extensions" in its folder cannot be written to. Make it a folder that this server may write to, then send this again.'
+const CANNOT_WRITE = 'This workspace cannot keep extensions: "extensions" in its folder cannot be read or written to. Make it a folder that this server may read and write to, then send this again.'
 const lamps = (about: string, id = ID): Record<string, unknown> => ({ ...costs, id, name: 'Lamps lit', about })
 const aboutOf = (shelf: ExtensionShelf): unknown => shelf.read(ID)?.about
 const refused = (error: string): ShelfAnswer => ({ ok: false, status: 409, error })
@@ -105,9 +105,11 @@ const WAYS: [string, (shelf: ExtensionShelf) => ShelfAnswer, '.json' | '.ahead.j
   ['a put back', (shelf) => shelf.putBack(ID), '.ahead.json'],
   ['a newer brought back', (shelf) => shelf.putNewer(ID), '.json'],
 ]
+/** What a way says that finds no state in a history that cannot be listed. */
+const NONE_FOUND: Record<string, string> = { 'a put back': `Nothing to put back for "${ID}".`, 'a newer brought back': `Nothing newer to bring back for "${ID}".` }
 const wayBack = (shelf: ExtensionShelf, pile: string): ShelfAnswer => (pile === '.json' ? shelf.putBack(ID) : shelf.putNewer(ID))
 
-describe.each(WAYS)('%s of an extension that stands', (_way, change, pile) => {
+describe.each(WAYS)('%s of an extension that stands', (way, change, pile) => {
   /** The names of the pile that what stood goes to. */
   const pileIn = (workspace: string): string[] => fs.readdirSync(path.join(workspace, HISTORY)).filter((name) => name.endsWith('.ahead.json') === (pile === '.ahead.json'))
 
@@ -128,6 +130,17 @@ describe.each(WAYS)('%s of an extension that stands', (_way, change, pile) => {
     shelf.on((one) => news.push(one))
     expect(change(shelf)).toEqual(refused(CANNOT_KEEP))
     expect([lies(workspace), aboutOf(shelf), news]).toEqual([before, 'Second.', []])
+  })
+
+  it.each([['extensions', CANNOT_WRITE], ['extensions/.history', CANNOT_KEEP], [HISTORY, CANNOT_KEEP]])('says that a folder must be read too, where %s can be written to and not listed', (place, said) => {
+    const workspace = lighthouse()
+    const before = lies(workspace)
+    fs.chmodSync(path.join(workspace, place), 0o333)
+    closed.push(path.join(workspace, place))
+    const answer = change(new ExtensionShelf(workspace))
+    fs.chmodSync(path.join(workspace, place), 0o755)
+    expect(answer).toEqual(refused(place === 'extensions' ? said : (NONE_FOUND[way] ?? said)))
+    expect(lies(workspace)).toEqual(before)
   })
 
   it('answers the same where the disk is full: no half of a state is left', () => {
@@ -196,6 +209,42 @@ describe.each(WAYS)('%s of an extension that stands', (_way, change, pile) => {
     const before = lies(workspace)
     expect(change(new ExtensionShelf(workspace))).toEqual(refused(tooLarge(ID)))
     expect(lies(workspace)).toEqual(before)
+  })
+})
+
+describe.each([
+  ['put back', '.json', (shelf: ExtensionShelf) => shelf.putBack(ID), NONE_FOUND['a put back']],
+  ['brought back', '.ahead.json', (shelf: ExtensionShelf) => shelf.putNewer(ID), NONE_FOUND['a newer brought back']],
+] as const)('a state to be %s', (_what, pile, step, nothing) => {
+  /** The files of the pile, the newest first. */
+  const pileOf = (workspace: string): string[] => fs.readdirSync(path.join(workspace, HISTORY)).filter((name) => name.endsWith('.ahead.json') === (pile === '.ahead.json')).sort().reverse().map((name) => path.join(workspace, HISTORY, name))
+
+  it('stays where its file cannot be read now, and comes back once it can be', () => {
+    const workspace = lighthouse()
+    const [kept] = pileOf(workspace)
+    fs.chmodSync(kept, 0o000)
+    expect(step(new ExtensionShelf(workspace))).toEqual(refused(nothing))
+    expect(pileOf(workspace)).toEqual([kept])
+    fs.chmodSync(kept, 0o644)
+    expect(step(new ExtensionShelf(workspace))).toMatchObject({ ok: true, extension: { about: pile === '.json' ? 'First.' : 'Third.' } })
+  })
+
+  it('stays too where the one before it is taken in its place', () => {
+    const workspace = lighthouse()
+    const [older] = pileOf(workspace)
+    const newer = path.join(workspace, HISTORY, `${String(Number.parseInt(path.basename(older), 10) + 1).padStart(15, '0')}${pile}`)
+    fs.copyFileSync(older, newer)
+    fs.chmodSync(newer, 0o000)
+    expect(step(new ExtensionShelf(workspace))).toMatchObject({ ok: true })
+    expect(pileOf(workspace)).toEqual([newer])
+  })
+
+  it('goes where it was read and is none: the way is not shown as open', () => {
+    const workspace = lighthouse()
+    fs.writeFileSync(pileOf(workspace)[0], '{}')
+    const shelf = new ExtensionShelf(workspace)
+    expect(step(shelf)).toEqual(refused(nothing))
+    expect(pileOf(workspace)).toEqual([])
   })
 })
 

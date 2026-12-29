@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- When you change, switch off, take out or put back a view, a rule or an icon set, the app looks at its file in
+  your workspace's `extensions/` folder once more right before it writes. If the file or its folder is a link,
+  cannot be read or was changed by something else in the same moment, nothing is changed and one sentence says
+  so. An earlier state that cannot be read just now is kept, so you can put it back later. `superglass extension`
+  prints each name in quotation marks. `superglass pack check` counts only the pictures that an install writes
+  and names the others with the reason. In a folder of packs it says when a folder or a link named `icons`,
+  `shapes` or `iconSet` was passed over.
 - A factory definition file with many slots opens as a drawing that fits the window. Where the platform or the
   product has more slots than the line has stations and gates, and more than six, the slots stand in rows below
   the line, in the order of the file. What a station uses can be followed: its connectors run straight down from

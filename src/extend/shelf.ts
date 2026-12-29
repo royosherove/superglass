@@ -60,10 +60,16 @@ export type ShelfAnswer =
   | { ok: false; status: number; error: string; problems?: string[] }
 
 /**
- * Where a shelf keeps what it holds. Every method is one step that is done when it returns, so a shelf's own
- * steps never interleave. A keeper knows no rule: it lists, reads, writes and removes what it is told.
+ * Where a shelf keeps what it holds. Every method is done when it returns, so a shelf's own steps never
+ * interleave. A keeper knows no rule: it lists, reads, writes and removes what it is told.
  */
 export interface ShelfKeeper {
+  /**
+   * Runs one step on an id: all that the step reads, keeps and writes is of the one place that the keeper opens as
+   * the step begins. Answers what is in the way, in one sentence handed to `refused`, where that place or what the
+   * id has cannot be read: the step is then not run. What changes something here is called in a step alone.
+   */
+  during(id: string, step: () => ShelfAnswer, refused: (inTheWay: string) => ShelfAnswer): ShelfAnswer
   /** What is on the shelf now, in the order it came; what was laid there and does not pass the door, with its fault. */
   entries(): Known[]
   read(id: string): Extension | undefined
@@ -75,7 +81,7 @@ export interface ShelfKeeper {
   remember(pile: Pile, state: Extension, lastOfAll?: boolean): string | null
   /** Leaves the newest `most` states on a pile of an id. */
   trim(pile: Pile, id: string, most: number): void
-  /** The newest state on a pile of an id, taken off it; undefined where none is kept. */
+  /** The newest state on a pile of an id, taken off it, with any above it that was read and is none; undefined where no state is kept. What cannot be read now is passed over and stays. */
   recall(pile: Pile, id: string): Extension | undefined
   /** The same, left where it is. */
   newest(pile: Pile, id: string): Extension | undefined
@@ -110,6 +116,9 @@ export function nothingOn(pile: Pile, id?: string): string {
 function refusal(status: number, error: string, problems?: string[]): ShelfAnswer {
   return problems ? { ok: false, status, error, problems } : { ok: false, status, error }
 }
+
+/** The refusal of a step for what is in the way where the states lie, as the keeper says it. */
+const refusedInTheWay = (inTheWay: string): ShelfAnswer => refusal(409, inTheWay)
 
 /** The refusal of something that passed the door and has one fault where it would be kept: the sentence says what to send in its place. */
 function refusedFor(problem: string): ShelfAnswer {
@@ -246,6 +255,10 @@ export class Shelf {
     if (opts.accept && by === 'agent') return refusal(403, ONLY_THE_PERSON)
     const sent = parseExtension(input)
     if (!sent.ok) return refusedAtTheDoor(sent)
+    return this.keeper.during(sent.extension.id, () => this.putNow(sent, by, opts), refusedInTheWay)
+  }
+
+  private putNow(sent: Extract<ParsedExtension, { ok: true }>, by: Asker, opts: { accept?: boolean; merge?: boolean }): ShelfAnswer {
     const id = sent.extension.id
     const entries = this.keeper.entries()
     const unread = this.unread(id, entries)
@@ -269,6 +282,10 @@ export class Shelf {
 
   /** Switches it on or off; and, for a person, adds what was offered. */
   setState(id: string, change: { on?: boolean; accepted?: boolean }, by: Asker): ShelfAnswer {
+    return this.keeper.during(id, () => this.setStateNow(id, change, by), refusedInTheWay)
+  }
+
+  private setStateNow(id: string, change: { on?: boolean; accepted?: boolean }, by: Asker): ShelfAnswer {
     const before = this.keeper.read(id)
     if (!before) return refusal(404, this.noSuch(id))
     if (change.accepted !== undefined && by === 'agent') return refusal(403, ONLY_THE_PERSON)
@@ -284,11 +301,15 @@ export class Shelf {
 
   /** Takes it out. It can be put back. */
   remove(id: string, by: Asker): ShelfAnswer {
+    return this.keeper.during(id, () => this.removeNow(id, by), refusedInTheWay)
+  }
+
+  private removeNow(id: string, by: Asker): ShelfAnswer {
     const before = this.keeper.read(id)
     if (!before) return refusal(404, this.noSuch(id))
     // Last of all: of what is taken out the oldest goes for good, and that is never this one.
     const inTheWay = this.keeping('behind', before, () => this.keeper.remove(id), true)
-    if (inTheWay) return refusal(409, inTheWay)
+    if (inTheWay) return refusedInTheWay(inTheWay)
     this.keeper.forget('ahead', id)
     this.forgetTheOldestOut()
     this.tell({ id, kind: before.kind, what: 'removed', by })
@@ -301,12 +322,12 @@ export class Shelf {
    * each replaces is kept ahead, for `putNewer`.
    */
   putBack(id: string, by: Asker = 'person'): ShelfAnswer {
-    return this.step(id, by, 'behind')
+    return this.keeper.during(id, () => this.step(id, by, 'behind'), refusedInTheWay)
   }
 
   /** The way forward again: brings back what the last "put back" replaced, a state each time, until a new change. */
   putNewer(id: string, by: Asker = 'person'): ShelfAnswer {
-    return this.step(id, by, 'ahead')
+    return this.keeper.during(id, () => this.step(id, by, 'ahead'), refusedInTheWay)
   }
 
   /** The newest state on the pile `from` takes the place of the present one, which goes to the pile across. */
@@ -321,7 +342,7 @@ export class Shelf {
     const kept = this.keeper.newest(from, id)
     const takenOff = (): void => void this.keeper.recall(from, id)
     if (!kept) {
-      // Nothing on the pile is a state that can be read: it goes, so that the way is not shown as open.
+      // What was read on the pile and is no state goes, so that the way is not shown as open.
       takenOff()
       return nothing
     }
@@ -351,7 +372,7 @@ export class Shelf {
    */
   private settle(next: Extension, what: NewsWhat, by: Asker, before: { pile: Pile; state: Extension | undefined }, piles: () => void, notes: string[] = []): ShelfAnswer {
     const inTheWay = this.keeping(before.pile, before.state, () => this.keeper.write(next))
-    if (inTheWay) return refusal(409, inTheWay)
+    if (inTheWay) return refusedInTheWay(inTheWay)
     piles()
     this.tell({ id: next.id, kind: next.kind, what, by })
     return { ok: true, id: next.id, what, extension: next, notes }
@@ -411,6 +432,10 @@ class MemoryKeeper implements ShelfKeeper {
   private readonly present = new Map<string, Extension>()
   /** Each pile by id; an id is moved to the end when its pile is laid on, so the ids stand in that order. */
   private readonly piles: Record<Pile, Map<string, Extension[]>> = { behind: new Map(), ahead: new Map() }
+
+  during(_id: string, step: () => ShelfAnswer): ShelfAnswer {
+    return step()
+  }
 
   entries(): Known[] {
     return [...this.present.values()].map((extension) => ({ id: extension.id, extension }))

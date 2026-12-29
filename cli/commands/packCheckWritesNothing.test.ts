@@ -1,11 +1,11 @@
 import * as fs from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { lay, smallFile, SVG } from '../../server/packInstall/testing/laid'
 import type { Laid } from '../../server/packInstall/testing/laid'
 import { CARD_SAYS } from '../../src/extend/packs/card'
-import { MEMBER_LEFT } from '../../src/extend/packs/leftSays'
+import { LEFT_SAYS, MEMBER_LEFT } from '../../src/extend/packs/leftSays'
 import { firings } from '../../src/extend/packs/testing/potteryMembers'
 import { fileEndsRead } from '../../src/model/fileEnds'
 import { NAME } from '../../src/name.mjs'
@@ -72,9 +72,60 @@ it('takes the pack where one of its pictures is written, and where a shape is', 
   for (const folder of [one, shape]) expect((await pack('check', folder)).out.at(-1)).toBe(`${NAME.display} takes this pack.`)
 })
 
-it('names the packs of a folder and not the folder icons beside them, and still a pack that is itself named icons', async () => {
+it('names the packs of a folder and not the folder icons beside them', async () => {
   const pots = { 'superglass-pack.json': smallFile('Pots', 'icons'), icons: { 'a.svg': SVG } }
   const heads = async (folder: string): Promise<string[]> => (await pack('check', folder)).out.filter((line) => /^"/.test(line)).map((line) => line.split(':')[0])
   expect(await heads(lay(path.join(root, 'beside'), { icons: { 'a.svg': SVG }, pots }))).toEqual(['"pots"'])
-  expect(await heads(lay(path.join(root, 'named'), { icons: pots, pots }))).toEqual(['"icons"', '"pots"'])
+})
+
+/** What an install of this folder into a workspace that holds nothing says and ends with; `packs` is what it wrote. */
+async function installed(folder: string): Promise<{ code: number; out: string[]; packs: string[] }> {
+  const workspace = fs.mkdtempSync(path.join(root, 'ws-'))
+  const said = await pack('install', folder, '--dir', workspace, '--yes')
+  return { ...said, packs: fs.existsSync(path.join(workspace, 'packs')) ? fs.readdirSync(path.join(workspace, 'packs')).filter((name) => !name.startsWith('.')).sort() : [] }
+}
+const POTS = { 'superglass-pack.json': smallFile('Pots', 'icons'), icons: { 'a.svg': SVG } }
+
+it.each(['icons', 'shapes', 'iconSet'])('says a link named %s beside a pack as the install does, and takes the pack', async (name) => {
+  const folder = lay(path.join(root, `link-${name}`), { pots: POTS })
+  const outside = lay(path.join(root, `linked-${name}`), POTS)
+  fs.symlinkSync(outside, path.join(folder, name))
+  const [check, install] = [await pack('check', folder), await installed(folder)]
+  expect(install).toMatchObject({ code: EXIT.ok, packs: ['pots'] })
+  expect(install.out).toContain(LEFT_SAYS.links(1))
+  expect(check.out).toContain(LEFT_SAYS.links(1))
+  expect([check.code, check.out.at(-1)]).toEqual([EXIT.ok, `${NAME.display} takes the 1 pack in this folder.`])
+})
+
+describe.each(['icons', 'shapes', 'iconSet'])('a pack in a folder that is named %s', (name) => {
+  it('is passed over beside another, as the install passes it over, and one line says how to install it', async () => {
+    const folder = lay(path.join(root, `pack-${name}`), { [name]: POTS, pots: POTS })
+    const [check, install] = [await pack('check', folder), await installed(folder)]
+    expect(install).toMatchObject({ code: EXIT.ok, packs: ['pots'] })
+    expect(check.out.filter((line) => line.startsWith('"'))).toEqual(['"pots": "Pots"'])
+    expect(check.out).toContain(`The pack in the folder "${name}" was passed over: an install takes a folder of this name for a part of the folder around it. Give the folder another name, or check and install it by its own path.`)
+    expect([check.code, check.out.at(-1)]).toEqual([EXIT.ok, `${NAME.display} takes the 1 pack in this folder.`])
+  })
+
+  it('alone in its folder, gives that folder the answer of the install, and is taken by its own path', async () => {
+    const folder = lay(path.join(root, `alone-${name}`), { [name]: POTS })
+    const [check, install] = [await pack('check', folder), await installed(folder)]
+    expect([check.code, install.packs]).toEqual([EXIT.failed, []])
+    expect(check.out.slice(0, -1)).toEqual(await cardOfInstall(folder))
+    const own = await pack('check', path.join(folder, name))
+    expect([own.code, own.out.at(-1)]).toEqual([EXIT.ok, `${NAME.display} takes this pack.`])
+  })
+})
+
+it('counts the pictures that an install writes, names those alone as samples, and says the others with why', async () => {
+  const kiln = JSON.stringify({ name: 'Kiln', hint: 'Fires what the wheel made', group: 'Work and code', kind: 'box', size: { width: 100, depth: 80, height: 40 } })
+  const icons = { 'a.svg': SVG, 'b.svg': SCRIPT }
+  const pictures = lay(path.join(root, 'counted'), { 'superglass-pack.json': smallFile('Pots', 'icons'), icons })
+  const { code, out } = await pack('check', pictures)
+  expect([code, out.at(-1)]).toEqual([EXIT.ok, `${NAME.display} takes this pack.`])
+  expect(out).toEqual(expect.arrayContaining(['  Brings 0 shapes and 1 picture.', '  Samples: "a".', `  ${LEFT_SAYS.notWritten([{ file: '"icons/b.svg"', why: 'script' }])}`]))
+  const shape = lay(path.join(root, 'counted-shape'), { 'superglass-pack.json': smallFile('Pots', 'icons', 'shapes'), icons, shapes: { 'kiln.json': kiln, 'kiln.svg': SCRIPT } })
+  const { packs: [card] } = JSON.parse((await pack('check', shape, '--json')).out.join('\n')) as { packs: Record<string, unknown>[] }
+  expect(card).toMatchObject({ shapes: 1, icons: 1, taken: true })
+  expect(card).not.toHaveProperty('ownPictures')
 })

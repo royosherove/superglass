@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { LEFT_SAYS } from '../../src/extend/packs/leftSays'
 import { EXIT } from '../errors'
 import type { Io } from '../io'
 import { run } from '../run'
@@ -62,10 +63,10 @@ describe('pack check of a pack whose pictures hold a word', () => {
     expect(out).not.toMatch(/Left out|To look at|Quire<|Glue</)
   })
 
-  it('says one line to look at for a picture whose word has 41 letters, never that it is left out, and exits with 0', async () => {
+  it('says one line to look at for a picture whose word has 41 letters, and one that an install does not write it, never that it is left out, and exits with 0', async () => {
     const { code, out } = await command('check', await pack(path.join(root, 'long', 'bindery'), 'Bindery', worded('q'.repeat(41)), PLAIN))
     expect(code).toBe(EXIT.ok)
-    expect(out.split('\n').filter((line) => line.includes('quire.svg'))).toEqual(['  To look at: "shapes/quire.svg" is drawn without its words: a picture keeps a word only as paths of its letters. A <text> element was left out: it has more than 40 letters.'])
+    expect(out.split('\n').filter((line) => line.includes('quire.svg'))).toEqual([`  ${LEFT_SAYS.notWritten([{ file: '"shapes/quire.svg"', why: 'words' }])}`, '  To look at: "shapes/quire.svg" is drawn without its words: a picture keeps a word only as paths of its letters. A <text> element was left out: it has more than 40 letters.'])
     expect(out).not.toContain('Left out')
     expect(out).not.toContain('q'.repeat(41))
   })

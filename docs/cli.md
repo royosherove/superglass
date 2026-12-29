@@ -712,7 +712,7 @@ app reads, kept by the server in the workspace's folder `extensions/` ([extensio
 | `superglass extension show <id>` | one extension as it is kept, as JSON |
 | `superglass extension contract <kind>` | how an extension of that kind is written, in full, with an example. Needs no server |
 | `superglass extension try <file> [--diagram <diagram>]` | whether the file passes, and what it would show on that diagram's run. Keeps nothing |
-| `superglass extension add <file> [--accept] [--merge]` | OFFERS the extension: "Kept as offered: Costs. Add it with the button on its card in the app, or again with --accept." `--accept` adds it at once, as the person at this terminal |
+| `superglass extension add <file> [--accept] [--merge]` | OFFERS the extension: `Kept as offered: "Costs". Add it with the button on its card in the app, or again with --accept.` `--accept` adds it at once, as the person at this terminal |
 | `superglass extension on <id>`, `off <id>` | switches one on or off |
 | `superglass extension remove <id>` | takes one out |
 | `superglass extension undo <id>` | puts back what was there before the last change, switch or removal |
@@ -781,7 +781,11 @@ well: each of its pictures is one that an install leaves, and it has no shape. A
 pictures and says why. When each of several packs has room in an install by itself and all of them together do
 not, one line under the cards says how many go into one install, and why the others do not. That line does not
 turn the exit code. When a folder keeps its pictures in `icons/` and has no `superglass-pack.json`, the check
-says of it what the install says: only the `.svg` files at the top of such a folder are taken. A folder that
+says of it what the install says: only the `.svg` files at the top of such a folder are taken.
+A picture that an install leaves is not counted among the pictures of its pack and is no sample. One plain line
+names it and says why, and does not turn the exit code: copied into `packs/` by hand, the app may still draw it.
+In a folder of packs, a folder or a link named `icons`, `shapes` or `iconSet` is no pack, for the check as for
+the install: one line says that it was passed over. Check a pack in such a folder by its own path. A folder that
 is not there ends with exit code 3. `--json` prints the same as JSON. Nothing is installed and nothing is
 written.
 

@@ -83,21 +83,46 @@ const HELD = new Set<string>()
  */
 export function inFolderHeld<T>(folder: string, step: (at: string, stands: () => boolean) => T): T {
   if (HELD.has(folder)) return step(folder, () => true)
-  const handle = OPENS_FOLDERS ? openSync(folder, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW) : null
+  const held = folderHeld(folder)
   try {
-    const beneath = handle === null ? null : `/proc/self/fd/${handle}`
-    const opened = beneath === null ? null : ownFolderAt(`${beneath}/.`)
-    const at = beneath !== null && opened !== null ? beneath : folder
-    const held = opened ?? ownFolderAt(folder)
-    if (held === null) throw new Error('No folder of its own stands there.')
-    HELD.add(at)
-    try {
-      return step(at, () => ownFolderAt(folder) === held)
-    } finally {
-      HELD.delete(at)
-    }
+    return step(held.at, held.stands)
   } finally {
+    held.letGo()
+  }
+}
+
+/** A folder that is held open until it is let go: `at` and `stands` as a step of `inFolderHeld` is handed them. */
+export interface HeldFolder {
+  at: string
+  stands: () => boolean
+  letGo: () => void
+}
+
+/**
+ * Opens a folder for `inFolderHeld`, or for a caller that holds several and lets each go itself. Throws where no
+ * folder of its own stands there, with the code `ENOENT` where nothing does.
+ */
+export function folderHeld(folder: string): HeldFolder {
+  const handle = OPENS_FOLDERS ? openSync(folder, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW) : null
+  const close = (): void => {
     if (handle !== null) closeSync(handle)
+  }
+  const beneath = handle === null ? null : `/proc/self/fd/${handle}`
+  const opened = beneath === null ? null : ownFolderAt(`${beneath}/.`)
+  const at = beneath !== null && opened !== null ? beneath : folder
+  const held = opened ?? ownFolderAt(folder)
+  if (held === null) {
+    close()
+    throw Object.assign(new Error('No folder of its own stands there.'), { code: seenAt(folder) === undefined ? 'ENOENT' : 'ENOTDIR' })
+  }
+  HELD.add(at)
+  return {
+    at,
+    stands: () => ownFolderAt(folder) === held,
+    letGo: () => {
+      HELD.delete(at)
+      close()
+    },
   }
 }
 
@@ -171,17 +196,30 @@ export function bytesOf(folder: string, name: string, most: number): Buffer | nu
 }
 
 function fileBytes(file: string, most: number): Buffer | null {
-  if (!isOwnFile(lookAt(file))) return null
-  let handle: number | null = null
-  try {
-    handle = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0))
-    const stat = fstatSync(handle)
+  const bytes = inFileHeld(file, (handle, stat) => {
     // Held so that a bound that is no number reads nothing.
     if (!isOwnFile(stat) || !(stat.size <= most)) return null
     const buffer = Buffer.alloc(stat.size)
     return readSync(handle, buffer, 0, buffer.length, 0) === buffer.length ? buffer : null
+  })
+  return typeof bytes === 'string' ? null : bytes
+}
+
+/**
+ * Runs a read on a plain file that is held open, never through a link and never waiting for what is no file.
+ * "absent" where nothing lies there; "unread" where what lies there is a link or no file, or cannot be read.
+ */
+export function inFileHeld<T>(file: string, read: (handle: number, stat: Stats) => T): T | 'absent' | 'unread' {
+  const seen = seenAt(file)
+  if (seen === undefined) return 'absent'
+  if (seen === 'unseen' || !seen.isFile()) return 'unread'
+  let handle: number | null = null
+  try {
+    handle = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0))
+    const stat = fstatSync(handle)
+    return stat.isFile() ? read(handle, stat) : 'unread'
   } catch {
-    return null
+    return 'unread'
   } finally {
     if (handle !== null) closeSync(handle)
   }

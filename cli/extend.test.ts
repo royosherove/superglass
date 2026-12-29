@@ -81,13 +81,13 @@ const onServer = (...args: string[]): Promise<Ran> => arch3d(['extension', ...ar
 describe('superglass extension, on a server', () => {
   it('add OFFERS, and says where the button is and how to add at once', async () => {
     const added = await onServer('add', file)
-    expect(added).toMatchObject({ code: EXIT.ok, out: 'Kept as offered: Costs. Add it with the button on its card in the app, or again with --accept.' })
+    expect(added).toMatchObject({ code: EXIT.ok, out: 'Kept as offered: "Costs". Add it with the button on its card in the app, or again with --accept.' })
     expect(shelf.read('x-costs')).toMatchObject({ accepted: false, by: 'person' })
   })
 
   it('add --accept adds at once, as the person\'s', async () => {
     const added = await onServer('add', file, '--accept')
-    expect(added.out).toBe('Added Costs. It shows in the app now; File, Extensions switches it off or takes it out.')
+    expect(added.out).toBe('Added "Costs". It shows in the app now; File, Extensions switches it off or takes it out.')
     expect(shelf.read('x-costs')).toMatchObject({ accepted: true, by: 'person' })
   })
 
@@ -105,11 +105,11 @@ describe('superglass extension, on a server', () => {
 
   it('off, on, remove and undo each say the tool\'s sentence', async () => {
     await onServer('add', file, '--accept')
-    expect((await onServer('off', 'x-costs')).out).toBe('Switched off Costs.')
-    expect((await onServer('on', 'x-costs')).out).toBe('Switched on Costs.')
-    expect((await onServer('remove', 'x-costs')).out).toBe('Took out Costs. The person can put it back in File, Extensions.')
+    expect((await onServer('off', 'x-costs')).out).toBe('Switched off "Costs".')
+    expect((await onServer('on', 'x-costs')).out).toBe('Switched on "Costs".')
+    expect((await onServer('remove', 'x-costs')).out).toBe('Took out "Costs". The person can put it back in File, Extensions.')
     expect(shelf.read('x-costs')).toBeUndefined()
-    expect((await onServer('undo', 'x-costs')).out).toBe('Put back Costs as it was before the last change.')
+    expect((await onServer('undo', 'x-costs')).out).toBe('Put back "Costs" as it was before the last change.')
     expect(shelf.read('x-costs')).toMatchObject({ accepted: true, on: true })
   })
 
@@ -178,29 +178,29 @@ describe('superglass extension, on a workspace folder with no server', () => {
   })
 
   it('add offers: the file is kept in the folder, not accepted, by a person', async () => {
-    expect((await onFolder('add', file)).out).toBe('Kept as offered: Costs. Add it with the button on its card in the app, or again with --accept.')
+    expect((await onFolder('add', file)).out).toBe('Kept as offered: "Costs". Add it with the button on its card in the app, or again with --accept.')
     expect(await kept()).toMatchObject({ id: 'x-costs', accepted: false, by: 'person', on: true })
   })
 
   it('add --accept adds at once, and list names it', async () => {
-    expect((await onFolder('add', file, '--accept')).out).toBe('Added Costs. It shows in the app now; File, Extensions switches it off or takes it out.')
+    expect((await onFolder('add', file, '--accept')).out).toBe('Added "Costs". It shows in the app now; File, Extensions switches it off or takes it out.')
     expect(await kept()).toMatchObject({ accepted: true })
     expect((await onFolder('list')).out).toContain('- "Costs" (x-costs): a view added by a person, on.')
   })
 
   it('off and on switch it in the folder\'s file', async () => {
     await onFolder('add', file, '--accept')
-    expect((await onFolder('off', 'x-costs')).out).toBe('Switched off Costs.')
+    expect((await onFolder('off', 'x-costs')).out).toBe('Switched off "Costs".')
     expect(await kept()).toMatchObject({ on: false })
-    expect((await onFolder('on', 'x-costs')).out).toBe('Switched on Costs.')
+    expect((await onFolder('on', 'x-costs')).out).toBe('Switched on "Costs".')
     expect(await kept()).toMatchObject({ on: true })
   })
 
   it('remove takes the file out and undo puts it back', async () => {
     await onFolder('add', file, '--accept')
-    expect((await onFolder('remove', 'x-costs')).out).toBe('Took out Costs. The person can put it back in File, Extensions.')
+    expect((await onFolder('remove', 'x-costs')).out).toBe('Took out "Costs". The person can put it back in File, Extensions.')
     expect(await kept()).toBeNull()
-    expect((await onFolder('undo', 'x-costs')).out).toBe('Put back Costs as it was before the last change.')
+    expect((await onFolder('undo', 'x-costs')).out).toBe('Put back "Costs" as it was before the last change.')
     expect(await kept()).toMatchObject({ accepted: true, on: true })
   })
 
@@ -439,7 +439,7 @@ describe('superglass extension, of an icon set beside a pack of its name', () =>
     expect((await extension('add', set, '--accept')).code).toBe(EXIT.ok)
     await pack(workspace())
     expect((await extension('remove', 'x-crates')).code).toBe(EXIT.ok)
-    expect(await extension('undo', 'x-crates')).toMatchObject({ code: EXIT.ok, out: 'Put back Crates as it was before the last change.', err: '' })
+    expect(await extension('undo', 'x-crates')).toMatchObject({ code: EXIT.ok, out: 'Put back "Crates" as it was before the last change.', err: '' })
     await rm(path.join(workspace(), 'packs'), { recursive: true })
   })
 

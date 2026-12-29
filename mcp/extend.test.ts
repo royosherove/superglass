@@ -168,7 +168,7 @@ describe('try_extension', () => {
 describe('set_extension and remove_extension', () => {
   it('keeps a new extension as offered, and says where the button is', async () => {
     const offered = await call('set_extension', { extension: await exampleFromTheContract() })
-    expect(offered).toEqual({ failed: false, text: 'Kept as offered: Costs. The person sees a card in the app and adds it with a button; until then it shows nowhere.' })
+    expect(offered).toEqual({ failed: false, text: 'Kept as offered: "Costs". The person sees a card in the app and adds it with a button; until then it shows nowhere.' })
     expect(shelf.read('x-costs')).toMatchObject({ accepted: false, by: 'agent' })
   })
 
@@ -176,18 +176,18 @@ describe('set_extension and remove_extension', () => {
     const example = await exampleFromTheContract()
     await call('set_extension', { extension: example })
     const changed = await call('set_extension', { extension: { ...example, about: 'What each shape costs.' } })
-    expect(changed.text).toBe("Changed the offer Costs. It still waits for the person's button on its card, which shows again.")
+    expect(changed.text).toBe("Changed the offer \"Costs\". It still waits for the person's button on its card, which shows again.")
     expect(shelf.read('x-costs')).toMatchObject({ accepted: false, about: 'What each shape costs.' })
   })
 
   it('changes one the person added at once, switches it off and on, and takes it out', async () => {
     const example = await exampleFromTheContract()
     shelf.put(example, 'person', { accept: true })
-    expect((await call('set_extension', { extension: { ...example, about: 'What each shape costs.' } })).text).toBe('Changed Costs. The person sees it at once and can put it back.')
-    expect((await call('set_extension', { id: 'x-costs', on: false })).text).toBe('Switched off Costs.')
+    expect((await call('set_extension', { extension: { ...example, about: 'What each shape costs.' } })).text).toBe('Changed "Costs". The person sees it at once and can put it back.')
+    expect((await call('set_extension', { id: 'x-costs', on: false })).text).toBe('Switched off "Costs".')
     expect(shelf.read('x-costs')).toMatchObject({ accepted: true, on: false })
-    expect((await call('set_extension', { id: 'x-costs', on: true })).text).toBe('Switched on Costs.')
-    expect((await call('remove_extension', { id: 'x-costs' })).text).toBe('Took out Costs. The person can put it back in File, Extensions.')
+    expect((await call('set_extension', { id: 'x-costs', on: true })).text).toBe('Switched on "Costs".')
+    expect((await call('remove_extension', { id: 'x-costs' })).text).toBe('Took out "Costs". The person can put it back in File, Extensions.')
     expect(shelf.list()).toEqual([])
   })
 
@@ -268,7 +268,7 @@ describe('steps 2 to 4 of the path, with what a model would get wrong', () => {
     const tried = await call('try_extension', { extension: example, diagram: DIAGRAM })
     expect(tried.text.split('\n')[0]).toBe('It passes.')
     expect(tried.text).toContain('Card: ')
-    expect((await call('set_extension', { extension: example })).text).toMatch(/^Kept as offered: Costs\./)
+    expect((await call('set_extension', { extension: example })).text).toMatch(/^Kept as offered: "Costs"\./)
   })
 
   it('a column that is not one: the sentence lists the fields, and a field out of it mends it', async () => {
