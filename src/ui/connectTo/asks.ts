@@ -2,7 +2,7 @@ import { addHomeLoopBetween, endTakenFrom } from '../../commands/defs/homeLoop'
 import { ADDS_NOTHING, ENTER_ADDS, loopAlready, dialogTitle as loopDialogTitle, SEARCH as LOOP_SEARCH } from '../../commands/defs/homeLoopWords'
 import { nothingCalled } from '../../find/words'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
-import { itemsOf, reachOf, whyOutOfHand } from '../find/drawingItems'
+import { asPhaseDraws, itemsOf, reachOf, whyOutOfHand } from '../find/drawingItems'
 import { goToItem } from '../find/go'
 import { openShapes } from '../chrome/leanStands'
 import { offStage } from '../neighbours/map'
@@ -70,6 +70,9 @@ function shapeToGoTo(doc: ArchDocument, adds: boolean): Asked {
   return { title: BY_NAME_DIALOG, search: BY_NAME_SEARCH, enter: ENTER_GOES, nothing: GOES_NOWHERE, none: nothingCalled, listing: { index, barred, reasons }, choose: goToItem, ...(adds ? { handsOn: ADDS_INSTEAD } : {}) }
 }
 
+/** What the shape in hand is called: as its row would call it, by the name that the phase in hand draws. */
+const nameInHand = (doc: ArchDocument, { id }: NodeItem): string => shapeName(asPhaseDraws(doc).nodes[id])
+
 /**
  * Every shape of the diagram but the one in hand. One the keyboard cannot reach cannot be chosen, nor one that
  * the ask itself bars.
@@ -77,7 +80,7 @@ function shapeToGoTo(doc: ArchDocument, adds: boolean): Asked {
  */
 function everyOtherShape(doc: ArchDocument, from: NodeItem, whyNot: (to: NodeItem) => Barred | undefined): Listing {
   const index = { items: itemsOf(doc).items.filter((item) => item.id !== from.id) }
-  const barred = shapesOutOfReach(doc)
+  const barred = shapesOutOfReach(doc, asPhaseDraws(doc))
   // What the ask says of a shape is said before its reach: within reach or not, nothing would be made to it.
   for (const { id, node } of index.items) {
     const why = whyNot(node)
@@ -91,7 +94,7 @@ function everyOtherShape(doc: ArchDocument, from: NodeItem, whyNot: (to: NodeIte
  * that a connector already leads to, cannot be chosen.
  */
 function shapeToConnectTo(doc: ArchDocument, from: NodeItem): Asked {
-  const name = shapeName(from)
+  const name = nameInHand(doc, from)
   const { joined } = othersOf(doc, from)
   return {
     title: dialogTitle(name),
@@ -109,7 +112,7 @@ function shapeToConnectTo(doc: ArchDocument, from: NodeItem): Asked {
  * cannot reach, or one that a loop from the shape in hand already runs to, cannot be chosen.
  */
 function shapeToLoopTo(doc: ArchDocument, from: NodeItem): Asked {
-  const name = shapeName(from)
+  const name = nameInHand(doc, from)
   const taken = endTakenFrom(doc, from.id)
   const whyNot = (to: NodeItem): Barred | undefined => (taken(to) ? loopAlready(name, shapeName(to)) : undefined)
   return {

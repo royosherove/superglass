@@ -4,11 +4,11 @@ import { resolveEdgeFactory } from '../../model/factory'
 import { layerById } from '../../model/layers'
 import { joinedBy } from '../../model/neighbours'
 import type { ArchDocument, EdgeItem, ID, NodeItem } from '../../model/types'
-import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { keptFromHand } from '../connectTo/reach'
 import { holdsWords, readEnd } from '../inside/ends'
 import type { WhatIsAt } from '../whatIs/when'
+import { useDrawnForConnector } from './drawnFor'
 import { goToEnd } from './hop'
 import type { Pressed } from './hop'
 import { notShown, offStage } from './map'
@@ -59,7 +59,7 @@ function useKeptFromHand(doc: ArchDocument, shapes: readonly NodeItem[]): Tile['
 }
 
 function EndsOf({ connector, by }: { connector: ID; by: WhatIsAt['by'] }) {
-  const doc = useDoc((s) => s.doc)
+  const doc = useDrawnForConnector(connector)
   const presenting = useUI((s) => s.presenting)
   const joins = joinedBy(doc, connector)
   const [fromBarred, toBarred] = useKeptFromHand(doc, joins ? [joins.from, joins.to] : NO_ENDS)
@@ -96,9 +96,9 @@ function EndsOf({ connector, by }: { connector: ID; by: WhatIsAt['by'] }) {
  * The two ends of a connector, the last part of its card as the small map is a shape's (a line's card shows
  * the shapes the line joins, as a shape's card shows its neighbours): the shape it
  * LEAVES, a stroke drawn as the connector is, the shape it ARRIVES AT, whatever heads a person drew. Each is a
- * tile of the map, with the map's picture, name, words and press: a press goes to that shape and its own card
- * comes where this one stood (`goToEnd` of ./hop.ts). A connector from a shape to itself shows its shape once.
- * `by`: the hand that brought the card. AI factory's alone, as the map is.
+ * tile of the map, with the map's picture, name, words and press, and as the stage draws the shape: a press goes
+ * to that shape and its own card comes where this one stood (`goToEnd` of ./hop.ts). A connector from a shape to
+ * itself shows its shape once. `by`: the hand that brought the card. AI factory's alone, as the map is.
  */
 export function LineEnds({ connector, by }: { connector: ID; by: WhatIsAt['by'] }) {
   const factory = useUI((s) => s.appMode === 'factory')

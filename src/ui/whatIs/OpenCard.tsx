@@ -5,6 +5,7 @@ import { explainLabel, explanationOf } from '../../model/explanation'
 import { connectorIn, shapeIn } from '../../model/neighbours'
 import type { ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { usePartOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { DecisionsWhole } from '../decisions/CardDecisions'
 import { CardWords } from '../explain/CardWords'
@@ -137,7 +138,7 @@ function Opened({ item, name, by, close, onSize }: { item: WhatIsItem; name: str
   useLayoutEffect(() => {
     if (face.current) onSize({ width: face.current.offsetWidth, height: face.current.offsetHeight })
   }, [onSize])
-  const shape = useDoc((s) => ('node' in item ? shapeIn(s.doc.nodes, item.node) : undefined))
+  const shape = usePartOnStage((drawn) => ('node' in item ? shapeIn(drawn.nodes, item.node) : undefined))
   const shows = useDoc((s) => ('node' in item ? shape : connectorIn(s.doc.edges, item.connector))?.explainedBy)
   const presenting = useUI((s) => s.presenting)
   const head = shape ? headOf(shape) : { name, kind: '', sentence: '' }
@@ -209,7 +210,7 @@ export function OpenCard() {
     [item],
   )
   const away = useUI((s) => s.dialog !== null || s.diagramTransition !== null || s.exporting)
-  const name = useDoc((s) => (item ? itemName(s.doc, item) : undefined))
+  const name = usePartOnStage((drawn) => (item ? itemName(drawn, item) : undefined))
   // What it is for has left the drawing: nothing is left to say.
   const gone = item !== null && name === undefined
   useEffect(() => {

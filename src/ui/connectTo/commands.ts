@@ -6,6 +6,7 @@ import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { useUI } from '../../store/uiStore'
 import type { DialogId } from '../../store/uiStore'
 import { offStage } from '../neighbours/map'
+import { asPhaseDraws } from '../find/drawingItems'
 import { shapeName } from '../wrap/words'
 import { keptFromHand } from './reach'
 import { BY_NAME_HINT, BY_NAME_KEYWORDS, BY_NAME_TITLE, connectedToast, HINT, KEYWORDS, NO_OTHER, NO_SHAPES, NONE_ON_STAGE, SELECT_ONE, TITLE } from './words'
@@ -52,10 +53,11 @@ function whyNot(): string | null {
 
 /**
  * Draws the connector from one shape to the other and says so. The selection stays as it was: the shape in hand
- * is still in hand, so that a second connector can follow. One undo step.
+ * is still in hand, so that a second connector can follow. One undo step. The message calls the two by the names
+ * that the phase in hand draws, as the dialog and the list do.
  */
 export function connectTo(fromId: ID, toId: ID): void {
-  const { nodes } = currentDoc()
+  const { nodes } = asPhaseDraws(currentDoc())
   const from = nodes[fromId]
   const to = nodes[toId]
   if (!from || !to || connectInOrder([fromId, toId]) === 0) return

@@ -21,7 +21,7 @@ import { placeDot } from '../../scene/interaction/view/dotPlacement'
 import { useVisuals } from '../../scene/interaction/visuals'
 import { nameOnStage } from '../../scene/nodes/labelLayout'
 import { useDoc } from '../../store/docStore'
-import { withShapesOnStage } from '../../store/shapeOnStage'
+import { usePartOnStage, withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { Boundary } from '../Boundary'
 import { loadPictureMaker } from '../diagramPicture/usePicture'
@@ -417,7 +417,7 @@ function More({ item, by }: { item: WhatIsItem; by: WhatIsAt['by'] }) {
  */
 function ConnectorCard({ at }: { at: ConnectorAt }) {
   const edge = useDoc((s) => connectorIn(s.doc.edges, at.connector))
-  const name = useDoc((s) => (edge ? connectorName(s.doc, edge) : ''))
+  const name = usePartOnStage((drawn) => (edge ? connectorName(drawn, edge) : ''))
   const presenting = useUI((s) => s.presenting)
   const card = useRef<HTMLDivElement | null>(null)
   const source = edge?.source.nodeId
@@ -455,7 +455,7 @@ function usePictureFacts(): PictureFacts {
 }
 
 function Card({ at }: { at: ShapeAt }) {
-  const shape = useDoc((s) => shapeIn(s.doc.nodes, at.node))
+  const shape = usePartOnStage((drawn) => shapeIn(drawn.nodes, at.node))
   const picture = showsPicture(at.by, usePictureFacts())
   const presenting = useUI((s) => s.presenting)
   const card = useRef<HTMLDivElement | null>(null)
@@ -505,6 +505,10 @@ function Card({ at }: { at: ShapeAt }) {
  * (`ConnectorCard`): in AI factory every connector, in Basic one that shows an explanation. `whatIsFor` (./when.ts) says when and for which item; ./hands.ts
  * what the hands did last, what follows when the drawing moves under a pointer at rest, and how the pointer goes
  * onto a card; ./place.ts where the card stands.
+ *
+ * It says a shape as the stage draws it at that moment (src/store/shapeOnStage.ts): with a phase shown, and at a
+ * step of a told story, its name, its kind and its state are the ones on the stage, and they follow while the card
+ * stands. What a person writes from the card goes to the drawing itself.
  *
  * It is of the page and not of the scene, so it is in no picture and no clip. It never takes the keyboard, and
  * it takes the pointer only where it has something to press: a card of words alone lets the pointer through,

@@ -108,7 +108,7 @@ export interface RowSays {
   name: string
   /** The typed parts of `name`. */
   runs: readonly Run[]
-  /** What it is, in the words that found it, where the name does not show why it is listed: said after "also:". */
+  /** The name it starts with or what it is, in the words that found it, where the name does not show why it is listed: said after "also:". */
   also?: string
   /** The run of words of its explanation that found it, with the typed part: said after "explanation:". */
   explained?: RunOfWords

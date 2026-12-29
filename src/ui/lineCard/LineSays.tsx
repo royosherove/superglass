@@ -1,6 +1,6 @@
 import type { ID } from '../../model/types'
-import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { useDrawnForConnector } from '../neighbours/drawnFor'
 import { lineNow, meansWords } from './read'
 import { takenWords } from './taken'
 import './lineCard.css'
@@ -24,8 +24,8 @@ function Sentence({ about, words }: { about: 'means' | 'is' | 'taken' | 'tags'; 
  */
 export function LineSays({ connector }: { connector: ID }) {
   const factory = useUI((s) => s.appMode === 'factory')
-  // Drawn anew with the drawing: every sentence here is read from it.
-  const means = meansWords(useDoc((s) => s.doc), connector)
+  // Drawn anew with the drawing and with what the stage draws of its two shapes: every sentence here is read from it.
+  const means = meansWords(useDrawnForConnector(connector), connector)
   const line = factory ? lineNow(connector) : undefined
   if (!line && means === '') return null
   return (

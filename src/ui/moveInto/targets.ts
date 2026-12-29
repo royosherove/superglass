@@ -1,9 +1,10 @@
 import { inFactory } from '../../commands/interface'
 import { warnings } from '../../factory/build/movedInside'
+import { moveIntoRefusal } from '../../model/moveInto'
 import type { ArchDocument, ID } from '../../model/types'
 import type { Listing } from '../connectTo/choices'
 import type { Barred } from '../connectTo/words'
-import { itemsOf } from '../find/drawingItems'
+import { asPhaseDraws, itemsOf } from '../find/drawingItems'
 import { shapeName } from '../wrap/words'
 import { mayMoveInto } from './may'
 import { HAS_DIAGRAM, WILL_MAKE } from './words'
@@ -12,15 +13,21 @@ import { HAS_DIAGRAM, WILL_MAKE } from './words'
  * The shapes of the open diagram that the dialog "Move into the diagram inside…" lists for the shapes in hand:
  * every shape `mayMoveInto` has an answer for. One that can take them says whether it has a diagram inside or
  * gets one; one that cannot is listed all the same, greyed, with the sentence that refuses, so that a shape that
- * exists is never said not to. A zone and the shapes in hand are not listed: nothing is to be said of them.
+ * exists is never said not to. A sentence calls a shape by the name that the phase in hand draws, as its row
+ * does. A zone and the shapes in hand are not listed: nothing is to be said of them.
  */
 export function targetsFor(doc: ArchDocument, going: readonly ID[]): Listing {
   const barred = new Map<ID, Barred>()
   const reasons = new Map<ID, string>()
+  const drawn = asPhaseDraws(doc)
   const items = itemsOf(doc).items.filter(({ id }) => {
     const may = doc.nodes[id] ? mayMoveInto(going, id) : null
     if (!may) return false
-    if ('refusal' in may) barred.set(id, { row: may.refusal, why: may.refusal })
+    if ('refusal' in may) {
+      // The same refusal of the same shapes, by the names that are drawn; one that names no shape is said as it is.
+      const why = (drawn !== doc && moveIntoRefusal(drawn, drawn, going, id)) || may.refusal
+      barred.set(id, { row: why, why })
+    }
     else reasons.set(id, may.plan.makes ? WILL_MAKE : HAS_DIAGRAM)
     return true
   })
@@ -36,5 +43,5 @@ export function warningFor(doc: ArchDocument, going: readonly ID[], id: ID | nul
   const target = id === null ? undefined : doc.nodes[id]
   if (!target) return ''
   const may = mayMoveInto(going, target.id)
-  return may && 'plan' in may ? warnings(may.plan, shapeName(target), inFactory(), 'will').join(' ') : ''
+  return may && 'plan' in may ? warnings(may.plan, shapeName(asPhaseDraws(doc).nodes[target.id]), inFactory(), 'will').join(' ') : ''
 }

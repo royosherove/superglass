@@ -9,6 +9,7 @@ import { pickedLoopPoints } from '../../scene/handles/loopPoints'
 import { cutIn } from '../../scene/stage/sheets/layerCut'
 import { useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
+import { withShapesOnStage } from '../../store/shapeOnStage'
 import { breakpointsNow, useRunDebug } from '../../store/runDebug'
 import { useUI } from '../../store/uiStore'
 import { stopWordsNow } from '../breakpoints/onStop'
@@ -73,10 +74,12 @@ function keepingNews(keeping: Keeping, last: string | null): string | null {
 /** `stopsCome`: how many stops the breakpoints' store has written since the region came. */
 function stageFacts(keeping: Keeping, lastNews: string | null, stopsCome: number): StageFacts {
   const { doc } = useDoc.getState()
+  // What is selected is called as the stage draws it; everything else is the drawing's own.
+  const drawn = withShapesOnStage(doc)
   const ui = useUI.getState()
   const { nodeIds, edgeIds } = ui.selection
   const layer = doc.layers.find((l) => l.id === ui.activeLayerId) ?? null
-  const node = nodeIds.length === 1 && edgeIds.length === 0 ? doc.nodes[nodeIds[0]] : undefined
+  const node = nodeIds.length === 1 && edgeIds.length === 0 ? drawn.nodes[nodeIds[0]] : undefined
   const edge = edgeIds.length === 1 && nodeIds.length === 0 ? doc.edges[edgeIds[0]] : undefined
   // A set a story holds is the telling, not "show only" (the specification, 6.6): nothing is said of it.
   const shownIds = ui.shownBy === 'person' ? ui.shownNodeIds : null
@@ -95,7 +98,7 @@ function stageFacts(keeping: Keeping, lastNews: string | null, stopsCome: number
     selectionKey: [...nodeIds, ...edgeIds].join(' '),
     shape: node ? { name: oneLine(labelWords(node)) || 'Unnamed', kind: kindOf(node), layer: layerName(doc, node.layerId) } : null,
     connector: edge
-      ? { from: nameOf(doc, edge.source.nodeId), to: nameOf(doc, edge.target.nodeId), label: oneLine(edge.label) }
+      ? { from: nameOf(drawn, edge.source.nodeId), to: nameOf(drawn, edge.target.nodeId), label: oneLine(edge.label) }
       : null,
     sankey: sankeyPickNow(),
     sankeyAmounts: sankeyPickAmountsNow(),

@@ -46,13 +46,16 @@ export function keptFromHand(doc: ArchDocument): (node: NodeItem) => Obstacle | 
   return (node) => (reached.has(node.id) ? null : obstacle(doc, node))
 }
 
-/** Every shape of the diagram that the keyboard cannot reach, with why it cannot be chosen. */
-export function shapesOutOfReach(doc: ArchDocument): Map<ID, Barred> {
+/**
+ * Every shape of the diagram that the keyboard cannot reach, with why it cannot be chosen.
+ * @param drawn the document as the phase in hand draws it: the sentence calls a shape by its name there
+ */
+export function shapesOutOfReach(doc: ArchDocument, drawn: ArchDocument = doc): Map<ID, Barred> {
   const kept = keptFromHand(doc)
   const barred = new Map<ID, Barred>()
   for (const node of Object.values(doc.nodes)) {
     const why = kept(node)
-    if (why !== null) barred.set(node.id, outOfReach(why, shapeName(node), layerById(doc, node.layerId)?.name.trim() ?? ''))
+    if (why !== null) barred.set(node.id, outOfReach(why, shapeName(drawn.nodes[node.id]), layerById(doc, node.layerId)?.name.trim() ?? ''))
   }
   return barred
 }

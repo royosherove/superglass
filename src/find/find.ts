@@ -10,8 +10,9 @@ import type { DocumentIndex, Index, Item } from './items'
  * HOW IT MATCHES. Each typed word is found IN THE NAME, as an unbroken run anywhere in it and whatever the
  * capitals ("pay", "ment" and "PAY" find "Payment service"), or it BEGINS A WORD OF WHAT THE SHAPE IS ("db",
  * "cylinder", "s3"), or, failing both, it BEGINS A WORD OF THE EXPLANATION THE SHAPE SHOWS (prose holds "in"
- * and "an" inside nearly every word, so letters inside a word of it find nothing). An item is found where every
- * word is, one way or another ("s3 logs" is the S3 bucket called "Logs"). Letters scattered through a name find
+ * and "an" inside nearly every word, so letters inside a word of it find nothing). Where a phase draws a shape
+ * by another name than it starts with, a word that the drawn name does not hold is looked for in the name it
+ * starts with, as in the drawn one, before what the shape is. An item is found where every word is, one way or another ("s3 logs" is the S3 bucket called "Logs"). Letters scattered through a name find
  * nothing: "tile" is not "Client files".
  *
  * THE LADDER says how well: the lower the rung, the better. It is read the same for an item's name and for a
@@ -39,7 +40,7 @@ export interface Found {
   rung: Rung
   /** The typed parts of the name, in the order they stand; none where the name's letters cannot be counted off its key. */
   runs: readonly Run[]
-  /** What the shape is, in the words that found it, where the name does not hold everything typed. */
+  /** The name the shape starts with or what the shape is, in the words that found it, where the name does not hold everything typed. */
   also?: string
   /** The run of words of its explanation round the first typed word found there alone. */
   explained?: RunOfWords
@@ -109,15 +110,38 @@ function joined(runs: Run[]): Run[] {
   return out
 }
 
-/** An item as a typing finds it and how far down the list it stands for it (the less the better); null where a word is found nowhere. */
-function foundBy(item: Item, typed: string, words: readonly string[]): { found: Omit<Found, 'away'>; order: number } | null {
-  // A name whose lower case has another count of letters (a few scripts) is found, and no part of it is marked.
-  const counted = item.key.length === item.name.length
-  if (item.key !== '' && (item.key === typed || item.key.startsWith(typed))) {
-    return { found: { item, rung: item.key === typed ? 1 : 2, runs: counted ? [[0, typed.length]] : [] }, order: item.key === typed ? 1 : 2 }
-  }
+/** Where an item stands that the name it starts with found: under every one whose drawn name says the typing as well, over the next rung. */
+const UNDER_DRAWN = 0.5
+
+/** The rung of a typing that is a name, or that one begins with; null where it is neither. */
+const headRung = (key: string, typed: string): 1 | 2 | null => (key === '' ? null : key === typed ? 1 : key.startsWith(typed) ? 2 : null)
+
+/** An item as a typing finds it, and how far down the list it stands for it: the less the better. */
+interface Standing {
+  found: Omit<Found, 'away'>
+  order: number
+}
+
+/** True where a part of an item's name can be marked: a name whose lower case has another count of letters (a few scripts) is found, and no part of it is marked. */
+const isCounted = (item: Item): boolean => item.key.length === item.name.length
+
+/** An item whose name is the typing or begins with it: the drawn name, else the one it starts with where the drawn one does not hold the typing. */
+function foundByHead(item: Item, typed: string): Standing | null {
+  const head = headRung(item.key, typed)
+  if (head !== null) return { found: { item, rung: head, runs: isCounted(item) ? [[0, typed.length]] : [] }, order: head }
+  const { startsAs } = item
+  const before = startsAs && nameRung(item.key, typed) === null ? headRung(startsAs.key, typed) : null
+  return startsAs && before !== null ? { found: { item, rung: before, runs: [], also: startsAs.name }, order: before + UNDER_DRAWN } : null
+}
+
+/** An item as a typing finds it; null where a word is found nowhere. */
+function foundBy(item: Item, typed: string, words: readonly string[]): Standing | null {
+  const byHead = foundByHead(item, typed)
+  if (byHead) return byHead
+  const { startsAs } = item
   let rung: 3 | 4 | 5 | typeof BY_EXPLANATION = 3
   let kind = -1
+  let byStart = false
   let explained: RunOfWords | undefined
   const runs: Run[] = []
   for (const word of words) {
@@ -125,6 +149,12 @@ function foundBy(item: Item, typed: string, words: readonly string[]): { found: 
     if (place) {
       runs.push([place.at, place.at + word.length])
       if (!place.begins && rung === 3) rung = 4
+      continue
+    }
+    const inStart = startsAs ? placeIn(startsAs.key, word) : null
+    if (inStart) {
+      byStart = true
+      if (!inStart.begins && rung === 3) rung = 4
       continue
     }
     const by = item.kinds.findIndex((one) => one.starts.includes(` ${word}`))
@@ -140,8 +170,8 @@ function foundBy(item: Item, typed: string, words: readonly string[]): { found: 
     explained ??= runRound(explanation, there.at, word.length)
   }
   // Found by what it is alone: the nearer the word a person means by it (./items.ts lists them so), the higher.
-  const also = kind >= 0 ? item.kinds[kind].said : undefined
-  return { found: { item, rung, runs: counted ? joined(runs) : [], ...(also ? { also } : {}), ...(explained ? { explained } : {}) }, order: rung + (kind + 1) / 100 }
+  const also = [byStart ? startsAs?.name : undefined, item.kinds[kind]?.said].filter((said) => said !== undefined).join(', ')
+  return { found: { item, rung, runs: isCounted(item) ? joined(runs) : [], ...(also ? { also } : {}), ...(explained ? { explained } : {}) }, order: rung + (kind + 1) / 100 + (byStart ? UNDER_DRAWN : 0) }
 }
 
 /** The rows that are answered: those that cannot be gone to last, then the cut. */

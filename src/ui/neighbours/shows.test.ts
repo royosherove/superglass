@@ -4,11 +4,13 @@ import { editCommands } from '../../commands/defs/edit'
 import { layerCommands } from '../../commands/defs/layers'
 import { splitDefs } from '../../commands/meta'
 import { getCommand, registerCommands, shortcutLabel, unregisterCommands } from '../../commands/registry'
+import { NOTHING_WORN } from '../../factory/story/looksAt'
 import { createDocument, createLayer, createNode } from '../../model/defaults'
 import { stackOf } from '../../model/testing/storeyStack'
 import type { ArchDocument, ID } from '../../model/types'
 import { pinCut } from '../../scene/stage/sheets/layerCut'
 import { useDoc } from '../../store/docStore'
+import { wearOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { outOfReach } from '../connectTo/words'
 import { aboveCutMessage } from '../layers/layerMath'
@@ -98,6 +100,14 @@ describe('the door on the drawing', () => {
     expect(showShape('gateway')).toBe(true)
     expect(useUI.getState().soloRestore).toBeNull()
     expect(said()).toEqual([`The layer Models and tools is shown again, to show LLM gateway. “${getCommand('layer.showAll')!.title}” (${shortcutLabel('layer.showAll')}) brings back the rest.`])
+  })
+
+  it('names the shape as the stage draws it at a step of a told story', () => {
+    wearOnStage(new Map([['gateway', { label: 'Model router' }]]))
+    useDoc.getState().updateLayer('tools', { visible: false })
+    showShape('gateway')
+    wearOnStage(NOTHING_WORN)
+    expect(said()).toEqual([`The layer Models and tools is shown again, to show Model router. ${shortcutLabel('edit.undo')} hides it again.`])
   })
 
   it('lets a shape that “show only” left out join what is shown, and writes nothing into the drawing', () => {

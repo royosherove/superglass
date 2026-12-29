@@ -7,6 +7,7 @@ import { nodeUnderFloor } from '../../scene/stage/sheets/floorView'
 import { cutNow } from '../../scene/stage/sheets/layerCut'
 import { useDoc } from '../../store/docStore'
 import { isNodeShown } from '../../store/selectors'
+import { shapeOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { outOfReach } from '../connectTo/words'
 import { aboveCutMessage } from '../layers/layerMath'
@@ -92,7 +93,7 @@ function showFactsOf(id: ID): (ShowFacts & { layerId: ID }) | null {
   const aboveCut = cut?.above.includes(layer.id) ? cut.name : null
   return {
     layerId: layer.id,
-    name: shapeName(node),
+    name: shapeName(shapeOnStage(doc, node)),
     layer: layer.name.trim(),
     aboveCut,
     cutMates: cut?.mates,

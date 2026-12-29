@@ -7,6 +7,7 @@ import type { EdgeItem, NodeItem } from '../../model/types'
 import { showProperties } from '../../scene/overlay/showProperties'
 import { useDoc } from '../../store/docStore'
 import { useSelectedEdges, useSelectedNodes } from '../../store/selectors'
+import { shapeOnStage, withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { placeOf } from '../chrome/leanPlace'
 import { BREAKPOINT } from '../breakpoints/ids'
@@ -95,11 +96,12 @@ function partOf(word: OpensPart, shapes: PartSelection, connectors: ConnectorSel
 /**
  * What the head of “More” calls what is pressed: one shape by its name; one connector as its card names it, by
  * the first line of its own words or by the two shapes it joins; several things by their numbers, the shapes
- * before the connectors.
+ * before the connectors. A name is the one that the stage draws: the list is made at the press that opens it.
  */
 function pressedName(shapes: readonly NodeItem[], connectors: readonly EdgeItem[]): string {
-  if (shapes.length === 1 && connectors.length === 0) return shapeName(shapes[0])
-  const named = shapes.length === 0 && connectors.length === 1 ? connectorName(useDoc.getState().doc, connectors[0]) : ''
+  const { doc } = useDoc.getState()
+  if (shapes.length === 1 && connectors.length === 0) return shapeName(shapeOnStage(doc, shapes[0]))
+  const named = shapes.length === 0 && connectors.length === 1 ? connectorName(withShapesOnStage(doc), connectors[0]) : ''
   if (named) return named
   const counted = [shapes.length > 0 ? count(shapes.length, 'shape') : '', connectors.length > 0 ? count(connectors.length, 'connector') : '']
   return counted.filter((one) => one !== '').join(' and ')

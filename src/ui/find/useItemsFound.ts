@@ -66,11 +66,14 @@ export function itemsFound(doc: ArchDocument, reach: Reach, query: string, every
 
 /**
  * The items of the document that the list of commands shows for what is typed. What a hand reaches is asked
- * once an opening and once a change of the document; the finder once a key.
+ * once an opening, once a change of the document and once a press on another phase; the finder once a key.
  * @param everyElsewhere whether every item found in the other drawings is listed, not the first few
  */
 export function useItemsFound(query: string, everyElsewhere: boolean): ItemsFound {
   const doc = useDoc((s) => s.doc)
-  const reach = useMemo(() => reachOf(doc), [doc])
-  return useMemo(() => itemsFound(doc, reach, query, everyElsewhere), [doc, reach, query, everyElsewhere])
+  const phase = useUI((s) => s.phaseHolds?.phase ?? null)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- what the phase in hand leaves out is read from the store
+  const reach = useMemo(() => reachOf(doc), [doc, phase])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- what the phase in hand calls a shape is read from the store
+  return useMemo(() => itemsFound(doc, reach, query, everyElsewhere), [doc, reach, query, everyElsewhere, phase])
 }

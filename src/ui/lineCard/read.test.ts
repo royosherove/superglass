@@ -1,11 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { NOTHING_WORN } from '../../factory/story/looksAt'
 import { createDocument, createEdge, createNode } from '../../model/defaults'
 import { joinedBy } from '../../model/neighbours'
+import { wire } from '../../model/testing/drawing'
 import { agentPlatform } from '../../samples/factory/agentPlatform'
 import { ticketToPullRequest } from '../../samples/factory/ticketToPullRequest'
 import { useDoc } from '../../store/docStore'
+import { wearOnStage } from '../../store/shapeOnStage'
 import { readConnectors, roleSentenceOf } from '../factory/build/panel/connectorRows'
 import { lineNow } from './read'
+import { openInside } from '../neighbours/testing/insideDiagram'
 import { aRelation, between, onStage, takeOut } from './testing/lines'
 
 /**
@@ -85,6 +89,25 @@ describe('which connector is read', () => {
     expect(joinedBy(useDoc.getState().doc, 'constructor')).toBeUndefined()
     takeOut(edge.target.nodeId)
     expect(lineNow(edge.id)).toBeUndefined()
+  })
+
+  it('names its two shapes as the stage draws them at a step of a told story, and as the file does once the story stops', () => {
+    onStage(ticketToPullRequest())
+    const call = between('Coding agent', 'Conversation')
+    wearOnStage(new Map([[call.source.nodeId, { label: 'Night\nbuilder' }]]))
+    expect(lineNow(call.id)?.is).toBe('A call: Night builder asks Conversation and waits for the answer. The work stays at Night builder.')
+    wearOnStage(NOTHING_WORN)
+    expect(lineNow(call.id)?.is).toBe(thisIs(call.id))
+  })
+
+  it('names them so in an inner diagram too, where a run knows a shape by the way to it', () => {
+    const drawing = openInside(['first', 'second'], [wire('inner', 'first', 'second')], [], [])
+    drawing.trail![0].nodes.door.explodesTo = 'g_inside'
+    onStage(drawing)
+    wearOnStage(new Map([['second', { label: 'Last look' }]]))
+    const said = lineNow('inner')?.is
+    wearOnStage(NOTHING_WORN)
+    expect([said, lineNow('inner')?.is]).toEqual(['Last look', 'second'].map((name) => `A hand-off: the work travels on to ${name}.`))
   })
 
   it('remembers its answer for one drawing and connector, and reads anew when the drawing changes', () => {

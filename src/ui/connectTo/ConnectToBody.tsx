@@ -96,7 +96,9 @@ export default function ConnectToBody({ ask, typedAhead }: { ask: Ask; typedAhea
   const [query, setQuery] = useState(typedAhead?.text ?? '')
   // Read again whenever the drawing changes: a live change may add a shape, take one or join two.
   const adds = useShapesDoorStands()
-  const what = useMemo(() => asked(ask, doc, from, adds), [ask, doc, from, adds])
+  const phase = useUI((s) => s.phaseHolds?.phase)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- what the phase in hand calls a shape is read from the store
+  const what = useMemo(() => asked(ask, doc, from, adds), [ask, doc, from, adds, phase])
   const list = useMemo(() => choiceList(what?.listing ?? NOTHING_LISTED, query, what?.handsOn), [what, query])
   // The shape the person highlighted, and whether the keys did it. Null until they do, and again when they
   // type: the best match has the highlight then, as it has where a live change took their shape or joined it.

@@ -3,6 +3,7 @@ import type { ArchDocument } from '../../model/types'
 import { waitSource } from '../../scene/factory/waitSource'
 import { modelInHand } from '../../scene/miniature/state'
 import { useDoc } from '../../store/docStore'
+import { withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { inFloatingLayer } from '../kit/focus'
 import { hasMap } from '../neighbours/hasMap'
@@ -48,7 +49,8 @@ export function factsNow(): WhatIsFacts {
     onModel: modelInHand(),
     // The card of a wait shows somewhere, or will for this shape: a shape that wears a sign is that card's.
     waitSpeaksFor: (node) => ui.waitCard !== null || waitSource().sign(node) !== undefined,
-    ...drawingFacts(doc),
+    // Whether a shape has a card goes by what it is on the stage: another kind may have a sentence where the file's has none.
+    ...drawingFacts(withShapesOnStage(doc)),
     hasMap: (node) => hasMap(doc, node),
   }
 }

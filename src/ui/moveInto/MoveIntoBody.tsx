@@ -7,6 +7,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { choiceList } from '../connectTo/choices'
 import '../connectTo/connectTo.css'
+import { asPhaseDraws } from '../find/drawingItems'
 import { Dialog, isImeKey, Kbd, TextField } from '../kit'
 import type { TypedAhead } from '../kit'
 import { stepIndex } from '../rail/library'
@@ -39,7 +40,10 @@ export default function MoveIntoBody({ typedAhead }: { typedAhead?: TypedAhead }
   const listId = useId()
   const [query, setQuery] = useState(typedAhead?.text ?? '')
   // Read again whenever the drawing changes: a live change may add a shape, take one or lock one. Not at a key: what is typed only narrows it.
-  const targets = useMemo(() => targetsFor(doc, going), [doc, going])
+  const phase = useUI((s) => s.phaseHolds?.phase)
+  const drawn = asPhaseDraws(doc)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- what the phase in hand calls a shape is read from the store
+  const targets = useMemo(() => targetsFor(doc, going), [doc, going, phase])
   const list = useMemo(() => choiceList(targets, query), [targets, query])
   // The shape the person highlighted; null until they do, and again when they type: the best match has it then.
   const [chosen, setChosen] = useState<{ id: ID; byKeys: boolean } | null>(null)
@@ -107,7 +111,7 @@ export default function MoveIntoBody({ typedAhead }: { typedAhead?: TypedAhead }
     <Dialog
       open
       onClose={close}
-      title={<span className="connect-to__title">{dialogTitle(going.map((id) => shapeName(doc.nodes[id])))}</span>}
+      title={<span className="connect-to__title">{dialogTitle(going.map((id) => shapeName(drawn.nodes[id])))}</span>}
       width={480}
       footer={
         <div className="connect-to__keys">

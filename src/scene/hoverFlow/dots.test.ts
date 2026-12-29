@@ -175,6 +175,29 @@ describe('a neighbour that is not on the stage', () => {
   })
 })
 
+describe('a connector that the phase in hand has not', () => {
+  const doc = oneOfEachKind()
+  const shapes = Object.keys(doc.nodes)
+  const lined = () => linesOf(doc, 'hub').map((line) => line.id)
+
+  beforeEach(() => {
+    useDoc.setState({ doc })
+    useUI.setState({ appMode: 'factory', presenting: false, focusLayerIds: [], ghostLayerIds: [], shownNodeIds: null })
+    return () => useUI.getState().holdPhase(null)
+  })
+
+  it('gone from the phase, with the shapes at both its ends there: no dot, and the others keep theirs', () => {
+    useUI.getState().holdPhase({ phase: 'later', shapes, gone: ['in'] })
+    expect(lined()).toEqual(['out', 'call', 'bothEnds'])
+  })
+
+  it('no phase in hand, and a phase that has every connector: every line that carries has its dots', () => {
+    expect(lined()).toEqual(['in', 'out', 'call', 'bothEnds'])
+    useUI.getState().holdPhase({ phase: 'later', shapes, gone: [] })
+    expect(lined()).toEqual(['in', 'out', 'call', 'bothEnds'])
+  })
+})
+
 describe('how many dots a line gets', () => {
   const doc = oneOfEachKind()
   const count = (units: number) => dotsAt(linesOf(doc, 'hub', { units }), 0.5).get('out')!.length

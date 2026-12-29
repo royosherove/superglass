@@ -35,14 +35,22 @@ export interface Kind {
   starts: string
 }
 
+/** A name on one line, and as it is compared. */
+interface Named {
+  name: string
+  key: string
+}
+
 export interface Item {
   id: ID
-  /** The shape itself, for its picture. */
+  /** The shape itself as it is drawn, for its picture. */
   node: NodeItem
   /** Its name on one line, as a row says it; '' for a shape with no text. */
   name: string
   /** The name as it is compared. */
   key: string
+  /** The name the shape starts with, where the phase in hand draws it by another: it is found by that name too. */
+  startsAs?: Named
   /** What it is called as a kind: the name of its concept, else of its outline. */
   what: string
   /** Every way of saying what it is, in the order a person means them: the nearest first. */
@@ -95,31 +103,50 @@ function kindsOf(node: NodeItem, said: Said): Kind[] {
   return [...kinds.values()]
 }
 
+/** The name of a shape: on one line, and as it is compared. */
+function namedOf(node: NodeItem): Named {
+  const name = labelWords(node).replace(/\s+/g, ' ').trim()
+  return { name, key: nameKey(name) }
+}
+
+/** The name of the shape of the file, where the shape that is drawn for it has another. */
+function startsAs(drawn: Named, node: NodeItem, ofFile: NodeItem | undefined): Named | undefined {
+  if (!ofFile || ofFile === node) return undefined
+  const named = namedOf(ofFile)
+  return named.key === '' || named.key === drawn.key ? undefined : named
+}
+
 /**
  * The items of a document: the shapes of its open diagram and, each saying where it is, the shapes of its other
  * drawings.
  * @param doc the document as the stage has it: its top-level fields are the open diagram
+ * @param drawn the document with the shapes of its open diagram as the phase in hand draws them; the document
+ *   itself where no phase is in hand. The other drawings are read from `doc`: no phase holds them.
  */
-export function indexItems(doc: ArchDocument, said: Said): DocumentIndex {
+export function indexItems(doc: ArchDocument, said: Said, drawn: ArchDocument = doc): DocumentIndex {
   const elsewhere = otherDrawings(doc, said.order).flatMap(({ where, content }) => itemsIn({ ...content, explanations: doc.explanations }, said).map((item): Item => ({ ...item, where })))
-  return { items: itemsIn(doc, said), elsewhere }
+  return { items: itemsIn(drawn, said, doc.nodes), elsewhere }
 }
 
-/** The items of one diagram: its shapes (a text, a sticky note and a zone are shapes). */
-function itemsIn(content: Drawing, said: Said): Item[] {
+/**
+ * The items of one diagram: its shapes (a text, a sticky note and a zone are shapes).
+ * @param ofFile the shapes as the file has them, where `content` is the diagram as a phase draws it
+ */
+function itemsIn(content: Drawing, said: Said, ofFile: Readonly<Record<ID, NodeItem>> = content.nodes): Item[] {
   const layers = new Map(content.layers.map((layer) => [layer.id, layer.name.trim()]))
   // Shapes of one concept and one outline are what they are in the same words: gathered once for all of them.
   const kinds = new Map<string, Kind[]>()
   const twins = new Map<string, Item[]>()
   const items = said.order(content, Object.keys(content.nodes)).map((node) => {
     const made = `${node.concept ?? ''}|${node.kind}`
-    const name = labelWords(node).replace(/\s+/g, ' ').trim()
+    const named = namedOf(node)
+    const before = startsAs(named, node, ofFile[node.id])
     const explained = explainedOf(node, content)
     const item: Item = {
       id: node.id,
       node,
-      name,
-      key: nameKey(name),
+      ...named,
+      ...(before ? { startsAs: before } : {}),
       what: kindName(node),
       kinds: kinds.get(made) ?? kinds.set(made, kindsOf(node, said)).get(made)!,
       layer: content.layers.length > 1 ? (layers.get(node.layerId) ?? '') : '',

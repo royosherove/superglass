@@ -4,6 +4,7 @@ import type { DocumentIndex, Said } from '../../find/items'
 import { rowSays } from '../../find/words'
 import type { RowSays } from '../../find/words'
 import { layerById } from '../../model/layers'
+import { withShapesAsOf } from '../../model/phases'
 import type { ArchDocument, ID } from '../../model/types'
 import { isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
@@ -17,7 +18,7 @@ import { asRead, shapeName } from '../wrap/words'
 
 /**
  * What the window's side knows of the drawing for the finder (src/find): the items of the open diagram and of
- * the document's other drawings, gathered once a document, and what keeps a hand from each item of the open
+ * the document's other drawings, gathered once a document and a phase in hand, and what keeps a hand from each item of the open
  * diagram now. The list of commands and the dialog "Go to" both ask here, so both find the same items and say
  * the same of them.
  */
@@ -25,19 +26,40 @@ import { asRead, shapeName } from '../wrap/words'
 /** The library's everyday words and the order a person reads a diagram in: each from its one place. */
 const SAID: Said = { words: everydayWords, order: asRead }
 
-const kept = new WeakMap<ArchDocument, DocumentIndex>()
+/** A document as a phase draws it, and what the finder gathered of it once it was asked. */
+interface UnderPhase {
+  drawn: ArchDocument
+  items?: DocumentIndex
+}
+
+const kept = new WeakMap<ArchDocument, Map<ID | null, UnderPhase>>()
+
+/** What is kept of a document for the phase in hand, for as long as it is that document: every change makes another, so what is kept is never out of date. */
+function underPhase(doc: ArchDocument): UnderPhase {
+  const phase = useUI.getState().phaseHolds?.phase ?? null
+  const ofDoc = kept.get(doc) ?? new Map<ID | null, UnderPhase>()
+  const known = ofDoc.get(phase)
+  if (known) return known
+  const made: UnderPhase = { drawn: withShapesAsOf(doc, phase) }
+  kept.set(doc, ofDoc.set(phase, made))
+  return made
+}
 
 /**
- * The items of the open diagram and of the document's other drawings, gathered once for a document and kept
- * while it is that document: every change makes another, so what is kept is never out of date.
+ * The document with the shapes of its open diagram as the phase in hand draws them; the document itself where
+ * none is in hand. What the step of a told story has a shape wear is not of the finder: a name that lasts for a
+ * step is not looked for. The dialogs that list these items call their shapes by this too.
+ */
+export const asPhaseDraws = (doc: ArchDocument): ArchDocument => underPhase(doc).drawn
+
+/**
+ * The items of the open diagram and of the document's other drawings, gathered once for a document and the phase
+ * in hand. A shape is the one that the phase draws, by its name there, and is found by the name it starts with
+ * too.
  */
 export function itemsOf(doc: ArchDocument): DocumentIndex {
-  let index = kept.get(doc)
-  if (!index) {
-    index = indexItems(doc, SAID)
-    kept.set(doc, index)
-  }
-  return index
+  const of = underPhase(doc)
+  return (of.items ??= indexItems(doc, SAID, of.drawn))
 }
 
 /** What keeps a hand from an item of the open diagram, by its id: null for one in hand. */
@@ -69,9 +91,9 @@ export const awayBy =
   (id: ID): boolean =>
     offStage(reach(id)) && !leftOutByThePhase(reach(id), id)
 
-/** Why a shape is out of hand, in the app's own words; null for one in hand, or one that is gone. */
+/** Why a shape is out of hand, in the app's own words, by the name that the phase in hand draws; null for one in hand, or one that is gone. */
 export function whyOutOfHand(doc: ArchDocument, id: ID, obstacle: Obstacle | null): Barred | null {
-  const node = doc.nodes[id]
+  const node = asPhaseDraws(doc).nodes[id]
   return node && obstacle !== null ? outOfReach(obstacle, shapeName(node), layerById(doc, node.layerId)?.name.trim() ?? '') : null
 }
 

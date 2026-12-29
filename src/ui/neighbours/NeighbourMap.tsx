@@ -8,10 +8,11 @@ import { backgroundOf } from '../../model/backgroundOf'
 import { isInsideSubDiagram, openDiagramName } from '../../model/diagrams'
 import { explanationOf } from '../../model/explanation'
 import { layerById } from '../../model/layers'
-import { neighboursOf } from '../../model/neighbours'
+import { neighboursOf, shapeIn } from '../../model/neighbours'
 import type { ArchDocument, ArrowHead, EdgeStyle, ID, NodeItem } from '../../model/types'
 import { viewIsOut } from '../../peek/peeked'
 import { useDoc } from '../../store/docStore'
+import { usePartOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { keptFromHand } from '../connectTo/reach'
 import type { Obstacle } from '../connectTo/words'
@@ -27,6 +28,7 @@ import { openCard } from '../whatIs/open'
 import type { WhatIsAt, WhatIsItem } from '../whatIs/when'
 import { shapeName } from '../wrap/words'
 import { fromOutsideNow } from './doorway'
+import { useDrawnForShape } from './drawnFor'
 import { hasMap } from './hasMap'
 import { backFrom, cameraRests, cardStands, hop, hopBack, onStageResized, shapeRests } from './hop'
 import type { Pressed } from './hop'
@@ -564,18 +566,22 @@ function useRowsThatFit(mapRef: MapRef, counted: number, gaveWayTo: number | und
  * to the shape stand last on their side, marked as outside, and a press on one leaves the diagram for it
  * (./OutsideTile.tsx). Nothing for a shape that no connector joins to another shape
  * of the open diagram and that the doorway of the open diagram does not lead to. The marks of which way each
- * connector carries are shown in both interfaces, as they are on the stage (./useHoverFlow.ts).
+ * connector carries are shown in both interfaces, as they are on the stage (./useHoverFlow.ts). Each shape has the
+ * name and the picture that the stage draws it with, in the phase shown and at the step of a told story.
  */
 export function NeighbourMap(props: NeighbourMapProps) {
   const { shape, by } = props
-  const doc = useDoc((s) => s.doc)
+  const doc = useDrawnForShape(shape.id)
+  // The arrows at the rim name the shapes outside as the file does, and so does the map.
+  const file = useDoc((s) => s.doc)
   const presenting = useUI((s) => s.presenting)
   const sides = useSides(doc, shape)
-  const outside = useMemo(() => outsideRows(fromOutsideNow(doc, shape.id)), [doc, shape.id])
+  const outside = useMemo(() => outsideRows(fromOutsideNow(file, shape.id)), [file, shape.id])
   // Before a room and in a capture nothing leaves the diagram: the door's own condition, asked whenever the interface changes.
   const leaves = useUI(() => !nothingGoes())
   const map = useRef<HTMLDivElement | null>(null)
   const travel = useTravel(map, props.open === true, by)
+  const backTo = usePartOnStage((drawn) => (travel.back ? shapeIn(drawn.nodes, travel.back.to) : undefined))
   useNoSecondPress()
   usePeek(map, shape.id)
   const flow = useHoverFlow('shape', shape.id)
@@ -585,7 +591,7 @@ export function NeighbourMap(props: NeighbourMapProps) {
   const room = props.open ? null : { most: props.most ?? mostOfStage(), presenting, beside: besideOf(doc, shape, !pressed) }
   // Under a wait's card the map is its one line whatever the card holds: no row is tried there.
   const fit = useRowsThatFit(map, room ? rowsFor(room) : Infinity, props.open || props.folded === true ? undefined : props.most, rowsWorthTrying({ in: { length: sides.in.length + outside.in.length }, out: { length: sides.out.length + outside.out.length } }))
-  if (!hasMap(doc, shape.id)) return null
+  if (!hasMap(file, shape.id)) return null
   const { rows } = fit
   const folded = !props.open && (props.folded === true || folds(sides, rows))
   const hands: Hands = {
@@ -599,7 +605,6 @@ export function NeighbourMap(props: NeighbourMapProps) {
     leave: (row) => (pressed && leaves ? (click) => void goOutside({ edgeId: row.ways[0].connector.id, end: row.ways[0].end }, shape.id, pressOf(click.nativeEvent)) : null),
     read: !pressed,
   }
-  const backTo = travel.back && doc.nodes[travel.back.to]
   // For the sheet, where the map draws its rows: its own box leaves the card as much of its height as the count of rows left it, or as the page measured on a card that gave way.
   const besideTheBox = room && !folded ? ({ '--neighbours-beside': fit.beside === null ? `${besideTheMap(room)}em` : `${fit.beside}px` } as CSSProperties) : undefined
   return (

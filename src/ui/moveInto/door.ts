@@ -10,6 +10,7 @@ import { sankeysLeftSentence } from '../../model/sankeyTravel'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { historyStep, useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { asPhaseDraws } from '../find/drawingItems'
 import { shapeName } from '../wrap/words'
 import { answered } from './may'
 import { movedToast } from './words'
@@ -96,7 +97,7 @@ function workGoesInside(doc: ArchDocument, shapeId: ID): boolean {
 /**
  * Moves shapes of the open diagram into the diagram inside one of its shapes, in one undo step, and leaves the
  * editor where the person is: that shape selected alone, its layer the active one, in view; its diagram is not
- * opened. Says what was done in one message. False, with the sentence that refuses in a message where there is
+ * opened. Says what was done in one message, by the names that the phase in hand draws. False, with the sentence that refuses in a message where there is
  * one, and nothing changed, where the shapes cannot go. Reads the document as it stands, so a gesture that
  * wrote places while it dragged throws its step away first.
  */
@@ -109,7 +110,8 @@ export function moveShapesInto(ids: readonly ID[], targetId: ID): boolean {
     return false
   }
   const { plan } = ready
-  const names = plan.going.map((id) => shapeName(before.nodes[id]))
+  const drawn = asPhaseDraws(before).nodes
+  const names = plan.going.map((id) => shapeName(drawn[id]))
   let sankeys = ''
   useDoc.getState().apply((d) =>
     applyMoveInto(d as ArchDocument, d as ArchDocument, d.openDiagramId ?? null, plan, ready.ids, (left) => {
@@ -130,6 +132,6 @@ export function moveShapesInto(ids: readonly ID[], targetId: ID): boolean {
   revealNodes([targetId])
   // Said only where a run changes: work goes inside now and did not before (a diagram in which nothing takes part changes nothing).
   const run = inFactory() && (plan.makes || !workGoesInside(before, targetId)) && workGoesInside(doc, targetId)
-  toast(movedToast(plan, shapeName(target), names, run, shortcutLabel('diagram.open'), shortcutLabel('edit.undo'), [homeLoopsLetGoSentence(ready.ids.homeLoops), sankeys].filter(Boolean).join(' ')), 'success')
+  toast(movedToast(plan, shapeName(drawn[targetId]), names, run, shortcutLabel('diagram.open'), shortcutLabel('edit.undo'), [homeLoopsLetGoSentence(ready.ids.homeLoops), sankeys].filter(Boolean).join(' ')), 'success')
   return true
 }

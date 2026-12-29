@@ -5,15 +5,17 @@ import { resolveEdgeFactory } from '../../model/factory'
 import { meaningOf, meaningReads } from '../../model/lineMeaning'
 import { joinedBy } from '../../model/neighbours'
 import type { Joins } from '../../model/neighbours'
-import type { ArchDocument, ID } from '../../model/types'
+import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { withShapesOnStage } from '../../store/shapeOnStage'
 import { shapeName } from '../wrap/words'
 
 /**
  * What the card of a connector reads (a pointer that rests on a line is shown the line and the shapes it
  * joins, as a shape's card shows a shape): the connector, the two shapes it
- * joins and what it is in a run, read ONCE from the stores for every part of the card that says it. The graph
- * and the scope come by the runtime's own door; the sentences are the Design tab's (src/factory/words/lineIs.ts).
+ * joins as the stage draws them, and what it is in a run, read ONCE from the stores for every part of the card
+ * that says it. The graph and the scope come by the runtime's own door; the sentences are the Design tab's
+ * (src/factory/words/lineIs.ts).
  */
 
 /** A connector of the drawing on the stage as its card says it. */
@@ -28,11 +30,26 @@ export interface Line extends Joins {
   travels: boolean
 }
 
+/**
+ * That graph with these shapes of the diagram `scope` named as the stage draws them; the graph itself where it
+ * names them so. It is read from the document, and the stage may draw a shape under another name: from a phase
+ * on, or at a step of a told story.
+ */
+function namedAsDrawn(graph: FactoryGraph, scope: string, shapes: readonly NodeItem[]): FactoryGraph {
+  const inFile = useDoc.getState().doc.nodes
+  const renamed = shapes.flatMap((shape) => {
+    const id = scope === '' ? shape.id : `${scope}/${shape.id}`
+    const station = shape === inFile[shape.id] ? undefined : graph.stations.get(id)
+    return station ? [[id, { ...station, label: shapeName(shape) }] as const] : []
+  })
+  return renamed.length === 0 ? graph : { ...graph, stations: new Map([...graph.stations, ...renamed]) }
+}
+
 function read(doc: ArchDocument, id: ID): Line | undefined {
   const joins = joinedBy(doc, id)
   if (!joins) return undefined
-  const graph = factoryGraph()
   const scope = stageScope()
+  const graph = namedAsDrawn(factoryGraph(), scope, [joins.from, joins.to])
   const said = resolveEdgeFactory(doc, joins.edge)
   const link = linkAsSaid(graph, scope, joins.edge, said)
   return {
@@ -59,7 +76,7 @@ let last: { doc: ArchDocument; id: ID; line: Line | undefined } | null = null
 
 /** The connector `id` of the drawing on the stage as its card says it; undefined where it joins no two shapes of it. */
 export function lineNow(id: ID): Line | undefined {
-  const { doc } = useDoc.getState()
+  const doc = withShapesOnStage(useDoc.getState().doc)
   if (last === null || last.doc !== doc || last.id !== id) last = { doc, id, line: read(doc, id) }
   return last.line
 }

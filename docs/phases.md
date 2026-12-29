@@ -27,8 +27,9 @@ In the Basic interface, and in Build, Story, Simulate, Observe and the view "Pha
 phases has one window at the top of the drawing, named "Phases". The phase in hand is the same in all of them.
 
 - **The phases by name.** Press a name to take that phase in hand: the drawing is shown, counted and checked as of
-  it. What comes in later is not drawn, and neither is what is gone by then. The two arrows beside the names,
-  "Previous phase" and "Next phase", step from phase to phase and stop at the first and at the last.
+  it. What comes in later is not drawn, and neither is what is gone by then. The card that comes when the pointer
+  rests on a shape shows only the connectors that this phase has. The two arrows beside the names, "Previous phase"
+  and "Next phase", step from phase to phase and stop at the first and at the last.
 - **"All phases at once"** shows the drawing as the file has it: every phase is drawn and checked together. Once
   anything is gone from a phase, the old way and the new way are both drawn. A drawing opens with all phases at
   once, except an example with phases that you open from "Browse examples": it opens on its first phase.
@@ -122,8 +123,10 @@ shape of a recorded run, the Observe panel says how many are missing and what to
   "Name" in its options: the shape has that name in that phase and in every phase after it until one gives it
   another name, and earlier phases keep the name they had. The status bar says so the first time: '"Second
   look" renamed from "Pilot" on. Earlier phases keep it as it was.' Undo takes the rename back. Both fields show
-  the name of the phase shown. Type the earlier name again in that phase and the shape has one name in every
-  phase again. A sticky note, a zone and a connector have one text in every phase.
+  the name of the phase shown, and so does the card that comes when the pointer rests on the shape or on a
+  connector to it. Type the earlier name again in that phase and the shape has one name in every phase again. A
+  sticky note, a zone and a connector have one text in every phase. The list of commands and "Go to" find the
+  shape by the name of the phase shown and by the name it starts with.
 - **A shape has one look.** A change of its colours or its lines shows in every phase, and so does a change of
   the name of a zone or of the text of a sticky note. With a later phase in hand the status bar says so the
   first time: '"Review" changed in every phase: looks, zone names and sticky note text do not change by phase.'

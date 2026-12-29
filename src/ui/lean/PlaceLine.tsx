@@ -8,6 +8,7 @@ import { kindName, namesItsKind } from '../../model/shapeWords'
 import type { NodeItem } from '../../model/types'
 import { useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
+import { useShapeOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import type { AnyView } from '../../store/uiStore'
 import { Boundary } from '../Boundary'
@@ -118,10 +119,11 @@ function Inside() {
   )
 }
 
-/** The one pressed shape: there while one shape and nothing else is selected. */
+/** The one pressed shape as the stage draws it, by the phase in hand and by the step of a told story: there while one shape and nothing else is selected. */
 function usePressedShape(): NodeItem | undefined {
   const only = useUI(({ selection }) => (selection.nodeIds.length === 1 && selection.edgeIds.length === 0 ? selection.nodeIds[0] : undefined))
-  return useDoc((s) => (only === undefined ? undefined : s.doc.nodes[only]))
+  // No shape has an empty id.
+  return useShapeOnStage(only ?? '')
 }
 
 /**
