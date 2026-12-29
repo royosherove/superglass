@@ -18,6 +18,7 @@ import { LineSays } from '../lineCard/LineSays'
 import { LineEnds } from '../neighbours/LineEnds'
 import { NeighbourMap } from '../neighbours/NeighbourMap'
 import { staysAt } from '../neighbours/stays'
+import { itemGone } from '../phases/there'
 import { headOf, itemName } from './facts'
 import { InsideRow } from './InsideRow'
 import { cardSizes, labelOnScreen, shapeOnScreen, stageOnScreen } from './onStage'
@@ -180,6 +181,22 @@ function Opened({ item, name, by, close, onSize }: { item: WhatIsItem; name: str
 }
 
 /**
+ * Closes the card of `item` in the moment in which another phase comes to hold the stage and does not have the
+ * item. It is asked of the phase, never of what is shown: a step of a story hides a shape for a while, and the
+ * card stays.
+ */
+function useGoesWithThePhase(item: WhatIsItem | null): void {
+  useEffect(
+    () =>
+      useUI.subscribe(({ phaseHolds }, before) => {
+        if (item === null || phaseHolds === null || phaseHolds.phase === before.phaseHolds?.phase) return
+        if (itemGone(useDoc.getState().doc, phaseHolds, item)) closeCard()
+      }),
+    [item],
+  )
+}
+
+/**
  * THE OPEN CARD: the card of one shape or connector with the keyboard in it, for a person who builds by keys
  * and for the words that are more than the pointer's card shows ("More"). It stands at the item, under it (at a
  * connector's text), on the kit's popover: Tab walks its links, the row of the diagram inside and the door to
@@ -187,7 +204,8 @@ function Opened({ item, name, by, close, onSize }: { item: WhatIsItem; name: str
  * keyboard back to the stage; a press elsewhere closes it. The keyboard starts on the first thing that can be
  * pressed where keys opened it, and on the words where the pointer did. In front of a room it is the pointer's
  * alone (`thePointersAlone`). It goes when a dialog or the list of commands opens, when the stage moves into a
- * diagram and while a picture is made.
+ * diagram and while a picture is made. It goes with its item: where that is deleted, and where a phase is shown
+ * that does not have it (`useGoesWithThePhase`).
  *
  * WHERE IT STANDS follows from how large it is, which only the page knows: it comes under its item, says its
  * size before the first paint, and where it is not whole on the stage there it is stood anew, once, where
@@ -216,6 +234,7 @@ export function OpenCard() {
   useEffect(() => {
     if (away || gone) closeCard()
   }, [away, gone])
+  useGoesWithThePhase(item)
   return (
     <PopoverAt position={name === undefined ? null : spot} onClose={closeCard} label={`What ${name} is`} className="whatis-open">
       {({ close }) => item && name !== undefined && <Opened item={item} name={name} by={by} close={close} onSize={onSize} />}

@@ -13,6 +13,12 @@ export function connectorGone(doc: ArchDocument, holds: PhaseHolds, there: Reado
   return holds.gone.includes(id) || !there.has(edge.source.nodeId) || !there.has(edge.target.nodeId)
 }
 
+/** True for a shape or a connector of the open diagram that is not there; false for one that the diagram does not have. */
+export function itemGone(doc: ArchDocument, holds: PhaseHolds, item: { node: ID } | { connector: ID }): boolean {
+  if ('node' in item) return Object.hasOwn(doc.nodes, item.node) && !holds.shapes.includes(item.node)
+  return Object.hasOwn(doc.edges, item.connector) && connectorGone(doc, holds, new Set(holds.shapes), item.connector)
+}
+
 /** How many connectors of the open diagram are there: what the status bar counts beside the shapes. */
 export function connectorsThere(doc: ArchDocument, holds: PhaseHolds): number {
   const there = new Set(holds.shapes)

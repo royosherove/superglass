@@ -10,6 +10,8 @@ import { ORIGIN_FOLDER, originFile, writeOrigin } from '../../src/extend/packs/o
 import type { OriginFile, PackOrigin } from '../../src/extend/packs/origin'
 import { BYTES_MOST, ICON_SET, ICONS, onADisk, SHAPES } from '../../src/extend/packs/packPath'
 import { formatCount } from '../../src/factory/words'
+import { folderHeld } from '../keptFolder'
+import type { HeldFolder } from '../keptFolder'
 import { sha256Of } from '../linkedCopies'
 import { bytesOf, entriesOf, PACKS_FOLDER, readPack, standingAt, standingIn } from '../packs'
 import { cardOf, listedBytes, LOOK_LIMITS } from './look'
@@ -41,13 +43,18 @@ import type { LookedFile, LookedPack, LookEntry, MemoryPack } from './look'
  *   asked what they are before they are used, and a folder is made by a call that fails where its name stands.
  *   A path is the workspace's folder, a fixed name, an id that the look listed and a name that the judge of a
  *   pack made. No folder above `packs` is ever made.
+ * - AN INSTALL HOLDS THE FOLDERS THAT IT WRITES IN (`Holding`): `packs` from the first step of a pack to its
+ *   last, `packs/.origin` from before the pack lands, and the folder of `packs/.removed` that takes what moves
+ *   aside. Files are made and moved beneath the opened folders, and a pack lands, and its note is written, only
+ *   while those still stand under their names. How far each system lets a folder be held: ../keptFolder.ts.
  * - A PACK IS NEVER DELETED. One that is replaced or removed moves, by one rename, to
  *   `packs/.removed/<time>-<4 hex>/` under its own folder's name.
  * - A PACK OF AN ADDRESS KEEPS A NOTE OF WHERE IT CAME FROM, `packs/.origin/<id>.json`, written here once the
- *   pack stands (`keepOrigin`) and made of what the caller hands as parts, never of a path or of a word of the
- *   pack. A note is of ONE install: what stands under the name of a pack's note moves into `packs/.removed`
- *   with the pack, or before another pack lands under that name, and is never deleted. A pack that stands
- *   without its note says nothing of where it came from, so no half state says something untrue.
+ *   pack stands (`keepOrigin`), in the folder that was opened before it landed, and made of what the caller hands
+ *   as parts, never of a path or of a word of the pack. A note is of ONE install: what stands under the name of a
+ *   pack's note moves into `packs/.removed` with the pack, or before another pack lands under that name, and is
+ *   never deleted. A pack that stands without its note says nothing of where it came from, so no half state says
+ *   something untrue.
  * - TWO NAMES THAT ONE DISK HOLDS AS ONE (`onADisk`) ARE ONE PACK: a pack is held against every name that
  *   stands in `packs/` before a byte is written, and lands only where the list said what it does there.
  * - AN ID IS THE NAME OF ONE FOLDER IN `packs/`, and the writer asks that itself, whoever made the pack that it
@@ -127,6 +134,22 @@ export const startInstall = (workspace: string): Installing => ({ workspace, byt
 
 /** A step that cannot go on, with the sentence that says why. */
 class Stopped extends Error {}
+
+/** The folders that one step holds open, all let go at its end. */
+class Holding {
+  private readonly held: HeldFolder[] = []
+
+  /** Opens a folder of its own until the step ends; throws where none stands there or it may not be opened. */
+  open(folder: string): HeldFolder {
+    const opened = folderHeld(folder)
+    this.held.push(opened)
+    return opened
+  }
+
+  letGo(): void {
+    for (const folder of this.held.splice(0).toReversed()) folder.letGo()
+  }
+}
 
 function whatIs(file: string): 'folder' | 'nothing' | 'other' {
   const there = standingAt(file)
@@ -276,9 +299,19 @@ function ownFolder(folder: string, said: string): string {
   return folder
 }
 
-/** A new folder in `packs/.removed` for what is moved aside at this moment. */
-function asideFolder(packs: string, now: Date): string {
-  return make(path.join(ownFolder(path.join(packs, REMOVED), `${PACKS_FOLDER}/${REMOVED}`), `${stamp(now)}-${randomBytes(2).toString('hex')}`))
+/** A folder in `packs/.removed` that one step moves things into: its name there, its path beneath the held `packs/.removed`, and the way into it while it is held itself. */
+interface Aside {
+  name: string
+  folder: string
+  at: string
+}
+
+/** Makes a new folder in `packs/.removed` for what is moved aside at this moment, and holds both open. */
+function asideFolder(packs: string, now: Date, holding: Holding): Aside {
+  const removed = holding.open(ownFolder(path.join(packs, REMOVED), `${PACKS_FOLDER}/${REMOVED}`))
+  const name = `${stamp(now)}-${randomBytes(2).toString('hex')}`
+  const folder = make(path.join(removed.at, name))
+  return { name, folder, at: holding.open(folder).at }
 }
 
 /** Moves a folder that an earlier install left half written out of the way, once it is old. What cannot be moved stays: it is in nobody's way. */
@@ -287,10 +320,13 @@ function sweep(packs: string, now: Date): void {
     const left = path.join(packs, name)
     const there = standingAt(left)
     if (!there?.isDirectory() || now.getTime() - there.mtimeMs < LEFT_BEHIND_AFTER) continue
+    const holding = new Holding()
     try {
-      renameSync(left, path.join(asideFolder(packs, now), name))
+      renameSync(left, path.join(asideFolder(packs, now, holding).at, name))
     } catch {
       // It stays where it is.
+    } finally {
+      holding.letGo()
     }
   }
 }
@@ -350,36 +386,62 @@ export function takeAway(made: readonly string[]): void {
   }
 }
 
-/** What stands under the name of a pack's note; null where nothing does, or where `packs/.origin` is no folder of its own: nothing is asked through a link. */
-function noteStanding(packs: string, id: string): string | null {
+/**
+ * Opens `packs/.origin` where the notes under these ids are kept; null where it is no folder of its own, and where
+ * it may not be opened: nothing is asked or written through a link. Throws where it may not be opened though a
+ * note stands there: no pack lands beside a note of another install.
+ */
+function notesHeld(packs: string, ids: ReadonlySet<string>, holding: Holding): HeldFolder | null {
   const folder = path.join(packs, ORIGIN_FOLDER)
-  const note = path.join(folder, originFile(id))
-  return whatIs(folder) === 'folder' && whatIs(note) !== 'nothing' ? note : null
+  if (whatIs(folder) !== 'folder') return null
+  try {
+    return holding.open(folder)
+  } catch (error) {
+    if ([...ids].some((id) => whatIs(path.join(folder, originFile(id))) !== 'nothing')) throw error
+    return null
+  }
+}
+
+/** The same for a pack that keeps a note and found no folder for it: it is made where nothing stands under its name, and noted in `made`. */
+function notesMade(packs: string, holding: Holding, made: string[]): HeldFolder | null {
+  const folder = path.join(packs, ORIGIN_FOLDER)
+  try {
+    if (whatIs(folder) === 'nothing') made.push(ownFolder(folder, `${PACKS_FOLDER}/${ORIGIN_FOLDER}`))
+    return holding.open(folder)
+  } catch {
+    return null
+  }
+}
+
+/** What stands under the name of a pack's note in the folder of the notes; null where nothing does, or where that folder is not held. */
+function noteStanding(notes: HeldFolder | null, id: string): string | null {
+  if (notes === null) return null
+  const note = path.join(notes.at, originFile(id))
+  return whatIs(note) !== 'nothing' ? note : null
 }
 
 /**
  * Moves a note into a folder of `packs/.removed`, by one rename, as `.origin/<id>.json` there: beside the pack
  * where the pack moved there too. A name with a dot first is no pack to an install from that folder.
  */
-function noteAside(note: string, aside: string): Moved {
+function noteAside(note: string, aside: string, holding: Holding): Moved {
   const folder = path.join(aside, ORIGIN_FOLDER)
   if (whatIs(folder) === 'nothing') make(folder)
-  const to = path.join(folder, path.basename(note))
+  const to = path.join(holding.open(folder).at, path.basename(note))
   renameSync(note, to)
   return { from: note, to }
 }
 
 /**
  * Writes the note of where a pack came from, once the pack stands: a new file of its user alone, made by a call
- * that fails where its name stands and follows no link, in a folder that is asked what it is first. False where
- * the note could not be written, or would not be read back: the pack stands without it, and nothing is tried again.
+ * that fails where its name stands and follows no link, in the folder that was opened before the pack landed and
+ * while that one and `packs` stand under their names. False where the note could not be written, or would not be
+ * read back: the pack stands without it, and nothing is tried again.
  */
-function keepOrigin(packs: string, id: string, origin: PackOrigin): boolean {
-  const text = writeOrigin(origin)
-  if (text === null) return false
+function keepOrigin(packs: HeldFolder, notes: HeldFolder | null, id: string, text: string | null): boolean {
+  if (text === null || notes === null || !packs.stands() || !notes.stands()) return false
   try {
-    const folder = ownFolder(path.join(packs, ORIGIN_FOLDER), `${PACKS_FOLDER}/${ORIGIN_FOLDER}`)
-    writeFileSync(path.join(folder, originFile(id)), text, { flag: 'wx', mode: 0o600 })
+    writeFileSync(path.join(notes.at, originFile(id)), text, { flag: 'wx', mode: 0o600 })
     return true
   } catch {
     return false
@@ -394,14 +456,25 @@ function keepOrigin(packs: string, id: string, origin: PackOrigin): boolean {
  * address alone: its note is written once the pack stands, at the moment `now`.
  */
 export async function writePack(into: Installing, pack: ShownPack, replaces: string | null, now = new Date(), cameFrom: CameFrom | null = null): Promise<Written> {
+  const holding = new Holding()
+  try {
+    return await writeHeld(into, pack, replaces, now, cameFrom, holding)
+  } finally {
+    holding.letGo()
+  }
+}
+
+/** `writePack` in the folders that `holding` opens: what it made and moved is undone beneath them too. */
+async function writeHeld(into: Installing, pack: ShownPack, replaces: string | null, now: Date, cameFrom: CameFrom | null, holding: Holding): Promise<Written> {
   const unwritable = notAnId(path.join(into.workspace, PACKS_FOLDER), pack.row.id)
   if (unwritable !== null) return { ok: false, said: unwritable }
   const made: string[] = []
   const rows: OriginFile[] = []
   /** The new folder of `packs/.removed` for what this step moves aside: the pack that is replaced, and the notes. */
-  let aside: { folder: string; pack: Moved | null; notes: Moved[] } | null = null
+  let aside: { to: Aside; pack: (Moved & { lies: string }) | null; notes: Moved[] } | null = null
   try {
-    const packs = ownFolder(path.join(into.workspace, PACKS_FOLDER), PACKS_FOLDER)
+    const held = holding.open(ownFolder(path.join(into.workspace, PACKS_FOLDER), PACKS_FOLDER))
+    const packs = held.at
     if (!into.swept) sweep(packs, now)
     into.swept = true
     const like = namesLike(packs, pack.row.id)
@@ -410,40 +483,45 @@ export async function writePack(into: Installing, pack: ShownPack, replaces: str
     const incoming = writeFiles(into, packs, pack, made, rows)
     if (replaces !== null) {
       const from = path.join(packs, replaces)
-      aside = { folder: asideFolder(packs, now), pack: null, notes: [] }
+      aside = { to: asideFolder(packs, now, holding), pack: null, notes: [] }
       if (whatIs(from) !== 'folder') throw new Stopped(WRITE_SAYS.moved)
-      const to = path.join(aside.folder, replaces)
+      const to = path.join(aside.to.at, replaces)
       renameSync(from, to)
-      aside.pack = { from, to }
+      // Where it lies is told by the workspace's own path: the way through an opened folder ends with this step.
+      aside.pack = { from, to, lies: path.join(into.workspace, PACKS_FOLDER, REMOVED, aside.to.name, replaces) }
     }
     // A note is of one install: what stands under the name of this id, or of the pack that moved, moves aside too.
-    for (const id of new Set([pack.row.id, replaces ?? pack.row.id])) {
-      const note = noteStanding(packs, id)
+    const ids = new Set([pack.row.id, replaces ?? pack.row.id])
+    let notes = notesHeld(packs, ids, holding)
+    for (const id of ids) {
+      const note = noteStanding(notes, id)
       if (note === null) continue
-      aside ??= { folder: asideFolder(packs, now), pack: null, notes: [] }
-      aside.notes.push(noteAside(note, aside.folder))
+      aside ??= { to: asideFolder(packs, now, holding), pack: null, notes: [] }
+      aside.notes.push(noteAside(note, aside.to.at, holding))
     }
+    const text = cameFrom && writeOrigin({ ...cameFrom, at: now.toISOString(), files: rows })
+    if (text !== null) notes ??= notesMade(packs, holding, made)
     const as = path.join(packs, pack.row.id)
-    if (whatIs(as) !== 'nothing') throw new Stopped(WRITE_SAYS.moved)
+    if (!held.stands() || whatIs(as) !== 'nothing') throw new Stopped(WRITE_SAYS.moved)
     await land(incoming, as)
     into.bytes += rows.reduce((sum, { bytes }) => sum + bytes, 0)
-    const kept = cameFrom === null || keepOrigin(packs, pack.row.id, { ...cameFrom, at: now.toISOString(), files: rows })
-    return { ok: true, moved: aside?.pack?.to ?? null, ...(!kept && { originNotKept: true as const }) }
+    const kept = cameFrom === null || keepOrigin(held, notes, pack.row.id, text)
+    return { ok: true, moved: aside?.pack?.lies ?? null, ...(!kept && { originNotKept: true as const }) }
   } catch (error) {
     const said = error instanceof Stopped ? error.message : WRITE_SAYS.disk((error as NodeJS.ErrnoException).code ?? 'unknown')
     takeAway(made)
     if (aside === null) return { ok: false, said }
-    notesBack(aside.notes, aside.folder)
-    const { folder, pack: old } = aside
+    const { to, pack: old } = aside
+    notesBack(aside.notes, to.at)
     if (old !== null) {
       try {
         renameSync(old.to, old.from)
       } catch {
         // Only a pack that lies aside is said: a note there says nothing.
-        return { ok: false, said: `${said} ${WRITE_SAYS.aside(old.to)}` }
+        return { ok: false, said: `${said} ${WRITE_SAYS.aside(old.lies)}` }
       }
     }
-    emptyAway(folder)
+    emptyAway(to.folder)
     return { ok: false, said }
   }
 }
@@ -467,10 +545,11 @@ function notesBack(notes: readonly Moved[], aside: string): void {
 }
 
 /** The note of a pack that moved aside follows it. Where it cannot, it stays beside no pack and says nothing, and moves before a pack lands under its name. */
-function noteFollows(packs: string, id: string, aside: string): void {
+function noteFollows(packs: string, id: string, aside: Aside, holding: Holding): void {
   try {
-    const note = noteStanding(packs, id)
-    if (note !== null) noteAside(note, aside)
+    const notes = notesHeld(holding.open(packs).at, new Set([id]), holding)
+    const note = noteStanding(notes, id)
+    if (note !== null) noteAside(note, aside.at, holding)
   } catch {
     // It stays where it is.
   }
@@ -502,21 +581,30 @@ export async function removePack(workspace: string, typed: string, sure: (id: st
   const stays = staysBecause(packs, id, typed)
   if (stays !== null) return stays
   if (!(await sure(id))) return { ok: false, why: 'no', said: '' }
-
-  let aside: string
+  const holding = new Holding()
   try {
-    aside = asideFolder(packs, now)
+    return await moveOut(packs, id, typed, now, holding)
+  } finally {
+    holding.letGo()
+  }
+}
+
+/** The move of `removePack`, once the answer was yes. */
+async function moveOut(packs: string, id: string, typed: string, now: Date, holding: Holding): Promise<Removed> {
+  let aside: Aside
+  try {
+    aside = asideFolder(packs, now, holding)
   } catch (error) {
     if (error instanceof Stopped) return { ok: false, why: 'refused', said: WRITE_SAYS.notMoved(`"${PACKS_FOLDER}/${REMOVED}"`) }
     return { ok: false, why: 'failed', said: WRITE_SAYS.diskKept((error as NodeJS.ErrnoException).code ?? 'unknown') }
   }
-  const moved = path.join(aside, id)
+  const moved = path.join(packs, REMOVED, aside.name, id)
   let stopped: Removed | null
   try {
     stopped = staysBecause(packs, id, typed)
     if (stopped === null) {
       await land(path.join(packs, id), moved)
-      noteFollows(packs, id, aside)
+      noteFollows(packs, id, aside, holding)
       return { ok: true, id, moved }
     }
   } catch (error) {
@@ -524,7 +612,7 @@ export async function removePack(workspace: string, typed: string, sure: (id: st
   }
   try {
     // The folder that this step made for the pack, and only where it is empty: the pack did not move into it.
-    rmdirSync(aside)
+    rmdirSync(aside.folder)
   } catch {
     // It stays: an empty folder under a name that no reader of packs looks at.
   }

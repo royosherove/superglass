@@ -42,7 +42,7 @@ let root: string
 let made = 0
 
 beforeAll(() => {
-  root = fs.mkdtempSync(path.join(tmpdir(), 'pack-write-'))
+  root = fs.realpathSync(fs.mkdtempSync(path.join(tmpdir(), 'pack-write-')))
 })
 
 afterAll(() => {
@@ -83,6 +83,8 @@ const listedNow = (file: LookedFile): LookedFile => ({ ...file, entry: { ...file
 const shown = ({ id, name, about, release, icons, shapes, faults }: PackRow): Partial<PackRow> => ({ id, name, about, release, icons, shapes, faults })
 const planOf = (workspace: string, ...packs: LookedPack[]): unknown => planInstall(workspace, packs)
 const write = (workspace: string, pack: LookedPack, replaces: string | null = null) => writePack(startInstall(workspace), pack, replaces, NOW)
+/** The path of a name that a call of the system was handed, whichever way led to its folder: an install names what it makes beneath the folders that it holds open. */
+const plainly = (file: fs.PathLike): string => path.join(fs.realpathSync(path.dirname(String(file))), path.basename(String(file)))
 const busy = (): never => {
   throw Object.assign(new Error('busy'), { code: 'EBUSY' })
 }
@@ -775,7 +777,7 @@ describe('a pack of an address keeps a note of where it came from, beside the pa
   const whileRenames = async (refuses: (from: string, to: string) => string | null, run: () => Promise<Written>): Promise<Written> => {
     const actual = await vi.importActual<typeof import('node:fs')>('node:fs')
     vi.mocked(fs.renameSync).mockImplementation((from, to) => {
-      const code = refuses(String(from), String(to))
+      const code = refuses(plainly(from), plainly(to))
       if (code !== null) throw Object.assign(new Error(code), { code })
       return actual.renameSync(from, to)
     })
@@ -876,7 +878,7 @@ describe('a pack of an address keeps a note of where it came from, beside the pa
 
     const refused = fresh('ws')
     vi.mocked(fs.writeFileSync).mockImplementation((file, ...rest) => {
-      if (String(file).includes('.origin')) throw Object.assign(new Error('full'), { code: 'ENOSPC' })
+      if (plainly(file as string).includes('.origin')) throw Object.assign(new Error('full'), { code: 'ENOSPC' })
       return actual.writeFileSync(file, ...(rest as [string]))
     })
     try {

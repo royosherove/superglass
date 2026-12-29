@@ -43,6 +43,7 @@ import { idToCopy, MOST_IDS_SHOWN, show, showWhole } from './fields'
 import { colourSaid, homeLoopLine } from './homeLoopSaid'
 import { statesShown } from '../cornerMark/key'
 import { quotedWhole, sayShapeInside } from './labelSaid'
+import { nameByPhaseSaid, sortSaid } from './nameByPhase'
 import { sheetKeptSaid } from './sheetSaid'
 import { farEndSaid, logicNoted } from './loopSaid'
 import { sankeysSaid } from './sankeyRead'
@@ -93,6 +94,12 @@ import { drawnOtherwiseSaid, measureSaid as number, placeSaid, sizeSaid } from '
  * those of the first phase:
  *
  *     n6 "Pilot teams" [zone] at 0,600, size 600x400x2, from p2 on at 900,600 size 1200x600x2, from p3 on at 0,600
+ *
+ * Any other shape that a later phase draws by another name or as another sort says, in the same place, from which
+ * phase on it has which name and which sort (./nameByPhase.ts); the name and the sort at the head of its line are
+ * those of the first phase, and so is the name by which any other line names the shape:
+ *
+ *     n2 "Review" [step, roundedBox] at 560,0, from p2 on "Second look" [reviewer, roundedBox], from p3 on "Release check"
  *
  * A shape that is in a group says the group, by its id: the shapes of one layer that say the same id are picked
  * and moved as one. No operation takes that id: a group is ended by naming one of its shapes (ungroupShapes).
@@ -423,7 +430,7 @@ function shapeHead(node: NodeItem): string {
 }
 
 function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, inGroup: ID | undefined, bar: string | undefined): string {
-  const parts = [`${shapeHead(node)} [${node.concept ? `${node.concept}, ` : ''}${node.kind}] ${placeSaid(node.position)}`]
+  const parts = [`${shapeHead(node)} ${sortSaid(node)} ${placeSaid(node.position)}`]
   // How the label reads, by the field and the value that an operation takes for it.
   if (readsAsMarkdown(node)) parts.push(`label as ${node.labelAs}`)
   // A bar of a Sankey says so before its size, which its amount gives it.
@@ -477,8 +484,8 @@ function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, i
   if (node.linkedDiagram) parts.push(`links to the diagram ${quotedWhole(node.linkedDiagram)}`)
   if (node.mark) parts.push(`marks what leaves it (${markSaid(node.mark)})`)
   parts.push(...phaseNotes(node))
-  // Of a zone alone: whoever puts a shape in it for a later phase needs the place of that phase.
-  const byPhase = isZone(node) ? drawnOtherwiseSaid(doc, node) : null
+  // A zone has one name and one sort in every phase, and says its later places: whoever puts a shape in it for a later phase needs them. Any other shape says its later names and sorts.
+  const byPhase = isZone(node) ? drawnOtherwiseSaid(doc, node) : nameByPhaseSaid(doc, node)
   if (byPhase) parts.push(byPhase)
   const flow = flowNote(node.sim)
   if (flow) parts.push(flow)

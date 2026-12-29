@@ -61,7 +61,7 @@ describe('the line of a zone that a later phase draws elsewhere or in another si
   })
 })
 
-describe('the lines that say nothing of later phases', () => {
+describe('the lines that say nothing of a later place', () => {
   /** A shape of the garden with what it says of a later phase: a place, a size, a name and another shape. */
   function saying(id: string, shape: NodeItem): ArchDocument {
     const doc = garden()
@@ -69,13 +69,13 @@ describe('the lines that say nothing of later phases', () => {
     return doc
   }
 
-  it('stay to the letter: a zone that says nothing, a box that says a place, a size, a name and another shape from a later phase on, and a sticky note', () => {
+  it('say no later place and no later size of a box and of a sticky note: of what a later phase draws otherwise, the name and the sort alone', () => {
     const sowing = garden().nodes.n_sowing
-    expect(lineOf(saying('n_sowing', sowing), 'n_sowing ')).toBe('  n_sowing "Sowing" [roundedBox] at -140,0')
+    expect(lineOf(saying('n_sowing', sowing), 'n_sowing ')).toBe('  n_sowing "Sowing" [roundedBox] at -140,0, from p_summer on "Seeding" [cylinder]')
     const note = createNode({ id: 'n_memo', layerId: 'l_ground', kind: 'note', x: 300, z: 600, label: 'Water at dawn' })
     const plain = garden()
     plain.nodes.n_memo = note
-    expect(lineOf(saying('n_memo', note), 'n_memo ')).toBe(lineOf(plain, 'n_memo '))
+    expect(lineOf(saying('n_memo', note), 'n_memo ')).toBe(`${lineOf(plain, 'n_memo ')}, from p_summer on [cylinder]`)
     expect(lineOf(plain, 'n_memo ')).toBe('  n_memo "Water at dawn" [note] at 300,600')
   })
 

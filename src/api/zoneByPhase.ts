@@ -24,15 +24,6 @@ export function sizeSaid(size: Size3): string {
   return `size ${measureSaid(size.width)}x${measureSaid(size.depth)}x${measureSaid(size.height)}`
 }
 
-/** What one later phase draws otherwise of a shape than the phase before it does. */
-interface DrawnOtherwise {
-  phase: Phase
-  /** Where the shape stands from that phase on, where it is another place. */
-  position?: Vec2
-  /** How large it is from that phase on, where it is another size. */
-  size?: Size3
-}
-
 /** The phases after the first that draw a shape, by what the shape itself says, in their order, each with its place in that order. */
 function laterPhasesOf(doc: ArchDocument, shape: NodeItem): Array<{ phase: Phase; at: number }> {
   const phases = phasesOf(doc)
@@ -51,36 +42,38 @@ const anotherPlace = (a: Vec2, b: Vec2): boolean => a.x !== b.x || a.z !== b.z
 const anotherSize = (a: Size3, b: Size3): boolean => a.width !== b.width || a.depth !== b.depth || a.height !== b.height
 
 /**
- * THE PHASES FROM WHICH ON A SHAPE STANDS ELSEWHERE OR IS ANOTHER SIZE, in the order of the phases, each with the
- * place where it is another and the size where it is another than the phase before draws. It answers what is
- * drawn (`shapeAsOf`), not what is written: an entry that says what the shape is already answers nothing, a
- * phase that brings the shape back to the place of the file answers that place, and a phase that does not draw
- * the shape answers nothing. A place or a size that is no finite number is never answered. None for a shape that
- * says nothing of later phases, which costs one look, and on a drawing with no phases. Pure and total.
+ * THE PHASES FROM WHICH ON A SHAPE IS DRAWN OTHERWISE, as a line of the outline says them, in the order of the
+ * phases: for each its id, as the line of the phases says it, then what `otherwise` says of the shape as that
+ * phase draws it beside the shape as the phase before does; a phase of which it says nothing is not named. It
+ * answers what is drawn (`shapeAsOf`), not what is written: an entry that says what the shape is already answers
+ * nothing, a phase that brings the shape back to what the file has answers that, and a phase that does not draw
+ * the shape answers nothing. Null for a shape that says nothing of later phases, which costs one look, on a
+ * drawing with no phases and where there is nothing to say. Pure and total.
  */
-function drawnOtherwiseFrom(doc: ArchDocument, shape: NodeItem): DrawnOtherwise[] {
-  if (shape.later === undefined) return []
-  const found: DrawnOtherwise[] = []
+export function byPhaseSaid(doc: ArchDocument, shape: NodeItem, otherwise: (before: NodeItem, drawn: NodeItem) => string[]): string | null {
+  if (shape.later === undefined) return null
+  const said: string[] = []
   let before = shape
   for (const { phase } of laterPhasesOf(doc, shape)) {
     const drawn = shapeAsOf(doc, shape, phase.id)
-    if (drawn === before) continue
-    const position = anotherPlace(drawn.position, before.position) && finite(drawn.position.x, drawn.position.z) ? drawn.position : undefined
-    const size = anotherSize(drawn.size, before.size) && finite(drawn.size.width, drawn.size.depth, drawn.size.height) ? drawn.size : undefined
-    if (position || size) found.push({ phase, ...(position && { position }), ...(size && { size }) })
+    const words = drawn === before ? [] : otherwise(before, drawn)
+    if (words.length > 0) said.push(['from', phase.id, 'on', ...words].join(' '))
     before = drawn
   }
-  return found
+  return said.length > 0 ? said.join(', ') : null
 }
 
 /**
- * What a line of the outline says of `drawnOtherwiseFrom`: for each such phase its id, as the line of the phases
- * says it, then the place and the size that are another, as a line says its own
- * (`from p2 on at 2000,1200 size 1200x600x2, from p3 on at 0,1200`). Null where there is nothing to say.
+ * From which phases on a shape stands elsewhere or is another size (`byPhaseSaid`): the place where it is another
+ * and the size where it is another than the phase before draws, as a line says its own
+ * (`from p2 on at 2000,1200 size 1200x600x2, from p3 on at 0,1200`). A place or a size that is no finite number
+ * is never said.
  */
 export function drawnOtherwiseSaid(doc: ArchDocument, shape: NodeItem): string | null {
-  const said = drawnOtherwiseFrom(doc, shape).map(({ phase, position, size }) => ['from', phase.id, 'on', ...(position ? [placeSaid(position)] : []), ...(size ? [sizeSaid(size)] : [])].join(' '))
-  return said.length > 0 ? said.join(', ') : null
+  return byPhaseSaid(doc, shape, (before, { position, size }) => [
+    ...(anotherPlace(position, before.position) && finite(position.x, position.z) ? [placeSaid(position)] : []),
+    ...(anotherSize(size, before.size) && finite(size.width, size.depth, size.height) ? [sizeSaid(size)] : []),
+  ])
 }
 
 /**

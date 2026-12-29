@@ -2,12 +2,17 @@
 
 ## Unreleased
 
+- An agent finds a shape by the name you see on the stage, also when the shape has that name only from a later
+  phase on. The outline that the agent reads first now says each later name and each later kind of a shape,
+  with the phase it starts in.
 - While a phase is shown in which a shape has another name, the list of commands and "Go to" find the shape by
   that name as well as by the name it starts with. The line of the simple UI, the dialogs that list shapes and a
   screen reader now call it what the drawing calls it.
 - When a phase or a step of a story gives a shape another name, kind or state, the card that comes when the
   pointer rests on the shape now says it too, and so does the card of each connector to that shape. With a phase
   shown, the card of a shape lists only the connectors of that phase, and the moving dots run only along those.
+  In Story, the card of the piece of work and the list of where it can go next use that name too, and so does the
+  line under "This is" in the options of a connector.
 - A drawing with a very large Sankey turns smoothly in 3D. With 600 bands among 300 shapes the picture is drawn
   60 times a second while you turn it, where it was drawn 20 times before (measured on one computer with a
   graphics card).

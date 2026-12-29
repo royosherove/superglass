@@ -5,10 +5,11 @@ import { resolveEdgeFactory } from '../../model/factory'
 import { meaningOf, meaningReads } from '../../model/lineMeaning'
 import { joinedBy } from '../../model/neighbours'
 import type { Joins } from '../../model/neighbours'
-import type { ArchDocument, ID, NodeItem } from '../../model/types'
+import type { ArchDocument, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { withShapesOnStage } from '../../store/shapeOnStage'
 import { shapeName } from '../wrap/words'
+import { graphAsDrawn } from './graphAsDrawn'
 
 /**
  * What the card of a connector reads (a pointer that rests on a line is shown the line and the shapes it
@@ -30,26 +31,11 @@ export interface Line extends Joins {
   travels: boolean
 }
 
-/**
- * That graph with these shapes of the diagram `scope` named as the stage draws them; the graph itself where it
- * names them so. It is read from the document, and the stage may draw a shape under another name: from a phase
- * on, or at a step of a told story.
- */
-function namedAsDrawn(graph: FactoryGraph, scope: string, shapes: readonly NodeItem[]): FactoryGraph {
-  const inFile = useDoc.getState().doc.nodes
-  const renamed = shapes.flatMap((shape) => {
-    const id = scope === '' ? shape.id : `${scope}/${shape.id}`
-    const station = shape === inFile[shape.id] ? undefined : graph.stations.get(id)
-    return station ? [[id, { ...station, label: shapeName(shape) }] as const] : []
-  })
-  return renamed.length === 0 ? graph : { ...graph, stations: new Map([...graph.stations, ...renamed]) }
-}
-
 function read(doc: ArchDocument, id: ID): Line | undefined {
   const joins = joinedBy(doc, id)
   if (!joins) return undefined
   const scope = stageScope()
-  const graph = namedAsDrawn(factoryGraph(), scope, [joins.from, joins.to])
+  const graph = graphAsDrawn(factoryGraph())
   const said = resolveEdgeFactory(doc, joins.edge)
   const link = linkAsSaid(graph, scope, joins.edge, said)
   return {

@@ -4,14 +4,17 @@ import { shapeName } from '../../../factory/story/captions'
 import { linkOfHop } from '../../../factory/story/path'
 import { isTour } from '../../../model/factory'
 import { useDoc } from '../../../store/docStore'
+import { useDocWithShapesOnStage } from '../../../store/shapeOnStage'
 import { useUI } from '../../../store/uiStore'
+import { graphAsDrawn } from '../../lineCard/graphAsDrawn'
 import { nextStep } from './nextStep'
 import type { NextStep, Selected } from './nextStep'
 import { useStory, useWaysOnNow, waysOnNow } from './store'
 
 /**
  * `nextStep()` for the app as it stands: the ways on, the steps, what is selected and whether Record is on, read
- * from the stores. The same object for as long as none of those changed, so a control can ask at every render.
+ * from the stores, each shape by the name that the stage draws. The same object for as long as none of those
+ * changed, so a control can ask at every render.
  */
 
 /** The one selected shape or connector of the diagram on the stage, with the name a sentence calls it by. */
@@ -36,7 +39,7 @@ function selectedThing(graph: FactoryGraph): Selected | null {
 let read: { from: readonly unknown[]; value: NextStep } | null = null
 
 export function nextStepNow(): NextStep {
-  const graph = factoryGraph()
+  const graph = graphAsDrawn(factoryGraph())
   const scenario = openScenario()
   const { recording } = useStory.getState()
   const from = [graph, scenario, useUI.getState().selection, useDoc.getState().doc.openDiagramId, recording]
@@ -59,9 +62,10 @@ export function nextStepNow(): NextStep {
   return value
 }
 
-/** `nextStepNow()` for a component: it draws again when the drawing, the scenario, the selection or Record changes. */
+/** `nextStepNow()` for a component: it draws again when the drawing, a name on the stage, the scenario, the selection or Record changes. */
 export function useNextStep(): NextStep {
   useWaysOnNow()
+  useDocWithShapesOnStage()
   useUI((state) => state.selection)
   useDoc((state) => state.doc.openDiagramId)
   useStory((state) => state.recording)

@@ -11,7 +11,7 @@ import { useUI } from '../../store/uiStore'
 import type { Box } from '../kit/placement'
 import { arrivedBy } from '../neighbours/trail'
 import { factsNow } from './facts'
-import { closeCard, openCard } from './open'
+import { closeCard, openCard, useOpenCard } from './open'
 import { card, now, pointAt, rest, theCardOnAPage } from './testing/cardOnPage'
 
 vi.mock('../layerSign/box', () => ({ layerSignBox: (): Box | null => null }))
@@ -169,6 +169,54 @@ describe('the card of a connector whose end has another name on the stage', () =
     act(() => openCard({ connector: LEAVES }, 'keys'))
     expect(head(opened())[0]).toBe('Night desk to By hand')
     expect(tiles(opened())).toEqual(['Night desk', 'By hand'])
+  })
+})
+
+describe('the card that is open when another phase is shown', () => {
+  const isOpen = () => opened() !== null
+  const AGENT = 'n_reviewer_agent'
+
+  it('goes with its shape where that phase does not have it, as it goes with a shape that is deleted', () => {
+    press(PILOT)
+    act(() => openCard({ node: AGENT }, 'keys'))
+    expect(isOpen()).toBe(true)
+    press(TODAY)
+    expect([isOpen(), useOpenCard.getState().item]).toEqual([false, null])
+    const afterPhase = document.activeElement
+    press(PILOT)
+    expect(isOpen()).toBe(false)
+
+    act(() => openCard({ node: AGENT }, 'keys'))
+    act(() => useDoc.getState().removeNodes([AGENT]))
+    expect(isOpen()).toBe(false)
+    expect(document.activeElement).toBe(afterPhase)
+  })
+
+  it('goes with a connector that the phase does not have, one that lost an end and one that is gone between two shapes', () => {
+    act(() => openCard({ connector: 'e_reviewer_agent_review' }, 'keys'))
+    press(TODAY)
+    expect(isOpen()).toBe(false)
+    act(() => openCard({ connector: 'e_build_review' }, 'keys'))
+    expect(isOpen()).toBe(true)
+    press(PILOT)
+    expect(isOpen()).toBe(false)
+  })
+
+  it('stays where the phase has what it is for, and where all phases are shown again', () => {
+    act(() => openCard({ node: REVIEW }, 'keys'))
+    for (const phase of [TODAY, PILOT, SCALE, null]) {
+      press(phase)
+      expect(isOpen(), String(phase)).toBe(true)
+    }
+  })
+
+  it('stays while a step of a story leaves its shape out of what is shown', () => {
+    press(PILOT)
+    act(() => openCard({ node: AGENT }, 'keys'))
+    act(() => useUI.getState().showOnly([REVIEW], 'story'))
+    expect(isOpen()).toBe(true)
+    act(() => useUI.getState().showOnly(null))
+    expect(isOpen()).toBe(true)
   })
 })
 

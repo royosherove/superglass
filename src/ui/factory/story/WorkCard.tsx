@@ -5,6 +5,8 @@ import { commandUnavailable } from '../../../commands/meta'
 import { graphOfRun, runReader, useRun } from '../../../factory'
 import type { Beat, FactoryGraph, RunReader } from '../../../factory/engine/types'
 import { factsOf, lineage } from '../../../factory/story/facts'
+import { namesWornAt } from '../../../factory/story/namesWorn'
+import type { NamesWorn } from '../../../factory/story/namesWorn'
 import { leadCase, workName } from '../../../factory/story/path'
 import { formatClock, formatMoney, formatSpan, kindName } from '../../../factory/words'
 import { glyphNodes } from '../../../glyphs'
@@ -94,16 +96,17 @@ function listed(names: readonly string[]): string {
 
 /**
  * Where the work rests once everything of a step has arrived, and as what: read from the picture the stage
- * itself draws for that step, so the card and the stage cannot say two things. A piece of work that was split
- * rests in several places; one that has ended, or is in another diagram, in none.
+ * itself draws for that step, so the card and the stage cannot say two things. Each place is said by the name
+ * that its shape wears at the step (`worn`), on one line. A piece of work that was split rests in several
+ * places; one that has ended, or is in another diagram, in none.
  */
-function restsAt(graph: FactoryGraph, reader: RunReader, beat: Beat, lead: number): { kind: WorkKindId | null; places: string[] } {
+function restsAt(graph: FactoryGraph, reader: RunReader, beat: Beat, lead: number, worn: NamesWorn): { kind: WorkKindId | null; places: string[] } {
   const frame = reader.frameAt({ at: 'beat', beat, progress: 1 }, { scope: beat.scope })
   const mine = frame.resting.filter((item) => item.case === lead && !item.call)
   const places: string[] = []
   for (const item of mine) {
     const station = graph.stations.get(beat.scope === '' ? item.nodeId : `${beat.scope}/${item.nodeId}`)
-    const name = station?.label.trim() || 'a shape with no name'
+    const name = (station && worn(station).replace(/\s+/g, ' ').trim()) || 'a shape with no name'
     if (!places.includes(name)) places.push(name)
   }
   return { kind: mine[0]?.kind ?? null, places }
@@ -142,7 +145,7 @@ function read(
   }
 
   const facts = factsOf(run, reader, graph, beat)
-  const rests = restsAt(graph, reader, beat, lead)
+  const rests = restsAt(graph, reader, beat, lead, namesWornAt(scenario, beats, index))
   const kind = rests.kind ?? facts.kindAfter
   const where = rests.places.length > 0 ? `at ${listed(rests.places)}` : fateWords(item, beat.end)
 

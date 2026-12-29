@@ -13,6 +13,7 @@ import { poseToView } from '../../../scene/stage/math'
 import { browserKey, saveJson, savedFields } from '../../../store/browserMemory'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
+import { graphAsDrawn } from '../../lineCard/graphAsDrawn'
 import type { NextStep } from './nextStep'
 
 /**
@@ -241,27 +242,30 @@ export function useOnStage(): OnStage {
 
 /** Where the story can go next: the shape the lead is at once every step is told, by its name, and the connectors that lead on. */
 export interface WaysOnNow {
-  /** The label of the shape the lead is at; '' when it is nowhere (a tour, a diagram where nothing starts). */
+  /** The name of the shape the lead is at, as the stage draws it; '' when it is nowhere (a tour, a diagram where nothing starts). */
   from: string
   /** The engine's ways on after the last step, main way first. */
   ways: readonly WayOn[]
 }
 
-let waysRead: { graph: FactoryGraph; scenario: Scenario; value: WaysOnNow } | null = null
+let waysRead: { graph: FactoryGraph; named: FactoryGraph; scenario: Scenario; value: WaysOnNow } | null = null
 
 /**
  * The ways on from where the lead is after the last step of the scenario in hand (9.4, "Ways on from {shape}"):
- * the engine's `waysOn`, and the name of the first shape `toldAt` says the lead stands at. The same object for
- * as long as the graph and the scenario are the same, so the tab can ask at every render.
+ * the engine's `waysOn`, and the name of the first shape `toldAt` says the lead stands at, as the stage draws
+ * it. The same object for as long as the graph, its names and the scenario are the same, so the tab can ask at
+ * every render; the same ways where only a name is another.
  */
 export function waysOnNow(): WaysOnNow {
   const graph = factoryGraph()
+  const named = graphAsDrawn(graph)
   const scenario = openScenario()
-  if (waysRead && waysRead.graph === graph && waysRead.scenario === scenario) return waysRead.value
+  const last = waysRead?.graph === graph && waysRead.scenario === scenario ? waysRead : null
+  if (last?.named === named) return last.value
   const [first] = engine.toldAt(graph, scenario)
-  const station = first === undefined ? undefined : graph.stations.get(first)
-  const value: WaysOnNow = { from: station ? shapeName(station) : '', ways: engine.waysOn(graph, scenario) }
-  waysRead = { graph, scenario, value }
+  const station = first === undefined ? undefined : named.stations.get(first)
+  const value: WaysOnNow = { from: station ? shapeName(station) : '', ways: last?.value.ways ?? engine.waysOn(graph, scenario) }
+  waysRead = { graph, named, scenario, value }
   return value
 }
 

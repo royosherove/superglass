@@ -124,9 +124,10 @@ shape of a recorded run, the Observe panel says how many are missing and what to
   another name, and earlier phases keep the name they had. The status bar says so the first time: '"Second
   look" renamed from "Pilot" on. Earlier phases keep it as it was.' Undo takes the rename back. Both fields show
   the name of the phase shown, and so does the card that comes when the pointer rests on the shape or on a
-  connector to it. Type the earlier name again in that phase and the shape has one name in every phase again. A
-  sticky note, a zone and a connector have one text in every phase. The list of commands and "Go to" find the
-  shape by the name of the phase shown and by the name it starts with.
+  connector to it. What "This is" says of such a connector uses that name too. Type the earlier name again in
+  that phase and the shape has one name in every phase again. A sticky note, a zone and a connector have one text
+  in every phase. The list of commands and "Go to" find the shape by the name of the phase shown and by the name
+  it starts with.
 - **A shape has one look.** A change of its colours or its lines shows in every phase, and so does a change of
   the name of a zone or of the text of a sticky note. With a later phase in hand the status bar says so the
   first time: '"Review" changed in every phase: looks, zone names and sticky note text do not change by phase.'
@@ -228,8 +229,9 @@ the roadmap's table (the sentence beside the phase's name, the changes under "Ch
 [Phases](ARCHITECTURE.md#430-phases) in ARCHITECTURE.md.
 
 The [outline](api.md#the-outline) names a drawing's phases and says where a zone stands and how large it is
-from each later phase on; an operation that puts a shape `in` such a zone warns when the shape lies outside it
-in a later phase. A run takes a phase: `--phase` on the
+from each later phase on, and which name or kind another shape has from each later phase on; an operation that
+puts a shape `in` such a zone warns when the shape lies outside it in a later phase. A run takes a phase:
+`--phase` on the
 [command line](cli.md#factories-and-scenarios), `phase` on the [MCP server](mcp.md#tools). A picture and an
 export take a phase too: `superglass screenshot <diagram> --phase Pilot --out pilot.png`, the same flag on
 `superglass export`, `phase` in the options of an export, and `phase` on the tools `screenshot_diagram` and

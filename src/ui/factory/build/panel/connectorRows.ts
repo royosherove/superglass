@@ -23,10 +23,12 @@ import type { ArchDocument, EdgeFactory, EdgeItem, EdgePatch, ID, LinkRole, Node
 import { FACTORY_LIMITS, isOutcomeName } from '../../../../model/validate'
 import { useDoc } from '../../../../store/docStore'
 import { inOneStep } from '../../../../store/oneStep'
+import { useDocWithShapesOnStage } from '../../../../store/shapeOnStage'
 import { useUI } from '../../../../store/uiStore'
 import { common, isMixed } from '../../../inspector/mixed'
 import { backToUsual } from '../actions'
 import type { MaybeMixed } from '../../../inspector/mixed'
+import { graphAsDrawn } from '../../../lineCard/graphAsDrawn'
 import { addKind, kindNamed } from './factoryRows'
 import { MIXED_WORD, OUTCOME_NAME_RULE } from './fields'
 
@@ -43,6 +45,7 @@ import { MIXED_WORD, OUTCOME_NAME_RULE } from './fields'
 /** The selected connectors as they are in a run, read once for every field that shows them. */
 export interface Connectors {
   doc: ArchDocument
+  /** The graph of the document, with the shapes named as the stage draws them: what is said of a connector names its two shapes so. */
   graph: FactoryGraph
   edges: EdgeItem[]
   ids: ID[]
@@ -66,7 +69,7 @@ export interface Connectors {
 export function readConnectors(doc: ArchDocument, edgeIds: readonly ID[]): Connectors | null {
   const edges = edgeIds.map((id) => doc.edges[id]).filter((edge): edge is EdgeItem => edge !== undefined)
   if (edges.length === 0) return null
-  const graph = factoryGraph()
+  const graph = graphAsDrawn(factoryGraph())
   const scope = stageScope()
   const now = edges.map((edge) => resolveEdgeFactory(doc, edge))
   const role = common(now, (each) => each.role)
@@ -84,9 +87,10 @@ export function readConnectors(doc: ArchDocument, edgeIds: readonly ID[]): Conne
   }
 }
 
-/** The same for a component: it draws again when the document changes. */
+/** The same for a component: it draws again when the document changes, and when the stage draws a shape under another name. What it reads and edits is the document. */
 export function useConnectors(edgeIds: readonly ID[]): Connectors | null {
   const doc = useDoc((s) => s.doc)
+  useDocWithShapesOnStage()
   return readConnectors(doc, edgeIds)
 }
 

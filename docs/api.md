@@ -3877,7 +3877,10 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
   which it is gone from, by the phase's id: `comes in with p2`, `gone from p3` (on a connector, among what stands
   in its brackets). A zone that a later phase draws elsewhere or in another size says where it stands and how
   large it is from each such phase on: `from p2 on at 900,600 size 1200x600x2, from p3 on at 0,600`. The place
-  and the size at the start of its line are those of the first phase. The id, or the name as this line says it (a run of blanks as one), is what
+  and the size at the start of its line are those of the first phase. Any other shape that has another name or is
+  another kind of shape in a later phase says that in the same way: `from p2 on "Second look"`,
+  `from p3 on [database, cylinder]`, or both, `from p2 on "Second look" [database, cylinder]`. The name at the start of
+  its line, which connectors and steps use too, is that of the first phase. The id, or the name as this line says it (a run of blanks as one), is what
   [a run](#post-apidiagramsidruns) takes as `phase`, and what an operation takes where it names a phase.
 - `States:` on the line after that one, only where a shape has a `state`: each state in use with how many
   shapes have it, in every sub-diagram too (`States: "planned" 12, "built" 5`). The word is said as the first
