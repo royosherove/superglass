@@ -15,6 +15,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { goOutside } from '../../ui/inside/goOutside'
 import { openRimMenu } from '../../ui/inside/rimMenu'
+import { useShapesThere } from '../../ui/inside/shapeThere'
 import { invalidate, stageOnPage } from '../bridge'
 import { stageFrame } from '../factory/frame'
 import { createPlate, loadPlateFonts, plateFontsReady, setPlate } from '../factory/plate'
@@ -195,6 +196,8 @@ export function RimArrows() {
   const factory = useUI((s) => s.appMode === 'factory')
   const activeLayerId = useUI((s) => s.activeLayerId)
   const live = useUI((s) => s.tool === 'select')
+  // An arrow says the names that the stage draws: read again where a phase or a step of a story draws others.
+  useShapesThere()
   const arrows = drawnRim(doc, factory, activeLayerId)
   // The connectors that the stage draws fading from their shapes: the rim draws no line of its own to those.
   // An arrow in the hand: its line is drawn where it would be let go.

@@ -1,4 +1,5 @@
 import { useDoc } from '../../store/docStore'
+import { usePartOnStage } from '../../store/shapeOnStage'
 import { cameThrough, openCrumbWords } from './through'
 
 /**
@@ -8,6 +9,6 @@ import { cameThrough, openCrumbWords } from './through'
  * the words are what they were.
  */
 export function OpenCrumbWords({ name }: { name: string }) {
-  const through = useDoc((s) => cameThrough(s.doc))
+  const through = usePartOnStage(() => cameThrough(useDoc.getState().doc))
   return <>{openCrumbWords(name, through)}</>
 }

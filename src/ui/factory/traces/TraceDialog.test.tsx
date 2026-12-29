@@ -3,6 +3,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { drawnAsFile, showLaterNames, wearNames } from '../../../commands/phaseShownTestkit'
 import { factoryGraph, useRun } from '../../../factory'
 import { TRACE_NAMES_FACT, WORDS } from '../../../factory/traces'
 import { agentSays, otlpOf, toolSays } from '../../../factory/traces/fixtures'
@@ -125,6 +126,23 @@ describe('the dialog', () => {
     expect(document.querySelector('[data-testid="traces-file"] bdi')?.textContent).toBe(FIRST)
     // No money is said of a trace that carries none.
     expect(text('[data-testid="traces-block"]')).not.toMatch(/\$0|none/)
+  })
+
+  it('the shapes that a name can be placed on are said as the stage draws them, in the phase and at the step shown, and what is kept stays on the shape itself', () => {
+    onTestFinished(() => act(drawnAsFile))
+    open(sample(FIRST), FIRST)
+    const placedOn = () => cells(rows()[0])[3]
+    expect(placedOn()).toBe('Bedrock')
+    act(() => showLaterNames({ bedrock: 'Night models' }))
+    expect(placedOn()).toBe('Night models')
+    act(() => document.querySelector<HTMLElement>('[data-testid="traces-row"] button')?.click())
+    expect(all('[role="option"]').map((row) => row.textContent)).toContain('Night models')
+    expect(all('[role="option"]').map((row) => row.textContent)).not.toContain('Bedrock')
+    act(() => document.querySelector<HTMLElement>('[data-testid="traces-row"] button')?.click())
+    act(() => wearNames({ bedrock: 'Models at noon' }))
+    expect(placedOn()).toBe('Models at noon')
+    key('Enter', document.querySelector('[data-testid="traces-dialog"]')!)
+    expect(kept('bedrock')).toBe('example-model-1')
   })
 
   it('Enter right after a choice in the table opens it, though the keyboard is still on that row’s choice; a choice a person comes to opens its list with Enter', () => {

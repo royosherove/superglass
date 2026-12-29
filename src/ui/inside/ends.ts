@@ -1,5 +1,5 @@
 import { inReadingOrder } from '../../factory/engine/readingOrder'
-import type { FactoryGraph } from '../../factory/engine/types'
+import type { FactoryGraph, Station } from '../../factory/engine/types'
 import { outcomeWords } from '../../factory/words/format'
 import { KINDS } from '../../model/defaults'
 import { subDiagramsOf, trailOf } from '../../model/diagrams'
@@ -34,6 +34,8 @@ export interface InsideRow {
   id: ID
   name: string
   node: NodeItem
+  /** The shape as the stage draws it, whose name and picture a list shows. */
+  drawn: NodeItem
   /** AI factory, for a connector that carries work or a unit: the shape takes no part in a run. */
   greyed: boolean
   /** Why it is greyed. */
@@ -75,7 +77,18 @@ export interface ReadOptions {
   factory?: boolean
   /** AI factory: the graph the runtime holds (`factoryGraph()`), for what the app chooses. */
   graph?: FactoryGraph
+  /** How the stage draws a shape of the document, for its name and its picture alone. Default: as the document has it. */
+  as?: DrawnAs
 }
+
+/** A shape as the stage draws it: under a phase, and at a step of a told story, it may have another name. */
+export type DrawnAs = (doc: ArchDocument, shape: NodeItem) => NodeItem
+
+/** Each shape of a document as `as` draws it; as the document has it where nobody says how it is drawn. */
+export const drawnBy =
+  (doc: ArchDocument, { as }: Pick<ReadOptions, 'as'>) =>
+  (shape: NodeItem): NodeItem =>
+    as?.(doc, shape) ?? shape
 
 /** How much of a text a person typed is read: every line of it, on one line, or its first line alone. Lines that hold no words count for nothing. */
 export type Lines = 'all' | 'first'
@@ -143,18 +156,26 @@ export function readEnd(doc: ArchDocument, edgeId: ID, end: EndName, options: Re
   const role = resolveEdgeFactory(content, edge).role
   // A relation carries nothing, so nothing of a run greys a shape for it.
   const judged = options.factory === true && role !== 'link'
+  const drawnOf = drawnBy(doc, options)
   const saidId = typeof edge[end].inside === 'string' ? edge[end].inside : null
   const rows: InsideRow[] = inReadingOrder(inside)
     .filter(canBeLedTo)
     .map((node) => {
       const greyed = judged && resolveNodeFactory(inside, node).role === 'none'
-      return { id: node.id, name: nameOf(node), node, greyed, ...(greyed ? { reason: NO_PART } : {}), chosen: node.id === saidId }
+      const drawn = drawnOf(node)
+      return { id: node.id, name: nameOf(drawn), node, drawn, greyed, ...(greyed ? { reason: NO_PART } : {}), chosen: node.id === saidId }
     })
   if (rows.length === 0) return null
   const said = rows.find((row) => row.chosen) ?? null
-  const name = nameOf(shape)
+  const name = nameOf(drawnOf(shape))
   const station = end === 'target' && options.factory && options.graph ? options.graph.stations.get(stationId(doc, where, shape.id)) : undefined
   // The shapes the app sends the work to, as the graph names them: each with the id it has in the diagram inside.
+  // One that is drawn under another name is said by that.
+  const chosenName = ({ nodeId, label }: Station): string => {
+    const node = inside.nodes[nodeId]
+    const drawn = node && drawnOf(node)
+    return drawn && drawn.label !== node.label ? nameOf(drawn) : label
+  }
   const entries = (station?.inner?.entries ?? []).flatMap((id) => {
     const entry = options.graph?.stations.get(id)
     return entry && entry.label.length > 0 ? [entry] : []
@@ -172,7 +193,7 @@ export function readEnd(doc: ArchDocument, edgeId: ID, end: EndName, options: Re
     said,
     idle: said !== null && said.greyed,
     nothingSaid: nothingSaidWords(end, role, name),
-    chooses: entries.map((entry) => entry.label),
+    chooses: entries.map(chosenName),
     choosesIds: entries.map((entry) => entry.nodeId),
   }
 }
@@ -235,11 +256,11 @@ export function sayOf(content: DiagramContent, edge: EdgeItem, lines: Lines = 'a
   return run.role === 'flow' && run.on ? outcomeWords(run.on) : ''
 }
 
-/** What a connector of a shape is called from that shape: the other shape's name, then its text or outcome. */
-export function wayName(content: DiagramContent, edge: EdgeItem, end: EndName, lines: Lines = 'all'): string {
+/** What a connector of a shape is called from that shape: the name of the other shape (`drawnOf`: as it is drawn), then its text or outcome. */
+export function wayName(content: DiagramContent, edge: EdgeItem, end: EndName, lines: Lines = 'all', drawnOf: (node: NodeItem) => NodeItem = (node) => node): string {
   const other = content.nodes[edge[otherEnd(end)].nodeId]
   const role = resolveEdgeFactory(content, edge).role
-  const name = other ? nameBy(other, lines) : 'a shape that is gone'
+  const name = other ? nameBy(drawnOf(other), lines) : 'a shape that is gone'
   const say = sayOf(content, edge, lines)
   // A relation whose flow is on still carries what its words say, and keeps "from" and "to"; so does one with words of its own.
   const words = role === 'link' && edge.flow?.enabled === false && !say ? relatedWords(name) : wayWords(end, role, name)
@@ -253,12 +274,13 @@ export function wayName(content: DiagramContent, edge: EdgeItem, end: EndName, l
 export function waysOf(doc: ArchDocument, nodeId: ID, options: ReadOptions = {}): Way[] {
   const content = contentAt(doc, options.where ?? 'open')
   if (!content || !content.nodes[nodeId]?.explodesTo) return []
+  const drawnOf = drawnBy(doc, options)
   const ways: Way[] = []
   for (const end of ['target', 'source'] as const) {
     for (const edge of Object.values(content.edges)) {
       if (edge[end].nodeId !== nodeId) continue
       const reading = readEnd(doc, edge.id, end, options)
-      if (reading) ways.push({ edge, end, name: wayName(content, edge, end), reading })
+      if (reading) ways.push({ edge, end, name: wayName(content, edge, end, 'all', drawnOf), reading })
     }
   }
   return ways

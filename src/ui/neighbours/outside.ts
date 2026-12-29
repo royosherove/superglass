@@ -23,15 +23,15 @@ export interface OutsideRow {
 /**
  * The rows of the shapes outside that lead to a shape of the open diagram, or that it leads to, by the side
  * their end at the doorway gives: two connectors from one outside shape the same way are ONE row, and a shape
- * joined both ways stands on both sides.
+ * joined both ways stands on both sides. `drawnOf` answers a shape as the stage draws it, for its name and picture.
  */
-export function outsideRows(ways: readonly Joined[]): Record<Side, OutsideRow[]> {
+export function outsideRows(ways: readonly Joined[], drawnOf: (shape: NodeItem) => NodeItem = (shape) => shape): Record<Side, OutsideRow[]> {
   const sides: Record<Side, Map<ID, OutsideRow>> = { in: new Map(), out: new Map() }
   for (const way of ways) {
     const side = SIDE_AT[way.end]
     const row = sides[side].get(way.other.id)
     if (row) row.ways.push(way)
-    else sides[side].set(way.other.id, { other: way.other, ways: [way], side })
+    else sides[side].set(way.other.id, { other: drawnOf(way.other), ways: [way], side })
   }
   return { in: [...sides.in.values()], out: [...sides.out.values()] }
 }

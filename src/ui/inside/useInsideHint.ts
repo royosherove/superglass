@@ -3,6 +3,7 @@ import { ARROW_DRAG_HINT, refusedHint } from '../../scene/inside/rimLayout'
 import { useRim } from '../../scene/inside/rimState'
 import type { RimDragState } from '../../scene/inside/rimState'
 import { useDoc } from '../../store/docStore'
+import { usePartOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { contextHint } from '../chrome/hints'
 import { keyNames } from '../chrome/keyNames'
@@ -10,13 +11,13 @@ import { nameOf } from './ends'
 import { insideHint } from './insideHint'
 
 /**
- * `insideHint` for the selection as it is now. The document's selector answers the sentence itself, a string or
+ * `insideHint` for the selection as it is now. What is asked of the stage answers the sentence itself, a string or
  * null, so whoever asks (the status bar) draws again when the sentence changes and not on every frame of a drag.
  */
 export function useInsideHint(): string | null {
   const selection = useUI((s) => s.selection)
   const factory = useUI((s) => s.appMode === 'factory')
-  return useDoc((s) => insideHint(s.doc, selection, factory))
+  return usePartOnStage(() => insideHint(useDoc.getState().doc, selection, factory))
 }
 
 /**
@@ -42,6 +43,9 @@ export function rimHint(drag: Pick<RimDragState, 'end'> | null, refused: string 
 export function useRimDragHint(): string | null {
   const drag = useRim((s) => s.drag)
   const pointed = useRim((s) => s.hovered !== null)
-  const refused = useDoc((s) => (drag?.refusedId && s.doc.nodes[drag.refusedId] ? nameOf(s.doc.nodes[drag.refusedId]) : null))
+  const refused = usePartOnStage((drawn) => {
+    const shape = drag?.refusedId ? drawn.nodes[drag.refusedId] : undefined
+    return shape ? nameOf(shape) : null
+  })
   return rimHint(drag, refused, pointed, IS_MAC)
 }

@@ -18,6 +18,7 @@ import { goOutside, nothingGoes } from './goOutside'
 import { PICTURE_PX } from './insideMenu'
 import { pressOf } from './outsideDoor'
 import { openInsideList } from './rimMenu'
+import { shapeThere } from './shapeThere'
 import { GO_OUTSIDE_WORDS } from './words'
 
 /**
@@ -70,7 +71,7 @@ function rows(shapes: readonly Outside[], from: ID | undefined): MenuItem[] {
     id: `outside.${id}`,
     label: name,
     note: arrow.words.slice(0, arrow.words.indexOf(name)).trim(),
-    icon: above?.nodes[id] ? createElement(ShapePicture, { node: above.nodes[id], background: backgroundOf(doc), size: PICTURE_PX }) : undefined,
+    icon: above?.nodes[id] ? createElement(ShapePicture, { node: shapeThere(doc, above.nodes[id]), background: backgroundOf(doc), size: PICTURE_PX }) : undefined,
     onSelect: (click) => {
       goOutside({ edgeId: arrow.edgeId, end: arrow.end }, from, pressOf(click))
     },

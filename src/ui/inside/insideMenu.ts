@@ -11,6 +11,7 @@ import { contentAt, nameOf, readEnds } from './ends'
 import type { EndReading, ReadOptions, Where } from './ends'
 import { leaveByRow } from './outsideDoor'
 import { setEndInside } from './setEndInside'
+import { shapeThere } from './shapeThere'
 import { goToWords, ONE_SHAPE_NOTE, OPEN_AND_SHOW, otherEnd } from './words'
 
 /**
@@ -28,12 +29,13 @@ import { goToWords, ONE_SHAPE_NOTE, OPEN_AND_SHOW, otherEnd } from './words'
 export const PICTURE_PX = 16
 
 /**
- * How the interface reads an end now: AI factory greys what takes no part in a run. What the app chooses is
+ * How the interface reads an end now: AI factory greys what takes no part in a run, and every shape has the name
+ * and the picture that the stage draws, or will draw once a person goes to its diagram. What the app chooses is
  * named by the bar's button alone, which hands the runtime's graph in itself: nothing here loads the runtime,
  * so the stage's menu stays as light as it was.
  */
 export function readingOptions(where: Where = 'open'): ReadOptions {
-  return { where, factory: useUI.getState().appMode === 'factory' }
+  return { where, factory: useUI.getState().appMode === 'factory', as: shapeThere }
 }
 
 /** The rows for one end. */
@@ -49,7 +51,7 @@ export function endRows(reading: EndReading): MenuItem[] {
       (row): MenuActionItem => ({
         id: `${reading.end}.${row.id}`,
         label: row.name,
-        icon: createElement(ShapePicture, { node: row.node, background: backgroundOf(doc), size: PICTURE_PX }),
+        icon: createElement(ShapePicture, { node: row.drawn, background: backgroundOf(doc), size: PICTURE_PX }),
         checked: row.chosen,
         disabled: row.greyed,
         ...(row.reason ? { description: row.reason } : {}),
@@ -70,8 +72,9 @@ export function endRows(reading: EndReading): MenuItem[] {
  */
 function outsideRow(reading: EndReading): MenuItem[] {
   const above = reading.where === 'above' ? contentAt(useDoc.getState().doc, 'above') : null
-  const outside = above?.nodes[reading.edge[otherEnd(reading.end)].nodeId]
-  if (!outside) return []
+  const kept = above?.nodes[reading.edge[otherEnd(reading.end)].nodeId]
+  if (!kept) return []
+  const outside = shapeThere(useDoc.getState().doc, kept)
   return [
     {
       id: `${reading.end}.outside`,

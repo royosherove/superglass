@@ -6,6 +6,7 @@ import { formatCount } from '../../../factory'
 import { backgroundOf } from '../../../model/backgroundOf'
 import type { StationId } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
+import { useShapeOnStage } from '../../../store/shapeOnStage'
 import { ShapePicture } from '../../inspector/pictures'
 import { Select } from '../../kit'
 import type { SelectOption } from '../../kit'
@@ -48,7 +49,7 @@ interface Offered {
 
 function Picture({ id }: { id: StationId }) {
   // A shape of the open diagram has its picture; one inside another shape is named by its text alone.
-  const node = useDoc((s) => s.doc.nodes[id])
+  const node = useShapeOnStage(id)
   const background = useDoc((s) => backgroundOf(s.doc))
   return node ? <ShapePicture node={node} background={background} size={16} /> : null
 }
@@ -67,6 +68,7 @@ function useShapes(graph: FactoryGraph): Offered[] {
 
 export interface NamesTableProps {
   rows: readonly PlacingRow[]
+  /** The drawing with each shape named as the stage draws it (`graphAsDrawn`): a person picks by the name in sight. */
   graph: FactoryGraph
   /** The person's choice for a row: a shape, or null for no shape. */
   onChoose: (row: PlacingRow, shape: StationId | null) => void

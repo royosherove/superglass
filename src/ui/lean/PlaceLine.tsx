@@ -22,6 +22,7 @@ import { flowStands, runStands } from '../factory/readout'
 import { RunChip } from '../factory/RunChip'
 import { ScenarioPicker } from '../factory/ScenarioPicker'
 import { viewRow } from '../factory/viewList'
+import { useShapesThere } from '../inside/shapeThere'
 import { Tooltip } from '../kit'
 import { useRunInHand } from '../runDebug/shown'
 import { Chips, onStopChange, PLAY, usePlaysNothing } from './Chips'
@@ -106,6 +107,8 @@ function Says({ children }: { children: string }) {
 
 /** Inside a shape's diagram: the word, the shape's name (./openDiagram.ts), and "Out". Nothing on the whole drawing. */
 function Inside() {
+  // The shape has the name of the phase in hand, which the document does not tell of.
+  useShapesThere()
   const where = useDoc((s) => insideWhat(s.doc))
   const out = useCommand(OUT_COMMAND)
   if (where === undefined) return null

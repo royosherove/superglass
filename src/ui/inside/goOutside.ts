@@ -18,6 +18,7 @@ import { addVisit, reachNow } from '../visited/keeper'
 import { contentAt, nameOf } from './ends'
 import { sayLeft } from './leftSays'
 import type { OutsidePress, OutsideWay } from './outsideDoor'
+import { shapeThere } from './shapeThere'
 import { arrivedWords, leftWords, noReturnWords, otherEnd, OUTSIDE_GONE } from './words'
 
 /**
@@ -97,7 +98,7 @@ export function goOutside(way: OutsideWay, from?: ID, press?: OutsidePress, slip
   if (!goToItems({ way: openWay(doc).slice(0, -1), nodeIds: [outside.id], edgeIds: [] })) return false
   if (press) firstPressBy(press)
   const crumbs = breadcrumbs(doc)
-  const name = nameOf(outside)
+  const name = nameOf(shapeThere(doc, outside))
   const title = getCommand(BACK)?.title ?? ''
   sayLeft(leftWords(crumbs[crumbs.length - 1].name, name, crumbs[crumbs.length - 2].name, title, back !== null))
   if (!back) toast(noReturnWords(name, title))

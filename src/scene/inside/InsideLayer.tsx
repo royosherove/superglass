@@ -61,7 +61,7 @@ export function InsideLayer() {
       // the drawing is framed without its rim.
       if (state.exporting && !before.exporting) captureBegins()
       if (state.presenting && !before.presenting) captureBegins()
-      if (state.exporting !== before.exporting || state.presenting !== before.presenting || state.appMode !== before.appMode || state.activeLayerId !== before.activeLayerId) tell()
+      if (state.exporting !== before.exporting || state.presenting !== before.presenting || state.appMode !== before.appMode || state.activeLayerId !== before.activeLayerId || state.phaseHolds?.phase !== before.phaseHolds?.phase) tell()
       if (!state.exporting && before.exporting) captureEnds()
       if (!state.presenting && before.presenting) captureEnds()
     })

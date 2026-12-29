@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, renameSync, rmdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { describe, inMarks } from '../../src/extend/format'
@@ -10,19 +10,26 @@ import { ORIGIN_FOLDER, originFile, writeOrigin } from '../../src/extend/packs/o
 import type { OriginFile, PackOrigin } from '../../src/extend/packs/origin'
 import { BYTES_MOST, ICON_SET, ICONS, onADisk, SHAPES } from '../../src/extend/packs/packPath'
 import { formatCount } from '../../src/factory/words'
-import { folderHeld, ownFolderAt } from '../keptFolder'
 import type { HeldFolder } from '../keptFolder'
 import { sha256Of } from '../linkedCopies'
 import { bytesOf, entriesOf, PACKS_FOLDER, readPack, standingAt, standingIn } from '../packs'
+import { FOLDERS_MOVED, Holding, Stopped, takeAway } from './foldersHeld'
 import { cardOf, listedBytes, LOOK_LIMITS } from './look'
 import type { LookedFile, LookedPack, LookEntry, MemoryPack } from './look'
+import { Unpacked } from './unpackedFolder'
+
+export { takeAway } from './foldersHeld'
 
 /**
- * Writes the packs that a look showed into `packs/` of a workspace: the only code that writes there.
+ * Writes the packs that a look showed into `packs/` of a workspace. No other code writes there but the two files
+ * that this one works with: ./unpackedFolder.ts, the folder that a pack is unpacked into, and ./foldersHeld.ts, what
+ * one step holds and takes away again.
  *
  * - A PACK LANDS WHOLE OR NOT AT ALL. Its files are written into `packs/.incoming-<12 hex>/`, a name that no
  *   reader of packs looks at, and one rename makes that folder `packs/<id>`. Where a step fails, the pack that
- *   stood is put back and what this step wrote is taken away, each file by its own name.
+ *   stood is put back and what this step wrote is taken away, each file by its own name. Which folder stands
+ *   under the name is asked once more after the rename: where it is not the one that was unpacked, the pack is
+ *   not said to be installed, and nothing is taken away.
  * - WHAT IS WRITTEN IS WHAT WAS SHOWN. Every file is opened again without following a link and without waiting,
  *   and must be the file that the look listed, within the bound of its kind, with the bytes that the look read
  *   (their SHA-256). The written folder is then read as the app reads a pack that stands in this
@@ -86,7 +93,7 @@ export const WRITE_SAYS = {
   crowded: `"${PACKS_FOLDER}" holds more than ${formatCount(PACK_LIMITS.names)} files and folders, so nothing is installed there.`,
   taken: `${PACKS_FOLDER}/ holds a file, a link or several folders under this name. Take them out of "${PACKS_FOLDER}" first.`,
   full: `A workspace holds ${PACK_LIMITS.packs} packs. Take one out of "${PACKS_FOLDER}" first.`,
-  moved: `${PACKS_FOLDER}/ changed after the list was shown. Run the command again.`,
+  moved: FOLDERS_MOVED,
   changed: "Its folder changed after it was shown. Run the command again; if it says this again, copy the folder to this computer's own disk first.",
   /** Of a pack that would fit in an install of its own. */
   noRoom: `One install writes ${LOOK_LIMITS.bytes / MB} MB at the most, and the packs before it leave too little of that. Install this pack by itself.`,
@@ -134,48 +141,6 @@ export interface Installing {
 }
 
 export const startInstall = (workspace: string): Installing => ({ workspace, bytes: 0, swept: false })
-
-/** A step that cannot go on, with the sentence that says why. */
-class Stopped extends Error {}
-
-/** What a step lets go at its end: one folder, or several as one. */
-type Held = Pick<HeldFolder, 'letGo'>
-
-/** Lets each go, the last first. An error of one is passed over: the answer of the step is what a person reads, and the others are let go all the same. */
-function letEachGo(held: readonly Held[]): void {
-  for (const one of held.toReversed()) {
-    try {
-      one.letGo()
-    } catch {
-      // The step is done, whatever the system says of a folder that is closed.
-    }
-  }
-}
-
-/** The folders that one step holds open, all let go at its end. */
-class Holding {
-  private readonly held: Held[] = []
-
-  /** Lets this go too when the step ends. */
-  keep<T extends Held>(opened: T): T {
-    this.held.push(opened)
-    return opened
-  }
-
-  /** Opens a folder of its own until the step ends; throws where none stands there or it may not be opened. */
-  open(folder: string): HeldFolder {
-    return this.keep(folderHeld(folder))
-  }
-
-  /** Makes a folder and holds it until the step ends (`madeHeld`). */
-  make(folder: string): HeldFolder {
-    return this.keep(madeHeld(folder))
-  }
-
-  letGo(): void {
-    letEachGo(this.held.splice(0))
-  }
-}
 
 function whatIs(file: string): 'folder' | 'nothing' | 'other' {
   const there = standingAt(file)
@@ -305,18 +270,6 @@ export function withRoom(packs: readonly ShownPack[], plan: readonly Planned[]):
 /** The time as a folder's name says it: 20261212T101500Z. */
 const stamp = (now: Date): string => now.toISOString().replace(/[-:]|\.\d+/g, '')
 
-/** Makes one folder and holds it open; fails where its name stands. One that cannot be opened is taken away again, and no other that came to stand there. */
-function madeHeld(folder: string): HeldFolder {
-  mkdirSync(folder)
-  const made = ownFolderAt(folder)
-  try {
-    return folderHeld(folder)
-  } catch (error) {
-    if (made !== null && ownFolderAt(folder) === made) takeAway([folder])
-    throw error
-  }
-}
-
 /** A folder of the workspace's own that an install writes in: made where nothing stands under its name, refused where that is no folder of its own. */
 function ownFolder(folder: string, said: string): string {
   if (whatIs(folder) === 'nothing') {
@@ -365,102 +318,6 @@ function sweep(packs: string, now: Date): void {
   }
 }
 
-/** The word for the folder of a pack itself beside the folders in it, as `path.dirname` says it of a file that lies in none of them. */
-const ITSELF = '.'
-
-/**
- * The new folder that one pack is unpacked into, and the folder in it for each kind of file. Each is held open from
- * the moment it is made: a file is written, and taken away again, beneath the folder that holds it.
- */
-class Unpacked {
-  /** Its path beneath the held `packs/`. */
-  readonly folder: string
-  /** The folders that are held, by their word in the pack, the folder itself first; and which folder of the disk each one is. */
-  private readonly held = new Map<string, HeldFolder & { which: string | null }>()
-  /** The files that were written, as the pack names them. */
-  private readonly files: string[] = []
-
-  constructor(packs: string) {
-    this.folder = path.join(packs, `.incoming-${randomBytes(6).toString('hex')}`)
-    this.hold(ITSELF, madeHeld(this.folder))
-  }
-
-  write(as: string, bytes: Buffer): void {
-    const kind = path.dirname(as)
-    const folder = this.held.get(kind) ?? this.hold(kind, madeHeld(this.pathOf(kind)))
-    // Noted before it is written: a write that the system refuses in the middle has made the file.
-    this.files.push(as)
-    try {
-      writeFileSync(path.join(folder.at, path.basename(as)), bytes, { flag: 'wx', mode: 0o600 })
-    } catch (error) {
-      // What stood under the name before is not this step's: it is not taken away.
-      if ((error as NodeJS.ErrnoException).code === 'EEXIST') this.files.pop()
-      throw error
-    }
-  }
-
-  /** Whether each folder that is held still stands under its name. */
-  stands(): boolean {
-    return [...this.held.values()].every((folder) => folder.stands())
-  }
-
-  /**
-   * Moves the folder while none of its folders is open, for a system that moves no open folder. Where the move
-   * fails they are opened again, so that what was written can be taken away beneath them.
-   */
-  moveLetGo(move: () => void): void {
-    const were = [...this.held]
-    this.letGo()
-    try {
-      move()
-    } catch (error) {
-      for (const [kind, { which }] of were) this.openAgain(kind, which)
-      throw error
-    }
-  }
-
-  /** Takes away what was written, and each folder that still stands under its name where it is empty then. A file whose folder is reached by its path alone stays where that path leads to another folder. */
-  takeAway(): void {
-    const folders = [...this.held].filter(([, folder]) => folder.stands()).map(([kind]) => this.pathOf(kind))
-    const files = this.files.flatMap((as) => {
-      const folder = this.held.get(path.dirname(as))
-      return folder !== undefined && (folder.stands() || whichFolder(folder.at) === folder.which) ? [path.join(folder.at, path.basename(as))] : []
-    })
-    takeAway([...folders, ...files])
-  }
-
-  letGo(): void {
-    const held = [...this.held.values()]
-    this.held.clear()
-    letEachGo(held)
-  }
-
-  /** The path of one of its folders, beneath the folder around it. */
-  private pathOf(kind: string): string {
-    const itself = this.held.get(ITSELF)
-    return kind === ITSELF || itself === undefined ? this.folder : path.join(itself.at, kind)
-  }
-
-  /** Opens one of its folders again; throws where it is not the one that was held before. */
-  private openAgain(kind: string, which: string | null): void {
-    const folder = folderHeld(this.pathOf(kind))
-    if (whichFolder(folder.at) !== which) {
-      letEachGo([folder])
-      throw new Stopped(WRITE_SAYS.moved)
-    }
-    this.hold(kind, folder)
-  }
-
-  private hold(kind: string, opened: HeldFolder): HeldFolder & { which: string | null } {
-    const folder = { ...opened, which: whichFolder(opened.at) }
-    this.held.set(kind, folder)
-    return folder
-  }
-}
-
-/** Which folder a way into a held folder leads to: the way itself may be a link of the system's, so it is asked for what lies at its end. */
-const whichFolder = (at: string): string | null => ownFolderAt(`${at}/.`)
-
 /** Stops where the folder of the pack is not as it was shown, or where this install has no room for it: before anything of the pack is made. */
 function mayUnpack(into: Installing, pack: ShownPack): void {
   const files: readonly LookedFile<LookEntry>[] = pack.files
@@ -502,18 +359,6 @@ async function land(from: string, to: string, mayMove: () => void, letGo: (move:
       if (!IN_USE.has((error as NodeJS.ErrnoException).code ?? '')) throw error
       if (tried === RENAME.tries) throw new Stopped(WRITE_SAYS.inUse)
       await wait(RENAME.wait)
-    }
-  }
-}
-
-/** Takes away what one step made, the last first: a file by its name, a folder only where it is empty. */
-export function takeAway(made: readonly string[]): void {
-  for (const name of made.toReversed()) {
-    try {
-      if (standingAt(name)?.isDirectory()) rmdirSync(name)
-      else unlinkSync(name)
-    } catch {
-      // What cannot be taken away stays under a name that no reader of packs looks at.
     }
   }
 }
@@ -584,7 +429,8 @@ function keepOrigin(packs: HeldFolder, notes: HeldFolder | null, id: string, tex
  * Writes one pack as the plan said: `replaces` is the folder in `packs/` that the list showed as replaced, null
  * where it showed none. The pack stands whole under its id afterwards, or `packs/` is as it was but for the
  * empty folders `packs` and `packs/.removed` that this may have made and for what could not be put back, which
- * lies in a folder of `packs/.removed`. `cameFrom` is handed for a pack of an
+ * lies in a folder of `packs/.removed`. Where another folder stands under the id after the rename, it stays, and
+ * so does what moved aside. `cameFrom` is handed for a pack of an
  * address alone: its note is written once the pack stands, at the moment `now`.
  */
 export async function writePack(into: Installing, pack: ShownPack, replaces: string | null, now = new Date(), cameFrom: CameFrom | null = null): Promise<Written> {
@@ -643,6 +489,8 @@ async function writeHeld(into: Installing, pack: ShownPack, replaces: string | n
     }
     await land(incoming.folder, as, mayLand, (move) => incoming.moveLetGo(move))
     into.bytes += rows.reduce((sum, { bytes }) => sum + bytes, 0)
+    // Asked only while `packs/` stands: under another folder of that name nothing is said of the pack that landed.
+    if (held.stands() && !incoming.standsAs(as)) return { ok: false, said: withOldPack(WRITE_SAYS.moved, aside?.pack) }
     const kept = cameFrom === null || keepOrigin(held, notes, pack.row.id, text)
     return { ok: true, moved: aside?.pack?.lies ?? null, ...(!kept && { originNotKept: true as const }) }
   } catch (error) {
@@ -657,13 +505,16 @@ async function writeHeld(into: Installing, pack: ShownPack, replaces: string | n
         renameSync(old.to, old.from)
       } catch {
         // Only a pack that lies aside is said: a note there says nothing.
-        return { ok: false, said: `${said} ${WRITE_SAYS.aside(old.lies)}` }
+        return { ok: false, said: withOldPack(said, old) }
       }
     }
     emptyAway(to.folder)
     return { ok: false, said }
   }
 }
+
+/** Why an install stopped, and after it where the pack that it replaced lies, where that one still lies aside. */
+const withOldPack = (said: string, old: { lies: string } | null | undefined): string => (old ? `${said} ${WRITE_SAYS.aside(old.lies)}` : said)
 
 /** Takes a folder that one step made away where it stands empty; what holds something stays, under a name that no reader of packs looks at. */
 function emptyAway(folder: string): void {

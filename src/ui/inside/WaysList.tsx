@@ -7,6 +7,7 @@ import { cx, Field, MenuButton } from '../kit'
 import { nameOf, readEnd, waysOf } from './ends'
 import type { Way } from './ends'
 import { connectorRows, readingOptions } from './insideMenu'
+import { shapeThere, useShapesThere } from './shapeThere'
 import { WAYS_HEADING } from './words'
 import './inside.css'
 
@@ -28,6 +29,7 @@ interface WaysListProps {
  */
 export function WaysList({ nodeId, through = false }: WaysListProps) {
   const doc = useDoc((s) => s.doc)
+  useShapesThere()
   useUI((s) => s.appMode)
   const heading = useId()
   const where = through ? 'above' : 'open'
@@ -40,7 +42,7 @@ export function WaysList({ nodeId, through = false }: WaysListProps) {
   return (
     <div className={cx('inside-ways', through && 'inside-ways--through')} role="group" aria-labelledby={heading} data-testid="inside-ways">
       <p id={heading} className="insp-subhead">
-        {through && shape ? `${WAYS_HEADING} of ${nameOf(shape)}` : WAYS_HEADING}
+        {through && shape ? `${WAYS_HEADING} of ${nameOf(shapeThere(doc, shape))}` : WAYS_HEADING}
       </p>
       {ways.map((way) => (
         <WayRow key={`${way.edge.id}.${way.end}`} way={way} />

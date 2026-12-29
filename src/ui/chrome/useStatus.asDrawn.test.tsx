@@ -46,7 +46,7 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => {
-    useVisuals.setState({ homeLoopDraft: null })
+    useVisuals.setState({ homeLoopDraft: null, connection: null })
     useUI.setState({ gesture: null, pickedHomeLoopId: null })
     drawnAsFile()
   })
@@ -79,6 +79,21 @@ it('a picked loop is said by the two names that are drawn', () => {
   expect(says()).toMatch(/^Loop from "Ticket" to "Review"\./)
   act(() => showLaterNames({ review: 'Second look' }))
   expect(says()).toMatch(/^Loop from "Ticket" to "Second look"\./)
+})
+
+it('while a connector is drawn over a zone the line says the name that a step of a story gives the zone', () => {
+  act(() => {
+    useDoc.getState().apply((draft) => {
+      draft.nodes.yard = createNode({ id: 'yard', kind: 'zone', layerId: draft.groundLayerId, x: 0, z: 300, label: 'Yard' })
+    })
+    useUI.setState({ gesture: 'connect' })
+    useVisuals.setState({ connection: { sourceId: 'ticket', targetId: 'yard', from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: 0 } } })
+  })
+  expect(says()).toBe('Release to connect to "Yard". Esc cancels.')
+  act(() => wearNames({ yard: 'Night yard' }))
+  expect(says()).toBe('Release to connect to "Night yard". Esc cancels.')
+  act(drawnAsFile)
+  expect(says()).toBe('Release to connect to "Yard". Esc cancels.')
 })
 
 it('the line is not drawn again while the pointer stays on the shape and nothing turned', () => {

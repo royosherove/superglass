@@ -6,8 +6,8 @@ import { contentBounds, footprintBounds, footprintCorners, nodeBaseY, nodeTopY }
 import { endShapes } from '../../model/insideEnds'
 import { isLayerVisible } from '../../model/layers'
 import type { ArchDocument, DiagramFrame, EdgeItem, ID, NodeItem, Vec3 } from '../../model/types'
-import { nameBy, nameOf, readEnd, stationId, wayName } from '../../ui/inside/ends'
-import type { EndName, EndReading } from '../../ui/inside/ends'
+import { drawnBy, nameBy, nameOf, readEnd, stationId, wayName } from '../../ui/inside/ends'
+import type { DrawnAs, EndName, EndReading } from '../../ui/inside/ends'
 import { goHintWords, otherEnd, OUTSIDE_GONE } from '../../ui/inside/words'
 
 /**
@@ -80,6 +80,8 @@ export interface RimOptions {
   graph?: FactoryGraph
   /** The layer a rim arrow with nothing said stands at. */
   activeLayerId?: ID | null
+  /** How the stage draws a shape, for the names in the rim's words alone: every place is that of the document. Default: as the document has it. */
+  as?: DrawnAs
 }
 
 /** The side of a shape that faces another. */
@@ -153,11 +155,11 @@ function plainChoice(doc: ArchDocument, reading: EndReading, at: { x: number; z:
  * The words of a plate, made here and nowhere else. `words` is the whole of them on one line, as every list
  * says them. `drawn` is what the plate shows: the first line of the other shape's text and of the connector's,
  * so that a plate is no wider than a name and the open diagram keeps the stage (the fit takes the plates in).
- * `link` is the other shape's name within `drawn`.
+ * `link` is the other shape's name within `drawn`. A shape has the name that `drawnOf` draws it with.
  */
-export function plateWords(frame: DiagramFrame, edge: EdgeItem, end: EndName): Pick<RimArrow, 'words' | 'drawn' | 'link'> {
+export function plateWords(frame: DiagramFrame, edge: EdgeItem, end: EndName, drawnOf: (shape: NodeItem) => NodeItem = (shape) => shape): Pick<RimArrow, 'words' | 'drawn' | 'link'> {
   const other = frame.nodes[edge[otherEnd(end)].nodeId]
-  return { words: wayName(frame, edge, end), drawn: wayName(frame, edge, end, 'first'), link: other ? nameBy(other, 'first') : null }
+  return { words: wayName(frame, edge, end, 'all', drawnOf), drawn: wayName(frame, edge, end, 'first', drawnOf), link: other ? nameBy(drawnOf(other), 'first') : null }
 }
 
 /**
@@ -200,10 +202,11 @@ export function rimArrows(doc: ArchDocument, options: RimOptions): RimArrow[] {
     meets: number
   }
   const found: Found[] = []
+  const drawnOf = drawnBy(doc, options)
   for (const end of ['target', 'source'] as const) {
     for (const edge of Object.values(frame.edges)) {
       if (edge[end].nodeId !== through.id) continue
-      const reading = readEnd(doc, edge.id, end, { where: 'above', factory: options.factory, graph: options.graph })
+      const reading = readEnd(doc, edge.id, end, { where: 'above', factory: options.factory, graph: options.graph, as: options.as })
       if (!reading) continue
       const side = rimSide(frame, edge, end)
       found.push({ edge, end, side, reading, meets: meets(frame, edge, end, side) })
@@ -239,17 +242,18 @@ export function rimArrows(doc: ArchDocument, options: RimOptions): RimArrow[] {
       const chosenNode = said !== null ? undefined : ((byTheRun === undefined ? undefined : doc.nodes[byTheRun]) ?? plainChoice(doc, one.reading, inner))
       const tied = said !== null ? doc.nodes[said] : chosenNode
       const other = frame.nodes[one.edge[otherEnd(one.end)].nodeId]
-      const hints = rimHints(one.reading, other ? nameOf(other) : null)
+      const outside = other ? { id: other.id, name: nameOf(drawnOf(other)) } : null
+      const hints = rimHints(one.reading, outside?.name ?? null)
       arrows.push({
         key: `${one.edge.id}.${one.end}`,
         edgeId: one.edge.id,
         end: one.end,
         side,
         points: one.end === 'target' ? 'in' : 'out',
-        ...plateWords(frame, one.edge, one.end),
+        ...plateWords(frame, one.edge, one.end, drawnOf),
         said,
         chosen: chosenNode?.id ?? null,
-        outside: other ? { id: other.id, name: nameOf(other) } : null,
+        outside,
         hint: hints.words,
         listHint: hints.list,
         goHint: hints.go,

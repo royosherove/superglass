@@ -7,6 +7,7 @@ import type { Side } from '../kit'
 import { holdsWords, readEnds } from './ends'
 import { graphNow } from './graphDoor'
 import { connectorRows, readingOptions } from './insideMenu'
+import { useShapesThere } from './shapeThere'
 import './inside.css'
 
 /**
@@ -18,6 +19,7 @@ import './inside.css'
  */
 export function InsideButton({ edgeId, away }: { edgeId: ID | null; away?: Side }) {
   const doc = useDoc((s) => s.doc)
+  useShapesThere()
   const factory = useUI((s) => s.appMode === 'factory')
   // What the app chooses is read from the graph the runtime already holds: the drawing is not read again for a tooltip.
   const readings = edgeId === null ? [] : readEnds(doc, edgeId, factory ? { ...readingOptions('open'), graph: graphNow() } : readingOptions('open'))

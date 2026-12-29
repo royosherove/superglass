@@ -24,9 +24,10 @@ import type { CameFrom, Removed, Written } from './write'
  * that lands a pack. `byPath`: the system does not name the files of an opened folder. `moves`: what the system
  * moves of the folders that an install unpacks into, `closed` for one that is not open and holds none that is.
  * `closes`: false for a system that answers an error once it closed a folder. `looks`: how often it was asked which
- * folder an opened one is, and `unseen` the one of these that it answers with an error.
+ * folder an opened one is, and `unseen` the one of these that it answers with an error. `renumbers`: the disk gives
+ * the folder that lands another number as it is renamed, as some network disks do; `turned` is the number it had.
  */
-const AS_IT_IS = vi.hoisted(() => ({ calls: 0, at: null as number | null, act: () => {}, each: null as ((file: string) => void) | null, landed: null as (() => void) | null, byPath: false, moves: 'any' as 'any' | 'closed' | 'none', closes: true, looks: 0, unseen: 0 }))
+const AS_IT_IS = vi.hoisted(() => ({ calls: 0, at: null as number | null, act: () => {}, each: null as ((file: string) => void) | null, landed: null as (() => void) | null, byPath: false, moves: 'any' as 'any' | 'closed' | 'none', closes: true, looks: 0, unseen: 0, renumbers: false, turned: null as bigint | null }))
 const disk = vi.hoisted(() => ({ ...AS_IT_IS }))
 vi.mock('node:fs', async (importOriginal) => {
   const real = await importOriginal<typeof import('node:fs')>()
@@ -48,6 +49,7 @@ vi.mock('node:fs', async (importOriginal) => {
     const lands = /\.incoming-[0-9a-f]{12}$/.test(from)
     if (lands && (disk.moves === 'none' || (disk.moves === 'closed' && isOpen(from)))) throw Object.assign(new Error('in use'), { code: 'EBUSY' })
     real.renameSync(from, to)
+    if (lands && disk.renumbers) disk.turned = real.lstatSync(to, { bigint: true }).ino
     const { landed } = disk
     if (landed === null || !lands) return
     disk.landed = null
@@ -58,7 +60,9 @@ vi.mock('node:fs', async (importOriginal) => {
       disk.looks += 1
       if (disk.byPath || disk.looks === disk.unseen) throw Object.assign(new Error('none'), { code: 'ENOENT' })
     }
-    return (real.lstatSync as (...all: unknown[]) => unknown)(...handed)
+    const seen = (real.lstatSync as (...all: unknown[]) => unknown)(...handed) as { ino: unknown } | undefined
+    if (seen !== undefined && disk.turned !== null && seen.ino === disk.turned) seen.ino = disk.turned + 1n
+    return seen
   }
   const closeSync = (handle: number): void => {
     const folder = real.fstatSync(handle).isDirectory()
@@ -373,6 +377,64 @@ describe('the folder that an install unpacks into', () => {
     }
     expect(await install(workspace, hello('First'))).toEqual({ ok: false, said: WRITE_SAYS.disk('EEXIST') })
     expect(lies(path.join(workspace, 'packs'))).toEqual([expect.stringMatching(/^\.incoming-[0-9a-f]+\/$/), expect.stringMatching(/\/superglass-pack\.json 4$/)])
+  })
+})
+
+describe('the pack that stands once the folder moved', () => {
+  /** Right before the folder is moved under the name of the pack: another folder takes its place, and what is moved is that one. */
+  const swapAtTheMove = (workspace: string, lay: (place: string) => void): void => {
+    disk.each = (file) => {
+      if (!/\.incoming-[0-9a-f]{12}$/.test(file) || !real.existsSync(path.join(file, 'shapes')) || !real.existsSync(originOf(workspace))) return
+      disk.each = null
+      const place = path.join(workspace, unpacksInto(workspace))
+      real.renameSync(place, path.join(fresh('away'), 'kept'))
+      lay(place)
+    }
+  }
+  const another = (place: string): void => {
+    real.mkdirSync(place)
+    real.writeFileSync(path.join(place, 'mine.txt'), 'mine')
+  }
+
+  it.each([
+    ['another folder', another, ['hello/', 'hello/mine.txt 4']],
+    ['a link', (place: string) => real.symlinkSync(fresh('outside'), place), [expect.stringMatching(/^hello\b/)]],
+  ])('is not said to be installed where %s was moved there, and nothing of it is taken away', async (_named, lay, left) => {
+    const workspace = fresh('ws')
+    swapAtTheMove(workspace, lay)
+    expect(await install(workspace, hello('First'))).toEqual({ ok: false, said: WRITE_SAYS.moved })
+    expect(disk.each).toBeNull()
+    expect(lies(path.join(workspace, 'packs')).filter((name) => !name.startsWith('.'))).toEqual(left)
+    // No note says of it where a pack came from.
+    expect(real.readdirSync(originOf(workspace))).toEqual([])
+  })
+
+  it('is said to be installed on a disk that gives a folder another number at the move', async () => {
+    const workspace = fresh('ws')
+    disk.renumbers = true
+    expect(await install(workspace, hello('First'))).toMatchObject({ ok: true })
+    expect(disk.turned).not.toBeNull()
+  })
+
+  it('is told from another folder on such a disk too', async () => {
+    const workspace = fresh('ws')
+    disk.renumbers = true
+    swapAtTheMove(workspace, another)
+    expect(await install(workspace, hello('First'))).toEqual({ ok: false, said: WRITE_SAYS.moved })
+    expect(disk.turned).not.toBeNull()
+  })
+
+  it('is said to be another, with the place where the old pack lies', async () => {
+    const workspace = await standing()
+    const before = lies(path.join(workspace, 'packs', 'hello'))
+    swapAtTheMove(workspace, another)
+    const written = await install(workspace, hello('Third'), 'hello')
+    expect(written.ok).toBe(false)
+    const asides = real.readdirSync(path.join(workspace, 'packs', '.removed')).map((name) => path.join(workspace, 'packs', '.removed', name, 'hello'))
+    const told = asides.find((lie) => !written.ok && written.said === `${WRITE_SAYS.moved} ${WRITE_SAYS.aside(lie)}`)
+    expect(told, JSON.stringify(written)).toBeDefined()
+    expect(lies(told!)).toEqual(before)
+    expect(lies(path.join(workspace, 'packs', 'hello'))).toEqual(['mine.txt 4'])
   })
 })
 

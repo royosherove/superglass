@@ -5,6 +5,7 @@ import { Field, MenuButton } from '../kit'
 import { readEnd, valueWords } from './ends'
 import type { EndName, Where } from './ends'
 import { connectorRows, readingOptions } from './insideMenu'
+import { useShapesThere } from './shapeThere'
 import './inside.css'
 
 /**
@@ -16,6 +17,7 @@ import './inside.css'
  */
 export function InsideField({ edgeId, end, where = 'open' }: { edgeId: ID; end: EndName; where?: Where }) {
   const doc = useDoc((s) => s.doc)
+  useShapesThere()
   // Read again when the interface changes: AI factory greys what takes no part in a run.
   useUI((s) => s.appMode)
   const reading = readEnd(doc, edgeId, end, readingOptions(where))

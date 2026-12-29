@@ -1,6 +1,6 @@
 import type { ArchDocument, ID, Vec3 } from '../../model/types'
 import { markWords, readEnd } from '../../ui/inside/ends'
-import type { EndName } from '../../ui/inside/ends'
+import type { DrawnAs, EndName } from '../../ui/inside/ends'
 
 /**
  * The end mark: a small plate beside the end of a connector that says a shape inside the shape it ends at (or
@@ -32,13 +32,13 @@ export interface EndMark {
   muted: boolean
 }
 
-/** Every end of the open diagram that says a shape which is there. A shape that is gone never shows. */
-export function endMarksOf(doc: ArchDocument, factory: boolean): EndMark[] {
+/** Every end of the open diagram that says a shape which is there, each shape named as `as` draws it. A shape that is gone never shows. */
+export function endMarksOf(doc: ArchDocument, factory: boolean, as?: DrawnAs): EndMark[] {
   const marks: EndMark[] = []
   for (const edge of Object.values(doc.edges)) {
     for (const end of ['source', 'target'] as const) {
       if (typeof edge[end].inside !== 'string') continue
-      const reading = readEnd(doc, edge.id, end, { factory })
+      const reading = readEnd(doc, edge.id, end, { factory, as })
       const words = reading ? markWords(reading) : null
       if (!reading || words === null) continue
       marks.push({ key: `${edge.id}.${end}`, edgeId: edge.id, end, shapeId: reading.shape.id, layerId: reading.shape.layerId, words, muted: reading.idle })

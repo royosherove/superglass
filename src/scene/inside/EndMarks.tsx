@@ -9,8 +9,10 @@ import { isLayerVisible } from '../../model/layers'
 import type { ArchDocument, NodeItem, Vec3 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { isEdgeShown } from '../../store/selectors'
+import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { canBeLedTo } from '../../ui/inside/ends'
+import { shapeThere } from '../../ui/inside/shapeThere'
 import { lineCardWanted } from '../../ui/whatIs/wanted'
 import { textBoxes } from '../factory/stageText'
 import { drawnRoutes } from '../handles/carried'
@@ -68,7 +70,10 @@ function pixelsAt(camera: Camera, at: Vector3, viewportHeight: number): number {
 export function EndMarks() {
   const doc = useDoc((s) => s.doc)
   const factory = useUI((s) => s.appMode === 'factory')
-  const marks = useMemo(() => endMarksOf(doc, factory), [doc, factory])
+  // Read again where the stage draws a shape under another name: the open diagram's, and in a phase one inside another shape.
+  const onStage = useDocWithShapesOnStage()
+  const phase = useUI((s) => s.phaseHolds?.phase)
+  const marks = useMemo(() => endMarksOf(doc, factory, shapeThere), [doc, factory, onStage, phase])
   const canvas = useThree((s) => s.gl.domElement)
   const invalidate = useThree((s) => s.invalidate)
   // The marks' groups by key: one map for the life of the layer, filled as the marks mount.

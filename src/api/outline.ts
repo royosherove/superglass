@@ -430,7 +430,10 @@ function shapeHead(node: NodeItem): string {
 }
 
 function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, inGroup: ID | undefined, bar: string | undefined): string {
-  const parts = [`${shapeHead(node)} ${sortSaid(node)} ${placeSaid(node.position)}`]
+  // Never the text of a body of the shape's own: only that it has one, and which.
+  const own = node.parts ? 'own parts' : namesModel(node) ? 'own 3D model' : node.artSvg ? 'own picture' : null
+  const sort = own ? sortSaid(node).replace(/\bart\]$/, `art, ${own}]`) : sortSaid(node)
+  const parts = [`${shapeHead(node)} ${sort} ${placeSaid(node.position)}`]
   // How the label reads, by the field and the value that an operation takes for it.
   if (readsAsMarkdown(node)) parts.push(`label as ${node.labelAs}`)
   // A bar of a Sankey says so before its size, which its amount gives it.
@@ -438,9 +441,6 @@ function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, i
   // Only what differs from a freshly made shape of this sort is worth the words.
   // Compared in the shape theme the shape is drawn in: built-in artwork is named "<theme>/<concept id>".
   const theme = node.art ? node.art.split('/')[0] : CLASSIC_THEME
-  // Never the text of a body of the shape's own: only that it has one, and which.
-  const own = node.parts ? 'own parts' : namesModel(node) ? 'own 3D model' : node.artSvg ? 'own picture' : null
-  if (own) parts[0] = parts[0].replace(/\[(?:[^\]]*, )?art\]/, (sort) => sort.replace('art]', `art, ${own}]`))
   const concept = conceptById(node.concept)?.id
   const fresh = createNode({ kind: node.kind === 'art' ? undefined : node.kind, concept, theme, layerId: node.layerId })
   if (node.size.width !== fresh.size.width || node.size.depth !== fresh.size.depth || node.size.height !== fresh.size.height) {

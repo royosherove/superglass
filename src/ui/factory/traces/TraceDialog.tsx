@@ -5,6 +5,7 @@ import type { PlacingRow } from '../../../factory/traces'
 import type { StationId } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
+import { useGraphAsDrawn } from '../../lineCard/graphAsDrawn'
 import { Button, Checkbox, Dialog, isImeKey } from '../../kit'
 import { countNotKept, sayStillKept } from './keep'
 import { NamesTable } from './NamesTable'
@@ -49,6 +50,8 @@ function OpenTraceDialog({ asking }: { asking: Asking }) {
   const [keep, setKeep] = useState(true)
   const root = useRef<HTMLDivElement>(null)
   const graph = factoryGraph()
+  // The table alone says the names that are drawn: a name is placed and kept by those of the file.
+  const named = useGraphAsDrawn()
   const placed = useMemo(() => placeOn(asking.file, choices, graph), [asking.file, choices, graph])
   // What Enter will do, counted as the door counts it when it keeps: the table's own words are handed to the reader.
   const notKept = useMemo(() => countNotKept(keep ? namesToKeep(placed.placing, graph, { choices }).notKept : []), [keep, placed, graph, choices])
@@ -150,7 +153,7 @@ function OpenTraceDialog({ asking }: { asking: Asking }) {
           )}{' '}
           {WORDS.here} {WORDS.utc}
         </p>
-        <NamesTable rows={placed.placing.rows} graph={graph} onChoose={choose} at={asking.at} />
+        <NamesTable rows={placed.placing.rows} graph={named} onChoose={choose} at={asking.at} />
         <div className="traces__foot">
           <div className="traces__keep" data-testid="traces-keep">
             <Checkbox checked={keep} onChange={setKeep} label={KEEP_LABEL} />

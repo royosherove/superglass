@@ -18,6 +18,7 @@ import { keptFromHand } from '../connectTo/reach'
 import type { Obstacle } from '../connectTo/words'
 import { goOutside, nothingGoes } from '../inside/goOutside'
 import { pressOf } from '../inside/outsideDoor'
+import { shapeThere } from '../inside/shapeThere'
 import { diagramInside } from '../inspector/diagramLinks'
 import { ShapePicture } from '../inspector/pictures'
 import { Kbd, Tooltip } from '../kit'
@@ -572,11 +573,12 @@ function useRowsThatFit(mapRef: MapRef, counted: number, gaveWayTo: number | und
 export function NeighbourMap(props: NeighbourMapProps) {
   const { shape, by } = props
   const doc = useDrawnForShape(shape.id)
-  // The arrows at the rim name the shapes outside as the file does, and so does the map.
+  // The shapes outside have the names that the arrows at the rim say: in the phase in hand, as a person who goes there finds them.
   const file = useDoc((s) => s.doc)
+  const phase = useUI((s) => s.phaseHolds?.phase)
   const presenting = useUI((s) => s.presenting)
   const sides = useSides(doc, shape)
-  const outside = useMemo(() => outsideRows(fromOutsideNow(file, shape.id)), [file, shape.id])
+  const outside = useMemo(() => outsideRows(fromOutsideNow(file, shape.id), (other) => shapeThere(file, other)), [file, shape.id, phase])
   // Before a room and in a capture nothing leaves the diagram: the door's own condition, asked whenever the interface changes.
   const leaves = useUI(() => !nothingGoes())
   const map = useRef<HTMLDivElement | null>(null)

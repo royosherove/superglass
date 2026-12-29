@@ -182,6 +182,16 @@ describe('describeDocument, of the explanations a drawing shows', () => {
     expect(lineOf(read, '-> n2 "Orders"')).toContain('explained "Takes every order, checks the basket against the stock and w…"')
   })
 
+  it('says that a shape has a picture of its own in the sort of the shape, and keeps the name as it is written, whatever stands in it', () => {
+    const picture = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8"/></svg>'
+    const doc = applyOps(createDocument('Wall'), [
+      { op: 'addShape', id: 'frieze', kind: 'art', label: 'Wall [art] north', artSvg: picture, position: { x: 0, z: 0 } },
+      { op: 'addShape', id: 'plain', kind: 'art', label: 'Frieze', artSvg: picture, position: { x: 200, z: 0 } },
+    ]).doc
+    expect(lineOf(doc, 'frieze ')).toMatch(/^ *frieze "Wall \[art\] north" \[art, own picture\] at 0,0/)
+    expect(lineOf(doc, 'plain ')).toMatch(/^ *plain "Frieze" \[art, own picture\] at 200,0/)
+  })
+
   it('cuts by whole characters, and says nothing of an explanation where a shape shows none', () => {
     const doc = applyOps(sample(), [{ op: 'updateShape', shape: 'Orders DB', explanation: '😀'.repeat(61) }]).doc
     expect(lineOf(doc, 'n3 "Orders DB"')).toBe(`${lineOf(sample(), 'n3 "Orders DB"')}, explained "${'😀'.repeat(60)}…"`)

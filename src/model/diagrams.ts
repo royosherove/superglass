@@ -82,13 +82,15 @@ export function openDiagramName(doc: ArchDocument): string {
 /**
  * The name of the shape whose diagram is open, which the trail of open diagrams has. Of a shape that has no name
  * it is the open diagram's own name, without its first word where that is `inside`, the word that is said before
- * the name, so that the word is said once. Undefined on the whole drawing.
+ * the name, so that the word is said once. Undefined on the whole drawing. `drawnOf` answers the shape as the
+ * stage draws it, where it may have another name; without it the name is the document's.
  */
-export function openShapeNameAfter(doc: ArchDocument, inside: string): string | undefined {
+export function openShapeNameAfter(doc: ArchDocument, inside: string, drawnOf: (shape: NodeItem) => NodeItem = (shape) => shape): string | undefined {
   const under = trailOf(doc)
   const above = under[under.length - 1]
   if (!isInsideSubDiagram(doc) || above === undefined) return undefined
-  const shape = above.nodes[above.viaNodeId]?.label.replace(/\s+/g, ' ').trim()
+  const via = above.nodes[above.viaNodeId]
+  const shape = via && drawnOf(via).label.replace(/\s+/g, ' ').trim()
   if (shape) return shape
   const own = openDiagramName(doc)
   return own.startsWith(`${inside} `) ? own.slice(inside.length + 1) : own

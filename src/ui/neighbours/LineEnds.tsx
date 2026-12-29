@@ -7,6 +7,7 @@ import type { ArchDocument, EdgeItem, ID, NodeItem } from '../../model/types'
 import { useUI } from '../../store/uiStore'
 import { keptFromHand } from '../connectTo/reach'
 import { holdsWords, readEnd } from '../inside/ends'
+import { shapeThere } from '../inside/shapeThere'
 import type { WhatIsAt } from '../whatIs/when'
 import { useDrawnForConnector } from './drawnFor'
 import { goToEnd } from './hop'
@@ -38,7 +39,7 @@ function tileAt(doc: ArchDocument, edge: EdgeItem, end: End, shape: NodeItem, ba
  * nothing. The card's head has said the connector itself.
  */
 function seenUnder(doc: ArchDocument, edge: EdgeItem, end: End, shape: NodeItem, across: NodeItem): Said[] {
-  const inside = readEnd(doc, edge.id, end, { factory: true })
+  const inside = readEnd(doc, edge.id, end, { factory: true, as: shapeThere })
   const words = inside?.said ? holdsWords(inside) : shape.layerId !== across.layerId ? (layerById(doc, shape.layerId)?.name.trim() ?? '') : ''
   return words === '' ? [] : [{ words, tone: 'plain' }]
 }
@@ -60,6 +61,8 @@ function useKeptFromHand(doc: ArchDocument, shapes: readonly NodeItem[]): Tile['
 
 function EndsOf({ connector, by }: { connector: ID; by: WhatIsAt['by'] }) {
   const doc = useDrawnForConnector(connector)
+  // A shape inside an end's diagram is named too, and the phase alone gives that one another name.
+  useUI((s) => s.phaseHolds?.phase)
   const presenting = useUI((s) => s.presenting)
   const joins = joinedBy(doc, connector)
   const [fromBarred, toBarred] = useKeptFromHand(doc, joins ? [joins.from, joins.to] : NO_ENDS)

@@ -213,12 +213,30 @@ async function takeBody(req: IncomingMessage, folder: string): Promise<Taken | n
   return { temporary, hash: hash.digest('hex'), bytes, head: Buffer.concat(head) }
 }
 
+/** The last file that waits for its place in each store, by the store's folder. */
+const settling = new Map<string, Promise<unknown>>()
+
+/** Runs `task` once every task that was queued for this folder before it has ended, however it ended. */
+function inTurn<T>(folder: string, task: () => Promise<T>): Promise<T> {
+  const next = (settling.get(folder) ?? Promise.resolve()).then(task)
+  const ended = next.catch(() => undefined)
+  settling.set(folder, ended)
+  void ended.then(() => {
+    if (settling.get(folder) === ended) settling.delete(folder)
+  })
+  return next
+}
+
 /**
  * Gives a file that was taken its place in the store, under its hash, and answers its card. Bytes the store
- * holds already are not kept a second time.
+ * holds already are not kept a second time. One file after the other: the room that the store has is asked,
+ * and the file gets its name, before the next one asks.
  * @throws StoreFull when the store has no room for it; nothing of it is kept then
  */
-async function settle(dir: string, taken: Taken, name: string, limit = storeLimit()): Promise<FileCard> {
+const settle = (dir: string, taken: Taken, name: string, limit = storeLimit()): Promise<FileCard> => inTurn(path.resolve(dir, FOLDER), () => place(dir, taken, name, limit))
+
+/** What `settle` does of one file when its turn has come. */
+async function place(dir: string, taken: Taken, name: string, limit: number): Promise<FileCard> {
   const card: FileCard = { hash: taken.hash, bytes: taken.bytes, type: typeOfBytes(taken.head), name: cleanName(name), known: false }
   const file = storedPath(dir, taken.hash)
   const known = (await sizeOf(file)) !== null
