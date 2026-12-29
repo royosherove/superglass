@@ -3,12 +3,14 @@ import { applyOps } from '../api/ops'
 import type { ArchDocument, ID } from '../model/types'
 import { POINTER_MARK } from '../record/pointerMark'
 import type { At, PointerPlace, Take } from '../record/take'
+import type { CardNoted } from '../record/takeCard'
 import { into, poseAt, REST, stillTake, yard } from '../record/takeWrittenTestkit'
 import { declarations, sheet as styles } from '../styles/testing/sheet'
 import type { Hover } from '../store/canvasToolsHidden'
 import type { Box } from '../ui/kit/placement'
 import { boxesOverlap } from '../ui/kit/placement'
 import { HOVER_DELAY } from '../ui/kit/Tooltip'
+import { USUAL_STAY_MS } from '../ui/whatIs/staysFor'
 import { CARD_COLOURS, CARD_SIZES, cardAt, cardDrawer, someCard } from './filmCard'
 import type { FilmCard } from './filmCard'
 import type { LabelPen } from './filmLabel'
@@ -45,25 +47,53 @@ function stood(take: Take): Array<[name: string, came: number, gone: number]> {
 }
 const CAME = 1000 + HOVER_DELAY
 
-describe('how the card of a take stood', () => {
-  const noted = (ms: number, id: ID, stands: 'corner' | 'beside', kind: 'shape' | 'connector' = 'shape') => ({ ms, is: { kind, id, stands, neighbour: null } })
+/** How long the card of the canvas stays once the pointer has left, for whoever chose no other time. */
+const STAYS = USUAL_STAY_MS
 
-  it('is as the take noted it of the card of that item', () => {
-    expect(cardAt(taken({ card: [noted(CAME + 40, 'crane', 'beside'), { ms: 3400, is: null }] }), CAME)?.stands).toBe('beside')
-    expect(cardAt(taken({ hover: [on(1000, null, 'rope')], card: [noted(CAME + 40, 'rope', 'beside', 'connector')] }), CAME)?.stands).toBe('beside')
+describe('the card of a take that notes which card stood', () => {
+  const noted = (ms: number, id: ID, more: Partial<CardNoted> = {}): At<CardNoted> => ({ ms, is: { kind: 'shape', id, stands: 'corner', neighbour: null, ...more } })
+
+  it('stands from the first note of it to the one that says that it went, whenever the pointer came and left', () => {
+    const take = taken({ card: [noted(1700, 'crane'), off(4200)] })
+    expect(stood(take)).toEqual([['Crane', 1700, 4200]])
+    expect([cardAt(take, 1699), cardAt(take, 4199)?.came, cardAt(take, 4200)]).toEqual([null, 1700, null])
   })
 
-  it('is in the corner where the take notes no card, none of that item, or one that came after this one had gone', () => {
-    for (const card of [undefined, [{ ms: 0, is: null }], [noted(CAME, 'dock', 'beside')], [noted(CAME, 'crane', 'beside', 'connector')], [noted(4000, 'crane', 'beside')]]) {
-      expect(cardAt(taken({ card }), CAME)?.stands).toBe('corner')
-    }
+  it('gives its place to the next at the moment that the next is noted, and stands to the end of a take that notes no more', () => {
+    expect(stood(taken({ card: [noted(1700, 'crane'), noted(2300, 'dock')] }))).toEqual([
+      ['Crane', 1700, 2300],
+      ['Dock', 2300, 5010],
+    ])
+  })
+
+  it('is one card while the hand points at one neighbour and another in it, and a new one where it comes again', () => {
+    const take = taken({ card: [noted(1700, 'crane'), noted(1900, 'crane', { neighbour: 'dock' }), noted(2100, 'crane'), off(2500), noted(3000, 'crane'), off(3500)] })
+    expect([1800, 2000, 2400, 3200].map((ms) => cardAt(take, ms)?.came)).toEqual([1700, 1700, 1700, 3000])
+  })
+
+  it('is none where the take notes that none ever stood', () => {
+    expect([stood(taken({ card: [off(0)] })), someCard(taken({ card: [off(0)] }))]).toEqual([[], null])
+  })
+
+  it('stood as it is noted, for the item that is noted', () => {
+    expect(cardAt(taken({ card: [noted(1700, 'crane', { stands: 'beside' })] }), 1700)).toMatchObject({ item: { node: 'crane' }, stands: 'beside' })
+    expect(cardAt(taken({ card: [noted(1700, 'rope', { kind: 'connector' })] }), 1700)).toMatchObject({ item: { connector: 'rope' }, stands: 'corner' })
+  })
+
+  it('has the place where the pointer was as it came, where it left the canvas before that, and the middle where the take holds none', () => {
+    const at = (pointer: Take['pointer']) => cardAt(taken({ pointer, card: [noted(1700, 'crane')] }), 1800)!.at
+    expect([at([...HAND.slice(0, 2), hand(1750, 0.9)]).x, at([HAND[1], off(1500)]).x, at(undefined).x]).toEqual([0.4, 0.4, 0.5])
+  })
+
+  it('is none of a shape that the drawing does not hold', () => {
+    expect(stood(taken({ card: [noted(1700, 'gone'), noted(2000, 'constructor'), noted(2300, 'crane', { kind: 'connector' })] }))).toEqual([])
   })
 })
 
-describe('which card stands at a millisecond of a take', () => {
-  it('is the card of a shape from when the pointer has been on it for as long as a tooltip waits until it leaves', () => {
-    expect(stood(taken())).toEqual([['Crane', CAME, 3000]])
-    expect([cardAt(taken(), CAME - 1), cardAt(taken(), 3000)]).toEqual([null, null])
+describe('which card stands at a millisecond of a take that was made before cards were noted', () => {
+  it('is the card of a shape from when the pointer has been on it for as long as a tooltip waits until a second after it left, in the corner', () => {
+    expect(stood(taken())).toEqual([['Crane', CAME, 3000 + STAYS]])
+    expect([cardAt(taken(), CAME - 1), cardAt(taken(), CAME)?.stands, cardAt(taken(), 3000 + STAYS)]).toEqual([null, 'corner', null])
   })
 
   it('says whose card it is: the shape or the connector', () => {
@@ -75,20 +105,20 @@ describe('which card stands at a millisecond of a take', () => {
     expect(stood(taken({ hover: [on(1000, 'crane'), on(1000 + HOVER_DELAY, null)] }))).toEqual([])
   })
 
-  it('counts anew for each shape that the pointer goes on to', () => {
+  it('counts anew for each shape that the pointer goes on to, and the card that comes within that second takes the place of the one before', () => {
     expect(stood(taken({ hover: [on(1000, 'crane'), on(1300, 'dock'), on(2500, 'shed'), on(3500, null)], pointer: [hand(1000, 0.4), hand(1300, 0.5), hand(2500, 0.6), hand(3500, 0.7)] }))).toEqual([
-      ['Dock', 1300 + HOVER_DELAY, 2500],
-      ['Shed', 2500 + HOVER_DELAY, 3500],
+      ['Dock', 1300 + HOVER_DELAY, 2500 + HOVER_DELAY],
+      ['Shed', 2500 + HOVER_DELAY, 3500 + STAYS],
     ])
   })
 
   it('goes on counting where a loop lights up or is picked meanwhile', () => {
     const lit = { ms: 1200, is: { ...HOVER[0].is, litLoopId: 'round' } }
-    expect(stood(taken({ hover: [HOVER[0], lit, HOVER[1]] }))).toEqual([['Crane', CAME, 3000]])
+    expect(stood(taken({ hover: [HOVER[0], lit, HOVER[1]] }))).toEqual([['Crane', CAME, 3000 + STAYS]])
   })
 
   it('stands while the pointer moves over the shape', () => {
-    expect(stood(taken({ pointer: [...HAND.slice(0, 2), hand(1100, 0.41), hand(1900, 0.42), HAND[2]] }))).toEqual([['Crane', CAME, 3000]])
+    expect(stood(taken({ pointer: [...HAND.slice(0, 2), hand(1100, 0.41), hand(1900, 0.42), HAND[2]] }))).toEqual([['Crane', CAME, 3000 + STAYS]])
   })
 
   it.each<[string, Partial<Take>]>([
@@ -116,6 +146,14 @@ describe('which card stands at a millisecond of a take', () => {
     expect(stood(taken(more))).toEqual([['Crane', CAME, 2000]])
   })
 
+  it.each<[string, Partial<Take>]>([
+    ['a press', { pointer: [...HAND, hand(3400, 0.7, 0.5, true)] }],
+    ['a key that runs a command', { commands: [{ ms: 3400, is: { id: 'edit.undo', byKey: true } }] }],
+    ['a camera that begins to move', { poses: [{ ms: 3400, is: poseAt(4) }] }],
+  ])('goes at %s within the second after the pointer left', (_, more) => {
+    expect(stood(taken(more))).toEqual([['Crane', CAME, 3400]])
+  })
+
   it('does not come back where a click made the shape lost for a moment under a hand that did not move, also as the hand then moves on the shape', () => {
     const hover = [on(1000, 'crane'), on(2000, null), on(2070, 'crane'), on(4000, null)]
     const click = [...HAND.slice(0, 2), hand(2000, 0.4, 0.5, true), hand(2040, 0.4), hand(2900, 0.41)]
@@ -127,27 +165,27 @@ describe('which card stands at a millisecond of a take', () => {
     const away = [...HAND.slice(0, 2), hand(2000, 0.4, 0.5, true), hand(2040, 0.4), hand(2200, 0.6), hand(2390, 0.42)]
     expect(stood(taken({ hover, pointer: away }))).toEqual([
       ['Crane', CAME, 2000],
-      ['Crane', 2400 + HOVER_DELAY, 4000],
+      ['Crane', 2400 + HOVER_DELAY, 4000 + STAYS],
     ])
   })
 
   it('stays where a command was chosen without a key', () => {
-    expect(stood(taken({ commands: [{ ms: 2000, is: { id: 'edit.undo', byKey: false } }] }))).toEqual([['Crane', CAME, 3000]])
+    expect(stood(taken({ commands: [{ ms: 2000, is: { id: 'edit.undo', byKey: false } }] }))).toEqual([['Crane', CAME, 3000 + STAYS]])
   })
 
   it('waits for a camera that was on its way as the pointer came to stand still', () => {
-    expect(stood(taken({ poses: [900, 1000, 1100, 1250].map((ms, at) => ({ ms, is: poseAt(at) })) }))).toEqual([['Crane', 1250 + HOVER_DELAY, 3000]])
+    expect(stood(taken({ poses: [900, 1000, 1100, 1250].map((ms, at) => ({ ms, is: poseAt(at) })) }))).toEqual([['Crane', 1250 + HOVER_DELAY, 3000 + STAYS]])
   })
 
   it('counts from the next move of the hand for a shape that came under a pointer at rest', () => {
-    expect(stood(taken({ pointer: [hand(500, 0.4), hand(1600, 0.41)] }))).toEqual([['Crane', 1600 + HOVER_DELAY, 3000]])
+    expect(stood(taken({ pointer: [hand(500, 0.4), hand(1600, 0.41)] }))).toEqual([['Crane', 1600 + HOVER_DELAY, 3000 + STAYS]])
   })
 
-  it('goes where the pointer leaves the canvas and counts anew from when it is back', () => {
-    expect(stood(taken({ pointer: [...HAND.slice(0, 2), off(1700), hand(2000, 0.4), HAND[2]] }))).toEqual([
-      ['Crane', CAME, 1700],
-      ['Crane', 2000 + HOVER_DELAY, 3000],
-    ])
+  it('stays for that second where the pointer leaves the canvas, and is the same card where it is back on the shape by then', () => {
+    const backAt = (ms: number): Take => taken({ pointer: [...HAND.slice(0, 2), off(1700), hand(ms, 0.4), HAND[2]] })
+    expect(stood(backAt(2000))).toEqual([['Crane', CAME, 3000 + STAYS]])
+    expect(cardAt(backAt(2000), 2900)?.came).toBe(CAME)
+    expect(stood(backAt(1700 + STAYS))).toEqual([['Crane', CAME, 1700 + STAYS]])
   })
 
   it('stands to the end of a take that stopped with the pointer on the shape', () => {

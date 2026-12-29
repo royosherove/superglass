@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createEdge } from '../../model/defaults'
+import { createEdge, createNode } from '../../model/defaults'
+import { newSubDiagram } from '../../model/diagrams'
 import { cardStandingNow } from '../../record/cardStanding'
 import { bridge } from '../../scene/bridge'
 import { DOT_SIDES } from '../../scene/interaction/dots'
@@ -133,6 +134,22 @@ describe('the card that a recording shows', () => {
     expect(card()!.querySelector('.whatis__dots')).not.toBeNull()
     film({})
     expect(card()!.querySelector('.whatis__dots')).toBeNull()
+  })
+
+  it('names the diagram inside its shape and counts its shapes, and does not say how to open it', () => {
+    act(() =>
+      useDoc.setState(({ doc }) => {
+        const inside = newSubDiagram('Inside the agent', 'inside')
+        inside.nodes = { a: createNode({ id: 'a', layerId: inside.layers[0].id }), b: createNode({ id: 'b', layerId: inside.layers[0].id }) }
+        return { doc: { ...doc, nodes: { ...doc.nodes, agent: { ...doc.nodes.agent, explodesTo: 'inside' } }, diagrams: { inside } } }
+      }),
+    )
+    const row = () => [...card()!.querySelectorAll('.whatis__inside-words > *')].map((part) => part.textContent)
+    pointAt('agent')
+    rest()
+    expect(row()).toEqual(['Inside the agent', '2 shapes', expect.stringMatching(/ to open/)])
+    film({})
+    expect(row()).toEqual(['Inside the agent', '2 shapes'])
   })
 
   it('is the card of a connector with the words of a person on it', () => {

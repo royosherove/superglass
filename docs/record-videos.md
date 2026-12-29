@@ -31,8 +31,8 @@ Use the checkboxes under the sizes. The app calls them ticks, and says under the
 canvas. Ticks add what you did on it." You only see the ones that your recording has something for. "Hover"
 is on and the others are off until you change them. Each tick stays as you last saved it.
 
-- "Hover" highlights what you pointed at, moves dots along its connectors and shows its card, with notes and
-  links. A loop that lit up while the pointer rested on its line is drawn lit. Turn it off to leave these out.
+- "Hover" shows the highlight, the moving dots, the card and, in 3D, the small model of what you pointed at.
+  A loop that lit up while the pointer rested on its line is drawn lit. Turn it off to leave these out.
 - "Pointer" draws an arrow where the pointer was, with a ring at each press.
 - "Grid", "Handles", "Handles and grid", "View cube" or "View cube and layer" draws those tools as in the
   recording and, in 3D, the wide frame of the layer you were on. "Handles" draws the highlight and handles of

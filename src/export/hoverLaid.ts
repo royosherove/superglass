@@ -1,10 +1,12 @@
 import { hoverRunsBy } from '../hoverFlow/clock'
 import { isLargeDrawing } from '../hoverFlow/large'
+import { BEAT_MS, phaseAt } from '../hoverFlow/pace'
 import type { ID } from '../model/types'
 import type { Take } from '../record/take'
 import { hoverAt } from '../record/takeHover'
 import { useSim } from '../sim/simStore'
 import type { Hover } from '../store/canvasToolsHidden'
+import { endFilmModels, layFilmModel } from '../scene/miniature/filmModelLaid'
 import type { FilmCardLaid } from '../store/filmCardLaid'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
@@ -12,13 +14,16 @@ import { pageFlow } from '../ui/neighbours/flowPlace'
 import { hasMap } from '../ui/neighbours/hasMap'
 import { ARROW_ROOM, cardAt } from './filmCard'
 import type { FilmCard } from './filmCard'
+import { modelAt } from './filmModel'
+import type { MapBeat } from './mapDots'
 
 /**
  * What the pointer did, laid on the stage for one millisecond of a take: the entry of the hover, which the marks
  * of the canvas read (../store/canvasToolsHidden.ts), and the dots that run along the connectors of the shape
  * whose card stands. The dots are the live ones (../scene/hoverFlow/HoverFlow.tsx) under the clock of the take:
  * they run from the millisecond at which the card came, as beside a person, so a millisecond of a take has its
- * dots at one place however often and at whatever pace it is drawn. They move also where the computer that
+ * dots at one place however often and at whatever pace it is drawn, on the stage and in the small map of the card
+ * alike (`mapBeat`). They run for as long as the card stands. They move also where the computer that
  * draws asks for less motion: the video is for others. While the data flow plays there are none, and on a large
  * drawing arrowheads stand in their place, as at work.
  *
@@ -26,13 +31,18 @@ import type { FilmCard } from './filmCard'
  * the take (../store/filmCardLaid.ts). The card of the app then stands on the page for it, unseen, and asks nothing
  * of the person at the page.
  *
+ * THE SMALL 3D MODEL over a shape with a diagram inside is laid with the dots (./filmModel.ts says which stands, the
+ * stage draws it: ../scene/miniature/FilmMiniature.tsx). While it is in hand no card stands, as at work.
+ *
  * Whoever lays has the stage on loan with the drawing and the flow of that millisecond on it. What was laid is
- * taken back whole: no entry, no card, no dots, and the clock of the page. A card that a person then has up tells the
+ * taken back whole: no entry, no card, no dots, no model, and the clock of the page. A card that a person then has up tells the
  * place of the page anew what holds for them (../ui/neighbours/useHoverFlow.ts).
  */
 export interface HoverLaid {
-  /** Lays what the take held `ms` after the press and answers the entry; null for a take that holds no hover. */
+  /** Lays what the take held `ms` after the press and answers the entry; null for a take that holds no hover and no card. */
   at: (ms: number) => Hover | null
+  /** How the dots in the small map of the card stand at `ms`, which is laid: at the beat of those on the stage; null where none run. */
+  mapBeat: (ms: number) => MapBeat | null
   /** Takes back what was laid; nothing where nothing is. */
   back: () => void
 }
@@ -86,14 +96,21 @@ export function hoverLaid(take: Take, dots: boolean, cards: { arrow: boolean } |
 
   return {
     at(ms) {
-      if (!take.hover) return null
+      if (!take.hover && !take.card) return null
       laid = true
       const entry = hoverAt(take, ms)
       if (useUI.getState().filmHover !== entry) useUI.setState({ filmHover: entry })
-      const card = dots || cards ? cardAt(take, ms) : null
+      const model = dots ? modelAt(take, ms) : null
+      layFilmModel(model)
+      const card = (dots || cards) && !model?.inHand ? cardAt(take, ms) : null
       if (cards) layCard(card)
       if (dots) tellDots(ms, card)
       return entry
+    },
+    mapBeat(ms) {
+      const flowing = laid && dots ? pageFlow.flowingNow() : null
+      if (!flowing) return null
+      return flowing.travel ? { phase: phaseAt(ms, flowing.since), back: Math.floor((ms - flowing.since) / BEAT_MS) % 2 === 1 } : 'still'
     },
     back() {
       if (!laid) return
@@ -103,6 +120,7 @@ export function hoverLaid(take: Take, dots: boolean, cards: { arrow: boolean } |
         pageFlow.tellShown(null)
         hoverRunsBy(null)
       }
+      endFilmModels()
       useUI.setState({ filmHover: null, filmCard: null })
     },
   }

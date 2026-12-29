@@ -5,6 +5,7 @@ import { FIND_A_COMMAND } from '../commands/defs/help'
 import { registerCommands, unregisterCommands } from '../commands/registry'
 import { seeded } from '../definition/testing'
 import { hoverNow } from '../hoverFlow/clock'
+import { phaseAt } from '../hoverFlow/pace'
 import { createDocument } from '../model/defaults'
 import type { CameraPose, Phase, Selection } from '../model/types'
 import { drawMark, markAt } from '../record/pointerMark'
@@ -18,6 +19,7 @@ import { NOTHING_SELECTED, selectedAt } from '../record/takeSelected'
 import { bridge } from '../scene/bridge'
 import type { CameraApi } from '../scene/bridge'
 import { standCorner } from '../scene/handles/crowding'
+import { filmHasModels, filmModelLaid, giveUpFilmModels, onFilmModel, sayFilmModelKeeps, sayFilmModelMade } from '../scene/miniature/filmModelLaid'
 import { cubeDrawn } from '../scene/stage/cubeShown'
 import type { FlowPacket } from '../sim/engine'
 import { advanceFlow, flowEngine, snapshotFlow } from '../sim/simStore'
@@ -37,6 +39,7 @@ import { STORY_LIMITS, storyLimit } from './filmLimits'
 import { commandSaid, filmTake, filmWasEnded, frameMs, learnMs, learnsAt, NO_COPY_FOR_LABEL, NO_COPY_FOR_POINTER, planTakeFilm, saveTakeFilm, stageInFilm, TAKE_FILM, TAKE_FILM_FIRST, TAKE_KINDS, takeRefused, takeTooLong } from './recording'
 import type { TakeFilmChoice } from './recording'
 import type { CardPhotos } from './cardPhoto'
+import type { MapBeat } from './mapDots'
 import { BOXES_READ_AT_MOST, filmMeasured, headOfFilm, keptHeadAsText, keptHeadOfText, notOfSlideKind } from './testing/filmMeasured'
 import writtenFilmHead from './testing/writtenFilmHead.kept.txt?raw'
 
@@ -1282,6 +1285,8 @@ describe('the label in the film of a take', () => {
       const [nodeId] = Object.keys(take.drawing.nodes)
       return { ...take, length: 1000, poses: [], pointer: [HAND[0]], hover: [{ ms: 100, is: { nodeId, edgeId: null, loopId: null } }] }
     }
+    /** That take with the note that its card came and went at these milliseconds. */
+    const notedFrom = (ms: number, gone: number, take: Take): Take => ({ ...take, card: [{ ms, is: { kind: 'shape', id: take.hover![0].is.nodeId!, stands: 'corner', neighbour: null } }, { ms: gone, is: null }] })
     /** That take with the pointer gone from the shape at `ms`. */
     const leavingAt = (ms: number, take: Take): Take => ({ ...take, hover: [...take.hover!, { ms, is: NOTHING_HOVERED }] })
     const CAME = 100 + HOVER_DELAY
@@ -1352,8 +1357,7 @@ describe('the label in the film of a take', () => {
 
     it('is shown to a GIF at the last of the moments that it learns its colours from, where it stands at none of them', async () => {
       // Of eight moments of a second the fifth is at 571 ms and the sixth at 714: the card comes at 580 and goes at 700.
-      const came = rested()
-      const take = leavingAt(700, { ...came, pointer: [{ ...HAND[0], ms: 580 - HOVER_DELAY }], hover: [{ ...came.hover![0], ms: 580 - HOVER_DELAY }] })
+      const take = notedFrom(580, 700, rested())
       expect(Array.from({ length: 8 }, (_, moment) => cardAt(take, learnMs(take.length, moment, 8)))).toEqual(Array.from({ length: 8 }, () => null))
       await filmTake(take, { kind: 'gif', hover: true })
       const plan = planTakeFilm(take.length, CANVAS, { kind: 'gif', size: 'recorded' })
@@ -1363,15 +1367,84 @@ describe('the label in the film of a take', () => {
       expect(shown.slice(8)).toEqual(moments(plan).map((ms) => (ms >= 580 && ms < 700 ? 1 : 0)))
     })
 
+    describe('and the small 3D model over the shape', () => {
+      /** The model comes at 300, is in hand from 700 and goes at 900. */
+      const withModel = (): Take => ({ ...rested(), model: [{ ms: 300, is: { shape: 'any', inHand: false } }, { ms: 700, is: { shape: 'any', inHand: true } }, { ms: 900, is: null }] })
+      /** The coming of the model that was laid as each picture was copied, and whether the stage had made it by then. */
+      let copies: Array<[came: number | null, made: boolean]> = []
+      let standsMade = false
+      let stop = (): void => {}
+      /** A stage that takes a while to make the model that is laid, or says that it gives up. */
+      const stage = (says: (came: number) => void): void => {
+        stop = onFilmModel(() => {
+          const laid = filmModelLaid()
+          if (laid) setTimeout(() => ((standsMade = true), says(laid.came)), 40)
+        })
+      }
+      beforeEach(() => {
+        copies = []
+        standsMade = false
+        const draws = pen.drawImage.bind(pen) as (...told: unknown[]) => void
+        pen.drawImage = (...told: unknown[]) => {
+          copies.push([filmModelLaid()?.came ?? null, standsMade])
+          draws(...told)
+        }
+      })
+      afterEach(() => stop())
+
+      it.each<[string, (came: number) => void]>([
+        ['the model is made', sayFilmModelMade],
+        ['it is given up', giveUpFilmModels],
+      ])('waits before the first picture that shows it until %s, and has all its pictures', async (_, says) => {
+        stage(says)
+        const take = withModel()
+        await filmTake(take, { hover: true })
+        const plan = planTakeFilm(take.length, CANVAS)
+        expect(copies).toEqual(moments(plan).map((ms) => [ms >= 300 && ms < 1020 ? 300 : null, ms >= 300]))
+      })
+
+      it('shows no small card while the model is in hand, and one that lies off the model before', async () => {
+        const take = withModel()
+        stage((came) => {
+          sayFilmModelMade(came)
+          sayFilmModelKeeps([{ x: 0, y: 0, width: CANVAS.width, height: 40 }])
+        })
+        await filmTake(take, { hover: true })
+        const plan = planTakeFilm(take.length, CANVAS)
+        const starts = asked.flatMap((line, at) => (line === copied(plan) ? [at] : []))
+        const cards = starts.map((start, at) => words(asked.slice(start, starts[at + 1]), someCard(take)!.name))
+        expect(cards).toEqual(moments(plan).map((ms) => (ms >= CAME && (ms < 700 || ms >= 900) ? 1 : 0)))
+        const tops = asked.filter((line) => line.startsWith('panel ')).map((line) => Number(line.split(' ')[2]))
+        expect(Math.min(...tops)).toBeGreaterThanOrEqual((40 * plan.height) / CANVAS.height)
+      })
+
+      it('is on no stage after a film that was stopped while it stood, and in none that shows no hover', async () => {
+        const shown: Array<number | null> = []
+        made.between = (kept) => {
+          shown.push(filmModelLaid()?.came ?? null)
+          if (kept === 15) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'q', bubbles: true, cancelable: true }))
+        }
+        await expect(filmTake(withModel(), { hover: true })).rejects.toThrow()
+        expect([shown.at(-1), filmModelLaid(), filmHasModels()]).toEqual([300, null, false])
+        shown.length = 0
+        made.between = () => void shown.push(filmModelLaid()?.came ?? null)
+        await filmTake(withModel(), { canvasTools: true })
+        expect(new Set(shown)).toEqual(new Set([null]))
+      })
+    })
+
     describe('as a photograph of the card of the app', () => {
       /** The card that was laid on the page at each look of the photographer: its coming, or null where none stood. */
       let looks: Array<number | null> = []
+      /** The beat of the dots of the small map in each picture. */
+      let beats: Array<MapBeat | null> = []
       const photographer = (makes: () => boolean): CardPhotos => ({
         look: async (laid) => {
           expect(useUI.getState().filmCard).toBe(laid)
           looks.push(laid?.came ?? null)
         },
-        draw: () => {
+        draw: (_, __, beat) => {
+          beats.push(beat)
           const drawn = looks.at(-1) != null && makes()
           if (drawn) asked.push('photo')
           return drawn
@@ -1383,16 +1456,33 @@ describe('the label in the film of a take', () => {
       }
       beforeEach(() => {
         looks = []
+        beats = []
         made.photographer = photographer(() => true)
       })
 
       it('is in the pictures from the millisecond that it came until it went, looked at once, and no small card is', async () => {
-        const take = leavingAt(800, rested())
+        const take = notedFrom(CAME, 800, rested())
         await filmTake(take, { hover: true })
         const plan = planTakeFilm(take.length, CANVAS)
         expect(photosIn(plan)).toEqual(moments(plan).map((ms) => (ms >= CAME && ms < 800 ? 1 : 0)))
         expect(looks.filter((came) => came !== null)).toEqual([CAME])
         expect([looks.at(-1), words(asked, cardAt(take, 700)!.name), useUI.getState().filmCard]).toEqual([null, 0, null])
+      })
+
+      it('stays a second longer than the pointer in a take that notes no card, or to its end', async () => {
+        const take = leavingAt(700, rested())
+        await filmTake(take, { hover: true })
+        const plan = planTakeFilm(take.length, CANVAS)
+        expect(photosIn(plan)).toEqual(moments(plan).map((ms) => (ms >= CAME ? 1 : 0)))
+      })
+
+      it('is drawn at the beat of the dots on the stage in each picture, the same in two films of one take', async () => {
+        const take = onCrane()
+        await filmTake(take, { hover: true })
+        const first = beats.splice(0)
+        await filmTake(take, { hover: true })
+        expect(beats).toEqual(first)
+        expect(first).toEqual(moments(planTakeFilm(take.length, CANVAS)).map((ms) => (ms >= CAME ? { phase: phaseAt(ms, CAME), back: false } : null)))
       })
 
       it('is drawn after the label and before the arrow', async () => {
@@ -1427,8 +1517,7 @@ describe('the label in the film of a take', () => {
       })
 
       it('is at one of the moments that a GIF learns its colours from', async () => {
-        const came = rested()
-        const take = leavingAt(700, { ...came, pointer: [{ ...HAND[0], ms: 580 - HOVER_DELAY }], hover: [{ ...came.hover![0], ms: 580 - HOVER_DELAY }] })
+        const take = notedFrom(580, 700, rested())
         await filmTake(take, { kind: 'gif', hover: true })
         expect(photosIn(planTakeFilm(take.length, CANVAS, { kind: 'gif', size: 'recorded' })).slice(0, 8)).toEqual([0, 0, 0, 0, 1, 0, 0, 0])
       })

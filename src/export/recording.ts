@@ -10,6 +10,7 @@ import { selectedAt } from '../record/takeSelected'
 import { bridge } from '../scene/bridge'
 import { loadPlateFonts } from '../scene/factory/plate'
 import { standCorner } from '../scene/handles/crowding'
+import { filmModelKeeps, filmModelLaid, filmModelMade } from '../scene/miniature/filmModelLaid'
 import { picturesOnTheirWay } from '../scene/nodes/imageTextures'
 import type { Hover } from '../store/canvasToolsHidden'
 import type { FilmCardLaid } from '../store/filmCardLaid'
@@ -25,6 +26,7 @@ import { drawLabel, labelAt, someLabel } from './filmLabel'
 import type { CommandSays, FilmLabel } from './filmLabel'
 import { FORMAT_NAME, storyLimit } from './filmLimits'
 import { hoverLaid } from './hoverLaid'
+import type { HoverLaid } from './hoverLaid'
 import type { VideoFormat, VideoPlan } from './video'
 
 /**
@@ -60,9 +62,14 @@ import type { VideoFormat, VideoPlan } from './video'
  * take (`filmHover`) where the hover or the tools are asked for, and each mark on the stage asks the flag that it
  * belongs to (../store/canvasToolsHidden.ts): a hover that came or went costs one drawing. While the card of a
  * shape stands the dots run along its connectors by the clock of the take (./hoverLaid.ts). And where the pointer
- * rested on a shape or a connector until its card came, the film shows that card for as long as the pointer stayed.
- * It is the card of the app itself: the film lays it (`filmCard`), it stands on the page unseen, and the film draws
- * a photograph of it (./cardPhoto.ts). Where this browser makes none, or one is refused, the film draws the head of
+ * rested on a shape or a connector until its card came, the film shows that card from when it came until it went, as
+ * the take noted it (./filmCard.ts).
+ * Where the small 3D model stood over a shape with a diagram inside, the stage draws it as it stood
+ * (../scene/miniature/FilmMiniature.tsx). The first picture that shows one waits until it is made, and where it
+ * cannot be made the film goes on without it.
+ * The card is that of the app itself: the film lays it (`filmCard`), it stands on the page unseen, and the film draws
+ * a photograph of it (./cardPhoto.ts), and over it the dots of its small map at the beat of those on the stage
+ * (./mapDots.ts). Where this browser makes none, or one is refused, the film draws the head of
  * the card in its place, its name and its kind (./filmCard.ts): no film fails for its card.
  *
  * THE POINTER, THE LABEL AND THE CARD ARE DRAWN ON A COPY. Where the pointer is asked for and the take holds where
@@ -260,9 +267,10 @@ interface DrawnOver {
  * the take at `ms`, then its card and over both the mark of the pointer. With `learns` a moment that says no label
  * or has no card holds one all the same: a sink that learns its colours from the copy learns those of both.
  * `stage`: the size of the stage on the screen. `photos`: the photographs of the cards, with none where every card
- * is the small one; a card of which there is no photograph is the small one too.
+ * is the small one; a card of which there is no photograph is the small one too. `mapBeat`: how the dots of the
+ * small map in a photograph stand.
  */
-function picturesDrawnOver(take: Take, drawn: HTMLCanvasElement, film: PixelSize, stage: PixelSize, onTop: DrawnOver, photos: CardPhotos | null): { canvas: HTMLCanvasElement; copy: (ms: number, learns?: boolean) => void } {
+function picturesDrawnOver(take: Take, drawn: HTMLCanvasElement, film: PixelSize, stage: PixelSize, onTop: DrawnOver, photos: CardPhotos | null, mapBeat: HoverLaid['mapBeat']): { canvas: HTMLCanvasElement; copy: (ms: number, learns?: boolean) => void } {
   const canvas = document.createElement('canvas')
   canvas.width = film.width
   canvas.height = film.height
@@ -270,7 +278,13 @@ function picturesDrawnOver(take: Take, drawn: HTMLCanvasElement, film: PixelSize
   if (!pen) throw new Error(onTop.pointer ? NO_COPY_FOR_POINTER : NO_COPY_FOR_LABEL)
   const held = stageInFilm(film, stage)
   const { scale, left, top } = held
-  const drawCard = cardDrawer(stage, held)
+  const drawSmall = cardDrawer(stage, held)
+  /** The small card keeps off the small model where no label is written, and there is none while that is in hand. */
+  const drawCard: typeof drawSmall = (to, card, at, label) => {
+    const [model] = filmModelKeeps()
+    const keptOff = label ?? (model ? { left: left + model.x * scale, top: top + model.y * scale, width: model.width * scale, height: model.height * scale } : null)
+    if (!filmModelLaid()?.inHand) drawSmall(to, card, at, keptOff)
+  }
   return {
     canvas,
     copy(ms, learns = false) {
@@ -280,7 +294,7 @@ function picturesDrawnOver(take: Take, drawn: HTMLCanvasElement, film: PixelSize
       pen.globalCompositeOperation = 'source-over'
       const label = onTop.label && drawLabel(pen, labelAt(take, ms, commandSaid) ?? (learns ? onTop.label : null), film)
       const at = onTop.pointer || onTop.card ? markAt(take, ms) : null
-      if (onTop.card && !photos?.draw(pen, held)) drawCard(pen, cardAt(take, ms) ?? (learns && !photos ? onTop.card : null), at, label)
+      if (onTop.card && !photos?.draw(pen, held, mapBeat(ms))) drawCard(pen, cardAt(take, ms) ?? (learns && !photos ? onTop.card : null), at, label)
       const mark = onTop.pointer ? at : null
       if (mark) drawMark(pen, mark.ring, left + mark.x * stage.width * scale, top + mark.y * stage.height * scale, scale)
     },
@@ -288,10 +302,10 @@ function picturesDrawnOver(take: Take, drawn: HTMLCanvasElement, film: PixelSize
 }
 
 /** The photographer of the cards of a film; null where this browser makes no photograph of a card: the film is made all the same, with the small card. */
-async function photosOfCards(stage: HTMLElement, scale: number): Promise<CardPhotos | null> {
+async function photosOfCards(stage: HTMLElement, scale: number, signal: AbortSignal): Promise<CardPhotos | null> {
   try {
     const { cardPhotos } = await import('./cardPhoto')
-    return await cardPhotos(stage, scale)
+    return await cardPhotos(stage, scale, signal)
   } catch {
     return null
   }
@@ -371,11 +385,11 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
       if (!root || !pixels) throw new Error(STAGE_IS_HELD)
       const plan = planTakeFilm(take.length, pixels, { kind, size })
       // Made first: a browser that cannot encode this size says so before the stage is touched.
-      const photos = onTop.card && (await photosOfCards(root.gl.domElement, stageInFilm(plan, root.size).scale))
-      const marked = onTop.pointer || onTop.label || onTop.card ? picturesDrawnOver(take, root.gl.domElement, plan, root.size, onTop, photos) : null
+      const photos = onTop.card && (await photosOfCards(root.gl.domElement, stageInFilm(plan, root.size).scale, over.signal))
+      const hoverOnStage = hoverLaid(take, hovers, photos && { arrow: onTop.pointer })
+      const marked = onTop.pointer || onTop.label || onTop.card ? picturesDrawnOver(take, root.gl.domElement, plan, root.size, onTop, photos, hoverOnStage.mapBeat) : null
       const canvas = marked?.canvas ?? root.gl.domElement
       const sink = kind === 'gif' ? await video.createGifSink(canvas, asClip(plan)) : await video.createVideoSink(canvas, asClip(plan), kind)
-      const hoverOnStage = hoverLaid(take, hovers, photos && { arrow: onTop.pointer })
       let session: CaptureSession | null = null
       let replay: Replay | null = null
       /**
@@ -416,6 +430,8 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
           let lastHover: Hover | null = null
           /** The card that the picture before had laid on the page; null in a film whose cards are the small ones. */
           let lastCard: FilmCardLaid | null = null
+          /** The small model of the picture before, by the millisecond at which it came. */
+          let lastModel: number | null = null
           /** The layer that the picture before showed in hand; null in a film that shows none. */
           let lastLayer: ID | null = null
           /** Whether this film still waits for pictures: no longer once one did not come in its time. */
@@ -482,6 +498,10 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
             if (useUI.getState().filmLayerId !== layer) useUI.setState({ filmLayerId: layer })
             // React commits what the state brought, and the page takes a press or a key.
             await video.breathe()
+            over.signal.throwIfAborted()
+            const model = filmModelLaid()?.came ?? null
+            if (model !== lastModel) await filmModelMade()
+            lastModel = model
             over.signal.throwIfAborted()
             // The one step of the data flow for this picture; the pictures below that wait for names step nothing.
             stage.render(seconds)

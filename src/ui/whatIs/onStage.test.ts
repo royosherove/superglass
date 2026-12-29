@@ -5,10 +5,12 @@ import { createDocument, createNode } from '../../model/defaults'
 import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
 import type { ArchDocument, ID } from '../../model/types'
 import { setTextBoxes } from '../../scene/factory/stageText'
+import { layFilmModel, endFilmModels, sayFilmModelKeeps } from '../../scene/miniature/filmModelLaid'
 import { hold, moved } from '../../scene/stage/testing/laterPlace'
 import { useDoc } from '../../store/docStore'
+import type { FilmCardLaid } from '../../store/filmCardLaid'
 import { wearOnStage, withShapesOnStage } from '../../store/shapeOnStage'
-import { aroundOnScreen, besideShapes, connectorOnScreen, labelOnScreen, shapeOnScreen, textsOnScreen } from './onStage'
+import { aroundOnScreen, besideShapes, connectorOnScreen, drawnInFilm, labelOnScreen, shapeOnScreen, textsOnScreen } from './onStage'
 
 /**
  * What is asked of the stage about a shape in hand: its own box, and apart from it where the scene wrote its
@@ -63,6 +65,19 @@ describe('what the scene writes at shapes, as boxes of the window', () => {
     setTextBoxes('hand', [{ x: 465, y: 390, width: 56, height: 16 }])
     stage.root = null
     expect(textsOnScreen('hand')).toEqual([])
+  })
+})
+
+describe('what a recording draws that its card keeps off', () => {
+  it('is what the small 3D model of the recording keeps, moved by the stage’s corner, for as long as one is laid', () => {
+    const card: FilmCardLaid = { item: { node: 'a' }, came: 500, stands: 'corner', pointer: { x: 0.5, y: 0.5 }, arrow: null, theme: 'dark', seen: false }
+    const asked = () => drawnInFilm({ left: 10, top: 20, width: 800, height: 600 }, card)
+    const without = asked()
+    layFilmModel({ shape: 'a', came: 300, ms: 500, size: 1, turned: 0, grown: 0, inHand: false, goes: false, selected: false })
+    sayFilmModelKeeps([{ x: 300, y: 40, width: 200, height: 90 }])
+    expect(asked()).toEqual([...without, { left: 310, top: 60, width: 200, height: 90 }])
+    endFilmModels()
+    expect(asked()).toEqual(without)
   })
 })
 

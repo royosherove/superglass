@@ -1,5 +1,7 @@
 import type { FilmCardLaid } from '../store/filmCardLaid'
 import type { StageHeld } from './filmCard'
+import { drawMapDots, mapStrokes } from './mapDots'
+import type { MapBeat, MapStroke } from './mapDots'
 
 /**
  * The card of a film: a photograph of the card of the app (../ui/whatIs/WhatIsCard.tsx), which stands unseen on
@@ -13,11 +15,13 @@ import type { StageHeld } from './filmCard'
  * NOTHING IS PUT TOGETHER AS TEXT. The copy is made of the parts of the page and written by the browser's own
  * writer of XML, so what a person wrote on a card is letters in it, whatever the letters are. The copy is made
  * in a document that loads nothing. A picture or a file of letters that is of this app is written into it; one
- * from anywhere else is left out, and no address outside the page is asked.
+ * from anywhere else is left out, and no address outside the page is asked, nor is one that an address of the
+ * page points on to.
  *
  * A PHOTOGRAPH THAT IS NOT MADE COSTS NO FILM: `draw` then answers that it drew none, and the film draws the
  * small card in its place (./filmCard.ts). It comes behind `import()`: few films have a card. It takes nothing of
- * the app for itself: whoever asks for it would load a list of what it takes with the page.
+ * the app for itself: whoever asks for it would load a list of what it takes with the page. The dots of the small
+ * map come with it and are drawn over the photograph (./mapDots.ts).
  */
 
 const SVG = 'http://www.w3.org/2000/svg'
@@ -45,11 +49,14 @@ const INHERITED = ['font-family', 'font-size', 'font-weight', 'line-height', 'le
 // oxlint-disable-next-line no-control-regex -- these are the letters that are looked for
 const NOT_WRITTEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g
 
-/** What `made` comes to, or an error once it took longer than the patience. */
+/** What is said of a picture that did not come within the patience. */
+const LATE = new Error('A picture was not read in its time.')
+
+/** What `made` comes to, or `LATE` once it took longer than the patience. */
 function inTime<T>(made: Promise<T>): Promise<T> {
   let timer = 0
   const late = new Promise<never>((_, reject) => {
-    timer = window.setTimeout(() => reject(new Error('A picture was not read in its time.')), PATIENCE)
+    timer = window.setTimeout(() => reject(LATE), PATIENCE)
   })
   return Promise.race([made, late]).finally(() => window.clearTimeout(timer))
 }
@@ -86,7 +93,7 @@ async function written(address: string): Promise<string | null> {
   if (address.startsWith('data:')) return address
   if (!ofThisPage(address)) return null
   try {
-    const answer = await inTime(fetch(address))
+    const answer = await inTime(fetch(address, { redirect: 'error' }))
     if (!answer.ok) return null
     const kind = answer.headers.get('content-type')?.split(';')[0] ?? 'application/octet-stream'
     return await asAddress(new Blob([await inTime(answer.arrayBuffer())], { type: kind }))
@@ -95,11 +102,14 @@ async function written(address: string): Promise<string | null> {
   }
 }
 
+/** A query for the colours that a person has their computer force on every page: they are of the person at the page and in no film. */
+const FORCED_COLOURS = /forced-colors\s*:\s*active/
+
 /** Every rule of the sheets of the page that holds now: those of a query that is met and of a support that is there, in their order. A sheet from elsewhere, which the browser gives to nobody, is passed over. */
 function* rulesOfThePage(): Generator<{ rule: CSSRule; sheet: CSSStyleSheet }> {
   function* among(rules: CSSRuleList, sheet: CSSStyleSheet): Generator<{ rule: CSSRule; sheet: CSSStyleSheet }> {
     for (const rule of rules) {
-      if (rule instanceof CSSMediaRule && !window.matchMedia(rule.conditionText).matches) continue
+      if (rule instanceof CSSMediaRule && (FORCED_COLOURS.test(rule.conditionText) || !window.matchMedia(rule.conditionText).matches)) continue
       if (rule instanceof CSSSupportsRule && !CSS.supports(rule.conditionText)) continue
       if (rule instanceof CSSMediaRule || rule instanceof CSSSupportsRule) yield* among(rule.cssRules, sheet)
       else yield { rule, sheet }
@@ -199,8 +209,8 @@ async function copyOf(card: HTMLElement, theme: FilmCardLaid['theme'], files: Ma
   const root = paper.createElementNS(SVG, 'svg')
   for (const [name, value] of Object.entries({ width, height, viewBox: `0 0 ${width} ${height}`, 'data-theme': theme })) root.setAttribute(name, String(value))
   const sheet = paper.createElementNS(SVG, 'style')
-  // A photograph is of one moment: nothing in it moves, and nothing in it is on its way.
-  sheet.textContent = [await facesOf(card, files), rulesThatMeet(card), '*{animation:none!important;transition:none!important}'].join('\n')
+  // A photograph is of one moment: nothing in it moves, and nothing in it is on its way. It has its own colours.
+  sheet.textContent = [await facesOf(card, files), rulesThatMeet(card), '*{animation:none!important;transition:none!important;forced-color-adjust:none!important}'].join('\n')
   const held = paper.createElementNS(SVG, 'foreignObject')
   held.setAttribute('width', String(width))
   held.setAttribute('height', String(height))
@@ -251,64 +261,92 @@ async function pictureInside(card: HTMLElement): Promise<boolean> {
   return true
 }
 
-/** Resolves once the card has come to its size and its place and its pictures are there. */
-async function settled(card: HTMLElement): Promise<void> {
+/** Whether a picture of the page was read in its time; one that cannot be read says so at once, and is not waited for. */
+const readInTime = (picture: HTMLImageElement): Promise<boolean> => inTime(picture.decode()).then(() => true, (error: unknown) => error !== LATE)
+
+/** Resolves once the card has come to its size and its place and, where it `waits` for them, its pictures are there. False where one of them did not come in its time: the rest are waited for no longer. */
+async function settled(card: HTMLElement, waits: boolean): Promise<boolean> {
+  let came = waits
   let was = ''
   for (let turn = 0; turn < TURNS; turn++) {
     await turnOfThePage()
-    await Promise.all([...card.querySelectorAll('img')].map((picture) => inTime(picture.decode()).catch(() => {})))
+    if (came) came = (await Promise.all([...card.querySelectorAll('img')].map(readInTime))).every(Boolean)
     const is = card.outerHTML
-    if (is === was) return
+    if (is === was) break
     was = is
   }
+  return came
+}
+
+/** Resolves with `made`, or at once where `signal` is aborted before that. */
+function untilStopped(made: Promise<void>, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const over = (): void => {
+      signal.removeEventListener('abort', over)
+      resolve()
+    }
+    signal.addEventListener('abort', over)
+    void made.then(over, over)
+  })
+}
+
+/** A photograph of a card, with the strokes of its small map as they lay in it. */
+interface Photo {
+  readonly canvas: HTMLCanvasElement
+  readonly strokes: readonly MapStroke[]
 }
 
 /** The photographs of the cards of one film. */
 export interface CardPhotos {
-  /** For the picture that is being made: photographs the card that stands laid on the page, or finds none. It never rejects. The page takes turns in it. */
+  /** For the picture that is being made: photographs the card that stands laid on the page, or finds none. It never rejects, and resolves at once where the film is stopped. The page takes turns in it. */
   look: (laid: FilmCardLaid | null) => Promise<void>
-  /** Draws the card of the last look where it stands on the stage; false where there is no photograph of it. */
-  draw: (pen: Pick<CanvasRenderingContext2D, 'drawImage'>, held: StageHeld) => boolean
+  /** Draws the card of the last look where it stands on the stage, with the dots of its small map at this beat; false where there is no photograph of it. */
+  draw: (pen: CanvasRenderingContext2D, held: StageHeld, beat: MapBeat | null) => boolean
 }
 
-/** The photographer of one film, whose pictures hold the stage as `scale` says; null where this browser draws no page as a picture. `stage`: the canvas on the page, by whose corner a card stands. */
-export async function cardPhotos(stage: HTMLElement, scale: number): Promise<CardPhotos | null> {
+/** The photographer of one film, whose pictures hold the stage as `scale` says; null where this browser draws no page as a picture. `stage`: the canvas on the page, by whose corner a card stands. `signal`: aborted where the film is stopped. */
+export async function cardPhotos(stage: HTMLElement, scale: number, signal: AbortSignal): Promise<CardPhotos | null> {
   if (!(await drawsPages())) return null
   const files = new Map<string, Promise<string | null>>()
   /** The photographs by what the card holds, its theme and its size, the last one that was asked for last. */
-  const kept = new Map<string, HTMLCanvasElement>()
+  const kept = new Map<string, Photo>()
+  /** A film waits for the pictures of its cards until one did not come in its time, and then no longer. */
   let patient = true
-  let now: { photo: HTMLCanvasElement; left: number; top: number } | null = null
+  let now: { photo: Photo; left: number; top: number } | null = null
 
-  async function photoOf(card: HTMLElement, theme: FilmCardLaid['theme'], size: DOMRect): Promise<HTMLCanvasElement> {
+  async function photoOf(card: HTMLElement, theme: FilmCardLaid['theme'], size: DOMRect): Promise<Photo> {
     const key = [theme, size.width, size.height, card.innerHTML].join('\n')
-    const photo = kept.get(key) ?? (await drawnOf(await copyOf(card, theme, files), scale)).canvas
+    const photo = kept.get(key) ?? { strokes: mapStrokes(card), canvas: (await drawnOf(await copyOf(card, theme, files), scale)).canvas }
     kept.delete(key)
     kept.set(key, photo)
     for (const oldest of kept.keys()) if (kept.size > KEPT_MOST) kept.delete(oldest)
     return photo
   }
 
+  async function photograph(card: HTMLElement, theme: FilmCardLaid['theme']): Promise<void> {
+    try {
+      patient &&= await pictureInside(card)
+      patient = await settled(card, patient)
+      if (card.style.opacity === '0') throw new Error('The card found no place.')
+      const [box, on] = [card.getBoundingClientRect(), stage.getBoundingClientRect()]
+      const photo = await photoOf(card, theme, box)
+      now = { photo, left: box.left - on.left, top: box.top - on.top }
+    } catch {
+      // The small card stands in for this one.
+    }
+  }
+
   return {
     async look(laid) {
       now = null
       const card = laid && document.querySelector<HTMLElement>(CARD)
-      if (!card) return
-      try {
-        // A film waits for such a picture until one did not come, and then no longer.
-        patient &&= await pictureInside(card)
-        await settled(card)
-        if (card.style.opacity === '0') throw new Error('The card found no place.')
-        const [box, on] = [card.getBoundingClientRect(), stage.getBoundingClientRect()]
-        const photo = await photoOf(card, laid.theme, box)
-        now = { photo, left: box.left - on.left, top: box.top - on.top }
-      } catch {
-        // The small card stands in for this one.
-      }
+      if (card && !signal.aborted) await untilStopped(photograph(card, laid.theme), signal)
     },
-    draw(pen, held) {
+    draw(pen, held, beat) {
       if (!now) return false
-      pen.drawImage(now.photo, held.left + (now.left - ROOM) * held.scale, held.top + (now.top - ROOM) * held.scale)
+      const { photo, left, top } = now
+      pen.drawImage(photo.canvas, held.left + (left - ROOM) * held.scale, held.top + (top - ROOM) * held.scale)
+      if (beat) drawMapDots(pen, photo.strokes, beat, { scale: held.scale, left: held.left + left * held.scale, top: held.top + top * held.scale })
       return true
     },
   }

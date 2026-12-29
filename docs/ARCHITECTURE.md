@@ -602,7 +602,10 @@ for no frame itself.
   told, so the dots run from the millisecond at which the card came and each saving has them at the same places.
   The card of a recording is the card of the app. A recording notes which card stood, from when to when, in a corner
   or beside its item, and which neighbour in it was pointed at (`src/record/takeCard.ts`: ids and closed words, no
-  word of the card). `hoverLaid` lays the card of a moment in `useUI.filmCard`: its item, how it stood, where the
+  word of the card). The film shows the card from that moment to that one (`src/export/filmCard.ts`). For a recording
+  without these notes the same file works them out from the pointer: the card comes after a rest and stays one second
+  after the pointer left, or until another card, a press, a key that runs a command or a move of the camera.
+  `hoverLaid` lays the card of a moment in `useUI.filmCard`: its item, how it stood, where the
   pointer rested and the theme of the recording. While it is laid `ui/whatIs/WhatIsCard.tsx` shows that card and asks
   nothing of the person at the page: no pointer, no selection, no setting. It is laid out unseen, takes no pointer
   and no key, wears the theme by `data-theme` on itself alone, and keeps off what the film draws (`drawnInFilm` of
@@ -610,7 +613,9 @@ for no frame itself.
   behind `import()`): a copy of the card in an SVG `foreignObject`, with the rules that meet it and its letters and
   pictures written in, read from a `data:` address. From a `blob:` address the canvas would keep its pixels to
   itself and no film could be made of it. A photograph is made once for what a card says, and each is tried on a
-  canvas of its own. Where the browser makes none the small card of `src/export/filmCard.ts` is drawn.
+  canvas of its own. It holds none of the dots of the card's small map: `src/export/mapDots.ts` draws them over it in
+  each picture, at the beat of the dots on the stage (`mapBeat` of `hoverLaid`), with the size, edge and colour that
+  `ui/neighbours/flow.css` gives them. Where the browser makes none the small card of `src/export/filmCard.ts` is drawn.
   The handles of that picked loop are given for the loop that the film laid (`filmLoopId` of
   `scene/handles/targets.ts`) and read every hand at rest, and the view cube asks `cubeDrawn` of
   `scene/stage/cubeShown.ts`, which in that film says yes in the pictures of the 3D view, while whoever keeps

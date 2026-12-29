@@ -14,9 +14,15 @@ let pictures: string[] = []
 let asked: string[] = []
 /** What the browser does with a picture. */
 let reads: (text: string) => void = () => {}
+/** Whether the browser never comes to an end with a picture of the page; each that it was asked for. */
+let hangs: (picture: HTMLImageElement) => boolean = () => false
+const decoded: string[] = []
 let pixels: () => Uint8ClampedArray = () => new Uint8ClampedArray([0, 255, 0, 255])
 const drawn: number[][] = []
-const pen = { drawImage: (_: unknown, ...at: number[]) => void drawn.push(at), getImageData: () => ({ data: pixels() }) }
+/** The middle of each dot that was drawn. */
+const dots: number[][] = []
+const nothing = (): void => {}
+const pen = { drawImage: (_: unknown, ...at: number[]) => void drawn.push(at), getImageData: () => ({ data: pixels() }), save: nothing, restore: nothing, beginPath: nothing, rect: nothing, clip: nothing, fill: nothing, arc: (x: number, y: number) => void dots.push([x, y]) }
 
 const LAID: FilmCardLaid = { item: { node: 'crane' }, came: 550, stands: 'corner', pointer: { x: 0.5, y: 0.5 }, arrow: null, theme: 'light', seen: false }
 const stage = document.createElement('div')
@@ -29,13 +35,19 @@ function cardOf(inside: string): HTMLElement {
   return card
 }
 
-const photographer = async () => (await cardPhotos(stage, HELD.scale))!
+/** Stops the film in hand. */
+let stopped = new AbortController()
+const photographer = async () => (await cardPhotos(stage, HELD.scale, stopped.signal))!
 const asXml = (text: string): Document => new DOMParser().parseFromString(text, 'image/svg+xml')
 
 beforeEach(() => {
   pictures = []
   asked = []
+  decoded.length = 0
   drawn.length = 0
+  dots.length = 0
+  stopped = new AbortController()
+  hangs = () => false
   reads = () => {}
   pixels = () => new Uint8ClampedArray([0, 255, 0, 255])
   stage.getBoundingClientRect = () => new DOMRect(100, 50, 1000, 600)
@@ -44,7 +56,11 @@ beforeEach(() => {
   Object.defineProperty(HTMLImageElement.prototype, 'decode', {
     configurable: true,
     value: async function (this: HTMLImageElement) {
-      if (!this.src.startsWith('data:image/svg+xml;charset=utf-8,')) return
+      if (!this.src.startsWith('data:image/svg+xml;charset=utf-8,')) {
+        decoded.push(this.alt)
+        if (hangs(this)) await new Promise(() => {})
+        return
+      }
       const text = decodeURIComponent(this.src.slice(this.src.indexOf(',') + 1))
       if (!text.includes('whatis')) return
       pictures.push(text)
@@ -112,9 +128,23 @@ describe('the photograph of the card of a film', () => {
     const photos = await photographer()
     await photos.look(LAID)
     drawn.length = 0
-    expect(photos.draw(pen, HELD)).toBe(true)
+    expect(photos.draw(pen as never, HELD, null)).toBe(true)
     // The card stands 8 px from the corner of the stage, with 48 px of room round it in the photograph.
     expect(drawn).toEqual([[10 + (8 - 48) * 2, 20 + (8 - 48) * 2]])
+  })
+
+  it('has the dots of its small map drawn over it where they run, and holds none itself', async () => {
+    document.head.innerHTML = "<style>.neighbours[data-flow='travel'] svg { background-size: 4px 4px }</style>"
+    const card = cardOf('<div class="neighbours"><svg class="neighbours__stroke" data-way="one"></svg></div>')
+    card.querySelector('svg')!.getBoundingClientRect = () => new DOMRect(128, 78, 30, 20)
+    const photos = await photographer()
+    await photos.look(LAID)
+    expect(asXml(pictures[0]).querySelector('[data-flow]')).toBeNull()
+    photos.draw(pen as never, HELD, null)
+    expect(dots).toEqual([])
+    photos.draw(pen as never, HELD, { phase: 0.5, back: false })
+    // The card stands at 8, 8 of the stage and the stroke at 20, 20 of the card, 30 by 20.
+    expect(dots).toEqual([[10 + (8 + 20 + 15) * 2, 20 + (8 + 20 + 10) * 2]])
   })
 
   it('is made once for a card that says the same, and anew where it says something else', async () => {
@@ -122,7 +152,7 @@ describe('the photograph of the card of a film', () => {
     const photos = await photographer()
     await photos.look(LAID)
     await photos.look(null)
-    expect(photos.draw(pen, HELD)).toBe(false)
+    expect(photos.draw(pen as never, HELD, null)).toBe(false)
     await photos.look({ ...LAID, came: 900 })
     expect(pictures).toHaveLength(1)
     card.querySelector('p')!.textContent = 'Ebb'
@@ -144,6 +174,60 @@ describe('the photograph of the card of a film', () => {
     expect(pictures[0]).toContain('alt="Inside"')
   })
 
+  it('has no picture that an address of the page points on to: such an answer is refused', async () => {
+    const asks = vi.fn(async (_: string, how?: RequestInit) => {
+      if (how?.redirect === 'error') throw new TypeError('redirected')
+      return new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/png' } })
+    })
+    vi.stubGlobal('fetch', asks)
+    cardOf('<p>Tide</p><img alt="moved" src="/moved.png">')
+    await (await photographer()).look(LAID)
+    expect(asks).toHaveBeenCalledTimes(1)
+    expect([asXml(pictures[0]).querySelectorAll('img').length, asXml(pictures[0]).querySelector('p')!.textContent]).toEqual([0, 'Tide'])
+  })
+
+  it('waits once in a film for a picture that does not come, and the cards after it are photographed without a wait', async () => {
+    const photos = await photographer()
+    vi.useFakeTimers()
+    try {
+      hangs = () => true
+      const card = cardOf('<p>Tide</p><img alt="late" src="data:image/png;base64,AAAA">')
+      const first = photos.look(LAID)
+      await vi.advanceTimersByTimeAsync(3500)
+      await first
+      expect([decoded.splice(0), pictures.length]).toEqual([['late'], 1])
+      card.querySelector('p')!.textContent = 'Ebb'
+      const second = photos.look({ ...LAID, came: 900 })
+      await vi.advanceTimersByTimeAsync(500)
+      await second
+      expect([decoded, pictures.length]).toEqual([[], 2])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('is given up at once where the film is stopped while a picture of the card is waited for', async () => {
+    hangs = () => true
+    cardOf('<p>Tide</p><img alt="late" src="data:image/png;base64,AAAA">')
+    const photos = await photographer()
+    const look = photos.look(LAID)
+    await vi.waitFor(() => expect(decoded).toEqual(['late']))
+    stopped.abort()
+    await look
+    expect([photos.draw(pen as never, HELD, null), pictures]).toEqual([false, []])
+    await photos.look({ ...LAID, came: 900 })
+    expect(pictures).toEqual([])
+  })
+
+  it('has the colours of the app where the computer of whoever saves forces others', async () => {
+    document.head.innerHTML = '<style>.whatis { color: navy } @media (forced-colors: active) { .whatis { border: 1px solid } }</style>'
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    cardOf('<p>Tide</p>')
+    await (await photographer()).look(LAID)
+    const sheet = asXml(pictures[0]).querySelector('style')!.textContent!
+    expect([sheet.includes('navy'), sheet.includes('border'), sheet.includes('forced-color-adjust:none!important')]).toEqual([true, false, true])
+  })
+
   it('is none where the browser refuses it, and the next card has one again', async () => {
     const card = cardOf('<p>Tide</p>')
     const photos = await photographer()
@@ -151,11 +235,11 @@ describe('the photograph of the card of a film', () => {
       throw new Error('refused')
     }
     await photos.look(LAID)
-    expect(photos.draw(pen, HELD)).toBe(false)
+    expect(photos.draw(pen as never, HELD, null)).toBe(false)
     reads = () => {}
     card.querySelector('p')!.textContent = 'Ebb'
     await photos.look({ ...LAID, came: 900 })
-    expect(photos.draw(pen, HELD)).toBe(true)
+    expect(photos.draw(pen as never, HELD, null)).toBe(true)
   })
 
   it.each<[string, () => void]>([
@@ -163,6 +247,6 @@ describe('the photograph of the card of a film', () => {
     ['draws nothing of a page', () => void (pixels = () => new Uint8ClampedArray(4))],
   ])('is of no card of a film in a browser that %s', async (_, happens) => {
     happens()
-    expect(await cardPhotos(stage, 1)).toBeNull()
+    expect(await cardPhotos(stage, 1, stopped.signal)).toBeNull()
   })
 })

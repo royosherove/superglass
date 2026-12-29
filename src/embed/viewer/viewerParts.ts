@@ -65,4 +65,6 @@ export const STAGE_PARTS: Record<string, Carried> = {
   // The watch over the graphics and its notice, which says to save and to reload.
   GraphicsWatch: OUT,
   GraphicsNotice: OUT,
+  // The small model as a recording lays it: only the app makes a recording.
+  FilmModelDoor: OUT,
 }

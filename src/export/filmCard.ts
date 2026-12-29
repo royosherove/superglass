@@ -4,7 +4,7 @@ import type { ArchDocument, ID } from '../model/types'
 import { POINTER_MARK } from '../record/pointerMark'
 import { countAt, stateAt } from '../record/take'
 import type { At, PointerPlace, Take } from '../record/take'
-import type { CardStands } from '../record/takeCard'
+import type { CardNoted, CardStands } from '../record/takeCard'
 import { plateFont } from '../scene/factory/plate'
 import { captionLines } from '../scene/factory/stageText'
 import type { Hover } from '../store/canvasToolsHidden'
@@ -15,6 +15,7 @@ import { connectorName, headOf } from '../ui/whatIs/called'
 import { drawingFacts } from '../ui/whatIs/drawingFacts'
 import { around, AT_SHAPE, besidePointer, cardPlace, FROM_EDGE } from '../ui/whatIs/place'
 import type { Corner } from '../ui/whatIs/place'
+import { USUAL_STAY_MS } from '../ui/whatIs/staysFor'
 import { saysSomething } from '../ui/whatIs/when'
 import type { WhatIsItem } from '../ui/whatIs/when'
 import type { PixelSize } from './capture'
@@ -24,8 +25,9 @@ import type { LabelPen } from './filmLabel'
  * The card of a film of a take: for a take and a moment, which shape or connector has its card and what the card
  * says, and the drawing of it beside the place where the pointer rested. It is the head of the card that the
  * canvas shows (../ui/whatIs/WhatIsCard.tsx), its name and under it the name of its kind, in the words of the
- * functions that that card asks. A take holds what was under the pointer and where the pointer was, each with
- * its times: when a card stood is worked out here (`stayOn`). How it stood is as the take noted it.
+ * functions that that card asks. When a card came and went and how it stood is as the take noted it. A take that
+ * was made before cards were noted holds what was under the pointer and where the pointer was, each with its
+ * times: when a card stood in it is worked out here (`stayOn`, `staysAfter`).
  *
  * Pure: no store, no stage and no page. The drawing goes to the pen that is handed in, as text.
  */
@@ -41,7 +43,7 @@ export interface FilmCard {
   readonly at: PointerPlace
   /** The millisecond at which it came: one card is told from the next by it. */
   readonly came: number
-  /** How it stood, as the take noted it; in the corner where the take notes no card of this item. */
+  /** How it stood, as the take noted it; in the corner where the take was made before that was noted. */
   readonly stands: CardStands
 }
 
@@ -49,6 +51,7 @@ export interface FilmCard {
 interface Rest {
   readonly item: WhatIsItem
   readonly at: PointerPlace
+  readonly stands: CardStands
   readonly gone: number
 }
 
@@ -93,6 +96,23 @@ function movesFreely(pointer: NonNullable<Take['pointer']>, at: number): boolean
   return is !== null && !is.down && (!was || was.x !== is.x || was.y !== is.y)
 }
 
+/** When a button first went down after `ms`, looked for up to `latest`. */
+function pressAfter(take: Take, ms: number, latest: number): number {
+  const pointer = take.pointer ?? []
+  for (let at = countAt(pointer, ms); at < pointer.length && pointer[at].ms <= latest; at++) if (pointer[at].is?.down) return pointer[at].ms
+  return Number.POSITIVE_INFINITY
+}
+
+/**
+ * When a card goes that the pointer left at `ms`: the card of the canvas stays for a while then, as long as it does
+ * for whoever never chose another time. A press, a key that runs a command and a camera that moves take it away
+ * within that time too.
+ */
+function staysAfter(take: Take, ms: number): number {
+  const latest = ms + USUAL_STAY_MS
+  return Math.min(latest, pressAfter(take, ms, latest), keyAfter(take, ms), cameraAfter(take, ms).moves)
+}
+
 /** When the hand last moved the pointer so by `ms`. */
 function movedBy(take: Take, ms: number): number {
   const pointer = take.pointer ?? []
@@ -111,8 +131,9 @@ interface Stay {
  * take holds what they ask. A card comes once the pointer has been on the item for as long as a tooltip waits. A
  * button that is down, a key that runs a command and a camera that begins to move let go of the item: the card
  * goes, and none comes until the hand has taken the pointer off it. An item that came under a pointer at rest is
- * pointed at from the next move of the hand on. While the pointer is off the canvas there is no card, nor while
- * the camera that was on its way as the pointer came still moves.
+ * pointed at from the next move of the hand on. While the pointer is off the canvas no card comes, nor while
+ * the camera that was on its way as the pointer came still moves. A card that the pointer left, for something else
+ * or for a place off the canvas, stays for a while (`staysAfter`).
  */
 function stayOn(take: Take, item: WhatIsItem, came: number, left: number): Stay {
   const pointer = take.pointer ?? []
@@ -124,34 +145,58 @@ function stayOn(take: Take, item: WhatIsItem, came: number, left: number): Stay 
   const other = Math.min(camera.moves, keyAfter(take, came))
   const end = Math.min(left, other)
   let since = before && came - movedBy(take, came) <= ONE_MOVE_MS ? camera.still : null
-  const over = (gone: number): void => {
-    const shown = since === null ? gone : since + HOVER_DELAY
-    const at = shown < gone ? pointer[countAt(pointer, shown) - 1].is : null
-    if (at) rests.push({ ms: shown, is: { item, at, gone } })
+  const over = (ms: number, letGo: boolean): void => {
+    const shown = since === null ? ms : since + HOVER_DELAY
+    const at = shown < ms ? pointer[countAt(pointer, shown) - 1].is : null
+    if (at) rests.push({ ms: shown, is: { item, at, stands: 'corner', gone: letGo ? ms : staysAfter(take, ms) } })
     since = null
   }
   // A press may make the item lost in the very look in which it is noted: the entry of that look counts too.
   for (; next < pointer.length && pointer[next].ms <= end; next++) {
     const { ms, is } = pointer[next]
-    if (is === null) over(ms)
+    if (is === null) over(ms, false)
     else if (is.down) {
-      over(ms)
+      over(ms, true)
       return { rests, letGo: ms }
     } else if (movesFreely(pointer, next)) since ??= Math.max(ms, camera.still)
   }
-  over(end)
+  over(end, other <= left)
   return { rests, letGo: other <= left ? other : null }
 }
 
-/** The cards of each take, worked out once: a film asks at each of its pictures. */
-const found = new WeakMap<Take, ReadonlyArray<At<Rest>>>()
+/** Where the pointer is taken to have rested where the take holds no place of it by then: for a card that keys brought. */
+const MIDDLE: PointerPlace = { x: 0.5, y: 0.5, down: false }
 
-/** Every card that stood in a take, in the order of its time. */
-function restsOf(take: Take): ReadonlyArray<At<Rest>> {
-  const known = found.get(take)
-  if (known) return known
+/**
+ * The cards of a take that notes them, each from its first note to the one that says that it went or that another
+ * stands. A note that differs only in the neighbour that was pointed at in the card is of the same card. The
+ * pointer rested where it was as the card came, or where it left the canvas before that.
+ */
+function restsNoted(take: Take, track: NonNullable<Take['card']>): Array<At<Rest>> {
+  const pointer = take.pointer ?? []
+  const changes: Array<At<Omit<Rest, 'gone'> | null>> = []
+  let at = MIDDLE
+  let next = 0
+  let stood: CardNoted | null = null
+  for (const { ms, is } of track) {
+    for (; next < pointer.length && pointer[next].ms <= ms; next++) at = pointer[next].is ?? at
+    if (!is) changes.push({ ms, is: null })
+    else if (is.kind !== stood?.kind || is.id !== stood.id || is.stands !== stood.stands) changes.push({ ms, is: { item: is.kind === 'shape' ? { node: is.id } : { connector: is.id }, at, stands: is.stands } })
+    stood = is
+  }
+  return changes.flatMap(({ ms, is }, index) => (is ? [{ ms, is: { ...is, gone: changes[index + 1]?.ms ?? Number.POSITIVE_INFINITY } }] : []))
+}
+
+/** The cards of a take that was made before they were noted, worked out from what was under the pointer. */
+function restsWorkedOut(take: Take): Array<At<Rest>> {
   const track = take.hover ?? []
   const rests: Array<At<Rest>> = []
+  /** A pointer that comes back onto the item of a card that still stands keeps that card. */
+  const add = (rest: At<Rest>): void => {
+    const last = rests.at(-1)
+    if (last && sameItem(last.is.item, rest.is.item) && rest.ms - HOVER_DELAY < last.is.gone) rests[rests.length - 1] = { ms: last.ms, is: { ...last.is, gone: rest.is.gone } }
+    else rests.push(rest)
+  }
   let gone: { item: WhatIsItem; ms: number } | null = null
   for (let from = 0; from < track.length; ) {
     const item = pointedAt(track[from].is)
@@ -162,11 +207,22 @@ function restsOf(take: Take): ReadonlyArray<At<Rest>> {
     const still = gone !== null && sameItem(item, gone.item) && movedBy(take, came) <= gone.ms
     if (item && !still) {
       const stay = stayOn(take, item, came, track[to]?.ms ?? Number.POSITIVE_INFINITY)
-      rests.push(...stay.rests)
+      stay.rests.forEach(add)
       gone = stay.letGo === null ? null : { item, ms: stay.letGo }
     }
     from = to
   }
+  return rests
+}
+
+/** The cards of each take, found once: a film asks at each of its pictures. */
+const found = new WeakMap<Take, ReadonlyArray<At<Rest>>>()
+
+/** Every card that stood in a take, in the order of its time. Of two that overlap the later one stands. */
+function restsOf(take: Take): ReadonlyArray<At<Rest>> {
+  const known = found.get(take)
+  if (known) return known
+  const rests = take.card ? restsNoted(take, take.card) : restsWorkedOut(take)
   found.set(take, rests)
   return rests
 }
@@ -195,17 +251,6 @@ function aroundItem(doc: ArchDocument, item: WhatIsItem): ArchDocument {
   return { ...doc, nodes: only(doc.nodes, 'node' in item ? [item.node] : ends), edges }
 }
 
-/** How the card of an item stood that was gone at `gone`: as the last note of a card of it by then says. */
-function howItStood(take: Take, item: WhatIsItem, gone: number): CardStands {
-  const [kind, id] = 'node' in item ? ['shape', item.node] : ['connector', item.connector]
-  const track = take.card ?? []
-  for (let at = countAt(track, gone) - 1; at >= 0; at--) {
-    const { is } = track[at]
-    if (is && is.kind === kind && is.id === id) return is.stands
-  }
-  return 'corner'
-}
-
 /** The card that stands `ms` after the press on Record, in the words of the drawing of that moment as the phase that holds the stage draws it; null where none stands. */
 export function cardAt(take: Take, ms: number): FilmCard | null {
   const rests = restsOf(take)
@@ -214,7 +259,7 @@ export function cardAt(take: Take, ms: number): FilmCard | null {
   const { ms: came, is: rest } = rests[last]
   const { state, look } = stateAt(take, ms)
   const words = wordsOf(withShapesAsOf(aroundItem(state, rest.item), look.rest?.phaseHolds?.phase ?? null), rest.item)
-  return words && { ...words, item: rest.item, at: rest.at, came, stands: howItStood(take, rest.item, rest.gone) }
+  return words && { ...words, item: rest.item, at: rest.at, came, stands: rest.stands }
 }
 
 /** The first card of a take, as it came; null for a take in which none stood. */

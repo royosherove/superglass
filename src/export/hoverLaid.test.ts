@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { hoverNow } from '../hoverFlow/clock'
 import { DOTS_UP_TO } from '../hoverFlow/large'
-import { phaseAt } from '../hoverFlow/pace'
+import { BEAT_MS, phaseAt } from '../hoverFlow/pace'
 import type { ArchDocument, ID } from '../model/types'
 import { POINTER_MARK } from '../record/pointerMark'
 import { stillTake } from '../record/takeWrittenTestkit'
@@ -9,14 +9,18 @@ import type { At, Take } from '../record/take'
 import { hoverAt } from '../record/takeHover'
 import { createFlowMesh } from '../scene/hoverFlow/dotMesh'
 import { PAGE_READS } from '../scene/hoverFlow/reads'
+import { filmHasModels, filmModelLaid } from '../scene/miniature/filmModelLaid'
 import { cameraAbove, HEIGHT, hubOfTwelve } from '../scene/hoverFlow/testing'
 import { useSim } from '../sim/simStore'
 import type { Hover } from '../store/canvasToolsHidden'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { HOVER_DELAY } from '../ui/kit/Tooltip'
+import { USUAL_STAY_MS } from '../ui/whatIs/staysFor'
 import { pageFlow } from '../ui/neighbours/flowPlace'
+import { modelAt } from './filmModel'
 import { hoverLaid } from './hoverLaid'
+import type { MapBeat } from './mapDots'
 
 const on = (ms: number, nodeId: ID | null, edgeId: ID | null = null): At<Hover> => ({ ms, is: { nodeId, edgeId, loopId: null } })
 /** The hand comes onto the shape at 100 and moves on to where it came to rest: its card comes a tooltip's wait later. */
@@ -99,10 +103,16 @@ describe('the card of a take laid on the page', () => {
     laid.at(CAME)
     const card = laidNow()
     expect(card).toEqual({ item: { node: 'hub' }, came: CAME, stands: 'corner', pointer: { x: 0.2, y: 0.5 }, arrow: null, theme: 'light', seen: false })
-    laid.at(1499)
+    laid.at(1500 + USUAL_STAY_MS - 1)
     expect(laidNow()).toBe(card)
-    laid.at(1500)
+    laid.at(1500 + USUAL_STAY_MS)
     expect(laidNow()).toBeNull()
+  })
+
+  it('comes and goes by the note of a take that has one, in a take that holds no hover too', () => {
+    const laid = hoverLaid({ ...take(), hover: undefined, card: [{ ms: 700, is: { kind: 'shape', id: 'hub', stands: 'beside', neighbour: null } }, { ms: 2100, is: null }] }, true, { arrow: false })
+    expect([699, 700, 2099, 2100].map((ms) => (laid.at(ms), laidNow()?.came ?? null))).toEqual([null, 700, 700, null])
+    laid.back()
   })
 
   it('knows the room of the arrow where one is drawn', () => {
@@ -132,6 +142,36 @@ describe('the card of a take laid on the page', () => {
   })
 })
 
+describe('the small 3D model of a take laid on the stage', () => {
+  const over = (ms: number, inHand: boolean) => ({ ms, is: { shape: 'hub', inHand } })
+  const take = (): Take => ({ ...takeOf([on(ONTO, 'hub'), on(2500, null)]), model: [over(400, false), over(1000, true), over(1500, false), { ms: 2500, is: null }] })
+
+  it('is what stood at each millisecond, and none once it is taken back', () => {
+    const stood = take()
+    const laid = hoverLaid(stood, true)
+    for (const ms of [399, 400, 1200, 2550, 2900, 700]) {
+      laid.at(ms)
+      expect(filmModelLaid()).toEqual(modelAt(stood, ms))
+    }
+    laid.back()
+    expect([filmModelLaid(), filmHasModels()]).toEqual([null, false])
+  })
+
+  it('has no card beside it while it is in hand', () => {
+    const laid = hoverLaid(take(), true, { arrow: false })
+    const cards = [999, 1000, 1499, 1500].map((ms) => (laid.at(ms), useUI.getState().filmCard !== null))
+    laid.back()
+    expect(cards).toEqual([true, false, false, true])
+  })
+
+  it('is laid by no film that shows the tools of the canvas alone', () => {
+    const laid = hoverLaid(take(), false)
+    laid.at(700)
+    expect([filmModelLaid(), filmHasModels()]).toEqual([null, false])
+    laid.back()
+  })
+})
+
 describe('the dots of a hover of a take', () => {
   it('stand in every picture at the same place in two films, whatever the clock of the page says', () => {
     const take = takeOf([on(ONTO, 'hub')])
@@ -157,9 +197,47 @@ describe('the dots of a hover of a take', () => {
   })
 
   it('begin so also where an earlier moment follows a later one, as after the moments that a GIF learns its colours from', () => {
-    const laid = hoverLaid(takeOf([on(ONTO, 'hub'), on(1200, null), on(1500, 'hub')]), true)
+    const noted = { kind: 'shape', id: 'hub', stands: 'corner', neighbour: null } as const
+    const laid = hoverLaid({ ...takeOf([on(ONTO, 'hub')]), card: [{ ms: CAME, is: noted }, { ms: 1200, is: null }, { ms: 1500 + HOVER_DELAY, is: noted }] }, true)
     const since = (ms: number) => (laid.at(ms), pageFlow.flowingNow()?.since ?? null)
     expect([2900, CAME + 10, 1300, 2100].map(since)).toEqual([1500 + HOVER_DELAY, CAME, null, 1500 + HOVER_DELAY])
+  })
+
+  it('run for as long as the card stands, after the pointer left too', () => {
+    const shown = dotsOf(takeOf([on(ONTO, 'hub'), on(1500, null)])).map((places) => places.length > 0)
+    expect(shown).toEqual(PICTURES.map((ms) => ms >= CAME && ms < 1500 + USUAL_STAY_MS))
+  })
+
+  it('stand in the small map of the card at the phase of those on the stage, and there every other beat goes back', () => {
+    const dots = createFlowMesh(PAGE_READS)
+    const laid = hoverLaid(takeOf([on(ONTO, 'hub')]), true)
+    const at = (ms: number): { map: MapBeat | null; stage: number } => {
+      laid.at(ms)
+      dots.frame(pageFlow.flowingNow(), cameraAbove(1), HEIGHT)
+      return { map: laid.mapBeat(ms), stage: dots.flow.phase }
+    }
+    for (const [after, back] of [[0, false], [700, false], [BEAT_MS + 100, true], [2 * BEAT_MS + 450, false]] as const) {
+      const { map, stage } = at(CAME + after)
+      expect(map).toEqual({ phase: stage, back })
+      expect(stage).toBeCloseTo((after % BEAT_MS) / BEAT_MS, 9)
+    }
+    laid.back()
+    expect(laid.mapBeat(CAME)).toBeNull()
+    dots.dispose()
+  })
+
+  it('are none in the small map before the card came and while the data flow plays, and still arrowheads on a large drawing', () => {
+    const laid = hoverLaid(takeOf([on(ONTO, 'hub')]), true)
+    const beat = (ms: number): MapBeat | null => (laid.at(ms), laid.mapBeat(ms))
+    expect(beat(CAME - 1)).toBeNull()
+    useSim.setState({ playing: true })
+    expect(beat(CAME)).toBeNull()
+    laid.back()
+    useSim.setState({ playing: false })
+    const large = hoverLaid(takeOf([on(ONTO, 'hub')], hubOfTwelve(DOTS_UP_TO + 1)), true)
+    large.at(CAME)
+    expect(large.mapBeat(CAME)).toBe('still')
+    large.back()
   })
 
   it('move where the computer that draws asks for less motion', () => {

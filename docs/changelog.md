@@ -4,12 +4,18 @@
 
 - A video that you save from a recording now shows what you pointed at. The shape or connector is
   highlighted, dots move along the connectors of the shape, a loop that lit up is lit, and the card comes up
-  as in the app, with its notes, links and small map, in the light or dark look you recorded in. It works in
-  the flat view and in 3D. The new tick "Hover" in the Export window does this. It is on until you turn it
-  off, and your browser remembers that. "Pointer", the arrow, is still a tick of its own. "Handles" now
-  draws only the tools, such as the handles and the dots to connect from. Recordings kept since version
-  0.12.0 show all this too when you save them again, except that a lit loop needs a more recent one. Older
-  recordings hold nothing of what you pointed at. A video with moving dots is a larger file.
+  as in the app, with its notes, links and small map, in the light or dark look you recorded in. The card
+  stays for as long as it did while you recorded, and the dots in its small map move. In an earlier
+  recording each card stays for one second after the pointer left. It works in the flat view and in 3D. The
+  new tick "Hover" in the Export window does this. It is on until you turn it off, and your browser
+  remembers that. "Pointer", the arrow, is still a tick of its own. "Handles" now draws only the tools, such
+  as the handles and the dots to connect from. Recordings kept since version 0.12.0 show all this too when
+  you save them again, except that a lit loop needs a more recent one. Older recordings hold nothing of what
+  you pointed at. A video with moving dots is a larger file.
+- A saved video of the 3D view now shows the small 3D model that stands over a shape with a diagram inside
+  while you point at that shape, also when you move onto the model and it grows. It follows the tick
+  "Hover". Recordings kept since version 0.12.0 show it too. In those it is always small, and it comes once
+  the pointer has rested on the shape.
 - A video that an agent or the command line saves from a kept recording now shows what you pointed at too,
   as in the app. To leave it out, add `--option hover=false`, or `hover: false` through MCP and the API. The
   option `canvasTools` now draws only the tools. If your built app is too old for an option that you ask

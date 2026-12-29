@@ -33,7 +33,8 @@ import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
  * rested on its line, a film with the tick Hover holds that loop in the ink of the highlight and the dashed ring
  * round the shape that it starts from, in the pictures of that rest. Where the pointer rested on a shape or on a
  * connector until its card came on the canvas, a film with that tick holds that card as the app shows it, where
- * it stood and in the look in which the take was made, for as long as the pointer stayed; where the browser makes no
+ * it stood and in the look in which the take was made, from when it came until it went, with the dots of its small map
+ * where the live ones are that long after the card came; where the browser makes no
  * photograph of a card, the head of it beside the place of the pointer. For a take in the 3D view a film with that tick draws the
  * wide frame round the sheet of the layer that was in hand, and round another from the picture on in which the
  * person took that one in hand; the flat view has no such frame.
@@ -1860,7 +1861,7 @@ interface Drawing {
 /** A pale ground, on which the dark panel of a card is told from everything else by its colour. */
 const PALE = '#f4f6fa'
 
-test('Hover shows a small card with the name of what the pointer rested on where the browser makes no photograph of the card of the app: a GIF saved with the tick holds a dark panel beside the pointer from the moment at which the card came on the canvas until the pointer left, for a shape with its kind and for a connector with an explanation, in the words that the card had; it holds none before, between and after, and a GIF saved without the tick holds none (the case keeps the photographer from the page, and reads the take and the card of a film from the sources in the page)', async ({ page }) => {
+test('Hover shows a small card with the name of what the pointer rested on where the browser makes no photograph of the card of the app: a GIF saved with the tick holds a dark panel beside the pointer from the moment at which the card came on the canvas until it went or gave its place, for a shape with its kind and for a connector with an explanation, in the words that the card had; it holds none before and after, and a GIF saved without the tick holds none (the case keeps the photographer from the page, and reads the take and the card of a film from the sources in the page)', async ({ page }) => {
   await page.route('**/src/export/cardPhoto.ts*', (route) => route.abort())
   const errors = await openApp(page, BASIC)
   await viewAtRest(page)
@@ -1905,18 +1906,18 @@ test('Hover shows a small card with the name of what the pointer rested on where
       await page.waitForTimeout(700)
     }
     await page.mouse.move(empty.x, empty.y, { steps: 6 })
-    await page.waitForTimeout(500)
+    await expect(page.locator('.whatis')).toHaveCount(0)
+    await page.waitForTimeout(300)
   })
 
-  interface Hovered {
+  interface Noted {
     ms: number
-    is: { nodeId: string | null; edgeId: string | null }
+    is: { id: string } | null
   }
-  const { track, waits, cards } = await page.evaluate(async () => {
+  const { track, cards } = await page.evaluate(async () => {
     const { useTake } = await import('/src/record/takeSession.ts' as string)
     const { cardAt } = await import('/src/export/filmCard.ts' as string)
-    const { HOVER_DELAY } = await import('/src/ui/kit/Tooltip.tsx' as string)
-    const take = useTake.getState().take as { hover: Hovered[]; length: number }
+    const take = useTake.getState().take as { card: Noted[]; length: number }
     /** The words of each card of the take, in the order in which they stood. */
     const cards: string[][] = []
     for (let ms = 0; ms < take.length; ms += 10) {
@@ -1924,7 +1925,7 @@ test('Hover shows a small card with the name of what the pointer rested on where
       const words = card ? [card.name, card.kind].filter((word) => word !== '') : []
       if (card && cards.at(-1)?.join() !== words.join()) cards.push(words)
     }
-    return { track: take.hover, waits: HOVER_DELAY as number, cards }
+    return { track: take.card, cards }
   })
   expect(cards).toEqual(said)
   expect(cards[0]).toHaveLength(2)
@@ -1945,18 +1946,17 @@ test('Hover shows a small card with the name of what the pointer rested on where
   keepForALook(without.path, 'card-off.gif', { ...film, track, cards, shape, connector })
   keepForALook(shown.path, 'card-on.gif', { ...film, track, cards, shape, connector })
 
-  /** The pictures in which the card of a thing stands: from a rest after the pointer came onto it until it left. */
-  const pictures = (holds: (is: Hovered['is']) => boolean): { came: number; gone: number } => {
-    const from = track.findIndex(({ is }) => holds(is))
-    const to = track.findIndex(({ is }, at) => at > from && !holds(is))
-    expect([from >= 0, to > from]).toEqual([true, true])
-    return { came: Math.ceil(((track[from].ms + waits) * film.pictures) / film.ms), gone: Math.ceil((track[to].ms * film.pictures) / film.ms) }
+  /** The pictures in which the card of a thing stands: from the note of the take that it came to the next one. */
+  const pictures = (id: string): { came: number; gone: number } => {
+    const from = track.findIndex(({ is }) => is?.id === id)
+    const at = (entry: number): number => Math.ceil((track[entry].ms * film.pictures) / film.ms)
+    return { came: at(from), gone: at(from + 1) }
   }
   /** How many pixels of the paper of a card lie right of a place of the page and below it. */
   const paper = async (gif: Buffer, index: number, { on }: { on: { x: number; y: number } }) => inkNear(await pictureOf(page, gif, index), '#162946', { x: on.x - stage.x + 60, y: on.y - stage.y + 45 }, 22)
   for (const [thing, { came, gone }] of [
-    [shape, pictures((is) => is.nodeId === shape.id)],
-    [connector, pictures((is) => is.nodeId === null && is.edgeId === connector.id)],
+    [shape, pictures(shape.id)],
+    [connector, pictures(connector.id)],
   ] as const) {
     expect(gone).toBeGreaterThan(came + 2)
     const bare = await paper(without.bytes, came, thing)
@@ -2163,6 +2163,29 @@ function otherThan(page: Picture, film: Picture, box: { left: number; top: numbe
   return other / (box.width * box.height)
 }
 
+/** The shape with the most connectors gets a name and a note with a link and a list, and the grid is off. Answers its id. */
+async function explainedShape(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const { doc, apply, updateSettings } = window.__app.useDoc.getState()
+    const ends = Object.values(doc.edges as Record<string, { source: { nodeId: string }; target: { nodeId: string } }>).flatMap(({ source, target }) => [source.nodeId, target.nodeId])
+    const shape = Object.keys(doc.nodes).sort((a, b) => ends.filter((end) => end === b).length - ends.filter((end) => end === a).length)[0]
+    updateSettings({ showGrid: false })
+    apply((draft: Drawing) => {
+      draft.explanations = {
+        why: {
+          id: 'why',
+          blocks: [
+            { block: 'text', runs: [{ text: 'Every crate is weighed here. ' }, { text: 'Tide table', link: 'https://tides.example/today' }] },
+            { block: 'list', ordered: false, items: [[{ text: 'Less than <b>two</b> tons & dry' }], [{ text: 'A label on two sides', strong: true }]] },
+          ],
+        },
+      }
+      Object.assign(draft.nodes[shape], { label: 'Front desk', explainedBy: 'why' })
+    })
+    return shape
+  })
+}
+
 for (const { mode, view, theme, saver } of [
   { mode: '2d', view: 'the flat view', theme: 'dark', saver: 'light' },
   { mode: '3d', view: '3D', theme: 'light', saver: 'dark' },
@@ -2172,25 +2195,7 @@ for (const { mode, view, theme, saver } of [
     page.on('request', (request) => void (/^(data|blob):|^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(request.url()) || elsewhere.push(request.url())))
     const errors = await openApp(page, BASIC.replace('mode=2d', `mode=${mode}`))
     await page.evaluate((look) => window.__app.useUI.getState().setTheme(look), theme)
-    const shape = await page.evaluate(() => {
-      const { doc, apply, updateSettings } = window.__app.useDoc.getState()
-      const ends = Object.values(doc.edges as Record<string, { source: { nodeId: string }; target: { nodeId: string } }>).flatMap(({ source, target }) => [source.nodeId, target.nodeId])
-      const shape = Object.keys(doc.nodes).sort((a, b) => ends.filter((end) => end === b).length - ends.filter((end) => end === a).length)[0]
-      updateSettings({ showGrid: false })
-      apply((draft: Drawing) => {
-        draft.explanations = {
-          why: {
-            id: 'why',
-            blocks: [
-              { block: 'text', runs: [{ text: 'Every crate is weighed here. ' }, { text: 'Tide table', link: 'https://tides.example/today' }] },
-              { block: 'list', ordered: false, items: [[{ text: 'Less than <b>two</b> tons & dry' }], [{ text: 'A label on two sides', strong: true }]] },
-            ],
-          },
-        }
-        Object.assign(draft.nodes[shape], { label: 'Front desk', explainedBy: 'why' })
-      })
-      return shape
-    })
+    const shape = await explainedShape(page)
     await viewAtRest(page)
     const stage = (await page.locator('canvas').first().boundingBox())!
     const on = await shapeOnPage(page, shape)
@@ -2240,6 +2245,122 @@ for (const { mode, view, theme, saver } of [
     }
     expect(await page.evaluate(() => window.__app.useUI.getState().filmCard)).toBeNull()
     expect(elsewhere).toEqual([])
+    expect(errors).toEqual([])
+  })
+}
+
+for (const { mode, view } of [
+  { mode: '2d', view: 'the flat view' },
+  { mode: '3d', view: '3D' },
+]) {
+  test(`The card in a saved video goes when it went on the page, about a second after the pointer left, and the dots of its small map move: in three pictures of a GIF each stands where the live one is that long after the card came, in ${view}, and a second GIF of the take has the same card in each (the case reads the take from the sources in the page)`, async ({ page }) => {
+    const errors = await openApp(page, BASIC.replace('mode=2d', `mode=${mode}`))
+    const shape = await explainedShape(page)
+    await viewAtRest(page)
+    const stage = (await page.locator('canvas').first().boundingBox())!
+    const on = await shapeOnPage(page, shape)
+    const away = { x: stage.x + 40, y: stage.y + stage.height - 60 }
+    const card = page.locator('.whatis')
+    await recorded(page, async () => {
+      await page.mouse.move(away.x, away.y, { steps: 3 })
+      await page.waitForTimeout(300)
+      await page.mouse.move(on.x, on.y, { steps: 3 })
+      await expect(card.locator('.neighbours')).toBeVisible()
+      await page.waitForTimeout(1300)
+      await page.mouse.move(away.x, away.y, { steps: 3 })
+      await expect(card).toHaveCount(0)
+      await page.waitForTimeout(500)
+    })
+    const { came, gone, left } = await page.evaluate(async (id) => {
+      const { useTake } = await import('/src/record/takeSession.ts' as string)
+      const take = useTake.getState().take as { card: Array<{ ms: number; is: object | null }>; hover: Array<{ ms: number; is: { nodeId: string | null } }> }
+      const came = take.card.findIndex((entry) => entry.is !== null)
+      const on = take.hover.findIndex((entry) => entry.is.nodeId === id)
+      return { came: take.card[came].ms, gone: take.card[came + 1].ms, left: take.hover[on + 1].ms }
+    }, shape)
+    expect(gone - left).toBeGreaterThan(700)
+
+    const films: Array<{ bytes: Buffer; path: string }> = []
+    for (let again = 0; again < 2; again += 1) {
+      await openOnTake(page)
+      await kind(page, 'gif').click()
+      films.push(await savedFilm(page))
+    }
+    const step = 1000 / 15
+    // Three moments at which the dots are between the ends of their lines, the last of them a beat later, and one at which each lies under the head of its arrow.
+    const first = Math.ceil((came + 270) / step)
+    const shown = [first, first + 2, first + 14, Math.ceil((came + 600) / step)]
+    // The card comes to a hand again, at the same place, and its dots are held where they are at the time of each picture.
+    await page.mouse.move(on.x, on.y, { steps: 3 })
+    await expect(card.locator('.neighbours')).toBeVisible()
+    await page.waitForTimeout(300)
+    const around = (await card.boundingBox())!
+    const box = { x: Math.round(around.x), y: Math.round(around.y), width: Math.floor(around.width), height: Math.floor(around.height) }
+    const strokes = await card.locator('.neighbours__stroke[data-way]').evaluateAll(
+      (all, from) => all.map((stroke) => stroke.getBoundingClientRect()).map(({ left, top, right, bottom }) => ({ left: Math.floor(left - from.x), top: Math.floor(top - from.y), right: Math.ceil(right - from.x), bottom: Math.ceil(bottom - from.y) })),
+      box,
+    )
+    expect(strokes.length).toBeGreaterThan(1)
+    const live: Picture[] = []
+    for (const [at, index] of shown.entries()) {
+      await page.evaluate((after) => {
+        for (const run of document.getAnimations()) {
+          if (!(run instanceof CSSAnimation) || run.animationName !== 'neighbours-flow') continue
+          run.pause()
+          run.currentTime = after
+        }
+      }, index * step - came)
+      live.push(await pictureOfPage(page, box, `dots-live-${mode}-${at}.png`))
+    }
+
+    /** The pixels of the part of a picture of the film in which the card stood. */
+    const cardIn = async (film: Buffer, index: number): Promise<Picture> => {
+      const whole = await pictureOf(page, film, index)
+      const rows = Array.from({ length: box.height }, (_, y) => {
+        const from = ((box.y - Math.round(stage.y) + y) * whole.width + box.x - Math.round(stage.x)) * 4
+        return whole.data.subarray(from, from + box.width * 4)
+      })
+      return { data: Buffer.concat(rows), width: box.width, height: box.height }
+    }
+    const filmed: Picture[] = []
+    for (const index of shown) filmed.push(await cardIn(films[0].bytes, index))
+    /** How far from the left of the card the middle of the dot of each line is, by all that the picture holds there beside the one that shows no dot. */
+    const dotsAt = (all: Picture[]): number[][] =>
+      all.slice(0, 3).map((picture) =>
+        strokes.map(({ left, top, right, bottom }) => {
+          let [ink, along] = [0, 0]
+          for (let y = top; y < bottom; y += 1) {
+            for (let x = left; x < right; x += 1) {
+              const from = (y * box.width + x) * 4
+              const more = Math.abs(picture.data[from] - all[3].data[from])
+              if (more < 16) continue
+              ink += more
+              along += more * (x + 0.5)
+            }
+          }
+          return along / ink
+        }),
+      )
+    // The head of the card, over its map: what a picture without the card does not hold.
+    const head = { left: 8, top: 8, right: box.width - 8, bottom: Math.min(...strokes.map(({ top }) => top)) - 8 }
+    const held = {
+      live: dotsAt(live),
+      film: dotsAt(filmed),
+      again: await Promise.all(shown.map(async (index, at) => differIn(filmed[at], await cardIn(films[1].bytes, index), { left: 0, top: 0, right: box.width, bottom: box.height }))),
+      after: differIn(filmed[0], await cardIn(films[0].bytes, Math.ceil((left + 500) / step)), head),
+      over: differIn(filmed[0], await cardIn(films[0].bytes, Math.ceil((gone + 40) / step)), head),
+    }
+    const counted = { came, left, gone, step, shown, box, stage, strokes, held }
+    keepForALook(films[0].path, `dots-${mode}.gif`, counted)
+    test.info().annotations.push({ type: 'read', description: JSON.stringify(counted) })
+    for (const [line, was] of held.film[0].entries()) {
+      // On the page a dot lies on whole pixels, in the film between two; in a beat it goes sixteen.
+      for (const at of [0, 1, 2]) expect(Math.abs(held.film[at][line] - held.live[at][line])).toBeLessThan(1.5)
+      expect(held.film[1][line] - was).toBeGreaterThan(1.3)
+    }
+    expect(held.again).toEqual([0, 0, 0, 0])
+    expect(held.after).toBe(0)
+    expect(held.over).toBeGreaterThan(500)
     expect(errors).toEqual([])
   })
 }

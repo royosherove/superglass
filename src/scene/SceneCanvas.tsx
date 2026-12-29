@@ -31,6 +31,7 @@ import { InteractionOverlay } from './interaction/InteractionOverlay'
 import { InteractionLayer } from './InteractionLayer'
 import { Lanes } from './lanes/Lanes'
 import { LayerSheets } from './LayerSheets'
+import { FilmModelDoor } from './miniature/filmModelDoor'
 import { Miniature } from './miniature/Miniature'
 import { NodesView } from './NodesView'
 import { PicturePlate } from './factory/LegendPlate'
@@ -284,6 +285,7 @@ export function SceneCanvas() {
           <InteractionLayer />
         </StageContent>
         <Miniature />
+        <FilmModelDoor />
       </>
     ),
     [onGraphicsChange],

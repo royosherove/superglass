@@ -4,6 +4,7 @@ import type { NodeItem } from '../../model/types'
 import { goInsideByPress } from '../linked/goInside'
 import { badgeHint } from '../../scene/nodes/badgeLayout'
 import { useDoc } from '../../store/docStore'
+import { useUI } from '../../store/uiStore'
 import { plural } from '../chrome/statusText'
 import { DiagramPicture } from '../diagramPicture/DiagramPicture'
 import { diagramInside } from '../inspector/diagramLinks'
@@ -25,11 +26,13 @@ function HowToOpen({ by, opensBy }: { by: WhatIsAt['by']; opensBy: string | unde
  * the card that is open always shows it). The whole row is one button, and pressing it goes inside by the door
  * of the chip in the shape's corner. Nothing for a shape with no diagram inside. A shape that stands in its own
  * diagram (that diagram is open, or on the way back up) cannot be gone into: it gets the sentence alone, with no
- * picture, which would be out of date.
+ * picture, which would be out of date. In the card that a recording shows (`filmCard`) the row does not say how to
+ * open it: who watches a video has nothing to press.
  */
 export function InsideRow({ shape, by, picture }: { shape: NodeItem; by: WhatIsAt['by']; picture: boolean }) {
   const diagram = useDoc((s) => diagramInside(s.doc, shape))
   const enterable = useDoc((s) => canEnter(s.doc, shape.id))
+  const filmed = useUI((s) => s.filmCard !== null)
   if (!diagram) return null
   if (!enterable) return <span className="whatis__inside">This is the diagram you are in</span>
   const name = shapeName(shape)
@@ -40,7 +43,7 @@ export function InsideRow({ shape, by, picture }: { shape: NodeItem; by: WhatIsA
       <span className="whatis__inside-words">
         <strong>{diagram.name}</strong>
         <span>{plural(Object.keys(diagram.nodes).length, 'shape')}</span>
-        <HowToOpen by={by} opensBy={key} />
+        {!filmed && <HowToOpen by={by} opensBy={key} />}
       </span>
     </button>
   )

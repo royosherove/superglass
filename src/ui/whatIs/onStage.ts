@@ -5,6 +5,7 @@ import type { ID } from '../../model/types'
 import { bridge, worldToScreen } from '../../scene/bridge'
 import { textBoxesOf } from '../../scene/factory/stageText'
 import { drawnRoutes } from '../../scene/handles/carried'
+import { filmModelKeeps } from '../../scene/miniature/filmModelLaid'
 import { cubeCorner, cubeDrawn } from '../../scene/stage/cubeShown'
 import { cubeCornerOf } from '../../scene/stage/freeNow'
 import { useDoc } from '../../store/docStore'
@@ -122,8 +123,9 @@ export function pointerInFilm(stage: Box, { pointer }: FilmCardLaid): Box {
 
 /**
  * What a recording draws over the stage that the card in it keeps off, as boxes of the browser's window: the view
- * cube where it is drawn, and the arrow where the pointer rested. The bars and cards of the page are in no
- * recording, so the card stands where they are.
+ * cube where it is drawn, the arrow where the pointer rested, and what the small 3D model over a shape keeps
+ * (src/scene/miniature/filmModelLaid.ts). The bars and cards of the page are in no recording, so the card stands
+ * where they are.
  */
 export function drawnInFilm(stage: Box, laid: FilmCardLaid): Box[] {
   const cube = cubeDrawn(useUI.getState()) ? cubeCorner(stage) : null
@@ -131,6 +133,7 @@ export function drawnInFilm(stage: Box, laid: FilmCardLaid): Box[] {
   return [
     ...(cube ? [{ left: stage.left + cube.x, top: stage.top + cube.y, width: cube.width, height: cube.height }] : []),
     ...(laid.arrow ? [{ ...laid.arrow, left: at.left + laid.arrow.left, top: at.top + laid.arrow.top }] : []),
+    ...filmModelKeeps().map((box) => ({ left: stage.left + box.x, top: stage.top + box.y, width: box.width, height: box.height })),
   ]
 }
 
