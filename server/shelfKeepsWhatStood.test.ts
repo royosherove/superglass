@@ -7,6 +7,7 @@ import { registerBuiltInKinds } from '../src/extend/builtInKinds'
 import { kinds, workOf } from '../src/extend/kinds'
 import type { ShelfAnswer } from '../src/extend/shelf'
 import costs from '../src/extend/view/examples/costs.superglass-ext.json'
+import { TECH } from '../src/name.mjs'
 import { startServer } from './app'
 import { ExtensionShelf } from './extensions'
 
@@ -242,6 +243,64 @@ describe.each(WAYS)('%s of an extension that stands', (way, change, pile) => {
     const before = lies(workspace)
     expect(change(new ExtensionShelf(workspace))).toEqual(refused(tooLarge(ID)))
     expect(lies(workspace)).toEqual(before)
+  })
+})
+
+describe.each(WAYS)('%s that meets another change of the file', (_way, change, pile) => {
+  const CHANGED = `The file of "${ID}" in "extensions" was changed by something else in the same moment, so nothing was changed here. Send this again.`
+  /** The states on the pile that what stood goes to, oldest first, by what each says. */
+  const pileSays = (workspace: string): unknown[] =>
+    fs.readdirSync(path.join(workspace, HISTORY)).filter((name) => name.endsWith('.ahead.json') === (pile === '.ahead.json')).sort().map((name) => (JSON.parse(fs.readFileSync(path.join(workspace, HISTORY, name), 'utf8')) as { about: string }).about)
+  /** Does something once, right before the next copy of what stood is laid: the step that lays it has read the file by then. */
+  const beforeTheCopy = (act: () => void): void => {
+    disk.opens = () => {
+      disk.opens = null
+      act()
+    }
+  }
+  const byAnEditor = (workspace: string) => (): void => {
+    const file = path.join(workspace, FILE)
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('Second.', 'By an editor, right now.'))
+  }
+
+  // The clock stands, so the copy that is laid second has the later name.
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }))
+  afterEach(() => vi.useRealTimers())
+
+  it('leaves the piles as the same step of another program laid them where it is refused: what stood is kept once', () => {
+    const workspace = lighthouse()
+    let after: string[] = []
+    beforeTheCopy(() => {
+      expect(change(new ExtensionShelf(workspace))).toMatchObject({ ok: true })
+      after = lies(workspace)
+    })
+    expect(change(new ExtensionShelf(workspace))).toEqual(refused(CHANGED))
+    expect(pileSays(workspace).filter((about) => about === 'Second.')).toHaveLength(1)
+    expect(lies(workspace)).toEqual(after)
+  })
+
+  it('keeps one copy of what an editor wrote over where it and the same step of another program are refused', () => {
+    const workspace = lighthouse()
+    beforeTheCopy(() => {
+      beforeTheCopy(byAnEditor(workspace))
+      expect(change(new ExtensionShelf(workspace))).toEqual(refused(CHANGED))
+    })
+    expect(change(new ExtensionShelf(workspace))).toEqual(refused(CHANGED))
+    expect(pileSays(workspace).filter((about) => about === 'Second.')).toHaveLength(1)
+  })
+
+  it('keeps what an editor wrote over too where a second file of the view appeared by then', () => {
+    const workspace = lighthouse()
+    const second = `${ID}${TECH.extension.read.find((end) => end !== TECH.extension.written)}`
+    beforeTheCopy(() => {
+      byAnEditor(workspace)()
+      fs.copyFileSync(path.join(workspace, FILE), path.join(workspace, 'extensions', second))
+    })
+    const answer = change(new ExtensionShelf(workspace))
+    expect(answer).toMatchObject({ ok: false, status: 409 })
+    expect((answer as { error: string }).error).toMatch(new RegExp(`^"${ID}" has 2 files in the workspace's folder "extensions", `))
+    expect(pileSays(workspace)).toContain('Second.')
+    expect(fs.readFileSync(path.join(workspace, FILE), 'utf8')).toContain('By an editor, right now.')
   })
 })
 

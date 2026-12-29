@@ -71,13 +71,9 @@ export class FilesRead<T> {
     return held
   }
 
-  /** What was just written is what a fresh read of the file would give: memory and disk never disagree. `lies` is the way to the file where its folder is held open. */
-  wrote(file: string, held: T, lies: string): void {
-    try {
-      this.seen.set(file, { mark: fileMark(statSync(lies)), held })
-    } catch {
-      this.seen.delete(file)
-    }
+  /** What was just written, with the mark that it had before it got its name: where another file lies there by the next look, that one is read. */
+  wrote(file: string, held: T, mark: string): void {
+    this.seen.set(file, { mark, held })
   }
 
   forget(file: string): void {

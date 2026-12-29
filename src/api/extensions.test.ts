@@ -519,7 +519,7 @@ describe('what there is, as text', () => {
 
   /** A shelf whose one place is held by a file that the door does not read, with the fault it is listed with. */
   const shelfWithAFileNotRead = (fault: string): Shelf => {
-    const keeper: ShelfKeeper = { during: (_id, step) => step(), entries: () => [{ id: 'x-costs', extension: null, fault }], read: () => undefined, write: () => null, remove: () => null, remember: () => ({ name: 'kept' }), trim: () => {}, newest: () => ({ state: undefined, names: [] }), drop: () => {}, remembered: () => [], forget: () => {} }
+    const keeper: ShelfKeeper = { during: (_id, step) => step(), entries: () => [{ id: 'x-costs', extension: null, fault }], read: () => undefined, write: () => null, remove: () => null, stillHolds: () => true, remember: () => ({ name: 'kept' }), liesBefore: () => false, trim: () => {}, newest: () => ({ state: undefined, names: [] }), drop: () => {}, remembered: () => [], forget: () => {} }
     return new Shelf(keeper, 'workspace')
   }
   const notReadSaid = (fault: string): string => `"x-costs" is kept here as a file that this app does not read: ${fault} Mend that file or remove it, then send this again.`

@@ -137,7 +137,7 @@ interface Step {
   folders: StepFolders
   /** What the id has, read once as the step begins; undefined where it has no file. */
   has: Looked | undefined
-  /** The mark of the file that was read (`fileMark`); null where there was none, or several. */
+  /** The mark of the file that was read, or that the step wrote since (`fileMark`); null where there was none, or several. */
   file: string | null
 }
 
@@ -246,24 +246,27 @@ export class FolderKeeper implements ShelfKeeper {
     try {
       const at = folders.made(SHELF)
       const lying = this.lying(id, at)
-      if (lying.length > 1) return { says: severalFiles(`"${id}"`, lying) }
+      if (lying.length > 1) return { says: severalFiles(`"${id}"`, lying), overtaken: true }
       const file = this.fileOf(id, lying)
       const lies = path.join(at, path.basename(file))
       const temporary = path.join(at, `.${id}.${randomBytes(6).toString('hex')}.tmp`)
+      const has: Looked = { entry: entryOf(id, text), mark: markOf(text) }
       try {
         writeFileSync(temporary, text, { encoding: 'utf8', flag: 'wx' })
+        // Asked before the file gets its name: what lies under that name after it may be another program's.
+        const mark = inFileHeld(temporary, (_handle, info) => fileMark(info))
         folders.mustStand()
         if (!this.hasStill(lies)) {
           drop(temporary)
           return { says: changedMeanwhile(id), overtaken: true }
         }
         renameSync(temporary, lies)
+        this.seen.wrote(file, has, mark)
+        this.running.file = mark
       } catch (error) {
         drop(temporary)
         throw error
       }
-      const has: Looked = { entry: entryOf(id, text), mark: markOf(text) }
-      this.seen.wrote(file, has, lies)
       this.running.has = has
       return null
     } catch {
@@ -277,7 +280,7 @@ export class FolderKeeper implements ShelfKeeper {
     if (at === null) return null
     try {
       const lying = this.lying(id, at)
-      if (lying.length > 1) return { says: severalFiles(`"${id}"`, lying) }
+      if (lying.length > 1) return { says: severalFiles(`"${id}"`, lying), overtaken: true }
       const file = this.fileOf(id, lying)
       const lies = path.join(at, path.basename(file))
       folders.mustStand()
@@ -291,10 +294,17 @@ export class FolderKeeper implements ShelfKeeper {
     }
   }
 
+  stillHolds(id: string): boolean {
+    const at = this.running.folders.at(SHELF)
+    if (at === null) return false
+    const lying = this.lying(id, at)
+    return lying.length === 1 && this.hasStill(path.join(at, lying[0]))
+  }
+
   /**
-   * Whether the file of the step's id is still what the step read, or still none. It is opened as it was for that
-   * read: a system may name the disk of a file otherwise by its path than by the open file. Where its mark is
-   * another one all the same, its text decides: not every disk says the same number and time at each look.
+   * Whether the file of the step's id is still what the step read, or wrote since, or still none. It is opened as it
+   * was for that read: a system may name the disk of a file otherwise by its path than by the open file. Where its
+   * mark is another one all the same, its text decides: not every disk says the same number and time at each look.
    */
   private hasStill(lies: string): boolean {
     const { id, file, has } = this.running
@@ -349,6 +359,14 @@ export class FolderKeeper implements ShelfKeeper {
     if (laid === null) return []
     const lies = Number.isSafeInteger(laid.stamp + 1) || this.states(laid.pile, laid.id).some((name) => stampOf(name) === laid.stamp)
     return lies ? [laid] : []
+  }
+
+  liesBefore(pile: Pile, state: Extension, name: string): boolean {
+    const text = serializeExtension(state)
+    return this.states(pile, state.id)
+      .filter((one) => byStamp(one, name) < 0)
+      .flatMap((one) => this.stateIn(state.id, one) ?? [])
+      .some((older) => serializeExtension(older) === text)
   }
 
   trim(pile: Pile, id: string, most: number): void {

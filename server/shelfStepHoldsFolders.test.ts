@@ -6,6 +6,7 @@ import { registerBuiltInKinds } from '../src/extend/builtInKinds'
 import { kinds, workOf } from '../src/extend/kinds'
 import type { ShelfAnswer } from '../src/extend/shelf'
 import costs from '../src/extend/view/examples/costs.superglass-ext.json'
+import { TECH } from '../src/name.mjs'
 import { ExtensionShelf } from './extensions'
 
 /**
@@ -49,6 +50,8 @@ vi.mock('node:fs', async (importOriginal) => {
 const real = await vi.importActual<typeof import('node:fs')>('node:fs')
 
 const ID = 'x-strands-by-rope'
+/** An ending of an extension's file that is read and no longer written. */
+const OTHER_ENDING = TECH.extension.read.find((end) => end !== TECH.extension.written) as string
 const strands = (about: string): Record<string, unknown> => ({ ...costs, id: ID, name: 'Strands by rope', about })
 const PLACES = ['extensions', 'extensions/.history', `extensions/.history/${ID}`] as const
 
@@ -92,6 +95,23 @@ function walk(): string {
   for (const about of ['First.', 'Second.', 'Third.']) expect(shelf.put(strands(about), 'person', { accept: true })).toMatchObject({ ok: true })
   return workspace
 }
+
+it('what another program writes right after a step is what the shelf shows, and it is kept before the next change', () => {
+  const workspace = between()
+  const file = path.join(workspace, 'extensions', `${ID}${TECH.extension.written}`)
+  const shelf = new ExtensionShelf(workspace)
+  disk.each = () => {
+    if (!real.readFileSync(file, 'utf8').includes('Fourth.')) return
+    disk.each = null
+    real.writeFileSync(`${file}.new`, real.readFileSync(file, 'utf8').replace('Fourth.', 'Of another program.'))
+    real.renameSync(`${file}.new`, file)
+  }
+  expect(shelf.put(strands('Fourth.'), 'person', { accept: true })).toMatchObject({ ok: true })
+  expect(disk.each).toBeNull()
+  expect(shelf.read(ID)?.about).toBe('Of another program.')
+  expect(shelf.put(strands('Fifth.'), 'person', { accept: true })).toMatchObject({ ok: true })
+  expect(held(workspace)).toContain('behind Of another program. on')
+})
 
 /** Rows for a system that names the files of an opened folder; elsewhere the files of a step are named by the folder's path. */
 const whereFoldersAreHeld = describe.skipIf(!fs.existsSync('/proc/self/fd'))
@@ -177,6 +197,40 @@ describe.each(SAID)('a step stands on the state that the workspace holds, on a d
     disk.each = null
     // The copy may be the only one of what the other program wrote over.
     expect(held(workspace)).toEqual(['ahead Third. on', 'behind First. on', 'now Of another program. on', `${what === 'a put back' ? 'ahead' : 'behind'} Second. on`].sort())
+  })
+})
+
+describe.each([
+  ['a put back', 'First.', 'behind', (shelf: ExtensionShelf) => shelf.putBack(ID)],
+  ['a newer brought back', 'Third.', 'ahead', (shelf: ExtensionShelf) => shelf.putNewer(ID)],
+] as const)('the state that %s brought', (_what, brought, pile, step) => {
+  it.each(SAID)('leaves its pile where the file still holds it, on a disk that says %s', (_said, says) => {
+    const workspace = between()
+    disk.says = says
+    expect(step(new ExtensionShelf(workspace))).toMatchObject({ ok: true })
+    expect(held(workspace).filter((state) => state.includes(brought))).toEqual([`now ${brought} on`])
+  })
+
+  it.each<[string, (file: string) => void]>([
+    ['holds what another program wrote', (file) => {
+      real.writeFileSync(`${file}.new`, real.readFileSync(file, 'utf8').replace(brought, 'Of another program.'))
+      real.renameSync(`${file}.new`, file)
+    }],
+    ['is gone', (file) => real.renameSync(file, path.join(fresh('aside'), 'kept'))],
+    ['cannot be read', (file) => real.chmodSync(file, 0o000)],
+    ['is one of two', (file) => real.copyFileSync(file, file.replace(TECH.extension.written, OTHER_ENDING))],
+  ])('stays on its pile where the file %s right after the step wrote it', (_now, change) => {
+    const workspace = between()
+    const file = path.join(workspace, 'extensions', `${ID}${TECH.extension.written}`)
+    disk.each = () => {
+      if (!real.readFileSync(file, 'utf8').includes(brought)) return
+      disk.each = null
+      change(file)
+    }
+    expect(step(new ExtensionShelf(workspace))).toMatchObject({ ok: true, extension: { about: brought } })
+    expect(disk.each).toBeNull()
+    if (real.existsSync(file)) real.chmodSync(file, 0o644)
+    expect(held(workspace)).toContain(`${pile} ${brought} on`)
   })
 })
 

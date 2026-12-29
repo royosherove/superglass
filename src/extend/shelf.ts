@@ -64,7 +64,7 @@ export interface NewestRead {
   names: readonly string[]
 }
 
-/** Why a keeper did not do what it was told: `says` is one sentence. `overtaken` where what the id has is no longer what the step read: something else changed it since. */
+/** Why a keeper did not do what it was told: `says` is one sentence. `overtaken` where what the id has is no longer what the step read, or has a second file by now: something else changed it since. */
 export interface InTheWay {
   says: string
   overtaken?: true
@@ -93,8 +93,12 @@ export interface ShelfKeeper {
   write(extension: Extension): InTheWay | null
   /** Takes the present state of an id away. Answers what is in the way where it cannot. */
   remove(id: string): InTheWay | null
+  /** Whether what the id has is still what the running step wrote. No, where it cannot be read. */
+  stillHolds(id: string): boolean
   /** Lays a state on a pile of its id, as its newest, and answers the name that it has there; or what is in the way where it cannot be kept: the pile is then as it was. With `lastOfAll` its id is the last one of `remembered` after it. */
   remember(pile: Pile, state: Extension, lastOfAll?: boolean): { name: string } | InTheWay
+  /** Whether a state that lies before the one with this name, on a pile of its id, is the same as `state` to the letter. */
+  liesBefore(pile: Pile, state: Extension, name: string): boolean
   /** Leaves the newest `most` states on a pile of an id. */
   trim(pile: Pile, id: string, most: number): void
   /** The newest state on a pile of an id, left where it is. What cannot be read now is passed over. */
@@ -356,14 +360,17 @@ export class Shelf {
     const now = this.keeper.read(id)
     if (!now && this.isFull(entries)) return refusal(409, shelfFull(this.where))
     const { state: kept, names } = this.keeper.newest(from, id)
-    // By name: a state that could not be read at this look was not shown, and stays.
-    const takenOff = (): void => this.keeper.drop(id, names)
     if (!kept) {
       // What was read on the pile and is no state goes, so that the way is not shown as open.
-      takenOff()
+      this.keeper.drop(id, names)
       return nothing
     }
     const { next, what } = afterStep(kept, now, by, from)
+    // By name: a state that could not be read at this look was not shown, and stays. So does the one that came back,
+    // where something else has written over it already: the pile then has the only copy of it.
+    const takenOff = (): void => {
+      if (this.keeper.stillHolds(id)) this.keeper.drop(id, names)
+    }
     // The id was this shelf's while the state lay on its pile: nothing outside the shelf is asked.
     return this.settle(next, what, by, { pile: ACROSS[from], state: now }, takenOff)
   }
@@ -397,8 +404,10 @@ export class Shelf {
 
   /**
    * Keeps what stood on a pile of its id, then does the step that takes its place: where it cannot be kept the
-   * step is not done, and where the step cannot be done the very copy that was laid for it goes again. The pile holds
-   * as many states as the kind keeps, and the oldest goes only once the step is done. Answers what is in the way.
+   * step is not done, and where the step cannot be done the very copy that was laid for it goes again. Where that is so
+   * because something else has written over what stood, the copy may be the only one of it: it goes only where an older
+   * state of the pile is the same. Of two steps refused at once the older copy then always stays. The pile holds as
+   * many states as the kind keeps, and the oldest goes only once the step is done. Answers what is in the way.
    */
   private keeping(pile: Pile, stood: Extension | undefined, step: () => InTheWay | null, lastOfAll = false): InTheWay | null {
     if (!stood) return step()
@@ -406,8 +415,7 @@ export class Shelf {
     if ('says' in laid) return laid
     const inTheWay = step()
     if (!inTheWay) this.keeper.trim(pile, stood.id, keepsOf(stood.kind))
-    // Where something else has written over what stood, the copy may be the only one of it: it stays.
-    else if (!inTheWay.overtaken) this.keeper.drop(stood.id, [laid.name])
+    else if (!inTheWay.overtaken || this.keeper.liesBefore(pile, stood, laid.name)) this.keeper.drop(stood.id, [laid.name])
     return inTheWay
   }
 
@@ -481,12 +489,22 @@ class MemoryKeeper implements ShelfKeeper {
     return null
   }
 
+  /** Nothing else writes in this memory. */
+  stillHolds(): boolean {
+    return true
+  }
+
   remember(pile: Pile, state: Extension): { name: string } {
     const name = String((this.laid += 1))
     const states = [...(this.piles[pile].get(state.id) ?? []), { name, state }]
     this.piles[pile].delete(state.id)
     this.piles[pile].set(state.id, states)
     return { name }
+  }
+
+  /** Asked only after something else wrote, and nothing else writes in this memory. */
+  liesBefore(): boolean {
+    return false
   }
 
   trim(pile: Pile, id: string, most: number): void {
