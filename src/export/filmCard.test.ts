@@ -45,6 +45,21 @@ function stood(take: Take): Array<[name: string, came: number, gone: number]> {
 }
 const CAME = 1000 + HOVER_DELAY
 
+describe('how the card of a take stood', () => {
+  const noted = (ms: number, id: ID, stands: 'corner' | 'beside', kind: 'shape' | 'connector' = 'shape') => ({ ms, is: { kind, id, stands, neighbour: null } })
+
+  it('is as the take noted it of the card of that item', () => {
+    expect(cardAt(taken({ card: [noted(CAME + 40, 'crane', 'beside'), { ms: 3400, is: null }] }), CAME)?.stands).toBe('beside')
+    expect(cardAt(taken({ hover: [on(1000, null, 'rope')], card: [noted(CAME + 40, 'rope', 'beside', 'connector')] }), CAME)?.stands).toBe('beside')
+  })
+
+  it('is in the corner where the take notes no card, none of that item, or one that came after this one had gone', () => {
+    for (const card of [undefined, [{ ms: 0, is: null }], [noted(CAME, 'dock', 'beside')], [noted(CAME, 'crane', 'beside', 'connector')], [noted(4000, 'crane', 'beside')]]) {
+      expect(cardAt(taken({ card }), CAME)?.stands).toBe('corner')
+    }
+  })
+})
+
 describe('which card stands at a millisecond of a take', () => {
   it('is the card of a shape from when the pointer has been on it for as long as a tooltip waits until it leaves', () => {
     expect(stood(taken())).toEqual([['Crane', CAME, 3000]])
@@ -237,7 +252,7 @@ describe('what the card says', () => {
 describe('the card drawn into the frame of a film', () => {
   const STAGE = { width: 1000, height: 600 }
   const WHOLE = { scale: 1, left: 0, top: 0 }
-  const card = (more: Partial<FilmCard> = {}): FilmCard => ({ item: { node: 'press' }, name: 'Orders', kind: 'Database', at: { x: 0.4, y: 0.3, down: false }, came: 1, ...more })
+  const card = (more: Partial<FilmCard> = {}): FilmCard => ({ item: { node: 'press' }, name: 'Orders', kind: 'Database', at: { x: 0.4, y: 0.3, down: false }, came: 1, stands: 'corner', ...more })
   interface Drawn {
     box: Box | null
     words: string[]

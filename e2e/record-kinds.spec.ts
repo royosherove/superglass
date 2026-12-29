@@ -22,7 +22,7 @@ import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
  * same tick reads Commands: a film then holds the panel in the pictures after a command was chosen, from a row
  * of the menu or from the list of commands. With the tick Hover, which stands first and is on until a person
  * turns it off, a film holds what resting the pointer did: the highlight of the shape or connector, dots that move
- * along the connectors of a shape, flat and in 3D, a loop that lit up, and the card with the name. The cases of
+ * along the connectors of a shape, flat and in 3D, a loop that lit up, and the card. The cases of
  * the other ticks turn it off first. For a take in which the pointer rested on a shape, or a loop was picked, the
  * tick Handles is offered too: a film then holds the picked loop in the ink of a selection. For a take in the 3D
  * view in which several shapes were selected a film with the tick Handles holds the move arrows at the middle of
@@ -32,8 +32,9 @@ import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
  * shape that was selected, in the pictures of those moments. For a take in which a loop lit up where the pointer
  * rested on its line, a film with the tick Hover holds that loop in the ink of the highlight and the dashed ring
  * round the shape that it starts from, in the pictures of that rest. Where the pointer rested on a shape or on a
- * connector until its card came on the canvas, a film with that tick holds the head of that card beside the place
- * of the pointer, for as long as the pointer stayed. For a take in the 3D view a film with that tick draws the
+ * connector until its card came on the canvas, a film with that tick holds that card as the app shows it, where
+ * it stood and in the look in which the take was made, for as long as the pointer stayed; where the browser makes no
+ * photograph of a card, the head of it beside the place of the pointer. For a take in the 3D view a film with that tick draws the
  * wide frame round the sheet of the layer that was in hand, and round another from the picture on in which the
  * person took that one in hand; the flat view has no such frame.
  */
@@ -103,7 +104,7 @@ async function openOnTake(page: Page): Promise<void> {
 
 /** The tick Hover of the window, and what stands under it. */
 const HOVER_TICK = 'Hover'
-const HOVER_SHOWS = 'Draws the highlight, card and moving dots of what you pointed at.'
+const HOVER_SHOWS = 'Draws the highlight, card, notes and dots of what you pointed at.'
 const hoverTick = (page: Page) => exportWindow(page).getByRole('switch', { name: HOVER_TICK, exact: true })
 
 /** Turns off the tick Hover, which stands on until a person turns it off; the browser keeps that for the next film. */
@@ -1859,7 +1860,8 @@ interface Drawing {
 /** A pale ground, on which the dark panel of a card is told from everything else by its colour. */
 const PALE = '#f4f6fa'
 
-test('Hover shows the card with the name of what the pointer rested on: a GIF saved with the tick holds a dark panel beside the pointer from the moment at which the card came on the canvas until the pointer left, for a shape with its kind and for a connector with an explanation, in the words that the card had; it holds none before, between and after, and a GIF saved without the tick holds none (the case reads the take and the card of a film from the sources in the page)', async ({ page }) => {
+test('Hover shows a small card with the name of what the pointer rested on where the browser makes no photograph of the card of the app: a GIF saved with the tick holds a dark panel beside the pointer from the moment at which the card came on the canvas until the pointer left, for a shape with its kind and for a connector with an explanation, in the words that the card had; it holds none before, between and after, and a GIF saved without the tick holds none (the case keeps the photographer from the page, and reads the take and the card of a film from the sources in the page)', async ({ page }) => {
+  await page.route('**/src/export/cardPhoto.ts*', (route) => route.abort())
   const errors = await openApp(page, BASIC)
   await viewAtRest(page)
   // The first shape is of a kind of the Library and has a name of its own. The first connector shows an explanation: in Basic it has a card for that.
@@ -2118,6 +2120,126 @@ for (const { mode, view } of [
     expect(withHover.moved).toBeGreaterThan(20)
     // With Hover off there is neither: the two pictures are the same to the pixel.
     expect(without).toEqual({ ink: [0, 0, 0], moved: 0 })
+    expect(errors).toEqual([])
+  })
+}
+
+/** The picture of a video at `seconds`, as the browser plays it. */
+async function pictureOfVideo(page: Page, video: Buffer, seconds: number): Promise<Picture> {
+  const { pixels, width, height } = await page.evaluate(
+    async ([text, at]) => {
+      const film = document.createElement('video')
+      film.muted = true
+      film.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0))], { type: 'video/mp4' }))
+      await new Promise((resolve, reject) => {
+        film.onloadeddata = resolve
+        film.onerror = () => reject(new Error('the browser does not play the video'))
+      })
+      const there = new Promise((resolve) => (film.onseeked = resolve))
+      film.currentTime = at
+      await there
+      const pen = new OffscreenCanvas(film.videoWidth, film.videoHeight).getContext('2d')!
+      pen.drawImage(film, 0, 0)
+      URL.revokeObjectURL(film.src)
+      const drawn = pen.getImageData(0, 0, pen.canvas.width, pen.canvas.height)
+      let letters = ''
+      for (let from = 0; from < drawn.data.length; from += 0x8000) letters += String.fromCharCode(...drawn.data.subarray(from, from + 0x8000))
+      return { pixels: btoa(letters), width: drawn.width, height: drawn.height }
+    },
+    [video.toString('base64'), seconds] as const,
+  )
+  return { data: Buffer.from(pixels, 'base64'), width, height }
+}
+
+/** The part of the pixels of a box of the page that a picture of a film holds in another colour, by more than 64 in a channel. */
+function otherThan(page: Picture, film: Picture, box: { left: number; top: number; width: number; height: number }): number {
+  let other = 0
+  for (let y = 0; y < box.height; y += 1) {
+    for (let x = 0; x < box.width; x += 1) {
+      const [a, b] = [(y * page.width + x) * 4, ((box.top + y) * film.width + box.left + x) * 4]
+      if ([0, 1, 2].some((channel) => Math.abs(page.data[a + channel] - film.data[b + channel]) > 64)) other += 1
+    }
+  }
+  return other / (box.width * box.height)
+}
+
+for (const { mode, view, theme, saver } of [
+  { mode: '2d', view: 'the flat view', theme: 'dark', saver: 'light' },
+  { mode: '3d', view: '3D', theme: 'light', saver: 'dark' },
+] as const) {
+  test(`A video saved with nothing turned on holds the card of the app in ${view}: the words, the link and the list of the note, the name, the kind and the small map stand where the card stood on the page and in its colours, in a GIF and in an MP4 of a take made in the ${theme} look and saved in the ${saver} one; the link is asked for nowhere, and after the film no card is on the page (the case reads the take from the sources in the page)`, async ({ page }) => {
+    const elsewhere: string[] = []
+    page.on('request', (request) => void (/^(data|blob):|^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(request.url()) || elsewhere.push(request.url())))
+    const errors = await openApp(page, BASIC.replace('mode=2d', `mode=${mode}`))
+    await page.evaluate((look) => window.__app.useUI.getState().setTheme(look), theme)
+    const shape = await page.evaluate(() => {
+      const { doc, apply, updateSettings } = window.__app.useDoc.getState()
+      const ends = Object.values(doc.edges as Record<string, { source: { nodeId: string }; target: { nodeId: string } }>).flatMap(({ source, target }) => [source.nodeId, target.nodeId])
+      const shape = Object.keys(doc.nodes).sort((a, b) => ends.filter((end) => end === b).length - ends.filter((end) => end === a).length)[0]
+      updateSettings({ showGrid: false })
+      apply((draft: Drawing) => {
+        draft.explanations = {
+          why: {
+            id: 'why',
+            blocks: [
+              { block: 'text', runs: [{ text: 'Every crate is weighed here. ' }, { text: 'Tide table', link: 'https://tides.example/today' }] },
+              { block: 'list', ordered: false, items: [[{ text: 'Less than <b>two</b> tons & dry' }], [{ text: 'A label on two sides', strong: true }]] },
+            ],
+          },
+        }
+        Object.assign(draft.nodes[shape], { label: 'Front desk', explainedBy: 'why' })
+      })
+      return shape
+    })
+    await viewAtRest(page)
+    const stage = (await page.locator('canvas').first().boundingBox())!
+    const on = await shapeOnPage(page, shape)
+    let box = { x: 0, y: 0, width: 0, height: 0 }
+    let live: Picture | null = null
+    await recorded(page, async () => {
+      await page.mouse.move(stage.x + 40, stage.y + stage.height - 60, { steps: 3 })
+      await page.waitForTimeout(300)
+      await page.mouse.move(on.x, on.y, { steps: 3 })
+      const card = page.locator('.whatis')
+      await expect(card.locator('.whatis__words')).toContainText('Less than <b>two</b> tons & dry')
+      await page.waitForTimeout(300)
+      const around = (await card.boundingBox())!
+      // The foot of the live card holds a line for the hand, which a film leaves out: the two are held to each other over it.
+      const foot = await card.locator('.neighbours').boundingBox()
+      box = { x: Math.ceil(around.x) + 2, y: Math.ceil(around.y) + 2, width: Math.floor(around.width) - 4, height: Math.floor(foot!.y + foot!.height - around.y) - 4 }
+      live = await pictureOfPage(page, box, `card-live-${mode}.png`)
+      if (process.env.RECORD_KINDS_LOOK) await page.screenshot({ path: join(process.env.RECORD_KINDS_LOOK, `card-page-${mode}.png`) })
+      await page.waitForTimeout(900)
+    })
+    const came: number = await page.evaluate(async () => {
+      const { useTake } = await import('/src/record/takeSession.ts' as string)
+      const { someCard } = await import('/src/export/filmCard.ts' as string)
+      return (someCard(useTake.getState().take) as { came: number }).came
+    })
+    await page.evaluate((look) => window.__app.useUI.getState().setTheme(look), saver)
+
+    const inFilm = { left: Math.round(box.x - stage.x), top: Math.round(box.y - stage.y), width: box.width, height: box.height }
+    const read: Record<string, number> = {}
+    for (const format of ['gif', 'mp4'] as const) {
+      await openOnTake(page)
+      await kind(page, format).click()
+      const { bytes, path } = await savedFilm(page)
+      const at = (ms: number): Promise<Picture> => {
+        if (format === 'mp4') return pictureOfVideo(page, bytes, (ms + 5) / 1000)
+        return pictureOf(page, bytes, Math.ceil((ms * 15) / 1000))
+      }
+      read[`${format} stands`] = otherThan(live!, await at(came + 400), inFilm)
+      read[`${format} before`] = otherThan(live!, await at(came - 300), inFilm)
+      keepForALook(path, `card-real-${mode}.${format}`, { came, box, stage, read })
+      await expect(page.locator('.whatis[data-filmed]')).toHaveCount(0)
+    }
+    test.info().annotations.push({ type: 'read', description: JSON.stringify(read) })
+    for (const format of ['gif', 'mp4']) {
+      expect(read[`${format} stands`]).toBeLessThan(0.03)
+      expect(read[`${format} before`]).toBeGreaterThan(0.1)
+    }
+    expect(await page.evaluate(() => window.__app.useUI.getState().filmCard)).toBeNull()
+    expect(elsewhere).toEqual([])
     expect(errors).toEqual([])
   })
 }

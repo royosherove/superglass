@@ -600,6 +600,17 @@ for no frame itself.
   `src/export/hoverLaid.ts` lays the hover for one millisecond of a recording and takes it back: the entry, the clock
   of the dots (`src/hoverFlow/clock.ts`: the page's time unless a moment is set) and what the place of the page is
   told, so the dots run from the millisecond at which the card came and each saving has them at the same places.
+  The card of a recording is the card of the app. A recording notes which card stood, from when to when, in a corner
+  or beside its item, and which neighbour in it was pointed at (`src/record/takeCard.ts`: ids and closed words, no
+  word of the card). `hoverLaid` lays the card of a moment in `useUI.filmCard`: its item, how it stood, where the
+  pointer rested and the theme of the recording. While it is laid `ui/whatIs/WhatIsCard.tsx` shows that card and asks
+  nothing of the person at the page: no pointer, no selection, no setting. It is laid out unseen, takes no pointer
+  and no key, wears the theme by `data-theme` on itself alone, and keeps off what the film draws (`drawnInFilm` of
+  `ui/whatIs/onStage.ts`: the view cube and the arrow). The film draws a photograph of it (`src/export/cardPhoto.ts`,
+  behind `import()`): a copy of the card in an SVG `foreignObject`, with the rules that meet it and its letters and
+  pictures written in, read from a `data:` address. From a `blob:` address the canvas would keep its pixels to
+  itself and no film could be made of it. A photograph is made once for what a card says, and each is tried on a
+  canvas of its own. Where the browser makes none the small card of `src/export/filmCard.ts` is drawn.
   The handles of that picked loop are given for the loop that the film laid (`filmLoopId` of
   `scene/handles/targets.ts`) and read every hand at rest, and the view cube asks `cubeDrawn` of
   `scene/stage/cubeShown.ts`, which in that film says yes in the pictures of the 3D view, while whoever keeps

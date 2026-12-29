@@ -12,7 +12,8 @@ import { sankeyOf, withSankey } from '../../model/sankey'
 import { bandStrengthOn } from '../../model/sankeyColours'
 import { SANKEY_ON_DARK, SANKEY_PICTURE, sankeyStyleOf } from '../../model/sankeyStyle'
 import { budget, sankeyRecord, withSankeyOf, type Link } from '../../model/testing/sankeys'
-import type { ArchDocument } from '../../model/types'
+import type { ArchDocument, Selection } from '../../model/types'
+import type { Hover } from '../../store/canvasToolsHidden'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { EdgesView } from '../EdgesView'
@@ -378,6 +379,41 @@ describe('the words beside the bars of a Sankey on the stage', () => {
     act(() => useUI.setState({ selection: { nodeIds: [], edgeIds: [] } }))
     expect(drawn()).toBe(false)
   })
+
+  describe('that have no room, in a capture', () => {
+    const NONE: Selection = { nodeIds: [], edgeIds: [] }
+    afterEach(() => {
+      act(() => useUI.setState({ exporting: false, filmShowsHover: false, filmShowsTools: false, filmHover: null, filmSelection: null, hoveredNodeId: null, selection: NONE }))
+    })
+
+    it('are not drawn for the bar that the person who saves points at or has selected', () => {
+      const doc = crowded()
+      open(doc)
+      const { id } = barWords(doc, 'sk1').find((one) => !one.fits)!
+      const drawn = () => named(`sankey-words-of:${id}`) !== undefined
+      act(() => useUI.setState({ hoveredNodeId: id, selection: { nodeIds: [id], edgeIds: [] } }))
+      expect(drawn()).toBe(true)
+      act(() => useUI.setState({ exporting: true }))
+      expect(drawn()).toBe(false)
+      act(() => useUI.setState({ filmShowsHover: true, filmShowsTools: true }))
+      expect(drawn()).toBe(false)
+    })
+
+    it('are drawn for the bar that the take holds under the pointer where the film shows the hover, and as selected where it shows the tools', () => {
+      const doc = crowded()
+      open(doc)
+      const { id } = barWords(doc, 'sk1').find((one) => !one.fits)!
+      const drawn = () => named(`sankey-words-of:${id}`) !== undefined
+      act(() => useUI.setState({ exporting: true, filmHover: { nodeId: id, edgeId: null, loopId: null } }))
+      expect(drawn()).toBe(false)
+      act(() => useUI.setState({ filmShowsHover: true }))
+      expect(drawn()).toBe(true)
+      act(() => useUI.setState({ filmHover: null, filmSelection: { nodeIds: [id], edgeIds: [] } }))
+      expect(drawn()).toBe(false)
+      act(() => useUI.setState({ filmShowsTools: true }))
+      expect(drawn()).toBe(true)
+    })
+  })
 })
 
 describe('a selected band', () => {
@@ -641,6 +677,75 @@ describe('pointing at a bar or a band of a Sankey', () => {
     act(() => useUI.setState({ exporting: false }))
     for (let n = 0; n < 12; n++) frame()
     expect(fadeOf(mesh)).toBe(1)
+  })
+
+  describe('in a film', () => {
+    const BY_FOOD = [1, 1, FADED, 1, FADED, FADED, FADED, FADED]
+    /** What the film lays for a picture: a bar or a band of the take, or nothing. */
+    const lay = (hover: Partial<Hover> | null) => act(() => useUI.setState({ filmHover: hover && { nodeId: null, edgeId: null, loopId: null, ...hover } }))
+    const film = (filmShowsHover: boolean) => act(() => useUI.setState({ exporting: true, filmShowsHover }))
+
+    afterEach(() => {
+      act(() => useUI.setState({ exporting: false, filmShowsHover: false, filmHover: null }))
+    })
+
+    it.each<[string, Partial<Hover>]>([
+      ['the band', { bandId: 'e-Budget-Rent' }],
+      ['the bar', { nodeId: 'Rent' }],
+    ])('fades the others for %s that the take holds, whole in the very picture, and none once the take holds nothing', (_, hover) => {
+      open(settledInto(budget()))
+      film(true)
+      const mesh = bandsOf('sk1')
+      expect(fadeOf(mesh)).toBe(0)
+      lay(hover)
+      expect([strengths(mesh), fadeOf(mesh)]).toEqual([near(BY_RENT), 1])
+      frame()
+      expect(fadeOf(mesh)).toBe(1)
+      lay(null)
+      expect(fadeOf(mesh)).toBe(0)
+    })
+
+    it('goes by the bar where the take holds a bar and a band, as at work', () => {
+      open(settledInto(budget()))
+      film(true)
+      lay({ nodeId: 'Food', bandId: 'e-Budget-Rent' })
+      expect(strengths(bandsOf('sk1'))).toEqual(near(BY_FOOD))
+    })
+
+    it('fades nothing for what the person who saves points at, and nothing where the film does not show the hover', () => {
+      open(settledInto(budget()))
+      point('Food')
+      film(true)
+      const mesh = bandsOf('sk1')
+      expect(fadeOf(mesh)).toBe(0)
+      lay({ bandId: 'e-Budget-Rent' })
+      expect(strengths(mesh)).toEqual(near(BY_RENT))
+      film(false)
+      expect(fadeOf(mesh)).toBe(0)
+    })
+
+    it('fades nothing for a band or a shape that the drawing does not hold', () => {
+      open(settledInto(budget()))
+      film(true)
+      lay({ bandId: 'gone' })
+      expect(fadeOf(bandsOf('sk1'))).toBe(0)
+      lay({ nodeId: 'gone' })
+      expect(fadeOf(bandsOf('sk1'))).toBe(0)
+    })
+
+    it('leaves the stage whole: after it nothing is faded, and what the person points at then eases in', () => {
+      open(settledInto(budget()))
+      frame()
+      film(true)
+      lay({ bandId: 'e-Budget-Rent' })
+      const mesh = bandsOf('sk1')
+      expect(fadeOf(mesh)).toBe(1)
+      act(() => useUI.setState({ exporting: false, filmShowsHover: false, filmHover: null, hoveredNodeId: 'Food' }))
+      expect(fadeOf(mesh)).toBe(0)
+      frame()
+      expect(fadeOf(mesh)).toBeGreaterThan(0)
+      expect(fadeOf(mesh)).toBeLessThan(1)
+    })
   })
 
   it('fades by the band under the pointer: the stage is asked once however many moves come before a frame, and not while the pointer rests or is over a panel', () => {

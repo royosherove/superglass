@@ -15,7 +15,7 @@ import { Backend } from './backend'
 import { createMcpServer } from './server'
 
 /**
- * `pointer`, `canvasTools` and `labels` in the options of `export_diagram`: what the tool says of them, which
+ * `hover`, `pointer`, `canvasTools` and `labels` in the options of `export_diagram`: what the tool says of them, which
  * values it hands to the server as they were sent, and which end at the tool. The asking of the server is
  * counted and its options are held; no browser is started: the stand-in of these cases has none to launch.
  */
@@ -35,15 +35,16 @@ interface Answer {
 
 /** The sentence of each option in the schema of the tool, to the letter. */
 const SAID: Record<FilmTick, string> = {
+  hover: 'With "what": "recording" as mp4, gif or webm and no "script": the highlight, the card and the moving dots of what the pointer was on are drawn. On where it is left out; false leaves them out.',
   pointer: 'With "what": "recording" as mp4, gif or webm and no "script": true draws an arrow where the pointer was, with a ring at each press. Off where it is left out.',
   canvasTools:
-    'With "what": "recording" as mp4, gif or webm and no "script": true draws the tools of the canvas: the grid of the drawing, the outline and the handles of what was selected, the highlight of what was under the pointer, and the view cube in the 3D view. Off where it is left out.',
+    'With "what": "recording" as mp4, gif or webm and no "script": true draws the tools of the canvas: the grid of the drawing, the outline and the handles of what was selected, the dots to connect from, and the view cube in the 3D view. Off where it is left out.',
   labels:
     'With "what": "recording" as mp4, gif or webm and no "script": true writes, on a panel at the bottom, the name of the phase that was in hand and the title of a command that was chosen. Off where it is left out. Beside a 3D model (glb) it is the text of the model, true where it is left out.',
 }
 
 /** The clause of the description, to the letter. */
-const CLAUSE = '; the film of a kept recording shows the canvas alone unless "pointer", "canvasTools" or "labels" in "options" is true'
+const CLAUSE = '; the film of a kept recording shows what the pointer brought up unless "hover" in "options" is false, and more where "pointer", "canvasTools" or "labels" in "options" is true'
 
 /** A text that no answer may say back: its letters and its digits are looked for apart. */
 const MARK = `weir${String.fromCodePoint(0x202e)}8126`
@@ -87,7 +88,7 @@ beforeEach(() => {
   door.mockClear()
 })
 
-describe('pointer, canvasTools and labels in the options of export_diagram', () => {
+describe('hover, pointer, canvasTools and labels in the options of export_diagram', () => {
   it('stand in the schema, each true or false with one sentence of 300 letters at the most', async () => {
     const tool = (await client.listTools()).tools.find(({ name }) => name === 'export_diagram')
     const options = (tool?.inputSchema.properties as Record<string, { properties?: Record<string, { type?: string; description?: string }> }> | undefined)?.options
@@ -103,7 +104,7 @@ describe('pointer, canvasTools and labels in the options of export_diagram', () 
     for (const tick of FILM_TICKS) expect(CLAUSE).toContain(`"${tick}"`)
   })
 
-  it.each([true, false])('go to the server as they were sent beside a kept recording: all three %s', async (value) => {
+  it.each([true, false])('go to the server as they were sent beside a kept recording: every one %s', async (value) => {
     const sent = Object.fromEntries(FILM_TICKS.map((tick) => [tick, value]))
     const answer = await exported('gif', 'recording', sent)
     expect(door).toHaveBeenCalledTimes(1)

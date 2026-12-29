@@ -6,10 +6,10 @@ import type { VideoFormat } from './video'
  * The film of a kept recording, for a page that makes files for a server (server/render.ts): the page reads the
  * recording from the server as the app that it is, by the door that hands one out, holds it to the drawing on
  * its stage and makes the film as Save of a person makes it: in the size as recorded, and where nothing is
- * ticked with no pointer, no tools of the canvas and no labels. A server that was asked ticks hands them on
- * (`FILM_TICKS`), and is answered with the film which of them the recording does not hold. Nothing of the
- * drawing, of its steps of Undo or of the view is written here: the film has the stage on the loan of the player
- * of recordings, which gives it back.
+ * asked with what the pointer brought up, and with no pointer, no tools of the canvas and no labels. A server that
+ * was asked ticks hands on the whole list of those that are on (`FILM_TICKS`), and is answered with the film which
+ * of them the recording does not hold. Nothing of the drawing, of its steps of Undo or of the view is written here:
+ * the film has the stage on the loan of the player of recordings, which gives it back.
  *
  * Whoever asks is an agent with no window to look at, so where no film comes this rejects with a whole
  * sentence: the one that the reader of recordings or the film itself says, and one of its own where the page
@@ -22,7 +22,7 @@ import type { VideoFormat } from './video'
  * The ticks of "The recording" in the Export window that the film of a kept recording takes, by the names that
  * the window hands the film. A page that makes files for a server says by this list which ticks its build takes.
  */
-export const FILM_TICKS = ['pointer', 'canvasTools', 'labels'] as const satisfies readonly (keyof TakeFilmChoice)[]
+export const FILM_TICKS = ['hover', 'pointer', 'canvasTools', 'labels'] as const satisfies readonly (keyof TakeFilmChoice)[]
 export type FilmTick = (typeof FILM_TICKS)[number]
 
 /** The film of a kept recording that was asked ticks, with the asked ticks that the recording does not hold: the film shows none of those. */
@@ -58,8 +58,9 @@ function notHandedOut({ why, status }: KeptRefusal): Error {
  * its own bears its kind as `status`: 404 for a recording that is no longer kept, 409 for a door that is busy,
  * 504 for one that was not read in time, 400 for bytes that are no recording and for one of another drawing.
  *
- * With `ticks`, the ticks that are on, the film shows each that the recording holds, and the answer names those
- * that it does not hold beside the film. The tools of the canvas bring what the pointer did with them. Without, the film is the canvas alone and the answer is the film.
+ * With `ticks`, every tick that is on, the film shows each that the recording holds and no other, so a list of
+ * none asks the canvas alone; the answer names those that the recording does not hold beside the film. Without,
+ * the film shows what the pointer brought up, as the window that saves one has it at first, and the answer is the film.
  */
 export function filmOfKeptRecording(take: string, kind: VideoFormat): Promise<Blob>
 export function filmOfKeptRecording(take: string, kind: VideoFormat, ticks: readonly FilmTick[]): Promise<TickedFilm>
@@ -70,9 +71,9 @@ export async function filmOfKeptRecording(take: string, kind: VideoFormat, ticks
   if ('why' in read) throw notHandedOut(read)
   if ('said' in read) throw refusedAs(400, read.said)
   if (!onItsDrawing(read.take)) throw refusedAs(400, OF_ANOTHER_DRAWING)
-  if (ticks === undefined) return filmTake(read.take, { kind })
+  if (ticks === undefined) return filmTake(read.take, { kind, hover: true })
   const { TAKE_CAN_SHOW } = await import('./dialog/takeTicks')
   const on = FILM_TICKS.filter((tick) => ticks.includes(tick))
-  const film = await filmTake(read.take, { kind, ...Object.fromEntries(on.map((tick) => [tick, true])), ...(on.includes('canvasTools') && { hover: true }) })
+  const film = await filmTake(read.take, { kind, ...Object.fromEntries(on.map((tick) => [tick, true])) })
   return { film, notRecorded: on.filter((tick) => !TAKE_CAN_SHOW[tick](read.take)) }
 }

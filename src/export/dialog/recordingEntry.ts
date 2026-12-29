@@ -139,7 +139,7 @@ export async function saveRecording(choice: TakeFilmChoice): Promise<void> {
 
 /** The first tick under the sizes, and what it does. */
 export const HOVER_TICK = 'Hover'
-export const HOVER_SHOWS = 'Draws the highlight, card and moving dots of what you pointed at.'
+export const HOVER_SHOWS = 'Draws the highlight, card, notes and dots of what you pointed at.'
 
 /** The tick under it, and what it does. */
 export const POINTER_TICK = 'Pointer'

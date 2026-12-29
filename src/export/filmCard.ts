@@ -4,6 +4,7 @@ import type { ArchDocument, ID } from '../model/types'
 import { POINTER_MARK } from '../record/pointerMark'
 import { countAt, stateAt } from '../record/take'
 import type { At, PointerPlace, Take } from '../record/take'
+import type { CardStands } from '../record/takeCard'
 import { plateFont } from '../scene/factory/plate'
 import { captionLines } from '../scene/factory/stageText'
 import type { Hover } from '../store/canvasToolsHidden'
@@ -24,7 +25,7 @@ import type { LabelPen } from './filmLabel'
  * says, and the drawing of it beside the place where the pointer rested. It is the head of the card that the
  * canvas shows (../ui/whatIs/WhatIsCard.tsx), its name and under it the name of its kind, in the words of the
  * functions that that card asks. A take holds what was under the pointer and where the pointer was, each with
- * its times, and no card: when a card stood is worked out here (`stayOn`).
+ * its times: when a card stood is worked out here (`stayOn`). How it stood is as the take noted it.
  *
  * Pure: no store, no stage and no page. The drawing goes to the pen that is handed in, as text.
  */
@@ -40,6 +41,8 @@ export interface FilmCard {
   readonly at: PointerPlace
   /** The millisecond at which it came: one card is told from the next by it. */
   readonly came: number
+  /** How it stood, as the take noted it; in the corner where the take notes no card of this item. */
+  readonly stands: CardStands
 }
 
 /** A card that stood: from the millisecond that its entry bears up to `gone`. */
@@ -192,6 +195,17 @@ function aroundItem(doc: ArchDocument, item: WhatIsItem): ArchDocument {
   return { ...doc, nodes: only(doc.nodes, 'node' in item ? [item.node] : ends), edges }
 }
 
+/** How the card of an item stood that was gone at `gone`: as the last note of a card of it by then says. */
+function howItStood(take: Take, item: WhatIsItem, gone: number): CardStands {
+  const [kind, id] = 'node' in item ? ['shape', item.node] : ['connector', item.connector]
+  const track = take.card ?? []
+  for (let at = countAt(track, gone) - 1; at >= 0; at--) {
+    const { is } = track[at]
+    if (is && is.kind === kind && is.id === id) return is.stands
+  }
+  return 'corner'
+}
+
 /** The card that stands `ms` after the press on Record, in the words of the drawing of that moment as the phase that holds the stage draws it; null where none stands. */
 export function cardAt(take: Take, ms: number): FilmCard | null {
   const rests = restsOf(take)
@@ -200,7 +214,7 @@ export function cardAt(take: Take, ms: number): FilmCard | null {
   const { ms: came, is: rest } = rests[last]
   const { state, look } = stateAt(take, ms)
   const words = wordsOf(withShapesAsOf(aroundItem(state, rest.item), look.rest?.phaseHolds?.phase ?? null), rest.item)
-  return words && { ...words, item: rest.item, at: rest.at, came }
+  return words && { ...words, item: rest.item, at: rest.at, came, stands: howItStood(take, rest.item, rest.gone) }
 }
 
 /** The first card of a take, as it came; null for a take in which none stood. */
@@ -232,6 +246,9 @@ const CLEAR_OF_ARROW = POINTER_MARK.arrow + 2 * POINTER_MARK.edge
 
 /** The room of the drawn arrow with its tip at a place, in pixels of the screen. */
 const arrowBox = (x: number, y: number): Box => ({ left: x - POINTER_MARK.edge, top: y - POINTER_MARK.edge, width: CLEAR_OF_ARROW, height: CLEAR_OF_ARROW })
+
+/** The room of the drawn arrow from its tip, for a card that keeps off it. */
+export const ARROW_ROOM: Box = arrowBox(0, 0)
 
 /** How the film holds the stage, as `stageInFilm` of ./recording.ts says it. */
 export interface StageHeld {

@@ -22,10 +22,8 @@ const READ_IT_THEMSELVES: Record<string, string> = {
   'interaction/view/useStageCursor.ts': 'the cursor of the person',
   'layerDive.ts': 'which layers a gesture works on',
   'miniature/Miniature.tsx': 'when a model may come over the shape',
-  'names/ShapeNames.tsx': 'which name comes forward, never in a capture',
+  'names/ShapeNames.tsx': 'which name stays a moment after the pointer left, never in a capture',
   'overlay/menuTarget.ts': 'what a menu opens on',
-  'sankey/SankeyBandsView.tsx': 'which bands light up, never in a capture',
-  'sankey/SankeyLabels.tsx': 'which bar shows a name that does not fit',
   'stage/rig/aim.ts': 'where the camera goes',
   'stage/rig/dive.ts': 'when the camera works out its layers anew',
 }

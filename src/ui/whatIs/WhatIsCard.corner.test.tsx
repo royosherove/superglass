@@ -153,6 +153,65 @@ describe('where a card stands for a person who chose "Beside the shape"', () => 
   })
 })
 
+describe('where a card stands while the corner of Record is on the page', () => {
+  /** The corner of Record as it is drawn: Stop alone, or the wider row of a take that is held. */
+  const STOP = new DOMRect(905, 12, 83, 34)
+  const HELD = new DOMRect(660, 12, 328, 34)
+  let record: HTMLElement
+  beforeEach(() => {
+    record = document.createElement('div')
+    record.className = 'record-corner'
+    record.getBoundingClientRect = () => STOP
+    document.body.append(record)
+  })
+  afterEach(() => record.remove())
+  const wire = (): void => {
+    act(() => useDoc.setState(({ doc }) => ({ doc: { ...doc, edges: { wire: createEdge({ id: 'wire', source: 'agent', target: 'box' }) } } })))
+    seen.shapes = { agent: { left: 440, top: 440, width: 80, height: 60 }, box: { left: 200, top: 440, width: 80, height: 60 } }
+  }
+  const restOnWire = (x: number, y: number): void => {
+    pointerAt(x, y)
+    act(() => void window.dispatchEvent(new MouseEvent('pointermove', { clientX: x, clientY: y })))
+    act(() => useUI.getState().setHovered({ nodeId: null, edgeId: 'wire' }))
+    rest()
+  }
+
+  it.each([
+    ['Stop', STOP],
+    ['Play, Save and what stands beside them', HELD],
+  ])('a card in the top right corner stands under it, 8 px from it: %s', (_, box) => {
+    record.getBoundingClientRect = () => box
+    restOnShape({ left: 700, top: 250, width: 80, height: 60 })
+
+    expect(stands()).toEqual({ left: TOP_RIGHT.left, top: 54 })
+  })
+
+  it('a card that stands in another corner stands where it stands without Record', () => {
+    restOnShape({ left: 100, top: 150, width: 80, height: 60 })
+
+    expect(stands()).toEqual(TOP_LEFT)
+  })
+
+  it('a connector’s card in the top right corner stands under it', () => {
+    wire()
+    restOnWire(900, 200)
+
+    expect(stands()).toEqual({ left: TOP_RIGHT.left, top: 54 })
+  })
+
+  it.each(['shape', 'connector'])('beside its item, the card of a %s does not lie on it', (kind) => {
+    act(() => chooseCardAppears('beside'))
+    if (kind === 'shape') restOnShape({ left: 620, top: 0, width: 80, height: 60 })
+    else {
+      wire()
+      restOnWire(600, 8)
+    }
+
+    const { left, top } = stands()
+    expect(left < STOP.right && left + SIZE.width > STOP.left && top < STOP.bottom && top + SIZE.height > STOP.top).toBe(false)
+  })
+})
+
 describe('what a card says of how it stands, for a recording that notes it', () => {
   const SHAPE = { left: 300, top: 200, width: 80, height: 60 }
 

@@ -13,7 +13,9 @@ import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
  * of a button is cut, the track keeps its least width, and the corner shares no pixel with the room of the view
  * cube, the list of hidden layers and the card of an update. One case works it by real keys: Space, the arrows
  * of the track and Escape. One case turns the tick Pointer on in the Export window and closes the window
- * without a saving: the look then draws the recorded pointer. The words are read from their one file.
+ * without a saving: the look then draws the recorded pointer. Two cases rest a real pointer on a shape near the
+ * corner: while a take is recorded and while it is held the card of the shape lies on no part of the corner, and
+ * Stop is pressed while the card is up; while the take is looked at no card comes. The words are read from their one file.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -280,3 +282,68 @@ test('by real keys: Space stands the look and runs it on, on the bar and on the 
   expect(await person()).toEqual(before)
   expect(errors).toEqual([])
 })
+
+/** Where the shape stands from the right edge and the top of the stage, in px, for each place of its card: left of the corner at its widest, and near enough for the card to come there. */
+const NEAR_THE_CORNER = { corner: { right: 480, top: 130 }, beside: { right: 370, top: 30 } } as const
+
+/** Lays the first shape of the drawing at that place of the stage as the camera sees it, and answers where it is on the page. */
+async function layNearTheCorner(page: Page, { right, top }: { right: number; top: number }): Promise<{ x: number; y: number }> {
+  const shape = await page.evaluate(
+    (from) => {
+      const { bridge, useDoc } = window.__app
+      const { camera, gl } = bridge.root!
+      const { width, height } = gl.domElement.getBoundingClientRect()
+      const at = camera.position.clone().set(1 - (2 * from.right) / width, 1 - (2 * from.top) / height, 0).unproject(camera)
+      const { doc, updateNode } = useDoc.getState()
+      const id = Object.keys(doc.nodes)[0]
+      updateNode(id, { position: { ...doc.nodes[id].position, x: at.x, z: at.z } })
+      return id
+    },
+    { right, top },
+  )
+  await viewAtRest(page)
+  return shapeOnPage(page, shape)
+}
+
+for (const [appears, place] of Object.entries(NEAR_THE_CORNER)) {
+  test(`the card of a shape lies on no part of the corner while a take is recorded and held, and Stop is pressed with the card up: the card ${appears === 'corner' ? 'in the nearest corner' : 'beside the shape'}, both interfaces`, async ({ page }) => {
+    await page.addInitScript((where) => window.localStorage.setItem('superglass.cardAppears', JSON.stringify({ appears: where })), appears)
+    const card = page.locator('.whatis')
+    for (const [name, { query, record }] of Object.entries(INTERFACES)) {
+      const errors = await openApp(page, `${query}&mode=2d`)
+      await viewAtRest(page)
+      const at = await layNearTheCorner(page, place)
+      await record(page).click()
+      /** The pointer comes to rest on the shape, and its card comes and is clear of the corner. */
+      const cardIsClear = async (phase: string): Promise<void> => {
+        await page.mouse.move(at.x - 40, at.y + 120)
+        await expect(card).toHaveCount(0)
+        await page.mouse.move(at.x, at.y, { steps: 4 })
+        await expect(card, `${name}, ${phase}: the card comes`).toBeVisible()
+        await twentyFrames(page)
+        expect(shareAPixel((await card.boundingBox())!, (await corner(page).boundingBox())!), `${name}, ${phase}: the card lies on the corner`).toBe(false)
+      }
+
+      await corner(page).getByRole('button', { name: RECORD }).click()
+      await cardIsClear('recording')
+      // The hand goes straight to Stop: the press lands on it, whatever is still on the stage.
+      const stop = (await corner(page).getByRole('button', { name: new RegExp(`^${STOP}`) }).boundingBox())!
+      await page.mouse.move(stop.x + stop.width / 2, stop.y + stop.height / 2)
+      await page.mouse.down()
+      await page.mouse.up()
+      await expect.poll(() => reads(page)).toEqual(HELD)
+      await cardIsClear('held')
+
+      await corner(page).getByRole('button', { name: PLAY }).click()
+      await corner(page).getByRole('button', { name: PAUSE }).click()
+      await page.mouse.move(at.x - 40, at.y + 120)
+      await page.mouse.move(at.x, at.y, { steps: 4 })
+      await page.waitForTimeout(1000)
+      await expect(card, `${name}, looked at: no card comes`).toHaveCount(0)
+      await page.keyboard.press('Escape')
+      await expect.poll(() => reads(page)).toEqual(HELD)
+      await forgetKeptTakes(page)
+      expect(errors, name).toEqual([])
+    }
+  })
+}

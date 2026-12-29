@@ -12,8 +12,8 @@ import type { ExportedFile, ExportRequestOptions, ExporterOptions } from './rend
 import { EXPORT_READY_MS, exportReady } from './testing/exportReady'
 
 /**
- * The ticks of the film of a kept recording by the server's export (`pointer`, `canvasTools` and `labels` beside
- * `what: "recording"` as mp4, gif or webm): which reach the page, each refusal before the folder is looked at
+ * The ticks of the film of a kept recording by the server's export (`hover`, `pointer`, `canvasTools` and `labels`
+ * beside `what: "recording"` as mp4, gif or webm): which reach the page, each refusal before the folder is looked at
  * and before a page is opened, and what the answer says of a tick that the recording does not hold. No Chromium
  * is started: the browser is a stand-in that keeps the job and runs the exporter's own function against a
  * stand-in of the app's window, whose handle says which ticks its build takes and what it says back.
@@ -70,11 +70,15 @@ vi.mock('playwright-core', () => {
 const root = mkdtempSync(path.join(tmpdir(), 'export-recording-ticks-'))
 const dir = path.join(root, 'ws')
 const DRAWING = 'Tide mill'
-const TICKS = ['pointer', 'canvasTools', 'labels'] as const
+const TICKS = ['hover', 'pointer', 'canvasTools', 'labels'] as const
 type Tick = (typeof TICKS)[number]
 
-/** Every set of ticks that holds one at the least, in the order of the list. */
+/** Every set of the ticks that are off where they are left out, of one at the least, in the order of the list. */
 const SETS: Tick[][] = [['pointer'], ['canvasTools'], ['labels'], ['pointer', 'canvasTools'], ['pointer', 'labels'], ['canvasTools', 'labels'], ['pointer', 'canvasTools', 'labels']]
+/** The same sets, each without the hover and with it, and the hover alone. */
+const SETS_AND_HOVER: Tick[][] = [['hover'], ...SETS, ...SETS.map((ticks): Tick[] => ['hover', ...ticks])]
+/** What a build from before the hover takes. */
+const BEFORE_THE_HOVER = ['pointer', 'canvasTools', 'labels']
 
 /** The one recording that the folder keeps of the drawing. */
 let kept: ListedTake
@@ -115,10 +119,12 @@ async function asked(format: string, options: ExportRequestOptions): Promise<{ s
   }
 }
 
+/** Every tick asked true by its name. */
+const ALL_ON = { hover: true, pointer: true, canvasTools: true, labels: true }
 const on = (ticks: readonly Tick[]): Record<string, boolean> => Object.fromEntries(ticks.map((tick) => [tick, true]))
 const film = (said: string, bytes = 'ticked'): object => ({ bytes: new Uint8Array(Buffer.from(bytes)), mime: 'image/gif', filename: 'Tide mill.gif', renderer: 'browser', said })
 
-/** The job and the call of a film with no tick: what a server from before the ticks hands the page, field for field. */
+/** The job and the call of a film that was asked nothing: what a server from before the ticks hands the page, field for field. */
 function expectTheJobOfNoTick(): void {
   expect(page.jobs).toHaveLength(1)
   expect(Object.keys(page.jobs[0]).sort()).toEqual(['doc', 'focus', 'format', 'options', 'run', 'settle', 'take', 'view'])
@@ -127,29 +133,44 @@ function expectTheJobOfNoTick(): void {
 }
 
 describe('the ticks of the film of a kept recording at the door of the server', () => {
-  it('are the three that the page takes, by the names of the Export window', () => {
+  it('are those that the page takes, by the names of the Export window, the hover first', () => {
     expect([...FILM_TICKS]).toEqual([...TICKS])
   })
 
-  it.each(SETS.map((ticks) => [ticks]))('reach the page as asked, those that are on in the order of the list, and leave the options of the job: %j', async (ticks) => {
+  it.each(SETS.map((ticks) => [ticks]))('reach the page as asked, those that are on in the order of the list with the hover before them, and leave the options of the job: %j', async (ticks) => {
     expect(await asked('gif', { what: 'recording', ...on([...ticks].reverse()) })).toEqual(film(NAMED))
-    expect(page.jobs.map((job) => job.ticks)).toEqual([ticks])
+    expect(page.jobs.map((job) => [job.ticks, job.named])).toEqual([[['hover', ...ticks], ticks]])
     expect(page.jobs[0].options).toEqual({ framing: 'fit', what: 'recording', layerIds: undefined })
-    expect(page.filmed).toEqual([[kept.take, 'gif', ticks]])
+    expect(page.filmed).toEqual([[kept.take, 'gif', ['hover', ...ticks]]])
     expect(folder.lookedAt).toBe(1)
   })
 
-  it('take a tick that is false for a tick left out: beside a tick that is on it does not reach the page', async () => {
+  it.each<[string, ExportRequestOptions, Tick[], Tick[]]>([
+    ['the hover false alone: a list of none, the canvas alone', { hover: false }, [], ['hover']],
+    ['the hover false and the pointer true: the pointer alone', { hover: false, pointer: true }, ['pointer'], ['hover', 'pointer']],
+    ['the hover false and every other true', { hover: false, pointer: true, canvasTools: true, labels: true }, ['pointer', 'canvasTools', 'labels'], [...TICKS]],
+    ['the hover false and every other false', { hover: false, pointer: false, canvasTools: false, labels: false }, [], ['hover']],
+    ['the hover true alone', { hover: true }, ['hover'], ['hover']],
+    ['every one true', { hover: true, pointer: true, canvasTools: true, labels: true }, [...TICKS], [...TICKS]],
+  ])('leave the hover out where it is false, and hand the page a whole list: %s', async (_sent, options, list, named) => {
+    expect(await asked('gif', { what: 'recording', ...options })).toEqual(film(NAMED))
+    expect(page.jobs.map((job) => [job.ticks, job.named])).toEqual([[list, named]])
+    expect(page.jobs[0].options).toEqual({ framing: 'fit', what: 'recording', layerIds: undefined })
+    expect(page.filmed).toEqual([[kept.take, 'gif', list]])
+  })
+
+  it('take a tick other than the hover that is false for one left out: beside a tick that is on it does not reach the page', async () => {
     expect(await asked('gif', { what: 'recording', take: kept.take, pointer: false, canvasTools: true, labels: false })).toEqual(film(NAMED))
-    expect(page.jobs.map((job) => job.ticks)).toEqual([['canvasTools']])
-    expect(page.filmed).toEqual([[kept.take, 'gif', ['canvasTools']]])
+    expect(page.jobs.map((job) => job.ticks)).toEqual([['hover', 'canvasTools']])
+    expect(page.filmed).toEqual([[kept.take, 'gif', ['hover', 'canvasTools']]])
   })
 
   it.each<[string, ExportRequestOptions]>([
     ['no tick', {}],
-    ['all three false', { pointer: false, canvasTools: false, labels: false }],
+    ['the hover standing and holding nothing', { hover: undefined }],
+    ['all three others false', { pointer: false, canvasTools: false, labels: false }],
     ['one false', { labels: false }],
-  ])('WITH NO TICK ON THE JOB AND THE CALL OF THE PAGE ARE THOSE OF A SERVER WITHOUT TICKS, FIELD FOR FIELD: %s', async (_sent, ticks) => {
+  ])('WHERE NOTHING IS ASKED THE JOB AND THE CALL OF THE PAGE ARE THOSE OF A SERVER WITHOUT TICKS, FIELD FOR FIELD: %s', async (_sent, ticks) => {
     expect(await asked('gif', { what: 'recording', ...ticks })).toEqual(film(NAMED, 'canvas'))
     expectTheJobOfNoTick()
   })
@@ -157,7 +178,7 @@ describe('the ticks of the film of a kept recording at the door of the server', 
   it('take the name of the recording and the bound of time beside them, as before', async () => {
     expect(await asked('gif', { what: 'recording', take: kept.take, timeout: 60_000 })).toEqual(film(NAMED, 'canvas'))
     expect(await asked('gif', { what: 'recording', take: kept.take, timeout: 60_000, pointer: true })).toEqual(film(NAMED))
-    expect(page.filmed).toEqual([[kept.take, 'gif'], [kept.take, 'gif', ['pointer']]])
+    expect(page.filmed).toEqual([[kept.take, 'gif'], [kept.take, 'gif', ['hover', 'pointer']]])
   })
 })
 
@@ -167,7 +188,7 @@ describe('a tick that is not true or false', () => {
   it.each(WRONG.flatMap(([what, value]) => TICKS.map((tick) => [tick, what, value] as const)))('is refused by the name of its option before the folder is looked at and before a page is opened: %s as %s', async (tick, _what, value) => {
     const says = `"options.${tick}" must be true or false.`
     expect(await asked('mp4', { what: 'recording', [tick]: value })).toEqual({ status: 400, says })
-    expect(await asked('mp4', { what: 'recording', take: kept.take, pointer: true, canvasTools: true, labels: true, [tick]: value })).toEqual({ status: 400, says })
+    expect(await asked('mp4', { what: 'recording', take: kept.take, ...ALL_ON, [tick]: value })).toEqual({ status: 400, says })
     expect(folder.lookedAt).toBe(0)
     expect(page.opened).toBe(0)
   })
@@ -199,27 +220,28 @@ describe('a key beside the film of a kept recording that is none of its list', (
 })
 
 describe('what the answer says of a tick that the recording does not hold', () => {
-  const REASONS: Record<Tick, string> = { pointer: 'no pointer movement was recorded', canvasTools: 'no grid, selection or 3D view was recorded', labels: 'no phase or command was recorded' }
+  const REASONS: Record<Tick, string> = { hover: 'no hover was recorded', pointer: 'no pointer movement was recorded', canvasTools: 'no grid, selection or 3D view was recorded', labels: 'no phase or command was recorded' }
 
   it.each(TICKS)('is one sentence behind the one that names the recording, with the reason of the Export window: %s', async (tick) => {
     page.saysBack = [tick]
-    expect(await asked('gif', { what: 'recording', pointer: true, canvasTools: true, labels: true })).toEqual(film(`${NAMED} "options.${tick}" is not in the video: ${REASONS[tick]}.`))
+    expect(await asked('gif', { what: 'recording', ...ALL_ON })).toEqual(film(`${NAMED} "options.${tick}" is not in the video: ${REASONS[tick]}.`))
   })
 
   it.each<[Tick[], string]>([
+    [['hover', 'pointer'], '"options.hover" and "options.pointer" are not in the video: no hover or pointer movement was recorded.'],
     [['pointer', 'canvasTools'], '"options.pointer" and "options.canvasTools" are not in the video: no pointer movement, grid, selection or 3D view was recorded.'],
     [['pointer', 'labels'], '"options.pointer" and "options.labels" are not in the video: no pointer movement, phase or command was recorded.'],
     [['canvasTools', 'labels'], '"options.canvasTools" and "options.labels" are not in the video: no grid, selection, 3D view, phase or command was recorded.'],
     [['pointer', 'canvasTools', 'labels'], '"options.pointer", "options.canvasTools" and "options.labels" are not in the video: no pointer movement, grid, selection, 3D view, phase or command was recorded.'],
-  ])('names two and three in one sentence, in the order of the list: %j', async (missing, sentence) => {
+    [[...TICKS], '"options.hover", "options.pointer", "options.canvasTools" and "options.labels" are not in the video: no hover, pointer movement, grid, selection, 3D view, phase or command was recorded.'],
+  ])('names two and more in one sentence, in the order of the list: %j', async (missing, sentence) => {
     page.saysBack = [...missing].reverse()
-    expect(await asked('gif', { what: 'recording', pointer: true, canvasTools: true, labels: true })).toEqual(film(`${NAMED} ${sentence}`))
+    expect(await asked('gif', { what: 'recording', ...ALL_ON })).toEqual(film(`${NAMED} ${sentence}`))
   })
 
   it('gives each reason letter for letter as a sentence under the ticks of the Export window gives it', async () => {
-    for (const missing of SETS) {
-      // The window with the tick Hover offered: the server names the hover in no reason.
-      const window = videoHolds({ hover: true, pointer: !missing.includes('pointer'), tools: !missing.includes('canvasTools'), labels: !missing.includes('labels') })
+    for (const missing of SETS_AND_HOVER) {
+      const window = videoHolds({ hover: !missing.includes('hover'), pointer: !missing.includes('pointer'), tools: !missing.includes('canvasTools'), labels: !missing.includes('labels') })
       page.saysBack = missing
       const answered = (await asked('gif', { what: 'recording', ...on(missing) })) as ExportedFile
       const reason = answered.said?.slice(answered.said.indexOf('not in the video: ') + 'not in the video: '.length)
@@ -229,12 +251,20 @@ describe('what the answer says of a tick that the recording does not hold', () =
   })
 
   it('says nothing more of a recording that holds every tick that was asked', async () => {
-    expect(await asked('gif', { what: 'recording', pointer: true, canvasTools: true, labels: true })).toEqual(film(NAMED))
+    expect(await asked('gif', { what: 'recording', ...ALL_ON })).toEqual(film(NAMED))
   })
 
   it('says nothing of a tick that was not asked, whatever the page says back', async () => {
     page.saysBack = ['labels', 'canvasTools']
     expect(await asked('gif', { what: 'recording', pointer: true })).toEqual(film(NAMED))
+  })
+
+  it.each<[string, ExportRequestOptions]>([
+    ['beside a tick that is on', { pointer: true }],
+    ['where it is false', { hover: false }],
+  ])('says nothing of the hover of a recording that holds none unless it was asked true by its name: %s', async (_sent, options) => {
+    page.saysBack = ['hover']
+    expect(await asked('gif', { what: 'recording', ...options })).toEqual(film(NAMED))
   })
 
   const LONG = 100_000
@@ -251,16 +281,19 @@ describe('what the answer says of a tick that the recording does not hold', () =
     ['a list of lists and of objects', () => [['pointer'], { labels: true }, null, 7], ''],
   ])('takes of what the page says back only names of its own list, each once, and writes the sentence itself: %s', async (_what, saysBack, sentence) => {
     page.saysBack = saysBack()
-    expect(await asked('gif', { what: 'recording', pointer: true, canvasTools: true, labels: true })).toEqual(film(`${NAMED}${sentence}`))
+    expect(await asked('gif', { what: 'recording', ...ALL_ON })).toEqual(film(`${NAMED}${sentence}`))
   })
 })
 
 describe('a page of a build from before the ticks', () => {
-  const BUILD_AGAIN = { status: 500, says: 'The gif export failed: This build of the web app cannot show the pointer, the tools of the canvas or labels in the film of a kept recording. Build the app again ("npm run build").' }
+  const buildAgain = (...lacks: readonly string[]) => ({
+    status: 500,
+    says: `The gif export failed: This build of the web app cannot take the option${lacks.length > 1 ? 's' : ''} ${lacks.map((tick) => `"${tick}"`).join(', ')} for the film of a kept recording. Build the app again ("npm run build").`,
+  })
 
-  it.each(SETS.map((ticks) => [ticks]))('is told to build the app again where a tick is on, and is asked no film: %j', async (ticks) => {
+  it.each(SETS_AND_HOVER.map((ticks) => [ticks]))('is told to build the app again where a tick is on, and is asked no film: %j', async (ticks) => {
     page.takes = undefined
-    expect(await asked('gif', { what: 'recording', ...on(ticks) })).toEqual(BUILD_AGAIN)
+    expect(await asked('gif', { what: 'recording', ...on(ticks) })).toEqual(buildAgain(...ticks))
     expect(page.filmed).toEqual([])
     expect(page.drawn).toEqual([])
   })
@@ -271,9 +304,33 @@ describe('a page of a build from before the ticks', () => {
     expectTheJobOfNoTick()
   })
 
+  it('that takes the three others and no hover films where nothing is asked, as before', async () => {
+    page.takes = BEFORE_THE_HOVER
+    expect(await asked('gif', { what: 'recording' })).toEqual(film(NAMED, 'canvas'))
+    expectTheJobOfNoTick()
+  })
+
+  it.each(SETS.map((ticks) => [ticks]))('that takes the three others films what was asked without the hover that nobody named: %j', async (ticks) => {
+    page.takes = BEFORE_THE_HOVER
+    expect(await asked('gif', { what: 'recording', ...on(ticks) })).toEqual(film(NAMED))
+    expect(page.filmed).toEqual([[kept.take, 'gif', ticks]])
+  })
+
+  it.each<[string, ExportRequestOptions]>([
+    ['true', { hover: true }],
+    ['false', { hover: false }],
+    ['true beside the pointer', { hover: true, pointer: true }],
+    ['false beside the pointer', { hover: false, pointer: true }],
+  ])('that takes the three others is told to build the app again for a hover asked by its name, and is asked no film: %s', async (_sent, options) => {
+    page.takes = BEFORE_THE_HOVER
+    expect(await asked('gif', { what: 'recording', ...options })).toEqual(buildAgain('hover'))
+    expect(page.filmed).toEqual([])
+    expect(page.drawn).toEqual([])
+  })
+
   it('that takes one tick is told so for another, and films the one that it takes', async () => {
     page.takes = ['pointer']
-    expect(await asked('gif', { what: 'recording', pointer: true, labels: true })).toEqual(BUILD_AGAIN)
+    expect(await asked('gif', { what: 'recording', pointer: true, labels: true })).toEqual(buildAgain('labels'))
     expect(page.filmed).toEqual([])
     expect(await asked('gif', { what: 'recording', pointer: true })).toEqual(film(NAMED))
     expect(page.filmed).toEqual([[kept.take, 'gif', ['pointer']]])
@@ -283,6 +340,7 @@ describe('a page of a build from before the ticks', () => {
 describe('the same words beside another export', () => {
   it.each([
     ['a picture of the diagram', 'png', { pointer: true, canvasTools: false, labels: 'on' }, '"options.pointer" goes with the film of a kept recording alone: leave it out.'],
+    ['a picture of the diagram with the hover', 'png', { hover: true, pointer: true }, '"options.hover" goes with the film of a kept recording alone: leave it out.'],
     ['a clip of the diagram', 'webm', { pointer: 'x', canvasTools: true, labels: true }, '"options.pointer" must be true or false.'],
   ] as const)('are refused by the name of the first that is not false, with no page and no look at the folder: %s', async (_what, format, options, says) => {
     expect(await asked(format, options)).toEqual({ status: 400, says })

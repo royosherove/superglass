@@ -2,13 +2,25 @@
 
 ## Unreleased
 
-- A video that you save from a recording now shows what you pointed at. The shape or connector is highlighted,
-  dots move along the connectors of the shape, a loop that lit up is lit, and a small card gives the name and
-  kind. It works in the flat view and in 3D. The new tick "Hover" in the Export window does this. It is on
-  until you turn it off, and your browser remembers that. "Pointer", the arrow, is still a tick of its own.
-  "Handles" now draws only the tools, such as the handles and the dots to connect from. Recordings kept since
-  version 0.12.0 show all this too when you save them again, except that a lit loop needs a more recent one.
-  Older recordings hold nothing of what you pointed at. A video with moving dots is a larger file.
+- A video that you save from a recording now shows what you pointed at. The shape or connector is
+  highlighted, dots move along the connectors of the shape, a loop that lit up is lit, and the card comes up
+  as in the app, with its notes, links and small map, in the light or dark look you recorded in. It works in
+  the flat view and in 3D. The new tick "Hover" in the Export window does this. It is on until you turn it
+  off, and your browser remembers that. "Pointer", the arrow, is still a tick of its own. "Handles" now
+  draws only the tools, such as the handles and the dots to connect from. Recordings kept since version
+  0.12.0 show all this too when you save them again, except that a lit loop needs a more recent one. Older
+  recordings hold nothing of what you pointed at. A video with moving dots is a larger file.
+- A video that an agent or the command line saves from a kept recording now shows what you pointed at too,
+  as in the app. To leave it out, add `--option hover=false`, or `hover: false` through MCP and the API. The
+  option `canvasTools` now draws only the tools. If your built app is too old for an option that you ask
+  for, the error names that option.
+- In a video of a Sankey diagram the other bands now fade while you point at a band or a bar, as they do in
+  the app. The name of a small shape that you point at shows in the video too. Both follow the tick "Hover".
+  A band that you pointed at needs a new recording; for a bar, recordings since version 0.12.0 are enough.
+  What you point at or have selected while you save no longer changes the picture or the video of a Sankey
+  diagram.
+- While you record, the card of the shape you point at no longer covers "Stop". It stays clear of "Play" and
+  "Save" too.
 - An agent finds a shape by the name you see on the stage, also when the shape has that name only from a later
   phase on. The outline that the agent reads first now says each later name and each later kind of a shape,
   with the phase it starts in.

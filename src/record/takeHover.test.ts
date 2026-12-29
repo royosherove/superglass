@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Hover } from '../store/canvasToolsHidden'
 import type { At, Take } from './take'
-import { holdsHover, hoverAt, hoverOf, NOTHING_HOVERED, noteHover, sameHover, TAKE_HOVER_MOST, takeShowsHover, withBand, withLitLoop } from './takeHover'
+import { holdsHover, hoverAt, hoverOf, NOTHING_HOVERED, noteHover, sameHover, TAKE_HOVER_MOST, withBand, withLitLoop } from './takeHover'
 import { stillTake } from './takeWrittenTestkit'
 
 const shape = (nodeId: string): Hover => ({ nodeId, edgeId: null, loopId: null })
@@ -104,38 +104,6 @@ describe('two entries of the hover', () => {
 function oneShape(): Hover {
   return shape('oven')
 }
-
-describe('whether a film of a take can show its hover', () => {
-  it.each([
-    ['a take with no track', undefined, false],
-    ['a track of entries of nothing', [{ ms: 0, is: NOTHING_HOVERED }], false],
-    ['a shape', [{ ms: 5, is: shape('oven') }], true],
-    ['a connector', [{ ms: 5, is: line('chute') }], true],
-    ['a loop after an entry of nothing', [{ ms: 0, is: NOTHING_HOVERED }, { ms: 5, is: loop('retry') }], true],
-    ['a band and nothing else, of which a film draws nothing', [{ ms: 5, is: withBand(NOTHING_HOVERED, 'rent') }], false],
-    ['a lit loop and nothing else', [{ ms: 5, is: lit('reheat') }, { ms: 9, is: NOTHING_HOVERED }], true],
-  ])('%s', (_, track, shows) => {
-    expect(takeShowsHover(track ? hovering(track) : stillTake())).toBe(shows)
-  })
-
-  it('is found once a take: asked again, no entry is read', () => {
-    let read = 0
-    const entry = { ms: 0, is: shape('oven') }
-    const track = [
-      Object.defineProperty({ ms: 0 }, 'is', {
-        get: () => {
-          read += 1
-          return entry.is
-        },
-      }) as At<Hover>,
-    ]
-    const take = hovering(track)
-    expect(takeShowsHover(take)).toBe(true)
-    const first = read
-    expect(takeShowsHover(take)).toBe(true)
-    expect(read).toBe(first)
-  })
-})
 
 describe('the track of the hover while a take is made', () => {
   it('begins with what stood at the press, at nought, and holds nothing where nothing stood', () => {

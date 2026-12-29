@@ -3,6 +3,7 @@ import { hoverNow } from '../hoverFlow/clock'
 import { DOTS_UP_TO } from '../hoverFlow/large'
 import { phaseAt } from '../hoverFlow/pace'
 import type { ArchDocument, ID } from '../model/types'
+import { POINTER_MARK } from '../record/pointerMark'
 import { stillTake } from '../record/takeWrittenTestkit'
 import type { At, Take } from '../record/take'
 import { hoverAt } from '../record/takeHover'
@@ -84,6 +85,50 @@ describe('the hover of a take laid on the stage', () => {
     laid.back()
     stop()
     expect(writes).toBe(0)
+  })
+})
+
+describe('the card of a take laid on the page', () => {
+  const take = (): Take => ({ ...takeOf([on(ONTO, 'hub'), on(1500, null)]), head: { theme: 'light', names: true } })
+  const laidNow = () => useUI.getState().filmCard
+
+  it('is what stood, one object from the millisecond at which it came until it went, with the place of the pointer and the theme of the take', () => {
+    const laid = hoverLaid(take(), true, { arrow: false })
+    laid.at(CAME - 1)
+    expect(laidNow()).toBeNull()
+    laid.at(CAME)
+    const card = laidNow()
+    expect(card).toEqual({ item: { node: 'hub' }, came: CAME, stands: 'corner', pointer: { x: 0.2, y: 0.5 }, arrow: null, theme: 'light', seen: false })
+    laid.at(1499)
+    expect(laidNow()).toBe(card)
+    laid.at(1500)
+    expect(laidNow()).toBeNull()
+  })
+
+  it('knows the room of the arrow where one is drawn', () => {
+    const laid = hoverLaid(take(), true, { arrow: true })
+    laid.at(CAME)
+    expect(laidNow()?.arrow).toEqual({ left: -POINTER_MARK.edge, top: -POINTER_MARK.edge, width: POINTER_MARK.arrow + 2 * POINTER_MARK.edge, height: POINTER_MARK.arrow + 2 * POINTER_MARK.edge })
+    laid.back()
+  })
+
+  it('wears the theme of the page for a take that notes none', () => {
+    useUI.setState({ theme: 'dark' })
+    const laid = hoverLaid({ ...take(), head: undefined }, true, { arrow: false })
+    laid.at(CAME)
+    expect(laidNow()?.theme).toBe('dark')
+    laid.back()
+  })
+
+  it('is taken back with the rest, and laid by nobody who did not ask for it', () => {
+    const laid = hoverLaid(take(), true, { arrow: false })
+    laid.at(CAME)
+    laid.back()
+    expect(laidNow()).toBeNull()
+    const none = hoverLaid(take(), true)
+    none.at(CAME)
+    expect(laidNow()).toBeNull()
+    none.back()
   })
 })
 

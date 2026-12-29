@@ -11,10 +11,10 @@ import type { ExportedFile, ExportFormat, ExportRequestOptions, ExportWhat } fro
 import { EXPORT_READY_MS, exportReady } from './testing/exportReady'
 
 /**
- * `pointer`, `canvasTools` and `labels` beside every export that is no film of a kept recording: one that is true,
+ * `hover`, `pointer`, `canvasTools` and `labels` beside every export that is no film of a kept recording: one that is true,
  * or that is neither true nor false, is refused by its name in one sentence before a run is worked out or a page
  * is opened; one that is false asks nothing (`labels` beside a 3D model of the diagram is the text of the model
- * and goes to the page), and a call without the three is answered as before. No Chromium is started: the browser
+ * and goes to the page), and a call without them is answered as before. No Chromium is started: the browser
  * is a stand-in that keeps the job, and the line of runs counts what it works out.
  */
 
@@ -86,6 +86,7 @@ async function asked(format: string, options: ExportRequestOptions, doc: ArchDoc
 
 /** The one sentence of each option that is true, to the letter. */
 const REFUSED: Record<FilmTick, string> = {
+  hover: '"options.hover" goes with the film of a kept recording alone: leave it out.',
   pointer: '"options.pointer" goes with the film of a kept recording alone: leave it out.',
   canvasTools: '"options.canvasTools" goes with the film of a kept recording alone: leave it out.',
   labels: '"options.labels" goes with the film of a kept recording and with a 3D model of the diagram alone: leave it out.',
@@ -115,8 +116,8 @@ const shows = (what: ExportWhat, format: ExportFormat, tick: FilmTick): boolean 
 /** A word that names no kind of export. */
 const NO_KIND: string = 'tale'
 
-/** The three keys standing and holding nothing, as code that calls the exporter may write them. */
-const NOTHING = { pointer: undefined, canvasTools: undefined, labels: undefined }
+/** The keys standing and holding nothing, as code that calls the exporter may write them. */
+const NOTHING = { hover: undefined, pointer: undefined, canvasTools: undefined, labels: undefined }
 
 /** The texts and the drawings that are written with no browser, each with a run where it is of one. */
 const WRITTEN: ReadonlyArray<readonly [string, ExportFormat, ExportRequestOptions]> = [
@@ -145,8 +146,8 @@ beforeEach(() => {
   page.opened = 0
 })
 
-describe('an export without pointer, canvasTools and labels', () => {
-  it.each(WRITTEN)('answers with bytes, and the same bytes where the three keys stand and hold nothing: %s', async (name, format, options) => {
+describe('an export without hover, pointer, canvasTools and labels', () => {
+  it.each(WRITTEN)('answers with bytes, and the same bytes where the keys stand and hold nothing: %s', async (name, format, options) => {
     const plain = (await asked(format, options)) as ExportedFile
     expect(plain.bytes.byteLength).toBeGreaterThan(0)
     keep(`${name}\t${sum(plain.bytes)}`)
@@ -176,7 +177,7 @@ describe('an export without pointer, canvasTools and labels', () => {
   })
 })
 
-describe('pointer, canvasTools and labels beside an export that has nothing to show for them', () => {
+describe('hover, pointer, canvasTools and labels beside an export that has nothing to show for them', () => {
   it('are asked of every kind in every format', () => {
     const asks = KINDS.flatMap(([what, format]) => FILM_TICKS.filter((tick) => !shows(what, format, tick)))
     keep(`cases of the walk\t${KINDS.length} kinds in a format\t${asks.length * VALUES} cases`)
@@ -196,7 +197,7 @@ describe('pointer, canvasTools and labels beside an export that has nothing to s
     }
     expect(page.opened).toBe(0)
     expect(runs.worked).toBe(0)
-    // What the export answers with none of the three, whether a file or a refusal of its own.
+    // What the export answers with none of them, whether a file or a refusal of its own.
     const plain = await asked(format, { what, scenario: 'Spring flood' })
     for (const tick of ticks) expect(await asked(format, { what, scenario: 'Spring flood', [tick]: false }), tick).toEqual(plain)
   })
@@ -204,6 +205,7 @@ describe('pointer, canvasTools and labels beside an export that has nothing to s
   it('names the first of the list that is not false where several stand', async () => {
     expect(await asked('md', { what: 'story', labels: true, pointer: false })).toEqual(refusal('labels'))
     expect(await asked('md', { what: 'story', canvasTools: true, pointer: true })).toEqual(refusal('pointer'))
+    expect(await asked('md', { what: 'story', pointer: true, hover: true })).toEqual(refusal('hover'))
     expect(await asked('png', { labels: 7, canvasTools: MARK })).toEqual(notTrueOrFalse('canvasTools'))
     expect(await asked('png', { labels: 7, canvasTools: true })).toEqual(refusal('canvasTools'))
     expect(await asked('glb', { labels: true, canvasTools: true })).toEqual(refusal('canvasTools'))

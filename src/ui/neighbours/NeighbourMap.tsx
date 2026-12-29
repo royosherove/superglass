@@ -579,8 +579,8 @@ export function NeighbourMap(props: NeighbourMapProps) {
   const presenting = useUI((s) => s.presenting)
   const sides = useSides(doc, shape)
   const outside = useMemo(() => outsideRows(fromOutsideNow(file, shape.id), (other) => shapeThere(file, other)), [file, shape.id, phase])
-  // Before a room and in a capture nothing leaves the diagram: the door's own condition, asked whenever the interface changes.
-  const leaves = useUI(() => !nothingGoes())
+  // Before a room and in a capture nothing leaves the diagram: the door's own condition, asked whenever the interface changes. The card that a recording shows looks as it did while it was made; it takes no press.
+  const leaves = useUI((s) => s.filmCard !== null || !nothingGoes())
   const map = useRef<HTMLDivElement | null>(null)
   const travel = useTravel(map, props.open === true, by)
   const backTo = usePartOnStage((drawn) => (travel.back ? shapeIn(drawn.nodes, travel.back.to) : undefined))

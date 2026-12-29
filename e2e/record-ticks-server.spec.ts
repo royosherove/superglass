@@ -11,11 +11,13 @@ import { forgetKeptTakes, keptTakes, serverIsBehind } from './record-kept.ts'
  * The ticks of the Export window in the film that the server makes of a kept recording, by a real pointer at
  * 1280 x 720. A drawing with two phases and its grid shown is saved in the workspace of the server and opened by
  * its address; a take on it, in which the pointer moved, a shape was selected and a phase was taken in hand, is
- * kept at Stop. The export of the server is then asked for its film as a GIF: with no tick, with each tick alone
- * and with all three. Every film has the same count of pictures, and a picture near the end differs from the
- * film with no tick where the tick draws: the arrow where the pointer rested, the ink of the grid and of the
- * selection, the panel of a label at the bottom. A second take, in which the pointer never came onto the canvas,
- * is filmed with the tick of the pointer as it is filmed without, and the answer says why.
+ * kept at Stop. The export of the server is then asked for its film as a GIF: with nothing asked, with the hover
+ * false, with each other tick alone and with all three. Every film has the same count of pictures. While the
+ * pointer was on the shape the film with nothing asked shows what it brought up, and the one with the hover false
+ * does not. A picture near the end differs from the film with nothing asked where a tick draws: the arrow where the
+ * pointer rested, the ink of the grid and of the selection, the panel of a label at the bottom. A second take, in
+ * which the pointer never came onto the canvas, is filmed with the tick of the pointer as it is filmed without, and
+ * the answer says why; it says so of the hover too, and only where the hover is asked.
  *
  * THE CASE NEEDS THE APP'S OWN SERVER BEHIND THE PAGE, with a workspace it may write in and a browser that it can
  * start. Against a page with no server it is skipped.
@@ -34,7 +36,7 @@ const shape = (id: string, label: string, x: number, z: number, more: object = {
 const GRID_INK = '#ff00ff'
 const isGridInk = (red: number, green: number, blue: number): boolean => red - green >= 48 && blue - green >= 48
 
-/** A tide mill in two phases, with its grid shown in that ink: a wheel and a sluice at Neap, and a hopper that comes with Spring. */
+/** A tide mill in two phases, with its grid shown in that ink: a wheel and a sluice with a connector at Neap, and a hopper that comes with Spring. */
 const MILL = {
   format: 'superglass',
   version: 1,
@@ -49,7 +51,7 @@ const MILL = {
     { id: 'p_spring', name: 'Spring' },
   ],
   nodes: Object.fromEntries([shape('wheel', 'Wheel', -200, 0), shape('sluice', 'Sluice', 60, 0), shape('hopper', 'Hopper', 320, 120, { phase: 'p_spring' })]),
-  edges: {},
+  edges: { race: { id: 'race', source: { nodeId: 'wheel', side: 'auto' }, target: { nodeId: 'sluice', side: 'auto' }, routing: 'orthogonal', label: '', style: { color: 'auto', width: 2.5, dash: 'solid', arrowStart: 'none', arrowEnd: 'arrow', opacity: 1 } } },
 }
 
 const TICKS = ['pointer', 'canvasTools', 'labels'] as const
@@ -153,14 +155,16 @@ function differ(a: Picture, b: Picture, only: (red: number, green: number, blue:
 /** The least count of pixels by which a tick shows in a picture: an arrow, the lines of the grid, a panel with two lines of words; and the outline of a selected shape with its handles. */
 const DRAWN_AT_LEAST = { pointer: 40, canvasTools: 400, labels: 600 }
 const SELECTION_AT_LEAST = 100
+/** The same for what the pointer brought up at a shape: its highlight, its card and the dots along its connector. */
+const HOVER_AT_LEAST = 300
 
 /** The name that the drawing of the case that runs bears, and no other case, run or try of it. */
 const ownName = (): string => `${MILL.name} ${test.info().testId} ${test.info().workerIndex}-${test.info().repeatEachIndex}-${test.info().retry}`
 
-test('The film that the server makes of a kept recording shows the pointer, the grid with the handles of a selected shape and the name of the phase where their options are true, each where it draws, in as many pictures as the film with none; of a recording with no pointer movement the film is made as without, and the answer says why', async ({ page, request }) => {
+test('The film that the server makes of a kept recording shows what the pointer brought up unless the hover is false, and the pointer, the grid with the handles of a selected shape and the name of the phase where their options are true, each where it draws, in as many pictures as the film with nothing asked; of a recording with no pointer movement the film is made as without, and the answer says why', async ({ page, request }) => {
   test.skip(!(await serverIsBehind(request)), 'the app’s server keeps the recording and makes the film in a page of its own, and none answers behind this address')
-  // The server makes one film at a time, and this case asks for eight.
-  test.setTimeout(420_000)
+  // The server makes one film at a time, and this case asks for nine.
+  test.setTimeout(480_000)
   const name = ownName()
   const saved = await request.post('/api/diagrams', { data: { ...MILL, name } })
   expect(saved.status()).toBe(201)
@@ -171,22 +175,25 @@ test('The film that the server makes of a kept recording shows the pointer, the 
     await expect.poll(() => page.evaluate(() => window.__app.useDoc.getState().doc.name as string)).toBe(name)
     await forgetKeptTakes(page, name)
     const canvas = (await page.locator('[data-testid="stage"] canvas').boundingBox())!
-    /** Where the pointer rests: on the canvas, clear of every shape and of the bottom of the picture. */
-    const rests = { x: 0.22, y: 0.3 }
+    /** Where the pointer rests: on the canvas, well clear of every shape, which stays under the pointer a little way out while it is selected, and of the bottom of the picture. */
+    const rests = { x: 0.22, y: 0.14 }
     const rest = { x: canvas.x + canvas.width * rests.x, y: canvas.y + canvas.height * rests.y }
     expect(await page.evaluate(([left, top]) => document.elementFromPoint(left, top)?.tagName, [rest.x, rest.y])).toBe('CANVAS')
     const selected = () => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds as string[])
     const ownTakes = async (): Promise<string[]> => (await keptTakes(page)).filter((take) => take.name === name).map(({ take }) => take)
 
-    // The take: the pointer comes onto the canvas and selects the wheel, the second phase is taken in hand, and the pointer rests on the canvas to Stop.
+    // The take: the pointer comes onto the canvas, rests on the wheel until its card and its dots have come and selects it, the second phase is taken in hand, and the pointer rests on the canvas to Stop.
     await tab(page, RECORD).click()
     await corner(page).getByRole('button', { name: RECORD }).click()
     await expect(corner(page).getByRole('button')).toHaveText(new RegExp(`^${STOP}\\d:\\d\\d$`))
     const wheel = await shapeOnPage(page, 'wheel')
     /** Where the wheel stands on the canvas, each way as a share of it: the film as recorded has the shape of the canvas. */
     const wheelAt = { x: (wheel.x - canvas.x) / canvas.width, y: (wheel.y - canvas.y) / canvas.height }
+    /** Halfway from the wheel to the sluice, where the connector runs. */
+    const midway = (wheelAt.x + ((await shapeOnPage(page, 'sluice')).x - canvas.x) / canvas.width) / 2
     await page.mouse.move(wheel.x - 120, wheel.y - 80)
     await page.mouse.move(wheel.x, wheel.y, { steps: 5 })
+    await page.waitForTimeout(1_800)
     await page.mouse.click(wheel.x, wheel.y)
     await expect.poll(selected).toEqual(['wheel'])
     await page.waitForTimeout(500)
@@ -201,20 +208,40 @@ test('The film that the server makes of a kept recording shows the pointer, the 
     expect(held).toMatch(/^[0-9a-f]{32}$/)
     await corner(page).getByRole('button', { name: CLOSE }).click()
 
-    // The films of that take, asked of the server: with no tick, with each alone, with all three.
+    // The films of that take, asked of the server: with nothing asked, with the hover false, with each other tick alone, with all three.
     const bare = await filmAsked(request, id, { take: held })
     expect([bare.status, bare.said]).toEqual([200, expect.stringMatching(new RegExp(`^The film is of the recording ${held}, made [^ ]+, [0-9.]+ s\\.$`))])
+    const hoverless = await filmAsked(request, id, { take: held, hover: false })
     const all = await filmAsked(request, id, { take: held, ...ALL })
     const alone = { pointer: await filmAsked(request, id, { take: held, pointer: true }), canvasTools: await filmAsked(request, id, { take: held, canvasTools: true }), labels: await filmAsked(request, id, { take: held, labels: true }) }
     // The recording holds all three: the answer names it and says nothing more.
-    expect([all, ...Object.values(alone)].map((film) => [film.status, film.said])).toEqual(Array.from({ length: 4 }, () => [200, bare.said]))
+    expect([hoverless, all, ...Object.values(alone)].map((film) => [film.status, film.said])).toEqual(Array.from({ length: 5 }, () => [200, bare.said]))
     const pictures = picturesOfGif(bare.bytes)
     expect(pictures).toBeGreaterThan(20)
-    expect([all, ...Object.values(alone)].map((film) => picturesOfGif(film.bytes))).toEqual([pictures, pictures, pictures, pictures])
+    expect([hoverless, all, ...Object.values(alone)].map((film) => picturesOfGif(film.bytes))).toEqual(Array.from({ length: 5 }, () => pictures))
+
+    const look = process.env.RECORD_TICKS_LOOK
+    if (look) {
+      mkdirSync(look, { recursive: true })
+      for (const [film, { bytes }] of Object.entries({ ticked: all, bare, hoverless })) writeFileSync(join(look, `${film}.gif`), bytes)
+    }
+
+    // The first picture in which the dots run along the connector of the wheel, which is highlighted: the film with the hover false has none of it.
+    let hovered = -1
+    let hover: Differs = { pixels: 0, box: null }
+    while ((hover.box?.right ?? 0) < midway && hovered < pictures - 1) {
+      hovered += 1
+      hover = differ(await pictureOf(page, bare.bytes, hovered), await pictureOf(page, hoverless.bytes, hovered))
+    }
+    expect(hover.pixels, 'the pixels that the hover draws').toBeGreaterThanOrEqual(HOVER_AT_LEAST)
+    const broughtUp = hover.box!
+    expect(broughtUp.left < wheelAt.x && midway <= broughtUp.right && broughtUp.top < wheelAt.y && wheelAt.y < broughtUp.bottom).toBe(true)
 
     // A picture of the last half second: the phase holds the stage, the wheel is selected, the pointer rests.
     const late = pictures - 5
     const canvasOnly = await pictureOf(page, bare.bytes, late)
+    // Off every shape the pointer brings nothing up: the two films show the same.
+    expect(differ(canvasOnly, await pictureOf(page, hoverless.bytes, late)).pixels).toBe(0)
     const withTools = await pictureOf(page, alone.canvasTools.bytes, late)
     const drawn = { pointer: differ(await pictureOf(page, alone.pointer.bytes, late), canvasOnly), canvasTools: differ(withTools, canvasOnly), labels: differ(await pictureOf(page, alone.labels.bytes, late), canvasOnly) }
     const withAll = differ(await pictureOf(page, all.bytes, late), canvasOnly)
@@ -226,7 +253,7 @@ test('The film that the server makes of a kept recording shows the pointer, the 
     const panel = drawn.labels.box!
     expect(panel.top).toBeGreaterThan(0.66)
     expect(panel.left < 0.5 && panel.right > 0.5).toBe(true)
-    // The tools: the lines of the grid reach across the picture in their ink, of which the film with no tick holds none;
+    // The tools: the lines of the grid reach across the picture in their ink, of which the film with nothing asked holds none;
     // and what is drawn in another ink stands around the wheel: the outline of the selected shape with its handles.
     const grid = differ(withTools, canvasOnly, isGridInk)
     expect(grid.pixels).toBeGreaterThanOrEqual(DRAWN_AT_LEAST.canvasTools)
@@ -253,23 +280,23 @@ test('The film that the server makes of a kept recording shows the pointer, the 
     const unpointed = await filmAsked(request, id, { take: still })
     const pointed = await filmAsked(request, id, { take: still, pointer: true })
     expect([pointed.status, pointed.said]).toEqual([200, `${unpointed.said} "options.pointer" is not in the video: no pointer movement was recorded.`])
+    const unhovered = await filmAsked(request, id, { take: still, hover: true })
+    expect([unhovered.status, unhovered.said]).toEqual([200, `${unpointed.said} "options.hover" is not in the video: no hover was recorded.`])
+    expect(unpointed.said).not.toContain('not in the video')
     const stillPictures = picturesOfGif(unpointed.bytes)
     expect(picturesOfGif(pointed.bytes)).toBe(stillPictures)
     expect(differ(await pictureOf(page, pointed.bytes, stillPictures - 1), await pictureOf(page, unpointed.bytes, stillPictures - 1)).pixels).toBe(0)
     expect(errors).toEqual([])
 
-    const look = process.env.RECORD_TICKS_LOOK
     if (!look) return
-    mkdirSync(look, { recursive: true })
-    writeFileSync(join(look, 'ticked.gif'), all.bytes)
-    writeFileSync(join(look, 'bare.gif'), bare.bytes)
-    // Three moments: the wheel just selected with the pointer on it, the phase in hand with the pointer at rest, and the last half second.
-    const moments = { selected: Math.round(pictures * 0.3), phase: Math.round(pictures * 0.7), late }
+    // The moments: the dots first shown and half a second later, the wheel just selected with the pointer on it, the phase in hand with the pointer at rest, and the last half second.
+    const moments = { hovered, resting: Math.min(hovered + 7, pictures - 1), selected: Math.round(pictures * 0.3), phase: Math.round(pictures * 0.7), late }
     for (const [moment, index] of Object.entries(moments)) {
       writeFileSync(join(look, `ticked-${moment}.png`), (await pictureOf(page, all.bytes, index)).png)
       writeFileSync(join(look, `bare-${moment}.png`), (await pictureOf(page, bare.bytes, index)).png)
+      writeFileSync(join(look, `hoverless-${moment}.png`), (await pictureOf(page, hoverless.bytes, index)).png)
     }
-    const seen = { pictures, stillPictures, size: [canvasOnly.width, canvasOnly.height], moments, drawn, grid, selection, withAll, said: { bare: bare.said, all: all.said, pointed: pointed.said }, seconds: { bare: bare.seconds, all: all.seconds, pointer: alone.pointer.seconds, canvasTools: alone.canvasTools.seconds, labels: alone.labels.seconds, pointed: pointed.seconds }, bytes: { bare: bare.bytes.length, all: all.bytes.length } }
+    const seen = { pictures, stillPictures, size: [canvasOnly.width, canvasOnly.height], moments, hover, drawn, grid, selection, withAll, said: { bare: bare.said, all: all.said, pointed: pointed.said }, seconds: { bare: bare.seconds, hoverless: hoverless.seconds, all: all.seconds, pointer: alone.pointer.seconds, canvasTools: alone.canvasTools.seconds, labels: alone.labels.seconds, pointed: pointed.seconds }, bytes: { bare: bare.bytes.length, hoverless: hoverless.bytes.length, all: all.bytes.length } }
     writeFileSync(join(look, 'seen.json'), JSON.stringify(seen, null, 1))
   } finally {
     await forgetKeptTakes(page, name).catch(() => undefined)

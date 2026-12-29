@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Selection } from '../model/types'
-import { canvasToolsFilmed, canvasToolsHidden, connectorDrawnHovered, connectorDrawnSelected, hoverLaidFilmed, loopDrawnLit, loopDrawnPicked, selectionDrawn, shapeDrawnHovered, shapeDrawnSelected, shapeWithDotsFilmed } from './canvasToolsHidden'
+import { bandHoveredDrawn, canvasToolsFilmed, canvasToolsHidden, connectorDrawnHovered, connectorDrawnSelected, hoverLaidFilmed, loopDrawnLit, loopDrawnPicked, selectionDrawn, shapeDrawnHovered, shapeDrawnSelected, shapeWithDotsFilmed } from './canvasToolsHidden'
 import type { Hover } from './canvasToolsHidden'
 import { useUI } from './uiStore'
 
@@ -150,6 +150,24 @@ describe('what the canvas draws as under the pointer and as the picked loop', ()
     const rest = useUI.getInitialState()
     expect(rest.filmHover).toBeNull()
     expect([shapeDrawnHovered(rest, 'vat'), connectorDrawnHovered(rest, 'pipe'), loopDrawnPicked(rest), hoverLaidFilmed(rest)]).toEqual([false, false, null, false])
+  })
+})
+
+describe('the band of a Sankey that the canvas draws as under the pointer', () => {
+  /** The person points at the band to the savings; a film laid the band to the rent. */
+  const laid: Hover = { nodeId: null, edgeId: null, loopId: null, bandId: 'to-rent' }
+  const work = { exporting: false, filmShowsHover: false, filmHover: laid as Hover | null }
+  const film = { ...work, exporting: true, filmShowsHover: true }
+
+  it.each([
+    ['at work is the one of the person, whatever a film left laid', work, 'to-savings', 'to-savings'],
+    ['at work is none where the person points at none', { ...work, filmShowsHover: true }, null, null],
+    ['in a picture is none, though one lies laid and the person points at one', { ...work, exporting: true }, 'to-savings', null],
+    ['in the film that shows the hover is the laid one, and never the one of the person', film, 'to-savings', 'to-rent'],
+    ['in that film is none where the laid entry names none', { ...film, filmHover: { nodeId: 'rent', edgeId: null, loopId: null } }, 'to-savings', null],
+    ['in that film is none where nothing is laid', { ...film, filmHover: null }, 'to-savings', null],
+  ])('%s', (_, ui, ofThePerson, answer) => {
+    expect(bandHoveredDrawn(ui, ofThePerson)).toBe(answer)
   })
 })
 

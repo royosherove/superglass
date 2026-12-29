@@ -89,6 +89,7 @@ export const LOOKING = {
   filmSelection: ['no', 'what the film of a take shows as selected: the film lays it for its pictures and takes it off'],
   filmHover: ['no', 'what the film of a take shows as under the pointer and as picked: the film lays it for its pictures and takes it off'],
   filmLayerId: ['no', 'the layer that the film of a take shows as in hand: the film lays it for its pictures and takes it off'],
+  filmCard: ['no', 'the card that the film of a take shows: the film lays it for its pictures and takes it off'],
   toasts: ['no', 'what the app says'],
 } as const satisfies Record<LookField, readonly [TakeDoes, string]>
 

@@ -59,7 +59,7 @@ describe('the paragraph of the skill on the video of a kept recording', () => {
     expect(FILM).toContain('`superglass export <diagram> --what recording --out take.mp4` / tool `export_diagram { id, format: "mp4", what: "recording" }`')
   })
 
-  it('names the three options that add to the video, each as the command types it and as the tool takes it', () => {
-    for (const tick of FILM_TICKS) expect(FILM).toContain(`\`--option ${tick}=true\` (\`${tick}: true\`)`)
+  it('names the option that leaves the hover out and the three that add to the video, each as the command types it and as the tool takes it', () => {
+    for (const tick of FILM_TICKS) expect(FILM).toContain(`\`--option ${tick}=${tick !== 'hover'}\` (\`${tick}: ${tick !== 'hover'}\`)`)
   })
 })

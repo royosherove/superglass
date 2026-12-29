@@ -154,18 +154,20 @@ function definitionTyped(args: Parsed): boolean {
   return pair !== undefined && keyValues([pair]).what === 'definition'
 }
 
-/** What the film of a kept recording shows where it is asked: three options of an export, typed by their keys. */
-const SHOWN_IN_THE_FILM = ['pointer', 'canvasTools', 'labels']
+/** The options that change what the film of a kept recording shows, typed by their keys, each with the value that changes it. */
+const CHANGE_THE_FILM: Readonly<Record<string, boolean>> = { hover: false, pointer: true, canvasTools: true, labels: true }
+/** The same as a person types them. */
+const FILM_TYPED = Object.entries(CHANGE_THE_FILM).map(([key, value]) => `--option ${key}=${value}`)
 
 /** The options that `export` has a flag for and `screenshot` has none: a script, the pages of a file and the length of a video. */
 const FLAGS_OF_EXPORT_ALONE = ['script', 'includeSubDiagrams', 'perLayer', 'duration', 'fps']
 
 /** Whether `command` takes an option of an export by its key alone, with no flag of its own. */
 const byKeyAlone = (field: string, command: string): boolean =>
-  field === 'slideTitles' || field === 'take' || SHOWN_IN_THE_FILM.includes(field) || ((field === 'shapes' || field === 'labelMode') && command !== 'screenshot') || (FLAGS_OF_EXPORT_ALONE.includes(field) && command !== 'export')
+  field === 'slideTitles' || field === 'take' || Object.hasOwn(CHANGE_THE_FILM, field) || ((field === 'shapes' || field === 'labelMode') && command !== 'screenshot') || (FLAGS_OF_EXPORT_ALONE.includes(field) && command !== 'export')
 
 /** The keys of an export that a refusal names and the command line has a way to type: a flag, or --option. */
-const KEYS_SAID = 'scenario|part|whatIf|lens|work|beat|time|what|movie|second|layer|shapes|only|phase|slideTitles|includeView|take|script|pointer|canvasTools|labels|labelMode|view|mode|width|height|scale|background|theme|diagram|includeSubDiagrams|perLayer|duration|fps'
+const KEYS_SAID = 'scenario|part|whatIf|lens|work|beat|time|what|movie|second|layer|shapes|only|phase|slideTitles|includeView|take|script|hover|pointer|canvasTools|labels|labelMode|view|mode|width|height|scale|background|theme|diagram|includeSubDiagrams|perLayer|duration|fps'
 const SAID_BY_KEY = new RegExp(`"options\\.(${KEYS_SAID})"`, 'g')
 
 /** The flag of a key where the two are not one word. Two cross: the key view is --camera and the key mode is --view. */
@@ -437,9 +439,11 @@ ${SCRIPT_ROW}
                          --option slideTitles=false (pptx: no title slide and no titles on the slides)
                          --option projection=orthographic (a 3D picture without perspective)
                          --option layerNames=false (a 3D picture with the sheets hidden: no layer names)
-                         ${SHOWN_IN_THE_FILM.map((key) => `--option ${key}=true`).join(' ')}
-                         (the film of a kept recording: an arrow at the pointer, the tools of the
-                         canvas, the phase and the command; each is off where it is left out)
+                         ${FILM_TYPED.slice(0, 3).join(' ')}
+                         ${FILM_TYPED.slice(3).join(' ')}
+                         (the film of a kept recording shows what the pointer brought up;
+                         hover=false leaves it out; the arrow at the pointer, the tools of the
+                         canvas, the phase and the command are each off where left out)
                          others by key: ${MORE_OPTIONS.join(', ')}
                          and for a 3D model: ${MODEL_OPTIONS.join(', ')}
 

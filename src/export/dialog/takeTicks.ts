@@ -36,8 +36,8 @@ function hoverSays(shows: (hover: Hover) => boolean): (take: Take | null) => boo
   }
 }
 
-/** True where the take in hand holds a shape or a connector that was under the pointer, or a loop that lit up: only then is the tick Hover offered. */
-export const takeHasHoverShown = hoverSays(({ nodeId, edgeId, litLoopId }) => nodeId !== null || edgeId !== null || litLoopId !== undefined)
+/** True where the take in hand holds a shape, a connector or a band of a Sankey that was under the pointer, or a loop that lit up: only then is the tick Hover offered. */
+export const takeHasHoverShown = hoverSays(({ nodeId, edgeId, litLoopId, bandId }) => nodeId !== null || edgeId !== null || litLoopId !== undefined || bandId !== undefined)
 
 /** True where the hover of the take in hand holds what a tool lies by: a shape, which wears connection dots, or a picked loop, which wears handles. */
 export const takeHasHoverTools = hoverSays(({ nodeId, loopId }) => nodeId !== null || loopId !== null)
@@ -60,5 +60,5 @@ export const takeHoldsCommand = (take: Take | null): boolean => take !== null &&
 /** True where a film of the take in hand can write a label: only then is their tick offered. */
 export const takeHoldsWords = (take: Take | null): boolean => takeHoldsPhase(take) || takeHoldsCommand(take)
 
-/** The question of each tick of a film of a kept recording, by the name that it is asked by. There the tools of the canvas bring the hover with them (../keptRecordingFilm.ts). */
-export const TAKE_CAN_SHOW: Readonly<Record<FilmTick, (take: Take | null) => boolean>> = { pointer: takeHoldsPointer, canvasTools: (take) => takeHasTools(take) || takeHasHoverShown(take), labels: takeHoldsWords }
+/** The question of each tick of a film of a kept recording, by the name that it is asked by. */
+export const TAKE_CAN_SHOW: Readonly<Record<FilmTick, (take: Take | null) => boolean>> = { hover: takeHasHoverShown, pointer: takeHoldsPointer, canvasTools: takeHasTools, labels: takeHoldsWords }

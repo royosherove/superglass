@@ -771,7 +771,7 @@ describe('the tick Hover', () => {
   })
 
   it('is named Hover and says in 65 letters what it draws, no more than the longest hint of the window', () => {
-    expect([HOVER_TICK, HOVER_SHOWS]).toEqual(['Hover', 'Draws the highlight, card and moving dots of what you pointed at.'])
+    expect([HOVER_TICK, HOVER_SHOWS]).toEqual(['Hover', 'Draws the highlight, card, notes and dots of what you pointed at.'])
     expect(HOVER_SHOWS).toHaveLength(65)
   })
 

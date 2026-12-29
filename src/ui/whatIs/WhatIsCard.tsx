@@ -1,6 +1,6 @@
 import { addAfterEffect } from '@react-three/fiber'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import type { RefObject } from 'react'
+import type { CSSProperties, RefObject } from 'react'
 import { Vector3 } from 'three'
 import { FIND_A_COMMAND } from '../../commands/defs/help'
 import { getCommand, shortcutLabel } from '../../commands/registry'
@@ -23,6 +23,7 @@ import { placeDot } from '../../scene/interaction/view/dotPlacement'
 import { useVisuals } from '../../scene/interaction/visuals'
 import { nameOnStage } from '../../scene/nodes/labelLayout'
 import { useDoc } from '../../store/docStore'
+import type { FilmCardLaid } from '../../store/filmCardLaid'
 import { usePartOnStage, withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { Boundary } from '../Boundary'
@@ -40,6 +41,7 @@ import { HOVER_DELAY } from '../kit/Tooltip'
 import { useFloating } from '../kit/useFloating'
 import { layerSignBox } from '../layerSign/box'
 import { cardAppears } from '../settings/cardAppearsChoices'
+import { sizesOf, USUAL } from '../settings/textSizeChoice'
 import { LineSays } from '../lineCard/LineSays'
 import { CLEAR_OF_NEXT, placeOrder } from '../lineCard/placeOrder'
 import { offersBox } from '../suggest/box'
@@ -54,7 +56,7 @@ import { cornerOfOneCard } from './corner'
 import { connectorName, factsNow, headOf } from './facts'
 import { cardStands, handCameFrom, handsNow, letGoOfPointed, lookAgainUnderPointer, movedUnderPointer, onHands, restedElsewhere, restStillAhead } from './hands'
 import { InsideRow } from './InsideRow'
-import { aroundOnScreen, asBox, cardSizes, connectorOnScreen, inCornersOnScreen, leastOf, shapeOnScreen, stageOnScreen, widestInCorner } from './onStage'
+import { aroundOnScreen, asBox, cardSizes, connectorOnScreen, drawnInFilm, inCornersOnScreen, leastOf, pointerInFilm, recordOnScreen, shapeOnScreen, stageOnScreen, widestInCorner } from './onStage'
 import { openCard, useOpenCard } from './open'
 import { OpenCard } from './OpenCard'
 import { givenWay, standsStill, steadyPlace } from './place'
@@ -143,6 +145,9 @@ function useRestedAsNext(wanted: WhatIsAt | null, next: WhatIsAt | null): WhatIs
   return restedNow ?? (counted === wanted ? wanted : null)
 }
 
+/** The stage where there is none. */
+const NO_ROOM: Box = { left: 0, top: 0, width: 0, height: 0 }
+
 /** Where the pointer is, as a box of no size. */
 const pointerNow = (): Box => ({ left: bridge.pointer.clientX, top: bridge.pointer.clientY, width: 0, height: 0 })
 
@@ -228,9 +233,21 @@ function seenNow(node: ID | null, pointer: Box | null, keptOff: readonly ID[], b
     names: textBoxesOf('hand').map(onWindow),
     lines: textBoxesOf('badges').map(onWindow),
     texts: textBoxes().map(onWindow),
-    bars: [...stageBars().map(onWindow), ...(wait ? [onWindow(wait)] : []), ...(work ? [work] : []), ...(sign ? [sign] : []), ...(offers ? [offers] : []), ...ends, ...(inCorner ? inCornersOnScreen(stage) : [])],
+    bars: [...stageBars().map(onWindow), ...(wait ? [onWindow(wait)] : []), ...(work ? [work] : []), ...(sign ? [sign] : []), ...(offers ? [offers] : []), ...ends, ...recordOnScreen(), ...(inCorner ? inCornersOnScreen(stage) : [])],
     model: by === 'pointer' ? modelKeeps().map(onWindow) : [],
   }
+}
+
+/**
+ * The same for the card that a recording shows: the shape and what is its own, the ends of a connector, and of all
+ * else what the recording draws (`drawnInFilm`). Nothing is asked of the page or of what the person at it has in
+ * hand.
+ */
+function seenInFilm(node: ID | null, keptOff: readonly ID[], laid: FilmCardLaid): Seen | null {
+  const stage = stageOnScreen()
+  if (!stage) return null
+  const ends = keptOff.map(shapeOnScreen).filter((box) => box !== null)
+  return { stage, ...ownOnScreen(node), shapeKeptFree: null, names: [], lines: [], texts: [], bars: [...ends, ...drawnInFilm(stage, laid)], model: [] }
 }
 
 /** The item whose card the pointer has gone onto (./hands.ts). */
@@ -301,14 +318,16 @@ function usePressable(card: RefObject<HTMLElement | null>): boolean {
  * (./stageButtons.ts): the card never takes a click from the drawing under it. A card with nothing to press is
  * a tooltip that lets the pointer through: what lies under it is what is pointed at. `item`: what the card is
  * for, the same object for as long as the card stands; `name`: what it is called. A card that is `away`
- * (`useCardPlace`) is none to go into: it is not said to the hands, and no card is kept. Answers what the card's
- * element wears.
+ * (`useCardPlace`) is none to go into: it is not said to the hands, and no card is kept; nor is the card that a
+ * recording shows (`filmed`), which takes no pointer and no key and is said to no screen reader. Answers what the
+ * card's element wears.
  */
-function useGoneInto(card: RefObject<HTMLElement | null>, item: WhatIsItem, name: string, away: boolean) {
-  const pressable = usePressable(card) && !away
+function useGoneInto(card: RefObject<HTMLElement | null>, item: WhatIsItem, name: string, away: boolean, filmed: FilmCardLaid | undefined) {
+  const pressable = usePressable(card) && !away && !filmed
   useEffect(() => (pressable && card.current ? cardStands(item, card.current) : undefined), [pressable, item, card])
   useEffect(() => (pressable && card.current ? wheelIsTheStages(card.current) : undefined), [pressable, card])
   const [buttons] = useState(() => stageButtons(letGoOfPointed, 'stage'))
+  if (filmed) return { inert: true, 'aria-hidden': true, 'data-filmed': filmed.seen ? 'seen' : 'unseen', 'data-theme': filmed.theme } as const
   return pressable ? { role: 'group', 'aria-label': `What ${name} is`, 'data-pressable': '', ...buttons } : { role: 'tooltip' }
 }
 
@@ -319,6 +338,9 @@ function useSaysItStands(item: WhatIsItem, stands: CardStands | null): void {
     return sayCardStands('node' in item ? { kind: 'shape', id: item.node, stands } : { kind: 'connector', id: item.connector, stands })
   }, [item, stands])
 }
+
+/** The sizes of the letters of the card that a recording shows, for its sheet to read: the usual ones, whatever size the person at the page has chosen for the words of their window. */
+const FILMED_LETTERS = Object.fromEntries(Object.entries(sizesOf(USUAL.step)).map(([name, px]) => [`--text-${name}`, `${px}px`])) as CSSProperties
 
 /** The place of one card for as long as it shows (`steadyPlace`), and how it stands there: where no corner has room for a card that is to stand in one, it stands beside its item. */
 function placeOfOneCard(inCorner: boolean) {
@@ -345,11 +367,12 @@ function placeOfOneCard(inCorner: boolean) {
  * clear of the small 3D model that stands beside a shape (./place.ts). Such a card stays on the page, where it is
  * measured for the place it takes when the model has gone, and nothing of it is there: it is not painted, takes
  * no pointer and is said to no screen reader. And how the card `stands` at its place; null where it has none.
+ * The card that a recording shows (`filmed`) stands as the recording says, by the pointer of the recording.
  */
-function useCardPlace(card: RefObject<HTMLDivElement | null>, by: WhatIsAt['by'], besidePointer: boolean, node: ID | null, keptOff: readonly ID[] = NO_SHAPES, order?: PlaceOrder, from?: number) {
+function useCardPlace(card: RefObject<HTMLDivElement | null>, by: WhatIsAt['by'], besidePointer: boolean, node: ID | null, filmed: FilmCardLaid | undefined, keptOff: readonly ID[] = NO_SHAPES, order?: PlaceOrder, from?: number) {
   // Where the pointer rested as the card came: a hand that moves on over the same shape does not take the card along.
-  const [pointer] = useState(pointerNow)
-  const [inCorner] = useState(() => cardAppears() === 'corner')
+  const [pointer] = useState(() => (filmed ? pointerInFilm(stageOnScreen() ?? NO_ROOM, filmed) : pointerNow()))
+  const [inCorner] = useState(() => (filmed ? filmed.stands : cardAppears()) === 'corner')
   // This card's place: chosen as it comes and kept while what it stands at stands still on the screen (./place.ts).
   const [{ placeOf, howItStands }] = useState(() => placeOfOneCard(inCorner))
   // A card with no free place gives way in height, and keeps what it gave way to for as long as it shows.
@@ -358,7 +381,7 @@ function useCardPlace(card: RefObject<HTMLDivElement | null>, by: WhatIsAt['by']
   const [how, setHow] = useState<CardStands | null>(null)
   const spot = (): Box | null => {
     const shown = card.current
-    const seen = shown && seenNow(node, besidePointer ? pointer : null, keptOff, by, inCorner)
+    const seen = shown && (filmed ? seenInFilm(node, keptOff, filmed) : seenNow(node, besidePointer ? pointer : null, keptOff, by, inCorner))
     const stands = shown && seen && placeOf(besidePointer ? pointer : null, { width: shown.offsetWidth, height: shown.offsetHeight }, seen, order, from)
     // Set only where it changes, as the height below: the model alone leaves a card that is on the page no place.
     const none = Boolean(seen && !stands && seen.model.length > 0)
@@ -380,7 +403,7 @@ function useCardPlace(card: RefObject<HTMLDivElement | null>, by: WhatIsAt['by']
   // pointer's keeps its place, and goes once the scene no longer finds its shape there (`useSceneLooksAgain`).
   // While the small map has the view out no place is asked for: the card is pinned under the hand.
   useEffect(() => addAfterEffect(() => void (viewIsOut() || update())), [update])
-  const sized = inCorner ? { ...style, ...widestInCorner(stageOnScreen()) } : style
+  const sized = { ...style, ...(inCorner && widestInCorner(stageOnScreen())), ...(filmed && FILMED_LETTERS) }
   return { ref, style: away ? { ...sized, visibility: 'hidden' as const } : sized, lowered, away, stands: how }
 }
 
@@ -440,7 +463,7 @@ function More({ item, by }: { item: WhatIsItem; by: WhatIsAt['by'] }) {
  * press, which every connector's card has in AI factory, it is a card a person can go into, as a shape's is
  * (`useGoneInto`).
  */
-function ConnectorCard({ at }: { at: ConnectorAt }) {
+function ConnectorCard({ at, filmed }: { at: ConnectorAt; filmed?: FilmCardLaid }) {
   const edge = useDoc((s) => connectorIn(s.doc.edges, at.connector))
   const name = usePartOnStage((drawn) => (edge ? connectorName(drawn, edge) : ''))
   const presenting = useUI((s) => s.presenting)
@@ -454,10 +477,10 @@ function ConnectorCard({ at }: { at: ConnectorAt }) {
     () => (factory ? (pointer, places) => placeOrder(places, { x: pointer.left, y: pointer.top }, handCameFrom(), aroundOnScreen(ends)) : undefined),
     [factory, ends],
   )
-  const { ref, style, lowered, away, stands } = useCardPlace(card, at.by, true, null, ends, order, factory ? CLEAR_OF_NEXT : undefined)
+  const { ref, style, lowered, away, stands } = useCardPlace(card, at.by, true, null, filmed, ends, order, factory ? CLEAR_OF_NEXT : undefined)
   const item = useMemo(() => ({ connector: at.connector }), [at.connector])
-  const goneInto = useGoneInto(card, item, name, away)
-  useSaysItStands(item, edge ? stands : null)
+  const goneInto = useGoneInto(card, item, name, away, filmed)
+  useSaysItStands(item, edge && !filmed ? stands : null)
   if (!edge) return null
   return (
     <Portal>
@@ -480,16 +503,16 @@ function usePictureFacts(): PictureFacts {
   return useMemo(() => ({ viewMode, presenting, runPlays }), [viewMode, presenting, runPlays])
 }
 
-function Card({ at }: { at: ShapeAt }) {
+function Card({ at, filmed }: { at: ShapeAt; filmed?: FilmCardLaid }) {
   const shape = usePartOnStage((drawn) => shapeIn(drawn.nodes, at.node))
   const picture = showsPicture(at.by, usePictureFacts())
   const presenting = useUI((s) => s.presenting)
   const card = useRef<HTMLDivElement | null>(null)
   // Where the card of a wait speaks, that card stands over the shape and this one at the shape, under it.
-  const { ref, style, lowered, away, stands } = useCardPlace(card, at.by, at.by === 'pointer' && !at.underWait, at.node)
+  const { ref, style, lowered, away, stands } = useCardPlace(card, at.by, at.by === 'pointer' && !at.underWait, at.node, filmed)
   const item = useMemo(() => ({ node: at.node }), [at.node])
-  const goneInto = useGoneInto(card, item, shape ? shapeName(shape) : '', away)
-  useSaysItStands(item, shape ? stands : null)
+  const goneInto = useGoneInto(card, item, shape ? shapeName(shape) : '', away, filmed)
+  useSaysItStands(item, shape && !filmed ? stands : null)
   const dots = useDotsWordsOf(at.node)
   if (!shape) return null
   const head = headOf(shape)
@@ -508,10 +531,17 @@ function Card({ at }: { at: ShapeAt }) {
         <DecisionLines item={item} />
         <InsideRow shape={shape} by={at.by} picture={picture} />
         <NeighbourMap shape={shape} by={at.by} folded={at.underWait === true} most={lowered ?? undefined} />
-        {dots !== null && <span className="whatis__dots">{dots}</span>}
+        {/* A hand is told what to do with a dot; who watches a recording has none. */}
+        {dots !== null && !filmed && <span className="whatis__dots">{dots}</span>}
       </div>
     </Portal>
   )
+}
+
+/** The card that a recording shows (`filmCard` of the store): the card of a hand that rested there. Another card of the same item is another one, with a place of its own. */
+function FilmedCard({ laid }: { laid: FilmCardLaid }) {
+  const { item } = laid
+  return 'node' in item ? <Card at={{ node: item.node, by: 'pointer' }} filmed={laid} /> : <ConnectorCard at={{ connector: item.connector, by: 'pointer' }} filmed={laid} />
 }
 
 /**
@@ -537,7 +567,9 @@ function Card({ at }: { at: ShapeAt }) {
  * step of a told story, its name, its kind and its state are the ones on the stage, and they follow while the card
  * stands. What a person writes from the card goes to the drawing itself.
  *
- * It is of the page and not of the scene, so it is in no picture and no clip. It never takes the keyboard, and
+ * It is of the page and not of the scene, so it is in no picture and no clip. The video of a recording lays the card
+ * that stood while it was made (`filmCard`): it stands here unseen, by what the recording says alone, and the video
+ * holds a photograph of it (src/export/cardPhoto.ts). It never takes the keyboard, and
  * it takes the pointer only where it has something to press: a card of words alone lets the pointer through,
  * and a press on the plate of a card that takes it is the stage's all the same (./stageButtons.ts). It
  * is no bar of the stage: the free part of the stage, and so the camera, are what they are without it. THE
@@ -562,9 +594,11 @@ export function WhatIsCard() {
   // The item the pointer came onto while another card was kept has rested since that moment (`nextNow`).
   const restedAsNext = useRestedAsNext(wanted, next)
   const at = rested ?? restedAsNext
+  const laid = useUI((s) => s.filmCard)
   return (
     <Boundary name="What a shape is">
-      {at && ('node' in at ? <Card key={`${at.by}:${at.node}`} at={at} /> : <ConnectorCard key={`connector:${at.connector}`} at={at} />)}
+      {laid && <FilmedCard key={`film:${laid.came}`} laid={laid} />}
+      {at && !laid && ('node' in at ? <Card key={`${at.by}:${at.node}`} at={at} /> : <ConnectorCard key={`connector:${at.connector}`} at={at} />)}
       <OpenCard />
     </Boundary>
   )

@@ -16,10 +16,8 @@ import type { At, Take } from './take'
 /** At the most this many entries of the hover are in one take: as many as the track of the pointer may hold. */
 export const TAKE_HOVER_MOST = TAKE_POINTER_MOST
 
-/** An entry of the hover: what the stage holds of it, and the connector of the band of a Sankey under the pointer, with no key where there is none. */
-export interface TakeHover extends Hover {
-  readonly bandId?: ID
-}
+/** An entry of the hover: the very shape that a film lays on the stage. */
+export type TakeHover = Hover
 
 /** Nothing is under the pointer and no loop is picked: what stood before the first entry, and the entry that ends a track that met its bound. */
 export const NOTHING_HOVERED: Hover = { nodeId: null, edgeId: null, loopId: null }
@@ -39,14 +37,9 @@ export function withBand(hover: Hover, band: ID | null): TakeHover {
   return band === null ? hover : { ...hover, bandId: band }
 }
 
-/** Whether an entry names a shape, a connector, a picked loop or a lit one: what a film draws. */
-function isDrawn(hover: Hover): boolean {
-  return hover.nodeId !== null || hover.edgeId !== null || hover.loopId !== null || hover.litLoopId !== undefined
-}
-
 /** Whether an entry names anything. */
 export function holdsHover(hover: TakeHover): boolean {
-  return isDrawn(hover) || hover.bandId !== undefined
+  return hover.nodeId !== null || hover.edgeId !== null || hover.loopId !== null || hover.litLoopId !== undefined || hover.bandId !== undefined
 }
 
 /** Whether two entries say the same: by the object first, then by their ids. */
@@ -64,22 +57,6 @@ export function hoverAt(take: Take, ms: number, looked?: () => void): TakeHover 
   if (!track) return NOTHING_HOVERED
   const count = countAt(track, ms, looked)
   return count === 0 ? NOTHING_HOVERED : track[count - 1].is
-}
-
-/** What was found of a take: a window asks at each of its drawings, and a track holds thousands of entries. */
-const found = new WeakMap<Take, boolean>()
-
-/**
- * True where a film of this take can show something of its hover: some entry names a shape, a connector, a
- * picked loop or a lit one. Of a band a film draws nothing. Read from the take once; asked again, the answer is the one that was found.
- */
-export function takeShowsHover(take: Take): boolean {
-  let shows = found.get(take)
-  if (shows === undefined) {
-    shows = take.hover?.some((entry) => isDrawn(entry.is)) ?? false
-    found.set(take, shows)
-  }
-  return shows
 }
 
 /** The track of one take while it is made. */

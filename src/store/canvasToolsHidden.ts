@@ -3,13 +3,15 @@ import type { UIState } from './uiStore'
 
 /**
  * What is under the pointer and which loop is picked: the id of a shape, of a connector and of a loop, each or
- * none. And the loop that lit up where the pointer rested on its line: its id, and no key where none is lit.
+ * none. The loop that lit up where the pointer rested on its line, and the connector whose band of a Sankey is
+ * under the pointer: an id each, and no key where there is none.
  */
 export interface Hover {
   readonly nodeId: ID | null
   readonly edgeId: ID | null
   readonly loopId: ID | null
   readonly litLoopId?: ID
+  readonly bandId?: ID
 }
 
 type CaptureFlags = Pick<UIState, 'exporting' | 'filmShowsTools'>
@@ -130,4 +132,13 @@ export function loopDrawnPicked(ui: LoopFlags): ID | null {
  */
 export function loopDrawnLit(ui: Pick<UIState, 'exporting' | 'filmShowsHover' | 'filmHover'>, ofThePerson: ID | null): ID | null {
   return ui.exporting ? (hoverFilmed(ui).litLoopId ?? null) : ofThePerson
+}
+
+/**
+ * The band of a Sankey that the canvas draws as under the pointer now, by its connector, or none: at work the one
+ * that the person points at (`ofThePerson`: the stage finds it, and whoever asks hands it in), in a capture as
+ * `hoverFilmed` says.
+ */
+export function bandHoveredDrawn(ui: Pick<UIState, 'exporting' | 'filmShowsHover' | 'filmHover'>, ofThePerson: ID | null): ID | null {
+  return ui.exporting ? (hoverFilmed(ui).bandId ?? null) : ofThePerson
 }

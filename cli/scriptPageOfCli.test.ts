@@ -138,9 +138,9 @@ describe('what docs/cli.md says of the film of a kept recording', () => {
   /** The row of the command in the table of Output. */
   const FILM_ROW = ROWS.find((row) => row.startsWith(`| \`${NAME.command} export <diagram> --what recording --out `)) ?? ''
 
-  it('types the three options that add to the film, and the command reads each as true', () => {
-    const typed = [...FILM_ROW.matchAll(/`--option (\w+=true)`/g)].map(([, pair]) => pair)
-    expect(typed).toEqual(FILM_TICKS.map((tick) => `${tick}=true`))
-    expect(exportOptions({ values: { option: typed }, positionals: [] }, 'export')).toEqual(Object.fromEntries(FILM_TICKS.map((tick) => [tick, true])))
+  it('types the option that leaves the hover out and the three that add to the film, and the command reads each as typed', () => {
+    const typed = [...FILM_ROW.matchAll(/`--option (\w+=(?:true|false))`/g)].map(([, pair]) => pair)
+    expect(typed).toEqual(FILM_TICKS.map((tick) => `${tick}=${tick !== 'hover'}`))
+    expect(exportOptions({ values: { option: typed }, positionals: [] }, 'export')).toEqual(Object.fromEntries(FILM_TICKS.map((tick) => [tick, tick !== 'hover'])))
   })
 })

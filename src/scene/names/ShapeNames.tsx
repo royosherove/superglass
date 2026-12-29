@@ -18,6 +18,7 @@ import { readSankeys } from '../../model/sankey'
 import type { ArchDocument, ID, NodeItem, ShapeFont, Size3 } from '../../model/types'
 import { wordsAreAll } from '../../model/wordsAreAll'
 import { titleOnTab, zoneFrame } from '../../model/zoneWords'
+import { shapeDrawnHovered, shapeDrawnSelected } from '../../store/canvasToolsHidden'
 import { useDoc } from '../../store/docStore'
 import { useDocWithShapesOnStage, withShapesOnStage } from '../../store/shapeOnStage'
 import { freshSession, useUI } from '../../store/uiStore'
@@ -1041,10 +1042,12 @@ function Names() {
     const keptBefore = seen.fresh
     if (opens) seen.fresh = true
     if (everything > 0) seen.atHome = false
-    // The shape pointed at, and the shapes the pointer left less than 0.3 s ago. Pointing does not count in a capture.
-    const hovered = capture ? null : ui.hoveredNodeId
+    // The shape pointed at, and the shapes the pointer left less than 0.3 s ago. In a capture the one that the film
+    // laid, and none that the person left.
+    const hovered = capture ? ([...namedRef.current.keys()].find((id) => shapeDrawnHovered(ui, id)) ?? null) : ui.hoveredNodeId
     const left = pointer.current.left
-    if (!capture) {
+    if (capture) left.clear()
+    else {
       if (pointer.current.last !== null && pointer.current.last !== hovered) left.set(pointer.current.last, now)
       pointer.current.last = hovered
       if (hovered !== null) left.delete(hovered)
@@ -1198,7 +1201,7 @@ function Names() {
       // readable name as well.
       const worn = look.badge !== null && stack ? lineSeen(node, base, small?.lies ?? true) : null
       const theirs = look.badge !== null && (!choiceOn || wornWithNothingChosen(look.badge))
-      if (choiceOn && worn?.box) after.push({ id, box: worn.box, rim, hand: ui.hoveredNodeId === id || ui.selection.nodeIds.includes(id), selected: ui.selection.nodeIds.includes(id), lit: look.emphasis >= 0.999, own: theirs })
+      if (choiceOn && worn?.box) after.push({ id, box: worn.box, rim, hand: hovered === id || shapeDrawnSelected(ui, id), selected: shapeDrawnSelected(ui, id), lit: look.emphasis >= 0.999, own: theirs })
       // No small name on the stage: the shape has none, or its name is being typed.
       if (!named || !small || (ui.editing?.type === 'node' && ui.editing.id === id)) continue
       if (blockIsOld(named, small.drawnAt)) makeBlock(named, small.drawnAt)
@@ -1282,8 +1285,8 @@ function Names() {
       named.through = nodeThroughSheets(doc, node)
       const rank = {
         id,
-        // Pointing and selecting do not count in a capture.
-        pointed: !capture && (hovered === id || left.has(id)),
+        pointed: hovered === id || left.has(id),
+        // Selecting does not count in a capture.
         selected: !capture && ui.selection.nodeIds.includes(id),
         lit: isLit,
         step: stepped.includes(id),

@@ -1383,8 +1383,10 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       }),
   )
 
-  /** One of the three options of the film of a kept recording, said by what it draws when it is true. */
-  const inTheFilm = (draws: string): string => `With "what": "recording" as mp4, gif or webm and no "script": true ${draws}. Off where it is left out.`
+  /** Where the options of the film of a kept recording go. */
+  const OF_THE_FILM = 'With "what": "recording" as mp4, gif or webm and no "script":'
+  /** One of the three options that add to that film, said by what it draws when it is true. */
+  const inTheFilm = (draws: string): string => `${OF_THE_FILM} true ${draws}. Off where it is left out.`
 
   server.registerTool(
     'export_diagram',
@@ -1394,7 +1396,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         `Export a diagram to a file and return its path. Formats: svg (vector, the flat view from above), pptx (an editable PowerPoint: the whole diagram, then a slide per layer), pdf, png / jpeg / webp (a picture of the 3D or 2D view), gif / mp4 / webm (a clip of the data flow), glb (the 3D model), json (the ${NAME.display} document), md (Markdown: text), yaml (the definition file of a drawing). ` +
         '"what" chooses what of an AI factory is exported instead of the diagram: the "story" of a scenario (mp4, webm, gif, pptx, pdf, md), the "results" of a run (png, mp4, md), the "trace" of a piece of work (md), a "movie" (its film as mp4, webm or gif, as the Movie view plays it; as png with "second" in "options", ONE picture of the film), the "factory" as text (md), the "bottleneck" of its load with the things to try and what was tried (md, as text for a person), the "document" (md: the design document of the whole drawing as text, with every scenario run as the document runs it, eight at the most; no option goes with it), "definition" (yaml: the definition file of the whole drawing, the file that the app saves, with what each slot needs; no option goes with it; ' +
         `a "path" is given the ending .${EXPORT_FORMATS.yaml.extension} unless it ends so already, in small letters or capitals, and is never written over a file or a folder that stands there; ` +
-        'the answer says how much the file holds and what of the drawing is not in it) or "recording" (md: the list of the recordings that the server keeps of the drawing, the one made last first, with no option; mp4, gif or webm: the film of ONE as it was recorded, the one made last or the one that "take" in "options" names, or in its place the film of the timed view steps that "script" in "options" lists; it needs a server on this computer); the film of a kept recording shows the canvas alone unless "pointer", "canvasTools" or "labels" in "options" is true; "scenario", "part" and "whatIf" in "options" say which run. Every "what" that is exported as md is written by the server with no browser. ' +
+        'the answer says how much the file holds and what of the drawing is not in it) or "recording" (md: the list of the recordings that the server keeps of the drawing, the one made last first, with no option; mp4, gif or webm: the film of ONE as it was recorded, the one made last or the one that "take" in "options" names, or in its place the film of the timed view steps that "script" in "options" lists; it needs a server on this computer); the film of a kept recording shows what the pointer brought up unless "hover" in "options" is false, and more where "pointer", "canvasTools" or "labels" in "options" is true; "scenario", "part" and "whatIf" in "options" say which run. Every "what" that is exported as md is written by the server with no browser. ' +
         'The file goes into the "exports" folder of the workspace unless "path" says otherwise. For svg, json, md and yaml the text is returned too when it is small. To look at the diagram yourself, use screenshot_diagram.',
       inputSchema: z.strictObject({
         id: diagramId,
@@ -1407,11 +1409,12 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
             movie: z.string().optional().describe('With "what": "movie": the movie, by its name or id. Default: the document\'s first movie.'),
             second: z.number().min(0).optional().describe('With "what": "movie" and the format png: the second of the film to make ONE picture of.'),
             take: z.string().optional().describe('With "what": "recording" as mp4, gif or webm: the recording to film, by the name that the list gives it. Default: the one made last.'),
+            hover: z.boolean().optional().describe(`${OF_THE_FILM} the highlight, the card and the moving dots of what the pointer was on are drawn. On where it is left out; false leaves them out.`),
             pointer: z.boolean().optional().describe(inTheFilm('draws an arrow where the pointer was, with a ring at each press')),
             canvasTools: z
               .boolean()
               .optional()
-              .describe(inTheFilm('draws the tools of the canvas: the grid of the drawing, the outline and the handles of what was selected, the highlight of what was under the pointer, and the view cube in the 3D view')),
+              .describe(inTheFilm('draws the tools of the canvas: the grid of the drawing, the outline and the handles of what was selected, the dots to connect from, and the view cube in the 3D view')),
             labels: z
               .boolean()
               .optional()

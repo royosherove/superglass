@@ -1088,22 +1088,36 @@ function recordingsText(drawing: string, beside: string | null, kept: KeptBy): s
  * window hands the film (`FILM_TICKS` of ../src/export/keptRecordingFilm.ts, which a row holds this list equal
  * to), each with what was not recorded where a film cannot show it, in the words of the window.
  */
-const FILM_TICKS = { pointer: ['pointer movement'], canvasTools: ['grid', 'selection', '3D view'], labels: ['phase', 'command'] } as const
+const FILM_TICKS = { hover: ['hover'], pointer: ['pointer movement'], canvasTools: ['grid', 'selection', '3D view'], labels: ['phase', 'command'] } as const
 type FilmTick = keyof typeof FILM_TICKS
 const FILM_TICK_NAMES = Object.keys(FILM_TICKS) as FilmTick[]
 
 /** What a film of a kept recording takes beside `what`: the name of the recording, the bound of time of every export that a browser makes, and the ticks. */
 const FILM_OF_RECORDING_TAKES: readonly string[] = ['take', 'timeout', ...FILM_TICK_NAMES]
 
+/** The one tick that is on where it is left out, as in the window: every other is off. */
+const ON_LEFT_OUT: FilmTick = 'hover'
+
+/** What a film of a kept recording was asked to show, each list in the order of the ticks. */
+interface TicksAsked {
+  /** Every tick that is on: the film shows these and no other. */
+  readonly on: readonly FilmTick[]
+  /** The ticks that whoever asked named to change the film: a page whose build does not know one of them makes no film. */
+  readonly named: readonly FilmTick[]
+}
+
 /**
- * The ticks that a film of a kept recording was asked with, in the order of the list. Each is true or false, and
- * one that is false is one left out.
+ * The ticks that a film of a kept recording was asked with; null where nothing was asked, and the page then films
+ * as it does for a server without ticks. Each is true or false. One that is false is one left out, but for the
+ * hover, which false turns off.
  * @throws ExportError where a tick holds anything else, by its name: nothing of what was sent is said back.
  */
-function ticksAsked(options: ExportRequestOptions): FilmTick[] {
+function ticksAsked(options: ExportRequestOptions): TicksAsked | null {
   const wrong = FILM_TICK_NAMES.find((tick) => options[tick] !== undefined && typeof options[tick] !== 'boolean')
   if (wrong !== undefined) throw new ExportError(tickIsTrueOrFalse(wrong))
-  return FILM_TICK_NAMES.filter((tick) => options[tick] === true)
+  const named = FILM_TICK_NAMES.filter((tick) => options[tick] === true || (tick === ON_LEFT_OUT && options[tick] === false))
+  if (named.length === 0) return null
+  return { on: FILM_TICK_NAMES.filter((tick) => options[tick] ?? tick === ON_LEFT_OUT), named }
 }
 
 /** What a tick that holds neither true nor false is refused with, by its name: nothing of what was sent is said back. */
@@ -1135,12 +1149,12 @@ function noTickBeside(what: ExportWhat, format: ExportFormat, options: ExportReq
 const inWords = (words: readonly string[], last: 'and' | 'or'): string => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} ${last} ${words[words.length - 1]}`)
 
 /**
- * Of what the page said back beside the film, the asked ticks that the recording does not hold. The page says
- * it of a recording that anyone may have laid in the folder: each asked name of this server's own list is looked
- * for in it, and nothing else of it is read.
+ * Of what the page said back beside the film, the ticks asked true by name that the recording does not hold: of
+ * one that is on because it was left out nothing is said. The page says it of a recording that anyone may have
+ * laid in the folder: each such name of this server's own list is looked for in it, and nothing else of it is read.
  */
-function ticksNotRecorded(asked: readonly FilmTick[], saidBack: unknown): FilmTick[] {
-  return Array.isArray(saidBack) ? asked.filter((tick) => saidBack.includes(tick)) : []
+function ticksNotRecorded({ on, named }: TicksAsked, saidBack: unknown): FilmTick[] {
+  return Array.isArray(saidBack) ? named.filter((tick) => on.includes(tick) && saidBack.includes(tick)) : []
 }
 
 /**
@@ -1173,11 +1187,11 @@ function viewportOfScriptFormed(viewport: unknown): boolean {
 }
 
 /**
- * What a film of a recording is of: a kept recording by the name that the server gave it, with the ticks that are
- * on, or a script as it was read; with the sentence that says which. `notRecorded`: of the ticks that are on,
- * those that the recording does not hold. It is empty until the page has filmed the recording, which writes it.
+ * What a film of a recording is of: a kept recording by the name that the server gave it, with the ticks that it
+ * was asked with (null: none), or a script as it was read; with the sentence that says which. `notRecorded`: of
+ * the ticks asked true, those that the recording does not hold. It is empty until the page has filmed the recording, which writes it.
  */
-type RecordingFilmed = ({ take: string; ticks: FilmTick[]; notRecorded: FilmTick[] } | { script: TakeScript }) & { said: string }
+type RecordingFilmed = ({ take: string; ticks: TicksAsked | null; notRecorded: FilmTick[] } | { script: TakeScript }) & { said: string }
 
 /**
  * The longest recording that is filmed as a gif, in seconds: what the app's own films say (`storyLimit` of
@@ -1458,7 +1472,7 @@ interface PageApp {
     FRAMINGS?: readonly string[]
     /** Whether nothing of the stage is still arriving: there in a build that can say so. */
     stageHasArrived?: () => boolean
-    /** The film of a kept recording, by the name that the server gave the recording: there in a build that films one. With ticks, the film and the asked ticks that the recording does not hold. */
+    /** The film of a kept recording, by the name that the server gave the recording: there in a build that films one. With ticks, every one that is on, the film and those that the recording does not hold. */
     filmOfKeptRecording?: { (take: string, kind: string): Promise<Blob>; (take: string, kind: string, ticks: readonly string[]): Promise<{ film: Blob; notRecorded: unknown }> }
     /** The ticks that the film of a kept recording takes: there in a build that takes ticks. */
     FILM_TICKS?: readonly string[]
@@ -1491,8 +1505,10 @@ interface PageJob {
   projection?: Projection
   /** The kept recording that the file is the film of, by the name that the server gave it. Absent: the file is of no recording. */
   take?: string
-  /** The ticks that are on for the film of the kept recording. Absent: none is, and the page is asked the film as a build without ticks is asked it. */
+  /** Every tick that is on for the film of the kept recording. Absent: nothing was asked, and the page is asked the film as a build without ticks is asked it. */
   ticks?: readonly string[]
+  /** Beside `ticks`, those that were named by whoever asked: the build must know each. One that is on and was not named is left out by a build that does not know it. */
+  named?: readonly string[]
   /** The script that the file is the film of, as the server read it. Absent: the file is of no script. */
   script?: TakeScript
 }
@@ -1611,20 +1627,22 @@ async function exportInPage(job: PageJob): Promise<{ base64: string; waitedOut: 
   }
   let blob: Blob
   const { exportApi } = app
-  const { take, script, ticks } = job
+  const { take, script, ticks, named } = job
+  const takesTick = (tick: string): boolean => exportApi.FILM_TICKS?.includes(tick) === true
   let notRecorded: unknown
   if (take === undefined && script === undefined) blob = (await exportApi.exportDiagram(job.format, job.options)).blob
   else {
     // A build from before the film that is asked would hand back the clip of the diagram, and nobody would be told.
     if (script !== undefined && !exportApi.filmOfScript) throw old('film a script')
     if (script === undefined && !exportApi.filmOfKeptRecording) throw old('film a kept recording')
-    // A build from before a tick would hand back the film without it.
-    if (ticks !== undefined && !ticks.every((tick) => exportApi.FILM_TICKS?.includes(tick))) throw old('show the pointer, the tools of the canvas or labels in the film of a kept recording')
+    // A build from before a tick would hand back a film that does not show what was asked: it is told by the names of those that it lacks alone.
+    const lacks = named?.filter((tick) => !takesTick(tick)) ?? []
+    if (lacks.length > 0) throw old(`take the option${lacks.length > 1 ? 's' : ''} ${lacks.map((tick) => `"${tick}"`).join(', ')} for the film of a kept recording`)
     try {
       // The page acts a script on the drawing that was laid; a kept recording it reads from the server itself and plays on that drawing.
       if (script !== undefined) blob = await exportApi.filmOfScript!(script, job.format)
       else if (ticks === undefined) blob = await exportApi.filmOfKeptRecording!(take!, job.format)
-      else ({ film: blob, notRecorded } = await exportApi.filmOfKeptRecording!(take!, job.format, ticks))
+      else ({ film: blob, notRecorded } = await exportApi.filmOfKeptRecording!(take!, job.format, ticks.filter(takesTick)))
     } catch (refusal) {
       // A throw crosses the browser as words alone: a refusal that bears a number goes back as a value.
       const { message: says, status } = refusal as { message?: unknown; status?: unknown }
@@ -1964,7 +1982,7 @@ export class Exporter {
     const frame = only && passed.framing !== 'view' ? { framing: 'whole' } : {}
     // A script goes to the page in the job, as it was read: what was sent as the script and as its length stays here.
     const { script: _script, duration: _duration, ...besideScript } = passed
-    // The ticks of the film of a kept recording go to the page in the job as well, those that are on alone.
+    // The ticks of the film of a kept recording go to the page in the job as well.
     const besideTicks = Object.fromEntries(Object.entries(passed).filter(([key]) => !FILM_TICK_NAMES.some((tick) => tick === key)))
     const kept = recording && 'take' in recording ? recording : null
     const exportOptions: Record<string, unknown> = { framing: focus ? 'view' : 'fit', ...(recording === null ? passed : 'script' in recording ? besideScript : besideTicks), ...frame, layerIds: layersAsked(doc, options) }
@@ -2008,7 +2026,7 @@ export class Exporter {
         run,
         ...(only ? { only } : {}),
         ...(recording === null ? {} : 'script' in recording ? { script: recording.script } : { take: recording.take }),
-        ...(kept && kept.ticks.length > 0 ? { ticks: kept.ticks } : {}),
+        ...(kept?.ticks ? { ticks: kept.ticks.on, named: kept.ticks.named } : {}),
         settle: settleOfJob(settle),
         ...namesForPage(options.labelMode, { mode, camera: view, views: doc.views }, doc),
         ...layerNamesForPage(options.layerNames, { mode, camera: view, views: doc.views }),
@@ -2022,7 +2040,7 @@ export class Exporter {
         const result = await Promise.race([page.evaluate(exportInPage, pageJob), expired])
         if ('refused' in result) throw refusedByPage(format, result.refused)
         if (result.waitedOut) console.error(waitedOutSaid(format))
-        if (kept) kept.notRecorded = ticksNotRecorded(kept.ticks, result.notRecorded)
+        if (kept?.ticks) kept.notRecorded = ticksNotRecorded(kept.ticks, result.notRecorded)
         return new Uint8Array(Buffer.from(result.base64, 'base64'))
       } catch (error) {
         if (error instanceof ExportError) throw error

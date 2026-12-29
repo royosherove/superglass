@@ -8,6 +8,7 @@ import { backgroundOf } from '../../model/backgroundOf'
 import { bandStrengthOn } from '../../model/sankeyColours'
 import { sankeyStyleOf } from '../../model/sankeyStyle'
 import type { ID } from '../../model/types'
+import { bandHoveredDrawn } from '../../store/canvasToolsHidden'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { invalidate } from '../bridge'
@@ -19,6 +20,7 @@ import { bandArrays, bandsLit, gapsDrawn, type BandArrays, type GapDrawn } from 
 import { fadeAfter, fadesByPoint, type FadeShare } from './bandFade'
 import { useBandPointed } from './bandPointed'
 import { useBandsOffStage } from './bandsOffStage'
+import { useBarPointed } from './barPointed'
 import { drawnAsStrongly, layerStrength } from './followsLayer'
 import { thinBands } from './thinBands'
 
@@ -44,7 +46,8 @@ const AT_ITS_MESH = new Sphere()
  * WHILE A BAR OR A BAND OF THE SANKEY IS POINTED AT, every band that is not up or down the flow from it
  * (../../geometry/sankeyReach.ts) is drawn at a share of its strength (./bandFade.ts); the change eases, and
  * is there at once for a person who asked for less motion. It ends when the pointer leaves. A picture has none
- * of it, also one that is taken while something is pointed at.
+ * of it, also one that is taken while something is pointed at. A film that shows the hover of a recording fades
+ * by the bar or the band that the recording holds, at once: a picture has no moment before it to ease from.
  */
 export function SankeyBandsView({ id }: { id: ID }) {
   const doc = useDoc((s) => s.doc)
@@ -55,14 +58,19 @@ export function SankeyBandsView({ id }: { id: ID }) {
   const strength = bandStrengthOn(sankeyStyleOf(laid?.sankey.style), backgroundOf(doc))
   const layer = laid?.bars[0]?.layerId
   const plain = useUI((s) => s.exporting)
-  const reach = useReach(laid, plain)
+  const reach = useReach(laid)
   const fade = useRef<FadeShare>({ value: 0 })
   const pointing = reach !== null
 
-  // A picture holds no half of the change: the fade is gone before its first frame is drawn.
+  // A capture holds no half of the change: the fade is whole or gone before its next frame is drawn, and gone once it ends.
   useLayoutEffect(() => {
-    if (plain) fade.current.value = 0
-  }, [plain])
+    if (!plain) return
+    const share = fade.current
+    share.value = pointing ? 1 : 0
+    return () => {
+      share.value = 0
+    }
+  }, [plain, pointing])
 
   // The stage draws a frame when it is asked to: the first frame of the change is asked for here, the next by each frame until it is done.
   useEffect(() => invalidate(), [pointing])
@@ -83,15 +91,16 @@ export function SankeyBandsView({ id }: { id: ID }) {
   )
 }
 
-/** The bands up and down the flow from the bar or the band of this Sankey that is pointed at; null while nothing of it is, and in a picture (`plain`). */
-function useReach(laid: SankeyLaid | undefined, plain: boolean): ReadonlySet<ID> | null {
-  const bar = useUI((s) => s.hoveredNodeId)
-  const band = useBandPointed()
+/** The bands up and down the flow from the bar or the band of this Sankey that the canvas draws as pointed at; null while nothing of it is. */
+function useReach(laid: SankeyLaid | undefined): ReadonlySet<ID> | null {
+  const bar = useBarPointed(laid)
+  const ofThePerson = useBandPointed()
+  const band = useUI((s) => bandHoveredDrawn(s, ofThePerson))
   return useMemo(() => {
-    const from = plain ? null : bar !== null ? { bar } : band !== null ? { band } : null
+    const from = bar !== null ? { bar } : band !== null ? { band } : null
     const reach = laid && from ? sankeyReach(laid.bands, from) : null
     return reach && reach.size > 0 ? reach : null
-  }, [laid, plain, bar, band])
+  }, [laid, bar, band])
 }
 
 /**

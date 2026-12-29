@@ -107,13 +107,14 @@ describe('what docs/mcp.md says of the size of a video made by a script', () => 
 })
 
 describe('what docs/mcp.md says of the film of a kept recording', () => {
-  it('names the three options that add to the film in the row of the tool, each of which the tool has a field for', async () => {
+  it('names the options of the film in the row of the tool, each of which the tool has a field for', async () => {
     const tool = (await client.listTools()).tools.find(({ name }) => name === 'export_diagram')
     const fields = (tool?.inputSchema.properties as Record<string, { properties?: Record<string, unknown> }> | undefined)?.options?.properties ?? {}
     for (const tick of FILM_TICKS) {
       expect(ROW).toContain(`\`${tick}\` (`)
       expect(fields).toHaveProperty(tick)
     }
-    expect(ROW).toContain('in the options is `true`, and each is off where it is left out')
+    expect(ROW).toMatch(/the film shows what the pointer brought up unless `hover` \([^)]+\) in the options is `false`/)
+    expect(ROW).toContain('in the options is `true`, and each of these three is off where it is left out')
   })
 })

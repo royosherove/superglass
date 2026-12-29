@@ -21,7 +21,7 @@ const held = vi.hoisted(() => ({ ticks: [] as string[], asked: 0 }))
 
 vi.mock('./dialog/takeTicks', () => {
   const holds = (tick: string) => (): boolean => ((held.asked += 1), held.ticks.includes(tick))
-  return { TAKE_CAN_SHOW: { pointer: holds('pointer'), canvasTools: holds('canvasTools'), labels: holds('labels') } }
+  return { TAKE_CAN_SHOW: { hover: holds('hover'), pointer: holds('pointer'), canvasTools: holds('canvasTools'), labels: holds('labels') } }
 })
 
 const NAME = 'd'.repeat(32)
@@ -42,13 +42,13 @@ afterEach(() => {
 })
 
 describe('the film of a kept recording', () => {
-  it.each(['mp4', 'gif', 'webm'] as const)('reads the recording by its name, once, and asks the film of it by its kind and no other word: %s', async (kind) => {
+  it.each(['mp4', 'gif', 'webm'] as const)('reads the recording by its name, once, and asks the film of it by its kind with what the pointer brought up and no other word: %s', async (kind) => {
     const take = personOnStage('changed')
     const before = personNow()
     const folder = folderStandIn({ read: () => doorHandsOut(bytesOf(written(take))) })
     expect(await filmOfKeptRecording(NAME, kind)).toBe(FILM)
     expect(folder.asked.map(({ door, take: named }) => [door, named])).toEqual([['read', NAME]])
-    expect(asked.mock.calls).toEqual([[expect.objectContaining({ length: take.length, drawing: expect.objectContaining({ id: take.drawing.id }) }), { kind }]])
+    expect(asked.mock.calls).toEqual([[expect.objectContaining({ length: take.length, drawing: expect.objectContaining({ id: take.drawing.id }) }), { kind, hover: true }]])
     expectSame(before, personNow())
   })
 
@@ -109,11 +109,11 @@ describe('the film of a kept recording that is asked ticks', () => {
     const take = personOnStage('changed')
     folderStandIn({ read: () => doorHandsOut(bytesOf(written(take))) })
   }
-  /** What the film is asked for these ticks: each by its name, and with the tools of the canvas the hover. */
-  const choiceOf = (ticks: readonly FilmTick[]) => ({ ...Object.fromEntries(ticks.map((tick) => [tick, true])), ...(ticks.includes('canvasTools') && { hover: true }) })
-  const SETS: FilmTick[][] = [['pointer'], ['canvasTools'], ['labels'], ['pointer', 'canvasTools'], ['pointer', 'labels'], ['canvasTools', 'labels'], ['pointer', 'canvasTools', 'labels']]
+  /** What the film is asked for these ticks: each by its name. */
+  const choiceOf = (ticks: readonly FilmTick[]) => Object.fromEntries(ticks.map((tick) => [tick, true]))
+  const SETS: FilmTick[][] = [['hover'], ['pointer'], ['canvasTools'], ['labels'], ['pointer', 'canvasTools'], ['pointer', 'labels'], ['canvasTools', 'labels'], ['pointer', 'canvasTools', 'labels'], ['hover', 'pointer'], ['hover', 'pointer', 'canvasTools', 'labels']]
 
-  it.each(SETS.map((ticks) => [ticks]))('hands the film each tick that is on, true, the hover with the tools of the canvas, and no other word, and answers the film with nothing missing where the recording holds them: %j', async (ticks) => {
+  it.each(SETS.map((ticks) => [ticks]))('hands the film each tick of the list, true, and no other word, the hover only where the list holds it, and answers the film with nothing missing where the recording holds them: %j', async (ticks) => {
     kept()
     expect(await filmOfKeptRecording(NAME, 'gif', ticks)).toStrictEqual({ film: FILM, notRecorded: [] })
     expect(asked.mock.calls.map(([, choice]) => choice)).toStrictEqual([{ kind: 'gif', ...choiceOf(ticks) }])
@@ -133,7 +133,7 @@ describe('the film of a kept recording that is asked ticks', () => {
     expect(await filmOfKeptRecording(NAME, 'mp4', ['pointer', 'labels'])).toStrictEqual({ film: FILM, notRecorded: ['labels'] })
   })
 
-  it('takes of the list that it is handed only names of the three, each once', async () => {
+  it('takes of the list that it is handed only names of its own, each once', async () => {
     kept()
     held.ticks = []
     const handed = ['labels', 'size', 'labels', 'kind', '__proto__', 'pointer'] as FilmTick[]
@@ -141,17 +141,17 @@ describe('the film of a kept recording that is asked ticks', () => {
     expect(asked.mock.calls.map(([, choice]) => choice)).toStrictEqual([{ kind: 'mp4', pointer: true, labels: true }])
   })
 
-  it('with a list of no tick asks the film by its kind alone, asks no question and names nothing', async () => {
+  it('with a list of no tick asks the canvas alone, asks no question and names nothing', async () => {
     kept()
     expect(await filmOfKeptRecording(NAME, 'mp4', [])).toStrictEqual({ film: FILM, notRecorded: [] })
     expect(asked.mock.calls.map(([, choice]) => choice)).toStrictEqual([{ kind: 'mp4' }])
     expect(held.asked).toBe(0)
   })
 
-  it('without the list asks no question of the recording: the call of a server that knows no tick', async () => {
+  it('without the list asks the film with what the pointer brought up, and no question of the recording: the call of a server that was asked nothing', async () => {
     kept()
     expect(await filmOfKeptRecording(NAME, 'mp4')).toBe(FILM)
-    expect(asked.mock.calls.map(([, choice]) => choice)).toStrictEqual([{ kind: 'mp4' }])
+    expect(asked.mock.calls.map(([, choice]) => choice)).toStrictEqual([{ kind: 'mp4', hover: true }])
     expect(held.asked).toBe(0)
   })
 

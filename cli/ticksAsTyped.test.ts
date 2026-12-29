@@ -10,12 +10,14 @@ import { EXIT } from './errors'
 import { arch3d as commandLine } from './host/testing'
 
 /**
- * `pointer`, `canvasTools` and `labels` on the command line: the help of `export` names them in the row of
+ * `hover`, `pointer`, `canvasTools` and `labels` on the command line: the help of `export` names them in the row of
  * --option, a refusal that names one says it as it is typed, and an export that has nothing to show for one
  * writes no file.
  */
 
 const MINE = 'Written before the export.\n'
+/** Each option as it is typed to change the film: the hover is on where it is left out, the others are off. */
+const TYPED = FILM_TICKS.map((tick) => `--option ${tick}=${tick !== 'hover'}`)
 
 let root: string
 let dir: string
@@ -39,19 +41,20 @@ beforeAll(async () => {
   expect((await commandLine(root, ['new', 'Rope walk', '--dir', dir])).code).toBe(EXIT.ok)
 })
 
-describe('pointer, canvasTools and labels on the command line', () => {
+describe('hover, pointer, canvasTools and labels on the command line', () => {
   it('stand in the row of --option of the help of export, each as it is typed, with what the film shows for them', async () => {
     const help = (await commandLine(root, ['export', '--help'])).out
     const from = help.indexOf('  --option <key=value>')
     const row = help.slice(from, help.indexOf('\n\n', from))
-    for (const tick of FILM_TICKS) expect(row).toContain(`--option ${tick}=true`)
-    expect(row).toContain('(the film of a kept recording: an arrow at the pointer, the tools of the\n')
-    expect(row).toContain('canvas, the phase and the command; each is off where it is left out)\n')
+    for (const typed of TYPED) expect(row).toContain(typed)
+    expect(row.replace(/\s+/g, ' ')).toContain('(the film of a kept recording shows what the pointer brought up; hover=false leaves it out; the arrow at the pointer, the tools of the canvas, the phase and the command are each off where left out)')
     expect(row).toContain('and for a 3D model: sheets, labels, base')
-    // The three lines of the film stand within the 100 letters of their neighbours.
+    // The lines of the film stand within the 100 letters of their neighbours.
     const lines = row.split('\n')
-    const first = lines.findIndex((line) => line.includes(`--option ${FILM_TICKS[0]}=true`))
-    for (const line of lines.slice(first, first + 3)) expect(line.length).toBeLessThanOrEqual(100)
+    const first = lines.findIndex((line) => line.includes(TYPED[0]))
+    const last = lines.findIndex((line) => line.endsWith('are each off where left out)'))
+    expect(last).toBeGreaterThan(first)
+    for (const line of lines.slice(first, last + 1)) expect(line.length).toBeLessThanOrEqual(100)
   })
 
   it.each([...FILM_TICKS])('are said as they are typed in a refusal that names one: %s', (tick) => {
@@ -71,6 +74,7 @@ describe('pointer, canvasTools and labels on the command line', () => {
   it.each([
     ['the story as text', ['--what', 'story', '--format', 'md'], 'tale.md', 'pointer=true', '--option pointer goes with the film of a kept recording alone: leave it out.'],
     ['a picture as svg', ['--format', 'svg'], 'plan.svg', 'pointer=true', '--option pointer goes with the film of a kept recording alone: leave it out.'],
+    ['a picture as svg with the hover', ['--format', 'svg'], 'plan.svg', 'hover=true', '--option hover goes with the film of a kept recording alone: leave it out.'],
     ['a picture as svg with a word for a value', ['--format', 'svg'], 'plan.svg', 'canvasTools=maybe', '--option canvasTools must be true or false.'],
     ['a 3D model with a word for its labels', ['--format', 'glb'], 'walk.glb', 'labels=FALSE', '--option labels must be true or false.'],
     ['a picture as svg with its labels', ['--format', 'svg'], 'plan.svg', 'labels=true', '--option labels goes with the film of a kept recording and with a 3D model of the diagram alone: leave it out.'],
@@ -92,7 +96,7 @@ describe('pointer, canvasTools and labels on the command line', () => {
     const place = await emptyPlace()
     const [plain, off] = [path.join(place, 'plain.svg'), path.join(place, 'off.svg')]
     expect((await exported(plain, '--format', 'svg')).code).toBe(EXIT.ok)
-    expect((await exported(off, '--format', 'svg', '--option', 'pointer=false', '--option', 'canvasTools=false', '--option', 'labels=false')).code).toBe(EXIT.ok)
+    expect((await exported(off, '--format', 'svg', '--option', 'hover=false', '--option', 'pointer=false', '--option', 'canvasTools=false', '--option', 'labels=false')).code).toBe(EXIT.ok)
     expect(await readFile(off, 'utf8')).toBe(await readFile(plain, 'utf8'))
   })
 })

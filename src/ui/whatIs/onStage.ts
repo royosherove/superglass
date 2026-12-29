@@ -5,9 +5,12 @@ import type { ID } from '../../model/types'
 import { bridge, worldToScreen } from '../../scene/bridge'
 import { textBoxesOf } from '../../scene/factory/stageText'
 import { drawnRoutes } from '../../scene/handles/carried'
+import { cubeCorner, cubeDrawn } from '../../scene/stage/cubeShown'
 import { cubeCornerOf } from '../../scene/stage/freeNow'
 import { useDoc } from '../../store/docStore'
+import type { FilmCardLaid } from '../../store/filmCardLaid'
 import { withShapesOnStage } from '../../store/shapeOnStage'
+import { useUI } from '../../store/uiStore'
 import { screenBounds, selectionWorldPoints } from '../inspector/anchor'
 import type { ScreenRect } from '../inspector/anchor'
 import type { Box } from '../kit/placement'
@@ -88,6 +91,13 @@ export function aroundOnScreen(ends: readonly ID[]): Around {
 /** The cards of the page that stand in a corner of the stage and are no bar of it: the list of the layers hidden here, the cards at the top right (a newer release, an extension's offer) and the card of a new pack; with them the watch window of a paused run, where it stands now: whole or folded, wherever a person dragged it. */
 const CARDS_IN_CORNERS = '.layers-hidden, .xt-corner, .pack-card, .watch-window'
 
+/** The boxes of the browser's window in which what a `selector` finds on the page is drawn. */
+const boxesOnPage = (selector: string): Box[] =>
+  [...document.querySelectorAll(selector)]
+    .map((element) => element.getBoundingClientRect())
+    .filter((box) => box.width > 0 && box.height > 0)
+    .map(({ left, top, width, height }) => ({ left, top, width, height }))
+
 /**
  * What stands in the corners of `stage` beside its bars, for a card that stands in a corner (./corner.ts): the
  * view cube, which the scene draws, the cards of the page there and the watch window. Boxes of the browser's
@@ -95,11 +105,33 @@ const CARDS_IN_CORNERS = '.layers-hidden, .xt-corner, .pack-card, .watch-window'
  */
 export function inCornersOnScreen(stage: Box): Box[] {
   const cube = cubeCornerOf(stage)
-  const cards = [...document.querySelectorAll(CARDS_IN_CORNERS)]
-    .map((card) => card.getBoundingClientRect())
-    .filter((box) => box.width > 0 && box.height > 0)
-    .map(({ left, top, width, height }) => ({ left, top, width, height }))
-  return [...(cube ? [{ left: stage.left + cube.x, top: stage.top + cube.y, width: cube.width, height: cube.height }] : []), ...cards]
+  return [...(cube ? [{ left: stage.left + cube.x, top: stage.top + cube.y, width: cube.width, height: cube.height }] : []), ...boxesOnPage(CARDS_IN_CORNERS)]
+}
+
+/**
+ * Where the corner of Record stands (src/ui/record/RecordCorner.tsx), with every button that is in it: a card
+ * keeps off it in a corner of the stage and beside its item. It is no bar of the stage, so the free part of the
+ * stage and the camera are the same with it as without. None where Record is off.
+ */
+export const recordOnScreen = (): Box[] => boxesOnPage('.record-corner')
+
+/** Where the pointer rested as the card that a recording shows came, on this `stage`, as a box of no size. */
+export function pointerInFilm(stage: Box, { pointer }: FilmCardLaid): Box {
+  return { left: stage.left + pointer.x * stage.width, top: stage.top + pointer.y * stage.height, width: 0, height: 0 }
+}
+
+/**
+ * What a recording draws over the stage that the card in it keeps off, as boxes of the browser's window: the view
+ * cube where it is drawn, and the arrow where the pointer rested. The bars and cards of the page are in no
+ * recording, so the card stands where they are.
+ */
+export function drawnInFilm(stage: Box, laid: FilmCardLaid): Box[] {
+  const cube = cubeDrawn(useUI.getState()) ? cubeCorner(stage) : null
+  const at = pointerInFilm(stage, laid)
+  return [
+    ...(cube ? [{ left: stage.left + cube.x, top: stage.top + cube.y, width: cube.width, height: cube.height }] : []),
+    ...(laid.arrow ? [{ ...laid.arrow, left: at.left + laid.arrow.left, top: at.top + laid.arrow.top }] : []),
+  ]
 }
 
 /** How wide a card in a corner of `stage` may be, for its sheet to read (./whatIs.css): the stage less the card's distance from both edges. */

@@ -4,6 +4,7 @@ import type { HomeLoopTrip } from '../model/homeLoop'
 import type { ID, Projection, Selection, ShapeKind } from '../model/types'
 import { browserKey, readItem, savedChoice, savedSwitch, saveSwitch, saveText, writeItem } from './browserMemory'
 import type { Hover } from './canvasToolsHidden'
+import type { FilmCardLaid } from './filmCardLaid'
 import { leanInUse } from './shellChoice'
 
 /**
@@ -284,6 +285,8 @@ export interface UIState {
   filmHover: Hover | null
   /** The layer that was in hand at the picture that film draws: `layerDrawnInHand` of scene/stage/sheets/surface.ts answers whose sheet is then drawn so. Null at rest, and where the recording does not say. */
   filmLayerId: ID | null
+  /** The card that a recording shows at the picture it draws: ui/whatIs/WhatIsCard.tsx shows it, and asks nothing of the person at the page while it is laid. Null at rest. */
+  filmCard: FilmCardLaid | null
   toasts: Toast[]
 
   setTool: (tool: Tool) => void
@@ -593,6 +596,7 @@ export const useUI = create<UIState>()((set, get) => ({
   filmSelection: null,
   filmHover: null,
   filmLayerId: null,
+  filmCard: null,
   toasts: [],
 
   setTool: (tool) => set({ tool, placing: tool === 'place' ? get().placing : null }),

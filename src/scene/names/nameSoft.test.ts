@@ -912,6 +912,16 @@ describe('a place a floor hides, and a camera that moves on without rest', () =>
   })
 })
 
+describe('the shape whose name comes forward in a drawing of the stage', () => {
+  it('is the one that the person points at, and in a capture the one that the film laid, with none that the person left a moment before', () => {
+    // The drawing needs a graphics context to run, so its text is read.
+    expect(drawing).toMatch(/\n    const hovered = capture \? \(\[\.\.\.namedRef\.current\.keys\(\)\]\.find\(\(id\) => shapeDrawnHovered\(ui, id\)\) \?\? null\) : ui\.hoveredNodeId\n/)
+    expect(drawing).toMatch(/\n    if \(capture\) left\.clear\(\)\n    else \{\n/)
+    expect(drawing).toMatch(/\n        pointed: hovered === id \|\| left\.has\(id\),\n/)
+    expect(drawing).toMatch(/\n    state\.pointed = hovered\n/)
+  })
+})
+
 describe('the names first, the lines after, on the stage', () => {
   it('is asked of the view in hand: of its choice, and of the choice the store opens that view with', () => {
     expect(drawing).toMatch(/const OPENS_WITH: Readonly<Record<string, string>> = freshSession\(\)\.lens\n/)
@@ -928,7 +938,7 @@ describe('the names first, the lines after, on the stage', () => {
     // is handed to the names only where its shape wears it with nothing chosen too, and every line of the stage
     // is kept for the room it has once the names stand, the line of a shape with no readable name as well.
     expect(drawing).toMatch(/const theirs = look\.badge !== null && \(!choiceOn \|\| wornWithNothingChosen\(look\.badge\)\)/)
-    expect(drawing).toMatch(/if \(choiceOn && worn\?\.box\) after\.push\(\{ id, box: worn\.box, rim, hand: ui\.hoveredNodeId === id \|\| ui\.selection\.nodeIds\.includes\(id\), selected: ui\.selection\.nodeIds\.includes\(id\), lit: look\.emphasis >= 0\.999, own: theirs \}\)/)
+    expect(drawing).toMatch(/if \(choiceOn && worn\?\.box\) after\.push\(\{ id, box: worn\.box, rim, hand: hovered === id \|\| shapeDrawnSelected\(ui, id\), selected: shapeDrawnSelected\(ui, id\), lit: look\.emphasis >= 0\.999, own: theirs \}\)/)
     expect(drawing.indexOf('after.push(')).toBeLessThan(drawing.indexOf('// No small name on the stage: the shape has none, or its name is being typed.'))
     expect(drawing).toMatch(/if \(theirs\) \{\s+line = worn\?\.size \?\? \{ width: 0, height: 0 \}\s+if \(worn\?\.box\) lines\.push\(\{ id, box: worn\.box \}\)\s+\}/)
     // Both layouts are made at the first one's turn, the second against the names' own lines where they hang;

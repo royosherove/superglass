@@ -12,10 +12,12 @@ import { loadPlateFonts } from '../scene/factory/plate'
 import { standCorner } from '../scene/handles/crowding'
 import { picturesOnTheirWay } from '../scene/nodes/imageTextures'
 import type { Hover } from '../store/canvasToolsHidden'
+import type { FilmCardLaid } from '../store/filmCardLaid'
 import { useUI } from '../store/uiStore'
 import { MODES, RECORD_TAKE, RECORDINGS_COMMAND } from '../ui/modes/words'
 import { NOTHING_RECORDED, SAVES_ON_ITS_DRAWING, STAGE_IS_HELD } from '../ui/record/recordWords'
 import type { CaptureSession, PixelSize } from './capture'
+import type { CardPhotos } from './cardPhoto'
 import { downloadBlob, exportFileName } from './download'
 import { cardAt, cardDrawer, someCard } from './filmCard'
 import type { FilmCard } from './filmCard'
@@ -58,8 +60,10 @@ import type { VideoFormat, VideoPlan } from './video'
  * take (`filmHover`) where the hover or the tools are asked for, and each mark on the stage asks the flag that it
  * belongs to (../store/canvasToolsHidden.ts): a hover that came or went costs one drawing. While the card of a
  * shape stands the dots run along its connectors by the clock of the take (./hoverLaid.ts). And where the pointer
- * rested on a shape or a connector until its card came, the film draws the head of that card, its name and its
- * kind, for as long as the pointer stayed (./filmCard.ts). The card itself is of the page and in no capture.
+ * rested on a shape or a connector until its card came, the film shows that card for as long as the pointer stayed.
+ * It is the card of the app itself: the film lays it (`filmCard`), it stands on the page unseen, and the film draws
+ * a photograph of it (./cardPhoto.ts). Where this browser makes none, or one is refused, the film draws the head of
+ * the card in its place, its name and its kind (./filmCard.ts): no film fails for its card.
  *
  * THE POINTER, THE LABEL AND THE CARD ARE DRAWN ON A COPY. Where the pointer is asked for and the take holds where
  * a hand moved it, or labels are asked for and the take says one (./filmLabel.ts), or the hover is
@@ -89,7 +93,7 @@ import type { VideoFormat, VideoPlan } from './video'
  * still has the colours of what came later. No time of the flow passes in those moments, and the first picture
  * starts the flow of the take from the press anew: the film holds the packets of a film that learnt nothing.
  * In a film that shows labels the last of those moments holds the panel of one, whether the take says one
- * there or not, and in a film that shows a card it holds a card: their colours are colours of the film.
+ * there or not, and in a film that shows cards one of them holds a card: their colours are colours of the film.
  *
  * A SHAPE STANDS WITH ITS PICTURE. The picture of an image shape comes after the shape: the stage answers the
  * shape in a frame, the browser reads the picture, and it is drawn at its turn, in a frame again
@@ -193,6 +197,18 @@ export function learnMs(length: number, index: number, count: number): number {
 }
 
 /**
+ * The milliseconds of a take that the sink of a film learns its colours from, in rising order (`learnMs`). Where a
+ * card comes at `card` the moment nearest to it is that one, never the first and never the end: a card may stand
+ * for less than lies between two moments, and its colours are colours of the film.
+ */
+export function learnsAt(length: number, count: number, card: number | null): number[] {
+  const moments = Array.from({ length: count }, (_, index) => learnMs(length, index, count))
+  if (card === null || count < 3) return moments
+  const near = moments.slice(1, -1).reduce((best, ms, at) => (Math.abs(ms - card) < Math.abs(moments[best] - card) ? at + 1 : best), 1)
+  return moments.map((ms, at) => (at === near ? card : ms))
+}
+
+/**
  * How a film of this size holds the stage, both in pixels: how many pixels of the film one pixel of the screen
  * is, and where the corner of the box of the stage lies in the film. All that the stage showed is inside the
  * film, in its middle, as the capture lays it (`containScale` of ./capture).
@@ -243,9 +259,10 @@ interface DrawnOver {
  * place of the stage's. `copy` lays on it the picture that the stage's canvas holds, whole, over it the label of
  * the take at `ms`, then its card and over both the mark of the pointer. With `learns` a moment that says no label
  * or has no card holds one all the same: a sink that learns its colours from the copy learns those of both.
- * `stage`: the size of the stage on the screen.
+ * `stage`: the size of the stage on the screen. `photos`: the photographs of the cards, with none where every card
+ * is the small one; a card of which there is no photograph is the small one too.
  */
-function picturesDrawnOver(take: Take, drawn: HTMLCanvasElement, film: PixelSize, stage: PixelSize, onTop: DrawnOver): { canvas: HTMLCanvasElement; copy: (ms: number, learns?: boolean) => void } {
+function picturesDrawnOver(take: Take, drawn: HTMLCanvasElement, film: PixelSize, stage: PixelSize, onTop: DrawnOver, photos: CardPhotos | null): { canvas: HTMLCanvasElement; copy: (ms: number, learns?: boolean) => void } {
   const canvas = document.createElement('canvas')
   canvas.width = film.width
   canvas.height = film.height
@@ -263,10 +280,20 @@ function picturesDrawnOver(take: Take, drawn: HTMLCanvasElement, film: PixelSize
       pen.globalCompositeOperation = 'source-over'
       const label = onTop.label && drawLabel(pen, labelAt(take, ms, commandSaid) ?? (learns ? onTop.label : null), film)
       const at = onTop.pointer || onTop.card ? markAt(take, ms) : null
-      if (onTop.card) drawCard(pen, cardAt(take, ms) ?? (learns ? onTop.card : null), at, label)
+      if (onTop.card && !photos?.draw(pen, held)) drawCard(pen, cardAt(take, ms) ?? (learns && !photos ? onTop.card : null), at, label)
       const mark = onTop.pointer ? at : null
       if (mark) drawMark(pen, mark.ring, left + mark.x * stage.width * scale, top + mark.y * stage.height * scale, scale)
     },
+  }
+}
+
+/** The photographer of the cards of a film; null where this browser makes no photograph of a card: the film is made all the same, with the small card. */
+async function photosOfCards(stage: HTMLElement, scale: number): Promise<CardPhotos | null> {
+  try {
+    const { cardPhotos } = await import('./cardPhoto')
+    return await cardPhotos(stage, scale)
+  } catch {
+    return null
   }
 }
 
@@ -304,7 +331,7 @@ function asClip(plan: TakeFilmPlan): VideoPlan {
  * track and no sound, or a GIF that loops. With `pointer` it shows the pointer of the take as a drawn arrow, with
  * a ring at a press; a take that holds no pointer gives the film that it gives without. With `hover` it shows
  * the highlight of the shape or the connector that was under the pointer, the loop that lit up with the ring of
- * its shape, the card with the name of what the pointer rested on, and while the card of a shape stands the dots
+ * its shape, the card of what the pointer rested on, and while the card of a shape stands the dots
  * that run along its connectors. With `canvasTools` it
  * shows the grid where the drawing of the take showed its grid, the outline and the handles of what the take
  * held selected, the picked loop in the colour of a selection with the ring of its shape and its handles, the
@@ -344,16 +371,17 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
       if (!root || !pixels) throw new Error(STAGE_IS_HELD)
       const plan = planTakeFilm(take.length, pixels, { kind, size })
       // Made first: a browser that cannot encode this size says so before the stage is touched.
-      const marked = onTop.pointer || onTop.label || onTop.card ? picturesDrawnOver(take, root.gl.domElement, plan, root.size, onTop) : null
+      const photos = onTop.card && (await photosOfCards(root.gl.domElement, stageInFilm(plan, root.size).scale))
+      const marked = onTop.pointer || onTop.label || onTop.card ? picturesDrawnOver(take, root.gl.domElement, plan, root.size, onTop, photos) : null
       const canvas = marked?.canvas ?? root.gl.domElement
       const sink = kind === 'gif' ? await video.createGifSink(canvas, asClip(plan)) : await video.createVideoSink(canvas, asClip(plan), kind)
-      const hoverOnStage = hoverLaid(take, hovers)
+      const hoverOnStage = hoverLaid(take, hovers, photos && { arrow: onTop.pointer })
       let session: CaptureSession | null = null
       let replay: Replay | null = null
       /**
        * The capture ends, then the loan; the flag of a capture is off as before the film (the capture found it
        * set by the loan, and sets it so again as it ends), and no later capture shows the tools of the canvas,
-       * a hover, a selection or a layer in hand of this film.
+       * a hover, a card, a selection or a layer in hand of this film.
        */
       const back = (): void => {
         session?.end()
@@ -386,6 +414,8 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
           let lastSelected: Selection | null = null
           /** What the picture before showed as under the pointer and as the picked loop; null in a film that shows none. */
           let lastHover: Hover | null = null
+          /** The card that the picture before had laid on the page; null in a film whose cards are the small ones. */
+          let lastCard: FilmCardLaid | null = null
           /** The layer that the picture before showed in hand; null in a film that shows none. */
           let lastLayer: ID | null = null
           /** Whether this film still waits for pictures: no longer once one did not come in its time. */
@@ -440,11 +470,13 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
             const hover = hovers || canvasTools ? hoverOnStage.at(ms) : null
             const selected = canvasTools && take.selection ? selectedAt(take, ms) : null
             const layer = canvasTools ? layerAt(take, ms) : null
-            // A selection, a hover or a layer in hand that came is kept as a state that came: its outline, its handles, its ring and its frame stand a frame later.
-            const came = last === null || moment.state !== last.state || moment.look !== last.look || selected !== lastSelected || hover !== lastHover || layer !== lastLayer
+            const card = useUI.getState().filmCard
+            // A selection, a hover, a card or a layer in hand that came is kept as a state that came: its outline, its handles, its ring and its frame stand a frame later.
+            const came = last === null || moment.state !== last.state || moment.look !== last.look || selected !== lastSelected || hover !== lastHover || card !== lastCard || layer !== lastLayer
             last = moment
             lastSelected = selected
             lastHover = hover
+            lastCard = card
             lastLayer = layer
             if (selected && useUI.getState().filmSelection !== selected) useUI.setState({ filmSelection: selected })
             if (useUI.getState().filmLayerId !== layer) useUI.setState({ filmLayerId: layer })
@@ -467,9 +499,13 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
             over.signal.throwIfAborted()
             stage.render(0)
             await besideStands(selected)
+            if (!photos) return
+            // The card says what the state that came says. Without one the photographer forgets the last. The page takes turns in it, so the stage is drawn once more.
+            await photos.look(card)
+            over.signal.throwIfAborted()
+            if (card) stage.render(0)
           }
-          for (let moment = 0; moment < sink.samples; moment++) {
-            const ms = learnMs(take.length, moment, sink.samples)
+          for (const [moment, ms] of learnsAt(take.length, sink.samples, photos && onTop.card ? onTop.card.came : null).entries()) {
             await draw(ms, 0)
             marked?.copy(ms, moment === sink.samples - 1)
             sink.learn()

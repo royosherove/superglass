@@ -67,10 +67,10 @@ describe('the part of docs/api.md on a video made by a script', () => {
     for (const first of ['| `mp4`, `webm`, `gif` |', '| `recording` |']) expect(rows.find((row) => row.startsWith(first))).toContain(`(#${anchorOf(HEADING)})`)
   })
 
-  it('says of a kept recording alone that its film takes take, timeout and the three ticks and no other option', () => {
+  it('says of a kept recording alone that its film takes take, timeout and the ticks and no other option', () => {
     const row = read(PAGE).split('\n').find((line) => line.startsWith('| `recording` |')) ?? ''
     expect(row).not.toContain('The film takes `take`')
-    expect(row).toContain('The film of a kept recording takes `take`, `timeout`, `pointer`, `canvasTools` and `labels`, and no other option.')
+    expect(row).toContain('The film of a kept recording takes `take`, `timeout`, `hover`, `pointer`, `canvasTools` and `labels`, and no other option.')
   })
 
   it('says each bound of one script with the number of the code', () => {
@@ -196,10 +196,10 @@ describe('what docs/api.md says of the size of a video made by a script', () => 
   })
 })
 
-describe('the row of docs/api.md on a kept recording, of its three options beside another export', () => {
+describe('the row of docs/api.md on a kept recording, of its options beside another export', () => {
   it('quotes the sentence that the server answers a picture with', async () => {
     const row = read(PAGE).split('\n').find((line) => line.startsWith('| `recording` |')) ?? ''
-    const quoted = row.match(/Beside any other export each of the three is refused by its name unless it is `false`, as in `([^`]+)`/)?.[1]
+    const quoted = row.match(/Beside any other export each of the four is refused by its name unless it is `false`, as in `([^`]+)`/)?.[1]
     const answer = await exported({ format: 'svg', options: { pointer: true } })
     expect({ status: answer.status, says: ((await answer.json()) as { error?: unknown }).error }).toEqual({ status: 400, says: quoted })
     const unasked = await exported({ format: 'svg', options: { pointer: false } })

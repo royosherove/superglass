@@ -6,6 +6,7 @@ import { backgroundOf } from '../../model/backgroundOf'
 import { sankeyColours } from '../../model/sankeyColours'
 import { SANKEY_PICTURE } from '../../model/sankeyStyle'
 import type { Color, ID, NodeStyle } from '../../model/types'
+import { selectionDrawn } from '../../store/canvasToolsHidden'
 import { useDoc } from '../../store/docStore'
 import { isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
@@ -15,6 +16,7 @@ import { FlatText } from '../nodes/NodeLabel'
 import { noRaycast } from '../stage/sheets/noRaycast'
 import { barHue } from './barHue'
 import { barPenIds } from './barPen'
+import { useBarPointed } from './barPointed'
 import { barWords, type BarWords } from './labelPlace'
 
 const { size: SIZE, platePad: PAD } = SANKEY_PICTURE.words
@@ -60,17 +62,18 @@ function BarWordsHandedOver({ id, byPen, children }: { id: ID; byPen: boolean; c
  * The words beside the bars of one Sankey, `sankey-words:<id>`: the name of each bar over its amount, lying
  * level where ./labelPlace.ts puts them, the same in the flat and in the tilted view (there each line turns
  * to be read from the far side). They take no press. Words that have no room in a crowded column are drawn
- * while their bar is pointed at or picked. A bar that is not on the stage ("show only", a phase) has no words;
- * the words of the others lie where they lay. The words of a bar are written by the pen where ./barPen.ts says so.
+ * while their bar is pointed at or picked, in a capture by what the film laid and never by the person who saves.
+ * A bar that is not on the stage ("show only", a phase) has no words; the words of the others lie where they
+ * lay. The words of a bar are written by the pen where ./barPen.ts says so.
  */
 export function SankeyLabels({ id }: { id: ID }) {
   const doc = useDoc((s) => s.doc)
   const in3d = useUI((s) => s.viewMode === '3d')
-  const pointed = useUI((s) => s.hoveredNodeId)
-  const picked = useUI((s) => s.selection.nodeIds)
+  const picked = useUI((s) => selectionDrawn(s).nodeIds)
   useUI((s) => s.shownNodeIds)
   const { plan, names } = useNameLoad()
   const laid = sankeyLaid(doc, id)
+  const pointed = useBarPointed(laid)
   if (!laid) return null
   const canvas = backgroundOf(doc)
   const drawn = barWords(doc, id).filter((words) => isNodeShown(words.id) && (words.fits || words.id === pointed || picked.includes(words.id)))

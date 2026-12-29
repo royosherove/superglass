@@ -31,8 +31,8 @@ Use the checkboxes under the sizes. The app calls them ticks, and says under the
 canvas. Ticks add what you did on it." You only see the ones that your recording has something for. "Hover"
 is on and the others are off until you change them. Each tick stays as you last saved it.
 
-- "Hover" highlights the shape or connector you pointed at, moves dots along the connectors of that shape and
-  shows a card with its name and kind. A loop that lit up while the pointer rested on its line is drawn lit.
+- "Hover" highlights what you pointed at, moves dots along its connectors and shows its card, with notes and
+  links. A loop that lit up while the pointer rested on its line is drawn lit. Turn it off to leave these out.
 - "Pointer" draws an arrow where the pointer was, with a ring at each press.
 - "Grid", "Handles", "Handles and grid", "View cube" or "View cube and layer" draws those tools as in the
   recording and, in 3D, the wide frame of the layer you were on. "Handles" draws the highlight and handles of
@@ -66,8 +66,8 @@ Agents and scripts use Record through the command line or the MCP server. They c
 - Start, stop, play and discard a recording on a tab that you have open in Basic:
   `superglass view pizza-oven record start`. They cannot discard a recording that you started.
 - List the kept recordings of a drawing: `superglass export pizza-oven --what recording --format md --out -`
-- Save a kept recording as a video. This needs a server running on your computer, with the app built, and
-  Chromium: `superglass export pizza-oven --what recording --out oven-tour.mp4`
+- Save a kept recording as a video, with a server running on your computer, the app built and Chromium:
+  `superglass export pizza-oven --what recording --out oven-tour.mp4` (`--option hover=false` for no hover)
 - Make a video from a script of timed steps, with nobody at the screen and no tab open. The video cuts from
   step to step. The drawing is not changed and nothing is kept. The video can be up to 120 seconds long, or
   60 as a GIF. The script can be up to 2 MB. The size is 1600 by 1000 pixels unless the command asks for

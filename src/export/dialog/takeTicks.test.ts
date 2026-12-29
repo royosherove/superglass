@@ -15,9 +15,10 @@ const POINTED: Take = { ...NOTHING, pointer: [{ ms: 100, is: { x: 0.5, y: 0.5, d
 const GRID: Take = stillTake()
 const SELECTED: Take = { ...NOTHING, selection: [{ ms: 100, is: { nodeIds: ['crane'], edgeIds: [] } }] }
 const HOVERED: Take = { ...NOTHING, hover: [{ ms: 100, is: { nodeId: 'crane', edgeId: null, loopId: null } }] }
-/** The same with a connector under the pointer, with a loop that lit up and with a picked loop, each alone. */
+/** The same with a connector under the pointer, with a loop that lit up, with a band of a Sankey and with a picked loop, each alone. */
 const ON_CONNECTOR: Take = { ...NOTHING, hover: [{ ms: 100, is: { nodeId: null, edgeId: 'chute', loopId: null } }] }
 const LIT: Take = { ...NOTHING, hover: [{ ms: 100, is: { nodeId: null, edgeId: null, loopId: null, litLoopId: 'refill' } }] }
+const ON_BAND: Take = { ...NOTHING, hover: [{ ms: 100, is: { nodeId: null, edgeId: null, loopId: null, bandId: 'to-rent' } }] }
 const PICKED: Take = { ...NOTHING, hover: [{ ms: 100, is: { nodeId: null, edgeId: null, loopId: 'refill' } }] }
 const IN_3D: Take = { ...NOTHING, look: { flat: false, projection: 'perspective' } }
 const NAMED: Take = { ...stillTake(PHASED), look: { flat: true, projection: 'perspective', rest: REST.phase } }
@@ -40,6 +41,7 @@ describe('what a film of a take can show', () => {
     ['a shape under the pointer', HOVERED, ['takeHasHoverShown', 'takeHasHoverTools', 'takeHasTools']],
     ['a connector under the pointer', ON_CONNECTOR, ['takeHasHoverShown']],
     ['a loop that lit up', LIT, ['takeHasHoverShown']],
+    ['a band of a Sankey under the pointer', ON_BAND, ['takeHasHoverShown']],
     ['a picked loop', PICKED, ['takeHasHoverTools', 'takeHasTools']],
     ['a pointer that only left', { ...NOTHING, hover: [{ ms: 100, is: { nodeId: null, edgeId: null, loopId: null } }] }, []],
     ['the 3D view', IN_3D, ['takeHasCube', 'takeHasTools']],
@@ -63,11 +65,11 @@ describe('what a film of a take can show', () => {
     expect(read).toBe(400)
   })
 
-  it('answers each tick of the film of a kept recording: the pointer, the tools of the canvas with the hover that they bring, the labels', () => {
+  it('answers each tick of the film of a kept recording: what the pointer brought up, the pointer, the tools of the canvas, the labels', () => {
     expect(Object.keys(TAKE_CAN_SHOW)).toEqual([...FILM_TICKS])
-    expect(FILM_TICKS).toEqual(['pointer', 'canvasTools', 'labels'])
+    expect(FILM_TICKS).toEqual(['hover', 'pointer', 'canvasTools', 'labels'])
     const shown = (take: Take | null): string[] => FILM_TICKS.filter((tick) => TAKE_CAN_SHOW[tick](take))
-    expect([null, NOTHING, POINTED, GRID, SELECTED, HOVERED, ON_CONNECTOR, IN_3D, NAMED].map(shown)).toEqual([[], [], ['pointer'], ['canvasTools'], ['canvasTools'], ['canvasTools'], ['canvasTools'], ['canvasTools'], ['labels']])
+    expect([null, NOTHING, POINTED, GRID, SELECTED, HOVERED, ON_CONNECTOR, IN_3D, NAMED].map(shown)).toEqual([[], [], ['pointer'], ['canvasTools'], ['canvasTools'], ['hover', 'canvasTools'], ['hover'], ['canvasTools'], ['labels']])
     expect(shown({ ...NAMED, drawing: { ...PHASED, settings: yard().settings }, pointer: POINTED.pointer })).toEqual(['pointer', 'canvasTools', 'labels'])
   })
 })

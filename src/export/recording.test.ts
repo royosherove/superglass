@@ -34,8 +34,9 @@ import * as download from './download'
 import { cardAt, someCard } from './filmCard'
 import { drawLabel, labelAt } from './filmLabel'
 import { STORY_LIMITS, storyLimit } from './filmLimits'
-import { commandSaid, filmTake, filmWasEnded, frameMs, learnMs, NO_COPY_FOR_LABEL, NO_COPY_FOR_POINTER, planTakeFilm, saveTakeFilm, stageInFilm, TAKE_FILM, TAKE_FILM_FIRST, TAKE_KINDS, takeRefused, takeTooLong } from './recording'
+import { commandSaid, filmTake, filmWasEnded, frameMs, learnMs, learnsAt, NO_COPY_FOR_LABEL, NO_COPY_FOR_POINTER, planTakeFilm, saveTakeFilm, stageInFilm, TAKE_FILM, TAKE_FILM_FIRST, TAKE_KINDS, takeRefused, takeTooLong } from './recording'
 import type { TakeFilmChoice } from './recording'
+import type { CardPhotos } from './cardPhoto'
 import { BOXES_READ_AT_MOST, filmMeasured, headOfFilm, keptHeadAsText, keptHeadOfText, notOfSlideKind } from './testing/filmMeasured'
 import writtenFilmHead from './testing/writtenFilmHead.kept.txt?raw'
 
@@ -91,7 +92,11 @@ const made = vi.hoisted(() => ({
   letters: [] as Array<{ stage: string; sinks: number }>,
   /** What the table of pictures answers when it is asked whether a picture of the stage is still on its way. */
   onTheirWay: (): boolean => false,
+  /** The photographer of the cards that a film gets; null for a browser that makes none. */
+  photographer: null as null | CardPhotos,
 }))
+
+vi.mock('./cardPhoto', () => ({ cardPhotos: async () => made.photographer }))
 
 vi.mock('../scene/nodes/imageTextures', async (house) => ({
   ...(await house<typeof import('../scene/nodes/imageTextures')>()),
@@ -174,7 +179,7 @@ vi.mock('./capture', () => ({
 const CANVAS = { width: 1280, height: 720 }
 
 beforeEach(() => {
-  Object.assign(made, { cannot: [], gifLearns: 8, learnt: [], between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], sources: [], captures: [], kept: [], packets: [], renders: 0, passed: [], toolsShown: [], hoverShown: [], learntSelected: [], keptSelected: [], learntHover: [], keptHover: [], keptDots: [], learntLayer: [], keptLayer: [], keptCube: [], keptLoop: [], captureEnds: 0, cancels: 0, letters: [], onTheirWay: () => false })
+  Object.assign(made, { cannot: [], gifLearns: 8, learnt: [], between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], sources: [], captures: [], kept: [], packets: [], renders: 0, passed: [], toolsShown: [], hoverShown: [], learntSelected: [], keptSelected: [], learntHover: [], keptHover: [], keptDots: [], learntLayer: [], keptLayer: [], keptCube: [], keptLoop: [], captureEnds: 0, cancels: 0, letters: [], onTheirWay: () => false, photographer: null })
   let pose = HOME
   bridge.camera = {
     getPose: () => pose,
@@ -187,7 +192,7 @@ beforeEach(() => {
 
 afterEach(() => {
   if (useDoc.getState().inGesture()) useDoc.getState().cancel()
-  useUI.setState({ diagramTransition: null, exporting: false, filmShowsTools: false, filmShowsHover: false, filmSelection: null, filmHover: null, filmLayerId: null, hoveredNodeId: null, hoveredEdgeId: null, pickedHomeLoopId: null })
+  useUI.setState({ diagramTransition: null, exporting: false, filmShowsTools: false, filmShowsHover: false, filmSelection: null, filmHover: null, filmLayerId: null, filmCard: null, hoveredNodeId: null, hoveredEdgeId: null, pickedHomeLoopId: null })
   bridge.camera = null
   bridge.store = null
   vi.restoreAllMocks()
@@ -241,6 +246,14 @@ describe('the film of a take as a plan', () => {
   it('shows the sink of a GIF moments in rising order from the press, the last one the end of the take', () => {
     expect(Array.from({ length: 8 }, (_, index) => learnMs(7000, index, 8))).toEqual([0, 1000, 2000, 3000, 4000, 5000, 6000, 7000])
     expect([learnMs(7000, 0, 1), learnMs(7000, 1, 2)]).toEqual([0, 7000])
+  })
+
+  it('lets the sink learn at the moment a card comes in the place of the moment nearest to it, in rising order, and keeps the first and the end', () => {
+    expect(learnsAt(7000, 8, null)).toEqual([0, 1000, 2000, 3000, 4000, 5000, 6000, 7000])
+    expect(learnsAt(7000, 8, 2600)).toEqual([0, 1000, 2000, 2600, 4000, 5000, 6000, 7000])
+    expect(learnsAt(7000, 8, 100)).toEqual([0, 100, 2000, 3000, 4000, 5000, 6000, 7000])
+    expect(learnsAt(7000, 8, 6900)).toEqual([0, 1000, 2000, 3000, 4000, 5000, 6900, 7000])
+    expect([learnsAt(7000, 0, 2600), learnsAt(7000, 1, 2600), learnsAt(7000, 2, 2600)]).toEqual([[], [0], [0, 7000]])
   })
 
   it('refuses a GIF of more than one minute in a sentence that names MP4, and never cuts it: the same take is an MP4 and a WebM', () => {
@@ -1348,6 +1361,77 @@ describe('the label in the film of a take', () => {
       const shown = starts.map((start, at) => words(asked.slice(start, starts[at + 1]), someCard(take)!.name))
       expect(shown.slice(0, 8)).toEqual([0, 0, 0, 0, 0, 0, 0, 1])
       expect(shown.slice(8)).toEqual(moments(plan).map((ms) => (ms >= 580 && ms < 700 ? 1 : 0)))
+    })
+
+    describe('as a photograph of the card of the app', () => {
+      /** The card that was laid on the page at each look of the photographer: its coming, or null where none stood. */
+      let looks: Array<number | null> = []
+      const photographer = (makes: () => boolean): CardPhotos => ({
+        look: async (laid) => {
+          expect(useUI.getState().filmCard).toBe(laid)
+          looks.push(laid?.came ?? null)
+        },
+        draw: () => {
+          const drawn = looks.at(-1) != null && makes()
+          if (drawn) asked.push('photo')
+          return drawn
+        },
+      })
+      const photosIn = (plan: Plan): number[] => {
+        const starts = asked.flatMap((line, at) => (line === copied(plan) ? [at] : []))
+        return starts.map((start, at) => asked.slice(start, starts[at + 1]).filter((line) => line === 'photo').length)
+      }
+      beforeEach(() => {
+        looks = []
+        made.photographer = photographer(() => true)
+      })
+
+      it('is in the pictures from the millisecond that it came until it went, looked at once, and no small card is', async () => {
+        const take = leavingAt(800, rested())
+        await filmTake(take, { hover: true })
+        const plan = planTakeFilm(take.length, CANVAS)
+        expect(photosIn(plan)).toEqual(moments(plan).map((ms) => (ms >= CAME && ms < 800 ? 1 : 0)))
+        expect(looks.filter((came) => came !== null)).toEqual([CAME])
+        expect([looks.at(-1), words(asked, cardAt(take, 700)!.name), useUI.getState().filmCard]).toEqual([null, 0, null])
+      })
+
+      it('is drawn after the label and before the arrow', async () => {
+        const take = rested(named)
+        await filmTake(take, { hover: true, labels: true, pointer: true })
+        const last = asked.slice(asked.lastIndexOf(copied(planTakeFilm(take.length, CANVAS))))
+        const at = (word: string): number => last.findIndex((line) => line.startsWith(word))
+        expect(at('words Spring thaw ')).toBeLessThan(at('photo'))
+        expect(order(last.slice(at('photo') + 1))).toEqual(['tip'])
+      })
+
+      it('that is refused gives the small card in its place and a whole film', async () => {
+        made.photographer = photographer(() => false)
+        const take = rested()
+        await filmTake(take, { hover: true })
+        const plan = planTakeFilm(take.length, CANVAS)
+        expect([made.kept.length, words(asked, cardAt(take, 999)!.name)]).toEqual([plan.frames, moments(plan).filter((ms) => ms >= CAME).length])
+      })
+
+      it.each<[string, () => void]>([
+        ['was stopped in its middle', () => void (made.between = (kept) => void (kept === 25 && window.dispatchEvent(new KeyboardEvent('keydown', { key: 'q', bubbles: true, cancelable: true }))))],
+        ['failed in its middle', () => void (made.failsAt = 25)],
+      ])('leaves no card laid after a film that %s', async (_, happens) => {
+        happens()
+        await expect(filmTake(rested(), { hover: true })).rejects.toThrow()
+        expect([looks.at(-1), useUI.getState().filmCard, useUI.getState().exporting]).toEqual([CAME, null, false])
+      })
+
+      it('lays no card where the hover is not asked for', async () => {
+        await filmTake(rested(), { canvasTools: true, pointer: true })
+        expect(looks).toEqual([])
+      })
+
+      it('is at one of the moments that a GIF learns its colours from', async () => {
+        const came = rested()
+        const take = leavingAt(700, { ...came, pointer: [{ ...HAND[0], ms: 580 - HOVER_DELAY }], hover: [{ ...came.hover![0], ms: 580 - HOVER_DELAY }] })
+        await filmTake(take, { kind: 'gif', hover: true })
+        expect(photosIn(planTakeFilm(take.length, CANVAS, { kind: 'gif', size: 'recorded' })).slice(0, 8)).toEqual([0, 0, 0, 0, 1, 0, 0, 0])
+      })
     })
   })
 

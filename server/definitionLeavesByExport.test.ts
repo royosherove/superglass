@@ -193,7 +193,7 @@ describe('the definition file by the route of the export', () => {
 
   it('takes a tick that is false as nothing asked, and refuses one that is true in the sentence of the tick', async () => {
     const plain = await ask('lanterns', { what: 'definition' })
-    for (const tick of ['pointer', 'canvasTools', 'labels']) {
+    for (const tick of ['hover', 'pointer', 'canvasTools', 'labels']) {
       const without = await ask('lanterns', { what: 'definition', [tick]: false })
       expect([tick, without.status, without.text]).toEqual([tick, 200, plain.text])
       expect(refusal(await ask('lanterns', { what: 'definition', [tick]: true })), tick).toEqual({ status: 400, says: `"options.${tick}" goes with the film of a kept recording${tick === 'labels' ? ' and with a 3D model of the diagram' : ''} alone: leave it out.` })
@@ -238,7 +238,7 @@ describe('the definition file beside an option that another export reads against
   })
 
   it('refuses a tick that is true beside another option in the sentence of the definition, for the other option', async () => {
-    for (const tick of ['pointer', 'canvasTools', 'labels']) {
+    for (const tick of ['hover', 'pointer', 'canvasTools', 'labels']) {
       expect(refusal(await ask('with-everything', { what: 'definition', [tick]: true, layer: 'zinc-thimble' })), tick).toEqual({ status: 400, says: TAKES_NONE('layer') })
     }
   })
