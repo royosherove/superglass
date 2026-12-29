@@ -10,6 +10,7 @@ import type { Take } from '../../record/take'
 import { takeTime } from '../../record/takeSession'
 import { bridge } from '../../scene/bridge'
 import { loadPlateFonts } from '../../scene/factory/plate'
+import { namesBegin } from '../../scene/names'
 import { useReducedMotion } from '../tutorials/useReducedMotion'
 import { hoverInLook } from './hoverInLook'
 
@@ -28,6 +29,9 @@ import { hoverInLook } from './hoverInLook'
  * highlight, the card and the dots (./hoverInLook.ts). They are of the stage and of the page, and need no canvas.
  * Whatever is ticked, the layers are as strong as they were on the screen (../../export/viewOut.ts).
  */
+
+/** A look that goes back to so early a moment, in milliseconds, runs from the press again. */
+const FROM_THE_PRESS = 100
 
 /** What the marks are drawn with: the part of the 2D context of a canvas that they need. */
 export type LookPen = MarkPen & LabelPen & Pick<CanvasRenderingContext2D, 'clearRect'>
@@ -85,6 +89,12 @@ export function LookMarks({ take }: { take: Take }) {
   const lessMotion = useReducedMotion()
   const canvas = useRef<HTMLCanvasElement>(null)
 
+  /** The moment that the last frame of the look showed. */
+  const last = useRef(0)
+
+  // The names of the shapes begin with the look as they begin in a video.
+  useLayoutEffect(namesBegin, [take])
+
   // A layout effect: what was laid of the hover is taken back before the page is painted without the look.
   useLayoutEffect(() => {
     const marks = marksOver(canvas.current, take, { pointer, labels })
@@ -95,6 +105,9 @@ export function LookMarks({ take }: { take: Take }) {
     const draw = (): void => {
       frame = requestAnimationFrame(draw)
       const ms = takeTime()
+      // And again where it runs from the press again.
+      if (ms < last.current && ms < FROM_THE_PRESS) namesBegin()
+      last.current = ms
       layers?.at(ms)
       hovered?.at(ms)
       marks?.(ms)

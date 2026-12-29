@@ -101,6 +101,7 @@ describe('the bars and cards of the interface on the stage', () => {
   beforeEach(() => {
     // Past what was read the last time.
     now += 1000
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     vi.spyOn(performance, 'now').mockImplementation(() => now)
     vi.stubGlobal('document', { querySelectorAll: () => elements })
     vi.stubGlobal('getComputedStyle', (el: { hidden: boolean }) => ({ visibility: el.hidden ? 'hidden' : 'visible' }))
@@ -109,6 +110,8 @@ describe('the bars and cards of the interface on the stage', () => {
   })
 
   afterEach(() => {
+    vi.runAllTimers()
+    vi.useRealTimers()
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
     scene.root = null
@@ -146,6 +149,26 @@ describe('the bars and cards of the interface on the stage', () => {
     now += 300
     expect(stageBars()).toBe(again)
     expect(invalidate).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads once more when a kept answer has aged, though nothing is drawn, and asks for a frame only where a bar came', () => {
+    elements = [element(rect(64, 644, 642, 38))]
+    stageBars()
+    invalidate.mockClear()
+    now += 100
+    stageBars()
+    stageBars()
+    expect(vi.getTimerCount()).toBe(1)
+    elements = [element(rect(64, 644, 642, 38)), element(rect(64, 92, 320, 96))]
+    now += 150
+    vi.advanceTimersByTime(150)
+    expect(invalidate).toHaveBeenCalledTimes(1)
+    now += 10
+    expect(stageBars()).toHaveLength(2)
+    now += 240
+    vi.advanceTimersByTime(240)
+    expect(invalidate).toHaveBeenCalledTimes(1)
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('reads the page at once for whoever asks so, however lately it was read', () => {

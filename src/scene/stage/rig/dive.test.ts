@@ -3,6 +3,7 @@ import { createDocument, createLayer, createNode } from '../../../model/defaults
 import { layerElevation } from '../../../model/layers'
 import type { ArchDocument } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
+import { useUI } from '../../../store/uiStore'
 import { diveFollowsCamera, ghostedLayerIds, layerPresence, layerStrengths, setDiveFollowsCamera, setDiveWay, setLayersLaid, unrevealedLayerIds } from '../../layerDive'
 import type { DiveWay } from '../../layerDive'
 import { cleanStart, driveDive, exportBegan, exportEnded, forgetDive } from './dive'
@@ -110,6 +111,36 @@ describe('the fade of the person after an export', () => {
     exportEnded()
     stands(NEAR, {}, 1)
     cleanStart()
+    expect(stands(NEAR)).toEqual([1, 1, 1])
+  })
+
+  /** A recording that ends in another diagram is shown, and the diagram `backTo` comes onto the stage as it is over. */
+  function shownIntoAnother(backTo: string | null): void {
+    const { doc } = useDoc.getState()
+    const opened = (diagram: string | null) => useDoc.setState({ doc: { ...doc, openDiagramId: diagram ?? undefined } })
+    exportBegan(rig)
+    opened('inside')
+    forgetDive()
+    stands(WHOLE)
+    opened(backTo)
+    exportEnded()
+    forgetDive()
+    cleanStart()
+  }
+
+  it('stays as they left it too where the recording ended in another diagram and theirs is back', () => {
+    const faded = stands(NEAR, { zoom: 'in' })
+    const ghosts = ghostedLayerIds()
+    expect(ghosts).toEqual(['middle', 'top'])
+    shownIntoAnother(null)
+    expect(useUI.getState().ghostLayerIds).toEqual(ghosts)
+    expect(stands(NEAR, {}, 1)).toEqual(faded)
+    expect(stands(NEAR)).toEqual(faded)
+  })
+
+  it('starts clean in a diagram that is not the one they left', () => {
+    stands(NEAR, { zoom: 'in' })
+    shownIntoAnother('elsewhere')
     expect(stands(NEAR)).toEqual([1, 1, 1])
   })
 })

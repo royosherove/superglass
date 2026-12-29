@@ -117,6 +117,9 @@ export function inCornersOnScreen(stage: Box): Box[] {
  */
 export const recordOnScreen = (): Box[] => boxesOnPage('.record-corner, .take-list')
 
+/** Where the bar of the data flow stands, with the line over it once something has flowed (src/ui/FlowBar.tsx): Play leaves it on the page. */
+const flowBarOnScreen = (): Box[] => boxesOnPage('.flowbar__bar, .flowbar__readout')
+
 /** Where the pointer rested as the card that a recording shows came, on this `stage`, as a box of no size. */
 export function pointerInFilm(stage: Box, { pointer }: FilmCardLaid): Box {
   return { left: stage.left + pointer.x * stage.width, top: stage.top + pointer.y * stage.height, width: 0, height: 0 }
@@ -126,7 +129,7 @@ export function pointerInFilm(stage: Box, { pointer }: FilmCardLaid): Box {
  * What a recording draws over the stage that the card in it keeps off, as boxes of the browser's window: the view
  * cube where it is drawn, the arrow where the pointer rested, and what the small 3D model over a shape keeps
  * (src/scene/miniature/filmModelLaid.ts). The bars and cards of the page are in no recording, so the card stands
- * where they are; but where it is seen on the page itself it keeps off the corner of Record, whose bar lies over it.
+ * where they are; but where it is seen on the page itself it keeps off the corner of Record and the bar of the data flow, which lie over it.
  */
 export function drawnInFilm(stage: Box, laid: FilmCardLaid): Box[] {
   const cube = cubeDrawn(useUI.getState()) ? cubeCorner(stage) : null
@@ -135,7 +138,7 @@ export function drawnInFilm(stage: Box, laid: FilmCardLaid): Box[] {
     ...(cube ? [{ left: stage.left + cube.x, top: stage.top + cube.y, width: cube.width, height: cube.height }] : []),
     ...(laid.arrow ? [{ ...laid.arrow, left: at.left + laid.arrow.left, top: at.top + laid.arrow.top }] : []),
     ...filmModelKeeps().map((box) => ({ left: stage.left + box.x, top: stage.top + box.y, width: box.width, height: box.height })),
-    ...(laid.seen ? recordOnScreen() : []),
+    ...(laid.seen ? [...recordOnScreen(), ...flowBarOnScreen()] : []),
   ]
 }
 

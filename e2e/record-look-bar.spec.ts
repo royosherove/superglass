@@ -352,6 +352,37 @@ for (const [appears, place] of Object.entries(NEAR_THE_CORNER)) {
   })
 }
 
+/** So narrow is the stage that the bar of the data flow stands in a corner at its foot. */
+const NARROW = { width: 640, height: 720 }
+
+test('the card that Play shows in a corner at the foot of the stage lies on no part of the bar of the data flow', async ({ page }) => {
+  await page.setViewportSize(NARROW)
+  await page.addInitScript(() => window.localStorage.setItem('superglass.cardAppears', JSON.stringify({ appears: 'corner' })))
+  const errors = await openApp(page, `${INTERFACES.simple.query}&mode=2d`)
+  await viewAtRest(page)
+  const stage = (await page.locator('.app__stage').boundingBox())!
+  const at = await layNearTheCorner(page, { right: stage.width - 70, top: stage.height - 215 })
+  await INTERFACES.simple.record(page).click()
+  await corner(page).getByRole('button', { name: RECORD }).click()
+  await page.mouse.move(at.x, at.y, { steps: 4 })
+  await expect(page.locator('.whatis:not([data-filmed])')).toBeVisible()
+  await page.waitForTimeout(1200)
+  await corner(page).getByRole('button', { name: new RegExp(`^${STOP}`) }).focus()
+  await page.keyboard.press('Enter')
+  await expect.poll(() => reads(page)).toEqual(HELD)
+  await page.mouse.move(stage.x + stage.width / 2, stage.y + 200)
+  await corner(page).getByRole('button', { name: PLAY }).click()
+  const card = page.locator('.whatis[data-filmed]')
+  await expect(card).toBeVisible()
+  await corner(page).getByRole('button', { name: PAUSE }).click()
+  await twentyFrames(page)
+  if (process.env.RECORD_KINDS_LOOK) await page.screenshot({ path: `${process.env.RECORD_KINDS_LOOK}/card-and-flow.png` })
+  expect(shareAPixel((await card.boundingBox())!, (await page.getByTestId('flow-bar').boundingBox())!)).toBe(false)
+  await page.keyboard.press('Escape')
+  await expect.poll(() => reads(page)).toEqual(HELD)
+  expect(errors).toEqual([])
+})
+
 /** A card stays this long, in ms of the take, before the look stands on it. */
 const INTO_THE_CARD = 400
 /** Where the shape stands from the right edge and the top of the stage, in px, for its card to have room in the top right corner beside it. */

@@ -22,6 +22,7 @@ import type { CameraApi } from '../scene/bridge'
 import { diveWay, layersLaid } from '../scene/layerDive'
 import { standCorner } from '../scene/handles/crowding'
 import { filmHasModels, filmModelLaid, giveUpFilmModels, onFilmModel, sayFilmModelKeeps, sayFilmModelMade } from '../scene/miniature/filmModelLaid'
+import { namesBegun } from '../scene/names'
 import { cubeDrawn } from '../scene/stage/cubeShown'
 import type { FlowPacket } from '../sim/engine'
 import { advanceFlow, flowEngine, snapshotFlow } from '../sim/simStore'
@@ -429,6 +430,17 @@ describe.each(TAKE_KINDS)('the data flow in the film of a take, as %s', (kind) =
     await filmTake(take, { kind })
     expect(made.learnt.length).toBe(8)
     expect(made.packets).toEqual(plain)
+  })
+})
+
+describe('the readable names in a film', () => {
+  it('begin with each picture that colours are learnt from and with the first that is kept, and with no other', async () => {
+    const take = personOnStage('changed')
+    for (const [kind, learnt] of [['mp4', 0], ['gif', made.gifLearns]] as const) {
+      const before = namesBegun()
+      await filmTake(take, { kind })
+      expect(namesBegun() - before, kind).toBe(learnt + 1)
+    }
   })
 })
 
@@ -874,7 +886,8 @@ describe.each(TAKE_KINDS)('the tools of the canvas in the film of a take, as %s'
     await filmTake(resting(bare, true), asked)
     const pointed = made.renders - plain - lit
     // The light that came and the light that went each cost one drawing, as a shape that came under the pointer and left; a GIF learns its colours at one of them too.
-    expect([plain, lit, pointed]).toEqual(kind === 'gif' ? [19, 22, 22] : [13, 15, 15])
+    // The first picture is drawn once more for its names, and so is each that a GIF learns from.
+    expect([plain, lit, pointed]).toEqual(kind === 'gif' ? [28, 31, 31] : [14, 16, 16])
   })
 
   it('makes of a take with a lit loop, where the tools of the canvas are not asked for, the film of the take without its hover, drawing for drawing, with 0 writes of the hover of the film', async () => {

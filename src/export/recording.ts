@@ -9,6 +9,7 @@ import { layerAt } from '../record/takeLayer'
 import { selectedAt } from '../record/takeSelected'
 import { bridge } from '../scene/bridge'
 import { loadPlateFonts } from '../scene/factory/plate'
+import { namesBegin } from '../scene/names'
 import { standCorner } from '../scene/handles/crowding'
 import { filmModelKeeps, filmModelLaid, filmModelMade } from '../scene/miniature/filmModelLaid'
 import { picturesOnTheirWay } from '../scene/nodes/imageTextures'
@@ -529,14 +530,21 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
             over.signal.throwIfAborted()
             if (card) stage.render(0)
           }
+          /** The picture that was just drawn follows on none: it is drawn once more with its names as on a view at rest. */
+          const drawAsFirst = (): void => {
+            namesBegin()
+            stage.render(0)
+          }
           for (const [moment, ms] of learnsAt(take.length, sink.samples, photos && onTop.card ? onTop.card.came : null).entries()) {
             await draw(ms, 0)
+            drawAsFirst()
             marked?.copy(ms, moment === sink.samples - 1)
             sink.learn()
           }
           for (let index = 0; index < plan.frames; index++) {
             const ms = frameMs(plan, index)
             await draw(ms, 1 / plan.fps, index === 0 && sink.samples > 0)
+            if (index === 0) drawAsFirst()
             marked?.copy(ms)
             await sink.add(index)
             progress?.(((index + 1) / plan.frames) * 0.96)

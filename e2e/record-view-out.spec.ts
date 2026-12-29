@@ -127,12 +127,14 @@ test('a drawing with several layers keeps its strength in Play and in a video wh
   // On the page no picture showed a layer that was less than whole.
   expect(Math.min(...(await pictures(page)).map(({ least }) => least))).toBe(1)
 
-  // A moment at which the view was at the neighbour, from the track of the take.
+  // The middle of the time that the view stood at the neighbour, from the track of the take.
   const ms = await page.evaluate(async (at) => {
     const { useTake } = await import('/src/record/takeSession.ts' as string)
     const poses: Array<{ ms: number; is: { position: number[] } }> = useTake.getState().take.poses
-    const there = poses.findIndex(({ is }) => Math.hypot(...is.position.map((value, axis) => value - at[axis])) < 1)
-    return (poses[there].ms + (poses[there + 1]?.ms ?? poses[there].ms)) / 2
+    const isThere = poses.map(({ is }) => Math.hypot(...is.position.map((value, axis) => value - at[axis])) < 1)
+    const came = isThere.indexOf(true)
+    const left = isThere.indexOf(false, came)
+    return (poses[came].ms + poses[left].ms) / 2
   }, out.at)
 
   const now = async () => Number(await track(page).getAttribute('aria-valuenow'))

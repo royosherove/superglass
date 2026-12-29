@@ -12,6 +12,7 @@ import { REST, stillTake, yard } from '../../record/takeWrittenTestkit'
 import { bridge } from '../../scene/bridge'
 import * as plate from '../../scene/factory/plate'
 import { diveWay, layersLaid } from '../../scene/layerDive'
+import { namesBegun } from '../../scene/names'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
@@ -149,6 +150,22 @@ describe('the canvas of the marks in the page', () => {
     bridge.store = null
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
+  })
+
+  it('has the names of the shapes begin with the look, and again where it runs from the press again', async () => {
+    await inHand(take, { pointer: true, labels: null })
+    clock = 10_000
+    const before = namesBegun()
+    press('Play')
+    framesAt(10_016)
+    framesAt(10_500)
+    expect(namesBegun() - before).toBe(1)
+    press('Pause')
+    const track = corner()!.querySelector('[role="slider"]')!
+    act(() => void track.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true })))
+    framesAt(10_600)
+    framesAt(10_616)
+    expect(namesBegun() - before).toBe(2)
   })
 
   it('lies over the box of the stage’s canvas while the take is looked at, hidden from a screen reader; it draws the moment that the look runs to and the one it is pulled to, and is gone when the look ends', async () => {

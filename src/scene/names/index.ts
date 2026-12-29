@@ -84,6 +84,23 @@ export function namesForEverything(): number {
   return forEverything
 }
 
+/** Counts the pictures that follow on none (`namesBegin`). */
+let begun = 0
+
+/**
+ * Said before a picture of a recording that follows on no picture before it: the first of a video or of Play, and
+ * one that a GIF learns its colours from. Its names stand as on a view at rest, each whole at once, and keep nothing
+ * of where the last drawing had them, so two videos of one recording begin alike.
+ */
+export function namesBegin(): void {
+  begun += 1
+}
+
+/** How often that was said: a drawing that finds another count than the last one begins. */
+export function namesBegun(): number {
+  return begun
+}
+
 /** Whether readable names of the stage are still on their way, as their last drawing said it. */
 let arriving = false
 

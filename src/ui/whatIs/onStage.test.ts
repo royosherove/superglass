@@ -93,6 +93,25 @@ describe('what a recording draws that its card keeps off', () => {
     record.remove()
   })
 
+  it('is the bar of the data flow and the line over it too where the card is seen on the page, and never in a video', () => {
+    const card: FilmCardLaid = { item: { node: 'a' }, came: 500, stands: 'corner', pointer: { x: 0.5, y: 0.5 }, neighbour: null, viewMayBeOut: false, arrow: null, theme: 'dark', seen: false }
+    const asked = (seen: boolean) => drawnInFilm({ left: 10, top: 20, width: 800, height: 600 }, { ...card, seen })
+    const without = asked(true)
+    const parts = [
+      { name: 'flowbar__readout', box: { left: 320, top: 540, width: 180, height: 20 } },
+      { name: 'flowbar__bar', box: { left: 300, top: 566, width: 220, height: 40 } },
+    ].map(({ name, box }) => {
+      const part = document.createElement('div')
+      part.className = name
+      part.getBoundingClientRect = () => new DOMRect(box.left, box.top, box.width, box.height)
+      document.body.append(part)
+      return { part, box }
+    })
+    expect(asked(true)).toEqual([...without, ...parts.map(({ box }) => box)])
+    expect(asked(false)).toEqual(without)
+    for (const { part } of parts) part.remove()
+  })
+
   it('is the open list of the kept recordings too, which hangs under that corner, where the card is seen on the page', () => {
     const card: FilmCardLaid = { item: { node: 'a' }, came: 500, stands: 'corner', pointer: { x: 0.5, y: 0.5 }, neighbour: null, viewMayBeOut: false, arrow: null, theme: 'dark', seen: false }
     const asked = (seen: boolean) => drawnInFilm({ left: 10, top: 20, width: 800, height: 600 }, { ...card, seen })

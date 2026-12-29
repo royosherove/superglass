@@ -27,6 +27,10 @@
   after "Zoom to selection", at a saved view and after a zoom. This needs a new recording, because earlier
   ones did not note it. After you play or save a recording, the layers that had faded on your screen stay
   faded.
+- In a saved 3D video every name is now there from the first picture and comes to rest where Play shows it.
+  Each video that you save from one recording shows the names alike. In Play the card of a shape keeps clear
+  of the data flow bar.
+- The title of a zone no longer stays hidden under the toolbar of a selected shape.
 - In a saved video and in Play, cut text in a card now ends in three dots, and "and 3 more" is plain text: a
   video has nothing to click. In a 3D video with "Handles", the lower dot of a shape stands right under its
   name in every size. The card of a shape no longer covers the open list of your kept recordings.

@@ -56,10 +56,12 @@ let fresh = true
 let protect: ReadonlySet<ID> = NO_LAYERS
 /** The zoom in progress: its direction, when its last input came, and where it was aimed from. */
 let run = { direction: 'out' as ZoomDirection, at: -Infinity, x: 0, y: 0 }
-/** While an export renders: where the camera was when it began, whether the fade followed it, and the fade to put back afterwards. */
-let exportFrom: { y: number; forwardY: number; followed: boolean; snapshot: DiveSnapshot; cleanDue: boolean } | null = null
-/** Until the first frame after an export: where the camera was when it began, and whether a clean start was due then. */
-let backFrom: (Place & { cleanDue: boolean }) | null = null
+/** What an export began from: where the camera was, on which diagram, whether the fade followed it, and the fade to put back afterwards. */
+type ExportFrom = Place & { diagram: string; followed: boolean; snapshot: DiveSnapshot; cleanDue: boolean }
+/** While an export renders. */
+let exportFrom: ExportFrom | null = null
+/** Until the first frame after an export. */
+let backFrom: ExportFrom | null = null
 /** The first place of the way of a recording that is away from where its export began (-1: none is), read once for each way. */
 let firstAway: { from: object; stood: DiveWay['stood']; at: number } | null = null
 /** While a view is kept (rig/viewKept.ts): the fade the person left, to put back when the view is home. */
@@ -211,8 +213,29 @@ export function cleanStart(): void {
   run.at = -Infinity
 }
 
-/** Another document or another diagram came onto the stage: nothing of the old one's fading carries over. */
+/** What is on the stage: the document and the diagram of it. */
+function diagramNow(): string {
+  const { id, openDiagramId } = diagramAsDrawn()
+  return JSON.stringify([id, openDiagramId ?? null])
+}
+
+/** The fade of the stage is this one, at once. */
+function putBack(snapshot: DiveSnapshot): void {
+  restoreDive(snapshot)
+  settled = true
+  useUI.getState().setGhostLayers(ghostedLayerIds())
+}
+
+/**
+ * Another document or another diagram came onto the stage: nothing of the old one's fading carries over. Where a
+ * recording ended in another diagram and the one it began from comes back, its layers are as the person left them.
+ */
 export function forgetDive(): void {
+  if (backFrom?.diagram === diagramNow()) {
+    fresh = false
+    putBack(backFrom.snapshot)
+    return
+  }
   resetDive()
   settled = true
   cleanDue = true
@@ -247,20 +270,18 @@ export function noteZoom(camera: RigCamera, direction: ZoomDirection, clientX: n
 /** A capture began: remember the stage's fade, and where the camera was, for `exportEnded`. */
 export function exportBegan(camera: RigCamera): void {
   if (exportFrom) return
-  exportFrom = { y: camera.active.position.y, forwardY: camera.forward(sight).y, followed: diveFollowsCamera(), snapshot: snapshotDive(), cleanDue }
+  exportFrom = { y: camera.active.position.y, forwardY: camera.forward(sight).y, diagram: diagramNow(), followed: diveFollowsCamera(), snapshot: snapshotDive(), cleanDue }
 }
 
 /** The capture is over: whatever its camera did to the layers, the stage's own fade is back, at once. */
 export function exportEnded(): void {
   if (!exportFrom) return
   setDiveFollowsCamera(false)
-  restoreDive(exportFrom.snapshot)
+  putBack(exportFrom.snapshot)
   cleanDue = exportFrom.cleanDue
-  backFrom = { y: exportFrom.y, forwardY: exportFrom.forwardY, cleanDue }
+  backFrom = exportFrom
   exportFrom = null
   firstAway = null
-  settled = true
-  useUI.getState().setGhostLayers(ghostedLayerIds())
 }
 
 /** A view is kept: remember the stage's fade for `keptViewHome`. Once: the fade of the first view is the one that comes back. */
@@ -271,11 +292,9 @@ export function keptViewBegan(): void {
 /** The kept view is home: the layers the person had zoomed down through are ghosts again, at once. */
 export function keptViewHome(): void {
   if (!keptFrom) return
-  restoreDive(keptFrom.snapshot)
+  putBack(keptFrom.snapshot)
   cleanDue = keptFrom.cleanDue
   keptFrom = null
-  settled = true
-  useUI.getState().setGhostLayers(ghostedLayerIds())
 }
 
 /** The kept view is dropped where the camera was sent: that place is the person's now, and the fade starts clean there, as after any fit. */

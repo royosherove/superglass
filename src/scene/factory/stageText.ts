@@ -306,11 +306,14 @@ export function captionPlace(frame: { width: number; height: number }, size: { w
   return best
 }
 
-/** The page's layout is read four times a second at the most. */
-const READ_EVERY = 250
+/** The page's layout is read four times a second at the most: the time between two readings, in ms. */
+export const BARS_READ_EVERY = 250
 
 /** What `stageBars` read last, and when. */
 let barsRead: { at: number; boxes: readonly Box[] } = { at: Number.NEGATIVE_INFINITY, boxes: NONE }
+
+/** The reading that a kept answer asked for; null while none is to come. */
+let readAgain: ReturnType<typeof setTimeout> | null = null
 
 /** The bar over a selection among them: the one toolbar that says which side of its selection it stands on (ui/inspector/useFollowSelection.ts). */
 const SELECTION_BAR = '.app__overlay [role="toolbar"][data-side]'
@@ -325,13 +328,20 @@ let selectionBarAt = -1
  * no stage to measure. Whoever asks says when the interface is not there at all (a picture, a presentation,
  * the interface hidden).
  *
- * It reads the page's layout: the answer is kept for a quarter of a second, and other boxes than the last
- * time ask for one more frame, as an owner's own boxes do. `fresh`: read now, however lately it was read (the
+ * It reads the page's layout: the answer is kept for a quarter of a second, then read once more, and other boxes
+ * than the last time ask for one more frame, as an owner's own boxes do. `fresh`: read now, however lately it was read (the
  * caption asks so in the frame in which its words are painted).
  */
 export function stageBars(fresh = false): readonly Box[] {
   const now = typeof performance === 'undefined' ? 0 : performance.now()
-  if (!fresh && now - barsRead.at < READ_EVERY && now >= barsRead.at) return barsRead.boxes
+  if (!fresh && now - barsRead.at < BARS_READ_EVERY && now >= barsRead.at) {
+    // A bar can come right after this, and the stage draws on demand: read once more when the answer has aged.
+    readAgain ??= setTimeout(() => {
+      readAgain = null
+      stageBars(true)
+    }, barsRead.at + BARS_READ_EVERY - now)
+    return barsRead.boxes
+  }
   const canvas = bridge.root?.gl.domElement
   let boxes: readonly Box[] = NONE
   let barAt = -1

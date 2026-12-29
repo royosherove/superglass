@@ -277,7 +277,7 @@ describe('the names’ clock', () => {
     expect(looksForTabs(1.4, 1, true)).toBe(true)
     // The drawing asks the rule with its own clock, for a single picture and while nothing is kept.
     expect(drawing).toMatch(/\n    const single = capture && !seen\.clip\n/)
-    expect(drawing).toMatch(/\n    if \(looksForTabs\(now, tabs\.current\.at, single \|\| seen\.fresh\)\) \{\n/)
+    expect(drawing).toMatch(/\n    if \(looksForTabs\(now, tabs\.current\.at, single \|\| seen\.fresh \|\| begins\)\) \{\n/)
   })
 
   it('says that readable names are still on their way while nothing is kept and a name was asked, in every drawing, says so of a stage with no name only while a diagram opens, and takes it back with the names', () => {
@@ -674,7 +674,7 @@ describe('where the names go back to when the stage changed with a shape in hand
     expect(drawing).toMatch(/\n    const letGo = seen\.guessed && !capture && !held\n    if \(letGo\) seen\.guessed = false\n/)
     expect(drawing).toMatch(/\n    const held = ui\.hoveredNodeId !== null \|\| pointer\.current\.last !== null \|\| ui\.selection\.nodeIds\.length > 0 \|\| ui\.selection\.edgeIds\.length > 0 \|\| \[\.\.\.pointer\.current\.left\.values\(\)\]\.some\(\(at\) => lingers\(now - at\)\)\n/)
     // A rest with a connector selected is no rest with nothing in hand: its bar has pushed names aside.
-    expect(drawing).toMatch(/\n    state\.settled = resting && !capture && inHand\.size === 0 && ui\.selection\.nodeIds\.length === 0 && ui\.selection\.edgeIds\.length === 0\n/)
+    expect(drawing).toMatch(/\n    state\.settled = resting && \(!capture \|\| recording\) && inHand\.size === 0 && selected\.nodeIds\.length === 0 && selected\.edgeIds\.length === 0\n/)
     // Which of two names lies over the other is the document's.
     expect(drawing).toMatch(/\n      plate\.mesh\.renderOrder = nameDrawOrder\(entry\.index\)\n/)
   })

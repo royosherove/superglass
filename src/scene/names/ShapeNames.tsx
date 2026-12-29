@@ -18,7 +18,7 @@ import { readSankeys } from '../../model/sankey'
 import type { ArchDocument, ID, NodeItem, ShapeFont, Size3 } from '../../model/types'
 import { wordsAreAll } from '../../model/wordsAreAll'
 import { titleOnTab, zoneFrame } from '../../model/zoneWords'
-import { shapeDrawnHovered, shapeDrawnSelected } from '../../store/canvasToolsHidden'
+import { selectionDrawn, shapeDrawnHovered, shapeDrawnSelected } from '../../store/canvasToolsHidden'
 import { useDoc } from '../../store/docStore'
 import { useDocWithShapesOnStage, withShapesOnStage } from '../../store/shapeOnStage'
 import { freshSession, useUI } from '../../store/uiStore'
@@ -33,7 +33,7 @@ import { itemBoxes } from '../factory/itemPlaces'
 import { createPlate, setPlate } from '../factory/plate'
 import type { Plate } from '../factory/plate'
 import type { Box } from '../factory/plateLayout'
-import { captionIsBare, selectionBarRead, setTextBoxes, stageBars, textBoxesOf } from '../factory/stageText'
+import { BARS_READ_EVERY, captionIsBare, selectionBarRead, setTextBoxes, stageBars, textBoxesOf } from '../factory/stageText'
 import { whichBeats } from '../factory/waitRules'
 import { signPlace } from '../factory/waitSource'
 import { GHOST_THRESHOLD, layerPresence } from '../layerDive'
@@ -56,7 +56,7 @@ import { surfacesKey } from '../stage/sheets/surface'
 import type { SheetsUI } from '../stage/sheets/surface'
 import { useGraphicsEpoch } from '../stageSurface'
 import { barTopSeen } from './barTop'
-import { nameAsDrawn, nameCounts, namesForEverything, NOTHING_SAID, noteLines, noteNamesUnder, sayNamesArriving, smallName, smallNames, smallNamesEpoch, stackAsked } from './index'
+import { nameAsDrawn, nameCounts, namesBegun, namesForEverything, NOTHING_SAID, noteLines, noteNamesUnder, sayNamesArriving, smallName, smallNames, smallNamesEpoch, stackAsked } from './index'
 import { lineHangs, namesComeFirst, NO_LINES_PLACED, placeLines } from './linesAfter'
 import type { LineAsk, LinesPlaced } from './linesAfter'
 import type { SmallName } from './index'
@@ -278,6 +278,20 @@ function tabUnder(named: Named, put: { place: NamePlace; box: Box }): NameTab | 
   if (put.place !== 'corner' || !tabAt || !words || paint === undefined) return null
   const seen = tabSeen(tabAt.zone, tabAt.corner, tabAt.pixelsPerUnit, put.box, words.size)
   return seen && { ...seen, paint }
+}
+
+/** Where a name stands and where it goes back to. */
+type Stands = Pick<Named, 'place' | 'out' | 'onTwo' | 'home' | 'homeOnTwo'>
+
+/** The names of the page as they stood when a capture began, for the page once it is over. */
+interface PageNames {
+  /** What was on the stage then (`stageOn`). */
+  key: string
+  /** The count of `namesBegun` then: with another one the capture shows a recording. */
+  begun: number
+  /** How the camera stood at the last rest (`motion.home`). */
+  camera: Float64Array
+  stand: ReadonlyMap<ID, Stands>
 }
 
 /** The lines a name is painted in: its own, or those of its second block where the layout stood it so. */
@@ -740,6 +754,8 @@ function Names() {
     camera: Float64Array
     home: Float64Array
     atHome: boolean
+    /** After a recording: when the page's bars are there again to be read, on the page's clock (ms). */
+    barsWait: number
     guessed: boolean
     clock: NameClock
     tick: number
@@ -748,6 +764,8 @@ function Names() {
     clip: boolean
     /** The picture whose names were last laid out as for everything (`namesForEverything`); 0: none. */
     everything: number
+    /** The count of `namesBegun` that the last drawing found. */
+    begun: number
     fresh: boolean
     freshUntil: number
     arrivals: number
@@ -763,6 +781,7 @@ function Names() {
     camera: new Float64Array(34),
     home: new Float64Array(34),
     atHome: false,
+    barsWait: 0,
     guessed: false,
     clock: { now: 0, movedAt: Number.NEGATIVE_INFINITY },
     tick: 0,
@@ -770,6 +789,7 @@ function Names() {
     last: 0,
     clip: false,
     everything: 0,
+    begun: namesBegun(),
     fresh: true,
     freshUntil: 0,
     arrivals: 0,
@@ -784,6 +804,8 @@ function Names() {
   })
   /** The choice of "Shapes show" as the last drawing found it, and the places the names had as it left Nothing (`choiceSeen`). */
   const chosen = useRef<ChoiceKept>(NO_CHOICE)
+  /** The names of the page while a capture goes on; null while none does. */
+  const page = useRef<PageNames | null>(null)
   const meshes = useRef<{ first: Mesh; second: Mesh } | null>(null)
   /** The moment of the frame in hand on the wall's clock, as the stage's loop tells it: the one moment a shape on its way to another layer is asked of (`drawnBaseY`). */
   const wallAt = useRef(0)
@@ -806,6 +828,19 @@ function Names() {
   /** Every place may be tried again. */
   const unbar = (): void => {
     for (const named of namedRef.current.values()) named.bars = NO_BARS
+  }
+  /** The names stand as they `stood`; with nothing said no name keeps a place, and each comes by the order alone. */
+  const standAs = (stood?: PageNames['stand']): void => {
+    for (const named of namedRef.current.values()) {
+      const was = stood?.get(named.id)
+      named.place = was?.place ?? null
+      named.out = was?.out ?? 0
+      named.onTwo = was?.onTwo === true && named.two !== null
+      named.home = was?.home ?? null
+      named.homeOnTwo = was?.homeOnTwo ?? null
+      named.leftAt = Number.NEGATIVE_INFINITY
+    }
+    unbar()
   }
   /**
    * The stage draws on demand: one drawing more at `at` on the names' clock, `now` being this drawing's; null
@@ -946,12 +981,23 @@ function Names() {
       if (Math.abs(seen.home[i] - numbers[i]) > 1e-9) atHome = false
       seen.camera[i] = numbers[i]
     }
+    const recording = page.current !== null && page.current.begun !== namesBegun()
     seen.atHome = atHome
     // Between two sizes (the page has given the stage another than the camera draws for yet) the view is on its
     // way as well: the page's bars are the new stage's already, and a name laid out at rest among them took
     // another place for a bar that only passed. Not for ever: a size that never comes leaves the stage at rest.
     seen.sizeWaits = sizeWaited(seen.sizeWaits, !capture && stageBetweenSizes())
     if (awaitsSize(seen.sizeWaits)) moved = true
+    // The first picture of a recording that is shown, and the first of the page after it: wherever the camera came
+    // from, it stands at rest in it.
+    const begins = seen.begun !== namesBegun()
+    seen.begun = namesBegun()
+    const own = !capture && page.current?.key === stageOn(doc, ui) && recording ? page.current : null
+    if (!capture) page.current = null
+    if (begins || own) {
+      moved = false
+      seen.clock = { ...seen.clock, movedAt: Number.NEGATIVE_INFINITY }
+    }
     // A capture in which no time has passed is a single picture: at rest, every name whole. A clip plays the
     // stage's own rule at its pace: its camera's turning counts as moving.
     seen.clip = capture && captureIsClip(seen.clip, seen.last)
@@ -1007,7 +1053,19 @@ function Names() {
     }
     // Nothing again with no places to go back to (the view moved, or another view was visited, with the choice on): what the choice moved has gone with it.
     if (choice.anew) opensAnew()
-    if (moved && !capture) {
+    if (begins || own) {
+      seen.fresh = false
+      standAs(own?.stand)
+      // The names of the page go back to where they stood on it, and those of a recording to where they first rest in it.
+      if (own) seen.home.set(own.camera)
+      else seen.home.fill(0)
+      seen.atHome = false
+      seen.barsWait = own ? performance.now() + BARS_READ_EVERY : 0
+    }
+    // The bar over a selection comes back after the first drawings of the page: until the bars are read again no
+    // name goes back to a place that lies under it.
+    if (seen.barsWait > performance.now()) seen.atHome = false
+    if (moved && (!capture || bridge.root?.frameloop !== 'never')) {
       // The stage draws on demand: one drawing more once the camera has come to rest, for the layout at rest.
       if (seen.timer !== null) window.clearTimeout(seen.timer)
       seen.timer = window.setTimeout(() => {
@@ -1024,10 +1082,13 @@ function Names() {
       seen.fresh = true
       seen.arrivals++
     }
+    const wasMoving = seen.moving
     seen.moving = !resting && !seen.fresh
     // A camera that moves on without rest: the names are laid out afresh every 0.6 s of it.
     seen.refresh = false
-    if (!seen.moving) seen.refreshedAt = now
+    // In a recording they count from the first drawing of the move: Play draws nothing while the view stands, and a
+    // video draws every picture.
+    if (!seen.moving || (capture && recording && !wasMoving)) seen.refreshedAt = now
     else if (now - seen.refreshedAt >= NAME_REFRESH) {
       seen.refresh = true
       seen.refreshedAt = now
@@ -1057,7 +1118,7 @@ function Names() {
     // No fade for a person who asked for reduced motion, nor in a single picture.
     state.whole = prefersStill() || single
     // Nor where the names of a picture open: each is where the order has it at once.
-    if (opens) state.whole = true
+    if (opens || begins || own) state.whole = true
     const stepped = stepShapes()
 
     // Every shape that is drawn, as it is seen; and of those the names that are small.
@@ -1375,7 +1436,7 @@ function Names() {
     for (const note of notes) before.push(note.words)
     // Every layer's tab that is drawn, by its corners as they are seen.
     const quads: Pt[][] = []
-    if (looksForTabs(now, tabs.current.at, single || seen.fresh)) {
+    if (looksForTabs(now, tabs.current.at, single || seen.fresh || begins)) {
       const found: Object3D[] = []
       bridge.root?.scene.traverse((object) => {
         if (object.name === 'sheet-tab') found.push(object)
@@ -1491,7 +1552,9 @@ function Names() {
     // six, the selected shapes are not in hand, but in Build their lines come up and names give way to them: what
     // the stage shows then is not what it goes back to when the selection is dropped. Nor with a connector
     // selected: the bar that follows it has pushed names aside.)
-    state.settled = resting && !capture && inHand.size === 0 && ui.selection.nodeIds.length === 0 && ui.selection.edgeIds.length === 0
+    // A recording that is shown has such rests of its own.
+    const selected = selectionDrawn(ui)
+    state.settled = resting && (!capture || recording) && inHand.size === 0 && selected.nodeIds.length === 0 && selected.edgeIds.length === 0
     // The first layout at rest is the one from the order alone: from here on a name keeps its place.
     if (resting && !capture && now >= seen.freshUntil) seen.fresh = false
     // The opening of a picture's names is this one drawing's.
@@ -1638,6 +1701,12 @@ function Names() {
     const ui = useUI.getState()
     const doc = diagramAsDrawn()
     const made = madeFor.current
+    // Before the names are made for a recording's own drawing. A drawing that is still arriving keeps no place.
+    if (ui.exporting && !page.current && !motion.current.fresh) {
+      const { key, begun, home } = motion.current
+      const stand = new Map([...namedRef.current.values()].map(({ id, place, out, onTwo, home, homeOnTwo }) => [id, { place, out, onTwo, home, homeOnTwo }]))
+      page.current = { key, begun, camera: home.slice(), stand }
+    }
     const links = useWorkspaceNames.getState().names
     if (made.doc !== doc || made.links !== links || made.handed !== smallNamesEpoch() || made.fonts !== fonts.current) {
       const before = namedRef.current
