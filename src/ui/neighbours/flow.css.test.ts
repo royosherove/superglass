@@ -19,6 +19,11 @@ describe('the mark of the way on a stroke of a card’s map', () => {
     expect(Number(ms)).toBe(BEAT_MS)
   })
 
+  it('holds the dot where the moment of a recording has it, in the card of one that is played', () => {
+    const held = declarations(css, `.neighbours[data-flow='travel'][data-flow-by='recording'] ${STROKE}`)
+    expect([held.get('animation-play-state'), held.get('animation-delay')]).toEqual(['paused', 'calc(-1 * var(--flow-at))'])
+  })
+
   it('stops the motion by its name where the box wears still and where the system asks for less motion', () => {
     expect(declarations(css, `.neighbours[data-flow='still'] ${STROKE}`).get('animation')).toBe('none !important')
     expect(declarations(inside(css, LESS_MOTION), `.neighbours[data-flow] ${STROKE}`).get('animation')).toBe('none !important')

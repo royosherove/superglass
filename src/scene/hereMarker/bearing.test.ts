@@ -6,6 +6,7 @@ vi.mock('../../ui/find/go', () => ({ ringedForTheRoom: () => going.ringed }))
 vi.mock('../bridge', () => ({ invalidate: vi.fn() }))
 
 import { goingSelected } from '../../commands/selectedByGoing'
+import type { FilmCardLaid } from '../../store/filmCardLaid'
 import { useUI } from '../../store/uiStore'
 import type { GestureKind } from '../../store/uiStore'
 import { chooseMarker, resetMarker } from '../../ui/settings/markerChoices'
@@ -18,7 +19,7 @@ afterEach(() => {
   going.ringed = null
   pointOut(null)
   resetMarker()
-  useUI.setState({ selection: { nodeIds: [], edgeIds: [] }, gesture: null, editing: null })
+  useUI.setState({ selection: { nodeIds: [], edgeIds: [] }, gesture: null, editing: null, exporting: false, filmShowsHover: false, filmCard: null })
 })
 
 describe('the item that bears the marker now', () => {
@@ -67,6 +68,29 @@ describe('the item that bears the marker now', () => {
     expect(bearerNow()).toEqual({ id: 'task-board', kind: 'shape', by: 'ringed' })
     pointOut('neighbour')
     expect(bearerNow()).toEqual({ id: 'neighbour', kind: 'shape', by: 'pointed' })
+  })
+})
+
+describe('the item that bears the marker in a film', () => {
+  const card: FilmCardLaid = { item: { node: 'a' }, came: 500, stands: 'corner', pointer: { x: 0.5, y: 0.5 }, neighbour: 'c', viewMayBeOut: true, arrow: null, theme: 'dark', seen: false }
+
+  it('is the neighbour that was pointed at in the card of a recording that shows its hover, and none where it shows none or the hand pointed at none', () => {
+    useUI.setState({ exporting: true, filmShowsHover: true, filmCard: card })
+    expect(bearerNow()).toEqual({ id: 'c', kind: 'shape', by: 'pointed' })
+    useUI.setState({ filmShowsHover: false })
+    expect(bearerNow()).toBeNull()
+    useUI.setState({ filmShowsHover: true, filmCard: { ...card, neighbour: null } })
+    expect(bearerNow()).toBeNull()
+  })
+
+  it('is nothing of the person at the page: not what they selected, went to or point at; and their hand at work leaves the marker whole', () => {
+    select(['a'])
+    going.ringed = 'b'
+    pointOut('b')
+    useUI.setState({ exporting: true, filmShowsHover: true, filmCard: null, gesture: 'connect', editing: { type: 'node', id: 'a' } })
+    expect(bearerNow()).toBeNull()
+    useUI.setState({ filmCard: card })
+    expect([bearerNow()?.id, strengthNow()]).toEqual(['c', 1])
   })
 })
 

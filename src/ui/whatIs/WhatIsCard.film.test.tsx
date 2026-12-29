@@ -37,7 +37,7 @@ theCardOnAPage()
 
 const SIZE = { width: 324, height: 100 }
 const sizes = { offsetWidth: Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')!, offsetHeight: Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')! }
-const LAID: FilmCardLaid = { item: { node: 'agent' }, came: 550, stands: 'corner', pointer: { x: 0.72, y: 0.3 }, arrow: null, theme: 'light', seen: false }
+const LAID: FilmCardLaid = { item: { node: 'agent' }, came: 550, stands: 'corner', pointer: { x: 0.72, y: 0.3 }, neighbour: null, viewMayBeOut: false, arrow: null, theme: 'light', seen: false }
 /** A video of a recording that shows the hover is made, and holds this card at the picture it draws. */
 const film = (laid: Partial<FilmCardLaid> | null, more: object = {}) => now({ exporting: true, filmShowsHover: true, viewMode: '2d', filmCard: laid && { ...LAID, ...laid }, ...more })
 const stands = () => ({ left: Number.parseFloat(card()!.style.left), top: Number.parseFloat(card()!.style.top) })
@@ -124,6 +124,27 @@ describe('the card that a recording shows', () => {
     const off = stands()
     expect(off).not.toEqual(plain)
     expect(off.left >= 125.5 || off.top >= 145.5 || off.top + SIZE.height <= 118.5 || off.left + SIZE.width <= 98.5).toBe(true)
+  })
+
+  it('has the tile of the neighbour lit that was pointed at in it, and stays where it stood', () => {
+    act(() => useDoc.setState(({ doc }) => ({ doc: { ...doc, edges: { wire: createEdge({ id: 'wire', source: 'agent', target: 'box' }) } } })))
+    film({})
+    const before = stands()
+    film({ neighbour: 'box', viewMayBeOut: true })
+    expect([...card()!.querySelectorAll<HTMLElement>('[data-lit]')].map((one) => one.dataset.shape)).toEqual(['box'])
+    // The view went to the neighbour, and the shape of the card is seen at the other side of the stage.
+    seen.shapes = { agent: { left: 40, top: 480, width: 80, height: 60 } }
+    film({ neighbour: null, viewMayBeOut: true })
+    expect([card()!.querySelector('[data-lit]'), stands()]).toEqual([null, before])
+  })
+
+  it('stands where its pointer rested as it came where it is first drawn with the view out at a neighbour', () => {
+    film({})
+    const before = stands()
+    film(null)
+    seen.shapes = { agent: { left: 40, top: 480, width: 80, height: 60 } }
+    film({ viewMayBeOut: true })
+    expect(stands()).toEqual(before)
   })
 
   it('leaves out the line that tells a hand what to do with a dot', () => {

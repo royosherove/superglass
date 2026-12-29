@@ -49,6 +49,9 @@ defaults:
 env:
   # What the Check workflow runs on.
   NODE: '26'
+  # A fetch that brings under 1,000 bytes a second for a minute ends, and the checkout step tries it again.
+  GIT_HTTP_LOW_SPEED_LIMIT: '1000'
+  GIT_HTTP_LOW_SPEED_TIME: '60'
   # Where the viewer stands in the site: the folder and the name that the script line of an embedded diagram names.
   FOLDER: v1
   VIEWER: viewer.min.js

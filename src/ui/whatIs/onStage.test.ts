@@ -70,7 +70,7 @@ describe('what the scene writes at shapes, as boxes of the window', () => {
 
 describe('what a recording draws that its card keeps off', () => {
   it('is what the small 3D model of the recording keeps, moved by the stage’s corner, for as long as one is laid', () => {
-    const card: FilmCardLaid = { item: { node: 'a' }, came: 500, stands: 'corner', pointer: { x: 0.5, y: 0.5 }, arrow: null, theme: 'dark', seen: false }
+    const card: FilmCardLaid = { item: { node: 'a' }, came: 500, stands: 'corner', pointer: { x: 0.5, y: 0.5 }, neighbour: null, viewMayBeOut: false, arrow: null, theme: 'dark', seen: false }
     const asked = () => drawnInFilm({ left: 10, top: 20, width: 800, height: 600 }, card)
     const without = asked()
     layFilmModel({ shape: 'a', came: 300, ms: 500, size: 1, turned: 0, grown: 0, inHand: false, goes: false, selected: false })
@@ -78,6 +78,19 @@ describe('what a recording draws that its card keeps off', () => {
     expect(asked()).toEqual([...without, { left: 310, top: 60, width: 200, height: 90 }])
     endFilmModels()
     expect(asked()).toEqual(without)
+  })
+
+  it('is the corner of Record with its bar too where the card is seen on the page, and never in a video', () => {
+    const card: FilmCardLaid = { item: { node: 'a' }, came: 500, stands: 'corner', pointer: { x: 0.5, y: 0.5 }, neighbour: null, viewMayBeOut: false, arrow: null, theme: 'dark', seen: false }
+    const asked = (seen: boolean) => drawnInFilm({ left: 10, top: 20, width: 800, height: 600 }, { ...card, seen })
+    const without = asked(true)
+    const record = document.createElement('div')
+    record.className = 'record-corner'
+    record.getBoundingClientRect = () => new DOMRect(500, 28, 300, 36)
+    document.body.append(record)
+    expect(asked(true)).toEqual([...without, { left: 500, top: 28, width: 300, height: 36 }])
+    expect(asked(false)).toEqual(without)
+    record.remove()
   })
 })
 

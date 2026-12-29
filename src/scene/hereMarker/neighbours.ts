@@ -7,6 +7,7 @@ import { shapeIsDrawn } from '../breakpoints/BreakMarks'
 import { textBoxesOf } from '../factory/stageText'
 import { shapeCorners } from './corners'
 import { boxSeen, labelSeen } from './measure'
+import type { OnStage } from './measure'
 
 /**
  * What a marker hides where it lies on it and is not its item's own (a marker must not
@@ -14,13 +15,13 @@ import { boxSeen, labelSeen } from './measure'
  * the lines under shapes, the other shapes themselves and the words on the other connectors. A zone is ground
  * a marker stands on, as the canvas is. No name moves for a mark: the marker
  * is seen through there instead (./HereMarker.tsx). `routes`: the connectors as they are drawn, each with the
- * place of its words.
+ * place of its words. `onStage`: where on the stage a box is that the drawing says of its words (./measure.ts).
  */
-export function neighboursSeen(doc: ArchDocument, routes: Iterable<readonly [ID, { labelAt: Vec3 }]>, bearer: Bearer, own: Box | null, root: Group, camera: Camera, stage: Size): Box[] {
-  const names = [...textBoxesOf('hand'), ...textBoxesOf('names')].filter((box) => !sameBox(box, own))
+export function neighboursSeen(doc: ArchDocument, routes: Iterable<readonly [ID, { labelAt: Vec3 }]>, bearer: Bearer, own: Box | null, root: Group, camera: Camera, stage: Size, onStage: OnStage): Box[] {
+  const names = [...textBoxesOf('hand'), ...textBoxesOf('names')].filter((box) => !sameBox(onStage(box), own))
   const shapes = Object.values(doc.nodes)
     .filter((node) => node.id !== bearer.id && node.kind !== 'zone' && shapeIsDrawn(doc, node))
     .map((node) => boxSeen(shapeCorners(doc, node), root, camera, stage))
   const words = [...routes].filter(([id]) => id !== bearer.id).map(([id, route]) => labelSeen(route.labelAt, doc.edges[id]?.label ?? '', connectorTextSize(doc.edges[id], doc.settings), root, camera, stage))
-  return [...names, ...textBoxesOf('badges'), ...shapes, ...words].filter((box) => box !== null)
+  return [...[...names, ...textBoxesOf('badges')].map(onStage), ...shapes, ...words].filter((box) => box !== null)
 }

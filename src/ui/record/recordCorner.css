@@ -83,3 +83,11 @@
   z-index: var(--z-overlay);
   pointer-events: none;
 }
+
+/*
+ * The card of what was pointed at, in a take that is looked at (./hoverInLook.ts): it stands where the video has
+ * it, over the canvas and under every bar that floats on the stage, so it covers no button of the bar of the look.
+ */
+.whatis[data-filmed='seen'] {
+  z-index: var(--z-on-canvas);
+}

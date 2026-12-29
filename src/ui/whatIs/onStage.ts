@@ -125,7 +125,7 @@ export function pointerInFilm(stage: Box, { pointer }: FilmCardLaid): Box {
  * What a recording draws over the stage that the card in it keeps off, as boxes of the browser's window: the view
  * cube where it is drawn, the arrow where the pointer rested, and what the small 3D model over a shape keeps
  * (src/scene/miniature/filmModelLaid.ts). The bars and cards of the page are in no recording, so the card stands
- * where they are.
+ * where they are; but where it is seen on the page itself it keeps off the corner of Record, whose bar lies over it.
  */
 export function drawnInFilm(stage: Box, laid: FilmCardLaid): Box[] {
   const cube = cubeDrawn(useUI.getState()) ? cubeCorner(stage) : null
@@ -134,6 +134,7 @@ export function drawnInFilm(stage: Box, laid: FilmCardLaid): Box[] {
     ...(cube ? [{ left: stage.left + cube.x, top: stage.top + cube.y, width: cube.width, height: cube.height }] : []),
     ...(laid.arrow ? [{ ...laid.arrow, left: at.left + laid.arrow.left, top: at.top + laid.arrow.top }] : []),
     ...filmModelKeeps().map((box) => ({ left: stage.left + box.x, top: stage.top + box.y, width: box.width, height: box.height })),
+    ...(laid.seen ? recordOnScreen() : []),
   ]
 }
 

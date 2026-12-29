@@ -2,7 +2,7 @@ import { copyFileSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { RECORD, RECORD_CORNER, SAVE, STOP } from '../src/ui/record/recordWords.ts'
+import { PAUSE, PLAY, RECORD, RECORD_CORNER, SAVE, STOP } from '../src/ui/record/recordWords.ts'
 import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
 
@@ -11,7 +11,8 @@ import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
  * while the pointer rested on that shape, small and grown in hand, and the card of the shape stands off it. With
  * the tick Hover off it shows none, and after a video none of it is left on the stage. In the 3D view, by a real
  * pointer at 1280 x 720: where a model stood is read from the scene as each picture is drawn, and that the video
- * holds it from the colours of two GIFs of one take.
+ * holds it from the colours of two GIFs of one take. Play shows the model at the same place: it stands still while
+ * Play is paused, a pull of the track brings the one of that moment, and once Play ends the person has their own again.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -152,7 +153,8 @@ const partsThatDiffer = (page: Page, gifs: [Buffer, Buffer], box: { x: number; y
 
 const meet = (a: Box, b: Box): boolean => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 
-test('A video shows the small 3D model where it stood over its shape, small and in hand, with the card off it; with Hover off it shows none, and the model of the person comes again after both', async ({ page }) => {
+/** The drawing with the diagram inside a shape, in 3D, with Record on: a place on the canvas where nothing is, and one where the hand is on that shape. */
+async function opened(page: Page): Promise<{ errors: string[]; stage: { x: number; y: number; width: number; height: number }; empty: { x: number; y: number }; hand: { x: number; y: number } }> {
   const errors = await openApp(page, 'app=basic&sample=ai-software-factory&mode=3d&shell=lean')
   await page.getByRole('tablist', { name: 'Interface', exact: true }).getByRole('tab', { name: RECORD, exact: true }).click()
   await viewAtRest(page)
@@ -163,7 +165,11 @@ test('A video shows the small 3D model where it stood over its shape, small and 
   const hand = await placeOf(page, id)
   await page.mouse.move(empty.x, empty.y)
   await expect.poll(() => drawnNow(page, 'miniature')).toBeNull()
+  return { errors, stage, empty, hand }
+}
 
+/** A take in which the pointer rests on the shape and then on its model: the model of the person small and grown in hand, once each stood still. */
+async function takeOfTheModel(page: Page, { empty, hand }: { empty: { x: number; y: number }; hand: { x: number; y: number } }): Promise<{ small: Drawn; inHand: Drawn }> {
   await corner(page).getByRole('button', { name: RECORD }).click()
   await expect(corner(page).getByRole('button')).toHaveText(new RegExp(`^${STOP}\\d:\\d\\d$`))
   await page.waitForTimeout(500)
@@ -179,6 +185,12 @@ test('A video shows the small 3D model where it stood over its shape, small and 
   await corner(page).getByRole('button', { name: STOP }).click()
   await takeIsHeld(page)
   await viewAtRest(page)
+  return { small, inHand }
+}
+
+test('A video shows the small 3D model where it stood over its shape, small and in hand, with the card off it; with Hover off it shows none, and the model of the person comes again after both', async ({ page }) => {
+  const { errors, stage, empty, hand } = await opened(page)
+  const { small, inHand } = await takeOfTheModel(page, { empty, hand })
 
   await seenInPictures(page)
   await corner(page).getByRole('button', { name: SAVE }).click()
@@ -212,5 +224,79 @@ test('A video shows the small 3D model where it stood over its shape, small and 
 
   await page.mouse.move(hand.x, hand.y, { steps: 4 })
   expect((await modelAtRest(page)).at.map(Math.round)).toEqual(small.at.map(Math.round))
+  expect(errors).toEqual([])
+})
+
+/** The track of the look, and the moment that it is at. */
+const track = (page: Page) => corner(page).getByRole('slider')
+const moment = async (page: Page) => Number(await track(page).getAttribute('aria-valuenow'))
+/** The names of the holders of a model that the scene draws now. */
+const modelsDrawn = async (page: Page) => {
+  const drawn: string[] = []
+  for (const name of ['miniature', 'film-miniature']) if (await drawnNow(page, name)) drawn.push(name)
+  return drawn
+}
+
+test('Play shows the small 3D model where it stood, small and in hand; it stands still while Play is paused, a pull of the track brings the one of that moment, and it is gone after Escape, at the end of Play and under another drawing, where the person has their own model again', async ({ page }) => {
+  const { errors, empty, hand } = await opened(page)
+  const { small, inHand } = await takeOfTheModel(page, { empty, hand })
+  const stoodAt = (drawn: Drawn | null, live: Drawn): boolean => drawn !== null && Math.hypot(...drawn.at.map((value, axis) => value - live.at[axis])) < 0.01 && Math.abs(drawn.scale - live.scale) < 1e-4
+  const turn = () => page.evaluate(() => window.__app.bridge.root!.scene.getObjectByName('film-miniature')!.children[0].rotation.y)
+  /** Pulls the track by its keys until the model of that moment stands as `live` did. */
+  const pullTo = async (key: string, live: Drawn): Promise<void> => {
+    for (let step = 0; step < 80; step++) {
+      if (stoodAt(await drawnNow(page, 'film-miniature'), live)) return
+      await page.keyboard.press(key)
+      await page.waitForTimeout(80)
+    }
+    throw new Error('The model did not come to stand there.')
+  }
+
+  // The hand of whoever plays rests on the shape meanwhile, and no model comes of that.
+  await corner(page).getByRole('button', { name: PLAY }).click()
+  await page.mouse.move(hand.x, hand.y, { steps: 4 })
+  await expect.poll(() => modelsDrawn(page), { intervals: [60] }).toEqual(['film-miniature'])
+  await corner(page).getByRole('button', { name: PAUSE }).click()
+
+  await track(page).focus()
+  await page.keyboard.press('Home')
+  await expect.poll(() => modelsDrawn(page)).toEqual([])
+  await pullTo('ArrowRight', small)
+  const [at, turned] = [await moment(page), await turn()]
+  if (process.env.RECORD_KINDS_LOOK) await page.screenshot({ path: join(process.env.RECORD_KINDS_LOOK, 'play-small.png') })
+  await page.waitForTimeout(700)
+  expect([await moment(page), await turn()]).toEqual([at, turned])
+  expect(await modelsDrawn(page)).toEqual(['film-miniature'])
+  await pullTo('ArrowRight', inHand)
+  expect(await turn()).not.toBe(turned)
+  if (process.env.RECORD_KINDS_LOOK) await page.screenshot({ path: join(process.env.RECORD_KINDS_LOOK, 'play-in-hand.png') })
+  await pullTo('ArrowLeft', small)
+  await page.keyboard.press('End')
+  await expect.poll(() => modelsDrawn(page)).toEqual([])
+  await pullTo('ArrowLeft', small)
+
+  await page.keyboard.press('Escape')
+  await takeIsHeld(page)
+  await expect.poll(() => page.evaluate(() => Boolean(window.__app.bridge.root!.scene.getObjectByName('film-miniature')))).toBe(false)
+  await page.mouse.move(empty.x, empty.y)
+  await page.mouse.move(hand.x, hand.y, { steps: 4 })
+  expect((await modelAtRest(page)).at.map(Math.round)).toEqual(small.at.map(Math.round))
+  await page.mouse.move(empty.x, empty.y)
+
+  // Play that runs to its end leaves none either, and the hand has its own.
+  await corner(page).getByRole('button', { name: PLAY }).click()
+  await expect.poll(() => modelsDrawn(page), { intervals: [60] }).toEqual(['film-miniature'])
+  await takeIsHeld(page)
+  await expect.poll(() => modelsDrawn(page)).toEqual([])
+  await page.mouse.move(hand.x, hand.y, { steps: 4 })
+  expect((await modelAtRest(page)).at.map(Math.round)).toEqual(small.at.map(Math.round))
+
+  // Another drawing is opened with the model of the look up.
+  await page.mouse.move(empty.x, empty.y)
+  await corner(page).getByRole('button', { name: PLAY }).click()
+  await expect.poll(() => modelsDrawn(page), { intervals: [60] }).toEqual(['film-miniature'])
+  await page.evaluate(() => window.__app.runCommand('file.new'))
+  await expect.poll(() => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes).length)).toBe(0)
+  await expect.poll(() => modelsDrawn(page)).toEqual([])
   expect(errors).toEqual([])
 })

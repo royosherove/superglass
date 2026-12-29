@@ -157,6 +157,17 @@ describe('the map on the card the pointer brought', () => {
     expect(map()?.lastElementChild?.textContent).toBe('')
   })
 
+  it('lights the tile of the neighbour that it is handed, as a hand on it does, and no other; without one it lights none', () => {
+    const lit = () => [...host.querySelectorAll<HTMLElement>('[data-lit]')].map((one) => one.dataset.shape)
+    show('agent', { by: 'pointer' })
+    expect(lit()).toEqual([])
+    const gateway = tile('LLM gateway')!.dataset.shape!
+    show('agent', { by: 'pointer', lit: gateway })
+    expect(lit()).toEqual([gateway])
+    show('agent', { by: 'pointer', lit: null })
+    expect(lit()).toEqual([])
+  })
+
   it('says under a name what the line says, in the tone of the outcome it waits for, and nothing under a plain hand-off', () => {
     show('agent', { by: 'pointer' })
 

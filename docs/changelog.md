@@ -16,6 +16,12 @@
   while you point at that shape, also when you move onto the model and it grows. It follows the tick
   "Hover". Recordings kept since version 0.12.0 show it too. In those it is always small, and it comes once
   the pointer has rested on the shape.
+- When you play a recording in the app, you now see what you pointed at, as in the saved video: the
+  highlight, the card, the moving dots and, in 3D, the small model. Pause holds them still, and when you
+  drag the slider you see what was there at that moment. This follows the tick "Hover" too.
+- When you point at a neighbour in the small map of a card while you record, the saved video and Play show
+  it: the neighbour is lit in the card and marked on the drawing. This follows the tick "Hover" and needs a
+  new recording, because earlier ones did not note it.
 - A video that an agent or the command line saves from a kept recording now shows what you pointed at too,
   as in the app. To leave it out, add `--option hover=false`, or `hover: false` through MCP and the API. The
   option `canvasTools` now draws only the tools. If your built app is too old for an option that you ask

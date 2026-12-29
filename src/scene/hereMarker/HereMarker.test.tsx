@@ -20,6 +20,7 @@ import { nodeStandingTopY } from '../../model/geometry'
 import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
 import type { ArchDocument, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import type { FilmCardLaid } from '../../store/filmCardLaid'
 import { wearOnStage } from '../../store/shapeOnStage'
 import { memoryStorage } from '../../store/testkit'
 import { useUI } from '../../store/uiStore'
@@ -27,6 +28,7 @@ import { barPlacedAnew } from '../../ui/chrome/barPlaced'
 import { chooseMarker, resetMarker } from '../../ui/settings/markerChoices'
 import { invalidate } from '../bridge'
 import { MARK_ORDER } from '../breakpoints/breakRules'
+import { resetDive, restoreDive, snapshotDive } from '../layerDive'
 import { stageFrame } from '../factory/frame'
 import type { PlateUniforms } from '../factory/plate'
 import { setTextBoxes, textBoxesOf } from '../factory/stageText'
@@ -156,7 +158,7 @@ beforeEach(() => {
   stageFrame.pixelRatio.value = 1
   resetMarker()
   pointOut(null)
-  useUI.setState({ appMode: 'basic', exporting: false, presenting: false, diagramTransition: null, shownNodeIds: null, focusLayerIds: [], ghostLayerIds: [], selection: { nodeIds: [], edgeIds: [] }, gesture: null, editing: null })
+  useUI.setState({ appMode: 'basic', exporting: false, filmShowsHover: false, filmCard: null, presenting: false, diagramTransition: null, shownNodeIds: null, focusLayerIds: [], ghostLayerIds: [], selection: { nodeIds: [], edgeIds: [] }, gesture: null, editing: null })
   useUI.getState().setViewMode('2d')
   useDoc.getState().setDocument(diagram())
   setTextBoxes('breaks', [])
@@ -390,6 +392,85 @@ describe('the item a going shows, and the one another part of the app points out
     act(() => pointOut(null))
     frame()
     expect(stands().tip.x).toBeCloseTo(upperEdge('c').x, 6)
+  })
+})
+
+describe('the marker in a film of a recording that shows its hover', () => {
+  const card: FilmCardLaid = { item: { node: 'a' }, came: 500, stands: 'corner', pointer: { x: 0.5, y: 0.5 }, neighbour: 'c', viewMayBeOut: true, arrow: null, theme: 'dark', seen: false }
+  const film = (neighbour: ID | null, more: object = {}): void => {
+    act(() => useUI.setState({ exporting: true, filmShowsHover: true, filmCard: { ...card, neighbour }, ...more }))
+    frame()
+  }
+
+  it('stands over the neighbour that was pointed at in the card, asks for a frame as it comes and goes, and is away again with the next entry', () => {
+    mount()
+    select(['a', 'b'])
+    film(null)
+    expect(marker()).toBeNull()
+    vi.mocked(invalidate).mockClear()
+    film('c')
+    expect(invalidate).toHaveBeenCalled()
+    expect([stands().tip.x, stands().count]).toEqual([expect.closeTo(upperEdge('c').x, 6), 1])
+    vi.mocked(invalidate).mockClear()
+    film(null)
+    expect(invalidate).toHaveBeenCalled()
+    expect([marker(), textBoxesOf('here')]).toEqual([null, []])
+  })
+
+  it('is the usual one, whole and at rest, whatever the person at the page chose, and theirs is back after the film', () => {
+    mount()
+    act(() => {
+      chooseMarker('size', 'large')
+      chooseMarker('pulses', 'showing')
+      chooseMarker('shown', 'never')
+      useUI.setState({ gesture: 'connect' })
+    })
+    film('c')
+    const at = (): number => stands().uniforms.shiftPixels.value.y
+    const before = at()
+    clock += HOP_MS / 2
+    vi.mocked(invalidate).mockClear()
+    frame()
+    expect([at(), before]).toEqual([expect.closeTo(40 + TIP_GAP, 6), expect.closeTo(40 + TIP_GAP, 6)])
+    expect([stands().box.width, stands().box.height, stands().uniforms.opacity.value]).toEqual([32, 42, 1])
+    expect(invalidate).not.toHaveBeenCalled()
+    film('c', { exporting: false, filmShowsHover: false, filmCard: null })
+    expect(marker()).toBeNull()
+  })
+
+  it('stands over a neighbour whose layer the way of the camera has faded, as it stood for the person who pointed; over one that is not drawn at all, never', () => {
+    mount()
+    const layer = useDoc.getState().doc.nodes.c.layerId
+    const whole = snapshotDive()
+    const over = (more: Partial<typeof whole>): number | null => {
+      restoreDive({ ...whole, ...more })
+      film('c')
+      return marker() && stands().tip.x
+    }
+    try {
+      expect(over({ fade: new Map([[layer, 0]]) })).toBeCloseTo(upperEdge('c').x, 6)
+      expect(over({ shown: new Map([[layer, 0]]) })).toBeNull()
+    } finally {
+      resetDive()
+    }
+  })
+
+  it('stands off the name of its shape where the picture is wider than the stage and says the name in its own pixels', () => {
+    mount()
+    const strip = 100
+    const name: Box = { x: upperEdge('c').x - 30, y: upperEdge('c').y - 24, width: 60, height: 16 }
+    const group = new THREE.Group()
+    group.name = 'shape-names'
+    const plate = new THREE.Object3D()
+    plate.name = 'name:c'
+    plate.userData.box = { ...name, x: name.x + strip }
+    group.add(plate)
+    state().scene.add(group)
+    setTextBoxes('names', [plate.userData.box as Box])
+    stageFrame.width = STAGE.width + 2 * strip
+    film('c')
+    setTextBoxes('names', [])
+    expect([stands().tip.x, stands().tip.y]).toEqual([expect.closeTo(upperEdge('c').x, 0), expect.closeTo(name.y - TIP_GAP, 0)])
   })
 })
 

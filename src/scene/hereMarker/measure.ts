@@ -4,11 +4,27 @@ import type { Box, Size } from '../../hereMarker/place'
 import type { Vec3 } from '../../model/types'
 import { seenAt } from '../breakpoints/BreakMarks'
 import { EDGE_LABEL } from '../edges/look'
+import { stageFrame } from '../factory/frame'
 import { lineWidth } from '../names/nameRules'
 import { fontVariant } from '../nodes/textFit'
 
 const point = new Vector3()
 const across = new Vector3()
+
+/** Where on the stage a box is that the drawing says. */
+export type OnStage = (box: Box) => Box
+
+/**
+ * That, while a film is drawn: its drawing says a box in pixels of the picture, and a picture of another shape than
+ * the stage has a strip beside the stage, which is taken off here.
+ */
+export function fromPicture(stage: Size): OnStage {
+  const [left, top] = [(stageFrame.width - stage.width) / 2, (stageFrame.height - stage.height) / 2]
+  return (box) => ({ ...box, x: box.x - left, y: box.y - top })
+}
+
+/** That, at any other time: the drawing says it in pixels of the stage. */
+export const asSaid: OnStage = (box) => box
 
 /**
  * The box on the screen of points of the diagram, in pixels of the stage: of a shape's corners, the room the

@@ -57,6 +57,8 @@ interface OnCard {
   folded?: boolean
   /** How high this card may be, in pixels of the window, where that is less than a card may be on this stage (`mostOfStage`). */
   most?: number
+  /** The neighbour whose tile is lit as under a hand: in the card that a recording shows, the one that was pointed at. */
+  lit?: ID | null
 }
 
 /** The map in the card that is open: every neighbour is listed, and the map's own box scrolls. */
@@ -72,7 +74,7 @@ export type NeighbourMapProps = {
 } & (OnCard | InOpenCard)
 
 /** What a part of the map wears besides its class: how the sheet tells one state from another, and on a tile the neighbour it is for (`data-shape`: the keyboard's first way out is found by it). */
-type Wears = { className: string; style?: CSSProperties; 'data-not-shown'?: ''; 'data-layer'?: ''; 'data-shape'?: ID; 'data-side'?: Side }
+type Wears = { className: string; style?: CSSProperties; 'data-not-shown'?: ''; 'data-layer'?: ''; 'data-lit'?: ''; 'data-shape'?: ID; 'data-side'?: Side }
 
 /**
  * A part of the map that is ONE button where a press does something, and plain where it does none (on a card
@@ -168,11 +170,11 @@ function Name({ name }: { name: string }) {
 /**
  * One neighbour: its picture, its name and under it what its line says, or where it is where it cannot be taken
  * in hand. `home`: the layer of the shape the map is for; a neighbour on another layer wears that layer's
- * colour. `press`: what a press on it does; null where the tile is to read. `says`: what is SEEN under the name
+ * colour. `lit`: it looks as under a hand. `press`: what a press on it does; null where the tile is to read. `says`: what is SEEN under the name
  * in place of what its line says, on a card that has said the line already (./LineEnds.tsx); a layer's name
  * among it is left out of what the tile is called, which says the layer itself.
  */
-export function TileOf({ tile, doc, home, press, says }: { tile: Tile; doc: ArchDocument; home: NodeItem['layerId']; press: (() => void) | null; says?: readonly Said[] }) {
+export function TileOf({ tile, doc, home, lit = false, press, says }: { tile: Tile; doc: ArchDocument; home: NodeItem['layerId']; lit?: boolean; press: (() => void) | null; says?: readonly Said[] }) {
   const name = shapeName(tile.other)
   const layer = layerById(doc, tile.other.layerId)
   const layerName = layer?.name.trim() ?? ''
@@ -190,6 +192,7 @@ export function TileOf({ tile, doc, home, press, says }: { tile: Tile; doc: Arch
       data-shape={tile.other.id}
       data-not-shown={notShown(tile) ? '' : undefined}
       data-layer={elsewhere ? '' : undefined}
+      data-lit={lit ? '' : undefined}
       style={elsewhere ? ({ '--neighbours-layer': elsewhere.color } as CSSProperties) : undefined}
     >
       <span className="neighbours__picture" style={{ background: backgroundOf(doc) }}>
@@ -205,6 +208,8 @@ export function TileOf({ tile, doc, home, press, says }: { tile: Tile; doc: Arch
 interface Hands {
   doc: ArchDocument
   shape: NodeItem
+  /** The neighbour whose tile is lit; null where none is. */
+  lit: ID | null
   /** What a press on a neighbour's tile does; null where that tile is to read (on a card that keys brought; in front of a room, one that is not shown). */
   goTo: (tile: Tile) => (() => void) | null
   /** What a press on "and 4 more" and on the one line does: the card of the same shape, open; null on a card that is to read. */
@@ -239,7 +244,7 @@ function OutsideHead({ side, shapes, behind, over, openWhole }: { side: Side; sh
  * of an outside shape is still: it is no way of this diagram.
  */
 function SideOf({ side, tiles, rows, outside, hands }: { side: Side; tiles: readonly Tile[]; rows: number; outside: readonly OutsideRow[]; hands: Hands }) {
-  const { doc, shape, goTo, openWhole, above, leave, read } = hands
+  const { doc, shape, lit, goTo, openWhole, above, leave, read } = hands
   const row = listed(tiles, rows)
   const beyond = outsideShown(outside, tiles.length, rows)
   const lineOverOutside = (over: boolean) => <OutsideHead side={side} shapes={outside.length} behind={beyond.behind} over={over} openWhole={openWhole} />
@@ -256,7 +261,7 @@ function SideOf({ side, tiles, rows, outside, hands }: { side: Side; tiles: read
         <ul className="neighbours__tiles" data-side={side}>
           {row.tiles.map((tile) => (
             <li key={tile.other.id}>
-              <TileOf tile={tile} doc={doc} home={shape.layerId} press={goTo(tile)} />
+              <TileOf tile={tile} doc={doc} home={shape.layerId} lit={tile.other.id === lit} press={goTo(tile)} />
               <Stroke drawn={tile.joined[0].connector.style} way={wayOfTile(tile)} />
             </li>
           ))}
@@ -599,6 +604,7 @@ export function NeighbourMap(props: NeighbourMapProps) {
   const hands: Hands = {
     doc,
     shape,
+    lit: props.open ? null : (props.lit ?? null),
     // In front of a room no press changes the drawing: a neighbour that is not shown is to read there.
     goTo: (tile) => (pressed && !(presenting && notShown(tile)) ? () => hop(shape.id, tile.other.id, travel.pressed()) : null),
     openWhole: pressed ? () => openCard({ node: shape.id }, by, travel.pressed().corner ?? undefined) : null,

@@ -24,6 +24,12 @@
   animation-direction: alternate;
 }
 
+/* In the card of a recording that is played the dot goes by the time of the recording and not of the page: it is held where that moment has it (src/ui/record/hoverInLook.ts). */
+.neighbours[data-flow='travel'][data-flow-by='recording'] .neighbours__stroke[data-way] {
+  animation-delay: calc(-1 * var(--flow-at));
+  animation-play-state: paused;
+}
+
 @keyframes neighbours-flow {
   to {
     background-position: calc(100% + var(--flow-dot)) 50%;

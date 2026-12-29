@@ -176,7 +176,9 @@ button.neighbours__tile {
   cursor: pointer;
 }
 
-button.neighbours__tile:hover {
+/* `data-lit`: the card that a recording shows, at a moment at which the hand was on this tile. */
+button.neighbours__tile:hover,
+button.neighbours__tile[data-lit] {
   border-color: var(--line-strong);
   background: var(--bg-hover);
 }

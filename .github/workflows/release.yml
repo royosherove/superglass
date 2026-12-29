@@ -40,6 +40,9 @@ concurrency:
 env:
   # What the Check workflow runs on.
   NODE: '26'
+  # A fetch that brings under 1,000 bytes a second for a minute ends, and the checkout step tries it again.
+  GIT_HTTP_LOW_SPEED_LIMIT: '1000'
+  GIT_HTTP_LOW_SPEED_TIME: '60'
   # The package's name on npm. package.json keeps the command as its name: `npm run guard` holds the two equal,
   # and the command finds its own folder by it. So the name on npm is written here, into the copy that is packed.
   PACKAGE: '@inceptionstack/superglass'

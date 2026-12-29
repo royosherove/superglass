@@ -142,7 +142,7 @@ describe('the canvas of the marks in the page', () => {
   })
 
   afterEach(() => {
-    act(() => useRecordingEntry.setState({ pointer: null, labels: null }))
+    act(() => useRecordingEntry.setState({ hover: null, pointer: null, labels: null }))
     act(() => useExportSettings.setState({ recording: recording.TAKE_FILM_FIRST }))
     takeOutOfPage(page)
     bridge.store = null
@@ -203,5 +203,58 @@ describe('the canvas of the marks in the page', () => {
     press('Play')
     framesAt(900)
     expect([useTake.getState().phase, marks(), asked]).toEqual(['playing', null, []])
+  })
+
+  /** The take with a pointer that rests on the crane from the first moment, whose card stands from 600 to 2,000. */
+  const pointedAt: Take = {
+    ...take,
+    hover: [{ ms: 0, is: { nodeId: 'crane', edgeId: null, loopId: null } }],
+    card: [{ ms: 600, is: { kind: 'shape', id: 'crane', stands: 'corner', neighbour: null } }, { ms: 2000, is: null }],
+  }
+  const hovered = () => {
+    const { filmShowsHover, filmHover, filmCard } = useUI.getState()
+    return { shows: filmShowsHover, shape: filmHover?.nodeId ?? null, card: filmCard?.seen ?? null }
+  }
+  const NONE = { shows: false, shape: null, card: null }
+
+  it('needs no canvas for what the pointer did: the highlight and the card come with no tick turned, stand while the look stands, follow a pull and are gone with the look', async () => {
+    await inHand(pointedAt, { pointer: null, labels: null })
+    clock = 10_000
+    press('Play')
+    expect([marks(), hovered()]).toEqual([null, { shows: true, shape: 'crane', card: null }])
+    framesAt(10_700)
+    expect(hovered().card).toBe(true)
+    press('Pause')
+    const card = useUI.getState().filmCard
+    framesAt(12_900)
+    expect(useUI.getState().filmCard).toBe(card)
+    const track = corner()!.querySelector('[role="slider"]')!
+    act(() => void track.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true })))
+    framesAt(13_000)
+    expect(hovered()).toEqual({ shows: true, shape: 'crane', card: null })
+    press('Stop')
+    expect(hovered()).toEqual(NONE)
+  })
+
+  it('takes the hover back when a key ends the look and when the take leaves the hand', async () => {
+    await inHand(pointedAt, { pointer: null, labels: null })
+    for (const leave of [() => act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))), () => press('Discard')]) {
+      clock = 10_000
+      press('Play')
+      framesAt(10_700)
+      expect(hovered().card).toBe(true)
+      leave()
+      expect(hovered()).toEqual(NONE)
+    }
+  })
+
+  it('shows nothing of the hover with the tick Hover off', async () => {
+    await inHand(pointedAt, { pointer: null, labels: null })
+    act(() => useRecordingEntry.setState({ hover: false }))
+    clock = 10_000
+    press('Play')
+    framesAt(10_700)
+    expect([useTake.getState().phase, hovered()]).toEqual(['playing', NONE])
+    press('Stop')
   })
 })

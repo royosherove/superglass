@@ -102,7 +102,7 @@ describe('the card of a take laid on the page', () => {
     expect(laidNow()).toBeNull()
     laid.at(CAME)
     const card = laidNow()
-    expect(card).toEqual({ item: { node: 'hub' }, came: CAME, stands: 'corner', pointer: { x: 0.2, y: 0.5 }, arrow: null, theme: 'light', seen: false })
+    expect(card).toEqual({ item: { node: 'hub' }, came: CAME, stands: 'corner', pointer: { x: 0.2, y: 0.5 }, neighbour: null, viewMayBeOut: false, arrow: null, theme: 'light', seen: false })
     laid.at(1500 + USUAL_STAY_MS - 1)
     expect(laidNow()).toBe(card)
     laid.at(1500 + USUAL_STAY_MS)
@@ -113,6 +113,40 @@ describe('the card of a take laid on the page', () => {
     const laid = hoverLaid({ ...take(), hover: undefined, card: [{ ms: 700, is: { kind: 'shape', id: 'hub', stands: 'beside', neighbour: null } }, { ms: 2100, is: null }] }, true, { arrow: false })
     expect([699, 700, 2099, 2100].map((ms) => (laid.at(ms), laidNow()?.came ?? null))).toEqual([null, 700, 700, null])
     laid.back()
+  })
+
+  it('names the neighbour that the hand pointed at in it from its entry to the next, and stays the same card', () => {
+    const entry = (ms: number, neighbour: ID | null) => ({ ms, is: { kind: 'shape' as const, id: 'hub', stands: 'corner' as const, neighbour } })
+    const [first, second] = Object.values(hubOfTwelve().nodes).map(({ id }) => id).filter((id) => id !== 'hub')
+    const laid = hoverLaid({ ...take(), card: [entry(700, null), entry(900, first), entry(1100, second), entry(1300, null), { ms: 1500, is: null }, entry(1700, null)] }, true, { arrow: false })
+    const at = (ms: number) => (laid.at(ms), laidNow() && [laidNow()!.came, laidNow()!.neighbour, laidNow()!.viewMayBeOut])
+    expect([700, 899, 900, 1099, 1100, 1300, 1500, 1700, 950, 800].map(at)).toEqual([
+      [700, null, false],
+      [700, null, false],
+      [700, first, true],
+      [700, first, true],
+      [700, second, true],
+      [700, null, true],
+      null,
+      [1700, null, false],
+      [700, first, true],
+      [700, null, false],
+    ])
+    laid.at(900)
+    const card = laidNow()
+    laid.at(1000)
+    expect(laidNow()).toBe(card)
+    laid.back()
+  })
+
+  it('names no neighbour that the drawing of the moment does not have, and none in a take that notes no card', () => {
+    const gone = { kind: 'shape' as const, id: 'hub', stands: 'corner' as const, neighbour: 'constructor' }
+    for (const one of [{ ...take(), card: [{ ms: 700, is: gone }] }, take()]) {
+      const laid = hoverLaid(one, true, { arrow: false })
+      laid.at(1000)
+      expect(laidNow()).toMatchObject({ neighbour: null })
+      laid.back()
+    }
   })
 
   it('knows the room of the arrow where one is drawn', () => {
@@ -127,6 +161,13 @@ describe('the card of a take laid on the page', () => {
     const laid = hoverLaid({ ...take(), head: undefined }, true, { arrow: false })
     laid.at(CAME)
     expect(laidNow()?.theme).toBe('dark')
+    laid.back()
+  })
+
+  it('is seen where a person looks at the take on the page', () => {
+    const laid = hoverLaid(take(), true, { arrow: false }, { lessMotion: false })
+    laid.at(CAME)
+    expect(laidNow()).toMatchObject({ came: CAME, seen: true })
     laid.back()
   })
 
@@ -244,6 +285,16 @@ describe('the dots of a hover of a take', () => {
     pageFlow.tellLessMotion(true)
     hoverLaid(takeOf([on(ONTO, 'hub')]), true).at(CAME)
     expect(pageFlow.flowingNow()?.travel).toBe(true)
+  })
+
+  it('stand still for a person who looks at the take on the page and asks for less motion, and each answer is told once', () => {
+    const laid = hoverLaid(takeOf([on(ONTO, 'hub')]), true, null, { lessMotion: true })
+    const travels: Array<boolean | undefined> = []
+    const stop = pageFlow.onFlowing(() => travels.push(pageFlow.flowingNow()?.travel))
+    for (const ms of [CAME, CAME + 100, CAME + 200]) laid.at(ms)
+    expect([travels, laid.mapBeat(CAME + 200)]).toEqual([[false], 'still'])
+    stop()
+    laid.back()
   })
 
   it('are arrowheads that stand still on a drawing of more connectors than dots move on', () => {

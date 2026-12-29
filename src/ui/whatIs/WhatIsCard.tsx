@@ -241,13 +241,14 @@ function seenNow(node: ID | null, pointer: Box | null, keptOff: readonly ID[], b
 /**
  * The same for the card that a recording shows: the shape and what is its own, the ends of a connector, and of all
  * else what the recording draws (`drawnInFilm`). Nothing is asked of the page or of what the person at it has in
- * hand.
+ * hand. While the view may be out at a neighbour the shape is somewhere else than where the card came for it: a card
+ * that is first drawn then, after a pull of the track, stands by where the pointer rested as it came.
  */
 function seenInFilm(node: ID | null, keptOff: readonly ID[], laid: FilmCardLaid): Seen | null {
   const stage = stageOnScreen()
   if (!stage) return null
   const ends = keptOff.map(shapeOnScreen).filter((box) => box !== null)
-  return { stage, ...ownOnScreen(node), shapeKeptFree: null, names: [], lines: [], texts: [], bars: [...ends, ...drawnInFilm(stage, laid)], model: [] }
+  return { stage, ...ownOnScreen(laid.viewMayBeOut ? null : node), shapeKeptFree: null, names: [], lines: [], texts: [], bars: [...ends, ...drawnInFilm(stage, laid)], model: [] }
 }
 
 /** The item whose card the pointer has gone onto (./hands.ts). */
@@ -530,7 +531,7 @@ function Card({ at, filmed }: { at: ShapeAt; filmed?: FilmCardLaid }) {
         <Words shows={shape.explainedBy} item={item} by={at.by} />
         <DecisionLines item={item} />
         <InsideRow shape={shape} by={at.by} picture={picture} />
-        <NeighbourMap shape={shape} by={at.by} folded={at.underWait === true} most={lowered ?? undefined} />
+        <NeighbourMap shape={shape} by={at.by} folded={at.underWait === true} most={lowered ?? undefined} lit={filmed?.neighbour} />
         {/* A hand is told what to do with a dot; who watches a recording has none. */}
         {dots !== null && !filmed && <span className="whatis__dots">{dots}</span>}
       </div>

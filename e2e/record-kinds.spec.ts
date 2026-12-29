@@ -2,8 +2,8 @@ import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { CANCEL, DISCARD, RECORD, RECORD_CORNER, SAVE, SAVING_STOPPED, STOP } from '../src/ui/record/recordWords.ts'
-import { homeLoopCount, homeLoopSeenClear, onPage, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { CANCEL, DISCARD, PAUSE, PLAY, RECORD, RECORD_CORNER, SAVE, SAVING_STOPPED, STOP } from '../src/ui/record/recordWords.ts'
+import { homeLoopCount, homeLoopSeenClear, markerOn, onPage, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
 
 /*
@@ -35,7 +35,8 @@ import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
  * connector until its card came on the canvas, a film with that tick holds that card as the app shows it, where
  * it stood and in the look in which the take was made, from when it came until it went, with the dots of its small map
  * where the live ones are that long after the card came; where the browser makes no
- * photograph of a card, the head of it beside the place of the pointer. For a take in the 3D view a film with that tick draws the
+ * photograph of a card, the head of it beside the place of the pointer. Where the hand pointed at a neighbour in the
+ * small map of that card, the film and Play show its tile lit and the marker over it. For a take in the 3D view a film with that tick draws the
  * wide frame round the sheet of the layer that was in hand, and round another from the picture on in which the
  * person took that one in hand; the flat view has no such frame.
  */
@@ -2361,6 +2362,125 @@ for (const { mode, view } of [
     expect(held.again).toEqual([0, 0, 0, 0])
     expect(held.after).toBe(0)
     expect(held.over).toBeGreaterThan(500)
+    expect(errors).toEqual([])
+  })
+}
+
+/** The marker as the stage draws it, as its box in pixels of the stage; null while it draws none. */
+const markerDrawn = (page: Page): Promise<{ x: number; y: number; width: number; height: number } | null> =>
+  page.evaluate(() => {
+    const marker = window.__app.bridge.root!.scene.getObjectByName('here-marker')
+    return marker?.visible ? marker.userData.box : null
+  })
+
+for (const { mode, view } of [
+  { mode: '2d', view: 'the flat view' },
+  { mode: '3d', view: '3D' },
+]) {
+  test(`The neighbour that was pointed at in the small map of a card is lit in the card and bears the marker on the drawing in a saved GIF and in Play, where both stood on the page, in ${view}; with Hover off the GIF holds neither, and the shape that the person has selected bears no marker in either (the case reads the take from the sources in the page)`, async ({ page }) => {
+    await markerOn(page)
+    const errors = await openApp(page, BASIC.replace('mode=2d', `mode=${mode}`))
+    const idOf = (label: string) => page.evaluate((name) => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((shape) => shape.label === name)!.id, label)
+    const [shape, neighbour, selected] = [await idOf('Route'), await idOf('Database'), await idOf('Client')]
+    await viewAtRest(page)
+    const stage = (await page.locator('canvas').first().boundingBox())!
+    const on = await shapeOnPage(page, shape)
+    const away = { x: stage.x + 40, y: stage.y + stage.height - 60 }
+    const card = page.locator('.whatis')
+    const tile = card.locator(`.neighbours__tile[data-shape="${neighbour}"]`)
+    const onStage = (box: { x: number; y: number; width: number; height: number }, less = 0) => ({ left: Math.round(box.x - stage.x) + less, top: Math.round(box.y - stage.y) + less, right: Math.round(box.x - stage.x + box.width) - less, bottom: Math.round(box.y - stage.y + box.height) - less })
+    /** Where the marker is drawn, on whole pixels of the stage. */
+    const markerAt = async () => {
+      const box = await markerDrawn(page)
+      return box && onStage({ ...box, x: box.x + stage.x, y: box.y + stage.y })
+    }
+    let [marker, lit, live] = [{ left: 0, top: 0, right: 0, bottom: 0 }, { left: 0, top: 0, right: 0, bottom: 0 }, null as Picture | null]
+    await recorded(page, async () => {
+      await page.mouse.move(away.x, away.y, { steps: 3 })
+      await page.waitForTimeout(300)
+      await page.mouse.move(on.x, on.y, { steps: 3 })
+      await expect(card.locator('.neighbours')).toBeVisible()
+      await page.waitForTimeout(400)
+      const at = (await tile.boundingBox())!
+      await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 6 })
+      // The view goes to the neighbour and comes to rest there, and the marker has hopped once.
+      await page.waitForTimeout(1600)
+      marker = (await markerAt())!
+      lit = onStage((await tile.boundingBox())!, 2)
+      live = await pictureOfPage(page, stage, `hand-live-${mode}.png`)
+      await page.waitForTimeout(300)
+      await page.mouse.move(away.x, away.y, { steps: 6 })
+      await expect(card).toHaveCount(0)
+      expect(await markerDrawn(page)).toBeNull()
+      await page.waitForTimeout(500)
+    })
+    const { came, gone } = await page.evaluate(async (id) => {
+      const { useTake } = await import('/src/record/takeSession.ts' as string)
+      const { card } = useTake.getState().take as { card: Array<{ ms: number; is: { neighbour: string | null } | null }> }
+      const at = card.findIndex((entry) => entry.is?.neighbour === id)
+      return { came: card[at].ms, gone: card[at + 1].ms }
+    }, neighbour)
+    expect(gone - came).toBeGreaterThan(1600)
+    await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [id] }), selected)
+    await expect.poll(() => markerDrawn(page)).not.toBeNull()
+    const theirs = await markerAt()
+
+    const step = 1000 / 15
+    const [before, stands, after] = [Math.floor((came - 100) / step), Math.floor((gone - 100) / step), Math.ceil((gone + 100) / step)]
+    const films: Buffer[] = []
+    for (const hover of [true, false]) {
+      await openOnTake(page)
+      await kind(page, 'gif').click()
+      if (!hover) await hoverOff(page)
+      const { bytes, path } = await savedFilm(page)
+      films.push(bytes)
+      keepForALook(path, `hand-${mode}-${hover ? 'on' : 'off'}.gif`, { came, gone, stands, marker, lit, stage })
+    }
+    const [shown, none] = films
+    // The head of the marker, which fills this part of its box: round it the frame of the layer in hand is seen on the page alone.
+    const head = { left: marker.left + 7, top: marker.top + 7, right: marker.right - 7, bottom: marker.top + 25 }
+    const room = (box: { left: number; top: number; right: number; bottom: number }) => (box.right - box.left) * (box.bottom - box.top)
+    const read: Record<string, number> = {}
+    const at = await pictureOf(page, shown, stands)
+    read['marker, film beside live'] = differIn(at, live!, head) / room(head)
+    read['tile, film beside live'] = differIn(at, live!, lit) / room(lit)
+    read['marker, without Hover'] = differIn(at, await pictureOf(page, none, stands), head) / room(head)
+    read['tile, before it was pointed at'] = differIn(at, await pictureOf(page, shown, before), lit) / room(lit)
+    read['tile, after'] = differIn(at, await pictureOf(page, shown, after), lit) / room(lit)
+
+    // The tick was turned off for the second video, and Play goes by it: the neighbour is in neither.
+    const review = corner(page).getByRole('slider')
+    const pulled = async (): Promise<void> => {
+      await corner(page).getByRole('button', { name: PLAY }).click()
+      await corner(page).getByRole('button', { name: PAUSE }).click()
+      await review.focus()
+      await page.keyboard.press('Home')
+      expect(await markerDrawn(page)).toBeNull()
+      while (Number(await review.getAttribute('aria-valuenow')) < gone - 250) await page.keyboard.press('ArrowRight')
+      await page.waitForTimeout(400)
+    }
+    await pulled()
+    expect([await markerDrawn(page), await card.count()]).toEqual([null, 0])
+    await page.keyboard.press('Escape')
+    await openOnTake(page)
+    await hoverTick(page).focus()
+    await page.keyboard.press('Space')
+    await expect(hoverTick(page)).toBeChecked()
+    await page.keyboard.press('Escape')
+    await pulled()
+    const played = await pictureOfPage(page, stage, `hand-play-${mode}.png`)
+    expect(await markerAt()).toEqual(marker)
+    expect(onStage((await tile.boundingBox())!, 2)).toEqual(lit)
+    read['marker, Play beside live'] = differIn(played, live!, head) / room(head)
+    read['tile, Play beside live'] = differIn(played, live!, lit) / room(lit)
+    test.info().annotations.push({ type: 'read', description: JSON.stringify({ came, gone, marker, lit, read }) })
+    if (process.env.RECORD_KINDS_LOOK) writeFileSync(join(process.env.RECORD_KINDS_LOOK, `hand-${mode}.json`), JSON.stringify({ came, gone, marker, lit, read }, null, 1))
+    for (const same of ['marker, film beside live', 'tile, film beside live', 'marker, Play beside live', 'tile, Play beside live']) expect(read[same], same).toBeLessThan(0.05)
+    for (const other of ['marker, without Hover', 'tile, before it was pointed at', 'tile, after']) expect(read[other], other).toBeGreaterThan(0.3)
+
+    // After Play the marker is theirs again, on what they have selected.
+    await page.keyboard.press('Escape')
+    await expect.poll(markerAt).toEqual(theirs)
     expect(errors).toEqual([])
   })
 }

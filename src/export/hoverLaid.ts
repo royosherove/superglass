@@ -1,7 +1,9 @@
 import { hoverRunsBy } from '../hoverFlow/clock'
 import { isLargeDrawing } from '../hoverFlow/large'
 import { BEAT_MS, phaseAt } from '../hoverFlow/pace'
+import { shapeIn } from '../model/neighbours'
 import type { ID } from '../model/types'
+import { countAt } from '../record/take'
 import type { Take } from '../record/take'
 import { hoverAt } from '../record/takeHover'
 import { useSim } from '../sim/simStore'
@@ -29,7 +31,9 @@ import type { MapBeat } from './mapDots'
  *
  * THE CARD ITSELF IS LAID WHERE IT IS ASKED FOR: the item, how it stood, where the pointer rested and the theme of
  * the take (../store/filmCardLaid.ts). The card of the app then stands on the page for it, unseen, and asks nothing
- * of the person at the page.
+ * of the person at the page. The neighbour that the hand pointed at in the small map of the card is a part of the
+ * card: its tile is lit (../ui/neighbours/NeighbourMap.tsx) and the marker stands over it on the stage
+ * (../scene/hereMarker/bearing.ts). A take that notes no card names none.
  *
  * THE SMALL 3D MODEL over a shape with a diagram inside is laid with the dots (./filmModel.ts says which stands, the
  * stage draws it: ../scene/miniature/FilmMiniature.tsx). While it is in hand no card stands, as at work.
@@ -53,35 +57,49 @@ function dotsOf(card: FilmCard | null): { shape: ID; since: number } | null {
   return { shape: card.item.node, since: card.came }
 }
 
+/** The neighbour that the hand pointed at in this card at `ms`, and whether it has pointed at one since the card came. A shape that the drawing of the moment does not have is none. */
+function pointedAtIn(take: Take, card: FilmCard, ms: number): Pick<FilmCardLaid, 'neighbour' | 'viewMayBeOut'> {
+  const track = take.card ?? []
+  const since = track.slice(countAt(track, card.came - 1), countAt(track, ms))
+  const neighbour = since.at(-1)?.is?.neighbour ?? null
+  return {
+    neighbour: neighbour !== null && shapeIn(useDoc.getState().doc.nodes, neighbour) ? neighbour : null,
+    viewMayBeOut: since.some(({ is }) => is !== null && is.neighbour !== null),
+  }
+}
+
 /**
  * Lays the hover of `take`, with the dots where `dots` says so: a film that shows the tools of the canvas alone
  * needs the entry and no dots. With `cards` the card is laid too, and `cards.arrow` says whether the arrow of the
- * pointer is drawn, which the card then keeps off.
+ * pointer is drawn, which the card then keeps off. `onPage`: a person looks at the take on the page itself, where the
+ * card is seen, and `onPage.lessMotion` says whether they ask for less motion: arrowheads stand still for them.
  */
-export function hoverLaid(take: Take, dots: boolean, cards: { arrow: boolean } | null = null): HoverLaid {
+export function hoverLaid(take: Take, dots: boolean, cards: { arrow: boolean } | null = null, onPage: { lessMotion: boolean } | null = null): HoverLaid {
   let laid = false
   /** Since when the dots that are told run; null while none are. */
   let runSince: number | null = null
 
-  /** The card at this moment as the page is told it: one card is one object for as long as it stands. */
-  function layCard(card: FilmCard | null): void {
+  /** The card at this moment as the page is told it: one card is one object for as long as it stands and the hand points at the same neighbour in it. */
+  function layCard(card: FilmCard | null, ms: number): void {
     const laid = useUI.getState().filmCard
-    if (card?.came === laid?.came) return
-    const next: FilmCardLaid | null = card && {
+    const pointed = card && pointedAtIn(take, card, ms)
+    if (card?.came === laid?.came && pointed?.neighbour === laid?.neighbour && pointed?.viewMayBeOut === laid?.viewMayBeOut) return
+    const next: FilmCardLaid | null = card && pointed && {
       item: card.item,
       came: card.came,
       stands: card.stands,
       pointer: { x: card.at.x, y: card.at.y },
+      ...pointed,
       arrow: cards?.arrow ? ARROW_ROOM : null,
       theme: take.head?.theme ?? useUI.getState().theme,
-      seen: false,
+      seen: onPage !== null,
     }
     useUI.setState({ filmCard: next })
   }
 
   function tellDots(ms: number, card: FilmCard | null): void {
     hoverRunsBy(ms)
-    pageFlow.tellLessMotion(false)
+    pageFlow.tellLessMotion(onPage?.lessMotion ?? false)
     pageFlow.tellLarge(isLargeDrawing(useDoc.getState().doc))
     pageFlow.tellPlaying(useSim.getState().playing)
     const run = dotsOf(card)
@@ -103,7 +121,7 @@ export function hoverLaid(take: Take, dots: boolean, cards: { arrow: boolean } |
       const model = dots ? modelAt(take, ms) : null
       layFilmModel(model)
       const card = (dots || cards) && !model?.inHand ? cardAt(take, ms) : null
-      if (cards) layCard(card)
+      if (cards) layCard(card, ms)
       if (dots) tellDots(ms, card)
       return entry
     },

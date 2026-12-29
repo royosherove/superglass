@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
-import { useLabelsTick, usePointerTick } from '../../export/dialog/recordingEntry'
+import { useLayoutEffect, useRef } from 'react'
+import { useHoverTick, useLabelsTick, usePointerTick } from '../../export/dialog/recordingEntry'
 import { drawLabel, holdsLabel, labelAt } from '../../export/filmLabel'
 import type { LabelPen } from '../../export/filmLabel'
 import { commandSaid } from '../../export/recording'
@@ -9,6 +9,8 @@ import type { Take } from '../../record/take'
 import { takeTime } from '../../record/takeSession'
 import { bridge } from '../../scene/bridge'
 import { loadPlateFonts } from '../../scene/factory/plate'
+import { useReducedMotion } from '../tutorials/useReducedMotion'
+import { hoverInLook } from './hoverInLook'
 
 /**
  * The marks of a take that is looked at: the arrow of the recorded pointer, with its ring at a press, and the
@@ -20,6 +22,9 @@ import { loadPlateFonts } from '../../scene/factory/plate'
  * WHICH MARKS: the two ticks of the Export window as they stand for the take in hand, Pointer and the tick of
  * the labels: as ticked in that window, before that as the last video was saved, and off until a person turns
  * one on. A take that holds no pointer has no arrow, and one that says no label has none.
+ *
+ * The same frames show what the pointer did by the tick Hover, which is on until a person turns it off: the
+ * highlight, the card and the dots (./hoverInLook.ts). They are of the stage and of the page, and need no canvas.
  */
 
 /** What the marks are drawn with: the part of the 2D context of a canvas that they need. */
@@ -48,38 +53,54 @@ export function drawLookMarks(pen: LookPen, take: Take, ms: number, box: { width
   if (mark) drawMark(pen, mark.ring, mark.x * box.width, mark.y * box.height, scale)
 }
 
+/** Draws the marks of `take` on the canvas `own` over the canvas of the stage; null where one of the two is not there. */
+function marksOver(own: HTMLCanvasElement | null, take: Take, ticks: LookTicks): ((ms: number) => void) | null {
+  const stage = bridge.root?.gl.domElement
+  const pen = own?.getContext('2d')
+  if (!own || !stage || !pen) return null
+  // A pen that is asked for letters which the page has not used yet writes in others: a label waits for its letters.
+  let letters = !ticks.labels
+  if (ticks.labels) void loadPlateFonts().then(() => void (letters = true))
+  /** What was last drawn: the moment, the box and whether the letters were in. A frame that changes none of them draws nothing. */
+  let drawn = ''
+  return (ms) => {
+    const box = stage.getBoundingClientRect()
+    const scale = window.devicePixelRatio || 1
+    const now = [ms, box.left, box.top, box.width, box.height, scale, letters].join(' ')
+    if (now === drawn) return
+    drawn = now
+    const size = { width: Math.round(box.width * scale), height: Math.round(box.height * scale) }
+    if (own.width !== size.width || own.height !== size.height) Object.assign(own, size)
+    Object.assign(own.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` })
+    drawLookMarks(pen, take, ms, size, scale, { pointer: ticks.pointer, labels: ticks.labels && letters })
+  }
+}
+
 export function LookMarks({ take }: { take: Take }) {
+  const hover = useHoverTick() === true
   const pointer = usePointerTick() === true
   const labels = useLabelsTick() === true
+  const lessMotion = useReducedMotion()
   const canvas = useRef<HTMLCanvasElement>(null)
 
-  useEffect(() => {
-    const own = canvas.current
-    const stage = bridge.root?.gl.domElement
-    const pen = own?.getContext('2d')
-    if (!own || !stage || !pen) return
+  // A layout effect: what was laid of the hover is taken back before the page is painted without the look.
+  useLayoutEffect(() => {
+    const marks = marksOver(canvas.current, take, { pointer, labels })
+    const hovered = hover ? hoverInLook(take, { arrow: pointer, lessMotion }) : null
+    if (!marks && !hovered) return
     let frame = 0
-    // A pen that is asked for letters which the page has not used yet writes in others: a label waits for its letters.
-    let letters = !labels
-    if (labels) void loadPlateFonts().then(() => void (letters = true))
-    /** What was last drawn: the moment, the box and whether the letters were in. A frame that changes none of them draws nothing. */
-    let drawn = ''
     const draw = (): void => {
       frame = requestAnimationFrame(draw)
-      const box = stage.getBoundingClientRect()
-      const scale = window.devicePixelRatio || 1
       const ms = takeTime()
-      const now = [ms, box.left, box.top, box.width, box.height, scale, letters].join(' ')
-      if (now === drawn) return
-      drawn = now
-      const size = { width: Math.round(box.width * scale), height: Math.round(box.height * scale) }
-      if (own.width !== size.width || own.height !== size.height) Object.assign(own, size)
-      Object.assign(own.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` })
-      drawLookMarks(pen, take, ms, size, scale, { pointer, labels: labels && letters })
+      hovered?.at(ms)
+      marks?.(ms)
     }
     draw()
-    return () => cancelAnimationFrame(frame)
-  }, [take, pointer, labels])
+    return () => {
+      cancelAnimationFrame(frame)
+      hovered?.back()
+    }
+  }, [take, hover, pointer, labels, lessMotion])
 
   return pointer || labels ? <canvas ref={canvas} className="record-look-marks" aria-hidden="true" /> : null
 }

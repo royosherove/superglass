@@ -609,7 +609,9 @@ for no frame itself.
   pointer rested and the theme of the recording. While it is laid `ui/whatIs/WhatIsCard.tsx` shows that card and asks
   nothing of the person at the page: no pointer, no selection, no setting. It is laid out unseen, takes no pointer
   and no key, wears the theme by `data-theme` on itself alone, and keeps off what the film draws (`drawnInFilm` of
-  `ui/whatIs/onStage.ts`: the view cube and the arrow). The film draws a photograph of it (`src/export/cardPhoto.ts`,
+  `ui/whatIs/onStage.ts`: the view cube and the arrow, and in Play the bar of Record). The neighbour that the hand
+  pointed at in the card's small map is a part of it (`neighbour`): `ui/neighbours/NeighbourMap.tsx` lights its tile, and
+  `bearerNow` of `scene/hereMarker/bearing.ts` gives it the marker, which a capture shows for nothing else. The film draws a photograph of it (`src/export/cardPhoto.ts`,
   behind `import()`): a copy of the card in an SVG `foreignObject`, with the rules that meet it and its letters and
   pictures written in, read from a `data:` address. From a `blob:` address the canvas would keep its pixels to
   itself and no film could be made of it. A photograph is made once for what a card says, and each is tried on a

@@ -24,7 +24,7 @@ const dots: number[][] = []
 const nothing = (): void => {}
 const pen = { drawImage: (_: unknown, ...at: number[]) => void drawn.push(at), getImageData: () => ({ data: pixels() }), save: nothing, restore: nothing, beginPath: nothing, rect: nothing, clip: nothing, fill: nothing, arc: (x: number, y: number) => void dots.push([x, y]) }
 
-const LAID: FilmCardLaid = { item: { node: 'crane' }, came: 550, stands: 'corner', pointer: { x: 0.5, y: 0.5 }, arrow: null, theme: 'light', seen: false }
+const LAID: FilmCardLaid = { item: { node: 'crane' }, came: 550, stands: 'corner', pointer: { x: 0.5, y: 0.5 }, neighbour: null, viewMayBeOut: false, arrow: null, theme: 'light', seen: false }
 const stage = document.createElement('div')
 const HELD = { scale: 2, left: 10, top: 20 }
 
@@ -158,6 +158,16 @@ describe('the photograph of the card of a film', () => {
     card.querySelector('p')!.textContent = 'Ebb'
     await photos.look({ ...LAID, came: 900 })
     expect(pictures).toHaveLength(2)
+  })
+
+  it('is made for a tile that is lit and kept for the film: a hand that comes back to that tile asks for none', async () => {
+    const photos = await photographer()
+    const tile = cardOf('<button class="neighbours__tile">Tide</button>').querySelector('button')!
+    for (const lit of [false, true, false, true]) {
+      tile.toggleAttribute('data-lit', lit)
+      await photos.look(LAID)
+    }
+    expect(pictures.map((text) => asXml(text).querySelector('button')!.hasAttribute('data-lit'))).toEqual([false, true])
   })
 
   it('waits for the small picture of a diagram inside, in whose place the card has an empty plate until it is made', async () => {

@@ -39,8 +39,8 @@ is on and the others are off until you change them. Each tick stays as you last 
   what you selected, the four connection dots and, in 3D, the move arrows and height handle.
 - "Phase name", "Commands" or "Phase name and commands" draws the phase you were on and your commands.
 
-No video shows the box that you drag to select several shapes, a connector while you pull it, a name
-while you type it, or the bars and menus of the app.
+No video shows the box that you drag to select several shapes, a connector while you pull it, a name while
+you type it, or the bars and menus of the app. "Play" shows what you pointed at too, if "Hover" is on.
 
 ## Where recordings are kept
 

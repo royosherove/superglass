@@ -15,7 +15,10 @@ import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
  * of the track and Escape. One case turns the tick Pointer on in the Export window and closes the window
  * without a saving: the look then draws the recorded pointer. Two cases rest a real pointer on a shape near the
  * corner: while a take is recorded and while it is held the card of the shape lies on no part of the corner, and
- * Stop is pressed while the card is up; while the take is looked at no card comes. The words are read from their one file.
+ * Stop is pressed while the card is up; while the take is looked at no card of the hand comes. One case for each
+ * view looks at a take in which the pointer rested on a shape: its highlight, its card and the moving dots come with
+ * no tick turned, they stand while the look stands, the card keeps off the bar, the page under
+ * the card is reached through it, and nothing is left after the look. The words are read from their one file.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -339,11 +342,132 @@ for (const [appears, place] of Object.entries(NEAR_THE_CORNER)) {
       await page.mouse.move(at.x - 40, at.y + 120)
       await page.mouse.move(at.x, at.y, { steps: 4 })
       await page.waitForTimeout(1000)
-      await expect(card, `${name}, looked at: no card comes`).toHaveCount(0)
+      await expect(page.locator('.whatis:not([data-filmed])'), `${name}, looked at: no card of the hand comes`).toHaveCount(0)
       await page.keyboard.press('Escape')
       await expect.poll(() => reads(page)).toEqual(HELD)
       await forgetKeptTakes(page)
       expect(errors, name).toEqual([])
     }
+  })
+}
+
+/** A card stays this long, in ms of the take, before the look stands on it. */
+const INTO_THE_CARD = 400
+/** Where the shape stands from the right edge and the top of the stage, in px, for its card to have room in the top right corner beside it. */
+const UNDER_THE_BAR = { right: 560, top: 130 }
+
+for (const { view, ui, called } of [
+  { view: '2d', ui: 'simple', called: 'the flat view' },
+  { view: '2d', ui: 'classic', called: 'the flat view of the classic interface' },
+  { view: '3d', ui: 'simple', called: '3D' },
+] as const) {
+  test(`the look shows what the pointer did with nothing turned on, in ${called}: the highlight, the card and the dots of its small map; they stand while the look stands, a pull brings them back, the bar is pressed with the card up, a press on the card is one on the canvas under it, and nothing is left behind`, async ({ page }) => {
+    if (ui === 'classic') await page.setViewportSize({ width: 1600, height: 720 })
+    // In the flat view the card comes to the nearest corner of the stage, in 3D beside the shape.
+    await page.addInitScript((appears) => window.localStorage.setItem('superglass.cardAppears', JSON.stringify({ appears })), view === '2d' ? 'corner' : 'beside')
+    const errors = await openApp(page, `${INTERFACES[ui].query}&mode=${view}`)
+    await viewAtRest(page)
+    // The shape stands near Record in the flat view, where the bar of the look is wider than the button that the live card kept off.
+    const at = view === '2d' ? await layNearTheCorner(page, UNDER_THE_BAR) : await shapeOnPage(page, await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes)[0]))
+    const stage = (await page.locator('.app__stage').boundingBox())!
+    const away = { x: stage.x + 40, y: stage.y + stage.height - 80 }
+    const [live, shown] = [page.locator('.whatis:not([data-filmed])'), page.locator('.whatis[data-filmed]')]
+    await page.mouse.move(away.x, away.y)
+    await INTERFACES[ui].record(page).click()
+    await corner(page).getByRole('button', { name: RECORD }).click()
+    await page.mouse.move(away.x, away.y, { steps: 3 })
+    await page.waitForTimeout(400)
+    await page.mouse.move(at.x, at.y, { steps: 4 })
+    await expect(live.locator('.neighbours')).toHaveAttribute('data-flow', 'travel')
+    const name = await live.locator('.whatis__name').textContent()
+    await page.waitForTimeout(1500)
+    await page.mouse.move(away.x, away.y, { steps: 3 })
+    await expect(live).toHaveCount(0)
+    await page.waitForTimeout(300)
+    await corner(page).getByRole('button', { name: new RegExp(`^${STOP}`) }).click()
+    await expect.poll(() => reads(page)).toEqual(HELD)
+
+    // The look stands at the press, where no card is, and is pulled into the time of the card.
+    await corner(page).getByRole('button', { name: PLAY }).click()
+    await corner(page).getByRole('button', { name: PAUSE }).click()
+    await track(page).focus()
+    await page.keyboard.press('Home')
+    await expect(shown).toHaveCount(0)
+    const steps = async (count: number, key: string): Promise<void> => {
+      for (let step = 0; step < count; step += 1) await page.keyboard.press(key)
+    }
+    // Step by step up to the moment at which the card came, at the most over the whole take.
+    for (let step = 0; step < 60 && (await shown.count()) === 0; step += 1) {
+      await page.keyboard.press('ArrowRight')
+      await twentyFrames(page)
+    }
+    await expect(shown).toHaveCount(1)
+    const came = await moment(page)
+    while ((await moment(page)) < came + INTO_THE_CARD) await page.keyboard.press('ArrowRight')
+    const stood = await moment(page)
+    await expect(shown.locator('.whatis__name')).toHaveText(name!)
+    await expect(shown).toHaveCSS('opacity', '1')
+    await expect(shown.locator('.neighbours')).toHaveAttribute('data-flow', 'travel')
+    expect(await page.evaluate(() => window.__app.useUI.getState().filmHover?.nodeId ?? null)).not.toBeNull()
+
+    // It stands: two pictures of the stage a second apart are the same, and the moment comes again after a pull away from it.
+    await twentyFrames(page)
+    const picture = () => page.screenshot({ clip: stage })
+    const first = await picture()
+    await page.waitForTimeout(1000)
+    expect((await picture()).equals(first), 'the stage a second later').toBe(true)
+    if (process.env.HOVERPLAY_LOOK) await page.screenshot({ path: `${process.env.HOVERPLAY_LOOK}/play-${ui}-${view}.png` })
+    await steps(2, 'ArrowRight')
+    await twentyFrames(page)
+    expect((await picture()).equals(first), 'the stage two steps on').toBe(false)
+    await steps(2, 'ArrowLeft')
+    await expect.poll(() => moment(page)).toBe(stood)
+    await twentyFrames(page)
+    expect((await picture()).equals(first), 'the stage at the same moment again').toBe(true)
+
+    // What lies under the card is what is reached there, as at the press of the take, where no card is.
+    const under = (await shown.boundingBox())!
+    const middle = { x: under.x + under.width / 2, y: under.y + under.height * 0.7 }
+    const reached = () => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 200), middle)
+    const throughTheCard = await reached()
+    await page.keyboard.press('Home')
+    await expect(shown).toHaveCount(0)
+    expect(await reached()).toBe(throughTheCard)
+    while ((await moment(page)) < stood) await page.keyboard.press('ArrowRight')
+    await expect(shown).toHaveCount(1)
+
+    // Each button of the bar takes the press over it.
+    const covered = await corner(page)
+      .getByRole('button')
+      .evaluateAll((buttons) =>
+        buttons.filter((button) => {
+          const { left, top, width, height } = button.getBoundingClientRect()
+          // The card takes no pointer, so it is given one for this question: which of the two is painted on top.
+          const card = document.querySelector<HTMLElement>('.whatis[data-filmed]')!
+          card.inert = false
+          card.style.pointerEvents = 'auto'
+          const onTop = document.elementFromPoint(left + width / 2, top + height / 2)
+          card.style.pointerEvents = ''
+          card.inert = true
+          return !button.contains(onTop)
+        }).length,
+      )
+    expect(covered, 'buttons of the bar under the card').toBe(0)
+    expect(shareAPixel((await shown.boundingBox())!, (await corner(page).boundingBox())!), 'the card lies on the bar').toBe(false)
+    await corner(page).getByRole('button', { name: PLAY }).click()
+    await expect.poll(() => moment(page)).toBeGreaterThan(stood)
+
+    // The look ends by Escape, and in 3D by a press on the card, which is one on the canvas.
+    if (view === '2d') await page.keyboard.press('Escape')
+    else await page.mouse.click(middle.x, middle.y)
+    await expect.poll(() => reads(page)).toEqual(HELD)
+    await page.mouse.move(away.x, away.y)
+    await expect(page.locator('.whatis')).toHaveCount(0)
+    expect(await page.evaluate(() => (({ filmCard, filmHover, filmShowsHover, exporting }) => [filmCard, filmHover, filmShowsHover, exporting])(window.__app.useUI.getState()))).toEqual([null, null, false, false])
+    // The hand points at the shape again, and its own card comes, with dots by the clock of the page.
+    await page.mouse.move(at.x, at.y, { steps: 4 })
+    await expect(live.locator('.neighbours')).toHaveAttribute('data-flow', 'travel')
+    await expect(live.locator('.neighbours')).not.toHaveAttribute('data-flow-by')
+    expect(errors).toEqual([])
   })
 }
