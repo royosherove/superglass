@@ -11,6 +11,7 @@ import { saveTake, useTake } from '../../record/takeSession'
 import { REST, stillTake, yard } from '../../record/takeWrittenTestkit'
 import { bridge } from '../../scene/bridge'
 import * as plate from '../../scene/factory/plate'
+import { diveWay } from '../../scene/layerDive'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
@@ -170,6 +171,24 @@ describe('the canvas of the marks in the page', () => {
     expect([asked[0], tip(asked), useTake.getState().phase]).toEqual(['clearRect 0 0 800 400', 'moveTo 600 50', 'playing'])
     press('Stop')
     expect([marks(), useTake.getState().phase]).toEqual([null, 'taken'])
+  })
+
+  it('says to the stage when the view was out at a neighbour, at the moment run to and the one pulled to, with every tick off, and nothing after the look', async () => {
+    const card = (ms: number, neighbour: string | null) => ({ ms, is: { kind: 'shape' as const, id: 'crane', stands: 'corner' as const, neighbour } })
+    const stood = (x: number) => ({ position: [x, 900, 10] as [number, number, number], target: [x, 0, 0] as [number, number, number], projection: 'perspective' as const, zoom: 1 })
+    const went: Take = { ...older, pose: stood(0), card: [card(500, null), card(1000, 'shed'), card(2000, null)], poses: [{ ms: 1400, is: stood(40) }, { ms: 2400, is: stood(0) }] }
+    await inHand(went, { pointer: null, labels: null })
+    act(() => useRecordingEntry.setState({ hover: false }))
+    clock = 10_000
+    press('Play')
+    framesAt(10_500)
+    expect(diveWay()?.out).toBe(false)
+    framesAt(11_500)
+    expect(diveWay()?.out).toBe(true)
+    framesAt(12_600)
+    expect(diveWay()?.out).toBe(false)
+    press('Stop')
+    expect(diveWay()).toBeNull()
   })
 
   it('draws the arrow for a tick Pointer that was turned on in a window which closed without a saving', async () => {

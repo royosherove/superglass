@@ -21,7 +21,8 @@
   drag the slider you see what was there at that moment. This follows the tick "Hover" too.
 - When you point at a neighbour in the small map of a card while you record, the saved video and Play show
   it: the neighbour is lit in the card and marked on the drawing. This follows the tick "Hover" and needs a
-  new recording, because earlier ones did not note it.
+  new recording, because earlier ones did not note it. In 3D the layers of the drawing stay as strong as they
+  were while the view goes over to that neighbour.
 - In a saved video and in Play, cut text in a card now ends in three dots, and "and 3 more" is plain text: a
   video has nothing to click. In a 3D video with "Handles", the lower dot of a shape stands right under its
   name in every size. The card of a shape no longer covers the open list of your kept recordings.

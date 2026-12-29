@@ -5,6 +5,7 @@ import { useUI } from '../../../store/uiStore'
 import type { UIState } from '../../../store/uiStore'
 import {
   diveFollowsCamera,
+  diveWay,
   ghostedLayerIds,
   pinnedLayers,
   protectedLayers,
@@ -15,7 +16,7 @@ import {
   stepDive,
   zoomEffects,
 } from '../../layerDive'
-import type { DiveSnapshot, ZoomDirection } from '../../layerDive'
+import type { DiveCamera, DiveSnapshot, DiveWay, ZoomDirection } from '../../layerDive'
 import { aimedLayers } from './aim'
 import type { RigCamera } from './RigCamera'
 
@@ -53,8 +54,10 @@ let fresh = true
 let protect: ReadonlySet<ID> = NO_LAYERS
 /** The zoom in progress: its direction, when its last input came, and where it was aimed from. */
 let run = { direction: 'out' as ZoomDirection, at: -Infinity, x: 0, y: 0 }
-/** While an export renders: where the camera was when it began, and the fade to put back afterwards. */
-let exportFrom: { y: number; forwardY: number; snapshot: DiveSnapshot; cleanDue: boolean } | null = null
+/** While an export renders: where the camera was when it began, whether the fade followed it, and the fade to put back afterwards. */
+let exportFrom: { y: number; forwardY: number; followed: boolean; snapshot: DiveSnapshot; cleanDue: boolean } | null = null
+/** The first place of the way of a recording that is away from where its export began (-1: none is), read once for each way. */
+let firstAway: { from: object; stood: DiveWay['stood']; at: number } | null = null
 /** While a view is kept (rig/viewKept.ts): the fade the person left, to put back when the view is home. */
 let keptFrom: { snapshot: DiveSnapshot; cleanDue: boolean } | null = null
 
@@ -106,6 +109,36 @@ export interface DiveFrame {
   travelling: boolean
 }
 
+type Place = Pick<DiveCamera, 'y' | 'forwardY'>
+
+const isAway = (from: Place, to: Place): boolean => Math.abs(to.y - from.y) > 0.5 || Math.abs(to.forwardY - from.forwardY) > 1e-3
+
+/** Whether the camera of the recording had been away from where the export began by the moment that is shown. */
+function wentAway(from: Place, { stood, upTo }: DiveWay): boolean {
+  if (firstAway?.from !== from || firstAway.stood !== stood) firstAway = { from, stood, at: stood.findIndex((place) => isAway(from, place)) }
+  return firstAway.at !== -1 && firstAway.at < upTo
+}
+
+/**
+ * An export that takes the camera to another height or tilt is flying a path of its own (a dive, a fitted
+ * frame): the fade follows it from there on. One that leaves the camera be, or only turns it, shows the stage as
+ * it is. Of a recording in which the view went out this is asked anew for each moment, of the way of its camera
+ * up to there: a moment that is pulled to shows the layers as one that is played to.
+ */
+function followExport(from: NonNullable<typeof exportFrom>, camera: Place): void {
+  const way = diveWay()
+  const follows = way ? from.followed || wentAway(from, way) : diveFollowsCamera() || isAway(from, camera)
+  if (follows === diveFollowsCamera()) return
+  setDiveFollowsCamera(follows)
+  if (!follows) restoreDive(from.snapshot)
+}
+
+/** Where the fade is read from: the camera, and while a recording shows the view out at a neighbour the place it went out from, so the layers stay as they stood. */
+function readFrom(camera: Place): Place {
+  const way = diveWay()
+  return exportFrom && way?.out ? way.stood[way.upTo - 1] : camera
+}
+
 /**
  * Advances the dive by one frame. Call after the camera has been placed for the frame and before anything
  * draws: shapes, connectors, packets and sheets read the presences in their own frame callbacks.
@@ -117,25 +150,20 @@ export function driveDive(camera: RigCamera, frame: DiveFrame, delta: number): v
   revealing = on.reveal
   const ui = useUI.getState()
   const doc = diagramAsDrawn()
-  const eye = camera.active.position
-  const forwardY = camera.forward(sight).y
+  const live: Place = { y: camera.active.position.y, forwardY: camera.forward(sight).y }
   // The fade depends on how large a layer looks, so it needs the lens: its field of view and the stage's shape.
   const lens = camera.active as { fov?: number; aspect?: number }
   const optics =
     typeof lens.fov === 'number' ? { tanHalfFov: Math.tan((lens.fov * Math.PI) / 360), aspect: lens.aspect } : {}
 
-  // An export that takes the camera to another height or tilt is flying a path of its own (a dive, a fitted
-  // frame): the fade follows it. One that leaves the camera be, or only turns it, shows the stage as it is.
-  if (exportFrom && !diveFollowsCamera() && (Math.abs(eye.y - exportFrom.y) > 0.5 || Math.abs(forwardY - exportFrom.forwardY) > 1e-3)) {
-    setDiveFollowsCamera(true)
-  }
+  if (exportFrom) followExport(exportFrom, live)
 
   const whole = fresh
   // Rule 6: nothing fades or returns while a shape explodes or collapses. The diagram that comes onto the stage
   // half way through starts out as it should look, though.
   const frozen = ui.diagramTransition !== null && !whole
   const step = whole ? WHOLE_STEP : Math.min(delta, settled ? FIRST_STEP : MAX_STEP)
-  const moving = stepDive(doc, { y: eye.y, forwardY, ...optics }, on, step, {
+  const moving = stepDive(doc, { ...readFrom(live), ...optics }, on, step, {
     zoom: frame.zoom,
     clean: cleanDue,
     pinned: pinnedNow(doc, ui),
@@ -203,7 +231,7 @@ export function noteZoom(camera: RigCamera, direction: ZoomDirection, clientX: n
 /** A capture began: remember the stage's fade, and where the camera was, for `exportEnded`. */
 export function exportBegan(camera: RigCamera): void {
   if (exportFrom) return
-  exportFrom = { y: camera.active.position.y, forwardY: camera.forward(sight).y, snapshot: snapshotDive(), cleanDue }
+  exportFrom = { y: camera.active.position.y, forwardY: camera.forward(sight).y, followed: diveFollowsCamera(), snapshot: snapshotDive(), cleanDue }
 }
 
 /** The capture is over: whatever its camera did to the layers, the stage's own fade is back, at once. */
@@ -213,6 +241,7 @@ export function exportEnded(): void {
   restoreDive(exportFrom.snapshot)
   cleanDue = exportFrom.cleanDue
   exportFrom = null
+  firstAway = null
   settled = true
   useUI.getState().setGhostLayers(ghostedLayerIds())
 }

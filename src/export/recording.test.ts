@@ -13,11 +13,13 @@ import { expectSame, HOME, onStage, personNow, personOnStage, said, SEEN } from 
 import { saveTake, useTake } from '../record/takeSession'
 import { stateAt, TAKE_MOST_MS, TAKE_RATE } from '../record/take'
 import type { Take } from '../record/take'
+import { stillTake } from '../record/takeWrittenTestkit'
 import { hoverAt, NOTHING_HOVERED, TAKE_HOVER_MOST } from '../record/takeHover'
 import { layerAt } from '../record/takeLayer'
 import { NOTHING_SELECTED, selectedAt } from '../record/takeSelected'
 import { bridge } from '../scene/bridge'
 import type { CameraApi } from '../scene/bridge'
+import { diveWay } from '../scene/layerDive'
 import { standCorner } from '../scene/handles/crowding'
 import { filmHasModels, filmModelLaid, giveUpFilmModels, onFilmModel, sayFilmModelKeeps, sayFilmModelMade } from '../scene/miniature/filmModelLaid'
 import { cubeDrawn } from '../scene/stage/cubeShown'
@@ -199,6 +201,32 @@ afterEach(() => {
   bridge.camera = null
   bridge.store = null
   vi.restoreAllMocks()
+})
+
+describe('the film of a take in which the view went out to a neighbour', () => {
+  const stood = (x: number): CameraPose => ({ ...HOME, position: [x, 900, 10], target: [x, 0, 0] })
+  const card = (ms: number, neighbour: string | null) => ({ ms, is: { kind: 'shape' as const, id: 'crane', stands: 'corner' as const, neighbour } })
+  /** The hand is on a neighbour from 100 to 700: the view is out from 500 and home at 900. */
+  const went: Take = { ...stillTake(), pose: stood(0), length: 1000, card: [card(50, null), card(100, 'shed'), card(700, null)], poses: [{ ms: 500, is: stood(40) }, { ms: 800, is: stood(9) }, { ms: 900, is: stood(0) }] }
+
+  it.each(['mp4', 'gif'] as const)('says so to the stage for each picture of the %s in which it was out, with no tick on, and for none after the film', async (kind) => {
+    useDoc.getState().setDocument(went.drawing)
+    const out: Array<boolean | undefined> = []
+    made.between = () => void out.push(diveWay()?.out)
+    await filmTake({ ...went, drawing: useDoc.getState().doc }, { kind })
+    const plan = planTakeFilm(went.length, CANVAS, { kind, size: 'recorded' })
+    const pictures = Array.from({ length: plan.frames }, (_, index) => frameMs(plan, index))
+    expect(out.slice(-plan.frames)).toEqual(pictures.map((ms) => ms >= 500 && ms < 900))
+    expect(diveWay()).toBeNull()
+  })
+
+  it('says nothing for a take that names no neighbour', async () => {
+    useDoc.getState().setDocument(went.drawing)
+    const ways: unknown[] = []
+    made.between = () => void ways.push(diveWay())
+    await filmTake({ ...went, card: [card(50, null)], drawing: useDoc.getState().doc })
+    expect(new Set(ways)).toEqual(new Set([null]))
+  })
 })
 
 describe('the film of a take as a plan', () => {

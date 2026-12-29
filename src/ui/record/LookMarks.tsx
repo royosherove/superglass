@@ -3,6 +3,7 @@ import { useHoverTick, useLabelsTick, usePointerTick } from '../../export/dialog
 import { drawLabel, holdsLabel, labelAt } from '../../export/filmLabel'
 import type { LabelPen } from '../../export/filmLabel'
 import { commandSaid } from '../../export/recording'
+import { viewOutLaid } from '../../export/viewOut'
 import { drawMark, holdsPointer, markAt } from '../../record/pointerMark'
 import type { MarkPen } from '../../record/pointerMark'
 import type { Take } from '../../record/take'
@@ -25,6 +26,7 @@ import { hoverInLook } from './hoverInLook'
  *
  * The same frames show what the pointer did by the tick Hover, which is on until a person turns it off: the
  * highlight, the card and the dots (./hoverInLook.ts). They are of the stage and of the page, and need no canvas.
+ * Whatever is ticked, the layers stand as they stood while the view was out at a neighbour (../../export/viewOut.ts).
  */
 
 /** What the marks are drawn with: the part of the 2D context of a canvas that they need. */
@@ -87,11 +89,13 @@ export function LookMarks({ take }: { take: Take }) {
   useLayoutEffect(() => {
     const marks = marksOver(canvas.current, take, { pointer, labels })
     const hovered = hover ? hoverInLook(take, { arrow: pointer, lessMotion }) : null
-    if (!marks && !hovered) return
+    const viewOut = viewOutLaid(take)
+    if (!marks && !hovered && !viewOut) return
     let frame = 0
     const draw = (): void => {
       frame = requestAnimationFrame(draw)
       const ms = takeTime()
+      viewOut?.at(ms)
       hovered?.at(ms)
       marks?.(ms)
     }
@@ -99,6 +103,7 @@ export function LookMarks({ take }: { take: Take }) {
     return () => {
       cancelAnimationFrame(frame)
       hovered?.back()
+      viewOut?.back()
     }
   }, [take, hover, pointer, labels, lessMotion])
 

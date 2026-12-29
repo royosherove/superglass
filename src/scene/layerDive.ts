@@ -730,6 +730,30 @@ export function diveFollowsCamera(): boolean {
   return following
 }
 
+/**
+ * The way of the camera in a recording in which the view went out to a neighbour (src/export/viewOut.ts reads it
+ * from the recording and lays it for each moment). The moments at which the view was out are left out of it, so
+ * the last place is where the camera stands, or where it stood before the view went out.
+ */
+export interface DiveWay {
+  readonly stood: readonly Pick<DiveCamera, 'y' | 'forwardY'>[]
+  /** How many of them the moment that is shown has reached. */
+  readonly upTo: number
+  /** The view is out at a neighbour, or on its way home. */
+  readonly out: boolean
+}
+
+let way: DiveWay | null = null
+
+/** Lays the way of the camera up to the moment that the stage shows; null takes it back. */
+export function setDiveWay(next: DiveWay | null): void {
+  way = next
+}
+
+export function diveWay(): DiveWay | null {
+  return way
+}
+
 /** Everything about the fade as it is right now, to put back later (`restoreDive`). */
 export interface DiveSnapshot {
   fade: Map<ID, number>
