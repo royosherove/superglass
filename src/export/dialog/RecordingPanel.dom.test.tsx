@@ -7,10 +7,10 @@ import { registerCommands, unregisterCommands } from '../../commands/registry'
 import type { Take } from '../../record/take'
 import { useTake } from '../../record/takeSession'
 import { REST, stillTake, yard } from '../../record/takeWrittenTestkit'
-import { VIDEO_HOLDS } from '../../ui/record/recordWords'
+import { VIDEO_SHOWS, videoHolds } from '../../ui/record/recordWords'
 import type { RecordingOnWindow } from './hooks'
 import { RecordingPanel } from './RecordingPanel'
-import { GRID_SHOWS, POINTER_SHOWS, useRecordingEntry, videoHolds } from './recordingEntry'
+import { GRID_SHOWS, HOVER_SHOWS, POINTER_SHOWS, useRecordingEntry } from './recordingEntry'
 import { useExportSettings } from './settings'
 
 /** The panel The recording as the Export window draws it: the tick Pointer under the sizes, and the tick Grid under it. */
@@ -47,6 +47,46 @@ afterEach(() => {
     useTake.setState({ phase: 'idle', take: null })
     useRecordingEntry.getState().rest()
     useExportSettings.setState({ recording: { kind: 'mp4', size: 'recorded' } })
+  })
+})
+
+describe('the tick Hover of The recording', () => {
+  const bare = { ...yard(), settings: { ...yard().settings, showGrid: false } }
+  const NO_HOVER = { nodeId: null, edgeId: null, loopId: null }
+  const hovering = (is: object): Take => ({ ...stillTake(bare), hover: [{ ms: 100, is: { ...NO_HOVER, ...is } }] })
+
+  it.each([
+    ['a shape that was under the pointer', hovering({ nodeId: 'silo' }), ['Hover', 'Handles']],
+    ['a connector that was under the pointer', hovering({ edgeId: 'chute' }), ['Hover']],
+    ['a loop that lit up', hovering({ litLoopId: 'refill' }), ['Hover']],
+  ])('is on, the first under the sizes, for a take that holds %s, with what it draws', (_, take, words) => {
+    draw(take)
+    expect(tick('Hover')?.checked).toBe(true)
+    expect(host.textContent).toContain(HOVER_SHOWS)
+    expect(labels().filter(Boolean)).toEqual(['Size', ...words])
+  })
+
+  it('stands before Pointer, which stays off', () => {
+    draw({ ...hovering({ nodeId: 'silo' }), pointer: POINTED.pointer })
+    expect(labels().filter(Boolean)).toEqual(['Size', 'Hover', 'Pointer', 'Handles'])
+    expect([tick('Hover')?.checked, tick()?.checked, tick('Handles')?.checked]).toEqual([true, false, false])
+  })
+
+  it('is turned off by a press, which the browser keeps at once and which turns no other tick, and stands so in the next window', () => {
+    draw({ ...hovering({ nodeId: 'silo' }), pointer: POINTED.pointer })
+    act(() => tick('Hover')?.click())
+    expect([tick('Hover')?.checked, tick()?.checked, tick('Handles')?.checked, useExportSettings.getState().recording.hover]).toEqual([false, false, false, false])
+    act(() => useRecordingEntry.getState().rest())
+    expect(tick('Hover')?.checked).toBe(false)
+  })
+
+  it.each([
+    ['holds no hover', stillTake(bare)],
+    ['holds only that the pointer left', hovering({})],
+    ['holds a picked loop alone', hovering({ loopId: 'refill' })],
+  ])('is not offered for a take that %s', (_, take) => {
+    draw(take)
+    expect([tick('Hover'), fieldsSay('Hover')]).toEqual([null, false])
   })
 })
 
@@ -179,14 +219,14 @@ describe('the tick of the tools of the canvas for a recording that holds a selec
   const onSilo = [{ ms: 100, is: { nodeId: 'silo', edgeId: null, loopId: null } }]
 
   it.each([
-    ['Handles', 'Draws the highlight and handles of what you pointed at or selected.', { ...stillTake(bare), hover: onSilo }],
-    ['Handles', 'Draws the highlight and handles of what you pointed at or selected.', { ...stillTake(bare), hover: onSilo, selection: selected }],
-    ['Handles and grid', 'Draws the grid, and highlights what you pointed at or selected.', { ...stillTake(), hover: onSilo }],
-  ])('is offered as %s, off, with the hint that names what was pointed at, for a recording that holds a shape that was under the pointer', (word, hint, take) => {
+    ['Handles', 'Draws the handles of what you selected and dots to connect from.', { ...stillTake(bare), hover: onSilo }],
+    ['Handles', 'Draws the handles of what you selected and dots to connect from.', { ...stillTake(bare), hover: onSilo, selection: selected }],
+    ['Handles and grid', 'Draws the grid, the handles and the dots to connect from.', { ...stillTake(), hover: onSilo }],
+  ])('is offered as %s, off, with the hint that names the dots to connect from, beside Hover, for a recording that holds a shape that was under the pointer', (word, hint, take) => {
     draw(take)
     expect([tick(word)?.checked, tick('Grid')]).toEqual([false, null])
     expect(host.textContent).toContain(hint)
-    expect(host.querySelectorAll('input[role="switch"]')).toHaveLength(1)
+    expect(host.querySelectorAll('input[role="switch"]')).toHaveLength(2)
   })
 
   const in3d = { flat: false, projection: 'perspective' } as const
@@ -196,14 +236,14 @@ describe('the tick of the tools of the canvas for a recording that holds a selec
     ['View cube', 'Draws the view cube where the recording showed it.', { ...stillTake(bare), looks: [{ ms: 200, is: in3d }] }],
     ['View cube and layer', 'Draws the view cube and the frame of the layer you were on.', { ...stillTake(bare), look: in3d, layer: [{ ms: 0, is: stillTake(bare).drawing.layers[0].id }] }],
     ['Grid', 'Draws the grid and view cube where the recording showed them.', { ...stillTake(), look: in3d }],
-    ['Handles', 'Draws the view cube and handles of what you pointed at or selected.', { ...stillTake(bare), look: in3d, selection: selected }],
-    ['Handles', 'Draws the view cube and handles of what you pointed at or selected.', { ...stillTake(bare), look: in3d, hover: onSilo }],
-    ['Handles and grid', 'Draws the grid, the view cube and what you pointed at or selected.', { ...stillTake(), look: in3d, hover: onSilo }],
+    ['Handles', 'Draws the view cube, the handles and the dots to connect from.', { ...stillTake(bare), look: in3d, selection: selected }],
+    ['Handles', 'Draws the view cube, the handles and the dots to connect from.', { ...stillTake(bare), look: in3d, hover: onSilo }],
+    ['Handles and grid', 'Draws the grid, view cube, handles and dots to connect from.', { ...stillTake(), look: in3d, hover: onSilo }],
   ])('is offered as %s, off, with the hint that names the view cube, for a recording that stood in the 3D view', (word, hint, take) => {
     draw(take)
     expect(tick(word)?.checked).toBe(false)
     expect(host.textContent).toContain(hint)
-    expect(host.querySelectorAll('input[role="switch"]')).toHaveLength(1)
+    expect([...host.querySelectorAll('input[role="switch"]')].filter((one) => one !== tick('Hover'))).toEqual([tick(word)])
   })
 
   it('is not offered for a recording in the flat view that holds nothing selected or pointed at, on a drawing that never showed its grid', () => {
@@ -241,42 +281,43 @@ describe('the words under the ticks of The recording', () => {
   const sentence = () => [...host.querySelectorAll('.xd__video-holds')].map((said) => said.textContent)
   const TOOLS = ['Grid', 'Handles', 'Handles and grid', 'View cube', 'View cube and layer']
   const LABELS = ['Phase name', 'Commands', 'Phase name and commands']
-  /** The ticks that the panel draws: Pointer, the one of the tools, the one of the labels. */
-  const drawn = () => [tick() !== null, TOOLS.some((word) => tick(word)), LABELS.some((word) => tick(word))] as const
+  /** The ticks that the panel draws: Hover, Pointer, the one of the tools, the one of the labels. */
+  const drawn = () => [tick('Hover') !== null, tick() !== null, TOOLS.some((word) => tick(word)), LABELS.some((word) => tick(word))] as const
 
   /** A recording for each way in which a tick is offered or not, and the ticks that the panel then draws. */
-  const RECORDINGS: [what: string, take: Take, pointer: boolean, tools: boolean, labels: boolean][] = [
-    ['no track of the pointer', stillTake(bare), false, false, false],
-    ['an empty track of the pointer', { ...stillTake(bare), pointer: [] }, false, false, false],
-    ['one place of the pointer', { ...stillTake(bare), pointer: hand }, true, false, false],
-    ['a grid at the press', stillTake(), false, true, false],
-    ['a grid in a later state alone', { ...stillTake(bare), states: [{ ms: 100, is: yard() }] }, false, true, false],
-    ['a selection that holds a shape', { ...stillTake(bare), selection: [{ ms: 100, is: { nodeIds: ['silo'], edgeIds: [] } }] }, false, true, false],
-    ['a selection that only lets go', { ...stillTake(bare), selection: [{ ms: 100, is: { nodeIds: [], edgeIds: [] } }] }, false, false, false],
-    ['a hover that names a shape', { ...stillTake(bare), hover: [{ ms: 100, is: { nodeId: 'silo', edgeId: null, loopId: null } }] }, false, true, false],
-    ['a hover where the pointer only left', { ...stillTake(bare), hover: [{ ms: 100, is: { nodeId: null, edgeId: null, loopId: null } }] }, false, false, false],
-    ['the 3D view at the press', { ...stillTake(bare), look: in3d }, false, true, false],
-    ['the 3D view at a later look alone', { ...stillTake(bare), looks: [{ ms: 200, is: in3d }] }, false, true, false],
-    ['a phase that held the stage', { ...stillTake(seasons), look: { ...flat, rest: REST.phase } }, false, false, true],
-    ['every phase shown from the press', { ...stillTake(seasons), look: { ...flat, rest: REST.press } }, false, false, false],
-    ['phases and no rest of looking', stillTake(seasons), false, false, false],
-    ['a command that says its title', { ...stillTake(bare), commands: chosen('barrow.tip') }, false, false, true],
-    ['only commands that say nothing', { ...stillTake(bare), commands: [...chosen('barrow.inner'), ...chosen('barrow.gone')] }, false, false, false],
-    ['a pointer, a grid and a phase', { ...stillTake({ ...seasons, settings: yard().settings }), pointer: hand, look: { ...flat, rest: REST.phase } }, true, true, true],
-    ['a pointer and a command on a bare drawing', { ...stillTake(bare), pointer: hand, commands: chosen('barrow.tip') }, true, false, true],
+  const RECORDINGS: [what: string, take: Take, hover: boolean, pointer: boolean, tools: boolean, labels: boolean][] = [
+    ['no track of the pointer', stillTake(bare), false, false, false, false],
+    ['an empty track of the pointer', { ...stillTake(bare), pointer: [] }, false, false, false, false],
+    ['one place of the pointer', { ...stillTake(bare), pointer: hand }, false, true, false, false],
+    ['a grid at the press', stillTake(), false, false, true, false],
+    ['a grid in a later state alone', { ...stillTake(bare), states: [{ ms: 100, is: yard() }] }, false, false, true, false],
+    ['a selection that holds a shape', { ...stillTake(bare), selection: [{ ms: 100, is: { nodeIds: ['silo'], edgeIds: [] } }] }, false, false, true, false],
+    ['a selection that only lets go', { ...stillTake(bare), selection: [{ ms: 100, is: { nodeIds: [], edgeIds: [] } }] }, false, false, false, false],
+    ['a hover that names a shape', { ...stillTake(bare), hover: [{ ms: 100, is: { nodeId: 'silo', edgeId: null, loopId: null } }] }, true, false, true, false],
+    ['a hover where the pointer only left', { ...stillTake(bare), hover: [{ ms: 100, is: { nodeId: null, edgeId: null, loopId: null } }] }, false, false, false, false],
+    ['the 3D view at the press', { ...stillTake(bare), look: in3d }, false, false, true, false],
+    ['the 3D view at a later look alone', { ...stillTake(bare), looks: [{ ms: 200, is: in3d }] }, false, false, true, false],
+    ['a phase that held the stage', { ...stillTake(seasons), look: { ...flat, rest: REST.phase } }, false, false, false, true],
+    ['every phase shown from the press', { ...stillTake(seasons), look: { ...flat, rest: REST.press } }, false, false, false, false],
+    ['phases and no rest of looking', stillTake(seasons), false, false, false, false],
+    ['a command that says its title', { ...stillTake(bare), commands: chosen('barrow.tip') }, false, false, false, true],
+    ['only commands that say nothing', { ...stillTake(bare), commands: [...chosen('barrow.inner'), ...chosen('barrow.gone')] }, false, false, false, false],
+    ['a pointer, a grid and a phase', { ...stillTake({ ...seasons, settings: yard().settings }), pointer: hand, look: { ...flat, rest: REST.phase } }, false, true, true, true],
+    ['a pointer and a command on a bare drawing', { ...stillTake(bare), pointer: hand, commands: chosen('barrow.tip') }, false, true, false, true],
+    ['a hover that names a connector alone', { ...stillTake(bare), hover: [{ ms: 100, is: { nodeId: null, edgeId: 'chute', loopId: null } }] }, true, false, false, false],
   ]
 
-  it.each(RECORDINGS)('names as missing each tick that the panel does not draw, and no tick that it draws, for a recording with %s', (_, take, pointer, tools, labels) => {
+  it.each(RECORDINGS)('names as missing each tick that the panel does not draw, and no tick that it draws, for a recording with %s', (_, take, hover, pointer, tools, labels) => {
     draw(take)
-    expect(drawn()).toEqual([pointer, tools, labels])
-    expect(sentence()).toEqual([videoHolds(pointer, tools, labels)])
+    expect(drawn()).toEqual([hover, pointer, tools, labels])
+    expect(sentence()).toEqual([videoHolds({ hover, pointer, tools, labels })])
   })
 
   it('stands once, after the last field, in a paragraph that is no field, no tick and no alert, and the fields stand as they stood', () => {
     draw({ ...stillTake(), pointer: hand })
     const [said, ...more] = host.querySelectorAll('.xd__video-holds')
     const fields = [...host.querySelectorAll('.k-field')]
-    expect([more.length, said.tagName, said.textContent]).toEqual([0, 'P', VIDEO_HOLDS.noLabels])
+    expect([more.length, said.tagName, said.textContent]).toEqual([0, 'P', videoHolds({ hover: false, pointer: true, tools: true, labels: false })])
     expect([said.getAttribute('role'), said.closest('.k-field, label'), said.querySelector('input, button, label')]).toEqual([null, null, null])
     expect(fields.at(-1) && (fields.at(-1) as Node).compareDocumentPosition(said) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(host.querySelectorAll('[role="alert"]')).toHaveLength(0)
@@ -286,17 +327,17 @@ describe('the words under the ticks of The recording', () => {
 
   it('turns when the recording in hand turns', () => {
     draw({ ...stillTake(), pointer: hand })
-    expect(sentence()).toEqual([VIDEO_HOLDS.noLabels])
+    expect(sentence()).toEqual([videoHolds({ hover: false, pointer: true, tools: true, labels: false })])
     draw({ ...stillTake(bare), pointer: hand })
-    expect(sentence()).toEqual([VIDEO_HOLDS.noToolsNoLabels])
-    draw({ ...stillTake({ ...seasons, settings: yard().settings }), pointer: hand, look: { ...flat, rest: REST.phase } })
-    expect(sentence()).toEqual([VIDEO_HOLDS.everyTick])
+    expect(sentence()).toEqual([videoHolds({ hover: false, pointer: true, tools: false, labels: false })])
+    draw({ ...stillTake({ ...seasons, settings: yard().settings }), pointer: hand, hover: [{ ms: 100, is: { nodeId: 'silo', edgeId: null, loopId: null } }], look: { ...flat, rest: REST.phase } })
+    expect(sentence()).toEqual([VIDEO_SHOWS])
   })
 
   it('is said of a recording of an older copy of the app, which holds none of the later tracks and no rest of looking', () => {
     const older: Take = { drawing: yard(), pose: null, look: flat, states: [], poses: [], looks: [], length: 1000, full: false }
     expect(() => draw(older)).not.toThrow()
-    expect(sentence()).toEqual([VIDEO_HOLDS.noPointerNoLabels])
+    expect(sentence()).toEqual([videoHolds({ hover: false, pointer: false, tools: true, labels: false })])
     expect(labels().filter(Boolean)).toEqual(['Size', 'Grid'])
   })
 })

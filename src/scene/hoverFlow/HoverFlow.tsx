@@ -16,7 +16,8 @@ import { PAGE_READS } from './reads'
  * (src/ui/neighbours/flowPlace.ts), and how far the beat has gone its pace (src/hoverFlow/pace.ts). It tells
  * the place whether the run moves, so that the dots here and the marks of the card are gone meanwhile. One
  * mesh (./dotMesh.ts): while no card is up it is not visible, and it asks for no frame while none is up or
- * while arrowheads stand still (./frames.ts). In both interfaces, and in no saved picture (./reads.ts).
+ * while arrowheads stand still (./frames.ts). In both interfaces, and in a saved picture only where the film of
+ * a recording shows what the pointer did (./reads.ts, src/export/hoverLaid.ts).
  */
 
 export function HoverFlow() {

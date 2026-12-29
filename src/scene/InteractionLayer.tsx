@@ -1,6 +1,6 @@
 import { useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
-import { canvasToolsFilmed } from '../store/canvasToolsHidden'
+import { canvasToolsFilmed, hoverLaidFilmed } from '../store/canvasToolsHidden'
 import { useUI } from '../store/uiStore'
 import { Handles } from './handles/Handles'
 import { attachInteraction } from './interaction/controller'
@@ -22,7 +22,8 @@ import { DragCard } from './layerRaise/DragCard'
  * In-scene editor visuals owned by the interaction module (alignment guides, placement ghost, connection dots,
  * connection preview with its drop-target ring, the ring on a connector's end that can be grabbed), plus the
  * selection handles, which belong to the handles module. A capture has none of the editor's visuals, but for
- * the film of a recording that asked for the tools of the canvas: it has the two that draw what the film laid.
+ * the film of a recording: where it shows the tools of the canvas it has the connection dots of the shapes that
+ * it laid, and where it shows them or what the pointer did the ring of the loop that it laid.
  *
  * Mounting this is also what switches pointer interaction on: it connects the interaction controller to the
  * stage element the canvas lives in.
@@ -30,7 +31,8 @@ import { DragCard } from './layerRaise/DragCard'
 export function InteractionLayer() {
   const canvas = useThree((s) => s.gl.domElement)
   const exporting = useUI((s) => s.exporting)
-  const filmed = useUI(canvasToolsFilmed)
+  const toolsFilmed = useUI(canvasToolsFilmed)
+  const loopsFilmed = useUI(hoverLaidFilmed)
   const stage = useMemo(
     () => canvas.closest<HTMLElement>('[data-testid="stage"]') ?? canvas.parentElement,
     [canvas],
@@ -60,13 +62,8 @@ export function InteractionLayer() {
           <DropIntoPlate />
         </>
       )}
-      {/* The film of a recording that asked for the tools of the canvas shows the ring of the loop that it laid as picked or as lit and the connection dots of the shapes that it laid, and no other of these. */}
-      {filmed && (
-        <>
-          <HomeRings />
-          <ConnectionDots />
-        </>
-      )}
+      {loopsFilmed && <HomeRings />}
+      {toolsFilmed && <ConnectionDots />}
     </>
   )
 }

@@ -129,6 +129,9 @@ describe('a kept field that the dialog could not have laid is its default, and t
     ['recording', 'kind', 'apng'],
     ['recording', 'size', '4k'],
     ['recording', 'size', 1080],
+    ['recording', 'hover', 'off'],
+    ['recording', 'hover', 0],
+    ['recording', 'hover', null],
     ['recording', 'pointer', 'on'],
     ['recording', 'pointer', 1],
     ['recording', 'pointer', null],
@@ -140,6 +143,11 @@ describe('a kept field that the dialog could not have laid is its default, and t
     ['recording', 'labels', null],
   ] as const)('%s.%s kept as a word or a number that its list does not have', (groupName, field, value) => {
     expect(withField(groupName, field, value)).toEqual({ ...CHANGED, [groupName]: { ...CHANGED[groupName], [field]: DEFAULT_SETTINGS[groupName][field as never] } })
+  })
+
+  it('recording.hover kept as a switch that is off is read with the rest of the group, and is no key of it where nothing was kept', () => {
+    expect(withField('recording', 'hover', false)).toEqual({ ...CHANGED, recording: { ...CHANGED.recording, hover: false } })
+    expect(Object.keys(keptChoices(null).recording)).toEqual(['kind', 'size'])
   })
 
   it.each(['canvasTools', 'labels'] as const)('recording.%s kept as a switch that is on is read with the rest of the group', (tick) => {

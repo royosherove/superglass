@@ -31,7 +31,7 @@ vi.mock('../../dropInto/DropIntoPlate', () => ({ DropIntoPlate: () => null }))
 vi.mock('../../layerRaise/DragCard', () => ({ DragCard: () => null }))
 
 let stage: TestStage
-const AT_REST = { exporting: false, filmShowsTools: false, filmHover: null, pickedHomeLoopId: null }
+const AT_REST = { exporting: false, filmShowsTools: false, filmShowsHover: false, filmHover: null, pickedHomeLoopId: null }
 const marks = (): [rings: number, squares: number] => [stage.named('home-ring').length, stage.named('drop-spot').length]
 
 beforeEach(() => {
@@ -69,16 +69,23 @@ describe('the ring of a home on the stage', () => {
     expect(marks()).toEqual([0, 0])
   })
 
-  it('stands in that film where the film laid the loop as lit alone: once, and no other mark of the editor with it', () => {
-    act(() => useUI.setState({ exporting: true, filmShowsTools: true, filmHover: { nodeId: null, edgeId: null, loopId: null, litLoopId: 'rinse' } }))
+  it('stands in the film of a recording that shows the hover where the film laid the loop as lit: once, and no other mark of the editor with it', () => {
+    act(() => useUI.setState({ exporting: true, filmShowsHover: true, filmHover: { nodeId: null, edgeId: null, loopId: null, litLoopId: 'rinse' } }))
     expect(marks()).toEqual([1, 0])
     act(() => useUI.setState({ filmHover: { nodeId: null, edgeId: null, loopId: null } }))
     expect(marks()).toEqual([0, 0])
   })
 
-  it('is not in that film for the loop that the person picked', () => {
+  it('is not in a film that shows the hover alone for the loop laid as picked, nor in one that shows the tools alone for the loop laid as lit', () => {
+    act(() => useUI.setState({ exporting: true, filmShowsHover: true, filmHover: { nodeId: null, edgeId: null, loopId: 'rinse' } }))
+    expect(marks()).toEqual([0, 0])
+    act(() => useUI.setState({ filmShowsHover: false, filmShowsTools: true, filmHover: { nodeId: null, edgeId: null, loopId: null, litLoopId: 'rinse' } }))
+    expect(marks()).toEqual([0, 0])
+  })
+
+  it('is in neither film for the loop that the person picked', () => {
     act(() => useUI.getState().pickHomeLoop('rinse'))
-    act(() => useUI.setState({ exporting: true, filmShowsTools: true }))
+    act(() => useUI.setState({ exporting: true, filmShowsTools: true, filmShowsHover: true }))
     expect(marks()).toEqual([0, 0])
   })
 })

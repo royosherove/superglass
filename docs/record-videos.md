@@ -23,20 +23,20 @@ pixels on its longest side. "Full HD" is 1920 by 1080 pixels, with the whole can
 
 A video has 30 frames per second, and a GIF has 15. A GIF can be up to 1 minute long. A longer recording
 is not cut short: the window points you to MP4 instead. Before you save, the window shows the length, the
-pixels and the frames per second. The video has no sound and shows only the canvas.
+pixels and the frames per second. The video has no sound.
 
-## Show the pointer and tools in the video
+## Choose what the video shows
 
-To show more than the canvas, use the checkboxes under the sizes. The app calls them ticks, and says under
-them: "The video shows the canvas only. Ticks add the pointer and tools." Each one is off until you turn it
-on, and you only see the ones that your recording has something for. Each tick stays as you last saved it.
+Use the checkboxes under the sizes. The app calls them ticks, and says under them: "The video shows the
+canvas. Ticks add what you did on it." You only see the ones that your recording has something for. "Hover"
+is on and the others are off until you change them. Each tick stays as you last saved it.
 
+- "Hover" highlights the shape or connector you pointed at, moves dots along the connectors of that shape and
+  shows a card with its name and kind. A loop that lit up while the pointer rested on its line is drawn lit.
 - "Pointer" draws an arrow where the pointer was, with a ring at each press.
 - "Grid", "Handles", "Handles and grid", "View cube" or "View cube and layer" draws those tools as in the
   recording and, in 3D, the wide frame of the layer you were on. "Handles" draws the highlight and handles of
-  what you selected or pointed at, the four connection dots and, in 3D, the move arrows and height handle.
-  A loop that lit up while the pointer rested on its line is drawn lit, with the dashed ring round the shape
-  it starts from. If the card of a shape or a connector came up, you see its name and kind.
+  what you selected, the four connection dots and, in 3D, the move arrows and height handle.
 - "Phase name", "Commands" or "Phase name and commands" draws the phase you were on and your commands.
 
 No video shows the box that you drag to select several shapes, a connector while you pull it, a name

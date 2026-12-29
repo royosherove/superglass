@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Hover } from '../store/canvasToolsHidden'
 import type { At, Take } from './take'
-import { holdsHover, hoverAt, hoverOf, NOTHING_HOVERED, noteHover, sameHover, TAKE_HOVER_MOST, takeShowsHover, withLitLoop } from './takeHover'
+import { holdsHover, hoverAt, hoverOf, NOTHING_HOVERED, noteHover, sameHover, TAKE_HOVER_MOST, takeShowsHover, withBand, withLitLoop } from './takeHover'
 import { stillTake } from './takeWrittenTestkit'
 
 const shape = (nodeId: string): Hover => ({ nodeId, edgeId: null, loopId: null })
@@ -66,6 +66,9 @@ describe('two entries of the hover', () => {
     ['another lit loop', lit('reheat'), lit('rework'), false],
     ['a lit loop and nothing', lit('reheat'), NOTHING_HOVERED, false],
     ['a shape with a lit loop and the same shape without it', withLitLoop(shape('oven'), 'reheat'), shape('oven'), false],
+    ['the same band', withBand(NOTHING_HOVERED, 'rent'), withBand(NOTHING_HOVERED, 'rent'), true],
+    ['another band', withBand(NOTHING_HOVERED, 'rent'), withBand(NOTHING_HOVERED, 'food'), false],
+    ['a band and nothing', withBand(NOTHING_HOVERED, 'rent'), NOTHING_HOVERED, false],
     ['a loop that is lit and the same loop picked', lit('reheat'), loop('reheat'), false],
   ])('say the same or not: %s', (_, a, b, same) => {
     expect(sameHover(a, b ?? a)).toBe(same)
@@ -77,6 +80,11 @@ describe('two entries of the hover', () => {
 
   it('hold something where a lit loop alone is named', () => {
     expect(holdsHover(lit('reheat'))).toBe(true)
+  })
+
+  it('hold something where the band of a Sankey alone is named, and bear no key of it where none is', () => {
+    expect(holdsHover(withBand(NOTHING_HOVERED, 'rent'))).toBe(true)
+    expect(withBand(NOTHING_HOVERED, null)).toBe(NOTHING_HOVERED)
   })
 
   it('bear the loop that is lit as a fourth id, and no key of it where none is lit: then the entry is the very object that it was', () => {
@@ -104,6 +112,7 @@ describe('whether a film of a take can show its hover', () => {
     ['a shape', [{ ms: 5, is: shape('oven') }], true],
     ['a connector', [{ ms: 5, is: line('chute') }], true],
     ['a loop after an entry of nothing', [{ ms: 0, is: NOTHING_HOVERED }, { ms: 5, is: loop('retry') }], true],
+    ['a band and nothing else, of which a film draws nothing', [{ ms: 5, is: withBand(NOTHING_HOVERED, 'rent') }], false],
     ['a lit loop and nothing else', [{ ms: 5, is: lit('reheat') }, { ms: 9, is: NOTHING_HOVERED }], true],
   ])('%s', (_, track, shows) => {
     expect(takeShowsHover(track ? hovering(track) : stillTake())).toBe(shows)

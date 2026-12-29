@@ -109,12 +109,14 @@ describe('the film of a kept recording that is asked ticks', () => {
     const take = personOnStage('changed')
     folderStandIn({ read: () => doorHandsOut(bytesOf(written(take))) })
   }
+  /** What the film is asked for these ticks: each by its name, and with the tools of the canvas the hover. */
+  const choiceOf = (ticks: readonly FilmTick[]) => ({ ...Object.fromEntries(ticks.map((tick) => [tick, true])), ...(ticks.includes('canvasTools') && { hover: true }) })
   const SETS: FilmTick[][] = [['pointer'], ['canvasTools'], ['labels'], ['pointer', 'canvasTools'], ['pointer', 'labels'], ['canvasTools', 'labels'], ['pointer', 'canvasTools', 'labels']]
 
-  it.each(SETS.map((ticks) => [ticks]))('hands the film each tick that is on, true, and no other word, and answers the film with nothing missing where the recording holds them: %j', async (ticks) => {
+  it.each(SETS.map((ticks) => [ticks]))('hands the film each tick that is on, true, the hover with the tools of the canvas, and no other word, and answers the film with nothing missing where the recording holds them: %j', async (ticks) => {
     kept()
     expect(await filmOfKeptRecording(NAME, 'gif', ticks)).toStrictEqual({ film: FILM, notRecorded: [] })
-    expect(asked.mock.calls.map(([, choice]) => choice)).toStrictEqual([{ kind: 'gif', ...Object.fromEntries(ticks.map((tick) => [tick, true])) }])
+    expect(asked.mock.calls.map(([, choice]) => choice)).toStrictEqual([{ kind: 'gif', ...choiceOf(ticks) }])
     expect(held.asked).toBe(ticks.length)
   })
 
@@ -122,7 +124,7 @@ describe('the film of a kept recording that is asked ticks', () => {
     kept()
     held.ticks = []
     expect(await filmOfKeptRecording(NAME, 'webm', [...ticks].reverse())).toStrictEqual({ film: FILM, notRecorded: ticks })
-    expect(asked.mock.calls.map(([, choice]) => choice)).toStrictEqual([{ kind: 'webm', ...Object.fromEntries(ticks.map((tick) => [tick, true])) }])
+    expect(asked.mock.calls.map(([, choice]) => choice)).toStrictEqual([{ kind: 'webm', ...choiceOf(ticks) }])
   })
 
   it('names only what was asked: a recording that holds the pointer alone, asked the pointer and the labels, misses the labels', async () => {

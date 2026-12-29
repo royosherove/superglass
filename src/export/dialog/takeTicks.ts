@@ -1,7 +1,7 @@
 import { holdsPointer } from '../../record/pointerMark'
 import type { Take } from '../../record/take'
-import { takeShowsHover } from '../../record/takeHover'
 import { takeShowsSelected } from '../../record/takeSelected'
+import type { Hover } from '../../store/canvasToolsHidden'
 import { holdsCommand, holdsLabel } from '../filmLabel'
 import type { FilmTick } from '../keptRecordingFilm'
 import { commandSaid } from '../recording'
@@ -25,8 +25,22 @@ export const takeHasGrid = (take: Take | null): boolean => take !== null && take
 /** True where the take in hand holds a selected shape or connector. */
 export const takeHasSelected = (take: Take | null): boolean => take !== null && takeShowsSelected(take)
 
-/** True where the take in hand holds a shape or a connector that was under the pointer, or a picked loop. */
-export const takeHasHover = (take: Take | null): boolean => take !== null && takeShowsHover(take)
+/** Asks a take whether some entry of its hover shows one thing: read from the take once, since a window asks at each of its drawings and a track holds thousands of entries. */
+function hoverSays(shows: (hover: Hover) => boolean): (take: Take | null) => boolean {
+  const found = new WeakMap<Take, boolean>()
+  return (take) => {
+    if (take === null) return false
+    const says = found.get(take) ?? take.hover?.some((entry) => shows(entry.is)) ?? false
+    found.set(take, says)
+    return says
+  }
+}
+
+/** True where the take in hand holds a shape or a connector that was under the pointer, or a loop that lit up: only then is the tick Hover offered. */
+export const takeHasHoverShown = hoverSays(({ nodeId, edgeId, litLoopId }) => nodeId !== null || edgeId !== null || litLoopId !== undefined)
+
+/** True where the hover of the take in hand holds what a tool lies by: a shape, which wears connection dots, or a picked loop, which wears handles. */
+export const takeHasHoverTools = hoverSays(({ nodeId, loopId }) => nodeId !== null || loopId !== null)
 
 /** True where the take in hand stood in the 3D view, whose cube a film can show. */
 export const takeHasCube = (take: Take | null): boolean => take !== null && takeShowsCube(take)
@@ -35,7 +49,7 @@ export const takeHasCube = (take: Take | null): boolean => take !== null && take
 export const takeHasSheetInHand = (take: Take | null): boolean => take !== null && takeShowsSheetInHand(take)
 
 /** True where a film of the take in hand can show a tool of the canvas: only then is their tick offered. */
-export const takeHasTools = (take: Take | null): boolean => takeHasGrid(take) || takeHasSelected(take) || takeHasHover(take) || takeHasCube(take)
+export const takeHasTools = (take: Take | null): boolean => takeHasGrid(take) || takeHasSelected(take) || takeHasHoverTools(take) || takeHasCube(take)
 
 /** True where a phase held the stage in the take in hand. */
 export const takeHoldsPhase = (take: Take | null): boolean => take !== null && holdsLabel(take)
@@ -46,5 +60,5 @@ export const takeHoldsCommand = (take: Take | null): boolean => take !== null &&
 /** True where a film of the take in hand can write a label: only then is their tick offered. */
 export const takeHoldsWords = (take: Take | null): boolean => takeHoldsPhase(take) || takeHoldsCommand(take)
 
-/** The question of each tick of a film, by the name that the film takes the tick by. */
-export const TAKE_CAN_SHOW: Readonly<Record<FilmTick, (take: Take | null) => boolean>> = { pointer: takeHoldsPointer, canvasTools: takeHasTools, labels: takeHoldsWords }
+/** The question of each tick of a film of a kept recording, by the name that it is asked by. There the tools of the canvas bring the hover with them (../keptRecordingFilm.ts). */
+export const TAKE_CAN_SHOW: Readonly<Record<FilmTick, (take: Take | null) => boolean>> = { pointer: takeHoldsPointer, canvasTools: (take) => takeHasTools(take) || takeHasHoverShown(take), labels: takeHoldsWords }

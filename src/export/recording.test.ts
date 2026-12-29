@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FIND_A_COMMAND } from '../commands/defs/help'
 import { registerCommands, unregisterCommands } from '../commands/registry'
 import { seeded } from '../definition/testing'
+import { hoverNow } from '../hoverFlow/clock'
 import { createDocument } from '../model/defaults'
 import type { CameraPose, Phase, Selection } from '../model/types'
 import { drawMark, markAt } from '../record/pointerMark'
@@ -26,6 +27,7 @@ import type { Hover } from '../store/canvasToolsHidden'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { HOVER_DELAY } from '../ui/kit/Tooltip'
+import { pageFlow } from '../ui/neighbours/flowPlace'
 import { MODES, RECORD_TAKE, RECORDINGS_COMMAND } from '../ui/modes/words'
 import { NOTHING_RECORDED, SAVES_ON_ITS_DRAWING, SAVING_STOPPED, STAGE_IS_HELD } from '../ui/record/recordWords'
 import * as download from './download'
@@ -67,14 +69,17 @@ const made = vi.hoisted(() => ({
   renders: 0,
   /** The seconds that the stage was told to let pass at each drawing. */
   passed: [] as number[],
-  /** Whether the store said, at each picture that the stage drew, that the film shows the tools of the canvas. */
+  /** Whether the store said, at each picture that the stage drew, that the film shows the tools of the canvas, and that it shows the hover. */
   toolsShown: [] as boolean[],
+  hoverShown: [] as boolean[],
   /** What the store held as the selection of the film at each moment that a sink learnt from, and at each frame that was kept. */
   learntSelected: [] as Array<Selection | null>,
   keptSelected: [] as Array<Selection | null>,
   /** What the store held as the hover of the film at each moment that a sink learnt from, and at each frame that was kept. */
   learntHover: [] as Array<Hover | null>,
   keptHover: [] as Array<Hover | null>,
+  /** What the page showed the way of at each frame that was kept, since when, and the clock of the dots. */
+  keptDots: [] as Array<{ shape: string | null; since: number | null; clock: number }>,
   learntLayer: [] as Array<string | null>,
   keptLayer: [] as Array<string | null>,
   /** Whether the view cube was drawn, and the loop that the canvas drew as picked, at each frame that was kept. */
@@ -115,6 +120,7 @@ vi.mock('./video', () => {
         made.kept.push(said(onStage()))
         made.keptSelected.push(useUI.getState().filmSelection)
         made.keptHover.push(useUI.getState().filmHover)
+        made.keptDots.push({ shape: pageFlow.flowingNow()?.of.shape ?? null, since: pageFlow.flowingNow()?.since ?? null, clock: hoverNow() })
         made.keptLayer.push(useUI.getState().filmLayerId)
         made.keptCube.push(cubeDrawn(useUI.getState()))
         made.keptLoop.push(loopDrawnPicked(useUI.getState()))
@@ -152,6 +158,7 @@ vi.mock('./capture', () => ({
         made.renders += 1
         made.passed.push(seconds)
         made.toolsShown.push(useUI.getState().filmShowsTools)
+        made.hoverShown.push(useUI.getState().filmShowsHover)
         advanceFlow(seconds, true)
       },
       end: () => {
@@ -167,7 +174,7 @@ vi.mock('./capture', () => ({
 const CANVAS = { width: 1280, height: 720 }
 
 beforeEach(() => {
-  Object.assign(made, { cannot: [], gifLearns: 8, learnt: [], between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], sources: [], captures: [], kept: [], packets: [], renders: 0, passed: [], toolsShown: [], learntSelected: [], keptSelected: [], learntHover: [], keptHover: [], learntLayer: [], keptLayer: [], keptCube: [], keptLoop: [], captureEnds: 0, cancels: 0, letters: [], onTheirWay: () => false })
+  Object.assign(made, { cannot: [], gifLearns: 8, learnt: [], between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], sources: [], captures: [], kept: [], packets: [], renders: 0, passed: [], toolsShown: [], hoverShown: [], learntSelected: [], keptSelected: [], learntHover: [], keptHover: [], keptDots: [], learntLayer: [], keptLayer: [], keptCube: [], keptLoop: [], captureEnds: 0, cancels: 0, letters: [], onTheirWay: () => false })
   let pose = HOME
   bridge.camera = {
     getPose: () => pose,
@@ -180,7 +187,7 @@ beforeEach(() => {
 
 afterEach(() => {
   if (useDoc.getState().inGesture()) useDoc.getState().cancel()
-  useUI.setState({ diagramTransition: null, exporting: false, filmShowsTools: false, filmSelection: null, filmHover: null, filmLayerId: null, hoveredNodeId: null, hoveredEdgeId: null, pickedHomeLoopId: null })
+  useUI.setState({ diagramTransition: null, exporting: false, filmShowsTools: false, filmShowsHover: false, filmSelection: null, filmHover: null, filmLayerId: null, hoveredNodeId: null, hoveredEdgeId: null, pickedHomeLoopId: null })
   bridge.camera = null
   bridge.store = null
   vi.restoreAllMocks()
@@ -756,6 +763,29 @@ describe.each(TAKE_KINDS)('the tools of the canvas in the film of a take, as %s'
     expect(useUI.getState().filmHover).toBeNull()
   })
 
+  it.each<[string, Partial<TakeFilmChoice>, boolean, boolean]>([
+    ['the hover alone', { hover: true }, false, true],
+    ['the tools alone', { canvasTools: true }, true, false],
+    ['both', { hover: true, canvasTools: true }, true, true],
+  ])('lays the same whole entries where a film asks for %s, says at every picture which of the two it shows, and nothing after the last', async (_, asks, tools, hover) => {
+    const take = pointing(personOnStage('changed'))
+    await filmTake(take, { kind, ...asks })
+    const plan = planTakeFilm(take.length, CANVAS, asked)
+    const held = Array.from({ length: plan.frames }, (_, index) => hoverAt(take, frameMs(plan, index)))
+    expect(made.keptHover.map((laid, index) => laid === held[index])).toEqual(held.map(() => true))
+    expect([[...new Set(made.toolsShown)], [...new Set(made.hoverShown)]]).toEqual([[tools], [hover]])
+    expect([useUI.getState().filmHover, useUI.getState().filmShowsTools, useUI.getState().filmShowsHover]).toEqual([null, false, false])
+  })
+
+  it.each(endings)('shows no hover after %s ends a film that showed one', async (_, does, after) => {
+    const cancel = new AbortController()
+    const take = pointing(personOnStage('changed'))
+    if (after === 0) does(cancel)
+    else made.between = (kept) => void (kept === after && does(cancel))
+    await expect(filmTake(take, { kind, hover: true, signal: cancel.signal })).rejects.toBeDefined()
+    expect([useUI.getState().filmHover, useUI.getState().filmShowsHover]).toEqual([null, false])
+  })
+
   /** The take of the rows with a loop lit from 60 to 210 and nothing else pointed at; `withShape`: the same take with the crane under the pointer in the place of the lit loop. */
   const resting = (take: Take, withShape = false): Take => ({
     ...take,
@@ -1245,9 +1275,10 @@ describe('the label in the film of a take', () => {
     const words = (lines: readonly string[], name: string): number => lines.filter((line) => line.startsWith(`words ${name} `)).length
 
     it.each<[string, () => Take, Partial<TakeFilmChoice>]>([
-      ['the tools of the canvas are not asked for', () => rested(), {}],
-      ['they are asked of a take in which the pointer left before a card came', () => leavingAt(CAME, rested()), { canvasTools: true }],
-      ['they are asked of a take that holds no pointer', () => ({ ...rested(), pointer: undefined }), { canvasTools: true }],
+      ['the hover is not asked for', () => rested(), {}],
+      ['the tools of the canvas alone are asked for', () => rested(), { canvasTools: true }],
+      ['it is asked of a take in which the pointer left before a card came', () => leavingAt(CAME, rested()), { hover: true }],
+      ['it is asked of a take that holds no pointer', () => ({ ...rested(), pointer: undefined }), { hover: true }],
     ])('reads the canvas of the stage itself, makes no copy and asks for no letters where %s', async (_, taken, hears) => {
       await filmTake(taken(), hears)
       expect([made.sources.length, made.sources[0] === stage, asked, made.letters]).toEqual([1, true, [], []])
@@ -1256,16 +1287,50 @@ describe('the label in the film of a take', () => {
     it('stands in the pictures from the millisecond that it came, on a copy, with no arrow where Pointer is not asked for', async () => {
       const take = rested()
       const name = cardAt(take, 999)!.name
-      await filmTake(take, { canvasTools: true })
+      await filmTake(take, { hover: true })
       const plan = planTakeFilm(take.length, CANVAS)
       const starts = asked.flatMap((line, at) => (line === copied(plan) ? [at] : []))
       expect(starts.map((start, at) => words(asked.slice(start, starts[at + 1]), name))).toEqual(moments(plan).map((ms) => (ms >= CAME ? 1 : 0)))
       expect([made.sources[0] === stage, made.letters.length, order(asked).includes('tip')]).toEqual([false, 1, false])
     })
 
+    /** That take with the pointer on the crane, which a connector joins to another shape. */
+    const onCrane = (): Take => ({ ...rested(), hover: [{ ms: 100, is: { nodeId: 'crane', edgeId: null, loopId: null } }] })
+
+    it.each(TAKE_KINDS)('brings the dots of its shape with it: from the same millisecond in two films of one take, by the clock of the take, as %s', async (kind) => {
+      const take = onCrane()
+      await filmTake(take, { kind, hover: true })
+      const first = made.keptDots.splice(0)
+      await filmTake(take, { kind, hover: true })
+      expect(made.keptDots).toEqual(first)
+      const ms = moments(planTakeFilm(take.length, CANVAS, { kind, size: 'recorded' }))
+      expect(first).toEqual(ms.map((clock) => ({ shape: clock >= CAME ? 'crane' : null, since: clock >= CAME ? CAME : null, clock })))
+    })
+
+    it.each<[string, () => void]>([
+      ['was made', () => undefined],
+      ['was stopped in its middle', () => void (made.between = (kept) => void (kept === 25 && window.dispatchEvent(new KeyboardEvent('keydown', { key: 'q', bubbles: true, cancelable: true }))))],
+      ['failed in its middle', () => void (made.failsAt = 25)],
+    ])('leaves no dots, the clock of the page and no word of a hover after a film that %s', async (_, happens) => {
+      const take = onCrane()
+      happens()
+      await filmTake(take, { hover: true }).catch(() => undefined)
+      expect(made.keptDots.at(-1)?.shape).toBe('crane')
+      vi.spyOn(performance, 'now').mockReturnValue(123_456)
+      expect([pageFlow.flowingNow(), hoverNow(), useUI.getState().filmShowsHover, useUI.getState().filmHover, useUI.getState().exporting]).toEqual([null, 123_456, false, null, false])
+    })
+
+    it.each<[string, Partial<TakeFilmChoice>]>([
+      ['nothing is asked for', {}],
+      ['the tools of the canvas alone are asked for', { canvasTools: true }],
+    ])('brings no dots where %s', async (_, hears) => {
+      await filmTake(onCrane(), hears)
+      expect(new Set(made.keptDots.map(({ shape }) => shape))).toEqual(new Set([null]))
+    })
+
     it('is drawn after the label and before the arrow', async () => {
       const take = rested(named)
-      await filmTake(take, { canvasTools: true, labels: true, pointer: true })
+      await filmTake(take, { hover: true, labels: true, pointer: true })
       const plan = planTakeFilm(take.length, CANVAS)
       const last = asked.slice(asked.lastIndexOf(copied(plan)))
       expect(order(last)).toEqual(['picture', 'panel', 'panel', 'words', 'words', 'panel', 'words', 'tip'])
@@ -1277,7 +1342,7 @@ describe('the label in the film of a take', () => {
       const came = rested()
       const take = leavingAt(700, { ...came, pointer: [{ ...HAND[0], ms: 580 - HOVER_DELAY }], hover: [{ ...came.hover![0], ms: 580 - HOVER_DELAY }] })
       expect(Array.from({ length: 8 }, (_, moment) => cardAt(take, learnMs(take.length, moment, 8)))).toEqual(Array.from({ length: 8 }, () => null))
-      await filmTake(take, { kind: 'gif', canvasTools: true })
+      await filmTake(take, { kind: 'gif', hover: true })
       const plan = planTakeFilm(take.length, CANVAS, { kind: 'gif', size: 'recorded' })
       const starts = asked.flatMap((line, at) => (line === copied(plan) ? [at] : []))
       const shown = starts.map((start, at) => words(asked.slice(start, starts[at + 1]), someCard(take)!.name))

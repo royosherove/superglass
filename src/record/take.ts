@@ -1,8 +1,10 @@
 import type { ArchDocument, CameraPose, ID, Projection, Selection } from '../model/types'
 import type { FlowSnapshot } from '../sim/engine'
-import type { Hover } from '../store/canvasToolsHidden'
+import type { CardNoted } from './takeCard'
+import type { TakeHover } from './takeHover'
 import { sameRest } from './takeLooking'
 import type { LookRest, TakeHead } from './takeLooking'
+import type { ModelNoted } from './takeModel'
 
 /**
  * A take: what was recorded on the canvas between a press on Record and Stop. It is a log, not pictures: the
@@ -128,16 +130,28 @@ export interface Take {
    */
   readonly commands?: ReadonlyArray<At<TakeCommand>>
   /**
-   * The shape and the connector under the pointer, the picked loop and the loop that the resting pointer lit,
-   * in the order of their time, in whole milliseconds (./takeHover.ts reads it). None in a take in which nothing
+   * The shape, the connector and the band of a Sankey under the pointer, the picked loop and the loop that the
+   * resting pointer lit, in the order of their time, in whole milliseconds (./takeHover.ts reads it). None in a take in which nothing
    * came under the pointer and no loop was picked or lit, and in one that was made before they were noted.
    */
-  readonly hover?: ReadonlyArray<At<Hover>>
+  readonly hover?: ReadonlyArray<At<TakeHover>>
   /**
    * The layer in hand at the press and at each change, in the order of their time, in whole milliseconds
    * (./takeLayer.ts reads it). None in a take that was made before it was noted.
    */
   readonly layer?: ReadonlyArray<At<ID>>
+  /**
+   * The card that stood, how, and the neighbour that was pointed at in it, in the order of their time, in whole
+   * milliseconds; null from where no card stood (./takeCard.ts). One entry of nothing where something came under
+   * the pointer and no card ever stood. None in a take in which nothing did, and in one that was made before it
+   * was noted.
+   */
+  readonly card?: ReadonlyArray<At<CardNoted | null>>
+  /**
+   * The shape over which the small 3D model stood and whether it was in hand, in the order of their time, in whole
+   * milliseconds; null from where none stood (./takeModel.ts). One entry of nothing, and none, as the card's.
+   */
+  readonly model?: ReadonlyArray<At<ModelNoted | null>>
   /** From the press to Stop, in milliseconds. */
   readonly length: number
   /** It ended by itself at `TAKE_MOST_MS`. */

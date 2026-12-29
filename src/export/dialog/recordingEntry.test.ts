@@ -5,10 +5,10 @@ import type { Take } from '../../record/take'
 import * as takeSession from '../../record/takeSession'
 import { REST, stillTake, yard } from '../../record/takeWrittenTestkit'
 import { useUI } from '../../store/uiStore'
-import { VIDEO_HOLDS } from '../../ui/record/recordWords'
+import { VIDEO_SHOWS, videoHolds } from '../../ui/record/recordWords'
 import { NO_COPY_FOR_LABEL, TAKE_KINDS, takeRefused } from '../recording'
 import { formatList, RECORDING, switchEntries, whatName } from './formats'
-import { FULL_HD_HOLDS, GRID_SHOWS, GRID_TICK, gridShown, toolsTickSays, kindInHand, kindsRefused, labelsShown, labelsTickSays, NO_KIND, openOnRecording, pointerShown, POINTER_SHOWS, POINTER_TICK, recordingRests, recordingSaid, saveRecording, SIZE_NAMES, useRecordingEntry, videoHolds } from './recordingEntry'
+import { FULL_HD_HOLDS, GRID_SHOWS, GRID_TICK, gridShown, HOVER_SHOWS, HOVER_TICK, hoverShown, toolsTickSays, kindInHand, kindsRefused, labelsShown, labelsTickSays, NO_KIND, openOnRecording, pointerShown, POINTER_SHOWS, POINTER_TICK, recordingRests, recordingSaid, saveRecording, SIZE_NAMES, useRecordingEntry } from './recordingEntry'
 import { useExportRun } from './run'
 import { useExportSettings } from './settings'
 
@@ -480,37 +480,36 @@ describe('the tick of the tools of the canvas for a take that holds a selected s
   const hovering = (is: { nodeId: string | null; edgeId: string | null; loopId: string | null }, drawing = BARE): Take => ({ ...stillTake(drawing), hover: [{ ms: 100, is }] })
   const NOTHING_POINTED_AT = { nodeId: null, edgeId: null, loopId: null }
   const ON_SILO = { ...NOTHING_POINTED_AT, nodeId: 'silo' }
-  const HANDLES_HINT_WITH_HOVER = 'Draws the highlight and handles of what you pointed at or selected.'
-  const BOTH_HINT_WITH_HOVER = 'Draws the grid, and highlights what you pointed at or selected.'
+  const HANDLES_HINT_WITH_HOVER = 'Draws the handles of what you selected and dots to connect from.'
+  const BOTH_HINT_WITH_HOVER = 'Draws the grid, the handles and the dots to connect from.'
 
   it.each([
     ['no grid, nothing selected', false, false, 'Handles', HANDLES_HINT_WITH_HOVER],
     ['no grid, something selected', false, true, 'Handles', HANDLES_HINT_WITH_HOVER],
     ['a grid, nothing selected', true, false, 'Handles and grid', BOTH_HINT_WITH_HOVER],
     ['a grid, something selected', true, true, 'Handles and grid', BOTH_HINT_WITH_HOVER],
-  ])('keeps its word and names in its hint what was pointed at, for a take that holds a hover with %s', (_, grid, selected, word, hint) => {
+  ])('keeps its word and names in its hint the dots to connect from, for a take that holds a hover with %s', (_, grid, selected, word, hint) => {
     expect(toolsTickSays(grid, selected, true)).toEqual({ word, hint })
     expect(toolsTickSays(grid, selected, true)).toBe(toolsTickSays(grid, selected, true))
   })
 
-  it('says the two new hints in 67 and 63 letters, no longer than the longest hint of the window', () => {
-    expect([HANDLES_HINT_WITH_HOVER.length, BOTH_HINT_WITH_HOVER.length]).toEqual([67, 63])
+  it('says the two hints with the dots in 64 and 57 letters', () => {
+    expect([HANDLES_HINT_WITH_HOVER.length, BOTH_HINT_WITH_HOVER.length]).toEqual([64, 57])
   })
 
   it.each([
-    ['a shape that was under the pointer', hovering(ON_SILO)],
-    ['a connector that was under the pointer', hovering({ ...NOTHING_POINTED_AT, edgeId: 'chute' })],
-    ['a picked loop', hovering({ ...NOTHING_POINTED_AT, loopId: 'refill' })],
-    ['a shape that was under the pointer, on a drawing that showed its grid', hovering(ON_SILO, yard())],
-  ])('goes into the film of a take that holds %s and nothing selected, and the browser keeps it under the word that the tick Grid is kept by', async (_, take) => {
+    ['a shape that was under the pointer', hovering(ON_SILO), { hover: true }],
+    ['a picked loop', hovering({ ...NOTHING_POINTED_AT, loopId: 'refill' }), {}],
+    ['a shape that was under the pointer, on a drawing that showed its grid', hovering(ON_SILO, yard()), { hover: true }],
+  ])('goes into the film of a take that holds %s and nothing selected, and the browser keeps it under the word that the tick Grid is kept by', async (_, take, hover) => {
     const asked = saves()
     inHand(take)
     await saveRecording({ kind: 'gif', size: 'recorded' })
     useRecordingEntry.getState().setCanvasTools(true)
     await saveRecording({ kind: 'gif', size: 'fullHd' })
     expect(asked).toEqual([
-      { kind: 'gif', size: 'recorded' },
-      { kind: 'gif', size: 'fullHd', canvasTools: true },
+      { kind: 'gif', size: 'recorded', ...hover },
+      { kind: 'gif', size: 'fullHd', canvasTools: true, ...hover },
     ])
     expect(JSON.stringify(kept())).toBe(JSON.stringify({ kind: 'gif', size: 'fullHd', canvasTools: true }))
   })
@@ -520,7 +519,7 @@ describe('the tick of the tools of the canvas for a take that holds a selected s
     useExportSettings.getState().keepRecording({ kind: 'webm', size: 'recorded', canvasTools: true })
     inHand(hovering(ON_SILO))
     await saveRecording({ kind: 'webm', size: 'recorded' })
-    expect(asked).toEqual([{ kind: 'webm', size: 'recorded', canvasTools: true }])
+    expect(asked).toEqual([{ kind: 'webm', size: 'recorded', canvasTools: true, hover: true }])
   })
 
   /** A take that stood in the 3D view at the press, and one that turned to it later, on a drawing with no grid; nothing selected or pointed at. */
@@ -528,8 +527,8 @@ describe('the tick of the tools of the canvas for a take that holds a selected s
   const TURNED_TO_3D: Take = { ...stillTake(BARE), looks: [{ ms: 300, is: { flat: false, projection: 'perspective' } }] }
   const CUBE_HINT = 'Draws the view cube where the recording showed it.'
   const GRID_HINT_WITH_CUBE = 'Draws the grid and view cube where the recording showed them.'
-  const HANDLES_HINT_WITH_CUBE = 'Draws the view cube and handles of what you pointed at or selected.'
-  const BOTH_HINT_WITH_CUBE = 'Draws the grid, the view cube and what you pointed at or selected.'
+  const HANDLES_HINT_WITH_CUBE = 'Draws the view cube, the handles and the dots to connect from.'
+  const BOTH_HINT_WITH_CUBE = 'Draws the grid, view cube, handles and dots to connect from.'
 
   it.each([
     ['nothing else', false, false, false, 'View cube', CUBE_HINT],
@@ -552,8 +551,8 @@ describe('the tick of the tools of the canvas for a take that holds a selected s
     for (const [grid, selected, hover] of [[true, false, false], [false, true, false], [false, false, true], [true, true, true]]) expect(toolsTickSays(grid, selected, hover, true, true)).toBe(toolsTickSays(grid, selected, hover, true))
   })
 
-  it('says the four hints of the view cube in 50, 61, 67 and 66 letters: the one under Grid in 64 at the most, and none longer than the longest hint of the window', () => {
-    expect([CUBE_HINT.length, GRID_HINT_WITH_CUBE.length, HANDLES_HINT_WITH_CUBE.length, BOTH_HINT_WITH_CUBE.length]).toEqual([50, 61, 67, 66])
+  it('says the four hints of the view cube in 50, 61, 62 and 60 letters: the one under Grid in 64 at the most', () => {
+    expect([CUBE_HINT.length, GRID_HINT_WITH_CUBE.length, HANDLES_HINT_WITH_CUBE.length, BOTH_HINT_WITH_CUBE.length]).toEqual([50, 61, 62, 60])
     expect(GRID_HINT_WITH_CUBE.length).toBeLessThanOrEqual(64)
   })
 
@@ -743,8 +742,8 @@ describe('the tick Phase name', () => {
     useRecordingEntry.getState().setCanvasTools(true)
     useRecordingEntry.getState().setLabels(true)
     await saveRecording({ kind: 'gif', size: 'recorded' })
-    const all = JSON.stringify({ kind: 'gif', size: 'recorded', pointer: true, canvasTools: true, labels: true })
-    expect([JSON.stringify(asked[0]), kept()]).toEqual([all, JSON.parse(all)])
+    expect(asked).toEqual([{ kind: 'gif', size: 'recorded', pointer: true, canvasTools: true, labels: true }])
+    expect(kept()).toEqual({ kind: 'gif', size: 'recorded', pointer: true, canvasTools: true, labels: true })
   })
 
   it('is named by what it writes, and by none of its three words, in the sentence of a browser that cannot write into a film', () => {
@@ -752,71 +751,149 @@ describe('the tick Phase name', () => {
   })
 })
 
+describe('the tick Hover', () => {
+  function saves(): unknown[] {
+    const asked: unknown[] = []
+    vi.spyOn(takeSession, 'saveTake').mockImplementation(async (choice) => (asked.push(choice), 'saved'))
+    return asked
+  }
+  const inHand = (take: Take): void => takeSession.useTake.setState({ phase: 'taken', take })
+  const kept = () => useExportSettings.getState().recording
+  const hovering = (is: { nodeId?: string; edgeId?: string; loopId?: string; litLoopId?: string }): Take => ({ ...stillTake(BARE), hover: [{ ms: 100, is: { nodeId: null, edgeId: null, loopId: null, ...is } }] })
+  const ON_SILO = hovering({ nodeId: 'silo' })
+
+  afterEach(() => {
+    takeSession.useTake.setState({ phase: 'idle', take: null })
+    useExportSettings.setState({ recording: { kind: 'mp4', size: 'recorded' } })
+    useRecordingEntry.getState().rest()
+    useExportRun.getState().finish()
+    vi.restoreAllMocks()
+  })
+
+  it('is named Hover and says in 65 letters what it draws, no more than the longest hint of the window', () => {
+    expect([HOVER_TICK, HOVER_SHOWS]).toEqual(['Hover', 'Draws the highlight, card and moving dots of what you pointed at.'])
+    expect(HOVER_SHOWS).toHaveLength(65)
+  })
+
+  it('is on until a person turns it off, then as the last film was saved, and as ticked in the window over both', () => {
+    expect([hoverShown(null, undefined), hoverShown(null, false), hoverShown(null, true), hoverShown(true, false), hoverShown(false, undefined)]).toEqual([true, false, true, true, false])
+  })
+
+  it('is kept by the browser the moment it is turned: off by its word and on by leaving it out, beside the kind and the size that were kept', () => {
+    useExportSettings.getState().keepRecording({ kind: 'gif', size: 'fullHd' })
+    useRecordingEntry.getState().setHover(false)
+    expect(kept()).toEqual({ kind: 'gif', size: 'fullHd', hover: false })
+    useRecordingEntry.getState().rest()
+    expect([useRecordingEntry.getState().hover, hoverShown(null, kept().hover)]).toEqual([null, false])
+    useRecordingEntry.getState().setHover(true)
+    expect(JSON.stringify(kept())).toBe(JSON.stringify({ kind: 'gif', size: 'fullHd' }))
+  })
+
+  it.each<[string, Take]>([
+    ['a shape that was under the pointer', ON_SILO],
+    ['a connector that was under the pointer', hovering({ edgeId: 'chute' })],
+    ['a loop that lit up', hovering({ litLoopId: 'refill' })],
+  ])('goes into the film of a take that holds %s, with nothing turned: the saving writes nothing new, and turned off the film is told so and the browser keeps it', async (_, take) => {
+    const asked = saves()
+    inHand(take)
+    const first = JSON.stringify(kept())
+    await saveRecording({ kind: 'mp4', size: 'recorded' })
+    expect(JSON.stringify(kept())).toBe(first)
+    useRecordingEntry.getState().setHover(false)
+    await saveRecording({ kind: 'mp4', size: 'recorded' })
+    useRecordingEntry.getState().rest()
+    await saveRecording({ kind: 'gif', size: 'recorded' })
+    expect(asked).toEqual([
+      { kind: 'mp4', size: 'recorded', hover: true },
+      { kind: 'mp4', size: 'recorded', hover: false },
+      { kind: 'gif', size: 'recorded', hover: false },
+    ])
+    expect(kept()).toEqual({ kind: 'gif', size: 'recorded', hover: false })
+  })
+
+  it.each<[string, Take]>([
+    ['holds no hover', stillTake(BARE)],
+    ['holds only that the pointer left', hovering({})],
+    ['holds a picked loop alone', hovering({ loopId: 'refill' })],
+  ])('is no word of the film of a take that %s, and what the browser kept of it stays', async (_, take) => {
+    const asked = saves()
+    useExportSettings.getState().keepRecording({ kind: 'gif', size: 'fullHd', hover: false })
+    inHand(take)
+    await saveRecording({ kind: 'webm', size: 'recorded' })
+    expect(asked).toEqual([{ kind: 'webm', size: 'recorded' }])
+    expect(kept().hover).toBe(false)
+  })
+
+  it('turns no other tick and is turned by none', () => {
+    useRecordingEntry.getState().setHover(false)
+    expect([useRecordingEntry.getState().pointer, useRecordingEntry.getState().canvasTools, useRecordingEntry.getState().labels]).toEqual([null, null, null])
+    useRecordingEntry.getState().rest()
+    useRecordingEntry.getState().setPointer(true)
+    useRecordingEntry.getState().setCanvasTools(true)
+    expect(useRecordingEntry.getState().hover).toBeNull()
+  })
+})
+
 describe('the words under the ticks of The recording', () => {
   /** What is said whatever the take holds: two short sentences. */
-  const ALWAYS = 'The video shows the canvas only. Ticks add the pointer and tools.'
-  /** Whether the tick Pointer, the tick of the tools and the tick of the labels are offered, and the words then, to their letter. */
-  const SAID: [pointer: boolean, tools: boolean, labels: boolean, sentence: string][] = [
-    [true, true, true, ALWAYS],
-    [false, true, true, 'The video shows the canvas only. Ticks add the pointer and tools. No Pointer tick here: no pointer movement was recorded.'],
-    [true, false, true, 'The video shows the canvas only. Ticks add the pointer and tools. No Handles, Grid or View cube tick here: no grid, selection or 3D view was recorded.'],
-    [true, true, false, 'The video shows the canvas only. Ticks add the pointer and tools. No Phase name or Commands tick here: no phase or command was recorded.'],
-    [false, false, true, 'The video shows the canvas only. Ticks add the pointer and tools. No Pointer, Handles, Grid or View cube tick here: no pointer movement, grid, selection or 3D view was recorded.'],
-    [false, true, false, 'The video shows the canvas only. Ticks add the pointer and tools. No Pointer, Phase name or Commands tick here: no pointer movement, phase or command was recorded.'],
-    [true, false, false, 'The video shows the canvas only. Ticks add the pointer and tools. No Handles, Grid, View cube, Phase name or Commands tick here: no grid, selection, 3D view, phase or command was recorded.'],
-    [false, false, false, 'The video shows the canvas only. Ticks add the pointer and tools. No ticks here: no pointer movement, grid, selection, 3D view, phase or command was recorded.'],
+  const ALWAYS = 'The video shows the canvas. Ticks add what you did on it.'
+  type Offered = [hover: boolean, pointer: boolean, tools: boolean, labels: boolean]
+  const said = ([hover, pointer, tools, labels]: Offered): string => videoHolds({ hover, pointer, tools, labels })
+  const BOOLS = [false, true]
+  const EVERY = BOOLS.flatMap((hover) => BOOLS.flatMap((pointer) => BOOLS.flatMap((tools) => BOOLS.map((labels): Offered => [hover, pointer, tools, labels]))))
+  /** Whether the ticks Hover and Pointer, the tick of the tools and the tick of the labels are offered, and the words then, to their letter. */
+  const SAID: [offered: Offered, sentence: string][] = [
+    [[true, true, true, true], ALWAYS],
+    [[false, true, true, true], `${ALWAYS} No Hover tick here: no hover was recorded.`],
+    [[true, false, true, true], `${ALWAYS} No Pointer tick here: no pointer movement was recorded.`],
+    [[true, true, false, true], `${ALWAYS} No Handles, Grid or View cube tick here: no grid, selection or 3D view was recorded.`],
+    [[true, true, true, false], `${ALWAYS} No Phase name or Commands tick here: no phase or command was recorded.`],
+    [[false, false, true, true], `${ALWAYS} No Hover or Pointer tick here: no hover or pointer movement was recorded.`],
+    [[false, false, true, false], `${ALWAYS} No Hover, Pointer, Phase name or Commands tick here: no hover, pointer movement, phase or command was recorded.`],
+    [[true, false, false, false], `${ALWAYS} No Pointer, Handles, Grid, View cube, Phase name or Commands tick here: no pointer movement, grid, selection, 3D view, phase or command was recorded.`],
+    [[false, false, false, false], `${ALWAYS} No ticks here: no hover, pointer movement, grid, selection, 3D view, phase or command was recorded.`],
   ]
-  const sentences = SAID.map(([, , , sentence]) => sentence)
   /** The sentence after the two that always stand: empty where every tick is offered. */
   const second = (sentence: string): string => sentence.slice(ALWAYS.length).trimStart()
-  /** The ticks that a sentence names as missing: the words between "No" and "tick". */
-  const namedMissing = (sentence: string): string => /^No (.*) tick here: /.exec(second(sentence))?.[1] ?? ''
+  /** The names of the ticks that a sentence names as missing: the words between "No" and "tick". */
+  const missing = (offered: Offered): string[] => {
+    const named = /^No (.*) tick here: /.exec(second(said(offered)))?.[1]
+    return named === undefined ? [] : named.toLowerCase().split(/, | or /)
+  }
+  /** The names in the words of a tick: Handles and grid is Handles, and Grid. */
+  const namesIn = (words: ReadonlyArray<string | undefined>): Set<string> => new Set(words.flatMap((word) => word?.toLowerCase().split(' and ') ?? []))
   /** Every word that the tick of the tools and the tick of the labels can bear, whatever a take holds, but for View cube and layer: it is offered and missing where View cube is. */
-  const BOOLS = [false, true]
-  const toolsWords = BOOLS.flatMap((grid) => BOOLS.flatMap((selected) => BOOLS.flatMap((hover) => BOOLS.map((cube) => toolsTickSays(grid, selected, hover, cube)?.word)))).filter((word) => word !== undefined)
-  const labelsWords = BOOLS.flatMap((phase) => BOOLS.map((commands) => labelsTickSays(phase, commands)?.word)).filter((word) => word !== undefined)
-  /** The names in a word of a tick: Handles and grid is Handles, and Grid. */
-  const namesIn = (word: string): string[] => word.toLowerCase().split(' and ')
+  const TOOLS = namesIn(BOOLS.flatMap((grid) => BOOLS.flatMap((selected) => BOOLS.flatMap((hover) => BOOLS.map((cube) => toolsTickSays(grid, selected, hover, cube)?.word)))))
+  const LABELS = namesIn(BOOLS.flatMap((phase) => BOOLS.map((commands) => labelsTickSays(phase, commands)?.word)))
 
-  it.each(SAID)('with Pointer %s, the tools %s and the labels %s offered are written whole, to their letter', (pointer, tools, labels, sentence) => {
-    expect(videoHolds(pointer, tools, labels)).toBe(sentence)
+  it.each(SAID)('with the ticks %j offered are written whole, to their letter', (offered, sentence) => {
+    expect(said(offered)).toBe(sentence)
   })
 
-  it('is one of eight different sentences, which are the table of the words and nothing else', () => {
-    expect(new Set(sentences).size).toBe(8)
-    expect(Object.values(VIDEO_HOLDS).toSorted()).toEqual(sentences.toSorted())
+  it('are sixteen different ones, which begin with the same two short sentences and say one sentence more where a tick is missing', () => {
+    expect(VIDEO_SHOWS).toBe(ALWAYS)
+    const all = EVERY.map(said)
+    expect(new Set(all).size).toBe(16)
+    expect(all.filter((sentence) => !sentence.startsWith(ALWAYS))).toEqual([])
+    expect(all.map(second).filter((more) => more !== '' && !/^No [^.]+: no [^.]+ was recorded\.$/.test(more))).toEqual([])
   })
 
-  it('begin with the same two short sentences, which are all that is said where every tick is offered, and say one sentence more where a tick is missing', () => {
-    expect(sentences.filter((sentence) => !sentence.startsWith(ALWAYS))).toEqual([])
-    expect(sentences.map(second).filter((more) => more === '')).toHaveLength(1)
-    expect(sentences.map(second).filter((more) => more !== '' && !/^No [^.]+: no [^.]+ was recorded\.$/.test(more))).toEqual([])
+  it.each(EVERY)('with Hover %s, Pointer %s, the tools %s and the labels %s offered name as missing every word of each tick that is not offered, and no other', (...offered) => {
+    const [hover, pointer, tools, labels] = offered
+    if (!offered.includes(true)) return expect(second(said(offered))).toMatch(/^No ticks here: /)
+    const words = [...(hover ? [] : [HOVER_TICK.toLowerCase()]), ...(pointer ? [] : [POINTER_TICK.toLowerCase()]), ...(tools ? [] : TOOLS), ...(labels ? [] : LABELS)]
+    expect(missing(offered).toSorted()).toEqual(words.toSorted())
   })
 
-  it.each(SAID)('with Pointer %s, the tools %s and the labels %s offered names a tick as missing exactly where it is not offered', (pointer, tools, labels, sentence) => {
-    if (pointer && tools && labels) return expect(sentence).toBe(ALWAYS)
-    if (!pointer && !tools && !labels) return expect(second(sentence)).toMatch(/^No ticks here: /)
-    const named = namesIn(namedMissing(sentence).replaceAll(',', ' and').replaceAll(' or ', ' and '))
-    expect(named.includes(POINTER_TICK.toLowerCase())).toBe(!pointer)
-    expect(toolsWords.flatMap(namesIn).filter((name) => named.includes(name)).length > 0).toBe(!tools)
-    expect(labelsWords.flatMap(namesIn).filter((name) => named.includes(name)).length > 0).toBe(!labels)
+  it('name a tick as the tick is written, capital letter and all', () => {
+    for (const word of [HOVER_TICK, POINTER_TICK, GRID_TICK, toolsTickSays(false, true)?.word, toolsTickSays(false, false, false, true)?.word]) expect(said([false, false, false, true])).toContain(word)
+    for (const word of [labelsTickSays(true, false)?.word, labelsTickSays(false, true)?.word]) expect(said([true, true, true, false])).toContain(word)
   })
 
-  it('names a missing tick by every word that the tick can bear: Pointer; Handles, Grid and View cube; Phase name and Commands', () => {
-    const named = (pointer: boolean, tools: boolean, labels: boolean) => namesIn(namedMissing(videoHolds(pointer, tools, labels)).replaceAll(',', ' and').replaceAll(' or ', ' and '))
-    expect(named(false, true, true)).toEqual([POINTER_TICK.toLowerCase()])
-    expect(new Set(named(true, false, true))).toEqual(new Set(toolsWords.flatMap(namesIn)))
-    expect(new Set(named(true, true, false))).toEqual(new Set(labelsWords.flatMap(namesIn)))
-    // As the ticks bear them, capital letter and all: a tick that is renamed turns the row.
-    for (const word of [POINTER_TICK, GRID_TICK, toolsTickSays(false, true)?.word, toolsTickSays(false, false, false, true)?.word]) expect(videoHolds(false, false, true)).toContain(word)
-    for (const word of [labelsTickSays(true, false)?.word, labelsTickSays(false, true)?.word]) expect(videoHolds(true, true, false)).toContain(word)
-  })
-
-  it('have 65 letters with every tick, and a sentence more of 122 letters at the most with its one full stop as its last letter; plain letters alone', () => {
-    const more = sentences.map(second).filter(Boolean)
-    expect(videoHolds(true, true, true)).toHaveLength(65)
-    expect(Math.max(...more.map((sentence) => sentence.length))).toBe(122)
-    expect(more.map((sentence) => sentence.indexOf('.') - sentence.length)).toEqual(more.map(() => -1))
-    expect(sentences.filter((sentence) => [...sentence].some((letter) => letter.charCodeAt(0) < 32 || letter.charCodeAt(0) > 126))).toEqual([])
+  it('have 57 letters with every tick, and a sentence more of 150 letters at the most; plain letters alone', () => {
+    const all = EVERY.map(said)
+    expect(VIDEO_SHOWS).toHaveLength(57)
+    expect(Math.max(...all.map((sentence) => second(sentence).length))).toBeLessThanOrEqual(150)
+    expect(all.filter((sentence) => [...sentence].some((letter) => letter.charCodeAt(0) < 32 || letter.charCodeAt(0) > 126))).toEqual([])
   })
 })

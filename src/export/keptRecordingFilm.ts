@@ -59,7 +59,7 @@ function notHandedOut({ why, status }: KeptRefusal): Error {
  * 504 for one that was not read in time, 400 for bytes that are no recording and for one of another drawing.
  *
  * With `ticks`, the ticks that are on, the film shows each that the recording holds, and the answer names those
- * that it does not hold beside the film. Without, the film is the canvas alone and the answer is the film.
+ * that it does not hold beside the film. The tools of the canvas bring what the pointer did with them. Without, the film is the canvas alone and the answer is the film.
  */
 export function filmOfKeptRecording(take: string, kind: VideoFormat): Promise<Blob>
 export function filmOfKeptRecording(take: string, kind: VideoFormat, ticks: readonly FilmTick[]): Promise<TickedFilm>
@@ -73,6 +73,6 @@ export async function filmOfKeptRecording(take: string, kind: VideoFormat, ticks
   if (ticks === undefined) return filmTake(read.take, { kind })
   const { TAKE_CAN_SHOW } = await import('./dialog/takeTicks')
   const on = FILM_TICKS.filter((tick) => ticks.includes(tick))
-  const film = await filmTake(read.take, { kind, ...Object.fromEntries(on.map((tick) => [tick, true])) })
+  const film = await filmTake(read.take, { kind, ...Object.fromEntries(on.map((tick) => [tick, true])), ...(on.includes('canvasTools') && { hover: true }) })
   return { film, notRecorded: on.filter((tick) => !TAKE_CAN_SHOW[tick](read.take)) }
 }

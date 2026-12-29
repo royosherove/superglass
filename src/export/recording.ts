@@ -5,7 +5,6 @@ import type { Replay } from '../record/player'
 import { drawMark, holdsPointer, markAt } from '../record/pointerMark'
 import { stateAt } from '../record/take'
 import type { Take, TakeMoment } from '../record/take'
-import { hoverAt } from '../record/takeHover'
 import { layerAt } from '../record/takeLayer'
 import { selectedAt } from '../record/takeSelected'
 import { bridge } from '../scene/bridge'
@@ -23,6 +22,7 @@ import type { FilmCard } from './filmCard'
 import { drawLabel, labelAt, someLabel } from './filmLabel'
 import type { CommandSays, FilmLabel } from './filmLabel'
 import { FORMAT_NAME, storyLimit } from './filmLimits'
+import { hoverLaid } from './hoverLaid'
 import type { VideoFormat, VideoPlan } from './video'
 
 /**
@@ -42,8 +42,6 @@ import type { VideoFormat, VideoPlan } from './video'
  * and the handles read: the selection of the person is never written by a film and is in no picture of it.
  * The handles of the loop that the film laid as picked read the same store at rest, and the view cube reads it
  * for the pictures of the 3D view (../scene/stage/cubeShown.ts): the film lays nothing more for either.
- * The loop that lit up under the resting pointer rides in the laid entry of the hover: the loops and the ring of
- * a home read it there (`loopDrawnLit`), and a light that came or went costs the one drawing of a hover that came.
  * The connection dots stand at rest round the one shape that the film laid as selected and round the shape that
  * it laid as under the pointer (../scene/interaction/view/ConnectionDots.tsx): they read those two fields and
  * place themselves as each picture is drawn, so the stage is drawn no more often for them.
@@ -54,12 +52,17 @@ import type { VideoFormat, VideoPlan } from './video'
  * height, at the corner that the camera of that picture gives: where the camera comes to another corner than at
  * the picture before, the page takes a turn and the stage is drawn once more for that picture (`besideStands`).
  *
- * THE CARD OF WHAT THE POINTER RESTED ON IS A TOOL OF THE CANVAS TOO. With `canvasTools`, where the pointer of
- * the take rested on a shape or a connector until its card came, the film draws the head of that card, its name
- * and its kind, for as long as the pointer stayed (./filmCard.ts). The card itself is of the page and in no capture.
+ * WHAT THE POINTER DID IS SHOWN WHERE IT IS ASKED FOR. With `hover` the store says so in a flag of its own
+ * (`filmShowsHover`): the shape and the connector that were under the pointer wear their highlight and the loop
+ * that lit up under the resting pointer is lit, with the ring of its home. The film lays the whole entry of the
+ * take (`filmHover`) where the hover or the tools are asked for, and each mark on the stage asks the flag that it
+ * belongs to (../store/canvasToolsHidden.ts): a hover that came or went costs one drawing. While the card of a
+ * shape stands the dots run along its connectors by the clock of the take (./hoverLaid.ts). And where the pointer
+ * rested on a shape or a connector until its card came, the film draws the head of that card, its name and its
+ * kind, for as long as the pointer stayed (./filmCard.ts). The card itself is of the page and in no capture.
  *
  * THE POINTER, THE LABEL AND THE CARD ARE DRAWN ON A COPY. Where the pointer is asked for and the take holds where
- * a hand moved it, or labels are asked for and the take says one (./filmLabel.ts), or the tools of the canvas are
+ * a hand moved it, or labels are asked for and the take says one (./filmLabel.ts), or the hover is
  * asked for and a card stood in the take, each picture is copied to a canvas of the film's own, the label of the
  * take at that millisecond is drawn on the copy, then its card and over both the arrow
  * (../record/pointerMark.ts), and the sink reads the copy. The stage is never drawn on. The arrow and the card are
@@ -106,13 +109,15 @@ export const TAKE_SIZES = ['recorded', 'fullHd'] as const
 export type TakeFilmSize = (typeof TAKE_SIZES)[number]
 
 /**
- * What a person chooses of a film: its kind of file, its size, whether it shows the pointer, whether it shows
- * the tools that lie in the canvas (the grid) and whether it writes labels (the name of the phase that held the
- * stage, the title of a command that was chosen); where one of the three is not said it does not.
+ * What a person chooses of a film: its kind of file, its size, whether it shows what the pointer did (the
+ * highlight, the lit loop, the card), whether it shows the pointer itself, whether it shows the tools that lie in
+ * the canvas (the grid) and whether it writes labels (the name of the phase that held the stage, the title of a
+ * command that was chosen); where one of the four is not said it does not.
  */
 export interface TakeFilmChoice {
   readonly kind: VideoFormat
   readonly size: TakeFilmSize
+  readonly hover?: boolean
   readonly pointer?: boolean
   readonly canvasTools?: boolean
   readonly labels?: boolean
@@ -297,11 +302,14 @@ function asClip(plan: TakeFilmPlan): VideoPlan {
 /**
  * Makes the film of `take` in the kind and size asked for (an MP4 as recorded where nothing is said): one video
  * track and no sound, or a GIF that loops. With `pointer` it shows the pointer of the take as a drawn arrow, with
- * a ring at a press; a take that holds no pointer gives the film that it gives without. With `canvasTools` it
+ * a ring at a press; a take that holds no pointer gives the film that it gives without. With `hover` it shows
+ * the highlight of the shape or the connector that was under the pointer, the loop that lit up with the ring of
+ * its shape, the card with the name of what the pointer rested on, and while the card of a shape stands the dots
+ * that run along its connectors. With `canvasTools` it
  * shows the grid where the drawing of the take showed its grid, the outline and the handles of what the take
- * held selected, the highlight of the shape or the connector that was under the pointer, the picked loop in
- * the colour of a selection with the ring of its shape and its handles, the card with the name of what the
- * pointer rested on, and in the pictures of the 3D view the frame of the layer that was in hand and the view cube, in the corner of the stage as the film holds it. With `labels` it writes, on a panel at the bottom of each picture in which a phase held the
+ * held selected, the picked loop in the colour of a selection with the ring of its shape and its handles, the
+ * connection dots of the shape under the pointer, and in the pictures of the 3D view the frame of the layer that
+ * was in hand and the view cube, in the corner of the stage as the film holds it. With `labels` it writes, on a panel at the bottom of each picture in which a phase held the
  * stage, the name of that phase and its place among the phases, and in the pictures after a command was chosen
  * the title of that command and its group; a take that says no label gives the film that it gives without. Rejects with a sentence where the take is no film of that kind, where
  * this browser cannot write the kind, where another drawing has taken the stage since the press or
@@ -311,10 +319,10 @@ function asClip(plan: TakeFilmPlan): VideoPlan {
  * A take that is no film of the kind, by its length or for having none, is of whoever asked: that rejection
  * bears the `status` 400, by which a server answers it. Every other rejection is of the page and bears none.
  */
-export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size = TAKE_FILM_FIRST.size, pointer = false, canvasTools = false, labels = false, progress, signal }: FilmHears = {}): Promise<Blob> {
+export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size = TAKE_FILM_FIRST.size, hover: hovers = false, pointer = false, canvasTools = false, labels = false, progress, signal }: FilmHears = {}): Promise<Blob> {
   const refused = takeRefused(take.length, kind)
   if (refused) throw Object.assign(new Error(refused), { status: 400 })
-  const onTop: DrawnOver = { pointer: pointer && holdsPointer(take), label: labels ? someLabel(take, commandSaid) : null, card: canvasTools ? someCard(take) : null }
+  const onTop: DrawnOver = { pointer: pointer && holdsPointer(take), label: labels ? someLabel(take, commandSaid) : null, card: hovers ? someCard(take) : null }
   const over = new AbortController()
   const stop = (): void => over.abort()
   if (signal?.aborted) stop()
@@ -339,19 +347,21 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
       const marked = onTop.pointer || onTop.label || onTop.card ? picturesDrawnOver(take, root.gl.domElement, plan, root.size, onTop) : null
       const canvas = marked?.canvas ?? root.gl.domElement
       const sink = kind === 'gif' ? await video.createGifSink(canvas, asClip(plan)) : await video.createVideoSink(canvas, asClip(plan), kind)
+      const hoverOnStage = hoverLaid(take, hovers)
       let session: CaptureSession | null = null
       let replay: Replay | null = null
       /**
        * The capture ends, then the loan; the flag of a capture is off as before the film (the capture found it
        * set by the loan, and sets it so again as it ends), and no later capture shows the tools of the canvas,
-       * a selection, a hover or a layer in hand of this film.
+       * a hover, a selection or a layer in hand of this film.
        */
       const back = (): void => {
         session?.end()
         replay?.end()
         const ui = useUI.getState()
         if (ui.exporting) ui.setExporting(false)
-        if (ui.filmShowsTools || ui.filmSelection || ui.filmHover || ui.filmLayerId) useUI.setState({ filmShowsTools: false, filmSelection: null, filmHover: null, filmLayerId: null })
+        if (ui.filmShowsTools || ui.filmShowsHover || ui.filmSelection || ui.filmLayerId) useUI.setState({ filmShowsTools: false, filmShowsHover: false, filmSelection: null, filmLayerId: null })
+        hoverOnStage.back()
       }
       try {
         over.signal.throwIfAborted()
@@ -362,8 +372,8 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
         const loan = play(take, { stepped: true, ended: () => (stop(), back()) })
         if (!loan) throw new Error(STAGE_IS_HELD)
         replay = loan
-        // Before the first picture that the stage draws: a GIF learns the colours of the tools with the rest.
-        if (canvasTools) useUI.setState({ filmShowsTools: true })
+        // Before the first picture that the stage draws: a GIF learns the colours of the tools and of a hover with the rest.
+        if (canvasTools || hovers) useUI.setState({ filmShowsTools: canvasTools, filmShowsHover: hovers })
         try {
           const stage = await capture.beginCapture({ width: plan.width, height: plan.height })
           session = stage
@@ -425,8 +435,10 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
            */
           const draw = async (ms: number, seconds: number, anew = false): Promise<void> => {
             const moment = stateAt(take, ms)
+            loan.at(ms, anew)
+            // The film lays its own field: what the person points at and the loop that they picked are never written here.
+            const hover = hovers || canvasTools ? hoverOnStage.at(ms) : null
             const selected = canvasTools && take.selection ? selectedAt(take, ms) : null
-            const hover = canvasTools && take.hover ? hoverAt(take, ms) : null
             const layer = canvasTools ? layerAt(take, ms) : null
             // A selection, a hover or a layer in hand that came is kept as a state that came: its outline, its handles, its ring and its frame stand a frame later.
             const came = last === null || moment.state !== last.state || moment.look !== last.look || selected !== lastSelected || hover !== lastHover || layer !== lastLayer
@@ -434,10 +446,7 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
             lastSelected = selected
             lastHover = hover
             lastLayer = layer
-            loan.at(ms, anew)
             if (selected && useUI.getState().filmSelection !== selected) useUI.setState({ filmSelection: selected })
-            // The film lays its own field: what the person points at and the loop that they picked are never written here.
-            if (hover && useUI.getState().filmHover !== hover) useUI.setState({ filmHover: hover })
             if (useUI.getState().filmLayerId !== layer) useUI.setState({ filmLayerId: layer })
             // React commits what the state brought, and the page takes a press or a key.
             await video.breathe()

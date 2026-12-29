@@ -22,6 +22,8 @@ export type FlowWorn = 'travel' | 'still'
  * BEFORE it hears of the card: it never answers what is untrue for a moment. While the card is up it hears of
  * the drawing again at every change of it. Nothing is told and nothing worn in the card that is open and for a
  * shape that has no map. The card is told by its id alone: a map is drawn many times while one card stands.
+ * While a capture runs nothing is told: the film of a recording tells the place of its own pictures then
+ * (src/export/hoverLaid.ts), and when it ends a card that is up tells all of this again.
  */
 export function useHoverFlow(kind: 'shape', id: ID): FlowWorn | undefined {
   const runPlays = useRun((run) => run.playing)
@@ -30,14 +32,20 @@ export function useHoverFlow(kind: 'shape', id: ID): FlowWorn | undefined {
   const lessMotion = useReducedMotion()
   const mapped = useDoc((s) => hasMap(s.doc, id))
   const open = useOpenCard((card) => card.item !== null)
-  const told = mapped && !open
-  useLayoutEffect(() => pageFlow.tellPlaying(playing), [playing])
-  useLayoutEffect(() => pageFlow.tellLessMotion(lessMotion), [lessMotion])
+  const capturing = useUI((s) => s.exporting)
+  const told = mapped && !open && !capturing
   useLayoutEffect(() => {
+    if (!capturing) pageFlow.tellPlaying(playing)
+  }, [playing, capturing])
+  useLayoutEffect(() => {
+    if (!capturing) pageFlow.tellLessMotion(lessMotion)
+  }, [lessMotion, capturing])
+  useLayoutEffect(() => {
+    if (capturing) return
     const tellLarge = () => pageFlow.tellLarge(isLargeDrawing(useDoc.getState().doc))
     tellLarge()
     return useDoc.subscribe(tellLarge)
-  }, [])
+  }, [capturing])
   useLayoutEffect(() => {
     if (!told) return
     pageFlow.tellShown({ [kind]: id })

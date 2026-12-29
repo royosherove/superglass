@@ -1305,10 +1305,10 @@ describe('the loops while it plays', () => {
 })
 
 describe('a loop that the film of a recording laid as lit', () => {
-  const film = { exporting: true, filmShowsTools: true }
+  const film = { exporting: true, filmShowsHover: true }
   const laid = (litLoopId: string, loopId: string | null = null) => ({ nodeId: null, edgeId: null, loopId, litLoopId })
   const ALL = ['h_east', 'h_north', 'h_southwest']
-  afterEach(() => act(() => useUI.setState({ exporting: false, filmShowsTools: false, filmHover: null, presenting: false })))
+  afterEach(() => act(() => useUI.setState({ exporting: false, filmShowsTools: false, filmShowsHover: false, filmHover: null, presenting: false })))
 
   it('is written in the hover colour, that loop alone of three, and is as every loop again where the film lays an entry without it', () => {
     mount()
@@ -1321,7 +1321,7 @@ describe('a loop that the film of a recording laid as lit', () => {
 
   it('is drawn as picked where the film laid the same loop as picked, and beside the picked one where it laid another', () => {
     mount()
-    act(() => useUI.setState({ ...film, filmHover: laid('h_east', 'h_east') }))
+    act(() => useUI.setState({ ...film, filmShowsTools: true, filmHover: laid('h_east', 'h_east') }))
     expect(ALL.map(lineColourOf)).toEqual([markColour(), ownColour('h_north'), ownColour('h_southwest')])
     act(() => useUI.setState({ filmHover: laid('h_north', 'h_east') }))
     expect(ALL.map(lineColourOf)).toEqual([markColour(), lightColour(), ownColour('h_southwest')])
@@ -1354,7 +1354,15 @@ describe('a loop that the film of a recording laid as lit', () => {
     mount()
     act(() => useUI.setState({ ...film, filmHover: laid('h_east'), presenting: true }))
     expect(lineColourOf('h_east')).toEqual(ownColour('h_east'))
-    act(() => useUI.setState({ presenting: false, filmShowsTools: false }))
+    act(() => useUI.setState({ presenting: false, filmShowsHover: false }))
     expect(lineColourOf('h_east')).toEqual(ownColour('h_east'))
+  })
+
+  it('is lit and not picked in the film that shows the hover alone, and picked and not lit in the one that shows the tools alone', () => {
+    mount()
+    act(() => useUI.setState({ ...film, filmHover: laid('h_north', 'h_east') }))
+    expect(ALL.map(lineColourOf)).toEqual([ownColour('h_east'), lightColour(), ownColour('h_southwest')])
+    act(() => useUI.setState({ filmShowsHover: false, filmShowsTools: true }))
+    expect(ALL.map(lineColourOf)).toEqual([markColour(), ownColour('h_north'), ownColour('h_southwest')])
   })
 })

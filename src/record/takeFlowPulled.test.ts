@@ -2,9 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Straight routes stand in for the router, so the rows hold the flow and not the way of a connector.
-vi.mock('../geometry/routing', async () => {
+vi.mock('../geometry/routing', async (original) => {
   const { straightRoutes } = await import('../sim/testkit')
-  return { getRoutes: straightRoutes }
+  return { ...(await original<typeof import('../geometry/routing')>()), getRoutes: straightRoutes }
 })
 
 import type { ArchDocument, CameraPose } from '../model/types'

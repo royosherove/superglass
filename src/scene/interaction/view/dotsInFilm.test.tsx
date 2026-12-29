@@ -71,7 +71,7 @@ function Eye() {
   return null
 }
 
-const AT_WORK = { exporting: false, filmShowsTools: false, filmSelection: null, filmHover: null }
+const AT_WORK = { exporting: false, filmShowsTools: false, filmShowsHover: false, filmSelection: null, filmHover: null }
 const NOTHING: Selection = { nodeIds: [], edgeIds: [] }
 
 /** A brewery: a kettle and a fermenter that take connections, a bottler that is locked and a tap on a loft that is hidden. */
@@ -237,6 +237,16 @@ describe('the connection dots in the film of a recording that asked to show the 
     expect(late).toBe(0)
     expect(mounted.size).toBe(8)
     expect([writes, vi.mocked(sayHeldBack).mock.calls.length, vi.mocked(dotHover).mock.calls.length, vi.mocked(dotPointerDown).mock.calls.length]).toEqual([0, 0, 0, 0])
+  })
+
+  it('they stand round the shape under the pointer whether or not the film shows the hover too, and a film that shows the hover alone has none', () => {
+    laid([], 'fermenter')
+    expect(drawn().length).toBe(4)
+    act(() => useUI.setState({ filmShowsHover: true }))
+    stage.frame()
+    expect(drawn().length).toBe(4)
+    laid([], 'fermenter', false)
+    expect(discs().length).toBe(0)
   })
 
   it('a film without the tick and every other capture mount none', () => {

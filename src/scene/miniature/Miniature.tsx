@@ -242,7 +242,7 @@ export function Miniature() {
       before?.letGo()
       keyed.current = false
       carried = false
-      sayOfModel({ keeps: [], inHand: false })
+      sayOfModel({ keeps: [], inHand: false, shape: next?.nodeId ?? null })
       over = next?.nodeId ?? null
       keep = createKeep()
       press = next ? createModelPress(next.nodeId, says) : null
@@ -288,7 +288,7 @@ export function Miniature() {
       over = null
       press?.letGo()
       press = null
-      sayOfModel({ keeps: [] })
+      sayOfModel({ keeps: [], shape: null })
       model.goingAt = performance.now()
       leaving = window.setTimeout(() => stand(null), GO_MS)
       invalidate()

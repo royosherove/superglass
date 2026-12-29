@@ -591,10 +591,15 @@ for no frame itself.
   the handles and the frame of a whole group. In that film it answers what the film laid in
   `useUI.filmSelection` for the picture it draws (what the recording held selected at that moment), in every
   other capture nothing, and never the selection of the person.
-  The highlight of a shape and of a connector under the pointer and the picked loop with the ring of its shape
-  ask `shapeDrawnHovered`, `connectorDrawnHovered` and `loopDrawnPicked` of the same file, which in that film
-  answer what the film laid in `useUI.filmHover` (what the recording held under the pointer and picked at that
-  moment), in every other capture nothing, and never what the person points at or picked.
+  What the pointer did has a flag of its own: a film that shows it sets `useUI.filmShowsHover`, beside the tools or
+  without them. Either film lays the whole recorded entry in `useUI.filmHover` (what the recording held under the
+  pointer, lit and picked at that moment), and each reader of the same file asks its own flag: the highlight of a
+  shape and of a connector (`shapeDrawnHovered`, `connectorDrawnHovered`) and the lit loop (`loopDrawnLit`) that of
+  the hover; the picked loop (`loopDrawnPicked`) and the shape that wears connection dots (`shapeWithDotsFilmed`)
+  that of the tools. In every other capture they answer nothing, and never what the person points at or picked.
+  `src/export/hoverLaid.ts` lays the hover for one millisecond of a recording and takes it back: the entry, the clock
+  of the dots (`src/hoverFlow/clock.ts`: the page's time unless a moment is set) and what the place of the page is
+  told, so the dots run from the millisecond at which the card came and each saving has them at the same places.
   The handles of that picked loop are given for the loop that the film laid (`filmLoopId` of
   `scene/handles/targets.ts`) and read every hand at rest, and the view cube asks `cubeDrawn` of
   `scene/stage/cubeShown.ts`, which in that film says yes in the pictures of the 3D view, while whoever keeps
@@ -608,9 +613,7 @@ for no frame itself.
   The one handle of the heights of several stands beside their move arrows, at the right of its bearer or at its
   left (`heightOfSeveralAt`). The connection dots stand at rest round the one shape that the film laid as selected
   and round the shape that it laid as under the pointer; an entry of the hover names the loop that a resting
-  pointer lit as a fourth id (`litLoopId`, no key where none is lit; the fifth place of its written row). The loops
-  and the ring of a home ask `loopDrawnLit` of `store/canvasToolsHidden.ts`: at work the loop of the person, in the
-  film that shows the tools the one that the film laid.
+  pointer lit as a fourth id (`litLoopId`, no key where none is lit; the fifth place of its written row).
 - Visibility: render only nodes on visible layers (`visibleNodes`). An edge whose two ends are on visible
   layers is drawn whole (`visibleEdges`); one with one end on a layer that is not shown is drawn from the
   shape that is seen and fades (`halfShownEdges` of `model/halfShown.ts`; §4.4, "Ghost lines, the connectors").

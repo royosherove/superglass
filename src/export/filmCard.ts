@@ -30,6 +30,8 @@ import type { LabelPen } from './filmLabel'
  */
 
 export interface FilmCard {
+  /** The shape or the connector that it is the card of. */
+  readonly item: WhatIsItem
   /** What the shape or the connector is called. */
   readonly name: string
   /** The name of its kind, where the card says one under the name; else ''. */
@@ -198,7 +200,7 @@ export function cardAt(take: Take, ms: number): FilmCard | null {
   const { ms: came, is: rest } = rests[last]
   const { state, look } = stateAt(take, ms)
   const words = wordsOf(withShapesAsOf(aroundItem(state, rest.item), look.rest?.phaseHolds?.phase ?? null), rest.item)
-  return words && { ...words, at: rest.at, came }
+  return words && { ...words, item: rest.item, at: rest.at, came }
 }
 
 /** The first card of a take, as it came; null for a take in which none stood. */

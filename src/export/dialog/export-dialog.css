@@ -321,6 +321,12 @@
     margin-top: 0;
   }
 
+  /* The words of a tick run under its name too: with four ticks the panel holds its last word. */
+  .k-field:has([role='switch']) > .k-field__hint {
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
+
   .k-field .k-seg {
     flex: 0 1 auto;
     flex-wrap: wrap;

@@ -60,7 +60,10 @@ function hear(reader: () => void): () => void {
   }
 }
 
+/** The connector of the band that the pointer is over, or null, for a recording that notes it; null too while no view draws a band. */
+export const bandPointedNow = (): ID | null => pointed
+
 /** The connector of the band that the pointer is over, or null. The view is drawn again when it changes. */
 export function useBandPointed(): ID | null {
-  return useSyncExternalStore(hear, () => pointed)
+  return useSyncExternalStore(hear, bandPointedNow)
 }

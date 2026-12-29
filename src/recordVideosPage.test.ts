@@ -5,7 +5,7 @@ import { BOUNDS } from '../server/recordings'
 import { STAGE_SIZE } from '../server/render'
 import { SCRIPT_BOUNDS } from './api/takeScript'
 import { RECORDING, whatName } from './export/dialog/formats'
-import { labelsTickSays, POINTER_SHOWS, POINTER_TICK, SIZE_NAMES, toolsTickSays } from './export/dialog/recordingEntry'
+import { HOVER_TICK, labelsTickSays, POINTER_SHOWS, POINTER_TICK, SIZE_NAMES, toolsTickSays } from './export/dialog/recordingEntry'
 import { FORMAT_NAME, STORY_LIMITS } from './export/filmLimits'
 import { TAKE_FILM, TAKE_FILM_FIRST, TAKE_KINDS } from './export/recording'
 import { BASIC } from './factory/words/leanLines'
@@ -17,7 +17,7 @@ import { TAKE_MOST_MS } from './record/take'
 import { TAKE_MOST_BYTES } from './record/takeWritten'
 import { bulletsOf, deadLinksOf, isThere, onOneLine, partUnder, read, tableRowsOf } from './testing/pages'
 import { MODES, RECORDINGS_COMMAND } from './ui/modes/words'
-import { CLOSE, DISCARD, PLAY, PLAYS_ON_ITS_DRAWING, RECORD, SAVE, STOP, TAKE_LIST, VIDEO_HOLDS } from './ui/record/recordWords'
+import { CLOSE, DISCARD, PLAY, PLAYS_ON_ITS_DRAWING, RECORD, SAVE, STOP, TAKE_LIST, VIDEO_SHOWS } from './ui/record/recordWords'
 
 /** The page for people on Record, from the root of the repository. */
 const PAGE = 'docs/record-videos.md'
@@ -92,14 +92,16 @@ describe('the page on Record', () => {
     expect(page).toContain(`the window points you to ${FORMAT_NAME[TAKE_FILM_FIRST.kind]} instead.`)
   })
 
-  it('names every word that a tick can bear, what the first tick draws and the sentence under the ticks as the window says them', () => {
+  it('names every word that a tick can bear, Hover first and on, what the tick Pointer draws and the sentence under the ticks as the window says them', () => {
     const page = onOneLine(read(PAGE))
     const tools = [toolsTickSays(true, false), toolsTickSays(false, true), toolsTickSays(true, true), toolsTickSays(false, false, false, true), toolsTickSays(false, false, false, true, true)].map((says) => says?.word)
     const labels = [labelsTickSays(true, false), labelsTickSays(false, true), labelsTickSays(true, true)].map((says) => says?.word)
+    expect(page).toContain(`"${HOVER_TICK}" is on and the others are off until you change them.`)
+    expect(bulletsOf(partUnder(read(PAGE), 'Choose what the video shows')).map((bullet) => /"([^"]+)"/.exec(bullet)?.[1])).toEqual([HOVER_TICK, POINTER_TICK, tools[0], labels[0]])
     expect(page).toContain(`- "${POINTER_TICK}" d${POINTER_SHOWS.slice(1)}`)
     expect(page).toContain(`- "${tools[0]}", "${tools[1]}", "${tools[2]}", "${tools[3]}" or "${tools[4]}" `)
     expect(page).toContain(`- "${labels[0]}", "${labels[1]}" or "${labels[2]}" `)
-    expect(page).toContain(`The app calls them ticks, and says under them: "${VIDEO_HOLDS.everyTick}"`)
+    expect(page).toContain(`The app calls them ticks, and says under them: "${VIDEO_SHOWS}"`)
   })
 
   it('says what no video shows: the box that selects several shapes, a pulled connector, a typed name, and the bars and menus of the app', () => {

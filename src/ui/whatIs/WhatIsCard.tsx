@@ -10,6 +10,8 @@ import { nodeBaseY } from '../../model/geometry'
 import { connectorIn, shapeIn } from '../../model/neighbours'
 import type { ID } from '../../model/types'
 import { viewIsOut } from '../../peek/peeked'
+import { sayCardStands } from '../../record/cardStanding'
+import type { CardStands } from '../../record/takeCard'
 import { bridge, worldToScreen } from '../../scene/bridge'
 import { BADGE_HEIGHT_WITH_BAR } from '../../scene/factory/badgePaint'
 import { BADGE_UNDER, DOT_REACH } from '../../scene/factory/badgeRules'
@@ -56,7 +58,7 @@ import { aroundOnScreen, asBox, cardSizes, connectorOnScreen, inCornersOnScreen,
 import { openCard, useOpenCard } from './open'
 import { OpenCard } from './OpenCard'
 import { givenWay, standsStill, steadyPlace } from './place'
-import type { Nearness, PlaceOrder, Seen } from './place'
+import type { FirstPlace, Nearness, PlaceOrder, Seen } from './place'
 import { ProductSays } from './ProductSays'
 import { PRESSED, stageButtons, wheelIsTheStages } from './stageButtons'
 import { stateSaid } from './stateWords'
@@ -310,6 +312,26 @@ function useGoneInto(card: RefObject<HTMLElement | null>, item: WhatIsItem, name
   return pressable ? { role: 'group', 'aria-label': `What ${name} is`, 'data-pressable': '', ...buttons } : { role: 'tooltip' }
 }
 
+/** This card says that it stands, and how, for a recording that notes it; nothing while it does not stand (`stands` is null). */
+function useSaysItStands(item: WhatIsItem, stands: CardStands | null): void {
+  useEffect(() => {
+    if (stands === null) return
+    return sayCardStands('node' in item ? { kind: 'shape', id: item.node, stands } : { kind: 'connector', id: item.connector, stands })
+  }, [item, stands])
+}
+
+/** The place of one card for as long as it shows (`steadyPlace`), and how it stands there: where no corner has room for a card that is to stand in one, it stands beside its item. */
+function placeOfOneCard(inCorner: boolean) {
+  const corner = cornerOfOneCard()
+  let cornered = false
+  const first: FirstPlace = (...asked) => {
+    const place = corner(...asked)
+    cornered = place !== null
+    return place
+  }
+  return { placeOf: steadyPlace(NEAR, inCorner ? first : undefined), howItStands: (): CardStands => (cornered ? 'corner' : 'beside') }
+}
+
 /**
  * The place of a `card` among what is seen. For a person who has the card in the nearest corner (the ONE place
  * that asks: src/ui/settings/cardAppearsChoices.ts, as the card comes) it is the corner of the stage nearest to
@@ -322,17 +344,18 @@ function useGoneInto(card: RefObject<HTMLElement | null>, item: WhatIsItem, name
  * height where it found no free place; null where it never was. And whether the card is `away`: it has no place
  * clear of the small 3D model that stands beside a shape (./place.ts). Such a card stays on the page, where it is
  * measured for the place it takes when the model has gone, and nothing of it is there: it is not painted, takes
- * no pointer and is said to no screen reader.
+ * no pointer and is said to no screen reader. And how the card `stands` at its place; null where it has none.
  */
 function useCardPlace(card: RefObject<HTMLDivElement | null>, by: WhatIsAt['by'], besidePointer: boolean, node: ID | null, keptOff: readonly ID[] = NO_SHAPES, order?: PlaceOrder, from?: number) {
   // Where the pointer rested as the card came: a hand that moves on over the same shape does not take the card along.
   const [pointer] = useState(pointerNow)
   const [inCorner] = useState(() => cardAppears() === 'corner')
   // This card's place: chosen as it comes and kept while what it stands at stands still on the screen (./place.ts).
-  const [placeOf] = useState(() => steadyPlace(NEAR, inCorner ? cornerOfOneCard() : undefined))
+  const [{ placeOf, howItStands }] = useState(() => placeOfOneCard(inCorner))
   // A card with no free place gives way in height, and keeps what it gave way to for as long as it shows.
   const [lowered, setLowered] = useState<number | null>(null)
   const [away, setAway] = useState(false)
+  const [how, setHow] = useState<CardStands | null>(null)
   const spot = (): Box | null => {
     const shown = card.current
     const seen = shown && seenNow(node, besidePointer ? pointer : null, keptOff, by, inCorner)
@@ -340,6 +363,8 @@ function useCardPlace(card: RefObject<HTMLDivElement | null>, by: WhatIsAt['by']
     // Set only where it changes, as the height below: the model alone leaves a card that is on the page no place.
     const none = Boolean(seen && !stands && seen.model.length > 0)
     if (none !== away) setAway(none)
+    const standsNow = stands ? howItStands() : null
+    if (shown && standsNow !== how) setHow(standsNow)
     if (!shown || !stands) return null
     if (stands.freeUpTo !== undefined) {
       // Set only where it changes: the place is asked for after every frame the scene draws.
@@ -356,7 +381,7 @@ function useCardPlace(card: RefObject<HTMLDivElement | null>, by: WhatIsAt['by']
   // While the small map has the view out no place is asked for: the card is pinned under the hand.
   useEffect(() => addAfterEffect(() => void (viewIsOut() || update())), [update])
   const sized = inCorner ? { ...style, ...widestInCorner(stageOnScreen()) } : style
-  return { ref, style: away ? { ...sized, visibility: 'hidden' as const } : sized, lowered, away }
+  return { ref, style: away ? { ...sized, visibility: 'hidden' as const } : sized, lowered, away, stands: how }
 }
 
 /**
@@ -429,9 +454,10 @@ function ConnectorCard({ at }: { at: ConnectorAt }) {
     () => (factory ? (pointer, places) => placeOrder(places, { x: pointer.left, y: pointer.top }, handCameFrom(), aroundOnScreen(ends)) : undefined),
     [factory, ends],
   )
-  const { ref, style, lowered, away } = useCardPlace(card, at.by, true, null, ends, order, factory ? CLEAR_OF_NEXT : undefined)
+  const { ref, style, lowered, away, stands } = useCardPlace(card, at.by, true, null, ends, order, factory ? CLEAR_OF_NEXT : undefined)
   const item = useMemo(() => ({ connector: at.connector }), [at.connector])
   const goneInto = useGoneInto(card, item, name, away)
+  useSaysItStands(item, edge ? stands : null)
   if (!edge) return null
   return (
     <Portal>
@@ -460,9 +486,10 @@ function Card({ at }: { at: ShapeAt }) {
   const presenting = useUI((s) => s.presenting)
   const card = useRef<HTMLDivElement | null>(null)
   // Where the card of a wait speaks, that card stands over the shape and this one at the shape, under it.
-  const { ref, style, lowered, away } = useCardPlace(card, at.by, at.by === 'pointer' && !at.underWait, at.node)
+  const { ref, style, lowered, away, stands } = useCardPlace(card, at.by, at.by === 'pointer' && !at.underWait, at.node)
   const item = useMemo(() => ({ node: at.node }), [at.node])
   const goneInto = useGoneInto(card, item, shape ? shapeName(shape) : '', away)
+  useSaysItStands(item, shape ? stands : null)
   const dots = useDotsWordsOf(at.node)
   if (!shape) return null
   const head = headOf(shape)

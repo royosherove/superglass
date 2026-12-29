@@ -276,9 +276,11 @@ export interface UIState {
   exporting: boolean
   /** True while the film of a recording that asked for the tools of the canvas is drawn: ./canvasToolsHidden.ts answers what a capture then hides. */
   filmShowsTools: boolean
+  /** True while the film of a recording that shows what the pointer did is drawn: ./canvasToolsHidden.ts answers which marks of a hover a capture then draws. */
+  filmShowsHover: boolean
   /** What that film shows as selected at the picture it draws: ./canvasToolsHidden.ts answers what the canvas draws as selected. Null at rest. */
   filmSelection: Selection | null
-  /** What that film shows as under the pointer and as the picked loop at the picture it draws: ./canvasToolsHidden.ts answers what the canvas then draws so. Null at rest. */
+  /** What such a film holds as under the pointer, as the lit loop and as the picked one at the picture it draws, whichever of the two it shows: ./canvasToolsHidden.ts answers what the canvas then draws so. Null at rest. */
   filmHover: Hover | null
   /** The layer that was in hand at the picture that film draws: `layerDrawnInHand` of scene/stage/sheets/surface.ts answers whose sheet is then drawn so. Null at rest, and where the recording does not say. */
   filmLayerId: ID | null
@@ -587,6 +589,7 @@ export const useUI = create<UIState>()((set, get) => ({
   theme: initialTheme(),
   exporting: false,
   filmShowsTools: false,
+  filmShowsHover: false,
   filmSelection: null,
   filmHover: null,
   filmLayerId: null,

@@ -1,20 +1,30 @@
 import { chordThatRuns, getCommand, onCommandRan } from '../commands/registry'
 import type { ArchDocument, CameraPose, Selection } from '../model/types'
+import { onPeeked, peekedNow } from '../peek/peeked'
 import { bridge } from '../scene/bridge'
 import { useVisuals } from '../scene/interaction/visuals'
-import type { Hover } from '../store/canvasToolsHidden'
+import { modelInHand, modelShape, onModelStands } from '../scene/miniature/state'
+import { bandPointedNow } from '../scene/sankey/bandPointed'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import type { UIState } from '../store/uiStore'
 import { MODES, RECORD_TAKE, RECORDINGS_COMMAND } from '../ui/modes/words'
+import { cardStandingNow, onCardStanding } from './cardStanding'
 import { sameLook, samePose, TAKE_GAP_MS, TAKE_MOST_MS, TAKE_POINTER_MOST } from './take'
 import type { At, PointerPlace, Take, TakeCommand, TakeLook } from './take'
+import { sameCard } from './takeCard'
+import type { CardNoted } from './takeCard'
 import { noteCommands, typesASign } from './takeCommands'
 import { hearFlow } from './takeFlow'
-import { hoverOf, noteHover, withLitLoop } from './takeHover'
+import { hoverOf, noteHover, withBand, withLitLoop } from './takeHover'
+import type { TakeHover } from './takeHover'
 import { noteLayer } from './takeLayer'
 import { headOf, restOf } from './takeLooking'
+import { sameModel } from './takeModel'
+import type { ModelNoted } from './takeModel'
 import { idsIn, NOTHING_SELECTED, sameSelected, TAKE_SELECTED_IDS_MOST, TAKE_SELECTED_MOST } from './takeSelected'
+import { noteStanding, standingOf } from './takeStanding'
+import type { StandingNoted } from './takeStanding'
 
 /**
  * The recorder: from the press on Record to Stop it looks once a frame at the stage and notes what changed.
@@ -27,15 +37,30 @@ import { idsIn, NOTHING_SELECTED, sameSelected, TAKE_SELECTED_IDS_MOST, TAKE_SEL
  * bar or a window. Of the selection it notes the shapes and the connectors that the store holds selected, as the
  * object of the store itself, where they differ from the last that were noted. Of the commands it notes which
  * were chosen, by their ids, and whether a key ran each; none that a key ran which types a sign. Of what a hand
- * points at it notes the shape and the connector under the pointer, the picked loop and the loop that the
- * resting pointer lights, by their ids, where one of them differs from the last that were noted
+ * points at it notes the shape, the connector and the band of a Sankey under the pointer, the picked loop and the
+ * loop that the resting pointer lights, by their ids, where one of them differs from the last that were noted
  * (./takeHover.ts). Of the layers it notes which one was in hand, by its id, at the press and at each change
- * (./takeLayer.ts). Nothing else is copied. Nothing listens before the press or after Stop.
+ * (./takeLayer.ts). Of the card of an item it notes which one stood, how, and the neighbour that was pointed at in
+ * it, by their ids and with the times of the changes (./takeCard.ts), and so of the small 3D model over which shape
+ * it stood and whether it was in hand (./takeModel.ts). Nothing else is copied. Nothing listens before the press
+ * or after Stop.
  */
 
-/** What a hand points at now: the hover of this store, with the loop that the resting pointer lights, which the store of the interaction holds. */
-function hoverNow(ui: UIState): Hover {
-  return withLitLoop(hoverOf(ui), useVisuals.getState().litHomeLoopId)
+/** What a hand points at now: the hover of this store, with the loop that the resting pointer lights, which the store of the interaction holds, and the band of a Sankey, which the view of the bands finds. */
+function hoverNow(ui: UIState): TakeHover {
+  return withBand(withLitLoop(hoverOf(ui), useVisuals.getState().litHomeLoopId), bandPointedNow())
+}
+
+/** The card that stands now, with the neighbour that the hand points at in its small map: what the card and the map say of themselves. */
+function cardNow(): CardNoted | null {
+  const card = cardStandingNow()
+  return card && { ...card, neighbour: peekedNow()?.shape ?? null }
+}
+
+/** The small 3D model that stands now, as the scene says it. */
+function modelNow(): ModelNoted | null {
+  const shape = modelShape()
+  return shape === null ? null : { shape, inHand: modelInHand() }
 }
 
 /** The way of looking that the stage has now. */
@@ -142,6 +167,17 @@ function hearCommands(ms: () => number): CommandsHeard {
   return { track, looked, stop }
 }
 
+interface StandingHeard<T> extends StandingNoted<T> {
+  stop: () => void
+}
+
+/** What comes to stand and goes, from the press on Record: heard at each of its changes by what `tells` of them. */
+function hearStanding<T>(ms: () => number, now: () => T | null, same: (a: T, b: T) => boolean, tells: ReadonlyArray<(listener: () => void) => () => void>): StandingHeard<T> {
+  const noted = noteStanding(now, same)
+  const stops = tells.map((tell) => tell(() => noted.changed(ms())))
+  return { ...noted, stop: () => stops.forEach((stop) => stop()) }
+}
+
 export interface Taking {
   /** Notes what changed since the last look. True once the take is as long as a take may be, or holds as many controls of the flow as one may. */
   look: () => boolean
@@ -192,6 +228,8 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
   const elapsed = (): number => Math.min(now() - began, TAKE_MOST_MS)
   const flow = hearFlow(elapsed)
   const commands = hearCommands(elapsed)
+  const card = hearStanding(elapsed, cardNow, sameCard, [onCardStanding, onPeeked])
+  const model = hearStanding(elapsed, modelNow, sameModel, [onModelStands])
   /** `last`: the look at Stop, which is noted however short the time since the entry before it. */
   const note = (ms: number, last: boolean, withDrawing: boolean): void => {
     const way = lookNow()
@@ -224,6 +262,8 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
     hover.looked(ms, hoverNow(ui), last)
     layer.looked(ms, ui.activeLayerId, last)
     commands.looked()
+    card.looked()
+    model.looked()
   }
   return {
     look: () => {
@@ -238,6 +278,11 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
       flow.stop()
       hand.stop()
       commands.stop()
+      card.stop()
+      model.stop()
+      const pointed = hover.track.length > 0
+      const cards = standingOf(card, pointed)
+      const models = standingOf(model, pointed)
       return {
         head,
         drawing,
@@ -252,6 +297,8 @@ export function beginTake(now: () => number = () => performance.now()): Taking {
         ...(commands.track.length > 0 && { commands: commands.track }),
         ...(hover.track.length > 0 && { hover: hover.track }),
         ...(layer.track.length > 0 && { layer: layer.track }),
+        ...(cards.length > 0 && { card: cards }),
+        ...(models.length > 0 && { model: models }),
         length,
         full: length >= TAKE_MOST_MS,
       }

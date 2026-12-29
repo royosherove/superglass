@@ -20,6 +20,7 @@ import { interaction } from '../interaction'
 import { setStageElement } from '../interaction/stage'
 import { noteDocumentChange, resetLiveChanges } from '../liveChanges'
 import { BAND_ROOM, gapsDrawn } from './bandArrays'
+import { bandPointedNow } from './bandPointed'
 import { barWords } from './labelPlace'
 import { SankeyView } from './SankeyView'
 import { uneven } from './testing/thin'
@@ -659,12 +660,14 @@ describe('pointing at a bar or a band of a Sankey', () => {
     act(() => frames.shift()!(0))
     expect(under.asked).toBe(1)
     expect(strengths(mesh)).toEqual(near(BY_RENT))
+    // Whoever reads the band without hearing it, as a recording does, is told the same.
+    expect(bandPointedNow()).toBe('e-Budget-Rent')
     for (let n = 0; n < 12; n++) frame()
     expect(fadeOf(mesh)).toBe(1)
     expect(under.asked).toBe(1)
     moved(document.body)
     act(() => frames.shift()!(0))
-    expect(under.asked).toBe(1)
+    expect([under.asked, bandPointedNow()]).toEqual([1, null])
     for (let n = 0; n < 12; n++) frame()
     expect(fadeOf(mesh)).toBe(0)
     under.band = null

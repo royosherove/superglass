@@ -51,6 +51,11 @@ describe('which card stands at a millisecond of a take', () => {
     expect([cardAt(taken(), CAME - 1), cardAt(taken(), 3000)]).toEqual([null, null])
   })
 
+  it('says whose card it is: the shape or the connector', () => {
+    expect(cardAt(taken(), CAME)?.item).toEqual({ node: 'crane' })
+    expect(cardAt(taken({ hover: [on(1000, null, 'rope')] }), CAME)?.item).toEqual({ connector: 'rope' })
+  })
+
   it('is none where the pointer left before that', () => {
     expect(stood(taken({ hover: [on(1000, 'crane'), on(1000 + HOVER_DELAY, null)] }))).toEqual([])
   })
@@ -232,7 +237,7 @@ describe('what the card says', () => {
 describe('the card drawn into the frame of a film', () => {
   const STAGE = { width: 1000, height: 600 }
   const WHOLE = { scale: 1, left: 0, top: 0 }
-  const card = (more: Partial<FilmCard> = {}): FilmCard => ({ name: 'Orders', kind: 'Database', at: { x: 0.4, y: 0.3, down: false }, came: 1, ...more })
+  const card = (more: Partial<FilmCard> = {}): FilmCard => ({ item: { node: 'press' }, name: 'Orders', kind: 'Database', at: { x: 0.4, y: 0.3, down: false }, came: 1, ...more })
   interface Drawn {
     box: Box | null
     words: string[]

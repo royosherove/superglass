@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument } from '../src/model/defaults'
 import { FILM_TICKS } from '../src/export/keptRecordingFilm'
-import { VIDEO_HOLDS } from '../src/ui/record/recordWords'
+import { videoHolds } from '../src/ui/record/recordWords'
 import { keepTake } from './recordings'
 import type { ListedTake } from './recordings'
 import { Exporter, ExportError } from './render'
@@ -217,13 +217,14 @@ describe('what the answer says of a tick that the recording does not hold', () =
   })
 
   it('gives each reason letter for letter as a sentence under the ticks of the Export window gives it', async () => {
-    const window = Object.values(VIDEO_HOLDS)
     for (const missing of SETS) {
+      // The window with the tick Hover offered: the server names the hover in no reason.
+      const window = videoHolds({ hover: true, pointer: !missing.includes('pointer'), tools: !missing.includes('canvasTools'), labels: !missing.includes('labels') })
       page.saysBack = missing
       const answered = (await asked('gif', { what: 'recording', ...on(missing) })) as ExportedFile
       const reason = answered.said?.slice(answered.said.indexOf('not in the video: ') + 'not in the video: '.length)
       expect(reason).toMatch(/^no [A-Za-z0-9, ]+ was recorded\.$/)
-      expect(window.filter((sentence) => sentence.endsWith(`: ${reason}`))).toHaveLength(1)
+      expect(window.endsWith(`: ${reason}`)).toBe(true)
     }
   })
 

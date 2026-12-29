@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Selection } from '../model/types'
-import { canvasToolsFilmed, canvasToolsHidden, connectorDrawnHovered, connectorDrawnSelected, loopDrawnLit, loopDrawnPicked, selectionDrawn, shapeDrawnHovered, shapeDrawnSelected, shapeHoveredDrawn } from './canvasToolsHidden'
+import { canvasToolsFilmed, canvasToolsHidden, connectorDrawnHovered, connectorDrawnSelected, hoverLaidFilmed, loopDrawnLit, loopDrawnPicked, selectionDrawn, shapeDrawnHovered, shapeDrawnSelected, shapeWithDotsFilmed } from './canvasToolsHidden'
 import type { Hover } from './canvasToolsHidden'
 import { useUI } from './uiStore'
 
@@ -23,8 +23,8 @@ describe('the tools of the canvas', () => {
     expect(canvasToolsFilmed(ui)).toBe(filmed)
   })
 
-  it('finds no film that asked for them in a store at rest', () => {
-    expect(useUI.getInitialState().filmShowsTools).toBe(false)
+  it('finds no film that asked for them, nor one that shows the hover, in a store at rest', () => {
+    expect([useUI.getInitialState().filmShowsTools, useUI.getInitialState().filmShowsHover]).toEqual([false, false])
     expect(canvasToolsHidden(useUI.getInitialState())).toBe(false)
   })
 })
@@ -105,8 +105,8 @@ describe('whether a shape or a connector is drawn as selected', () => {
 describe('what the canvas draws as under the pointer and as the picked loop', () => {
   /** The person points at the vat and at the pipe and has picked the loop of the rinse; a film laid the oven, the duct and the loop of the bake. */
   const laid: Hover = { nodeId: 'oven', edgeId: 'duct', loopId: 'bake' }
-  const work = { exporting: false, filmShowsTools: false, filmHover: laid, hoveredNodeId: 'vat', hoveredEdgeId: 'pipe', pickedHomeLoopId: 'rinse' }
-  const film = { ...work, exporting: true, filmShowsTools: true }
+  const work = { exporting: false, filmShowsTools: false, filmShowsHover: false, filmHover: laid, hoveredNodeId: 'vat', hoveredEdgeId: 'pipe', pickedHomeLoopId: 'rinse' }
+  const film = { ...work, exporting: true, filmShowsTools: true, filmShowsHover: true }
   const drawn = (ui: Omit<typeof work, 'filmHover'> & { filmHover: Hover | null }) => ({
     vat: shapeDrawnHovered(ui, 'vat'),
     oven: shapeDrawnHovered(ui, 'oven'),
@@ -119,18 +119,25 @@ describe('what the canvas draws as under the pointer and as the picked loop', ()
 
   it.each([
     ['at work is what the person has, whatever a film left laid', work, ofThePerson],
-    ['at work, though a film asked and no capture runs, is what the person has', { ...work, filmShowsTools: true }, ofThePerson],
+    ['at work, though a film asked and no capture runs, is what the person has', { ...work, filmShowsTools: true, filmShowsHover: true }, ofThePerson],
     ['in a capture that did not ask is nothing, though a hover lies laid', { ...work, exporting: true }, nothing],
     ['in the film that asked and laid nothing is nothing', { ...film, filmHover: null }, nothing],
-    ['in the film that asked is what the film laid, and nothing of the person', film, { vat: false, oven: true, pipe: false, duct: true, loop: 'bake' }],
+    ['in the film that shows the hover alone is the laid shape and connector, and no picked loop', { ...film, filmShowsTools: false }, { ...nothing, oven: true, duct: true }],
+    ['in the film that shows the tools alone is the laid picked loop, and no shape and no connector', { ...film, filmShowsHover: false }, { ...nothing, loop: 'bake' }],
+    ['in the film that shows both is what the film laid, and nothing of the person', film, { vat: false, oven: true, pipe: false, duct: true, loop: 'bake' }],
     ['in the film that laid a shape alone is that shape, no connector and no loop', { ...film, filmHover: { nodeId: 'oven', edgeId: null, loopId: null } }, { ...nothing, oven: true }],
   ])('%s', (_, ui, answer) => {
     expect(drawn(ui)).toEqual(answer)
   })
 
-  it('names the shape that is drawn as under the pointer: that of the person at work, the laid one in the film that asked, and none in any other capture', () => {
-    const asked = [work, film, { ...work, exporting: true }, { ...film, filmHover: null }].map((ui) => shapeHoveredDrawn(ui))
-    expect(asked).toEqual(['vat', 'oven', null, null])
+  it('gives the connection dots of a film the laid shape where it shows the tools, with the hover or without, and none where it shows the hover alone or laid nothing', () => {
+    const asked = [film, { ...film, filmShowsHover: false }, { ...film, filmShowsTools: false }, { ...film, filmHover: null }].map((ui) => shapeWithDotsFilmed(ui))
+    expect(asked).toEqual(['oven', 'oven', null, null])
+  })
+
+  it('has the marks of a laid hover in a film that shows the hover, the tools or both, and in no other capture and not at work', () => {
+    const asked = [film, { ...film, filmShowsHover: false }, { ...film, filmShowsTools: false }, { ...work, exporting: true }, { ...film, exporting: false }].map((ui) => hoverLaidFilmed(ui))
+    expect(asked).toEqual([true, true, true, false, false])
   })
 
   it('never takes a connector or a loop for a shape of the same id, nor a shape for either', () => {
@@ -142,19 +149,20 @@ describe('what the canvas draws as under the pointer and as the picked loop', ()
   it('finds nothing laid in a store at rest, and draws what the store holds of the person', () => {
     const rest = useUI.getInitialState()
     expect(rest.filmHover).toBeNull()
-    expect([shapeDrawnHovered(rest, 'vat'), connectorDrawnHovered(rest, 'pipe'), loopDrawnPicked(rest)]).toEqual([false, false, null])
+    expect([shapeDrawnHovered(rest, 'vat'), connectorDrawnHovered(rest, 'pipe'), loopDrawnPicked(rest), hoverLaidFilmed(rest)]).toEqual([false, false, null, false])
   })
 })
 
 describe('the loop that the canvas draws as lit', () => {
   /** The person rests the pointer on the loop of the proof; a film laid the loop of the reprint as lit. */
   const laid: Hover = { nodeId: null, edgeId: null, loopId: null, litLoopId: 'reprint' }
-  const work = { exporting: false, filmShowsTools: false, filmHover: laid as Hover | null, hoveredNodeId: null, hoveredEdgeId: null, pickedHomeLoopId: null }
-  const film = { ...work, exporting: true, filmShowsTools: true }
+  const work = { exporting: false, filmShowsTools: false, filmShowsHover: false, filmHover: laid as Hover | null, pickedHomeLoopId: null }
+  const film = { ...work, exporting: true, filmShowsHover: true }
 
   it.each([
     ['at work is the one of the person, whatever a film left laid', work, 'proof', 'proof'],
-    ['at work is none where the person lights none, whatever a film left laid', { ...work, filmShowsTools: true }, null, null],
+    ['at work is none where the person lights none, whatever a film left laid', { ...work, filmShowsHover: true }, null, null],
+    ['in the film that shows the tools alone is none, though one lies laid', { ...film, filmShowsTools: true, filmShowsHover: false }, 'proof', null],
     ['in the film that asked is the laid one, and never the one of the person', film, 'proof', 'reprint'],
     ['in a capture that did not ask is none, though one lies laid and the person lights one', { ...work, exporting: true }, 'proof', null],
     ['in the film that asked is none where the laid entry names none', { ...film, filmHover: { nodeId: 'press', edgeId: null, loopId: 'proof' } }, 'proof', null],
@@ -164,8 +172,9 @@ describe('the loop that the canvas draws as lit', () => {
   })
 
   it('is read apart from the picked loop: an entry that names a lit loop alone lays no picked one, and a picked one no lit one', () => {
-    expect([loopDrawnPicked(film), loopDrawnLit(film, null)]).toEqual([null, 'reprint'])
-    const picked = { ...film, filmHover: { nodeId: null, edgeId: null, loopId: 'reprint' } }
+    const both = { ...film, filmShowsTools: true }
+    expect([loopDrawnPicked(both), loopDrawnLit(both, null)]).toEqual([null, 'reprint'])
+    const picked = { ...both, filmHover: { nodeId: null, edgeId: null, loopId: 'reprint' } }
     expect([loopDrawnPicked(picked), loopDrawnLit(picked, null)]).toEqual(['reprint', null])
   })
 })

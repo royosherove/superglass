@@ -2,7 +2,9 @@
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createEdge } from '../../model/defaults'
+import { cardStandingNow } from '../../record/cardStanding'
 import { bridge } from '../../scene/bridge'
+import { sayOfModel } from '../../scene/miniature/state'
 import { CUBE_CORNER } from '../../scene/stage/constants'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -148,5 +150,56 @@ describe('where a card stands for a person who chose "Beside the shape"', () => 
     restOnShape({ left: 860, top: 30, width: 80, height: 60 })
 
     expect(stands()).toEqual({ left: 880 - 12 - SIZE.width, top: 62 })
+  })
+})
+
+describe('what a card says of how it stands, for a recording that notes it', () => {
+  const SHAPE = { left: 300, top: 200, width: 80, height: 60 }
+
+  it('says its shape and that it stands in a corner, and nothing from where it goes', () => {
+    expect(cardStandingNow()).toBeNull()
+    restOnShape(SHAPE)
+    expect(cardStandingNow()).toEqual({ kind: 'shape', id: 'agent', stands: 'corner' })
+
+    pointAt(null)
+    rest()
+    expect([card(), cardStandingNow()]).toEqual([null, null])
+  })
+
+  it('says that it stands beside its shape for a person who chose that', () => {
+    act(() => chooseCardAppears('beside'))
+    restOnShape(SHAPE)
+
+    expect(cardStandingNow()).toEqual({ kind: 'shape', id: 'agent', stands: 'beside' })
+  })
+
+  it('says that it stands beside its shape where no corner of the stage has room for it', () => {
+    // As wide as the stage less 60 px: in every corner it would lie on the shape in the middle.
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => 940 })
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 280 })
+    restOnShape({ left: 440, top: 270, width: 80, height: 60 })
+
+    expect(card()).not.toBeNull()
+    expect(cardStandingNow()).toMatchObject({ id: 'agent', stands: 'beside' })
+  })
+
+  it('says a connector by its own id', () => {
+    act(() => useDoc.setState(({ doc }) => ({ doc: { ...doc, edges: { wire: createEdge({ id: 'wire', source: 'agent', target: 'box' }) } } })))
+    seen.shapes = { agent: { left: 440, top: 40, width: 80, height: 60 }, box: { left: 440, top: 440, width: 80, height: 60 } }
+    pointerAt(200, 400)
+    act(() => void window.dispatchEvent(new MouseEvent('pointermove', { clientX: 200, clientY: 400 })))
+    act(() => useUI.getState().setHovered({ nodeId: null, edgeId: 'wire' }))
+    rest()
+
+    expect(cardStandingNow()).toEqual({ kind: 'connector', id: 'wire', stands: 'corner' })
+  })
+
+  it('says nothing while it is away: the small 3D model leaves it no place', ({ onTestFinished }) => {
+    onTestFinished(() => act(() => sayOfModel({ keeps: [] })))
+    act(() => sayOfModel({ keeps: [{ x: 0, y: 0, width: 1000, height: 600 }] }))
+    restOnShape(SHAPE)
+
+    expect(card()?.style.visibility).toBe('hidden')
+    expect(cardStandingNow()).toBeNull()
   })
 })

@@ -69,7 +69,7 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => root.unmount())
-  useUI.setState({ pickedHomeLoopId: null, presenting: false, exporting: false, filmShowsTools: false, filmHover: null })
+  useUI.setState({ pickedHomeLoopId: null, presenting: false, exporting: false, filmShowsTools: false, filmShowsHover: false, filmHover: null })
   useVisuals.setState({ litHomeLoopId: null, homeLoopDraft: null })
   globalThis.IS_REACT_ACT_ENVIRONMENT = undefined
 })
@@ -139,7 +139,7 @@ describe('the dashed ring round the home of a loop', () => {
 
   it('in that film stands round the home of the loop that the film laid as lit, once and in the colour of that loop; a picked one beside it brings a second, and the same loop laid as both has one', () => {
     act(() => useVisuals.setState({ litHomeLoopId: 'toRoute' }))
-    const lays = (loopId: string | null, litLoopId: string) => act(() => useUI.setState({ exporting: true, filmShowsTools: true, filmHover: { nodeId: null, edgeId: null, loopId, litLoopId } }))
+    const lays = (loopId: string | null, litLoopId: string) => act(() => useUI.setState({ exporting: true, filmShowsTools: true, filmShowsHover: true, filmHover: { nodeId: null, edgeId: null, loopId, litLoopId } }))
     lays(null, 'onward')
     const [ring, ...more] = rings()
     expect(more).toEqual([])
@@ -159,7 +159,7 @@ describe('the dashed ring round the home of a loop', () => {
     ['a word that every object has', 'constructor', false],
     ['a loop of the drawing while a stage is presented', 'onward', true],
   ])('in that film there is none, and nothing is thrown, where the film laid as lit %s', (_, litLoopId, presenting) => {
-    act(() => useUI.setState({ exporting: true, filmShowsTools: true, presenting, filmHover: { nodeId: null, edgeId: null, loopId: null, litLoopId } }))
+    act(() => useUI.setState({ exporting: true, filmShowsHover: true, presenting, filmHover: { nodeId: null, edgeId: null, loopId: null, litLoopId } }))
     expect(rings()).toEqual([])
     act(() => useUI.setState({ presenting: false }))
   })

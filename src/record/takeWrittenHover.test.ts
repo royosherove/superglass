@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { NAME } from '../name.mjs'
-import type { Hover } from '../store/canvasToolsHidden'
 import { TAKE_MOST_MS } from './take'
 import type { At, Take } from './take'
 import { hoverAt, TAKE_HOVER_MOST } from './takeHover'
+import type { TakeHover } from './takeHover'
 import { bytesOfTake, takeOfBytes } from './takesKept'
 import { readTake, TAKE_MOST_BYTES, writeTake } from './takeWritten'
 import { filmOf, MADE, PROTO, refusal, richTake, stillTake, taken, turned, written } from './takeWrittenTestkit'
 import type { Raw } from './takeWrittenTestkit'
 
-type Track = ReadonlyArray<At<Hover>>
+type Track = ReadonlyArray<At<TakeHover>>
 
 const weighs = (text: string): number => new TextEncoder().encode(text).length
-const NOTHING: Hover = { nodeId: null, edgeId: null, loopId: null }
+const NOTHING: TakeHover = { nodeId: null, edgeId: null, loopId: null }
 
 /** The pointer rests on the winch, then on the cable, leaves, and comes back to the winch with the loop of the recheck picked. */
 const POINTED: Track = [
@@ -143,8 +143,8 @@ describe('the hover of a take read back', () => {
     expect(filmOf(back)).toEqual(filmOf(take))
   })
 
-  it('passes over what a row holds after its five, and reads a row of three empty texts as an entry of nothing', () => {
-    expect(taken(withRows([[40, 'winch', '', '', '', 'Winch', { x: 1 }], [50, '', '', '', '', 9], [60, '', 'cable', 'recheck']])).hover).toEqual([
+  it('passes over what a row holds after its six, and reads a row of three empty texts as an entry of nothing', () => {
+    expect(taken(withRows([[40, 'winch', '', '', '', '', 'Winch', { x: 1 }], [50, '', '', '', '', '', 9], [60, '', 'cable', 'recheck']])).hover).toEqual([
       { ms: 40, is: { nodeId: 'winch', edgeId: null, loopId: null } },
       { ms: 50, is: NOTHING },
       { ms: 60, is: { nodeId: null, edgeId: 'cable', loopId: 'recheck' } },
@@ -208,7 +208,7 @@ describe('the hover of a take read back', () => {
 })
 
 describe('the lit loop of a take as it is written', () => {
-  const lit = (litLoopId: string): Hover => ({ ...NOTHING, litLoopId })
+  const lit = (litLoopId: string): TakeHover => ({ ...NOTHING, litLoopId })
   /** A written take whose one row of the hover names nothing but this in its fifth place. */
   const fifth = (place: unknown): string => withRows([[40, '', '', '', place]])
 
@@ -267,7 +267,7 @@ describe('the lit loop of a take as it is written', () => {
     expect(rowsIn(written(pointing(without))).map((row) => row.length)).toEqual([1, 4, 1, 4])
   })
 
-  it.each<[string, unknown, Hover]>([
+  it.each<[string, unknown, TakeHover]>([
     ['an id of 80 letters', idOf(80), lit(idOf(80))],
     ['an id that the drawing does not hold', 'never-drawn', lit('never-drawn')],
     ['the empty text, which is none', '', NOTHING],
@@ -334,7 +334,7 @@ describe('the bound of a track of the hover, held before the work: one is counte
 })
 
 describe('a take whose track of the hover is not as a track is', () => {
-  const winch: Hover = { nodeId: 'winch', edgeId: null, loopId: null }
+  const winch: TakeHover = { nodeId: 'winch', edgeId: null, loopId: null }
 
   it.each<[string, Track]>([
     ['is out of order', [{ ms: 50, is: winch }, { ms: 40, is: winch }]],
@@ -365,5 +365,36 @@ describe('a take with its hover through the doors of the kept recordings', () =>
     const read = takeOfBytes(bytes as Uint8Array<ArrayBuffer>)
     expect(read.ok && read.take.hover).toEqual(POINTED)
     expect(read.ok && hoverAt(read.take, 850)).toEqual({ nodeId: 'winch', edgeId: null, loopId: 'recheck' })
+  })
+})
+
+describe('the band of a Sankey in a row of the hover', () => {
+  /** The pointer is on a band, on a band with a loop lit, and on a shape. */
+  const BANDS: Track = [
+    { ms: 50, is: { ...NOTHING, bandId: 'rent' } },
+    { ms: 200, is: { ...NOTHING, litLoopId: 'reprint', bandId: 'food' } },
+    { ms: 400, is: { nodeId: 'winch', edgeId: null, loopId: null } },
+  ]
+  const BAND_ROWS = [[50, '', '', '', '', 'rent'], [200, '', '', '', 'reprint', 'food'], [400, 'winch', '', '']]
+
+  it('is its sixth place, after an empty fifth where no loop is lit; a row without a band is as long as it was, and the version is 1', () => {
+    const text = written(pointing(BANDS))
+    expect(rowsIn(text)).toEqual(BAND_ROWS)
+    expect((JSON.parse(text) as Raw).version).toBe(1)
+    expect(taken(text).hover).toEqual(BANDS)
+  })
+
+  it.each<[string, unknown]>([
+    ['a number', 7],
+    ['nothing', null],
+    ['a list', ['rent']],
+    ['an id of 81 letters', 'r'.repeat(81)],
+    ['an id with a space', String.fromCodePoint(114, 32, 101)],
+    ['the empty text', ''],
+  ])('is read as none where it is %s: the row keeps its other ids and the take its other rows', (_, band) => {
+    expect(taken(withRows([[40, 'winch', '', '', 'reprint', band], [90, '', 'cable', '']])).hover).toEqual([
+      { ms: 40, is: { nodeId: 'winch', edgeId: null, loopId: null, litLoopId: 'reprint' } },
+      { ms: 90, is: { nodeId: null, edgeId: 'cable', loopId: null } },
+    ])
   })
 })

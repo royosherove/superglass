@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { RECORD, RECORD_CORNER, SAVE, STOP, VIDEO_HOLDS } from '../src/ui/record/recordWords.ts'
+import { RECORD, RECORD_CORNER, SAVE, STOP, VIDEO_SHOWS, videoHolds } from '../src/ui/record/recordWords.ts'
 import { TEXT_STEPS, USUAL } from '../src/ui/settings/textSizeChoice.ts'
 import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
@@ -10,12 +10,12 @@ import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
 /*
  * The sentence under the ticks of The recording in the Export window, by a real pointer. A take is made at
  * 1280 x 720 on a drawing that shows its grid, with a phase pressed, and the page is 520 x 720 when Save of the
- * corner opens the window. With the pointer moved over the canvas every tick is offered and the sentence says
- * that ticks add the pointer and tools; with the pointer never on the canvas the tick Pointer is missing and
- * one more sentence says what was not recorded. In both the words stand whole, to their letter, inside the
+ * corner opens the window. With the pointer at rest on a shape every tick is offered and the sentence says that
+ * ticks add what was done on the canvas; with the pointer over empty ground the tick Hover is missing, with the
+ * pointer never on the canvas Pointer too, and one more sentence says what was not recorded. In each the words stand whole, to their letter, inside the
  * window and under the last tick, no wider than the panel, and the panel does not scroll down. And in that page
  * of 520 px every choice of the size stands whole inside the panel and nothing in the window scrolls sideways:
- * with these takes, and with a take that offers the three ticks of the longest hints, As recorded and Full HD,
+ * with these takes, and with a take that offers the four ticks of the longest hints, As recorded and Full HD,
  * at each size of the interface text, where the panel may scroll down and its last word is reached by that
  * scroll.
  */
@@ -49,6 +49,14 @@ const overGround: Moves = async (page) => {
   expect(await page.evaluate(([left, top]) => document.elementFromPoint(left, top)?.tagName, [x, y])).toBe('CANVAS')
   await page.mouse.move(x, y)
   await page.mouse.move(x + 60, y - 10, { steps: 4 })
+}
+
+/** The pointer rests on a shape and presses nothing. */
+const overShape: Moves = async (page) => {
+  const shape = await shapeOnPage(page, await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes)[0]))
+  await page.mouse.move(shape.x - 80, shape.y - 40)
+  await page.mouse.move(shape.x, shape.y, { steps: 4 })
+  await page.waitForTimeout(200)
 }
 
 /** The pointer presses a shape, which is then selected, and the view comes closer. */
@@ -116,9 +124,11 @@ const BOTH_SIZES_IN = [
   ['Full HD', true],
 ]
 
+const EVERY = { hover: true, pointer: true, tools: true, labels: true }
 const CASES = [
-  { name: 'every-tick', moves: overGround, ticks: ['Pointer', 'Grid', 'Phase name'], sentence: VIDEO_HOLDS.everyTick, title: 'With every tick offered the sentence under them says that the video shows the canvas only and that ticks add the pointer and tools' },
-  { name: 'no-pointer', moves: nowhere, ticks: ['Grid', 'Phase name'], sentence: VIDEO_HOLDS.noPointer, title: 'For a take in which the pointer never came onto the canvas one more sentence says that no pointer movement was recorded' },
+  { name: 'every-tick', moves: overShape, ticks: ['Hover', 'Pointer', 'Handles and grid', 'Phase name'], sentence: VIDEO_SHOWS, title: 'With every tick offered the sentence under them says that the video shows the canvas and that ticks add what was done on it' },
+  { name: 'no-hover', moves: overGround, ticks: ['Pointer', 'Grid', 'Phase name'], sentence: videoHolds({ ...EVERY, hover: false }), title: 'For a take in which the pointer rested on nothing one more sentence says that no hover was recorded' },
+  { name: 'no-pointer', moves: nowhere, ticks: ['Grid', 'Phase name'], sentence: videoHolds({ ...EVERY, hover: false, pointer: false }), title: 'For a take in which the pointer never came onto the canvas that sentence says that no hover and no pointer movement was recorded' },
 ]
 
 for (const theme of ['dark', 'light']) {
@@ -152,7 +162,7 @@ for (const theme of ['dark', 'light']) {
     })
   }
 
-  test(`In a page of 520 px, at each size of the interface text, both sizes stand whole inside the panel and nothing scrolls sideways with the three ticks of the longest hints, As recorded and Full HD, and a scroll down reaches the last word (${theme})`, async ({ page }) => {
+  test(`In a page of 520 px, at each size of the interface text, both sizes stand whole inside the panel and nothing scrolls sideways with the four ticks of the longest hints, As recorded and Full HD, and a scroll down reaches the last word (${theme})`, async ({ page }) => {
     const errors = await openApp(page, `${PHASED}&theme=${theme}`)
     await viewAtRest(page)
     await page.evaluate(() => window.__app.useDoc.getState().updateSettings({ showGrid: true }))
@@ -168,14 +178,14 @@ for (const theme of ['dark', 'light']) {
       await sizeChoice(page, 'As recorded').click()
       await expect(sizeChoice(page, 'As recorded')).toBeChecked()
       const asRecorded = await measured(page)
-      expect(asRecorded.ticks).toEqual(['Pointer', 'Handles and grid', 'Phase name and commands'])
+      expect(asRecorded.ticks).toEqual(['Hover', 'Pointer', 'Handles and grid', 'Phase name and commands'])
       expect([sizesInPanel(asRecorded), asRecorded.sideways], `as recorded, text at ${step}`).toEqual([BOTH_SIZES_IN, []])
 
       // Full HD is in sight: a real press reaches it, and its hint comes under the switch.
       await sizeChoice(page, 'Full HD').click()
       await expect(sizeChoice(page, 'Full HD')).toBeChecked()
       const fullHd = await measured(page)
-      expect([sizesInPanel(fullHd), fullHd.sideways, fullHd.words], `Full HD, text at ${step}`).toEqual([BOTH_SIZES_IN, [], VIDEO_HOLDS.everyTick])
+      expect([sizesInPanel(fullHd), fullHd.sideways, fullHd.words], `Full HD, text at ${step}`).toEqual([BOTH_SIZES_IN, [], VIDEO_SHOWS])
 
       const look = process.env.VIDEO_SAYS_LOOK
       if (look) {

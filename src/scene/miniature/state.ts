@@ -99,11 +99,17 @@ export const viewTakes = ({ moved, onlyZoomed, zooming, keyed, going }: ViewNow)
 const NOTHING: readonly ScreenBox[] = []
 
 /**
- * What the scene says of the model that stands: the pointer is on it; it is in hand: grown under the pointer,
+ * What the scene says of the model that stands: the shape that it is over, null from where it begins to go; the
+ * pointer is on it; it is in hand: grown under the pointer,
  * or not yet left by it; and what it keeps of the canvas (`keptFor`), nothing where none stands.
  */
-const said = { pointerOn: false, inHand: false, keeps: NOTHING }
+const said: { shape: ID | null; pointerOn: boolean; inHand: boolean; keeps: readonly ScreenBox[] } = { shape: null, pointerOn: false, inHand: false, keeps: NOTHING }
 const listeners = new Set<() => void>()
+/** Who hears of the model itself: that it stands, over which shape, and that it is in hand. */
+const standsListeners = new Set<() => void>()
+
+/** The shape over which a small model stands; null where none does, and from the moment a model begins to go. */
+export const modelShape = (): ID | null => said.shape
 
 /** True while the pointer is on a small model: the model is the first thing a press there would land on. */
 export const pointerOnModel = (): boolean => said.pointerOn
@@ -145,11 +151,14 @@ export function saidFor(small: Placed): boolean {
   return box !== undefined && box.x === small.box.x && box.y === small.box.y && box.width === small.box.width && box.height === small.box.height
 }
 
-/** The scene says what has changed of the model that stands. Whoever listens hears when that puts it in hand or out of it. */
+/** The scene says what has changed of the model that stands. Whoever listens hears when that puts it in hand or out of it, or has another stand, or none. */
 export function sayOfModel(change: Partial<typeof said>): void {
   const before = modelInHand()
+  const shape = said.shape
   Object.assign(said, change)
-  if (modelInHand() !== before) for (const listener of listeners) listener()
+  const handed = modelInHand() !== before
+  if (handed) for (const listener of listeners) listener()
+  if (handed || said.shape !== shape) for (const listener of standsListeners) listener()
 }
 
 /** Calls the listener whenever `modelInHand` changes its answer; what it returns ends that. */
@@ -157,5 +166,13 @@ export function onModelInHand(listener: () => void): () => void {
   listeners.add(listener)
   return () => {
     listeners.delete(listener)
+  }
+}
+
+/** Calls the listener whenever another model stands or none, and whenever the hand takes it or lets it go; what it returns ends that. */
+export function onModelStands(listener: () => void): () => void {
+  standsListeners.add(listener)
+  return () => {
+    standsListeners.delete(listener)
   }
 }

@@ -335,11 +335,11 @@ describe('a connector in the colour of its lens', () => {
     expect(drawn).toEqual(allIn(READS))
   })
 
-  it('in the film of a recording that asked for the tools of the canvas wears the mark of the pointer where the film laid it, and never where the person points', () => {
+  it('in the film of a recording that shows the hover wears the mark of the pointer where the film laid it, and never where the person points', () => {
     mount({ plain: true })
     lens(READS)
     const mark = hoverColor(NIGHT)
-    const film = { exporting: true, filmShowsTools: true }
+    const film = { exporting: true, filmShowsHover: true }
     act(() => useUI.setState({ ...film, filmHover: { nodeId: null, edgeId: 'ab', loopId: null }, hoveredEdgeId: null }))
     frame()
     const laid = colours()
@@ -347,9 +347,13 @@ describe('a connector in the colour of its lens', () => {
     act(() => useUI.setState({ ...film, filmHover: { nodeId: 'ab', edgeId: 'elsewhere', loopId: 'ab' }, hoveredEdgeId: 'ab' }))
     frame()
     const notLaid = colours()
-    act(() => useUI.setState({ exporting: false, filmShowsTools: false, filmHover: null, hoveredEdgeId: null }))
+    // The film shows the tools of the canvas alone: a highlight is none of them.
+    act(() => useUI.setState({ exporting: true, filmShowsTools: true, filmShowsHover: false, filmHover: { nodeId: null, edgeId: 'ab', loopId: null }, hoveredEdgeId: null }))
+    frame()
+    const toolsAlone = colours()
+    act(() => useUI.setState({ exporting: false, filmShowsTools: false, filmShowsHover: false, filmHover: null, hoveredEdgeId: null }))
     expect(laid).toEqual({ line: onScreen(mark), heads: [onScreen(mark), onScreen(mark)], text: onScreen(READS), plate: onScreen(NIGHT) })
-    expect(notLaid).toEqual(allIn(READS))
+    expect([notLaid, toolsAlone]).toEqual([allIn(READS), allIn(READS)])
   })
 
   it('on a light diagram is drawn in the colour deepened toward ink, every part of it, and in the colour itself on a dark one', () => {

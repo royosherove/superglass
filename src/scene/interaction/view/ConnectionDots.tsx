@@ -5,7 +5,7 @@ import { backgroundOf } from '../../../model/backgroundOf'
 import { selectionColor } from '../../../model/colors'
 import { isNodeEditable } from '../../../model/layers'
 import type { ID } from '../../../model/types'
-import { canvasToolsFilmed, selectionDrawn, shapeHoveredDrawn } from '../../../store/canvasToolsHidden'
+import { canvasToolsFilmed, selectionDrawn, shapeWithDotsFilmed } from '../../../store/canvasToolsHidden'
 import { getDoc, useDoc } from '../../../store/docStore'
 import { withShapesOnStage } from '../../../store/shapeOnStage'
 import { useNodeShown, useShapeInert } from '../../../store/selectors'
@@ -260,7 +260,7 @@ export function ConnectionDots() {
 
 function DotsOfFilm() {
   const selectedId = useUI((s) => (selectionDrawn(s).nodeIds.length === 1 ? selectionDrawn(s).nodeIds[0] : null))
-  const hoveredId = useUI(shapeHoveredDrawn)
+  const hoveredId = useUI(shapeWithDotsFilmed)
   const ids = [...new Set([hoveredId, selectedId].filter((id): id is ID => id !== null))]
   return (
     <>

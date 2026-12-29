@@ -20,15 +20,17 @@ import { forgetKeptTakes, heldAfterStop } from './record-kept.ts'
  * the tick Phase name, offered for a take in which a phase held the stage, a film holds the panel of a label in
  * the pictures in which the phase held. For a take in which commands were chosen and every phase was shown the
  * same tick reads Commands: a film then holds the panel in the pictures after a command was chosen, from a row
- * of the menu or from the list of commands. For a take in which the pointer rested on a shape or on a connector,
- * or a loop was picked, the tick Handles is offered too: a film then holds the highlight of what was under the
- * pointer and the picked loop in the ink of a selection, in the pictures of those moments. For a take in the 3D
+ * of the menu or from the list of commands. With the tick Hover, which stands first and is on until a person
+ * turns it off, a film holds what resting the pointer did: the highlight of the shape or connector, dots that move
+ * along the connectors of a shape, flat and in 3D, a loop that lit up, and the card with the name. The cases of
+ * the other ticks turn it off first. For a take in which the pointer rested on a shape, or a loop was picked, the
+ * tick Handles is offered too: a film then holds the picked loop in the ink of a selection. For a take in the 3D
  * view in which several shapes were selected a film with the tick Handles holds the move arrows at the middle of
  * those shapes, turned as the view turned, and the one handle of their heights; one selected shape wears its move
  * arrows and the handle of its height beside it, at the corner that the view of each picture gives. And a film
  * with that tick holds the four connection dots round the shape that the pointer rested on and round the one
  * shape that was selected, in the pictures of those moments. For a take in which a loop lit up where the pointer
- * rested on its line, a film with that tick holds that loop in the ink of the highlight and the dashed ring
+ * rested on its line, a film with the tick Hover holds that loop in the ink of the highlight and the dashed ring
  * round the shape that it starts from, in the pictures of that rest. Where the pointer rested on a shape or on a
  * connector until its card came on the canvas, a film with that tick holds the head of that card beside the place
  * of the pointer, for as long as the pointer stayed. For a take in the 3D view a film with that tick draws the
@@ -97,6 +99,19 @@ async function take(page: Page, rest = 700, pressed = true): Promise<number> {
 async function openOnTake(page: Page): Promise<void> {
   await corner(page).getByRole('button', { name: SAVE }).click()
   await expect(entry(page, 'The recording')).toBeChecked()
+}
+
+/** The tick Hover of the window, and what stands under it. */
+const HOVER_TICK = 'Hover'
+const HOVER_SHOWS = 'Draws the highlight, card and moving dots of what you pointed at.'
+const hoverTick = (page: Page) => exportWindow(page).getByRole('switch', { name: HOVER_TICK, exact: true })
+
+/** Turns off the tick Hover, which stands on until a person turns it off; the browser keeps that for the next film. */
+async function hoverOff(page: Page): Promise<void> {
+  await expect(hoverTick(page)).toBeChecked()
+  await hoverTick(page).focus()
+  await page.keyboard.press('Space')
+  await expect(hoverTick(page)).not.toBeChecked()
 }
 
 /** A GIF as its blocks say it: the size of its screen, the count of its pictures and the sum of their delays in milliseconds. */
@@ -747,9 +762,11 @@ test('Handles is the word of the tick for a take in which a shape was selected: 
   await openOnTake(page)
   await kind(page, 'gif').click()
   await expect(tick).not.toBeChecked()
-  // The pointer rested on what it then selected: the hint names what was pointed at too.
-  await expect(exportWindow(page).getByText('Draws the highlight and handles of what you pointed at or selected.')).toBeVisible()
+  // The pointer rested on what it then selected: the hint names the dots to connect from too.
+  await expect(exportWindow(page).getByText('Draws the handles of what you selected and dots to connect from.')).toBeVisible()
   await expect(exportWindow(page).getByRole('switch', { name: 'Grid', exact: true })).toHaveCount(0)
+  // Hover is on until a person turns it off: these two films are read for the tick of this case alone.
+  await hoverOff(page)
   const without = await savedFilm(page)
   expect(await mine()).toEqual([other])
   await openOnTake(page)
@@ -782,7 +799,7 @@ test('Handles is the word of the tick for a take in which a shape was selected: 
   // The browser keeps the tick under the word of the tools of the canvas: the next window is on it.
   await openOnTake(page)
   await expect(tick).toBeChecked()
-  expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('superglass.export') ?? '{}') as { recording?: unknown }).recording)).toEqual({ kind: 'gif', size: 'recorded', canvasTools: true })
+  expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('superglass.export') ?? '{}') as { recording?: unknown }).recording)).toEqual({ kind: 'gif', size: 'recorded', hover: false, canvasTools: true })
   expect(errors).toEqual([])
 })
 
@@ -856,9 +873,11 @@ test('Handles is offered for a take in which a connector alone was selected: a G
   await openOnTake(page)
   await kind(page, 'gif').click()
   await expect(tick).not.toBeChecked()
-  // The pointer rested on what it then selected: the hint names what was pointed at too.
-  await expect(exportWindow(page).getByText('Draws the highlight and handles of what you pointed at or selected.')).toBeVisible()
+  // A connector bears no dots to connect from: the hint names what was selected alone.
+  await expect(exportWindow(page).getByText('Draws the highlight and handles of what you selected.')).toBeVisible()
   await expect(exportWindow(page).getByRole('switch', { name: 'Grid', exact: true })).toHaveCount(0)
+  // Hover is on until a person turns it off: these two films are read for the tick of this case alone.
+  await hoverOff(page)
   const without = await savedFilm(page)
   expect(await mine()).toEqual([held.id])
   await openOnTake(page)
@@ -897,7 +916,7 @@ test('Handles is offered for a take in which a connector alone was selected: a G
   // The browser keeps the tick under the word of the tools of the canvas: the next window is on it.
   await openOnTake(page)
   await expect(tick).toBeChecked()
-  expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('superglass.export') ?? '{}') as { recording?: unknown }).recording)).toEqual({ kind: 'gif', size: 'recorded', canvasTools: true })
+  expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('superglass.export') ?? '{}') as { recording?: unknown }).recording)).toEqual({ kind: 'gif', size: 'recorded', hover: false, canvasTools: true })
   expect(errors).toEqual([])
 })
 
@@ -914,7 +933,7 @@ async function recorded(page: Page, during: () => Promise<void>): Promise<void> 
   await viewAtRest(page)
 }
 
-test('Handles is offered for a take in which the pointer rested on a shape and on a connector and a loop was picked, though nothing was selected: a GIF saved with it holds the ink of the highlight at that shape and on that connector in the pictures of the moments at which the pointer rested there, and the ink of a selection on the picked loop from the pick on; a GIF saved without it holds none; a take in which nothing was pointed at offers no such tick (the case reads modules of the sources inside the page)', async ({ page }) => {
+test('Hover and Handles are offered for a take in which the pointer rested on a shape and on a connector and a loop was picked, though nothing was selected: a GIF saved with both holds the ink of the highlight at that shape and on that connector in the pictures of the moments at which the pointer rested there, and the ink of a selection on the picked loop from the pick on; a GIF saved with Handles alone holds the picked loop and no highlight, and one saved with neither holds none; a take in which nothing was pointed at offers neither tick (the case reads modules of the sources inside the page)', async ({ page }) => {
   const errors = await openApp(page, LOOPS)
   await viewAtRest(page)
   // No grid on the drawing: the tick is of what was pointed at alone.
@@ -922,12 +941,13 @@ test('Handles is offered for a take in which the pointer rested on a shape and o
   const toolsTick = exportWindow(page).getByRole('switch', { name: 'Handles', exact: true })
   const record = (during: () => Promise<void>): Promise<void> => recorded(page, during)
 
-  // A take in which the pointer never comes onto the canvas: no film of it can show a tool, and no tick of the tools is offered.
+  // A take in which the pointer never comes onto the canvas: no film of it can show a tool or a highlight, and neither tick is offered.
   await record(() => page.waitForTimeout(500))
   await openOnTake(page)
   await kind(page, 'gif').click()
   await expect(exportButton(page)).toBeVisible()
   await expect(toolsTick).toHaveCount(0)
+  await expect(hoverTick(page)).toHaveCount(0)
   await expect(exportWindow(page).getByRole('switch', { name: 'Grid', exact: true })).toHaveCount(0)
   await page.keyboard.press('Escape')
   await corner(page).getByRole('button', { name: DISCARD }).click()
@@ -1006,17 +1026,26 @@ test('Handles is offered for a take in which the pointer rested on a shape and o
   await openOnTake(page)
   await kind(page, 'gif').click()
   await expect(toolsTick).not.toBeChecked()
-  await expect(exportWindow(page).getByText('Draws the highlight and handles of what you pointed at or selected.')).toBeVisible()
+  await expect(exportWindow(page).getByText('Draws the handles of what you selected and dots to connect from.')).toBeVisible()
   await expect(exportWindow(page).getByRole('switch', { name: 'Grid', exact: true })).toHaveCount(0)
+  await expect(exportWindow(page).getByText(HOVER_SHOWS)).toBeVisible()
+  // Hover is on until a person turns it off: the first film is of the canvas alone.
+  await hoverOff(page)
   const without = await savedFilm(page)
   await openOnTake(page)
   await toolsTick.focus()
   await page.keyboard.press('Space')
   await expect(toolsTick).toBeChecked()
+  const handled = await savedFilm(page)
+  await openOnTake(page)
+  await expect(toolsTick).toBeChecked()
+  await hoverTick(page).focus()
+  await page.keyboard.press('Space')
+  await expect(hoverTick(page)).toBeChecked()
   const shown = await savedFilm(page)
 
   const said = gifSaid(shown.bytes)
-  expect(gifSaid(without.bytes)).toEqual(said)
+  expect([gifSaid(without.bytes), gifSaid(handled.bytes)]).toEqual([said, said])
   keepForALook(without.path, 'hover-off.gif', { ...said, track, shape, line, loop, onLoop })
   keepForALook(shown.path, 'hover-on.gif', { ...said, track, shape, line, loop, onLoop })
   /** The first picture of a film that shows what stood from `ms` of the take on: fifteen pictures a second. */
@@ -1030,10 +1059,10 @@ test('Handles is offered for a take in which the pointer rested on a shape and o
   expect(await inked(shown.bytes, shapeCame, inks.highlight, shape.on, REACH.shape)).toBeGreaterThan(100)
   expect(await inked(shown.bytes, shapeGone - 1, inks.highlight, shape.on, REACH.shape)).toBeGreaterThan(100)
   expect(await inked(shown.bytes, shapeGone, inks.highlight, shape.on, REACH.shape)).toBe(0)
-  // The film without the tick holds no highlight at the shape.
-  expect(await inked(without.bytes, shapeCame, inks.highlight, shape.on, REACH.shape)).toBe(0)
-  /** A line is thin: its mark is read against the same picture of the film without the tick. */
-  const marked = async (index: number, ink: string, on: { x: number; y: number }) => inkedBeside(await pictureOf(page, shown.bytes, index), await pictureOf(page, without.bytes, index), ink, inPicture(on), REACH.line)
+  // The films without Hover hold no highlight at the shape.
+  for (const film of [without, handled]) expect(await inked(film.bytes, shapeCame, inks.highlight, shape.on, REACH.shape)).toBe(0)
+  /** A line is thin: its mark is read against the same picture of the film of the canvas alone. */
+  const marked = async (index: number, ink: string, on: { x: number; y: number }, film = shown) => inkedBeside(await pictureOf(page, film.bytes, index), await pictureOf(page, without.bytes, index), ink, inPicture(on), REACH.line)
   // The connector is drawn toward the ink of the highlight in the pictures of the moment at which the pointer rested on it, and in none before it or after it.
   const [lineCame, lineGone] = [pictureFrom(onLine.came), pictureFrom(onLine.gone)]
   expect(lineGone).toBeGreaterThan(lineCame + 1)
@@ -1041,11 +1070,14 @@ test('Handles is offered for a take in which the pointer rested on a shape and o
   expect(await marked(lineCame, inks.highlight, line.on)).toBeGreaterThan(10)
   expect(await marked(lineGone - 1, inks.highlight, line.on)).toBeGreaterThan(10)
   expect(await marked(lineGone, inks.highlight, line.on)).toBe(0)
+  expect(await marked(lineCame, inks.highlight, line.on, handled)).toBe(0)
   // The picked loop is drawn toward the ink of a selection from the pick to the last picture, and in none before it: the pick that the person still holds at the saving is in no picture.
   const loopCame = pictureFrom(picked.came)
   expect(loopCame).toBeLessThan(said.pictures)
   expect(await marked(loopCame - 1, inks.selection, onLoop)).toBe(0)
   expect(await marked(loopCame, inks.selection, onLoop)).toBeGreaterThan(8)
+  // The picked loop is of the tick Handles.
+  expect(await marked(loopCame, inks.selection, onLoop, handled)).toBeGreaterThan(8)
   expect(await marked(said.pictures - 1, inks.selection, onLoop)).toBeGreaterThan(8)
   expect(errors).toEqual([])
 })
@@ -1187,7 +1219,9 @@ test('View cube and layer is the word of the tick for a take in the 3D view that
   })
   expect(await offered()).toEqual(['Handles'])
   await expect(tick('Handles')).not.toBeChecked()
-  await expect(exportWindow(page).getByText('Draws the view cube and handles of what you pointed at or selected.')).toBeVisible()
+  await expect(exportWindow(page).getByText('Draws the view cube, the handles and the dots to connect from.')).toBeVisible()
+  // Hover is on until a person turns it off: these two films are read for the tick of this case alone.
+  await hoverOff(page)
   const without = await savedFilm(page)
   await openOnTake(page)
   await tick('Handles').focus()
@@ -1340,7 +1374,9 @@ test('Handles shows the move arrows of several selected shapes for a take in the
   await openOnTake(page)
   await kind(page, 'gif').click()
   await expect(tick).not.toBeChecked()
-  await expect(exportWindow(page).getByText('Draws the view cube and handles of what you pointed at or selected.')).toBeVisible()
+  await expect(exportWindow(page).getByText('Draws the view cube, the handles and the dots to connect from.')).toBeVisible()
+  // Hover is on until a person turns it off: these two films are read for the tick of this case alone.
+  await hoverOff(page)
   const without = await savedFilm(page)
   await openOnTake(page)
   await tick.focus()
@@ -1517,6 +1553,8 @@ test('Handles shows the move arrows and the handle of the height beside one sele
   await openOnTake(page)
   await kind(page, 'gif').click()
   await expect(tick).not.toBeChecked()
+  // Hover is on until a person turns it off: these two films are read for the tick of this case alone.
+  await hoverOff(page)
   const without = await savedFilm(page)
   await openOnTake(page)
   await tick.focus()
@@ -1653,6 +1691,8 @@ test('Handles shows the four connection dots round the shape that the pointer re
   await openOnTake(page)
   await kind(page, 'gif').click()
   await expect(tick).not.toBeChecked()
+  // Hover is on until a person turns it off: these two films are read for the tick of this case alone.
+  await hoverOff(page)
   const without = await savedFilm(page)
   await openOnTake(page)
   await tick.focus()
@@ -1702,7 +1742,7 @@ const tannery = () => {
 /** The colour of the loop of the tannery: far from the ink of the highlight on a pale and on a dark drawing. */
 const RETAN = '#b3261e'
 
-test('Handles is offered for a take in which a loop lit up where the pointer rested on its line with no press, and nothing else was pointed at, picked or selected: a GIF saved with it holds that line in the ink of the highlight and the dashed ring round the shape that the loop starts from in every picture of that rest, and none before the light came or after it went; a GIF saved without it holds none in any picture', async ({ page }) => {
+test('Hover is offered, and Handles is not, for a take in which a loop lit up where the pointer rested on its line with no press, and nothing else was pointed at, picked or selected: a GIF saved with it holds that line in the ink of the highlight and the dashed ring round the shape that the loop starts from in every picture of that rest, and none before the light came or after it went; a GIF saved without it holds none in any picture', async ({ page }) => {
   const errors = await openApp(page, 'app=basic&sample=tiny&mode=2d&shell=lean')
   await page.evaluate((drawing) => window.__app.useDoc.getState().setDocument(drawing as never), tannery())
   await expect.poll(() => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes))).toEqual(['soak', 'drum'])
@@ -1762,11 +1802,14 @@ test('Handles is offered for a take in which a loop lit up where the pointer res
   ])
 
   // The tick is offered though nothing was selected, no shape and no connector was under the pointer and no loop was picked.
-  const tick = exportWindow(page).getByRole('switch', { name: 'Handles', exact: true })
+  const tick = exportWindow(page).getByRole('switch', { name: HOVER_TICK, exact: true })
   await openOnTake(page)
   await kind(page, 'gif').click()
-  await expect(tick).not.toBeChecked()
-  await expect(exportWindow(page).getByText('Draws the highlight and handles of what you pointed at or selected.')).toBeVisible()
+  await expect(tick).toBeChecked()
+  await expect(exportWindow(page).getByRole('switch', { name: 'Handles', exact: true })).toHaveCount(0)
+  await expect(exportWindow(page).getByText(HOVER_SHOWS)).toBeVisible()
+  // On until a person turns it off: the first film is without it.
+  await hoverOff(page)
   const without = await savedFilm(page)
   await openOnTake(page)
   await tick.focus()
@@ -1816,7 +1859,7 @@ interface Drawing {
 /** A pale ground, on which the dark panel of a card is told from everything else by its colour. */
 const PALE = '#f4f6fa'
 
-test('Handles shows the card with the name of what the pointer rested on: a GIF saved with the tick holds a dark panel beside the pointer from the moment at which the card came on the canvas until the pointer left, for a shape with its kind and for a connector with an explanation, in the words that the card had; it holds none before, between and after, and a GIF saved without the tick holds none (the case reads the take and the card of a film from the sources in the page)', async ({ page }) => {
+test('Hover shows the card with the name of what the pointer rested on: a GIF saved with the tick holds a dark panel beside the pointer from the moment at which the card came on the canvas until the pointer left, for a shape with its kind and for a connector with an explanation, in the words that the card had; it holds none before, between and after, and a GIF saved without the tick holds none (the case reads the take and the card of a film from the sources in the page)', async ({ page }) => {
   const errors = await openApp(page, BASIC)
   await viewAtRest(page)
   // The first shape is of a kind of the Library and has a name of its own. The first connector shows an explanation: in Basic it has a card for that.
@@ -1886,8 +1929,9 @@ test('Handles shows the card with the name of what the pointer rested on: a GIF 
 
   await openOnTake(page)
   await kind(page, 'gif').click()
-  const tick = exportWindow(page).getByRole('switch', { name: 'Handles', exact: true })
-  await expect(tick).not.toBeChecked()
+  const tick = exportWindow(page).getByRole('switch', { name: HOVER_TICK, exact: true })
+  // On until a person turns it off: the first film is without it.
+  await hoverOff(page)
   const without = await savedFilm(page)
   await openOnTake(page)
   await tick.focus()
@@ -2006,3 +2050,74 @@ test('Handles shows which layer was in hand for a take in the 3D view: a GIF sav
   }
   expect(errors).toEqual([])
 })
+
+for (const { mode, view } of [
+  { mode: '2d', view: 'the flat view' },
+  { mode: '3d', view: '3D' },
+]) {
+  test(`A GIF saved with nothing turned on shows what resting the pointer on a shape did in ${view}: the shape bears the ink of the highlight, and dots move along its connectors, so two pictures half a second apart differ; saved with Hover off it holds no highlight, and those two pictures are the same (the case reads the take and the colour of the highlight from the sources in the page)`, async ({ page }) => {
+    const errors = await openApp(page, BASIC.replace('mode=2d', `mode=${mode}`))
+    await viewAtRest(page)
+    await page.evaluate(() => window.__app.useDoc.getState().updateSettings({ showGrid: false }))
+    await viewAtRest(page)
+    // The shape with the most connectors, and the ink of the highlight on this drawing.
+    const { shape, ink } = await page.evaluate(async () => {
+      const { hoverColor } = await import('/src/model/colors.ts' as string)
+      const { doc } = window.__app.useDoc.getState()
+      const ends = Object.values(doc.edges as Record<string, { source: { nodeId: string }; target: { nodeId: string } }>).flatMap(({ source, target }) => [source.nodeId, target.nodeId])
+      const count = (id: string) => ends.filter((end) => end === id).length
+      return { shape: Object.keys(doc.nodes).sort((a, b) => count(b) - count(a))[0], ink: hoverColor(doc.settings.background) as string }
+    })
+    const stage = (await page.locator('canvas').first().boundingBox())!
+    const on = await shapeOnPage(page, shape)
+    await recorded(page, async () => {
+      await page.waitForTimeout(400)
+      await page.mouse.move(on.x, on.y, { steps: 3 })
+      await page.waitForTimeout(2200)
+    })
+    const rest: number = await page.evaluate(async (id) => {
+      const { useTake } = await import('/src/record/takeSession.ts' as string)
+      const take = useTake.getState().take as { hover?: Array<{ ms: number; is: { nodeId: string | null } }> }
+      return take.hover?.find((entry) => entry.is.nodeId === id)?.ms ?? -1
+    }, shape)
+    expect(rest).toBeGreaterThan(0)
+
+    // Nothing is turned: a press on Export saves what the window opens on.
+    await openOnTake(page)
+    await kind(page, 'gif').click()
+    await expect(exportWindow(page).getByRole('switch').first()).toHaveAccessibleName(HOVER_TICK)
+    await expect(hoverTick(page)).toBeChecked()
+    await expect(exportWindow(page).getByText(HOVER_SHOWS)).toBeVisible()
+    if (process.env.RECORD_KINDS_LOOK) await page.screenshot({ path: join(process.env.RECORD_KINDS_LOOK, `hover-window-${mode}.png`) })
+    const plain = await savedFilm(page)
+    await openOnTake(page)
+    await hoverOff(page)
+    if (process.env.RECORD_KINDS_LOOK) await page.screenshot({ path: join(process.env.RECORD_KINDS_LOOK, `hover-window-off-${mode}.png`) })
+    const bare = await savedFilm(page)
+
+    const said = gifSaid(plain.bytes)
+    expect(gifSaid(bare.bytes)).toEqual(said)
+    // Two moments of the rest, half a second apart, both after the card came and stood.
+    const late = Math.ceil(((rest + 1200) * said.pictures) / said.ms)
+    const later = late + Math.round((500 * said.pictures) / said.ms)
+    expect(later).toBeLessThan(said.pictures)
+    const inPicture = { x: on.x - stage.x, y: on.y - stage.y }
+    const whole = { left: 0, top: 0, right: said.width, bottom: said.height }
+    const read = async (gif: Buffer) => {
+      const [before, one, other] = [await pictureOf(page, gif, 0), await pictureOf(page, gif, late), await pictureOf(page, gif, later)]
+      return { ink: [before, one, other].map((picture) => inkNear(picture, ink, inPicture, 160)), moved: differIn(one, other, whole) }
+    }
+    const [withHover, without] = [await read(plain.bytes), await read(bare.bytes)]
+    const counted = { ...said, shape, rest, late, later, bytes: { plain: plain.bytes.length, bare: bare.bytes.length }, withHover, without }
+    keepForALook(plain.path, `hover-plain-${mode}.gif`, counted)
+    keepForALook(bare.path, `hover-none-${mode}.gif`, counted)
+    test.info().annotations.push({ type: 'read', description: JSON.stringify(counted) })
+    // The highlight stands in both moments of the rest and not in the first picture; the dots move between the two.
+    expect(withHover.ink[0]).toBe(0)
+    expect(Math.min(withHover.ink[1], withHover.ink[2])).toBeGreaterThan(100)
+    expect(withHover.moved).toBeGreaterThan(20)
+    // With Hover off there is neither: the two pictures are the same to the pixel.
+    expect(without).toEqual({ ink: [0, 0, 0], moved: 0 })
+    expect(errors).toEqual([])
+  })
+}

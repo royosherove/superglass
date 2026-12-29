@@ -26,20 +26,26 @@ export const CLOSE = 'Close'
 export const CANCEL = 'Cancel'
 /** Over the bar of the Export window while the film is made. */
 export const SAVING = 'Saving'
-/**
- * Under the size and the ticks of The recording in the Export window: that the video shows the canvas only and
- * that ticks add the pointer and the tools; then, where a tick is not offered, one more sentence that says what
- * was not recorded. Each set of ticks has its words whole; a missing tick is named by every word that it can bear.
- */
-export const VIDEO_HOLDS = {
-  everyTick: 'The video shows the canvas only. Ticks add the pointer and tools.',
-  noPointer: 'The video shows the canvas only. Ticks add the pointer and tools. No Pointer tick here: no pointer movement was recorded.',
-  noTools: 'The video shows the canvas only. Ticks add the pointer and tools. No Handles, Grid or View cube tick here: no grid, selection or 3D view was recorded.',
-  noLabels: 'The video shows the canvas only. Ticks add the pointer and tools. No Phase name or Commands tick here: no phase or command was recorded.',
-  noPointerNoTools: 'The video shows the canvas only. Ticks add the pointer and tools. No Pointer, Handles, Grid or View cube tick here: no pointer movement, grid, selection or 3D view was recorded.',
-  noPointerNoLabels: 'The video shows the canvas only. Ticks add the pointer and tools. No Pointer, Phase name or Commands tick here: no pointer movement, phase or command was recorded.',
-  noToolsNoLabels: 'The video shows the canvas only. Ticks add the pointer and tools. No Handles, Grid, View cube, Phase name or Commands tick here: no grid, selection, 3D view, phase or command was recorded.',
-  noTick: 'The video shows the canvas only. Ticks add the pointer and tools. No ticks here: no pointer movement, grid, selection, 3D view, phase or command was recorded.',
+/** Under the size and the ticks of The recording in the Export window, whatever was recorded. */
+export const VIDEO_SHOWS = 'The video shows the canvas. Ticks add what you did on it.'
+/** The ticks that the window may offer there, in its order: each by every word that it can bear, and what was not recorded where it is missing. */
+const TICKS = {
+  hover: { words: ['Hover'], lacks: ['hover'] },
+  pointer: { words: ['Pointer'], lacks: ['pointer movement'] },
+  tools: { words: ['Handles', 'Grid', 'View cube'], lacks: ['grid', 'selection', '3D view'] },
+  labels: { words: ['Phase name', 'Commands'], lacks: ['phase', 'command'] },
+}
+export type TicksOffered = Readonly<Record<keyof typeof TICKS, boolean>>
+
+const anyOf = (words: readonly string[]): string => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}`)
+
+/** The words under those ticks: what a video shows and, where a tick is not offered, one more sentence that names it and says what was not recorded. */
+export function videoHolds(offered: TicksOffered): string {
+  const all = Object.keys(TICKS) as Array<keyof typeof TICKS>
+  const missing = all.filter((tick) => !offered[tick])
+  if (missing.length === 0) return VIDEO_SHOWS
+  const named = missing.length === all.length ? 'No ticks here' : `No ${anyOf(missing.flatMap((tick) => TICKS[tick].words))} tick here`
+  return `${VIDEO_SHOWS} ${named}: no ${anyOf(missing.flatMap((tick) => TICKS[tick].lacks))} was recorded.`
 }
 
 /** The name of the corner, for a screen reader. */

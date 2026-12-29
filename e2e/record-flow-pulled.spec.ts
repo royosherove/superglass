@@ -108,10 +108,12 @@ async function pullTo(page: Page, share: number): Promise<number> {
  * a tenth of a second hold.
  */
 async function expectThePacketsOf(page: Page, noted: Noted[], ms: number): Promise<Packet[]> {
-  await expect.poll(async () => (await onStage(page)).length, { message: `packets on the stage after a pull to ${ms} ms` }).toBeGreaterThan(0)
+  const near = within(noted, ms, 200)
+  const notedNear = (packet: Packet): boolean => near.some(([, packets]) => packets.some((one) => one.id === packet.id && one.edge === packet.edge))
+  // The track says the moment before the stage is drawn at it: until then the stage holds the packets of where the playback stood.
+  await expect.poll(async () => (await onStage(page)).some(notedNear), { message: `packets of the moment on the stage after a pull to ${ms} ms` }).toBe(true)
   const laid = await onStage(page)
   expect(Math.abs(laid.length - nearest(noted, ms)[1].length), `the count at ${ms} ms`).toBeLessThanOrEqual(1)
-  const near = within(noted, ms, 200)
   for (const packet of laid) {
     const frames = near.filter(([, packets]) => packets.some((one) => one.id === packet.id && one.edge === packet.edge))
     expect(frames.length, `packet ${packet.id} on ${packet.edge} was noted near ${ms} ms`).toBeGreaterThan(0)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { REST_MS, STILL_MS, STILL_PX } from './measures'
 import type { Placed, ScreenBox, Side } from './place'
-import { createRest, keptFor, modelInHand, modelKeeps, onModelInHand, pointerOnModel, sayOfModel, viewTakes } from './state'
+import { createRest, keptFor, modelInHand, modelKeeps, modelShape, onModelInHand, onModelStands, pointerOnModel, sayOfModel, viewTakes } from './state'
 import type { Rest } from './state'
 
 /** Moves the pointer along x at a speed in pixels a second, one step every 10 ms; true where it rested at any step. */
@@ -120,6 +120,25 @@ describe('what the model says to the card of the pointer', () => {
     expect([modelKeeps(), modelInHand()]).toEqual([keeps, false])
     sayOfModel({ keeps: [] })
     expect(modelKeeps()).toEqual([])
+  })
+})
+
+describe('what the model says to a recording', () => {
+  it('its shape while it stands; whoever hears it is told of another shape and of a hand that takes it or lets it go, and of nothing else', ({ onTestFinished }) => {
+    const told: string[] = []
+    const stop = onModelStands(() => void told.push(`${modelShape()} ${modelInHand()}`))
+    onTestFinished(() => sayOfModel({ shape: null, pointerOn: false, inHand: false, keeps: [] }))
+    expect(modelShape()).toBeNull()
+    sayOfModel({ keeps: [], inHand: false, shape: 'shed' })
+    sayOfModel({ keeps: [{ x: 1, y: 2, width: 3, height: 4 }] })
+    sayOfModel({ pointerOn: true })
+    sayOfModel({ inHand: true })
+    sayOfModel({ pointerOn: false })
+    sayOfModel({ inHand: false })
+    sayOfModel({ keeps: [], shape: null })
+    stop()
+    sayOfModel({ shape: 'crane' })
+    expect(told).toEqual(['shed false', 'shed true', 'shed false', 'null false'])
   })
 })
 

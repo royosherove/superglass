@@ -255,7 +255,7 @@ describe('the pointer in a take', () => {
     clock = 0
     canvas = document.createElement('canvas')
     canvas.getBoundingClientRect = () => ({ ...BOX, right: BOX.left + BOX.width, bottom: BOX.top + BOX.height, x: BOX.left, y: BOX.top, toJSON: () => BOX })
-    bridge.store = { getState: () => ({ gl: { domElement: canvas } }) } as unknown as typeof bridge.store
+    bridge.store = { getState: () => ({ gl: { domElement: canvas }, invalidate: () => {} }) } as unknown as typeof bridge.store
     pointerAt(0, 0, false)
   })
 
@@ -627,9 +627,11 @@ describe('the hover in a take', () => {
       clock = 400
       return taking.end()
     }
-    const { hover, ...rest } = taken(true)
+    // A take with a hover also says what of a card and of a small model came with it: that none stood.
+    const { hover, card, model, ...rest } = taken(true)
     const plain = taken(false)
     expect(hover).toHaveLength(3)
+    expect([card, model]).toEqual([[{ ms: 0, is: null }], [{ ms: 0, is: null }]])
     expect(Object.keys(rest)).toEqual(Object.keys(plain))
     expect(rest.selection).toEqual(plain.selection)
     expect(rest.commands).toEqual(plain.commands)

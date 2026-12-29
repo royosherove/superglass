@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- A video that you save from a recording now shows what you pointed at. The shape or connector is highlighted,
+  dots move along the connectors of the shape, a loop that lit up is lit, and a small card gives the name and
+  kind. It works in the flat view and in 3D. The new tick "Hover" in the Export window does this. It is on
+  until you turn it off, and your browser remembers that. "Pointer", the arrow, is still a tick of its own.
+  "Handles" now draws only the tools, such as the handles and the dots to connect from. Recordings kept since
+  version 0.12.0 show all this too when you save them again, except that a lit loop needs a more recent one.
+  Older recordings hold nothing of what you pointed at. A video with moving dots is a larger file.
 - An agent finds a shape by the name you see on the stage, also when the shape has that name only from a later
   phase on. The outline that the agent reads first now says each later name and each later kind of a shape,
   with the phase it starts in.

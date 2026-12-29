@@ -8,14 +8,17 @@ import { sameContent } from '../persistence/wholeDocument'
 import { openAlong } from '../remote/glide'
 import type { FlowSnapshot } from '../sim/engine'
 import { buildTopology, FLOW_LIMITS } from '../sim/topology'
-import type { Hover } from '../store/canvasToolsHidden'
 import { TAKE_CONTROLS_MOST, TAKE_MOST_MS, TAKE_POINTER_MOST, timeSaid } from './take'
 import type { At, FlowControl, PointerPlace, Take, TakeCommand, TakeFlow, TakeLook } from './take'
+import type { CardNoted, CardStands } from './takeCard'
 import { TAKE_COMMANDS_MOST } from './takeCommands'
 import type { LookRest, TakeHead } from './takeLooking'
 import { holdsHover, TAKE_HOVER_MOST } from './takeHover'
+import type { TakeHover } from './takeHover'
 import { TAKE_LAYER_MOST } from './takeLayer'
+import type { ModelNoted } from './takeModel'
 import { idsIn, TAKE_SELECTED_IDS_MOST, TAKE_SELECTED_MOST } from './takeSelected'
+import { TAKE_STANDING_MOST } from './takeStanding'
 
 /**
  * A take as one JSON text, and the reader of such a text.
@@ -57,13 +60,21 @@ import { idsIn, TAKE_SELECTED_IDS_MOST, TAKE_SELECTED_MOST } from './takeSelecte
  * stands after that as `hover`, a list of its own: a row `[ms, shape, connector, loop]` with a whole millisecond and
  * the ids of the shape and of the connector under the pointer and of the picked loop, the empty text where
  * there is none, and `[ms]` where there is nothing. Where a loop lit up under the resting pointer its id is the
- * fifth of the row, and a row with no lit loop has no fifth. A take with no such track is written without the key, as
+ * fifth of the row, and a row with no lit loop has no fifth. Where the band of a Sankey was under the pointer the
+ * id of its connector is the sixth, after an empty fifth where no loop is lit. A take with no such track is written without the key, as
  * before there was one, and so is a take whose track the reader does not take or the text has no room for: a
  * take is never refused for this track either.
- * The track of the layer in hand stands last as `layer`, a list of its own: a row `[ms, layer]` with a whole
+ * The track of the layer in hand stands after that as `layer`, a list of its own: a row `[ms, layer]` with a whole
  * millisecond and the id of the layer that was in hand from that time on, the first of them at the press. A
  * take with no such track is written without the key, as before there was one, and so is a take whose track the
  * reader does not take or the text has no room for.
+ * The track of the card that stood is `card`, a list of its own, under the same rules: a row `[ms, kind, id, stands,
+ * neighbour]` with a whole millisecond, 0 for the card of a shape and 1 for that of a connector, the id of that
+ * item, the word `corner` or `beside`, and the id of the neighbour that was pointed at in the card, the empty text
+ * where there is none; and `[ms]` where no card stands. Nothing that a card says is written.
+ * The track of the small 3D model is `model`, a list of its own, under the same rules: a row `[ms, shape, hand]` with
+ * a whole millisecond, the id of the shape that the model stands over, and 1 where it is in hand, else 0; and
+ * `[ms]` where none stands.
  * Nothing but these is written, whatever else the take in memory carries.
  *
  * THE READER takes a text from anybody. What is no text is refused first, and a text past `TAKE_MOST_BYTES`
@@ -80,9 +91,11 @@ import { idsIn, TAKE_SELECTED_IDS_MOST, TAKE_SELECTED_MOST } from './takeSelecte
  * row is read: the id of a row is held to what an id may be (one that no command of this app bears is kept), its
  * third is 0 or 1, and what it holds after its three is passed over; so are the rows of the hover, of which a
  * take holds no more than `TAKE_HOVER_MOST`, a count that is asked before a row is read: each id of a row is
- * held to what an id may be (one that the drawing does not hold is kept), and what it holds after its five is
- * passed over. A track of the layer in hand that is not as it is written, or that holds more than
- * `TAKE_LAYER_MOST` rows, is dropped whole, and the take is read as one without it: a film can do without it. A
+ * held to what an id may be (one that the drawing does not hold is kept), but a sixth place that is no id is read
+ * as no band, and what it holds after its six is passed over. A track of the layer in hand that is not as it is written, or that holds more than
+ * `TAKE_LAYER_MOST` rows, is dropped whole, and the take is read as one without it: a film can do without it. So is
+ * a track of the card and a track of the small model, of which a take holds no more than `TAKE_STANDING_MOST` rows
+ * each. A
  * key of the text that this version does not know is passed over; a newer version is refused. The answer is a take of plain data or one sentence, never a throw.
  *
  * THE IDS OF A FLOW. What a run places is held to the drawing at the press: a packet on a connector, a wait in
@@ -159,8 +172,8 @@ interface Refused {
 export type TakeWritten = { readonly ok: true; readonly text: string } | Refused
 export type TakeRead = ({ readonly ok: true; readonly take: Take } & TakeBeside) | Refused
 
-/** What the reader does that costs: an event looked at, a whole drawing read, a place copied by a move or by a change of diagram, a part of a whole drawing, an entry of the data flow, a row of the pointer, a row of the selection and each id of one, a row of the commands, a row of the hover, a row of the layer in hand. */
-export type TakeWork = 'event' | 'drawing' | 'place' | 'part' | 'flow' | 'pointer' | 'selection' | 'commands' | 'hover' | 'layer'
+/** What the reader does that costs: an event looked at, a whole drawing read, a place copied by a move or by a change of diagram, a part of a whole drawing, an entry of the data flow, a row of the pointer, a row of the selection and each id of one, a row of the commands, a row of the hover, a row of the layer in hand, a row of the card, a row of the small model. */
+export type TakeWork = 'event' | 'drawing' | 'place' | 'part' | 'flow' | 'pointer' | 'selection' | 'commands' | 'hover' | 'layer' | 'card' | 'model'
 type Counted = (work: TakeWork, many: number) => void
 
 /* ------------------------------------------------------------------ the sentences */
@@ -203,6 +216,8 @@ const commandSaid = (at: number): string => `the entry ${count(at + 1)} of its c
 const HOVER = 'its track of the hover'
 const hoverSaid = (at: number): string => `the entry ${count(at + 1)} of its hover`
 const LAYER = 'its track of the layer in hand'
+const CARD = 'its track of the card'
+const MODEL = 'its track of the small model'
 
 /** A take, or a text, that is refused: thrown inside this file and answered as a sentence at its two doors. */
 class Refusal extends Error {}
@@ -678,39 +693,42 @@ function commandsRead(value: unknown, length: number, counted?: Counted): Array<
 
 /* ------------------------------------------------------------------ the hover */
 
-/** What a row of the hover holds: its time and the ids of the shape, of the connector and of the picked loop. The id of a lit loop stands after them. */
+/** What a row of the hover holds: its time and the ids of the shape, of the connector and of the picked loop. The id of a lit loop and that of a band stand after them. */
 const HOVER_ROW = 4
 
 /** An id of a row of the hover: the empty text where there is none. */
 const idOrEmpty: Read<ID | null> = (value) => (value === '' ? null : id(value))
 
-/** An entry of the hover as its row: its time alone where it names nothing, and a fifth place for its lit loop only where one is lit. */
-function hoverWritten({ ms, is }: At<Hover>): unknown[] {
+/** An entry of the hover as its row: its time alone where it names nothing, a fifth place for its lit loop only where one is lit or a sixth follows, and a sixth for its band only where there is one. */
+function hoverWritten({ ms, is }: At<TakeHover>): unknown[] {
   if (!holdsHover(is)) return [ms]
   const row = [ms, is.nodeId ?? '', is.edgeId ?? '', is.loopId ?? '']
+  if (is.bandId !== undefined) return [...row, is.litLoopId ?? '', is.bandId]
   return is.litLoopId === undefined ? row : [...row, is.litLoopId]
 }
 
 /**
  * The entry of a row of the hover. Its time is a whole millisecond, not before the row before it and not after
  * the end of the take. Each of its ids is held to what an id may be and to nothing else: one that the drawing
- * does not hold is kept. A row of five names a lit loop in its fifth place, read as the three before it; the
- * entry of a row that names none has no key of it. The entry is made here, so nothing of the text is kept as it
- * came. What a row holds after its five is passed over.
+ * does not hold is kept. A row of five names a lit loop in its fifth place, read as the three before it, and one of
+ * six the band under the pointer in its sixth: what is no id there is read as no band. The entry of a row that
+ * names none has no key of it. The entry is made here, so nothing of the text is kept as it came. What a row holds
+ * after its six is passed over.
  */
-function hoverEntryRead(row: unknown, last: number, length: number, at: number): At<Hover> {
+function hoverEntryRead(row: unknown, last: number, length: number, at: number): At<TakeHover> {
   const part = hoverSaid(at)
   if (!Array.isArray(row) || (row.length !== 1 && row.length < HOVER_ROW)) throw new Refusal(SAYS.damaged(part))
-  const [time, shape, connector, loop, lit] = row as unknown[]
+  const [time, shape, connector, loop, lit, under] = row as unknown[]
   // A text may write nought with a minus sign: it is the nought of a take.
   const ms = rowTime(time, last, length, part, wholeFrom) + 0
   if (row.length === 1) return { ms, is: { nodeId: null, edgeId: null, loopId: null } }
   const litLoopId = row.length > HOVER_ROW ? need(idOrEmpty(lit), part) : null
-  return { ms, is: { nodeId: need(idOrEmpty(shape), part), edgeId: need(idOrEmpty(connector), part), loopId: need(idOrEmpty(loop), part), ...(litLoopId !== null && { litLoopId }) } }
+  const band = idOrEmpty(under)
+  return { ms, is: { nodeId: need(idOrEmpty(shape), part), edgeId: need(idOrEmpty(connector), part), loopId: need(idOrEmpty(loop), part), ...(litLoopId !== null && { litLoopId }), ...(band !== NOT && band !== null && { bandId: band }) } }
 }
 
 /** The track of the hover of a text: a list of no more rows than a take holds entries, which is asked before a row is read; each row read as `hoverEntryRead` reads it. */
-function hoverRead(value: unknown, length: number, counted?: Counted): Array<At<Hover>> {
+function hoverRead(value: unknown, length: number, counted?: Counted): Array<At<TakeHover>> {
   if (!Array.isArray(value)) throw new Refusal(SAYS.damaged(HOVER))
   if (value.length > TAKE_HOVER_MOST) throw new Refusal(SAYS.tooManyHovers)
   return rowsInOrder(value, 'hover', counted, (row, last, at) => hoverEntryRead(row, last, length, at))
@@ -739,24 +757,69 @@ function layerRead(value: unknown, length: number, counted?: Counted): Array<At<
   })
 }
 
-/** That track, or none where it is not as it is written: the take is never refused for it. */
-function layerReadOrNone(value: unknown, length: number, counted?: Counted): Array<At<ID>> {
-  try {
-    return layerRead(value, length, counted)
-  } catch (error) {
-    if (error instanceof Refusal) return []
-    throw error
-  }
+/* ------------------------------------------------------------------ what came to stand and went */
+
+/**
+ * The track of what stood of a text, a list of no more rows than a take holds entries, which is asked before a row
+ * is read. The time of a row is a whole millisecond, not before the row before it and not after the end of the
+ * take; a row of its time alone says that nothing stands; `is` reads what every other row names.
+ */
+function standingRead<T>(value: unknown, length: number, work: TakeWork, part: string, counted: Counted | undefined, is: (row: readonly unknown[]) => T): Array<At<T | null>> {
+  if (!Array.isArray(value) || value.length > TAKE_STANDING_MOST) throw new Refusal(SAYS.damaged(part))
+  return rowsInOrder(value, work, counted, (row, last) => {
+    if (!Array.isArray(row)) throw new Refusal(SAYS.damaged(part))
+    // A text may write nought with a minus sign: it is the nought of a take.
+    return { ms: rowTime(row[0], last, length, part, wholeFrom) + 0, is: row.length === 1 ? null : is(row) }
+  })
 }
 
+/** The kinds of item that a card is for, each by its place: a row says the number. */
+const CARD_KINDS = ['shape', 'connector'] as const
+const cardStands = oneOf<CardStands>({ corner: true, beside: true })
+
+/** An entry of the card as its row: its time alone where no card stands. */
+const cardWritten = ({ ms, is }: At<CardNoted | null>): unknown[] => (is ? [ms, CARD_KINDS.indexOf(is.kind), is.id, is.stands, is.neighbour ?? ''] : [ms])
+
+/** The track of the card of a text. Its ids are held to what an id may be and to nothing else: one that the drawing does not hold is kept. What a row holds after its five is passed over. */
+const cardRead = (value: unknown, length: number, counted?: Counted): Array<At<CardNoted | null>> =>
+  standingRead(value, length, 'card', CARD, counted, ([, kind, item, stands, neighbour]) => ({
+    kind: CARD_KINDS[need(bit(kind), CARD)],
+    id: need(id(item), CARD),
+    stands: need(cardStands(stands), CARD),
+    neighbour: need(idOrEmpty(neighbour), CARD),
+  }))
+
+/** An entry of the small model as its row: its time alone where none stands. */
+const modelWritten = ({ ms, is }: At<ModelNoted | null>): unknown[] => (is ? [ms, is.shape, is.inHand ? 1 : 0] : [ms])
+
+/** The track of the small model of a text. Its ids are held as those of the card. What a row holds after its three is passed over. */
+const modelRead = (value: unknown, length: number, counted?: Counted): Array<At<ModelNoted | null>> =>
+  standingRead(value, length, 'model', MODEL, counted, ([, shape, inHand]) => ({ shape: need(id(shape), MODEL), inHand: need(bit(inHand), MODEL) === 1 }))
+
+/* ------------------------------------------------------------------ a track that a take can do without */
+
+/** The reader of a track that answers none where the track is not as it is written: the take is never refused for it. */
+const orNoTrack =
+  <Entry>(rowsRead: (value: unknown, length: number, counted?: Counted) => Entry[]) =>
+  (value: unknown, length: number, counted?: Counted): Entry[] => {
+    try {
+      return rowsRead(value, length, counted)
+    } catch (error) {
+      if (error instanceof Refusal) return []
+      throw error
+    }
+  }
+
 /* ------------------------------------------------------------------ a track under a key of its own */
+
+type TrackKey = 'pointer' | 'selection' | 'commands' | 'hover' | 'layer' | 'card' | 'model'
 
 /**
  * A track as it is laid after the pointer: its rows under a key of their own, read as the reader reads them
  * before they are a text. Nothing for a take that holds no entry, and nothing for a track that the reader does
  * not take: a take is never refused for such a track, it is written without it.
  */
-function trackWritten<Entry>(key: 'selection' | 'commands' | 'hover' | 'layer', track: readonly Entry[], row: (entry: Entry) => unknown, read: (rows: unknown[]) => unknown): string {
+function trackWritten<Entry>(key: Exclude<TrackKey, 'pointer'>, track: readonly Entry[], row: (entry: Entry) => unknown, read: (rows: unknown[]) => unknown): string {
   try {
     const rows = Array.from(track, row)
     read(rows)
@@ -974,6 +1037,8 @@ export function writeTake(take: Take, beside: TakeBeside): TakeWritten {
       trackWritten('commands', take.commands ?? [], commandWritten, (rows) => commandsRead(rows, head.length)),
       trackWritten('hover', take.hover ?? [], hoverWritten, (rows) => hoverRead(rows, head.length)),
       trackWritten('layer', take.layer ?? [], layerWritten, (rows) => layerRead(rows, head.length)),
+      trackWritten('card', take.card ?? [], cardWritten, (rows) => cardRead(rows, head.length)),
+      trackWritten('model', take.model ?? [], modelWritten, (rows) => modelRead(rows, head.length)),
     ]
     for (const rows of after) if (out.fits(`${rows}}`)) out.lay(rows)
     out.lay('}')
@@ -1070,7 +1135,7 @@ function read(written: string, counted?: Counted): TakeRead {
     }
   })
   /** A track of the text by its key: none where the text does not hold the key. */
-  const trackOf = <Entry>(key: 'pointer' | 'selection' | 'commands' | 'hover' | 'layer', rowsRead: (rows: unknown, length: number, counted?: Counted) => Entry[]): Entry[] => {
+  const trackOf = <Entry>(key: TrackKey, rowsRead: (rows: unknown, length: number, counted?: Counted) => Entry[]): Entry[] => {
     const rows = own(raw, key)
     return rows === undefined ? [] : rowsRead(rows, length, counted)
   }
@@ -1078,10 +1143,12 @@ function read(written: string, counted?: Counted): TakeRead {
   const selection = trackOf('selection', selectionRead)
   const commands = trackOf('commands', commandsRead)
   const hover = trackOf('hover', hoverRead)
-  const layer = trackOf('layer', layerReadOrNone)
+  const layer = trackOf('layer', orNoTrack(layerRead))
+  const card = trackOf('card', orNoTrack(cardRead))
+  const model = trackOf('model', orNoTrack(modelRead))
   const run = flowAtPress?.run ? runOn(flowAtPress.run, drawing) : null
   const flow: TakeFlow | undefined = flowAtPress || controls.length > 0 ? { run, playing: flowAtPress?.playing ?? false, controls } : undefined
-  const take: Take = { ...(head && { head }), drawing, pose: poseAtPress, look: lookAtPress, states, poses, looks, ...(flow && { flow }), ...(pointer.length > 0 && { pointer }), ...(selection.length > 0 && { selection }), ...(commands.length > 0 && { commands }), ...(hover.length > 0 && { hover }), ...(layer.length > 0 && { layer }), length, full }
+  const take: Take = { ...(head && { head }), drawing, pose: poseAtPress, look: lookAtPress, states, poses, looks, ...(flow && { flow }), ...(pointer.length > 0 && { pointer }), ...(selection.length > 0 && { selection }), ...(commands.length > 0 && { commands }), ...(hover.length > 0 && { hover }), ...(layer.length > 0 && { layer }), ...(card.length > 0 && { card }), ...(model.length > 0 && { model }), length, full }
   return { ok: true, take, made, ...(stage && { stage }) }
 }
 

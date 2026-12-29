@@ -52,7 +52,7 @@ beforeEach(() => {
   lessMotion = false
   vi.stubGlobal('matchMedia', () => ({ matches: lessMotion, addEventListener: () => {}, removeEventListener: () => {} }))
   useDoc.setState({ doc: theLine() })
-  useUI.setState({ appMode: 'factory', presenting: false, focusLayerIds: [], ghostLayerIds: [], shownNodeIds: null, selection: { nodeIds: [], edgeIds: [] } })
+  useUI.setState({ appMode: 'factory', exporting: false, presenting: false, focusLayerIds: [], ghostLayerIds: [], shownNodeIds: null, selection: { nodeIds: [], edgeIds: [] } })
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -137,6 +137,25 @@ describe('which shape the page shows the way for', () => {
 
     show('agent', { by: 'pointer' })
 
+    expect(pageFlow.flowingNow()).toMatchObject({ of: { shape: 'agent' }, travel: false })
+    expect(worn()).toBe('still')
+  })
+
+  it('while a capture runs a card tells nothing, whatever turns, and what a film told stands; when it ends the card tells all of its own again', () => {
+    lessMotion = true
+    show('agent', { by: 'pointer' })
+    act(() => useUI.setState({ exporting: true }))
+    expect([pageFlow.flowingNow(), worn()]).toEqual([null, null])
+
+    pageFlow.tellLessMotion(false)
+    pageFlow.tellShown({ shape: 'from-the-film' })
+    act(() => useRun.setState({ playing: true }))
+    act(() => useDoc.setState({ doc: { ...useDoc.getState().doc } }))
+    expect(pageFlow.flowingNow()).toMatchObject({ of: { shape: 'from-the-film' }, travel: true })
+
+    pageFlow.tellShown(null)
+    act(() => useRun.setState({ playing: false }))
+    act(() => useUI.setState({ exporting: false }))
     expect(pageFlow.flowingNow()).toMatchObject({ of: { shape: 'agent' }, travel: false })
     expect(worn()).toBe('still')
   })
