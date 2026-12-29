@@ -6,6 +6,7 @@ import type { ArchDocument, HomeLoop, ID, NodeItem } from '../../model/types'
 import { archedTrip } from '../../scene/homeLoops/arched'
 import { useDoc } from '../../store/docStore'
 import { shapesShownIn } from '../../store/selectors'
+import { withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { homeLoopRefusalSays } from '../../ui/chrome/hints'
 import { currentDoc, keyHint, reachableNodes, toast } from '../context'
@@ -71,14 +72,17 @@ function whyNot(): string | null {
  * go, the tool is Select, and the status line names the loop. One undo step. Where a hand may lay no loop there
  * (`homeLoopByHand`: the two have their loop, no more loops fit, one is a zone that the other stands in, or it
  * would overlap another) nothing changes and
- * one sentence says why. A drag from a connection dot makes its loop here too.
+ * one sentence says why, by the names that the stage draws. A drag from a connection dot makes its loop here too.
  * @returns whether the loop was made
  */
 export function addHomeLoopBetween(homeId: ID, endId: ID): boolean {
   const doc = currentDoc()
   const ui = useUI.getState()
   const { why } = homeLoopByHand(doc, homeId, endId, shapesShownIn(doc, ui.shownNodeIds))
-  if (why !== null) toast(homeLoopRefusalSays(why, doc.nodes[homeId].label, doc.nodes[endId].label))
+  if (why !== null) {
+    const { nodes } = withShapesOnStage(doc)
+    toast(homeLoopRefusalSays(why, nodes[homeId].label, nodes[endId].label))
+  }
   const id = why === null ? useDoc.getState().addHomeLoop({ home: homeId, end: endId }) : null
   if (id === null) return false
   ui.pickHomeLoop(id)
@@ -88,11 +92,11 @@ export function addHomeLoopBetween(homeId: ID, endId: ID): boolean {
 
 /**
  * What a drag says once its loop is laid where shapes stood under the new line: how many stepped aside, with
- * the key of Undo, which takes the loop and the moves back together; or why none did, by the name of the shape.
+ * the key of Undo, which takes the loop and the moves back together; or why none did, by the name of the shape as the stage draws it.
  */
 export function sayLoopRoom(room: { moved: number } | NonNullable<HomeLoopRoom['refused']>): void {
   if ('moved' in room) toast(movedAsideSays(room.moved, shortcutLabel('edit.undo')), 'success')
-  else toast(loopRoomRefusalSays(room.why, currentDoc().nodes[room.shape]?.label ?? ''))
+  else toast(loopRoomRefusalSays(room.why, withShapesOnStage(currentDoc()).nodes[room.shape]?.label ?? ''))
 }
 
 function run(): void {

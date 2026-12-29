@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { copySelection, cutSelection, pasteText } from '../../commands/clipboard'
 import { doc, node, resetApp, sampleDocument, select, toasts, ui } from '../../commands/defs/testkit'
 import { commandUnavailable } from '../../commands/meta'
 import { paletteRows } from '../../commands/palette/model'
+import { drawnAsFile, showLaterNames } from '../../commands/phaseShownTestkit'
 import { allCommands, getCommand, isEnabled, runCommand } from '../../commands/registry'
 import { createEdge, createNode } from '../../model/defaults'
 import { BUILT_IN_SCENARIOS, scenariosOf } from '../../model/factory'
@@ -47,6 +48,7 @@ const editRows = (appMode: 'factory' | 'basic'): MenuItem[] => {
 }
 
 beforeAll(() => registerAllCommands())
+afterEach(drawnAsFile)
 beforeEach(() => {
   resetApp()
 })
@@ -413,6 +415,14 @@ describe('"Give every source its own colour"', () => {
     expect(toasts().at(-1)).toBe(
       'Marked 25 sources. There are more sources than colours: 25 share a colour (Client, Source 2, Source 3 and 22 more). To tell them apart, select one and give it a colour of its own.',
     )
+  })
+
+  it('names the sources that look the same as the stage draws them', () => {
+    resetApp(withSources(7))
+    ui().setAppMode('basic')
+    showLaterNames({ a: 'Night client' })
+    runCommand(MARK_SOURCES)
+    expect(toasts().at(-1)).toContain('2 share a colour (Night client and Source 7).')
   })
 
   it('never says "each with its own colour" of sources that share one: a seventh source marked later, in Basic', () => {

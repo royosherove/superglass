@@ -627,6 +627,26 @@ describe('“Play” on the tool line of the simple UI', () => {
     expect([isLit(), grey()]).toEqual([false, false])
   })
 
+  it('names that shape as the stage draws it: by the name that the phase in hand gives it, and by the name of the file with no phase in hand', () => {
+    act(() => page.root.render(<ToolLine />))
+    drawn(...LONE_FIRST)
+    noDataFlows()
+    act(() =>
+      useDoc.getState().apply((doc) => {
+        doc.phases = [{ id: 'p1', name: 'First' }, { id: 'p2', name: 'Later' }]
+        doc.nodes.alone.later = [{ from: 'p2', label: 'Mail slot' }]
+      }),
+    )
+    const phase = (id: string | null) => act(() => useUI.getState().showPhase(id))
+    onTestFinished(() => phase(null))
+    const says = (shape: string) => tipOf(PLAY_OR_PAUSE).replace(' | ', ` ${nothingToPlayFrom(shape)} | `)
+    expect(atRest(play()!)).toBe(says('“alone”'))
+    phase('p2')
+    expect(atRest(play()!)).toBe(says('“Mail slot”'))
+    phase(null)
+    expect(atRest(play()!)).toBe(says('“alone”'))
+  })
+
   it('names that shape by the word of its kind where its name shows nothing: no name, blanks alone, a mark that nobody sees; a name of two lines is said on one, between quotation marks', () => {
     act(() => page.root.render(<ToolLine />))
     const tipWith = (label: string) => {

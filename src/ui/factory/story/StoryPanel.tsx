@@ -15,6 +15,7 @@ import type { ArchDocument, FactoryRun, ID, Scenario } from '../../../model/type
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { saidInUse } from '../../chrome/leanPlace'
+import { graphAsDrawn, graphUnderPhase, useNamesDrawn } from '../../lineCard/graphAsDrawn'
 import { Button, EmptyState, Progress } from '../../kit'
 import { openView } from '../shell'
 import { runOr, useShellCommand } from '../useShellCommand'
@@ -111,10 +112,12 @@ function readRows(
     const rows = rowsOf(doc, graph, run, reader, scenario, beats, problems)
     // A row that shows no step of the document is a hop the work found by itself: named by where it leaves and
     // where it arrives ("Chat message to Slack", 3.9), not by the first words of the sentence Story wrote for it.
+    // No step is told there, so no shape wears a step's name: the two are called as the phase in hand draws them.
+    const { stations } = graphUnderPhase(graph)
     return rows.map((row, at) => {
       if (row.steps.length > 0 || beats[at] === undefined) return row
       const hop = readStep(run, graph, beats[at], reader).hop
-      return hop === null ? row : { ...row, title: `${shapeName(hop.from)} to ${shapeName(hop.to)}` }
+      return hop === null ? row : { ...row, title: `${shapeName(stations.get(hop.from.id))} to ${shapeName(stations.get(hop.to.id))}` }
     })
   }
   // The run fits the document for certain only when it is up to date and no gesture is changing the document.
@@ -262,16 +265,20 @@ export function StoryPanel() {
   const followCase = useRun((state) => state.followCase)
   const alone = useRun((state) => state.alone)
   const [roomy] = useState(() => typeof window === 'undefined' || window.innerHeight >= ROOMY_HEIGHT)
+  const phase = useUI((state) => state.phaseHolds?.phase)
   const { scenario, told } = stage
 
   // The graph of the document as the tab reads it: read when that document is the one on the stage, and kept with it.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const graph = useMemo(() => factoryGraph(), [doc])
+  // The head and the step call each shape as the stage draws it. The rows are read from the graph itself: the caption of a path is written into the story from them.
+  useNamesDrawn()
+  const named = graphAsDrawn(graph)
   const read = useMemo(
     () => readRows(doc, graph, scenario, run, status === 'ready', problems),
-    // `beatCount` and `followCase` are what the beats change with: a record that grows, another piece of work followed.
+    // `phase` is what the names of the shapes change with, `beatCount` and `followCase` are what the beats change with: a record that grows, another piece of work followed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [doc, graph, scenario, run, status, problems, beatCount, followCase],
+    [doc, phase, graph, scenario, run, status, problems, beatCount, followCase],
   )
   // While there is nothing to read (the run is being worked out again), the rows of the same scenario stay, dimmed.
   const [kept, setKept] = useState<{ scenario: ID; rows: readonly StepRow[] } | null>(null)
@@ -342,10 +349,10 @@ export function StoryPanel() {
         {alone && <Notice>This diagram alone: no work reaches it from outside in this scenario.</Notice>}
       </div>
 
-      <StoryHeader key={`${head.key}:${told}`} doc={doc} graph={graph} scenario={scenario} />
+      <StoryHeader key={`${head.key}:${told}`} doc={doc} graph={named} scenario={scenario} />
       <StepList rows={rows} index={stage.index} inHand={stage.step?.id ?? null} told={told} stale={read === null || status === 'working'} doors={doors} pathSums={pathSums} />
       {total > 0 && (
-        <StepEditor doc={doc} graph={graph} scenario={scenario} beat={stage.beat} index={stage.index} step={stage.step} steps={stage.steps} row={row} total={total} tour={isTour(scenario)} />
+        <StepEditor doc={doc} graph={named} unworn={graphUnderPhase(graph)} scenario={scenario} beat={stage.beat} index={stage.index} step={stage.step} steps={stage.steps} row={row} total={total} tour={isTour(scenario)} />
       )}
       <Problems scenario={scenario} rows={rows} problems={problems} index={stage.index} />
       <OtherWays doc={doc} scenario={scenario} defaultOpen={roomy} />

@@ -5,10 +5,11 @@ import type { InsertAt } from '../../model/block'
 import { shapeThemeOf } from '../../model/themes'
 import type { ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { Button, Dialog, isImeKey, Select, TextField } from '../kit'
-import { insertBlock, placeInHand } from './commands'
-import { insertHints } from './hints'
+import { insertBlock, placeInHand, refusalNamed } from './commands'
+import { insertHints, namedAsDrawn } from './hints'
 import { found, greyedWhy, offeredBlocks, waysOffered } from './offered'
 import { INSERT_A_BLOCK, willSay } from './words'
 import './blocks.css'
@@ -25,6 +26,9 @@ export function BlockDialog() {
 
 function OpenBlockDialog() {
   const doc = useDoc((s) => s.doc)
+  // The dialog says the names that the stage draws, and plans on the drawing itself.
+  const drawn = useDocWithShapesOnStage()
+  const named = useMemo(() => (drawn === doc ? doc : namedAsDrawn(doc)), [doc, drawn])
   const basic = useUI((s) => s.appMode === 'basic')
   const inHand = useUI((s) => s.scenarioId)
   // Where the selection asked for a block when the dialog opened: to change it, cancel and select again.
@@ -39,7 +43,7 @@ function OpenBlockDialog() {
   const theme = shapeThemeOf(doc)
   const blocks = useMemo(() => offeredBlocks(theme, !basic), [theme, basic])
   const after = typeof place === 'string' ? undefined : place.after
-  const ways = useMemo(() => (after !== undefined ? waysOffered(doc, after) : []), [doc, after])
+  const ways = useMemo(() => (after !== undefined ? waysOffered(named, after) : []), [named, after])
   // Null where the selection is no place for a block (the command says so and opens no dialog; a dialog opened another way says it too).
   const at = useMemo<InsertAt | null>(() => {
     if (typeof place === 'string') return null
@@ -55,10 +59,13 @@ function OpenBlockDialog() {
   // Worked out when the block or the place changes, not at every key.
   const plan = useMemo(() => {
     const one = blocks.find((each) => each.id === chosenId)
-    return at !== null && one ? planInsert(doc, doc, one.block, at, insertHints(doc)) : null
-  }, [doc, blocks, chosenId, at])
+    if (at === null || !one) return null
+    const hints = insertHints(doc)
+    const planned = planInsert(doc, doc, one.block, at, hints)
+    return isRefusal(planned) && named !== doc ? refusalNamed(planned, named, one.block, at, hints) : planned
+  }, [doc, named, blocks, chosenId, at])
   const ready = plan !== null && !isRefusal(plan)
-  const says = typeof place === 'string' ? place : plan === null ? null : isRefusal(plan) ? plan : willSay(plan, doc)
+  const says = typeof place === 'string' ? place : plan === null ? null : isRefusal(plan) ? plan : willSay(plan, named)
   const stories = ready && plan.stories.length > 1 ? plan.stories : []
 
   const close = (): void => useUI.getState().openDialog(null)

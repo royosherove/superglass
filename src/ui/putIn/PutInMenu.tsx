@@ -5,6 +5,7 @@ import type { KindRow } from '../../model/putIn'
 import { shapeThemeOf } from '../../model/themes'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { ContextMenu } from '../kit'
 import type { MenuItem } from '../kit'
@@ -99,6 +100,8 @@ function keepInStage(at: PutInMenuAt): void {
 export function PutInMenu() {
   const at = usePutIn((s) => s.menu)
   const doc = useDoc((s) => s.doc)
+  // Its rows name shapes as the stage draws them (./words.ts): drawn anew when a phase or a step gives one another name.
+  useDocWithShapesOnStage()
   const ids = useUI((s) => s.selection.nodeIds)
   const open = at !== null && whyNot(doc, ids) === null
 

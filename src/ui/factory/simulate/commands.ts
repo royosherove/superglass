@@ -9,6 +9,7 @@ import type { ScenarioChange } from '../../../model/types'
 import { FACTORY_LIMITS } from '../../../model/validate'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
+import { graphAsDrawn } from '../../lineCard/graphAsDrawn'
 import { lucksBlock } from '../lucks/show'
 import { focusDock } from '../shell'
 import { OPENS_DOCK } from '../shellWords'
@@ -106,9 +107,9 @@ function nothingSelected(): boolean {
   return targetsOfSelection().length === 0
 }
 
-/** The selected shapes that are in the run, each with the shape as the engine reads it. */
+/** The selected shapes that are in the run, each with the shape as the engine reads it, by the name that the stage draws. */
 function shapesHere(): Array<{ target: Target; station: Station }> {
-  const graph = factoryGraph()
+  const graph = graphAsDrawn(factoryGraph())
   const out: Array<{ target: Target; station: Station }> = []
   for (const target of targetsOfSelection()) {
     const station = 'node' in target ? stationsOf(graph, target)[0] : undefined

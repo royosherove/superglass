@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { factoryGraph, useRun } from '../../../factory'
 import { TRACE_NAMES_FACT, WORDS } from '../../../factory/traces'
 import { agentSays, otlpOf, toolSays } from '../../../factory/traces/fixtures'
@@ -417,6 +417,25 @@ describe('the tab’s block', () => {
     open(sample(FIRST), FIRST)
     act(() => document.querySelector<HTMLElement>('[data-testid="traces-open"]')?.click())
     expect(document.querySelector('[data-testid="traces-guessed"]')).toBeNull()
+  })
+
+  it('the block names the shape of such a guess as the stage draws it, under a phase that renames it', () => {
+    act(() =>
+      useDoc.getState().apply((drawing) => {
+        drawing.phases = [{ id: 'p_first', name: 'First' }, { id: 'p_later', name: 'Later' }]
+        for (const shape of Object.values(drawing.nodes)) if (shape.label === 'Support agent') shape.later = [{ from: 'p_later', label: 'Night desk' }]
+      }),
+    )
+    open(otlpOf([
+      { name: 'invoke_agent Support agent', from: 0, to: 900, says: agentSays('Support agent') },
+      { name: 'POST /v1/orders/lookup', from: 10, to: 300, parent: 0, says: { 'http.request.method': 'POST', 'http.route': '/v1/orders/lookup' } },
+    ]), 'with-a-new-step.otlp.json')
+    const said = () => document.querySelector('[data-testid="traces-guessed"] .traces-block__say')?.textContent
+    const phase = (id: string | null) => act(() => useUI.getState().holdPhase(id === null ? null : { phase: id, shapes: Object.keys(useDoc.getState().doc.nodes), gone: [] }))
+    onTestFinished(() => phase(null))
+    expect(said()).toContain('is placed on Support agent by')
+    phase('p_later')
+    expect(said()).toContain('is placed on Night desk by')
   })
 
   it('on the stage it needs no sentence about where it is; once the runtime let it go the block says that it is not shown, with "Show the recorded run"', () => {

@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { Mock } from 'vitest'
 import { registerCommands, unregisterCommands } from '../../../../commands/registry'
 import { factoryGraph, useRun } from '../../../../factory'
@@ -311,6 +311,27 @@ describe('what the list shows', () => {
     expect(all('.build-fix__name')).toHaveLength(0)
     expect(apply).not.toHaveBeenCalled()
     expect(goTo).not.toHaveBeenCalled()
+  })
+
+  it('calls each of those things as the finding does, by the name that it has in the phase in hand', () => {
+    act(() => {
+      useBuild.setState({ showIdeas: true })
+      useUI.setState({ appMode: 'factory' })
+      useDoc.getState().apply((doc) => {
+        doc.phases = [{ id: 'p1', name: 'First' }, { id: 'p2', name: 'Later' }]
+        doc.nodes.n2.later = [{ from: 'p2', label: 'Mail slot' }]
+      })
+    })
+    const hold = (phase: string | null) => act(() => useUI.getState().holdPhase(phase === null ? null : { phase, shapes: Object.keys(useDoc.getState().doc.nodes), gone: [] }))
+    onTestFinished(() => hold(null))
+    render()
+    click(button('i1', 'Show them'))
+    const second = () => all('.build-fix__name')[1].textContent
+    expect(second()).toBe('Shape n2')
+    hold('p2')
+    expect(second()).toBe('Mail slot')
+    hold(null)
+    expect(second()).toBe('Shape n2')
   })
 
   it('brings what was unfolded into view, under its own row', () => {

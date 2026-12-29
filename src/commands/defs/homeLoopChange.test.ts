@@ -11,6 +11,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { homeLoopRefusalSays } from '../../ui/chrome/hints'
 import { commandMeta, commandUnavailable } from '../meta'
+import { drawnAsFile, showLaterNames, wearNames } from '../phaseShownTestkit'
 import { paletteRows } from '../palette/model'
 import { allCommands, getCommand, isEnabled, runCommand } from '../registry'
 import { ADD_HOME_LOOP, addHomeLoopBetween } from './homeLoop'
@@ -72,6 +73,17 @@ describe('"Reverse the loop"', () => {
     useUI.setState({ presenting: true })
     expect(grey(REVERSE_LOOP)).toBe(commandUnavailable(ADD_HOME_LOOP))
     expect(grey(REVERSE_LOOP)).toMatch(/^Stop presenting/)
+  })
+
+  it('names the two shapes in that reason as the stage draws them: by the phase that is shown, and by the step that is told', () => {
+    withLoop()
+    useDoc.getState().addHomeLoop({ home: 'b', end: 'a' })
+    showLaterNames({ b: 'Second look' })
+    expect(grey(REVERSE_LOOP)).toBe('There is already a loop from "Second look" to "Client".')
+    wearNames({ b: 'Look at noon' })
+    expect(grey(REVERSE_LOOP)).toBe('There is already a loop from "Look at noon" to "Client".')
+    drawnAsFile()
+    expect(grey(REVERSE_LOOP)).toBe('There is already a loop from "Route" to "Client".')
   })
 
   it('turns the picked loop round in one step and leaves it picked; Undo gives the very loop back and Redo turns it again', () => {

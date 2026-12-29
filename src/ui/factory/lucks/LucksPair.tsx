@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
-import { factoryGraph } from '../../../factory'
 import { namerOf, pairOf, sayFilling, sayPair } from '../../../factory/lucks'
 import { useLucks } from '../../../factory/lucks/live'
 import { useDoc } from '../../../store/docStore'
+import { useGraphAsDrawn } from '../../lineCard/graphAsDrawn'
 import './lucks.css'
 
 /**
@@ -15,6 +15,7 @@ import './lucks.css'
 export function LucksPair() {
   // A shape's name is read where it is said: a rename shows at once.
   useDoc((s) => s.doc)
+  const graph = useGraphAsDrawn()
   const tally = useLucks((s) => s.tally)
   const without = useLucks((s) => s.without)
   const withoutDone = useLucks((s) => s.withoutDone)
@@ -28,7 +29,7 @@ export function LucksPair() {
       </p>
     )
   }
-  const said = pair === null ? null : sayPair(pair, without, namerOf(factoryGraph()))
+  const said = pair === null ? null : sayPair(pair, without, namerOf(graph))
   if (said === null) return null
   return (
     <p className="lucks-pair" data-part="lucks-pair" data-lucks="in" data-row={pair?.row}>

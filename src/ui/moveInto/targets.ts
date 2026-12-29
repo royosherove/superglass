@@ -24,8 +24,8 @@ export function targetsFor(doc: ArchDocument, going: readonly ID[]): Listing {
     const may = doc.nodes[id] ? mayMoveInto(going, id) : null
     if (!may) return false
     if ('refusal' in may) {
-      // The same refusal of the same shapes, by the names that are drawn; one that names no shape is said as it is.
-      const why = (drawn !== doc && moveIntoRefusal(drawn, drawn, going, id)) || may.refusal
+      // The same refusal of the same shapes, by the names of the rows; one that names no shape is said as it is.
+      const why = moveIntoRefusal(drawn, drawn, going, id) || may.refusal
       barred.set(id, { row: why, why })
     }
     else reasons.set(id, may.plan.makes ? WILL_MAKE : HAS_DIAGRAM)

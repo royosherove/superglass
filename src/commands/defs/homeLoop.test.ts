@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { NOTHING_WORN } from '../../factory/story/looksAt'
 import { HOME_LOOP_COLORS, homeLoopsOf } from '../../model/homeLoop'
 import { docAsOf } from '../../model/phases'
 import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
 import { LIMITS } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
+import { wearOnStage } from '../../store/shapeOnStage'
 import { chooseShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import { homeLoopRefusalSays } from '../../ui/chrome/hints'
@@ -12,7 +14,7 @@ import { commandHint, commandUnavailable } from '../meta'
 import { paletteRows } from '../palette/model'
 import { allCommands, getCommand, installHotkeys, isEnabled, runCommand } from '../registry'
 import { archedTrip, standAsArch, USUAL_ARCH } from '../../scene/homeLoops/arched'
-import { ADD_HOME_LOOP, addHomeLoopBetween, HIDE_LOOP_PART, LOOP_TEXT } from './homeLoop'
+import { ADD_HOME_LOOP, addHomeLoopBetween, HIDE_LOOP_PART, LOOP_TEXT, sayLoopRoom } from './homeLoop'
 import { HIDE_TITLE, HINT_ONE, HINT_TWO, NO_END, OTHER_IS_HIDDEN, PICK_LOOP_FIRST, SELECT_FIRST, TEXT_FIELD, TEXT_TITLE, TITLE } from './homeLoopWords'
 import { registerAllCommands } from './index'
 import { doc, LONG_NAME, press, resetApp, select, toasts, ui } from './testkit'
@@ -115,6 +117,34 @@ describe('"Add a loop" in the list of commands', () => {
     expect(loops()).toEqual([])
     expect(steps()).toBe(before)
     expect(toasts()).toEqual([homeLoopRefusalSays('inside', 'Edge', 'Review'), homeLoopRefusalSays('inside', 'Review', 'Edge')])
+  })
+
+  it('a refused loop names the two shapes as the stage draws them: by the phase that is shown, and by the step that is told', () => {
+    withZone()
+    useDoc.getState().addNode({ id: 'in', layerId: 'base', x: 240, z: 320, label: 'Review' })
+    useDoc.getState().apply((d) => {
+      d.phases = [{ id: 'p1', name: 'First' }, { id: 'p2', name: 'Later' }]
+      d.nodes.in.later = [{ from: 'p2', label: 'Second look' }]
+      d.nodes.b.later = [{ from: 'p2', label: 'Night route' }]
+      d.nodes.b.locked = true
+    })
+    const refuse = (): string[] => {
+      useUI.setState({ toasts: [] })
+      expect(addHomeLoopBetween('z', 'in')).toBe(false)
+      sayLoopRoom({ why: 'locked', shape: 'b' })
+      return toasts()
+    }
+    const told = (review: string, route: string): string[] => [homeLoopRefusalSays('inside', 'Edge', review), `"${route}" is locked and stays under the loop.`]
+    const before = doc()
+    expect(refuse()).toEqual(told('Review', 'Route'))
+    ui().showPhase('p2')
+    expect(refuse()).toEqual(told('Second look', 'Night route'))
+    wearOnStage(new Map([['b', { label: 'Route at noon' }]]))
+    expect(refuse()).toEqual(told('Second look', 'Route at noon'))
+    ui().showPhase('p1')
+    wearOnStage(NOTHING_WORN)
+    expect(refuse()).toEqual(told('Review', 'Route'))
+    expect(doc()).toBe(before)
   })
 
   it('is greyed where a selected shape is out of the keyboard’s reach: its loop could not be picked', () => {

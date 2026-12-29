@@ -1,6 +1,7 @@
 import { HOME_LOOP_COLORS } from '../../model/homeLoop'
 import type { Color } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { withShapesOnStage } from '../../store/shapeOnStage'
 import { homeLoopRefusalSays } from '../../ui/chrome/hints'
 import { currentDoc } from '../context'
 import type { CommandDef } from '../meta'
@@ -17,15 +18,16 @@ export const REVERSE_LOOP = 'edit.homeLoop.reverse'
 
 /**
  * Why the picked loop cannot be turned round now, as a person reads it; null while it can. A loop that already
- * runs the other way between its two shapes is in its way. Neither the view nor the tool is asked.
+ * runs the other way between its two shapes, named as the stage draws them, is in its way. Neither the view nor the tool is asked.
  */
 function whyNotReverse(): string | null {
   const loop = pickedLoop()
   const why = whyNotText()
   if (why !== null || !loop) return why
   const doc = currentDoc()
-  const [home, end] = [doc.nodes[loop.home], doc.nodes[loop.end]]
-  return endTakenFrom(doc, end.id)(home) ? homeLoopRefusalSays('taken', end.label, home.label) : null
+  if (!endTakenFrom(doc, loop.end)(doc.nodes[loop.home])) return null
+  const { nodes } = withShapesOnStage(doc)
+  return homeLoopRefusalSays('taken', nodes[loop.end].label, nodes[loop.home].label)
 }
 
 /** Turns the picked loop round, as the model turns one: its end is its home from now on, and its home its end. */

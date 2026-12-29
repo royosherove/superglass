@@ -5,6 +5,7 @@ import { shapeIn } from '../../model/neighbours'
 import { shapeThemeOf } from '../../model/themes'
 import type { ArchDocument, NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
 import { ContextMenu } from '../kit'
 import type { MenuItem } from '../kit'
 import { stageOnScreen } from '../whatIs/onStage'
@@ -91,6 +92,8 @@ function keepInStage(menu: OffersMenuAt, label: string): void {
 export function OffersMenu() {
   const menu = useOffers((s) => s.menu)
   const doc = useDoc((s) => s.doc)
+  // Its rows name shapes as the stage draws them (./words.ts): drawn anew when a phase or a step gives one another name.
+  useDocWithShapesOnStage()
   const host = menu ? shapeIn(doc.nodes, menu.nodeId) : undefined
   const open = menu !== null && host !== undefined
   const byKey = open && menu.byKey

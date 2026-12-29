@@ -10,6 +10,7 @@ import { layerElevation } from '../../model/layers'
 import type { ArchDocument, HomeLoop, ID, NodeItem, Vec2, Vec3 } from '../../model/types'
 import { getDoc, useDoc } from '../../store/docStore'
 import { shapesShownIn } from '../../store/selectors'
+import { withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { loopEndRefusalSays, loopPassesNoLongerSays, LOOP_END_WENT_BACK } from '../../ui/chrome/hints'
 import { archedTrip, loopsStandArched } from '../homeLoops/arched'
@@ -105,7 +106,8 @@ function readOf(doc: ArchDocument, loopId: ID, kept: Read | null): Read {
  *
  * A release over a shape that takes the end moves it there: one change of the loop in the store, one undo step,
  * the loop still picked. A shape that the loop passed and passes no longer is said once. Anywhere else, and on
- * Escape, the loop is as it was; a release on empty space or on a shape that cannot take the end says why.
+ * Escape, the loop is as it was; a release on empty space or on a shape that cannot take the end says why. What is
+ * said names each shape as the stage draws it.
  * A press that does not travel changes nothing.
  *
  * `pickedUpAt` is where the handle stands: the pointer keeps its place on it. Returns true when it took the press.
@@ -180,7 +182,8 @@ export function startLoopEndDrag(e: ThreeEvent<PointerEvent>, loopId: ID, end: H
       }
 
       const why = under && asked ? asked.answer.why : null
-      goesBack = under && why ? `${loopEndRefusalSays(why, end, stays.label, under.label)} ${LOOP_END_WENT_BACK}` : HANDLING_SAYS.noShape
+      const named = withShapesOnStage(doc).nodes
+      goesBack = under && why ? `${loopEndRefusalSays(why, end, named[staysId].label, named[under.id].label)} ${LOOP_END_WENT_BACK}` : HANDLING_SAYS.noShape
       const over = under && why ? { endId: under.id, why } : null
       // The loops are laid out once a move at the most: on the move that comes onto a shape that cannot take the end the ghost stays as it was drawn a move before.
       if (laidOutNow) return show(over, useVisuals.getState().homeLoopDraft?.drawn ?? null, at)
@@ -197,7 +200,7 @@ export function startLoopEndDrag(e: ThreeEvent<PointerEvent>, loopId: ID, end: H
       const doc = getDoc()
       const still = new Set(passedBy(homeLoopsOf(doc).find((one) => one.id === loopId)))
       const left = passed.filter((id) => !still.has(id))
-      if (left.length > 0) useUI.getState().toast(loopPassesNoLongerSays(left.map((id) => doc.nodes[id]?.label ?? '')))
+      if (left.length > 0) useUI.getState().toast(loopPassesNoLongerSays(left.map((id) => withShapesOnStage(doc).nodes[id]?.label ?? '')))
       return 'commit'
     },
     done: () => useVisuals.setState({ homeLoopDraft: null }),

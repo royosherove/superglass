@@ -2,11 +2,11 @@ import { currentDoc, goToLayer, keepShown, revealNodes, toast } from '../../comm
 import type { CommandDef } from '../../commands/meta'
 import { shortcutLabel } from '../../commands/registry'
 import { isRefusal, planInsert } from '../../model/block'
-import type { Block, InsertAt } from '../../model/block'
-import type { ID, Selection } from '../../model/types'
+import type { Block, InsertAt, InsertHints } from '../../model/block'
+import type { ArchDocument, ID, Selection } from '../../model/types'
 import { historyStep, useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { insertHints, pointedAt, toFix } from './hints'
+import { insertHints, namedAsDrawn, pointedAt, toFix } from './hints'
 import { placeAsked } from './offered'
 import { didSay, INSERT_A_BLOCK } from './words'
 
@@ -45,6 +45,12 @@ function followUndo(): void {
   })
 }
 
+/** That refusal said of the diagram handed, which has the shapes under other names: the same plan is asked of it, and refused for the same reason. */
+export function refusalNamed(refusal: string, named: ArchDocument, block: Block, at: InsertAt, hints: InsertHints): string {
+  const again = planInsert(named, named, block, at, hints)
+  return isRefusal(again) ? again : refusal
+}
+
 /**
  * Inserts the block where asked, in one undo step. What landed is the selection and its layer the active one;
  * the view moves only as far as brings it onto the stage. Says in a toast what was done; where the block cannot
@@ -55,8 +61,9 @@ export function insertBlock(block: Block, at: InsertAt): ID[] | null {
   const hints = insertHints(before)
   // Planned here for what the toast says; the store plans the same insert and carries it out.
   const plan = planInsert(before, before, block, at, hints)
+  const named = namedAsDrawn(before)
   if (isRefusal(plan)) {
-    toast(plan)
+    toast(named === before ? plan : refusalNamed(plan, named, block, at, hints))
     return null
   }
   const { selection, activeLayerId: layer } = useUI.getState()
@@ -72,7 +79,7 @@ export function insertBlock(block: Block, at: InsertAt): ID[] | null {
   useUI.getState().select({ nodeIds: landed, edgeIds: [] })
   revealNodes(landed)
   const newToFix = basic ? [] : toFix(after).filter((line) => !fixBefore.includes(line))
-  toast(didSay(plan, before, newToFix, shortcutLabel('edit.undo')), 'success')
+  toast(didSay(plan, named, newToFix, shortcutLabel('edit.undo')), 'success')
   return landed
 }
 

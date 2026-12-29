@@ -474,7 +474,9 @@ describe('a rename, a change of look and of a connector’s ends made with a lat
     takeInHand(PILOT)
     rename('n_reviewer_agent', 'Came in with Pilot')
     expect(said.moved).toBeNull()
-    rename('n_review', 'Second look')
+    // The name that the phase in hand draws, which the shape has from that phase on; the look is changed for every phase.
+    act(() => useDoc.getState().apply((draft) => void (draft.nodes.n_review.later = [{ from: PILOT, label: 'Second look' }])))
+    act(() => useDoc.getState().updateNode('n_review', { style: { fill: '#123456' } }))
     expect(said.moved).toBe(REVIEW_CHANGED)
     act(() => void vi.advanceTimersByTime(LIVE_NOTICE_MS))
     expect(said.moved).toBeNull()

@@ -13,10 +13,12 @@ import { BUILT_IN_SCENARIOS, factoryOf, scenariosOf } from '../../../model/facto
 import type { ArchDocument, EdgeRef, ID, NodeRef, Scenario, ScenarioStep, StationId } from '../../../model/types'
 import { FACTORY_LIMITS } from '../../../model/validate'
 import { isImeKey } from '../../kit/chord'
+import { graphAsDrawn } from '../../lineCard/graphAsDrawn'
 import { goInsideByPress } from '../../linked/goInside'
 import { onStageClick } from '../../../scene/interaction'
 import { connectShapes } from '../../../scene/interaction/create'
 import { historyStep, useDoc } from '../../../store/docStore'
+import { useDocWithShapesOnStage } from '../../../store/shapeOnStage'
 import { useUI } from '../../../store/uiStore'
 import { record, setRecorder, setStart } from './actions'
 import { onStage, runBeats, useStory } from './store'
@@ -45,6 +47,9 @@ import { onStage, runBeats, useStory } from './store'
  * there is the caption's. Mod+Z is not typing: while nothing has been typed it still takes the step back, as
  * the card's "Undo step" shows it (`keyInCaption`), and the card says where the keyboard is meanwhile.
  *
+ * What is said here names a shape as the stage draws it at that moment (`Place.graph`); what is written into the
+ * story names it as the story does, whatever is on the stage (`sentences`).
+ *
  * While Record is on the stage stays on the story: after an undo or a redo that changes the steps it is on the
  * step the person was at, or at the start when no step is left.
  */
@@ -53,6 +58,7 @@ import { onStage, runBeats, useStory } from './store'
 
 /** Where a new step goes: the story, the step it comes after and where the work is then. */
 export interface Place {
+  /** The graph with its shapes named as the stage draws them: for what is decided and said, never for what is written. */
   graph: FactoryGraph
   scenario: Scenario
   /** The place in the story of the step on the stage; -1 before the first. */
@@ -150,7 +156,7 @@ function stageNow(): { scenario: Scenario; steps: ScenarioStep[]; beat: Beat | n
 
 /** The story in hand, the step on the stage and where the work is once it has happened, read from the run that is on the stage now. */
 function read(): Place {
-  const graph = factoryGraph()
+  const graph = graphAsDrawn(factoryGraph())
   const { scenario, steps, beat } = stageNow()
   const last = steps[steps.length - 1]
   const after = last ? scenario.steps.findIndex((step) => step.id === last.id) : -1
@@ -452,7 +458,8 @@ function connect(from: NodeRef, to: NodeRef): void {
     say('Those two shapes are not both in the diagram on the stage, so no connector can be drawn between them here.')
     return
   }
-  const names = `${nameOf(factoryGraph(), from)} to ${nameOf(factoryGraph(), to)}`
+  const drawn = graphAsDrawn(factoryGraph())
+  const names = `${nameOf(drawn, from)} to ${nameOf(drawn, to)}`
   const drawing = gesture()
   let keep = false
   try {
@@ -510,9 +517,29 @@ function recorded(): string {
  */
 let askedByClick = false
 
+/** What was clicked last, while the card may still say or ask something about it. */
+let clickedLast: NodeRef | EdgeRef | null = null
+
+/**
+ * The stage draws the shapes of another phase: what the card says or asks about the last click is said again, by
+ * the names that are drawn now. Only words turn: where the same click would now do something else they stay.
+ */
+function sayAgain(): void {
+  const { asking } = useStory.getState()
+  const said = recordingNote()
+  if (clickedLast === null || (asking === null && said === null)) return
+  const here = read()
+  // The run is being worked out again for the phase: where the work is is not known at this moment.
+  if (here.at.length === 0) return
+  const click = clickOn(here.graph, here.scenario, here.after, here.at, clickedLast)
+  if (click.do === 'say' && said !== null) cardNote.setState({ said: click.text })
+  else if (click.do === 'ask' && click.asking.kind === asking?.kind) useStory.setState({ asking: click.asking })
+}
+
 /** The decision for a shape or a connector of the diagram on the stage, applied. */
 export function clicked(target: NodeRef | EdgeRef): void {
   askedByClick = false
+  clickedLast = target
   forget()
   if (useStory.getState().asking) useStory.setState({ asking: null })
   const here = place()
@@ -522,6 +549,7 @@ export function clicked(target: NodeRef | EdgeRef): void {
 /** A choice of the list "Ways on": applied as a click on what it leads to is. */
 export function take(way: RecordingWay): void {
   askedByClick = false
+  clickedLast = null
   forget()
   if (useStory.getState().asking) useStory.setState({ asking: null })
   const here = place()
@@ -544,6 +572,7 @@ function within(graph: FactoryGraph, door: Station): ID | null {
 
 /** "Say something here": a caption with nothing moving, pointing at the shape the work is seen at on the stage. */
 export function sayHere(): void {
+  clickedLast = null
   forget()
   const here = place()
   const station = here.at.length > 0 ? here.graph.stations.get(here.at[0]) : undefined
@@ -607,6 +636,7 @@ export function answer(choice: number | 'connect' | 'add' | 'replace' | 'cancel'
   if (!asking) return
   const byClick = askedByClick
   askedByClick = false
+  clickedLast = null
   forget()
   useStory.setState({ asking: null })
   if (choice === 'cancel') return
@@ -791,9 +821,9 @@ export function waysNow(): WaysNow {
   }
 }
 
-/** `waysNow()` for a component: read again when the document, the scenario in hand, the run or the step changes. */
+/** `waysNow()` for a component: read again when the document, a name on the stage, the scenario in hand, the run or the step changes. */
 export function useWaysNow(): WaysNow {
-  const doc = useDoc((state) => state.doc)
+  const drawn = useDocWithShapesOnStage()
   const scenarioId = useUI((state) => state.scenarioId)
   const run = useRun((state) => state.run)
   const status = useRun((state) => state.status)
@@ -801,7 +831,7 @@ export function useWaysNow(): WaysNow {
   const beats = useRun((state) => state.beats)
   const followCase = useRun((state) => state.followCase)
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the stores are read inside: these are what they change with
-  return useMemo(() => waysNow(), [doc, scenarioId, run, status, beat, beats, followCase])
+  return useMemo(() => waysNow(), [drawn, scenarioId, run, status, beat, beats, followCase])
 }
 
 /** What a way on is, in the words of the core: a connector is a hand-off or a call. */
@@ -972,6 +1002,7 @@ useRun.subscribe((state, before) => {
 
 useUI.subscribe((state, before) => {
   if (state.scenarioId !== before.scenarioId) scenarioMayHaveChanged()
+  if (state.phaseHolds?.phase !== before.phaseHolds?.phase) sayAgain()
 })
 
 useDoc.subscribe((state, before) => {

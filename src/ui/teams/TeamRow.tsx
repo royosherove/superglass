@@ -1,7 +1,7 @@
 import { runCommand } from '../../commands/registry'
 import { ROW_LABEL, selectionSays, SET_TEAM, teamFromWords } from '../../factory/teams/words'
 import type { Color, ID } from '../../model/types'
-import { useDoc } from '../../store/docStore'
+import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
 import { Button, Field } from '../kit'
 import { nameOfStation, teamOfShape, teamsNow } from './actions'
 import { SET_TEAM_ID } from './ids'
@@ -31,8 +31,8 @@ function rowSays(ids: readonly ID[]): { words: string | null; color: Color | nul
  * the panel's foot never stands between two lines of it; what the line cuts is whole in the words' tooltip.
  */
 export function TeamRow({ nodeIds }: { nodeIds: readonly ID[] }) {
-  // Read with the document: the row follows every change of a team.
-  useDoc((s) => s.doc)
+  // Read with the document as the stage draws it: the row follows every change of a team, and of the name of the shape or zone that gives one.
+  useDocWithShapesOnStage()
   const { words, color } = rowSays(nodeIds)
   return (
     <Field label={ROW_LABEL} className="team-row">

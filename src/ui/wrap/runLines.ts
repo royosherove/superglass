@@ -1,5 +1,6 @@
 import { produce } from 'immer'
 import { readFactory } from '../../factory/engine'
+import type { Station } from '../../factory/engine/types'
 import { conceptById, KINDS } from '../../model/defaults'
 import { resolveEdgeFactory, resolveNodeFactory } from '../../model/factory'
 import { insideShape } from '../../model/insideEnds'
@@ -28,11 +29,12 @@ import { asRead, count, shapeName, someNames } from './words'
  * inside now come first. Where one of these holds, the wrap is still allowed, and a line says so.
  *
  * One pure function over the plan, the model's resolvers and the engine's reading of the document as it would
- * be. No lines when the engine throws: the wrap works all the same.
+ * be. A shape of the open diagram is called what it is called in `drawn`, the document as the stage draws it; a
+ * run reads `doc`. No lines when the engine throws: the wrap works all the same.
  */
-export function runLines(doc: ArchDocument, plan: WrapPlan): string[] {
+export function runLines(doc: ArchDocument, plan: WrapPlan, drawn: ArchDocument): string[] {
   try {
-    return linesOf(doc, plan)
+    return linesOf(doc, plan, drawn)
   } catch {
     return []
   }
@@ -61,9 +63,10 @@ export function waysAboveLine(doc: ArchDocument, plan: WrapPlan): string | null 
  * The ways in and out that connectors of this diagram say into one of the shapes (a wrap round a shape that has
  * a diagram inside): a way is one level deep, so after the wrap such a connector leads to that shape, inside the
  * new shape, and inside that shape the app chooses. Only the connectors that will end at the new shape: one
- * between two of the shapes goes inside with them and says what it said. Null when there is none.
+ * between two of the shapes goes inside with them and says what it said. `drawn`: as `runLines` is handed it. Null
+ * when there is none.
  */
-export function waysBelowLine(doc: ArchDocument, plan: WrapPlan): string | null {
+export function waysBelowLine(doc: ArchDocument, plan: WrapPlan, drawn: ArchDocument): string | null {
   const crossing = new Set(plan.crossing)
   const going = new Set(plan.inside)
   const connectors = new Set<ID>()
@@ -79,11 +82,17 @@ export function waysBelowLine(doc: ArchDocument, plan: WrapPlan): string | null 
   }
   if (connectors.size === 0) return null
   const one = connectors.size === 1
-  const only = shapes.size === 1 ? `“${shapeName(doc.nodes[[...shapes][0]])}”` : null
+  const only = shapes.size === 1 ? `“${shapeName(drawn.nodes[[...shapes][0]])}”` : null
   return `${count(connectors.size, 'connector')} ${one ? 'goes in at or comes out of' : 'go in at or come out of'} a shape inside ${only ?? 'one of these shapes'}. After the wrap ${one ? 'it leads' : 'they lead'} to ${only ?? 'that shape'}, and inside it the app chooses.`
 }
 
-function linesOf(doc: ArchDocument, plan: WrapPlan): string[] {
+/** The name of the shape that stands in as the start: the one that is drawn where the stage draws it otherwise than the file, else the one that a run reads. */
+function nameOfStandIn({ diagram, nodeId, label }: Station, doc: ArchDocument, drawn: ArchDocument): string {
+  const shape = diagram === (doc.openDiagramId ?? null) ? drawn.nodes[nodeId] : undefined
+  return shape && shape !== doc.nodes[nodeId] ? shapeName(shape) : label.replace(/\s+/g, ' ').trim()
+}
+
+function linesOf(doc: ArchDocument, plan: WrapPlan, drawn: ArchDocument): string[] {
   const diagramId = doc.openDiagramId ?? null
   const inner = 'g-as-it-would-be'
   const after = produce(doc, (draft) => {
@@ -98,7 +107,7 @@ function linesOf(doc: ArchDocument, plan: WrapPlan): string[] {
   const above = waysAboveLine(doc, plan)
   if (above) lines.push(above)
   // And what connectors of this diagram said inside one of these shapes, they say of that shape.
-  const below = waysBelowLine(doc, plan)
+  const below = waysBelowLine(doc, plan, drawn)
   if (below) lines.push(below)
 
   // The kind: one that does no work lets no run inside, and nothing else of a run is worth saying then.
@@ -118,7 +127,7 @@ function linesOf(doc: ArchDocument, plan: WrapPlan): string[] {
   // Shapes that start work by themselves: inside a shape nothing does. One line for all of them: the dialog
   // shows three lines, and the one after this says what a run does instead.
   const starters = asRead(doc, plan.inside).filter((node) => resolveNodeFactory(doc, node).role === 'source')
-  const names = someNames(starters.map(shapeName)).text
+  const names = someNames(starters.map(({ id }) => shapeName(drawn.nodes[id]))).text
   if (starters.length === 1) lines.push(`${names} starts work by itself. Inside the new shape it will not.`)
   else if (starters.length > 1) lines.push(`${names} start work by themselves. Inside the new shape they will not.`)
   // Where they were the only ones: a drawing in which nothing starts work has the shape that takes the work
@@ -134,12 +143,12 @@ function linesOf(doc: ArchDocument, plan: WrapPlan): string[] {
     // What a scenario whose load is a stream does, in the window's own words for it.
     const arriving = inSentence(WORK_KEEPS_ARRIVING)
     if (!standIn) lines.push(`After the wrap nothing on this diagram starts work by itself, and no shape stands in as the start: no ${arriving}, where ${names} sent it.`)
-    else lines.push(`After the wrap nothing on this diagram starts work by itself, so ${station && standIn.id === station.id ? 'the new shape' : standIn.label.replace(/\s+/g, ' ').trim() || 'another shape'} stands in as the start: ${arriving} at the app’s own pace, ${sent}.`)
+    else lines.push(`After the wrap nothing on this diagram starts work by itself, so ${station && standIn.id === station.id ? 'the new shape' : nameOfStandIn(standIn, doc, drawn) || 'another shape'} stands in as the start: ${arriving} at the app’s own pace, ${sent}.`)
   }
 
   // Ways of equal standing, inside and outside: a shape's own ways come first, then the ones that leave the new shape.
   for (const one of equalWays(doc, plan)) {
-    lines.push(`${shapeName(doc.nodes[one.from])} hands work on by ${one.ways} ways of equal standing, inside and outside the new shape: after the wrap the ones inside come first.`)
+    lines.push(`${shapeName(drawn.nodes[one.from])} hands work on by ${one.ways} ways of equal standing, inside and outside the new shape: after the wrap the ones inside come first.`)
   }
   return lines
 }

@@ -1,6 +1,6 @@
 import { isHoldingSelection } from '../../../commands/hold'
 import { inputHeld, isTextInput } from '../../../commands/registry'
-import { engine, factoryGraph, openScenario, playhead, runReader, stageScope, useRun } from '../../../factory'
+import { openScenario, playhead, runNamesGraph, runReader, stageScope, useRun } from '../../../factory'
 import type { Callout, RunState } from '../../../factory'
 import { holdsExactly, PLATE_TITLES } from '../../../factory/bottleneck'
 import type { Offer } from '../../../factory/bottleneck'
@@ -8,7 +8,7 @@ import type { FactoryGraph, Station } from '../../../factory/engine'
 import { describeChangeHere, headline, scorecard, whatIfPlate } from '../../../factory/simulate'
 import { sayKind, waitingAt } from '../../../factory/waits'
 import type { Constraint, Waiting } from '../../../factory/waits'
-import type { ArchDocument, FactoryRun, ID, ScenarioChange, StationId, WhatIf } from '../../../model/types'
+import type { FactoryRun, ID, ScenarioChange, StationId, WhatIf } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { isImeKey } from '../../kit/chord'
@@ -46,26 +46,13 @@ const MOST_PLATES = 3
 
 /* ------------------------------------------------------- the run as this view reads it */
 
-let aloneFor: { doc: ArchDocument; root: ID; graph: FactoryGraph } | null = null
-
 /**
  * The graph the run on the stage names its shapes in, and the diagram on the stage as that run names it ('' the
  * main one). A run of the open inner diagram alone names its shapes as if that diagram were the main one.
  */
 export function stageOfRun(): { graph: FactoryGraph; scope: StationId } {
-  const { doc } = useDoc.getState()
-  const root = doc.openDiagramId ?? null
-  if (!useRun.getState().alone || root === null) return { graph: factoryGraph(), scope: stageScope() }
-  if (!aloneFor || aloneFor.doc !== doc || aloneFor.root !== root) {
-    let graph: FactoryGraph
-    try {
-      graph = engine.readFactory(doc, { root })
-    } catch {
-      graph = factoryGraph()
-    }
-    aloneFor = { doc, root, graph }
-  }
-  return { graph: aloneFor.graph, scope: '' }
+  const alone = useRun.getState().alone && (useDoc.getState().doc.openDiagramId ?? null) !== null
+  return { graph: runNamesGraph(), scope: alone ? '' : stageScope() }
 }
 
 function labelOf(station: Station | undefined): string {
@@ -423,7 +410,8 @@ export function startStageNotes(): () => void {
   })
   const stopUI = useUI.subscribe((state, before) => {
     if (state.exporting !== before.exporting) exportChanged(state.exporting)
-    if (state.scenarioId !== before.scenarioId) lookNow()
+    // Another scenario in hand; and another phase, which may give the shapes other names.
+    if (state.scenarioId !== before.scenarioId || state.phaseHolds?.phase !== before.phaseHolds?.phase) lookNow()
   })
   // The diagram that is open, and a what-if that was renamed, edited or deleted: both are in the document.
   const stopDoc = useDoc.subscribe((state, before) => {

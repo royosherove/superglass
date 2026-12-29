@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { lineWithReviewer } from '../../factory/engine/testcases'
 import { DAY, factoryDoc, scenario } from '../../factory/engine/testkit'
 import type { RunFrame } from '../../factory/engine/types'
-import { createDocument } from '../../model/defaults'
+import { createDocument, createNode } from '../../model/defaults'
 import { useDoc } from '../../store/docStore'
 import { useRunDebug } from '../../store/runDebug'
 import { stopFacts } from './facts'
@@ -17,6 +17,7 @@ const page = vi.hoisted(() => ({ stands: true, scope: '', reader: true }))
 vi.mock('../../factory/breakStop', () => ({ runStandsAtStop: () => page.stands }))
 vi.mock('../../factory', () => ({
   factoryGraph: () => made.graph,
+  graphOfRun: () => made.graph,
   playhead: () => ({ time: stop.time, cursor }),
   runReader: () => (page.reader ? made.reader : null),
   stagePicture: () => onStage,
@@ -64,7 +65,7 @@ describe('the facts of a stop', () => {
   it('name the diagram inside the stopped shape, where it has one', () => {
     const doc = createDocument()
     const inside = { id: 'd1', name: 'Inside a reviewer', nodes: {}, edges: {}, layers: [] }
-    useDoc.setState({ doc: { ...doc, nodes: { reviewer: { id: 'reviewer', explodesTo: 'd1' } }, diagrams: { d1: inside } } as never })
+    useDoc.setState({ doc: { ...doc, nodes: { reviewer: { ...createNode({ id: 'reviewer', kind: 'box', layerId: doc.layers[0].id, x: 0, z: 0, label: 'Reviewer' }), explodesTo: 'd1' } }, diagrams: { d1: inside } } as never })
     useRunDebug.setState({ stopped: stop })
     expect(stopFacts()?.inside).toBe('Inside a reviewer')
   })

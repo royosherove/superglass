@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { addConnectedShape, addPickedShape } from '../../commands/connectedShape'
 import { doc, node, resetApp, select, toasts, ui } from '../../commands/defs/testkit'
+import { drawnAsFile, showLaterNames, wearNames } from '../../commands/phaseShownTestkit'
 import { createDocument, createLayer, createNode } from '../../model/defaults'
 import { resolveEdgeFactory, zoneOfNode } from '../../model/factory'
 import type { EdgeItem, ID } from '../../model/types'
@@ -18,6 +19,7 @@ vi.mock('../../scene/interaction', async () => (await import('../../commands/def
 
 const AGENT = 'agent-1'
 
+afterEach(drawnAsFile)
 beforeEach(() => {
   const drawing = createDocument()
   drawing.layers.push(createLayer('Above', 1))
@@ -61,6 +63,15 @@ describe('choosing an offer', () => {
     const [edge] = connectors()
     expect([edge.source.nodeId, edge.target.nodeId, edge.factory]).toEqual([AGENT, identity, undefined])
     expect(resolveEdgeFactory(doc(), edge).role).toBe('link')
+  })
+
+  it('says the shape in hand by the name that the stage draws', () => {
+    showLaterNames({ [AGENT]: 'Night agent' })
+    take('long-term-memory', 'out')
+    expect(toasts().at(-1)).toBe('Added “Long-term memory”: “Night agent” calls it.')
+    wearNames({ [AGENT]: 'Agent at noon' })
+    take('sandbox', 'round')
+    expect(toasts().at(-1)).toBe('Added a “Sandbox” round “Agent at noon”.')
   })
 
   it('keeps the first shape in hand and opens no name, so that the next can be chosen at once', () => {

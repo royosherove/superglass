@@ -1,7 +1,7 @@
-import { factoryGraph } from '../../../factory'
 import { namerOf, saySpread } from '../../../factory/lucks'
 import type { SpreadRow } from '../../../factory/lucks'
 import { useDoc } from '../../../store/docStore'
+import { useGraphAsDrawn } from '../../lineCard/graphAsDrawn'
 import { useTallyToChoose } from './show'
 import './lucks.css'
 
@@ -23,10 +23,11 @@ const ROWS: Readonly<Record<string, SpreadRow>> = { done: 'done', leadTime: 'lea
 export function LucksSpread({ id, short }: LucksSpreadProps) {
   // A shape's name is read where it is said ("At Inbox on 28 of 40 runs, …"): a rename shows at once.
   useDoc((s) => s.doc)
+  const graph = useGraphAsDrawn()
   const tally = useTallyToChoose()
   const row = Object.hasOwn(ROWS, id) ? ROWS[id] : undefined
   if (short || tally === null || row === undefined) return null
-  const said = saySpread(tally, row, namerOf(factoryGraph()))
+  const said = saySpread(tally, row, namerOf(graph))
   if (said === null) return null
   return (
     <dd className="lucks-spread" data-part="lucks-spread" data-row={row}>

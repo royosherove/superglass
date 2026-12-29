@@ -1,7 +1,7 @@
 import { toast, transact } from '../../../commands/context'
 import { runCommand } from '../../../commands/registry'
 import { goingSelected } from '../../../commands/selectedByGoing'
-import { editableScenario, factoryGraph, noteTrial, openScenario, pickScenario, runNamesGraph, runReader, useRun } from '../../../factory'
+import { editableScenario, factoryGraph, graphOfRun, noteTrial, openScenario, pickScenario, runNamesGraph, runReader, useRun } from '../../../factory'
 import type { RunState } from '../../../factory'
 import type { Fix } from '../../../factory/advice'
 import type { FactoryGraph, RunReader } from '../../../factory/engine/types'
@@ -13,7 +13,9 @@ import type { ArchDocument, DiagramContent, EdgeFactory, FactoryRun, ID, NodeFac
 import { FACTORY_LIMITS } from '../../../model/validate'
 import { closeTo, openDiagramOf, useDiagramTransition, whenDiagramSteady } from '../../../scene/diagramTransition'
 import { historyStep, useDoc } from '../../../store/docStore'
+import { shapeOnStage, withShapesOnStage } from '../../../store/shapeOnStage'
 import { useUI } from '../../../store/uiStore'
+import { graphAsDrawn } from '../../lineCard/graphAsDrawn'
 import type { MenuItem } from '../../kit'
 import { openFinding, openView } from '../shell'
 import { everyFor, expand, FACTORY_PRESETS, LENGTHS, lengthPatch, offersFor, RATES, SHAPE_PRESETS } from './model/presets'
@@ -821,7 +823,7 @@ export function tryPreset(preset: string, targets: readonly Target[] = targetsOf
   const context = { scenario, whatIf: whole ? null : onStage() }
   const changes = expand(row, graph, fits, context)
   if (changes.length === 0) {
-    toast(offersFor(graph, fits, context).find((offer) => offer.preset.id === row.id)?.unfit ?? `"${row.name}" fits nothing here.`)
+    toast(offersFor(graphAsDrawn(graph), fits, context).find((offer) => offer.preset.id === row.id)?.unfit ?? `"${row.name}" fits nothing here.`)
     return
   }
   if (!whole) {
@@ -859,7 +861,7 @@ function offerItem({ preset, unfit }: Offer, targets: readonly Target[]): MenuIt
 /** The ready-made what-ifs for what is selected (or for the whole factory with nothing selected) as a kit menu: one that does not fit is greyed, with the reason. */
 export function presetMenuItems(targets: readonly Target[] = targetsOfSelection()): MenuItem[] {
   // Judged by the number in force, as `tryPreset` then makes it: a row greyed here is one that would do nothing.
-  const offers = offersFor(factoryGraph(), targets, { scenario: openScenario(), whatIf: targets.length === 0 ? null : onStage() })
+  const offers = offersFor(graphAsDrawn(factoryGraph()), targets, { scenario: openScenario(), whatIf: targets.length === 0 ? null : onStage() })
   const grouped = new Set(offers.map((offer) => offer.preset.group)).size > 1
   const items: MenuItem[] = []
   let group: string | null = null
@@ -884,7 +886,7 @@ export function presetMenuItems(targets: readonly Target[] = targetsOfSelection(
  * (`model/presets.ts`: it lists them first and marks every other row for the whole factory `more`).
  */
 export function whatIfMenuItems(): MenuItem[] {
-  const whole = offersFor(factoryGraph(), [], { scenario: openScenario(), whatIf: null })
+  const whole = offersFor(graphAsDrawn(factoryGraph()), [], { scenario: openScenario(), whatIf: null })
   const five = whole.filter((offer) => !offer.preset.more)
   const others = whole.filter((offer) => offer.preset.more).map((offer) => offerItem(offer, []))
   const targets = targetsOfSelection()
@@ -962,7 +964,7 @@ export function adoptWhatIf(id: ID): void {
   const scenario = openScenario()
   const whatIf = whatIfOf(scenario, id)
   if (!whatIf) return
-  const { nodes, edges, say } = adoptPatches(whatIf, factoryGraph())
+  const { nodes, edges, say } = adoptPatches(whatIf, graphAsDrawn(factoryGraph()))
   if (nodes.length + edges.length === 0) {
     // Nothing in it, or nothing it names is in the diagram any more: it stays, and says so.
     toast(say)
@@ -1070,13 +1072,13 @@ function wayTo(id: StationId): Way | null {
     let content: DiagramContent | null = root
     let diagram: ID | null = null
     let inside: string | null = null
-    for (const door of way.slice(0, -1)) {
+    for (const [at, door] of way.slice(0, -1).entries()) {
       const shape: NodeItem | undefined = Object.hasOwn(content.nodes, door) ? content.nodes[door] : undefined
       const opens: ID | undefined = shape?.explodesTo
       content = opens !== undefined && Object.hasOwn(diagrams, opens) ? diagrams[opens] : null
       if (!shape || opens === undefined || content === null) break
       diagram = opens
-      inside = nameOf(shape.label)
+      inside = nameOf(graphOfRun().stations.get(way.slice(0, at + 1).join('/'))?.label ?? shape.label)
     }
     const nodeId = way[way.length - 1]
     if (content !== null && Object.hasOwn(content.nodes, nodeId)) return { doors: way.slice(0, -1), diagram, inside, nodeId }
@@ -1127,7 +1129,7 @@ function arrive(nodeId: ID): boolean {
   const { doc } = useDoc.getState()
   const node = Object.hasOwn(doc.nodes, nodeId) ? doc.nodes[nodeId] : undefined
   if (!node) return false
-  const name = nameOf(node.label)
+  const name = nameOf(shapeOnStage(doc, node).label)
   const layer = doc.layers.find((one) => one.id === node.layerId)
   if (layer && !layer.visible) {
     useDoc.getState().updateLayer(layer.id, { visible: true })
@@ -1182,7 +1184,7 @@ function bring(id: StationId, then?: (there: boolean) => void, how: { byItsDoors
     const work = (): boolean => {
       const there = arrive(to.nodeId)
       if (opened && there) {
-        const name = nameOf(useDoc.getState().doc.nodes[to.nodeId]?.label)
+        const name = nameOf(withShapesOnStage(useDoc.getState().doc).nodes[to.nodeId]?.label)
         toast(to.inside === null ? `${name} is in the main diagram.` : `${name} is inside ${to.inside}.`)
       } else if (opened) {
         toast('Its diagram could not be opened.', 'error')

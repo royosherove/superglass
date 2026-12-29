@@ -2,13 +2,14 @@ import { ChevronDown, Ellipsis, Plus, X } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { FocusEvent, KeyboardEvent } from 'react'
 import { namedWithStop } from '../../../../api/runCut'
-import { factoryGraph, openScenario, useRun } from '../../../../factory'
+import { openScenario, useRun } from '../../../../factory'
 import type { RunState } from '../../../../factory'
 import type { FactoryGraph } from '../../../../factory/engine/types'
 import { factoryOf, scenariosOf } from '../../../../model/factory'
 import type { ArchDocument, ID } from '../../../../model/types'
 import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
+import { useGraphAsDrawn } from '../../../lineCard/graphAsDrawn'
 import { Button, cx, IconButton, isImeKey, Kbd, MenuButton, Section, Select, TextField, Tooltip } from '../../../kit'
 import type { MenuItem, SelectOption } from '../../../kit'
 import { useNameDraft } from '../../../nameDraft'
@@ -114,7 +115,7 @@ export function WhatIfSection() {
   const here = useShellCommand('simulate.here')
 
   const scenario = openScenario()
-  const graph = factoryGraph()
+  const graph = useGraphAsDrawn()
   const whatIfs = whatIfsOf(scenario)
   const staged = onStage()
   const stagedId = staged?.id ?? null

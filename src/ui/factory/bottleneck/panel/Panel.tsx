@@ -12,6 +12,7 @@ import { whatIfLines, whatIfsOf } from '../../../../factory/simulate'
 import type { ArchDocument, ID } from '../../../../model/types'
 import { FACTORY_LIMITS } from '../../../../model/validate'
 import { useDoc } from '../../../../store/docStore'
+import { graphAsDrawn } from '../../../lineCard/graphAsDrawn'
 import { Button, cx, IconButton, isImeKey, MenuButton, Section, TextField, Tooltip } from '../../../kit'
 import type { MenuItem } from '../../../kit'
 import { useNameDraft } from '../../../nameDraft'
@@ -23,6 +24,7 @@ import { KEEP_WHAT_IF_ROW, WHAT_IF_SHOWN, WRITE_WHAT_IF_DOES, WRITE_WHAT_IF_ROW 
 import { KEEP_TITLE } from '../bottleneckWords'
 import { EDIT_TITLE, JOIN_TITLE, NEW_PLAY_TITLE, NO_NUMBER, rowToEdit, TRY_IT_FIRST } from '../commands'
 import {
+  asDrawn,
   askWords,
   cannotKeep,
   context,
@@ -82,7 +84,7 @@ function Triangle({ gain, went }: { gain: Result['gain']; went: Result['went'] }
 function fixOfFinding(row: LookRow, doc: ArchDocument): Fix | null {
   if (!row.advice) return null
   try {
-    const first = fixesFor(row.advice.code, row.advice.at, doc, factoryGraph(), row.advice.outcome)[0]
+    const first = fixesFor(row.advice.code, row.advice.at, doc, graphAsDrawn(factoryGraph()), row.advice.outcome)[0]
     const chosen = first?.choices?.[0] ?? first
     return chosen && !chosen.go ? chosen : null
   } catch {
@@ -276,7 +278,7 @@ function PlayRowView({ row, scenario }: { row: PlayRow; scenario: string }) {
  * what-if on the stage" it holds more than the thing's own change, and each can be taken out where it stands.
  */
 function StagedChanges({ row }: { row: PlayRow }) {
-  const ctx = context()
+  const ctx = asDrawn(context())
   const whatIf = ctx ? whatIfsOf(ctx.scenario).find((one) => one.id === row.whatIf) : undefined
   if (!ctx || !whatIf || (whatIf.changes ?? []).length === 0) return null
   return (
@@ -385,7 +387,7 @@ function HeadingView({ heading, scenario, staged }: { heading: Heading; scenario
  * it is one sentence in both places (T6).
  */
 function whereNow(): string | null {
-  const ctx = context()
+  const ctx = asDrawn(context())
   const was = wasBeside()
   if (!ctx || !was || was.constraint === null) return null
   try {
@@ -680,7 +682,7 @@ export function BottleneckPanel() {
   const answered = useRef({ asked: asked?.tick ?? 0, picker })
 
   const scenario = openScenario()
-  const ctx = context()
+  const ctx = asDrawn(context())
   const rows = plays()
   const hand = handNow()
   const aside = asideFor({ aside: asideAll }, scenario.id)

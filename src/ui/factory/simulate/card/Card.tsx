@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { factoryGraph, openScenario, useRun } from '../../../../factory'
+import { openScenario, useRun } from '../../../../factory'
 import { fixesFor } from '../../../../factory/advice'
 import type { Fix } from '../../../../factory/advice'
 import type { FactoryGraph } from '../../../../factory/engine/types'
@@ -7,6 +7,7 @@ import { hasLoad, isTour } from '../../../../model/factory'
 import type { ArchDocument } from '../../../../model/types'
 import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
+import { shapeNames, useGraphAsDrawn } from '../../../lineCard/graphAsDrawn'
 import { loadSaid } from '../../scenarios'
 import { scorecard } from '../model/score'
 import type { ScoreInput, Scorecard as CardData } from '../model/score'
@@ -143,7 +144,7 @@ export function Card() {
   void lastWhatIf
   void staged
   void selection
-  const graph = factoryGraph()
+  const graph = useGraphAsDrawn()
   const scenario = openScenario()
   const whatIf = onStage()
   const comparedWith = comparedName()
@@ -155,7 +156,7 @@ export function Card() {
   const ready = status === 'ready' && run !== null && !awaited
 
   // What the card's words can change with, beside the run: the names of the shapes, and how many things will not run.
-  const names = useMemo(() => [...graph.stations.values()].map((station) => station.label).join('\n'), [graph])
+  const names = useMemo(() => shapeNames(graph), [graph])
   const errors = problems.reduce((count, problem) => count + (problem.level === 'error' ? 1 : 0), 0)
 
   // `graph` and `problems` are new objects with every edit of the document, a move included: the card is asked

@@ -9,8 +9,8 @@ import { homeLoopsLetGoSentence } from '../../model/homeLoopTravel'
 import { sankeysLeftSentence } from '../../model/sankeyTravel'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { historyStep, useDoc } from '../../store/docStore'
+import { withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
-import { asPhaseDraws } from '../find/drawingItems'
 import { shapeName } from '../wrap/words'
 import { answered } from './may'
 import { movedToast } from './words'
@@ -97,7 +97,7 @@ function workGoesInside(doc: ArchDocument, shapeId: ID): boolean {
 /**
  * Moves shapes of the open diagram into the diagram inside one of its shapes, in one undo step, and leaves the
  * editor where the person is: that shape selected alone, its layer the active one, in view; its diagram is not
- * opened. Says what was done in one message, by the names that the phase in hand draws. False, with the sentence that refuses in a message where there is
+ * opened. Says what was done in one message, by the names that the stage draws. False, with the sentence that refuses in a message where there is
  * one, and nothing changed, where the shapes cannot go. Reads the document as it stands, so a gesture that
  * wrote places while it dragged throws its step away first.
  */
@@ -110,7 +110,7 @@ export function moveShapesInto(ids: readonly ID[], targetId: ID): boolean {
     return false
   }
   const { plan } = ready
-  const drawn = asPhaseDraws(before).nodes
+  const drawn = withShapesOnStage(before).nodes
   const names = plan.going.map((id) => shapeName(drawn[id]))
   let sankeys = ''
   useDoc.getState().apply((d) =>

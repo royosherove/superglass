@@ -2,8 +2,7 @@ import { listWords } from '../../model/listWords'
 import type { PutInPlan } from '../../model/putIn'
 import type { ID, NodeItem } from '../../model/types'
 import type { BudgetChange } from './budgets'
-import { whyHas } from '../suggest/words'
-import { shapeName } from '../wrap/words'
+import { quoted, whyHas } from '../suggest/words'
 
 /**
  * Every word of "Put in…": the command's row in the list, the menu's head and rows, and the one message after a
@@ -20,8 +19,6 @@ export const KEYWORDS = 'surround enclose sandbox runtime zone boundary wall rou
 export const MENU_LABEL = 'Put in a zone'
 /** The row that opens the kinds that fit less well. */
 export const MORE = 'More kinds of zone'
-
-const quoted = (node: NodeItem): string => `“${shapeName(node)}”`
 
 /** What is selected, in a sentence: one shape by its name, several by their count. */
 const selectionSaid = (shapes: readonly NodeItem[]): string => (shapes.length === 1 ? quoted(shapes[0]) : `${shapes.length} shapes`)

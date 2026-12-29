@@ -3,8 +3,10 @@ import type { ReactNode } from 'react'
 import { factoryGraph } from '../../../factory'
 import { questionOf } from '../../../factory/story/clicks'
 import { useDoc } from '../../../store/docStore'
+import { useDocWithShapesOnStage } from '../../../store/shapeOnStage'
 import { useUI } from '../../../store/uiStore'
 import { Button, Checkbox, Kbd } from '../../kit'
+import { graphAsDrawn } from '../../lineCard/graphAsDrawn'
 import { runOr, useShellCommand } from '../useShellCommand'
 import { record } from './actions'
 import { answer, recordingKeys, useKeysInCaption, useRecordingNote, useWaysNow, wayNote } from './recording'
@@ -38,13 +40,13 @@ const KEYS_IN_CAPTION = 'The keyboard is in the caption'
 /** The same at length, for whoever points at it. */
 const KEYS_IN_CAPTION_MORE = 'What you type replaces the caption of the step just added. Enter keeps it and gives the keyboard back to the stage; Escape puts the written sentence back.'
 
-/** What the card asks, in place of the list. */
+/** What the card asks, in place of the list, by the names that the stage draws. */
 function Question({ asking }: { asking: Asking }) {
-  const doc = useDoc((state) => state.doc)
+  const drawn = useDocWithShapesOnStage()
   const buttons = useRef<HTMLDivElement>(null)
   const wanted = useStory((state) => state.focus === 'waysOn')
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the graph is the document's: read again when it changes
-  const sentence = useMemo(() => questionOf(factoryGraph(), asking), [asking, doc])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the graph and its names are the drawing's: read again when it changes
+  const sentence = useMemo(() => questionOf(graphAsDrawn(factoryGraph()), asking), [asking, drawn])
 
   // Asked from the keyboard: the first answer takes it. ("Which way?" is a list, and takes it itself.)
   useEffect(() => {

@@ -4,6 +4,7 @@ import { openScenario, stageScope } from '../../factory'
 import { scenariosListed } from '../../model/scenarioNamed'
 import { showPropertiesRow } from '../../scene/overlay/showProperties'
 import { useDoc } from '../../store/docStore'
+import { shapeOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { workLeaves } from '../../workMark/leaves'
 import { countMarks, toldApart } from '../../workMark/marked'
@@ -53,14 +54,15 @@ function scenariosCovered(): number {
 
 /**
  * Marks every source that has no mark, and says how the sources are told apart now: each by its colour, some
- * by their forms, or, with more sources than looks to give, which of them look the same (by name).
+ * by their forms, or, with more sources than looks to give, which of them look the same (by the names that the stage draws).
  */
 function markSources(): void {
   const travels: Travels = useUI.getState().appMode === 'factory' ? 'work' : 'data'
   const ids = unmarkedSources()
   markEachShape(ids, travels)
-  const { byForm, alike } = toldApart(useDoc.getState().doc, sources(), travels)
-  const named = someNames(alike.map((node) => shapeNamed(node.label))).text
+  const { doc } = useDoc.getState()
+  const { byForm, alike } = toldApart(doc, sources(), travels)
+  const named = someNames(alike.map((node) => shapeNamed(shapeOnStage(doc, node).label))).text
   toast(sourcesMarked(ids.length, scenariosCovered(), { byForm, alike: alike.length, named }, travels), 'success')
 }
 

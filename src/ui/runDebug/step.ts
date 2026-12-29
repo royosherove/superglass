@@ -16,6 +16,7 @@ import { useDoc } from '../../store/docStore'
 import { useRunDebug } from '../../store/runDebug'
 import type { RunStop } from '../../store/runDebug'
 import { useUI } from '../../store/uiStore'
+import { graphAsDrawn } from '../lineCard/graphAsDrawn'
 import { say, unsay } from './said'
 import { cardComesWithAStep } from './shown'
 import { beginsHere, goesInByHops, isDone, NO_PIECE, NOTHING_TO_STEP_OUT_OF, playFirst, runEndsHere, storyDoesNotTell } from './words'
@@ -71,9 +72,10 @@ export function steppingNow(): SteppingNow | null {
   const piece = pieceNow()
   if (!run || !reader || piece === null) return null
   const graph = factoryGraph()
+  // The card says the trace that the stops are read from, so both are read by the names that the stage draws.
   // A step of the telling is shown in its own diagram, and the stage goes there by itself.
   if (motion === 'beats') return { piece, stops: stopsOfTelling(run, graph), place: { at: beat, scope: runBeats()[beat]?.scope ?? stageScope() } }
-  return { piece, stops: steppingOf(run, graph, reader, piece).stops, place: { at: playhead().time, scope: scopeNow() } }
+  return { piece, stops: steppingOf(run, graphAsDrawn(graph), reader, piece).stops, place: { at: playhead().time, scope: scopeNow() } }
 }
 
 /** True where a step can take a piece of work in hand by itself: a run of many pieces has one on its record (`run.follow` chooses which). */
@@ -102,6 +104,9 @@ function keepsToTheTelling(): boolean {
   return useUI.getState().factoryView === 'story'
 }
 
+/** What the stage calls a shape that a sentence of a step names. */
+const nameDrawn = (station: StationId): string => shapeName(graphAsDrawn(factoryGraph()).stations.get(station))
+
 /** Why there is nothing more to step to after the last stop: the piece is done, or the record stops while it is still open. */
 function nothingMore({ piece, stops, place }: SteppingNow): string {
   const last = stops.at(-1)
@@ -110,7 +115,7 @@ function nothingMore({ piece, stops, place }: SteppingNow): string {
   const ended = runReader()?.cases().find((work) => work.case === piece)?.ended ?? null
   if (ended !== null) return isDone(capital(workSaid(piece)))
   const at = standsAt(stops, place) ?? last
-  return runEndsHere(workSaid(piece), shapeName(factoryGraph().stations.get(at.station)))
+  return runEndsHere(workSaid(piece), nameDrawn(at.station))
 }
 
 /** No run is on the stage: the key that plays one. */
@@ -132,7 +137,7 @@ export function whyNot(move: Move): string | undefined {
   if (next === null) return move === 'back' ? beginsHere(workSaid(now.piece)) : nothingMore(now)
   if (move !== 'into' || !keepsToTheTelling()) return undefined
   const untold = untoldInside(now, next)
-  return untold === null ? undefined : storyDoesNotTell(shapeName(factoryGraph().stations.get(untold)))
+  return untold === null ? undefined : storyDoesNotTell(nameDrawn(untold))
 }
 
 /** The steps made so far: what waits for the stage to arrive belongs to the last one alone. */
@@ -222,7 +227,7 @@ function followIn(piece: number, shape: StationId): void {
   cardComesWithAStep()
   // Several hops share the moment the work arrives: the playhead stands on the one that brings it to the shape, so that the next is the first shape inside.
   if (arrival) state.seekBeat(arrival.at)
-  say(goesInByHops(workSaid(piece), shapeName(factoryGraph().stations.get(shape)), getCommand('run.restart')?.title ?? ''))
+  say(goesInByHops(workSaid(piece), nameDrawn(shape), getCommand('run.restart')?.title ?? ''))
 }
 
 /**

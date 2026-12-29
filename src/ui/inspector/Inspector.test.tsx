@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { registerShapeTheme } from '../../art'
 import { HEIGHT_ROW } from '../../commands/heightSays'
 import { forgetCommandMeta, splitDefs } from '../../commands/meta'
@@ -684,6 +684,25 @@ describe('Inspector', () => {
       // Nowhere to move along until a side is chosen.
       expect(slider(START_POSITION).getAttribute('aria-disabled')).toBe('true')
       expect(readout(ends()[0])).toBe('Automatic')
+    })
+
+    it('calls the shape at each end as the stage draws it, under a phase that renames it, and as the file does with none in hand', () => {
+      const names = () => ends().map((end) => [end.querySelector('.insp-end__shape')?.textContent, end.getAttribute('aria-label')])
+      act(() =>
+        useDoc.getState().apply((doc) => {
+          doc.phases = [{ id: 'p1', name: 'First' }, { id: 'p2', name: 'Later' }]
+          doc.nodes.b.later = [{ from: 'p2', label: 'Mail slot' }]
+        }),
+      )
+      select({ edgeIds: ['ab'] })
+      const show = (phase: string | null) => act(() => useUI.getState().holdPhase(phase === null ? null : { phase, shapes: Object.keys(useDoc.getState().doc.nodes), gone: [] }))
+      onTestFinished(() => show(null))
+      const file = [['Alpha', 'Starts at Alpha'], ['Beta', 'Ends at Beta']]
+      expect(names()).toEqual(file)
+      show('p2')
+      expect(names()).toEqual([file[0], ['Mail slot', 'Ends at Mail slot']])
+      show('p1')
+      expect(names()).toEqual(file)
     })
 
     it('names the sides so that none can be taken for a face, in the same words in both views', () => {

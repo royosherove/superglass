@@ -5,6 +5,7 @@ import { shapeThemeOf } from '../../model/themes'
 import type { ID } from '../../model/types'
 import { planWrap, wrapShape } from '../../model/wrap'
 import { useDoc } from '../../store/docStore'
+import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { LayerGlyph } from '../inspector/glyphs'
 import { Button, Dialog, isImeKey, Segmented, Select, TextField, Tooltip } from '../kit'
@@ -48,6 +49,8 @@ function Picture({ entry }: { entry: LibraryEntry }) {
 
 function OpenWrapDialog() {
   const doc = useDoc((s) => s.doc)
+  // The wrap is planned on the file; the head and the lines call each shape what the stage calls it.
+  const drawn = useDocWithShapesOnStage()
   const basic = useUI((s) => s.appMode === 'basic')
   // The shapes that were selected when the dialog opened: to change the set, cancel and select again.
   const [ids] = useState<ID[]>(selectedShapes)
@@ -74,9 +77,9 @@ function OpenWrapDialog() {
   // is said, which is the document's and not a run's.
   const lines = useMemo(() => {
     if (!plan) return []
-    if (!basic) return runLines(doc, plan)
-    return [waysAboveLine(doc, plan), waysBelowLine(doc, plan)].filter((line): line is string => line !== null)
-  }, [doc, plan, basic])
+    if (!basic) return runLines(doc, plan, drawn)
+    return [waysAboveLine(doc, plan), waysBelowLine(doc, plan, drawn)].filter((line): line is string => line !== null)
+  }, [doc, plan, basic, drawn])
 
   const close = (): void => useUI.getState().openDialog(null)
   const wrap = (): void => {
@@ -161,7 +164,7 @@ function OpenWrapDialog() {
     }
   }
 
-  const head = headWords(asRead(doc, plan.inside).map(shapeName), plan.between.length, plan.crossing.length)
+  const head = headWords(asRead(drawn, plan.inside).map(shapeName), plan.between.length, plan.crossing.length)
   // Top of the stack first, as the layers pane lists them.
   const stack = [...plan.layers].reverse().flatMap((at) => {
     const found = doc.layers.find((l) => l.id === at.id)

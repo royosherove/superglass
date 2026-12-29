@@ -14,6 +14,7 @@ import { useUI } from '../store/uiStore'
 import { registerAllCommands } from './defs/index'
 import { doc, edge, press, resetApp, sampleDocument, select, toasts } from './defs/testkit'
 import { commandUnavailable } from './meta'
+import { drawnAsFile, showLaterNames, wearNames } from './phaseShownTestkit'
 import { getCommand, setSingleKeysEnabled, shortcutLabel } from './registry'
 import { connectorsToTurn, reverseConnectors, reversedSays } from './reverseConnectors'
 import type { Turned } from './reverseConnectors'
@@ -51,6 +52,7 @@ const edges = () => structuredClone(doc().edges)
 beforeEach(() => {
   resetApp(drawing())
 })
+afterEach(drawnAsFile)
 
 describe('"Reverse connector direction": the act', () => {
   it('turns every selected connector, whatever else is selected, in one undo step that gives each back', () => {
@@ -231,6 +233,15 @@ describe('"Reverse connector direction" in AI factory: what the turn did to a ru
     expect(toasts()).toEqual([])
   })
 
+  it('names a shape in its second message as the stage draws it', () => {
+    const id = inTheExample({ text: 'passed' })
+    const named = (label: string) => Object.values(doc().nodes).find((node) => node.label.replace(/\s+/g, ' ') === label)!.id
+    showLaterNames({ [named('CI pipeline')]: 'Night checks', [named('Reviewer agent')]: 'Second look' })
+    select([], [id])
+    reverseConnectors()
+    expect(toasts().at(-1)).toBe(NEVER_ENDS.replace('CI pipeline', 'Night checks').replace('Reviewer agent', 'Second look'))
+  })
+
   it('leaves a "When" as it is set and says the row "To fix" gains; a second press gives the document it was and takes the sentence down', () => {
     const id = inTheExample({ text: 'passed' })
     const before = structuredClone(doc())
@@ -300,6 +311,21 @@ describe('"Reverse connector direction": what it says', () => {
     reverseConnectors()
     expect(toasts()).toEqual([`Reversed: it now goes from Cache to Client. ${undoKey() ?? 'Undo'} turns it back.`])
     expect(useUI.getState().toasts[0].tone).toBe('success')
+  })
+
+  it('names the two shapes as the stage draws them, by the phase that is shown and by the step that is told; a shape inside keeps its own name', () => {
+    showLaterNames({ b: 'Second look' })
+    select([], ['ab'])
+    reverseConnectors()
+    expect(toasts().join(' ')).toContain('it now goes from Second look to Client.')
+    wearNames({ b: 'Look at noon' })
+    select([], ['bc'])
+    reverseConnectors()
+    expect(toasts().join(' ')).toContain('it now goes from Store to Look at noon.')
+    expect(toasts().join(' ')).toContain('It now comes out of Lint.')
+    drawnAsFile()
+    reverseConnectors()
+    expect(toasts().join(' ')).toContain('it now goes from Route to Store.')
   })
 
   it('says of a second turn where the connector goes now, in the place of what the first turn said', () => {

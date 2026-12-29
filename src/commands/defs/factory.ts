@@ -2,7 +2,7 @@ import { editableScenario, engine, factoryGraph, openScenario, outcomeWords, pic
 import type { RunPart } from '../../factory'
 import { HANDED_REFUSALS } from '../../factory'
 import { playable } from '../../factory/playable'
-import type { Beat, CaseSummary } from '../../factory/engine'
+import type { Beat, CaseSummary, FactoryGraph } from '../../factory/engine'
 import { LENSES } from '../../factory/lenses'
 import { NO_LUCK, NO_LUCK_IN_A_TOUR } from '../../factory/lucks'
 import { stepsFromRun, stepsFromSelection } from '../../factory/story'
@@ -35,6 +35,7 @@ import { factoryViewParts, onFactoryViewsChanged } from '../../ui/factory/slots'
 import { allViews, onViewRowsChanged, viewCommandId, viewRow } from '../../ui/factory/viewList'
 import { FACTORY_VIEW_INFO, viewHasTab, viewName } from '../../ui/factory/views'
 import { whatIfActions } from '../../ui/factory/whatIfActions'
+import { graphAsDrawn } from '../../ui/lineCard/graphAsDrawn'
 import { leanTakes, partAwayBecause, partShown } from '../../ui/modes/parts'
 import { walksPhases } from '../../ui/phases/walk'
 import { NAME_ROOM_ALONE, shortName } from '../../ui/phases/words'
@@ -979,9 +980,8 @@ function endsAs(work: CaseSummary, lead: CaseSummary | null): boolean {
   return lead !== null && lead.fate === work.fate && lead.at === work.at && lead.outcome === work.outcome
 }
 
-/** How a piece of work ended, as the strip says it of a lead (2.5): "failed at CI pipeline", "dropped at Filter". */
-function endingWords(work: CaseSummary): string {
-  const graph = factoryGraph()
+/** How a piece of work ended, as the strip says it of a lead (2.5), by the names of `graph`: "failed at CI pipeline", "dropped at Filter". */
+function endingWords(work: CaseSummary, graph: FactoryGraph): string {
   // The shape of the diagram the run is of: work that ended inside a shape is said to have ended at that shape.
   let station = graph.stations.get(work.at)
   while (station && station.parent !== null) station = graph.stations.get(station.parent)
@@ -1037,7 +1037,7 @@ function tellAsItWent(work: CaseSummary, steps: ScenarioStep[]): void {
   const own = factoryOf(currentDoc()).scenarios
   const place = own.findIndex((scenario) => scenario.id === from.id)
   const told: Omit<Scenario, 'id' | 'about'> = { name, load: 'one', starts, steps, changes: from.changes, expects: [], clock }
-  // How the story ends, beside how the work ended, when that was not well.
+  // How the story ends, beside how the work ended, when that was not well. The message names a shape as the stage draws it.
   const endedBadly = work.fate === 'failed' || work.fate === 'dropped'
   let ending = ''
   const lead = endedBadly ? leadEnds({ ...told, about: '' }) : null
@@ -1046,13 +1046,13 @@ function tellAsItWent(work: CaseSummary, steps: ScenarioStep[]): void {
     const changes = change === null ? null : [...from.changes, change]
     if (changes !== null && endsAs(work, leadEnds({ ...told, about: '', changes }))) {
       told.changes = changes
-      ending = ` It ends as it did: ${endingWords(work)}.`
+      ending = ` It ends as it did: ${endingWords(work, graphAsDrawn(factoryGraph()))}.`
     } else {
-      ending = ` Told again it does not end as it did: ${endingWords(work)}.`
+      ending = ` Told again it does not end as it did: ${endingWords(work, graphAsDrawn(factoryGraph()))}.`
     }
   }
-  // Work that did not end well says so where the scenario is listed, too.
-  const how = endedBadly ? `: ${endingWords(work)}` : ''
+  // Work that did not end well says so where the scenario is listed, too: that is written, so by the name of the file.
+  const how = endedBadly ? `: ${endingWords(work, factoryGraph())}` : ''
   const about = clip(`The path ${work.name} took in “${from.name}”${how}.`, 400)
   const { beat, part } = useRun.getState()
   const id = useDoc.getState().addScenario({ ...told, about }, place >= 0 ? place + 1 : undefined)

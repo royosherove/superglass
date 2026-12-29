@@ -83,7 +83,7 @@ const listedNow = (file: LookedFile): LookedFile => ({ ...file, entry: { ...file
 const shown = ({ id, name, about, release, icons, shapes, faults }: PackRow): Partial<PackRow> => ({ id, name, about, release, icons, shapes, faults })
 const planOf = (workspace: string, ...packs: LookedPack[]): unknown => planInstall(workspace, packs)
 const write = (workspace: string, pack: LookedPack, replaces: string | null = null) => writePack(startInstall(workspace), pack, replaces, NOW)
-/** The path of a name that a call of the system was handed, whichever way led to its folder: an install names what it makes beneath the folders that it holds open. */
+/** The path of a name that a call of the system was handed, whichever way led to its folder: an install and a removal name what they make and move beneath the folders that they hold open. */
 const plainly = (file: fs.PathLike): string => path.join(fs.realpathSync(path.dirname(String(file))), path.basename(String(file)))
 const busy = (): never => {
   throw Object.assign(new Error('busy'), { code: 'EBUSY' })
@@ -471,7 +471,13 @@ describe('a pack is taken out of packs/ of a workspace', () => {
     fs.writeFileSync(path.join(pack, 'unread.bin'), 'x', { mode: 0o000 })
     const [stood, beside] = [lies(pack), holds(path.join(workspace, 'packs', 'other'))]
     const asked: string[] = []
+    const { renameSync: real } = await vi.importActual<typeof import('node:fs')>('node:fs')
+    const renamed: string[][] = []
     vi.mocked(fs.renameSync).mockClear()
+    vi.mocked(fs.renameSync).mockImplementationOnce((from, to) => {
+      renamed.push([plainly(from), plainly(to)])
+      real(from, to)
+    })
 
     const answer = await removePack(workspace, 'hello', async (id) => asked.push(id) > 0, NOW)
 
@@ -480,7 +486,8 @@ describe('a pack is taken out of packs/ of a workspace', () => {
     const moved = path.join(workspace, 'packs', '.removed', aside[0], 'hello')
     expect(answer).toEqual({ ok: true, id: 'hello', moved })
     expect(asked).toEqual(['hello'])
-    expect(vi.mocked(fs.renameSync).mock.calls).toEqual([[pack, moved]])
+    expect(renamed).toEqual([[pack, moved]])
+    expect(fs.renameSync).toHaveBeenCalledOnce()
     expect(lies(moved)).toEqual(stood)
     expect(stood).toContain('a-link -> /etc/hostname')
     expect(holds(path.join(workspace, 'packs', 'other'))).toEqual(beside)

@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { flushSync } from 'react-dom'
-import { factoryGraph, useRun } from '../../../factory'
+import { useRun } from '../../../factory'
 import { MIXED_TIP, namerOf, sayFilling, sayLucks, sayLucksTip, sayMixedOnCard, sayRunOfThose, sayWhyNot, tallyDigest } from '../../../factory/lucks'
 import { useLucks, wantLucks } from '../../../factory/lucks/live'
 import { TONE_COLORS } from '../../../model/factory'
 import { useDoc } from '../../../store/docStore'
 import { saidInUse } from '../../chrome/leanPlace'
 import { Tooltip } from '../../kit'
+import { useGraphAsDrawn } from '../../lineCard/graphAsDrawn'
 import { LuckChooser } from './LuckChooser'
 import { LucksPair } from './LucksPair'
 import { roomUnderCard, stageOfCard, standsIn } from './room'
@@ -170,7 +171,7 @@ export function LucksLine({ short }: LucksLineProps) {
   const bar = { borderInlineStartColor: TONE_COLORS.plain }
 
   // A shape reads in the count as it reads in the verdict above it.
-  const name = namerOf(factoryGraph())
+  const name = namerOf(useGraphAsDrawn())
   // The count that is current; while the next one is on its way, the last one, muted.
   const shown = state === 'none' ? null : state === 'in' ? tally : last
   const sentence = shown ? sayLucks(shown, name, stage) : null

@@ -26,6 +26,7 @@ import { cutIn } from '../../scene/stage/sheets/layerCut'
 import { laidHomeLoops } from '../../sim/loopsPlay'
 import { useDoc } from '../../store/docStore'
 import { useShapesShown } from '../../store/selectors'
+import { usePartOnStage } from '../../store/shapeOnStage'
 import { useLeanInUse } from '../../store/shellChoice'
 import { hiddenByPerson, useUI } from '../../store/uiStore'
 import { playheadWords } from '../factory/readout'
@@ -97,10 +98,10 @@ function useBesideTakes(nodeIds: readonly ID[], atRest: boolean): boolean {
   })
 }
 
-/** The names of the two shapes of the picked loop, or null where no loop of the open diagram is picked. */
-function pickedLoopNames(doc: ArchDocument, id: ID | null): { home: string; end: string } | null {
-  const picked = id === null ? undefined : homeLoopsOf(doc).find((one) => one.id === id)
-  return picked ? { home: doc.nodes[picked.home].label, end: doc.nodes[picked.end].label } : null
+/** The names of the two shapes of the picked loop as that drawing has them, or null where no loop of the open diagram is picked. */
+function pickedLoopNames(drawn: ArchDocument, id: ID | null): { home: string; end: string } | null {
+  const picked = id === null ? undefined : homeLoopsOf(drawn).find((one) => one.id === id)
+  return picked ? { home: drawn.nodes[picked.home].label, end: drawn.nodes[picked.end].label } : null
 }
 
 /**
@@ -176,25 +177,16 @@ export function connectorHandle(pressed: string | null): ConnectorHandle | null 
   return family === 'waypoint' || family === 'mid' ? 'bend' : null
 }
 
-function onDrawingOrHandsChanged(listener: () => void): () => void {
-  const stops = [useUI.subscribe(listener), useDoc.subscribe(listener)]
-  return () => {
-    for (const stop of stops) stop()
-  }
-}
-
-/** The name of the shape that Enter would join the armed one to; null where Enter drops it on its own. */
-function joinedName(): string | null {
-  const shape = shapeToJoin()
-  return shape ? shapeName(shape) : null
-}
-
 /**
- * `joinedName`, asked again whenever the drawing or what the hands hold changes: the rule is the commands'
- * (`shapeToJoin`, commands/place.ts), so the bar says what Enter will do and nothing is decided here.
+ * The name that the stage draws of the shape that Enter would join the armed one to; null where Enter drops it on
+ * its own. Asked again whenever the drawing, what is drawn of it or what the hands hold changes: the rule is the
+ * commands' (`shapeToJoin`, commands/place.ts), so the bar says what Enter will do and nothing is decided here.
  */
 function useJoinedName(): string | null {
-  return useSyncExternalStore(onDrawingOrHandsChanged, joinedName)
+  return usePartOnStage((drawn) => {
+    const shape = shapeToJoin()
+    return shape ? shapeName(drawn.nodes[shape.id]) : null
+  })
 }
 
 /** What the pointer and the keys are doing right now, for the hint (see `hints.ts`). */
@@ -246,9 +238,9 @@ function useHintContext(): HintContext {
   const aside = useAsideNames()
   const asidePerson = useUI(asideByPerson)
 
-  // The picked loop by the names of its two shapes: the bar says it as it says a selection.
+  // The picked loop by the names of its two shapes as the stage draws them: the bar says it as it says a selection.
   const pickedHomeLoopId = useUI((s) => s.pickedHomeLoopId)
-  const homeLoop = useDoc(useShallow((s) => pickedLoopNames(s.doc, pickedHomeLoopId)))
+  const homeLoop = usePartOnStage(useShallow((drawn) => pickedLoopNames(drawn, pickedHomeLoopId)))
   // The picked loop is one that a hand can bend: in the 2D view, where it takes a width by hand.
   const shapesShown = useShapesShown()
   const loopBends = useDoc((s) => {
@@ -262,8 +254,8 @@ function useHintContext(): HintContext {
   const draftRoom = useVisuals(useShallow((s) => s.homeLoopDraft?.room ?? null))
   // The end of a picked loop that is carried by its handle: the same ghost, said in its own words.
   const draftCarried = useVisuals((s) => s.homeLoopDraft?.carried?.end)
-  const draftHome = useDoc((s) => (draftHomeId === undefined ? undefined : (s.doc.nodes[draftHomeId]?.label ?? '')))
-  const draftEnd = useDoc((s) => (draftOver ? (s.doc.nodes[draftOver.endId]?.label ?? '') : null))
+  const draftHome = usePartOnStage((drawn) => (draftHomeId === undefined ? undefined : (drawn.nodes[draftHomeId]?.label ?? '')))
+  const draftEnd = usePartOnStage((drawn) => (draftOver ? (drawn.nodes[draftOver.endId]?.label ?? '') : null))
   const homeLoopDraft = useMemo(
     () => (draftHome === undefined ? null : { home: draftHome, over: draftOver && draftEnd !== null ? { end: draftEnd, why: draftOver.why } : null, overEmpty: draftOverEmpty, ...(draftRoom && { room: draftRoom }), ...(draftCarried && { carried: draftCarried }) }),
     [draftHome, draftOver, draftEnd, draftOverEmpty, draftRoom, draftCarried],

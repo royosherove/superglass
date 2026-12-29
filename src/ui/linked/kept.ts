@@ -2,6 +2,7 @@ import type { LinkAddress } from '../../model/linkAddress'
 import type { ID } from '../../model/types'
 import { notify } from '../../persistence/notify'
 import { useDoc } from '../../store/docStore'
+import { shapeOnStage } from '../../store/shapeOnStage'
 import type { Toast } from '../../store/uiStore'
 import { askLinked } from '../../remote/linked'
 import { mayAskServer } from '../agent/agent'
@@ -67,8 +68,11 @@ async function within<T>(ms: number, answer: Promise<T>): Promise<T | 'silent'> 
 export async function goKept(asked: LinkAddress, namedByHost = false, shape?: ID, justLinked = false): Promise<void> {
   if (handIsBusy()) return
   // The drawing of the press: a copy that opens takes its place on the stage.
-  const { id: drawing, name: drawingName, nodes } = useDoc.getState().doc
-  const shapeName = (shape === undefined ? undefined : nodes[shape]?.label) ?? ''
+  const { doc } = useDoc.getState()
+  const { id: drawing, name: drawingName } = doc
+  const pressed = shape === undefined ? undefined : doc.nodes[shape]
+  /** The name that the stage drew of the shape at the press. */
+  const shapeName = pressed ? shapeOnStage(doc, pressed).label : ''
   /** Nothing opens and nothing is asked, and `why` says why, where there is something to say. */
   const nothing = (why?: string): void => {
     if (justLinked) endQuestion()

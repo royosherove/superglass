@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
+import { drawnAsFile, showLaterNames, wearNames } from '../../commands/phaseShownTestkit'
 import { runCommand } from '../../commands/registry'
 import { doc, resetApp, select } from '../../commands/defs/testkit'
 import { createDocument, createEdge, createNode } from '../../model/defaults'
@@ -60,6 +61,7 @@ beforeEach(() => {
   act(() => root.render(<Offers />))
 })
 afterEach(() => {
+  act(drawnAsFile)
   act(() => root.unmount())
   host.remove()
 })
@@ -239,6 +241,16 @@ describe('the offers beside a shape in hand', () => {
     )
     inHand('agent')
     expect(said()).toEqual(['sandbox', 'model', 'tools', 'more'])
+  })
+
+  it('say the shape by the name that the stage draws, and follow a phase and a step that give it another', () => {
+    inHand('agent')
+    const sandbox = (): string | null | undefined => buttons().find((button) => button.dataset.offer === 'sandbox')?.getAttribute('aria-label')
+    expect(sandbox()).toContain('“Ali”')
+    act(() => showLaterNames({ agent: 'Night agent' }))
+    expect(sandbox()).toContain('“Night agent”')
+    act(() => wearNames({ agent: 'Agent at noon' }))
+    expect(sandbox()).toContain('“Agent at noon”')
   })
 
   it('open a list at "Trigger" and the menu of every row at "More…", and make nothing at Enter afterwards', () => {

@@ -13,17 +13,16 @@ let last: { scenario: Scenario; trail: unknown; kept: unknown; graph: FactoryGra
  * `triedRows` of the scenario in hand, the runtime's trail, what the view's store kept and the drawing. With the
  * drawing a round before is named by its changes in words ("Before, on top of Reviewers: works all hours:"), and
  * two rounds that kept one thing with two numbers are two lines, each over its own rows. Read by the dock and by
- * "Copy the bottleneck as text", so that the copy lists the rounds as the exported file does. Asked once for the
- * same four.
+ * "Copy the bottleneck as text", so that the copy lists the rounds as the exported file does: the dock hands the
+ * drawing by the names that the stage draws, the copy by those of the file. Asked once for the same four.
  *
  * What a thing to try is held against stays the session's (`triedNow`): it reads the rows of the round in hand,
  * which are the same either way.
  */
-export function triedWithDrawing(): readonly Tried[] {
+export function triedWithDrawing(graph: FactoryGraph = factoryGraph()): readonly Tried[] {
   const scenario = openScenario()
   const trail = useRun.getState().tried
   const kept = keptFor(useBottleneck.getState(), scenario.id)
-  const graph = factoryGraph()
   if (!last || last.scenario !== scenario || last.trail !== trail || last.kept !== kept || last.graph !== graph) {
     last = { scenario, trail, kept, graph, rows: triedRows(scenario, trail, kept, graph) }
   }

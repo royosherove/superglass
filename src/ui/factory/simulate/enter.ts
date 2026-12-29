@@ -9,6 +9,7 @@ import type { ScenarioChange } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import type { SidePanelTab } from '../../../store/uiStore'
+import { graphAsDrawn } from '../../lineCard/graphAsDrawn'
 import { viewOpensOn } from '../../sidePanel/away'
 import { hereFor } from './model/fields'
 import { linkOf, stationsOf } from './model/whatIf'
@@ -188,7 +189,7 @@ function drawnOf(target: Target, graph: FactoryGraph): string | null {
  * things are selected, or the card shows no number for what is.
  */
 export function hint(): string | null {
-  const graph = factoryGraph()
+  const graph = graphAsDrawn(factoryGraph())
   if (graph.stations.size === 0) return null
   const targets = targetsOfSelection()
   if (targets.length === 0) {

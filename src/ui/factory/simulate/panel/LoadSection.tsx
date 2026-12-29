@@ -1,6 +1,6 @@
 import { ChevronDown } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
-import { factoryGraph, formatClock, formatSpan, openScenario } from '../../../../factory'
+import { formatClock, formatSpan, openScenario } from '../../../../factory'
 import type { FactoryGraph, Station } from '../../../../factory/engine/types'
 import { formatCount } from '../../../../factory/words'
 import { isTour, scenariosOf } from '../../../../model/factory'
@@ -8,6 +8,7 @@ import type { ID, NodeRef, Scenario, ScenarioStart } from '../../../../model/typ
 import { FACTORY_LIMITS } from '../../../../model/validate'
 import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
+import { useGraphAsDrawn } from '../../../lineCard/graphAsDrawn'
 import { Button, Field, isImeKey, MenuButton, Section, Select, TextField, Tooltip } from '../../../kit'
 import type { MenuItem, SelectOption } from '../../../kit'
 import { SourceTile } from '../../../workMark/SourceTile'
@@ -84,7 +85,7 @@ export function LoadSection({ open, onOpenChange }: { open?: boolean; onOpenChan
   useUI((s) => s.scenarioId)
   const build = useShellCommand('factory.view.build')
   const scenario = openScenario()
-  const graph = factoryGraph()
+  const graph = useGraphAsDrawn()
   const sources = sourcesOf(graph)
   const stream = scenario.load === 'stream'
   const { day } = scenario.clock

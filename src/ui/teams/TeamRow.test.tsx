@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
+import { drawnAsFile, showLaterNames, wearNames } from '../../commands/phaseShownTestkit'
 import { resetApp, select } from '../../commands/defs/testkit'
 import { threeTeams } from '../../factory/teams/testkit'
 import { useUI } from '../../store/uiStore'
@@ -53,6 +54,17 @@ describe('the row "Team" of the Design panel', () => {
   it('says from where a team comes that is not the shape’s own', () => {
     expect(row('deploy').words).toBe('Operations, from the zone Ops')
     expect(row('inbox').words).toBe('Security, from Reviewer, whom it keeps work for')
+  })
+
+  it('names the shape or zone that gives the team as the stage draws it, and follows a phase and a step', () => {
+    const words = (): string | null | undefined => host.querySelector('.team-row__words')?.textContent
+    row('inbox')
+    act(() => showLaterNames({ reviewer: 'Second look' }))
+    expect(words()).toBe('Security, from Second look, whom it keeps work for')
+    act(() => wearNames({ reviewer: 'Look at noon' }))
+    expect(words()).toBe('Security, from Look at noon, whom it keeps work for')
+    act(drawnAsFile)
+    expect(words()).toBe('Security, from Reviewer, whom it keeps work for')
   })
 
   it('says the drawing’s spelling of a team that a shape writes another way', () => {

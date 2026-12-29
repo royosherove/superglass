@@ -1,12 +1,13 @@
 import { ChevronDown, ChevronRight, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { factoryGraph, formatCount, openScenario, useRun } from '../../../../factory'
+import { formatCount, openScenario, useRun } from '../../../../factory'
 import type { RunState } from '../../../../factory'
 import { whatIfOf } from '../../../../factory/simulate'
 import type { ID } from '../../../../model/types'
 import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
+import { useGraphAsDrawn } from '../../../lineCard/graphAsDrawn'
 import { cx, IconButton } from '../../../kit'
 import { runOr, useShellCommand } from '../../useShellCommand'
 import { whatIfActions } from '../../whatIfActions'
@@ -171,8 +172,8 @@ export function BottleneckDock() {
   const [trials, showTrials] = useState(true)
 
   // The rows with the drawing handed in: a round before is named by its changes in words.
-  const rows = triedWithDrawing()
-  const graph = factoryGraph()
+  const graph = useGraphAsDrawn()
+  const rows = triedWithDrawing(graph)
   const run = useRun.getState().run
   const table = useMemo(() => dockOf(rows, staged, graph, run), [rows, staged, graph, run])
 

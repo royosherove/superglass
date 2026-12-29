@@ -8,6 +8,7 @@ import type { FactoryGraph } from '../../../../factory/engine/types'
 import type { EdgeFactory, ID, NodeFactory, Scenario, ScenarioChange } from '../../../../model/types'
 import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
+import { useGraphAsDrawn } from '../../../lineCard/graphAsDrawn'
 import { RunFieldRow } from '../../build/panel/fields'
 import { Button, isImeKey, MenuButton } from '../../../kit'
 import type { MenuItem } from '../../../kit'
@@ -193,7 +194,7 @@ export function HereFields({ targets }: HereFieldsProps) {
   /** True while such a row goes away: what was typed in it is not kept. */
   const dropping = useRef(false)
 
-  const graph = factoryGraph()
+  const graph = useGraphAsDrawn()
   const scenario = openScenario()
   const whatIf = onStage()
   const whatIfId = whatIf ? whatIf.id : null

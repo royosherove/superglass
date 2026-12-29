@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { drawnAsFile, showLaterNames, wearNames } from '../../commands/phaseShownTestkit'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -80,6 +81,7 @@ beforeAll(() => {
   layCfnTypeCommands()
 })
 
+afterEach(drawnAsFile)
 beforeEach(() => {
   localStorage.clear()
   resetApp()
@@ -326,6 +328,14 @@ describe('the line under the field of the list of shapes', () => {
     expect(says(agent)).toBe(landsConnected('Store', ALONE_KEY, ENTER))
     select(['a', 'c'])
     expect(says(agent)).toBe(landsInTheMiddle(ENTER))
+  })
+
+  it('names the selected shape as the stage draws it', () => {
+    select(['c'])
+    showLaterNames({ c: 'Night store' })
+    expect(says(rowOf(AGENT, 'agent'))).toBe(landsConnected('Night store', ALONE_KEY, ENTER))
+    wearNames({ c: 'Store at noon' })
+    expect(says(rowOf(AGENT, 'agent'))).toBe(landsConnected('Store at noon', ALONE_KEY, ENTER))
   })
 
   it('names the key that lands the kind on its own, as the house says that chord, only while a press would connect it: not with nothing selected, not for a zone, and not while the layer in hand takes no shape', () => {

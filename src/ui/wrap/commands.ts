@@ -16,6 +16,7 @@ import { waysInto } from '../../model/wrap'
 import type { WrapAs } from '../../model/wrap'
 import { bridge, worldToScreen } from '../../scene/bridge'
 import { historyStep, useDoc } from '../../store/docStore'
+import { withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { isAwsOnly } from '../rail/aws'
 import { rememberConcept } from '../rail/recent'
@@ -25,7 +26,8 @@ import { asRead, listed, lockedRefusal, lostWaysToast, REASON, shapeName, UNWRAP
 /**
  * "Wrap the selection in a new shape" and "Unwrap this shape": the commands, what each does (the wrap once its
  * dialog has asked), and what it leaves of the editor afterwards. The document's part is the store's
- * `wrapNodes` (model/wrap.ts) and one recipe over `applyUnwrap` (model/unwrap.ts).
+ * `wrapNodes` (model/wrap.ts) and one recipe over `applyUnwrap` (model/unwrap.ts). What a message says of a shape
+ * of the open diagram is the name that the stage draws.
  */
 
 /** The shapes of the open diagram that are selected, as ids. Selected connectors do not count. */
@@ -38,7 +40,7 @@ export function selectedShapes(): ID[] {
 export function askWrap(): void {
   const ids = selectedShapes()
   if (ids.length < 2) return
-  const refusal = lockedRefusal(currentDoc(), ids)
+  const refusal = lockedRefusal(withShapesOnStage(currentDoc()), ids)
   if (refusal) {
     toast(refusal)
     return
@@ -290,7 +292,8 @@ export function unwrapSelected(): ID[] | null {
   const shape = shapeToUnwrap()
   if (!shape) return null
   const doc = currentDoc()
-  const refusal = unwrapRefusal(doc, doc, shape.id)
+  const drawn = withShapesOnStage(doc)
+  const refusal = unwrapRefusal(drawn, drawn, shape.id)
   if (refusal) {
     toast(refusal)
     return null
@@ -302,7 +305,7 @@ export function unwrapSelected(): ID[] | null {
     grid: doc.settings.snapToGrid ? doc.settings.gridSize : undefined,
   })
   if (!plan) return null
-  const name = shapeName(shape)
+  const name = shapeName(drawn.nodes[shape.id])
   const layerName = doc.layers.find((layer) => layer.id === shape.layerId)?.name ?? 'its layer'
   // The sides this session's wrap of the shape found at the ends that still say a shape inside: counted after
   // the Unwrap, those that are not what they were. (Of a shape from a file nobody knows, and nothing is said.)
@@ -393,9 +396,10 @@ export function unwrapSelected(): ID[] | null {
   const came = plan.shapes.map((one) => one.id).filter((id) => !!after.nodes[id])
   if (after.nodes[shape.id] || came.length === 0) return null
   const sides = had.filter((one) => after.edges[one.id] && after.edges[one.id][one.end].side !== one.was.side).length
+  const named = withShapesOnStage(after).nodes
   // The shapes at which the connectors that left and said nothing start now: the way out, and where one waits
   // for an outcome, the shape that ends that way.
-  const startsAt = [...new Set(plan.ends.filter((one) => !one.said && one.end === 'source').map((one) => one.to))].flatMap((id) => (after.nodes[id] ? [shapeName(after.nodes[id])] : []))
+  const startsAt = [...new Set(plan.ends.filter((one) => !one.said && one.end === 'source').map((one) => one.to))].flatMap((id) => (after.nodes[id] ? [shapeName(named[id])] : []))
   // The ends that came out at a shape with a diagram inside and say no shape inside it. A wrap round such a
   // shape forgets what they said there, and of a shape this session did not wrap (or whose way does not hold
   // any more) nobody can give it back: counted, but for the ends this session's wrap found saying nothing.
@@ -434,21 +438,21 @@ export function unwrapSelected(): ID[] | null {
         moved: plan.moved,
         arriving: plan.unsaid.arriving,
         leaving: plan.unsaid.leaving,
-        entry: after.nodes[plan.entry] ? shapeName(after.nodes[plan.entry]) : '',
+        entry: after.nodes[plan.entry] ? shapeName(named[plan.entry]) : '',
         exit: listed(startsAt),
         unsaidInside: {
           connectors: new Set(silent.map((one) => one.edge)).size,
           goesIn: silent.some((one) => one.end === 'target'),
           comesOut: silent.some((one) => one.end === 'source'),
-          shape: silentAt.length === 1 ? shapeName(after.nodes[silentAt[0]]) : null,
+          shape: silentAt.length === 1 ? shapeName(named[silentAt[0]]) : null,
         },
         above: {
           connectors: new Set(guessed.map((one) => `${one.diagram ?? ''}/${one.edge}`)).size,
           goesIn: guessed.some((one) => one.end === 'target'),
           comesOut: guessed.some((one) => one.end === 'source'),
           shape: guessedAt.length === 1 ? guessed[0].name : null,
-          entry: after.nodes[plan.entry] ? shapeName(after.nodes[plan.entry]) : '',
-          exit: after.nodes[plan.exit] ? shapeName(after.nodes[plan.exit]) : '',
+          entry: after.nodes[plan.entry] ? shapeName(named[plan.entry]) : '',
+          exit: after.nodes[plan.exit] ? shapeName(named[plan.exit]) : '',
         },
         stories,
         sides,
@@ -479,7 +483,7 @@ export function tellLostWays(): void {
     if (state.doc === before.doc || historyStep() !== null) return
     const lost = lostInsides(before.doc, state.doc)
     if (lost.length === 0) return
-    const diagrams = new Map(liveDiagrams(state.doc).map((one) => [one.id, one.content]))
+    const diagrams = new Map(liveDiagrams(withShapesOnStage(state.doc)).map((one) => [one.id, one.content]))
     const ends = lost.map((one) => {
       const shape = diagrams.get(one.diagram)?.nodes[one.shape]
       return { connector: `${one.diagram ?? ''}/${one.edge}`, end: one.end, shape: `${one.diagram ?? ''}/${one.shape}`, name: shape ? shapeName(shape) : 'a shape' }

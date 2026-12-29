@@ -5,6 +5,7 @@ import { thereIn } from '../../model/phases'
 import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
 import { buildContextMenu } from '../../scene/overlay/contextMenu'
 import { useDoc } from '../../store/docStore'
+import { drawnAsFile, pressPhase, wearNames } from '../phaseShownTestkit'
 import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import { asWhereNoFolderCame, folderHasCome } from '../../ui/chrome/leanStands'
@@ -47,6 +48,7 @@ beforeAll(() => {
   uninstall = installHotkeys(window)
 })
 afterAll(() => uninstall())
+afterEach(drawnAsFile)
 beforeEach(() => {
   resetApp(phasesFixture())
 })
@@ -83,6 +85,21 @@ describe('Delete while a later phase is in hand', () => {
     runCommand('edit.delete')
     expect([node('n_deploy_pipeline'), edge('e_review_deploy_pipeline'), edge('e_deploy_pipeline_production')]).toEqual([undefined, undefined, undefined])
     expect(toasts()).toEqual([])
+  })
+
+  it('names what went and what stays before as the stage draws it', () => {
+    const named = (): void => useDoc.getState().apply((draft) => void (draft.nodes.n_ticket.later = [{ from: SCALE, label: 'Order' }]))
+    named()
+    pressPhase(SCALE)
+    select(['n_ticket'])
+    runCommand('edit.delete')
+    expect(toasts().at(-1)).toBe(`“Order” is gone from “Scale”. It stays in earlier phases. ${undoKey()} puts it back.`)
+    resetApp(phasesFixture())
+    drawnAsFile()
+    wearNames({ n_ticket: 'Order at noon' })
+    select(['n_ticket'])
+    runCommand('edit.delete')
+    expect(toasts().at(-1)).toBe(`Deleted Order at noon and 1 connector from every phase. ${undoKey()} brings them back.`)
   })
 
   it('with no phase in hand, and with the first, takes the shape out of every phase, and says so with the way back', () => {

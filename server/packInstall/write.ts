@@ -10,7 +10,7 @@ import { ORIGIN_FOLDER, originFile, writeOrigin } from '../../src/extend/packs/o
 import type { OriginFile, PackOrigin } from '../../src/extend/packs/origin'
 import { BYTES_MOST, ICON_SET, ICONS, onADisk, SHAPES } from '../../src/extend/packs/packPath'
 import { formatCount } from '../../src/factory/words'
-import { folderHeld } from '../keptFolder'
+import { folderHeld, ownFolderAt } from '../keptFolder'
 import type { HeldFolder } from '../keptFolder'
 import { sha256Of } from '../linkedCopies'
 import { bytesOf, entriesOf, PACKS_FOLDER, readPack, standingAt, standingIn } from '../packs'
@@ -44,11 +44,14 @@ import type { LookedFile, LookedPack, LookEntry, MemoryPack } from './look'
  *   A path is the workspace's folder, a fixed name, an id that the look listed and a name that the judge of a
  *   pack made. No folder above `packs` is ever made.
  * - AN INSTALL HOLDS THE FOLDERS THAT IT WRITES IN (`Holding`): `packs` from the first step of a pack to its
- *   last, `packs/.origin` from before the pack lands, and the folder of `packs/.removed` that takes what moves
- *   aside. Files are made and moved beneath the opened folders, and a pack lands, and its note is written, only
- *   while those still stand under their names. How far each system lets a folder be held: ../keptFolder.ts.
+ *   last, the folder that it unpacks into with each folder in it from the moment they are made (`Unpacked`),
+ *   `packs/.origin` from before the pack lands, and the folder of `packs/.removed` that takes what moves aside.
+ *   Files are made, moved and taken away again beneath the opened folders. A pack that is replaced moves only
+ *   while the folder that takes it stands under its name; a pack lands, and its note is written, only while
+ *   all of them do. How far each system lets a folder be held: ../keptFolder.ts.
  * - A PACK IS NEVER DELETED. One that is replaced or removed moves, by one rename, to
- *   `packs/.removed/<time>-<4 hex>/` under its own folder's name.
+ *   `packs/.removed/<time>-<4 hex>/` under its own folder's name. A removal holds `packs` and that folder too, and
+ *   the pack moves from the one into the other, only while both stand under their names.
  * - A PACK OF AN ADDRESS KEEPS A NOTE OF WHERE IT CAME FROM, `packs/.origin/<id>.json`, written here once the
  *   pack stands (`keepOrigin`), in the folder that was opened before it landed, and made of what the caller hands
  *   as parts, never of a path or of a word of the pack. A note is of ONE install: what stands under the name of a
@@ -135,19 +138,42 @@ export const startInstall = (workspace: string): Installing => ({ workspace, byt
 /** A step that cannot go on, with the sentence that says why. */
 class Stopped extends Error {}
 
+/** What a step lets go at its end: one folder, or several as one. */
+type Held = Pick<HeldFolder, 'letGo'>
+
+/** Lets each go, the last first. An error of one is passed over: the answer of the step is what a person reads, and the others are let go all the same. */
+function letEachGo(held: readonly Held[]): void {
+  for (const one of held.toReversed()) {
+    try {
+      one.letGo()
+    } catch {
+      // The step is done, whatever the system says of a folder that is closed.
+    }
+  }
+}
+
 /** The folders that one step holds open, all let go at its end. */
 class Holding {
-  private readonly held: HeldFolder[] = []
+  private readonly held: Held[] = []
 
-  /** Opens a folder of its own until the step ends; throws where none stands there or it may not be opened. */
-  open(folder: string): HeldFolder {
-    const opened = folderHeld(folder)
+  /** Lets this go too when the step ends. */
+  keep<T extends Held>(opened: T): T {
     this.held.push(opened)
     return opened
   }
 
+  /** Opens a folder of its own until the step ends; throws where none stands there or it may not be opened. */
+  open(folder: string): HeldFolder {
+    return this.keep(folderHeld(folder))
+  }
+
+  /** Makes a folder and holds it until the step ends (`madeHeld`). */
+  make(folder: string): HeldFolder {
+    return this.keep(madeHeld(folder))
+  }
+
   letGo(): void {
-    for (const folder of this.held.splice(0).toReversed()) folder.letGo()
+    letEachGo(this.held.splice(0))
   }
 }
 
@@ -279,10 +305,16 @@ export function withRoom(packs: readonly ShownPack[], plan: readonly Planned[]):
 /** The time as a folder's name says it: 20261212T101500Z. */
 const stamp = (now: Date): string => now.toISOString().replace(/[-:]|\.\d+/g, '')
 
-/** Makes one folder; fails where its name stands. */
-function make(folder: string): string {
+/** Makes one folder and holds it open; fails where its name stands. One that cannot be opened is taken away again, and no other that came to stand there. */
+function madeHeld(folder: string): HeldFolder {
   mkdirSync(folder)
-  return folder
+  const made = ownFolderAt(folder)
+  try {
+    return folderHeld(folder)
+  } catch (error) {
+    if (made !== null && ownFolderAt(folder) === made) takeAway([folder])
+    throw error
+  }
 }
 
 /** A folder of the workspace's own that an install writes in: made where nothing stands under its name, refused where that is no folder of its own. */
@@ -299,19 +331,21 @@ function ownFolder(folder: string, said: string): string {
   return folder
 }
 
-/** A folder in `packs/.removed` that one step moves things into: its name there, its path beneath the held `packs/.removed`, and the way into it while it is held itself. */
+/** A folder in `packs/.removed` that one step moves things into: its name there, its path beneath the held `packs/.removed`, the way into it while it is held itself, and whether both still stand under their names. */
 interface Aside {
   name: string
   folder: string
   at: string
+  stands: () => boolean
 }
 
 /** Makes a new folder in `packs/.removed` for what is moved aside at this moment, and holds both open. */
 function asideFolder(packs: string, now: Date, holding: Holding): Aside {
   const removed = holding.open(ownFolder(path.join(packs, REMOVED), `${PACKS_FOLDER}/${REMOVED}`))
   const name = `${stamp(now)}-${randomBytes(2).toString('hex')}`
-  const folder = make(path.join(removed.at, name))
-  return { name, folder, at: holding.open(folder).at }
+  const folder = path.join(removed.at, name)
+  const own = holding.make(folder)
+  return { name, folder, at: own.at, stands: () => own.stands() && removed.stands() }
 }
 
 /** Moves a folder that an earlier install left half written out of the way, once it is old. What cannot be moved stays: it is in nobody's way. */
@@ -331,8 +365,104 @@ function sweep(packs: string, now: Date): void {
   }
 }
 
-/** The pack's files, read again and written into a new folder; `made` gets every name as it is made, the folder first, and `rows` each file as a note says it. */
-function writeFiles(into: Installing, packs: string, pack: ShownPack, made: string[], rows: OriginFile[]): string {
+/** The word for the folder of a pack itself beside the folders in it, as `path.dirname` says it of a file that lies in none of them. */
+const ITSELF = '.'
+
+/**
+ * The new folder that one pack is unpacked into, and the folder in it for each kind of file. Each is held open from
+ * the moment it is made: a file is written, and taken away again, beneath the folder that holds it.
+ */
+class Unpacked {
+  /** Its path beneath the held `packs/`. */
+  readonly folder: string
+  /** The folders that are held, by their word in the pack, the folder itself first; and which folder of the disk each one is. */
+  private readonly held = new Map<string, HeldFolder & { which: string | null }>()
+  /** The files that were written, as the pack names them. */
+  private readonly files: string[] = []
+
+  constructor(packs: string) {
+    this.folder = path.join(packs, `.incoming-${randomBytes(6).toString('hex')}`)
+    this.hold(ITSELF, madeHeld(this.folder))
+  }
+
+  write(as: string, bytes: Buffer): void {
+    const kind = path.dirname(as)
+    const folder = this.held.get(kind) ?? this.hold(kind, madeHeld(this.pathOf(kind)))
+    // Noted before it is written: a write that the system refuses in the middle has made the file.
+    this.files.push(as)
+    try {
+      writeFileSync(path.join(folder.at, path.basename(as)), bytes, { flag: 'wx', mode: 0o600 })
+    } catch (error) {
+      // What stood under the name before is not this step's: it is not taken away.
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') this.files.pop()
+      throw error
+    }
+  }
+
+  /** Whether each folder that is held still stands under its name. */
+  stands(): boolean {
+    return [...this.held.values()].every((folder) => folder.stands())
+  }
+
+  /**
+   * Moves the folder while none of its folders is open, for a system that moves no open folder. Where the move
+   * fails they are opened again, so that what was written can be taken away beneath them.
+   */
+  moveLetGo(move: () => void): void {
+    const were = [...this.held]
+    this.letGo()
+    try {
+      move()
+    } catch (error) {
+      for (const [kind, { which }] of were) this.openAgain(kind, which)
+      throw error
+    }
+  }
+
+  /** Takes away what was written, and each folder that still stands under its name where it is empty then. A file whose folder is reached by its path alone stays where that path leads to another folder. */
+  takeAway(): void {
+    const folders = [...this.held].filter(([, folder]) => folder.stands()).map(([kind]) => this.pathOf(kind))
+    const files = this.files.flatMap((as) => {
+      const folder = this.held.get(path.dirname(as))
+      return folder !== undefined && (folder.stands() || whichFolder(folder.at) === folder.which) ? [path.join(folder.at, path.basename(as))] : []
+    })
+    takeAway([...folders, ...files])
+  }
+
+  letGo(): void {
+    const held = [...this.held.values()]
+    this.held.clear()
+    letEachGo(held)
+  }
+
+  /** The path of one of its folders, beneath the folder around it. */
+  private pathOf(kind: string): string {
+    const itself = this.held.get(ITSELF)
+    return kind === ITSELF || itself === undefined ? this.folder : path.join(itself.at, kind)
+  }
+
+  /** Opens one of its folders again; throws where it is not the one that was held before. */
+  private openAgain(kind: string, which: string | null): void {
+    const folder = folderHeld(this.pathOf(kind))
+    if (whichFolder(folder.at) !== which) {
+      letEachGo([folder])
+      throw new Stopped(WRITE_SAYS.moved)
+    }
+    this.hold(kind, folder)
+  }
+
+  private hold(kind: string, opened: HeldFolder): HeldFolder & { which: string | null } {
+    const folder = { ...opened, which: whichFolder(opened.at) }
+    this.held.set(kind, folder)
+    return folder
+  }
+}
+
+/** Which folder a way into a held folder leads to: the way itself may be a link of the system's, so it is asked for what lies at its end. */
+const whichFolder = (at: string): string | null => ownFolderAt(`${at}/.`)
+
+/** Stops where the folder of the pack is not as it was shown, or where this install has no room for it: before anything of the pack is made. */
+function mayUnpack(into: Installing, pack: ShownPack): void {
   const files: readonly LookedFile<LookEntry>[] = pack.files
   // Whether the folder of the pack still stands is asked of a pack of a disk alone: a pack of memory has none.
   const { folder } = pack
@@ -342,29 +472,31 @@ function writeFiles(into: Installing, packs: string, pack: ShownPack, made: stri
   }
   const noRoom = noRoomFor(bytesToWrite(pack), into.bytes)
   if (noRoom !== null) throw new Stopped(noRoom)
-  const incoming = make(path.join(packs, `.incoming-${randomBytes(6).toString('hex')}`))
-  made.push(incoming)
-  for (const file of files) {
+}
+
+/** The pack's files, read again and written into the new folder; answers each file as a note says it. */
+function unpack(workspace: string, pack: ShownPack, unpacked: Unpacked): OriginFile[] {
+  const files: readonly LookedFile<LookEntry>[] = pack.files
+  const rows = files.map((file): OriginFile => {
     const read = again(file)
     if (read === null) throw new Stopped(WRITE_SAYS.changed)
     const bytes = meant(file, read)
-    const to = inside(incoming, file.as)
-    if (!made.includes(path.dirname(to))) made.push(make(path.dirname(to)))
-    // Noted before it is written: a write that the system refuses in the middle has made the file.
-    made.push(to)
-    writeFileSync(to, bytes, { flag: 'wx', mode: 0o600 })
-    rows.push({ path: file.as, bytes: bytes.length, sha256: sha256Of(bytes) })
-  }
-  const written = readPack(incoming, pack.row.id, bytesOf, into.workspace)
+    unpacked.write(file.as, bytes)
+    return { path: file.as, bytes: bytes.length, sha256: sha256Of(bytes) }
+  })
+  const written = readPack(unpacked.folder, pack.row.id, bytesOf, workspace)
   if (shown(written.row) !== shown(pack.row) || said(cardOf(written)) !== said(pack.card)) throw new Stopped(WRITE_SAYS.changed)
-  return incoming
+  return rows
 }
 
-/** The last rename, tried again where the system says that the folder is in use. */
-async function land(incoming: string, as: string): Promise<void> {
+/** The last rename, tried again where the system says that the folder is in use; `mayMove` is asked right before each try and throws where nothing may move. `letGo` makes a move that is tried again while the folder that moves is not held. */
+async function land(from: string, to: string, mayMove: () => void, letGo: (move: () => void) => void = (move) => move()): Promise<void> {
+  const move = (): void => renameSync(from, to)
   for (let tried = 1; ; tried += 1) {
+    mayMove()
     try {
-      renameSync(incoming, as)
+      if (tried === 1) move()
+      else letGo(move)
       return
     } catch (error) {
       if (!IN_USE.has((error as NodeJS.ErrnoException).code ?? '')) throw error
@@ -426,8 +558,8 @@ function noteStanding(notes: HeldFolder | null, id: string): string | null {
  */
 function noteAside(note: string, aside: string, holding: Holding): Moved {
   const folder = path.join(aside, ORIGIN_FOLDER)
-  if (whatIs(folder) === 'nothing') make(folder)
-  const to = path.join(holding.open(folder).at, path.basename(note))
+  const held = whatIs(folder) === 'nothing' ? holding.make(folder) : holding.open(folder)
+  const to = path.join(held.at, path.basename(note))
   renameSync(note, to)
   return { from: note, to }
 }
@@ -469,7 +601,7 @@ async function writeHeld(into: Installing, pack: ShownPack, replaces: string | n
   const unwritable = notAnId(path.join(into.workspace, PACKS_FOLDER), pack.row.id)
   if (unwritable !== null) return { ok: false, said: unwritable }
   const made: string[] = []
-  const rows: OriginFile[] = []
+  let unpacked: Unpacked | null = null
   /** The new folder of `packs/.removed` for what this step moves aside: the pack that is replaced, and the notes. */
   let aside: { to: Aside; pack: (Moved & { lies: string }) | null; notes: Moved[] } | null = null
   try {
@@ -480,11 +612,13 @@ async function writeHeld(into: Installing, pack: ShownPack, replaces: string | n
     const like = namesLike(packs, pack.row.id)
     if (like === null) throw new Stopped(WRITE_SAYS.crowded)
     if (like.length !== (replaces === null ? 0 : 1) || (replaces !== null && like[0] !== replaces)) throw new Stopped(WRITE_SAYS.moved)
-    const incoming = writeFiles(into, packs, pack, made, rows)
+    mayUnpack(into, pack)
+    const incoming = (unpacked = holding.keep(new Unpacked(packs)))
+    const rows = unpack(into.workspace, pack, incoming)
     if (replaces !== null) {
       const from = path.join(packs, replaces)
       aside = { to: asideFolder(packs, now, holding), pack: null, notes: [] }
-      if (whatIs(from) !== 'folder') throw new Stopped(WRITE_SAYS.moved)
+      if (whatIs(from) !== 'folder' || !aside.to.stands()) throw new Stopped(WRITE_SAYS.moved)
       const to = path.join(aside.to.at, replaces)
       renameSync(from, to)
       // Where it lies is told by the workspace's own path: the way through an opened folder ends with this step.
@@ -502,14 +636,19 @@ async function writeHeld(into: Installing, pack: ShownPack, replaces: string | n
     const text = cameFrom && writeOrigin({ ...cameFrom, at: now.toISOString(), files: rows })
     if (text !== null) notes ??= notesMade(packs, holding, made)
     const as = path.join(packs, pack.row.id)
-    if (!held.stands() || whatIs(as) !== 'nothing') throw new Stopped(WRITE_SAYS.moved)
-    await land(incoming, as)
+    const takes = aside?.to ?? null
+    const mayLand = (): void => {
+      // `packs/` last: every other name is asked beneath it.
+      if (!incoming.stands() || takes?.stands() === false || whatIs(as) !== 'nothing' || !held.stands()) throw new Stopped(WRITE_SAYS.moved)
+    }
+    await land(incoming.folder, as, mayLand, (move) => incoming.moveLetGo(move))
     into.bytes += rows.reduce((sum, { bytes }) => sum + bytes, 0)
     const kept = cameFrom === null || keepOrigin(held, notes, pack.row.id, text)
     return { ok: true, moved: aside?.pack?.lies ?? null, ...(!kept && { originNotKept: true as const }) }
   } catch (error) {
     const said = error instanceof Stopped ? error.message : WRITE_SAYS.disk((error as NodeJS.ErrnoException).code ?? 'unknown')
     takeAway(made)
+    unpacked?.takeAway()
     if (aside === null) return { ok: false, said }
     const { to, pack: old } = aside
     notesBack(aside.notes, to.at)
@@ -547,7 +686,7 @@ function notesBack(notes: readonly Moved[], aside: string): void {
 /** The note of a pack that moved aside follows it. Where it cannot, it stays beside no pack and says nothing, and moves before a pack lands under its name. */
 function noteFollows(packs: string, id: string, aside: Aside, holding: Holding): void {
   try {
-    const notes = notesHeld(holding.open(packs).at, new Set([id]), holding)
+    const notes = notesHeld(packs, new Set([id]), holding)
     const note = noteStanding(notes, id)
     if (note !== null) noteAside(note, aside.at, holding)
   } catch {
@@ -591,21 +730,26 @@ export async function removePack(workspace: string, typed: string, sure: (id: st
 
 /** The move of `removePack`, once the answer was yes. */
 async function moveOut(packs: string, id: string, typed: string, now: Date, holding: Holding): Promise<Removed> {
+  let held: HeldFolder
   let aside: Aside
   try {
-    aside = asideFolder(packs, now, holding)
+    held = holding.open(packs)
+    aside = asideFolder(held.at, now, holding)
   } catch (error) {
     if (error instanceof Stopped) return { ok: false, why: 'refused', said: WRITE_SAYS.notMoved(`"${PACKS_FOLDER}/${REMOVED}"`) }
     return { ok: false, why: 'failed', said: WRITE_SAYS.diskKept((error as NodeJS.ErrnoException).code ?? 'unknown') }
   }
-  const moved = path.join(packs, REMOVED, aside.name, id)
+  const mayMove = (): void => {
+    if (!aside.stands() || !held.stands()) throw new Stopped(WRITE_SAYS.moved)
+  }
   let stopped: Removed | null
   try {
-    stopped = staysBecause(packs, id, typed)
+    stopped = staysBecause(held.at, id, typed)
     if (stopped === null) {
-      await land(path.join(packs, id), moved)
-      noteFollows(packs, id, aside, holding)
-      return { ok: true, id, moved }
+      await land(path.join(held.at, id), path.join(aside.at, id), mayMove)
+      noteFollows(held.at, id, aside, holding)
+      // Where it lies is told by the workspace's own path, as an install tells it.
+      return { ok: true, id, moved: path.join(packs, REMOVED, aside.name, id) }
     }
   } catch (error) {
     stopped = { ok: false, why: 'failed', said: error instanceof Stopped ? error.message : WRITE_SAYS.diskKept((error as NodeJS.ErrnoException).code ?? 'unknown') }

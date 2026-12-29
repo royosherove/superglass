@@ -11,6 +11,7 @@ import type { LoopLogic } from '../../model/loopLogic'
 import { connectorTextSize } from '../../model/textSize'
 import type { AnchorSide, ArrowHead, EdgeItem, EdgeRouting, ID, NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { usePartOnStage } from '../../store/shapeOnStage'
 import { useShowBends } from '../connectors/handling/shownBends'
 import { RoleLook } from '../connectors/look/RoleLook'
 import { useDecisionsAbout } from '../decisions/about'
@@ -399,8 +400,8 @@ function End({ end, edges, ids, bands }: GroupProps & { end: EndName; bands: boo
   const words = END_WORDS[end]
   const side = common(edges, (e) => e[end].side)
   const only = edges.length === 1 ? edges[0] : null
-  // The shape that every selected connector has at this end, where it is one shape.
-  const on = useDoc((s) => common(edges, (e) => s.doc.nodes[e[end].nodeId]))
+  // The shape that every selected connector has at this end, where it is one shape, by the name that the stage draws.
+  const on = usePartOnStage((drawn) => common(edges, (e) => drawn.nodes[e[end].nodeId]))
   const shape = unmix(on, undefined)
   const name = <span className="insp-end__shape">{shape ? shapeName(shape) : isMixed(on) ? SEVERAL_BARS : 'A shape that is gone'}</span>
   const sideField = (

@@ -11,6 +11,7 @@ import { useDoc } from '../../../store/docStore'
 import { leanInUse } from '../../../store/shellChoice'
 import { useUI } from '../../../store/uiStore'
 import type { FactoryLens } from '../../../store/uiStore'
+import { graphAsDrawn } from '../../lineCard/graphAsDrawn'
 import { restoreFocus } from '../../kit/focus'
 import {
   caseInHand,
@@ -822,7 +823,7 @@ export function fixOf(finding: WorthALook): Fix | null {
   const key = `${advice.code}\u0001${at}\u0001${advice.at.diagram ?? ''}\u0001${advice.outcome ?? ''}`
   let fix = known.get(key)
   if (fix === undefined) {
-    const first = fixesFor(advice.code, advice.at, doc, factoryGraph(), advice.outcome)[0]
+    const first = fixesFor(advice.code, advice.at, doc, graphAsDrawn(factoryGraph()), advice.outcome)[0]
     const chosen = first?.choices?.[0] ?? first
     fix = chosen && !chosen.go ? chosen : null
     known.set(key, fix)

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 // The flow reads its routes through the real router: straight ones stand in, so that this is about the flow alone.
 vi.mock('../../geometry/routing', async (original) => {
@@ -13,7 +13,7 @@ import { useDoc } from '../../store/docStore'
 import { setBreakpoints, useRunDebug } from '../../store/runDebug'
 import { messageLife, useUI } from '../../store/uiStore'
 import { flowAtStop } from './flowAtStop'
-import { installBreakStops } from './onStop'
+import { breakpointsSaidNow, installBreakStops } from './onStop'
 
 /**
  * A breakpoint in Basic's data flow (the brief's rule 10), on the flow's own clock: a flow of three shapes,
@@ -226,5 +226,26 @@ describe('a breakpoint in Basic’s data flow', () => {
     sim().play()
     playToStop()
     expect(sentence()).toBe('Paused at Orders database: a packet arrived.')
+  })
+
+  it('names the shape as the stage draws it: by the name of the phase in hand, and by the other name once another phase is', () => {
+    const phase = (id: string | null): void => useUI.getState().holdPhase(id === null ? null : { phase: id, shapes: ['a', 'b', 'c'], gone: [] })
+    onTestFinished(() => phase(null))
+    useDoc.getState().apply((drawing) => {
+      drawing.phases = [{ id: 'p1', name: 'First' }, { id: 'p2', name: 'Later' }]
+      drawing.nodes.a.later = [{ from: 'p2', label: 'Phone' }]
+      drawing.nodes.b.later = [{ from: 'p2', label: 'Way in' }]
+    })
+    phase('p2')
+    setBreakpoints(doc(), ['a', 'b'], true)
+    sim().play()
+    expect(warnings()).toEqual(['A breakpoint on Phone will not pause the data flow: no packet arrives there.'])
+    playToStop()
+    expect(sentence()).toBe('Paused at Way in: a packet arrived.')
+    expect(breakpointsSaidNow(false).stop?.words).toBe('Paused at Route: a packet arrived.')
+    phase('p1')
+    expect(sentence()).toBe('Paused at Route: a packet arrived.')
+    phase('p2')
+    expect(sentence()).toBe('Paused at Way in: a packet arrived.')
   })
 })

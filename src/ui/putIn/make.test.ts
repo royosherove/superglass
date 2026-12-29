@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { doc, node, resetApp, select, toasts, ui } from '../../commands/defs/testkit'
+import { drawnAsFile, showLaterNames } from '../../commands/phaseShownTestkit'
 import { readFactory } from '../../factory/engine/graph'
 import { budgetWatches } from '../../factory/engine/problems'
 import { createDocument, createNode } from '../../model/defaults'
@@ -21,6 +22,7 @@ const AGENT = 'agent-1'
 const TOOL = 'tool-1'
 const STORE = 'store-1'
 
+afterEach(drawnAsFile)
 beforeEach(() => {
   const drawing = createDocument()
   const layerId = drawing.layers[0].id
@@ -232,6 +234,17 @@ describe('what a budget limits in a run, after a pick', () => {
 
     expect(limits(AGENT)).toBe(true)
     expect(said()).toBe('Put “Agent” in “Sandbox”: the zone grew to take it. “Budget” now limits what stands in it.')
+  })
+
+  it('names the shape, and the budget that limits it, as the stage draws them', () => {
+    budgetAt(0, 200)
+    select([AGENT, CAP])
+    showLaterNames({ [AGENT]: 'Night agent', [CAP]: 'Night budget' })
+    putIn({ concept: 'factory-stage' })
+    expect(said()).toContain('“Night budget” now limits only what stands in “Stage”.')
+    select([AGENT])
+    putIn({ concept: 'sandbox' })
+    expect(said()).toContain('Put “Night agent” in a new “Sandbox”.')
   })
 
   it('says that a Budget of the whole diagram, put in a new zone with an agent, limits only that zone: a shape outside is no longer limited', () => {

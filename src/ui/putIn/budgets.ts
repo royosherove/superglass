@@ -2,6 +2,7 @@ import { readFactory } from '../../factory/engine/graph'
 import { budgetWatches } from '../../factory/engine/problems'
 import type { FactoryGraph, Station } from '../../factory/engine/types'
 import type { ArchDocument } from '../../model/types'
+import { graphAsDrawn } from '../lineCard/graphAsDrawn'
 
 /**
  * In AI factory a zone is more than a frame: in a run a budget limits what stands in its holder's zone, and the
@@ -27,10 +28,10 @@ function watchesAnew(was: FactoryGraph, now: FactoryGraph, before: Station, afte
   return false
 }
 
-/** The budgets that limit other shapes after a pick than before it, in the drawing's order. */
+/** The budgets that limit other shapes after a pick than before it, in the drawing's order, by the names that the stage draws. */
 export function budgetChanges(before: ArchDocument, after: ArchDocument): BudgetChange[] {
   const was = readFactory(before)
-  const now = readFactory(after)
+  const now = graphAsDrawn(readFactory(after))
   const changes: BudgetChange[] = []
   for (const holder of now.stations.values()) {
     const held = was.stations.get(holder.id)

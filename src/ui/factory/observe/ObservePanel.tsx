@@ -1,10 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, FocusEvent } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { stageScope, useRun } from '../../../factory'
 import { LOOKS } from '../../../factory/observe'
 import { TONE_COLORS } from '../../../model/factory'
-import type { FactoryRun, Selection } from '../../../model/types'
+import type { ArchDocument, FactoryRun, Selection } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
+import { usePartOnStage } from '../../../store/shapeOnStage'
 import { useUI } from '../../../store/uiStore'
 import { Boundary } from '../../Boundary'
 import { Section } from '../../kit'
@@ -31,25 +33,30 @@ function capitalized(text: string): string {
   return text.length > 0 ? text[0].toUpperCase() + text.slice(1) : text
 }
 
+/** The names that the stage draws on the selection: on the first shape, else on the two ends of the first connector; '' for one with no name. */
+const namesDrawn = (selection: Selection) => (drawn: ArchDocument): string[] => {
+  const edge = drawn.edges[selection.edgeIds[0]]
+  const ids = selection.nodeIds.length > 0 ? [selection.nodeIds[0]] : edge ? [edge.source.nodeId, edge.target.nodeId] : []
+  return ids.map((id) => drawn.nodes[id]?.label.trim() ?? '')
+}
+
 /**
  * What the third section is called for a selection on the stage: the first shape's name, else the first
  * connector by the names of its ends ("CI pipeline to Reviewer agent"). A connector's label ("passed") does not
- * say which connector it is: the section's first lines say it.
+ * say which connector it is: the section's first lines say it. `names`: `namesDrawn` of the selection.
  */
-function selectionTitle(selection: Selection): string {
+function selectionTitle(selection: Selection, names: readonly string[]): string {
   const { doc } = useDoc.getState()
   const read = reading()
   const scope = useRun.getState().alone ? '' : stageScope()
   const nodeId = selection.nodeIds[0]
   if (nodeId !== undefined) {
-    const label = doc.nodes[nodeId]?.label.trim()
-    return label || capitalized(read ? shapeName(read.graph, stationOnStage(scope, nodeId)) : 'a shape with no name')
+    return names[0] || capitalized(read ? shapeName(read.graph, stationOnStage(scope, nodeId)) : 'a shape with no name')
   }
   const edgeId = selection.edgeIds[0]
   const edge = edgeId === undefined ? undefined : doc.edges[edgeId]
   if (!edge) return 'Selection'
-  const from = doc.nodes[edge.source.nodeId]?.label.trim()
-  const to = doc.nodes[edge.target.nodeId]?.label.trim()
+  const [from, to] = names
   if (from && to) return `${from} to ${to}`
   return read ? connectorName(read.graph, stationOnStage(scope, edge.source.nodeId), stationOnStage(scope, edge.target.nodeId)) : 'Connector'
 }
@@ -96,6 +103,7 @@ export function ObservePanel() {
   useRun((s) => s.followCase)
   // The title of a selection is worked out for the diagram on the stage: drawn again when another one is opened.
   useDoc((s) => s.doc.openDiagramId ?? null)
+  const names = usePartOnStage(useShallow(namesDrawn(selection)))
   // Drawn again when a comparison comes or goes, so that a button that goes with it does not take the keyboard along.
   useRun((s) => s.comparing !== null)
   // "Show all" is asked of one run: the next run is shown as it opens, six sentences at most.
@@ -114,7 +122,7 @@ export function ObservePanel() {
   const folded = third === 'row' || third === 'selection'
   // The row of a piece of work itself is its Summary.
   const summed = third === 'summary' || (third === 'row' && row !== null && row.type === 'work')
-  const title = third === 'row' && row ? rowKind(row) : third === 'selection' ? selectionTitle(selection) : 'Summary'
+  const title = third === 'row' && row ? rowKind(row) : third === 'selection' ? selectionTitle(selection, names) : 'Summary'
 
   // A detail that stopped working is tried again with the next thing that is touched.
   const detailKey =

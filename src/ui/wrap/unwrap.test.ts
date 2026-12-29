@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { copySelection, pasteText } from '../../commands/clipboard'
 import { registerAllCommands } from '../../commands/defs'
 import { doc, fakeCamera, node, press, resetApp, select, toasts, ui } from '../../commands/defs/testkit'
 import { commandMeta, commandUnavailable } from '../../commands/meta'
+import { drawnAsFile, showLaterNames, wearNames } from '../../commands/phaseShownTestkit'
 import { paletteRows } from '../../commands/palette/model'
 import type { PaletteItem } from '../../commands/palette/model'
 import { allCommands, getCommand, installHotkeys, isEnabled, runCommand, shortcutLabel } from '../../commands/registry'
@@ -38,6 +39,8 @@ beforeEach(() => {
   forgetWraps()
   resetApp()
 })
+
+afterEach(drawnAsFile)
 
 const enabled = () => isEnabled(getCommand('diagram.unwrap')!)
 /** Client and Route wrapped as "Checks": the new shape's id. Its toast is taken away. */
@@ -667,5 +670,42 @@ describe('what the toast of an Unwrap says of the diagram above and of the stori
     runCommand('diagram.unwrap')
     expect(toasts().at(-1)).toBe(`${said} ${undo} wraps them again.`)
     useUI.setState({ appMode: 'factory' })
+  })
+})
+
+describe('the names that a wrap and an Unwrap say', () => {
+  it('a shape that is locked is refused by the name that the stage draws', () => {
+    useDoc.getState().updateNodes(['b'], { locked: true })
+    showLaterNames({ b: 'Second look' })
+    select(['a', 'b'])
+    runCommand('diagram.wrap')
+    expect(toasts().at(-1)).toBe('Second look is locked: unlock it to wrap it.')
+  })
+
+  it('an Unwrap says the name that is drawn of the shape that goes, and of the shapes that came out', () => {
+    const id = wrap()
+    showLaterNames({ [id]: 'Night checks' })
+    useDoc.getState().updateNodes([id], { locked: true })
+    select([id])
+    expect(unwrapSelected()).toBeNull()
+    expect(toasts().at(-1)).toBe('Night checks is locked: unlock it to unwrap it.')
+    useDoc.getState().apply((draft) => {
+      draft.nodes[id].locked = false
+      for (const edge of Object.values(draft.edges)) for (const end of [edge.source, edge.target]) if (end.nodeId === id) delete end.inside
+    })
+    wearNames({ b: 'Look at noon' })
+    unwrapSelected()
+    expect(toasts().at(-1)).toMatch(/^Unwrapped “Night checks”: .* now starts at Look at noon\. /)
+  })
+
+  it('connectors that lost the shape inside they said are said of their shape by the name that is drawn', () => {
+    const id = wrap()
+    showLaterNames({ [id]: 'Night checks' })
+    useDoc.getState().apply((draft) => {
+      const inner = draft.diagrams![draft.nodes[id].explodesTo!]
+      inner.nodes = {}
+      inner.edges = {}
+    })
+    expect(toasts().at(-1)).toContain(' of “Night checks” no longer ')
   })
 })

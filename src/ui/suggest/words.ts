@@ -3,12 +3,14 @@ import type { InItsPlace, LedInto } from '../../model/goesWith'
 import type { Has } from '../../model/hasAlready'
 import { kindName } from '../../model/shapeWords'
 import type { LinkRole, NodeItem } from '../../model/types'
+import { useDoc } from '../../store/docStore'
+import { shapeOnStage } from '../../store/shapeOnStage'
 import { shapeName } from '../wrap/words'
 
 /**
  * Every word of the offers beside a new shape and of the menu "Add what goes with this shape…": the command's
  * row in the list, why it is greyed, what a greyed row of the menu says, and the message after a choice. One
- * place, so that the offers, the menu and their tests say the same.
+ * place, so that the offers, the menu and their tests say the same. A shape is called what the stage calls it now.
  */
 
 export const TITLE = 'Add what goes with this shape…'
@@ -46,7 +48,8 @@ export function nothingGoesWith(node: NodeItem): string {
   return `Nothing usually goes with “${kindName(node)}”`
 }
 
-const quoted = (node: NodeItem): string => `“${shapeName(node)}”`
+/** A shape of the open diagram as a sentence names it: in marks, by the name that the stage draws. */
+export const quoted = (node: NodeItem): string => `“${shapeName(shapeOnStage(useDoc.getState().doc, node))}”`
 
 /** What the new shape of a concept is called: the concept's own label, as by every door. */
 function madeName(concept: string): string {

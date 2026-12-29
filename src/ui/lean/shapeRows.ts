@@ -13,7 +13,9 @@ import { CONCEPT_GROUPS, conceptById, CONCEPTS } from '../../model/defaults'
 import type { Layer, NodeItem } from '../../model/types'
 import { staysArmed } from '../../scene/interaction/armed'
 import { nameOf } from '../../scene/stage/sheets/layerCut'
+import { useDoc } from '../../store/docStore'
 import type { ShapeGrouping } from '../../store/shapeGrouping'
+import { shapeOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { AWS_SECTION, awsForLibrary, awsListed, isAwsOnly, searchAws } from '../rail/aws'
 import { followPress, handNow, putBack } from '../rail/carry'
@@ -76,11 +78,11 @@ export function joinedBy(row: PaletteItem | undefined): NodeItem | null {
   return shape && shapeJoinedByPicking(shape)
 }
 
-/** The line under the field, said before the press: where the kind will land, with the key that lands it on its own, as the house says that chord, while a press would connect it; or why the layer in hand takes none. A kind that joins nothing lands under a pointer that rests on the drawing, as the drop itself asks it, and else in the middle of what is in sight. */
+/** The line under the field, said before the press: where the kind will land, with the key that lands it on its own, as the house says that chord, while a press would connect it to the shape, which has the name that the stage draws; or why the layer in hand takes none. A kind that joins nothing lands under a pointer that rests on the drawing, as the drop itself asks it, and else in the middle of what is in sight. */
 export function landsSays(layer: Layer | undefined, from: NodeItem | null): string {
   if (layer && !layer.visible) return layerTakesNone(nameOf(layer.name), 'hidden')
   if (layer?.locked) return layerTakesNone(nameOf(layer.name), 'locked')
-  if (from) return landsConnected(shapeName(from), formatChord(PICK_ON_ITS_OWN_CHORD), keyWord('Enter'))
+  if (from) return landsConnected(shapeName(shapeOnStage(useDoc.getState().doc, from)), formatChord(PICK_ON_ITS_OWN_CHORD), keyWord('Enter'))
   return pointerOnStage() ? landsWhereThePointerIs(keyWord('Enter')) : landsInTheMiddle(keyWord('Enter'))
 }
 

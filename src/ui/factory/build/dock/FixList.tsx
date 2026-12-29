@@ -85,12 +85,14 @@ function cellId(uid: string, row: number, cell: number): string {
 }
 
 function useDocFacts(findings: readonly Finding[], unfolded: ReadonlySet<string>, notListed: boolean): DocFacts {
+  // The names are those that the findings say, of the drawing as of the phase in hand: another phase asks for them anew.
+  useUI((ui) => ui.phaseHolds?.phase)
   const quiet = countFindings(findings).toFix === 0
   const json = useDoc((s) =>
     JSON.stringify({
       where: findings.map((finding) => whereWords(s.doc, finding)),
       names: findings.map((finding) =>
-        finding.all.length > NAMES_AFTER && unfolded.has(findingKey(finding.id)) ? finding.all.map((ref) => nameOfRef(s.doc, ref)) : null,
+        finding.all.length > NAMES_AFTER && unfolded.has(findingKey(finding.id)) ? finding.all.map((ref) => nameOfRef(drawingOfRun(s.doc), ref)) : null,
       ),
       empty: quiet ? emptyWords(drawingOfRun(s.doc), graphOfRun(), notListed) : null,
     } satisfies DocFacts),

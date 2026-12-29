@@ -4,6 +4,7 @@ import { create } from 'zustand'
 import { addImageFromFile } from '../../commands/images'
 import type { ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { usePartOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { screenBounds, selectionWorldPoints } from '../../ui/inspector/anchor'
 import { stageOnPage, worldToScreen } from '../bridge'
@@ -37,11 +38,11 @@ export function standingOffer(): Offer | null {
   return stands(offer, useUI.getState().selection.nodeIds, offer !== null && offer.shape in useDoc.getState().doc.nodes) ? offer : null
 }
 
-/** The name of the shape the standing offer is for, for the plate that makes it; null while no offer stands. */
+/** The name that the stage draws of the shape the standing offer is for, for the plate that makes it; null while no offer stands. */
 export function useOfferedShape(): string | null {
   const offer = useOffer((s) => s.offer)
   const selected = useUI((s) => s.selection.nodeIds)
-  const label = useDoc((s) => (offer ? s.doc.nodes[offer.shape]?.label : undefined))
+  const label = usePartOnStage((drawn) => (offer ? drawn.nodes[offer.shape]?.label : undefined))
   return stands(offer, selected, label !== undefined) ? label || 'This shape' : null
 }
 

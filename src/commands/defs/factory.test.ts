@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { drawnAsFile, showLaterNames } from '../phaseShownTestkit'
 import { factoryGraph, openScenario, RUN_SPEEDS, runBeats, runHeadline, runReader, useRun } from '../../factory'
 import { doorway, emails, lineWithReviewer, ticketToPr, toldTicketSteps } from '../../factory/engine/testcases'
 import type { CaseSpec } from '../../factory/engine/testcases'
@@ -74,6 +75,7 @@ afterAll(() => uninstall())
 /** What a view puts in the dock, as far as these tests go. */
 const SomeDock = () => null
 
+afterEach(drawnAsFile)
 beforeEach(() => {
   vi.clearAllMocks()
   setSingleKeysEnabled(true)
@@ -1693,6 +1695,21 @@ describe('a scenario from what is here (the specification’s 2.4 and 9.6)', () 
     expect(merged.changes).toEqual([])
     expect(toasts().at(-1)).toBe(`Made the scenario “${merged.name}”, told in ${merged.steps.length} steps.`)
     expect(await toldLead()).toMatchObject({ fate: 'done', at: 'merged' })
+  })
+
+  it('names the shape as the stage draws it in that message, and as the file has it in what the scenario says of itself', async () => {
+    const spec = lineWithReviewer()
+    spec.shapes.find((shape) => shape.id === 'reviewer')!.outcomes = { approved: 0.5, rejected: 0.5 }
+    open(spec, 'load')
+    showLaterNames({ reviewer: 'Second look' })
+    ui().setFactoryView('observe')
+    press("'")
+    await vi.waitFor(() => expect(run().status).toBe('ready'), { timeout: 20_000, interval: 10 })
+    const failed = runReader()!.cases().find((one) => !one.lead && one.fate === 'failed')!
+    run().follow(failed.case, { camera: false })
+    press('Shift+7')
+    expect(ownScenarios()[0].about).toContain(': rejected at Reviewer.')
+    expect(toasts().at(-1)).toContain(' It ends as it did: rejected at Second look.')
   })
 
   it('says so where a story cannot end as its work did: work a full shape turned away is told to that shape, with no change', async () => {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { contentOf } from '../../model/diagrams'
 import type { DiagramContent, ID } from '../../model/types'
 import { threatsByTrust } from '../../samples/bikeShare/threatsByTrust'
@@ -20,6 +20,7 @@ import { allCommands, canonicalChord, formatChord, getCommand, isEnabled, runCom
 import { CROSSING } from './crossesWords'
 import { registerAllCommands } from './index'
 import { endsBy } from './standsOutSaid'
+import { drawnAsFile, showLaterNames } from '../phaseShownTestkit'
 import { doc, LONG_NAME, resetApp, select, toasts, ui } from './testkit'
 import { standsOutFor, toldOf } from './threatReach'
 import { BOUNDARY_FIRST, NOT_A_ZONE, ONE_SHAPE_FIRST, REACH, REACH_FIRST, reachSays, reachStepSays, STEP, STEP_KEYS, STEP_TITLE, stepsBy, TITLE, TWO_STEPS_FIRST } from './threatReachWords'
@@ -64,6 +65,8 @@ function example(): { drawing: DiagramContent; id: (name: string) => ID } {
   }
   return { drawing, id }
 }
+
+afterEach(drawnAsFile)
 
 describe('the sentence of a reach', () => {
   it('says how many shapes in how many steps, how deep, and what stopped it, in the words of the plan', () => {
@@ -230,6 +233,16 @@ describe('the commands “What can be reached from here” and “What can reach
     runCommand(REACH.from)
     expect(ui().standOut).toEqual({ nodeIds: new Set(['kiosk', 'store']), edgeIds: new Set(['kiosk>store']), start: 'kiosk' })
     expect(toasts()).toEqual([`From “kiosk”: 1 shape in 1 step, down to “vault”. Nothing on the drawing stops it.${endsBy()}`])
+  })
+
+  it('name the shape as the stage draws it, for the whole reach and for one step of it', () => {
+    resetApp(storeys().doc)
+    showLaterNames({ store: 'Night vault' })
+    select(['store'])
+    runCommand(REACH.to)
+    expect(toasts().at(-1)).toContain('To “Night vault”: ')
+    runCommand(STEP.on)
+    expect(toasts().at(-1)).toContain('“Night vault”')
   })
 
   it('turned round, make what reaches the shape stand out', () => {

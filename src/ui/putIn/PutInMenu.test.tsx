@@ -5,6 +5,7 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { doc, resetApp, select, toasts } from '../../commands/defs/testkit'
+import { drawnAsFile, showLaterNames, wearNames } from '../../commands/phaseShownTestkit'
 import { runCommand } from '../../commands/registry'
 import { createDocument, createNode } from '../../model/defaults'
 import { useDoc } from '../../store/docStore'
@@ -51,6 +52,7 @@ beforeEach(() => {
   act(() => root.render(<PutInMenu />))
 })
 afterEach(() => {
+  act(drawnAsFile)
   act(() => root.unmount())
   host.remove()
 })
@@ -71,6 +73,15 @@ const zones = (): string[] =>
     .map((node) => node.label)
 
 describe('the menu of "Put in…"', () => {
+  it('is headed by the name that the stage draws, also when a phase or a step turns it while the menu is open', () => {
+    openFor('agent')
+    expect(head()).toBe('Put “Agent” in…')
+    act(() => showLaterNames({ agent: 'Night agent' }))
+    expect(head()).toBe('Put “Night agent” in…')
+    act(() => wearNames({ agent: 'Agent at noon' }))
+    expect(head()).toBe('Put “Agent at noon” in…')
+  })
+
   it('is headed by what is selected and offers an agent the kinds that fit, each with its one sentence, then "More kinds of zone"', () => {
     openFor('agent')
     expect(head()).toBe('Put “Agent” in…')

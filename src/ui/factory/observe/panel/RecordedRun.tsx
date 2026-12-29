@@ -16,6 +16,7 @@ import {
 import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
 import { Button } from '../../../kit'
+import { useGraphAsDrawn } from '../../../lineCard/graphAsDrawn'
 import { runOr, useShellCommand } from '../../useShellCommand'
 import { caseInHand } from '../reading'
 import { useObserve } from '../store'
@@ -162,9 +163,10 @@ export function RecordedRun({ door = true }: { door?: boolean }) {
   // The piece of work in hand decides what "This piece of work alone" offers: looked at again when it changes.
   useRun((s) => s.followCase)
   useObserve((s) => s.revision)
-  // The names of the shapes in "No connector" are the drawing's: said again when it changes.
+  // The names of the shapes are the drawing's, as the stage draws them: said again when it changes.
   const doc = useDoc((s) => s.doc)
   const phase = useUI((s) => s.phaseHolds?.phase ?? null)
+  const graph = useGraphAsDrawn()
   const record = hand?.run ?? null
   const lacks = useMemo(() => (record === null ? null : phaseLacks(record, doc, phase, { whole: factoryGraph(), inHand: graphOfRun() })), [record, doc, phase])
   const root = useRef<HTMLDivElement>(null)
@@ -189,7 +191,6 @@ export function RecordedRun({ door = true }: { door?: boolean }) {
 
   const { report, placing } = hand
   const facts = report.recorded
-  const graph = factoryGraph()
   const beside = isBeside(comparing)
   // The recorded run in hand is the run on the stage (docs/traces.md: it is Observe's, and on the stage while Observe is open).
   const staged = hand.run !== null && handed && onTheStage === hand.run

@@ -1156,6 +1156,20 @@ describe('the states of the tab', () => {
     expect(headings().some((title) => title?.startsWith('Step '))).toBe(false)
   })
 
+  it('a row of the work’s own path names its two ends as the phase that is shown draws them, and turns with it', () => {
+    const drawn = small()
+    drawn.phases = [{ id: 'p_first', name: 'First' }, { id: 'p_later', name: 'Later' }]
+    drawn.nodes.agent.later = [{ from: 'p_later', label: 'Night\nagent' }]
+    open(drawn)
+    const show = (phase: string | null) => go(() => useUI.getState().showPhase(phase))
+    const ofTheFile = ['1 Chat message to Agent', '2 Agent to CI pipeline', '3 CI pipeline to Main branch']
+    expect(rows().map(rowWords)).toEqual(ofTheFile)
+    show('p_later')
+    expect(rows().map(rowWords)).toEqual(['1 Chat message to Night agent', '2 Night agent to CI pipeline', '3 CI pipeline to Main branch'])
+    show('p_first')
+    expect(rows().map(rowWords)).toEqual(ofTheFile)
+  })
+
   it('a scenario with no steps: no steps yet, the button that adds the first, the other ways to a story, and the path folded under them', () => {
     open(small())
     // The one built-in scenario sends a stream for a working day: Story plays its lead alone, and says no word of a stream.

@@ -50,7 +50,10 @@ import { callHoldsWords } from '../../../factory/words/callWaits'
  */
 export interface StepEditorProps {
   doc: ArchDocument
+  /** The graph with the names that the stage draws now. */
   graph: FactoryGraph
+  /** The same graph without the names that the steps give the shapes: for the line about what the shapes wear. */
+  unworn: FactoryGraph
   /** The scenario in hand: its opening words are written at the start. */
   scenario: Scenario
   /** The beat on the stage, and its index; null and -1 at the start. */
@@ -337,7 +340,7 @@ function keepDraft(stepId: ID): void {
   useUI.getState().toast(`What you were typing is kept in step ${at + 1} of ${elsewhere.name}.`)
 }
 
-export const StepEditor = memo(function StepEditor({ doc, graph, scenario, beat, index, step, steps, row, total, tour = false }: StepEditorProps) {
+export const StepEditor = memo(function StepEditor({ doc, graph, unworn, scenario, beat, index, step, steps, row, total, tour = false }: StepEditorProps) {
   const draft = useStory((state) => state.draft)
   const wanted = useStory((state) => state.focus)
   const working = useRun((state) => state.status === 'working')
@@ -566,7 +569,7 @@ export const StepEditor = memo(function StepEditor({ doc, graph, scenario, beat,
               <KindTile doc={doc} kind={row.facts.kindBefore} /> becomes <KindTile doc={doc} kind={row.facts.kindAfter} />
             </p>
           )}
-          <Button size="sm" variant="ghost" className="story-moves__design" onClick={() => changeInDesign(doc, moves, row?.facts.inside ?? null)}>
+          <Button size="sm" variant="ghost" className="story-moves__design" onClick={() => changeInDesign(doc, moves, beat.scope === '' ? null : shapeName(graph.stations.get(beat.scope)))}>
             Change what it becomes in Design
           </Button>
         </div>
@@ -589,7 +592,7 @@ export const StepEditor = memo(function StepEditor({ doc, graph, scenario, beat,
         </div>
       )}
 
-      {step !== null && <StepLooks stepId={step.id} line={looksWords(graph, looks)} stays={looksStayAtStep()} />}
+      {step !== null && <StepLooks stepId={step.id} line={looksWords(unworn, looks)} stays={looksStayAtStep()} />}
 
       {step !== null && <StepLights line={lightsWords(graph, lights)} lit={lights.length > 0} />}
 

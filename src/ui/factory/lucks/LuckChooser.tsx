@@ -5,6 +5,7 @@ import { luckChoices } from '../../../factory/lucks/choose'
 import type { LuckChoice } from '../../../factory/lucks/choose'
 import { cx, MenuButton, Tooltip } from '../../kit'
 import type { MenuItem } from '../../kit'
+import { graphAsDrawn } from '../../lineCard/graphAsDrawn'
 import { runOr } from '../useShellCommand'
 import { LUCK_COMMANDS } from './commands'
 import { showLuck, tallyToChoose, useTallyToChoose } from './show'
@@ -35,7 +36,7 @@ function chooserItems(): MenuItem[] {
   const tally = tallyToChoose()
   if (tally === null) return []
   const stage = useRun.getState().run?.seed ?? null
-  const rows = luckChoices(tally, stage, openScenario().clock.seed, namerOf(factoryGraph()))
+  const rows = luckChoices(tally, stage, openScenario().clock.seed, namerOf(graphAsDrawn(factoryGraph())))
   const items: MenuItem[] = []
   if (stage !== null) items.push({ type: 'label', label: sayStanding(tally, stage) })
   for (const row of rows) {

@@ -11,8 +11,11 @@
 - When a phase or a step of a story gives a shape another name, kind or state, the card that comes when the
   pointer rests on the shape now says it too, and so does the card of each connector to that shape. With a phase
   shown, the card of a shape lists only the connectors of that phase, and the moving dots run only along those.
-  In Story, the card of the piece of work and the list of where it can go next use that name too, and so does the
-  line under "This is" in the options of a connector.
+  In Story, the card of the piece of work, the list of where it can go next and what you read there while you
+  record steps use that name too, and so do the line under "This is" in the options of a connector and the message
+  that a loop or a move cannot be made. Simulate, Observe, a stop at a breakpoint, the card for steps, and the
+  Design and Story tabs now say it too. The status bar and what Delete, Reverse, Wrap and other commands tell you
+  use it as well.
 - A drawing with a very large Sankey turns smoothly in 3D. With 600 bands among 300 shapes the picture is drawn
   60 times a second while you turn it, where it was drawn 20 times before (measured on one computer with a
   graphics card).

@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerEveryCommand } from '../../commands/defs/everyCommand'
 import { doc, resetApp, select, toasts, ui } from '../../commands/defs/testkit'
 import { buildFragment, parseFragment, serializeFragment } from '../../commands/fragment'
 import { commandHint, commandUnavailable } from '../../commands/meta'
+import { drawnAsFile, showLaterNames } from '../../commands/phaseShownTestkit'
 import { getCommand, installHotkeys, isEnabled, runCommand } from '../../commands/registry'
 import { registerAdvice, useRun } from '../../factory'
 import { adviseFactory, drawingLines } from '../../factory/advice'
@@ -48,6 +49,7 @@ afterAll(() => {
   uninstall()
 })
 
+afterEach(drawnAsFile)
 beforeEach(() => {
   resetApp(line())
 })
@@ -123,6 +125,15 @@ describe('a shape that is one without being told', () => {
     useDoc.getState().updateNodes(['schedule'], { startPoint: true })
     useDoc.getState().addEdge({ source: 'agent', target: 'schedule' })
     expect(pointsOnPage().get('schedule')?.start).toBe('said')
+  })
+})
+
+describe('the name in the message', () => {
+  it('is the one that the stage draws', () => {
+    showLaterNames({ schedule: 'Night schedule' })
+    select(['schedule'])
+    runCommand(START_POINT)
+    expect(toasts().at(-1)).toContain('Night schedule')
   })
 })
 

@@ -200,3 +200,58 @@ describe('with nothing selected, and in Basic', () => {
     expect(doc().edges[cut].target.nodeId).toBe(ui().selection.nodeIds[0])
   })
 })
+
+describe('the names that the dialog and the toast say', () => {
+  /** The names of the file, and those that the later phase draws. */
+  const NAMES: Readonly<Record<string, string>> = { 'CI pipeline': 'Test bench', 'Coding agent': 'Night writer', 'Reviewer agent': 'Second look', 'Main branch': 'Trunk' }
+  const asLater = (text: string | null | undefined): string => Object.entries(NAMES).reduce((said, [file, drawn]) => said.replaceAll(file, drawn), text ?? '')
+
+  beforeEach(() => {
+    act(() =>
+      useDoc.getState().apply((drawing) => {
+        drawing.phases = [{ id: 'p_first', name: 'First' }, { id: 'p_later', name: 'Later' }]
+        for (const shape of Object.values(drawing.nodes)) if (NAMES[shape.label]) shape.later = [{ from: 'p_later', label: NAMES[shape.label] }]
+      }),
+    )
+  })
+  afterEach(() => act(() => useUI.getState().showPhase(null)))
+
+  /** All the words of the dialog for a block after that shape under a phase, and of the toast that says what was done. */
+  function insertedAfter(phase: string, shape: string): string[] {
+    act(() => useUI.getState().showPhase(phase))
+    open([named(shape)])
+    type('Release gate')
+    const words = [says() ?? '', $('[data-blocks-dialog]')?.textContent ?? '']
+    act(() => insert().click())
+    return [...words, toasts().at(-1) ?? '']
+  }
+
+  it('are those that the stage draws: in “Where”, in the sentence of what will happen and in the toast', () => {
+    const later = insertedAfter('p_later', 'CI pipeline')
+    for (const words of later) for (const file of Object.keys(NAMES)) expect(words).not.toContain(file)
+    expect(later[0]).toContain('Test bench')
+    expect(later[1]).toContain('Before Second look')
+    expect(later[2]).toContain('Test bench')
+  })
+
+  it('are said of a shape that keeps a block out', () => {
+    act(() => {
+      useDoc.getState().updateNode(named('Main branch'), { locked: true })
+      useUI.getState().showPhase('p_first')
+    })
+    open([named('Main branch')])
+    type('Release gate')
+    const file = says()
+    expect(file).toContain('Main branch is locked')
+    act(() => useUI.getState().showPhase('p_later'))
+    expect(says()).toBe(asLater(file))
+  })
+
+  it('leave the drawing the names of the file: what lands and what the story is told are the same', () => {
+    const before = Object.values(doc().nodes).map((node) => node.label)
+    insertedAfter('p_later', 'CI pipeline')
+    const after = JSON.stringify([Object.values(doc().nodes).map((node) => node.label), doc().factory?.scenarios.map((one) => one.steps)])
+    for (const label of before) expect(after).toContain(label)
+    for (const label of Object.values(NAMES)) expect(after).not.toContain(label)
+  })
+})

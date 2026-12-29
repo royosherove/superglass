@@ -12,9 +12,9 @@ import { allCommands, keyWord, onCommandsChanged, runCommand, shortcutLabel } fr
 import type { Command } from '../../commands/registry'
 import { FAMILIES, noShapeFound, SHAPE, SHAPE_FIELD, SHAPE_SAYS, SHAPE_SAYS_TYPED, shapeListKeys, SHAPES, typingCanFind, underFind } from '../../factory/words/leanLines'
 import { onPointerCrossesStage } from '../../scene/pointerOver'
-import { useDoc } from '../../store/docStore'
 import { useActiveLayer } from '../../store/selectors'
 import { useShapeGrouping } from '../../store/shapeGrouping'
+import { usePartOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { layDoors } from '../chrome/leanStands'
 import { useCommand } from '../chrome/useCommand'
@@ -237,7 +237,7 @@ function List({ close, first }: { close: () => void; first: string }) {
   const typing = useLetterStartsAName()
   // What the line says hangs on what is selected, on the shapes' names and on whether the pointer rests on the drawing: read again when one of them changes.
   useUI((s) => s.selection)
-  useDoc((s) => s.doc.nodes)
+  usePartOnStage((drawn) => drawn.nodes)
   useSyncExternalStore(onPointerCrossesStage, pointerOnStage)
   const at = Math.min(lit, kinds.length - 1)
   const rowId = (index: number): string => `${listId}-${index}`

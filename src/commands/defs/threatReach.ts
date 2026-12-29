@@ -1,4 +1,5 @@
 import type { DiagramContent, ID, NodeItem } from '../../model/types'
+import { withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { reachShownBy, showsReach } from '../../scene/reach/shownReach'
 import { metUpTo, stepBeside, stepsOf } from '../../scene/reach/steps'
@@ -72,14 +73,14 @@ function waitsFor(): string | undefined {
 }
 
 /** What the sentence is told of a reach shown up to a step that is not its last. */
-function saysAtStep(reach: Reach, met: Met, step: number, steps: number): string {
-  return reachStepSays({ way: reach.way, name: currentDoc().nodes[reach.shape].label, step, steps, shapes: met.reached.length, checks: met.stopped.length })
+function saysAtStep(content: Pick<DiagramContent, 'nodes'>, reach: Reach, met: Met, step: number, steps: number): string {
+  return reachStepSays({ way: reach.way, name: content.nodes[reach.shape].label, step, steps, shapes: met.reached.length, checks: met.stopped.length })
 }
 
 /**
  * Shows a reach up to one of its steps; up to its last, the whole. The selection is let go: the start wears
  * its own mark, and one Escape ends the view. The set that is laid is told which reach it shows, for the lit
- * flows and for the next step.
+ * flows and for the next step. The sentence names the start as the stage draws it.
  */
 function show(reach: Reach, upTo: number): void {
   const steps = stepsOf(reach)
@@ -90,7 +91,8 @@ function show(reach: Reach, upTo: number): void {
   ui.setStandOut(standsOutFor({ shape: reach.shape, reached: met.reached, stopped: met.stopped }))
   const set = useUI.getState().standOut
   if (set) showsReach(set, { shape: reach.shape, way: reach.way, upTo, steps })
-  const says = whole ? reachSays(toldOf(currentDoc(), reach)) : saysAtStep(reach, met, upTo, steps)
+  const drawn = withShapesOnStage(currentDoc())
+  const says = whole ? reachSays(toldOf(drawn, reach)) : saysAtStep(drawn, reach, met, upTo, steps)
   sayWhileItStandsOut(says + (steps > 1 ? stepsBy(whole) : ''))
 }
 

@@ -232,6 +232,9 @@ const FROM_THE_FIRST: SaidOnce = {
   },
 }
 
+/** The name of a shape as the phase in hand draws it. */
+const nameInHand = (doc: ArchDocument, id: ID, inHand: ID | undefined): string => shapeAsOf(doc, doc.nodes[id], inHand ?? null).label
+
 /**
  * A sentence of the shapes that a step changed in one way with a later phase in hand: `which` answers them, and
  * `says` is handed the name of the first as the phase in hand now draws it, how many they are and the name of
@@ -244,7 +247,7 @@ function ofShapes(which: (was: ArchDocument, now: ArchDocument, inHand: ID | und
       const was = beforeTheStep(now, before)
       const inHand = phaseForNew()
       const shapes = was ? which(was, now.doc, inHand) : []
-      return shapes.length === 0 ? null : says(shapeAsOf(now.doc, now.doc.nodes[shapes[0]], inHand ?? null).label, shapes.length, phasesOf(now.doc).find((phase) => phase.id === inHand)?.name ?? '')
+      return shapes.length === 0 ? null : says(nameInHand(now.doc, shapes[0], inHand), shapes.length, phasesOf(now.doc).find((phase) => phase.id === inHand)?.name ?? '')
     },
   }
 }
@@ -262,10 +265,11 @@ const CHANGED_IN_EVERY_PHASE: SaidOnce = {
   says: (now, before) => {
     const was = beforeTheStep(now, before)
     if (!was) return null
-    const { shapes, connectors } = changedInEveryPhase(was, now.doc, phaseForNew())
+    const inHand = phaseForNew()
+    const { shapes, connectors } = changedInEveryPhase(was, now.doc, inHand)
     const things = shapes.length + connectors.length
     if (things === 0) return null
-    const name = things > 1 ? undefined : shapes.length === 1 ? now.doc.nodes[shapes[0]].label : now.doc.edges[connectors[0]].label
+    const name = things > 1 ? undefined : shapes.length === 1 ? nameInHand(now.doc, shapes[0], inHand) : now.doc.edges[connectors[0]].label
     return changedInEveryPhaseSays(name, shapes.length, connectors.length)
   },
 }

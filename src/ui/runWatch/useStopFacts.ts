@@ -1,6 +1,7 @@
 import { useRun } from '../../factory'
 import { runStandsAtStop } from '../../factory/breakStop'
 import { useRunDebug } from '../../store/runDebug'
+import { useNamesDrawn } from '../lineCard/graphAsDrawn'
 import { stopFacts } from './facts'
 import type { WatchFacts } from './rows'
 
@@ -12,7 +13,8 @@ export function useStandsAtStop(): boolean {
   return runStandsAtStop()
 }
 
-/** What the watch is made from (./facts.ts): null from the moment the run no longer stands at its stop. */
+/** What the watch is made from (./facts.ts), read again when the stage gives a shape another name: null from the moment the run no longer stands at its stop. */
 export function useStopFacts(): WatchFacts | null {
+  useNamesDrawn()
   return useStandsAtStop() ? stopFacts() : null
 }

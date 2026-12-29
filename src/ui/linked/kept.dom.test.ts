@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { healthNameWritten } from '../../api/wire.mjs'
+import { drawnAsFile, showLaterNames } from '../../commands/phaseShownTestkit'
 import { serializeDocument } from '../../model/validate'
 import { shutdownPersistence } from '../../persistence'
 import { diagram, recordToasts } from '../../persistence/testing/app'
@@ -65,6 +66,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  drawnAsFile()
   useLinkedQuestion.setState({ asked: null })
   vi.unstubAllGlobals()
   vi.useRealTimers()
@@ -250,6 +252,15 @@ describe('what else may come of asking for the kept copy', () => {
     expect(tabNames()).toEqual([`${cameFrom}*`])
     expect(useLinkedQuestion.getState().asked).toBeNull()
     expect(toasts.messages()).toEqual(['The link of the shape was changed, and Undo brings the old link back. It now links to diagrams.example.'])
+  })
+
+  it('names the shape whose link changed as the stage draws it', async () => {
+    vi.mocked(mayAskServer).mockReturnValue(false)
+    const [layer] = useDoc.getState().doc.layers
+    useDoc.getState().addNode({ id: 'sheet', label: 'Payments', layerId: layer.id, x: 0, z: 0 })
+    showLaterNames({ sheet: 'Late payments' })
+    await goKept(ASKED, false, 'sheet', true)
+    expect(toasts.messages()[0]).toContain('The link of “Late payments” was changed')
   })
 
   it('says that the link changed before the sentence of a page that no Superglass server serves, where the press just linked the shape', async () => {

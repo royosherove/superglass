@@ -14,10 +14,10 @@ import { line, link, MIDDLE, scenario, shape, step, wrapped, wrappedBefore } fro
 import { equalWays, runLines, waysAboveLine, waysBelowLine } from './runLines'
 
 /** The lines the dialog would say for a wrap of these shapes of the main diagram. */
-function lines(doc: ArchDocument, ids: readonly ID[], as: WrapAs = { concept: 'step', label: 'Step' }): string[] {
+function lines(doc: ArchDocument, ids: readonly ID[], as: WrapAs = { concept: 'step', label: 'Step' }, drawn = doc): string[] {
   const plan = planWrap(doc, ids, wrapShape(doc, as, 'w'), as.layerId ? { layerId: as.layerId } : {})
   if (!plan) throw new Error('no plan')
-  return runLines(doc, plan)
+  return runLines(doc, plan, drawn)
 }
 
 const byLabel = (doc: ArchDocument, label: string): ID => {
@@ -275,6 +275,15 @@ describe('what the dialog says under "For a run"', () => {
     }
   })
 
+  it('calls each shape what it is called in the drawing of the stage, and reads the run from the file', () => {
+    const doc = line()
+    const drawn = structuredClone(doc)
+    drawn.nodes.ticket = { ...drawn.nodes.ticket, label: 'Order' }
+    const says = lines(doc, ['ticket', 'build'], undefined, drawn)
+    expect(says).toEqual(lines(doc, ['ticket', 'build']).map((said) => said.replaceAll('Ticket', 'Order')))
+    expect(says.join(' ')).toContain('Order starts work by itself.')
+  })
+
   it('says of a trigger among the shapes that it will not start work inside, and that the new shape stands in as the start where no other shape starts work', () => {
     const standsIn = 'After the wrap nothing on this diagram starts work by itself, so the new shape stands in as the start: work keeps arriving at the app’s own pace, not as Ticket sent it.'
     // With the way back to Build, work comes in from outside too: it goes in at Build, where the way back led.
@@ -478,7 +487,7 @@ describe('what the dialog says under "For a run"', () => {
     const doc = line()
     const plan = planWrap(doc, MIDDLE, wrapShape(doc, { concept: 'step', label: 'Step' }, 'w'))!
     const broken = { ...doc, nodes: null } as unknown as ArchDocument
-    expect(runLines(broken, plan)).toEqual([])
+    expect(runLines(broken, plan, broken)).toEqual([])
   })
 })
 
@@ -512,15 +521,15 @@ describe('one level deep: what the diagram above says of the shapes', () => {
   it('says first how many connectors of the shape above go in at or come out of the shapes, and that they will lead to the new shape', () => {
     const three = open([['door', 'target', 'build'], ['door', 'source', 'integration'], ['door', 'target', 'lint'], ['door', 'target', 'review']])
     expect(waysAboveLine(three, plan(three))).toBe('3 connectors of “Step” go in at or come out of these shapes. After the wrap they lead to the new shape, and inside it the app chooses.')
-    expect(runLines(three, plan(three))[0]).toBe('3 connectors of “Step” go in at or come out of these shapes. After the wrap they lead to the new shape, and inside it the app chooses.')
+    expect(runLines(three, plan(three), three)[0]).toBe('3 connectors of “Step” go in at or come out of these shapes. After the wrap they lead to the new shape, and inside it the app chooses.')
     const one = open([['door', 'target', 'unit']])
-    expect(runLines(one, plan(one))).toEqual(['1 connector of “Step” goes in at or comes out of these shapes. After the wrap it leads to the new shape, and inside it the app chooses.'])
+    expect(runLines(one, plan(one), one)).toEqual(['1 connector of “Step” goes in at or comes out of these shapes. After the wrap it leads to the new shape, and inside it the app chooses.'])
     // Of several shapes that open the diagram: counted, and no shape named.
     const shared = open([['door', 'target', 'build'], ['second', 'source', 'unit']], ['door', 'second'])
     expect(waysAboveLine(shared, plan(shared))).toBe('2 connectors go in at or come out of these shapes. After the wrap they lead to the new shape, and inside it the app chooses.')
     // A kind that lets no run inside is said after it.
     const queue = planWrap(one, MIDDLE, wrapShape(one, { concept: 'queue', label: 'Queue' }, 'w'))!
-    expect(runLines(one, queue)).toEqual([
+    expect(runLines(one, queue, one)).toEqual([
       '1 connector of “Step” goes in at or comes out of these shapes. After the wrap it leads to the new shape, and inside it the app chooses.',
       'As “Queue” it only holds work: a run will not go inside it.',
     ])
@@ -529,7 +538,7 @@ describe('one level deep: what the diagram above says of the shapes', () => {
   it('says nothing where none of them names one of the shapes, and in the main diagram', () => {
     const none = open([['door', 'target', 'review'], ['door', 'source', 'ticket']])
     expect(waysAboveLine(none, plan(none))).toBeNull()
-    expect(runLines(none, plan(none))).toEqual([])
+    expect(runLines(none, plan(none), none)).toEqual([])
     expect(waysAboveLine(line(), plan(line()))).toBeNull()
   })
 })
@@ -544,18 +553,18 @@ describe('one level deep: what connectors say inside a shape that is wrapped aga
     expect([doc.edges.e1.target, doc.edges.e5.source]).toEqual([{ nodeId: 'w', side: 'auto', inside: 'build' }, { nodeId: 'w', side: 'auto', inside: 'integration' }])
     // "Step" and Review: the connector from Ticket will end at the new shape; the one to Review goes inside with them.
     const withReview = again(doc, ['w', 'review'])
-    expect(waysBelowLine(doc, withReview)).toBe('1 connector goes in at or comes out of a shape inside “Step”. After the wrap it leads to “Step”, and inside it the app chooses.')
-    expect(runLines(doc, withReview)).toEqual(['1 connector goes in at or comes out of a shape inside “Step”. After the wrap it leads to “Step”, and inside it the app chooses.'])
+    expect(waysBelowLine(doc, withReview, doc)).toBe('1 connector goes in at or comes out of a shape inside “Step”. After the wrap it leads to “Step”, and inside it the app chooses.')
+    expect(runLines(doc, withReview, doc)).toEqual(['1 connector goes in at or comes out of a shape inside “Step”. After the wrap it leads to “Step”, and inside it the app chooses.'])
     // A shape more beside the line, wrapped with "Step": both connectors will end at the new shape.
     shape(doc, 'note', null, 'Note', 600, 300)
     const withNote = again(doc, ['w', 'note'])
-    expect(waysBelowLine(doc, withNote)).toBe('2 connectors go in at or come out of a shape inside “Step”. After the wrap they lead to “Step”, and inside it the app chooses.')
+    expect(waysBelowLine(doc, withNote, doc)).toBe('2 connectors go in at or come out of a shape inside “Step”. After the wrap they lead to “Step”, and inside it the app chooses.')
     // Two shapes with a diagram inside, each with a connector that says a shape of it: counted, and no shape named.
     doc.diagrams!.gv = { id: 'gv', name: 'Inside Other', layers: [createLayer('Layer 1', 0, 'gvl')], groundLayerId: 'gvl', nodes: { x: createNode({ id: 'x', layerId: 'gvl', label: 'Part' }) }, edges: {}, views: [] }
     doc.nodes.note = { ...doc.nodes.note, explodesTo: 'gv' }
     link(doc, 'tn', 'ticket', 'note')
     doc.edges.tn.target.inside = 'x'
-    expect(waysBelowLine(doc, again(doc, ['w', 'note']))).toBe('3 connectors go in at or come out of a shape inside one of these shapes. After the wrap they lead to that shape, and inside it the app chooses.')
+    expect(waysBelowLine(doc, again(doc, ['w', 'note']), doc)).toBe('3 connectors go in at or come out of a shape inside one of these shapes. After the wrap they lead to that shape, and inside it the app chooses.')
   })
 
   it('is what the wrap does: the end leads to that shape and says no more, and the connector that went inside with it says what it said', () => {
@@ -570,8 +579,8 @@ describe('one level deep: what connectors say inside a shape that is wrapped aga
   it('says nothing where no connector that will end at the new shape says a shape inside one of the shapes', () => {
     // A shape wrapped before a connector could say a shape inside: nothing is said, so nothing is forgotten.
     const before = wrappedBefore(line(), MIDDLE).next
-    expect(waysBelowLine(before, again(before, ['w', 'review']))).toBeNull()
-    expect(waysBelowLine(line(), planWrap(line(), MIDDLE, wrapShape(line(), { concept: 'step', label: 'Step' }, 'w'))!)).toBeNull()
+    expect(waysBelowLine(before, again(before, ['w', 'review']), before)).toBeNull()
+    expect(waysBelowLine(line(), planWrap(line(), MIDDLE, wrapShape(line(), { concept: 'step', label: 'Step' }, 'w'))!, line())).toBeNull()
   })
 })
 

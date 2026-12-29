@@ -2,6 +2,7 @@ import { phasesOf, sortedForDelete } from '../model/phases'
 import type { SortedForDelete } from '../model/phases'
 import type { ArchDocument, Phase } from '../model/types'
 import { useDoc } from '../store/docStore'
+import { withShapesOnStage } from '../store/shapeOnStage'
 import type { StayedBefore } from '../ui/phases/words'
 import { phaseForNew, transact } from './context'
 
@@ -11,7 +12,7 @@ export interface TakenOut {
   phase: Phase | undefined
   /** What is removed from the drawing. */
   go: SortedForDelete['go']
-  /** What stays in the phases before, as its sentence counts it (ui/phases/words.ts). */
+  /** What stays in the phases before, as its sentence counts it (ui/phases/words.ts), by the name that the stage draws. */
   stayed: StayedBefore
   /** Does it, as one undo step. */
   remove: () => void
@@ -35,5 +36,5 @@ export function takeOut(doc: ArchDocument, chosen: SortedForDelete['go']): Taken
       store.setPhaseOf(stay, { until: phase.id })
       store.removeItems(go.nodes, go.edges)
     })
-  return { phase, go, stayed: { name: doc.nodes[stay.nodes[0]]?.label, shapes: stay.nodes.length, connectors: stay.edges.length }, remove }
+  return { phase, go, stayed: { name: withShapesOnStage(doc).nodes[stay.nodes[0]]?.label, shapes: stay.nodes.length, connectors: stay.edges.length }, remove }
 }

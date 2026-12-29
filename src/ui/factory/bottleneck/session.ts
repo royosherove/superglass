@@ -18,6 +18,7 @@ import { hasLoad } from '../../../model/factory'
 import type { ArchDocument, FactoryRun, ID, RunTotals, Scenario, ScenarioChange, StationId, WhatIf } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
+import { graphAsDrawn } from '../../lineCard/graphAsDrawn'
 import { agentCanBeAsked as chatCanBeAsked, onCanBeAskedChanged, QUESTION_NOT_COPIED } from '../../agent/asking'
 import { copyText } from '../../agent/copy'
 import { putInMessageBox } from '../../agent/suggestions'
@@ -114,7 +115,7 @@ export function triedNow(): readonly Tried[] {
 }
 
 /** What the context was last made from, and the context: the same object for as long as nothing it holds changed. */
-let made: { key: readonly unknown[]; ctx: PlayContext; plays: PlayRow[] | null; on: string } | null = null
+let made: { key: readonly unknown[]; ctx: PlayContext; plays: { said: PlayContext; rows: PlayRow[] } | null; on: string } | null = null
 
 /**
  * What a thing to try is asked with (T9.2): the load's record on the stage with its drawing and its reader, the
@@ -149,21 +150,60 @@ export function context(): PlayContext | null {
   return ctx
 }
 
+/** The last context that was said by other names than the file's, and what it was made from. */
+let shown: { of: PlayContext; graph: FactoryGraph; ctx: PlayContext } | null = null
+
+/**
+ * A context (`context()`) as the screen says it: every shape by the name that the stage draws, in the verdict and
+ * the findings too. The context itself where the names are the file's. What is written into the scenario, copied
+ * or handed to the agent is read from the context itself.
+ */
+export function asDrawn(ctx: PlayContext): PlayContext
+export function asDrawn(ctx: PlayContext | null): PlayContext | null
+export function asDrawn(ctx: PlayContext | null): PlayContext | null {
+  const graph = ctx && graphAsDrawn(ctx.graph)
+  if (!ctx || !graph || graph === ctx.graph) return ctx
+  if (shown?.of !== ctx || shown.graph !== graph) {
+    const { verdict: said, findings } = readingOf(ctx.run, graph, ctx.reader, ctx.constraint)
+    shown = { of: ctx, graph, ctx: { ...ctx, graph, verdict: said, findings } }
+  }
+  return shown.ctx
+}
+
 const NO_ROWS: PlayRow[] = []
 
-/** Every thing to try with its offer, or why it does not fit, in the playbook's order; none while there is no context. Asked once for a context. */
+function playbookOf(ctx: PlayContext): PlayRow[] {
+  try {
+    return playsFor(ctx)
+  } catch (error) {
+    console.error('Bottleneck could not read its playbook', error)
+    return []
+  }
+}
+
+/** A row in the words of its twin: what a press does, and the question for the agent, stay the row's own. */
+function inWordsOf(row: PlayRow, twin: PlayRow | undefined): PlayRow {
+  if (row.offer && twin?.offer) {
+    const { why, watch, button } = twin.offer
+    return { ...row, offer: { ...row.offer, why, watch, button } }
+  }
+  return row.not !== null && twin && twin.not !== null ? { ...row, not: twin.not } : row
+}
+
+/**
+ * Every thing to try with its offer, or why it does not fit, in the playbook's order; none while there is no
+ * context. The words name each shape as the stage draws it. Asked once for a context and its names.
+ */
 export function plays(): readonly PlayRow[] {
   const ctx = context()
   if (!ctx || !made) return NO_ROWS
-  if (made.plays === null) {
-    try {
-      made.plays = playsFor(ctx)
-    } catch (error) {
-      console.error('Bottleneck could not read its playbook', error)
-      made.plays = []
-    }
+  const said = asDrawn(ctx)
+  if (made.plays?.said !== said) {
+    const rows = playbookOf(ctx)
+    const twins = said === ctx ? rows : playbookOf(said)
+    made.plays = { said, rows: said === ctx ? rows : rows.map((row) => inWordsOf(row, twins.find((twin) => twin.play.id === row.play.id))) }
   }
-  return made.plays
+  return made.plays.rows
 }
 
 /** What is in hand: which of the five, and the thing to try under it with its offer; `play` null when nothing is. */
@@ -233,7 +273,7 @@ function subscribe(listener: () => void): () => void {
         if (state.doc !== before.doc) changed()
       }),
       useUI.subscribe((state, before) => {
-        if (state.scenarioId !== before.scenarioId) changed()
+        if (state.scenarioId !== before.scenarioId || state.phaseHolds?.phase !== before.phaseHolds?.phase) changed()
       }),
       useBottleneck.subscribe(changed),
       // Whether an agent can be asked: what the button for it says.
@@ -519,7 +559,7 @@ export function tryPlay(play: string, opts: { join?: boolean } = {}): boolean {
     return done
   }
   if (offer.makes === 'fix') {
-    const fix = fixOf(offer, ctx.doc, ctx.graph)
+    const fix = fixOf(offer, ctx.doc, asDrawn(ctx).graph)
     const at = stationAt(ctx.graph, offer.fix?.at ?? offer.at)
     if (!fix || at === null) {
       toast('That fix is not offered for this drawing any more.')
@@ -539,7 +579,7 @@ export function tryPlay(play: string, opts: { join?: boolean } = {}): boolean {
     })
     if (useDoc.getState().doc === before) return false
     // The check in the findings' own words (`sayExpectation`), as Simulate's Expect section then lists it.
-    const said = sayExpectation(check, ctx.graph)
+    const said = sayExpectation(check, asDrawn(ctx).graph)
     toast(`Expected from now on: ${said.charAt(0).toUpperCase()}${said.slice(1)}.`, 'success')
     return true
   }
@@ -886,6 +926,7 @@ export function resetSession(): void {
   read = null
   rows = null
   made = null
+  shown = null
   dockOpened = false
   stagedFor.clear()
   adoptedOf = null

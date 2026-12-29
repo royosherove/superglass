@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import type { ThreeEvent } from '@react-three/fiber'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { archHeights, passedHeights } from '../../geometry/homeLoopArch'
 import { homeLoopEndByHand, layoutHomeLoops, wayBackOutside, wayOutOutside, ringPoint } from '../../geometry/homeLoopLayout'
 import type { HomeLoopEnd, LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import { drawingOf, passing } from '../../geometry/testing/homeLoops'
 import type { Placed } from '../../geometry/testing/homeLoops'
+import { drawnAsFile, showLaterNames, wearNames } from '../../commands/phaseShownTestkit'
 import { selectionColor } from '../../model/colors'
 import { nodeTopY } from '../../model/geometry'
 import { homeLoopsOf } from '../../model/homeLoop'
@@ -81,6 +82,7 @@ function fromOutline(box: NodeItem, point: Vec3): number {
   return dx > 0 || dz > 0 ? Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) : -Math.max(dx, dz)
 }
 
+afterEach(drawnAsFile)
 beforeEach(() => {
   open(drawingOf([HOME, EAST, SOUTH, WEST], [['h', 'e']]))
   useHandleState.setState({ ...IDLE })
@@ -313,6 +315,20 @@ describe('an end of a picked loop dragged by its handle', () => {
     expect(useDoc.getState().past).toEqual([before])
     useDoc.getState().undo()
     expect(loop('h>e').out).toEqual(['m'])
+  })
+
+  it('each message names a shape as the stage draws it: by the phase that is shown, and by the step that is told', () => {
+    open(drawingOf([HOME, EAST, SOUTH], [['h', 'e'], ['h', 's']]))
+    showLaterNames({ s: 'Second look' })
+    carry('h>e', 'end', 0, 300)
+    wearNames({ s: 'Look at noon' })
+    carry('h>e', 'end', 0, 300)
+    expect(toasts()).toEqual(['Second look', 'Look at noon'].map((name) => `There is already a loop from "h" to "${name}". This end went back to where it was.`))
+    open(passing(drawingOf([HOME, EAST, { id: 'm', x: 200, z: -140 }], [['h', 'e']]), 'h>e', 'h', ['m']))
+    wearNames({})
+    showLaterNames({ m: 'Third look' })
+    carry('h>e', 'end', 200, -140)
+    expect(toasts()).toEqual(['The loop no longer passes "Third look".'])
   })
 
   it('an end that moves on elsewhere keeps the shape that the loop passes, and nothing is said', () => {

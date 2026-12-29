@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { doc, press, resetApp, select, toasts, ui } from '../../commands/defs/testkit'
+import { drawnAsFile, showLaterNames, wearNames } from '../../commands/phaseShownTestkit'
 import { installHotkeys } from '../../commands/registry'
 import { readFactory } from '../../factory/engine'
+import { NOTHING_WORN } from '../../factory/story/looksAt'
 import { createDocument, createNode } from '../../model/defaults'
 import { homeLoopsOf } from '../../model/homeLoop'
 import { lostInsides } from '../../model/insideEnds'
@@ -15,10 +17,12 @@ import type { ArchDocument, ID } from '../../model/types'
 import { loadSample } from '../../samples'
 import { ticketToPullRequest } from '../../samples/factory/ticketToPullRequest'
 import { useDoc } from '../../store/docStore'
+import { wearOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { markWords, readEnd } from '../inside/ends'
 import { forgetMoves, moveShapesInto } from './door'
 import { mayMoveInto } from './may'
+import { targetsFor } from './targets'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
@@ -37,6 +41,7 @@ beforeAll(() => {
 
 afterAll(() => uninstall())
 
+afterEach(drawnAsFile)
 beforeEach(() => {
   forgetMoves()
   resetApp(ticketToPullRequest('classic'))
@@ -76,6 +81,15 @@ describe('the door: shapes go into the diagram inside a shape', () => {
     moveShapesInto(['n_reviewer_agent'], 'n_ci')
     expect(toasts()[1]).toBe(`Moved Reviewer agent into the diagram inside CI pipeline. 2 connectors now end at CI pipeline. 1 connector to CI pipeline now joins Pull request inside. ${WAYS}`)
     expect(toasts()).toHaveLength(2)
+  })
+
+  it('names the shapes in that message as the stage draws them, by the phase that is shown and by the step that is told', () => {
+    showLaterNames({ n_ci: 'Night checks', n_reviewer_agent: 'Second look' })
+    moveShapesInto(['n_pull_request'], 'n_ci')
+    expect(toasts()).toEqual([CASE_A.replaceAll('CI pipeline', 'Night checks')])
+    wearNames({ n_reviewer_agent: 'Look at noon' })
+    moveShapesInto(['n_reviewer_agent'], 'n_ci')
+    expect(toasts()[1]).toContain('Moved Look at noon into the diagram inside Night checks.')
   })
 
   it('says a warning in place of what the eye sees, and a message that warns of nothing as it always did', () => {
@@ -191,6 +205,34 @@ describe('the door: shapes go into the diagram inside a shape', () => {
     const before = doc()
     expect(moveShapesInto(['n_pull_request'], 'n_ci')).toBe(false)
     expect(toasts()).toEqual(['CI pipeline is locked: unlock it to put shapes inside it.'])
+    expect(doc()).toBe(before)
+  })
+
+  it('refuses by the names that the stage draws: of the phase that is shown, and of the step that is told', () => {
+    useDoc.getState().apply((d) => {
+      d.phases = [{ id: 'p1', name: 'First' }, { id: 'p2', name: 'Later' }]
+      d.nodes.n_ci.locked = true
+      d.nodes.n_ci.later = [{ from: 'p2', label: 'Night checks' }]
+    })
+    const before = doc()
+    const refused = (name: string): void => {
+      const why = `${name} is locked: unlock it to put shapes inside it.`
+      useUI.setState({ toasts: [] })
+      expect(mayMoveInto(['n_pull_request'], 'n_ci')).toEqual({ refusal: why })
+      expect(moveShapesInto(['n_pull_request'], 'n_ci')).toBe(false)
+      expect(toasts()).toEqual([why])
+    }
+    refused('CI pipeline')
+    ui().showPhase('p2')
+    refused('Night checks')
+    // The list of the dialog calls its rows by the phase, so its reasons do too; the stage says the step's name.
+    wearOnStage(new Map([['n_ci', { label: 'Checks at noon' }]]))
+    refused('Checks at noon')
+    expect(targetsFor(doc(), ['n_pull_request']).barred.get('n_ci')?.why).toBe('Night checks is locked: unlock it to put shapes inside it.')
+    ui().showPhase('p1')
+    expect(targetsFor(doc(), ['n_pull_request']).barred.get('n_ci')?.why).toBe('CI pipeline is locked: unlock it to put shapes inside it.')
+    wearOnStage(NOTHING_WORN)
+    refused('CI pipeline')
     expect(doc()).toBe(before)
   })
 

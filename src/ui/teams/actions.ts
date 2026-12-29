@@ -8,6 +8,7 @@ import type { ArchDocument, ID, StationId } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { legendTitle } from '../factory/legendContent'
+import { graphAsDrawn } from '../lineCard/graphAsDrawn'
 
 /**
  * What the menu "Set the team…" and the row "Team" do and read. Every change is ONE step of Undo and says in
@@ -32,9 +33,9 @@ export function teamOfShape(id: ID): TeamOf | null {
   return station ? teamOf(station, graph) : null
 }
 
-/** The name a shape or zone of the drawing is called by in a sentence. */
+/** The name a shape or zone of the drawing is called by in a sentence: the one that the stage draws. */
 export function nameOfStation(id: StationId): string {
-  return factoryGraph().stations.get(id)?.label ?? ''
+  return graphAsDrawn(factoryGraph()).stations.get(id)?.label ?? ''
 }
 
 /** The one zone that is selected alone, if that is what is selected. */

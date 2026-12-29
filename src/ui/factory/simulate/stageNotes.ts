@@ -274,8 +274,8 @@ export function startStageNotes(): () => void {
   const stopUI = useUI.subscribe((state, before) => {
     if (state.exporting !== before.exporting) exportChanged(state.exporting)
     // Another scenario in hand, and the signs of what work waits for turned on or off (Alt+W): "Waits most"
-    // stands only while they are off.
-    if (state.scenarioId !== before.scenarioId || state.waits !== before.waits) lookNow()
+    // stands only while they are off. Another phase in hand may give the shapes other names.
+    if (state.scenarioId !== before.scenarioId || state.waits !== before.waits || state.phaseHolds?.phase !== before.phaseHolds?.phase) lookNow()
   })
   // The diagram that is open, and a what-if that was renamed, edited or deleted: both are in the document.
   const stopDoc = useDoc.subscribe((state, before) => {

@@ -9,6 +9,7 @@ import { canReopenPrevious } from '../../persistence'
 import { giveBackBesideMoved, movedShapeSays } from '../../scene/handles/bendRemoval'
 import { movedSettled, moveStartsIn, movesFromPhaseOn, placeRefused, staysBehind } from '../../scene/handles/laterShape'
 import { useDoc } from '../../store/docStore'
+import { withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { arrowsMoveViewHere, nameLeads } from '../../ui/chrome/leanPlace'
 import { lineSpeaks } from '../../ui/chrome/leanStands'
@@ -156,9 +157,9 @@ function deleteSelection(): void {
   const { phase, go, stayed, remove } = takeOut(doc, { nodes: removable, edges: selection.edgeIds })
   const stays = phase && stayed.shapes + stayed.connectors > 0 ? staysBeforeSays(stayed, phase.name) : ''
   const undoKey = shortcutLabel('edit.undo')
-  // What went: the selected connectors and those that go with their shapes. Where every phase is drawn, a thing that was in several goes from all of them.
+  // What went, by the name that the stage draws: the selected connectors and those that go with their shapes. Where every phase is drawn, a thing that was in several goes from all of them.
   const connectors = Object.values(doc.edges).filter((edge) => go.edges.includes(edge.id) || go.nodes.includes(edge.source.nodeId) || go.nodes.includes(edge.target.nodeId)).length
-  const deleted = { name: doc.nodes[go.nodes[0]]?.label, shapes: go.nodes.length, connectors, from: !phase && inSeveralPhases(doc, go) ? FROM_EVERY_PHASE : undefined }
+  const deleted = { name: withShapesOnStage(doc).nodes[go.nodes[0]]?.label, shapes: go.nodes.length, connectors, from: !phase && inSeveralPhases(doc, go) ? FROM_EVERY_PHASE : undefined }
   const somethingWent = deleted.shapes + deleted.connectors > 0
   // In the classic UI Delete says what it deleted only where phases make it more than it looks: beside what stays in the phases before, and from every phase. The app says of itself which layers lost their last thing.
   if (!lineSpeaks()) {

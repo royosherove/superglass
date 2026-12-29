@@ -7,6 +7,7 @@ import type { ArchDocument, EdgeEnd, EdgeItem, EdgeStyle, ID, NodeItem } from '.
 import { bendsAsideOf } from '../scene/handles/laterShape'
 import { edgesWithin } from '../scene/interaction/zones'
 import { useDoc } from '../store/docStore'
+import { withShapesOnStage } from '../store/shapeOnStage'
 import { useUI } from '../store/uiStore'
 import { nameOf } from '../ui/inside/ends'
 import { FIELD_WORDS } from '../ui/inside/words'
@@ -54,7 +55,7 @@ function headsOf({ arrowStart, arrowEnd }: Pick<EdgeStyle, 'arrowStart' | 'arrow
 /** A shape's name as a message of a turn says it: on one line, and cut as the app cuts a name where room is short. A label is as long as a person made it. */
 const nameSaid = (shape: NodeItem): string => shortName(nameOf(shape))
 
-/** What the message says of a connector of the open diagram, as it stands; `lineMoved` and `sidesAt`, its ends that the turn wrote on a side, are the model's answers for it. */
+/** What the message says of a connector of the open diagram, as it stands, by the names that the shapes have in `doc`; `lineMoved` and `sidesAt`, its ends that the turn wrote on a side, are the model's answers for it. */
 function turnedOf(doc: ArchDocument, edge: EdgeItem, lineMoved: boolean, sidesAt: ReadonlyArray<'source' | 'target'>): Turned {
   const inside = (end: EdgeEnd): string | undefined => {
     const shape = insideShape(doc, doc, end)
@@ -208,14 +209,16 @@ export function reverseConnectors(): void {
   })
   const moved = new Set(leftTheirLine(before, turns, getRoutes))
   const doc = currentDoc()
+  // What is said names each shape as the stage draws it.
+  const drawn = withShapesOnStage(doc)
   // The line of the file is not what the stage draws while a phase is shown that draws an end of the connector elsewhere: nothing is said of that line.
   const lineSeen = (id: ID): boolean => bendsAsideOf(id) === undefined
   const ofTheTurn = reversedSays(
-    edges.map((edge) => turnedOf(doc, doc.edges[edge.id], lineSeen(edge.id) && moved.has(edge.id), lineSeen(edge.id) ? sidesWritten(edge, turns.get(edge.id)!) : [])),
+    edges.map((edge) => turnedOf(drawn, doc.edges[edge.id], lineSeen(edge.id) && moved.has(edge.id), lineSeen(edge.id) ? sidesWritten(edge, turns.get(edge.id)!) : [])),
     shortcutLabel('edit.undo'),
     between,
   )
-  const ofARun = plan ? turnedSays(plan, (id, inside) => nameSaid(shapeOfTurn(doc, doc, id, inside))) : ''
+  const ofARun = plan ? turnedSays(plan, (id, inside) => nameSaid(shapeOfTurn(drawn, drawn, id, inside))) : ''
   sayTurned(ofARun === '' ? [ofTheTurn] : [ofTheTurn, ofARun])
   unsayWhenTurnedBack()
 }

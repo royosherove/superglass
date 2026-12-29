@@ -10,6 +10,7 @@ import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { inPractice } from '../../persistence/practice'
 import { bridge } from '../../scene/bridge'
 import { useDoc } from '../../store/docStore'
+import { useShapeOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { useTutorial } from '../../tutorials/store'
 import { Boundary } from '../Boundary'
@@ -177,6 +178,8 @@ function besideNow(doc: ArchDocument, host: NodeItem): Offer[] {
 function Beside({ hostId }: { hostId: ID }) {
   const doc = useDoc((s) => s.doc)
   const host = shapeIn(doc.nodes, hostId)
+  // Each offer names the shape as the stage draws it (./words.ts): drawn anew when a phase or a step gives it another name.
+  useShapeOnStage(hostId)
   const offers = useMemo(() => (host ? besideNow(doc, host) : []), [doc, host])
   const element = useRef<HTMLDivElement | null>(null)
   const held = useRef(false)

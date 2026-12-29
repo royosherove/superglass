@@ -5,6 +5,7 @@ import type { Root } from 'react-dom/client'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { doc, resetApp, select, toasts, ui } from '../../commands/defs/testkit'
+import { drawnAsFile, showLaterNames, wearNames } from '../../commands/phaseShownTestkit'
 import { installHotkeys, runCommand } from '../../commands/registry'
 import { cancelActiveGesture } from '../../scene/interaction'
 import { useDoc } from '../../store/docStore'
@@ -44,6 +45,7 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => useUI.getState().openDialog(null))
+  act(drawnAsFile)
   act(() => root.unmount())
   host.remove()
 })
@@ -351,5 +353,18 @@ describe('the dialog of "Wrap the selection in a new shape"', () => {
     open(['a', 'b'])
     act(() => useDoc.getState().removeItems(['a'], []))
     expect(ui().dialog).toBeNull()
+  })
+})
+
+describe('the names in the dialog', () => {
+  it('the head calls each shape what the stage calls it, and follows a phase and a step while the dialog is open', () => {
+    open(['a', 'b'])
+    expect(head()).toMatch(/^Client and Route become the diagram inside it/)
+    act(() => showLaterNames({ b: 'Second look' }))
+    expect(head()).toMatch(/^Client and Second look become the diagram inside it/)
+    act(() => wearNames({ b: 'Look at noon' }))
+    expect(head()).toMatch(/^Client and Look at noon become the diagram inside it/)
+    act(drawnAsFile)
+    expect(head()).toMatch(/^Client and Route become the diagram inside it/)
   })
 })

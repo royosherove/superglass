@@ -1,9 +1,10 @@
 import { Check, Minus, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import { factoryGraph, openScenario, useRun } from '../../../../factory'
+import { openScenario, useRun } from '../../../../factory'
 import { sayExpectation } from '../../../../factory/findings'
 import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
+import { useGraphAsDrawn } from '../../../lineCard/graphAsDrawn'
 import { cx, IconButton, Section } from '../../../kit'
 import { LucksMet } from '../../lucks/LucksMet'
 import { expectations } from '../model/expect'
@@ -47,9 +48,9 @@ export function ExpectSection() {
     left[Math.min(gone.current, left.length - 1)]?.focus()
     gone.current = null
   })
+  const graph = useGraphAsDrawn()
   const scenario = openScenario()
   if (scenario.expects.length === 0) return null
-  const graph = factoryGraph()
   // The answers are those of the run of this scenario. Before there is one, what is expected stands with no answer yet.
   const mine = run !== null && run.scenario.id === scenario.id && run.checks.length === scenario.expects.length
   const rows: Expectation[] = mine ? expectations(run, graph) : scenario.expects.map((check) => ({ met: null, say: upperFirst(sayExpectation(check, graph)), answer: 'cannot be said: no run yet' }))

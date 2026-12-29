@@ -6,6 +6,7 @@ import { moveIntoRefusal, planMoveInto } from '../../model/moveInto'
 import type { MoveIntoHints, MoveIntoPlan } from '../../model/moveInto'
 import type { ArchDocument, ID } from '../../model/types'
 import { wayOutFor } from '../../model/unwrap'
+import { withShapesOnStage } from '../../store/shapeOnStage'
 import { canBeLedTo } from '../inside/ends'
 import { unwrapHints } from '../wrap/commands'
 import { asRead } from '../wrap/words'
@@ -35,12 +36,14 @@ function hintsFor(doc: ArchDocument, ids: readonly ID[], targetId: ID): MoveInto
  * The one answer for the offer and for the door: what `make` makes of the hints (a plan, alone or with what a
  * carrying-out needs), else the sentence that refuses, else null where nothing is to be said. A move makes a
  * diagram only in a shape that can be led to: a text, a note or a picture takes shapes where it has one already.
+ * A refusal names each shape as the stage draws it; whether there is one is asked of the document alone.
  */
 export function answered<T extends { plan: MoveIntoPlan }>(doc: ArchDocument, ids: readonly ID[], targetId: ID, make: (hints: MoveIntoHints) => T | null): T | { refusal: string } | null {
   const made = make(hintsFor(doc, ids, targetId))
   if (!made) {
     const refusal = moveIntoRefusal(doc, doc, ids, targetId)
-    return refusal ? { refusal } : null
+    const drawn = withShapesOnStage(doc)
+    return refusal ? { refusal: (drawn !== doc && moveIntoRefusal(drawn, drawn, ids, targetId)) || refusal } : null
   }
   const target = doc.nodes[made.plan.target]
   return made.plan.makes && !canBeLedTo(target) ? { refusal: makesNoneIn(target.kind, shortcutLabel('diagram.open')) } : made

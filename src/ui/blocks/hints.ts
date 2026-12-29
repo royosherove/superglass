@@ -13,7 +13,9 @@ import { BADGE_UNDER } from '../../scene/factory/badgeRules'
 import { textBoxesOf } from '../../scene/factory/stageText'
 import { nameBox, nameOnStage } from '../../scene/nodes/labelLayout'
 import { useDoc } from '../../store/docStore'
+import { withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
+import { graphAsDrawn } from '../lineCard/graphAsDrawn'
 import { stepsThatCannot } from '../wrap/commands'
 
 /** The box round some points of a layer. */
@@ -102,10 +104,22 @@ export function insertHints(doc: ArchDocument): InsertHints {
   }
 }
 
-/** What Build lists under "Will not run" and "Worth fixing", each in its own words. None where the engine cannot read the drawing. */
+/**
+ * The open diagram with each shape under the name that the stage draws, and nothing else changed; the diagram
+ * itself where the stage draws the names of the file. For the sentences of an insert alone: the insert is planned
+ * on the diagram itself, and what it writes has the names of the file.
+ */
+export function namedAsDrawn(doc: ArchDocument): ArchDocument {
+  const drawn = withShapesOnStage(doc)
+  const renamed = Object.values(doc.nodes).filter((shape) => drawn.nodes[shape.id].label !== shape.label)
+  if (renamed.length === 0) return doc
+  return { ...doc, nodes: { ...doc.nodes, ...Object.fromEntries(renamed.map((shape) => [shape.id, { ...shape, label: drawn.nodes[shape.id].label }])) } }
+}
+
+/** What Build lists under "Will not run" and "Worth fixing", each in its own words, of the drawing of the store by the names that the stage draws. None where the engine cannot read the drawing. */
 export function toFix(doc: ArchDocument): string[] {
   try {
-    return adviseFactory(doc, readFactory(doc))
+    return adviseFactory(doc, graphAsDrawn(readFactory(doc)))
       .filter((row) => row.level === 'error' || row.level === 'warning')
       .map((row) => row.say)
   } catch {

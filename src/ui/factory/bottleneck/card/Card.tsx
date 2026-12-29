@@ -1,8 +1,8 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ButtonHTMLAttributes } from 'react'
 import { runCommand } from '../../../../commands/registry'
-import { baselineReader, chipWaits, chipWords, factoryGraph, openScenario, runReader, useRun } from '../../../../factory'
+import { baselineReader, chipWaits, chipWords, openScenario, runReader, useRun } from '../../../../factory'
 import { inLineAt } from '../../../../factory/bottleneck'
 import type { FactoryGraph, RunReader } from '../../../../factory/engine'
 import { MEASURES } from '../../../../factory/engine'
@@ -13,6 +13,7 @@ import { hasLoad, TONE_COLORS } from '../../../../model/factory'
 import type { FactoryRun, MeasureId, Scenario, StationId, WhatIf } from '../../../../model/types'
 import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
+import { shapeNames, useGraphAsDrawn } from '../../../lineCard/graphAsDrawn'
 import { Button, cx, IconButton, Progress, Tooltip } from '../../../kit'
 import { besideOnStage } from '../../besideOnStage'
 import { LEGEND_GAP, LEGEND_LINE, LEGEND_SENTENCE } from '../../legendContent'
@@ -322,7 +323,7 @@ export function Card() {
   void aside
   void kept
   void adopted
-  const graph = factoryGraph()
+  const graph = useGraphAsDrawn()
   const scenario = openScenario()
   const whatIf = onStage()
   const reader = runReader()
@@ -333,6 +334,7 @@ export function Card() {
   const ready = status === 'ready' && run !== null && !awaited
 
   const errors = problems.reduce((count, problem) => count + (problem.level === 'error' ? 1 : 0), 0)
+  const names = useMemo(() => shapeNames(graph), [graph])
   const beside = besideOnStage(ready ? run : null, comparing)
   const score = scoreFor(
     {
@@ -345,7 +347,7 @@ export function Card() {
       reader: ready && reader ? reader : undefined,
       doc,
     },
-    [ready ? run : null, graph.basis, scenario, whatIf, ready ? comparing : null, errors, doc.name],
+    [ready ? run : null, graph.basis, names, scenario, whatIf, ready ? comparing : null, errors, doc.name],
   )
   const hand = handNow()
   // Both records, whole, with a what-if on the stage: the two counts of a line that moved. Neither ended too big.

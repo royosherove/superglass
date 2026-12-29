@@ -10,6 +10,7 @@ import type { Which } from '../../startEnd/points'
 import { wordOn } from '../../startEnd/press'
 import { HINT, isNoPlace, KEYWORDS, pressTitle, removedThoughRead } from '../../startEnd/words'
 import { useDoc } from '../../store/docStore'
+import { shapeOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { POINT_COMMANDS } from './ids'
 import { pointsOnPage, pressOnPage } from './onPage'
@@ -50,9 +51,10 @@ function whyNot(): string | undefined {
   return shapes.length === 0 ? isNoPlace(whatTheyAre(selected)) : undefined
 }
 
-/** The one line a message names a shape by. */
+/** The one line a message names a shape by: the name that the stage draws. */
 function nameOf(id: ID): string {
-  return useDoc.getState().doc.nodes[id].label.replace(/\s+/g, ' ').trim()
+  const { doc } = useDoc.getState()
+  return shapeOnStage(doc, doc.nodes[id]).label.replace(/\s+/g, ' ').trim()
 }
 
 /**

@@ -19,6 +19,7 @@ import { Boundary } from '../Boundary'
 import { playWords } from '../factory/shellWords'
 import { runOr, useShellCommand } from '../factory/useShellCommand'
 import { Button, IconButton, Kbd, Tooltip } from '../kit'
+import { graphAsDrawn } from '../lineCard/graphAsDrawn'
 import { cardForm, opens } from './form'
 import type { CardForm } from './form'
 import { POV, STEP_BACK, STEP_CARD, STEP_INTO, STEP_OUT, STEP_OVER } from './ids'
@@ -86,7 +87,7 @@ function linesNow(): WorkLines | null {
   const reader = runReader()
   if (!now || !run || !reader) return null
   const { doc } = useDoc.getState()
-  const graph = factoryGraph()
+  const graph = graphAsDrawn(factoryGraph())
   const time = playhead().time
   const found = reader.caseOf(now.piece)
   const item = found.items.find((one) => one.id === now.piece)

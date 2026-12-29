@@ -13,8 +13,10 @@ import { flowEngine, useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
 import { breakpointsNow, useRunDebug } from '../../store/runDebug'
 import type { FlowStop, RunStop } from '../../store/runDebug'
+import { shapeOnStage } from '../../store/shapeOnStage'
 import { messageLife, useUI } from '../../store/uiStore'
 import { onVoiceChange, placeLineStands } from '../chrome/leanStands'
+import { graphAsDrawn } from '../lineCard/graphAsDrawn'
 import { stopFacts } from '../runWatch/facts'
 import { watchRows } from '../runWatch/rows'
 import { onValuesSeen, withWatchHint } from '../runWatch/useWatchHint'
@@ -96,13 +98,17 @@ function say(message: string): void {
   up()
 }
 
+/** Whose name of a shape a sentence says: the one that the stage draws, or the one in the file. */
+type Names = 'drawn' | 'file'
+
 /**
  * What the app says of a stop: where, and which piece of work, as the list of all work calls it. The ONE place
  * that puts the sentence together: the message here says it, and `stopWordsNow` hands it, with the count of
  * the stop after it, to whoever else says the stop (the chip of the simple UI's place line, through `stopSaysNow`).
+ * It names the shape as the stage draws it; with `names` 'file', for whoever reads the drawing beside it, as the file does.
  */
-export function sentenceOf(stop: RunStop): string {
-  const graph = factoryGraph()
+export function sentenceOf(stop: RunStop, names: Names = 'drawn'): string {
+  const graph = names === 'drawn' ? graphAsDrawn(factoryGraph()) : factoryGraph()
   const reader = runReader()
   const listed = reader?.cases().find((work) => work.case === stop.case)
   const items = reader?.caseOf(stop.case).items ?? []
@@ -149,7 +155,11 @@ function atStop(stop: RunStop): void {
 }
 
 /** The message of a stop of Basic's data flow. */
-const flowStopMessage = (stop: FlowStop): string => flowStopSentence(shapeInSentence(useDoc.getState().doc.nodes[stop.shape]?.label ?? ''))
+function flowStopMessage(stop: FlowStop, names: Names = 'drawn'): string {
+  const { doc } = useDoc.getState()
+  const shape = doc.nodes[stop.shape]
+  return flowStopSentence(shapeInSentence((shape && names === 'drawn' ? shapeOnStage(doc, shape) : shape)?.label ?? ''))
+}
 
 /**
  * Which stop at a breakpoint the run stands at and how many there are, in the words that `stopWordsNow` ends
@@ -169,25 +179,26 @@ export function stopCountNow(): string | null {
  * stands. Whoever reads it says its whole answer: the chip of the simple UI's place line through
  * `stopSaysNow`, and the stage's status region where that line stands.
  */
-export function stopWordsNow(): string | null {
+export function stopWordsNow(names: Names = 'drawn'): string | null {
   if (!stopStands()) return null
   const { stopped, flowStopped } = useRunDebug.getState()
-  if (!inFactory()) return flowStopped ? flowStopMessage(flowStopped) : null
+  if (!inFactory()) return flowStopped ? flowStopMessage(flowStopped, names) : null
   if (stopped?.why !== 'breakpoint') return null
-  const sentence = sentenceOf(stopped)
+  const sentence = sentenceOf(stopped, names)
   const count = stopCountNow()
   return count === null ? sentence : `${sentence} ${count}`
 }
 
 /**
  * What an agent that reads the view is told of the stop, now: what is said of it (`stopWordsNow`) and, for a
- * run, the rows of the watch window in their order, each to the letter of the screen; Basic's data flow keeps
- * no record and has no rows. Null wherever nothing is said of the stop.
+ * run, the rows of the watch window in their order; Basic's data flow keeps no record and has no rows. Each is to
+ * the letter of the screen but for the name of a shape, which is the file's: that is what the agent reads and
+ * edits. Null wherever nothing is said of the stop.
  */
 export function stopSaidNow(): StopSaid | null {
-  const words = stopWordsNow()
+  const words = stopWordsNow('file')
   if (words === null) return null
-  const facts = inFactory() ? stopFacts() : null
+  const facts = inFactory() ? stopFacts('file') : null
   return { words, rows: facts === null ? [] : watchRows(facts).rows.map((row) => row.words) }
 }
 
@@ -261,6 +272,14 @@ function sentenceFollowsItsSign(): void {
   if ((said !== null) !== sentenceStays()) sentenceFollowsThePage()
 }
 
+/** Another phase is in hand: a sentence that is up is said anew where the stage now draws its shape under another name, and is left as it is where it does not. */
+function sentenceFollowsTheName(): void {
+  if (said === null) return
+  const { stopped, flowStopped } = useRunDebug.getState()
+  const now = inFactory() ? stopped && stopMessage(stopped) : flowStopped && flowStopMessage(flowStopped)
+  if (now !== said.message) sentenceFollowsThePage()
+}
+
 /** What plays (a telling, or the drawing whose data flow it is) and the breakpoints of which it was last said that they will not stop it. */
 let warned: { of: FactoryRun | ID; shapes: string } | null = null
 /** How many breakpoints that will not stop what plays are named: one message each. */
@@ -285,7 +304,7 @@ function toWarnOf(of: FactoryRun | ID, out: readonly ID[]): readonly ID[] {
 function sayWhatWillNotStop(): void {
   const { run, motion } = useRun.getState()
   if (!run || !inFactory()) return
-  const graph = factoryGraph()
+  const graph = graphAsDrawn(factoryGraph())
   const plays = motion === 'time' ? 'run' : 'story'
   for (const id of toWarnOf(run, plays === 'run' ? breaksOutOfRun() : breaksOutOfTelling())) {
     const station = [...graph.stations.values()].find((one) => one.nodeId === id)
@@ -312,7 +331,8 @@ function sayWhatWillNotPause(): void {
   if (out.length === 0) return
   const everywhere = allNodes(doc)
   for (const id of out) {
-    const label = (doc.nodes[id] ?? everywhere.find((placed) => placed.node.id === id)?.node)?.label ?? ''
+    const shape = doc.nodes[id] ?? everywhere.find((placed) => placed.node.id === id)?.node
+    const label = shape ? shapeOnStage(doc, shape).label : ''
     useUI.getState().toast(flowWillNotPause(shapeInSentence(label), doc.nodes[id] !== undefined))
   }
 }
@@ -366,6 +386,7 @@ export function installBreakStops(): void {
   })
   useUI.subscribe((state, prev) => {
     if (state.appMode !== prev.appMode || state.presenting !== prev.presenting) sentenceFollowsThePage()
+    else if (state.phaseHolds?.phase !== prev.phaseHolds?.phase) sentenceFollowsTheName()
   })
   // The values of the stop were seen: the message that ends with how they are found is said anew, the breakpoints' own to the letter.
   onValuesSeen(sentenceFollowsThePage)

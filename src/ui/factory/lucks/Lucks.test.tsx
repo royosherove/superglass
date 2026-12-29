@@ -3,7 +3,7 @@ import { act } from 'react'
 import type { ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { REDO_DELAY, useRun } from '../../../factory'
 import { lineWithReviewer } from '../../../factory/engine/testcases'
 import { factoryDoc, HOUR } from '../../../factory/engine/testkit'
@@ -18,6 +18,7 @@ import { initialSimulate, useSimulate } from '../simulate/store'
 import { LEGEND_GAP, legendHasRoom } from '../legendContent'
 import { LucksLine } from './LucksLine'
 import { LucksMet } from './LucksMet'
+import { lucksBlock } from './show'
 
 /**
  * The two components that show a count of forty runs, in a DOM without layout, on the real runtime and the
@@ -113,6 +114,31 @@ describe('the count after the verdict (LucksLine)', () => {
     expect(host.innerHTML).toBe('')
     expect(counts.asks).toBe(0)
     expect(useLucks.getState().state).toBe('none')
+  })
+
+  it('names the shape that the work falls behind at as the stage draws it, in the sentence and in the list of runs; the copied text has the name of the file', async () => {
+    countHere(true)
+    const slow = line()
+    slow.nodes.reviewer.factory = { ...slow.nodes.reviewer.factory, takes: 4 * HOUR }
+    slow.phases = [{ id: 'p_first', name: 'First' }, { id: 'p_later', name: 'Later' }]
+    slow.nodes.reviewer.later = [{ from: 'p_later', label: 'Second look' }]
+    const phase = (id: string | null) => act(() => useUI.getState().holdPhase(id === null ? null : { phase: id, shapes: Object.keys(slow.nodes), gone: [] }))
+    onTestFinished(() => phase(null))
+    act(() => useDoc.getState().setDocument(slow))
+    await settle(REDO_DELAY + 50)
+    show(<Card />)
+    await settle(20_000)
+    const said = () => words(q('[data-part="lucks"]'))
+    expect(said()).toContain('falls behind at Reviewer')
+    const file = said()
+    phase('p_later')
+    await settle(20_000)
+    expect(said()).toBe(file.replaceAll('Reviewer', 'Second look'))
+    act(() => q('[data-part="lucks"] .lucks-chooser button')!.click())
+    const listed = document.querySelector('[role="menu"]')?.textContent ?? ''
+    expect(listed).toContain('falls behind at Second look')
+    expect(listed).not.toContain('Reviewer')
+    expect(lucksBlock().lucks).toContain('Falls behind at Reviewer')
   })
 
   it('is one block from the moment a count is asked: empty at first, then the sentence, once', async () => {
