@@ -1,3 +1,4 @@
+import { createFirstLayer } from './defaults'
 import { takeLayerAt } from './layerList'
 import type { ID, Layer, NodeItem } from './types'
 
@@ -53,6 +54,40 @@ export function dropEmptyLayers(diagram: Stack, ids: readonly ID[]): void {
     takeLayerAt(diagram.layers, index)
     if (diagram.groundLayerId === id) diagram.groundLayerId = diagram.layers[Math.min(index, diagram.layers.length - 1)].id
   }
+}
+
+/** Whether a layer has the name and the look that the first layer of every new diagram is made with. */
+export function looksLikeFirstLayer(layer: Readonly<Layer>): boolean {
+  const made = createFirstLayer(layer.id)
+  return (Object.keys({ ...made, ...layer }) as Array<keyof Layer>).every((key) => layer[key] === made[key])
+}
+
+/**
+ * The first layer of a diagram that a batch of operations gave layers of its own, where nothing came of it: it
+ * looks as it was made and nothing stands on it. Undefined where it stays.
+ *
+ * `made` says that the batch made the diagram too: it then has exactly the layers that were asked for, also
+ * before anything stands on them. A diagram that was there before keeps its first layer until another one holds
+ * something: a layer added alone leaves a place to draw on as it was.
+ */
+export function firstLayerUnneeded(diagram: Readonly<Stack>, firstId: ID, made: boolean): Layer | undefined {
+  const first = diagram.layers.find((layer) => layer.id === firstId)
+  if (!first || diagram.layers.length < 2 || !looksLikeFirstLayer(first)) return undefined
+  const things = thingsOnLayers(diagram.nodes)
+  if (things[firstId]) return undefined
+  return made || Object.keys(things).length > 0 ? first : undefined
+}
+
+/** Takes the empty first layer out of a diagram that has others. Where it was the ground, the lowest of them is. */
+export function dropFirstLayer(diagram: Stack, first: Layer): void {
+  takeLayerAt(diagram.layers, diagram.layers.indexOf(first))
+  if (diagram.groundLayerId === first.id) diagram.groundLayerId = diagram.layers[0].id
+}
+
+/** The lowest layer of a diagram that something stands on. */
+export function lowestLayerInUse(diagram: Readonly<Stack>): Layer | undefined {
+  const things = thingsOnLayers(diagram.nodes)
+  return diagram.layers.find((layer) => things[layer.id])
 }
 
 function named(layers: readonly Layer[]): string {

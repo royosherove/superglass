@@ -239,6 +239,17 @@ jobs:
           # And it says which commit it was built from, as npm does for a folder it publishes: the job that
           # publishes holds no repository to read it from.
           npm pkg set gitHead="$GITHUB_SHA"
+          # And it says what is new in this release and in those before it, in the lines of docs/whats-new.md: the
+          # registry hands them out with the version, and the app shows them. A release with no lines there is
+          # published all the same, with a warning here.
+          node --input-type=module -e '
+            import { readFileSync, writeFileSync } from "node:fs"
+            import { whatsNewField } from "./cli/update/whatsNew.ts"
+            const pack = JSON.parse(readFileSync("package.json", "utf8"))
+            const { whatsNew, says } = whatsNewField(readFileSync("docs/whats-new.md", "utf8"), pack.version)
+            for (const said of says) console.log(`::warning file=docs/whats-new.md::${said}`)
+            if (whatsNew.length > 0) writeFileSync("package.json", `${JSON.stringify({ ...pack, whatsNew }, null, 2)}\n`)
+          '
           # The build of the Node side lays a .gitignore of one star in dist-server/, and npm reads it as "ship
           # nothing of this folder": the command would be packed without its code. And a release carries no
           # source maps (docs/running.md, "A release").

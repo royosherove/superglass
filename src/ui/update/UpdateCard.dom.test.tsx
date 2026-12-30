@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { NPM_PACKAGE } from '../../name.mjs'
 import { COPY_COMMAND } from '../connect/words'
 import { COPIED } from '../kit/useCopy'
-import { newerSays, runSays, skipSays, whereSays } from './words'
+import { changelogAt, changelogSays, moreSays, newerSays, NEWS_NAME, runSays, skipSays, whereSays } from './words'
 
 /**
  * The card of a newer version drawn in a page. The server is the test's own: every request of the page is
@@ -219,6 +219,69 @@ describe('the card of a newer version', () => {
     }
   })
 
+  describe('what is new', () => {
+    const LATEST = { version: '0.4.0', lines: ['Boats have sails.', 'Oars float.', 'Ropes are <b>long</b>.', 'Flags wave.', 'https://example.com is a word.'] }
+    const BETWEEN = { version: '0.3.1', lines: ['Boats float.'] }
+    const news = (): HTMLElement | null => card()!.querySelector('.upd-card__whats-new')
+    const lines = (): (string | null)[] => [...card()!.querySelectorAll('.upd-card__version, li')].map((part) => part.textContent)
+    const more = (): HTMLButtonElement | null => card()!.querySelector('button[aria-expanded]')
+
+    it('the first three lines of the newest release stand in the card, and one button says how many more there are; it shows them, each release under its number, and folds them again', async () => {
+      server.update = { ...newer(), whatsNew: [LATEST, BETWEEN] }
+      await mount()
+      expect(lines()).toEqual(LATEST.lines.slice(0, 3))
+      expect([more()!.textContent, more()!.getAttribute('aria-expanded')]).toEqual([moreSays(3, false), 'false'])
+      expect(pointerDown(more()!)).toBe(false)
+      await press(more()!)
+      expect(lines()).toEqual(['0.4.0', ...LATEST.lines, '0.3.1', ...BETWEEN.lines])
+      expect([more()!.textContent, more()!.getAttribute('aria-expanded')]).toEqual([moreSays(3, true), 'true'])
+      expect([news()!.getAttribute('aria-label'), news()!.tabIndex]).toEqual([NEWS_NAME, 0])
+      await press(more()!)
+      expect(lines()).toEqual(LATEST.lines.slice(0, 3))
+      expect(document.activeElement).toBe(field)
+    })
+
+    it('a line is text: no markup of it is drawn, and no address in it is a link', async () => {
+      server.update = { ...newer(), whatsNew: [LATEST] }
+      await mount()
+      await press(more()!)
+      expect(lines()).toEqual(LATEST.lines)
+      expect(news()!.querySelectorAll('a, b')).toHaveLength(0)
+    })
+
+    it('with three lines or fewer in one release there is no button', async () => {
+      server.update = { ...newer(), whatsNew: [{ ...LATEST, lines: LATEST.lines.slice(0, 3) }] }
+      await mount()
+      expect(lines()).toEqual(LATEST.lines.slice(0, 3))
+      expect(more()).toBeNull()
+    })
+
+    it('where the release that is out says nothing, the newest one that does is named over its lines', async () => {
+      server.update = { ...newer(), whatsNew: [BETWEEN] }
+      await mount()
+      expect(lines()).toEqual(['0.3.1', ...BETWEEN.lines])
+    })
+
+    it.each([
+      ['no list', undefined],
+      ['a list with a mark of direction in a line', [{ ...LATEST, lines: [`One${String.fromCharCode(0x202e)}two`] }]],
+    ])('%s: the card stands as it does without one, with the link to the changelog', async (_, whatsNew) => {
+      server.update = { ...newer(), whatsNew }
+      await mount()
+      expect(news()).toBeNull()
+      expect(more()).toBeNull()
+      expect(card()!.querySelectorAll('a')).toHaveLength(1)
+    })
+
+    it('one link opens the changelog of that version in a new window and hands it no address of this page', async () => {
+      server.update = { ...newer(), whatsNew: [LATEST], changelog: 'https://example.com' }
+      await mount()
+      const [link, ...others] = card()!.querySelectorAll('a')
+      expect(others).toEqual([])
+      expect([link.textContent, link.getAttribute('href'), link.target, link.rel]).toEqual([changelogSays('0.4.0'), changelogAt('0.4.0'), '_blank', 'noopener noreferrer'])
+    })
+  })
+
   it('Esc does not close it', async () => {
     await mount()
     act(() => cross().focus())
@@ -285,6 +348,34 @@ describe('the card of a newer version', () => {
       expect(card()!.querySelector('code')!.textContent).toBe(LINE)
       await turn(60 * 60 * 1000)
       expect(server.asked).toHaveLength(4)
+      expect(document.activeElement).toBe(field)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a page that stays open asks again after ten minutes; put away it asks nothing, and once when it is looked at again', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const turn = (ms: number): Promise<void> => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    try {
+      server.update = { check: 'on', state: 'current', version: '0.3.0', latest: '0.3.0', line: null }
+      root = createRoot(host)
+      await act(async () => root.render(<UpdateCard />))
+      await turn(20)
+      expect(server.asked).toHaveLength(2)
+      await turn(10 * 60_000)
+      expect(server.asked).toHaveLength(4)
+      hidden.mockReturnValue(true)
+      document.dispatchEvent(new Event('visibilitychange'))
+      await turn(60 * 60_000)
+      expect(server.asked).toHaveLength(4)
+      server.update = newer()
+      hidden.mockReturnValue(false)
+      document.dispatchEvent(new Event('visibilitychange'))
+      await turn(20)
+      expect(server.asked).toHaveLength(6)
+      expect(card()!.querySelector('code')!.textContent).toBe(LINE)
       expect(document.activeElement).toBe(field)
     } finally {
       vi.useRealTimers()

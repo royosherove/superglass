@@ -233,7 +233,7 @@ describe('dial: the request of the system', () => {
   })
 })
 
-describe('askLatest: of the answer one version is taken', () => {
+describe('askLatest: of the answer one version is taken, and what is new where it says so', () => {
   it('hands on the version written anew, without its build part', async () => {
     registry.latestIs('0.4.0-beta.2+build.77')
     expect(await ask()).toEqual({ state: 'known', version: '0.4.0-beta.2' })
@@ -244,6 +244,32 @@ describe('askLatest: of the answer one version is taken', () => {
     const came = await ask()
     expect(came).toEqual({ state: 'known', version: '2.0.0' })
     expect(Object.keys(came).sort()).toEqual(['state', 'version'])
+  })
+
+  it('hands on what is new in the last releases, by its two keys and no other', async () => {
+    const whatsNew = [{ version: '2.0.0', lines: ['Boats have sails.', 'Oars float.'] }, { version: '1.9.0', lines: ['Boats float.'] }]
+    registry.answerWith(json(JSON.stringify({ version: '2.0.0', whatsNew: whatsNew.map((one) => ({ ...one, link: 'https://elsewhere.example' })), description: 'words of a stranger' })))
+    expect(await ask()).toEqual({ state: 'known', version: '2.0.0', whatsNew })
+    expect(registry.got).toHaveLength(1)
+  })
+
+  it.each<[what: string, whatsNew: string]>([
+    ['a text', '"Boats have sails."'],
+    ['an empty list', '[]'],
+    ['a release above a newer one', '[{"version":"1.0.0","lines":["One."]},{"version":"2.0.0","lines":["Two."]}]'],
+    ['a line with a control letter, written as JSON writes one', '[{"version":"2.0.0","lines":["Red\\u001b[31m."]}]'],
+    ['a line with a mark of direction', '[{"version":"2.0.0","lines":["Sails\\u202e."]}]'],
+    ['seven lines', '[{"version":"2.0.0","lines":["1","2","3","4","5","6","7"]}]'],
+  ])('knows the version all the same where what is new has another form, and hands nothing of it on: %s', async (_what, whatsNew) => {
+    registry.answerWith(json(`{"version":"2.0.0","whatsNew":${whatsNew}}`))
+    const came = await ask()
+    expect(came).toEqual({ state: 'known', version: '2.0.0' })
+    expect(Object.keys(came).sort()).toEqual(['state', 'version'])
+  })
+
+  it('takes nothing of what is new where the answer has no version', async () => {
+    registry.answerWith(json('{"whatsNew":[{"version":"2.0.0","lines":["Boats have sails."]}]}'))
+    expect(await ask()).toEqual({ state: 'unknown', why: 'no-version' })
   })
 
   it('takes the last of two keys version, as JSON is read', async () => {

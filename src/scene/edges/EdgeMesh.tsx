@@ -24,7 +24,7 @@ import type { EdgeLineTie } from './EdgeLine'
 import type { EdgeFade } from './fade'
 import { glowShown, settleGlow } from './glow'
 import { headsByHand, linePasses, linePieces } from './byHand'
-import { layoutEdge } from './layout'
+import { layoutEdge, overLine } from './layout'
 import { LoopSign } from './LoopSign'
 import { halfShownHandlers, useHalfShownPointed } from './halfShownPointer'
 import type { HalfView } from './layout'
@@ -41,9 +41,6 @@ import type { EdgeColours } from './tint'
 export const DEPTH_SLOTS = 12
 /** Depth-buffer steps between slots: enough to tell two coincident surfaces apart at any distance. */
 export const DEPTH_STEP = 2
-
-/** A label lying flat sits this far above its line and arrowheads, so its plate covers whatever is beneath it. */
-const LABEL_LIFT = 1
 
 /**
  * A head in flight (layout.ts): the arrowhead, dot or bar of an end that is not shown, laid on the line where it
@@ -337,9 +334,9 @@ function ShownEdge({
       layoutEdge(
         route,
         { width, dash, arrowStart, arrowEnd },
-        { sheets, label: halfWidth > 0 ? { halfWidth, halfHeight } : null, reveal: departing ? 1 : reveal, half, ...(byHand ? (paired ? { byHand: 1, openHeads: false, pieces } : { byHand, openHeads, pieces }) : {}) },
+        { sheets, flat, label: halfWidth > 0 ? { halfWidth, halfHeight } : null, reveal: departing ? 1 : reveal, half, ...(byHand ? (paired ? { byHand: 1, openHeads: false, pieces } : { byHand, openHeads, pieces }) : {}) },
       ),
-    [route, width, dash, arrowStart, arrowEnd, sheets, halfWidth, halfHeight, reveal, departing, half, byHand, openHeads, pieces, paired],
+    [route, width, dash, arrowStart, arrowEnd, sheets, flat, halfWidth, halfHeight, reveal, departing, half, byHand, openHeads, pieces, paired],
   )
   // The head of an end that is not shown, and a label on a line that fades, are as faint as the layout says.
   const flightFade = useMemo<EdgeFade>(() => ({ ...lineFade, presence: () => HEAD_IN_FLIGHT }), [lineFade])
@@ -351,9 +348,9 @@ function ShownEdge({
   )
 
   const labelAt = useMemo(() => {
-    const at = layout.labelAt
-    return flat ? { x: at.x, y: at.y + layout.halfThickness + LABEL_LIFT, z: at.z } : at
-  }, [layout.labelAt, layout.halfThickness, flat])
+    const { x, z } = layout.labelAt
+    return flat ? { x, y: overLine(layout), z } : layout.labelAt
+  }, [layout, flat])
 
   const labelShown = text !== '' && layout.labelShown
   const plate = useMemo<HitPlate | null>(

@@ -39,6 +39,7 @@ import { AGENT_NATIVE } from './host/words'
 import { inLettersAlone } from './io'
 import type { Io } from './io'
 import { isPath } from './pathSaid'
+import { OPS } from './vocabulary'
 
 /**
  * The `superglass` command: finds the command a line names, reads its arguments, runs it and prints what it did.
@@ -75,8 +76,8 @@ export function topHelp(): string {
   return `${NAME.command}: draw software architecture from the command line, and walk around it in 3D.
 
 ${AGENT_NATIVE}
-Run ${NAME.command} start: it finds the agents on this computer and offers to set them up. Or by hand:
-${NAME.command} skill install, ${NAME.command} mcp --config (tools an agent calls), ${NAME.command} connect-agent
+Run ${NAME.command} start: it finds the agents on this computer and offers to set them up.
+An agent reads ${NAME.command} skill show first; for many diagrams also ${NAME.command} skill show big-job
 
 Usage: ${NAME.command} <command> [arguments] [options]
 
@@ -111,6 +112,13 @@ export function commandHelp(command: Command): string {
   return `${command.usage}\n\n${command.help}`
 }
 
+/** The help of a command, or what its help says of the word that stands after `--help`. */
+function helpAsked(command: Command, [word, extra]: readonly string[]): string {
+  if (command.helpOn === undefined || word === undefined) return commandHelp(command)
+  if (extra !== undefined) throw new UsageError(`"${command.name} --help" takes one word; ${show(extra)} is one too many.`, command.name)
+  return command.helpOn(word)
+}
+
 /**
  * A typed word as far as it is measured against the names it may be a slip of: no more of it than a refusal
  * says back, however long it is.
@@ -119,10 +127,38 @@ function typed(word: string): string {
   return word.slice(0, LONGEST_SHOWN + 1)
 }
 
+/** The name of an operation as a command would be written: addShape is add-shape. */
+const asCommand = (op: string): string => op.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
+
+/** What is said to a name that is no command where it is an operation of apply, written as one or as a command would be. */
+function operationSaid(name: string): string | undefined {
+  const op = OPS.find((doc) => name === doc.op || name === asCommand(doc.op))?.op
+  if (op === undefined) return undefined
+  const itsCommand = COMMANDS.find((command) => command.name === asCommand(op))
+  return `${op} is an operation, not a command: send it with ${commandName()} apply <diagram> <file|->. Its fields: ${commandName()} apply --help ${op}${itsCommand === undefined ? '' : `\nThe command for it: ${commandName()} ${itsCommand.name}`}`
+}
+
+/** Everyday words for what a command does under another name. A word that fits more than one command has no row. */
+const EVERYDAY_WORDS: ReadonlyMap<string, string> = new Map([
+  ['remove', 'delete'],
+  ['rm', 'delete'],
+  ['del', 'delete'],
+  ['ls', 'list'],
+  ['create', 'new'],
+  ['picture', 'screenshot'],
+  ['validate', 'check'],
+  ['lint', 'check'],
+])
+
+function commandMeant(name: string): string {
+  const meant = EVERYDAY_WORDS.get(name)
+  return meant === undefined ? didYouMean(typed(name), COMMANDS.map((candidate) => candidate.name)) : ` Did you mean ${show(meant)}?`
+}
+
 function findCommand(name: string): Command {
   const command = COMMANDS.find((candidate) => candidate.name === name)
   if (command) return command
-  throw new UsageError(`There is no command called ${show(name)}.${didYouMean(typed(name), COMMANDS.map((candidate) => candidate.name))}`)
+  throw new UsageError(operationSaid(name) ?? `There is no command called ${show(name)}.${commandMeant(name)}`)
 }
 
 /** The option that node's parser did not know, as it was typed. Its sentence begins `Unknown option '--x'.` */
@@ -199,7 +235,7 @@ export async function run(argv: readonly string[], streams: Io): Promise<ExitCod
       return EXIT.ok
     }
     if (first === 'help') {
-      io.out(commandHelp(findCommand(rest[0])))
+      io.out(helpAsked(findCommand(rest[0]), rest.slice(1).filter((word) => !word.startsWith('-'))))
       return EXIT.ok
     }
     if (first.startsWith('-')) throw new UsageError(`The command comes first: ${commandName()} <command> [arguments] [options]. Got ${show(first)}.`)
@@ -207,14 +243,17 @@ export async function run(argv: readonly string[], streams: Io): Promise<ExitCod
     const command = findCommand(first)
     const options = { ...GLOBAL_OPTIONS, ...command.options }
     let parsed: Parsed
+    let afterHelp: string[] = []
     try {
-      const result = parseArgs({ args: joinNegativeValues(rest, options), options, allowPositionals: true, allowNegative: true, strict: true })
+      const result = parseArgs({ args: joinNegativeValues(rest, options), options, allowPositionals: true, allowNegative: true, strict: true, tokens: true })
       parsed = { values: result.values as Parsed['values'], positionals: result.positionals }
+      const help = result.tokens.find((token) => token.kind === 'option' && token.name === 'help')
+      afterHelp = result.tokens.flatMap((token) => (help !== undefined && token.kind === 'positional' && token.index > help.index ? [token.value] : []))
     } catch (error) {
       throw usageFrom(error, command, options)
     }
     if (flag(parsed, 'help')) {
-      io.out(commandHelp(command))
+      io.out(helpAsked(command, afterHelp))
       return EXIT.ok
     }
     checkPositionals(command, parsed)

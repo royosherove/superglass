@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { isNewer } from '../../src/ui/update/newer'
 import { linesFor, readNews } from '../../src/ui/update/news'
+import { MOST_LETTERS, MOST_LINES, MOST_RELEASES, readReleaseNews } from '../../src/ui/update/releaseNews'
+import { ANSWER_MOST_BYTES } from '../../src/ui/update/answer'
 import { runSays, whereSays } from '../../src/ui/update/words'
 import type { Installed } from '../host/installed'
 import { checkedOf } from './checked'
 import { updateWay } from './line'
 import { newerThan } from './version'
+import * as bounds from './whatsNew'
 
 /**
  * The command that a server sends with a newer version, held against the commands that the page writes itself
@@ -31,7 +34,7 @@ describe('the command of a newer version, as the server sends it and as the page
     for (const latest of LATEST) {
       const line = updateWay({ installed, version: latest, root: ROOT }).line
       expect(line).toBe(linesFor(latest)[KINDS[installed]!])
-      expect(readNews(sent(installed, latest))).toEqual({ latest, version: '0.3.0', line, way: KINDS[installed] })
+      expect(readNews(sent(installed, latest))).toEqual({ latest, version: '0.3.0', line, way: KINDS[installed], whatsNew: [] })
     }
   })
 
@@ -50,7 +53,7 @@ describe('the command of a newer version, as the server sends it and as the page
   })
 
   it('a pre-release that is newer for a copy that runs a pre-release is news too', () => {
-    expect(readNews(sent('global', '1.0.0-rc.2', '1.0.0-rc.1'))).toEqual({ latest: '1.0.0-rc.2', version: '1.0.0-rc.1', line: linesFor('1.0.0-rc.2').global, way: 'global' })
+    expect(readNews(sent('global', '1.0.0-rc.2', '1.0.0-rc.1'))).toEqual({ latest: '1.0.0-rc.2', version: '1.0.0-rc.1', line: linesFor('1.0.0-rc.2').global, way: 'global', whatsNew: [] })
   })
 
   it.each(WITHOUT)('a copy that is %s: what the server sends with a newer version is no news to the page', (installed) => {
@@ -97,5 +100,49 @@ describe('which version is newer, as the command line reckons it and as the page
     expect(isNewer('9.9.9', said)).toBe(false)
     expect(newerThan({ installed: '0.3.0', latest: said as string })).toBe('unknown')
     expect(newerThan({ installed: said as string, latest: '9.9.9' })).toBe('unknown')
+  })
+})
+
+describe('what is new, as the server hands it on and as the page reads it', () => {
+  const release = (version: unknown, ...lines: unknown[]): unknown => ({ version, lines })
+  /** Fields in the form that is read, and fields in others. */
+  const FIELDS: unknown[] = [
+    ...[undefined, null, 'One.', 4, {}, [], [null], ['1.0.0'], [[]]],
+    [release('0.5.0', 'One.'), release('0.4.0', 'Two.', 'Three.'), release('0.3.0', 'Four.')],
+    ['9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0'].map((version) => release(version, 'One.')),
+    ['9.0.0', '8.0.0', '7.0.0', '6.0.0', '5.0.0', '4.0.0'].map((version) => release(version, 'One.')),
+    [release('0.4.0', 'One.'), release('0.5.0', 'Two.')],
+    [release('0.4.0', 'One.'), release('0.4.0', 'Two.')],
+    [release('0.5.0-rc.2', 'One.'), release('0.5.0-rc.1', 'Two.'), release('0.4.0', 'Three.')],
+    ...[[], ['a', 'b', 'c', 'd', 'e', 'f'], ['a', 'b', 'c', 'd', 'e', 'f', 'g'], [''], [' a'], [4], ['a'.repeat(160)], ['a'.repeat(161)]].map((lines) => [release('0.4.0', ...lines)]),
+    ...TABLE.map((version) => [release(version, 'One.')]),
+    ...Array.from({ length: 0x3100 }, (_, code) => [release('0.4.0', `a${String.fromCharCode(code)}b`)]),
+    ...[0x3164, 0xd83c, 0xe000, 0xfe0f, 0xfeff, 0xffa0, 0x1f389, 0xe0041].map((code) => [release('0.4.0', `a${String.fromCodePoint(code)}b`)]),
+  ]
+
+  it('both hold a field to one form: every field of a table is taken by both, with the same releases, or by neither', () => {
+    expect([MOST_RELEASES, MOST_LINES, MOST_LETTERS]).toEqual([bounds.MOST_RELEASES, bounds.MOST_LINES, bounds.MOST_LETTERS])
+    let taken = 0
+    const apart = FIELDS.filter((field) =>
+      ['0.3.0', '0.4.0-rc.1'].some((runs) =>
+        ['0.4.0', '0.5.0-rc.2', '9.0.0'].some((latest) => {
+          const here = bounds.newsBetween(bounds.readWhatsNew(field), { installed: runs, latest })
+          if (here.length > 0) taken++
+          // The command line writes a version without its build part; the page is sent it so.
+          const there = readReleaseNews(field, { runs, latest }).map(({ version, lines }) => ({ version: version.split('+')[0], lines }))
+          return JSON.stringify(here) !== JSON.stringify(there)
+        }),
+      ),
+    )
+    expect(apart).toEqual([])
+    expect(taken).toBeGreaterThan(1000)
+  })
+
+  it('the longest answer that a server can give is read by the page: every bound at its most, in letters of three bytes', () => {
+    const version = (major: number): string => `${major}.0.0-${'a'.repeat(58)}`
+    const whatsNew = [9, 8, 7, 6, 5].map((major) => ({ version: version(major), lines: Array.from({ length: MOST_LINES }, () => String.fromCharCode(0x4e00).repeat(MOST_LETTERS)) }))
+    const answer = checkedOf({ copy: { version: version(1), installed: 'global' }, latest: version(9), whatsNew, asked: '2026-12-13T21:40:00.000Z', registry: 'a.registry' })
+    expect(answer.whatsNew).toHaveLength(MOST_RELEASES)
+    expect(Buffer.byteLength(JSON.stringify(answer, null, 2))).toBeLessThanOrEqual(ANSWER_MOST_BYTES)
   })
 })

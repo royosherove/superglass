@@ -14,4 +14,4 @@ export const TAB_REQUEST = `Create a new diagram that shows ${WHAT}.`
  * The command's request. The command has made a new, empty diagram for the turn, and an empty diagram keeps its
  * first layer: the agent draws there, and uses that layer or removes it.
  */
-export const COMMAND_REQUEST = `Draw ${WHAT}. This diagram is new and empty: draw it here, and use or remove its empty first layer.`
+export const COMMAND_REQUEST = `Draw ${WHAT}. This diagram is new and empty: draw it here.`

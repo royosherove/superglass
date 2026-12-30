@@ -26,6 +26,7 @@ The repository's [README](../README.md) says what Superglass is and how to run i
 | [live-feed.md](live-feed.md) | The live feed: real events shown on the drawing as they happen. |
 | [live-aws.md](live-aws.md) | Live events from AWS: what a shape stands for in an AWS account, and the rule that sends an event to it. |
 | [live-aws/recorded-request.md](live-aws/recorded-request.md) | The made-up recorded request that comes with live-aws.md: what each of its statements rests on. |
+| [whats-new.md](whats-new.md) | What is new in each of the last releases, in a few lines. |
 | [changelog.md](changelog.md) | What each version brought, the newest first. |
 | [how-superglass-is-built.md](how-superglass-is-built.md) | How Superglass itself is built: two examples on one grid, the old way and the fast lane. |
 

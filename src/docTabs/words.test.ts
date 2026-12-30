@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { saidName } from '../drop/words'
 import { MAX_TABS } from './tabs'
-import { closedSeveral, closedWithChanges, closeLabel, copyNotSaved, DUPLICATE_HINT, EVERY_TAB_TAKEN, goToTitle, KEPT, KEYWORDS, LANDING_IN_PRACTICE, landingRule, moreMade, notOpenAgain, shownAsKept, PINNED, RENAME_BY_DOUBLE_CLICK, STRIP_KEYS, STRIP_NAME, TAB_MENU, TITLE, undoStartsAgain, WHY_NOT } from './words'
+import { closedSeveral, closedWithChanges, closeLabel, copyNotSaved, DUPLICATE_HINT, EVERY_TAB_TAKEN, goToTitle, KEPT, KEYWORDS, LANDING_IN_PRACTICE, landingRule, moreMade, notOpenAgain, onlyOnThisPage, shownAsKept, PINNED, RENAME_BY_DOUBLE_CLICK, STRIP_KEYS, STRIP_NAME, TAB_MENU, TITLE, undoStartsAgain, WHY_NOT } from './words'
 
-const said = [STRIP_NAME, ...Object.values(TITLE), goToTitle(2), landingRule('Ctrl'), landingRule('Cmd'), LANDING_IN_PRACTICE, WHY_NOT.oneTab, WHY_NOT.full, WHY_NOT.practice, WHY_NOT.noSuchTab(3), WHY_NOT.noneToRight, WHY_NOT.othersPinned, WHY_NOT.pinned, WHY_NOT.notPinned, PINNED, ...Object.values(TAB_MENU), EVERY_TAB_TAKEN, closedWithChanges('Plan'), closedSeveral(5, 2), shownAsKept('Plan'), undoStartsAgain('Plan'), notOpenAgain(['browser']), notOpenAgain(['workspace', 'unanswered', 'unanswered']), ...Object.values(KEPT), STRIP_KEYS, RENAME_BY_DOUBLE_CLICK, moreMade(1), moreMade(46)]
+const said = [STRIP_NAME, ...Object.values(TITLE), goToTitle(2), landingRule('Ctrl'), landingRule('Cmd'), LANDING_IN_PRACTICE, WHY_NOT.oneTab, WHY_NOT.full, WHY_NOT.practice, WHY_NOT.noSuchTab(3), WHY_NOT.noneToRight, WHY_NOT.othersPinned, WHY_NOT.pinned, WHY_NOT.notPinned, PINNED, ...Object.values(TAB_MENU), EVERY_TAB_TAKEN, closedWithChanges('Plan'), closedSeveral(5, 2), shownAsKept('Plan'), undoStartsAgain('Plan'), onlyOnThisPage(['Plan'], ''), notOpenAgain(['browser']), notOpenAgain(['workspace', 'unanswered', 'unanswered']), ...Object.values(KEPT), STRIP_KEYS, RENAME_BY_DOUBLE_CLICK, moreMade(1), moreMade(46)]
 
 describe('the words of the diagrams’ tabs', () => {
   it('say where an opening lands, with the key as each platform names it', () => {
@@ -21,6 +21,12 @@ describe('the words of the diagrams’ tabs', () => {
     expect(notOpenAgain(['workspace', 'workspace'])).toBe('2 tabs are not open again: the workspace no longer has their diagrams.')
     expect(notOpenAgain(['unanswered'])).toBe('One tab is not open again: the workspace did not answer.')
     expect(notOpenAgain(['unanswered', 'unanswered'])).toBe('2 tabs are not open again: the workspace did not answer.')
+  })
+
+  it('name three of the diagrams whose changes only the page keeps, count the rest, and say what keeps them', () => {
+    expect(onlyOnThisPage(['Plan'], ' (Ctrl+S)')).toBe('Only this page keeps the changes of “Plan”: open it and save it to a file (Ctrl+S).')
+    expect(onlyOnThisPage(['A', 'B', 'C', 'D', 'E'], '')).toBe('Only this page keeps the changes of “A”, “B”, “C” and 2 more: open each and save it to a file.')
+    expect(onlyOnThisPage([' '], '')).toBe('Only this page keeps the changes of a diagram: open it and save it to a file.')
   })
 
   it('say how many diagrams that an agent made got no tab, by their count alone, in 120 letters at the most', () => {

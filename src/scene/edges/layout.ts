@@ -31,6 +31,10 @@ import type { DashPattern } from './look'
 
 /** A line lying on a layer keeps this far above it, beyond its own thickness. */
 const SHEET_MARGIN = 1
+/** A label lying flat sits this far above its line and arrowheads, so its plate covers whatever is beneath it. */
+const LABEL_LIFT = 1
+/** What is left of a line between two cuts is no piece of it when it is shorter than this. */
+const LEAST_PIECE = 1e-6
 
 /** A head takes no more than this share of a short connector, while that leaves it wide enough to read. */
 const MAX_HEAD_SHARE = 0.45
@@ -301,6 +305,12 @@ export interface LayoutOptions {
   /** The label's plate, when a label is shown: the line leaves a gap for it. */
   label: LabelBox | null
   /**
+   * The 2D view, which looks straight down on labels that lie flat: the gap is every stretch of the line that lies
+   * inside the plate on the page, at whatever height it runs. Absent: the gap is measured along the line, either
+   * side of the label.
+   */
+  flat?: boolean
+  /**
    * How much of the connector is drawn, 0 … 1 of its length from the source: less than 1 while it arrives and
    * draws itself (docs/ARCHITECTURE.md §4.15). The line stops there; the arrowhead at the far end grows out of
    * the line as it gets there, and the label appears when the line reaches it. Absent: all of it.
@@ -374,6 +384,36 @@ export function aroundLabel(from: number, to: number, station: number, direction
   const gapFrom = Math.max(from, station - reach)
   const gapTo = Math.min(to, station + reach)
   return gapTo > gapFrom ? between([[from, gapFrom], [gapTo, to]], from, to) : bare
+}
+
+/** The share of the way from `a` to `b` that lies within `half` of `middle`, as where it begins and ends (0 … 1); it ends before it begins where none does. */
+function within(a: number, b: number, middle: number, half: number): Piece {
+  if (a === b) return Math.abs(a - middle) < half ? [0, 1] : [1, 0]
+  const [one, other] = [(middle - half - a) / (b - a), (middle + half - a) / (b - a)]
+  return [Math.max(0, Math.min(one, other)), Math.min(1, Math.max(one, other))]
+}
+
+/**
+ * The stretches of a line between two stations of its path that lie clear of the plate of its label on the page,
+ * with the middle of the label at `centre`. Heights are not read: a line that climbs from one layer to another
+ * is over the plate on one side and beneath it on the other, and lies under the words on both.
+ */
+function clearOfPlate(path: MeasuredPath, from: number, to: number, centre: Vec3, label: LabelBox): Piece[] {
+  const { samples, stations } = path
+  const kept: Piece[] = []
+  let clear = from
+  for (let i = 0; i + 1 < samples.length; i++) {
+    const [a, b] = [samples[i], samples[i + 1]]
+    const [inX, outX] = within(a.x, b.x, centre.x, label.halfWidth)
+    const [inZ, outZ] = within(a.z, b.z, centre.z, label.halfHeight)
+    const [enters, leaves] = [Math.max(inX, inZ), Math.min(outX, outZ)]
+    if (!(leaves > enters)) continue
+    const long = stations[i + 1] - stations[i]
+    kept.push([clear, stations[i] + long * enters])
+    clear = Math.max(clear, stations[i] + long * leaves)
+  }
+  kept.push([clear, to])
+  return between(kept, from, to).filter(([begin, finish]) => finish - begin > LEAST_PIECE)
 }
 
 function lengthOf(pieces: readonly Piece[]): number {
@@ -450,7 +490,7 @@ interface WholeLine {
   lineWidth: number
   start: End
   end: End
-  /** The line in one piece, or in two either side of the label. */
+  /** The line in one piece, or in those that the label leaves of it. */
   pieces: Piece[]
   /** The line without the gap its label takes. */
   bare: Piece[]
@@ -555,7 +595,10 @@ export function layoutEdge(route: RoutedEdge, style: EdgeGeometryStyle, options:
     lineWidth,
     start,
     end,
-    pieces: aroundLabel(from, to, labelStation, tangentAtDistance(path, labelStation), options.label),
+    pieces:
+      options.flat && options.label
+        ? clearOfPlate(path, from, to, labelAt, options.label)
+        : aroundLabel(from, to, labelStation, tangentAtDistance(path, labelStation), options.label),
     bare,
     labelStation,
     pen,
@@ -563,4 +606,12 @@ export function layoutEdge(route: RoutedEdge, style: EdgeGeometryStyle, options:
   const reveal = options.reveal === undefined ? 1 : Math.max(0, Math.min(1, Number.isFinite(options.reveal) ? options.reveal : 1))
   const drawn = half ? drawnFromShown(whole, half.shown, shownStretch(path, half.shown, half)) : drawnSoFar(whole, reveal)
   return { path, labelAt, halfThickness, ...drawn }
+}
+
+/**
+ * The height of a label that lies flat in the 2D view: over the highest place that is drawn of its line, heads
+ * included, so that nothing of a connector that climbs to another layer is drawn over its own words.
+ */
+export function overLine({ labelAt, reach, halfThickness }: Pick<EdgeLayout, 'labelAt' | 'reach' | 'halfThickness'>): number {
+  return reach.reduce((top, p) => Math.max(top, p.y), labelAt.y) + halfThickness + LABEL_LIFT
 }

@@ -7,6 +7,7 @@ import { startServer } from '../../server'
 import { CONFIG_FILE, findProgram, loadConfig, NAMED_AT_START } from '../../server/agent/harnesses'
 import { whereFrom } from '../../server/agent/place'
 import type { ServerOptions, UpdateCheck } from '../../server'
+import { didYouMean, LONGEST_SHOWN, show } from '../../src/api/fields'
 import { addressSaid, runningAt } from '../../src/api/runningAt.mjs'
 import { setTwiceSaid, variableSet, variableValue, variableWritten } from '../../src/api/variables.mjs'
 import { NAME, TECH } from '../../src/name.mjs'
@@ -30,7 +31,8 @@ import type { Installed } from '../host/installed'
 import { stopLine } from '../host/words'
 import { LONGEST_PATH, pathSaid } from '../pathSaid'
 import { appDir, cliScript, packageRoot, skillDir } from '../paths'
-import { earlierPlaceSaid, earlierSaid, installedSaid, installSkill, localNotes, NEW_SESSION, SKILL_NAME, SKILL_TARGETS, skillDestination } from '../skill'
+import { earlierPlaceSaid, earlierSaid, installedSaid, installSkill, listFiles, localNotes, NEW_SESSION, SKILL_NAME, SKILL_TARGETS, skillDestination } from '../skill'
+import { plainFile } from '../skillFiles'
 import { toCopy } from '../toCopy'
 import { askerOf, hostOf } from '../update/check'
 import { asksByItself } from '../update/daily'
@@ -364,19 +366,46 @@ Examples
 const TARGETS = Object.keys(SKILL_TARGETS).join(', ')
 
 const PATH = 'path'
+const SHOW = 'show'
 /** What "skill" does, by the word after its name. */
-const SKILL_VERBS = ['install', PATH] as const
+const SKILL_VERBS = ['install', SHOW, PATH] as const
+
+const PAGE_ENDS = '.md'
+/** The page that an agent reads first. */
+const FIRST_PAGE = 'SKILL'
+
+/** The names of the pages of the skill: the files at the top of its folder that are pages, the first one to read before the others. */
+async function skillPages(source: string): Promise<string[]> {
+  const files = await listFiles(source).catch((): string[] => [])
+  const names = files.filter((file) => path.dirname(file) === '.' && file.endsWith(PAGE_ENDS)).map((file) => file.slice(0, -PAGE_ENDS.length))
+  return [...names.filter((name) => name === FIRST_PAGE), ...names.filter((name) => name !== FIRST_PAGE)]
+}
+
+/** A page of the skill as its file says it. What was typed is looked up in the list of pages: no part of it becomes a path. */
+async function pageShown(source: string, typed: string = FIRST_PAGE): Promise<Outcome> {
+  const pages = await skillPages(source)
+  const page = pages.find((name) => typed === name || typed === `${name}${PAGE_ENDS}`)
+  if (page === undefined) throw new CliError(`The skill has no page called ${show(typed)}.${didYouMean(typed.slice(0, LONGEST_SHOWN + 1), pages)} Pages: ${pages.join(', ')}.`, EXIT.notFound)
+  const file = `${page}${PAGE_ENDS}`
+  const bytes = await plainFile(path.join(source, file))
+  if (bytes === undefined) throw new CliError(`${file} is not in this copy of ${NAME.display}: no file is at ${pathSaid(path.join(source, file))}.`, EXIT.unavailable)
+  const text = bytes.toString('utf8')
+  // The page ends with a line break, as a file does; the terminal's own ends the last line that is printed.
+  return { json: { page, file, text }, text: text.replace(/\n$/, '') }
+}
 
 const skillCommand: Command = {
   name: 'skill',
   group: 'Running',
-  summary: `install the agent skill that teaches an agent to use ${NAME.display}`,
-  usage: `${NAME.command} skill install [--target claude|kiro|codex|agents|<folder>] [--force] [--server <url>]\n       ${NAME.command} skill path`,
+  summary: `read the skill that teaches an agent to use ${NAME.display}, or install it`,
+  usage: `${NAME.command} skill install [--target claude|kiro|codex|agents|<folder>] [--force] [--server <url>]\n       ${NAME.command} skill show [<page>]\n       ${NAME.command} skill path`,
   help: `The agent skill is a folder (SKILL.md, a reference, examples) that tells an agent when and how to use ${NAME.display}:
 with the MCP tools when it has them, with this command line otherwise.
 
   install                copy the skill to where an agent harness looks for skills, and add LOCAL.md to
                          the copy: the command that runs this installation and its MCP configuration
+  show [<page>]          print a page of the skill: SKILL.md, which an agent reads first, or the page you name
+                         (reference, connect); a name it does not have is answered with all of them
   path                   print where the skill is in this installation (to copy or link it yourself)
 
 Options
@@ -393,25 +422,27 @@ Options
   --server <url>         with install: the MCP configuration it prints and writes into LOCAL.md names
                          this server, so that the agent's tools attach to the app that runs there
   --json                 print { dir, files, replaced, mcpConfig }, and renamed or left: the folder of a
-                         copy under an earlier name
+                         copy under an earlier name; with show: { page, file, text }
   -h, --help             show this help
 
 Examples
+  ${NAME.command} skill show
+  ${NAME.command} skill show reference
   ${NAME.command} skill install
   ${NAME.command} skill install --target kiro
   ${NAME.command} skill install --target .claude/skills --force
   ${NAME.command} skill path`,
   options: { target: { type: 'string' }, force: { type: 'boolean' } },
-  positionals: [1, 1],
+  positionals: [1, 2],
   verbs: { at: 0, names: SKILL_VERBS },
   run: async (ctx, args) => {
-    const action = args.positionals[0]
-    if (!SKILL_VERBS.some((known) => known === action)) throw new UsageError(`"skill ${asTyped(action)}" is not something this command does: use "skill install" or "skill path".`, 'skill')
+    const [action, page] = args.positionals
+    if (!SKILL_VERBS.some((known) => known === action)) throw new UsageError(`"skill ${asTyped(action)}" is not something this command does: use "skill install", "skill show" or "skill path".`, 'skill')
+    if (action !== SHOW && page !== undefined) throw new UsageError(`"skill ${action}" takes nothing after it: ${show(page)} is one too many.`, 'skill')
+    if (action !== 'install' && (text(args, 'target') !== undefined || flag(args, 'force'))) throw new UsageError(`"skill ${action}" takes no options.`, 'skill')
     const source = skillDir()
-    if (action === PATH) {
-      if (text(args, 'target') !== undefined || flag(args, 'force')) throw new UsageError('"skill path" takes no options.', 'skill')
-      return { json: { path: source }, text: source }
-    }
+    if (action === SHOW) return pageShown(source, page)
+    if (action === PATH) return { json: { path: source }, text: source }
     const destination = skillDestination(text(args, 'target'), ctx.io.home, ctx.io.cwd)
     // The address of a running app goes into the entry: an MCP process started without it looks on port 4317
     // alone, and starts a server of its own where nothing answers there.

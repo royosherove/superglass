@@ -10,11 +10,11 @@ import { BYTES_MOST } from '../cli/skillFiles'
 import { show } from '../src/api/fields'
 import { NAME, TECH } from '../src/name.mjs'
 import type { Backend } from './backend'
-import { createMcpServer } from './server'
-import { notInThisCopy, registerSkillPages, skillPageAddress, skillPages } from './skillPages'
+import { createMcpServer, INSTRUCTIONS } from './server'
+import { BIG_JOB_PAGE, notInThisCopy, registerSkillPages, skillPageAddress, skillPages } from './skillPages'
 
 /**
- * The pages of the agent skill that the MCP server offers as resources: a closed list of three, each at a fixed
+ * The pages of the agent skill that the MCP server offers as resources: a closed list of four, each at a fixed
  * address, read from the skill folder of the installation and from nowhere else. Driven by the SDK's own client
  * over an in-memory transport; no row asks a server of the app.
  */
@@ -22,6 +22,8 @@ import { notInThisCopy, registerSkillPages, skillPageAddress, skillPages } from 
 const WRITTEN = `${TECH.mcpKey.written}://`
 const addressOf = (file: string): string => skillPageAddress(WRITTEN, file)
 const FILES = skillPages().map((page) => page.file)
+/** The pages on what can be added to the app, whose commands a person types. */
+const ON_ADDING = FILES.filter((file) => file !== BIG_JOB_PAGE)
 
 const clients: Client[] = []
 const servers: McpServer[] = []
@@ -74,8 +76,8 @@ afterAll(async () => {
 })
 
 describe('the pages of the skill that are resources', () => {
-  it('are these three and no other', () => {
-    expect(FILES).toEqual(['extend.md', 'extensions.md', 'extend-examples.md'])
+  it('are these four and no other', () => {
+    expect(FILES).toEqual(['extend.md', 'extensions.md', 'extend-examples.md', 'big-job.md'])
   })
 
   it('are listed as they are registered, each with its address, a title and a sentence, and by no template', async () => {
@@ -112,7 +114,7 @@ describe('the pages as an agent with tools alone reads them', () => {
   const pageOf = (file: string): Promise<string> => readFile(path.join(skillDir(), file), 'utf8')
   /** Where the body of a page begins: its first table or its first heading under the title. */
   const body = (page: string): number => Math.min(...['\n|', '\n## '].map((mark) => page.indexOf(mark)).filter((at) => at >= 0))
-  /** The addresses of the server that a text names and the server refuses: all but the three pages, the catalogue and a diagram. */
+  /** The addresses of the server that a text names and the server refuses: all but the four pages, the catalogue and a diagram. */
   function refused(text: string): string[] {
     const schemes = TECH.mcpKey.read.map((key) => `${key}://`)
     const answered = schemes.flatMap((scheme) => [`${scheme}catalogue`, ...FILES.map((file) => skillPageAddress(scheme, file))])
@@ -120,8 +122,8 @@ describe('the pages as an agent with tools alone reads them', () => {
     return named.filter((address) => !answered.includes(address) && !schemes.some((scheme) => address.startsWith(`${scheme}diagram/`)))
   }
 
-  it('say in one sentence, before the first table or heading, who does what: the person types the commands', async () => {
-    for (const file of FILES) {
+  it('on adding to the app, say in one sentence, before the first table or heading, who does what: the person types the commands', async () => {
+    for (const file of ON_ADDING) {
       const page = await pageOf(file)
       expect(page, file).toContain(WHO)
       expect(page.indexOf(WHO), file).toBeLessThan(body(page))
@@ -136,8 +138,22 @@ describe('the pages as an agent with tools alone reads them', () => {
     expect([...installs].filter(([, paragraphs]) => paragraphs.length > 0).map(([file]) => file)).toEqual(['extend.md', 'extend-examples.md'])
   })
 
-  it('are each listed with a sentence that says whose the commands are', () => {
-    for (const { file, description } of skillPages()) expect(description, file).toMatch(/ With tools alone, the commands in it are for the person to type\.$/)
+  it('are each listed with a sentence that says what an agent with tools alone does with it', () => {
+    for (const { file, description } of skillPages()) {
+      const said = file === BIG_JOB_PAGE ? 'send its batches with create_diagram and apply_ops.' : 'the commands in it are for the person to type.'
+      expect(description.endsWith(` With tools alone, ${said}`), file).toBe(true)
+    }
+  })
+
+  it('on a big job, name before the first step the tool for each step, every one a tool of this server that takes the arguments beside it', async () => {
+    const opening = (await pageOf(BIG_JOB_PAGE)).split('\n1. ')[0]
+    const { tools } = await whole.listTools()
+    const named = [...opening.matchAll(/`([a-z]+(?:_[a-z]+)+)(?: \{([^}`]*)\})?`/g)]
+    expect(named.map(([, name]) => name)).toEqual(['get_catalogue', 'create_diagram', 'apply_ops', 'check_diagram', 'screenshot_diagram', 'set_scenario', 'open_in_browser'])
+    for (const [, name, fields = ''] of named) {
+      const takes = Object.keys(tools.find((tool) => tool.name === name)?.inputSchema.properties ?? {})
+      for (const field of fields.split(',').map((part) => part.split(':')[0].trim()).filter(Boolean)) expect(takes, `${name} ${field}`).toContain(field)
+    }
   })
 
   it('name no address that the server refuses, which the reader of addresses finds in a made text', async () => {
@@ -149,7 +165,25 @@ describe('the pages as an agent with tools alone reads them', () => {
   })
 })
 
-describe('an address that is not one of the three', () => {
+describe('the instructions of the server on a big job', () => {
+  const paragraphs = INSTRUCTIONS.split('\n\n')
+
+  it('are their second paragraph, whole within the first 2,048 bytes, and lead to the page by an address that answers', async () => {
+    expect(paragraphs[1]).toMatch(/^A big job \(several diagrams, or diagrams inside shapes\): finish ONE whole first/)
+    expect(Buffer.byteLength(paragraphs.slice(0, 2).join('\n\n'))).toBeLessThan(2048)
+    expect(paragraphs[1].endsWith(`More: the resource ${addressOf(BIG_JOB_PAGE)}.`)).toBe(true)
+    expect((await whole.readResource({ uri: addressOf(BIG_JOB_PAGE) })).contents).toHaveLength(1)
+  })
+
+  it('name only tools that the server has', async () => {
+    const names = (await whole.listTools()).tools.map((tool) => tool.name)
+    const named = paragraphs[1].match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? []
+    expect(named).toEqual(['check_diagram', 'screenshot_diagram', 'get_catalogue', 'create_diagram', 'apply_ops', 'update_where'])
+    expect(named.filter((name) => !names.includes(name))).toEqual([])
+  })
+})
+
+describe('an address that is not one of the four', () => {
   const [first] = FILES
   const none = (address: string): string => `MCP error -32602: MCP error -32602: There is no resource at ${show(address)}.`
 

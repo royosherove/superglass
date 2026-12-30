@@ -22,10 +22,13 @@ const MARKDOWN = 'text/markdown'
 /** Whose the commands of a page are, said in the list to a reader that has tools alone. */
 const FOR_THE_PERSON = 'With tools alone, the commands in it are for the person to type.'
 
+/** The page that leads through many diagrams, or diagrams inside shapes. */
+export const BIG_JOB_PAGE = 'big-job.md'
+
 /**
- * The pages of the agent skill that are resources: the page on extending and the two pages it sends its reader
- * to, and no other file. The list is closed here: a new row of the table of ways adds no page to it. Each name
- * is read from where the app holds it.
+ * The pages of the agent skill that are resources: the page on extending, the two pages it sends its reader to
+ * and the page on a big job, and no other file. The list is closed here: a new row of the table of ways adds no
+ * page to it. The names of the pages on extending are read from where the app holds them.
  */
 export function skillPages(): readonly SkillPage[] {
   registerBuiltInKinds()
@@ -47,6 +50,11 @@ export function skillPages(): readonly SkillPage[] {
       file: EXAMPLES_PAGE,
       title: 'Examples of what can be added',
       description: `One row for each example that comes with ${NAME.display}, with where its files are. Read it when you want something to start from. ${FOR_THE_PERSON}`,
+    },
+    {
+      file: BIG_JOB_PAGE,
+      title: 'Many diagrams: one recipe',
+      description: 'The steps of a job of several diagrams, or of diagrams inside shapes, with a batch of operations to start from. Read it before you make the first of them. With tools alone, send its batches with create_diagram and apply_ops.',
     },
   ]
 }

@@ -9,8 +9,8 @@ import { packageRoot, packageVersion } from '../cli/paths'
 import { askLatest } from '../cli/update/ask'
 import { checkForNewer } from '../cli/update/check'
 import type { WhyOff } from '../cli/update/checked'
-import { DAY_MS, FIRST_MS } from '../cli/update/daily'
-import { startRegistry } from '../cli/update/registryStandIn'
+import { HOUR_MS, FIRST_MS } from '../cli/update/daily'
+import { says, startRegistry } from '../cli/update/registryStandIn'
 import type { Registry } from '../cli/update/registryStandIn'
 import { NPM_PACKAGE } from '../src/name.mjs'
 import { startServer } from './app'
@@ -130,7 +130,7 @@ async function listed(folder: string): Promise<string[]> {
   return (await Promise.all(rows)).sort()
 }
 
-const off = { package: NPM_PACKAGE, version: THIS, check: 'off', state: null, latest: null, asked: null, line: null }
+const off = { package: NPM_PACKAGE, version: THIS, check: 'off', state: null, latest: null, asked: null, line: null, whatsNew: [] }
 
 describe('a server that is handed no check', () => {
   it('asks nobody and says so at the route: the check is off, because a program started this server, and no registry is named', async () => {
@@ -157,7 +157,7 @@ describe('a server that is handed no check', () => {
 })
 
 describe('the question of a server that asks by itself', () => {
-  it('is begun a minute after the server listens and not before, and the day runs from it: a server that cannot listen asks nothing and waits for nothing', async () => {
+  it('is begun a minute after the server listens and not before, and the hour runs from it: a server that cannot listen asks nothing and waits for nothing', async () => {
     const { ask, asked } = asker()
     const { now, on, wait, waits } = hands()
     const server = await serving({ ask, registry: HOST, installed: 'global', now, wait })
@@ -169,13 +169,13 @@ describe('the question of a server that asks by itself', () => {
     expect([asked.length, waits[1].ms]).toEqual([0, 1])
     on(1)
     waits[1].wake()
-    expect([asked.length, waits[2].ms]).toEqual([1, DAY_MS])
-    on(DAY_MS - 1)
+    expect([asked.length, waits[2].ms]).toEqual([1, HOUR_MS])
+    on(HOUR_MS - 1)
     waits[2].wake()
     expect([asked.length, waits[3].ms]).toEqual([1, 1])
     on(1)
     waits[3].wake()
-    expect([asked.length, waits[4].ms]).toEqual([2, DAY_MS])
+    expect([asked.length, waits[4].ms]).toEqual([2, HOUR_MS])
     await expect(serving({ ask, registry: HOST, installed: 'global', now, wait }, server.port)).rejects.toThrow('already in use')
     expect([asked.length, waits.length]).toEqual([2, 5])
   })
@@ -190,7 +190,7 @@ describe('the question of a server that asks by itself', () => {
     }
     expect(waits.map((one) => [one.ms, one.stopped])).toEqual(Array.from({ length: 20 }, () => [FIRST_MS, true]))
     // A wait that is woken after its server closed asks nothing and waits for nothing.
-    on(DAY_MS)
+    on(HOUR_MS)
     for (const one of [...waits]) one.wake()
     expect([asked.length, waits.length]).toEqual([0, 20])
   })
@@ -200,12 +200,12 @@ describe('the question of a server that asks by itself', () => {
     const { now, on, wait, waits } = hands()
     const newer = newerRelease({ ask, registry: HOST, installed: 'global', now, wait })
     newer.start()
-    on(-365 * DAY_MS)
+    on(-365 * 24 * HOUR_MS)
     waits[0].wake()
     expect([asked.length, waits[1].ms]).toEqual([0, FIRST_MS])
     on(FIRST_MS)
     waits[1].wake()
-    expect([asked.length, waits[2].ms]).toEqual([1, DAY_MS])
+    expect([asked.length, waits[2].ms]).toEqual([1, HOUR_MS])
     newer.close()
   })
 
@@ -215,7 +215,7 @@ describe('the question of a server that asks by itself', () => {
     const server = await serving({ ask, registry: HOST, installed: 'global', now, wait })
     minute()
     expect((await fetch(`${server.url}/api/health`)).status).toBe(200)
-    expect(await said(server)).toEqual({ package: NPM_PACKAGE, version: THIS, installed: 'global', check: 'on', state: 'unknown', latest: null, asked: null, registry: HOST, line: null })
+    expect(await said(server)).toEqual({ package: NPM_PACKAGE, version: THIS, installed: 'global', check: 'on', state: 'unknown', latest: null, asked: null, registry: HOST, line: null, whatsNew: [] })
     await open.splice(0)[0].close()
     expect(asked.map((gone) => gone.aborted)).toEqual([true])
   })
@@ -227,47 +227,47 @@ describe('the question of a server that asks by itself', () => {
     newer.start()
     minute()
     newer.close()
-    expect(waits.map((one) => [one.ms, one.stopped])).toEqual([[FIRST_MS, false], [DAY_MS, true]])
+    expect(waits.map((one) => [one.ms, one.stopped])).toEqual([[FIRST_MS, false], [HOUR_MS, true]])
     answers({ state: 'known', version: NEWER })
     await settled()
     expect(newer.says()).toMatchObject({ state: 'unknown', latest: null, asked: null })
-    on(2 * DAY_MS)
+    on(2 * HOUR_MS)
     waits[1].wake()
     expect(asked).toHaveLength(1)
     expect(waits).toHaveLength(2)
   })
 
-  it('asks again after a day and never sooner, whenever its timer is woken: early, late, and with the clock set back', async () => {
+  it('asks again after an hour and never sooner, whenever its timer is woken: early, late, and with the clock set back', async () => {
     const { ask, asked } = asker()
     const { now, on, minute, wait, waits } = hands()
     const newer = newerRelease({ ask, registry: HOST, installed: 'global', now, wait })
     const wake = (): void => waits[waits.length - 1].wake()
     newer.start()
     minute()
-    expect([asked.length, waits[1].ms]).toEqual([1, DAY_MS])
+    expect([asked.length, waits[1].ms]).toEqual([1, HOUR_MS])
     // Woken a millisecond early: nothing is asked, and it waits for the rest.
-    on(DAY_MS - 1)
+    on(HOUR_MS - 1)
     wake()
     expect([asked.length, waits[2].ms]).toEqual([1, 1])
     on(1)
     wake()
-    expect([asked.length, waits[3].ms]).toEqual([2, DAY_MS])
-    // A computer that slept for three days: one question, not three.
-    on(3 * DAY_MS)
+    expect([asked.length, waits[3].ms]).toEqual([2, HOUR_MS])
+    // A computer that slept for three hours: one question, not three.
+    on(3 * HOUR_MS)
     wake()
-    expect([asked.length, waits[4].ms]).toEqual([3, DAY_MS])
-    // The clock set back by a year: nothing is asked, the day is counted from the new time, and no wait is longer than a day.
-    on(-365 * DAY_MS)
+    expect([asked.length, waits[4].ms]).toEqual([3, HOUR_MS])
+    // The clock set back by a year: nothing is asked, the hour is counted from the new time, and no wait is longer than an hour.
+    on(-365 * 24 * HOUR_MS)
     wake()
-    expect([asked.length, waits[5].ms]).toEqual([3, DAY_MS])
-    on(DAY_MS)
+    expect([asked.length, waits[5].ms]).toEqual([3, HOUR_MS])
+    on(HOUR_MS)
     wake()
     expect(asked).toHaveLength(4)
     await settled()
     newer.close()
   })
 
-  it('waits the minute and then the day on timers of the process that do not keep the process alive, and ends the timer that waits at the close', () => {
+  it('waits the minute and then the hour on timers of the process that do not keep the process alive, and ends the timer that waits at the close', () => {
     const timers = vi.spyOn(globalThis, 'setTimeout')
     const ended = vi.spyOn(globalThis, 'clearTimeout')
     let at = MOMENT
@@ -280,11 +280,11 @@ describe('the question of a server that asks by itself', () => {
     const [first, minuteOver] = [timers.mock.results[0].value as NodeJS.Timeout, timers.mock.calls[0][0] as () => void]
     clearTimeout(first)
     minuteOver()
-    expect([asked.length, timers.mock.calls.map(([, ms]) => ms)]).toEqual([1, [FIRST_MS, DAY_MS]])
-    const day = timers.mock.results[1].value as NodeJS.Timeout
-    expect([first.hasRef(), day.hasRef()]).toEqual([false, false])
+    expect([asked.length, timers.mock.calls.map(([, ms]) => ms)]).toEqual([1, [FIRST_MS, HOUR_MS]])
+    const hour = timers.mock.results[1].value as NodeJS.Timeout
+    expect([first.hasRef(), hour.hasRef()]).toEqual([false, false])
     newer.close()
-    expect(ended).toHaveBeenLastCalledWith(day)
+    expect(ended).toHaveBeenLastCalledWith(hour)
     timers.mockRestore()
     ended.mockRestore()
   })
@@ -295,7 +295,7 @@ describe('the question of a server that asks by itself', () => {
     const newer = newerRelease({ ask, registry: HOST, installed: 'global', now, wait })
     newer.start()
     minute()
-    on(DAY_MS)
+    on(HOUR_MS)
     waits[1].wake()
     expect(asked.map((gone) => gone.aborted)).toEqual([true, false])
     newer.close()
@@ -335,7 +335,7 @@ describe('what the server keeps of an answer', () => {
     const server = await serving({ ask, registry: HOST, installed, now, wait })
     minute()
     await settled()
-    expect(await said(server)).toEqual({ package: NPM_PACKAGE, version: THIS, installed, check: 'on', state: 'newer', latest: NEWER, asked: new Date(MOMENT + FIRST_MS).toISOString(), registry: HOST, line })
+    expect(await said(server)).toEqual({ package: NPM_PACKAGE, version: THIS, installed, check: 'on', state: 'newer', latest: NEWER, asked: new Date(MOMENT + FIRST_MS).toISOString(), registry: HOST, line, whatsNew: [] })
   })
 
   it.each([THIS, '0.0.1'])('says current where the registry names %s: the same version, or an older one, is never offered', async (version) => {
@@ -347,6 +347,28 @@ describe('what the server keeps of an answer', () => {
     expect(await said(server)).toMatchObject({ state: 'current', latest: version, asked: new Date(MOMENT + FIRST_MS).toISOString(), line: null })
   })
 
+  it('says what is new in the releases that the copy does not have yet, and lets it outlive a later silence as the version does', async () => {
+    const news = { version: NEWER, lines: ['Boats have sails.'] }
+    const { ask, says } = asker({ state: 'known', version: NEWER, whatsNew: [news, { version: THIS, lines: ['Boats.'] }] })
+    const { now, on, minute, wait, waits } = hands()
+    const server = await serving({ ask, registry: HOST, installed: 'global', now, wait })
+    expect(await said(server)).toMatchObject({ state: 'unknown', whatsNew: [] })
+    minute()
+    await settled()
+    expect(await said(server)).toMatchObject({ state: 'newer', latest: NEWER, whatsNew: [news] })
+    says({ state: 'unknown' })
+    on(HOUR_MS)
+    waits[1].wake()
+    await settled()
+    expect(await said(server)).toMatchObject({ state: 'newer', latest: NEWER, whatsNew: [news] })
+    // A later answer that says nothing of what is new: the words of the earlier one are gone with it.
+    says({ state: 'known', version: NEWER })
+    on(HOUR_MS)
+    waits[2].wake()
+    await settled()
+    expect(await said(server)).toMatchObject({ state: 'newer', latest: NEWER, whatsNew: [] })
+  })
+
   it('says unknown and the moment of the question where no answer came, and lets an earlier answer outlive a later silence', async () => {
     const { ask, says } = asker({ state: 'unknown' })
     const { now, on, minute, wait, waits } = hands()
@@ -356,13 +378,13 @@ describe('what the server keeps of an answer', () => {
     await settled()
     expect(newer.says()).toMatchObject({ state: 'unknown', latest: null, asked: new Date(MOMENT + FIRST_MS).toISOString() })
     says({ state: 'known', version: NEWER })
-    on(DAY_MS)
+    on(HOUR_MS)
     waits[1].wake()
     await settled()
-    const learned = { state: 'newer', latest: NEWER, asked: new Date(MOMENT + FIRST_MS + DAY_MS).toISOString() }
+    const learned = { state: 'newer', latest: NEWER, asked: new Date(MOMENT + FIRST_MS + HOUR_MS).toISOString() }
     expect(newer.says()).toMatchObject(learned)
     says({ state: 'unknown' })
-    on(DAY_MS)
+    on(HOUR_MS)
     waits[2].wake()
     await settled()
     expect(newer.says()).toMatchObject(learned)
@@ -394,7 +416,7 @@ describe('what the server keeps of an answer', () => {
       await settled()
       expect(await said(server)).toMatchObject({ state: 'newer' })
       says({ state: 'unknown' })
-      on(DAY_MS)
+      on(HOUR_MS)
       waits[1].wake()
       await settled()
       expect([await listed(home), await listed(server.workspace.dir)]).toEqual(before)
@@ -417,7 +439,7 @@ describe('GET /api/update', () => {
   /** A server that asks the stand-in registry with the asker of the command. */
   async function askingStandIn(installed: Installed = 'global'): Promise<RunningServer> {
     registry.reset()
-    registry.latestIs(NEWER)
+    registry.answerWith(says(200, { 'content-type': 'application/json' }, JSON.stringify({ version: NEWER, whatsNew: [{ version: NEWER, lines: ['Boats have sails.'] }] })))
     const { now, minute, wait } = hands()
     const server = await serving({ ask: (gone) => askLatest({ address: registry.address, dial: registry.dial, gone }), registry: `127.0.0.1:${registry.port}`, installed, now, wait })
     expect(registry.got).toHaveLength(0)
@@ -447,6 +469,7 @@ describe('GET /api/update', () => {
     const command = await checkForNewer({ io: { env: {}, err: () => undefined, registry: { address: registry.address, dial: registry.dial } }, json: true, copy: { version: THIS, installed, root: packageRoot() }, now: () => new Date(MOMENT + FIRST_MS) })
     const { folder, ...rest } = command.json as Record<string, unknown>
     expect(route).toEqual(rest)
+    expect(route.whatsNew).toEqual([{ version: NEWER, lines: ['Boats have sails.'] }])
     expect(Object.keys(route)).toEqual(Object.keys(rest))
     expect(folder === undefined).toBe(installed === 'global')
   })
@@ -491,7 +514,9 @@ describe('GET /api/update', () => {
     expect(new Set(answers.map((answer) => `${answer.check} ${answer.state}`))).toEqual(new Set(['off null', 'on newer', 'on current', 'on unknown']))
     const person = [MADE_UP, root, homedir(), userInfo().username, hostname(), packageRoot(), process.cwd(), tmpdir()]
     for (const answer of answers) {
-      for (const value of Object.values(answer)) {
+      const { whatsNew, ...rest } = answer
+      expect(whatsNew).toEqual([])
+      for (const value of Object.values(rest)) {
         expect(value === null || typeof value === 'string').toBe(true)
         for (const word of person) expect(String(value)).not.toContain(word)
         expect(String(value)).not.toMatch(/[\\]|\/(?!superglass)/)

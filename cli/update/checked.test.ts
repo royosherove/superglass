@@ -9,13 +9,13 @@ const PROJECT = path.resolve('/made-up', 'project')
 const IN_A_PROJECT = path.join(PROJECT, 'node_modules', ...NPM_PACKAGE.split('/'))
 const MOMENT = '2026-12-13T21:40:00.000Z'
 const HOST = 'registry.example'
-const KEYS = ['package', 'version', 'installed', 'check', 'state', 'latest', 'asked', 'registry', 'line']
+const KEYS = ['package', 'version', 'installed', 'check', 'state', 'latest', 'asked', 'registry', 'line', 'whatsNew']
 const global = { version: '0.3.0', installed: 'global' } as const
 
 describe('checkedOf', () => {
   it('says a newer version with the one command, and the same keys in the same order in every state of a check that is on', () => {
     const newer = checkedOf({ copy: global, latest: '0.4.0', asked: MOMENT, registry: HOST })
-    expect(newer).toEqual({ package: NPM_PACKAGE, version: '0.3.0', installed: 'global', check: 'on', state: 'newer', latest: '0.4.0', asked: MOMENT, registry: HOST, line: `npm install -g ${NPM_PACKAGE}@0.4.0` })
+    expect(newer).toEqual({ package: NPM_PACKAGE, version: '0.3.0', installed: 'global', check: 'on', state: 'newer', latest: '0.4.0', asked: MOMENT, registry: HOST, line: `npm install -g ${NPM_PACKAGE}@0.4.0`, whatsNew: [] })
     for (const latest of ['0.4.0', '0.3.0', '0.2.0', null]) expect(Object.keys(checkedOf({ copy: global, latest, asked: MOMENT, registry: HOST }))).toEqual(KEYS)
   })
 
@@ -30,7 +30,14 @@ describe('checkedOf', () => {
 
   it('says the check off with its why, no state and no moment, whatever else it is handed', () => {
     const off = checkedOf({ copy: global, off: 'variable', latest: '0.4.0', asked: MOMENT, registry: HOST })
-    expect(off).toEqual({ package: NPM_PACKAGE, version: '0.3.0', installed: 'global', check: 'off', why: 'variable', state: null, latest: null, asked: null, registry: HOST, line: null })
+    expect(off).toEqual({ package: NPM_PACKAGE, version: '0.3.0', installed: 'global', check: 'off', why: 'variable', state: null, latest: null, asked: null, registry: HOST, line: null, whatsNew: [] })
+  })
+
+  it('says what is new in the releases that this copy does not have yet, up to the latest, and nothing in any other state', () => {
+    const [ahead, latest, between, has] = ['0.5.0', '0.4.0', '0.3.1', '0.3.0'].map((version) => ({ version, lines: [`A line of ${version}.`] }))
+    const whatsNew = [ahead, latest, between, has]
+    expect(checkedOf({ copy: global, latest: '0.4.0', whatsNew, asked: MOMENT, registry: HOST }).whatsNew).toEqual([latest, between])
+    for (const other of [{ latest: '0.3.0' }, { latest: null }, { latest: '0.4.0', off: 'variable' as const }]) expect(checkedOf({ copy: global, whatsNew, asked: MOMENT, registry: HOST, ...other }).whatsNew).toEqual([])
   })
 
   it('names the folder of a copy in a project only where it is handed the place of the copy: the command stands either way', () => {

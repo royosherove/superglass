@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyOps, createFromOps, OP_NAMES } from '../src/api'
-import type { OpResult } from '../src/api'
+import type { Op, OpResult } from '../src/api'
 import { yard } from '../src/api/testing/yard'
 import { itByTheClock, quickestOf, steadyMs } from '../src/testing/time'
 import { bytes, counts, plural, resultLine, sentence, sentenceInLines, table, wrapped } from './format'
@@ -96,6 +96,14 @@ describe('resultLine', () => {
     expect(line([{ op: 'layout', layer: 'upper', force: true }])).toMatch(/^arranged 1 layer \(moved \d shapes?/)
   })
 
+  it('says after a new diagram, or after a new layer, that the empty first layer is gone', () => {
+    const { doc } = createFromOps('Bakery', [{ op: 'addShape', label: 'Bakery' }])
+    const layers: Op[] = [{ op: 'addLayer', name: 'Ovens', diagram: 'g1' }, { op: 'addShape', label: 'Oven', layer: 'Ovens', diagram: 'g1' }]
+    const lines = (ops: Op[], from = doc) => applyOps(from, ops).results.map(resultLine)
+    expect(lines([{ op: 'createSubDiagram', shape: 'Bakery' }, ...layers]).slice(0, 2)).toEqual(['created sub-diagram g1; its empty first layer "Layer 1" was not needed and is gone', 'added layer l3'])
+    expect(lines(layers, applyOps(doc, [{ op: 'createSubDiagram', shape: 'Bakery' }]).doc)[0]).toBe('added layer l3; The empty first layer "Layer 1" was not needed and is gone')
+  })
+
   it('has a sentence for what every operation does', () => {
     const { doc } = createFromOps('Lines', [
       { op: 'addLayer', name: 'Scratch' },
@@ -139,7 +147,7 @@ describe('resultLine', () => {
       'removed connector e1',
       'changed the settings',
       'renamed the document',
-      'created sub-diagram g1',
+      'created sub-diagram g1. It starts with one empty layer, "Layer 1": use it, or rename it',
       'sub-diagram g1 was already there',
       'renamed sub-diagram g1',
       'linked n2 to g1',

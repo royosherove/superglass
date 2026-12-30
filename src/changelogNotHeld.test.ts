@@ -35,6 +35,8 @@ const NAMED: Record<string, string> = {
   'src/pagesSayBoth.test.ts': 'names the page to leave it out of what it reads',
   'src/publicGuard.test.ts': 'hands the guard of what is published sentences that it makes up, which name or link the page',
   'src/publicRepository.test.ts': 'holds that package.json ships the file; it does not read it',
+  'src/ui/update/words.test.ts': 'holds the address that the card of a newer version links to; it does not read the page',
+  'src/ui/update/words.ts': 'writes the address of the page in the release that is out, from the version alone',
   'src/wordLoop.test.ts': 'lets the page say a word that no other page may say of a connector, and lets it leave the word',
 }
 

@@ -22,8 +22,12 @@ export interface UpdateCardFacts {
 /** What a page load is, whatever the server says. */
 export type LoadFacts = Omit<UpdateCardFacts, 'latest' | 'skipped'>
 
+/** Pure. Whether this page load may show the card at all, whatever version is out. */
+export function loadMayShow({ firstCard, welcome, firstRun, practice }: LoadFacts): boolean {
+  return !(firstCard || welcome || firstRun || practice)
+}
+
 /** Pure. A closed version is held against the newer one by equality: that the newer one is newer than the one that runs is held where the answer is read (`news.ts`). */
 export function updateCardDue(facts: UpdateCardFacts): boolean {
-  if (facts.firstCard || facts.welcome || facts.firstRun || facts.practice) return false
-  return facts.latest !== facts.skipped
+  return loadMayShow(facts) && facts.latest !== facts.skipped
 }

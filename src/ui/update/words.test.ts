@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { NAME } from '../../name.mjs'
-import { newerSays, runSays, skipSays, whereSays } from './words'
+import { changelogAt, changelogSays, moreSays, newerSays, runSays, skipSays, whereSays } from './words'
 
 describe('the words of the card of a newer version', () => {
   it('the first line says what is out and what the person has, by the name of the app', () => {
@@ -20,9 +21,23 @@ describe('the words of the card of a newer version', () => {
     expect(skipSays('0.4.0')).toBe('Skip 0.4.0')
   })
 
+  it('the button says how many lines more there are, and once they stand there that it shows less', () => {
+    expect([moreSays(5, false), moreSays(1, false), moreSays(5, true)]).toEqual(['Show 5 more', 'Show 1 more', 'Show less'])
+  })
+
+  it('the changelog is that of the very release, in the repository that package.json names, at the heading of the version as GitHub writes it', () => {
+    const { repository } = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')) as { repository: { url: string } }
+    const page = repository.url.replace(/^git\+/, '').replace(/\.git$/, '')
+    expect(page).toMatch(/^https:\/\/github\.com\//)
+    expect(changelogSays('0.4.0')).toBe('Changelog of 0.4.0')
+    expect(changelogAt('0.4.0')).toBe(`${page}/blob/v0.4.0/docs/changelog.md#040`)
+    expect(changelogAt('1.0.0-RC.1')).toBe(`${page}/blob/v1.0.0-RC.1/docs/changelog.md#100-rc1`)
+    expect(changelogAt('1.0.0+b.5')).toBe(`${page}/blob/v1.0.0%2Bb.5/docs/changelog.md#100b5`)
+  })
+
   it('no word says that the app installs or restarts anything, or offers a later', () => {
     const ways = ['global', 'local', 'npx'] as const
-    const all = [newerSays('0.4.0', '0.3.0'), ...ways.map(runSays), ...ways.map(whereSays), skipSays('0.4.0')].join(' ')
+    const all = [newerSays('0.4.0', '0.3.0'), ...ways.map(runSays), ...ways.map(whereSays), skipSays('0.4.0'), changelogSays('0.4.0'), moreSays(5, false), moreSays(5, true)].join(' ')
     expect(all).not.toMatch(/install|restart|later/i)
   })
 })

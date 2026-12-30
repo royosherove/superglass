@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { EXIT } from '../cli/errors'
 import { REGISTRY_HOST } from '../cli/update/check'
-import { asksByItself, DAY_MS, FIRST_MS } from '../cli/update/daily'
+import { asksByItself, FIRST_MS, HOUR_MS } from '../cli/update/daily'
 import type { ServerFacts } from '../cli/update/daily'
+import { MOST_LETTERS, MOST_LINES, MOST_RELEASES } from '../cli/update/whatsNew'
 import { DEEPEST, LONGEST_MS, MOST_NAMES } from '../server/agent/find'
 import { FACTORY_DOOR_LIMITS } from '../server/factoryDoor'
 import { AT_MOST } from '../server/linked'
@@ -35,6 +36,7 @@ import { sizeWords } from './files/words'
 import { FACTORY_DRAWING_LIMITS, FACTORY_FOLDER_LIMITS } from './openFactory'
 import { DAY_MS as LINKED_CHECK_EVERY_MS } from './ui/linked/checkDue'
 import { COPY_COMMANDS } from './ui/linked/words'
+import { changelogAt } from './ui/update/words'
 import { YAML_LIMITS } from './yaml'
 
 const HEADING = '\n## Pictures and drawings from other people\n'
@@ -240,18 +242,27 @@ describe('what SECURITY.md says of the look for a newer version that a server ma
     const begins = lines.slice(first, first + 3)
     for (const line of begins) expect(line.length).toBeLessThanOrEqual(112)
     const head = begins.join(' ').replace(/\s+/g, ' ')
-    expect(head).toContain(`- **New versions.** A copy installed with npm asks \`${REGISTRY_HOST}\` by itself which version is the latest: about a minute after its server starts, then at most once every ${DAY_MS / (60 * 60 * 1000)} hours.`)
-    expect(FIRST_MS).toBe(60 * 1000)
+    expect(head).toContain(`- **New versions.** A copy installed with npm asks \`${REGISTRY_HOST}\` by itself which version is the latest: about a minute after its server starts, then at most once an hour.`)
+    expect([FIRST_MS, HOUR_MS]).toEqual([60 * 1000, 60 * 60 * 1000])
     expect(head).toContain("It sends the package's name and nothing about you.")
     expect(head).toContain(`To switch it off, start it with \`--no-update-check\` or set ${SWITCH}.`)
   })
 
   it('says where the flag goes, what is kept, and the typed command after the server', () => {
     expect(said).toContain('The flag goes on `superglass start` or `superglass serve`.')
-    expect(said).toContain('The server keeps the version number in memory until it stops and writes nothing. A server that stops in its first minute has asked nothing.')
+    expect(said).toContain('The server keeps both in memory until it stops and writes nothing. A server that stops in its first minute has asked nothing.')
     expect(said).toContain('`superglass update --check` and `superglass update --dry-run` ask the same question when you type them.')
     expect(said).toContain('With the variable set, the command asks nothing too. No other command asks.')
     expect(said.indexOf('by itself')).toBeLessThan(said.indexOf('`superglass update --check`'))
+  })
+
+  it('says the two things that are taken from the answer, the second within the bounds that the code holds', () => {
+    expect(said).toContain(`Of the answer it takes two things: the version number and, where the release says them, a few lines on what is new, for ${MOST_RELEASES} releases at the most, ${MOST_LINES} lines each, ${MOST_LETTERS} letters a line. The lines are shown as plain text, never as a link or as markup; where one of them holds a letter that is not seen, none is taken.`)
+  })
+
+  it('says where the link of the card leads, and that nothing is asked there before a press', () => {
+    expect(new URL(changelogAt('1.0.0')).host).toBe('github.com')
+    expect(said).toContain('has a link to the changelog of that version on GitHub: nothing is asked there until you press it, and then your browser opens the page in a new window, without the address of the app.')
   })
 
   it('says who never asks, each as the code decides it: a server that the MCP command or an export starts for itself is one of them', () => {

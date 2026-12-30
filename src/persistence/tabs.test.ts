@@ -26,6 +26,7 @@ import {
 import { picturesBack } from './slot'
 import { AUTOSAVE_KEY, AUTOSAVE_META_KEY, BACKUP_KEY, BACKUP_UNREAD_KEY, RECENT_KEY, recentKey, TAB_KEY, VIEW_KEY } from './storage'
 import {
+  askedOnLeaving,
   autosaved,
   autosaveMeta,
   autosaveStamp,
@@ -706,67 +707,60 @@ describe('what is published about the browser copy', () => {
 /* ------------------------------------------------------------ leaving the page */
 
 describe('asking before the page is left', () => {
-  /** Whether the browser would put its "Leave site?" question to the person right now. */
-  const asks = (): boolean => {
-    const leaving = new Event('beforeunload', { cancelable: true })
-    window.dispatchEvent(leaving)
-    return leaving.defaultPrevented
-  }
-
   it('never asks while the browser keeps the diagram: nothing is lost by leaving', async () => {
     initPersistence()
-    expect(asks()).toBe(false)
+    expect(askedOnLeaving()).toBe(false)
     edit('Work')
-    expect(asks()).toBe(false)
+    expect(askedOnLeaving()).toBe(false)
     pause()
     expect(useKeeping.getState().browserCopy).toBe('kept')
-    expect(asks()).toBe(false)
+    expect(askedOnLeaving()).toBe(false)
     await saveDocumentToFile()
-    expect(asks()).toBe(false)
+    expect(askedOnLeaving()).toBe(false)
   })
 
   it('asks when the diagram has changes that are in no file and the browser cannot keep it', async () => {
     initPersistence()
     const nothing = fillStorage(() => true)
-    expect(asks()).toBe(false)
+    expect(askedOnLeaving()).toBe(false)
     edit('No room')
     pause()
     expect(useKeeping.getState().browserCopy).toBe('unavailable')
-    expect(asks()).toBe(true)
+    expect(askedOnLeaving()).toBe(true)
     // In a file, it is safe to leave.
     await saveDocumentToFile()
     expect(useDoc.getState().dirty).toBe(false)
-    expect(asks()).toBe(false)
+    expect(askedOnLeaving()).toBe(false)
     edit('More')
     pause()
-    expect(asks()).toBe(true)
+    expect(askedOnLeaving()).toBe(true)
     // The browser keeps it again: nothing to ask about.
     nothing.mockRestore()
     edit('Room again')
     pause()
     expect(useKeeping.getState().browserCopy).toBe('kept')
-    expect(asks()).toBe(false)
+    expect(askedOnLeaving()).toBe(false)
   })
 
   it('asks when an example from a link has been changed, until it is saved or another diagram takes its place', async () => {
     visit('?sample=tiny')
     initPersistence()
     // Looking at an example is not work.
-    expect(asks()).toBe(false)
+    expect(askedOnLeaving()).toBe(false)
     edit('Built on the example')
     expect(useKeeping.getState().browserCopy).toBe('example')
-    expect(asks()).toBe(true)
+    expect(askedOnLeaving()).toBe(true)
     await saveDocumentToFile()
-    expect(asks()).toBe(false)
+    expect(askedOnLeaving()).toBe(false)
     edit('More')
-    expect(asks()).toBe(true)
+    expect(askedOnLeaving()).toBe(true)
     // From here on the tab keeps its work like any other (and the changed example is among the recent diagrams).
     startNewDocument()
-    expect(asks()).toBe(false)
+    expect(askedOnLeaving()).toBe(false)
     edit('A diagram of my own')
     pause()
     expect(useKeeping.getState().browserCopy).toBe('kept')
-    expect(asks()).toBe(false)
+    expect(askedOnLeaving()).toBe(false)
   })
 
   it('asks when the browser keeps the diagram without its pictures', () => {
@@ -775,7 +769,7 @@ describe('asking before the page is left', () => {
     fillStorage((key, value) => key === AUTOSAVE_KEY && value.length > 2_000)
     pause()
     expect(useKeeping.getState().browserCopy).toBe('withoutPictures')
-    expect(asks()).toBe(true)
+    expect(askedOnLeaving()).toBe(true)
   })
 
   it('does not ask once everything is undone back to the example as it came (the checker\'s finding)', () => {
@@ -784,19 +778,19 @@ describe('asking before the page is left', () => {
     const store = useDoc.getState()
     edit('Oops')
     edit('And again')
-    expect(asks()).toBe(true)
+    expect(askedOnLeaving()).toBe(true)
     store.undo()
-    expect(asks()).toBe(true)
+    expect(askedOnLeaving()).toBe(true)
     store.undo()
     // The store marks a step back as a change like any other; the example is exactly as it was loaded.
     expect(useDoc.getState().dirty).toBe(true)
     expect(labels()).not.toContain('Oops')
-    expect(asks()).toBe(false)
+    expect(askedOnLeaving()).toBe(false)
     // A step forward again is work again.
     store.redo()
-    expect(asks()).toBe(true)
+    expect(askedOnLeaving()).toBe(true)
     store.undo()
-    expect(asks()).toBe(false)
+    expect(askedOnLeaving()).toBe(false)
   })
 
   it('goes by what the file holds once the diagram is saved: a step back from it asks, the step forward again does not', async () => {
@@ -805,16 +799,16 @@ describe('asking before the page is left', () => {
     const store = useDoc.getState()
     edit('In the file')
     await saveDocumentToFile()
-    expect(asks()).toBe(false)
+    expect(askedOnLeaving()).toBe(false)
     // The file holds more than the stage does now, and the stage is in no file as it is.
     store.undo()
-    expect(asks()).toBe(true)
+    expect(askedOnLeaving()).toBe(true)
     store.redo()
     expect(useDoc.getState().dirty).toBe(true)
-    expect(asks()).toBe(false)
+    expect(askedOnLeaving()).toBe(false)
     // And the next change is work again.
     edit('Not in the file')
-    expect(asks()).toBe(true)
+    expect(askedOnLeaving()).toBe(true)
   })
 
   it('keeps asking about a diagram that came back with changes that were never in a file, whatever is undone', () => {
@@ -828,11 +822,11 @@ describe('asking before the page is left', () => {
     edit('More')
     pause()
     expect(useKeeping.getState().browserCopy).toBe('unavailable')
-    expect(asks()).toBe(true)
+    expect(askedOnLeaving()).toBe(true)
     // Back to the diagram as it was restored: that is still work that is in no file.
     useDoc.getState().undo()
     expect(labels()).not.toContain('More')
-    expect(asks()).toBe(true)
+    expect(askedOnLeaving()).toBe(true)
   })
 
   it('does not ask in a scripted browser, nor once persistence has stopped', () => {
@@ -840,15 +834,15 @@ describe('asking before the page is left', () => {
     visit('?sample=tiny')
     initPersistence()
     edit('Scripted')
-    expect(asks()).toBe(false)
+    expect(askedOnLeaving()).toBe(false)
     shutdownPersistence()
 
     Object.defineProperty(navigator, 'webdriver', { value: undefined, configurable: true })
     initPersistence()
     edit('By hand')
-    expect(asks()).toBe(true)
+    expect(askedOnLeaving()).toBe(true)
     shutdownPersistence()
-    expect(asks()).toBe(false)
+    expect(askedOnLeaving()).toBe(false)
   })
 })
 

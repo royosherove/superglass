@@ -9,7 +9,7 @@ import { EXIT } from '../errors'
 import type { Io } from '../io'
 import { packageRoot, packageVersion } from '../paths'
 import { run, topHelp } from '../run'
-import { startRegistry } from '../update/registryStandIn'
+import { says, startRegistry } from '../update/registryStandIn'
 import type { Registry } from '../update/registryStandIn'
 import { NOTHING_INSTALLED } from './pack'
 
@@ -92,7 +92,13 @@ describe('superglass update --check', () => {
     expect(JSON.parse(newer.out)).toMatchObject({ package: NPM_PACKAGE, version: packageVersion(), check: 'on', state: 'newer', latest: '99.0.0' })
     const none = await typed(['update', '--check', '--json'], { asks: false })
     expect(none).toMatchObject({ code: EXIT.unavailable, err: '' })
-    expect(JSON.parse(none.out)).toMatchObject({ check: 'on', state: 'unknown', latest: null, line: null })
+    expect(JSON.parse(none.out)).toMatchObject({ check: 'on', state: 'unknown', latest: null, line: null, whatsNew: [] })
+  })
+
+  it('says what is new in the version that is out, in words and as a key of the object', async () => {
+    registry.answerWith(says(200, { 'content-type': 'application/json' }, JSON.stringify({ version: '99.0.0', whatsNew: [{ version: '99.0.0', lines: ['Boats have sails.'] }] })))
+    expect((await typed(['update', '--check'])).out).toContain('\n\nWhat is new in 99.0.0:\n- Boats have sails.\n\n')
+    expect(JSON.parse((await typed(['update', '--check', '--json'])).out)).toMatchObject({ whatsNew: [{ version: '99.0.0', lines: ['Boats have sails.'] }] })
   })
 
   it('dials nothing where the streams hand it nobody to ask: it says that nothing was asked and ends with 5', async () => {

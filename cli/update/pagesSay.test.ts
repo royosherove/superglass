@@ -6,7 +6,7 @@ import { NAME, NPM_PACKAGE } from '../../src/name.mjs'
 import { updateCommand } from '../commands/update'
 import { REGISTRY, latestPath } from './ask'
 import { checkForNewer } from './check'
-import { asksByItself, FIRST_MS } from './daily'
+import { asksByItself, FIRST_MS, HOUR_MS } from './daily'
 import { startRegistry } from './registryStandIn'
 import type { Asked, Registry } from './registryStandIn'
 
@@ -73,6 +73,13 @@ describe('the pages on the check for a newer version', () => {
     expect(FIRST_MS).toBe(60 * 1000)
     expect(text).toMatch(/about a minute after (its server|the server|it) starts/)
     expect(text).not.toMatch(/once when (its server|the server|it) starts/)
+  })
+
+  it.each(['SECURITY.md', 'docs/cli.md', 'docs/api.md'])('%s says that a server then asks at most once an hour, as the code waits, and nowhere that it asks once a day', (file) => {
+    const text = page(file).replace(/\s+/g, ' ')
+    expect(HOUR_MS).toBe(60 * 60 * 1000)
+    expect(text).toMatch(/about a minute after (its server|the server|it) starts,? (and )?then at most once an hour/)
+    expect(text).not.toMatch(/then at most once (a day|every 24 hours)/)
   })
 
   it('the help of the command and docs/cli.md say that on Windows the words of the npm command stand one on each line', () => {

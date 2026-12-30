@@ -298,14 +298,17 @@ folder is yours alone.
 
 - **No telemetry.** Superglass sends no analytics and no crash reports.
 - **New versions.** A copy installed with npm asks `registry.npmjs.org` by itself which version is the latest:
-  about a minute after its server starts, then at most once every 24 hours. It sends the package's name and
+  about a minute after its server starts, then at most once an hour. It sends the package's name and
   nothing about you. To switch it off, start it with `--no-update-check` or set `SUPERGLASS_NO_UPDATE_CHECK=1`.
   The flag goes on `superglass start` or `superglass serve`. The request holds the name
   `@inceptionstack/superglass` and that Superglass asks, and nothing else: no version, no login, no token, no
   cookie, nothing of you, your drawings or your computer. The whole request is one `GET` of that name with
   `/latest` after it, and five headers: `host`, `accept: application/json`, `accept-encoding: identity`,
   `connection: close` and `user-agent`, which holds the app's name in small letters. npm sees your network
-  address, as with any request. The server keeps the version number in memory until it stops and writes nothing.
+  address, as with any request. Of the answer it takes two things: the version number and, where the release says
+  them, a few lines on what is new, for 5 releases at the most, 6 lines each, 160 letters a line. The lines are
+  shown as plain text, never as a link or as markup; where one of them holds a letter that is not seen, none is
+  taken. The server keeps both in memory until it stops and writes nothing.
   A server that stops in its first minute has asked nothing. Nothing is installed by this. These do not ask by
   themselves: a copy from a clone or a release archive, a server that listens beyond this computer (`--host`
   with anything but `127.0.0.1`, `localhost` or `::1`), a server where `CI` is set, and a
@@ -316,6 +319,8 @@ folder is yours alone.
   no answer. The host's certificate is checked against the certificates that Node trusts, and one that you add
   with `NODE_EXTRA_CA_CERTS` is trusted too. With no network or no answer, the command says so, and the app
   works the same. With the variable set, the command asks nothing too. No other command asks.
+  The card that says a newer version is out has a link to the changelog of that version on GitHub: nothing is asked
+  there until you press it, and then your browser opens the page in a new window, without the address of the app.
 - **No font host.** The page's own fonts are bundled, and a character they lack (an arrow, Greek, Hebrew,
   Chinese, an emoji) is painted with your computer's own fonts.
 - **Speech.** When you dictate, the server sends the sound to a Whisper program of your own: at

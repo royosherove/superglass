@@ -82,8 +82,8 @@ describe('checkForNewer: a newer version is out', () => {
 
   it('gives one object: the package, this copy, the state, the latest version, the moment, the host and the command', async () => {
     const said = await check({ json: true })
-    expect(said.json).toEqual({ package: NPM_PACKAGE, version: '0.3.0', installed: 'global', check: 'on', state: 'newer', latest: '0.4.0', asked: MOMENT.toISOString(), registry: host, line: `npm install -g ${NPM_PACKAGE}@0.4.0` })
-    expect(Object.keys(said.json as object)).toEqual(['package', 'version', 'installed', 'check', 'state', 'latest', 'asked', 'registry', 'line'])
+    expect(said.json).toEqual({ package: NPM_PACKAGE, version: '0.3.0', installed: 'global', check: 'on', state: 'newer', latest: '0.4.0', asked: MOMENT.toISOString(), registry: host, line: `npm install -g ${NPM_PACKAGE}@0.4.0`, whatsNew: [] })
+    expect(Object.keys(said.json as object)).toEqual(['package', 'version', 'installed', 'check', 'state', 'latest', 'asked', 'registry', 'line', 'whatsNew'])
     expect(said.err).toEqual([])
   })
 
@@ -101,6 +101,27 @@ describe('checkForNewer: a newer version is out', () => {
     if (line !== null) expect(lines[2]).toBe(line)
     for (const typed of lines.filter((one) => /^(npm|npx) /.test(one))) expect(typed).toContain(` ${NPM_PACKAGE}@0.4.0`)
     expect(said.text).not.toMatch(/sudo/)
+  })
+
+  it('says what is new in each release that this copy does not have yet, the newest first, between the version and the command', async () => {
+    const whatsNew = [{ version: '0.4.0', lines: ['Boats have sails.', 'Oars float.'] }, { version: '0.3.1', lines: ['Boats float.'] }, { version: '0.3.0', lines: ['Boats.'] }]
+    registry.answerWith(says(200, { 'content-type': 'application/json' }, JSON.stringify({ version: '0.4.0', whatsNew })))
+    const said = await check()
+    expect(said.text.split('\n')).toEqual([
+      `${NAME.display} 0.4.0 is out. You have 0.3.0.`,
+      '',
+      'What is new in 0.4.0:',
+      '- Boats have sails.',
+      '- Oars float.',
+      '',
+      'What is new in 0.3.1:',
+      '- Boats float.',
+      '',
+      'To update, run:',
+      `npm install -g ${NPM_PACKAGE}@0.4.0`,
+    ])
+    expect(said.json).toMatchObject({ whatsNew: whatsNew.slice(0, 2) })
+    expect(registry.got).toHaveLength(1)
   })
 
   it('offers a pre-release only to a copy that is a pre-release itself', async () => {
@@ -132,7 +153,7 @@ describe('checkForNewer: no answer came', () => {
     const said = await check()
     expect(said.text).toBe(`${host} did not answer.`)
     expect(said.exit).toBe(EXIT.unavailable)
-    expect(said.json).toEqual({ package: NPM_PACKAGE, version: '0.3.0', installed: 'global', check: 'on', state: 'unknown', latest: null, asked: MOMENT.toISOString(), registry: host, line: null })
+    expect(said.json).toEqual({ package: NPM_PACKAGE, version: '0.3.0', installed: 'global', check: 'on', state: 'unknown', latest: null, asked: MOMENT.toISOString(), registry: host, line: null, whatsNew: [] })
   })
 
   it('dials nothing where it is handed nobody to ask: it says that nothing was asked and names no host', async () => {
@@ -174,7 +195,7 @@ describe('checkForNewer: the variable that switches it off', () => {
 
   it('says the check off, why, and no state of a release in the object', async () => {
     const said = await check({ env: { [OFF]: 'yes' }, json: true })
-    expect(said.json).toEqual({ package: NPM_PACKAGE, version: '0.3.0', installed: 'global', check: 'off', why: 'variable', state: null, latest: null, asked: null, registry: host, line: null })
+    expect(said.json).toEqual({ package: NPM_PACKAGE, version: '0.3.0', installed: 'global', check: 'off', why: 'variable', state: null, latest: null, asked: null, registry: host, line: null, whatsNew: [] })
   })
 
   it.each(['0', ''])('asks where the variable is set to "%s"', async (value) => {

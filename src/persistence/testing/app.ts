@@ -114,6 +114,13 @@ export function visit(search = ''): void {
   window.history.replaceState(null, '', `/${search}`)
 }
 
+/** Whether the browser would put its "Leave site?" question to the person if the page were left right now. */
+export function askedOnLeaving(): boolean {
+  const leaving = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(leaving)
+  return leaving.defaultPrevented
+}
+
 function setVisibility(state: 'visible' | 'hidden'): void {
   Object.defineProperty(document, 'visibilityState', { value: state, configurable: true })
 }

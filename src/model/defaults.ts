@@ -818,8 +818,13 @@ export function createLayer(name: string, index = 0, id?: ID): Layer {
   }
 }
 
+/** The one empty layer that every new diagram starts with. */
+export function createFirstLayer(id?: ID): Layer {
+  return createLayer('Layer 1', 0, id)
+}
+
 export function createDocument(name = 'Untitled diagram'): ArchDocument {
-  const base = createLayer('Layer 1', 0)
+  const base = createFirstLayer()
   return {
     format: markWritten('drawing'),
     version: 1,

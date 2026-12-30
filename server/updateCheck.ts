@@ -3,7 +3,8 @@ import type { Installed } from '../cli/host/installed'
 import { packageVersion } from '../cli/paths'
 import { checkedOf } from '../cli/update/checked'
 import type { Checked, WhyOff } from '../cli/update/checked'
-import { DAY_MS, FIRST_MS } from '../cli/update/daily'
+import { FIRST_MS, HOUR_MS } from '../cli/update/daily'
+import type { ReleaseNews } from '../cli/update/whatsNew'
 
 /**
  * What a server learns by itself of a newer release, and says at GET /api/update.
@@ -11,15 +12,15 @@ import { DAY_MS, FIRST_MS } from '../cli/update/daily'
  * - It asks only through the asker that it is handed, and has no other way to a network. Handed none, it asks
  *   nobody, ever, and makes no timer.
  * - It begins its first question when `FIRST_MS` have gone by on the clock since the server listened, and the
- *   next when `DAY_MS` have gone by since its last question: never sooner, whatever wakes it and however that
+ *   next when `HOUR_MS` have gone by since its last question: never sooner, whatever wakes it and however that
  *   question ended. A server that is closed before its first question has asked nothing.
- * - It keeps one version and the moment of its question in memory, and nothing else. It writes nothing, starts
+ * - It keeps one version, what is new up to it and the moment of its question in memory, and nothing else. It writes nothing, starts
  *   nothing and says nothing but the object of the route.
  * - No answer is silence: an asker that fails is one that learned nothing, and what was learned before stands.
  */
 
-/** What came of one question: a version, read strictly by the asker, or none. */
-export type Asked = { state: 'known'; version: string } | { state: 'unknown' }
+/** What came of one question: a version, and what is new where the answer said it, both read strictly by the asker; or none. */
+export type Asked = { state: 'known'; version: string; whatsNew?: ReleaseNews[] } | { state: 'unknown' }
 
 /** What whoever starts the server says of the copy that runs it and of whom it asks. */
 interface Said {
@@ -70,10 +71,10 @@ export function newerRelease(check?: UpdateCheck): NewerRelease {
   }
 
   const { ask, now = Date.now, wait = unheld } = check
-  let kept: { latest: string | null; asked: string | null } = { latest: null, asked: null }
+  let kept: { latest: string | null; whatsNew?: ReleaseNews[]; asked: string | null } = { latest: null, asked: null }
   /** The moment that the wait runs from, by the clock: when the server listened, then when the last question was begun. */
   let from: number | null = null
-  /** How long the wait is from that moment: a minute before the first question, a day after every question. */
+  /** How long the wait is from that moment: a minute before the first question, an hour after every question. */
   let span = FIRST_MS
   let underWay: AbortController | null = null
   let stopWaiting = (): void => undefined
@@ -85,16 +86,16 @@ export function newerRelease(check?: UpdateCheck): NewerRelease {
     const mine = new AbortController()
     underWay = mine
     const asked = new Date(at).toISOString()
-    let version: string | null = null
+    let known: Extract<Asked, { state: 'known' }> | null = null
     try {
       const came = await ask(mine.signal)
-      if (came.state === 'known') version = came.version
+      if (came.state === 'known') known = came
     } catch {
       // An asker that fails learned nothing.
     }
     if (mine.signal.aborted) return
     underWay = null
-    if (version !== null) kept = { latest: version, asked }
+    if (known !== null) kept = { latest: known.version, whatsNew: known.whatsNew, asked }
     else if (kept.latest === null) kept = { latest: null, asked }
   }
 
@@ -106,10 +107,10 @@ export function newerRelease(check?: UpdateCheck): NewerRelease {
     const left = from + span - at
     if (left <= 0) {
       from = at
-      span = DAY_MS
+      span = HOUR_MS
       void question(at)
     }
-    stopWaiting = wait(left <= 0 ? DAY_MS : left, wake)
+    stopWaiting = wait(left <= 0 ? HOUR_MS : left, wake)
   }
 
   return {
@@ -117,7 +118,7 @@ export function newerRelease(check?: UpdateCheck): NewerRelease {
       from = now()
       wake()
     },
-    says: () => checkedOf({ copy, latest: kept.latest, asked: kept.asked, registry }),
+    says: () => checkedOf({ copy, ...kept, registry }),
     close: () => {
       closed = true
       stopWaiting()

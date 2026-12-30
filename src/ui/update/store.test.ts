@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { NPM_PACKAGE } from '../../name.mjs'
-import { ASK_AGAIN_MS, createUpdateNews } from './store'
+import { ASK_AGAIN_MS, ASK_EVERY_MS, createUpdateNews } from './store'
 import type { UpdateNewsDeps } from './store'
 
 /** The store of the card, handed fakes: no row asks a network or a browser, and the clock is the row's own, turned by hand. */
 
 const lineFor = (latest: string): string => `npm install -g ${NPM_PACKAGE}@${latest}`
 const NEWER = { state: 'newer', latest: '0.4.0', version: '0.3.0', line: lineFor('0.4.0') }
-const NEWS = { latest: '0.4.0', version: '0.3.0', line: lineFor('0.4.0'), way: 'global' }
+const NEWS = { latest: '0.4.0', version: '0.3.0', line: lineFor('0.4.0'), way: 'global', whatsNew: [] }
 /** A server in its first minute: it looks, and has not heard of the registry yet. */
 const NOT_HEARD = { check: 'on', state: 'unknown', version: '0.3.0', latest: null, line: null }
 const QUIET_LOAD = { firstCard: false, welcome: false, firstRun: false, practice: false }
@@ -17,16 +17,19 @@ interface World {
   server: boolean
   answer: unknown
   load: typeof QUIET_LOAD
+  /** Nobody sees the page. */
+  hidden: boolean
   /** What the browser keeps; `keeps: false` is a browser that can keep nothing. */
   kept: string | null
   keeps: boolean
 }
 
 function made(over: Partial<World> = {}) {
-  const world: World = { mayAsk: true, server: true, answer: NEWER, load: QUIET_LOAD, kept: null, keeps: true, ...over }
+  const world: World = { mayAsk: true, server: true, answer: NEWER, load: QUIET_LOAD, hidden: false, kept: null, keeps: true, ...over }
   const asked = { health: 0, update: 0, load: 0 }
   let line: ((up: boolean) => void) | null = null
-  /** The clock: what waits on it, and how often something was set to wait. */
+  let seen: (() => void) | null = null
+  /** The clock: what waits on it, and how often the one question of a server that has not heard yet was set to wait. */
   const clock = { now: 0, waits: [] as { at: number; run: () => void }[], set: 0 }
   const deps: UpdateNewsDeps = {
     mayAskServer: () => world.mayAsk,
@@ -54,12 +57,25 @@ function made(over: Partial<World> = {}) {
     },
     later: (run, ms) => {
       const wait = { at: clock.now + ms, run }
-      clock.set++
+      if (ms === ASK_AGAIN_MS) clock.set++
       clock.waits.push(wait)
       return () => {
         clock.waits = clock.waits.filter((one) => one !== wait)
       }
     },
+    hidden: () => world.hidden,
+    onSeen: (heard) => {
+      seen = heard
+      return () => {
+        seen = null
+      }
+    },
+  }
+  /** The page is put away, or looked at again. */
+  const see = async (sees: boolean): Promise<void> => {
+    world.hidden = !sees
+    if (sees) seen?.()
+    await settled()
   }
   const news = createUpdateNews(deps)
   /** Every question that is under way has ended. */
@@ -74,7 +90,7 @@ function made(over: Partial<World> = {}) {
     for (const wait of due) wait.run()
     await settled()
   }
-  return { world, asked, news, settled, clock, turn, card: () => news.store.getState().card, lineIs: (up: boolean) => line?.(up), heard: () => line !== null }
+  return { world, asked, news, settled, clock, turn, see, card: () => news.store.getState().card, lineIs: (up: boolean) => line?.(up), heard: () => line !== null || seen !== null }
 }
 
 const AN_HOUR = 60 * 60 * 1000
@@ -105,17 +121,27 @@ describe('when the page asks its server for news of a newer version', () => {
   })
 
   it.each([
-    ['says that a newer version is out', NEWER],
     ['knows of nothing newer', { ...NEWER, state: 'current', latest: '0.3.0', line: null }],
     ['does not look', { check: 'off', why: 'installed', state: null, version: '0.3.0', latest: null, line: null }],
     ['has not heard yet and does not say that it looks', { ...NOT_HEARD, check: undefined }],
     ['cannot be read', 'not an object {'],
     ['is nothing', null],
-  ])('asks by no clock where the answer %s: nothing waits on the clock, and a day later nothing more was asked', async (_, answer) => {
+  ])('asks no sooner than every page does where the answer %s: once more after ten minutes, and nothing before', async (_, answer) => {
     const page = made({ answer })
     page.news.watch()
     await page.settled()
     expect(page.clock.set).toBe(0)
+    await page.turn(ASK_EVERY_MS - 1)
+    expect(page.asked).toMatchObject({ health: 1, update: 1 })
+    await page.turn(1)
+    expect(page.asked).toMatchObject({ health: 2, update: 2 })
+  })
+
+  it('asks by no clock where the card stands: nothing waits on the clock, and a day later nothing more was asked', async () => {
+    const page = made({ answer: NEWER })
+    page.news.watch()
+    await page.settled()
+    expect(page.clock).toMatchObject({ set: 0, waits: [] })
     await page.turn(24 * AN_HOUR)
     expect(page.asked).toMatchObject({ health: 1, update: 1 })
   })
@@ -232,15 +258,16 @@ describe('a server that looks and has not heard yet, as in its first minute', ()
     expect(page.card()).toEqual(NEWS)
   })
 
-  it('is never asked a third time by a clock: a second answer that still says not heard yet sets no clock, and an hour later nothing more was asked', async () => {
+  it('is asked so once: a second answer that still says not heard yet is asked after when every page asks again, ten minutes later', async () => {
     const page = made({ answer: NOT_HEARD })
     page.news.watch()
     await page.settled()
     await page.turn(ASK_AGAIN_MS)
     expect(page.asked.update).toBe(2)
-    expect(page.clock).toMatchObject({ set: 1, waits: [] })
-    await page.turn(AN_HOUR)
+    await page.turn(ASK_EVERY_MS - 1)
     expect(page.asked.update).toBe(2)
+    await page.turn(1)
+    expect(page.asked.update).toBe(3)
     expect(page.clock.set).toBe(1)
   })
 
@@ -253,7 +280,7 @@ describe('a server that looks and has not heard yet, as in its first minute', ()
     page.lineIs(true)
     await page.settled()
     expect(page.asked.update).toBe(3)
-    await page.turn(AN_HOUR)
+    await page.turn(ASK_EVERY_MS - 1)
     expect(page.asked.update).toBe(3)
     expect(page.clock.set).toBe(1)
   })
@@ -272,7 +299,7 @@ describe('a server that looks and has not heard yet, as in its first minute', ()
     expect(page.asked.update).toBe(2)
     await page.turn(1)
     expect(page.asked.update).toBe(3)
-    await page.turn(AN_HOUR)
+    await page.turn(ASK_EVERY_MS - 1)
     expect(page.asked.update).toBe(3)
   })
 
@@ -328,11 +355,123 @@ describe('a server that looks and has not heard yet, as in its first minute', ()
     const page = made({ answer: NOT_HEARD })
     const stop = page.news.watch()
     await page.settled()
-    expect(page.clock.waits).toHaveLength(1)
+    expect(page.clock.waits.map(({ at }) => at)).toEqual([ASK_AGAIN_MS, ASK_EVERY_MS])
     stop()
     expect(page.clock.waits).toHaveLength(0)
     await page.turn(AN_HOUR)
     expect(page.asked.update).toBe(1)
+  })
+})
+
+describe('a page that stays open', () => {
+  const CURRENT = { check: 'on', state: 'current', version: '0.3.0', latest: '0.3.0', line: null }
+
+  it('asks again ten minutes after its last question and not a moment before, for as long as it has no card: the card comes with the answer that has news, and then the clock asks nothing', async () => {
+    expect(ASK_EVERY_MS).toBe(10 * 60 * 1000)
+    const page = made({ answer: CURRENT })
+    page.news.watch()
+    await page.settled()
+    for (const times of [2, 3, 4]) {
+      await page.turn(ASK_EVERY_MS - 1)
+      expect(page.asked.update).toBe(times - 1)
+      await page.turn(1)
+      expect(page.asked.update).toBe(times)
+    }
+    page.world.answer = NEWER
+    await page.turn(ASK_EVERY_MS)
+    expect(page.card()).toEqual(NEWS)
+    expect(page.clock.waits).toEqual([])
+    await page.turn(AN_HOUR)
+    expect(page.asked.update).toBe(5)
+  })
+
+  it('counts the ten minutes from its last question, whoever asked it: the line that is back begins them anew', async () => {
+    const page = made({ answer: CURRENT })
+    page.news.watch()
+    await page.settled()
+    await page.turn(ASK_EVERY_MS - 1)
+    page.lineIs(false)
+    page.lineIs(true)
+    await page.settled()
+    expect(page.asked.update).toBe(2)
+    await page.turn(ASK_EVERY_MS - 1)
+    expect(page.asked.update).toBe(2)
+    await page.turn(1)
+    expect(page.asked.update).toBe(3)
+    expect(page.clock.waits).toHaveLength(1)
+  })
+
+  it('asks nothing while nobody sees it, and once when it is looked at again after ten minutes', async () => {
+    const page = made({ answer: CURRENT })
+    page.news.watch()
+    await page.settled()
+    await page.see(false)
+    for (let hour = 0; hour < 5; hour++) await page.turn(AN_HOUR)
+    expect(page.asked).toMatchObject({ health: 1, update: 1 })
+    page.world.answer = NEWER
+    await page.see(true)
+    expect(page.asked).toMatchObject({ health: 2, update: 2 })
+    expect(page.card()).toEqual(NEWS)
+  })
+
+  it('asks nothing when it is looked at again before the ten minutes are over: the question comes at its time', async () => {
+    const page = made({ answer: CURRENT })
+    page.news.watch()
+    await page.settled()
+    await page.see(false)
+    await page.turn(ASK_EVERY_MS - 1)
+    await page.see(true)
+    expect(page.asked.update).toBe(1)
+    await page.turn(1)
+    expect(page.asked.update).toBe(2)
+  })
+
+  it('keeps the question of a server that had not heard yet for when it is seen, and asks it once', async () => {
+    const page = made({ answer: NOT_HEARD, hidden: true })
+    page.news.watch()
+    await page.settled()
+    await page.turn(ASK_AGAIN_MS)
+    await page.turn(AN_HOUR)
+    expect(page.asked.update).toBe(1)
+    await page.see(true)
+    await page.see(true)
+    expect(page.asked.update).toBe(2)
+  })
+
+  it('goes on asking after the cross: another newer version is a card of its own', async () => {
+    const page = made()
+    page.news.watch()
+    await page.settled()
+    page.news.skip()
+    await page.turn(ASK_EVERY_MS)
+    expect(page.asked.update).toBe(2)
+    expect(page.card()).toBeNull()
+    page.world.answer = { ...NEWER, latest: '0.5.0', line: lineFor('0.5.0') }
+    await page.turn(ASK_EVERY_MS)
+    expect(page.card()).toMatchObject({ latest: '0.5.0' })
+  })
+
+  it('asks no more by the clock once its server is gone, and again when the line is back', async () => {
+    const page = made({ answer: CURRENT })
+    page.news.watch()
+    await page.settled()
+    page.world.server = false
+    await page.turn(ASK_EVERY_MS)
+    expect(page.asked).toMatchObject({ health: 2, update: 1 })
+    await page.turn(AN_HOUR)
+    expect(page.asked.health).toBe(2)
+    page.world.server = true
+    page.lineIs(true)
+    await page.settled()
+    await page.turn(ASK_EVERY_MS)
+    expect(page.asked.update).toBe(3)
+  })
+
+  it.each(['firstCard', 'welcome', 'firstRun', 'practice'] as const)('sets no clock in a load that shows no card whatever is out: %s', async (fact) => {
+    const page = made({ load: { ...QUIET_LOAD, [fact]: true } })
+    page.news.watch()
+    await page.settled()
+    expect(page.clock.waits).toEqual([])
   })
 })
 

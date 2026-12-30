@@ -3,6 +3,7 @@ import {
   conceptLook,
   createDocument,
   createEdge,
+  createFirstLayer,
   createLayer,
   createNode,
   LINE_COLORS,
@@ -91,7 +92,7 @@ import { addLayerAt, moveLayerAt, takeLayerAt } from '../model/layerList'
 import { applyLayerMerge, isNodeEditable, planLayerMerge } from '../model/layers'
 import { alignPositions, applyMoves, bendsThatTravel, bendsUnder, canChange, distributePositions, fixedBlocksStay, oneDistanceABlock, planMoves, tidy, zoneContents } from '../model/lineUp'
 import type { AlignEdge, Axis } from '../model/lineUp'
-import { dropEmptyLayers, layersLeftEmpty, leftEmptySentence, thingsOnLayers, type Stack } from '../model/layersLeft'
+import { dropEmptyLayers, dropFirstLayer, firstLayerUnneeded, layersLeftEmpty, leftEmptySentence, looksLikeFirstLayer, lowestLayerInUse, thingsOnLayers, type Stack } from '../model/layersLeft'
 import { layerHeldBy, layerMoveReach, layerMoveSet, layerStep, moveLayer, stayedSays } from '../model/layerMove'
 import { applyLayerSplit, letGoOfSplitBox, planLayerSplit } from '../model/layerSplit'
 import { keepSheet, keepSheetBox, keepSheetGlow, keepSheetShape, keepSheetTint, SHEET_SHAPES, SHEET_TINT_BOUNDS, sheetBoxKept, sheetGlowTooFaint, sheetMark, sheetShapeOf, sheetTintOf } from '../model/layerSheet'
@@ -2246,6 +2247,10 @@ interface Context {
   elsewhere?: (scope: Scope) => string
   /** What each copyShapes of this batch laid exactly on its originals, by the index of the operation: counted as the batch ends. */
   laidOnOriginals: Map<number, LaidOnOriginals>
+  /** The diagrams that createSubDiagram made in this batch, by id, each with the place of that operation in the batch and the id of its first layer. */
+  diagramsMade: Map<ID, { index: number; first: ID }>
+  /** The layers that an updateLayer of this batch named: somebody has a use for each, whatever it looks like now. */
+  layersUpdated: Set<ID>
   warn: (message: string) => void
 }
 
@@ -2453,6 +2458,7 @@ function resolveLayer(c: Context, scope: Scope, reference: unknown, field: strin
   return c.fail(
     `"${field}" ${show(reference)} is not the id or the name of a layer in ${scope.where}.` +
       `${didYouMean(reference, layers.flatMap((l) => [l.name, l.id]))} Layers there, top first: ${listed([...layers].reverse().map(nameLayer))}. ` +
+      (normal(reference) === normal(createFirstLayer().name) ? 'The empty first layer of a diagram goes by itself when a batch gives the diagram layers of its own. ' : '') +
       'Add one with { "op": "addLayer", "name": … }.',
   )
 }
@@ -2460,6 +2466,16 @@ function resolveLayer(c: Context, scope: Scope, reference: unknown, field: strin
 /** The layer that a new thing stands on where an operation names none: the ground layer of the diagram. */
 function groundLayerOf(content: DiagramContent): Layer {
   return content.layers.find((layer) => layer.id === content.groundLayerId) ?? content.layers[0]
+}
+
+/**
+ * The layer that a legend stands on where it is told none: the ground layer. While that is the first layer as it
+ * was made, with nothing on it, the legend stands with the shapes, on the lowest layer that holds something.
+ */
+function legendLayerOf(c: Context, content: DiagramContent): Layer {
+  const ground = groundLayerOf(content)
+  if (c.layersUpdated.has(ground.id) || !looksLikeFirstLayer(ground)) return ground
+  return lowestLayerInUse(content) ?? ground
 }
 
 /** The shapes named by `shape` or `shapes` (one of the two), without repeats. */
@@ -3729,6 +3745,7 @@ const updateLayer: Handler = (c, f, scope) => {
     moveLayerAt(layers, layers.indexOf(layer), index)
   }
   if (ground) scope.content.groundLayerId = layer.id
+  c.layersUpdated.add(layer.id)
   // A layer that is moved may be laid into the list anew: its sheet is written to the layer that the list holds.
   const inList = layers.find((one) => one.id === layer.id) ?? layer
   if (sheetShape !== undefined || sheetShapeOff) keepSheetShape(inList, sheetShape)
@@ -4196,7 +4213,7 @@ const addLegend: Handler = (c, f, scope) => {
   const stood = legendsStanding(scope.content)
   const before: NodeItem | undefined = stood.zones[0]
   const layerReference = f.peek('layer')
-  const layer = layerReference === undefined ? (scope.content.layers.find((one) => one.id === before?.layerId) ?? groundLayerOf(scope.content)) : resolveLayer(c, scope, layerReference, 'layer')
+  const layer = layerReference === undefined ? (scope.content.layers.find((one) => one.id === before?.layerId) ?? legendLayerOf(c, scope.content)) : resolveLayer(c, scope, layerReference, 'layer')
   const placing = f.peek('at')
   const asked = placing === undefined ? null : readPoint(c, placing, 'at')
   f.finish()
@@ -7487,7 +7504,8 @@ const createSubDiagram: Handler = (c, f, scope) => {
   sub.groundLayerId = layerId
   c.doc.diagrams = { ...c.doc.diagrams, [sub.id]: sub }
   node.explodesTo = sub.id
-  return { op: 'createSubDiagram', id: sub.id, created: true }
+  c.diagramsMade.set(sub.id, { index: c.index, first: layerId })
+  return { op: 'createSubDiagram', id: sub.id, created: true, say: startsWithOneLayer(sub.id, sub.layers[0]) }
 }
 
 /** What is said where shapes of a diagram open that same diagram. */
@@ -10114,6 +10132,48 @@ function withoutLayersLeft(c: Context, stood: ReadonlyMap<Stack, Record<ID, numb
   return said.length === 0 ? result : { ...result, say: [result.say, ...said].filter(Boolean).join(' ') }
 }
 
+/** The one empty layer of a diagram that holds nothing else: the first layer that a batch meets there. */
+function firstLayerAlone(diagram: Stack | undefined): ID | undefined {
+  return diagram?.layers.length === 1 && Object.keys(diagram.nodes).length === 0 ? diagram.layers[0].id : undefined
+}
+
+/**
+ * The end of a batch for the first layer of each diagram that held nothing before it, or that the batch made
+ * (`isNew`: the main diagram too): where an addLayer gave the diagram a layer of its own and nobody used the
+ * first one, that one goes (model/layersLeft.ts says when). It is said once a diagram, by the operation that
+ * made the diagram or else by the first layer that was added.
+ */
+function withoutFirstLayers({ doc, start, diagramsMade, layersUpdated }: Pick<Context, 'doc' | 'start' | 'diagramsMade' | 'layersUpdated'>, isNew: boolean, results: OpResult[]): void {
+  const addedAt = new Map(results.flatMap(({ op, id }, index) => (op === 'addLayer' && id !== undefined ? [[id, index] as const] : [])))
+  if (addedAt.size === 0) return
+  for (const { diagramId, content } of allScopes(doc)) {
+    const made = diagramId === null ? undefined : diagramsMade.get(diagramId)
+    const first = made?.first ?? firstLayerAlone(diagramId === null ? start : start.diagrams?.[diagramId])
+    if (first === undefined || layersUpdated.has(first)) continue
+    const given = content.layers.flatMap((layer) => addedAt.get(layer.id) ?? [])
+    const unneeded = given.length === 0 ? undefined : firstLayerUnneeded(content, first, made !== undefined || (isNew && diagramId === null))
+    if (!unneeded) continue
+    dropFirstLayer(content, unneeded)
+    const notNeeded = `empty first layer ${show(unneeded.name)} was not needed and is gone.`
+    const at = made?.index ?? Math.min(...given)
+    results[at] = { ...results[at], say: made ? `Created sub-diagram ${diagramId}; its ${notNeeded}` : `The ${notNeeded}` }
+  }
+}
+
+/** What createSubDiagram says of the empty layer that a diagram starts with; taken back at the end of a batch that used that layer, named it or took it out (`emptyLayersTrue`). */
+const startsWithOneLayer = (id: ID, layer: Layer): string => `Created sub-diagram ${id}. It starts with one empty layer, ${show(layer.name)}: use it, or rename it.`
+
+/** Leaves the sentence of an empty first layer only on the answers whose diagram still has that layer, empty and as it was made. */
+function emptyLayersTrue({ doc, diagramsMade, layersUpdated }: Pick<Context, 'doc' | 'diagramsMade' | 'layersUpdated'>, results: OpResult[]): void {
+  for (const [id, { index, first }] of diagramsMade) {
+    const content = doc.diagrams?.[id]
+    const stands = content?.layers.some((layer) => layer.id === first) && !layersUpdated.has(first) && !thingsOnLayers(content.nodes)[first]
+    if (stands) continue
+    const { say: _said, ...rest } = results[index]
+    results[index] = rest
+  }
+}
+
 /** How many loops stand in each diagram of a document, by the diagram's id (null: the main diagram). */
 function loopsStanding(doc: ArchDocument): Map<ID | null, number> {
   return new Map(liveDiagrams(doc).map(({ id, content }) => [id, homeLoopsOf(content).length]))
@@ -10209,6 +10269,11 @@ const opName = (raw: unknown): string => (isRecord(raw) && typeof raw.op === 'st
  * @throws OpError naming the op (`ops[3] (connect): …`) when one cannot be applied
  */
 export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptions = {}): ApplyResult {
+  return applyBatch(doc, ops, opts, false)
+}
+
+/** `applyOps`, told whether the document was made for this batch (`isNew`). */
+function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptions, isNew: boolean): ApplyResult {
   if (!Array.isArray(ops)) throw new OpError(0, 'batch', `expected a list of operations like [{ "op": "addShape", … }], not ${show(ops)}.`)
   if (ops.length > MAX_OPS) throw new OpError(0, 'batch', `${ops.length} operations is more than one batch may hold (${MAX_OPS}). Send them in several batches.`)
   // Anything but 'basic' is AI factory, the app's default: an interface nobody knows draws as the app does.
@@ -10237,6 +10302,8 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
     const zonesCounted = { work: 0 }
     const loopsFound: LoopsKept['found'] = new Map()
     const laidOnOriginals: Context['laidOnOriginals'] = new Map()
+    const diagramsMade: Context['diagramsMade'] = new Map()
+    const layersUpdated: Context['layersUpdated'] = new Set()
     const hand = batchHand(start)
     let loopCounts: HomeLoopCounts | undefined
     const labelled: Context['labelled'] = new Map()
@@ -10289,7 +10356,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
         if (walking.work > BATCH_WORK_AT_MOST && index > 0) fail(walking.cards ? `${TOO_MUCH_WORK} ${CARD_BY_ITS_ID}` : TOO_MUCH_WORK)
       }
       const firstMarking = name === 'markIntended' && intended.work === 0
-      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, searching, walking, askTheCount, intended, zonesCounted, loopsFound, laidOnOriginals, hand, loopCounts, labelled, byName, spots, spotsSure, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, hasDiagram: opts.hasDiagram, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, searching, walking, askTheCount, intended, zonesCounted, loopsFound, laidOnOriginals, diagramsMade, layersUpdated, hand, loopCounts, labelled, byName, spots, spotsSure, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, hasDiagram: opts.hasDiagram, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
       // Where the operation before said a bar by hand or gave one a column, the bars follow now: this operation meets
       // the drawing that one operation a batch leaves. A diagram that the batch holds no more is left.
       for (const content of barsBehind) if (diagramIdIn(work, content) !== undefined) laySankeysNow(c, content)
@@ -10330,6 +10397,8 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
         work.factory = withoutRefs(work.factory, { nodes: new Set(Object.keys(orphan.nodes)), edges: new Set(Object.keys(orphan.edges)), diagram: orphan.id })
       }
     }
+    emptyLayersTrue({ doc: work, diagramsMade, layersUpdated }, results)
+    withoutFirstLayers({ doc: work, start, diagramsMade, layersUpdated }, isNew, results)
     // The net for what no operation counted (a diagram that was pruned): no end is left saying a shape that is not there. It says nothing.
     letGoOfWays(work)
     sayAsRead(work, results, connectorsNoted)
@@ -10385,20 +10454,12 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
  * A new document built from a batch of operations.
  *
  * A new document starts with one empty layer, "Layer 1". When the ops add layers of their own and leave that
- * first one empty and unrenamed, it is removed, so the diagram has exactly the layers that were asked for.
+ * first one as it was made, it is removed, so the diagram has exactly the layers that were asked for.
  */
 export function createFromOps(name: string | undefined, ops: readonly unknown[], opts: ApplyOptions = {}): ApplyResult {
   const blank = createDocument(name?.replace(/\s+/g, ' ').trim() || undefined)
   const first = blank.layers[0]
   first.id = 'l1'
   blank.groundLayerId = first.id
-  const applied = applyOps(blank, ops, opts)
-  const { doc } = applied
-  const starter = doc.layers.find((l) => l.id === first.id)
-  const untouched = starter && starter.name === first.name && !Object.values(doc.nodes).some((n) => n.layerId === starter.id)
-  if (starter && untouched && doc.layers.length > 1) {
-    takeLayerAt(doc.layers, doc.layers.indexOf(starter))
-    if (doc.groundLayerId === starter.id) doc.groundLayerId = doc.layers[0].id
-  }
-  return applied
+  return applyBatch(blank, ops, opts, true)
 }

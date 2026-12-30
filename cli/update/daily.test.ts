@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { variableNames, variableWritten } from '../../src/api/variables.mjs'
 import type { Installed } from '../host/installed'
-import { asksByItself, DAY_MS, FIRST_MS, switchedOff } from './daily'
+import { asksByItself, HOUR_MS, FIRST_MS, switchedOff } from './daily'
 import type { ServerFacts } from './daily'
 
 /** Whether a server asks by itself for a newer release: every fact is handed in, and no case reads this process's environment. */
@@ -85,12 +85,12 @@ describe('switchedOff', () => {
   })
 })
 
-describe('the day', () => {
-  it('is twenty-four hours', () => {
-    expect(DAY_MS).toBe(24 * 60 * 60 * 1000)
+describe('the wait between two questions', () => {
+  it('is one hour', () => {
+    expect(HOUR_MS).toBe(60 * 60 * 1000)
   })
 
-  it('begins a minute after the server listens', () => {
+  it('is a minute before the first question, from when the server listens', () => {
     expect(FIRST_MS).toBe(60 * 1000)
   })
 })

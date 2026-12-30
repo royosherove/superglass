@@ -3395,14 +3395,20 @@ the command line, the bounds and the contract of each kind in full. The app regi
   the 3D view it stands under the view cube (`CUBE_CORNER` of `src/scene/stage/cubeShown.ts`). The page asks
   its own server (`GET /api/update`) once after it has loaded and when its line is back, never where no server
   answered, and once more 90 seconds after the first answer of a page load that says the server has not heard
-  yet (`store.ts`); the question ends after ten seconds, and an answer of more than 4,096 bytes is not read
-  (`answer.ts`). An answer is news only where its newer version is newer than the version that it says runs,
-  as the page reckons it itself (`newer.ts`), and its command is, letter for letter, one of the three that the
-  page writes itself from the package's name and that version (`news.ts`: `npm install -g <package>@<version>`,
-  `npm install <package>@<version>`, `npx <package>@<version> start`); the words of the card follow the
-  command (`words.ts`). The first card of a page load stays as it is until its cross, and under one key the
-  page keeps the version that the cross closed (`skipped.ts`). The card is a chunk of its own
-  (`UpdateCardBody.tsx`); the page installs nothing.
+  yet. A page that stays open asks again ten minutes after its last question, for as long as it has no card
+  and its load may show one; while nobody sees the page it asks nothing by a clock, and asks once when it is
+  looked at again and a question came due (`store.ts`); the question ends after ten seconds, and an answer of
+  more than 16,384 bytes is not read (`answer.ts`). An answer is news only where its newer version is newer
+  than the version that it says runs, as the page reckons it itself (`newer.ts`), and its command is, letter
+  for letter, one of the three that the page writes itself from the package's name and that version
+  (`news.ts`: `npm install -g <package>@<version>`, `npm install <package>@<version>`,
+  `npx <package>@<version> start`); the words of the card follow the command (`words.ts`). What is new comes with
+  the answer, up to five releases of six lines each, and the page reads it by the bounds of
+  `cli/update/whatsNew.ts` again (`releaseNews.ts`): three lines of the newest release stand in the card, the
+  rest behind one button, all of it plain text. The one link, to the changelog of that version, is written by
+  the page. The first card of a page load stays as it is until its cross, and under one key the page keeps the
+  version that the cross closed (`skipped.ts`). The card is a chunk of its own (`UpdateCardBody.tsx`); the
+  page installs nothing.
 - **A view as data** (`src/extend/view`: the kind `view`, contract 1). A view's content is a description
   (`ViewContent` in `view/types.ts`) written in closed lists of words (`view/vocabulary.ts`: `VIEW_BLOCKS`,
   `VIEW_ICONS`, `SHAPE_FIELDS`, `VIEW_LIMITS`; of the blocks, the two of `BLOCKS_BUILT` are drawn), and the

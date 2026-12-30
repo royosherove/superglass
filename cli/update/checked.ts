@@ -2,6 +2,8 @@ import { NPM_PACKAGE } from '../../src/name.mjs'
 import type { Installed } from '../host/installed'
 import { updateWay } from './line'
 import { newerThan } from './version'
+import { newsBetween } from './whatsNew'
+import type { ReleaseNews } from './whatsNew'
 
 /**
  * The one object that says whether a newer version is out: what `update --check --json` prints. Whoever says
@@ -35,6 +37,8 @@ export interface Checked {
   registry: string | null
   /** The command that updates this copy, where a newer version is out and one command does it. */
   line: string | null
+  /** What is new in each release that this copy does not have yet, the newest first. Empty where none is known. */
+  whatsNew: ReleaseNews[]
   /** The folder that the command is typed in, where it works in that folder alone. */
   folder?: string
 }
@@ -47,19 +51,21 @@ export interface CheckedFacts {
   off?: WhyOff
   /** The version that the registry named, as the asker read it. Null where none came. */
   latest: string | null
+  /** What the registry said is new in the last releases, as the asker read it. Unset where it said nothing. */
+  whatsNew?: readonly ReleaseNews[]
   /** The moment of the request, or null where none was made. */
   asked: string | null
   registry: string | null
 }
 
-export function checkedOf({ copy, off, latest, asked, registry }: CheckedFacts): Checked {
+export function checkedOf({ copy, off, latest, whatsNew = [], asked, registry }: CheckedFacts): Checked {
   const { version, installed, root } = copy
   const head = { package: NPM_PACKAGE, version, installed }
-  if (off !== undefined) return { ...head, check: 'off', why: off, state: null, latest: null, asked: null, registry, line: null }
+  if (off !== undefined) return { ...head, check: 'off', why: off, state: null, latest: null, asked: null, registry, line: null, whatsNew: [] }
   // Every way of getting no answer is one state, and so is an answer that cannot be held against this copy.
   const state = latest === null ? 'unknown' : newerThan({ installed: version, latest })
-  if (latest === null || state !== 'newer') return { ...head, check: 'on', state, latest: state === 'current' ? latest : null, asked, registry, line: null }
+  if (latest === null || state !== 'newer') return { ...head, check: 'on', state, latest: state === 'current' ? latest : null, asked, registry, line: null, whatsNew: [] }
   // The command does not turn on where the copy lies; the folder that it is typed in does.
   const way = updateWay({ installed, version: latest, root: root ?? '' })
-  return { ...head, check: 'on', state, latest, asked, registry, line: way.line, ...(root === undefined || way.folder === undefined ? {} : { folder: way.folder }) }
+  return { ...head, check: 'on', state, latest, asked, registry, line: way.line, whatsNew: newsBetween(whatsNew, { installed: version, latest }), ...(root === undefined || way.folder === undefined ? {} : { folder: way.folder }) }
 }

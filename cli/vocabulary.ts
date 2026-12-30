@@ -267,7 +267,7 @@ export const OPS: readonly OpDoc[] = [
     op: 'addLegend',
     does: 'lay a legend of the connector styles in use',
     fields: ['layer', 'at'],
-    signature: 'layer (the layer it stands on; default: the ground layer), at {x, z} (the top left corner of its zone; default: under everything the diagram holds, at its left edge); sent again, it replaces the legend it laid before, in its place',
+    signature: 'layer (the layer it stands on; default: the ground layer, or the lowest layer with something on it while the ground is the empty first layer), at {x, z} (the top left corner of its zone; default: under everything the diagram holds, at its left edge); sent again, it replaces the legend it laid before, in its place',
     example: { op: 'addLegend' },
   },
   {
@@ -366,7 +366,7 @@ export const OPS: readonly OpDoc[] = [
   },
   {
     op: 'createSubDiagram',
-    does: 'give a shape a diagram of its own to explode into; returns its id (g1)',
+    does: 'give a shape a new, empty diagram of its own; returns its id (g1)',
     fields: ['shape', 'name'],
     signature: 'shape!, name',
     example: { op: 'createSubDiagram', shape: 'Orders', name: 'Inside Orders' },

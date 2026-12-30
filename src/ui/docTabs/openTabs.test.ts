@@ -3,17 +3,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FakeCamera } from '../../commands/defs/testkit'
 import { MAX_TABS } from '../../docTabs/tabs'
 import { useRun } from '../../factory'
-import { closedSeveral, closedWithChanges, EVERY_TAB_TAKEN, shownAsKept } from '../../docTabs/words'
+import { closedSeveral, closedWithChanges, EVERY_TAB_TAKEN, onlyOnThisPage, shownAsKept } from '../../docTabs/words'
 import { reworded } from '../../factory/words/reworded'
 import { newSubDiagram } from '../../model/diagrams'
 import type { CameraPose } from '../../model/types'
-import { openFromText, openRecent, recentDiagrams, reopenPrevious, shutdownPersistence, startNewDocument } from '../../persistence'
+import { openFromText, openRecent, pausePersistence, recentDiagrams, reopenPrevious, shutdownPersistence, startNewDocument } from '../../persistence'
 import { fileOf, rememberFile } from '../../persistence/openFile'
 import { inPractice } from '../../persistence/practice'
+import { saveShortcut } from '../../persistence/notify'
 import { noteWorkspaceDiagram } from '../../persistence/opened'
-import { hasRecent } from '../../persistence/recent'
+import { hasRecent, removeRecent } from '../../persistence/recent'
 import { putAwayStage, saysAnew } from '../../persistence/replace'
-import { diagram, edit, recordToasts } from '../../persistence/testing/app'
+import { askedOnLeaving, diagram, edit, recordToasts } from '../../persistence/testing/app'
 import { serializeDocument } from '../../model/validate'
 import { openWorkspaceDiagram, sayNothingOf } from '../../remote/sync'
 import { useDoc } from '../../store/docStore'
@@ -438,12 +439,70 @@ describe('closing a tab', () => {
     const mine = openChanged('Mine')
     open(diagram('Example'))
     // The list lost its copy (another browser tab's opening made it make way): the tab's own is the only one.
-    const { removeRecent } = await import('../../persistence/recent')
     removeRecent(mine.id)
     expect(keptOnPageOnly(useDocTabs.getState().kept[keyOf('Mine')])).toBe(true)
     await closeTab(keyOf('Mine'))
     expect(tabNames()).toEqual(['Example*'])
     expect(hasRecent(mine.id)).toBe(true)
+  })
+})
+
+describe('leaving the page', () => {
+  /** Diagrams with changes, each in a tab behind an untouched one that is in front. */
+  const behind = (...names: string[]) => {
+    const changed = names.map(openChanged)
+    open(diagram('Example'))
+    return changed
+  }
+
+  it('asks nothing while this browser keeps the changes of every tab', () => {
+    behind('One', 'Two')
+    expect(askedOnLeaving()).toBe(false)
+  })
+
+  it('is asked about where one tab behind has changes that the page alone keeps, and no longer once that tab is closed', async () => {
+    const [, two] = behind('One', 'Two', 'Three')
+    removeRecent(two.id)
+    expect(keptOnPageOnly(useDocTabs.getState().kept[keyOf('Two')])).toBe(true)
+    expect(askedOnLeaving()).toBe(true)
+    await closeTab(keyOf('Two'))
+    expect(tabNames()).toHaveLength(3)
+    expect(askedOnLeaving()).toBe(false)
+  })
+
+  it('names to a person who stays the tabs that need a file, in the order of the strip, and none that this browser keeps', () => {
+    vi.useFakeTimers()
+    const [one, , three] = behind('One', 'Two', 'Three')
+    removeRecent(three.id)
+    removeRecent(one.id)
+    toasts.clear()
+    askedOnLeaving()
+    expect(toasts.messages()).toEqual([])
+    vi.runAllTimers()
+    vi.useRealTimers()
+    expect(toasts.messages()).toEqual([onlyOnThisPage(['One', 'Three'], saveShortcut())])
+  })
+
+  it('is asked about so with a workspace diagram in front, which the workspace keeps', () => {
+    const [one] = behind('One')
+    removeRecent(one.id)
+    pausePersistence()
+    expect(askedOnLeaving()).toBe(true)
+  })
+
+  it('reads the list of recent diagrams once, however many tabs there are', () => {
+    const reads = (): number => {
+      const read = vi.spyOn(Storage.prototype, 'getItem')
+      askedOnLeaving()
+      const count = read.mock.calls.length
+      read.mockRestore()
+      return count
+    }
+    behind('One')
+    const ofOne = reads()
+    expect(ofOne).toBeGreaterThan(0)
+    behind('Two', 'Three', 'Four', 'Five')
+    expect(reads()).toBe(ofOne)
   })
 })
 
@@ -524,7 +583,6 @@ describe('closing several tabs by one press', () => {
 
   it('closes a tab whose changes the page alone keeps from the front, as closing one does, and the tab that was in front is in front again', async () => {
     const [one] = five()
-    const { removeRecent } = await import('../../persistence/recent')
     removeRecent(one.id)
     expect(keptOnPageOnly(useDocTabs.getState().kept[keyOf('One')])).toBe(true)
     await closeTabs(keys('One', 'Two'), keyOf('Three'))

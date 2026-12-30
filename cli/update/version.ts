@@ -65,7 +65,8 @@ function preOrder(first: readonly string[], second: readonly string[]): number {
   return first.length - second.length
 }
 
-function order(first: Version, second: Version): number {
+/** Below zero where the first version stands before the second, zero where they are the same, above zero where it stands after it. */
+export function order(first: Version, second: Version): number {
   return first.major - second.major || first.minor - second.minor || first.patch - second.patch || preOrder(first.pre, second.pre)
 }
 

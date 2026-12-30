@@ -12,7 +12,7 @@ import { LOOP_LOGIC_KINDS, LOOP_LOGICS } from '../../src/model/loopLogic'
 import type { LoopLogic } from '../../src/model/loopLogic'
 import { counts, resultLine, sentence, wrapped } from '../format'
 import { commandName } from '../host/installed'
-import { OPS_RULES, opsReference } from '../vocabulary'
+import { OPS_RULES, opsAsked, opsReference } from '../vocabulary'
 import { openDiagram } from '../where'
 import { isNone } from './view'
 
@@ -471,6 +471,8 @@ const explodeCommand: Command = {
   help: `Gives a shape a diagram of its own (a sub-diagram), for the detail that would crowd the main diagram. Prints
 its id (g1): build inside it by adding --in g1 to add-layer, add-shape, connect and layout. In the app, the shape
 shows a badge and opens into its diagram. A shape that already has one keeps it, and its id is printed.
+The new diagram has one empty layer, "Layer 1": use it, or rename it. A batch that adds layers of its own to
+the empty diagram (${NAME.command} apply) takes that one out by itself.
 
 Arguments
 ${DIAGRAM_ARGUMENT}
@@ -559,13 +561,25 @@ Examples
   },
 }
 
+/** One operation as the help of apply says it alone, and how it is sent. */
+function operationHelp(name: string): string {
+  let asked: string
+  try {
+    asked = opsAsked(name)
+  } catch (error) {
+    throw new UsageError(error instanceof Error ? error.message : String(error), 'apply')
+  }
+  return `${asked}\n\n"!" marks a required field. Operations are sent as a list: ${commandName()} apply <diagram> <ops.json|->\nThe rules of every list: ${commandName()} apply --help`
+}
+
 const applyCommand: Command = {
   name: 'apply',
   group: 'Drawing',
   summary: 'apply any operations, from a JSON file or standard input',
-  usage: `${NAME.command} apply <diagram> <ops.json|-> [--if-revision <n>] [options]`,
+  usage: `${NAME.command} apply <diagram> <ops.json|-> [--if-revision <n>] [options]\n       ${NAME.command} apply --help <operation>`,
   help: `Applies a batch of operations: the general tool, for anything the other commands do not cover and for doing
 many things at once. The batch is a JSON list, [{ "op": "addShape", … }, …], or { "ops": [ … ] }.
+This help lists every operation; one alone: ${NAME.command} apply --help addShape
 
 Arguments
 ${DIAGRAM_ARGUMENT}
@@ -589,6 +603,7 @@ Examples
   echo '[{"op":"updateShape","shape":"Orders","style":{"fill":"violet"}},{"op":"layout"}]' | ${NAME.command} apply checkout -
 
 docs/api.md describes every operation in full.`,
+  helpOn: operationHelp,
   options: { 'if-revision': { type: 'string' }, 'dry-run': { type: 'boolean' } },
   positionals: [2, 2],
   run: async (ctx, args) => {

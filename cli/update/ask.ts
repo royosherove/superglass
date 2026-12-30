@@ -4,6 +4,8 @@ import { request as requestByHttps } from 'node:https'
 import type { RequestOptions } from 'node:https'
 import { NPM_PACKAGE, TECH } from '../../src/name.mjs'
 import { readVersion, writeVersion } from './version'
+import { readWhatsNew } from './whatsNew'
+import type { ReleaseNews } from './whatsNew'
 
 /**
  * Asks the registry of npm which release of the app is the latest: one GET, of the one name under which the app
@@ -20,8 +22,8 @@ import { readVersion, writeVersion } from './version'
  * - All of it takes `AT_MOST_MS` at the most, counted once from the call to the last byte, and the body
  *   `MOST_BYTES` at the most, counted as it comes into one buffer. The body comes as it is: one that says it is
  *   packed is not read.
- * - Of the answer one version is taken, read strictly and written anew. No other text of the answer is handed
- *   on, kept, shown or logged.
+ * - Of the answer one version is taken, read strictly and written anew, and what is new in the last releases,
+ *   read as strictly (./whatsNew.ts). No other text of the answer is handed on, kept, shown or logged.
  * - An answer that came whole is taken, whatever the host sends after it and however those bytes are cut.
  * - The connection is destroyed with the answer, whatever came and whatever the host does next.
  * - It never throws: whatever goes wrong is the state `unknown`, with one word of `Why`.
@@ -63,8 +65,8 @@ export type Why =
   /** The body is not one object with a key `version` of its own that holds a version. */
   | 'no-version'
 
-/** What came of the one request. */
-export type Latest = { state: 'known'; version: string } | { state: 'unknown'; why: Why }
+/** What came of the one request. `whatsNew` is there where the answer says it in the one form that is read. */
+export type Latest = { state: 'known'; version: string; whatsNew?: ReleaseNews[] } | { state: 'unknown'; why: Why }
 
 const unknown = (why: Why): Latest => ({ state: 'unknown', why })
 
@@ -145,8 +147,9 @@ export function dialOptions(address: string | undefined): RequestOptions | null 
 }
 
 /**
- * The version that a body says: the body is one JSON object, and its own key `version` holds a version.
- * The documentation of the registry names the path and does not describe its answer: the key is not confirmed by it.
+ * The version that a body says: the body is one JSON object, and its own key `version` holds a version. Its own
+ * key `whatsNew` says what is new; where it is missing or has another form, the version is known all the same.
+ * The documentation of the registry names the path and does not describe its answer: neither key is confirmed by it.
  */
 function versionIn(body: Buffer): Latest {
   let said: unknown
@@ -157,7 +160,9 @@ function versionIn(body: Buffer): Latest {
   }
   if (typeof said !== 'object' || said === null || Array.isArray(said) || !Object.hasOwn(said, 'version')) return unknown('no-version')
   const version = readVersion((said as { version: unknown }).version)
-  return version === null ? unknown('no-version') : { state: 'known', version: writeVersion(version) }
+  if (version === null) return unknown('no-version')
+  const whatsNew = Object.hasOwn(said, 'whatsNew') ? readWhatsNew((said as { whatsNew: unknown }).whatsNew) : []
+  return { state: 'known', version: writeVersion(version), ...(whatsNew.length > 0 ? { whatsNew } : {}) }
 }
 
 const SENDS_ON = new Set([301, 302, 303, 307, 308])

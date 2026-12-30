@@ -100,7 +100,7 @@ import { registerEmbedTool } from './embedTool'
 import { registerExtensionTools } from './extend'
 import { opSchema } from './opAsSent'
 import { appliedWithPictures, askedPictures, keptInStore, PASTED, refusePictures, whyNotShown } from './pastedPictureLaid'
-import { registerSkillPages } from './skillPages'
+import { BIG_JOB_PAGE, registerSkillPages, skillPageAddress } from './skillPages'
 import { appliedText, catalogueText, colourText, diagramListText, outlineDescription, packsText, packText, patternsText, pictureOfText, themeText, withKept, workOfPictureText } from './text'
 import { readEveryScheme, sayUnknownKeysShort, sayUnknownNamesShort } from './unknownNames'
 import { registerShowScenario, registerViewTools, seenBy } from './viewTools'
@@ -350,7 +350,12 @@ export function exportLines({ target, format, kind, file, handedBack, ofPhase, p
   return lines
 }
 
+/** What the address of a resource begins with. */
+const SCHEME = `${TECH.mcpKey.written}://`
+
 export const INSTRUCTIONS = `${NAME.display} draws software-architecture, workflow and AI-software-factory diagrams that can be walked around in 3D: shapes on layers that stack in space, connectors within and between layers.
+
+A big job (several diagrams, or diagrams inside shapes): finish ONE whole first, with one diagram inside a shape, check_diagram it and look at both in "3d" (screenshot_diagram, with "diagram": "g1" for the inside); then make the rest. Give each shape a concept (get_catalogue "search" first: a guess refuses the batch): it brings a colour, a part in a run and nearly always a picture that stands in 3D, where a shape without one is a plain box. Send one batch of operations a diagram (create_diagram "ops", or apply_ops), with ids of your own ("id": "orders-db"), each used once in the whole drawing. A batch that is refused changed nothing: mend it before you go on. One look on every level: update_where with "everywhere": true. Shapes that open the same inside: linkSubDiagram. More: the resource ${skillPageAddress(SCHEME, BIG_JOB_PAGE)}.
 
 How to draw one:
 1. get_catalogue: see the concepts (ready-made shapes such as service, database, claude-code, orchestrator). Prefer them to bare kinds. "packs" lists the packs they come in; "pack" says when to use one pack and how its shapes go together. "search" takes any words from the request. ${AWS_BY_MCP}
@@ -574,9 +579,6 @@ export interface McpServerOptions {
   /** What reads the bytes of a 3D model file for "model" of add_shapes. Unset: a thread of its own (`readModelInThread`); a test hands a reader that answers in its own realm. */
   readModel?: (bytes: Uint8Array) => Promise<ModelRead>
 }
-
-/** What the address of a resource begins with. */
-const SCHEME = `${TECH.mcpKey.written}://`
 
 export function createMcpServer(backend: Backend, options: McpServerOptions = {}): McpServer {
   const ownChat = options.chatId

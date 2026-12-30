@@ -742,7 +742,7 @@ sees the diagram and no files.
 - **From the command line.** `superglass describe <folder>` makes a new, empty diagram and sends the agent one
   message with that folder, the request of the button "Describe repo" worded for a diagram that is already
   made: "Draw the current architecture of the product in this folder. This diagram is new and empty: draw it
-  here, and use or remove its empty first layer." The agent gets the standing instructions of a chat message
+  here." The agent gets the standing instructions of a chat message
   with a folder. Your choices in the chat's header do not apply: the agent is the one the chat starts with, or
   the one `--agent <id>` names, as it is set up, with no web. The folder goes with that one message: to ask
   more, set it in the new diagram's row "Folder". What the command prints and how it exits:

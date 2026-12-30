@@ -2,10 +2,12 @@ import { forgetPhotoHeads } from '../../art/photoSize'
 import { findsEveryTabTaken, landingOf, landsBeside, wordForOwnDiagram } from '../../docTabs/landing'
 import type { Word } from '../../docTabs/landing'
 import { afterClosing, hasOtherTabs, tabOf, withDrawingInFront, withFront, withNewTab, withoutTab } from '../../docTabs/tabs'
-import { closedSeveral, closedWithChanges, EVERY_TAB_TAKEN } from '../../docTabs/words'
+import { closedSeveral, closedWithChanges, EVERY_TAB_TAKEN, onlyOnThisPage } from '../../docTabs/words'
 import type { ArchDocument, ID } from '../../model/types'
 import { opensInTabs } from '../../persistence/documents'
 import { keepsOthersOf } from '../../persistence/drawioAsShapes'
+import { askForTabsBehind } from '../../persistence/leaving'
+import { saveShortcut } from '../../persistence/notify'
 import { inPractice } from '../../persistence/practice'
 import { takesNoPlace } from '../../persistence/recent'
 import { keptNote, replaceDocument, sayTogether, staysOpenBeside } from '../../persistence/replace'
@@ -41,6 +43,11 @@ useDoc.subscribe((state, previous) => {
 // The other reading of a draw.io page goes with the tab of the diagram that the page opened as.
 useDocTabs.subscribe(({ strip }, previous) => {
   if (strip !== previous.strip) keepsOthersOf((diagram) => tabOf(strip, diagram) !== undefined)
+})
+
+// Leaving the page asks first where a tab behind the stage wears the warning that only this page keeps its changes.
+useDocTabs.subscribe(({ kept }, previous) => {
+  if (kept !== previous.kept) askForTabsBehind(Object.values(kept).some(hasChangesToLose) ? sayKeptOnPageOnly : null)
 })
 
 // A workspace diagram that keeps its tab is linked again when its tab comes back to the front: the link says nothing of letting it go.
@@ -245,6 +252,14 @@ function hearOpening(left: Stood): void {
 /** Whether a kept tab's changes last only as long as the page: not saved, and not among the drawings that this browser keeps beyond it (`drawingsKept`). */
 export function keptOnPageOnly(kept: Kept, here: ReadonlySet<ID> = drawingsKept()): boolean {
   return hasChangesToLose(kept) && !here.has(kept.doc.id)
+}
+
+/** Says which tabs behind the stage are such ones, in the strip's order; null where none is. The list is read once for them all. */
+function sayKeptOnPageOnly(): (() => void) | null {
+  const { strip, kept } = useDocTabs.getState()
+  const here = drawingsKept()
+  const names = strip.tabs.flatMap(({ key }) => (kept[key] && keptOnPageOnly(kept[key], here) ? [kept[key].doc.name] : []))
+  return names.length === 0 ? null : () => useUI.getState().toast(onlyOnThisPage(names, saveShortcut()), 'error')
 }
 
 /**

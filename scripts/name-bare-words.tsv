@@ -32,6 +32,8 @@ docs/running.md	the command	named `superglass`, which is
 skills/superglass/SKILL.md	the command	2. **The `superglass` command**
 skills/superglass/SKILL.md	the command	If `superglass` is not on
 skills/superglass/SKILL.md	the command	t as `node <superglass folder>/cli
+skills/superglass/big-job.md	the command	ell. Where `superglass` is not on
+skills/superglass/big-job.md	the command	sg() { superglass "$@"; }
 skills/superglass/reference.md	the command	command.** `superglass` when it is
 skills/superglass/reference.md	the command	wise `node <superglass folder>/cli
 src/aws/fixture/agentcoreGateway.ts	kept: a format id or mark	pOf(spans), arch3d: resolved }

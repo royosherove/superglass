@@ -197,6 +197,13 @@ export const undoStartsAgain = (name: string): string =>
 export const shownAsWorkspaceHas = (name: string): string =>
   `${saidName(name, 'This diagram')} is shown as the workspace has it, and your own version, with the changes that were never saved there, is kept: File, Recent diagrams, the row marked “not saved”.`
 
+/**
+ * Said to a person who was asked before the page was left, and stayed: the diagrams behind the one in front (one
+ * at the least) whose changes would have gone with it. `key`: how Save is typed, in brackets after a space, or nothing.
+ */
+export const onlyOnThisPage = (names: readonly string[], key: string): string =>
+  `Only this page keeps the changes of ${firstFewSaid(names, (name) => saidName(name, 'a diagram'))}: open ${names.length === 1 ? 'it' : 'each'} and save it to a file${key}.`
+
 export const closeLabel = (name: string): string => `Close ${saidName(name, 'this diagram')}`
 
 /** Where a tab's diagram is kept, for its tooltip. */

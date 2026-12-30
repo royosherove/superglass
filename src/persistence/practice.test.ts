@@ -13,6 +13,7 @@ import { connectToWorkspace, disconnectFromWorkspace } from '../remote/sync'
 import { useDoc } from '../store/docStore'
 import { storedElsewhere } from '../store/doorTestkit'
 import { useUI } from '../store/uiStore'
+import { freshTabs, useDocTabs } from '../ui/docTabs/store'
 import { saveToWorkspace } from '../ui/agent/workspace'
 import { forgetWelcomeDecision, WELCOME_KEY, welcomeDue } from '../ui/factory/welcomeOnce'
 import { KEPT_KEY as PATTERNS_KEY } from '../ui/patterns/kept'
@@ -25,6 +26,7 @@ import { wouldLoseWork } from './leaving'
 import { inPractice, leavePracticePage, PRACTICE_NAME, practiceAsked, putPractice } from './practice'
 import { AUTOSAVE_KEY, AUTOSAVE_META_KEY, browserKey, FILE_KEY, RECENT_KEY, recentKey, TAB_KEY, VIEW_KEY } from './storage'
 import {
+  askedOnLeaving,
   autosaved,
   catchDownloads,
   diagram,
@@ -118,6 +120,8 @@ beforeEach(() => {
   sessionStorage.clear()
   visit()
   fakeSamples.state = 'ok'
+  // The kit's page lives on: a page begins with one tab.
+  useDocTabs.setState(freshTabs())
   toasts = recordToasts()
   const { appMode, factoryView, dock, waits, theme } = useUI.getState()
   switches = { appMode, factoryView, dock, waits, theme }
@@ -715,23 +719,18 @@ describe('it says what it is, and asks nothing (P5)', () => {
   })
 
   it('never has the browser ask before the page is left, whatever was changed: a practice drawing is nobody\'s work', () => {
-    const leaving = (): boolean => {
-      const event = new Event('beforeunload', { cancelable: true })
-      window.dispatchEvent(event)
-      return event.defaultPrevented
-    }
     open('?tutorial=first-steps')
     putPractice(practiceDrawing())
     edit('A change that is in no file')
     expect(useDoc.getState().dirty).toBe(true)
-    expect(leaving()).toBe(false)
+    expect(askedOnLeaving()).toBe(false)
     expect(wouldLoseWork(true, 'practice')).toBe(false)
     shutdownPersistence()
 
     // An example from a link with a change in no file: the browser asks, as it did.
     open('?sample=tiny')
     edit('A change that is in no file')
-    expect(leaving()).toBe(true)
+    expect(askedOnLeaving()).toBe(true)
     expect(wouldLoseWork(true, 'example')).toBe(true)
   })
 

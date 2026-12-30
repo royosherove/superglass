@@ -1,7 +1,10 @@
 /** The longest that the page waits for the answer, from the question to the last byte, in milliseconds. */
 export const ANSWER_WITHIN_MS = 10_000
-/** The most bytes of an answer that are read. What a server answers is a few hundred. */
-export const ANSWER_MOST_BYTES = 4096
+/**
+ * The most bytes of an answer that are read: 16 KB. What a server answers is a few hundred, and with what is new
+ * in five releases, six lines of 160 letters each and three bytes a letter, less than this.
+ */
+export const ANSWER_MOST_BYTES = 16 * 1024
 
 /**
  * `GET /api/update` of the page's own server as it came, or null: no answer within the time, a refusal, an

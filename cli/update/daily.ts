@@ -8,8 +8,8 @@ import type { WhyOff } from './checked'
  * no disk and no clock of its own, and takes in no code that can ask: every fact is handed in.
  */
 
-/** How long a server waits after one question before it asks again, in milliseconds: one day. */
-export const DAY_MS = 24 * 60 * 60 * 1000
+/** How long a server waits after one question before it asks again, in milliseconds: one hour. */
+export const HOUR_MS = 60 * 60 * 1000
 
 /**
  * How long a server waits after it listens before its first question, in milliseconds: one minute. A server that

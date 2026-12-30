@@ -57,12 +57,25 @@ function tailOrder(first: readonly string[], second: readonly string[]): number 
   return first.length - second.length
 }
 
+/** Below zero where the first version stands before the second, above zero where after it. */
+function versionOrder(first: Version, second: Version): number {
+  const [major, minor, patch] = first.numbers.map((number, at) => number - second.numbers[at])
+  return major || minor || patch || tailOrder(first.pre, second.pre)
+}
+
+export const isVersion = (said: unknown): boolean => readVersion(said) !== null
+
+/** Whether one version stands after another, a pre-release among them for whoever runs it. False where either is no version. */
+export function isAfter(one: unknown, other: unknown): boolean {
+  const [first, second] = [readVersion(one), readVersion(other)]
+  return first !== null && second !== null && versionOrder(first, second) > 0
+}
+
 /** Whether `latest` is a version that is newer than the version `runs`. False where either is no version. */
 export function isNewer(latest: unknown, runs: unknown): boolean {
   const offered = readVersion(latest)
   const has = readVersion(runs)
   if (offered === null || has === null) return false
   if (offered.pre.length > 0 && has.pre.length === 0) return false
-  const [major, minor, patch] = offered.numbers.map((number, at) => number - has.numbers[at])
-  return (major || minor || patch || tailOrder(offered.pre, has.pre)) > 0
+  return versionOrder(offered, has) > 0
 }

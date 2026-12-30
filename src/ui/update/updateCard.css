@@ -34,17 +34,70 @@
 
 .upd-card__run,
 .upd-card__where {
-  grid-area: 2 / 1 / auto / -1;
+  grid-area: 4 / 1 / auto / -1;
   margin: 0;
   color: var(--text-muted);
 }
 
+.upd-card__run {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--sp-3);
+}
+
+.upd-card__run p {
+  margin: 0;
+}
+
 /* Where to run the command, under it. */
 .upd-card__where {
-  grid-row-start: 4;
+  grid-row-start: 6;
   overflow-wrap: anywhere;
 }
 
 .upd-card__line {
+  grid-area: 5 / 1 / auto / -1;
+}
+
+/* What is new. It is the one part that gives way where the stage is short (the card says how much), and it scrolls
+   inside the card. */
+.upd-card__whats-new {
+  grid-area: 2 / 1 / auto / -1;
+  max-height: 18em;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+
+.upd-card__whats-new ul {
+  margin: 0;
+  padding-inline-start: 1.2em;
+}
+
+.upd-card__whats-new li + li {
+  margin-top: 2px;
+}
+
+.upd-card__version {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.upd-card__version:not(:first-child) {
+  margin-top: var(--sp-2);
+}
+
+.upd-card__further {
+  display: flex;
   grid-area: 3 / 1 / auto / -1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  margin-block: var(--sp-1);
+}
+
+.upd-card a {
+  color: var(--accent);
+  overflow-wrap: anywhere;
 }

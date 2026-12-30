@@ -634,20 +634,22 @@ such a view by its name and its id.
 | --- | --- |
 | `superglass://diagram/<id>` | the outline of a diagram (`text/plain`); every diagram of the workspace is listed |
 | `superglass://catalogue` | every shape kind and concept, with what each one is, the one line that names AWS's services, and the named colours |
-| `superglass://skill/extend.md` | how Superglass is extended: what a person can add of their own, who makes each thing, and the steps of a pack (`text/markdown`, as the next two) |
+| `superglass://skill/extend.md` | how Superglass is extended: what a person can add of their own, who makes each thing, and the steps of a pack (`text/markdown`, as the next three) |
 | `superglass://skill/extensions.md` | the steps of an extension, from its contract to the offer that the person accepts |
 | `superglass://skill/extend-examples.md` | the examples that come with Superglass, each with where its files are |
+| `superglass://skill/big-job.md` | the steps of a job of several diagrams, or of diagrams inside shapes, with a batch of operations to start from |
 
-The three pages are files of the agent skill, as this copy of Superglass ships them. No other file is read this
-way. The commands in the pages are for the person to type: an agent that has tools alone explains and offers.
+The four pages are files of the agent skill, as this copy of Superglass ships them. No other file is read this
+way. The commands in the first three are for the person to type: an agent that has tools alone explains and
+offers. The page on a big job names the tool for each of its steps, and the agent sends its batches itself.
 
 | Prompt | Arguments | |
 | --- | --- | --- |
 | `draw_architecture` | `description`, `name?` | draw a system from a description: catalogue, layers, shapes, connectors, layout, two screenshots, fixes, the address |
 | `review_diagram` | `id` | read and look at a diagram, say what would make it clearer, and make the changes once agreed |
 
-The server also sends `instructions` at initialisation: the way to draw a diagram step by step, how to
-change one and how to show something without changing it, the five things about factories, and what ids
+The server also sends `instructions` at initialisation: how to do a big job, the way to draw a diagram step by step,
+how to change one and how to show something without changing it, the five things about factories, and what ids
 look like.
 
 ---

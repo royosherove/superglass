@@ -100,6 +100,9 @@ function said(result: OpResult): string | undefined {
   return sentence ? sentence : undefined
 }
 
+/** A sentence as a line of the answers has it, which begins small. */
+const uncapped = (sentence: string): string => sentence.charAt(0).toLowerCase() + sentence.slice(1)
+
 /** Where a connector's label stands along its line, after what the operation did: only where the operation put it there or turned it round. */
 function labelPlace(result: OpResult): string {
   return result.labelAlong === undefined ? '' : `; its label stands ${result.labelAlong} of the way along its line`
@@ -115,7 +118,7 @@ function wentWith(result: OpResult): string {
 export function resultLine(result: OpResult): string {
   switch (result.op) {
     case 'addLayer':
-      return `added layer ${result.id}`
+      return `added layer ${result.id}${said(result) ? `; ${said(result)}` : ''}`
     case 'updateLayer':
       return `updated layer ${result.id}${said(result) ? `; ${said(result)}` : ''}`
     case 'removeLayer': {
@@ -166,7 +169,7 @@ export function resultLine(result: OpResult): string {
     case 'rename':
       return result.id ? `renamed sub-diagram ${result.id}` : 'renamed the document'
     case 'createSubDiagram':
-      return result.created === false ? `sub-diagram ${result.id} was already there` : `created sub-diagram ${result.id}`
+      return result.created === false ? `sub-diagram ${result.id} was already there` : uncapped(said(result) ?? `created sub-diagram ${result.id}`)
     case 'linkSubDiagram':
       return `${result.id ? `linked ${ids(result.ids)} to ${result.id}` : `unlinked ${ids(result.ids)}`}${said(result) ? `; ${said(result)}` : ''}`
     // A saved view says in a sentence that it was renamed, that it is the start view, or no longer is, and where a slow turn went.
@@ -178,7 +181,7 @@ export function resultLine(result: OpResult): string {
       if (result.kept) return 'left the arrangement as it is (the check finds nothing to fix)'
       // Named shapes: the operation says how many it arranged, or that it left them where they are. Only an arrangement has moves to count.
       const shapes = said(result)
-      const head = shapes === undefined ? `arranged ${plural(result.layers?.length ?? 0, 'layer')}` : shapes.charAt(0).toLowerCase() + shapes.slice(1)
+      const head = shapes === undefined ? `arranged ${plural(result.layers?.length ?? 0, 'layer')}` : uncapped(shapes)
       if (!head.startsWith('arranged ')) return head
       return `${head} (moved ${plural(result.ids?.length ?? 0, 'shape')}${result.rerouted?.length ? `, chose sides for ${plural(result.rerouted.length, 'connector')}` : ''}${result.sidesResetCount ? `, ${plural(result.sidesResetCount, 'connector')} back on automatic sides` : ''})`
     }

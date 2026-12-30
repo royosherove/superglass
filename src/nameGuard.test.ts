@@ -318,6 +318,7 @@ describe('the allowed list', () => {
     ["the repository's address", 'git clone https://github.com/royosherove/superglass.git\ncd superglass\nnpm install', 'README.md'],
     ["the repository's address", '"homepage": "https://github.com/royosherove/superglass#readme",', 'package.json'],
     ["the repository's address", '"url": "https://github.com/royosherove/superglass/issues"', 'package.json'],
+    ["the repository's address", 'const at = `https://github.com/royosherove/superglass/blob/v${version}/docs/changelog.md`', 'src/ui/update/words.ts'],
     ["the repository's address", 'git clone https://github.com/royosherove/superglass-extra-shapes.git', 'README.md'],
     ["the website's address", 'Website: https://superglass.dev', 'README.md'],
     ["the viewer's address", "export const VIEWER_BASE = 'https://royosherove.github.io/superglass'", 'src/embed/block/blockAddress.mjs'],

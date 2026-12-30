@@ -190,13 +190,15 @@ curl http://127.0.0.1:4317/api/update
 ```json
 { "package": "@inceptionstack/superglass", "version": "0.3.0", "installed": "global", "check": "on",
   "state": "newer", "latest": "0.4.0", "asked": "2026-12-13T21:40:00.000Z", "registry": "registry.npmjs.org",
-  "line": "npm install -g @inceptionstack/superglass@0.4.0" }
+  "line": "npm install -g @inceptionstack/superglass@0.4.0",
+  "whatsNew": [{ "version": "0.4.0", "lines": ["…"] }] }
 ```
 
 The object of [`superglass update --check --json`](cli.md#output---json-and-exit-codes), without `folder`: its
 keys are said there. The server answers from its memory and asks nobody. A copy installed with npm asks npm's
-registry about a minute after the server starts and then at most once a day, and this is what it learned;
-until an answer came, `state` is `unknown`. Where the server does not look for a newer release, `check` is
+registry about a minute after the server starts and then at most once an hour, and this is what it learned;
+until an answer came, `state` is `unknown`. `whatsNew` says what is new in each release newer than the copy
+that runs, the newest first; it is `[]` where none is known. Where the server does not look for a newer release, `check` is
 `off` and `why` says why. A server that listens beyond this computer (`--host` with anything but `127.0.0.1`,
 `localhost` or `::1`) never looks: `why` is `listening`. Any page or program on this computer can read it.
 
@@ -418,7 +420,8 @@ Body: `{ "name"?, "id"?, "document"?, "ops"? }`, all optional.
 - `ops`: [operations](#operations) applied to a new diagram, or to `document` when both are given.
 
 A new diagram starts with one empty layer, "Layer 1" (its id is `l1`). When your ops add layers of their own
-and leave that first layer empty and unrenamed, it is removed, so the diagram has exactly the layers you asked for.
+and leave that first layer empty and as it was made, it is removed, so the diagram has exactly the layers you
+asked for. A diagram inside a shape follows the same rule ([`createSubDiagram`](#createsubdiagram)).
 
 ```bash
 curl -X POST http://127.0.0.1:4317/api/diagrams -H 'Content-Type: application/json' -d '{
@@ -1831,8 +1834,9 @@ what the connectors of the style say they mean. The style that the most connecto
 are 30 rows at the most, and the result says how many styles are not listed. Every connector of the diagram
 counts, on every layer and in every phase.
 
-Optional: `layer` (the layer the legend stands on; left out: the ground layer) and `at` (`{ "x", "z" }`: the
-top left corner of the zone; left out: under everything the diagram holds, at its left edge).
+Optional: `layer` (the layer the legend stands on; left out: the ground layer, or the lowest layer that holds
+something while the ground layer is the empty first one) and `at` (`{ "x", "z" }`: the top left corner of the
+zone; left out: under everything the diagram holds, at its left edge).
 
 The legend follows no restyle and no change of look. Send `addLegend` again and the legend that it laid
 before is replaced, in the same step: its zone and the samples and texts that the operation laid in it are
@@ -2144,13 +2148,23 @@ take in shapes copied in an older version of the app. In the app it is "Drawing 
 
 ### createSubDiagram
 
-`shape` (required), `name`. Gives the shape an empty diagram of its own and returns its id (`created: true`).
+`shape` (required), `name`. Gives the shape a new, empty diagram of its own and returns its id (`created: true`).
 When the shape already has one, returns that id (`created: false`). Then build inside it with `diagram`.
 
 ```json
 { "op": "createSubDiagram", "shape": "Orders", "name": "Inside Orders" }
-{ "op": "addShape", "diagram": "g1", "concept": "function", "label": "Validate" }
+{ "op": "addLayer", "diagram": "g1", "name": "Steps" }
+{ "op": "addShape", "diagram": "g1", "layer": "Steps", "concept": "function", "label": "Validate" }
 ```
+
+The new diagram starts with one empty layer, "Layer 1". When the batch adds layers of its own to the diagram and
+leaves the first one empty and as it was made, that one is removed at the end of the batch, and `say` tells you:
+`Created sub-diagram g1; its empty first layer "Layer 1" was not needed and is gone.` When it stays empty, `say`
+is `Created sub-diagram g1. It starts with one empty layer, "Layer 1": use it, or rename it.`
+
+A later batch does the same for a diagram that held nothing but its first layer, the main diagram too, once
+another layer holds something: the `say` of the first `addLayer` tells you. The first layer stays when the batch
+names it in `updateLayer`. A single command that adds a layer, and a person in the app, never remove it.
 
 ### linkSubDiagram
 

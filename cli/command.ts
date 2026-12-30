@@ -41,6 +41,8 @@ export interface Command {
   usage: string
   /** The rest of `--help`: what it does, its arguments and options, examples. */
   help: string
+  /** What `--help <word>` prints of the one thing that the word names, for a command that tells its help in parts too. */
+  helpOn?: (word: string) => string
   /** The command's own options (the ones every command takes are added by the dispatcher). */
   options: ParseArgsOptionsConfig
   /** Fewest and most positional arguments. */

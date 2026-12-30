@@ -25,6 +25,7 @@ import { EXIT } from './errors'
 import { commandName } from './host/installed'
 import { AGENT_NATIVE, startWords } from './host/words'
 import type { Io } from './io'
+import { skillDir } from './paths'
 import { COMMANDS, commandHelp, run, topHelp } from './run'
 
 /**
@@ -96,8 +97,8 @@ describe('help', () => {
     expect([before, said.pop()]).toEqual(['', ''])
     expect(said).toEqual([
       'Superglass is agent-native: an agent drives it by the command line, the MCP server or the skill.',
-      'Run superglass start: it finds the agents on this computer and offers to set them up. Or by hand:',
-      'superglass skill install, superglass mcp --config (tools an agent calls), superglass connect-agent',
+      'Run superglass start: it finds the agents on this computer and offers to set them up.',
+      'An agent reads superglass skill show first; for many diagrams also superglass skill show big-job',
     ])
     for (const line of said) expect(line.length).toBeLessThanOrEqual(100)
     // The first line is the sentence that every start says, read from its one place.
@@ -105,14 +106,16 @@ describe('help', () => {
     expect(startWords.agentNative.startsWith(`${AGENT_NATIVE} `)).toBe(true)
   })
 
-  it('names only commands that are there, as their own help writes them', () => {
-    // A command in these lines is the name, then its words up to a comma, a colon, a bracket or the end of the line.
-    const typed = new RegExp(`\\b${NAME.command} ([^\\s,:(]+(?: [^\\s,:(]+)*)`, 'g')
+  it('names only commands that are there, as their own help writes them, and only pages that the skill has', () => {
+    // A command in these lines is the name, then its words up to a colon, a full stop, a semicolon, the word "first" or the end of the line.
+    const typed = new RegExp(`\\b${NAME.command} ([^\\s:.;]+(?: (?!first\\b)[^\\s:.;]+)*)`, 'g')
     const named = [...underTheFirstLine().join('\n').matchAll(typed)].map((match) => match[1].split(' '))
     expect(named.length).toBeGreaterThan(0)
     for (const [name, ...behind] of named) {
       const usage = COMMANDS.find((command) => command.name === name)?.usage.split(/[\s[\]|]+/)
       expect(usage, `"${name}" is a command`).toBeDefined()
+      const page = behind[0] === 'show' ? behind.splice(1, 1)[0] : undefined
+      if (page !== undefined) expect(existsSync(path.join(skillDir(), `${page}.md`)), `"${page}" is a page of the skill`).toBe(true)
       for (const word of behind) expect(usage, `"${word}" stands in the usage of ${name}`).toContain(word)
     }
   })

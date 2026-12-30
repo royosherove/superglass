@@ -25,7 +25,13 @@ function oneLetterAway(line: string): string[] {
 
 describe('what the page keeps of the answer', () => {
   it('a newer version with the version that runs and the command is news: the three, to the letter', () => {
-    expect(readNews(NEWER)).toEqual({ latest: '0.4.0', version: '0.3.0', line: GLOBAL, way: 'global' })
+    expect(readNews(NEWER)).toEqual({ latest: '0.4.0', version: '0.3.0', line: GLOBAL, way: 'global', whatsNew: [] })
+  })
+
+  it('what is new comes with the news, for the releases that this copy does not have yet; in another form it is left out, and the newer version is news all the same', () => {
+    const [latest, between, has] = ['0.4.0', '0.3.1', '0.3.0'].map((version) => ({ version, lines: [`A line of ${version}.`] }))
+    expect(readNews({ ...NEWER, whatsNew: [latest, between, has] })).toEqual({ latest: '0.4.0', version: '0.3.0', line: GLOBAL, way: 'global', whatsNew: [latest, between] })
+    for (const whatsNew of [null, 'Boats have sails.', [between, latest], [{ ...latest, lines: [''] }]]) expect(readNews({ ...NEWER, whatsNew })).toMatchObject({ latest: '0.4.0', line: GLOBAL, whatsNew: [] })
   })
 
   it('the page writes the three commands itself, from the name of the package and the newer version: for every folder, for one project, for one run', () => {
@@ -96,7 +102,7 @@ describe('what the page keeps of the answer', () => {
 
   it('a version with a tail after a hyphen or a plus is a version, and the command is written for it', () => {
     const line = `npm install -g ${NPM_PACKAGE}@1.0.0-rc.1`
-    expect(readNews({ ...NEWER, latest: '1.0.0-rc.1', version: '1.0.0-beta.2+build.7', line })).toEqual({ latest: '1.0.0-rc.1', version: '1.0.0-beta.2+build.7', line, way: 'global' })
+    expect(readNews({ ...NEWER, latest: '1.0.0-rc.1', version: '1.0.0-beta.2+build.7', line })).toEqual({ latest: '1.0.0-rc.1', version: '1.0.0-beta.2+build.7', line, way: 'global', whatsNew: [] })
   })
 
   it('a version that is not written as a version is no news: markup, a word, a version of 65 letters', () => {

@@ -9,13 +9,14 @@ import type { Latest } from './ask'
 import { checkedOf } from './checked'
 import { switchedOff } from './daily'
 import { updateWay } from './line'
+import type { ReleaseNews } from './whatsNew'
 
 /**
  * The check for a newer version: asks the registry once, and says what came of it in words and as one object.
  *
  * - It asks whom the streams name (`Io.registry`). Handed nobody, it dials nothing, says so and names no host.
  * - With the variable NO_UPDATE_CHECK set, and not to 0, it asks nobody, whoever it is handed.
- * - Of the answer it says one version, which the asker read strictly, and no other text.
+ * - Of the answer it says one version and what is new up to it, which the asker read strictly, and no other text.
  * - What it says as one object is made by `checkedOf`, as for everyone who says it.
  * - It writes no file and starts no program.
  */
@@ -42,6 +43,12 @@ export function askerOf(registry: Io['registry']): (gone?: AbortSignal) => Promi
   return (gone) => askLatest({ address: registry?.address, dial: registry?.dial, gone })
 }
 
+/** What is new, in a block for each release with an empty line before it and after the last: no line at all where nothing is known. */
+function newsLines(whatsNew: readonly ReleaseNews[]): string[] {
+  if (whatsNew.length === 0) return []
+  return [...whatsNew.flatMap(({ version, lines }) => ['', `What is new in ${version}:`, ...lines.map((line) => `- ${line}`)]), '']
+}
+
 export async function checkForNewer({ io, json, copy, now = () => new Date() }: CheckParts): Promise<Outcome> {
   const registry = hostOf(io.registry)
   if (switchedOff(io.env)) return { json: checkedOf({ copy, off: 'variable', latest: null, asked: null, registry }), text: `${variableWritten('NO_UPDATE_CHECK')} is set: nothing was asked.` }
@@ -51,11 +58,11 @@ export async function checkForNewer({ io, json, copy, now = () => new Date() }: 
   const asked = io.registry === undefined ? null : now().toISOString()
   const latest = await askerOf(io.registry)()
   const newest = latest.state === 'known' ? latest.version : null
-  const checked = checkedOf({ copy, latest: newest, asked, registry })
+  const checked = checkedOf({ copy, latest: newest, whatsNew: latest.state === 'known' ? latest.whatsNew : undefined, asked, registry })
   if (checked.state === 'current') return { json: checked, text: `${NAME.display} ${copy.version} is the newest.` }
   // The sentence does not say which way no answer came.
   if (checked.state !== 'newer' || newest === null) return { json: checked, text: registry === null ? 'Nothing was asked: this run was handed no registry.' : `${registry} did not answer.`, exit: EXIT.unavailable }
 
   const way = updateWay({ installed: copy.installed, version: newest, root: copy.root })
-  return { json: checked, text: [`${NAME.display} ${newest} is out. You have ${copy.version}.`, way.says, ...(way.line === null ? [] : [way.line])].join('\n') }
+  return { json: checked, text: [`${NAME.display} ${newest} is out. You have ${copy.version}.`, ...newsLines(checked.whatsNew), way.says, ...(way.line === null ? [] : [way.line])].join('\n') }
 }

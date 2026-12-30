@@ -13,6 +13,8 @@ import { sameContent } from './wholeDocument'
  * pictures, and the diagram has changes that are in no file either. Then, and only then, the browser is asked
  * to check with the person before the page goes: its own "Leave site?" question, which is all a page may show
  * at that moment.
+ *
+ * It is asked for the diagram on the stage (`guardUnkeptWork`) and for the tabs behind it (`askForTabsBehind`).
  */
 
 /**
@@ -34,13 +36,42 @@ function ask(event: BeforeUnloadEvent): void {
   event.returnValue = true
 }
 
+/** A scripted browser has no work to lose, and nobody there to answer the question. */
+const nobodyToAsk = (): boolean => typeof window === 'undefined' || navigator.webdriver
+
+/** What answers for the tabs behind the stage: null where leaving loses nothing of them, else what to say to a person who stays. */
+type AnswerForTabs = () => (() => void) | null
+
+/** The strip's own answer (`askForTabsBehind`); null while no tab behind has a change. */
+let answerForTabs: AnswerForTabs | null = null
+
+function askForThoseBehind(event: BeforeUnloadEvent): void {
+  const sayToWhoStays = answerForTabs?.()
+  if (!sayToWhoStays) return
+  ask(event)
+  // The page stands still while the question is up, and is gone with a person who leaves: this runs for one who stays.
+  setTimeout(sayToWhoStays)
+}
+
 /**
- * Has the browser ask before the page is left for as long as leaving would lose work (see `wouldLoseWork`).
- * Returns a function that stops it.
+ * Has the browser ask before the page is left where the tabs behind the stage would lose work: `answer` is
+ * called once, as the page is left, since another window may take a diagram out of the browser's storage at any
+ * time. Null while no tab behind has a change: nothing listens then (see `guardUnkeptWork`). It holds whatever
+ * keeps the diagram on the stage, so also while that one is the workspace's and the browser's own keeping rests.
+ */
+export function askForTabsBehind(answer: AnswerForTabs | null): void {
+  if (nobodyToAsk()) return
+  answerForTabs = answer
+  if (answer) window.addEventListener('beforeunload', askForThoseBehind)
+  else window.removeEventListener('beforeunload', askForThoseBehind)
+}
+
+/**
+ * Has the browser ask before the page is left for as long as leaving would lose work on the stage (see
+ * `wouldLoseWork`). Returns a function that stops it.
  */
 export function guardUnkeptWork(): () => void {
-  // A scripted browser has no work to lose, and nobody there to answer the question.
-  if (typeof window === 'undefined' || navigator.webdriver) return () => undefined
+  if (nobodyToAsk()) return () => undefined
 
   // The listener is there only while it has something to ask about: some browsers keep a page that listens
   // for this out of their back and forward cache.

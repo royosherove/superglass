@@ -275,10 +275,10 @@ describe('askLatest: nothing is unpacked', () => {
     expect(await ask()).toEqual(unknown('not-json'))
   })
 
-  it.each(['ask.ts', 'version.ts'])('%s imports the web, the name and the reader of a version, and nothing that unpacks, writes or reads the environment', (file) => {
+  it.each(['ask.ts', 'version.ts', 'whatsNew.ts'])('%s imports the web, the name and the readers of a version and of what is new, and nothing that unpacks, writes or reads the environment', (file) => {
     const source = readFileSync(new URL(file, import.meta.url), 'utf8')
     const imported = [...source.matchAll(/from '([^']+)'/g)].map(([, from]) => from)
-    for (const from of imported) expect(['node:http', 'node:https', '../../src/name.mjs', './version']).toContain(from)
+    for (const from of imported) expect(['node:http', 'node:https', '../../src/name.mjs', './version', './version.ts', './whatsNew']).toContain(from)
     expect(source).not.toMatch(/\b(import|require)\s*\(/)
     expect(source).not.toMatch(/\bconsole\b|\bprocess\b/)
   })

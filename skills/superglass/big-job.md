@@ -1,0 +1,68 @@
+# Many diagrams: one recipe
+
+For more than three diagrams, or diagrams inside shapes. Do the steps in this order, and stop where one fails.
+
+**With tools alone** (MCP) the steps are the same and the batches too: `get_catalogue {search}`, `create_diagram {name, id, ops}`, `apply_ops {id, ops}` for the look, `check_diagram {id}`, `screenshot_diagram {id, view: "3d"}` and once more with `diagram: "g1"` for the inside of a shape, `set_scenario` for a story, `open_in_browser {id, launch: false}` for the address.
+
+1. **Get ready.** In a shell script, a function and not a variable, so that it works in every shell. Where `superglass` is not on the PATH, put the command that `LOCAL.md` gives in its place:
+
+   ```bash
+   set -e                                 # stop at the first command that fails
+   sg() { superglass "$@"; }
+   sg start --no-open --no-connect
+   sg doctor                              # the line Pictures must say ok
+   ```
+2. **Choose the shapes** for the whole job at once: `sg catalogue --search "<word>"` for each part. Keep a list of the ids that you will use.
+3. **One file of operations a diagram**, named by its id in lower case: `orders.ops.json`. Give layers, shapes and connectors an `id` of your own. An `id` is used once in the whole drawing, the diagrams inside its shapes included.
+
+   ```json
+   [
+     { "op": "addLayer", "id": "shop", "name": "Shop" },
+     { "op": "addLayer", "id": "data", "name": "Data", "where": "below" },
+     { "op": "addShape", "id": "web", "concept": "client", "label": "Web shop", "layer": "shop" },
+     { "op": "addShape", "id": "orders", "concept": "service", "label": "Orders", "layer": "shop" },
+     { "op": "addShape", "id": "returns", "concept": "service", "label": "Returns", "layer": "shop" },
+     { "op": "addShape", "id": "db", "concept": "database", "label": "Orders DB", "layer": "data" },
+     { "op": "connect", "id": "places", "from": "web", "to": "orders", "label": "places" },
+     { "op": "connect", "from": "web", "to": "returns" },
+     { "op": "connect", "from": "orders", "to": "db", "label": "writes" },
+     { "op": "createSubDiagram", "shape": "orders", "name": "Inside Orders" },
+     { "op": "updateLayer", "layer": "Layer 1", "name": "Steps", "diagram": "Inside Orders" },
+     { "op": "addShape", "id": "take", "concept": "function", "label": "Take order", "diagram": "Inside Orders" },
+     { "op": "addShape", "id": "reserve", "concept": "function", "label": "Reserve bike", "diagram": "Inside Orders" },
+     { "op": "connect", "from": "take", "to": "reserve", "diagram": "Inside Orders" },
+     { "op": "linkSubDiagram", "shapes": ["returns"], "to": "Inside Orders" },
+     { "op": "layout", "diagram": "Inside Orders" },
+     { "op": "layout" }
+   ]
+   ```
+
+   - A new inner diagram has one empty layer, `Layer 1`: rename it and use it, as here. Where the batch adds layers of its own to that diagram, `Layer 1` goes by itself.
+   - `linkSubDiagram` lets a second shape open the same inner diagram, drawn once. A shape that leads to another diagram of the workspace is `"concept": "linked-diagram"` with `"linkedDiagram": "returns"`, the id of that diagram.
+   - What the colours mean is one shape of `"kind": "text"` with a line for each colour. `addLegend` lists the line styles of the connectors: name its `"layer"`.
+4. **One file for the look**, `style.json`, for every diagram and every level of it:
+
+   ```json
+   [
+     { "op": "setSettings", "shapeTheme": "hand-drawn", "background": "#fdf9ec" },
+     { "op": "updateWhere", "shapes": { "family": "Architecture" }, "set": { "style": { "fill": "#2f7d5b" } }, "everywhere": true }
+   ]
+   ```
+5. **Finish ONE diagram** before you write the others:
+
+   ```bash
+   sg new "Orders" --id orders --from-ops orders.ops.json
+   sg apply orders style.json
+   sg check orders --json > orders.check.json || [ $? -eq 4 ]    # 4: it found something
+   sg screenshot orders --view 2d --out orders-2d.png
+   sg screenshot orders --view 3d --out orders-3d.png
+   sg screenshot orders --in g1 --view 3d --out orders-g1-3d.png
+   ```
+
+   Look at all three pictures. What is wrong here is wrong in every diagram that you make after it.
+6. **Then the rest**: the same lines for each file, in a script. Where one is refused, mend its file and send it again before you go on. A diagram that a script made is changed in its file of operations, not beside it: the next run of the script would lose the change.
+7. **Fix** what `findings` of the check lists: `kind`, `shapes`, `connectors` and `diagram` (left out for the main one). A label that is too long: put the long text into `explanation`. A connector through a shape: move a shape, or give the connector `waypoints`.
+8. **Stories last**: `sg scenario orders "One order" --from orders.story.json --dry-run`, then without `--dry-run` (`factories.md` says what the file holds).
+9. **Tell the person** the address of each (`sg open orders --print`) and what the check still says.
+
+**Many pictures.** A running app draws one picture at a time. With no app running, `--dir <folder>` gives each command a browser of its own: run four `screenshot` commands at a time.

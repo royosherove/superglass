@@ -40,20 +40,22 @@ export const updateCommand: Command = {
   group: 'Running',
   summary: `say whether a newer version of ${NAME.display} is out`,
   usage: `${NAME.command} update --check | --dry-run [--json]`,
-  help: `Says whether a newer version of ${NAME.display} is out, and the command that updates this copy.
-It asks npm's registry, ${REGISTRY_HOST}, which version is the latest: once each time you run
-this command. Nothing is installed.
+  help: `Says whether a newer version of ${NAME.display} is out, what is new in it, and the
+command that updates this copy. It asks npm's registry, ${REGISTRY_HOST}, which version is the
+latest: once each time you run this command. Nothing is installed.
 
 Options
   --check                ask and say the answer: this copy is the newest, or a newer version is out
+                         and what is new in it
   --dry-run              ask the same, then say how this copy was installed and, for a copy that
                          npm installed for every folder, the exact npm command that updates it
                          (on Windows its words, one on each line), the folder that command
                          writes and whether you may write there
   --json                 print one object: { package, version, installed, check, state, latest,
-                         asked, registry, line }. "state" is current, newer or unknown (no answer);
+                         asked, registry, line, whatsNew }. "state" is current, newer or unknown (no answer);
                          "line" is the command that updates this copy, or null; "folder" is where
-                         to type it, where it runs in one folder alone. With --dry-run the object
+                         to type it, where it runs in one folder alone; "whatsNew" is a list of
+                         { version, lines }, the newest first, or [] when none is known. With --dry-run the object
                          has "dryRun": true and "plan" as well
   -h, --help             show this help
 

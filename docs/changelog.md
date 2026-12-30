@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- In the flat view a connector between two layers no longer runs through its own words. The line stops at
+  the words and goes on at their other side. The 3D view is as it was.
+- The guide for agents can be read from a shell, without installing it: `superglass skill show` prints the
+  first page, and `superglass skill show reference` another one. `superglass apply --help addShape` prints
+  the help of that one operation instead of all of them. When you type an operation as if it were a command,
+  the answer says how to send it. Other words for a command are answered with the right one, such as
+  `remove` with `superglass delete`.
+- The guide for agents now begins with what to do before the first shape: see that pictures can be drawn,
+  search for each concept, finish one diagram before the rest, and stop a script at a refusal. A new page,
+  `big-job.md`, leads through many diagrams or diagrams inside shapes, with files to copy. An agent that
+  has only the MCP tools is told the same and can open that page.
+- A diagram that an agent or a script builds in one go keeps only the layers it was given, also inside a
+  shape. The empty "Layer 1" that every new diagram starts with goes by itself, and the answer says so. It
+  stays where something stands on it, or where it was given a name or a look. A script that removes "Layer 1"
+  in a later step is told that it is gone.
+- Closing or reloading the page asks first when any open tab has changes that your browser could not keep,
+  not only the tab in front. If you stay, a message names the tabs to save to a file.
+- The card that says a newer version is out now also says what is new in it: three short lines, a button for
+  the rest and for the versions between yours and the newest, and a link to the changelog on GitHub.
+  `superglass update --check` prints the same lines. The first version to bring these lines is the one after
+  this. The app looks for a newer version once an hour instead of once a day, and a page that you leave open
+  shows the card without a reload. It still installs nothing: you run the command.
 - Up to 100 tabs can be open at once, tabs of diagrams inside shapes counted with the others. Before, it was
   8, and 4 for those inside shapes. When the tabs no longer fit, the row rolls sideways, and a new button
   beside "+" lists the open tabs and finds one by its name.

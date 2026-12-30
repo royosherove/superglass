@@ -1,5 +1,5 @@
 import { settingsInside } from './backgroundOf'
-import { createLayer } from './defaults'
+import { createFirstLayer } from './defaults'
 import { newId } from './ids'
 import { cutTo } from './line'
 import { sankeysCarried } from './sankey'
@@ -47,7 +47,7 @@ export function contentOf(d: DiagramContent): DiagramContent {
 
 /** A new, empty sub-diagram with a single layer. */
 export function newSubDiagram(name: string, id: ID = newId('g')): SubDiagram {
-  const layer = createLayer('Layer 1', 0)
+  const layer = createFirstLayer()
   return { id, name: name.trim() || 'Diagram', layers: [layer], groundLayerId: layer.id, nodes: {}, edges: {}, views: [] }
 }
 

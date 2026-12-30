@@ -24,6 +24,14 @@ const later = (run: () => void, ms: number): (() => void) => {
   return () => window.clearTimeout(timer)
 }
 
+const onSeen = (heard: () => void): (() => void) => {
+  const changed = (): void => {
+    if (!document.hidden) heard()
+  }
+  document.addEventListener('visibilitychange', changed)
+  return () => document.removeEventListener('visibilitychange', changed)
+}
+
 const load = (): LoadFacts => ({
   firstCard: hadFirstCard(),
   // The welcome card is AI factory's: Basic has none to wait for.
@@ -32,6 +40,6 @@ const load = (): LoadFacts => ({
   practice: inPractice(),
 })
 
-export const updateNews = createUpdateNews({ mayAskServer, serverIsThere: (again) => agentApi.serverIsThere(again), readAnswer, onLine, load, skipped: skippedVersion, skip: skipVersion, later })
+export const updateNews = createUpdateNews({ mayAskServer, serverIsThere: (again) => agentApi.serverIsThere(again), readAnswer, onLine, load, skipped: skippedVersion, skip: skipVersion, later, hidden: () => document.hidden, onSeen })
 
 export const useUpdateNews = updateNews.store
