@@ -157,7 +157,7 @@ async function linkToDeep(link: string, to: string, bytes: Uint8Array): Promise<
 }
 
 const MERMAID = new TextEncoder().encode(DIAGRAMS[0].text)
-const noFileAt = (file: string): [number, string] => [EXIT.notFound, sentence(`There is no file at ${pathSaid(file)}.`)]
+const noFileAt = (file: string): [number, string] => [EXIT.notFound, sentence(`There is no file at ${pathSaid(file)}. No diagram was made.`)]
 
 describe('superglass new --from: under the ending of a file that is never read no diagram is made', () => {
   it.each(DIAGRAMS_UNDER_UNREAD)('a $format diagram named "$name" is refused, and only its head is read (exit 4)', async ({ name, text }) => {
@@ -225,7 +225,7 @@ describe('superglass new --from-drawio: under the ending of a file that is never
     const folder = await fileOf('x', 'any.txt').then(path.dirname)
     expect(await refused(path.join(folder, 'gone.vsd'), option)).toEqual(noFileAt(path.join(folder, 'gone.vsd')))
     await mkdir(path.join(folder, 'kept.vsd'))
-    expect(await refused(path.join(folder, 'kept.vsd'), option)).toEqual([EXIT.notFound, sentence(`${pathSaid(path.join(folder, 'kept.vsd'))} is a folder, not a file.`)])
+    expect(await refused(path.join(folder, 'kept.vsd'), option)).toEqual([EXIT.notFound, sentence(`${pathSaid(path.join(folder, 'kept.vsd'))} is a folder, not a file. No diagram was made.`)])
     expect(asked()).toEqual([])
   })
 

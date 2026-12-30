@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { NAME } from '../../name.mjs'
-import { changelogAt, changelogSays, moreSays, newerSays, runSays, skipSays, whereSays } from './words'
+import { beforeSays, changelogAt, changelogSays, moreSays, newerSays, runSays, skipSays, whereSays } from './words'
 
 describe('the words of the card of a newer version', () => {
   it('the first line says what is out and what the person has, by the name of the app', () => {
@@ -15,6 +15,11 @@ describe('the words of the card of a newer version', () => {
   it('for a copy that npm laid into one project a line under the command says where to run it; the other two have no such line', () => {
     expect(whereSays('local')).toBe(`Run it in the project folder that has ${NAME.display}.`)
     expect([whereSays('global'), whereSays('npx')]).toEqual([null, null])
+  })
+
+  it('before a press it is said what is kept and what stops, and in a project what npm changes: two sentences at the most', () => {
+    expect(['global', 'local'].map((way) => beforeSays(way as 'global').length)).toEqual([1, 2])
+    expect(beforeSays('local')[1]).toMatch(/package\.json and the lock file/)
   })
 
   it('the cross is named by the version that it closes', () => {
@@ -35,7 +40,7 @@ describe('the words of the card of a newer version', () => {
     expect(changelogAt('1.0.0+b.5')).toBe(`${page}/blob/v1.0.0%2Bb.5/docs/changelog.md#100b5`)
   })
 
-  it('no word says that the app installs or restarts anything, or offers a later', () => {
+  it('where the line is to be typed, no word says that the app installs or restarts anything, or offers a later', () => {
     const ways = ['global', 'local', 'npx'] as const
     const all = [newerSays('0.4.0', '0.3.0'), ...ways.map(runSays), ...ways.map(whereSays), skipSays('0.4.0'), changelogSays('0.4.0'), moreSays(5, false), moreSays(5, true)].join(' ')
     expect(all).not.toMatch(/install|restart|later/i)

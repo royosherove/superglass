@@ -105,6 +105,9 @@ export const CARD_HELD_ENTRY_WORK = 2
  */
 export const CARD_ROOM_WORK = 3
 
+/** A diagram that is put inside a shape is read, copied and laid: by measure each shape, connector and diagram of the original stands for so many units. */
+export const INSERT_THING_WORK = 125
+
 /**
  * Every kind of operation with what it tells: a kind that is added says here what it walks. The weights are laid by
  * measure on a drawing of 19,900 shapes and 39,000 connectors, over what the longest batches that the pages and
@@ -144,6 +147,8 @@ export const BATCH_KINDS_TELL: Readonly<Record<OpName, KindTells>> = {
   setNotation: tells(0, 0, true),
   rename: NOTHING_MORE,
   createSubDiagram: NOTHING_MORE,
+  // Each thing of the original, as `INSERT_THING_WORK`, before it is laid; and the document, which is counted against what it may hold.
+  insertDiagram: { ...tells(0, 0, true), document: 6 },
   linkSubDiagram: NOTHING_MORE,
   // The connectors of its diagram are read for the ones that cross into the new shape, and each for its role.
   wrapShapes: tells(0, 28),

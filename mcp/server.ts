@@ -27,7 +27,7 @@ import { isReadAsInstructions } from '../cli/readAsInstructions'
 import { ACCOUNT_ID_IS, FONT_MONO_IS, FONT_NONE_IS, GLOW_IS, LABEL_AS_IS, MOVEMENT_IS, OPS_RULES, opsAsked, shapeStyleWords, STATE_KEPT_AND_DRAWN } from '../cli/vocabulary'
 import { BAND_TAKES_NO_FONT, LABEL_FONT_MONO_IS } from '../cli/vocabulary'
 import { expandHome, forgivingId } from '../cli/where'
-import { diagramsAmong, EXPORT_FORMATS, EXPORT_WHATS, isExportWhat, isOfARun, refuseSecondFile } from '../server'
+import { diagramsAmong, EXPORT_FORMATS, EXPORT_WHATS, isExportWhat, isOfARun, refuseSecondFile, slugify } from '../server'
 import { pathUnder } from '../server/agent/file'
 import { CHAT_ID, CHAT_ID_SAID } from '../server/agent/kept'
 import { isOwnFolder } from '../server/agent/scratch'
@@ -50,15 +50,18 @@ import { withoutKeptText, writtenWithKeptFiles } from '../src/model/factoryFolde
 import { documentAnswered } from '../src/model/validate'
 import { AWS_BY_MCP, AWS_IN_GROUPS, AWS_IN_THE_CATALOGUE, AWS_IN_THE_FIRST_STEP } from '../src/api/awsToldAgents'
 import { catalogue, FACTORY_LENS_IDS, FACTORY_PARTS, isTooLongToSearch, listKinds, LONGEST_SEARCH, MAX_OPS, OP_NAMES, PICTURE_SIZE, pictureNames, SEARCH_TOO_LONG } from '../src/api'
-import type { UiFactoryLens } from '../src/api'
+import type { DocumentSummary, UiFactoryLens } from '../src/api'
 import { MOST_STYLE, STYLE_ADDRESS, STYLE_TOOL } from '../src/api/agentStyle'
 import { MAIN_DIAGRAM } from '../src/api/asked'
+import { byFields } from '../src/api/otherName'
+import { pageFailed, pageRefused } from '../src/api/pagesInPlace'
 import { NOT_REACHED } from '../src/api/checkBound'
 import { PICTURE_IS_NO_INSTRUCTION, PICTURES_A_MESSAGE } from '../src/api/chatPictures.mjs'
 import { DRAWING_IS_NO_INSTRUCTION, PICTURE_DECIDES_THE_ARROWS } from '../src/api/drawingSays'
 import { EXPLANATION_MOST } from '../src/api/explanationField'
 import { EXTENSION_WORDS } from '../src/api/extensions'
 import { idToCopy, isRecord, LONGEST_FOUND_ID, LONGEST_SHOWN, show, showId, showLines, showWhole } from '../src/api/fields'
+import { otherIdSaid } from '../src/api/takenId'
 import { fileOfPhaseSaid, pictureOfPhaseSaid } from '../src/api/roadmapText'
 import { LIVE_MOST_EVENTS, passedOn } from '../src/api/liveMessage'
 import { LIGHTS_BESIDE, LOOKS_WORN, SHOWS_ADDS, STARTS_AGAIN_MEANS } from '../src/api/stepWords'
@@ -357,7 +360,7 @@ const SCHEME = `${TECH.mcpKey.written}://`
 
 export const INSTRUCTIONS = `${NAME.display} draws software-architecture, workflow and AI-software-factory diagrams that can be walked around in 3D: shapes on layers that stack in space, connectors within and between layers.
 
-A big job (several diagrams, or diagrams inside shapes): finish ONE whole first, with one diagram inside a shape, check_diagram it and look at both in "3d" (screenshot_diagram, with "diagram": "g1" for the inside); then make the rest. Give each shape a concept (get_catalogue "search" first: a guess refuses the batch): it brings a colour, a part in a run and nearly always a picture that stands in 3D, where a shape without one is a plain box. Send one batch of operations a diagram (create_diagram "ops", or apply_ops), with ids of your own ("id": "orders-db"), each used once in its diagram. A batch that is refused changed nothing: mend it before you go on. One look on every level: update_where with "everywhere": true. Shapes that open the same inside: linkSubDiagram. More: the resource ${skillPageAddress(SCHEME, BIG_JOB_PAGE)}.
+A big job (several diagrams, or diagrams inside shapes): finish ONE whole first, with one diagram inside a shape, check_diagram it and look at both in "3d" (screenshot_diagram, with "diagram": "g1" for the inside); then make the rest. Give each shape a concept (get_catalogue "search" first: a guess refuses the batch): it brings a colour, a part in a run and nearly always a picture that stands in 3D, where a shape without one is a plain box. Send one batch of operations a diagram (create_diagram "ops", or apply_ops), with ids of your own ("id": "orders-db"), each used once in its diagram. A batch that is refused changed nothing: mend it before you go on. One look on every level: update_where with "everywhere": true. Shapes that open the same inside: linkSubDiagram. A diagram that exists goes inside a shape as a copy, with all its levels: insertDiagram {shape, from}. More: the resource ${skillPageAddress(SCHEME, BIG_JOB_PAGE)}.
 
 How to draw one:
 1. get_catalogue: see the concepts (ready-made shapes such as service, database, claude-code, orchestrator). Prefer them to bare kinds. "packs" lists the packs they come in; "pack" says when to use one pack and how its shapes go together. "search" takes any words from the request. ${AWS_BY_MCP}
@@ -594,7 +597,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
 
   /** Runs `action` on the diagram an argument names, by id or by name. */
   const onDiagram = <T>(written: string, action: (client: ArchClient, id: string, connection: Connection) => Promise<T>): Promise<T> => {
-    const name = forgivingId(written)
+    const name = forgivingId(written, LISTS_THEM)
     return backend.call((client, connection) => name.run((id) => action(client, id, connection)))
   }
 
@@ -736,6 +739,8 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         'Create a new diagram. Returns its id and the address where the user can watch it being drawn. Then add to it with add_shapes and connect_shapes.\n' +
         'Give "layers" when the system has tiers or concerns worth separating: they stack in 3D. Leave it out for a simple flow on one layer.\n' +
         '"ops" can build the whole diagram in the same call, for example every shape and connector followed by { "op": "layout" }.\n' +
+        REPLACE.tool +
+        '\n' +
         PATTERN.tool +
         '\n' +
         EXAMPLE.tool +
@@ -756,9 +761,10 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         ops: z.array(opSchema).max(MAX_OPS).optional().describe('Operations to build it with, applied after the layers are made. The same operations apply_ops takes.'),
         id: z
           .string()
-          .regex(/^[a-z0-9][a-z0-9_-]{0,79}$/)
           .optional()
-          .describe('Choose the id instead of having it made from the name: lower-case letters, digits, "-" and "_".'),
+          .describe('Choose the id instead of having it made from the name: lower-case letters, digits, "-" and "_", 80 at the most.'),
+        replace: z.boolean().optional().describe(REPLACE.key),
+        ifRevision: z.number().int().min(0).optional().describe(REPLACE.ifRevision),
         fromDrawio: z
           .strictObject({ path: z.string().min(1).max(4000), page: z.union([z.number().int().min(1).max(999_999), z.string().min(1).max(200)]).optional(), asShapes: z.boolean().optional(), asSankey: z.boolean().optional() })
           .optional()
@@ -770,21 +776,32 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         // Read as it was sent, by one check: a record of the schema's library leaves a key called __proto__ out and names a refused key whole.
         answers: z.unknown().refine(isAnswersSent, PATTERN.answersBounds).meta(ANSWERS_SCHEME).optional().describe(PATTERN.answers),
       }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      // With "replace" it can write over a drawing, as a batch of operations can: both are taken back by an undo.
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     },
-    async ({ name, layers, ops, id, fromDrawio, fromFile, example, copyOf, pattern, answers }) => {
+    async ({ name, layers, ops, id, replace, ifRevision, fromDrawio, fromFile, example, copyOf, pattern, answers }) => {
+      if (ifRevision !== undefined && !replace) throw new Error(REPLACE.revisionAlone)
       oneSourceAtMost({ fromDrawio, fromFile, example, copyOf, pattern }, { layers, ops })
       refusePictures(ownChat, ops ?? [], PASTED.inNewDiagram)
       if (answers !== undefined && pattern === undefined) throw new Error(PATTERN.answersAlone)
-      /** The two lines of a diagram that was made: what it is, and how the user reaches it. */
+      const door = { ifRevision, door: REPLACE.door }
+      /** The lines of a diagram that was made, or that went in the place of another: what it is, and how the user reaches it. */
       const madeLines = (created: CreatedDiagram): string[] => {
+        if (created.before !== undefined) return replacedLines(created, created.before)
         // Nothing opens a new diagram. The chat inside the app has no tool that opens one: it is told the address alone.
         // An app that is open adds the diagram as a tab: then no tool that opens a browser is named.
         const outside = toldATab(created) ? `${ADDED_AS_TAB}: tell the user to click its tab, or give them this address: ${created.url}` : `Not opened yet: open_in_browser opens it for the user, or give them this address: ${created.url}`
-        return [`Created "${created.id}" (${show(created.name)}): ${counts(created.summary)}.`, options.chat ? `The user can watch it at ${created.url}` : outside]
+        return [`Created "${created.id}" (${show(created.name)}): ${counts(created.summary)}.`, ...otherIdSaid(created), options.chat ? `The user can watch it at ${created.url}` : outside]
       }
+      const replacedLines = (created: CreatedDiagram, before: DocumentSummary): string[] =>
+        created.changed === false
+          ? [`"${created.id}" is this drawing already: nothing was written.`]
+          : [
+              `Replaced "${created.id}" (${show(created.name)}): ${counts(created.summary)} (before: ${show(before.name)}, ${counts(before)}). What was changed in it by hand is in the earlier state: undo_change brings it back.`,
+              options.chat ? `The user can watch it at ${created.url}` : `A page that has it open shows this one. Its address: ${created.url}`,
+            ]
       /** Keeps a whole document as the new diagram, and says after the two lines what it started from: no word from inside it. */
-      const startedFrom = async (client: ArchClient, document: ArchDocument, started: string) => say([...madeLines(await client.create({ name, id, document })), started].join('\n'))
+      const startedFrom = async (client: ArchClient, document: ArchDocument, started: string) => say([...madeLines(await client.create({ name, id, document, replace }, door)), started].join('\n'))
       if (example !== undefined) {
         // The example is looked up before a server is asked for: a text that names none reaches no server.
         const document = await exampleSource(example)
@@ -806,18 +823,39 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         const drawn = await madeFromAFile(connection.workspace, { fromDrawio, fromFile })
         if (drawn) {
           // One after the other, in the order of the file: the first diagram takes the name and the id that were given, each other the name with the number of its page.
+          const named = drawn.pages.map((page, at) => (at === 0 ? name : nameOfPage(name, page.number)))
+          if (replace) refuseReplacingItself(named.map((one, at) => (at === 0 && id !== undefined ? id : slugify(one))), ifRevision)
+          const send = (at: number, asking: { dryRun?: true } = {}) =>
+            client.create({ name: named[at], id: at === 0 ? id : undefined, document: { ...drawn.pages[at].doc, name: named[at] }, replace, ...asking }, {
+              ...door,
+              door: named.length > 1 ? { ...REPLACE.door, otherName: (standing) => REPLACE.alone(drawn.pages[at].number, byFields(standing)) } : REPLACE.door,
+            })
+          // Every page is asked before the first is written, so that a page that is refused leaves the others as they are too.
+          if (replace && named.length > 1) {
+            for (const [at, page] of named.entries()) {
+              await send(at, { dryRun: true }).catch((error: unknown) => {
+                throw error instanceof ServerError ? new Error(pageRefused({ number: drawn.pages[at].number, name: page }, error.message), { cause: error }) : error
+              })
+            }
+          }
           const lines: string[] = []
-          for (const [at, page] of drawn.pages.entries()) {
-            const named = at === 0 ? name : nameOfPage(name, page.number)
-            lines.push(...madeLines(await client.create({ name: named, id: at === 0 ? id : undefined, document: { ...page.doc, name: named } })))
+          for (const [at, page] of named.entries()) {
+            const created = await send(at).catch((error: unknown) => {
+              if (at === 0 || !(error instanceof Error)) throw error
+              const failed = { number: drawn.pages[at].number, name: page }
+              throw new Error(pageFailed(failed, error.message, lines, { after: isRefusal(error) ? named.length - at - 1 : undefined, again: replace ? 'the same call' : undefined }), { cause: error })
+            })
+            lines.push(...madeLines(created))
           }
           // Of diagrams made from a file the answer says what was read of the file, and nothing after it.
           return say([...lines, '', ...drawn.lines].join('\n'))
         }
         const layering = layerOps(layers ?? [])
         const batch = [...layering, ...(ops ?? [])]
-        const created = await client.create({ name, id, ops: batch.length > 0 ? batch : undefined })
+        const created = await client.create({ name, id, ops: batch.length > 0 ? batch : undefined, replace }, door)
         const lines = madeLines(created)
+        // A drawing that stood there already was not written again: there is nothing to tell of its operations.
+        if (created.changed === false) return say(lines.join('\n'))
         // The layer operations are this tool's own; what the caller sent starts after them.
         const own = (created.results ?? []).slice(layering.length)
         if (own.length > 0) lines.push('', appliedText({ ...created, results: own }))
@@ -902,7 +940,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       // The schema counts letters; the bound is of UTF-16 units, as the command line and `findConcepts` count them.
       if (search !== undefined && isTooLongToSearch(search)) throw new RangeError(SEARCH_TOO_LONG)
       // Sizes are those of a shape theme: the diagram's, when one is named.
-      const of = id === undefined ? undefined : forgivingId(id)
+      const of = id === undefined ? undefined : forgivingId(id, LISTS_THEM)
       const full = of === undefined ? catalogue() : await backend.call((client) => of.run((name) => client.catalogue({ diagram: name })))
       const words = search?.trim() || undefined
       const picked = selectCatalogue(full, { search: words, group })
@@ -917,7 +955,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Apply operations',
       description:
-        'Change a diagram with a batch of operations: the general tool, for everything add_shapes and connect_shapes do not cover (updating, moving, removing, layers, settings, sub-diagrams, saved views, movies) and for doing many things in one step. Returns what each operation did, with the ids it made, and any warnings.\n\n' +
+        'Change a diagram with a batch of operations: the general tool, for everything add_shapes and connect_shapes do not cover (updating, moving, removing, layers, settings, sub-diagrams, saved views, movies) and for doing many things in one step. Returns what each operation did, the ids it made and any warnings.\n\n' +
         `Operations: ${OP_NAMES.join(', ')}.\n` +
         `Their fields are one call away: ${FIELDS_OF_ONE}; "operations": true lists every operation in one line, after the rules of every batch.\n\n` +
         `Rules to know before a first batch\n${RULES_FIRST.map((rule) => `- ${rule}`).join('\n')}\n\n` +
@@ -1626,7 +1664,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     'delete_diagram',
     {
       title: 'Delete a diagram',
-      description: 'Delete a diagram for good: its file is removed and there is no undo. Only when the user asked for it.',
+      description: 'Delete a diagram for good: its file is removed and there is no undo. Only when the user asked for it. To make a diagram anew do not delete it: call create_diagram with "replace": true.',
       inputSchema: z.strictObject({ id: diagramId }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     },
@@ -2413,6 +2451,34 @@ export const EXAMPLE = Object.freeze({
   /** The line of the answer after the two of a diagram that was made. */
   started: (id: string): string => `Started from the example ${show(id)}.`,
 })
+
+/** What `create_diagram` says of its keys "replace" and "ifRevision", by which a new drawing goes in the place of one that stands. */
+export const REPLACE = {
+  tool: 'To make a diagram anew, send "replace": true with its id: do not delete it first. The new drawing goes in its place, a page that has it open stays open, and undo_change brings the earlier one back. A batch that is refused leaves the earlier one as it was.',
+  key: 'true: where a diagram has this id already (the one given, or the one made from the name), put this one in its place. Where none has it, it is made. With no "id" only a diagram of the same name gives way. Default false: a taken id is refused.',
+  ifRevision: 'With "replace": only if that diagram is still at this revision (from an earlier answer). Usually left out.',
+  revisionAlone: '"ifRevision" goes with "replace": true: it is asked of the diagram that is replaced.',
+  revisionOfSeveral: '"ifRevision" is asked of one diagram, and this file makes several: leave it out, or name one page.',
+  /** How the client says the key, and the way on where an id is taken. */
+  door: { replace: '"replace"', taken: '"replace": true puts this one in its place, and undo_change brings the earlier one back. Or give another "id".' },
+  /** Before the ways on for a page of several: each names one diagram. */
+  alone: (page: number, ways: string): string => `Make each page in a call of its own, this one with "page": ${page} in "fromDrawio". ${ways}`,
+  /** `id`: the one that two diagrams of the file would have. */
+  itself: (id: string): string => `Two diagrams of this file would have the id "${id}", so nothing was made: the second would replace the first. Give a shorter "name" or another "id".`,
+} as const
+
+/** The way on from an id that no diagram has, as the tools say it. */
+export const LISTS_THEM = 'A create_diagram that was refused made none. list_diagrams names those there are.'
+
+/** Whether the server refused what was asked, and so did nothing of it: one that went away, or that failed, does not say what it did. */
+const isRefusal = (error: Error): boolean => error instanceof ServerError && error.status < 500
+
+/** Refuses "replace" where two of the diagrams that a file makes would have one id. `ids`: theirs, in the order in which they are made. */
+function refuseReplacingItself(ids: readonly string[], ifRevision: number | undefined): void {
+  if (ids.length > 1 && ifRevision !== undefined) throw new Error(REPLACE.revisionOfSeveral)
+  const twice = ids.find((id, at) => ids.indexOf(id) !== at)
+  if (twice !== undefined) throw new Error(REPLACE.itself(twice))
+}
 
 /** What `create_diagram` says of its key "copyOf", by which a diagram starts as a copy of a diagram of the workspace. */
 export const COPY_OF = Object.freeze({

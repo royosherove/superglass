@@ -11,6 +11,7 @@ import { createFromOps } from '../src/api/ops'
 import { HANDED_MOST } from '../src/fromFile/bounds'
 import { bytesOfKept, keptFilesOf } from '../src/model/factoryFolder'
 import { FACTORY_LIMITS, LIMITS, parseDocument, serializeDocument } from '../src/model/validate'
+import { NONE_MADE } from '../src/api/refusedEnds'
 import { factoryOf, fixtureFiles } from '../src/testing/factoryFolders'
 import { FACTORY_DRAWING_LIMITS, FACTORY_FOLDER_LIMITS, SPEC_FINDINGS_LIMITS } from '../src/openFactory'
 import type { AcrossFinding } from '../src/openFactory'
@@ -111,7 +112,7 @@ describe('superglass new --from-open-factory <folder>: a file that looks like it
     const workspace = await emptyFolder()
     const sentence = `workers/coder/worker.md, line ${lines + 1} looks like it holds an access key. A factory folder holds names of secrets, never a secret. Nothing was read. Take the value out, or leave the file out: --leave-out workers/coder/worker.md`
     for (const more of [['--dry-run'], ['--dir', workspace], ['--file', path.join(workspace, 'mill.superglass.json')]]) {
-      expect(await said(['new', '--from-open-factory', folder, ...more])).toEqual({ exit: EXIT.refused, out: '', err: `superglass: ${sentence}` })
+      expect(await said(['new', '--from-open-factory', folder, ...more])).toEqual({ exit: EXIT.refused, out: '', err: `superglass: ${sentence}${more[0] === '--dry-run' ? '' : `\n${NONE_MADE}`}` })
     }
     expect(JSON.parse((await said(['new', '--json', '--from-open-factory', folder, '--dry-run'])).err)).toEqual({ error: sentence, exit: EXIT.refused })
     expect(await everyFile(workspace)).toEqual([])
@@ -125,7 +126,7 @@ describe('superglass new --from-open-factory <folder>: a file that looks like it
     const sentence = 'skills/deploy/one-line.json, line 1 looks like it holds an access key. A factory folder holds names of secrets, never a secret. Nothing was read. Take the value out, or leave the file out: --leave-out skills/deploy/one-line.json'
     for (const more of [['--dry-run'], ['--dir', workspace]]) {
       const answer = await said(['new', '--from-open-factory', folder, ...more])
-      expect(answer).toEqual({ exit: EXIT.refused, out: '', err: `superglass: ${sentence}` })
+      expect(answer).toEqual({ exit: EXIT.refused, out: '', err: `superglass: ${sentence}${more[0] === '--dry-run' ? '' : `\n${NONE_MADE}`}` })
       expect(answer.err).not.toContain(KEY)
     }
     expect(EXIT.refused).toBe(4)
@@ -525,14 +526,14 @@ describe('superglass new --from-open-factory <folder>: the folder is drawn', () 
     const named = await said(['new', 'Help desk', '--from-open-factory', 'ticket-line', '--id', 'desk', '--dir', workspace])
     expect(named.out.split('\n')[4]).toBe(`Created "desk" in ${workspace} (4 layers, 17 shapes, 17 connectors)`)
     expect((await drawingAt(path.join(workspace, 'desk.superglass.json'))).name).toBe('Help desk')
-    expect(await said(['new', '--from-open-factory', 'ticket-line', '--id', 'desk', '--dir', workspace])).toEqual({ exit: EXIT.refused, out: '', err: 'superglass: A diagram called "desk" already exists in the workspace. Pick another id, or replace it with PUT.' })
+    expect(await said(['new', '--from-open-factory', 'ticket-line', '--id', 'desk', '--dir', workspace])).toEqual({ exit: EXIT.refused, out: '', err: 'superglass: A diagram called "desk" is in the workspace already. --replace puts this one in its place, and undo brings the earlier one back. Or give another --id. No diagram was made.' })
 
     const file = path.join(workspace, 'made', 'tickets.superglass.json')
     const asFile = await said(['new', '--from-open-factory', 'ticket-line', '--file', file, '--name', 'Tickets'])
     expect([asFile.exit, asFile.out.split('\n')[4]]).toEqual([EXIT.ok, `Created ${file} (4 layers, 17 shapes, 17 connectors)`])
     expect((await drawingAt(file)).name).toBe('Tickets')
     const again = await said(['new', '--from-open-factory', 'ticket-line', '--file', file])
-    expect([again.exit, again.out, again.err]).toEqual([EXIT.refused, '', `superglass: ${file} already exists. Use --force to replace it, or change it with "${commandName()} apply".`])
+    expect([again.exit, again.out, again.err]).toEqual([EXIT.refused, '', `superglass: ${file} already exists. Use --force to replace it, or change it with "${commandName()} apply". ${NONE_MADE}`])
     expect((await said(['new', '--from-open-factory', 'ticket-line', '--file', file, '--force'])).exit).toBe(EXIT.ok)
     expect((await drawingAt(file)).name).toBe('ticket-line')
   })
@@ -651,15 +652,15 @@ const NAMES_LIKE_PATHS: ReadonlyArray<readonly [what: string, name: (base: strin
 ]
 
 describe("superglass new --from-open-factory <folder>: a factory's name is the name of a diagram, never the path of a file", () => {
-  it.each(NAMES_LIKE_PATHS.flatMap(([what, name, target]) => [[what, 'without --force', name, target, []] as const, [what, 'with --force', name, target, ['--force']] as const]))(
+  it.each(NAMES_LIKE_PATHS.flatMap(([what, name, target]) => [[what, 'without --force', name, target, []] as const, [what, 'with --replace', name, target, ['--replace']] as const]))(
     'a name that %s and ends in .json, %s: the diagram is made in the workspace, and the file that stands where the name points keeps its bytes',
-    async (_what, _how, nameOf, targetOf, force) => {
+    async (_what, _how, nameOf, targetOf, more) => {
       const { base, cwd, workspace } = await place()
       const [name, target] = [nameOf(base), targetOf(base)]
       await keep(target)
       const before = await everyFile(base)
       const id = slugify(name)
-      expect(made(await said(['new', '--from-open-factory', await factoryNamed(name), '--dir', workspace, ...force], cwd))).toEqual([EXIT.ok, '', `Created "${id}" in ${workspace} ${ONE_SHAPE}`])
+      expect(made(await said(['new', '--from-open-factory', await factoryNamed(name), '--dir', workspace, ...more], cwd))).toEqual([EXIT.ok, '', `Created "${id}" in ${workspace} ${ONE_SHAPE}`])
       expect(await readFile(target, 'utf8')).toBe(KEPT)
       expect(await everyFile(base)).toEqual([...before, `workspace/${id}.superglass.json`].sort())
       expect((await drawingAt(path.join(workspace, `${id}.superglass.json`))).name).toBe(name)
@@ -683,7 +684,7 @@ describe("superglass new --from-open-factory <folder>: a factory's name is the n
     const target = path.join(base, 'kept', 'notes.json')
     await keep(target)
     const folder = await factoryNamed('../kept/notes.json')
-    expect(made(await said(['new', '--from-open-factory', folder, '--dir', workspace, '--name', 'Mine', '--force'], cwd))).toEqual([EXIT.ok, '', `Created "mine" in ${workspace} ${ONE_SHAPE}`])
+    expect(made(await said(['new', '--from-open-factory', folder, '--dir', workspace, '--name', 'Mine', '--replace'], cwd))).toEqual([EXIT.ok, '', `Created "mine" in ${workspace} ${ONE_SHAPE}`])
     expect((await drawingAt(path.join(workspace, 'mine.superglass.json'))).name).toBe('Mine')
     expect(made(await said(['new', '--from-open-factory', folder, '--dir', workspace, '--id', 'own'], cwd))).toEqual([EXIT.ok, '', `Created "own" in ${workspace} ${ONE_SHAPE}`])
     expect((await drawingAt(path.join(workspace, 'own.superglass.json'))).name).toBe('../kept/notes.json')
@@ -701,7 +702,7 @@ describe("superglass new --from-open-factory <folder>: a factory's name is the n
     const file = path.join(cwd, 'typed.superglass.json')
     expect(made(await said(typed, cwd))).toEqual([EXIT.ok, '', `Created typed.superglass.json ${ONE_SHAPE}`])
     expect((await drawingAt(file)).name).toBe('Typed')
-    expect(made(await said(typed, cwd))).toEqual([EXIT.refused, `superglass: ${file} already exists. Use --force to replace it, or change it with "${commandName()} apply".`, undefined])
+    expect(made(await said(typed, cwd))).toEqual([EXIT.refused, `superglass: ${file} already exists. Use --force to replace it, or change it with "${commandName()} apply". ${NONE_MADE}`, undefined])
     expect(made(await said([...typed, '--force', '--name', 'Mine'], cwd))).toEqual([EXIT.ok, '', `Created typed.superglass.json ${ONE_SHAPE}`])
     expect((await drawingAt(file)).name).toBe('Mine')
     const twice = await said([...typed, '--file', 'other.json'], cwd)
@@ -745,7 +746,7 @@ describe("superglass new --from-open-factory <folder>: a factory's name is the n
     await writeFile(path.join(appDir, 'index.html'), '<!doctype html><html><head><title>Superglass test app</title></head><body></body></html>')
     const running = await startServer({ dir: path.join(base, 'workspace'), port: 0, appDir, watch: false })
     try {
-      const answer = await said(['new', '--from-open-factory', await factoryNamed('../kept/notes.json'), '--server', running.url, '--force'], cwd)
+      const answer = await said(['new', '--from-open-factory', await factoryNamed('../kept/notes.json'), '--server', running.url, '--replace'], cwd)
       expect(made(answer)).toEqual([EXIT.ok, '', `Created "kept-notes-json" on ${running.url} ${ONE_SHAPE}`])
       expect((await running.workspace.get('kept-notes-json')).document.name).toBe('../kept/notes.json')
       expect(await readFile(target, 'utf8')).toBe(KEPT)
@@ -835,7 +836,7 @@ describe('superglass new --from-open-factory <folder>: the drawing keeps the fil
 describe('what superglass new --from-open-factory refuses', () => {
   it('without --dry-run too: a folder that is not there (exit 3), and --from-ops beside the folder (exit 2)', async () => {
     const workspace = await emptyFolder()
-    expect(await said(['new', '--from-open-factory', 'not-there', '--dir', workspace])).toEqual({ exit: EXIT.notFound, out: '', err: `superglass: There is no folder at ${path.join(FIXTURES, 'not-there')}.` })
+    expect(await said(['new', '--from-open-factory', 'not-there', '--dir', workspace])).toEqual({ exit: EXIT.notFound, out: '', err: `superglass: There is no folder at ${path.join(FIXTURES, 'not-there')}. ${NONE_MADE}` })
     expect((await said(['new', '--from-open-factory', 'ticket-line', '--from-ops', 'ops.json', '--dir', workspace])).err.split('\n')[0]).toBe('superglass: Give either --from-ops or --from-open-factory, not both.')
     expect(await everyFile(workspace)).toEqual([])
   })
@@ -915,7 +916,7 @@ describe('what superglass new --from-open-factory refuses', () => {
     expect(answer.exit).toBe(EXIT.usage)
     expect(answer.err.split('\n').slice(0, 3)).toEqual([
       'superglass: "new" needs 1 argument; got 0.',
-      'Usage: superglass new <name> [--from-ops <file|->] [--id <id>] [--file <path>] [options]',
+      'Usage: superglass new <name> [--from-ops <file|->] [--id <id>] [--file <path>] [--replace] [options]',
       '       superglass new [<name>] --from-open-factory <folder> [--dry-run] [--leave-out <path>] [options]',
     ])
     expect((await said(['new', '--id', 'tickets'])).err.split('\n')[0]).toBe('superglass: "new" needs 1 argument; got 0.')

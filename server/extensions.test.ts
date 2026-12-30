@@ -237,7 +237,7 @@ describe('PUT /api/extensions/:id', () => {
     expect(shown.status).toBe(200)
     expect(shown.body.shows.length).toBeGreaterThan(0)
     expect(shown.body.shows.every((line: unknown) => typeof line === 'string')).toBe(true)
-    expect((await call('PUT', '/api/extensions/x-costs?try=1&diagram=nope', view(), 'mcp')).body).toEqual({ error: 'There is no diagram called "nope" in the workspace.' })
+    expect((await call('PUT', '/api/extensions/x-costs?try=1&diagram=nope', view(), 'mcp')).body).toEqual({ error: 'There is no diagram called "nope" in the workspace.', missing: 'nope' })
     const faulty = await call('PUT', '/api/extensions/x-unnamed?try=1', { ...view(), id: 'costs' }, 'mcp')
     expect(faulty.status).toBe(422)
     expect(faulty.body.problems).toHaveLength(1)

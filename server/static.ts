@@ -6,6 +6,7 @@ import { pageMarkNames } from '../src/api/wire.mjs'
 import type { PageMark } from '../src/api/wire.mjs'
 import { NAME } from '../src/name.mjs'
 import { POLICY_HEADERS } from './pagePolicy'
+import { UPDATING_HEADERS, UPDATING_PAGE } from './updatingPage'
 
 /**
  * Serves the built web app (the `dist/` folder) so that one address gives people the app and agents the API.
@@ -89,7 +90,8 @@ export async function hasApp(root: string): Promise<boolean> {
   return (await fileAt(path.join(root, 'index.html'))) !== null
 }
 
-export async function serveStatic(req: IncomingMessage, res: ServerResponse, root: string, pathname: string): Promise<void> {
+/** `updating`: the files of the app are being replaced. Its page is not handed out then: it may stand there before the files that it asks for do. */
+export async function serveStatic(req: IncomingMessage, res: ServerResponse, root: string, pathname: string, updating = false): Promise<void> {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, { Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' }).end('Method not allowed\n')
     return
@@ -115,14 +117,15 @@ export async function serveStatic(req: IncomingMessage, res: ServerResponse, roo
     file = path.join(root, 'index.html')
     found = await fileAt(file)
   }
-  if (!found) {
-    res.writeHead(503, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', ...POLICY_HEADERS }).end(req.method === 'HEAD' ? undefined : NOT_BUILT)
+  const isPage = TYPES[path.extname(file).toLowerCase()] === TYPES['.html']
+  if (!found || (updating && isPage)) {
+    res.writeHead(503, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', ...(updating ? UPDATING_HEADERS : {}), ...POLICY_HEADERS }).end(req.method === 'HEAD' ? undefined : updating ? UPDATING_PAGE : NOT_BUILT)
     return
   }
   const type = TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream'
   // A page is known by its type, not by the spelling of its path: a file system that ignores case finds
   // `index.html` under `/INDEX.HTML` too, and that answer is the page as much as the one at `/`.
-  if (type === TYPES['.html']) {
+  if (isPage) {
     const page = Buffer.from(marked(await readFile(file, 'utf8')), 'utf8')
     res.writeHead(200, { 'Content-Type': type, 'Content-Length': page.length, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', ...POLICY_HEADERS })
     res.end(req.method === 'HEAD' ? undefined : page)

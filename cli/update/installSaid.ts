@@ -4,6 +4,7 @@ import { startAgain } from '../host/words'
 import { pathSaid } from '../pathSaid'
 import { lineToType } from './install'
 import type { InstallEnd, InstallStep } from './install'
+import { updateWay } from './line'
 import type { Plan } from './plan'
 import { NPM_REMOVES } from './planSaid'
 
@@ -47,15 +48,30 @@ export function stepSaid(step: InstallStep, plan: Plan, windows: boolean): strin
   }
 }
 
+/**
+ * What is said to a signal that ends an update, by the step that it is in: to the first one, and to each one after it (`again`),
+ * which ends nothing by itself.
+ */
+export const stoppingSaid = (step: InstallStep, again: boolean): string =>
+  `${again ? 'Still stopping' : 'Stopping'}: ${step === 'installing' ? 'npm is not done with the copy yet. It has a minute; ended by force now, the copy may be broken.' : 'looking how the copy stands.'}`
+
+/** What leads back to the version that an update replaced: the words and the line to type under them. */
+export function wayBack({ installed, from, root }: Pick<Plan, 'installed' | 'from' | 'root'>): { says: string; line: string | null } {
+  const { line, folder } = updateWay({ installed, version: from, root })
+  return { says: `To go back to ${from}, run${folder === undefined ? '' : ` this in ${pathSaid(folder)}`}:`, line }
+}
+
 /** The end of an update. `picturesLost`: the package that draws pictures lay inside the old copy and went with it. */
-export function endSaid(end: InstallEnd, { from }: Plan, picturesLost: boolean): string {
+export function endSaid(end: InstallEnd, plan: Plan, picturesLost: boolean): string {
   if (end.state === 'failed') return [end.says, ...(end.repair === null ? [] : [`  ${end.repair}`])].join('\n')
+  const back = wayBack(plan)
   return [
-    `${NAME.display} ${end.version} is installed. You had ${from}.`,
+    `${NAME.display} ${end.version} is installed. You had ${plan.from}.`,
     ...end.skills.flatMap(({ dir, wrote, line }) => (wrote ? [`The skill in ${pathSaid(dir)} was written again.`] : line === null ? [] : [line])),
     ...(picturesLost ? ['The package playwright-core, which draws pictures, lay inside the old copy and went with it. docs/running.md says under "Pictures" how to get it.'] : []),
     `To start it: ${startAgain(undefined)}`,
     REFRESH,
+    ...(back.line === null ? [] : [`${back.says} ${back.line}`]),
   ].join('\n')
 }
 

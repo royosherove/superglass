@@ -122,7 +122,7 @@ describe('a link that an operation may not write', () => {
       'ops[0] (addShape): "linkedDiagram" is the link of a Diagram shape: give "concept": "linked-diagram" with it, or leave "linkedDiagram" out.',
     )
     expect(refusal([{ op: 'updateShape', shapes: ['pay', 'box'], linkedDiagram: 'payments' }])).toBe(
-      'ops[0] (updateShape): "linkedDiagram" is the link of a Diagram shape, and "Orders" (box) is none: name Diagram shapes alone, or send "concept": "linked-diagram" with it.',
+      'ops[0] (updateShape): "linkedDiagram" is the link of a Diagram shape, and "Orders" (box) is none: name Diagram shapes alone, or send "concept": "linked-diagram" with it. To have the diagram INSIDE the shape: insertDiagram.',
     )
   })
 

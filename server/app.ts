@@ -37,6 +37,8 @@ import type { UiAction, UiFactoryView, UiFollow, ViewState } from '../src/api'
 import { LONGEST_FOUND_ID, wellFormed } from '../src/api/fields'
 import { OPEN_NAMES_NO_OTHER_DIAGRAM, SWITCH_NAMES_NO_OTHER_DIAGRAM, UI_ACTION_TYPES, addedViewPlays, addedViewRefused, asksSwitch, didSomething, goesToOnePage, innerDiagram, isAddedViewId, personNowSees, readDid } from '../src/api/view'
 import { show, showBare } from '../src/api/fields'
+import { endedWith, NONE_CHANGED, NONE_MADE } from '../src/api/refusedEnds'
+import { takenSaid } from '../src/api/takenId'
 import type { UiView } from '../src/api/view'
 import { AGENT_LABEL } from '../src/api/agentLabel.mjs'
 import { variableValue } from '../src/api/variables.mjs'
@@ -54,6 +56,8 @@ import { createAgentService } from './agent'
 import { whereFrom } from './agent/place'
 import { noAgents } from './agent/none'
 import { newerRelease } from './updateCheck'
+import { updatePress } from './updatePress'
+import type { PressParts } from './updatePress'
 import type { UpdateCheck } from './updateCheck'
 import { createVoiceService } from './voice'
 import { NO_PAGE_SAID, createViewAnswers, keptOfSaid, keptReportStays, nowShowsSaid, onePageSaid, onePageWords, pagesSaid } from './viewReach'
@@ -147,6 +151,8 @@ export interface ServerOptions {
    * with, or why it does not ask. Unset, the server asks nobody, ever: it has no asker of its own.
    */
   updateCheck?: UpdateCheck
+  /** What a press of Update and restart in the app's page installs with (./updatePress.ts). Unset, there is no such press: this server installs nothing. */
+  updatePress?: PressParts
   /** How this server was started, where the app laid it into the background: what a successor on the same port is started with (./handOver.ts). */
   startedAs?: StartedAs
   /** Notes for the command `stop` that the app of a workspace answers at `url`, with the process that hands its port over while one does. Unset: nothing is noted. */
@@ -198,6 +204,13 @@ class HttpError extends Error {
     this.status = status
     this.details = details
   }
+}
+
+/** A refusal by the route itself of a new diagram or of a batch, as the workspace ends its own: with what came of it. */
+function endedByRoute(error: unknown, method: string | undefined, [first, id, action, more]: readonly string[]): unknown {
+  if (!(error instanceof HttpError) || error.status >= 500 || method !== 'POST' || more !== undefined) return error
+  if ((first === 'diagrams' && id === undefined) || (first === 'patterns' && action === 'make')) return new HttpError(error.status, endedWith(error.message, NONE_MADE), { ...error.details, made: false })
+  return first === 'diagrams' && action === 'ops' ? new HttpError(error.status, endedWith(error.message, NONE_CHANGED), { ...error.details, changed: false }) : error
 }
 
 const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i
@@ -306,12 +319,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+/** How a program puts a new diagram in the place of the one whose id it asked for. */
+const wayToReplace = (id: string): string =>
+  `Send "replace": true to put this one in its place: POST /api/diagrams/${encodeURIComponent(id)}/undo then brings the earlier one back (PUT replaces it with a whole document). Or give another "id".`
+
 /** The revision named by `If-Match` (`"7"`, `7` or `W/"7"`), or undefined when there is none or it is `*`. */
 function ifMatch(req: IncomingMessage): number | undefined {
   const header = req.headers['if-match']
   if (header === undefined || header.trim() === '*') return undefined
   const match = /^(?:W\/)?"?(\d+)"?$/.exec(header.trim())
-  if (!match) throw new HttpError(400, `If-Match must carry a revision number, like If-Match: "7"; got ${header}.`)
+  if (!match || !Number.isSafeInteger(Number(match[1]))) throw new HttpError(400, `If-Match must carry a revision number, like If-Match: "7"; got ${show(header)}.`)
   return Number(match[1])
 }
 
@@ -662,6 +679,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     // For a stream that opens while an agent runs: the news of that start came before it.
     const at = hearsAgents ? agent.atWork() : []
     if (at.length > 0) write('agents', { at })
+    // And for one that opens while an update runs: the step that it is at.
+    const updating = hearsAgents ? press.says() : undefined
+    if (updating?.state === 'running') write('update', updating)
     const stop = workspace.onChange((change: ChangeEvent) => {
       if (id === null || change.id === id) write('change', change)
       // Every stream hears of a diagram that an agent made, after the change of the same making where it hears both.
@@ -728,9 +748,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       return send(res, 200, { ok: true, name: healthNameWritten(), api: API_VERSION, workspace: workspace.dir, diagrams: diagrams.length, app: appBuilt, pid: process.pid, ...(version === null ? {} : { version }), ...(version === null || onDisk === null || onDisk === version ? {} : { filesVersion: onDisk }), ...builds, ...owner })
     }
     if (first === 'update' && parts.length === 1) {
-      allow('GET')
-      // From memory: no request makes the server ask.
-      return send(res, 200, newer.says())
+      allow('GET', 'POST')
+      if (method === 'POST') return press.press(req, res)
+      // From memory: no request makes the server ask. How an update by a press stands is told as who is at work is: to the app's own page and to a program.
+      return send(res, 200, { ...newer.says(), press: fromOwnPage(req) ? press.says() : undefined })
     }
     if (first === 'catalogue' && parts.length === 1) {
       allow('GET')
@@ -758,20 +779,31 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       allow('GET', 'POST')
       if (method === 'GET') return send(res, 200, { diagrams: await workspace.list() })
       const body = (await readJson(req, maxBody)) ?? {}
-      if (!isRecord(body)) throw new HttpError(400, 'Send an object: { "name", "id", "document", "ops" }, all optional.')
+      if (!isRecord(body)) throw new HttpError(400, 'Send an object: { "name", "id", "document", "ops", "replace" }, all optional.')
       // A bare document is accepted in place of { document }.
       const input = isMark('drawing', body.format) ? { document: body } : body
       if (input.ops !== undefined && !Array.isArray(input.ops)) throw new HttpError(400, '"ops" must be a list of operations.')
+      if (input.replace !== undefined && typeof input.replace !== 'boolean') throw new HttpError(400, '"replace" must be true or false.')
+      if (input.dryRun !== undefined && typeof input.dryRun !== 'boolean') throw new HttpError(400, '"dryRun" must be true or false.')
+      if (input.dryRun && !input.replace) throw new HttpError(400, '"dryRun" goes with "replace": true: it says what would become of the diagram that stands.')
       const by = clientOf(req)
-      const created = await workspace.create(
-        { id: input.id as string | undefined, name: input.name as string | undefined, document: input.document, ops: input.ops as unknown[] | undefined },
-        by,
-      )
+      const created = await workspace
+        .create(
+          { id: input.id as string | undefined, name: input.name as string | undefined, document: input.document, ops: input.ops as unknown[] | undefined, replace: input.replace, dryRun: input.dryRun },
+          by,
+          input.replace ? ifMatch(req) : undefined,
+        )
+        .catch((error: unknown) => {
+          throw error instanceof WorkspaceError && error.taken !== undefined ? new WorkspaceError('exists', takenSaid(error.taken, wayToReplace(error.taken)), { taken: error.taken, came: error.came }) : error
+        })
       const { document, ...rest } = created
+      if (created.dryRun) return send(res, 200, { ...rest, name: document.name, summary: summarize(document) })
+      // A drawing that went in the place of another is no new diagram: no tab is told of one.
+      const isNew = created.created !== false
       return send(
         res,
-        201,
-        { ...rest, name: document.name, summary: summarize(document), url: `${url}/?doc=${encodeURIComponent(created.id)}`, tabsTold: tabsTold(by) },
+        isNew ? 201 : 200,
+        { ...rest, name: document.name, summary: summarize(document), url: `${url}/?doc=${encodeURIComponent(created.id)}`, tabsTold: isNew ? tabsTold(by) : 0 },
         { Location: `/api/diagrams/${encodeURIComponent(created.id)}`, ETag: `"${created.revision}"` },
       )
     }
@@ -1080,7 +1112,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       }
       // A part of dots is read as it was written and never folded away: the route that stands before it then refuses it as the name that it is.
       const leads = whereAddressLeads(req.url ?? '', target.pathname)
-      if (leads.to === 'page') return await serveStatic(req, res, appDir, target.pathname)
+      if (leads.to === 'page') return await serveStatic(req, res, appDir, target.pathname, press.laying())
 
       const page = origin ?? pageThatLoads(req)
       if (page !== undefined && !LOCAL_ORIGIN.test(page)) throw new HttpError(403, `Requests from ${page} are not allowed: this API is for pages and programs on this machine.`)
@@ -1105,9 +1137,16 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       } catch {
         throw new HttpError(400, 'The address is not valid: it has a broken % escape.')
       }
-      if (clientOf(req) === AGENT_LABEL) gate.agentAsked()
+      const answered = () =>
+        api(req, res, parts, target.searchParams).catch((error: unknown) => {
+          throw endedByRoute(error, req.method, parts)
+        })
+      if (clientOf(req) === AGENT_LABEL) {
+        gate.agentAsked()
+        agentCame = true
+      }
       const work = workOf(req.method ?? 'GET', parts)
-      if (work === undefined) return await api(req, res, parts, target.searchParams)
+      if (work === undefined) return await answered()
       const refused = gate.refused()
       if (refused !== null) {
         // Read away, as the server reads a body it refuses: the sender would else write into a closed socket and never read the answer.
@@ -1116,7 +1155,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       }
       const over = gate.begin(work)
       try {
-        await api(req, res, parts, target.searchParams)
+        await answered()
       } finally {
         over()
       }
@@ -1130,13 +1169,18 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       if (error instanceof HttpError) {
         const headers: Record<string, string> = Array.isArray(error.details.allow) ? { Allow: (error.details.allow as string[]).join(', ') } : {}
         const steps = typeof error.details.steps === 'number' ? { steps: error.details.steps, ...(typeof error.details.following === 'string' ? { following: error.details.following } : {}) } : {}
-        return send(res, error.status, { error: error.message, ...steps }, headers)
+        const { made, changed } = error.details
+        return send(res, error.status, { error: error.message, ...steps, ...(made === false ? { made } : {}), ...(changed === false ? { changed } : {}) }, headers)
       }
       if (error instanceof WorkspaceError) {
         logCause(error)
-        const details: Record<string, unknown> = {}
+        const details: Record<string, unknown> = { ...error.came }
         if (error.revision !== undefined) details.revision = error.revision
         if (error.opIndex !== undefined) details.opIndex = error.opIndex
+        if (error.taken !== undefined) details.taken = error.taken
+        if (error.standing !== undefined) details.standing = error.standing
+        if (error.missing !== undefined) details.missing = error.missing
+        if (error.near !== undefined) details.near = error.near
         return send(res, error.status, { error: error.message, ...details }, error.revision !== undefined ? { ETag: `"${error.revision}"` } : {})
       }
       if (error instanceof ExportError) return send(res, error.status, { error: error.message, ...(error.steps === undefined ? {} : { steps: error.steps, ...(error.following === undefined ? {} : { following: error.following }) }) })
@@ -1145,7 +1189,33 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     }
   }
 
-  const newer = newerRelease(options.updateCheck)
+  const standing = {
+    as: options.startedAs,
+    startedBy: options.startedBy,
+    // A hosted server may listen on this computer alone, behind a program that others reach it through.
+    thisComputerOnly: LOCAL_HOST.test(boundName) && whereFrom(process.env).place !== 'hosted',
+    root: process.getuid?.() === 0,
+  }
+  const newer = newerRelease(options.updateCheck, (version) => press.prepare(version))
+  /** An agent's tools asked this server since it started. */
+  let agentCame = false
+  const press = updatePress({
+    parts: options.updatePress,
+    check: newer.says,
+    standing: () => notHandedOver(standing),
+    thisComputerOnly: () => standing.thisComputerOnly,
+    whyNotUpdated: () => whyNotUpdated(),
+    filesVersion,
+    update: (install) => update(install),
+    agentCame: () => agentCame,
+    tell: (said) => {
+      // A stream that was ended a moment ago is on its way out of the set.
+      for (const stream of agentStreams) if (!stream.writableEnded) stream.write(`event: update\ndata: ${JSON.stringify(said)}\n\n`)
+    },
+    send,
+    readJson,
+    fail,
+  })
   const server = createServer(answeringAlways(underWay.counted(handle)))
   server.keepAliveTimeout = KEPT_CONNECTION_SILENT_MS
   /** The port that was asked for: the one the server listens on, and the one a refusal names. */
@@ -1183,22 +1253,18 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     closing ??= (async () => {
       isClosed.abort()
       newer.close()
+      // The installer hears of it now, and is waited for at the end: its answer may be under way still.
+      const pressed = press.close()
       await agent.close()
       workspace.close()
       await stopListening()
       await exporter.close()
       await handing
+      await pressed
     })().finally(sayClosed)
     return closing
   }
 
-  const standing = {
-    as: options.startedAs,
-    startedBy: options.startedBy,
-    // A hosted server may listen on this computer alone, behind a program that others reach it through.
-    thisComputerOnly: LOCAL_HOST.test(boundName) && whereFrom(process.env).place !== 'hosted',
-    root: process.getuid?.() === 0,
-  }
   const handsOver = async (to: string): Promise<HandOverEnd> => {
     let noted = false
     const end = await handOver({

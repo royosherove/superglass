@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { NONE_MADE } from '../src/api/refusedEnds'
 import { PATTERNS } from '../src/patterns/registry'
 import { sentBoundsSays, SENT_MOST } from '../src/patterns/sentAnswers'
 import type { Answer, Made, Pattern, Question } from '../src/patterns/types'
@@ -105,7 +106,7 @@ describe('"answers" at the route and at the tool', () => {
     const dir = await emptyWorkspace()
     const api = await byApiAt(dir, { method: 'POST', address: makeAt(pattern), body: { answers } })
     const mcp = await byMcp(dir, { tool: 'create_diagram', args: { name: NAME, pattern: pattern.id, answers } })
-    expect([api.ok, api.text]).toEqual([false, sentence])
+    expect([api.ok, api.text]).toEqual([false, `${sentence} ${NONE_MADE}`])
     expect(mcp.ok).toBe(false)
     expect(mcp.text).toContain(sentence)
     expect(await readdir(dir)).toEqual([])

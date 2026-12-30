@@ -7,6 +7,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { OBEYED } from '../src/api/fields'
 import { LINE_FULL, LINE_HOLDS, placeInLine } from '../src/api/inTurn'
 import type { Place } from '../src/api/inTurn'
+import { NONE_MADE } from '../src/api/refusedEnds'
+import { takenSaid } from '../src/api/takenId'
 import { shapeThemes } from '../src/art/registry'
 import { usualAnswers } from '../src/patterns/answers'
 import { listed, partsOf } from '../src/patterns/list'
@@ -96,6 +98,9 @@ async function refused(asked: () => Promise<Answer>): Promise<Answer> {
   expect({ drawings: await drawings(), files: await filesNow() }).toEqual(before)
   return answer
 }
+
+/** A refusal of a making as its answer has it: the sentence, and that no diagram was made. */
+const noneMade = (sentence: string): string => `${sentence} ${NONE_MADE}`
 
 /** A letter that a terminal or a page obeys, or one that turns the writing: none may stand raw in an answer. The line break that ends an answer is its own. */
 const RAW_MARK = new RegExp(`[\\u0000-\\u001f]|${OBEYED.source}`, 'u')
@@ -212,17 +217,17 @@ describe.each(EACH_PATTERN)('POST /api/patterns/%s/make', (_id, pattern) => {
 
     it('a question that the pattern does not ask', async () => {
       const answer = await refused(() => make(pattern, { answers: { 'no-such-question': 1 } }))
-      expect([answer.status, answer.body.error]).toEqual([400, refusals.notAQuestion(pattern, 'no-such-question')])
+      expect([answer.status, answer.body.error]).toEqual([400, noneMade(refusals.notAQuestion(pattern, 'no-such-question'))])
     })
 
     it('an answer that is not offered', async () => {
       const answer = await refused(() => make(pattern, { answers: { [notOffered.id]: 'no-such-answer' } }))
-      expect([answer.status, answer.body.error]).toEqual([400, refusals.notOffered(notOffered)])
+      expect([answer.status, answer.body.error]).toEqual([400, noneMade(refusals.notOffered(notOffered))])
     })
 
     it('a shape theme that is none', async () => {
       const answer = await refused(() => make(pattern, { theme: 'no-such-theme' }))
-      expect([answer.status, answer.body.error]).toEqual([400, refusals.noTheme('no-such-theme', shapeThemes().map((theme) => theme.id))])
+      expect([answer.status, answer.body.error]).toEqual([400, noneMade(refusals.noTheme('no-such-theme', shapeThemes().map((theme) => theme.id)))])
     })
 
     it.each([
@@ -233,7 +238,7 @@ describe.each(EACH_PATTERN)('POST /api/patterns/%s/make', (_id, pattern) => {
       ['true', 'true'],
     ])('a body that is %s', async (_what, text) => {
       const answer = await refused(() => makeText(pattern, text))
-      expect([answer.status, answer.body.error]).toEqual([400, SAYS.notObject])
+      expect([answer.status, answer.body.error]).toEqual([400, noneMade(SAYS.notObject)])
     })
 
     it.each([
@@ -243,18 +248,18 @@ describe.each(EACH_PATTERN)('POST /api/patterns/%s/make', (_id, pattern) => {
       ['theme', { id: 'classic' }, 'an object'],
     ])('"%s" that is no text', async (key, value, shown) => {
       const answer = await refused(() => make(pattern, { [key]: value }))
-      expect([answer.status, answer.body.error]).toEqual([400, `"${key}" must be a text; got ${shown}.`])
+      expect([answer.status, answer.body.error]).toEqual([400, noneMade(`"${key}" must be a text; got ${shown}.`)])
     })
 
     it.each(['document', 'ops', 'pattern', 'reference', 'dryRun', 'answer'])('the key "%s", which a making does not take', async (key) => {
       const answer = await refused(() => make(pattern, { [key]: true }))
-      expect([answer.status, answer.body.error]).toEqual([400, SAYS.notTaken(key)])
+      expect([answer.status, answer.body.error]).toEqual([400, noneMade(SAYS.notTaken(key))])
       expect(answer.body.error).toContain(`"${key}"`)
     })
 
     it('a dry run asked in the address', async () => {
       const answer = await refused(() => ask('POST', `${makeAt(pattern.id)}?dryRun=1`, '{}'))
-      expect([answer.status, answer.body.error]).toEqual([400, SAYS.inAddress('dryRun')])
+      expect([answer.status, answer.body.error]).toEqual([400, noneMade(SAYS.inAddress('dryRun'))])
     })
 
     it.each([
@@ -267,11 +272,12 @@ describe.each(EACH_PATTERN)('POST /api/patterns/%s/make', (_id, pattern) => {
       expect([answer.status, answer.body.error]).toEqual([400, there.body.error])
     })
 
-    it('an id of the drawing that is taken, as POST /api/diagrams refuses it', async () => {
+    it('an id of the drawing that is taken, in the first sentence of POST /api/diagrams and with the one way on that this route has', async () => {
       const taken = (await make(pattern)).body.id as string
       const answer = await refused(() => make(pattern, { id: taken }))
       const there = await refused(() => ask('POST', '/api/diagrams', JSON.stringify({ id: taken })))
-      expect([answer.status, answer.body.error]).toEqual([409, there.body.error])
+      expect([answer.status, answer.body.error]).toEqual([409, takenSaid(taken)])
+      expect(there.body.error).toContain(takenSaid(taken, '').split(' already.')[0])
     })
 
     it.each(['GET', 'PUT', 'DELETE'])('the method %s, with what the route takes', async (method) => {
@@ -287,13 +293,13 @@ describe.each(EACH_PATTERN)('POST /api/patterns/%s/make', (_id, pattern) => {
 
     it('a body past the bound, by the length that it declares', async () => {
       const answer = await refused(() => makeText(pattern, JSON.stringify({ name: letters(MOST_BODY_BYTES) })))
-      expect([answer.status, answer.body.error]).toEqual([413, SAYS.tooLarge])
+      expect([answer.status, answer.body.error]).toEqual([413, noneMade(SAYS.tooLarge)])
     })
 
     it('a body past the bound that declares no length, by its bytes', async () => {
       const before = await drawings()
       const answer = await byHand('POST', makeAt(pattern.id), { 'Content-Type': 'application/json', 'Transfer-Encoding': 'chunked' }, ['{"name":"', letters(MOST_BODY_BYTES / 2), letters(MOST_BODY_BYTES / 2), '"}'])
-      expect([answer.status, answer.body.error, await drawings()]).toEqual([413, SAYS.tooLarge, before])
+      expect([answer.status, answer.body.error, await drawings()]).toEqual([413, noneMade(SAYS.tooLarge), before])
     })
 
     it('says the bound of a body in the unit that it has', () => {
@@ -330,14 +336,14 @@ describe.each(EACH_PATTERN)('POST /api/patterns/%s/make', (_id, pattern) => {
       ['lists nested as deep as the bound lets through, as one answer', `{"answers":{${JSON.stringify(question.id)}:${nested('[', ']')}}}`, 400, sentBoundsSays],
     ])('%s', async (_what, text, status, sentence) => {
       const answer = await refused(() => makeText(pattern, text))
-      expect([answer.status, answer.body.error]).toEqual([status, sentence])
+      expect([answer.status, answer.body.error]).toEqual([status, noneMade(sentence)])
       expect(holdsRawMark(answer)).toBe(false)
     })
 
     it('objects nested as deep as the bound lets through, by the key that they begin with', async () => {
       const levels = Math.floor(MOST_BODY_BYTES / 8)
       const answer = await refused(() => makeText(pattern, `${'{"a":'.repeat(levels)}1${'}'.repeat(levels)}`))
-      expect([answer.status, answer.body.error]).toEqual([400, SAYS.notTaken('a')])
+      expect([answer.status, answer.body.error]).toEqual([400, noneMade(SAYS.notTaken('a'))])
     })
 
     it('answers the usual making after them as before them: nothing of an object is changed', async () => {
@@ -381,7 +387,7 @@ describe('an id in the address that no pattern has', () => {
     ['a kilobyte of letters', letters(1024)],
   ])('is answered 404 with the patterns that there are, and nothing is made: %s', async (_what, id) => {
     const answer = await refused(() => ask('POST', makeAt(id), '{}'))
-    expect([answer.status, answer.body.error]).toEqual([404, refusals.noPattern(id, PATTERNS)])
+    expect([answer.status, answer.body.error]).toEqual([404, noneMade(refusals.noPattern(id, PATTERNS))])
     expect(holdsRawMark(answer)).toBe(false)
   })
 
@@ -419,7 +425,7 @@ describe('a making takes a place in the line of runs', () => {
       const full = await refused(() => make(pattern))
       expect([full.status, full.headers.get('retry-after'), full.body.error]).toEqual([503, '5', LINE_FULL])
       const notTaken = await refused(() => make(pattern, { dryRun: true }))
-      expect([notTaken.status, notTaken.body.error]).toEqual([400, SAYS.notTaken('dryRun')])
+      expect([notTaken.status, notTaken.body.error]).toEqual([400, noneMade(SAYS.notTaken('dryRun'))])
       held.pop()!.leave()
       expect((await make(pattern)).status).toBe(201)
     } finally {
@@ -465,7 +471,7 @@ describe('docs/api.md', () => {
   it('shows an answer of a making with the keys that a making answers', async () => {
     const part = partFrom(await page(), HEADING)
     const shown = JSON.parse(/```json\n([\s\S]*?)```/.exec(part)?.[1] ?? 'null') as Record<string, unknown>
-    const made = (await make(PATTERNS[0])).body
+    const made = (await make(PATTERNS[0], { name: 'Shown on the page' })).body
     expect(Object.keys(shown).sort()).toEqual(Object.keys(made).sort())
     expect(Object.keys(shown.summary as object).sort()).toEqual(Object.keys(made.summary).sort())
   })

@@ -377,10 +377,17 @@ export const OPS: readonly OpDoc[] = [
   },
   {
     op: 'createSubDiagram',
-    does: 'give a shape a new, empty diagram of its own; returns its id (g1)',
+    does: 'give a shape a new, empty diagram of its own; returns its id (g1); one that exists already goes in with insertDiagram',
     fields: ['shape', 'name', 'id'],
     signature: 'shape!, name, id',
     example: { op: 'createSubDiagram', shape: 'Orders', name: 'Inside Orders' },
+  },
+  {
+    op: 'insertDiagram',
+    does: 'put a copy of a diagram that exists already inside a shape, with every diagram inside it, its pictures and its explanations: one operation in place of writing its shapes again; the shapes of the copy keep the ids they have in the original, the diagrams get new ones, and the result says which, and what stayed in the original (its stories, decisions and movies)',
+    fields: ['shape', 'from', 'document', 'name', 'id', 'replace', 'phase'],
+    signature: 'shape! (add it first), from (the id or the file name of a diagram of the workspace, as it stands now) or document (a whole drawing), name (default: the name of the original), id (of the diagram inside), replace (true: takes the place of a diagram with shapes that the shape has; an empty one gives way without it), phase (the phase of the original to copy, by its name)',
+    example: { op: 'insertDiagram', from: 'bakery', shape: 'Orders' },
   },
   {
     op: 'linkSubDiagram',

@@ -2,16 +2,20 @@ import { rm, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { diagramFile, refuseLyingTwice, slugify, Workspace } from '../server'
 import { changedMeanwhile } from '../server/workspace'
-import { remember, saidOfAStep, stepBack, stepBackFromShut, withWayOut } from '../server/history'
+import { keepReplaced, remember, saidOfAStep, stepBack, stepBackFromShut, withWayOut } from '../server/history'
 import { holdPackSetsOf } from '../server/packs'
 import type { ExportedFile, ExportRequestOptions } from '../server'
 import { applyOps, checkAnswer, factoryReport, runScenario, scenarioList, summarize, withKeptRun, withKeptRunsOf, withLucks } from '../src/api'
 import type { CheckAnswer, CheckAsked, DocumentSummary, FactoryAsked, FactoryPart, OpResult, RunReport, RunRequest, ScenarioInfo } from '../src/api'
 import { showId } from '../src/api/fields'
+import { inPlaceOf } from '../src/api/inPlaceOf'
+import { noDiagramSaid } from '../src/api/missingDiagram'
+import { endedWith, NONE_CHANGED } from '../src/api/refusedEnds'
+import type { Originals } from '../src/api/originals'
 import { unreadBendAnswer } from '../src/api/unreadBend'
 import { variableSet, variableValue, variableWritten } from '../src/api/variables.mjs'
 import { fileNameParts } from '../src/model/fileEnds'
-import { serializeDocument } from '../src/model/validate'
+import { parseDocument, serializeDocument } from '../src/model/validate'
 import type { KeptNamed } from '../src/model/validate'
 import { NAME, TECH } from '../src/name.mjs'
 import type { ArchDocument } from '../src/model/types'
@@ -26,6 +30,7 @@ import { startedInHand } from './host/found'
 import { commandName } from './host/installed'
 import { refuseNoId } from './idCanBe'
 import type { Io } from './io'
+import { placeTyped } from './many'
 import { pathSaid } from './pathSaid'
 import { exportLocally } from './render'
 
@@ -195,6 +200,15 @@ function isNotFound(error: unknown): boolean {
   return toCliError(error).exit === EXIT.notFound
 }
 
+/** The way on from an id that no diagram has, as the command says it: with the place that the command line named, so that the line lists the same workspace. */
+export const listsThem = (globals: Globals): string => `A "new" that was refused made none. ${commandName()} list${placeTyped(globals)} names those there are.`
+
+/** The refusal of an id that no diagram has, with the way on. Any other failure stays as it is. */
+function withTheWay(error: unknown, near: string | undefined, way: string | undefined): unknown {
+  const { missing } = error as { missing?: unknown }
+  return typeof missing === 'string' ? new CliError(noDiagramSaid(missing, { near, way }), EXIT.notFound, { ...toCliError(error).details, ...(near === undefined ? {} : { near }) }) : error
+}
+
 /**
  * Lets a diagram be named by its name as well as by its id: "Checkout flow" finds `checkout-flow`.
  *
@@ -203,9 +217,11 @@ function isNotFound(error: unknown): boolean {
  * The id-shaped form goes first because on a file system that ignores case `Checkout` would otherwise open
  * `checkout.superglass.json` under a second id. The id that worked is used from then on.
  *
+ * `way`: how the door that was asked lists the diagrams, said where none has the id.
+ *
  * @throws CliError `notAnIdSaid` for a text that can be the id of no diagram, before anything is asked for it
  */
-export function forgivingId(written: string): { current: () => string; run: <T>(action: (id: string) => Promise<T>) => Promise<T> } {
+export function forgivingId(written: string, way?: string): { current: () => string; run: <T>(action: (id: string) => Promise<T>) => Promise<T> } {
   refuseNoId(written)
   // Something that already has the shape of an id is an id, and nothing else is tried. Neither is a name with
   // no letter or digit in it: there is nothing to make an id from ("???" must not find a diagram called "diagram").
@@ -216,6 +232,7 @@ export function forgivingId(written: string): { current: () => string; run: <T>(
     run: async (action) => {
       if (resolved !== null) return action(resolved)
       let failure: unknown
+      let near: string | undefined
       for (const candidate of candidates) {
         try {
           const result = await action(candidate)
@@ -224,10 +241,11 @@ export function forgivingId(written: string): { current: () => string; run: <T>(
         } catch (error) {
           if (!isNotFound(error)) throw error
           failure = error
+          near ??= (error as { near?: string }).near
         }
       }
       // The last one tried is the id exactly as written: its message names what the person typed.
-      throw failure
+      throw withTheWay(failure, near, way)
     },
   }
 }
@@ -306,7 +324,7 @@ function serverHandle(client: ArchClient, id: IdInHand, workspace: string): Diag
   }
 }
 
-function noRevisions(ifRevision: number | undefined): void {
+export function noRevisions(ifRevision: number | undefined): void {
   if (ifRevision !== undefined) {
     throw new UsageError('--if-revision needs a running server: revisions are counted by the server, and files on their own have none.')
   }
@@ -419,6 +437,73 @@ async function undoneFromShut(file: string, refusal: TooLargeToOpen): Promise<{ 
   return { summary: summarize(stepped.written), revision: null, remaining: 0, note: stepped.note }
 }
 
+/** The diagrams that a batch for a file puts inside shapes: those that lie in the folder of the file. */
+export function originalsBeside(file: string, ops: readonly unknown[]): Promise<Originals | undefined> {
+  return new Workspace(path.dirname(file)).originalsFor(ops, fileStem(file))
+}
+
+/**
+ * A new drawing in the place of the one that a file holds (`new --file --replace`), as the workspace lays one in
+ * the place of a diagram: what the file held is kept next to it, so that an undo brings it back, and a file that
+ * is this drawing already is not written. Where it cannot be kept the file stays as it is. `before`: how much it held.
+ * @throws CliError where what the file holds cannot be read or kept
+ */
+export async function replaceFile(file: string, drawing: ArchDocument, cwd: string): Promise<{ doc: ArchDocument; changed: boolean; before: DocumentSummary }> {
+  const stood = await standingOf(file)
+  const { document: standing } = await readFile(file)
+  refuseTwin(file)
+  const text = diagramFileText(inPlaceOf(drawing, standing))
+  const { doc } = parseDocument(text)
+  const held = serializeDocument(standing)
+  const changed = serializeDocument(doc) !== held
+  if (changed) {
+    await refuseChanged(file, stood, cwd)
+    const notKept = await keepReplaced(path.dirname(file), historyName(file), held)
+    if (notKept !== null) throw new CliError(`${notKept} Or give --force in place of --replace: it keeps nothing of the earlier drawing.`, EXIT.refused)
+    await writeDiagramText(file, text)
+  }
+  return { doc, changed, before: summarize(standing) }
+}
+
+async function appliedToFile(file: string, ops: readonly unknown[], options: ApplyOptions, cwd: string): Promise<AppliedDiagram> {
+  noRevisions(options.ifRevision)
+  const stood = await standingOf(file)
+  const { document, warnings, asRead, kept } = await readFile(file)
+  const applied = applyOps(document, ops, { originals: await originalsBeside(file, ops) })
+  // Operations that changed nothing (a layout that left a tidy diagram alone) are not written, and not a step to undo.
+  const changed = serializeDocument(applied.doc) !== serializeDocument(document)
+  const bend = changed ? undefined : unreadBendAnswer(ops, applied.results, asRead, options)
+  if (changed) {
+    // Both refusals come before anything is kept or written, and a dry run asks them as the call in earnest does:
+    // it is refused with the same sentence. A drawing that is refused leaves no step to undo.
+    refuseTwin(file)
+    const text = diagramFileText(applied.doc)
+    if (!options.dryRun) {
+      await refuseChanged(file, stood, cwd)
+      // What the file held is kept next to it (.history), so the change can be undone.
+      await remember(path.dirname(file), historyName(file), serializeDocument(document))
+      await writeDiagramText(file, text)
+    }
+  } else if (bend?.cleared) {
+    // A bend that only the file says is not in the drawing: the drawing is written as it was read, behind the
+    // refusal that every write by a path asks, in a dry run too. The state before would be the same drawing,
+    // so no step to undo is kept.
+    refuseTwin(file)
+    if (!options.dryRun) {
+      await refuseChanged(file, stood, cwd)
+      await writeDiagramText(file, diagramFileText(document))
+    }
+  }
+  return { results: bend?.results ?? applied.results, warnings: [...warnings, ...applied.warnings], kept, revision: null, summary: summarize(applied.doc) }
+}
+
+/** A batch that was refused for a diagram file, as a workspace refuses one: it ends with what came of it. */
+function unchangedFile(error: unknown): CliError {
+  const failure = toCliError(error)
+  if (failure.exit === EXIT.notFound) return new CliError(failure.message, failure.exit, { ...failure.details, changed: false })
+  return failure.exit === EXIT.refused ? new CliError(endedWith(failure.message, NONE_CHANGED), failure.exit, { ...failure.details, changed: false }) : failure
+}
+
 function fileHandle(file: string, cwd: string): DiagramHandle {
   return {
     kind: 'file',
@@ -428,37 +513,9 @@ function fileHandle(file: string, cwd: string): DiagramHandle {
     workspace: () => path.dirname(file),
     describe: () => shown(file, cwd),
     read: async () => ({ ...(await readFile(file)), revision: null }),
-    apply: async (ops, options = {}) => {
-      noRevisions(options.ifRevision)
-      const stood = await standingOf(file)
-      const { document, warnings, asRead, kept } = await readFile(file)
-      const applied = applyOps(document, ops)
-      // Operations that changed nothing (a layout that left a tidy diagram alone) are not written, and not a step to undo.
-      const changed = serializeDocument(applied.doc) !== serializeDocument(document)
-      const bend = changed ? undefined : unreadBendAnswer(ops, applied.results, asRead, options)
-      if (changed) {
-        // Both refusals come before anything is kept or written, and a dry run asks them as the call in earnest does:
-        // it is refused with the same sentence. A drawing that is refused leaves no step to undo.
-        refuseTwin(file)
-        const text = diagramFileText(applied.doc)
-        if (!options.dryRun) {
-          await refuseChanged(file, stood, cwd)
-          // What the file held is kept next to it (.history), so the change can be undone.
-          await remember(path.dirname(file), historyName(file), serializeDocument(document))
-          await writeDiagramText(file, text)
-        }
-      } else if (bend?.cleared) {
-        // A bend that only the file says is not in the drawing: the drawing is written as it was read, behind the
-        // refusal that every write by a path asks, in a dry run too. The state before would be the same drawing,
-        // so no step to undo is kept.
-        refuseTwin(file)
-        if (!options.dryRun) {
-          await refuseChanged(file, stood, cwd)
-          await writeDiagramText(file, diagramFileText(document))
-        }
-      }
-      return { results: bend?.results ?? applied.results, warnings: [...warnings, ...applied.warnings], kept, revision: null, summary: summarize(applied.doc) }
-    },
+    apply: (ops, options = {}) => appliedToFile(file, ops, options, cwd).catch((error: unknown) => {
+      throw unchangedFile(error)
+    }),
     check: async (asked) => {
       const { document, kept } = await readFile(file)
       return { ...checkAnswer(document, asked), kept }
@@ -523,5 +580,5 @@ export function inWorkspace(where: Where, id: IdInHand, cwd: string): DiagramHan
 export async function openDiagram(written: string, globals: Globals, io: Io): Promise<DiagramHandle> {
   const ref = parseDiagramRef(written, io.cwd, io.home)
   if (ref.kind === 'file') return fileHandle(ref.path, io.cwd)
-  return inWorkspace(await resolveWhere(globals, io), forgivingId(ref.id), io.cwd)
+  return inWorkspace(await resolveWhere(globals, io), forgivingId(ref.id, listsThem(globals)), io.cwd)
 }

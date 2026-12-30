@@ -1,5 +1,5 @@
 import { produce } from 'immer'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { dataUrl } from '../files/base64'
 import { FILE_LIMITS } from '../files/limits'
 import { entry, factsOf } from '../files/table'
@@ -135,6 +135,16 @@ describe('a drawing laid inside a shape of another', () => {
     expect(inside(doc, laid(doc, long, { id: undefined }, { diagram: 'g1', shape: 'n1' }).id).name).toHaveLength(LIMITS.name)
   })
 
+  it('keeps its name as a file keeps one: on one line, with no control character, so that its file reads back with nothing to say', () => {
+    const escape = String.fromCharCode(27)
+    const doc = street()
+    const { id } = laid(doc, bakery(), { name: `  ${escape}[2JOur\nbakery${String.fromCharCode(7)} ` })
+    expect(doc.diagrams?.[id].name).toBe('[2JOur bakery')
+    const { doc: read, warnings } = parseDocument(serializeDocument(doc))
+    expect(warnings).toEqual([])
+    expect(read.diagrams?.[id].name).toBe('[2JOur bakery')
+  })
+
   it('goes into a shape of a diagram further in, of the diagram on the stage and of one under it', () => {
     const further = street()
     laid(further, bakery(), {}, { diagram: 'g1', shape: 'n1' })
@@ -252,6 +262,21 @@ describe('what a copy of a drawing brings with it', () => {
     expect(doc.files.f3.name).toBe('Rye.png')
     expect('filesLeft' in answer).toBe(false)
     readBack(doc)
+  })
+
+  it('has entries of its own for its files, and never copies their text', () => {
+    const original = bakery()
+    original.files = { f1: photo('W'.repeat(50_000)) }
+    original.diagrams!.g1.nodes.n2.style = { ...original.diagrams!.g1.nodes.n2.style, picture: 'f1' }
+    const copied = vi.spyOn(globalThis, 'structuredClone')
+    const doc = street()
+    laid(doc, original)
+    const longest = Math.max(...copied.mock.calls.map(([value]) => JSON.stringify(value)?.length ?? 0))
+    copied.mockRestore()
+    const [landed] = Object.values(doc.files!)
+    expect(longest).toBeLessThan(50_000)
+    expect(landed).toStrictEqual(original.files.f1)
+    expect(landed).not.toBe(original.files.f1)
   })
 
   it('comes without the files that find no room, says how many, and a shape that stood by a 3D model stands as a plain one', () => {
@@ -485,6 +510,16 @@ describe('what is refused, with the document as it was', () => {
 
   it('a phase that the original has not: the sentence names those it has', () => {
     expect(refused(street(), phasesFixture(), { phase: 'Later' })).toEqual({ ok: false, why: 'noPhase', say: 'No phase “Later”. The phases are “Today”, “Pilot”, “Scale”.' })
+  })
+
+  it('a phase that the original has not, said on one line, with no control character and no longer than the name of a phase', () => {
+    const escape = String.fromCharCode(27)
+    const refused = (phase: string): string => {
+      const answer = layInsideCopy(street(), { diagram: null, shape: 'n1' }, bakery(), { phase })
+      return !answer.ok && answer.why === 'noPhase' ? answer.say : ''
+    }
+    expect(refused(`${escape}[2JLa\nter`)).toBe('No phase “[2JLa ter”. This drawing has no phases.')
+    expect(refused('m'.repeat(100_000)).length).toBeLessThan(LIMITS.phaseName + 60)
   })
 
   it('a shape whose diagram holds shapes, until it is told to replace it', () => {

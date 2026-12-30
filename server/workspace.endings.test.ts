@@ -160,12 +160,12 @@ describe('a diagram’s file under the ending of today’s word or of an earlier
     const asked = [
       () => workspace.get('checkout'),
       () => workspace.check('checkout'),
-      () => workspace.applyOps('checkout', ADD_AGENTS),
       () => workspace.replace('checkout', createDocument('Another')),
       () => workspace.undo('checkout'),
       () => workspace.remove('checkout'),
     ]
     for (const ask of asked) await expect(ask()).rejects.toMatchObject({ code: 'unreadable', status: 422, message: twice('checkout') })
+    await expect(workspace.applyOps('checkout', ADD_AGENTS)).rejects.toMatchObject({ code: 'unreadable', status: 422, message: `${twice('checkout')} Nothing was changed.` })
     await expect(workspace.create({ id: 'checkout' })).rejects.toMatchObject({ code: 'exists' })
     expect(await everything()).toEqual(before)
     expect(heard).toEqual([])

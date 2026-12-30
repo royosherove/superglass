@@ -15,7 +15,7 @@ import { laid, made, markedLibrary } from '../src/threats/testing'
 import type { Made } from '../src/threats/testing'
 import { THREAT_PARTS, threatModelTold } from '../src/threats/told'
 import { Backend } from './backend'
-import { createMcpServer } from './server'
+import { createMcpServer, LISTS_THEM } from './server'
 
 /*
  * get_threat_model: what a drawing shows when it is read as a threat model, asked by an agent in one call.
@@ -295,6 +295,6 @@ describe('get_threat_model', () => {
     expect((await call({ id: 'two', onyl: 'findings' })).isError).toBe(true)
     const none = await call({ id: 'nope' })
     expect(none.isError).toBe(true)
-    expect(none.text).toBe('There is no diagram called "nope" in the workspace.')
+    expect(none.text).toBe(`There is no diagram called "nope" in the workspace. ${LISTS_THEM}`)
   })
 })

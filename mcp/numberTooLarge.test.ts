@@ -36,8 +36,8 @@ describe('a number too large to be a number, through the MCP server', () => {
   it('apply_ops refuses a batch that holds a number too large to be a number, names the operation and the field, and nothing is written', async () => {
     const stood = await server.stands()
     for (const { what, ops, refused } of TOO_LARGE) {
-      expect([what, await applyOps(ops)]).toEqual([what, { isError: true, text: refused }])
-      expect([what, await applyOps(ops, { dryRun: true })]).toEqual([what, { isError: true, text: refused }])
+      expect([what, await applyOps(ops)]).toEqual([what, { isError: true, text: `${refused} Nothing was changed.` }])
+      expect([what, await applyOps(ops, { dryRun: true })]).toEqual([what, { isError: true, text: `${refused} Nothing was changed.` }])
     }
     expect(await server.stands()).toEqual(stood)
   })

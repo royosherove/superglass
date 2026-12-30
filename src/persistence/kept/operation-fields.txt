@@ -256,6 +256,46 @@ groupShapes id: refused
 groupShapes op: refused
 groupShapes shape: refused
 groupShapes shapes[]: refused
+insertDiagram diagram: refused
+insertDiagram document (a name): nothing kept
+insertDiagram document.edges (a name): nothing kept
+insertDiagram document.edges.fills (a name): nothing kept
+insertDiagram document.edges.fills.id: nothing kept
+insertDiagram document.edges.fills.label: kept
+insertDiagram document.edges.fills.source (a name): nothing kept
+insertDiagram document.edges.fills.source.nodeId: nothing kept
+insertDiagram document.edges.fills.target (a name): nothing kept
+insertDiagram document.edges.fills.target.nodeId: nothing kept
+insertDiagram document.format: refused
+insertDiagram document.groundLayerId: nothing kept
+insertDiagram document.id: nothing kept
+insertDiagram document.layers[] (a name): nothing kept
+insertDiagram document.layers[].id: nothing kept
+insertDiagram document.layers[].name: kept
+insertDiagram document.name: nothing kept
+insertDiagram document.nodes (a name): nothing kept
+insertDiagram document.nodes.shelf (a name): nothing kept
+insertDiagram document.nodes.shelf.id: nothing kept
+insertDiagram document.nodes.shelf.kind: nothing kept
+insertDiagram document.nodes.shelf.label: kept
+insertDiagram document.nodes.shelf.layerId: nothing kept
+insertDiagram document.nodes.shelf.position (a name): nothing kept
+insertDiagram document.nodes.till (a name): nothing kept
+insertDiagram document.nodes.till.id: nothing kept
+insertDiagram document.nodes.till.kind: nothing kept
+insertDiagram document.nodes.till.label: kept
+insertDiagram document.nodes.till.layerId: nothing kept
+insertDiagram document.nodes.till.position (a name): nothing kept
+insertDiagram document.phases[] (a name): nothing kept
+insertDiagram document.phases[].id: nothing kept
+insertDiagram document.phases[].name: nothing kept
+insertDiagram from: refused
+insertDiagram id: refused
+insertDiagram name: kept
+insertDiagram op: refused
+insertDiagram phase: refused
+insertDiagram replace: refused
+insertDiagram shape: refused
 layout connectors: refused
 layout connectorsOnly: refused
 layout connectors[]: refused

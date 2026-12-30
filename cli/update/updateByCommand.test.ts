@@ -8,7 +8,7 @@ import type { Outcome } from '../command'
 import { EXIT } from '../errors'
 import { installSkill } from '../skill'
 import { checkedOf } from './checked'
-import { beforeSaid, REFRESH } from './installSaid'
+import { beforeSaid, REFRESH, stoppingSaid } from './installSaid'
 import { globalCopyIn, nodeIn, npmIn, projectCopyIn } from './madeUp'
 import { appIn, npmError, standInNpm } from './npmStandIn'
 import type { Npm } from './npmStandIn'
@@ -81,7 +81,7 @@ describe('superglass update, for a copy that the app updates', () => {
       'Checking the copy in its place.',
     ])
     expect(said.exit).toBe(EXIT.ok)
-    expect(said.text.split('\n')).toEqual(['Superglass 0.4.0 is installed. You had 0.3.0.', `The skill in ${skill} was written again.`, expect.stringMatching(/^To start it: .* start$/), REFRESH])
+    expect(said.text.split('\n')).toEqual(['Superglass 0.4.0 is installed. You had 0.3.0.', `The skill in ${skill} was written again.`, expect.stringMatching(/^To start it: .* start$/), REFRESH, 'To go back to 0.3.0, run: npm install -g @inceptionstack/superglass@0.3.0'])
     expect(version()).toBe('0.4.0')
     expect(typedLine).toHaveBeenCalledTimes(1)
   })
@@ -106,6 +106,7 @@ describe('superglass update, for a copy that the app updates', () => {
   it('for a copy in a project names the project, that its package.json and its lock file change, and what npm removes there', async () => {
     const { said, err } = await update('in a project', { yes: true, project: true })
     expect(err[1]).toBe(`This installs Superglass 0.4.0 in the project ${path.join(folder, 'in a project', 'project')}. Its package.json and its lock file change.`)
+    expect(said.text.split('\n').at(-1)).toBe(`To go back to 0.3.0, run this in ${path.join(folder, 'in a project', 'project')}: npm install @inceptionstack/superglass@0.3.0`)
     expect(err[2]).toBe('npm also removes from its node_modules every package that its package.json does not ask for, such as one that you linked or copied there.')
     expect(said.exit).toBe(EXIT.ok)
   })
@@ -179,6 +180,16 @@ describe('superglass update, where nothing is installed or something fails', () 
     expect(broken.said.json).toMatchObject({ update: { state: 'failed', changed: 'maybe' } })
   })
 
+  it.each(['stdout', 'stderr'] as const)('goes on where the terminal closed and %s cannot be written, so that npm puts the copy back', async (to) => {
+    const { said } = await update(`closed ${to}`, { yes: true, npm: standInNpm({ first: (run) => new Promise((resolve) => {
+      run.gone?.addEventListener('abort', () => resolve({ by: 'called-off', code: null, out: '', tail: '' }))
+      process.emit('SIGHUP')
+      process[to].emit('error', Object.assign(new Error('write EIO'), { code: 'EIO' }))
+    }) }) })
+    expect(said.text).toBe('It was stopped. Nothing was changed: Superglass 0.3.0 is as it was.')
+    process[to].emit('error', new Error('write EIO'))
+  })
+
   it.each(['SIGINT', 'SIGTERM', 'SIGHUP'] as const)('%s calls npm off and does not end the command before it says how the copy stands', async (signal) => {
     const listeners = process.listenerCount(signal)
     const { said, err } = await update(`by ${signal}`, { yes: true, npm: standInNpm({ first: (run) => new Promise((resolve) => {
@@ -187,8 +198,20 @@ describe('superglass update, where nothing is installed or something fails', () 
       process.emit(signal)
     }) }) })
     expect(said).toMatchObject({ exit: EXIT.failed, text: 'It was stopped. Nothing was changed: Superglass 0.3.0 is as it was.' })
-    expect(err.filter((line) => line.startsWith('Stopping'))).toHaveLength(1)
+    expect(err.slice(-2)).toEqual([stoppingSaid('fetching', false), stoppingSaid('fetching', true)])
     expect(process.listenerCount(signal)).toBe(listeners)
+  })
+
+  it('a signal while npm lays the copy, and each one after it, says that npm needs its time; with --json none says anything', async () => {
+    const npm = (): Npm => standInNpm({ second: () => {
+      for (let nth = 0; nth < 3; nth += 1) process.emit('SIGINT')
+      return { by: 'called-off', code: null, out: '', tail: '' }
+    } })
+    const { said, err } = await update('while it lays', { yes: true, npm: npm() })
+    expect(said.text).toBe('It was stopped. Nothing was changed: Superglass 0.3.0 is as it was.')
+    const from = err.indexOf(stoppingSaid('installing', false))
+    expect(err.slice(from, from + 3)).toEqual([stoppingSaid('installing', false), stoppingSaid('installing', true), stoppingSaid('installing', true)])
+    expect((await update('while it lays, as an object', { yes: true, json: true, npm: npm() })).err).toEqual([])
   })
 
   it('installs nothing where the streams hand it nothing that installs', async () => {

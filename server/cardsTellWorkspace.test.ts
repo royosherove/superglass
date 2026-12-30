@@ -72,7 +72,7 @@ describe('a batch of 10,000 other cards on one shape in a workspace', () => {
         (error: unknown) => error,
       )
       expect(refused).toBeInstanceOf(WorkspaceError)
-      expect([(refused as WorkspaceError).opIndex, (refused as WorkspaceError).message]).toEqual([inMemory.index, inMemory.message])
+      expect([(refused as WorkspaceError).opIndex, (refused as WorkspaceError).message]).toEqual([inMemory.index, `${inMemory.message} Nothing was changed.`])
     }
     expect(await readFile(file, 'utf8')).toBe(text)
     expect((await workspace.get('pantry')).revision).toBe(before.revision)

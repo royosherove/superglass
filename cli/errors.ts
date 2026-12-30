@@ -75,6 +75,9 @@ export function toCliError(error: unknown): CliError {
   const opIndex = field(error, 'opIndex') ?? (error.name === 'OpError' ? field(error, 'index') : undefined)
   if (typeof revision === 'number') details.revision = revision
   if (typeof opIndex === 'number') details.opIndex = opIndex
+  const near = field(error, 'near')
+  if (typeof near === 'string') details.near = near
+  Object.assign(details, field(error, 'came'))
 
   if (error.name === 'ServerUnreachable' || error.name === 'ServerOlder') return new CliError(error.message, EXIT.unavailable)
   if (error.name === 'OpError' || error.name === 'DocumentError') return new CliError(error.message, EXIT.refused, details)

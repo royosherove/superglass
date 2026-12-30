@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { showLines } from '../src/api/fields'
+import { NONE_MADE } from '../src/api/refusedEnds'
 import { LIMITS, parseDocument } from '../src/model/validate'
 import { EXIT } from './errors'
 import { commandName } from './host/installed'
@@ -114,7 +115,7 @@ describe('"new --file" on a file that is there already', () => {
     expect((await said(['new', 'Orders', '--file', file], folder)).exit).toBe(EXIT.ok)
     const again = await said(['new', 'Orders', '--file', file], folder)
     expect(again.exit).toBe(EXIT.refused)
-    expect(again.err).toBe(`superglass: ${file} already exists. Use --force to replace it, or change it with "${commandName()} apply".`)
+    expect(again.err).toBe(`superglass: ${file} already exists. Use --force to replace it, or change it with "${commandName()} apply". ${NONE_MADE}`)
   })
 
   it('names a path with a line break and a mark in it as a message names any text: sixty units, in letters alone', async () => {

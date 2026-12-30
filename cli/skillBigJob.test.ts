@@ -101,7 +101,10 @@ describe('the page on a big job', () => {
   it('checks the diagrams that a script made with one command, once they are all there', async () => {
     const text = await page(FILE)
     expect(text).toContain('`sg check --all`')
-    expect(text.indexOf('sg check --all')).toBeGreaterThan(text.indexOf('6. **Then the rest**'))
+    const all = text.indexOf('6. **Then all of them**')
+    expect(all).toBeGreaterThan(0)
+    expect(text.indexOf('sg new --from-ops . --replace')).toBeGreaterThan(all)
+    expect(text.indexOf('sg check --all')).toBeGreaterThan(all)
   })
 
   it('has a batch for the look that reaches the shapes of every level', async () => {

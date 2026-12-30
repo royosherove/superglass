@@ -39,6 +39,7 @@ For more than three diagrams, or diagrams inside shapes. Do the steps in this or
 
    - A new inner diagram has one empty layer, `Layer 1`: rename it and use it, as here. Where the batch adds layers of its own to that diagram, `Layer 1` goes by itself.
    - `linkSubDiagram` lets a second shape open the same inner diagram, drawn once. A shape that leads to another diagram of the workspace is `"concept": "linked-diagram"` with `"linkedDiagram": "returns"`, the id of that diagram.
+   - **Large diagrams that hold small ones**: make the small ones first, each as a diagram of the workspace. Then put a copy of each into the large one: `{ "op": "insertDiagram", "from": "returns", "shape": "returns", "id": "inside-returns" }`, after the `addShape` of that shape. The copy brings every level, picture and explanation. Its shapes keep their ids: change one with `"diagram": "inside-returns"`. Never write the shapes of a small diagram again. A copy does not follow its original: after a change in the small one, send the operation again with `"replace": true`.
    - What the colours mean: `{ "op": "addLegend", "colours": { "#2f7d5b": "We build it", "smoke": "We buy it" }, "everywhere": true }`, last in `style.json`: a legend in every diagram, with the line styles below where there are two or more. Sent again, it takes its own place.
 4. **One file for the look**, `style.json`, for every diagram and every level of it:
 
@@ -59,8 +60,15 @@ For more than three diagrams, or diagrams inside shapes. Do the steps in this or
    sg screenshot orders --in g1 --view 3d --out orders-g1-3d.png
    ```
 
-   Look at all three pictures. What is wrong here is wrong in every diagram that you make after it.
-6. **Then the rest**: the same lines for each file, in a script, without `sg check`: the next step checks them all. Where one is refused, mend its file and send it again before you go on. A diagram that a script made is changed in its file of operations, not beside it: the next run of the script would lose the change.
+   Look at all three pictures. What is wrong here is wrong in every diagram that you make after it. Where large diagrams hold small ones, finish one small one first, then one large one with its copies.
+6. **Then all of them**, with one command for the folder that holds the files of operations:
+
+   ```bash
+   sg new --from-ops . --replace          # each orders.ops.json makes the diagram orders
+   for f in *.ops.json; do sg apply "${f%.ops.json}" style.json; done
+   ```
+
+   It tries every file before it makes the first diagram. Where one is refused it makes nothing and says what is wrong with each: mend those files and type the same line again. A diagram that was made this way is changed in its file of operations, not beside it: the next run would replace the change.
 7. **Check them all in one command**: `sg check --all` gives a line for each and names what was not read. A script reads `sg check --all --json`: `results` holds an answer for each diagram. Then **fix** them: `--fix` cures most of it on every level of each and moves no shape: a connector through a shape or along another, a label on a shape, an empty `Layer 1`. Exit 4 says that something is left.
 
    ```bash

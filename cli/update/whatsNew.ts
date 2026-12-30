@@ -29,9 +29,10 @@ export interface ReleaseNews {
 
 /**
  * What no line holds: control letters, marks that are not seen (the marks of direction among them), halves of
- * letters, letters of private use, the two separators of lines, and every blank but the plain one.
+ * letters, letters of private use, numbers that no letter has yet, the blank of braille, the two separators of
+ * lines, and every blank but the plain one.
  */
-const UNSEEN = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]|(?! )\p{Zs}/u
+const UNSEEN = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]|(?! )\p{Zs}/u
 
 /** Whether a line is one: a text of 1 to `MOST_LETTERS` letters that are all seen, with no blank at its ends. */
 function isLine(said: unknown): said is string {
@@ -105,12 +106,14 @@ export function readNewsPage(page: string): { releases: ReleaseNews[]; wrong: st
 
 /**
  * The field for the package.json of a release: the last releases of the page, that one and those before it. With
- * a sentence where the page has another form, which leaves the field empty, or has no line for the release.
+ * a sentence where the page has another form or is not there (null), which leaves the field empty, or has no line
+ * for the release.
  */
-export function whatsNewField(page: string, version: string): { whatsNew: ReleaseNews[]; says: string[] } {
+export function whatsNewField(page: string | null, version: string): { whatsNew: ReleaseNews[]; says: string[] } {
+  if (page === null) return { whatsNew: [], says: ['The page is not there: nobody is told what is new in this release.'] }
   const { releases, wrong } = readNewsPage(page)
   if (wrong.length > 0) return { whatsNew: [], says: wrong }
   const own = readVersion(version)
   const whatsNew = releases.filter((release) => own !== null && order(readVersion(release.version)!, own) <= 0).slice(0, MOST_RELEASES)
-  return { whatsNew, says: own !== null && whatsNew[0]?.version === writeVersion(own) ? [] : [`There is no heading for ${version}: nobody is told what is new in it.`] }
+  return { whatsNew, says: own !== null && whatsNew[0]?.version === writeVersion(own) ? [] : [`There is no heading for ${own === null ? JSON.stringify(version) : version}: nobody is told what is new in it.`] }
 }

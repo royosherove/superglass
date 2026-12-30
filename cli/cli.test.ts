@@ -521,7 +521,7 @@ describe('on a workspace folder, with no server', () => {
   it('status says there is no server, and exits with 5', async () => {
     const ran = await arch3d(['status', '--json'], { cwd: dir })
     expect(ran.code).toBe(EXIT.unavailable)
-    expect(ran.json()).toEqual({ running: false, url: 'http://127.0.0.1:1', folder: path.join(dir, 'diagrams') })
+    expect(ran.json()).toEqual({ running: false, url: 'http://127.0.0.1:1', folder: path.join(dir, 'diagrams'), usedByCommandsHere: false })
   })
 
   it('status names the folder of the variable where no server answers, under today\'s name before the earlier one', async () => {

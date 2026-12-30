@@ -18,12 +18,14 @@ export interface ReleaseNews {
   lines: readonly string[]
 }
 
-/** Control letters, marks that are not seen (the marks of direction among them), halves of letters, letters of private use, separators of lines, and every blank but the plain one. */
-const UNSEEN = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]|(?! )\p{Zs}/u
+/** Control letters, marks that are not seen (the marks of direction among them), halves of letters, letters of private use, numbers that no letter has yet, the blank of braille, separators of lines, and every blank but the plain one. */
+const UNSEEN = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]|(?! )\p{Zs}/u
 
-function isLine(said: unknown): said is string {
-  return typeof said === 'string' && said.length > 0 && said.length <= MOST_LETTERS && said === said.trim() && !UNSEEN.test(said)
+/** A text that can be shown as it is: something is written in it, every letter of it is seen, and it has no more than the most. */
+export function isShown(said: unknown, most: number): said is string {
+  return typeof said === 'string' && said.length > 0 && said.length <= most && said === said.trim() && !UNSEEN.test(said)
 }
+const isLine = (said: unknown): said is string => isShown(said, MOST_LETTERS)
 
 function isRelease(said: unknown): said is ReleaseNews {
   if (typeof said !== 'object' || said === null) return false

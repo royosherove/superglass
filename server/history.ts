@@ -1,6 +1,6 @@
 import { constants } from 'node:fs'
 import type { Stats } from 'node:fs'
-import { link, lstat, mkdir, open, readdir, rm, writeFile } from 'node:fs/promises'
+import { access, link, lstat, mkdir, open, readdir, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { textUpTo } from '../cli/io'
 import type { ArchDocument } from '../src/model/types'
@@ -116,20 +116,74 @@ async function textOf(file: string): Promise<string | { why: string }> {
   }
 }
 
-/** Keeps `text` (the diagram as it was) so that a later `stepBack` can bring it back. Never throws: undo is a convenience. */
-export async function remember(dir: string, id: string, text: string): Promise<void> {
+/** How many names are tried for an earlier state where other states of the same millisecond have the first ones. */
+const NAMES_TRIED = 100
+
+/** Writes an earlier state under a name that no file has, and takes away what was written of it where the write fails. Names sort by time; the counter keeps two saves within one millisecond apart. */
+async function writeState(folder: string, count: number, text: string): Promise<void> {
+  const time = String(Date.now()).padStart(15, '0')
+  for (let number = count; ; number += 1) {
+    const file = path.join(folder, `${time}-${String(number).padStart(4, '0')}.json`)
+    const opened = await open(file, 'wx').catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'EEXIST' && number < count + NAMES_TRIED) return null
+      throw error
+    })
+    if (opened === null) continue
+    try {
+      await opened.writeFile(text, 'utf8').finally(() => opened.close())
+    } catch (error) {
+      await rm(file, { force: true }).catch(() => undefined)
+      throw error
+    }
+    return
+  }
+}
+
+/**
+ * Keeps `text` (the diagram as it was) so that a later `stepBack` can bring it back. Never throws: a folder that
+ * cannot be written to costs the undo, not the change. Null where the text is kept; else why it is not: the short
+ * name that the system gives, or an empty text. A state past the last `KEEP` that cannot be removed stays.
+ */
+export async function remember(dir: string, id: string, text: string): Promise<{ why: string } | null> {
   const folder = await folderOf(dir, id)
-  if (folder === null) return
+  if (folder === null) return { why: '' }
+  let known: string[]
   try {
     await mkdir(folder, { recursive: true })
-    const known = await entries(folder)
-    // Names sort by time; the counter keeps two saves within one millisecond apart.
-    const name = `${String(Date.now()).padStart(15, '0')}-${String(known.length).padStart(4, '0')}.json`
-    await writeFile(path.join(folder, name), text, 'utf8')
-    for (const old of known.slice(0, Math.max(0, known.length + 1 - KEEP))) await rm(path.join(folder, old), { force: true })
-  } catch {
-    // A folder that cannot be written to costs the undo, not the change.
+    known = await entries(folder)
+    await writeState(folder, known.length, text)
+  } catch (error) {
+    return { why: nameOf(error) }
   }
+  for (const old of known.slice(0, Math.max(0, known.length + 1 - KEEP))) await rm(path.join(folder, old), { force: true }).catch(() => undefined)
+  return null
+}
+
+/** Said of a drawing that was not replaced, as the one that stands could not be kept. `why`: the short name that the system gives, or an empty text. */
+export const notReplacedNotKept = (why: string): string =>
+  `The drawing that stands could not be kept for an undo${inBrackets(why)}, so it was left as it is. Its earlier states go under ${HISTORY_FOLDER} beside it, which must be a plain folder that can be written to, on a disk with room. Then do the same again.`
+
+/** Said of a drawing that was not replaced, as an undo could not put back the one that stands: written out it is longer than a drawing file may be. */
+export const NOT_REPLACED_TOO_LONG = 'The drawing that stands is too long to be kept for an undo, so it was left as it is.'
+
+/** What `keepReplaced` would say, by a look at the folders alone: nothing is written, so a disk that is full is not seen. */
+export async function askToKeepReplaced(dir: string, id: string, text: string): Promise<string | null> {
+  if (text.length > LIMITS.text) return NOT_REPLACED_TOO_LONG
+  const folder = await folderOf(dir, id)
+  if (folder === null) return notReplacedNotKept('')
+  // The first of them that stands is the one in which something is made.
+  for (const at of [folder, path.dirname(folder), dir]) {
+    const why = await access(at, constants.W_OK | constants.X_OK).then(() => null, nameOf)
+    if (why !== 'ENOENT') return why === null ? null : notReplacedNotKept(why)
+  }
+  return null
+}
+
+/** Keeps the drawing that a new one is about to replace whole. Null where it is kept; else what to say of the replace, which must not be done then. */
+export async function keepReplaced(dir: string, id: string, text: string): Promise<string | null> {
+  if (text.length > LIMITS.text) return NOT_REPLACED_TOO_LONG
+  const failed = await remember(dir, id, text)
+  return failed === null ? null : notReplacedNotKept(failed.why)
 }
 
 /**

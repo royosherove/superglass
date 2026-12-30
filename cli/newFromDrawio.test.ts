@@ -13,6 +13,7 @@ import { DRAWIO_LIMITS } from '../src/drawio/limits'
 import { arrow, box, cell, drawn, file as pages, FILLED, geometry, mermaidPicture, packed, page } from '../src/drawio/testing/file'
 import { carriesOldKey } from '../src/import/testing/oldKeyDecidesNothing'
 import { saysNoWork } from '../src/model/saysNoWork'
+import { NONE_MADE } from '../src/api/refusedEnds'
 import type { ArchDocument } from '../src/model/types'
 import { parseDocument, serializeDocument } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
@@ -289,8 +290,8 @@ describe('superglass new --from-drawio: what the answer says', () => {
       const file = await fileOf(FOUR)
       const workspace = path.join(path.dirname(file), 'workspace')
       const answer = await reading(file, ['new', '--from-drawio', 'plan.drawio', '--dir', workspace])
-      const created = (id: string, holds: string): string[] => [`Created "${id}" in ${workspace} ${holds}`, NO_SERVER]
-      expect(answer.out.split('\n')).toEqual([FOUR_PAGES, EACH[0], ...created('billing', HOLDS_TWO), EACH[1], ...created('plan-2', HOLDS_ONE), EACH[2], ...created('billing-2', HOLDS_ONE), NOT_READ, NOT_CHANGED])
+      const created = (id: string, holds: string, ...taken: string[]): string[] => [`Created "${id}" in ${workspace} ${holds}`, ...taken, NO_SERVER]
+      expect(answer.out.split('\n')).toEqual([FOUR_PAGES, EACH[0], ...created('billing', HOLDS_TWO), EACH[1], ...created('plan-2', HOLDS_ONE), EACH[2], ...created('billing-2', HOLDS_ONE, '"billing" was taken, so this one is "billing-2".'), NOT_READ, NOT_CHANGED])
       const names = await Promise.all(['billing', 'plan-2', 'billing-2'].map(async (id) => parseDocument(await fromFile(diagramFile(workspace, id))).doc.name))
       expect(names).toEqual(['Billing', 'plan 2', 'Billing'])
     })
@@ -507,8 +508,8 @@ describe('superglass new --from-drawio: a file of which nothing is made', () => 
   it('refuses a path with no file and a folder in the sentences of every file that is read (exit 3)', async () => {
     const file = await fileOf(TWO)
     const missing = path.join(path.dirname(file), 'none.drawio')
-    expect(await refused(missing, ['new', '--from-drawio', 'none.drawio'])).toEqual([EXIT.notFound, sentence(`There is no file at ${pathSaid(missing)}.`)])
-    expect(await refused(file, ['new', '--from-drawio', '.'])).toEqual([EXIT.notFound, sentence(`${pathSaid(path.dirname(file))} is a folder, not a file.`)])
+    expect(await refused(missing, ['new', '--from-drawio', 'none.drawio'])).toEqual([EXIT.notFound, sentence(`There is no file at ${pathSaid(missing)}. ${NONE_MADE}`)])
+    expect(await refused(file, ['new', '--from-drawio', '.'])).toEqual([EXIT.notFound, sentence(`${pathSaid(path.dirname(file))} is a folder, not a file. ${NONE_MADE}`)])
     expect(asked).not.toHaveBeenCalled()
   })
 
@@ -518,7 +519,7 @@ describe('superglass new --from-drawio: a file of which nothing is made', () => 
     for (const pipe of [silent, written]) execFileSync('mkfifo', [pipe])
     const before = await everyFile(base)
     const ended = await said(['new', '--from-drawio', 'silent.drawio', '--dir', path.join(base, 'workspace')], base, 50)
-    expect(ended).toEqual({ exit: EXIT.notFound, out: '', err: sentence(`${silent} is a pipe that nobody finished writing to within 0.05 seconds, not a file.`) })
+    expect(ended).toEqual({ exit: EXIT.notFound, out: '', err: sentence(`${silent} is a pipe that nobody finished writing to within 0.05 seconds, not a file. ${NONE_MADE}`) })
     expect(asked).not.toHaveBeenCalled()
     const writing = open(written, 'w').then(async (end) => {
       await end.write(TWO)
@@ -565,7 +566,7 @@ describe('superglass new --from-drawio: a file of which nothing is made', () => 
 
   it('answers a refusal under --json as every failure of the command line: its sentence and its exit code', async () => {
     const [exit, err] = await refused(await fileOf('Alpha, Beta'), ['new', '--from-drawio', 'plan.drawio', '--json'])
-    expect([exit, JSON.parse(err)]).toEqual([EXIT.refused, { error: '“plan.drawio” is not a draw.io diagram, so nothing was made.', exit: EXIT.refused }])
+    expect([exit, JSON.parse(err)]).toEqual([EXIT.refused, { error: '“plan.drawio” is not a draw.io diagram, so nothing was made.', exit: EXIT.refused, made: false }])
   })
 
   it('refuses options that do not go together (exit 2), each with where the options of "new" are told', async () => {

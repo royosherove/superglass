@@ -7,19 +7,29 @@ import { PastBound, textUpTo } from '../cli/io'
 import { applyOps, checkAnswer, createFromOps, summarize, withKeptRun, withKeptRunsOf } from '../src/api'
 import type { CheckAnswer, CheckAsked, OpResult } from '../src/api'
 import type { ApplyOptions } from '../src/api/ops'
-import { isFoundId, isPlainId, LONGEST_ID, show, showId, showLines } from '../src/api/fields'
+import type { DocumentSummary } from '../src/api'
+import { namesOriginals, originalId, readOriginals } from '../src/api/originals'
+import type { Originals } from '../src/api/originals'
+import { isFoundId, isPlainId, LONGEST_FOUND_ID, LONGEST_ID, show, showId, showLines } from '../src/api/fields'
+import { inPlaceOf } from '../src/api/inPlaceOf'
+import { aLetterAway, noDiagramSaid } from '../src/api/missingDiagram'
+import { endedWith, NONE_CHANGED, NONE_MADE, NONE_REPLACED } from '../src/api/refusedEnds'
+import type { CameOfIt } from '../src/api/refusedEnds'
+import { takenSaid } from '../src/api/takenId'
 import { drawingTooLong, notWritten } from '../src/api/tooLongSaid'
 import { unreadBendAnswer } from '../src/api/unreadBend'
 import type { FileAsRead } from '../src/api/unreadBend'
 import { flattenToRoot } from '../src/model/diagrams'
 import { fileNameParts, fileNameWritten, fileNamesRead } from '../src/model/fileEnds'
 import { cutTo, nameTyped } from '../src/model/line'
+import { otherNameSaid, sameName } from '../src/api/otherName'
+import type { OtherNamed } from '../src/api/otherName'
 import type { ArchDocument, RunSummary } from '../src/model/types'
 import { DocumentError, keptNamed, LIMITS, parseDocument, serializeDocument } from '../src/model/validate'
 import type { KeptNamed, ParsedDocument } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
 import { DIAGRAM_FILE_BYTES } from './diagramBytes'
-import { depth, forget, remember, saidOfAStep, stepBack, stepBackFromShut, withWayOut } from './history'
+import { askToKeepReplaced, depth, forget, keepReplaced, remember, saidOfAStep, stepBack, stepBackFromShut, withWayOut } from './history'
 import { failureFromWorkspaceOn } from './pathFromWorkspace'
 import { TurnsByKey } from './turnsByKey'
 
@@ -41,7 +51,7 @@ import { TurnsByKey } from './turnsByKey'
  *   lay the state of one file into the other.
  */
 
-export type WorkspaceErrorCode = 'not-found' | 'conflict' | 'exists' | 'invalid' | 'unreadable'
+export type WorkspaceErrorCode = 'not-found' | 'conflict' | 'exists' | 'invalid' | 'unreadable' | 'not-kept'
 
 /** A refusal with a message for whoever asked. `status` is the HTTP status it maps to. */
 export class WorkspaceError extends Error {
@@ -51,16 +61,42 @@ export class WorkspaceError extends Error {
   readonly revision?: number
   /** For a refused op: its index in the batch. */
   readonly opIndex?: number
+  /** For `exists`: the id that is taken, so that a door can say its own way on. */
+  readonly taken?: string
+  /** For `exists`, where the id was made from the name: the diagram that has it and is called otherwise, for the same end. */
+  readonly standing?: OtherNamed
+  /** For `not-found`: the id that no diagram has, so that a door can say its own way on, and one that a diagram has, a letter away. */
+  readonly missing?: string
+  readonly near?: string
+  /** For a refused new diagram, `made: false`; for a refused batch, `changed: false`. */
+  readonly came: CameOfIt
 
   /** `details.cause` is the failure of the system behind the refusal, kept as the error's cause for the log of whoever serves the workspace: no message holds it. */
-  constructor(code: WorkspaceErrorCode, message: string, details: { revision?: number; opIndex?: number; cause?: unknown } = {}) {
+  constructor(code: WorkspaceErrorCode, message: string, details: { revision?: number; opIndex?: number; taken?: string; standing?: OtherNamed; missing?: string; near?: string; came?: CameOfIt; cause?: unknown } = {}) {
     super(message, details.cause === undefined ? undefined : { cause: details.cause })
     this.name = 'WorkspaceError'
     this.code = code
-    this.status = { 'not-found': 404, conflict: 409, exists: 409, invalid: 400, unreadable: 422 }[code]
+    this.status = { 'not-found': 404, conflict: 409, exists: 409, invalid: 400, unreadable: 422, 'not-kept': 409 }[code]
     this.revision = details.revision
     this.opIndex = details.opIndex
+    this.taken = details.taken
+    this.standing = details.standing
+    this.missing = details.missing
+    this.near = details.near
+    this.came = details.came ?? {}
   }
+
+  /** This refusal with what came of it: as a field, and as its last sentence where one is given. */
+  ended(came: CameOfIt, end?: string): WorkspaceError {
+    return new WorkspaceError(this.code, end === undefined ? this.message : endedWith(this.message, end), { ...this, cause: this.cause, came })
+  }
+}
+
+/** A drawing that was built and not written yet, with what the validator and the ops had to say. */
+interface Built {
+  doc: ArchDocument
+  warnings: string[]
+  results?: OpResult[]
 }
 
 /** The refusal of a diagram whose file the reader refuses as too large, with the way out where one stands (`withWayOut`): `undo` steps back from it all the same. */
@@ -132,6 +168,22 @@ export interface NewDiagram {
   document?: unknown
   /** Operations to apply to the new (or given) document. */
   ops?: readonly unknown[]
+  /** Where the id is taken: put the new drawing in the place of the one that has it, as a step that `undo` takes back. */
+  replace?: boolean
+  /** With `replace`: work out what would become of it and answer that, or refuse as the call in earnest would, and write nothing. */
+  dryRun?: boolean
+}
+
+/** What became of a new drawing that was sent with `replace`. */
+interface PutInPlace {
+  /** No diagram had the id: this one was made. */
+  created: boolean
+  /** False where the diagram was this drawing already: nothing was written. */
+  changed: boolean
+  /** How much the drawing held that stood there. */
+  before?: DocumentSummary
+  /** Nothing was written: the answer says what would be. */
+  dryRun?: true
 }
 
 interface Entry {
@@ -146,16 +198,20 @@ interface Entry {
   kept: string[]
 }
 
-/** A workspace id made from a diagram name: lower case, dashes for everything else. */
-export function slugify(name: string): string {
-  const slug = name
+/** The letters and digits of a text as an id has them: lower case, dashes for everything else. Empty where the text has none. */
+function slugOf(text: string): string {
+  return text
     .normalize('NFKD')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 60)
     .replace(/-+$/, '')
-  return slug || 'diagram'
+}
+
+/** A workspace id made from a diagram name. */
+export function slugify(name: string): string {
+  return slugOf(name) || 'diagram'
 }
 
 /** True for a name that is safe to use as a file name inside the workspace folder. */
@@ -369,7 +425,7 @@ export class Workspace {
    * Call inside the diagram's turn.
    */
   private async load(id: string, lying?: readonly string[]): Promise<Entry> {
-    if (!isSafeName(id)) throw new WorkspaceError('not-found', `There is no diagram called ${showId(id)} in the workspace.`)
+    if (!isSafeName(id)) throw await this.missing(id)
     const file = this.fileOf(id, lying)
     const known = this.entries.get(id)
     let info: Stats
@@ -383,7 +439,7 @@ export class Workspace {
         this.entries.delete(id)
         this.emit({ id, kind: 'deleted', revision: known.revision, by: 'file', modified: new Date().toISOString() })
       }
-      throw new WorkspaceError('not-found', `There is no diagram called ${showId(id)} in the workspace.`)
+      throw await this.missing(id)
     }
     // Looked at before a byte is read: a folder or a device is never opened, and a device may give bytes without end.
     const refused = notOpened(info)
@@ -403,7 +459,7 @@ export class Workspace {
       // The look does not bound the read: a file may grow after it, and of some files the system says no size.
       text = await textUpTo(createReadStream(file), DIAGRAM_FILE_BYTES)
     } catch (error) {
-      if (isMissing(error)) throw new WorkspaceError('not-found', `There is no diagram called ${showId(id)} in the workspace.`)
+      if (isMissing(error)) throw await this.missing(id)
       // Where the system gave no bytes nothing is kept: the next ask tries the file again.
       throw error instanceof PastBound ? await refuse(TOO_LARGE) : cannotBeOpened(id, file, whyOf(error, this.dir), error)
     }
@@ -436,9 +492,17 @@ export class Workspace {
   /**
    * Writes the document and returns what the file now holds. Call inside the diagram's turn.
    * `from` is the diagram as it was read when the document was made from it: where its file is no longer that one,
-   * nothing is written. `undoable`: what it held is kept, so the change can be taken back.
+   * nothing is written. `undoable`: what it held is kept, so the change can be taken back. With `whole` another
+   * drawing goes in its place, which is not done where what it held cannot be kept.
+   * @throws WorkspaceError `conflict` or `not-kept`: nothing was written
    */
-  private async store(id: string, doc: ArchDocument, revision: number, warnings: string[], { from, undoable = false }: { from?: Entry | null; undoable?: boolean } = {}): Promise<Entry> {
+  private async store(
+    id: string,
+    doc: ArchDocument,
+    revision: number,
+    warnings: string[],
+    { from, undoable = false, whole = false }: { from?: Entry | null; undoable?: boolean; whole?: boolean } = {},
+  ): Promise<Entry> {
     await mkdir(this.dir, { recursive: true })
     // Asked before anything is kept: an id that lies twice is refused with its earlier states as they were.
     const file = this.fileOf(id)
@@ -449,7 +513,10 @@ export class Workspace {
     try {
       await writeFile(temporary, text, 'utf8')
       if (from) await this.refuseChanged(id, file, from)
-      if (from && undoable) await remember(this.dir, id, serializeDocument(flattenToRoot(from.doc)))
+      if (from && undoable && whole) {
+        const notKept = await keepReplaced(this.dir, id, serializeDocument(flattenToRoot(from.doc)))
+        if (notKept !== null) throw new WorkspaceError('not-kept', notKept)
+      } else if (from && undoable) await remember(this.dir, id, serializeDocument(flattenToRoot(from.doc)))
       await rename(temporary, file)
     } catch (error) {
       await rm(temporary, { force: true }).catch(() => undefined)
@@ -545,31 +612,94 @@ export class Workspace {
     return this.turns.take(id, async () => Workspace.stored(id, await this.load(id)))
   }
 
+  /** The refusal of an id that no diagram has. */
+  private async missing(id: string): Promise<WorkspaceError> {
+    const near = aLetterAway(id, [...diagramsAmong(await readdir(this.dir).catch(() => [])).keys()].filter(isSafeName))
+    return new WorkspaceError('not-found', noDiagramSaid(id, { near }), { missing: id, near })
+  }
+
   /** Whether a file of this id lies in the folder, under any ending that is read. */
   private exists(id: string): boolean {
     return lyingIn(this.dir, id).length > 0
   }
 
-  /** What a batch is told of this workspace: the folder of its packs, and whether it has a diagram of an id. */
-  private get known(): Pick<ApplyOptions, 'packsOf' | 'hasDiagram'> {
-    return { packsOf: this.dir, hasDiagram: (id) => this.exists(id) }
+  /**
+   * The first id that no diagram has: the one asked for, then with -2, -3 and on. */
+  private freeId(base: string): string {
+    let id = base
+    for (let n = 2; this.exists(id); n++) id = `${base}-${n}`
+    return id
+  }
+
+  /**
+   * What the refusal of an id for a new diagram ends with: the id made of the same letters that would pass, and
+   * nothing where the text has no letter or digit, or is longer than any id. `replace`: that one may be taken.
+   */
+  private wouldPass(sent: unknown, replace = false): string {
+    const id = typeof sent === 'string' && sent.length <= LONGEST_FOUND_ID ? slugOf(sent) : ''
+    if (id === '') return ''
+    const free = replace ? id : this.freeId(id)
+    return free === id ? ` Use "${id}".` : ` Use "${free}": "${id}" is taken.`
+  }
+
+  /** The refusal of an id that a new diagram cannot have, with one that it can. */
+  notAnIdSaid(sent: unknown, replace = false): string {
+    return `"id" must be 1 to ${LONGEST_ID} lower-case letters, digits, "-" or "_", starting with a letter or digit; got ${showId(sent)}.${this.wouldPass(sent, replace)}`
+  }
+
+  /** What a batch for the diagram `itself` is told of this workspace: the folder of its packs, whether it has a diagram of an
+   * id, which other diagram a text is the id or the name of, and the diagrams that the batch puts inside shapes.
+   */
+  private known(itself: string | null, originals?: Originals): Pick<ApplyOptions, 'packsOf' | 'hasDiagram' | 'diagramCalled' | 'originals'> {
+    return { packsOf: this.dir, hasDiagram: (id) => this.exists(id), diagramCalled: (text) => this.otherCalled(text, itself), originals }
+  }
+
+  /** The id of the other diagram that a text is the id of, the file of, or the name that such an id is made from. */
+  private otherCalled(text: string, itself: string | null): string | undefined {
+    const byName = /[a-z0-9]/i.test(text) ? slugify(text) : null
+    return [originalId(text), byName].find((id): id is string => id !== null && id !== itself && isFoundId(id) && this.exists(id))
+  }
+
+  /**
+   * The diagrams of this workspace that a batch for the diagram `itself` (null: one that has no id yet) puts inside
+   * shapes, each read once and in its own turn. Asked before that diagram takes its turn, never within it: two
+   * batches that put each other's diagram in would wait for each other.
+   * @throws WorkspaceError `invalid` for operations that name more of them than one batch may
+   */
+  async originalsFor(ops: unknown, itself: string | null): Promise<Originals | undefined> {
+    try {
+      return await readOriginals(ops, itself, {
+        read: async (id) => {
+          try {
+            return { doc: (await this.get(id)).document }
+          } catch (error) {
+            if (!(error instanceof WorkspaceError)) throw error
+            return error.code === 'not-found' ? null : { unreadable: error.message }
+          }
+        },
+        list: () => this.list(),
+      })
+    } catch (error) {
+      throw Workspace.refused(error)
+    }
   }
 
   /** The document a create or replace request describes, with what the validator and the ops had to say. */
-  private build(input: NewDiagram): { doc: ArchDocument; warnings: string[]; results?: OpResult[] } {
+  private build(input: NewDiagram, originals?: Originals): Built {
     // The name as a file keeps one, so that the file holds what every reader of it keeps and no reading repairs it.
     const name = typeof input.name === 'string' ? cutTo(nameTyped(input.name.replace(/\s+/g, ' ')), LIMITS.name) || undefined : undefined
+    const known = this.known(input.id ?? null, originals)
     try {
       if (input.document === undefined) {
         // A blank diagram is made the way one built from ops is, so its first layer has the id ops promise (l1).
         if (input.ops === undefined) return { doc: createFromOps(name, []).doc, warnings: [] }
-        const made = createFromOps(name, input.ops, this.known)
+        const made = createFromOps(name, input.ops, known)
         return { doc: made.doc, warnings: made.warnings, results: made.results }
       }
       const parsed = parseDocument(input.document)
       if (name) parsed.doc.name = name
       if (input.ops === undefined) return { doc: parsed.doc, warnings: parsed.warnings }
-      const applied = applyOps(parsed.doc, input.ops, this.known)
+      const applied = applyOps(parsed.doc, input.ops, known)
       return { doc: applied.doc, warnings: [...parsed.warnings, ...applied.warnings], results: applied.results }
     } catch (error) {
       throw Workspace.refused(error)
@@ -585,28 +715,39 @@ export class Workspace {
   }
 
   /**
-   * Adds a diagram: blank, from a full document, from ops, or from a document plus ops.
-   * @throws WorkspaceError `invalid` (bad id, document or ops) or `exists` (the id is taken)
+   * Adds a diagram: blank, from a full document, from ops, or from a document plus ops. With `replace` it goes in
+   * the place of the diagram that has its id, given or made from its name (`putInPlace`); `ifRevision` is asked of
+   * that one. By its name alone it replaces only a diagram that is called the same. `taken` of the answer: the id
+   * made from the name, where another diagram has it and this one got the next.
+   * @throws WorkspaceError `invalid` (bad id, document or ops) or `exists` (the id is taken, or with `replace` and no
+   *   id is that of a diagram of another name); with `replace` also those of `replace`, and `not-kept` where the
+   *   drawing that stands cannot be kept for an undo
    */
-  async create(input: NewDiagram = {}, by = 'api'): Promise<StoredDiagram & { results?: OpResult[] }> {
+  async create(input: NewDiagram = {}, by = 'api', ifRevision?: number): Promise<StoredDiagram & { results?: OpResult[]; taken?: string } & Partial<PutInPlace>> {
+    return this.made(input, by, ifRevision).catch((error: unknown) => {
+      throw error instanceof WorkspaceError ? error.ended({ made: false }, input.replace ? NONE_REPLACED : NONE_MADE) : error
+    })
+  }
+
+  private async made(input: NewDiagram, by: string, ifRevision?: number): Promise<StoredDiagram & { results?: OpResult[]; taken?: string } & Partial<PutInPlace>> {
     if (input.id !== undefined && (typeof input.id !== 'string' || !isPlainId(input.id))) {
-      throw new WorkspaceError('invalid', `"id" must be 1 to ${LONGEST_ID} lower-case letters, digits, "-" or "_", starting with a letter or digit; got ${showId(input.id)}.`)
+      throw new WorkspaceError('invalid', this.notAnIdSaid(input.id, input.replace))
     }
-    const built = this.build(input)
+    const built = this.build(input, namesOriginals(input.ops) ? await this.originalsFor(input.ops, input.id ?? null) : undefined)
     // One at a time, so two creations cannot settle on the same id.
     return this.turns.take('\u0000create', async () => {
+      if (input.replace) return { ...(await this.putInPlace(input.id, built, { by, ifRevision, dryRun: input.dryRun })), results: built.results }
       let id = input.id
       if (id !== undefined) {
-        if (this.exists(id)) throw new WorkspaceError('exists', `A diagram called "${id}" already exists in the workspace. Pick another id, or replace it with PUT.`)
+        if (this.exists(id)) throw new WorkspaceError('exists', takenSaid(id), { taken: id })
       } else {
-        const base = slugify(built.doc.name)
-        id = base
-        for (let n = 2; this.exists(id); n++) id = `${base}-${n}`
+        id = this.freeId(slugify(built.doc.name))
       }
-      const taken = id
-      const entry = await this.turns.take(taken, () => this.store(taken, built.doc, 1, built.warnings))
-      this.emit({ id: taken, kind: 'created', revision: entry.revision, by, modified: Workspace.stamp(entry) })
-      return { ...Workspace.stored(taken, entry), results: built.results }
+      const given = id
+      const entry = await this.turns.take(given, () => this.store(given, built.doc, 1, built.warnings))
+      this.emit({ id: given, kind: 'created', revision: entry.revision, by, modified: Workspace.stamp(entry) })
+      const asked = input.id ?? slugify(built.doc.name)
+      return { ...Workspace.stored(given, entry), results: built.results, ...(asked === given ? {} : { taken: asked }) }
     })
   }
 
@@ -626,22 +767,53 @@ export class Workspace {
    * @throws WorkspaceError `invalid`, `conflict` (carries the current revision) or `not-found`
    */
   async replace(id: string, document: unknown, options: WriteOptions = {}): Promise<StoredDiagram & { created: boolean; changed: boolean }> {
-    const built = this.build({ document })
+    return this.put(id, this.build({ document }), options)
+  }
+
+  /**
+   * A new drawing in the place of the one that has the id (`inPlaceOf`), and a new diagram where none has. With no
+   * id given it is the one made from the name, and only a diagram of that name gives way.
+   */
+  private async putInPlace(given: string | undefined, built: Built, options: WriteOptions): Promise<StoredDiagram & PutInPlace> {
+    const id = given ?? slugify(built.doc.name)
+    let before: DocumentSummary | undefined
+    const put = await this.put(id, built, options, (current) => {
+      before = summarize(current)
+      // As the reader of its file will make it, so that a drawing that is sent again is known as the one that stands.
+      const read = Workspace.readAsWritten(serializeDocument(flattenToRoot(inPlaceOf(built.doc, current))))
+      if (given === undefined && !sameName(read.doc.name, current.name)) {
+        const standing = { id, name: current.name, freeId: this.freeId(id) }
+        throw new WorkspaceError('exists', otherNameSaid(standing), { standing })
+      }
+      return { doc: read.doc, warnings: [...built.warnings, ...read.warnings] }
+    })
+    return before === undefined ? put : { ...put, before }
+  }
+
+  /** Puts a drawing that was built into the diagram's file. `placed`: that drawing as it is laid over the one that stands, which must then be kept. */
+  private put(id: string, built: Built, options: WriteOptions, placed?: (current: ArchDocument) => Built): Promise<StoredDiagram & PutInPlace> {
     return this.turns.take(id, async () => {
       let current: Entry | null = null
       try {
         current = await this.load(id)
       } catch (error) {
         if (!(error instanceof WorkspaceError) || error.code !== 'not-found' || options.ifRevision !== undefined) throw error
-        if (!isPlainId(id)) throw new WorkspaceError('invalid', `${showId(id)} cannot be used as a new diagram id: use lower-case letters, digits, "-" and "_".`)
+        if (!isPlainId(id)) throw new WorkspaceError('invalid', `${showId(id)} cannot be used as a new diagram id: use lower-case letters, digits, "-" and "_".${this.wouldPass(id)}`)
       }
-      if (current) {
-        Workspace.check(id, current, options)
-        if (serializeDocument(flattenToRoot(built.doc)) === serializeDocument(current.doc)) {
-          return { ...Workspace.stored(id, current), warnings: built.warnings, created: false, changed: false }
-        }
+      if (current) Workspace.check(id, current, options)
+      const { doc, warnings } = current && placed ? placed(current.doc) : built
+      const tried = options.dryRun ? { dryRun: true as const } : {}
+      if (current && serializeDocument(flattenToRoot(doc)) === serializeDocument(current.doc)) {
+        return { ...Workspace.stored(id, current), warnings, created: false, changed: false, ...tried }
       }
-      const entry = await this.store(id, built.doc, current ? current.revision + 1 : 1, built.warnings, { from: current, undoable: true })
+      if (options.dryRun) {
+        const reread = Workspace.readAsWritten(serializeDocument(flattenToRoot(doc)))
+        const notKept = current && (await askToKeepReplaced(this.dir, id, serializeDocument(flattenToRoot(current.doc))))
+        if (notKept) throw new WorkspaceError('not-kept', notKept)
+        const at: Entry = current ?? { doc, revision: 0, mtimeMs: Date.now(), size: 0, warnings, asRead: reread, kept: reread.kept }
+        return { ...Workspace.stored(id, at), document: doc, warnings, created: !current, changed: true, ...tried }
+      }
+      const entry = await this.store(id, doc, current ? current.revision + 1 : 1, warnings, { from: current, undoable: true, whole: placed !== undefined })
       this.emit({ id, kind: current ? 'updated' : 'created', revision: entry.revision, by: options.by ?? 'api', modified: Workspace.stamp(entry) })
       return { ...Workspace.stored(id, entry), created: !current, changed: true }
     })
@@ -651,13 +823,27 @@ export class Workspace {
    * Applies a batch of operations (all or nothing).
    * @throws WorkspaceError `invalid` (carries `opIndex`), `conflict` or `not-found`
    */
-  applyOps(id: string, ops: readonly unknown[], options: WriteOptions = {}): Promise<StoredDiagram & { results: OpResult[]; dryRun?: true }> {
+  async applyOps(id: string, ops: readonly unknown[], options: WriteOptions = {}): Promise<StoredDiagram & { results: OpResult[]; dryRun?: true }> {
+    return this.applied(id, ops, options).catch((error: unknown) => {
+      if (!(error instanceof WorkspaceError)) throw error
+      // Where there is no such diagram, there is nothing to say of what stands in it.
+      throw error.ended({ changed: false }, error.code === 'not-found' ? undefined : NONE_CHANGED)
+    })
+  }
+
+  private applied(id: string, ops: readonly unknown[], options: WriteOptions): Promise<StoredDiagram & { results: OpResult[]; dryRun?: true }> {
+    if (!namesOriginals(ops)) return this.applyWith(undefined, id, ops, options)
+    return this.originalsFor(ops, id).then((originals) => this.applyWith(originals, id, ops, options))
+  }
+
+  /** Applies a batch in the turn of its diagram, with the diagrams that it puts inside shapes read before. */
+  private applyWith(originals: Originals | undefined, id: string, ops: readonly unknown[], options: WriteOptions): Promise<StoredDiagram & { results: OpResult[]; dryRun?: true }> {
     return this.turns.take(id, async () => {
       const current = await this.load(id)
       Workspace.check(id, current, options)
       let applied
       try {
-        applied = applyOps(current.doc, ops, { ...this.known, ...(options.interface === undefined ? {} : { interface: options.interface }) })
+        applied = applyOps(current.doc, ops, { ...this.known(id, originals), ...(options.interface === undefined ? {} : { interface: options.interface }) })
       } catch (error) {
         throw Workspace.refused(error)
       }

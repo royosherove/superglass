@@ -40,7 +40,7 @@ export interface InstallParts {
   run: RunProgram
   /** The environment of this process. A program is handed a short list out of it (`npmEnvironment`). */
   env: NodeJS.ProcessEnv
-  /** Calls the update off: npm is ended with what it started. */
+  /** Calls the update off: npm is asked to end with what it started, and has a minute for it where it is laying the copy. */
   gone?: AbortSignal
   now?: () => number
   windows?: boolean
@@ -66,6 +66,12 @@ export type InstallEnd =
 
 /** How long npm has for each of its two runs, in minutes. */
 const NPM_MINUTES = 5
+
+/**
+ * How long npm has to end by itself while it lays the copy, in milliseconds. Asked to end, it puts the copy that it
+ * moved aside back in its place, which takes some seconds; ended by force in the middle of that, it leaves no copy.
+ */
+const PUT_BACK_WITHIN_MS = 60_000
 
 /** The plan with everything that installing needs. */
 interface Ready {
@@ -155,7 +161,7 @@ export async function installUpdate(plan: Plan, { says, run, env, gone, now = Da
     stage = await newStage(ready.updates)
     const host = new URL(ready.registry).host
     const handed = npmEnvironment(env)
-    const npm = (args: readonly string[], cwd: string, until = gone): ReturnType<RunProgram> => run({ file: plan.npm.node, args: [ready.cli, ...args], cwd, env: handed, ms: NPM_MINUTES * 60_000, gone: until })
+    const npm = (args: readonly string[], cwd: string, until = gone, endsWithin?: number): ReturnType<RunProgram> => run({ file: plan.npm.node, args: [ready.cli, ...args], cwd, env: handed, ms: NPM_MINUTES * 60_000, gone: until, endsWithin })
     const own = ownArguments(ready.registry, stage)
     const { dir, prefix } = stage
     const { done: fetched, tooMuch } = await withinBound(dir, gone, (until) => npm([...npmArguments(ready.to, { prefix }, ready.registry), ...own], dir, until))
@@ -176,13 +182,14 @@ export async function installUpdate(plan: Plan, { says, run, env, gone, now = Da
     if (gone?.aborted === true) return nothing('It was stopped.')
 
     step('installing')
-    const ended = await npm([...ready.args, ...own], plan.npm.folder ?? stage.dir)
+    const ended = await npm([...ready.args, ...own], plan.npm.folder ?? stage.dir, gone, PUT_BACK_WITHIN_MS)
     const refused = ended.by !== 'itself' || ended.code !== 0 ? npmSaid(ended, host, NPM_MINUTES) : null
 
     step('checking')
     // The check is not called off: a person is told how the copy stands.
-    const wrong = refused ?? (await wrongWith({ ...proof, root: plan.root })) ?? (standsInPlace(ready, windows) ? null : plan.npm.folder === null ? 'The command does not lead to the new copy.' : 'The package.json of the project does not name the new copy.')
-    if (wrong !== null) return (await lookOf(place)) === before ? nothing(wrong) : maybe(wrong)
+    // npm that was asked to end may have been done by then: where it ended without an error, the copy itself says it.
+    const wrong = (ended.code === 0 ? null : refused) ?? (await wrongWith({ ...proof, root: plan.root })) ?? (standsInPlace(ready, windows) ? null : plan.npm.folder === null ? 'The command does not lead to the new copy.' : 'The package.json of the project does not name the new copy.')
+    if (wrong !== null) return (await lookOf(place)) === before ? nothing(refused ?? wrong) : maybe(refused ?? wrong)
 
     step('skill')
     // The new version stands and is proven: nothing of the skills turns that into a failure.

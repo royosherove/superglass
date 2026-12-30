@@ -17,6 +17,8 @@ const NOWHERE = 'http://127.0.0.1:1'
 let root: string
 /** A workspace with a clean diagram, one with findings on two levels, and one that has something to fix as a factory. */
 let dir: string
+/** The refusal of an id that no diagram of `dir` has. */
+const notThere = (id: string): string => `There is no diagram called "${id}" in the workspace. A "new" that was refused made none. ${commandName()} list --dir "${dir}" names those there are.`
 let server: RunningServer
 
 interface Ran {
@@ -106,7 +108,7 @@ describe('several diagrams in one check', () => {
   it('goes on past one that is not there, says so in its place and in the last line, and ends with the code of that refusal', async () => {
     const { code, out } = await typed(['check', 'oven', 'mill', 'shop', '--dir', dir])
     const lines = out.split('\n')
-    expect(lines[1]).toBe('mill: not done: There is no diagram called "mill" in the workspace.')
+    expect(lines[1]).toBe(`mill: not done: ${notThere('mill')}`)
     expect(lines[2]).toBe('shop: 2 things to look at (2 diagrams)')
     expect(lines.at(-1)).toBe('3 diagrams checked: 1 clean, 1 with 2 things to look at, 1 not read (mill).')
     expect(code).toBe(EXIT.notFound)
@@ -135,7 +137,7 @@ describe('several diagrams in one check', () => {
       of: 3,
       done: 2,
       failed: 1,
-      results: [{ ...shop, ok: true }, { id: 'mill', ok: false, error: 'There is no diagram called "mill" in the workspace.', exit: EXIT.notFound }, { ...oven, ok: true }],
+      results: [{ ...shop, ok: true }, { id: 'mill', ok: false, error: notThere('mill'), exit: EXIT.notFound }, { ...oven, ok: true }],
     })
     expect(err).toBe('')
     expect(code).toBe(EXIT.notFound)
@@ -144,7 +146,8 @@ describe('several diagrams in one check', () => {
   it('says the same of the diagrams of a running server', async () => {
     const folder = await typed(['check', 'oven', 'mill', 'shop', '--dir', dir])
     const { code, out } = await typed(['check', 'oven', 'mill', 'shop', '--server', server.url])
-    expect(out).toBe(folder.out)
+    // The refusal names the list of the place that was asked.
+    expect(out).toBe(folder.out.replace(`--dir "${dir}"`, `--server "${server.url}"`))
     expect(code).toBe(folder.code)
   })
 
@@ -160,7 +163,7 @@ describe('several diagrams in one check', () => {
 
   it('finds a diagram by its name, and says one that is not there as it was typed', async () => {
     const { out, code } = await typed(['check', 'Oven', 'Flour mill', '--dir', dir])
-    expect(out.split('\n').slice(0, 2)).toEqual(['"Oven": nothing to fix (1 diagram)', '"Flour mill": not done: There is no diagram called "Flour mill" in the workspace.'])
+    expect(out.split('\n').slice(0, 2)).toEqual(['"Oven": nothing to fix (1 diagram)', `"Flour mill": not done: ${notThere('Flour mill')}`])
     expect(code).toBe(EXIT.notFound)
   })
 

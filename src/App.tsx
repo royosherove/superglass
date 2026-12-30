@@ -82,6 +82,7 @@ import { DocumentDialog } from './ui/deliver/DocumentDialog'
 import { ShapeOptionsDialog } from './ui/shapeOptions/ShapeOptionsDialog'
 import { OfferCard } from './ui/extend/OfferCard'
 import { PackCard } from './ui/packs/PackCard'
+import { DialogsRegion } from './ui/update/DialogsRegion'
 import { FilesUpdated } from './ui/update/filesUpdated'
 import { UpdateCard } from './ui/update/UpdateCard'
 import { useLeanLines } from './app/leanFolder'
@@ -420,7 +421,7 @@ export default function App() {
           {lines ? <lines.FootLine /> : <StatusBar />}
         </Boundary>
       </footer>
-      <Boundary name="Dialogs">
+      <DialogsRegion>
         <CommandPalette />
         <ShortcutsDialog />
         <ExamplesDialog />
@@ -455,7 +456,7 @@ export default function App() {
         <DocumentDialog />
         <CaseDialog />
         <ShapeOptionsDialog />
-      </Boundary>
+      </DialogsRegion>
       <OfferCard />
       <PackCard />
       <UpdateCard />

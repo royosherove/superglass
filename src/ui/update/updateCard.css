@@ -60,6 +60,36 @@
   grid-area: 5 / 1 / auto / -1;
 }
 
+/* The button with the sentences over it, a step of an update, or how one ended. Two of them stand one under the other. */
+.upd-card__press {
+  display: grid;
+  grid-area: 4 / 1 / auto / -1;
+  justify-items: start;
+  gap: var(--sp-2);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.upd-card__press ~ .upd-card__press {
+  grid-row-start: 5;
+}
+
+.upd-card__press:first-child {
+  grid-row-start: 1;
+}
+
+.upd-card__press p {
+  margin: 0;
+}
+
+.upd-card__press .k-copyline {
+  width: 100%;
+}
+
+.upd-card__press .upd-card__now {
+  color: var(--text);
+}
+
 /* What is new. It is the one part that gives way where the stage is short (the card says how much), and it scrolls
    inside the card. */
 .upd-card__whats-new {

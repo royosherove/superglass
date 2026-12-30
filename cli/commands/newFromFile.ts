@@ -74,5 +74,5 @@ export async function readFileOf(ctx: Context, args: Parsed, written: string): P
   if (reading !== undefined) throw new CliError(asShapesNeedsTheFormat(reading), EXIT.usage)
   const read = await readByRow(format, format.load, bytes, name, said)
   if ('refused' in read) throw new CliError(read.refused, EXIT.refused)
-  return { pages: [{ doc: read.doc, lines: read.lines }], before: [], after: [], notChanged: read.notChanged, json: { from: file, ...read.json } }
+  return { pages: [{ doc: read.doc, number: 1, lines: read.lines }], before: [], after: [], notChanged: read.notChanged, json: { from: file, ...read.json } }
 }

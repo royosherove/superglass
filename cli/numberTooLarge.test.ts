@@ -1,6 +1,7 @@
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { NONE_CHANGED } from '../src/api/refusedEnds'
 import { NAME } from '../src/name.mjs'
 import { ArchClient, numberTooLargeSaid } from './client'
 import { EXIT } from './errors'
@@ -36,11 +37,11 @@ describe('a number too large to be a number, through the command line', () => {
     const stood = await server.stands()
     for (const { what, ops, refused } of TOO_LARGE) {
       const plain = await apply(ops)
-      expect([what, plain.code, plain.out, plain.err]).toEqual([what, EXIT.refused, '', `${NAME.failure}${refused}`])
+      expect([what, plain.code, plain.out, plain.err]).toEqual([what, EXIT.refused, '', `${NAME.failure}${refused} ${NONE_CHANGED}`])
       const dry = await apply(ops, '--dry-run')
-      expect([what, dry.code, dry.out, dry.err]).toEqual([what, EXIT.refused, '', `${NAME.failure}${refused}`])
+      expect([what, dry.code, dry.out, dry.err]).toEqual([what, EXIT.refused, '', `${NAME.failure}${refused} ${NONE_CHANGED}`])
       const json = await apply(ops, '--json')
-      expect([what, json.code, json.out, (JSON.parse(json.err) as { error: string }).error]).toEqual([what, EXIT.refused, '', refused])
+      expect([what, json.code, json.out, (JSON.parse(json.err) as { error: string }).error]).toEqual([what, EXIT.refused, '', `${refused} ${NONE_CHANGED}`])
     }
     expect(await server.stands()).toEqual(stood)
   })

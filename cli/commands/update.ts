@@ -3,42 +3,43 @@ import { NAME } from '../../src/name.mjs'
 import { flag } from '../args'
 import type { Command, Context, Outcome } from '../command'
 import { UsageError } from '../errors'
-import { serverLookedAt } from '../host/found'
-import { installedAs, onDisk } from '../host/installed'
+import { onThisComputer, serverLookedAt } from '../host/found'
+import { installedAs } from '../host/installed'
 import { runsThisInstallation } from '../host/look'
 import { atTerminal } from '../io'
-import { packageRoot, packageVersion, skillDir } from '../paths'
+import { packageRoot, packageVersion } from '../paths'
+import { appElsewhere } from '../update/appElsewhere'
 import { REGISTRY_HOST, checkForNewer } from '../update/check'
 import type { Checked } from '../update/checked'
-import { askGit } from '../update/gitAsked'
 import { nobodyToAsk } from '../update/installSaid'
-import { planOf } from '../update/plan'
 import type { Plan } from '../update/plan'
+import { planHere } from '../update/planHere'
 import { planLines } from '../update/planSaid'
 import { updateByCommand } from '../update/updateByCommand'
 import { NOTHING_INSTALLED } from './pack'
 
-/** The plan of an update of this copy, made from the answer of the check and from looks that only read; and the address that was looked at for an app. */
-async function planHere(ctx: Context, checked: Checked): Promise<{ plan: Plan; server: string }> {
-  const app = await serverLookedAt(ctx.globals, ctx.io)
-  const plan = await planOf({
-    copy: { version: checked.version, root: packageRoot(), skill: skillDir() },
+/** The plan of an update of this copy, made from the answer of the check and from looks that only read; and the address that was looked at first for an app. */
+async function planFor(ctx: Context, checked: Checked): Promise<{ plan: Plan; server: string }> {
+  const looked = await serverLookedAt(ctx.globals, ctx.io)
+  const there = onThisComputer(looked.url) ? await looked.health(1000) : null
+  // Where this copy runs at no address that the command knows, it may run on another port.
+  const app = there !== null && runsThisInstallation(there) ? looked : ((await appElsewhere(runsThisInstallation))?.client ?? looked)
+  const plan = await planHere({
+    version: checked.version,
     latest: checked.state === 'newer' ? checked.latest : null,
     registry: ctx.io.registry?.address ?? null,
-    node: onDisk(process.execPath),
-    windows: process.platform === 'win32',
-    uncommitted: ctx.io.installer && askGit(ctx.io.installer, ctx.io.env),
-    asRoot: process.getuid?.() === 0,
+    run: ctx.io.installer,
+    env: ctx.io.env,
     home: ctx.io.home,
     app: { url: app.url, health: () => app.health(1000), mine: runsThisInstallation },
   })
-  return { plan, server: app.url }
+  return { plan, server: looked.url }
 }
 
 /** What `--dry-run` says after the answer of the check: the plan. With `--json` the object of the check gains `dryRun` and `plan`. */
 async function withPlan(ctx: Context, said: Outcome): Promise<Outcome> {
   const checked = said.json as Checked
-  const { plan, server } = await planHere(ctx, checked)
+  const { plan, server } = await planFor(ctx, checked)
   const lines = planLines(plan, { windows: process.platform === 'win32', env: ctx.io.env, dir: ctx.globals.dir, server })
   return { ...said, json: { ...checked, dryRun: true, plan }, text: [said.text, ...lines, NOTHING_INSTALLED].join('\n') }
 }
@@ -56,8 +57,9 @@ installed for every folder ("npm install -g") and for one in a project whose pac
 it. The new version is fetched into a folder of its own in your home and tried there first; then
 npm installs it in the place of this copy, and it is tried again. The skill of your agents is
 written again where it is the one that ${NAME.display} wrote. While an app of this copy runs,
-nothing is installed: the command says how to stop it. For every other copy it says the command
-that updates it.
+nothing is installed: the command says how to stop it. It finds an app that "start" or
+"serve --background" started, on any port. One that "serve" runs in front of you on a port of its
+own it does not find: stop that one first. For every other copy it says the command that updates it.
 
 Options
   --yes                  install without the question, as in a script
@@ -100,6 +102,6 @@ Examples
     if (installs && !yes && !atTerminal(ctx.io)) throw wrong(nobodyToAsk())
     const said = await checkForNewer({ io: ctx.io, json: ctx.json, copy: { version: packageVersion(), installed: installedAs(), root: packageRoot() } })
     if (dryRun) return withPlan(ctx, said)
-    return check ? said : updateByCommand({ io: ctx.io, json: ctx.json, yes, said, planned: async () => (await planHere(ctx, said.json as Checked)).plan })
+    return check ? said : updateByCommand({ io: ctx.io, json: ctx.json, yes, said, planned: async () => (await planFor(ctx, said.json as Checked)).plan })
   },
 }

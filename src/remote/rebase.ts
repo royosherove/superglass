@@ -46,6 +46,20 @@ function merge(base: unknown, mine: unknown, theirs: unknown): unknown {
   return mine
 }
 
+/**
+ * True where something that the person made or changed since `base` is not in `carried`, the two put together:
+ * a shape that the newer version took away, one on a layer that it does not have, a connector with an end gone.
+ */
+function leftOut(base: unknown, mine: unknown, carried: unknown): boolean {
+  if (same(mine, base)) return false
+  if (isListed(mine) && isListed(carried)) return leftOut(isListed(base) ? byId(base) : {}, byId(mine), byId(carried))
+  if (!isRecord(mine) || !isRecord(carried)) return false
+  const was = isRecord(base) ? base : {}
+  return Object.keys(mine).some((key) => !same(mine[key], was[key]) && (!Object.hasOwn(carried, key) || leftOut(was[key], mine[key], carried[key])))
+}
+
+const byId = (list: Listed[]): Record<string, unknown> => Object.fromEntries(list.map((item) => [item.id, item]))
+
 /** What something new on both sides is merged against: nothing, of the same sort. */
 function blank(mine: unknown, theirs: unknown): unknown {
   if (isRecord(mine) && isRecord(theirs)) return {}
@@ -193,6 +207,8 @@ export function carryOver(base: ArchDocument, mine: ArchDocument, theirs: ArchDo
  * person has now. When `synced` is a step of the history, everything after it is theirs alone and has not been
  * sent: the newer version takes its place in the history right after `synced` (so undoing far enough takes
  * back what the agent did, and only that), and each later step and the stage are redone on top of it.
+ * Where the newer version has no place for something of theirs (`leftOut`), their steps as they were stand
+ * before it as well: Undo brings that back.
  *
  * Null when there is nothing of the person's to keep (`live` is `synced`), when `synced` is not in the
  * history (they stepped back past it), or when a step cannot be carried over. A document is `synced` also
@@ -213,5 +229,10 @@ export function rebaseUnsaved(past: readonly ArchDocument[], synced: ArchDocumen
   const doc = redone.pop() as ArchDocument
   // Nothing of theirs was left to keep after all (they had made the very change that arrived).
   if (doc === theirs) return null
-  return { past: [...past.slice(0, at + 1), theirs, ...redone], doc }
+  const before = past.slice(0, at + 1)
+  if (!leftOut(synced, live, doc)) return { past: [...before, theirs, ...redone], doc }
+  const asTheyWere = [...past.slice(at + 1), live]
+  // Nothing of theirs found a place: the newer version is on the stage, and no step stands between it and theirs.
+  if ([...redone, doc].every((step) => same(step, theirs))) return { past: [...before, ...asTheyWere], doc: theirs }
+  return { past: [...before, ...asTheyWere, theirs, ...redone], doc }
 }

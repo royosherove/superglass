@@ -1,5 +1,7 @@
 import { NPM_PACKAGE } from '../../name.mjs'
 import { isNewer } from './newer.ts'
+import { readPress } from './press.ts'
+import type { Press } from './press.ts'
 import { readReleaseNews } from './releaseNews.ts'
 import type { ReleaseNews } from './releaseNews.ts'
 
@@ -15,13 +17,14 @@ import type { ReleaseNews } from './releaseNews.ts'
 /** How npm laid a copy: for every folder of the computer, into one project, or fetched for one run. */
 export type Way = 'global' | 'local' | 'npx'
 
-/** A newer version is out: that version, the version that runs, the one command for this copy, which of the three commands it is, and what is new, the newest release first. */
+/** A newer version is out: that version, the version that runs, the one command for this copy, which of the three commands it is, what is new, the newest release first, and how an update by a press stands, where the server says it. */
 export interface News {
   latest: string
   version: string
   line: string
   way: Way
   whatsNew: readonly ReleaseNews[]
+  press?: Press
 }
 
 /**
@@ -37,12 +40,14 @@ export const linesFor = (version: string): Record<Way, string> => ({
 /** The news of an answer, or null: no answer, a state that is not `newer`, a version that is missing, not written as a version or not newer than the one that runs, or a command that is not one of the page's own for the newer version. */
 export function readNews(answer: unknown): News | null {
   if (typeof answer !== 'object' || answer === null) return null
-  const { state, latest, version, line, whatsNew } = answer as Record<string, unknown>
+  const { state, latest, version, line, whatsNew, press: said } = answer as Record<string, unknown>
   if (state !== 'newer' || typeof latest !== 'string' || typeof version !== 'string' || !isNewer(latest, version)) return null
   const own = linesFor(latest)
   // Which of the three it is, is read from the command alone.
   const way = (Object.keys(own) as Way[]).find((one) => own[one] === line)
-  return way === undefined ? null : { latest, version, line: own[way], way, whatsNew: readReleaseNews(whatsNew, { runs: version, latest }) }
+  if (way === undefined) return null
+  const press = readPress(said)
+  return { latest, version, line: own[way], way, whatsNew: readReleaseNews(whatsNew, { runs: version, latest }), ...(press && { press }) }
 }
 
 /** Whether an answer says that its server looks for a newer version and has not heard yet, as in the first minute after it started. */

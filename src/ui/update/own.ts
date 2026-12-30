@@ -10,6 +10,7 @@ import { readAnswer } from './answer'
 import type { LoadFacts } from './due'
 import { skippedVersion, skipVersion } from './skipped'
 import { createUpdateNews } from './store'
+import { visitNow } from './visited'
 
 /** The page's own news of a newer version: the store of the card, handed the page's server, its line and its browser. */
 
@@ -32,13 +33,19 @@ const onSeen = (heard: () => void): (() => void) => {
   return () => document.removeEventListener('visibilitychange', changed)
 }
 
-const load = (): LoadFacts => ({
-  firstCard: hadFirstCard(),
-  // The welcome card is AI factory's: Basic has none to wait for.
-  welcome: useUI.getState().appMode === 'factory' && welcomeDue(),
-  firstRun: useKeeping.getState().nothingToBringBack,
-  practice: inPractice(),
-})
+const load = (): LoadFacts => {
+  // Asked for first, so that a load which brings a drawing back leaves its mark as well.
+  const visit = visitNow()
+  // Where nothing is kept every load looks like the first and has the first run's cards: no later load is quieter.
+  const waits = visit !== 'unknown'
+  return {
+    firstCard: waits && hadFirstCard(),
+    // The welcome card is AI factory's: Basic has none to wait for.
+    welcome: waits && useUI.getState().appMode === 'factory' && welcomeDue(),
+    firstRun: visit === 'first' && useKeeping.getState().nothingToBringBack,
+    practice: inPractice(),
+  }
+}
 
 export const updateNews = createUpdateNews({ mayAskServer, serverIsThere: (again) => agentApi.serverIsThere(again), readAnswer, onLine, load, skipped: skippedVersion, skip: skipVersion, later, hidden: () => document.hidden, onSeen })
 

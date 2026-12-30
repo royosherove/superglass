@@ -1,7 +1,8 @@
-import { mkdtempSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, realpathSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { setTimeout as reallyWait } from 'node:timers/promises'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { KEPT_MOST, runProgram } from './programRun'
 import type { ProgramRun } from './programRun'
@@ -10,7 +11,10 @@ import type { ProgramRun } from './programRun'
 
 const folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'program-run-')))
 afterAll(() => rm(folder, { recursive: true, force: true }))
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
 
 const run = (code: string, more: Partial<ProgramRun> = {}) => runProgram({ file: process.execPath, args: ['-e', code], cwd: folder, env: { MADE_UP: 'yes' }, ms: 300_000, ...more })
 
@@ -61,6 +65,37 @@ describe('a run of one program', () => {
     expect(over).toBe(false)
     await vi.advanceTimersByTimeAsync(1)
     expect(await ended).toMatchObject({ by: 'time', code: null })
+  })
+
+  it.each([
+    ['two seconds to end by itself once it was asked', {}, 2_000],
+    ['the time that it is given for that', { endsWithin: 60_000 }, 60_000],
+  ])('has %s, and is ended by force after it and not before', async (_name, given, most) => {
+    const [ready, asked] = [`ready ${most}`, `asked ${most}`]
+    const written = async (name: string): Promise<void> => {
+      while (!existsSync(path.join(folder, name))) await reallyWait(5)
+    }
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const off = new AbortController()
+    const kill = vi.spyOn(process, 'kill')
+    const signals = (): unknown[] => kill.mock.calls.map(([, signal]) => signal)
+    const ended = run(`const { writeFileSync } = require('node:fs'); process.on('SIGTERM', () => writeFileSync('${asked}', '')); setInterval(() => {}, 1000); writeFileSync('${ready}', '')`, { gone: off.signal, ...given })
+    await written(ready)
+    off.abort()
+    await written(asked)
+    await vi.advanceTimersByTimeAsync(most - 1)
+    expect(signals()).toEqual(['SIGTERM'])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(signals()).toEqual(['SIGTERM', 'SIGKILL'])
+    expect(await ended).toMatchObject({ by: 'called-off', code: null })
+  })
+
+  it('that ends by itself after it was asked gives its code and its words', async () => {
+    const off = new AbortController()
+    const ended = run(`process.on('SIGTERM', () => { console.log('put back'); process.exit(7) }); setInterval(() => {}, 1000); require('node:fs').writeFileSync('waits', '')`, { gone: off.signal, endsWithin: 60_000 })
+    while (!existsSync(path.join(folder, 'waits'))) await reallyWait(5)
+    off.abort()
+    expect(await ended).toMatchObject({ by: 'called-off', code: 7, out: 'put back\n' })
   })
 
   it('is not started where it was called off before, and says so where there is no such program', async () => {

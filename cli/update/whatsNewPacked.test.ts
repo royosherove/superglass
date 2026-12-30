@@ -30,10 +30,10 @@ beforeEach(() => {
 afterEach(() => rmSync(folder, { recursive: true, force: true }))
 
 /** Runs the script for a release and a page: what it printed, and the package.json after it. */
-function packed(version: string, page: string): { said: string; pack: Record<string, unknown> } {
+function packed(version: string, page: string | null): { said: string; pack: Record<string, unknown> } {
   const file = path.join(folder, 'package.json')
   writeFileSync(file, JSON.stringify({ name: 'an-app', version, bin: { app: 'cli/bin.js' } }))
-  writeFileSync(path.join(folder, 'docs', 'whats-new.md'), page)
+  if (page !== null) writeFileSync(path.join(folder, 'docs', 'whats-new.md'), page)
   const said = execFileSync(process.execPath, ['--input-type=module', '-e', SCRIPT], { cwd: folder, encoding: 'utf8', timeout: 60_000, stdio: ['ignore', 'pipe', 'ignore'] })
   return { said, pack: JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown> }
 }
@@ -61,5 +61,16 @@ describe('what is new, as the release workflow packs it', () => {
     const { said, pack } = packed('0.6.0', 'Hello\n')
     expect(said).toMatch(/^::warning file=docs\/whats-new\.md::Line 1: /)
     expect(pack).not.toHaveProperty('whatsNew')
+  })
+
+  it('warns where the page is not there and goes on: package.json stays as it was', () => {
+    const { said, pack } = packed('0.6.0', null)
+    expect(said).toBe('::warning file=docs/whats-new.md::The page is not there: nobody is told what is new in this release.\n')
+    expect(pack).not.toHaveProperty('whatsNew')
+  })
+
+  it('writes the version in letters alone: a line break in it begins no line of its own', () => {
+    const { said } = packed('0.7.0\n::error::made up', PAGE)
+    expect(said.trimEnd().split('\n')).toEqual(['::warning file=docs/whats-new.md::There is no heading for "0.7.0\\n::error::made up": nobody is told what is new in it.'])
   })
 })

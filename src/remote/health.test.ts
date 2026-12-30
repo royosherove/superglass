@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { askHealth, folderNow, forgetServer, pageFolder, pageHealth } from './health'
+import { askHealth, folderNow, HEALTH_MOST_BYTES, forgetServer, pageFolder, pageHealth } from './health'
 
 const answered = (status: number, body: unknown): Response => ({ ok: status >= 200 && status < 300, status, json: async () => body }) as Response
 
@@ -26,6 +26,20 @@ describe('the question a page asks the server behind it', () => {
     ['a connection that is refused', () => Promise.reject(new TypeError('Failed to fetch')), { answer: 'not-there', folder: null }],
   ])('%s', async (_what, answer, said) => {
     expect(await askHealth(answer as unknown as typeof fetch)).toEqual(said)
+  })
+
+  it('is read up to a bound: an answer that never ends is let go of, and is no server of the app', async () => {
+    let [sent, ended] = [0, false]
+    const piece = new TextEncoder().encode(' '.repeat(16 * 1024))
+    const endless = new ReadableStream<Uint8Array>({
+      pull: (into) => {
+        sent += piece.length
+        into.enqueue(piece)
+      },
+      cancel: () => void (ended = true),
+    })
+    expect(await askHealth((async () => new Response(endless)) as unknown as typeof fetch)).toEqual({ answer: 'not-there', folder: null })
+    expect([sent < 2 * HEALTH_MOST_BYTES, ended]).toEqual([true, true])
   })
 
   it('says no answer where the page stopped waiting, after four seconds', async () => {

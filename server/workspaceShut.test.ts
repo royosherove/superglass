@@ -131,11 +131,13 @@ describe('a drawing of a workspace whose file is too large to open', () => {
     const asks = [
       () => workspace.get('big'),
       () => workspace.get('big'),
-      () => workspace.applyOps('big', [{ op: 'addShape', label: 'One more' }]),
-      () => workspace.applyOps('big', [{ op: 'addShape', label: 'One more' }], { dryRun: true }),
       () => workspace.replace('big', shapesNamed(1, 'n')),
     ]
     for (const ask of asks) expect(await refused(ask())).toEqual({ code: 'unreadable', message: `${TOO_LARGE}${WAY_OUT}` })
+    for (const dryRun of [false, true]) {
+      const batch = workspace.applyOps('big', [{ op: 'addShape', label: 'One more' }], { dryRun })
+      expect(await refused(batch)).toEqual({ code: 'unreadable', message: `${TOO_LARGE}${WAY_OUT} Nothing was changed.` })
+    }
   })
 
   it('is refused with the sentence of the reader alone where no earlier state is kept, and from the undo that took the last one on', async () => {

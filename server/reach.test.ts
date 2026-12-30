@@ -72,7 +72,7 @@ describe('POST /api/diagrams/:id/ops with one step of a story', () => {
     const refused = await ops(dir, { removeSteps: ['st1', 15] })
     expect(refused.ok).toBe(false)
     expect(refused.text).toBe(
-      'ops[0] (setScenario): "removeSteps[1]" 15: This scenario has 6 steps (st1, st2, st3, st4, st5, st6): there is no step 15. A step is named by its number (1 the first, as the scenario\'s text numbers them) or by its id.',
+      'ops[0] (setScenario): "removeSteps[1]" 15: This scenario has 6 steps (st1, st2, st3, st4, st5, st6): there is no step 15. A step is named by its number (1 the first, as the scenario\'s text numbers them) or by its id. Nothing was changed.',
     )
     expect(await stepIds(dir)).toBe('st1 st2 st3 st4 st5 st6')
   })

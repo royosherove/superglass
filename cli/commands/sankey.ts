@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { endedWith, NONE_CHANGED, withoutEnd } from '../../src/api/refusedEnds'
 import { counted, LINES_NAMED_AT_MOST, madeFromRows, rowsEnd, WHY_LEFT_OUT } from '../../src/model/sankeyRowsSaid'
 import { readSankeyTable, SANKEY_TABLE_LIMITS } from '../../src/model/sankeyTable'
 import type { RowLeftOut, SankeyTableRead, SankeyTableRows } from '../../src/model/sankeyTable'
@@ -133,7 +134,7 @@ function inWordsOfTheCommand(words: string, unitTyped: boolean): string {
 function refusedByOperation(error: unknown, unitTyped: boolean): CliError {
   const failure = toCliError(error)
   const about = /^ops\[0\] \([A-Za-z]+\): (.*)$/s.exec(failure.message)
-  return about ? new CliError(sentence(inWordsOfTheCommand(about[1], unitTyped)), failure.exit, failure.details) : failure
+  return about ? new CliError(endedWith(sentence(inWordsOfTheCommand(withoutEnd(about[1]), unitTyped)), NONE_CHANGED), failure.exit, failure.details) : failure
 }
 
 async function sankey(ctx: Context, args: Parsed): Promise<Outcome> {

@@ -2,8 +2,13 @@ import { maxHeaderSize, request as httpRequest } from 'node:http'
 import type { IncomingHttpHeaders } from 'node:http'
 import { request as httpsRequest } from 'node:https'
 import type { Catalogue, CheckAnswer, CheckAsked, DocumentSummary, FactoryAsked, FactoryPart, FactoryReport, OpResult, RunReport, RunRequest, ScenarioInfo, UiAction, ViewState } from '../src/api'
-import { isRecord, OpError, show } from '../src/api/fields'
+import { isRecord, OpError, show, showId } from '../src/api/fields'
 import type { LivePassed } from '../src/api/liveMessage'
+import { otherNamedSent, otherNameSaid } from '../src/api/otherName'
+import type { OtherNamed } from '../src/api/otherName'
+import { endedWith, NONE_CHANGED, NONE_MADE, NONE_REPLACED } from '../src/api/refusedEnds'
+import type { CameOfIt } from '../src/api/refusedEnds'
+import { GIVE_ANOTHER_ID, takenSaid } from '../src/api/takenId'
 import type { ViewReport } from '../src/api/view'
 import { variableValue, variableWritten } from '../src/api/variables.mjs'
 import { headersSaying, isHealthName, sentHeader } from '../src/api/wire.mjs'
@@ -123,29 +128,50 @@ export class ServerError extends Error {
   readonly status: number
   readonly revision?: number
   readonly opIndex?: number
+  /** For a new diagram whose id is taken: that id. */
+  readonly taken?: string
+  /** For a new diagram that would have replaced one of another name: that one. */
+  readonly standing?: OtherNamed
   /** For a step that is not there: how many steps the stage has (the run's, or those of the piece of work that is followed). */
   readonly steps?: number
   /** With `steps`, when they are the hops of a piece of work that is followed: its name. */
   readonly following?: string
+  /** For an id that no diagram has: that id, and one that a diagram has, a letter away. */
+  readonly missing?: string
+  readonly near?: string
+  /** For a refused new diagram, `made: false`; for a refused batch, `changed: false`. */
+  readonly came: CameOfIt
 
-  constructor(status: number, message: string, details: { revision?: number; opIndex?: number; steps?: number; following?: string } = {}) {
+  constructor(status: number, message: string, details: { revision?: number; opIndex?: number; taken?: string; standing?: OtherNamed; steps?: number; following?: string; missing?: string; near?: string; came?: CameOfIt } = {}) {
     super(message)
     this.name = 'ServerError'
     this.status = status
     this.revision = details.revision
     this.opIndex = details.opIndex
+    this.taken = details.taken
+    this.standing = details.standing
     this.steps = details.steps
     this.following = details.following
+    this.missing = details.missing
+    this.near = details.near
+    this.came = details.came ?? {}
   }
 }
 
+/** A refusal with what came of it, also where the server is of an earlier build and does not say it, and where the batch was not sent. What a failure of the server left behind is not known here, and is not said. */
+function ended(error: unknown, came: CameOfIt, end: string): unknown {
+  if (!(error instanceof ServerError) || error.status >= 500) return error
+  return new ServerError(error.status, came.changed === false && error.status === 404 ? error.message : endedWith(error.message, end), { ...error, came })
+}
+
 /**
- * A server handed a file and did not say that it took an option of the request: it runs a build from before that
- * option, and the file is not handed on. `word` is the option as the door that was asked names it.
+ * A server did not say that it took an option of the request: it runs a build from before that option, and what
+ * it answered is not handed on. `word` is the option as the door that was asked names it; `did` is what the
+ * server did instead, where it did something.
  */
 export class ServerOlder extends Error {
-  constructor(url: string, word: string) {
-    super(`The ${NAME.display} server at ${url} runs an older build than this command and does not know ${word}: stop it and start it again (${commandName()} stop --server ${url}, then ${commandName()} serve --background with the port and the folder it was started with).`)
+  constructor(url: string, word: string, did = '') {
+    super(`The ${NAME.display} server at ${url} runs an older build than this command and does not know ${word}: stop it and start it again (${commandName()} stop --server ${url}, then ${commandName()} serve --background with the port and the folder it was started with).${did && ` ${did}`}`)
     this.name = 'ServerOlder'
   }
 }
@@ -202,6 +228,14 @@ export interface CreatedDiagram {
   /** Present when ops were given: one entry per op. */
   results?: OpResult[]
   summary: DocumentSummary
+  /** The id made from its name, where another diagram has that one: this one got the next. */
+  taken?: string
+  /** With `replace` alone: false where a diagram had the id. A server of an earlier version does not say. */
+  created?: boolean
+  /** With `replace` alone: false where the diagram was this drawing already, and nothing was written. */
+  changed?: boolean
+  /** With `replace`: how much the drawing held in whose place this one went. */
+  before?: DocumentSummary
   /** How many tabs of the app were told of the new diagram; a server of an earlier version does not say. */
   tabsTold?: number
   /** Address of the app showing the diagram. */
@@ -326,6 +360,16 @@ interface Answer {
   body: Buffer
 }
 
+/** Whether an answer says how much a drawing holds, in the name and the numbers that are said of one. */
+const isSummary = (value: unknown): boolean => isRecord(value) && typeof value.name === 'string' && [value.layers, value.shapes, value.connectors].every((count) => typeof count === 'number')
+
+/** A door that makes diagrams: how it names the option that replaces one, and the ways on that it says where an id is taken, and where it is that of a diagram of another name (default: by the fields that a server takes). */
+export interface ReplacingDoor {
+  replace: string
+  taken: string
+  otherName?: (standing: OtherNamed) => string
+}
+
 interface CallOptions {
   body?: unknown
   /** A body that is sent as it is, bytes and not JSON: a file for the workspace's store. */
@@ -433,14 +477,18 @@ export class ArchClient {
 
   private static refusal(answer: Answer): ServerError {
     let message = `The server answered ${answer.status}.`
-    const details: { revision?: number; opIndex?: number; steps?: number; following?: string } = {}
+    const details: { revision?: number; opIndex?: number; taken?: string; standing?: OtherNamed; steps?: number; following?: string; missing?: string; near?: string } = {}
     try {
-      const body = JSON.parse(answer.body.toString('utf8')) as { error?: unknown; revision?: unknown; opIndex?: unknown; steps?: unknown; following?: unknown }
+      const body = JSON.parse(answer.body.toString('utf8')) as { error?: unknown; revision?: unknown; opIndex?: unknown; taken?: unknown; standing?: unknown; steps?: unknown; following?: unknown; missing?: unknown; near?: unknown }
       if (typeof body.error === 'string') message = body.error
       if (typeof body.revision === 'number') details.revision = body.revision
       if (typeof body.opIndex === 'number') details.opIndex = body.opIndex
+      if (typeof body.taken === 'string') details.taken = body.taken
+      details.standing = otherNamedSent(body.standing)
       if (typeof body.steps === 'number') details.steps = body.steps
       if (typeof body.following === 'string') details.following = body.following
+      if (typeof body.missing === 'string') details.missing = body.missing
+      if (typeof body.near === 'string') details.near = body.near
     } catch {
       // Not JSON: something other than Superglass answered. The status says the little there is to say.
     }
@@ -573,10 +621,28 @@ export class ArchClient {
     return this.json('GET', '/api/linked')
   }
 
-  async create(input: { name?: string; id?: string; document?: unknown; ops?: readonly unknown[] }): Promise<CreatedDiagram> {
+  /**
+   * Makes a diagram, or puts it in the place of the one that has its id (`replace`; `ifRevision` is asked of that
+   * one). `dryRun`, with `replace`: the server answers what would become of it, or refuses it, and writes nothing.
+   * `door`: how the door that asks names the replace, and what it says of an id that is taken.
+   * @throws ServerOlder where `replace` was sent and the server does not say that it took it
+   */
+  async create(
+    input: { name?: string; id?: string; document?: unknown; ops?: readonly unknown[]; replace?: boolean; dryRun?: boolean },
+    { ifRevision, door = { replace: '"replace"', taken: GIVE_ANOTHER_ID } }: { ifRevision?: number; door?: ReplacingDoor } = {},
+  ): Promise<CreatedDiagram> {
+    const end = (error: unknown): unknown => ended(error, { made: false }, input.replace ? NONE_REPLACED : NONE_MADE)
     const refused = numberTooLarge(input.ops ?? [])
-    if (refused) throw refused
-    return this.json<CreatedDiagram>('POST', '/api/diagrams', { body: input })
+    if (refused) throw end(refused)
+    const created = await this.json<CreatedDiagram>('POST', '/api/diagrams', { body: input, headers: ArchClient.ifMatch(ifRevision) }).catch((error: unknown) => {
+      if (error instanceof ServerError && error.taken !== undefined) throw end(new ServerError(error.status, takenSaid(error.taken, door.taken), { taken: error.taken }))
+      if (error instanceof ServerError && error.standing !== undefined) throw end(new ServerError(error.status, otherNameSaid(error.standing, door.otherName?.(error.standing)), { standing: error.standing }))
+      // So a server that knows no "replace" ends its refusal of a taken id.
+      throw input.replace && error instanceof ServerError && error.message.endsWith('or replace it with PUT.') ? new ServerOlder(this.url, door.replace, NONE_CHANGED) : end(error)
+    })
+    if (!isRecord(created) || (created.taken !== undefined && typeof created.taken !== 'string') || (created.before !== undefined && !isSummary(created.before))) throw new ServerUnreachable(this.url, `what answered there is not ${NAME.withArticle} server`)
+    if (input.replace && created.created === undefined) throw new ServerOlder(this.url, door.replace, `It made a new diagram instead: ${showId(created.id)}.`)
+    return created
   }
 
   async get(id: string): Promise<FetchedDiagram> {
@@ -589,8 +655,11 @@ export class ArchClient {
 
   async applyOps(id: string, ops: readonly unknown[], ifRevision?: number, dryRun = false): Promise<AppliedOps> {
     const refused = numberTooLarge(ops)
-    if (refused) throw refused
-    return this.json<AppliedOps>('POST', `${ArchClient.at(id)}/ops`, { body: dryRun ? { ops, dryRun: true } : { ops }, headers: ArchClient.ifMatch(ifRevision) })
+    const end = (error: unknown): never => {
+      throw ended(error, { changed: false }, NONE_CHANGED)
+    }
+    if (refused) return end(refused)
+    return this.json<AppliedOps>('POST', `${ArchClient.at(id)}/ops`, { body: dryRun ? { ops, dryRun: true } : { ops }, headers: ArchClient.ifMatch(ifRevision) }).catch(end)
   }
 
   /** What the check finds, in every diagram or in the one asked for: overlaps, connectors through shapes, along each other or round on themselves, hidden labels, empty zones. */

@@ -173,12 +173,12 @@ export function makesDiagram(name: string): boolean {
 }
 
 /**
- * The id of the diagram that create_diagram made, read from what the tool answered: its answer begins
- * `Created "review-team" (Review team)` (mcp/server.ts; made.test.ts holds the two together). Undefined where
+ * The id of the diagram that create_diagram made or replaced, read from what the tool answered: its answer begins
+ * `Created "review-team" (Review team)` or `Replaced "review-team" (…` (mcp/server.ts; made.test.ts holds the two together). Undefined where
  * the answer names none: the chat's line then offers nothing to open.
  */
 export function diagramMade(answer: string): string | undefined {
-  return /^Created "([a-z0-9][a-z0-9_-]{0,79})" \(/.exec(answer)?.[1]
+  return /^(?:Created|Replaced) "([a-z0-9][a-z0-9_-]{0,79})" \(/.exec(answer)?.[1]
 }
 
 /** Whether a tool belongs to the Superglass MCP server, by the name a harness gives it. */
@@ -324,6 +324,7 @@ export function describeOps(ops: unknown, answer?: string): Activity {
   if (count('unwrapShape') > 0) other.push(count('unwrapShape') === 1 ? 'unwrapped a shape' : `unwrapped ${count('unwrapShape')} shapes`)
   if (count('moveInto') > 0) other.push(`moved shapes into the diagram inside ${count('moveInto') === 1 ? 'a shape' : `${count('moveInto')} shapes`}`)
   if (count('copyShapes') > 0) other.push('copied shapes')
+  if (count('insertDiagram') > 0) other.push(`put a copy of ${count('insertDiagram') === 1 ? 'a diagram inside a shape' : 'diagrams inside shapes'}`)
   if (count('groupShapes') > 0) other.push('grouped shapes')
   if (count('ungroupShapes') > 0) other.push('ungrouped shapes')
   if (count('alignShapes') > 0) other.push('lined up shapes')
@@ -331,7 +332,7 @@ export function describeOps(ops: unknown, answer?: string): Activity {
   if (count('markIntended') > 0) other.push('marked findings as intended')
 
   const known = [
-    ...['addLayer', 'addShape', 'connect', 'createSubDiagram', 'linkSubDiagram', 'saveView', 'updateShape', 'moveToLayer', 'updateWhere', 'updateConnector', 'updateLayer', 'setSettings'],
+    ...['addLayer', 'addShape', 'connect', 'createSubDiagram', 'insertDiagram', 'linkSubDiagram', 'saveView', 'updateShape', 'moveToLayer', 'updateWhere', 'updateConnector', 'updateLayer', 'setSettings'],
     ...['setScenario', 'setWorkKind', 'setFactory', 'removeShape', 'removeConnector', 'removeLayer', 'removeView', 'removeScenario', 'removeWorkKind', 'rename', 'layout', 'fix', 'wrapShapes', 'unwrapShape', 'moveInto', 'copyShapes', 'groupShapes', 'ungroupShapes', 'alignShapes'],
     ...['mergeLayers', 'splitLayer', 'adoptWhatIf', 'setMovie', 'removeMovie', 'setDecision', 'removeDecision', 'addLoop', 'updateLoop', 'removeLoop', 'setPhase', 'removePhase', 'setSankey', 'removeSankey', 'markIntended', 'addLegend', 'setNotation'],
   ]
@@ -752,7 +753,7 @@ export function describeToolCall(name: string, input: unknown, answer?: string):
     case 'get_message_pictures':
       return { line: lookLine(args.picture), kind: 'read' }
     case 'create_diagram':
-      return { line: sentenceOf([`created the diagram "${brief(args.name, 40)}"`, ...explanationsSaid(asOps(args.ops))]), kind: 'add' }
+      return { line: sentenceOf([`${args.replace === true ? 'drew' : 'created'} the diagram "${brief(args.name, 40)}"${args.replace === true ? ' anew' : ''}`, ...explanationsSaid(asOps(args.ops))]), kind: 'add' }
     case 'add_shapes': {
       const count = Array.isArray(args.shapes) ? args.shapes.length : 0
       return { line: sentenceOf([`added ${plural(count, 'shape')}`, ...explanationsSaid(asOps(args.shapes, 'addShape')), ...(args.layout === true ? ['tidied the layout'] : [])]), kind: 'add' }

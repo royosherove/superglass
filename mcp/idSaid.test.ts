@@ -2,6 +2,7 @@ import { copyFile } from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { notAnIdSaid } from '../cli/idCanBe'
+import { LISTS_THEM } from './server'
 import { byMcp, byMcpInTurn, DIAGRAM, freshWorkspace, resourcesOfMcp, SCENARIO, toolsOfMcp } from './threeDoors'
 
 /**
@@ -131,7 +132,7 @@ describe('the id of a diagram where an agent copies it: in the list of diagrams 
   })
 
   it('is refused whole and in letters where it has a backslash: the tool says that no diagram is called so', async () => {
-    expect(await byMcp(await workspaceWith('back\\slash'), { tool: 'get_factory', args: { id: 'back\\slash' } })).toEqual({ ok: false, text: 'There is no diagram called "back\\\\slash" in the workspace.' })
+    expect(await byMcp(await workspaceWith('back\\slash'), { tool: 'get_factory', args: { id: 'back\\slash' } })).toEqual({ ok: false, text: `There is no diagram called "back\\\\slash" in the workspace. ${LISTS_THEM}` })
   })
 })
 

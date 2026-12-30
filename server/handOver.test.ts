@@ -12,9 +12,11 @@ import { variableWritten } from '../src/api/variables.mjs'
 import { startServer } from './app'
 import type { RunningServer, ServerOptions } from './app'
 import { handOverWords, HEALTH_MOST, healthAt, LAID, listenOn, notHandedOver, START_WORD, startSuccessor, startWord, successorOf } from './handOver'
-import type { Channel, Laid, Started, StartedAs, Successor } from './handOver'
+import type { Channel, Laid, StartedAs, Successor } from './handOver'
 import { follow } from './testing/follow'
 import { SLOW_RUNNER } from './testing/slowRunner'
+import { End, standIn } from './testing/successorStandIn'
+import type { StandIn } from './testing/successorStandIn'
 import { gateWords } from './updateGate'
 
 /** Two versions of one app: the one that runs, and the one that its files are of by now. */
@@ -28,71 +30,6 @@ afterEach(async () => {
   for (const folder of folders.splice(0)) await rm(folder, { recursive: true, force: true })
   vi.restoreAllMocks()
 })
-
-/** The end of a channel that one side holds; what it sends arrives at the other side. */
-class End extends EventEmitter {
-  connected = true
-  other: End | undefined
-  send(message: unknown): void {
-    // As Node's own: nothing is sent where nobody holds the other end.
-    if (!this.connected) throw new Error('Channel closed')
-    setImmediate(() => this.other?.emit('message', message))
-  }
-  disconnect(): void {
-    for (const end of [this, this.other]) {
-      if (!end?.connected) continue
-      end.connected = false
-      end.emit('disconnect')
-    }
-  }
-}
-
-interface StandIn {
-  start: (as: StartedAs, word: string) => Started
-  /** The words of the successors that were started. */
-  words: string[]
-  /** How often one was asked to end, and how often one was ended by force. */
-  asked: () => number
-  forced: () => number
-}
-
-/** A successor in this process: `plays` is what it does with its side of the channel, and `gone` ends its process, by a signal where one is named. Its process is this one, unless `pid` says another, and `whenAsked` is what it does when it is asked to end: it ends, unless a row says another. */
-function standIn(plays: (side: Successor, gone: (signal?: NodeJS.Signals) => void) => Promise<void> | void, { pid = process.pid, whenAsked = (gone) => gone() }: { pid?: number; whenAsked?: (gone: () => void) => void } = {}): StandIn {
-  const words: string[] = []
-  let [asked, forced] = [0, 0]
-  return {
-    words,
-    asked: () => asked,
-    forced: () => forced,
-    start: (_as, word) => {
-      words.push(word)
-      const [near, far] = [new End(), new End()]
-      ;[near.other, far.other] = [far, near]
-      let sayGone = (_signal: NodeJS.Signals | null): void => undefined
-      const gone = new Promise<NodeJS.Signals | null>((resolve) => (sayGone = resolve))
-      const over = (signal: NodeJS.Signals | null = null): void => {
-        near.disconnect()
-        sayGone(signal)
-      }
-      setImmediate(() => void Promise.resolve(plays(successorOf(word, far as unknown as Channel), over)).catch(() => over()))
-      return {
-        pid,
-        tell: (message) => void (near.connected && near.send(message)),
-        hear: (heard) => void near.on('message', heard),
-        gone,
-        askToEnd: () => {
-          asked += 1
-          whenAsked(over)
-        },
-        end: () => {
-          forced += 1
-          over()
-        },
-        leave: () => undefined,
-      }
-    },
-  }
-}
 
 /** A server that the app laid into the background, whose files on the disk are of the later version by now. */
 async function laid(options: ServerOptions = {}): Promise<{ running: RunningServer; dir: string; update: (to: string | null) => void; said: () => string[] }> {

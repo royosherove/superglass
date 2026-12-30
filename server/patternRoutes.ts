@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { summarize } from '../src/api'
-import { isPlainId, isRecord, LONGEST_ID, show, showId } from '../src/api/fields'
+import { isPlainId, isRecord, show } from '../src/api/fields'
 import { inLine, placeInLine, turn } from '../src/api/inTurn'
 import type { AnswersSent } from '../src/patterns/sentAnswers'
 import type { Made, Refused } from '../src/patterns/types'
@@ -50,8 +50,6 @@ export const SAYS = {
   notTaken: (key: string): string => `A making does not take ${show(key)}: it takes ${KEYS_SAID} alone, and keeps what it makes.`,
   inAddress: (key: string): string => `A making reads nothing after "?" in its address: leave ${show(key)} out. What it makes is kept.`,
   notText: (key: string, sent: unknown): string => `"${key}" must be a text; got ${show(sent)}.`,
-  /** As the workspace says an id that a diagram cannot have. */
-  notAnId: (sent: unknown): string => `"id" must be 1 to ${LONGEST_ID} lower-case letters, digits, "-" or "_", starting with a letter or digit; got ${showId(sent)}.`,
 }
 
 export interface PatternRequest {
@@ -107,7 +105,7 @@ async function bodyText(req: IncomingMessage): Promise<string | null> {
 }
 
 /** What a body asks, read by its own keys; each thing that it may not hold is refused by its name. */
-function askedBy(text: string, isAnswersSent: (given: unknown) => given is AnswersSent, sentBoundsSays: string, fail: PatternRequest['fail']): Asked {
+function askedBy(text: string, isAnswersSent: (given: unknown) => given is AnswersSent, sentBoundsSays: string, notAnIdSaid: (sent: unknown) => string, fail: PatternRequest['fail']): Asked {
   if (text === '') return {}
   let body: unknown
   try {
@@ -119,7 +117,7 @@ function askedBy(text: string, isAnswersSent: (given: unknown) => given is Answe
   const other = Object.keys(body).find((key) => !(KEYS as readonly string[]).includes(key))
   if (other !== undefined) return fail(400, SAYS.notTaken(other))
   for (const key of ['name', 'theme']) if (body[key] !== undefined && typeof body[key] !== 'string') return fail(400, SAYS.notText(key, body[key]))
-  if (body.id !== undefined && (typeof body.id !== 'string' || !isPlainId(body.id))) return fail(400, SAYS.notAnId(body.id))
+  if (body.id !== undefined && (typeof body.id !== 'string' || !isPlainId(body.id))) return fail(400, notAnIdSaid(body.id))
   if (body.answers !== undefined && !isAnswersSent(body.answers)) return fail(400, sentBoundsSays)
   return body as Asked
 }
@@ -137,7 +135,7 @@ async function make({ req, res, query, by, workspace, address, tabsTold, allow, 
   if (!pattern) return fail(404, refusals.noPattern(id, PATTERNS))
   const [inAddress] = query.keys()
   if (inAddress !== undefined) return fail(400, SAYS.inAddress(inAddress))
-  const asked = askedBy(text, isAnswersSent, sentBoundsSays, fail)
+  const asked = askedBy(text, isAnswersSent, sentBoundsSays, (sent) => workspace.notAnIdSaid(sent), fail)
 
   // Everything that reading alone can refuse is refused above: from here the request holds a place until it is answered.
   const gone = (): boolean => req.socket.destroyed

@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useRemote } from '../../remote/status'
 import { clientId, sayTabsBehind } from '../../remote/sync'
+import { updateNewsCame } from '../../remote/updateNews'
 import { hearMade } from '../docTabs/made'
 import { agentsNews, agentsNewsLost } from './news'
 import { usePageSeen } from './tail'
@@ -18,8 +19,8 @@ export interface Stream {
 }
 
 /**
- * Listens to the workspace's stream for who is at work and for a diagram that an agent made, and for nothing
- * else of it: for a tab that is linked to no workspace diagram, which has no diagram's stream to hear them from. Gives back what hangs up. An answer that
+ * Listens to the workspace's stream for who is at work, for a diagram that an agent made and for how an update of
+ * the app stands, and for nothing else of it: for a tab that is linked to no workspace diagram, which has no diagram's stream to hear them from. Gives back what hangs up. An answer that
  * is no stream closes the source in the browser, which then asks no more. A stream that drops is asked again by
  * the browser itself, without end, whether it was refused or had come and said hello: after `TRIES` drops within
  * `WITHIN_MS` it is closed here, until this is called again. Every drop, and the hanging up, lets what was known
@@ -31,6 +32,7 @@ export function hearWorkspace(open: (address: string) => Stream = (address) => n
   let drops: number[] = []
   events.addEventListener('agents', (event) => agentsNews((event as MessageEvent<string>).data))
   events.addEventListener('made', (event) => hearMade((event as MessageEvent<string>).data))
+  events.addEventListener('update', (event) => updateNewsCame((event as MessageEvent<string>).data))
   // The server forgot which diagrams this page holds in tabs behind when its last stream closed.
   events.addEventListener('hello', () => sayTabsBehind(events))
   events.addEventListener('error', () => {

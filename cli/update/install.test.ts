@@ -103,6 +103,12 @@ describe('an update of a global copy', () => {
     for (const run of [...npm.got, ...npm.proofs]) expect(Object.keys(run.env)).toEqual(['HOME'])
   })
 
+  it('gives npm a minute to end in peace while it lays the copy, and no other program more time than it had', async () => {
+    const npm = standInNpm()
+    await install(await made('in peace'), npm)
+    expect([...npm.got, ...npm.proofs].map(({ endsWithin }) => endsWithin)).toEqual([undefined, 60_000, undefined, undefined])
+  })
+
   it('installs where this copy stands, whatever prefix the settings of npm in the home and the environment name', async () => {
     const own = await made('prefix')
     const other = path.join(folder, 'prefix', 'other')
@@ -139,6 +145,9 @@ describe('an update that ends before anything that runs is touched', () => {
     ['an error without a sentence', npmError('EUSAGE'), 'npm ended with the error EUSAGE.'],
     ['an end without an error', { by: 'itself', code: 7, out: '', tail: 'a line' }, 'npm ended with the exit code 7 and named no error.'],
     ['five minutes', { by: 'time', code: null, out: '', tail: '' }, 'npm was not done after 5 minutes and was ended.'],
+    ['a damaged package', npmError('Z_DATA_ERROR'), 'npm did not finish: what came is not what registry.npmjs.org describes (Z_DATA_ERROR).'],
+    ['a package that is no archive', npmError('TAR_BAD_ARCHIVE'), 'npm did not finish: what came is not what registry.npmjs.org describes (TAR_BAD_ARCHIVE).'],
+    ['an error of a name that nobody foresaw', npmError('UNABLE_TO_VERIFY'), 'npm ended with the error UNABLE_TO_VERIFY.'],
     ['Ctrl+C', { by: 'called-off', code: null, out: '', tail: '' }, 'It was stopped.'],
     ['an npm that does not start', { by: 'not-started', code: null, out: '', tail: '' }, 'npm could not be started.'],
   ] as const)('%s: says why, and that nothing was changed', async (name, ended, why) => {
@@ -252,6 +261,41 @@ describe('an update that ends before anything that runs is touched', () => {
 })
 
 describe('an update that fails in the place of the copy', () => {
+  it('called off while npm lays the copy: npm hears of it, and the copy that npm put back is said to be as it was', async () => {
+    const own = await made('put back')
+    const off = new AbortController()
+    const aside = path.join(path.dirname(own.root), '.moved-aside')
+    const { end } = await install(own, standInNpm({ second: async (run) => {
+      renameSync(own.root, aside)
+      off.abort()
+      expect(run.gone?.aborted).toBe(true)
+      renameSync(aside, own.root)
+      return { by: 'called-off', code: null, out: '', tail: '' }
+    } }), { gone: off.signal })
+    untouched(own, end, 'checking', 'It was stopped.')
+  })
+
+  it('called off when npm was all but done: the version that npm laid whole is installed', async () => {
+    const own = await made('all but done')
+    const off = new AbortController()
+    const { end } = await install(own, standInNpm({ second: (run) => {
+      layAs(run)
+      off.abort()
+      return { by: 'called-off', code: 0, out: '', tail: '' }
+    } }), { gone: off.signal })
+    expect(end).toEqual({ state: 'installed', version: '0.4.0', skills: [] })
+    expect(versionAt(own.root)).toBe('0.4.0')
+  })
+
+  it('called off in the middle, with npm ended by force: the line that repairs the copy is said', async () => {
+    const own = await made('by force')
+    const { end } = await install(own, standInNpm({ second: () => {
+      rmSync(path.join(own.root, 'dist'), { recursive: true })
+      return { by: 'called-off', code: null, out: '', tail: '' }
+    } }))
+    expect(end).toMatchObject({ state: 'failed', changed: 'maybe', says: `It was stopped. The copy in ${own.root} may be broken. To repair it, run:`, repair: lineToType(own.plan, false) })
+  })
+
   it('says that nothing was changed where every file is as it was, a folder that npm moved aside and back again too', async () => {
     const own = await made('moved back')
     const { end, steps } = await install(own, standInNpm({

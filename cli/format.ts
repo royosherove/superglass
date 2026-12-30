@@ -173,6 +173,9 @@ export function resultLine(result: OpResult): string {
       return result.id ? `renamed sub-diagram ${result.id}` : 'renamed the document'
     case 'createSubDiagram':
       return result.created === false ? `sub-diagram ${result.id} was already there` : uncapped(said(result) ?? `created sub-diagram ${result.id}`)
+    // What was put where, and what stayed in the original, is said in its own sentence.
+    case 'insertDiagram':
+      return uncapped(said(result) ?? `put a copy of a diagram inside a shape as ${result.id}`)
     case 'linkSubDiagram':
       return `${result.id ? `linked ${ids(result.ids)} to ${result.id}` : `unlinked ${ids(result.ids)}`}${said(result) ? `; ${said(result)}` : ''}`
     // A saved view says in a sentence that it was renamed, that it is the start view, or no longer is, and where a slow turn went.

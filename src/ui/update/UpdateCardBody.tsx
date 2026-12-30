@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { Fragment, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FocusEvent, MouseEvent, RefObject } from 'react'
 import { COPY_COMMAND } from '../connect/words'
 import { useStageCorner } from '../extend/OfferCardBody'
@@ -9,11 +9,15 @@ import { cx } from '../kit/cx'
 import { useColumnTop } from '../stageRoom/topRightColumn'
 import type { News } from './news'
 import { updateNews, useUpdateNews } from './own'
+import { pressing, usePressing } from './ownPressing'
+import type { Pressing } from './pressing'
+import { pressedHere } from './pressed'
 import { atFirst } from './releaseNews'
 import type { ReleaseNews } from './releaseNews'
 import { heldWhole } from './room'
 import './updateCard.css'
-import { changelogAt, changelogSays, moreSays, newerSays, NEWS_NAME, runSays, skipSays, whereSays } from './words'
+import { RELOAD_SAYS, runsNow } from './versionNow'
+import { beforeSays, changelogAt, changelogSays, moreSays, newerSays, NEWS_NAME, notYetSays, PRESS_AGAIN, PRESS_NAME, runSays, skipSays, STEP_SAYS, updatingSays, WHILE_IT_RUNS, whereSays } from './words'
 
 /** A press of the pointer on the card takes the keyboard from nothing. */
 const keepTheKeyboard = (event: MouseEvent): void => event.preventDefault()
@@ -93,26 +97,83 @@ function WhatsNew({ news, latest, tallest }: { news: readonly ReleaseNews[]; lat
   )
 }
 
+/** The button that begins the update, with the sentences over it: what it keeps and stops, or why the last press began nothing. */
+function Begin({ news, name, sending, refused }: { news: News; name: string; sending: boolean; refused: string | null }) {
+  return (
+    <div className="upd-card__press">
+      {refused !== null && <p>{notYetSays(refused)}</p>}
+      {name === PRESS_NAME && beforeSays(news.way).map((said) => <p key={said}>{said}</p>)}
+      <Button variant="primary" size="sm" disabled={sending} onClick={() => void pressing.press(news.latest)}>
+        {name}
+      </Button>
+    </div>
+  )
+}
+
+/** The line to type, where the app does not update this copy by itself: under why, where the server says it. */
+function ByHand({ news, says = null, line = news.line, told }: { news: News; says?: string | null; line?: string | null; told: boolean }) {
+  const where = line === news.line ? whereSays(news.way) : null
+  return (
+    <>
+      <div className="upd-card__run">
+        {says !== null && <p>{says}</p>}
+        {line !== null && <p>{runSays(news.way)}</p>}
+        {!told && <Changelog latest={news.latest} />}
+      </div>
+      {line !== null && <CopyLine className="upd-card__line" text={line} label={COPY_COMMAND} />}
+      {where !== null && <p className="upd-card__where">{where}</p>}
+    </>
+  )
+}
+
+/** The card while an update runs, and once the new version runs under a page that stayed. Nothing here can be pressed until it is over. */
+function Runs({ press, over }: Pick<Pressing, 'over'> & { press: Extract<NonNullable<Pressing['press']>, { state: 'running' }> }) {
+  if (over !== null)
+    return (
+      <div className="upd-card__press">
+        <p className="upd-card__now">{runsNow(over.version)}</p>
+        {over.stays !== null && <p>{over.stays}</p>}
+        <Button variant="primary" size="sm" onClick={() => window.location.reload()}>
+          {RELOAD_SAYS}
+        </Button>
+      </div>
+    )
+  return (
+    <div className="upd-card__press">
+      <p className="upd-card__now">{updatingSays(press.version)}</p>
+      <p>{STEP_SAYS[press.step]}</p>
+      {pressedHere()?.version === press.version && <p>{WHILE_IT_RUNS}</p>}
+    </div>
+  )
+}
+
 /**
  * The card has no clock and no key of its own: it waits beside the work until its cross is pressed, and Esc does
  * not close it. Nothing is focused as it appears.
  */
-function Card({ news }: { news: News }) {
+function Card({ news, press, sending, refused, over }: { news: News } & Pressing) {
   const stageCorner = useStageCorner()
   const card = useRef<HTMLElement>(null)
   // The card is the last of the column at the stage's top right: it stands under the room of the view cube, the
   // corner of Record and the list of hidden layers, each while it is there, and a press on each is its own.
   const corner = { top: stageCorner.top + (useColumnTop('update', card) ?? 0), right: stageCorner.right }
   const { whole, tallest } = useRoom(card, corner)
-  const where = whereSays(news.way)
   /** Something is known of what is new. Where nothing is, the way to the changelog stands beside the words over the command. */
   const told = news.whatsNew.length > 0
   /** Where the keyboard was before it came into the card. */
   const cameFrom = useRef<Element | null>(null)
+  /** The keyboard was on something of the card last. */
+  const pressedByKey = useRef(false)
 
   const keyboardIn = (event: FocusEvent): void => {
-    if (!event.currentTarget.contains(event.relatedTarget)) cameFrom.current = event.relatedTarget
+    if (event.target !== event.currentTarget && !event.currentTarget.contains(event.relatedTarget)) cameFrom.current = event.relatedTarget
+    pressedByKey.current = event.target !== event.currentTarget
   }
+  /** A button of the card goes with its press: a keyboard that was on it stays on the card. */
+  const [stands, ended] = [press?.state, over !== null]
+  useEffect(() => {
+    if (pressedByKey.current && document.activeElement === document.body) card.current?.focus()
+  }, [stands, ended])
   /** The card goes with its cross: a keyboard that was on it goes back to where it came from. */
   const skip = (): void => {
     const held = card.current?.contains(document.activeElement) === true
@@ -121,16 +182,35 @@ function Card({ news }: { news: News }) {
   }
   return (
     <div className="xt-corner" style={{ top: corner.top, right: corner.right }}>
-      <section ref={card} className={cx('upd-card', !whole && 'upd-card--no-room')} role="status" data-update-card={news.latest} onMouseDown={keepTheKeyboard} onFocus={keyboardIn}>
-        <p className="upd-card__news">{newerSays(news.latest, news.version)}</p>
-        {told && <WhatsNew news={news.whatsNew} latest={news.latest} tallest={tallest} />}
-        <div className="upd-card__run">
-          <p>{runSays(news.way)}</p>
-          {!told && <Changelog latest={news.latest} />}
-        </div>
-        <CopyLine className="upd-card__line" text={news.line} label={COPY_COMMAND} />
-        {where !== null && <p className="upd-card__where">{where}</p>}
-        <IconButton className="upd-card__skip" size="sm" icon={<X />} label={skipSays(news.latest)} onClick={skip} />
+      <section ref={card} className={cx('upd-card', !whole && 'upd-card--no-room')} role="status" tabIndex={-1} data-update-card={news.latest} onMouseDown={keepTheKeyboard} onFocus={keyboardIn}>
+        {press?.state === 'running' ? (
+          <Runs press={press} over={over} />
+        ) : (
+          <>
+            <p className="upd-card__news">{newerSays(news.latest, news.version)}</p>
+            {told && <WhatsNew news={news.whatsNew} latest={news.latest} tallest={tallest} />}
+            {press === null && <ByHand news={news} told={told} />}
+            {press?.state === 'refused' && <ByHand news={news} says={press.says} line={press.line} told={told} />}
+            {press?.state === 'failed' && (
+              <div className="upd-card__press">
+                <p>{press.says}</p>
+                {press.line !== null && <CopyLine text={press.line} label={COPY_COMMAND} />}
+              </div>
+            )}
+            {press?.state === 'failed' && press.again && <Begin news={news} name={PRESS_AGAIN} sending={sending} refused={refused} />}
+            {press?.state === 'ready' && (
+              <>
+                {!told && (
+                  <div className="upd-card__further">
+                    <Changelog latest={news.latest} />
+                  </div>
+                )}
+                <Begin news={news} name={PRESS_NAME} sending={sending} refused={refused} />
+              </>
+            )}
+            <IconButton className="upd-card__skip" size="sm" icon={<X />} label={skipSays(news.latest)} onClick={skip} />
+          </>
+        )}
       </section>
     </div>
   )
@@ -138,5 +218,11 @@ function Card({ news }: { news: News }) {
 
 export default function UpdateCardBody() {
   const news = useUpdateNews((s) => s.card)
-  return news && <Card news={news} />
+  const now = usePressing()
+  const first = news?.press
+  useEffect(() => pressing.watch(first), [first])
+  if (news === null) return null
+  // Once a later version runs, a page that was not pressed has a message of its own, and the card has nothing left to say.
+  if (now.over !== null && now.over.stays === null) return null
+  return <Card news={news} {...now} press={now.press ?? first ?? null} />
 }

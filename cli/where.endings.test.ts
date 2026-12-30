@@ -109,7 +109,10 @@ describe('a diagram of a folder whose file has the ending of today’s word or o
     const byItsId = await arch3d(root, ['undo', 'checkout', '--dir', dir])
     expect(byItsId.err).toContain(`"checkout" has 2 files in the workspace, checkout${TODAYS} and checkout${EARLIER}: rename all but one, and each is then a diagram of its own.`)
     for (const file of [earlier, todays]) {
-      for (const refused of [await arch3d(root, ['add-layer', file, 'Tools']), await arch3d(root, ['undo', file])]) expect([refused.code, refused.err]).toEqual([byItsId.code, byItsId.err])
+      const layer = await arch3d(root, ['add-layer', file, 'Tools'])
+      expect([layer.code, layer.err]).toEqual([byItsId.code, `${byItsId.err} Nothing was changed.`])
+      const undone = await arch3d(root, ['undo', file])
+      expect([undone.code, undone.err]).toEqual([byItsId.code, byItsId.err])
     }
     expect([await layersOf(earlier), await layersOf(todays)]).toEqual([['Layer 1', 'Agents'], ['Layer 1']])
     expect(await held()).toEqual(before)
@@ -148,7 +151,7 @@ describe('a diagram of a folder whose file has the ending of today’s word or o
     const before = await held()
     for (const typed of [['Checkout', '--file', target], ['Checkout', '--file', target, '--force'], [target]]) {
       const { code, err, out } = await arch3d(root, ['new', ...typed])
-      expect([code, err, out]).toEqual([EXIT.refused, `${NAME.command}: ${secondOfNew('checkout', there)}`, ''])
+      expect([code, err, out]).toEqual([EXIT.refused, `${NAME.command}: ${secondOfNew('checkout', there)} No diagram was made.`, ''])
     }
     expect(await held()).toEqual(before)
   })

@@ -20,6 +20,8 @@ const answer = (id: string, text: string, failed = false): unknown => ({ type: '
 describe('the diagram an agent made, by its id', () => {
   it('is read from the first words of what create_diagram answered, and from nothing else', () => {
     expect(diagramMade(ANSWER)).toBe('review-team')
+    expect(diagramMade(ANSWER.replace('Created', 'Replaced'))).toBe('review-team')
+    expect(diagramMade('"review-team" is this drawing already: nothing was written.')).toBeUndefined()
     expect(diagramMade('created 201')).toBeUndefined()
     expect(diagramMade('Created "Not An Id" (x): 0 shapes.')).toBeUndefined()
     expect(diagramMade(`It said: ${ANSWER}`)).toBeUndefined()
@@ -27,7 +29,7 @@ describe('the diagram an agent made, by its id', () => {
 
   it('is read where the tool writes it: the answer of create_diagram in mcp/server.ts still begins with those words', () => {
     const tool = readFileSync(new URL('../../mcp/server.ts', import.meta.url), 'utf8')
-    expect(tool).toContain('`Created "${created.id}" (${show(created.name)}): ')
+    for (const word of ['Created', 'Replaced']) expect(tool).toContain(`\`${word} "\${created.id}" (\${show(created.name)}): `)
   })
 
   it('is asked of create_diagram alone, by any name a harness gives the tool', () => {
@@ -47,6 +49,11 @@ describe('the diagram an agent made, by its id', () => {
       { line: 'Created the diagram "Review team"', diagram: 'review-team' },
       { line: 'Added 1 shape', diagram: undefined },
     ])
+  })
+
+  it('goes with the line of a diagram that was drawn anew, in the place of the one that had the id', () => {
+    const lines = told([call('t1', 'mcp__superglass__create_diagram', { name: 'Review team', replace: true }), answer('t1', ANSWER.replace('Created', 'Replaced'))])
+    expect(lines).toEqual([{ line: 'Drew the diagram "Review team" anew', diagram: 'review-team' }])
   })
 
   it('names no diagram where the call failed or its answer names none', () => {

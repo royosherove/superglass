@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { NONE_MADE, withoutEnd } from '../src/api/refusedEnds'
 import { shapesNamed } from '../src/api/testing/large'
 import { createDocument } from '../src/model/defaults'
 import { LIMITS } from '../src/model/validate'
@@ -43,9 +44,9 @@ async function refused(save: Promise<unknown>): Promise<{ code?: string; message
 describe('a whole drawing that would be written longer than a drawing file may be', () => {
   it('is not made: the folder holds no file and no earlier state', async () => {
     const { code, message } = await refused(workspace.create({ id: 'long', document: tooLong() }))
-    expect(code).toBe('invalid')
-    expect(message).toMatch(TOO_LONG)
-    expect(Number(TOO_LONG.exec(message)?.[1].replaceAll(',', ''))).toBeGreaterThan(LIMITS.text)
+    expect([code, message.endsWith(` ${NONE_MADE}`)]).toEqual(['invalid', true])
+    expect(withoutEnd(message)).toMatch(TOO_LONG)
+    expect(Number(TOO_LONG.exec(withoutEnd(message))?.[1].replaceAll(',', ''))).toBeGreaterThan(LIMITS.text)
     expect(readdirSync(dir)).toEqual([])
   })
 

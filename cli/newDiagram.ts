@@ -1,4 +1,5 @@
 import { MAX_MADE_TABS } from '../src/docTabs/tabs'
+import { otherIdSaid } from '../src/api/takenId'
 import type { ArchDocument } from '../src/model/types'
 import type { CreatedDiagram } from './client'
 import type { Context } from './command'
@@ -33,8 +34,8 @@ export async function keepNew(doc: ArchDocument, id: string | undefined, ctx: Co
   const where = await resolveWhere(ctx.globals, ctx.io)
   if (where.kind === 'server') {
     const created = await where.client.create({ name: doc.name, id, document: doc })
-    return { json: { id: created.id, server: where.client.url, url: created.url }, lines: [`Created "${created.id}" on ${where.client.url}`, afterMaking(created)] }
+    return { json: { id: created.id, server: where.client.url, url: created.url }, lines: [`Created "${created.id}" on ${where.client.url}`, ...otherIdSaid(created), afterMaking(created)] }
   }
   const created = await where.workspace.create({ name: doc.name, id, document: doc }, 'cli')
-  return { json: { id: created.id, dir: where.workspace.dir }, lines: [`Created "${created.id}" in ${where.workspace.dir}`, `No server is running: start one with "${commandName()} serve --background" to open it in the app.`] }
+  return { json: { id: created.id, dir: where.workspace.dir }, lines: [`Created "${created.id}" in ${where.workspace.dir}`, ...otherIdSaid(created), `No server is running: start one with "${commandName()} serve --background" to open it in the app.`] }
 }

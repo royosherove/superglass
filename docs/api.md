@@ -94,16 +94,20 @@ the change is worked out: the same request again works on the drawing as it is n
 **Errors** are JSON with a sentence written for whoever made the request:
 
 ```json
-{ "error": "There is no diagram called \"nope\" in the workspace." }
+{ "error": "There is no diagram called \"bakey\" in the workspace. Did you mean \"bakery\"?", "missing": "bakey", "near": "bakery" }
 ```
+
+A refused request that was to make a diagram also carries `made: false`, and its sentence ends with "No diagram
+was made." (with `replace`: "No diagram was made or replaced."). A refused `POST …/ops` carries `changed: false`
+and its sentence ends with "Nothing was changed."; where the diagram is not there, only the field is sent.
 
 | Status | Meaning | Extra fields |
 | --- | --- | --- |
 | 400 | the request, the document or an operation is not acceptable | `opIndex` when an op was refused |
 | 403 | the request came from another machine's name or another website | |
-| 404 | no such diagram or endpoint | |
+| 404 | no such diagram or endpoint | `missing`: the id that no diagram has, and `near`: the id of one that is a letter away, where there is one |
 | 405 | wrong method (`Allow` header lists the right ones) | |
-| 409 | the revision in `If-Match` is stale, the id is taken, or another program wrote the file meanwhile | `revision`: the current one |
+| 409 | the revision in `If-Match` is stale, the id is taken, or another program wrote the file meanwhile | `revision`: the current one, or `taken`: the id |
 | 413 | the body is over the size limit | |
 | 422 | the file exists but is not a readable Superglass diagram | |
 | 500 | an export failed in the app, or something unexpected | |
@@ -131,6 +135,7 @@ All bodies are JSON (`Content-Type: application/json` is welcome, not required).
 | --- | --- | --- |
 | `GET` | `/api/health` | is it there |
 | `GET` | `/api/update` | is a newer release out, as far as the server knows |
+| `POST` | `/api/update` | installs it and starts the app again, for a press in the app's own page |
 | `GET` | `/api/catalogue` | shape kinds, concepts, named colours, shape themes, op names (`?theme=` or `?diagram=`: sized for that theme) |
 | `GET` | `/api/diagrams` | list |
 | `POST` | `/api/diagrams` | create: empty, from a document, from ops |
@@ -205,6 +210,34 @@ until an answer came, `state` is `unknown`. `whatsNew` says what is new in each 
 that runs, the newest first; it is `[]` where none is known. Where the server does not look for a newer release, `check` is
 `off` and `why` says why. A server that listens beyond this computer (`--host` with anything but `127.0.0.1`,
 `localhost` or `::1`) never looks: `why` is `listening`. Any page or program on this computer can read it.
+
+Where the server can install, the app's own page and a program also get `press`, which says how an update by a press
+in the page stands (a page of another port gets the rest without it):
+
+| `press` | |
+| --- | --- |
+| `{ "state": "ready" }` | a press would begin one |
+| `{ "state": "refused", "says", "line" }` | it cannot be done here: `says` is why, or `null` where the line says it all, and `line` is the command to type, or `null` |
+| `{ "state": "running", "version", "step", "then" }` | one is under way. `step` is `waiting`, `fetching`, `proving`, `installing`, `checking`, `skill` or `restarting`; `then` is there where something is left for you to do afterwards: a list of sentences |
+| `{ "state": "failed", "version", "says", "line", "again" }` | the last one failed and the server goes on: `says` is what happened, `line` the command that repairs the copy or goes back to the version before, or `null`, and `again` whether a press may try once more |
+
+### POST /api/update
+
+The button **Update and restart** in the app. It is for a person's press in the page that this server serves: a
+request that names no `Origin`, or that of another page, is answered 403, and so is every request to a server that
+listens beyond this computer or that others reach through another program. To update from a program, use
+[`superglass update --yes`](cli.md).
+
+The body is `{ "version": "0.4.0" }`, the version that `GET /api/update` names as `latest`. Any other is
+answered 409, and so is a press while an agent works, a file is written or another update runs, and one for a copy
+that is not installed this way: `error` says which. Nothing else is read from the request.
+
+The answer is 202 with `press` as it stands. When it is closed the server installs the version by the rules of
+`superglass update`, then a new process of the app takes over the same port. Until then new work is answered 503 with
+`Retry-After`, and drawings can be read and saved. Each step is sent as the event
+[`update`](#events). It is done when `version` of `GET /api/update` or `GET /api/health` is the new one. If the server is
+stopped meanwhile, npm is ended with it. While npm lays the copy it gets up to a minute to put the earlier one back, and the
+server ends after it. The last line of its log says how the copy stands.
 
 ### GET /api/catalogue
 
@@ -415,7 +448,7 @@ read as a diagram is listed with an `error` instead of being hidden.
 
 ### POST /api/diagrams
 
-Body: `{ "name"?, "id"?, "document"?, "ops"? }`, all optional.
+Body: `{ "name"?, "id"?, "document"?, "ops"?, "replace"?, "dryRun"? }`, all optional.
 
 - nothing: an empty diagram;
 - `document`: a full Superglass document (what `GET /api/diagrams/:id` returns as `document`, or the contents of a
@@ -426,7 +459,8 @@ Body: `{ "name"?, "id"?, "document"?, "ops"? }`, all optional.
   connector to the side where it stood, and then posted: `superglass show old.superglass.json --json` answers
   such a file as `document`. A document that would be written longer than a drawing file may be is refused the
   same way (`400`);
-- `ops`: [operations](#operations) applied to a new diagram, or to `document` when both are given.
+- `ops`: [operations](#operations) applied to a new diagram, or to `document` when both are given;
+- `replace`: `true` puts the new drawing [in the place of the one that has the id](#making-a-diagram-anew).
 
 A new diagram starts with one empty layer, "Layer 1" (its id is `l1`). When your ops add layers of their own
 and leave that first layer empty and as it was made, it is removed, so the diagram has exactly the layers you
@@ -462,8 +496,47 @@ curl -X POST http://127.0.0.1:4317/api/diagrams -H 'Content-Type: application/js
 
 `results` is there when ops were given (`position` is where a shape was first put; a later `layout` in the
 same batch moves it). `url` opens the diagram in the app. `tabsTold` is how many tabs of the app were told of
-the new diagram: an open app adds it as a tab, and it is 0 when no app is open. Errors: `400` (bad id, not a
-document, an op refused: nothing is created), `409` (the `id` is taken).
+the new diagram: an open app adds it as a tab, and it is 0 when no app is open. `taken` is there when you sent no
+`id` and another diagram has the one made from the name: it is that one, and `id` is the one this diagram got.
+Errors: `400` (bad id, not a document, an op refused: nothing is created), `409` (the `id` is taken: the answer
+repeats it as `taken`). For a bad id the sentence names the one that would pass: `Use "bike-shop".` for `Bike-Shop`.
+
+#### Making a diagram anew
+
+To make a diagram again from the start, send the whole of it with `"replace": true`. Do not delete it first: a
+page that has it open would let go of it, and there would be nothing to undo.
+
+```bash
+curl -X POST http://127.0.0.1:4317/api/diagrams -H 'Content-Type: application/json' -d '{
+  "name": "Agent flow", "replace": true,
+  "ops": [{ "op": "addShape", "concept": "orchestrator", "label": "Planner" }]
+}'
+```
+
+`200 OK`, with the keys of a diagram that was made and three more (`before` has the name and the counts of the one that was replaced):
+
+```json
+{ "id": "agent-flow", "revision": 2, "created": false, "changed": true, "before": { "name": "Agent flow", "shapes": 2, "connectors": 1, "…": "…" }, "…": "…" }
+```
+
+- The id is the one you send, or the one made from the name: no `agent-flow-2` is made.
+- With no `id`, only a diagram of the same name is replaced: capitals, and blanks at the ends, make no other name.
+  "C++" and "C#" both make the id `c`, so the second is refused (`409`), with
+  `"standing": { "id": "c", "name": "C++", "freeId": "c-2" }`. Send `"id": "c"` to replace that one, or the free
+  id to make a new one. A diagram that was renamed in the app needs its `id` too.
+- The new drawing is built and checked first. When an operation is refused, the earlier drawing stays as it was.
+- The earlier drawing is one step of [undo](#post-apidiagramsidundo). A page that has the diagram open shows the
+  new one and keeps its own steps of Undo. A change made there and not saved yet is put on the new drawing; where
+  the new drawing has no place for it, Undo in the page brings it back.
+- The runs kept in the diagram stay. Where it has none, those of a `document` that you send are kept.
+- The same drawing again writes nothing: `"changed": false`, the same revision, no step of undo.
+- Where no diagram has the id it is made: `201` and `"created": true`, with no `before`.
+- With `If-Match`, only at that revision: else `409` and the current one, or `404` where there is no such diagram.
+- A file that cannot be read is not replaced (`422`).
+- With `"dryRun": true` beside it nothing is written: the answer is what would become of the diagram, with
+  `"dryRun": true`, or the refusal. A disk that is full is met only by the call in earnest.
+- Where the earlier drawing cannot be kept for an undo, nothing is replaced (`409`), and the answer says why: a
+  folder `.history` that cannot be written to, a full disk.
 
 ### GET /api/patterns, POST /api/patterns/:id/make
 
@@ -657,8 +730,8 @@ it as one batch, and the rest after it. When an op cannot be applied the answer 
 message names the op by its position in the list:
 
 ```json
-{ "error": "ops[0] (connect): \"to\" \"Paymnts\" is not the id or the label of a shape in the diagram. Did you mean \"Payments\"? Shapes there: \"Shopper\" (n1), \"Web shop\" (n2), \"API gateway\" (n3), \"Orders\" (n4), \"Payments\" (n5), \"Order events\" (n6), \"Orders DB\" (n7), \"Sessions\" (n8).",
-  "opIndex": 0 }
+{ "error": "ops[0] (connect): \"to\" \"Paymnts\" is not the id or the label of a shape in the diagram. Did you mean \"Payments\"? Shapes there: \"Shopper\" (n1), \"Web shop\" (n2), \"API gateway\" (n3), \"Orders\" (n4), \"Payments\" (n5), \"Order events\" (n6), \"Orders DB\" (n7), \"Sessions\" (n8). Nothing was changed.",
+  "opIndex": 0, "changed": false }
 ```
 
 Operations are applied **for the interface of the tab that last reported for the diagram** (AI factory or
@@ -908,8 +981,8 @@ An operation is a JSON object with an `op` name. Operations are what `POST /api/
   that it says never names it.
 - **New ids** are short and predictable: `n1, n2…` for shapes, `e1…` connectors, `h1…` loops, `l1…` layers,
   `g1…` sub-diagrams, `v1…` saved views, `u1…` groups. They come back in `results`. `addLayer`, `addShape`, `connect`,
-  `addLoop`, `wrapShapes`, `groupShapes` and `createSubDiagram` also take an `id` of your own (a letter, then letters,
-  digits, `_ - . :`, 64 at most), which later ops in the same batch can use.
+  `addLoop`, `wrapShapes`, `groupShapes`, `createSubDiagram` and `insertDiagram` also take an `id` of your own (a letter,
+  then letters, digits, `_ - . :`, 64 at most), which later ops in the same batch can use.
 - **An id is used once in its own diagram.** Two diagrams of a document may each have a shape, a connector, a
   layer or a loop of the id `db`; an op means the one of the diagram it works in (`"diagram"`, or the main
   diagram without it). The ids of diagrams, groups, saved views, stories, phases and decisions are used once in
@@ -2297,6 +2370,43 @@ is `Created sub-diagram g1. It starts with one empty layer, "Layer 1": use it, o
 A later batch does the same for a diagram that held nothing but its first layer, the main diagram too, once
 another layer holds something: the `say` of the first `addLayer` tells you. The first layer stays when the batch
 names it in `updateLayer`. A single command that adds a layer, and a person in the app, never remove it.
+
+### insertDiagram
+
+Puts a copy of a diagram that exists already inside a shape, with every diagram inside it.
+
+- `shape` (required): the shape that opens the copy. Add it first; it may stand in a sub-diagram (`diagram`).
+- `from`: a diagram of the workspace, by its id or its file name. It is read once for the batch, as it stands when the
+  batch arrives. For a drawing named by its path (`superglass apply ./street.superglass.json …`), `from` is read in
+  the folder of that file.
+- `document`: a whole drawing in place of `from`, for one that is not in the workspace. `superglass show <file> --json`
+  answers a file as `document`.
+- `name`: of the diagram inside. Left out, it has the name of the original.
+- `id`: an id of your own for the diagram inside, as for `createSubDiagram`.
+- `replace`: `true` where the shape has a diagram with shapes inside already and the copy takes its place. An empty
+  diagram gives way without it. Where other shapes open the old diagram too, they keep it.
+- `phase`: which [phase](phases.md) of the original is copied, by its name. Left out, the phases come along where the
+  drawing that takes the copy has phases of the same names in the same order. Everywhere else the copy shows the
+  first phase, and `say` names it.
+
+```json
+{ "op": "addShape", "id": "bread", "concept": "service", "label": "Bread" }
+{ "op": "insertDiagram", "from": "bakery", "shape": "bread" }
+{ "op": "updateShape", "diagram": "g1", "shape": "oven", "label": "Stone oven" }
+```
+
+In the result, `id` is the diagram inside the shape and `ids` are the diagrams further in. The shapes and the
+connectors of the copy keep the ids they have in the original, so that later operations can name them with
+`diagram`. `say` tells it in words:
+`Put a copy of "Our bakery" (bakery) inside "Bread" (bread) as g1: 4 shapes, 1 connector and 2 diagrams further in (g2, g3). Its shapes keep the ids they have in bakery: operations on them take "diagram": "g1".`
+
+The layers, the pictures, the explanations and the facts come along. The stories, the decisions, the movies and the
+kept runs stay in the original, and `say` counts them. The copy is a diagram of its own: a change of the original
+does not reach it. To take the original as it is now, send the operation again with `"replace": true`.
+
+A diagram cannot be put inside itself. The copy counts against what one drawing may hold; one that does not fit is
+refused before anything is laid. To let several shapes open one diagram that is drawn once, use
+[`linkSubDiagram`](#linksubdiagram); to copy single shapes inside a drawing, [`copyShapes`](#copyshapes).
 
 ### linkSubDiagram
 
@@ -4878,6 +4988,8 @@ data: {"id":"checkout","kind":"deleted","revision":5,"by":"api","modified":"2026
   then: if none follows `hello`, nobody is at work. Apart from the two ids it says nothing about a chat: not
   the diagram's name, not which agent, not the message, not what the agent does. A chat about a tutorial is
   never in it.
+- `update`: how an update by a press stands, on the same streams as `agents`: the object `press` of
+  [GET /api/update](#get-apiupdate), at each step and when it fails. A stream that opens while one runs gets the step it is at.
 - `ui` (on a diagram's own stream only): view actions for the tabs that have the diagram open,
   `{"id":"checkout","actions":[{"type":"showOnly","shapes":["n1","n2"]}],"by":"mcp","revision":5}`. See
   [the view](#the-view-what-a-person-is-looking-at-and-changing-it).

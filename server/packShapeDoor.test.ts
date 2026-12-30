@@ -5,6 +5,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { applyOps } from '../src/api/ops'
 import { withPackShapesLaid } from '../src/api/packsForBatch'
+import { withoutEnd } from '../src/api/refusedEnds'
 import { lookAtPackSets } from '../src/extend/icons/packSetsHere'
 import { PACK_FILE, PACK_LIMITS } from '../src/extend/packs/manifest'
 import { conceptById, createDocument } from '../src/model/defaults'
@@ -187,7 +188,7 @@ describe('a server on a workspace with a pack installed', () => {
       await nextTurn()
       const said = async (concept: string): Promise<string> => {
         const tried = await ask('POST', '/api/diagrams/line/ops', { ops: [{ op: 'addShape', concept }] })
-        return tried.status === 200 ? 'placed' : String(tried.body.error).replace(/^ops\[0\] \(addShape\): /, '')
+        return tried.status === 200 ? 'placed' : withoutEnd(String(tried.body.error)).replace(/^ops\[0\] \(addShape\): /, '')
       }
       expect(await said('x-ferry.oar')).toBe(AWAY('x-ferry.oar', 'ferry'))
       expect(await said('x-rusted.hull')).toBe(NOT_READ('x-rusted.hull', 'rusted'))

@@ -10,6 +10,7 @@ import type { ImportSample } from '../src/import/format'
 import { FORMATS } from '../src/import/formats'
 import { sample as markdownSample } from '../src/import/markdown/testing/sample'
 import { opensAPath, readsSaid } from '../src/import/door'
+import { NONE_MADE } from '../src/api/refusedEnds'
 import { chart, CHART_BYTES, CHART_REFUSALS, chartImporter, chartOf } from '../src/import/testing/chart'
 import { parseDocument } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
@@ -259,9 +260,9 @@ describe('superglass new --from: a file of which nothing is made', () => {
   it('a path with no file and a folder are refused in the sentences of every file that is read (exit 3)', async () => {
     const file = await fileOf('x', 'plan.chart')
     const none = await said(file, ['--from', 'missing.chart'])
-    expect([none.exit, none.err]).toEqual([EXIT.notFound, sentence(`There is no file at ${path.join(path.dirname(file), 'missing.chart')}.`)])
+    expect([none.exit, none.err]).toEqual([EXIT.notFound, sentence(`There is no file at ${path.join(path.dirname(file), 'missing.chart')}. ${NONE_MADE}`)])
     const folder = await said(file, ['--from', '.'])
-    expect([folder.exit, folder.err]).toEqual([EXIT.notFound, sentence(`${path.dirname(file)} is a folder, not a file.`)])
+    expect([folder.exit, folder.err]).toEqual([EXIT.notFound, sentence(`${path.dirname(file)} is a folder, not a file. ${NONE_MADE}`)])
   })
 
   it('refuses a second source, --page, --leave-out, the option with an empty file and what names a diagram beside --dry-run (exit 2)', async () => {
@@ -339,7 +340,7 @@ describe('superglass new --from: a file that means harm, in figures', () => {
     it('one that nobody finishes writing to is given up within its time', async () => {
       const through = await pipeIn()
       const answer = await said(through, ['--from', 'through'], 50)
-      expect([answer.exit, answer.out, answer.err]).toEqual([EXIT.notFound, '', sentence(`${through} is a pipe that nobody finished writing to within 0.05 seconds, not a file.`)])
+      expect([answer.exit, answer.out, answer.err]).toEqual([EXIT.notFound, '', sentence(`${through} is a pipe that nobody finished writing to within 0.05 seconds, not a file. ${NONE_MADE}`)])
     })
 
     it('more than the bound of the format that its first lines tell is refused, and its reader is not asked', async () => {

@@ -117,7 +117,7 @@ describe('what is new, as the server hands it on and as the page reads it', () =
     ...[[], ['a', 'b', 'c', 'd', 'e', 'f'], ['a', 'b', 'c', 'd', 'e', 'f', 'g'], [''], [' a'], [4], ['a'.repeat(160)], ['a'.repeat(161)]].map((lines) => [release('0.4.0', ...lines)]),
     ...TABLE.map((version) => [release(version, 'One.')]),
     ...Array.from({ length: 0x3100 }, (_, code) => [release('0.4.0', `a${String.fromCharCode(code)}b`)]),
-    ...[0x3164, 0xd83c, 0xe000, 0xfe0f, 0xfeff, 0xffa0, 0x1f389, 0xe0041].map((code) => [release('0.4.0', `a${String.fromCodePoint(code)}b`)]),
+    ...[0x2800, 0xfffe, 0x3164, 0xd83c, 0xe000, 0xfe0f, 0xfeff, 0xffa0, 0x1f389, 0xe0041].map((code) => [release('0.4.0', `a${String.fromCodePoint(code)}b`)]),
   ]
 
   it('both hold a field to one form: every field of a table is taken by both, with the same releases, or by neither', () => {

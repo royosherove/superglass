@@ -1,5 +1,6 @@
 import { carriedFiles, landCarried, landedIds } from '../files/carry'
 import { withRoom } from '../files/refs'
+import type { FileTable } from '../files/table'
 import { copyTurned } from '../look/joins'
 import { lostArtwork, pastBound, pastBoundSays, picturesPast, tallyOf, withoutArtwork } from './copyLanding'
 import type { PastBound } from './copyLanding'
@@ -11,7 +12,7 @@ import { settleGroups } from './group'
 import { homeLoopsOf, withoutLostHomeLoops } from './homeLoop'
 import { newId } from './ids'
 import { liveDiagrams, withoutLostInsides } from './insideEnds'
-import { cutTo } from './line'
+import { cutTo, insideCurlyMarks, nameTyped } from './line'
 import { diagramIn, ownEntry } from './ownEntry'
 import { copyMarks, copyShape, docAsOf, noSuchPhase, phaseNamed, phasesOf } from './phases'
 import { shapePictureLanded } from './pictureFill'
@@ -131,8 +132,9 @@ type PhasesTaken = { asOf: Phase } | { here: ReadonlyMap<ID, ID> }
  */
 function phasesTaken(doc: ArchDocument, original: ArchDocument, levels: readonly Level[], asked: string | undefined): PhasesTaken | InsideRefused {
   if (asked !== undefined) {
-    const asOf = phaseNamed(original, asked)
-    return asOf ? { asOf } : { ok: false, why: 'noPhase', say: noSuchPhase(original, asked) }
+    const word = nameTyped(asked)
+    const asOf = phaseNamed(original, word)
+    return asOf ? { asOf } : { ok: false, why: 'noPhase', say: noSuchPhase(original, cutTo(insideCurlyMarks(word), LIMITS.phaseName)) }
   }
   const phases = phasesOf(original)
   const named = new Set<ID | undefined>()
@@ -268,7 +270,11 @@ function asDiagram({ content, name }: Level, id: ID): SubDiagram {
   })
 }
 
-const nameFor = (wanted: string): string => cutTo(wanted.trim(), LIMITS.name).trimEnd() || 'Diagram'
+/** Entries of the copy's own. The text of a file is never changed, and it is the same text here: it may be 100 MB. */
+const ownEntries = (files: FileTable): FileTable => Object.fromEntries(Object.entries(files).map(([id, file]) => [id, file.solid ? { ...file, solid: structuredClone(file.solid) } : { ...file }]))
+
+/** The name as a file keeps one. */
+const nameFor = (wanted: string): string => cutTo(nameTyped(wanted), LIMITS.name).trimEnd() || 'Diagram'
 
 /**
  * Lays a copy of `original`, with every level, inside a shape of `doc`, in place (the head of this file says what
@@ -303,7 +309,7 @@ export function layInsideCopy(doc: ArchDocument, at: InsideAt, original: ArchDoc
 
   // Nothing refuses from here on.
   const carried = carriedFiles(flat, shapes)
-  const landed = landCarried(doc.files, structuredClone(carried), () => withRoom(doc))
+  const landed = landCarried(doc.files, carried && ownEntries(carried), () => withRoom(doc))
   const files = landedIds(carried, landed.files)
   const newIds = new Map(levels.map((level) => [level.from, id('g')]))
   const theme = shapeThemeOf(doc)

@@ -174,7 +174,7 @@ describe('creating and reading diagrams', () => {
     expect((await call('POST', '/api/diagrams', { id: 'my_id-1', name: 'Named' })).body.id).toBe('my_id-1')
     const taken = await call('POST', '/api/diagrams', { id: 'my_id-1' })
     expect(taken.status).toBe(409)
-    expect(taken.body.error).toMatch(/A diagram called "my_id-1" already exists/)
+    expect(taken.body.error).toMatch(/A diagram called "my_id-1" is in the workspace already/)
     const bad = await call('POST', '/api/diagrams', { id: '../evil' })
     expect(bad.status).toBe(400)
     expect(bad.body.error).toMatch(/"id" must be 1 to 80 lower-case letters/)
@@ -202,7 +202,7 @@ describe('creating and reading diagrams', () => {
   it('answers 404 for a diagram that is not there', async () => {
     const { status, body } = await call('GET', '/api/diagrams/nope')
     expect(status).toBe(404)
-    expect(body).toEqual({ error: 'There is no diagram called "nope" in the workspace.' })
+    expect(body).toEqual({ error: 'There is no diagram called "nope" in the workspace.', missing: 'nope' })
   })
 
   it('gives the outline as text, or as JSON with the counts', async () => {
@@ -682,8 +682,9 @@ describe('errors and limits', () => {
       const refused = await call('POST', `/api/diagrams/long-answers/ops${dry}`, { ops: coloursOfEveryConnector(603) })
       expect(refused.status).toBe(400)
       expect(refused.body).toEqual({
-        error: 'ops[602] (updateWhere): the answers of this batch would be longer than one batch may answer (100,000,000 characters). Send the operations before this one as one batch, and the rest after it.',
+        error: 'ops[602] (updateWhere): the answers of this batch would be longer than one batch may answer (100,000,000 characters). Send the operations before this one as one batch, and the rest after it. Nothing was changed.',
         opIndex: 602,
+        changed: false,
       })
     }
     expect((await readFile(file)).equals(written)).toBe(true)

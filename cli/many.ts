@@ -9,7 +9,7 @@ import type { ExitCode } from './errors'
 import { keptSaid } from './format'
 import { LONGEST_PATH, pathSaid } from './pathSaid'
 import { toCopy } from './toCopy'
-import { describeWhere, exactId, forgivingId, inWorkspace, openDiagram, parseDiagramRef, resolveWhere, shown } from './where'
+import { describeWhere, exactId, forgivingId, inWorkspace, listsThem, openDiagram, parseDiagramRef, resolveWhere, shown } from './where'
 import type { DiagramHandle, Where } from './where'
 
 /**
@@ -75,7 +75,7 @@ function namedOnes({ globals, io }: Context, written: readonly string[]): Diagra
   }))
   return [...refs.values()].map(({ one, ref }): DiagramAsked => {
     if (ref.kind === 'file') return { label: shown(ref.path, io.cwd), named: { file: pathSaid(ref.path) }, open: () => openDiagram(one, globals, io) }
-    return { label: idToCopy(ref.id), named: { id: idAsked(ref.id) }, open: async () => inWorkspace(await (found ??= resolveWhere(globals, io)), forgivingId(ref.id), io.cwd) }
+    return { label: idToCopy(ref.id), named: { id: idAsked(ref.id) }, open: async () => inWorkspace(await (found ??= resolveWhere(globals, io)), forgivingId(ref.id, listsThem(globals)), io.cwd) }
   })
 }
 
@@ -92,7 +92,7 @@ export interface Ran {
 export const labelsSaid = (labels: readonly string[]): string => showSome(labels, (label) => (label.length > LONGEST_SHOWN ? `${cutTo(label, LONGEST_SHOWN)}…` : label))
 
 /** A refusal that the next would meet too: nothing answers, something the command needs is not there, or the command line is wrong. */
-const failsForAll = ({ exit }: CliError): boolean => exit === EXIT.unavailable || exit === EXIT.usage
+export const failsForAll = ({ exit }: CliError): boolean => exit === EXIT.unavailable || exit === EXIT.usage
 
 /**
  * Works on each item, one after the other. The line of each is written when it is done, so a run that is cut off

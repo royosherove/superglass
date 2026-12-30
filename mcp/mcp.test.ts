@@ -349,7 +349,7 @@ describe('drawing a diagram', () => {
     const missing = await call('get_diagram', { id: 'nope' })
     expect(missing.isError).toBe(true)
     expect(missing.text).toContain('There is no diagram called "nope"')
-    expect((await call('create_diagram', { name: 'Again', id: 'checkout-flow' })).text).toContain('already exists')
+    expect((await call('create_diagram', { name: 'Again', id: 'checkout-flow' })).text).toContain('is in the workspace already')
     expect((await call('create_diagram', { name: 'Twins', layers: ['A', 'A'] })).text).toContain('already exists')
   })
 

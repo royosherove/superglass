@@ -3398,7 +3398,7 @@ the command line, the bounds and the contract of each kind in full. The app regi
   yet. A page that stays open asks again ten minutes after its last question, for as long as it has no card
   and its load may show one; while nobody sees the page it asks nothing by a clock, and asks once when it is
   looked at again and a question came due (`store.ts`); the question ends after ten seconds, and an answer of
-  more than 16,384 bytes is not read (`answer.ts`). An answer is news only where its newer version is newer
+  more than 32,768 bytes is not read (`answer.ts`). An answer is news only where its newer version is newer
   than the version that it says runs, as the page reckons it itself (`newer.ts`), and its command is, letter
   for letter, one of the three that the page writes itself from the package's name and that version
   (`news.ts`: `npm install -g <package>@<version>`, `npm install <package>@<version>`,
@@ -3407,8 +3407,16 @@ the command line, the bounds and the contract of each kind in full. The app regi
   `cli/update/whatsNew.ts` again (`releaseNews.ts`): three lines of the newest release stand in the card, the
   rest behind one button, all of it plain text. The one link, to the changelog of that version, is written by
   the page. The first card of a page load stays as it is until its cross, and under one key the page keeps the
-  version that the cross closed (`skipped.ts`). The card is a chunk of its own (`UpdateCardBody.tsx`); the
-  page installs nothing.
+  version that the cross closed (`skipped.ts`). The card is a chunk of its own (`UpdateCardBody.tsx`).
+- **Update and restart** is the card's button where the server says that a press can install (`press` in the same
+  answer, read by `press.ts`; the server's side is `server/updatePress.ts`); elsewhere the card has the line to
+  type. The page installs nothing: it posts the version and follows the steps, from the event `update` of its
+  stream and by one question a second (`pressing.ts`). When the new version answers, the page that was pressed
+  waits until its drawing is saved and loads itself again; a film in hand, a message that is not sent or work
+  that is not saved keeps it, and the card says which (`ownPressing.ts`). The tab keeps that it was pressed
+  (`pressed.ts`), so the page that is loaded next says once which version runs. Any other page of the server
+  notices the other version when its line is back, and has a message with "Reload this page"
+  (`filesUpdated.ts`).
 - **A view as data** (`src/extend/view`: the kind `view`, contract 1). A view's content is a description
   (`ViewContent` in `view/types.ts`) written in closed lists of words (`view/vocabulary.ts`: `VIEW_BLOCKS`,
   `VIEW_ICONS`, `SHAPE_FIELDS`, `VIEW_LIMITS`; of the blocks, the two of `BLOCKS_BUILT` are drawn), and the

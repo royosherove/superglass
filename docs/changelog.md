@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- When a newer version is out, the card in the app has a button, **Update and restart**. It installs the
+  version, starts the app again at the same address and reloads the page. Your drawings and chats are kept.
+  The button is there for a copy that npm installed and that `superglass start` put in the background;
+  otherwise the card shows the command to type. If the update fails, the card says what happened and the app
+  goes on. This was tried on Linux, not yet on a Mac or on Windows.
+- An update that you stop half way leaves the app whole: npm gets up to a minute to put the earlier version
+  back, and the last line says how the app stands. A page that you load meanwhile says that the app is being
+  updated and opens it by itself. `superglass update` also finds an app that runs in the background on another
+  port, and says how to go back to the version before.
+- The card of a newer version also comes in a browser that only opens diagrams of the workspace. Until now it
+  came only where the browser kept a drawing of its own.
+- An agent can put a copy of a diagram that you already have inside a shape, with every level inside it, in one
+  operation: `insertDiagram`. The answer says what was copied and what stayed behind. `replace` puts it in the
+  place of what the shape opened, and undo brings that back.
+- A diagram can be made anew without losing the earlier one: `superglass new "Bakery" --replace` puts the new
+  drawing in its place, and `superglass undo` brings the earlier one back. Where that one cannot be kept,
+  nothing is replaced. By MCP it is `replace` on `create_diagram`.
+- `superglass new --from-ops <folder>` makes a diagram of each file of operations in a folder, named after its
+  file. Every file is tried first, and one answer says what is wrong with each. Where one is refused nothing is
+  made; `--skip-refused` makes the others, and `--replace` makes anew those that stand.
+- A refusal says what stands and what would pass. A refused `new` ends with "No diagram was made." and a refused
+  `apply` with "Nothing was changed." An id that cannot be used is answered with one that can, and an unknown
+  diagram with the id one letter away. A new diagram whose name was taken says which id it got.
 - An agent that guesses at a field gets further. `"flow": true` on a connector gives the usual moving dots, and
   `false` takes them off. A background or a fill sent as a gradient is refused with the two fields that make
   one, ready to copy, and `color` or `group` in the wrong place is answered with the right name.

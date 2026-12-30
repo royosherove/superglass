@@ -191,7 +191,7 @@ describe('apply by a path beside a file of the same drawing under the other endi
     for (const flags of [[], ['--dry-run']]) {
       const ran = await apply(dir, [bendOff(STRAIGHT)], ...flags)
       expect({ code: ran.code, out: ran.out }).toEqual({ code: EXIT.refused, out: '' })
-      expect(ran.err.split('\n').at(-1)).toBe(`${NAME.failure}${LIES_TWICE}`)
+      expect(ran.err.split('\n').at(-1)).toBe(`${NAME.failure}${LIES_TWICE} Nothing was changed.`)
       expect(held(dir)).toEqual({ [FILE]: text, [TWIN]: text })
     }
   })

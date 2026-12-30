@@ -302,7 +302,7 @@ describe('a person saves a decision in the moment in which another side records 
 
   it.each([
     ['the name that they gave the drawing is kept and reaches the file', true],
-    ['where that decision was all that was unsaved, what the tab then sends changes nothing', false],
+    ['where that decision was all that was unsaved, the tab then sends nothing', false],
   ])('both take the last number that a decision can have: the person\'s is not kept and the tab says so; %s', async (_what, renames) => {
     const nearlyAll = checkout()
     nearlyAll.decisions!.given = HIGHEST_NUMBER - 1
@@ -317,7 +317,7 @@ describe('a person saves a decision in the moment in which another side records 
     expect(table(useDoc.getState().doc)).toBe(whole)
     expect(said).toContain(takesNoneSays(useDoc.getState().doc))
     expect(ofNumbers()).toEqual([])
-    expect(server.saves.map((save) => [table(save.sent), save.answer])).toEqual([[whole, { changed: renames, warnings: [] }]])
+    expect(server.saves.map((save) => [table(save.sent), save.answer])).toEqual(renames ? [[whole, { changed: true, warnings: [] }]] : [])
     expect(server.file().name).toBe(renames ? 'Checkout, second draft' : 'Checkout')
     expect(useRemote.getState().state).toBe('saved')
     expect(table(await loadedAgain())).toBe(whole)

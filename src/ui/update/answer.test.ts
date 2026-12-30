@@ -84,19 +84,19 @@ describe('the question for the news of a newer version', () => {
     expect(question.came).toEqual({ answer: null })
   })
 
-  it('an answer of 16,384 bytes is read, and one of 16,385 is no news', async () => {
-    expect(ANSWER_MOST_BYTES).toBe(16_384)
+  it('an answer of 32,768 bytes is read, and one of 32,769 is no news', async () => {
+    expect(ANSWER_MOST_BYTES).toBe(32_768)
     const most = ofBytes(ANSWER_MOST_BYTES)
     const over = ofBytes(ANSWER_MOST_BYTES + 1)
-    expect([bytesOf(most), bytesOf(over)]).toEqual([16_384, 16_385])
+    expect([bytesOf(most), bytesOf(over)]).toEqual([32_768, 32_769])
     serverThat(async () => new Response(most))
     expect(await readAnswer()).toEqual(JSON.parse(most))
     serverThat(async () => new Response(over))
     expect(await readAnswer()).toBeNull()
   })
 
-  it('the bound counts bytes, not letters: 8,250 letters of two bytes each are no news', async () => {
-    const wide = ofBytes(16_500, String.fromCharCode(0xe9))
+  it('the bound counts bytes, not letters: 16,500 letters of two bytes each are no news', async () => {
+    const wide = ofBytes(33_000, String.fromCharCode(0xe9))
     expect(wide.length).toBeLessThan(ANSWER_MOST_BYTES)
     expect(bytesOf(wide)).toBeGreaterThan(ANSWER_MOST_BYTES)
     serverThat(async () => new Response(wide))

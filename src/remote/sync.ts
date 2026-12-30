@@ -43,6 +43,7 @@ import type { Renumbered } from './rebase'
 import { useRemote } from './status'
 import { applyAndTell, currentViewState, showDiagram, stageHeldForTalk } from './uiActions'
 import { onViewRest, viewMayMove, viewSettled } from './viewReach'
+import { updateNewsCame } from './updateNews'
 import { asksAtOnce, BEHIND_EARLIER_SAID, droppedAtOnceSaid } from './doneAtOnce'
 import { asksWindow, droppedAsItArrives, namesAnotherDiagram, notAtOnceSaid } from './windowDoors'
 
@@ -1090,6 +1091,7 @@ class Session {
     events.addEventListener('extensions', (event) => workspaceNews((event as MessageEvent<string>).data))
     events.addEventListener('agents', (event) => agentsNews((event as MessageEvent<string>).data))
     events.addEventListener('made', (event) => heardMade((event as MessageEvent<string>).data))
+    events.addEventListener('update', (event) => updateNewsCame((event as MessageEvent<string>).data))
     events.addEventListener('error', () => {
       agentsNewsLost()
       useRemote.setState({ connected: false })

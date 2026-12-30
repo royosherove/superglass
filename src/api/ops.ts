@@ -24,7 +24,11 @@ import type { ShapeParts } from '../solid/parts'
 import { canvasPictureSent } from '../files/words'
 import { keptFile, layFiles, sentPicture, takeFile } from './files'
 import type { SentFile } from './files'
+import { INSERT_ROADS, insertDiagramBy } from './insertDiagram'
+import type { InsertDoor } from './insertDiagram'
 import { layLink, readSentLink, warnAddressesGone } from './linkSentForShape'
+import { FIELD_OF_INSERT, INSERT_DOES_THAT, madeEmptyButThere, originalId } from './originals'
+import type { Originals } from './originals'
 import { layAddedPictures, readAddPictures } from './picturesForNote'
 import { callAloneWords } from '../factory/advice/callAlone'
 import { startsAgainAt } from '../factory/advice/startAgain'
@@ -1114,6 +1118,27 @@ export interface CreateSubDiagramOp extends Targeted {
   id?: ID
 }
 
+/**
+ * Puts a copy of a whole diagram inside a shape, with every diagram inside it: a diagram of the workspace (`from`), or
+ * one that is sent whole (`document`). One of the two is given. Its shapes keep their ids, the diagrams get new ones.
+ */
+export interface InsertDiagramOp extends Targeted {
+  op: 'insertDiagram'
+  shape: ShapeRef
+  /** The id or the file name of a diagram of the workspace. */
+  from?: string
+  /** A whole drawing, as its file holds it. */
+  document?: unknown
+  /** What the diagram inside is called. Left out: as the original. */
+  name?: string
+  /** The id of the diagram that the shape opens. Left out, it gets a free one. */
+  id?: ID
+  /** Puts it in the place of a diagram with shapes that the shape opens. An empty one gives way without it. */
+  replace?: boolean
+  /** The phase of the original, by its name or its id, as of which it is copied. */
+  phase?: string
+}
+
 /** Points shapes at an existing sub-diagram (several shapes may share one), or at none with `to: null`. */
 export interface LinkSubDiagramOp extends Targeted {
   op: 'linkSubDiagram'
@@ -1659,6 +1684,7 @@ export type Op =
   | SetNotationOp
   | RenameOp
   | CreateSubDiagramOp
+  | InsertDiagramOp
   | LinkSubDiagramOp
   | WrapShapesOp
   | UnwrapShapeOp
@@ -1754,7 +1780,9 @@ export interface OpResult {
    * locked shapes that stayed, and each Sankey whose bars were laid again. adoptWhatIf: what was written, as the app's toast says it (`id` is the scenario,
    * `ids` what was written; none when the what-if names nothing that is there: it then stays). wrapShapes and
    * unwrapShape (`ids`: the shapes that came out): what was wrapped or unwrapped. moveInto: always, what went where
-   * and what became of the connectors (`id` is the shape that they went into, `ids` the shapes by their ids inside). connect and updateConnector:
+   * and what became of the connectors (`id` is the shape that they went into, `ids` the shapes by their ids inside).
+   * insertDiagram: always, what was put where, as of which phase, what it took the place of and what stayed in the original (`id` is
+   * the diagram that the shape opens now, `ids` those further in). connect and updateConnector:
    * only where the operation made the connector a loop (both its ends on one shape) or said or took off the
    * logic of one (`logic`), where an end says a shape
    * inside (`fromInside`, `toInside`) or no longer does, and, for a connector turned round in AI factory
@@ -1810,6 +1838,13 @@ export interface ApplyOptions {
    * answer says where there is none. It opens no diagram. Absent: nobody knows, and the answer says nothing of it.
    */
   hasDiagram?: (id: string) => boolean
+  /**
+   * The id of the other diagram of that workspace that this text is the id or the name of, asked where an operation
+   * makes an empty diagram of that name, or points a shape at it as if it were inside. Absent: nobody knows.
+   */
+  diagramCalled?: (text: string) => string | undefined
+  /** The diagrams of that workspace that the operations put inside shapes, read before the batch (`readOriginals`). Absent: a drawing in no workspace. */
+  originals?: Originals
 }
 
 export interface ApplyResult {
@@ -1847,6 +1882,7 @@ export const OP_NAMES: readonly OpName[] = [
   'setNotation',
   'rename',
   'createSubDiagram',
+  'insertDiagram',
   'linkSubDiagram',
   'wrapShapes',
   'unwrapShape',
@@ -2209,17 +2245,10 @@ class Ids {
   private readonly next: Record<string, number> = {}
 
   constructor(doc: ArchDocument) {
-    const note = (content: DiagramContent, diagramId: ID | null): void => {
-      for (const id of idsWithin(content)) this.claimIn(diagramId, id)
-      for (const sankey of sankeysOf(content)) this.claim(sankey.id)
-      // The word of a group too: a new group must not wear the word of one that stands.
-      for (const word of groupWordsOf(content)) this.claim(word)
-      for (const view of content.views) this.claim(view.id)
-    }
-    note(doc, null)
+    this.meet(doc, null)
     for (const sub of Object.values(doc.diagrams ?? {})) {
       this.claim(sub.id)
-      note(sub, sub.id)
+      this.meet(sub, sub.id)
     }
     for (const movie of doc.factory?.movies ?? []) this.claim(movie.id)
     for (const id of Object.keys(doc.explanations ?? {})) this.claim(id)
@@ -2237,6 +2266,15 @@ class Ids {
       const match = /^([a-z]|sk)(\d{1,9})$/.exec(id)
       if (match) this.next[match[1]] = Math.max(this.next[match[1]] ?? 1, Number(match[2]) + 1)
     }
+  }
+
+  /** Keeps every id that this diagram holds: those of its things in it alone, the others for the whole document. */
+  meet(content: DiagramContent, diagramId: ID | null): void {
+    for (const id of idsWithin(content)) this.claimIn(diagramId, id)
+    for (const sankey of sankeysOf(content)) this.claim(sankey.id)
+    // The word of a group too: a new group must not wear the word of one that stands.
+    for (const word of groupWordsOf(content)) this.claim(word)
+    for (const view of content.views) this.claim(view.id)
   }
 
   /** Whether anything of the document wears this id: asked for a thing of which the document has one. */
@@ -2353,6 +2391,12 @@ interface Context {
   loopCounts?: HomeLoopCounts
   /** Whether the workspace of the batch has a diagram of this id (`ApplyOptions`); absent where nobody knows. */
   hasDiagram?: (id: string) => boolean
+  /** The id of the other diagram of that workspace that a text means (`ApplyOptions`). */
+  diagramCalled?: (text: string) => string | undefined
+  /** The diagrams of the workspace that the batch puts inside shapes (`ApplyOptions`). */
+  originals?: Originals
+  /** The diagrams of the workspace under whose names createSubDiagram made an empty one in this batch. */
+  madeEmpty: Set<ID>
   /** The interface the batch draws for: what `connect` gives a new connector, and what `reverse` lays and says of a run (12.1). */
   interface: 'factory' | 'basic'
   warnings: string[]
@@ -7879,16 +7923,57 @@ const createSubDiagram: Handler = (c, f, scope) => {
   c.doc.diagrams = { ...c.doc.diagrams, [sub.id]: sub }
   node.explodesTo = sub.id
   c.diagramsMade.set(sub.id, { index: c.index, first: layerId })
+  const there = name === undefined ? undefined : c.diagramCalled?.(name)
+  if (there !== undefined) c.madeEmpty.add(there)
   return { op: 'createSubDiagram', id: sub.id, created: true, say: startsWithOneLayer(sub.id, sub.layers[0]) }
+}
+
+const insertDiagram: Handler = (c, f, scope) => {
+  const door: InsertDoor = {
+    doc: c.doc,
+    fail: c.fail,
+    warn: c.warn,
+    originals: c.originals,
+    shape: (reference, field) => ({ node: resolveShape(c, scope, reference, field), diagram: scope.diagramId }),
+    named: nameShape,
+    ownId: () => (f.peek('id') === undefined ? undefined : idFor(c, f, scope, 'g', (id) => id !== ROOT_DIAGRAM)),
+    newId: (prefix) => c.ids.make(prefix),
+    tell: (units) => {
+      c.walking.work += units
+      c.askTheCount()
+    },
+    laid: (diagrams) => {
+      for (const diagram of diagrams) {
+        c.ids.meet(diagram, diagram.id)
+        for (const node of Object.values(diagram.nodes)) laidIntoLook(c.hand, diagram, node, c.doc.settings)
+      }
+      for (const id of Object.keys(c.doc.explanations ?? {})) c.ids.claim(id)
+    },
+    letGo: () => letGoOfWays(c.doc),
+  }
+  const done = insertDiagramBy(f, door)
+  // Made empty before in this batch, and filled now.
+  const from = f.text('from')
+  if (from !== undefined) c.madeEmpty.delete(originalId(from) ?? from)
+  return { op: 'insertDiagram', ...done }
 }
 
 /** What is said where shapes of a diagram open that same diagram. */
 const pointAtTheirOwn = (sub: SubDiagram): string => `shapes inside ${show(sub.name)} (${sub.id}) now point at that same diagram; a diagram cannot be opened inside itself, so the link does nothing there.`
 
+/** Refuses a `to` that names no diagram inside this document and one of the workspace: a copy of that one can be put inside. */
+function notInTheWorkspace(c: Context, to: string): void {
+  if (Object.values(c.doc.diagrams ?? {}).some((sub) => sub.id === to || normal(sub.name) === normal(to))) return
+  const there = c.diagramCalled?.(to)
+  if (there !== undefined) c.fail(`"to" ${show(to)}: ${show(there)} is a diagram of the workspace, not one inside this document. ${INSERT_DOES_THAT}`)
+}
+
 const linkSubDiagram: Handler = (c, f, scope) => {
   const nodes = shapesOf(c, f, scope)
   if (!f.wrote('to')) c.fail('"to" is required: the id or name of a sub-diagram, or null to unlink.')
-  const target = f.isNull('to') ? null : findSubDiagram(c, f.requiredText('to', 'the id or name of a sub-diagram, or null to unlink'), 'to')
+  const to = f.isNull('to') ? null : f.requiredText('to', 'the id or name of a sub-diagram, or null to unlink')
+  if (to !== null) notInTheWorkspace(c, to)
+  const target = to === null ? null : findSubDiagram(c, to, 'to')
   f.finish()
   if (target && target.id === scope.diagramId) c.warn(pointAtTheirOwn(target))
   for (const node of nodes) {
@@ -8260,6 +8345,7 @@ function warnOfOwnDiagrams(c: Context, target: Scope, copies: readonly Pick<Node
  * batch ends (`copiesOnOriginalsSaid`).
  */
 const copyShapes: Handler = (c, f, scope) => {
+  if (Object.hasOwn(f.source(), 'from')) return c.fail(`unknown field "from". ${FIELD_OF_INSERT('from')} copyShapes copies shapes of this drawing alone.`)
   const written = f.peek('shapes')
   if (!Array.isArray(written) || written.length === 0) return c.fail(`"shapes" is required: the shapes to copy, one or more of them by id or label, like ${COPY_EXAMPLE}.`)
   const named = shapesListed(c, scope, written)
@@ -10392,6 +10478,7 @@ const HANDLERS: Record<OpName, Handler> = {
   setNotation,
   rename,
   createSubDiagram,
+  insertDiagram,
   linkSubDiagram,
   wrapShapes,
   unwrapShape,
@@ -10423,7 +10510,18 @@ const HANDLERS: Record<OpName, Handler> = {
  * Names that are no operation and by which one is asked for: each says the operation that does it, where the
  * nearest name by its letters would lead away ("addPhase" is two letters from addShape).
  */
-const OPERATION_ROADS: Roads = Object.fromEntries(['addPhase', 'setPhases', 'renamePhase', 'movePhase'].map((name) => [name, PHASES_BY_SET_PHASE]))
+const OPERATION_ROADS: Roads = {
+  ...Object.fromEntries(['addPhase', 'setPhases', 'renamePhase', 'movePhase'].map((name) => [name, PHASES_BY_SET_PHASE])),
+  ...Object.fromEntries(['nestDiagram', 'addDiagram', 'importDiagram', 'embedDiagram'].map((name) => [name, INSERT_DOES_THAT])),
+}
+
+/** What is said of a field that an operation does not take, where that operation has roads of its own. */
+const ROADS_OF: Partial<Record<OpName, Roads>> = {
+  setScenario: SCENARIO_ROADS,
+  updateWhere: UPDATE_WHERE_ROADS,
+  createSubDiagram: { ...ROADS, from: FIELD_OF_INSERT('from'), document: FIELD_OF_INSERT('document') },
+  insertDiagram: { ...ROADS, ...INSERT_ROADS },
+}
 
 /** What is said after "there is no operation called …": the road of that name, or the nearest names of operations; nothing for a text that is no slip of a name. */
 function operationMeant(name: string): string {
@@ -10511,13 +10609,14 @@ export const MOVES_BETWEEN_DIAGRAMS: readonly string[] = ['wrapShapes', 'unwrapS
 /**
  * The operations that add to a diagram or change a thing where it stands: none of them can take the last thing off
  * a layer, so the layers are not counted around them. An updateShape that names "layer" or "in" may move its shape.
- * A copyShapes lays its copies, and layers for their storeys, and takes no shape from where it stands.
+ * A copyShapes lays its copies, and layers for their storeys, and takes no shape from where it stands. An insertDiagram
+ * lays whole diagrams, and takes none away but whole.
  * An updateConnector writes its connector and nothing of a shape, a fix takes only a layer that was empty, and a markIntended writes facts on shapes. A
  * setSankey lays new bars and takes shapes away only under "replace": one that names it, whatever it says, is counted
  * (src/api/saidByEveryOperation.test.ts walks every operation's examples for it).
  */
 export function takesNothingOffALayer(name: string, raw: Readonly<Record<string, unknown>>): boolean {
-  if (name === 'addShape' || name === 'copyShapes' || name === 'connect' || name === 'updateConnector' || name === 'fix' || name === 'markIntended') return true
+  if (name === 'addShape' || name === 'copyShapes' || name === 'insertDiagram' || name === 'connect' || name === 'updateConnector' || name === 'fix' || name === 'markIntended') return true
   if (name === 'setSankey') return !Object.hasOwn(raw, 'replace')
   return name === 'updateShape' && !Object.hasOwn(raw, 'layer') && !Object.hasOwn(raw, 'in')
 }
@@ -10700,6 +10799,7 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
   lookAtPackSets()
   // The shapes of the packs of the asker's workspace stand for the length of this body: it answers at once, and
   // nothing of it goes on afterwards. Operations that came over the wire were made by JSON.parse and hold plain data.
+  const originalDocs = [...(opts?.originals?.read.values() ?? [])].flatMap((read) => ('doc' in read ? [read.doc] : []))
   return withPackShapesLaid(opts?.packsOf, doc, ops, () => {
     const start = flattenToRoot(doc)
     const work = structuredClone(start)
@@ -10724,6 +10824,7 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
     const loopsFound: LoopsKept['found'] = new Map()
     const laidOnOriginals: Context['laidOnOriginals'] = new Map()
     const diagramsMade: Context['diagramsMade'] = new Map()
+    const madeEmpty: Context['madeEmpty'] = new Set()
     const layersUpdated: Context['layersUpdated'] = new Set()
     const layersAdded: Context['layersAdded'] = new Map()
     const hand = batchHand(start)
@@ -10778,14 +10879,14 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
         if (walking.work > BATCH_WORK_AT_MOST && index > 0) fail(walking.cards ? `${TOO_MUCH_WORK} ${CARD_BY_ITS_ID}` : TOO_MUCH_WORK)
       }
       const firstMarking = name === 'markIntended' && intended.work === 0
-      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, fixing, leftByLayout, searching, walking, askTheCount, intended, svgWork, zonesCounted, loopsFound, laidOnOriginals, diagramsMade, layersUpdated, layersAdded, hand, loopCounts, labelled, byName, spots, spotsSure, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, hasDiagram: opts.hasDiagram, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, fixing, leftByLayout, searching, walking, askTheCount, intended, svgWork, zonesCounted, loopsFound, laidOnOriginals, diagramsMade, layersUpdated, layersAdded, hand, loopCounts, labelled, byName, spots, spotsSure, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, hasDiagram: opts.hasDiagram, diagramCalled: opts.diagramCalled, originals: opts.originals, madeEmpty, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
       // Where the operation before said a bar by hand or gave one a column, the bars follow now: this operation meets
       // the drawing that one operation a batch leaves. A diagram that the batch holds no more is left.
       for (const content of barsBehind) if (diagramIdIn(work, content) !== undefined) laySankeysNow(c, content)
       barsBehind.clear()
       // The bars lie as their records say only while one updateShape follows another: any other operation may change a record.
       if (name !== 'updateShape') barsTrue.clear()
-      const f = new Fields(raw as Record<string, unknown>, fail, '', name === 'setScenario' ? SCENARIO_ROADS : name === 'updateWhere' ? UPDATE_WHERE_ROADS : ROADS)
+      const f = new Fields(raw as Record<string, unknown>, fail, '', ROADS_OF[name as OpName] ?? ROADS)
       f.peek('op')
       const stood = takesNothingOffALayer(name, f.source()) ? undefined : thingsStanding(work)
       // Each shape that is counted on its layer here is counted once more after the operation.
@@ -10830,6 +10931,7 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
     sayAsRead(work, results, connectorsNoted)
     const noFlow = usualFlowIsNoneSays(work, connectorsNoted)
     if (noFlow !== null) warnings.push(noFlow)
+    warnings.push(...madeEmptyButThere(madeEmpty))
     lookLinesAtEnd(warnings, work.settings.palette)
     movementLinesAtEnd(warnings, [work, ...Object.values(work.diagrams ?? {})])
     packetsLineAtEnd(warnings)
@@ -10876,7 +10978,7 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
     const tooLong = writtenTooLong(after)
     if (tooLong) throw new OpError(0, 'batch', batchTooLong(tooLong))
     return { doc: after, results: copiesThatStand(left, copiesOnOriginalsSaid(left, results, laidOnOriginals)), warnings }
-  })
+  }, originalDocs)
 }
 
 /**

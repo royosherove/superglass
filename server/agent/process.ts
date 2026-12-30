@@ -23,7 +23,7 @@ export interface RunningProgram {
   /** What it writes, as text. */
   onOutput: (listener: (chunk: string) => void) => void
   onErrorOutput: (listener: (chunk: string) => void) => void
-  /** Ends the program and everything it started: asked first, forced after `KILL_AFTER_MS`. Safe to call twice. */
+  /** Ends the program and everything it started: asked once, forced after `killAfter`. Safe to call twice: it is not asked again. */
   kill: () => void
   /** Ends all of it this instant, without asking: for when this process itself is on its way out. */
   killNow: () => void
@@ -36,6 +36,8 @@ export interface StartOptions {
   env: NodeJS.ProcessEnv
   /** Written to its standard input, which is then closed. */
   stdin?: string
+  /** How long this program gets to end by itself after being asked, in milliseconds: `KILL_AFTER_MS` where nothing is said. */
+  killAfter?: number
 }
 
 /** How long a program gets to end by itself after being asked, before it is forced. */
@@ -86,8 +88,9 @@ export function startProgram(program: string, args: readonly string[], options: 
 
   const kill = (): void => {
     if (ended || force) return
-    signalTree('SIGTERM')
-    force = setTimeout(() => signalTree('SIGKILL'), KILL_AFTER_MS)
+    // Windows can only force: a program that was given a time of its own is left to finish in it.
+    if (posix || options.killAfter === undefined) signalTree('SIGTERM')
+    force = setTimeout(() => signalTree('SIGKILL'), options.killAfter ?? KILL_AFTER_MS)
     force.unref()
   }
 

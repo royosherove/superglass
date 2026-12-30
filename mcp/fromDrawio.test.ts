@@ -385,7 +385,7 @@ describe('create_diagram with "fromDrawio": what is refused, each in one fixed s
   it('an id that is taken: the words of a diagram that exists, and nothing is made', async () => {
     await written('taken.drawio', TWO_BOXES)
     await call('create_diagram', { name: 'Taken' })
-    expect(await refusal({ name: 'Taken again', id: 'taken', fromDrawio: { path: 'taken.drawio' } })).toContain('already exists')
+    expect(await refusal({ name: 'Taken again', id: 'taken', fromDrawio: { path: 'taken.drawio' } })).toContain('is in the workspace already')
   })
 })
 

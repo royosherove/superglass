@@ -1,8 +1,11 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { runningAt } from '../../src/api/runningAt.mjs'
 import { variableWritten } from '../../src/api/variables.mjs'
 import { NAME, NPM_PACKAGE, TECH } from '../../src/name.mjs'
 import { EXIT } from '../errors'
@@ -28,10 +31,14 @@ beforeAll(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'cli-update-'))
   mkdirSync(path.join(root, 'home'))
   mkdirSync(path.join(root, 'work'))
+  // The logs of apps in the background are looked for in the temporary folder: this file has one of its own.
+  mkdirSync(path.join(root, 'temporary'))
+  vi.stubEnv('TMPDIR', path.join(root, 'temporary'))
   registry = await startRegistry()
   other = await startRegistry()
 })
 afterAll(async () => {
+  vi.unstubAllEnvs()
   await Promise.all([registry.close(), other.close()])
   await rm(root, { recursive: true, force: true })
 })
@@ -193,6 +200,20 @@ describe('superglass update --dry-run', () => {
     const said = await typed(['update', '--dry-run', '--json'], { env: NO_APP, asks: false })
     expect(said.code).toBe(EXIT.unavailable)
     expect((JSON.parse(said.out) as { plan: unknown }).plan).toMatchObject({ to: null, does: 'nothing', npm: { registry: null, args: null } })
+  })
+
+  it('finds an app of this copy on a port that nobody named, by the log that it was started with', async () => {
+    const app = createServer((_req, res) => void res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ ok: true, name: 'arch3d', api: 1, workspace: path.join(root, 'bakery'), pid: 77 })))
+    await new Promise<void>((listening) => app.listen(0, '127.0.0.1', listening))
+    const url = `http://127.0.0.1:${(app.address() as AddressInfo).port}`
+    const log = path.join(root, 'temporary', 'superglass-serve-1.log')
+    writeFileSync(log, runningAt(url))
+    try {
+      expect(JSON.parse((await typed(['update', '--dry-run', '--json'], { env: NO_APP })).out)).toMatchObject({ plan: { app: { url, pid: 77, startedBy: null } } })
+    } finally {
+      await rm(log)
+      await new Promise((closed) => app.close(closed))
+    }
   })
 
   it('does not go with --check: the command line is wrong, names the two and asks nothing', async () => {

@@ -86,18 +86,18 @@ function nextOf(data: Opened): unknown {
 
 /**
  * The ids of packs' shapes that a batch can meet: every text of that form that the operations hold as a value,
- * at any depth, and what every shape of the drawing is, and was before a turn of notation; `sent` holds those of the operations alone. One
- * walk, with no call that nests: operations come from outside, as deep as they were sent and in a ring too. A
+ * at any depth, and what every shape of the drawing, and of the other drawings that the batch reads, is and was
+ * before a turn of notation; `sent` holds those of the operations alone. One walk, with no call that nests: operations come from outside, as deep as they were sent and in a ring too. A
  * value is read only when its turn comes.
  *
  * The different ids of the operations are counted, beside those of the drawing, whose shapes have a bound of
  * their own: at the id that passes `MOST_PACK_IDS` the walk ends, no further value is read and the batch is
  * refused.
  */
-function idsMet(doc: ArchDocument, ops: unknown): { ids: Set<string>; sent: ReadonlySet<string> } {
+function idsMet(docs: readonly ArchDocument[], ops: unknown): { ids: Set<string>; sent: ReadonlySet<string> } {
   const ids = new Set<string>()
   const isId = (text: unknown): text is string => typeof text === 'string' && text.length <= LONGEST_ID && isCopiedShapeId(text)
-  for (const content of everyContent(doc)) {
+  for (const content of docs.flatMap(everyContent)) {
     for (const node of Object.values(content.nodes)) {
       if (isId(node.concept)) ids.add(node.concept)
       const was = node.was === undefined ? undefined : wasSort(node.was)
@@ -348,9 +348,9 @@ function rowsBeside(stood: ReadonlyMap<string, FactoryRow>, made: readonly Laid[
  * A look that throws passes on with nothing laid; the kept shapes are then those of the look before until the
  * next turn's look, and within the turn of a look they may differ from a list of packs that is asked afterwards.
  */
-export function withPackShapesLaid<T>(dir: string | undefined, doc: ArchDocument, ops: unknown, run: (() => T) & NotAwaited<T>): T {
+export function withPackShapesLaid<T>(dir: string | undefined, doc: ArchDocument, ops: unknown, run: (() => T) & NotAwaited<T>, alsoRead: readonly ArchDocument[] = []): T {
   if (dir === undefined) return answered(toldNoPicture(dir), run)
-  const { ids, sent } = idsMet(doc, ops)
+  const { ids, sent } = idsMet([doc, ...alsoRead], ops)
   if (ids.size === 0) return answered(toldNoPicture(dir), run)
   lookAtPackSets()
   const files = filesByFolder(ids)

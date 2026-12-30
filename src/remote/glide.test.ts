@@ -43,6 +43,17 @@ describe('movedShapes', () => {
   })
 })
 
+describe('openAlong', () => {
+  it('goes into the copy that took the place of the diagram inside, for a person who stands in there', () => {
+    const from = base()
+    const copied = applyOps(createDocument('Bakery'), [{ op: 'addShape', kind: 'box', label: 'Oven' }]).doc
+    const to = applyOps(from, [{ op: 'insertDiagram', document: copied, shape: 'A', replace: true }]).doc
+    const open = openAlong(to, ['n1'])
+    expect([open.openDiagramId, open.trail?.length, Object.values(open.nodes).map(({ label }) => label)]).toEqual([to.nodes.n1.explodesTo, 1, ['Oven']])
+    expect([to.nodes.n1.explodesTo === 'g1', Object.keys(to.diagrams ?? {})]).toEqual([false, [to.nodes.n1.explodesTo]])
+  })
+})
+
 describe('glideFrame', () => {
   it('is the newer version with the moved shapes part of the way, and the newer version itself at the end', () => {
     const from = base()

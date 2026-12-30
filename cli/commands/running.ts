@@ -37,6 +37,7 @@ import { earlierPlaceSaid, earlierSaid, installedSaid, installSkill, listFiles, 
 import { plainFile } from '../skillFiles'
 import { keptFolder, noteSkill } from '../skillNote'
 import { toCopy } from '../toCopy'
+import { byPress } from '../update/byPress'
 import { askerOf, hostOf } from '../update/check'
 import { asksByItself } from '../update/daily'
 import { expandHome } from '../where'
@@ -296,6 +297,7 @@ Examples
       maxBody: megabytes === undefined ? undefined : megabytes * 1024 * 1024,
       maxFiles: storeMegabytes === undefined ? undefined : storeMegabytes * 1024 * 1024,
       agentConfig: agentConfigAsked(ctx, args),
+      updatePress: byPress(ctx.io),
       ...(laid.background ? { startedAs: { program: process.execPath, options: process.execArgv, words: process.argv.slice(1), cwd: ctx.io.cwd, env: { ...ctx.io.env } }, noteRestart: noteStarted } : {}),
     }
     // All of the app's own code is loaded by now, and every word was read: only the port is missing.

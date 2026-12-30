@@ -60,7 +60,8 @@ function unheld(ms: number, wake: () => void): () => void {
   return () => clearTimeout(timer)
 }
 
-export function newerRelease(check?: UpdateCheck): NewerRelease {
+/** `learnt` is waited for before a version that an answer named is kept: what is said beside it is ready when it is said. It never fails. */
+export function newerRelease(check?: UpdateCheck, learnt?: (version: string) => Promise<void>): NewerRelease {
   // The version that runs: read once, because the files of a copy can change under a server that runs.
   const copy = { version: packageVersion(), installed: check?.installed ?? installedAs() }
   const registry = check?.registry ?? null
@@ -89,7 +90,10 @@ export function newerRelease(check?: UpdateCheck): NewerRelease {
     let known: Extract<Asked, { state: 'known' }> | null = null
     try {
       const came = await ask(mine.signal)
-      if (came.state === 'known') known = came
+      if (came.state === 'known') {
+        await learnt?.(came.version)
+        known = came
+      }
     } catch {
       // An asker that fails learned nothing.
     }

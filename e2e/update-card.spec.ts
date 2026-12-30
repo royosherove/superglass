@@ -421,6 +421,36 @@ test('a server that has not heard yet is asked once more, 90 seconds after its a
   expect(errors).toEqual([])
 })
 
+test('a browser that keeps no drawing of its own gets the card from its second visit on', async ({ page }) => {
+  test.slow()
+  const server = await standIn(page)
+  const errors = await openApp(page, 'mode=2d')
+  await answered(page, server, 1)
+  await expect(card(page)).toHaveCount(0)
+
+  await loadedAgain(page)
+  await stands(page)
+  expect(errors).toEqual([])
+})
+
+test('a browser that can keep nothing gets the card at the first load, beside the card of a first run: every load of it is a first one', async ({ page }) => {
+  await page.addInitScript(() => {
+    // As a person's browser, which gets the card of a first run.
+    Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })
+    Storage.prototype.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError')
+    }
+  })
+  await standIn(page)
+  await openApp(page, 'mode=2d')
+  await expect(page.locator('[data-agent-native]')).toBeVisible({ timeout: 20_000 })
+  await stands(page)
+  const [first, news] = await Promise.all([page.locator('[data-agent-native]').boundingBox(), card(page).boundingBox()])
+  expect(first && news && (first.x + first.width <= news.x || first.y >= news.y + news.height)).toBe(true)
+  await cross(page).click()
+  await expect(card(page)).toHaveCount(0)
+})
+
 test('no card in a load whose card says that the app is agent native, at a first run and while an offer of an extension stands; an address that opens a drawing does not hide it', async ({ page }) => {
   // Three loads of the page.
   test.slow()

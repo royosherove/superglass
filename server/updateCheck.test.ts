@@ -474,11 +474,12 @@ describe('GET /api/update', () => {
     expect(folder === undefined).toBe(installed === 'global')
   })
 
-  it('answers GET alone, and nothing under its address', async () => {
+  it('answers GET, and a press of the app’s own page by POST; no other method, and nothing under its address', async () => {
     const server = await serving()
-    for (const method of ['POST', 'PUT', 'DELETE', 'PATCH']) {
+    expect((await fetch(`${server.url}/api/update`, { method: 'POST' })).status).toBe(403)
+    for (const method of ['PUT', 'DELETE', 'PATCH']) {
       const answer = await fetch(`${server.url}/api/update`, { method })
-      expect([method, answer.status, answer.headers.get('allow')]).toEqual([method, 405, 'GET'])
+      expect([method, answer.status, answer.headers.get('allow')]).toEqual([method, 405, 'GET, POST'])
     }
     expect((await fetch(`${server.url}/api/update`, { method: 'OPTIONS' })).status).toBe(204)
     const under = await fetch(`${server.url}/api/update/now`)

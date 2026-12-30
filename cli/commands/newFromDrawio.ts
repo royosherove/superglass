@@ -1,7 +1,9 @@
 import { realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
 import type { ApplyResult } from '../../src/api'
+import { slugify } from '../../server/workspace'
 import { LONGEST_SHOWN } from '../../src/api/fields'
+import { pageFailed, pageRefused } from '../../src/api/pagesInPlace'
 import { leftOutInAll, readDrawio } from '../../src/drawio'
 import type { DrawioAsked, DrawioPage, LeftOut } from '../../src/drawio'
 import { answerOf, pageWanted } from '../../src/drawio/answer'
@@ -21,7 +23,7 @@ import { USAGE } from '../../src/openFactory'
 import { flag, list, text } from '../args'
 import type { Parsed } from '../args'
 import type { Context, Outcome } from '../command'
-import { CliError, EXIT, UsageError } from '../errors'
+import { CliError, EXIT, toCliError, UsageError } from '../errors'
 import { bytesOf, noFileAt, PIPE_WITHIN, refuseNoFile, sameFolder } from '../files'
 import { expandHome } from '../where'
 
@@ -30,13 +32,15 @@ export const NAMES_A_FILE = /\.json$/i
 
 /** With --dry-run nothing is made, so nothing that names or places a diagram goes with it. */
 export function refuseWhatMakes(args: Parsed): void {
-  for (const option of ['file', 'force', 'id', 'name']) if (args.values[option] !== undefined) throw new UsageError(USAGE.makesNothing(`--${option}`), 'new')
+  for (const option of ['file', 'force', 'replace', 'if-revision', 'id', 'name']) if (args.values[option] !== undefined) throw new UsageError(USAGE.makesNothing(`--${option}`), 'new')
   if (args.positionals.length > 0) throw new UsageError(USAGE.makesNothing("A diagram's name"), 'new')
 }
 
 /** One page of a file as it was read: the diagram that was made of it, and what the answer says of it, a sentence a line. */
 export interface DrawioPageRead {
   doc: ArchDocument
+  /** Its place among the pages of the file, from 1, as --page takes it. */
+  number: number
   /** What was read of the page, then each kind that was left out. */
   lines: string[]
 }
@@ -146,7 +150,7 @@ export async function drawioRead({ file, name, said }: FileToConvert, bytes: Uin
   const { pages, before, after } = answerOf(read, said, { shapes: `add ${AS_SHAPES}`, sankey: `add ${AS_SANKEY}` }, chosen)
   const several = read.inFile > 1
   return {
-    pages: pages.map(({ page, lines }) => ({ doc: page.doc, lines })),
+    pages: pages.map(({ page, lines }) => ({ doc: page.doc, number: page.number, lines })),
     before,
     after,
     notChanged: notChangedSays(said),
@@ -178,8 +182,48 @@ export async function readDrawioFileOf(ctx: Context, args: Parsed, written: stri
 /** Refused where an option or an argument that names one diagram comes with a file of which several diagrams are made. */
 export function refuseOneNameForSeveral(args: Parsed, read: DrawioFileRead): void {
   if (read.pages.length < 2) return
-  for (const option of ['file', 'id', 'name']) if (args.values[option] !== undefined) throw new UsageError(namesOneOfSeveral(`--${option}`, read.pages.length), 'new')
+  for (const option of ['file', 'id', 'if-revision', 'name']) if (args.values[option] !== undefined) throw new UsageError(namesOneOfSeveral(`--${option}`, read.pages.length), 'new')
   if (args.positionals.length > 0) throw new UsageError(namesOneOfSeveral("A diagram's name", read.pages.length), 'new')
+}
+
+/** Refused where --replace comes with a file two of whose diagrams would have one id: the second would go in the place of the first. */
+export function refuseReplacingItself(args: Parsed, read: DrawioFileRead): void {
+  if (!flag(args, 'replace')) return
+  const ids = read.pages.map((page) => slugify(page.doc.name))
+  const id = ids.find((one, at) => ids.indexOf(one) !== at)
+  if (id !== undefined) throw new CliError(`Two diagrams of this file would have the id "${id}", so nothing was made: the second would replace the first. Make one page at a time: --page <number> --id <id> --replace.`, EXIT.refused)
+}
+
+/** Asks of every page what `ask` says before the first is written, so that a page that is refused leaves the others as they are too. */
+export async function askEachPage(read: DrawioFileRead, ask: (page: DrawioPageRead) => Promise<unknown>): Promise<void> {
+  for (const page of read.pages)
+    await ask(page).catch((error: unknown) => {
+      const { message, exit, details } = toCliError(error)
+      // Only a refusal says that nothing was written: what a server of an earlier version did is in its own sentence.
+      throw exit === EXIT.refused ? new CliError(pageRefused({ number: page.number, name: page.doc.name }, message), exit, details) : error
+    })
+}
+
+/** What became of one page: the answer of `new`, and its lines about the diagram alone, with the way back of one that was replaced. */
+export type PageAnswer = Outcome & { done: string[] }
+
+/**
+ * Makes the diagram of each page, one after the other. Where one fails the refusal says what was written before
+ * it, under --json as `diagrams` and, by their ids alone, as `madeBefore`. `again`: what the person types once more, where that leaves those as they are.
+ */
+export async function makeEachPage(read: DrawioFileRead, make: (page: DrawioPageRead) => Promise<PageAnswer>, again?: string): Promise<PageAnswer[]> {
+  const made: PageAnswer[] = []
+  for (const [at, page] of read.pages.entries())
+    made.push(
+      await make(page).catch((error: unknown) => {
+        if (made.length === 0) throw error
+        const { message, exit, details: { made: _none, ...details } } = toCliError(error)
+        const after = exit === EXIT.refused ? read.pages.length - at - 1 : undefined
+        const diagrams = made.map(keysOf)
+        throw new CliError(pageFailed({ number: page.number, name: page.doc.name }, message, made.flatMap((one) => one.done), { after, again }), exit, { ...details, madeBefore: diagrams.map(({ id }) => id), diagrams })
+      }),
+    )
+  return made
 }
 
 /** The diagram of a page of a draw.io file under the name that its command line gave it: the whole drawing, which each door of `new` is handed. */

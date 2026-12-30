@@ -17,6 +17,8 @@ export interface ProgramRun {
   ms: number
   /** Calls the run off. */
   gone?: AbortSignal
+  /** How long the program has to end by itself once it is asked to, in milliseconds. Where nothing is said: what every program of the app has. */
+  endsWithin?: number
 }
 
 export interface Ended {
@@ -35,9 +37,9 @@ export type RunProgram = (run: ProgramRun) => Promise<Ended>
 /** The most letters that are kept of each of the two. */
 export const KEPT_MOST = 16_384
 
-export const runProgram: RunProgram = async ({ file, args, cwd, env, ms, gone }) => {
+export const runProgram: RunProgram = async ({ file, args, cwd, env, ms, gone, endsWithin }) => {
   if (gone?.aborted === true) return { by: 'called-off', code: null, out: '', tail: '' }
-  const program = startProgram(file, args, { cwd, env })
+  const program = startProgram(file, args, { cwd, env, killAfter: endsWithin })
   let [out, tail] = ['', '']
   program.onOutput((text) => {
     if (out.length < KEPT_MOST) out = (out + text).slice(0, KEPT_MOST)

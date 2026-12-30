@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
+import { browserKey } from '../../store/browserMemory'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NPM_PACKAGE } from '../../name.mjs'
 import { COPY_COMMAND } from '../connect/words'
 import { COPIED } from '../kit/useCopy'
-import { changelogAt, changelogSays, moreSays, newerSays, NEWS_NAME, runSays, skipSays, whereSays } from './words'
+import { RELOAD_SAYS, runsNow } from './versionNow'
+import { beforeSays, changelogAt, changelogSays, HOLDS, moreSays, newerSays, NEWS_NAME, notYetSays, PRESS_AGAIN, PRESS_NAME, runSays, skipSays, STEP_SAYS, updatingSays, WHILE_IT_RUNS, whereSays } from './words'
 
 /**
  * The card of a newer version drawn in a page. The server is the test's own: every request of the page is
@@ -40,10 +42,14 @@ const LINE = lineFor('0.4.0')
 const newer = (latest = '0.4.0', line = lineFor(latest)) => ({ check: 'on', state: 'newer', version: '0.3.0', latest, line })
 
 /** The server behind the page: whether one is there, what it says of a newer version (undefined: it has no such route), and what was asked. */
-const server = { is: true, update: newer() as unknown, asked: [] as string[] }
+const server = { is: true, update: newer() as unknown, asked: [] as string[], pressed: [] as string[], answer: { status: 202, body: {} as unknown } }
 
-function answers(input: RequestInfo | URL): Promise<Response> {
+function answers(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const path = String(input)
+  if (init?.method === 'POST') {
+    server.pressed.push(`${path} ${String(init.body)}`)
+    return Promise.resolve(Response.json(server.answer.body, { status: server.answer.status }))
+  }
   server.asked.push(path)
   // With no server the development server answers the quiet question with nothing and the rest with a refusal.
   if (!server.is) return Promise.resolve(new Response(null, { status: path === '/api/health' ? 204 : 404 }))
@@ -96,7 +102,8 @@ beforeAll(() => {
 })
 
 beforeEach(async () => {
-  Object.assign(server, { is: true, update: newer(), asked: [] })
+  Object.assign(server, { is: true, update: newer(), asked: [], pressed: [], answer: { status: 202, body: {} } })
+  window.sessionStorage.clear()
   vi.stubGlobal('fetch', answers)
   vi.spyOn(console, 'error').mockImplementation(said.error)
   vi.spyOn(console, 'warn').mockImplementation(said.warn)
@@ -142,10 +149,11 @@ describe('the card of a newer version', () => {
 
   it('the cross closes the card for good for that version: one key of the browser holds it, and the keyboard goes back to where it came from', async () => {
     server.update = newer('0.9.0')
-    // What the page itself keeps as it loads is not the card's.
-    const before = Object.keys(window.localStorage)
+    // What the page itself keeps as it loads is not the card's, and neither is the mark that this browser was here.
+    const loaded = Object.keys(window.localStorage)
     await mount()
-    expect(Object.keys(window.localStorage)).toEqual(before)
+    const before = Object.keys(window.localStorage)
+    expect(before.filter((key) => !loaded.includes(key))).toEqual([browserKey('update.visited')])
     act(() => cross().focus())
     await press(cross())
     expect(card()).toBeNull()
@@ -279,6 +287,82 @@ describe('the card of a newer version', () => {
       const [link, ...others] = card()!.querySelectorAll('a')
       expect(others).toEqual([])
       expect([link.textContent, link.getAttribute('href'), link.target, link.rel]).toEqual([changelogSays('0.4.0'), changelogAt('0.4.0'), '_blank', 'noopener noreferrer'])
+    })
+  })
+
+  describe('where the app can install it', () => {
+    const texts = (): (string | null)[] => [...card()!.querySelectorAll('p, code, button')].map((part) => part.textContent || part.getAttribute('aria-label'))
+    const named = (name: string): HTMLButtonElement | undefined => [...card()!.querySelectorAll('button')].find((one) => one.textContent === name)
+    const failed = { state: 'failed', version: '0.4.0', says: 'It failed.', line: null, again: true }
+
+    it('the button stands in the place of the line to type, under what is kept and what stops; in a project also what npm changes there', async () => {
+      server.update = { ...newer(), press: { state: 'ready' } }
+      await mount()
+      expect(texts()).toEqual([newerSays('0.4.0', '0.3.0'), ...beforeSays('global'), PRESS_NAME, skipSays('0.4.0')])
+      expect(document.activeElement).toBe(field)
+      server.update = { ...newer('0.4.0', `npm install ${NPM_PACKAGE}@0.4.0`), press: { state: 'ready' } }
+      await loadedAgain()
+      expect(texts()).toEqual([newerSays('0.4.0', '0.3.0'), ...beforeSays('local'), PRESS_NAME, skipSays('0.4.0')])
+    })
+
+    it('a press sends the version of the card; then the step stands there and nothing to press, and a keyboard that was on the button stays on the card', async () => {
+      server.update = { ...newer(), press: { state: 'ready' } }
+      await mount()
+      act(() => named(PRESS_NAME)!.focus())
+      await press(named(PRESS_NAME)!)
+      await settled()
+      expect(server.pressed).toEqual(['/api/update {"version":"0.4.0"}'])
+      expect(texts()).toEqual([updatingSays('0.4.0'), STEP_SAYS.waiting, WHILE_IT_RUNS])
+      expect(document.activeElement).toBe(card())
+    })
+
+    it('a press that the server refuses says its sentence over the button, and one while this page makes a video is not sent', async () => {
+      server.update = { ...newer(), press: { state: 'ready' } }
+      server.answer = { status: 409, body: { error: 'An agent is working in a chat.' } }
+      await mount()
+      await press(named(PRESS_NAME)!)
+      await settled()
+      expect(texts()).toEqual([newerSays('0.4.0', '0.3.0'), notYetSays('An agent is working in a chat.'), ...beforeSays('global'), PRESS_NAME, skipSays('0.4.0')])
+      act(() => useUI.setState({ exporting: true }))
+      await press(named(PRESS_NAME)!)
+      await settled()
+      expect([texts()[1], server.pressed.length]).toEqual([notYetSays(HOLDS.film), 1])
+    })
+
+    it('where no press can install, the line to type stands under why; where there is no line, why alone', async () => {
+      server.update = { ...newer(), press: { state: 'refused', says: 'You may not write /opt/lib.', line: LINE } }
+      await mount()
+      expect(texts()).toEqual([newerSays('0.4.0', '0.3.0'), 'You may not write /opt/lib.', runSays('global'), LINE, COPY_COMMAND, skipSays('0.4.0')])
+      server.update = { ...newer(), press: { state: 'refused', says: 'Another tool than npm keeps it.', line: null } }
+      await loadedAgain()
+      expect(texts()).toEqual([newerSays('0.4.0', '0.3.0'), 'Another tool than npm keeps it.', skipSays('0.4.0')])
+    })
+
+    it('one that failed says what happened, with a second try or the line that repairs the copy', async () => {
+      server.update = { ...newer(), press: failed }
+      await mount()
+      expect(texts()).toEqual([newerSays('0.4.0', '0.3.0'), 'It failed.', PRESS_AGAIN, skipSays('0.4.0')])
+      server.update = { ...newer(), press: { ...failed, line: 'npm repair', again: false } }
+      await loadedAgain()
+      expect(texts()).toEqual([newerSays('0.4.0', '0.3.0'), 'It failed.', 'npm repair', COPY_COMMAND, skipSays('0.4.0')])
+    })
+
+    it('one that another window began shows its step and speaks of no load of this page; once the new version runs the card is gone', async () => {
+      server.update = { ...newer(), press: { state: 'running', version: '0.4.0', step: 'fetching' } }
+      await mount()
+      expect(texts()).toEqual([updatingSays('0.4.0'), STEP_SAYS.fetching])
+      server.update = { check: 'on', state: 'current', version: '0.4.0', latest: '0.4.0', line: null }
+      await act(async () => void (await vi.waitFor(() => expect(card()).toBeNull(), { timeout: 4000 })))
+    })
+
+    it('a page that holds a message that is not sent does not load itself again: it says so, with the button that does', async () => {
+      server.update = { ...newer(), press: { state: 'ready' } }
+      await mount()
+      const { agent } = await import('../agent/agent')
+      agent.store.setState({ drafts: { checkout: 'Draw a' } })
+      await press(named(PRESS_NAME)!)
+      server.update = { check: 'on', state: 'current', version: '0.4.0', latest: '0.4.0', line: null }
+      await act(async () => void (await vi.waitFor(() => expect(texts()).toEqual([runsNow('0.4.0'), HOLDS.message, RELOAD_SAYS]), { timeout: 4000 })))
     })
   })
 

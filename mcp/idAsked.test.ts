@@ -10,7 +10,7 @@ import { notAnIdSaid } from '../cli/idCanBe'
 import { slugify } from '../server'
 import { LONGEST_FOUND_ID } from '../src/api/fields'
 import { Backend } from './backend'
-import { createMcpServer } from './server'
+import { createMcpServer, LISTS_THEM } from './server'
 
 /*
  * What a tool answers where the text given as the id of a diagram can be none: longer than an id that finds a
@@ -126,7 +126,7 @@ describe('a text that can be the id of no diagram', () => {
 
   it('an id as long as an id gets is asked of the server', async () => {
     const id = 'a'.repeat(LONGEST_FOUND_ID)
-    expect((await call('get_diagram', { id })).text).toBe(`There is no diagram called "${'a'.repeat(60)}…" in the workspace.`)
+    expect((await call('get_diagram', { id })).text).toBe(`There is no diagram called "${'a'.repeat(60)}…" in the workspace. ${LISTS_THEM}`)
   })
 
   it.each(Object.entries({ '70,000 letters': NO_IDS['70,000 letters'], ...DOTS_ALONE }))('%s: every tool that takes the id of a diagram says the same sentence and asks the server nothing', async (_what, id) => {

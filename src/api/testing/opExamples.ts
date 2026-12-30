@@ -1,3 +1,4 @@
+import { markWritten } from '../../model/formatMarks'
 import type { OpName } from '../ops'
 
 /**
@@ -16,6 +17,19 @@ type Example = Record<string, unknown>
 
 /** A figure of one part, with a name of its own. */
 export const FIGURE: Example = { superglass: 'shape/1', name: 'Kiosk', parts: [{ is: 'box', at: [0, 0.5, 0], size: [1, 1, 1] }] }
+
+/** A small drawing sent whole: two shapes on one layer with a line between them, and one later phase. */
+export const SENT_DRAWING: Example = {
+  format: markWritten('drawing'),
+  version: 1,
+  id: 'stall',
+  name: 'Stall',
+  layers: [{ id: 'l1', name: 'Ground', visible: true, locked: false, opacity: 1 }],
+  groundLayerId: 'l1',
+  phases: [{ id: 'p1', name: 'Today' }, { id: 'p2', name: 'Summer' }],
+  nodes: { till: { id: 'till', layerId: 'l1', kind: 'box', label: 'Till', position: { x: 0, z: 0 } }, shelf: { id: 'shelf', layerId: 'l1', kind: 'box', label: 'Shelf', position: { x: 200, z: 0 } } },
+  edges: { fills: { id: 'fills', source: { nodeId: 'till' }, target: { nodeId: 'shelf' }, label: 'fills' } },
+}
 
 /** What each operation of the app's list is sent here: together the examples of an operation give every field of it that holds fields of its own. */
 export const FIELD_EXAMPLES: Record<OpName, Example[]> = {
@@ -61,6 +75,7 @@ export const FIELD_EXAMPLES: Record<OpName, Example[]> = {
   setNotation: [{ to: 'c4', map: { 'cloud-account': 'c4-boundary' } }, { to: 'threat' }, { to: 'none' }],
   rename: [{ name: 'Renamed' }],
   createSubDiagram: [{ shape: 'a', name: 'Inside A' }],
+  insertDiagram: [{ shape: 'b', document: SENT_DRAWING, name: 'Inside B', id: 'g8', replace: true, phase: 'Summer' }],
   linkSubDiagram: [{ shape: 'b', to: 'Inside C' }],
   wrapShapes: [{ shapes: ['a', 'b'], label: 'Both' }],
   unwrapShape: [{ shape: 'E and F' }],

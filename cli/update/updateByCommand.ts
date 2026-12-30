@@ -6,8 +6,8 @@ import { EXIT } from '../errors'
 import type { Io } from '../io'
 import type { Checked } from './checked'
 import { installUpdate } from './install'
-import type { InstallEnd } from './install'
-import { beforeSaid, endSaid, NOTHING_WAS_INSTALLED, QUESTION, REFRESH, stepSaid } from './installSaid'
+import type { InstallEnd, InstallStep } from './install'
+import { beforeSaid, endSaid, NOTHING_WAS_INSTALLED, QUESTION, REFRESH, stepSaid, stoppingSaid } from './installSaid'
 import type { Because, Plan } from './plan'
 import { appFirst, whyNot } from './planSaid'
 
@@ -39,15 +39,20 @@ type Updated =
 /** The signals by which a person or the system ends a command: Ctrl+C, a terminal that closes, a request to end. */
 const ENDS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const
 
-/** Runs a piece of work that such a signal calls off instead of ending this process in the middle of it. */
-async function calledOffBySignal<T>(heard: () => void, work: (gone: AbortSignal) => Promise<T>): Promise<T> {
+/** What is written to a terminal that has closed fails, and an error that nobody listens to ends the process at once, and npm with it. */
+const unheard = (): void => undefined
+
+/** Runs a piece of work that such a signal calls off instead of ending this process in the middle of it. `heard` is told of every one, and whether it was called off before (`again`): a second one ends nothing. */
+async function calledOffBySignal<T>(heard: (again: boolean) => void, work: (gone: AbortSignal) => Promise<T>): Promise<T> {
   const off = new AbortController()
   const end = (): void => {
-    if (off.signal.aborted) return
+    const again = off.signal.aborted
     off.abort()
-    heard()
+    heard(again)
   }
   for (const signal of ENDS) process.on(signal, end)
+  // They stay to the end of the process: the last lines are written after the work.
+  for (const to of [process.stdout, process.stderr]) if (!to.listeners('error').includes(unheard)) to.on('error', unheard)
   try {
     return await work(off.signal)
   } finally {
@@ -93,9 +98,14 @@ export async function updateByCommand({ io, json, yes, said, planned, windows = 
   const run = io.installer
   const pictures = path.join(plan.root, 'node_modules', 'playwright-core')
   const hadPictures = existsSync(pictures)
+  let at: InstallStep = 'waiting'
+  const says = (step: InstallStep): void => {
+    at = step
+    if (!json) for (const line of stepSaid(step, plan, windows)) io.err(line)
+  }
   const end = await calledOffBySignal(
-    () => (json ? undefined : io.err('Stopping, and looking how the copy stands.')),
-    (gone) => installUpdate(plan, { says: (step) => (json ? undefined : stepSaid(step, plan, windows).forEach((line) => io.err(line))), run, env: io.env, gone, windows }),
+    (again) => (json ? undefined : io.err(stoppingSaid(at, again))),
+    (gone) => installUpdate(plan, { says, run, env: io.env, gone, windows }),
   )
   const picturesLost = end.state === 'installed' && hadPictures && !existsSync(pictures)
   return answer(end.state === 'installed' ? { ...end, picturesLost, refresh: REFRESH } : end, endSaid(end, plan, picturesLost), end.state === 'installed' ? EXIT.ok : EXIT.failed, plan)

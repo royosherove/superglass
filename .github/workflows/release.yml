@@ -243,10 +243,11 @@ jobs:
           # registry hands them out with the version, and the app shows them. A release with no lines there is
           # published all the same, with a warning here.
           node --input-type=module -e '
-            import { readFileSync, writeFileSync } from "node:fs"
+            import { existsSync, readFileSync, writeFileSync } from "node:fs"
             import { whatsNewField } from "./cli/update/whatsNew.ts"
             const pack = JSON.parse(readFileSync("package.json", "utf8"))
-            const { whatsNew, says } = whatsNewField(readFileSync("docs/whats-new.md", "utf8"), pack.version)
+            const page = existsSync("docs/whats-new.md") ? readFileSync("docs/whats-new.md", "utf8") : null
+            const { whatsNew, says } = whatsNewField(page, pack.version)
             for (const said of says) console.log(`::warning file=docs/whats-new.md::${said}`)
             if (whatsNew.length > 0) writeFileSync("package.json", `${JSON.stringify({ ...pack, whatsNew }, null, 2)}\n`)
           '

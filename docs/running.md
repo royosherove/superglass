@@ -267,7 +267,13 @@ Known:
 
 ## Update it, remove it
 
-A copy that npm installed updates itself when you type:
+When a newer version is out, a card in the app says so. Where the app can install it, the card has the button **Update
+and restart**: it installs that version, starts the app again at the same address and loads the page again. Your
+drawings and chats are kept; a run that plays stops. The button is not there for an app that `superglass serve` or an agent started, that
+others on your network can reach, or that runs as root, nor for a copy that the command below would not install: the card
+then has the line to type.
+
+A copy that npm installed also updates itself when you type:
 
 ```bash
 superglass stop          # if the app runs
@@ -294,7 +300,13 @@ the computer loses its power while npm installs, that line is the one the comman
   do.
 - An agent session that was open keeps the old tools. In Claude Code, type `/mcp` and choose Reconnect. In other
   agents, start a new session.
-- It was tried on Linux, and not yet on a Mac or on Windows.
+- While an agent works, a file is written or a video is recorded, the button installs nothing and says why.
+- If you stop the command or the app while npm installs, npm puts your copy back first. That can take a minute: let
+  it finish. The last line of the command, or of the app's log, says how the copy stands, with the line that repairs
+  it where it is needed.
+- If the new version does not start after the button, the old one goes on. The card says so, with the line that goes
+  back to the version you had. The command says that line at its end too.
+- The command and the button were tried on Linux, and not yet on a Mac or on Windows.
 
 To update a clone, in the repository's folder: `git pull`, then `npm install` and `npm run build` again,
 then `npx superglass stop` and `npx superglass start`.

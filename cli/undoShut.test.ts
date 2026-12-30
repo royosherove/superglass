@@ -64,12 +64,12 @@ describe('an undo of a file by its path that is too large to open', () => {
     writeFileSync(file, tooLarge)
     const ops = path.join(root, 'first.ops.json')
     const refused = await superglass('apply', file, ops)
-    expect([refused.code, refused.err.endsWith('more than the 20,000 Superglass can open. An undo steps back to the drawing as it was before.')]).toEqual([EXIT.refused, true])
+    expect([refused.code, refused.err.endsWith('more than the 20,000 Superglass can open. An undo steps back to the drawing as it was before. Nothing was changed.')]).toEqual([EXIT.refused, true])
 
     expect((await superglass('undo', file)).code).toBe(EXIT.ok)
     writeFileSync(file, tooLarge)
     const alone = await superglass('apply', file, ops)
-    expect([alone.code, alone.err.endsWith('more than the 20,000 Superglass can open.')]).toEqual([EXIT.refused, true])
+    expect([alone.code, alone.err.endsWith('more than the 20,000 Superglass can open. Nothing was changed.')]).toEqual([EXIT.refused, true])
   })
 
   it('is refused as today where the file is no drawing: nothing is moved', async () => {

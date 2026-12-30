@@ -62,7 +62,7 @@ export function layLink(c: Pick<Hands, 'fail'>, node: NodeItem, link: SentLink, 
   }
   if (!isLinkedDiagramShape(node)) {
     const is = `"${FIELD}" is the link of a Diagram shape`
-    c.fail(named === undefined ? `${is}: give ${CONCEPT} with it, or leave "${FIELD}" out.` : `${is}, and ${named} is none: name Diagram shapes alone, or send ${CONCEPT} with it.`)
+    c.fail(named === undefined ? `${is}: give ${CONCEPT} with it, or leave "${FIELD}" out.` : `${is}, and ${named} is none: name Diagram shapes alone, or send ${CONCEPT} with it. To have the diagram INSIDE the shape: insertDiagram.`)
   }
   node.linkedDiagram = link
   return hadAddress

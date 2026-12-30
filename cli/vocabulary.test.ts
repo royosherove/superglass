@@ -53,6 +53,9 @@ const STANDS_FIRST: Partial<Record<OpName, object[]>> = {
   fix: [{ op: 'updateShape', shape: 'Extra', position: { x: 4000, z: 0 } }],
 }
 
+/** The workspace that the examples are written for: it has one other diagram. */
+const WORKSPACE = { originals: { itself: 'checkout', read: new Map([['bakery', { doc: createFromOps('Bakery', [{ op: 'addShape', concept: 'service', label: 'Oven' }]).doc }]]), there: [] } }
+
 /** The drawing that the example of an operation is applied to. */
 const drawingFor = (op: OpName) => applyOps(fixture(), STANDS_FIRST[op] ?? []).doc
 
@@ -63,7 +66,7 @@ describe('the operation vocabulary', () => {
 
   it.each(OPS.map((doc) => [doc.op, doc] as const))('%s: the example applies', (_name, doc) => {
     expect(doc.example.op).toBe(doc.op)
-    const applied = applyOps(drawingFor(doc.op), [doc.example])
+    const applied = applyOps(drawingFor(doc.op), [doc.example], WORKSPACE)
     expect(applied.results).toHaveLength(1)
     expect(applied.results[0].op).toBe(doc.op)
     expect(applied.warnings).toEqual([])
@@ -73,7 +76,7 @@ describe('the operation vocabulary', () => {
     // An unknown field makes applyOps name every field it does know, which is the list to compare with.
     let message = ''
     try {
-      applyOps(drawingFor(doc.op), [{ ...doc.example, zzProbe: 1 }])
+      applyOps(drawingFor(doc.op), [{ ...doc.example, zzProbe: 1 }], WORKSPACE)
     } catch (error) {
       message = error instanceof Error ? error.message : String(error)
     }

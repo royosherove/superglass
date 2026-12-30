@@ -1,5 +1,6 @@
 import { isHealthName } from '../api/wire.mjs'
 import type { ServerAnswer } from './agent'
+import { bodyUpTo } from './boundedBody'
 
 /**
  * The question that a page asks the server behind it, `GET /api/health`: whether a Superglass server is there, and
@@ -11,6 +12,8 @@ import type { ServerAnswer } from './agent'
 export interface Health {
   answer: ServerAnswer
   folder: string | null
+  /** The version of the server that runs. */
+  version?: string
   /** The version that the app's files are of by now, only where the server that runs was started as another one. */
   filesVersion?: string
 }
@@ -21,6 +24,12 @@ export interface Health {
  */
 const WAIT_MS = 4000
 
+/** The most bytes of an answer that are read: a health is a few hundred, with a folder of any length that a system gives. */
+export const HEALTH_MOST_BYTES = 64 * 1024
+
+/** What an answer says. One with nothing to read piece by piece is read by the browser's own way, which has nothing to go on for either. */
+const bodyOf = async (response: Response): Promise<unknown> => (response.body ? (JSON.parse((await bodyUpTo(response, HEALTH_MOST_BYTES)) ?? 'null') as unknown) : response.json())
+
 /** Sends the question once, by the fetch it is handed. Never rejects, and stays out of the console. */
 export async function askHealth(doFetch: typeof fetch): Promise<Health> {
   const giveUp = new AbortController()
@@ -29,10 +38,10 @@ export async function askHealth(doFetch: typeof fetch): Promise<Health> {
   const none = (): ServerAnswer => (giveUp.signal.aborted ? 'no-answer' : 'not-there')
   try {
     const response = await doFetch('/api/health', { signal: giveUp.signal, cache: 'no-store' })
-    const body: unknown = response.ok ? await response.json() : null
+    const body = response.ok ? await bodyOf(response) : null
     if (typeof body !== 'object' || body === null) return { answer: none(), folder: null }
-    const { name, workspace, filesVersion } = body as { name?: unknown; workspace?: unknown; filesVersion?: unknown }
-    return { answer: isHealthName(name) ? 'there' : none(), folder: typeof workspace === 'string' && workspace !== '' ? workspace : null, ...(typeof filesVersion === 'string' ? { filesVersion } : {}) }
+    const { name, workspace, version, filesVersion } = body as { name?: unknown; workspace?: unknown; version?: unknown; filesVersion?: unknown }
+    return { answer: isHealthName(name) ? 'there' : none(), folder: typeof workspace === 'string' && workspace !== '' ? workspace : null, ...(typeof version === 'string' ? { version } : {}), ...(typeof filesVersion === 'string' ? { filesVersion } : {}) }
   } catch {
     return { answer: none(), folder: null }
   } finally {

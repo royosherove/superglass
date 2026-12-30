@@ -47,7 +47,7 @@ describe('a change of a drawing in a file that lies in its folder under two endi
   it('is refused in a dry run with the sentence and the exit code of the call in earnest, and neither writes', async () => {
     const stood = held()
     const earnest = await named('Taken')
-    expect(earnest).toEqual({ code: EXIT.refused, out: '', err: `${NAME.failure}${LIES_TWICE}` })
+    expect(earnest).toEqual({ code: EXIT.refused, out: '', err: `${NAME.failure}${LIES_TWICE} Nothing was changed.` })
     expect(await named('Taken', '--dry-run')).toEqual(earnest)
     expect(held()).toEqual(stood)
   })

@@ -264,9 +264,10 @@ describe('superglass example copy', () => {
 
     it('says that the open app adds the copy as a tab, with its address and no command, where a tab of the app was told of it', async () => {
       const tab = await follow(running.url, null, 'browser-abc123')
-      const [first, second] = (await line(['example', 'copy', LAYERED, '--server', running.url])).out.split('\n')
+      const [first, taken, second] = (await line(['example', 'copy', LAYERED, '--server', running.url])).out.split('\n')
       tab.close()
       const id = /^Created "(.+)" on /.exec(first)?.[1]
+      expect(taken).toBe(`"${LAYERED}" was taken, so this one is "${id}".`)
       expect(second).toBe(`The open app adds it as a tab behind the one in front, up to 4 new tabs at a time: click its tab to see it. Address: ${running.url}/?doc=${id}`)
       await running.workspace.remove(id as string)
     })
