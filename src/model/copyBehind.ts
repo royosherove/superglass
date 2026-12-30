@@ -54,6 +54,20 @@ export function isBehind(doc: ArchDocument, outermost: SubDiagram, now: Original
   return false
 }
 
+/** Whether something was added in the copy and in the original under one id: neither side is behind, and the copy has not what came there. */
+export function addedUnderOneId(doc: ArchDocument, outermost: SubDiagram, now: OriginalPrints): boolean {
+  const levels = levelsOfCopy(doc, outermost)
+  const printer = new CopyPrinter(doc, opensIn(levels))
+  return [...levels].some(([word, level]) => {
+    const was = readPrint(level.copyPrint)
+    const there = now.get(word)
+    if (!was || !there) return false
+    const fresh = [...there].filter(([key]) => key !== NAME_ENTRY && !was.has(key))
+    const here = fresh.length === 0 ? undefined : printer.diagram(level)
+    return fresh.some(([key, print]) => here?.has(key) && here.get(key) !== print)
+  })
+}
+
 /** Whether a copy of the one drawing would keep the prints that a copy of the other does: a change of places and looks alone leaves them. */
 export function samePrints(a: ArchDocument, b: ArchDocument): boolean {
   const [one, other] = [a, b].map(printsAsItStands)

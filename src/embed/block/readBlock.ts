@@ -1,3 +1,5 @@
+import { fontsHeld } from './blockFonts'
+import type { BlockFonts } from './blockFonts'
 import { BLOCK_BOUND, DIAGRAM_KEY } from './blockForm'
 import { optionsSet } from './blockOptions'
 import type { BlockOptions } from './blockOptions'
@@ -5,6 +7,8 @@ import type { BlockOptions } from './blockOptions'
 /** What a block holds: the diagram as it was written, and the options that are set. */
 export interface BlockRead extends BlockOptions {
   diagram: unknown
+  /** The font of the diagram's brand, where the block brings it (./blockFonts.ts). */
+  fonts?: BlockFonts
 }
 
 /** Why what was handed over is no block: it is longer than a block may be, it is no JSON (or no text at all), or it is JSON that holds no diagram. */
@@ -30,5 +34,6 @@ export function readBlock(attribute: unknown): BlockRead | BlockUnread {
     return { refused: 'no JSON' }
   }
   if (typeof held !== 'object' || held === null || Array.isArray(held) || !Object.hasOwn(held, DIAGRAM_KEY)) return { refused: 'no diagram' }
-  return { diagram: (held as Record<string, unknown>)[DIAGRAM_KEY], ...optionsSet(held) }
+  const fonts = fontsHeld(held)
+  return { diagram: (held as Record<string, unknown>)[DIAGRAM_KEY], ...optionsSet(held), ...(fonts && { fonts }) }
 }

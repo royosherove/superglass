@@ -10,6 +10,12 @@ import { buildFlatDiagram, shapeExtent } from './flat/build'
 import type { FlatOptions } from './flat/build'
 import { dataUrlType, fitInside, isImageDataUrl, resolvePageBackground, shownDiagramName } from './flat/deck'
 import type { HeroImage, PageBackground, Rect } from './flat/deck'
+import { isBrandType } from '../look/brandType'
+import type { BrandType } from '../look/brandType'
+import { fontName } from '../model/deckFont'
+import { cutIn, cutsUsed, hasAllOf, inBrand } from './brandInFiles'
+import { brandFilesOf } from '../look/brandFiles'
+import type { BrandFiles } from '../look/brandFiles'
 import { bytesToBase64, cutOf, dataUrlBytes, FONT_CUTS, loadLabelFonts, woffToSfnt } from './flat/fonts'
 import type { FontCut } from './flat/fonts'
 import { withKeyLabels } from './flat/key'
@@ -188,24 +194,57 @@ export async function registerFont(pdf: jsPDF): Promise<PdfFont> {
   return BUILT_IN_FONT
 }
 
+/** The font of the drawing's brand as this document carries it: the family of each cut that its labels stand in. */
+interface PdfBrand {
+  type: BrandType
+  family: (bold: boolean) => string
+}
+
+/** Puts the letters of the brand's font that the pages use into the document; null where nothing stands in it, or where the font does not go in: its words are then set in the label font, their lines as they are. */
+function registerBrand(pdf: jsPDF, files: BrandFiles | null, flats: readonly FlatDiagram[]): PdfBrand | null {
+  const labels = files ? flats.flatMap(inBrand) : []
+  if (!files || labels.length === 0) return null
+  const { type } = files
+  // A family that no other font of the document bears, by the name that a reader of the file is shown.
+  const familyOf = (bold: boolean): string => `${(fontName(type.name) ?? 'Brand').replace(/[^A-Za-z0-9]/g, '') || 'Brand'}-${cutIn(type, bold) === 'bold' ? 'Bold' : 'Regular'}-OfBrand`
+  const cuts = cutsUsed(files, labels)
+  try {
+    for (const bold of [false, true]) {
+      const bytes = cuts[cutIn(type, bold)]
+      const family = familyOf(bold)
+      if (!bytes || pdf.getFontList()[family]) continue
+      pdf.addFileToVFS(`${family}.ttf`, bytesToBase64(bytes))
+      pdf.addFont(`${family}.ttf`, family, 'normal')
+    }
+    const known = pdf.getFontList()
+    if (labels.every(({ bold }) => known[familyOf(bold)]?.includes('normal'))) return { type, family: familyOf }
+  } catch {
+    // fall through to the label font
+  }
+  return null
+}
+
 /* --------------------------------------------------------------------- text */
 
 /** A label as the PDF can draw it: as it is where the font covers its text, else as a picture, or with a question mark for each character that the font has not. */
-function fitLabel<L extends FlatLabel | null>(label: L, font: PdfFont): L {
+function fitLabel<L extends FlatLabel | null>(label: L, font: PdfFont, brand: PdfBrand | null): L {
   const legible = (text: string) =>
     Array.from(text)
       .map((ch) => (font.covers(ch) ? ch : '?'))
       .join('')
+  const own = label && isBrandType(label.font) ? label.font : null
+  // Words that the font of the brand has whole are set in it; with a letter of another font among them they go in as the page draws them.
+  if (own && brand && hasAllOf(own, label!.text)) return label
   // Words in the monospace font always go in as a picture: the PDF carries the label font alone.
-  if (!label || (label.font !== 'mono' && font.covers(label.text))) return label
+  if (!label || (label.font !== 'mono' && !(own && brand) && font.covers(label.text))) return label
   const raster = rasteriseLabel(label)
   if (raster) return { ...label, raster }
-  return { ...label, text: legible(label.text), lines: label.lines.map(legible) }
+  return { ...label, ...(own && { font: undefined }), text: legible(label.text), lines: label.lines.map(legible) }
 }
 
 /** Replaces the characters the PDF's font cannot draw with labels as pictures, or failing that with "?". */
-function fitLabelsToFont(flat: FlatDiagram, font: PdfFont): FlatDiagram {
-  const fit = (label: FlatLabel | null): FlatLabel | null => fitLabel(label, font)
+function fitLabelsToFont(flat: FlatDiagram, font: PdfFont, brand: PdfBrand | null): FlatDiagram {
+  const fit = (label: FlatLabel | null): FlatLabel | null => fitLabel(label, font, brand)
   return {
     ...flat,
     layers: flat.layers.map((layer) => ({
@@ -213,8 +252,8 @@ function fitLabelsToFont(flat: FlatDiagram, font: PdfFont): FlatDiagram {
       shapes: layer.shapes.map((shape) => (shape.label ? { ...shape, label: fit(shape.label) } : shape)),
       connectors: layer.connectors.map((connector) => (connector.label ? { ...connector, label: fit(connector.label) } : connector)),
       homeLoops: layer.homeLoops.map((loop) => (loop.labels ? { ...loop, labels: loop.labels.flatMap((label) => fit(label) ?? []) } : loop)),
-      ...(layer.barWords && { barWords: layer.barWords.map((words) => ({ ...words, lines: words.lines.map((line) => fitLabel(line, font)) })) }),
-      ...(layer.rowName && { rowName: fitLabel(layer.rowName, font) }),
+      ...(layer.barWords && { barWords: layer.barWords.map((words) => ({ ...words, lines: words.lines.map((line) => fitLabel(line, font, brand)) })) }),
+      ...(layer.rowName && { rowName: fitLabel(layer.rowName, font, brand) }),
     })),
   }
 }
@@ -234,6 +273,7 @@ interface Page extends TextPage {
   /** A quieter ink, for the "Back" links. */
   muted: Color
   measure: TextMeasurer
+  brand: PdfBrand | null
   /** Pictures of the see-through artwork shapes (see `collectFadedArtPictures`). */
   artPictures: ReadonlyMap<string, string | null>
   /** The addresses from which this making's converter loads an image (`loadedBeside`). */
@@ -656,10 +696,10 @@ async function withFontsListedOnce<T>(pdf: jsPDF, run: () => Promise<T>): Promis
 async function drawDiagram(page: Page, flat: FlatDiagram, scale: number, svg2pdf: Svg2Pdf, links: ReadonlyMap<ID, number>): Promise<void> {
   // The page is already painted; the artwork itself is drawn without a background.
   // The key of a page is made for that page (a layer, a part): its texts are fitted here, where the page is drawn.
-  const states = flat.states && withKeyLabels(flat.states, (label) => fitLabel(label, page.font))
+  const states = flat.states && withKeyLabels(flat.states, (label) => fitLabel(label, page.font, page.brand))
   const { svg } = renderFlatSvg(
     { ...flat, ...(states && { states }), background: null },
-    { measuredText: { measure: page.measure, fontFamily: page.font.family, styled: !page.font.familyPerCut, carried: { bold: TITLE.bold, italic: false } }, ungroupedOpacity: true, artPictures: page.artPictures, penRoom: page.penRoom },
+    { measuredText: { measure: page.measure, fontFamily: page.font.family, styled: !page.font.familyPerCut, carried: { bold: TITLE.bold, italic: false }, ...(page.brand && { brandFamily: page.brand.family }) }, ungroupedOpacity: true, artPictures: page.artPictures, penRoom: page.penRoom },
   )
   const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml')
   const root = parsed.documentElement
@@ -796,9 +836,10 @@ async function pdfOf(doc: ArchDocument, opts: PdfOptions, allAsPixels: boolean, 
   const measure = pdfMeasure(pdf, font)
   const ink = inkFor(background ?? '#ffffff')
   const flats = sections.map((section) => section.flat)
+  const brand = registerBrand(pdf, await brandFilesOf(doc), flats)
   const artPictures = new Map(await collectFadedArtPictures(flats))
   const read = new Set<string>()
-  const page: Page = { pdf, width, height, background, ink, muted: mix(ink, background ?? '#ffffff', 0.38), font, measure, artPictures, loaded: loadedBeside(read), penRoom: penRoom(), begun: false }
+  const page: Page = { pdf, width, height, background, ink, muted: mix(ink, background ?? '#ffffff', 0.38), font, measure, brand, artPictures, loaded: loadedBeside(read), penRoom: penRoom(), begun: false }
 
   // Text the PDF's font cannot draw, and words in the monospace font, go in as pictures drawn by the browser:
   // give it their fonts first.
@@ -808,11 +849,11 @@ async function pdfOf(doc: ArchDocument, opts: PdfOptions, allAsPixels: boolean, 
     ...section.flat.layers.flatMap((l) => [l.name, l.rowName?.text ?? '', ...l.shapes.flatMap((s) => [s.label?.text ?? '', ...(s.marks ?? []).map((mark) => mark.word)]), ...l.connectors.map((c) => c.label?.text ?? ''), ...l.homeLoops.flatMap((h) => (h.labels ?? []).map((label) => label.text)), ...(l.barWords ?? []).flatMap((words) => words.lines.map((line) => line.text))]),
   ])
   const mono = sections.some((section) => section.flat.layers.some((layer) => [...layer.shapes, ...layer.connectors].some(({ label }) => label?.font === 'mono')))
-  if (mono || texts.some((text) => !font.covers(text))) await loadCanvasFonts(mono)
+  if (mono || texts.some((text) => !font.covers(text) || (brand && !hasAllOf(brand.type, text)))) await loadCanvasFonts(mono)
 
   // The pages of every diagram, planned before any is drawn: links are made before the pages they lead to.
   // The picture of the view, when there is one, is page 1.
-  const plans = new Map(sections.map((section) => [section, planSection(section, perLayer, contentArea(page), 1, fitLabelsToFont(section.flat, font))]))
+  const plans = new Map(sections.map((section) => [section, planSection(section, perLayer, contentArea(page), 1, fitLabelsToFont(section.flat, font, brand))]))
   for (const [section, pages] of plans) tellOfBandsOnPages(section.flat, pages.map((planned) => planned.flat), tell)
   const starts = sectionStarts(sections, (section) => (plans.get(section) as PagePlan[]).length, hero ? 1 : 0)
   // The converter reads a plain SVG picture's own text on this thread and writes its outlines; any other goes in as

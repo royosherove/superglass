@@ -8,7 +8,8 @@ import type { TwoLines } from '../../model/lineAtRest'
 import type { InkRun } from '../../look/labelInks'
 import type { LoopLogic } from '../../model/loopLogic'
 import type { CornerHanded } from '../../model/radiusWord'
-import type { ArrowHead, Color, DashStyle, ID, ShapeDash, ShapeFont, ShapeKind, Vec3 } from '../../model/types'
+import type { WordFont } from '../../look/brandType'
+import type { ArrowHead, Color, DashStyle, ID, ShapeDash, ShapeKind, Vec3 } from '../../model/types'
 import type { PathCommand, Pt } from './path'
 
 /**
@@ -239,8 +240,10 @@ export interface FlatLabel {
    * Set where the words stand in the monospace font: every line is as wide as its characters times the font's
    * advance. The words of a shape say `align: 'start'`: the block is placed as a whole and its lines begin at its
    * left edge. The label of a connector keeps `align: 'middle'`: each of its lines is centred on `x`.
+   * The font of a brand (src/look/brandType.ts) says itself here: its lines are broken and measured by the widths
+   * that the drawing keeps, and a writer that has not the font sets them in the usual one as they are broken.
    */
-  font?: ShapeFont
+  font?: WordFont
   color: Color
   /**
    * Set on the title of a zone that draws it fainter than whole: the share of their strength, from 0 to under 1,

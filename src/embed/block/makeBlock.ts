@@ -1,5 +1,7 @@
 import type { SubDiagram } from '../../model/types'
 import { VIEWER_ADDRESS } from './blockAddress.mjs'
+import { FONTS_KEY } from './blockFonts'
+import type { BlockFonts } from './blockFonts'
 import { BLOCK_ATTRIBUTE, BLOCK_BOUND, BLOCK_CLASS, DIAGRAM_KEY } from './blockForm'
 import { optionsSet } from './blockOptions'
 import type { BlockOptions } from './blockOptions'
@@ -24,7 +26,7 @@ export interface BlockRefused {
 }
 
 /** What a diagram inside a shape remembers of the diagram of the workspace that it was copied from. */
-const COPY_NOTE: ReadonlySet<string> = new Set(['copyOf', 'copyPhase', 'copyLevel', 'copyPrint'] satisfies Array<keyof SubDiagram>)
+const COPY_NOTE: ReadonlySet<string> = new Set(['copyOf', 'copyPhase', 'copyLevel', 'copyPrint', 'copyLive'] satisfies Array<keyof SubDiagram>)
 
 /** The diagram without those notes: a page is in no workspace, and they name files, phases and things that it does not show. */
 function withoutCopyNotes(whole: object): object {
@@ -40,11 +42,11 @@ function withoutCopyNotes(whole: object): object {
  * ASCII, and the element's own text is one sentence with the diagram's name, so the block is plain ASCII whole
  * and nothing in the diagram can end the attribute or the element or begin another, nor be read by a shell or
  * a template that the block passes through on its way into a page. An option that is not set, or that the
- * table of options does not know, is not written.
+ * table of options does not know, is not written. `fonts`: the letters of the font of the diagram's brand (./blockFonts.ts).
  */
-export function makeBlock(whole: object, options: BlockOptions = {}): BlockMade | BlockRefused {
+export function makeBlock(whole: object, options: BlockOptions = {}, fonts?: BlockFonts): BlockMade | BlockRefused {
   const diagram = withoutCopyNotes(whole)
-  const attribute = asciiJson({ [DIAGRAM_KEY]: diagram, ...optionsSet(options) })
+  const attribute = asciiJson({ [DIAGRAM_KEY]: diagram, ...optionsSet(options), ...(fonts && { [FONTS_KEY]: fonts }) })
   if (attribute.length > BLOCK_BOUND) return { refused: 'too long', length: attribute.length, bound: BLOCK_BOUND }
   const div = `<div class="${BLOCK_CLASS.written}" ${BLOCK_ATTRIBUTE.written}='${attribute}'>${sentenceOf(diagram)}</div>`
   return { block: `${div}\n${SCRIPT_LINE}`, div, scriptLine: SCRIPT_LINE, length: attribute.length }

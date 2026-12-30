@@ -23,7 +23,7 @@ export function sameWaypoints(a: readonly Vec2[] | undefined, b: readonly Vec2[]
   return p.length === q.length && p.every((w, i) => w.x === q[i].x && w.z === q[i].z)
 }
 
-/** The drawing that a hand bends connectors in: the file, with its layers where the flat view lays them apart. A connector between two parts of that page has no bend points in it. */
+/** The drawing that a hand bends connectors in: the file, with its layers where the flat view lays them apart. A connector between two parts of that page has the bend points in it that were made for the page. */
 export const bentDrawing = (): ArchDocument => apartOnStage(useDoc.getState().doc)
 
 /** Writes a connector's bend points (none: the field goes), as they are in `bentDrawing`. Inside a drag this is part of its one undo step. */

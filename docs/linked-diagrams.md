@@ -26,7 +26,9 @@ of a diagram here…" and pick a diagram of your workspace. A shape that has a d
 A copy remembers its original. With the shape selected, "Diagram inside" in the panel says what it is a copy
 of and how much you changed in it. "Bring up to date…" shows what is new in the original and changes nothing
 until you press "Bring up to date". Your own changes stay, unless you choose "Take the original".
-An agent does both with [`insertDiagram`](api.md#insertdiagram) and
+Tick "Keep it up to date by itself from now on" there, and a change of the original comes a few seconds later;
+one Undo takes it back. A copy that you changed is left alone until you bring it up to date yourself. An agent
+does it all with [`insertDiagram`](api.md#insertdiagram) and
 [`updateFromOriginal`](api.md#updatefromoriginal).
 
 ## A diagram on the web

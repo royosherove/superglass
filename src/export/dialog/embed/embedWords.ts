@@ -28,7 +28,7 @@ export const EMBED_WORDS = {
   /** Said at the head of the panel once the viewer is published; until then `notYet` stands there. */
   loads: `A page with this block needs the internet: it loads the ${NAME.display} viewer from ${new URL(VIEWER_BASE).host} when it opens.`,
   notYet: VIEWER_NOT_YET,
-  holds: 'The block holds the whole diagram, also what the page does not show at first (hidden layers, notes, decisions, kept runs): whoever can read the page can read all of it.',
+  holds: 'The block holds the whole diagram, also what the page does not show at first (hidden layers, notes, decisions, kept runs and the files of a factory folder it was made from): whoever can read the page can read all of it.',
   opensIn: 'Opens in',
   height: 'Height',
   pastViewer: 'This diagram is too large for the embedded viewer: a page with this block shows a sentence in place of the diagram.',

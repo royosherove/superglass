@@ -264,6 +264,12 @@ export function takesPartWords(graph: FactoryGraph, scope: string): string | nul
   return `${all === 1 ? '1 shape takes part' : `${all} shapes take part`}: ${parts.join(', ')}.`
 }
 
+/* ----------------------------------------------------------- only explains */
+
+/** The row of the setting `explains`, and what it does. */
+export const ONLY_EXPLAINS = 'Only explains'
+export const ONLY_EXPLAINS_MEANS = 'For a drawing that nobody runs. Nothing about running it is listed to fix, and its stories still play.'
+
 /* ------------------------------------------------------- check the factory */
 
 /** "2 to fix, 4 ideas". */

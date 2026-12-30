@@ -369,6 +369,14 @@ export interface EdgeFlow {
   size: number
 }
 
+/**
+ * A bend point of a connector between two layers, for the flat view that lays the layers apart: how far it lies from
+ * the middle of the shape at that end, on the page. See ./bendsApart.ts.
+ */
+export interface ApartBend extends Vec2 {
+  end: 'source' | 'target'
+}
+
 export interface EdgeItem {
   id: ID
   source: EdgeEnd
@@ -389,6 +397,11 @@ export interface EdgeItem {
   flow?: Partial<EdgeFlow>
   /** Optional manual bend points on the layer plane, visited in order between source and target. */
   waypoints?: Vec2[]
+  /**
+   * Bend points for the flat view that lays the layers apart (`DocSettings.layersApart`), where the two shapes lie in
+   * two parts of the page: drawn there in the place of `waypoints`, and nowhere else. In order from source to target.
+   */
+  waypointsApart?: ApartBend[]
   /** What the connector is in an AI factory run, where it differs from the defaults (`resolveEdgeFactory`). */
   factory?: Partial<EdgeFactory>
   /** Id of the explanation this connector shows (see `ArchDocument.explanations`). Several items may share one. */
@@ -690,6 +703,8 @@ export interface SubDiagram extends DiagramContent {
   copyLevel?: ID
   /** Beside `copyOf` or `copyLevel`: what each thing of this diagram was when it was copied, as short hashes (./copyPrint.ts). Absent: not known. */
   copyPrint?: string
+  /** Beside `copyOf`: somebody asked that this copy follows its original. It does only where the workspace noted that too (server/copies.ts). */
+  copyLive?: true
 }
 
 /** One level of the trail back to the root while a sub-diagram is open: the diagram that was left to get here. */

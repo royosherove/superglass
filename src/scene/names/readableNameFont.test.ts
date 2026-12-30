@@ -181,7 +181,7 @@ describe('the readable name of a shape that says the monospace font', () => {
       const wide = 12 * MONO_ADVANCE * size
       expect(monoLineWidth(line, size)).toBeCloseTo(wide, 9)
       for (const bold of [false, true]) {
-        expect(painter.measureName(line, size, bold, false, true)).toBeCloseTo(wide, 9)
+        expect(painter.measureName(line, size, bold, false, 'mono')).toBeCloseTo(wide, 9)
         expect(painter.measureName(line, size, bold, false)).not.toBeCloseTo(wide, 3)
         expect(lineWidth(line, size, fontVariant(bold, false))).not.toBeCloseTo(wide, 3)
       }
@@ -236,7 +236,7 @@ describe('the readable name of a shape that says the monospace font', () => {
     const zone: ZoneOfTab = { size: { width: 520, height: 0, depth: 340 }, rotation: 0, fontSize: 15, signWidth: 0, radius: undefined, cut: false, lineWidth: 2, walls: ZONE_WALLS_USUAL, frame: undefined }
     const title = 'Dry dock'
     const corner = { x: 80, y: 40 }
-    const blockIn = (mono: boolean) => ({ x: corner.x + 4, y: corner.y + 3, ...nameBlock([painter.measureName(title, NAME_FLOOR, true, false, mono)], NAME_FLOOR) })
+    const blockIn = (mono: boolean) => ({ x: corner.x + 4, y: corner.y + 3, ...nameBlock([painter.measureName(title, NAME_FLOOR, true, false, mono ? 'mono' : undefined)], NAME_FLOOR) })
     const inFont = tabSeen(zone, corner, 0.5, blockIn(true), NAME_FLOOR)
     const usual = tabSeen(zone, corner, 0.5, blockIn(false), NAME_FLOOR)
     if (!inFont || !usual) throw new Error('no tab')

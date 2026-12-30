@@ -4,7 +4,9 @@ import { Frustum, Matrix4, Sphere, Vector3 } from 'three'
 import type { Camera, Group, Object3D } from 'three'
 import { noteDocBlocks } from '../../model/noteDocBlocks'
 import type { RefObject } from 'react'
-import type { Color, ID, NodeStyle, ShapeFont } from '../../model/types'
+import { fontKey } from '../../look/brandType'
+import type { WordFont, WordStyle } from '../../look/brandType'
+import type { Color, ID } from '../../model/types'
 import { useUI } from '../../store/uiStore'
 import { stageFrame } from '../factory/frame'
 import { seenAcross } from '../names/nameRules'
@@ -30,7 +32,7 @@ import { useLeavesBare } from './picturesLeftBare'
  * names one of them is that picture. The one reader of marks is asked here, once for a text and never for a
  * frame: the rows are held for as long as the note's words, its font and its pictures are the same.
  */
-export function useNoteDocRows(label: string, font?: ShapeFont, pictures?: readonly string[]): NoteDocRow[] {
+export function useNoteDocRows(label: string, font?: WordFont, pictures?: readonly string[]): NoteDocRow[] {
   return useMemo(() => noteDocRows(noteDocBlocks(label, pictures), font), [label, font, pictures])
 }
 
@@ -54,7 +56,7 @@ interface NoteDocBlockProps {
   row: NoteDocRow
   /** Which row of the document the block is, where it is that row whole; a block that is cut says no height. */
   whole: number | undefined
-  style: NodeStyle
+  style: WordStyle
   color: Color
   opacity: number
   maxWidth: number
@@ -100,7 +102,7 @@ const NoteDocBlock = memo(function NoteDocBlock({ row, whole, style, color, opac
 interface NoteDocPiecesProps {
   row: NoteDocRow
   pieces: readonly NotePiece[]
-  style: NodeStyle
+  style: WordStyle
   color: Color
   opacity: number
   /** Told that every piece is laid out, and that the pieces are gone. */
@@ -233,7 +235,7 @@ export interface NoteDocPageProps {
   /** The room on the note's face. The page begins at its top left and is as wide as it; its middle is this group's origin. */
   room: LabelBox
   /** The note's own style: its text size, cut and font are the ground of the whole document. */
-  style: NodeStyle
+  style: WordStyle
   color: Color
   opacity: number
   /** The note's turn about the vertical in the 3D view; null in the flat view, where a page never turns. */
@@ -286,7 +288,7 @@ export function NoteDocPage({ rows, room, style, color, opacity, turn, nodeId }:
 
   // What the drawn rows said of their heights, for these rows set this way: other rows, another width or another
   // cut of the font begin from the tables again.
-  const set = `${style.fontSize}|${room.maxWidth}|${fontVariant(style.bold, style.italic)}|${style.font}`
+  const set = `${style.fontSize}|${room.maxWidth}|${fontVariant(style.bold, style.italic)}|${fontKey(style.font)}`
   const [drawn, setDrawn] = useState<{ rows: readonly NoteDocRow[]; set: string; heights: readonly (number | undefined)[] }>({ rows, set, heights: NONE_SAID })
   const onHeight = useCallback(
     (whole: number, height: number) =>

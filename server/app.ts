@@ -78,7 +78,7 @@ import { packInstallRoute } from './packInstall/planRoute'
 import { logWithinSpan } from './logSpan'
 import { failureFromWorkspaceOn, wholeForLog } from './pathFromWorkspace'
 import { holdPackSetsOf, packRoute } from './packs'
-import { brandRoute } from './brandDoor'
+import { brandRoute, fontRoute } from './brandDoor'
 import { patternRoutes } from './patternRoutes'
 import { NEEDS, recordingsRoute } from './recordingsRoute'
 import { handOver, handOverWords, listenOn, notHandedOver, PORT_WITHIN_MS, requestsUnderWay } from './handOver'
@@ -147,6 +147,8 @@ export interface ServerOptions {
    * request under `/api/agent` is answered 501. Default true.
    */
   agents?: boolean
+  /** Another folder whose brands hand out their fonts here too: for the server that a command starts to draw a file, whose own folder holds no brand. */
+  fontsOf?: () => string | undefined
   /** True where the program that starts this server hears the stops of the process itself: see the option of the same name of `ExporterOptions` (./render.ts). */
   stopsHeard?: boolean
   /**
@@ -583,7 +585,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   const version = filesVersion()
   const gate = updateGate()
   const underWay = requestsUnderWay()
-  const exporter = new Exporter({ appUrl: () => (appBuilt ? url : null), files: workspace.dir, thisComputerOnly: LOCAL_HOST.test(boundName), stopsHeard: options.stopsHeard })
+  const exporter = new Exporter({ appUrl: () => (appBuilt ? url : null), files: workspace.dir, fontsOf: () => options.fontsOf?.() ?? workspace.dir, thisComputerOnly: LOCAL_HOST.test(boundName), stopsHeard: options.stopsHeard })
   const streams = new Set<ServerResponse>()
   /** The streams that are told who is at work: those that the app's own page or a program opened, as the routes under /api/agent answer. */
   const agentStreams = new Set<ServerResponse>()
@@ -789,6 +791,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if (first === 'pack-install') return packInstallRoute({ req, res, parts: parts.slice(1), label: clientOf(req), extensions: shelfTold, thisComputerOnly: LOCAL_HOST.test(boundName), dir: workspace.dir, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
     if (first === 'files') return fileRoute({ req, res, parts: parts.slice(1), query, by: clientOf(req), dir: workspace.dir, limit: options.maxFiles, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
     if (first === 'brands') return brandRoute({ req, res, parts: parts.slice(1), query, workspace, readBody: (most, says) => readJson(req, most, says), readBytes: (most, says) => readBytes(req, most, says), allow, send, fail })
+    if (first === 'fonts') return fontRoute({ also: options.fontsOf?.(), req, res, parts: parts.slice(1), workspace, allow, fail: (status, message) => { throw new HttpError(status, message) } })
     if (first === 'patterns') return patternRoutes({ req, res, parts: parts.slice(1), query, by: clientOf(req), workspace, address: () => url, tabsTold, allow, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
     if (first === 'connect' || first === 'skill') return connectRoutes(req, res, parts, query, { address: url, host, workspace, followers, tabsOn, send, live: true, byItself: foundByItself(url, options.startedBy) })
 
@@ -1311,6 +1314,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       // The installer hears of it now, and is waited for at the end: its answer may be under way still.
       const pressed = press.close()
       await agent.close()
+      await workspace.copiesFollowNow()
       workspace.close()
       await stopListening()
       await exporter.close()

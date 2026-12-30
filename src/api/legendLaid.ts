@@ -2,7 +2,7 @@ import type { Vec2 } from '../model/types'
 import { ZONE_PADDING, ZONE_TITLE } from './layout'
 
 /**
- * Where the shapes of a legend stand: a zone, and in it a row for each colour and each style of connector, the
+ * Where the shapes of a legend stand: a zone, and in it a row for each colour, each thing and each style of connector, the
  * sample on the left and its words beside it on the right. Numbers in, numbers out: no drawing is read here.
  */
 
@@ -71,17 +71,20 @@ export interface LegendPlaces {
   rows: { sample: Vec2; text: Vec2 }[]
 }
 
-/** The places of a legend whose samples all have one size and whose texts have the sizes given, a row each, from the top. */
-export function legendPlaces(sample: Footprint, texts: readonly Footprint[]): LegendPlaces {
-  const row = Math.max(sample.depth, ...texts.map((text) => text.depth))
-  const textsBegin = AROUND + sample.width + BESIDE
-  const widest = Math.max(0, ...texts.map((text) => text.width))
-  const rows = texts.map((text, at) => {
-    const z = LEGEND_NAME_ROOM + at * (row + BETWEEN) + row / 2
-    return { sample: { x: AROUND + sample.width / 2, z }, text: { x: textsBegin + text.width / 2, z } }
+/** The places of a legend whose samples and texts have the sizes given, a row each, from the top: the samples stand in one column and the texts begin on one line. */
+export function legendPlaces(rows: ReadonlyArray<{ sample: Footprint; text: Footprint }>): LegendPlaces {
+  const widestOf = (sizes: readonly Footprint[]): number => Math.max(0, ...sizes.map(({ width }) => width))
+  const samples = widestOf(rows.map(({ sample }) => sample))
+  const textsBegin = AROUND + samples + BESIDE
+  let begins = LEGEND_NAME_ROOM
+  const placed = rows.map(({ sample, text }) => {
+    const depth = Math.max(sample.depth, text.depth)
+    const z = begins + depth / 2
+    begins += depth + BETWEEN
+    return { sample: { x: AROUND + samples / 2, z }, text: { x: textsBegin + text.width / 2, z } }
   })
   return {
-    zone: { width: textsBegin + widest + AROUND, depth: LEGEND_NAME_ROOM + texts.length * (row + BETWEEN) - BETWEEN + AROUND },
-    rows,
+    zone: { width: textsBegin + widestOf(rows.map(({ text }) => text)) + AROUND, depth: begins - BETWEEN + AROUND },
+    rows: placed,
   }
 }

@@ -2,7 +2,7 @@
 /// <reference path="../src/testing/jsdom.d.ts" />
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -10,6 +10,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ArchClient } from '../cli/client'
+import { brandFile } from '../server/brands'
 import { show } from '../src/api/fields'
 import { BLOCK_CONTRACT, VIEWER_ADDRESS, VIEWER_IS_PUBLISHED } from '../src/embed/block/blockAddress.mjs'
 import { BLOCK_BOUND } from '../src/embed/block/blockForm'
@@ -20,6 +21,9 @@ import { HOSTILE } from '../src/embed/block/blockTestkit'
 import { SCRIPT_LINE } from '../src/embed/block/makeBlock'
 import { embedSaid as ofTheExportWindow } from '../src/export/dialog/embed/embedSaid'
 import type { DocFile } from '../src/files/table'
+import { madeTtf } from '../src/files/testing/fontMade'
+import { BRAND_FORMAT, BRAND_VERSION } from '../src/look/brandRead'
+import { fontSaid, inFont } from '../src/look/testing/fontsMadeUp'
 import { createDocument, createNode } from '../src/model/defaults'
 import { keepFolder } from '../src/model/factoryFolder'
 import type { ArchDocument } from '../src/model/types'
@@ -382,5 +386,20 @@ describe('a drawing that keeps the files of a factory folder', () => {
     await withFolder('plain-harbour', false)
     const { isError, blocks } = await embed({ id: 'plain-harbour' })
     expect([isError, blocks.length, blocks[1]]).toEqual([false, 3, (await inTheWindow('plain-harbour')).block])
+  })
+})
+
+describe('the block of a drawing whose brand has a font', () => {
+  it('brings the letters of the font from the server that has it', async () => {
+    const file = madeTtf()
+    const hash = createHash('sha256').update(file).digest('hex')
+    await mkdir(path.join(dir, 'brands'), { recursive: true })
+    await writeFile(path.join(dir, 'brands', 'quay.regular.ttf'), file)
+    await writeFile(path.join(dir, brandFile('quay')), JSON.stringify({ format: BRAND_FORMAT, version: BRAND_VERSION, name: 'Quay', font: { name: 'Kettle Sans', regular: 'quay.regular.ttf' } }))
+    const font = fontSaid(550)
+    await laid('in-a-font', inFont(harbour('In a font'), { ...font, cuts: { regular: { hash, widths: font.cuts!.regular!.widths } } }))
+    const { blocks } = await embed({ id: 'in-a-font' })
+    expect(blocks.join('\n')).toContain(`"fonts":{"${hash}":"`)
+    expect(blocks.join('\n')).toContain("The block holds the letters of the brand's font that the diagram uses.")
   })
 })

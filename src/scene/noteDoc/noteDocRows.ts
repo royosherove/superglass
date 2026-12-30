@@ -5,7 +5,8 @@ import { linkOf, linkWords, pictureOf } from '../../model/explanationRead'
 import { headingScale } from '../../model/noteDoc'
 import { measureOf } from '../../model/pictureMeasure'
 import type { Measure } from '../../model/pictureMeasure'
-import type { ExplanationBlock, ExplanationRun, ShapeFont } from '../../model/types'
+import type { WordFont } from '../../look/brandType'
+import type { ExplanationBlock, ExplanationRun } from '../../model/types'
 import { PICTURE_MISSING, PICTURE_TOO_LARGE } from '../../ui/explain/words'
 import { NAME_EDGE } from '../names/nameRules'
 import { displayText } from '../nodes/labelText'
@@ -127,7 +128,7 @@ function rowOf(block: Exclude<ExplanationBlock, { block: 'code' | 'video' }>): N
 }
 
 /** `row` as a label is drawn in `font` (`displayText`); no row where it has no words to draw. */
-function drawnRow(row: NoteDocRow, font?: ShapeFont): NoteDocRow[] {
+function drawnRow(row: NoteDocRow, font?: WordFont): NoteDocRow[] {
   const text = displayText(row.text, font)
   if (text === '') return []
   if (text === row.text) return [row]
@@ -158,7 +159,7 @@ const firstLine = (text: string): string => text.split('\n', 1)[0]
  * the size of code inside a line; in a note of the monospace font at the size of the note. A tag says its first
  * line in the font of the note, as it says every first line.
  */
-function codeRow(code: string, font?: ShapeFont): NoteDocRow[] {
+function codeRow(code: string, font?: WordFont): NoteDocRow[] {
   const lines = atTabStops(code)
   const text = displayText(lines, 'mono')
   if (text === '') return []
@@ -168,7 +169,7 @@ function codeRow(code: string, font?: ShapeFont): NoteDocRow[] {
 }
 
 /** The rows of a note's blocks, each as a label is drawn in `font`, a block of code in the monospace font; a block with no words to draw has no row. */
-export function noteDocRows(blocks: readonly ExplanationBlock[], font?: ShapeFont): NoteDocRow[] {
+export function noteDocRows(blocks: readonly ExplanationBlock[], font?: WordFont): NoteDocRow[] {
   // A note holds no video: its reader reads none.
   return blocks.flatMap((block) => (block.block === 'code' ? codeRow(block.text, font) : block.block === 'video' ? [] : drawnRow(rowOf(block), font)))
 }

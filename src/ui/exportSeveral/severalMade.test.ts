@@ -19,6 +19,7 @@ const PNG = bytesOfPayload(payloadOf(PNG_ADDRESS)!) as Uint8Array<ArrayBuffer>
 interface Asked {
   address: string
   body: Record<string, unknown> | undefined
+  redirect?: RequestRedirect
 }
 let asked: Asked[]
 let answers: (one: Asked) => Response | Promise<Response>
@@ -42,7 +43,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async (address: string, init?: RequestInit) => {
     init?.signal?.throwIfAborted()
     const one = { address, body: init?.body === undefined ? undefined : (JSON.parse(init.body as string) as Record<string, unknown>) }
-    asked.push(one)
+    asked.push(Object.defineProperty(one, 'redirect', { value: init?.redirect, enumerable: false }))
     return await answers(one)
   })
 })
@@ -219,5 +220,24 @@ describe('how many an export comes to', () => {
   it('makes no more than one command makes', async () => {
     const made = await make({ rows: Array.from({ length: MOST_FILES + 1 }, (_, at) => row(`stall-${at}`)) })
     expect([made.file, made.ended, asked]).toEqual([null, SEVERAL_SAYS.tooMany(MOST_FILES + 1), []])
+  })
+})
+
+describe('an answer that is no plain one', () => {
+  const sheet = (more: object): Response => json({ png: btoa(String.fromCharCode(...PNG)), cells: [{ ok: true }, { ok: true }], ...more })
+
+  it('is not read where its brackets stand in one another past a bound, and brackets in a text are none', async () => {
+    let deep: unknown = []
+    for (let n = 0; n < 2_000; n++) deep = [deep]
+    answers = () => sheet({ more: deep })
+    expect(await make({ make: 'sheet' })).toMatchObject({ file: null, made: 0, missing: [{ why: SEVERAL_SAYS.noPicture }, { why: SEVERAL_SAYS.noPicture }] })
+    answers = () => sheet({ more: `\\"${'[{'.repeat(5_000)}` })
+    expect(await make({ make: 'sheet' })).toMatchObject({ made: 2, missing: [] })
+  })
+
+  it('is said as what it is where the server sends the page to another address, which is not asked', async () => {
+    answers = () => Object.defineProperties(new Response(null), { type: { value: 'opaqueredirect' }, ok: { value: false }, status: { value: 0 } })
+    expect(await make({})).toMatchObject({ file: null, made: 0, ended: SEVERAL_SAYS.sentElsewhere })
+    expect(asked.map(({ redirect }) => redirect)).toEqual(asked.map(() => 'manual'))
   })
 })

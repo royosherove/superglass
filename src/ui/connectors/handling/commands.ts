@@ -70,7 +70,7 @@ export function clearBends(): void {
   const was = runningThrough(before)
   useDoc.getState().apply((d) => {
     for (const id of ids) delete d.edges[id]?.waypoints
-  })
+  }, { placesOfStage: true })
   useHandleState.setState({ inHand: null })
   const now = runningThrough(useDoc.getState().doc)
   const fresh = ids.filter((id) => now.has(id) && !was.has(id)).length

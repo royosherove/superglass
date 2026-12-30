@@ -1,5 +1,5 @@
 import { MONO_LINE_HEIGHT } from '../../look/mono'
-import type { NodeStyle, ShapeFont } from '../../model/types'
+import type { WordFont, WordStyle } from '../../look/brandType'
 import type { LabelBox } from '../nodes/labelLayout'
 import { needsSystemFont } from '../nodes/labelText'
 import { fontVariant, layoutText, LINE_HEIGHT } from '../nodes/textFit'
@@ -45,7 +45,7 @@ const WORD = /[\S\u00A0]+/g
 const LAST_WORD = /[^\S\u00A0][\S\u00A0]*$/
 
 /** What of a note's style sets its words. */
-export type PageStyle = Pick<NodeStyle, 'fontSize' | 'bold' | 'italic' | 'font'>
+export type PageStyle = Pick<WordStyle, 'fontSize' | 'bold' | 'italic' | 'font'>
 
 /** One text of a page as it is laid. */
 export interface LaidRow {
@@ -124,7 +124,7 @@ function wordsWithin(text: string, layout: (text: string) => TextBlock, letters:
 }
 
 /** The font that a row is set, laid and cut in: the monospace font where the row says so, else the font of the note. */
-export function fontOf(row: NoteDocRow, style: PageStyle): ShapeFont | undefined {
+export function fontOf(row: NoteDocRow, style: PageStyle): WordFont | undefined {
   return row.mono ? 'mono' : style.font
 }
 

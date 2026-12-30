@@ -1,17 +1,21 @@
 import { Text } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useMemo, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 import { Color as ThreeColor, Quaternion, Shape, Vector3 } from 'three'
 import type { BufferGeometry, Group, Mesh, MeshBasicMaterial } from 'three'
 import { nameByHand, namesByHand } from '../../freehand/on'
+import { isBrandType } from '../../look/brandType'
+import type { BrandType, WordFont } from '../../look/brandType'
 import type { Color, ID, ShapeFont, Vec3 } from '../../model/types'
-import { labelFont } from '../fonts'
+import { useBrandFace, useBrandType, wordFile } from '../brandFaces'
+import type { BrandFace } from '../brandFaces'
 import { needsSystemFont } from '../nodes/labelText'
 import { useNameLoad } from '../nodes/nameLoad'
 import { PEN_TEXT, PenText } from '../nodes/penText'
 import { createPresence, PresenceContext, setPresence } from '../nodes/presence'
 import { SystemText } from '../nodes/systemText'
+import { WordsToCome } from '../nodes/WordsToCome'
 import { WordsWhenRead } from '../nodes/WordsWhenRead'
 import { FADED_ORDER, fadedOut, fadeMaterial, fadeNow } from './fade'
 import type { EdgeFade } from './fade'
@@ -69,7 +73,7 @@ interface PenLabelProps {
   id: ID
   text: string
   fontSize: number
-  font?: ShapeFont
+  font?: WordFont
   color: Color
   onSync: (laidOut: LaidOutText) => void
   /** The words in the usual letters: drawn where the pen does not write them. */
@@ -83,13 +87,18 @@ interface PenLabelProps {
  */
 function PenLabel({ id, text, fontSize, font, color, onSync, children }: PenLabelProps) {
   const { plan, names } = useNameLoad()
-  const byPen = useMemo(() => nameByHand(plan, names, { words: text, font, inks: false, size: fontSize }), [plan, names, text, font, fontSize])
+  const byPen = useMemo(() => nameByHand(plan, names, { words: text, font: font === 'mono' ? font : undefined, inks: false, size: fontSize }), [plan, names, text, font, fontSize])
   if (!byPen) return children
   return (
     <PenText text={text} fontSize={fontSize} bold={false} italic={false} color={color} opacity={1} maxWidth={PAINTED_MAX_WIDTH} anchorX="center" anchorY="middle" pickable={false} onSync={onSync} shapeId={id}>
       {children}
     </PenText>
   )
+}
+
+/** Words in the font of a brand: they wait until it has come, and are told which font there is. */
+function InBrandType({ type, children }: { type: BrandType; children: (face: BrandFace) => ReactElement }): ReactElement {
+  return children(useBrandFace(type))
 }
 
 export interface EdgeLabelProps {
@@ -105,7 +114,7 @@ export interface EdgeLabelProps {
   noPlate?: boolean
   /** The size of the text, in world units. */
   fontSize: number
-  /** The font that the connector says for its text. Absent: the usual one. */
+  /** The font that the connector says for its text. Absent: that of the brand of the drawing, else the usual one. */
   font?: ShapeFont
   /** The id of the connector whose label this is: the label may then be written in the letters of the pen. Absent: the usual letters. */
   penId?: ID
@@ -149,7 +158,7 @@ export function EdgeLabel({
   plate: ownPlate,
   noPlate,
   fontSize,
-  font,
+  font: said,
   penId,
   flat,
   halfWidth,
@@ -167,7 +176,8 @@ export function EdgeLabel({
   const penned = useRef<Group>(null)
   // How strong the label stands, for the painter of the pen: told every frame.
   const [strength] = useState(() => createPresence())
-  const system = needsSystemFont(text, font)
+  const type = useBrandType()
+  const font = said ?? type
   const pen = penId !== undefined && namesByHand() ? penId : undefined
   // The colour of the lens a painted or a pen text was last drawn in: the one thing here a lens renders anything for.
   const [paintedTint, setPaintedTint] = useState<Color | null>(null)
@@ -203,7 +213,7 @@ export function EdgeLabel({
       const ink = lens ?? color
       if (written.color !== ink) written.color = ink
     }
-    const wanted = system || pen !== undefined ? lens : null
+    const wanted = painted.current || pen !== undefined ? lens : null
     if (wanted !== paintedTint) setPaintedTint(wanted)
     // Painted text is a picture on a surface of its own, and so are the strokes of the pen.
     painted.current?.traverse((object) => {
@@ -227,15 +237,24 @@ export function EdgeLabel({
     material.color.copy(follows ? behind : fallback)
   })
 
-  /** The words in the usual letters, `gap` in front of where they are put. */
+  /** The words in the usual letters, or in those of a brand, `gap` in front of where they are put. */
   const usual = (gap: number): ReactElement =>
-    system ? (
+    isBrandType(font) ? (
+      <Suspense fallback={<WordsToCome />}>
+        <InBrandType type={font}>{(face) => letters(gap, face ? font : undefined, face)}</InBrandType>
+      </Suspense>
+    ) : (
+      letters(gap, font, null)
+    )
+  const letters = (gap: number, font: WordFont | undefined, face: BrandFace): ReactElement =>
+    needsSystemFont(text, font) ? (
       <group ref={painted} position={[0, 0, gap]}>
         <SystemText
           text={text}
           fontSize={fontSize}
           bold={false}
           italic={false}
+          font={font}
           color={paintedTint ?? color}
           opacity={1}
           maxWidth={PAINTED_MAX_WIDTH}
@@ -247,10 +266,10 @@ export function EdgeLabel({
       </group>
     ) : (
       // The text renderer suspends while its font loads; the rest of the connector must not wait for it.
-      <WordsWhenRead font={labelFont(false, false, font)} asksAtOnce>
+      <WordsWhenRead font={wordFile(false, false, font, face)} asksAtOnce>
         <Text
           ref={glyphs}
-          font={labelFont(false, false, font)}
+          font={wordFile(false, false, font, face)}
           fontSize={fontSize}
           lineHeight={EDGE_LABEL.lineHeight}
           color={color}

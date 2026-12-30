@@ -73,6 +73,8 @@ describe('brands by the tools', () => {
     const logo = '<svg viewBox="0 0 40 20"><rect width="40" height="20" fill="#b5482a"/></svg>'
     expect(await call('save_brand', { id: 'crumb', brand: CRUMB, replace: true, logo })).toContain('"logo" goes with "from"')
     expect(await call('save_brand', { id: 'crumb', from: 'orders', replace: true, logo })).toContain('- the logo that was sent')
+    expect(await call('save_brand', { id: 'crumb', from: 'orders', replace: true, force: true })).toContain('The brand "crumb" is this already')
+    expect(await call('save_brand', { id: 'crumb', brand: CRUMB, replace: true, force: true })).toContain('"force" goes with "from"')
     expect(await call('get_catalogue', { brands: true })).toContain(', a logo')
     expect(await call('save_brand', { id: 'spoke', from: 'noon' })).toContain('"noon"')
   })

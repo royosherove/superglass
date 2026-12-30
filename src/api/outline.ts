@@ -289,7 +289,7 @@ function fileLooks(style: NodeStyle, looks: typeof SHAPE_FILE_WORDS = SHAPE_FILE
  * to a connector of that role when it makes one.
  */
 function connectorLooks(content: DiagramContent, edge: EdgeItem): string[] {
-  const { style, waypoints } = edge
+  const { style, waypoints, waypointsApart } = edge
   const made = LINK_ROLE_STYLE[resolveEdgeFactory(content, edge).role]?.width
   const looks = looksInWords<EdgeStyle>(CONNECTOR_STYLE_WORDS, {
     color: colourSet(style.color, DEFAULT_EDGE_STYLE.color),
@@ -305,6 +305,7 @@ function connectorLooks(content: DiagramContent, edge: EdgeItem): string[] {
     textPlate: style.textPlate === undefined ? null : textPlateSaid(style.textPlate),
   })
   if (Array.isArray(waypoints) && waypoints.length > 0) looks.push(plural(waypoints.length, 'bend'))
+  if (Array.isArray(waypointsApart) && waypointsApart.length > 0) looks.push(`${plural(waypointsApart.length, 'bend')} with the layers laid apart`)
   if (edge.labelAlong !== undefined) looks.push(`label at ${amount(edge.labelAlong)} along`)
   return looks
 }

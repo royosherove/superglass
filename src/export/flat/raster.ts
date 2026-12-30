@@ -1,3 +1,5 @@
+import { isBrandType } from '../../look/brandType'
+import { brandFamily, weightIn } from '../brandInFiles'
 import { monoFontCss } from '../monoWords'
 import { writeStretches } from '../savedInks'
 import { baselineOf, labelFontCss } from '../text'
@@ -22,7 +24,7 @@ export function rasteriseLabel(label: FlatLabel, pixelsPerUnit = 4): FlatRaster 
   const context = canvas.getContext('2d')
   if (!context) return null
 
-  const font = label.font === 'mono' ? monoFontCss(label.bold, label.fontSize) : labelFontCss(label.bold, label.italic, label.fontSize)
+  const font = label.font === 'mono' ? monoFontCss(label.bold, label.fontSize) : isBrandType(label.font) ? `${weightIn(label.font, label.bold)} ${label.fontSize}px ${brandFamily(label.font)}` : labelFontCss(label.bold, label.italic, label.fontSize)
   context.font = font
   const blockWidth = Math.max(1, ...label.lines.map((line) => context.measureText(line).width))
   // Room for accents above the first line, descenders below the last, and italics leaning over the edge.

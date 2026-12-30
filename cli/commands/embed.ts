@@ -6,7 +6,9 @@ import { BLOCK_CONTRACT, VIEWER_ADDRESS, VIEWER_FILE, VIEWER_IS_PUBLISHED } from
 import { BLOCK_BOUND } from '../../src/embed/block/blockForm'
 import { BLOCK_OPTIONS } from '../../src/embed/block/blockOptions'
 import type { BlockOption, BlockOptions } from '../../src/embed/block/blockOptions'
-import { notYetSaid } from '../../src/embed/block/blockSaid'
+import { lettersOfText } from '../../src/look/brandFiles'
+import { brandFontFiles } from '../brandFontFiles'
+import { fontOfBlockSaid, notYetSaid } from '../../src/embed/block/blockSaid'
 import { htmlText } from '../../src/embed/block/blockText'
 import { makeBlock, SCRIPT_LINE } from '../../src/embed/block/makeBlock'
 import { isPicture } from '../../src/files/kinds'
@@ -188,7 +190,8 @@ async function blockSaid(ctx: Context, args: Parsed, options: BlockOptions, body
   const written = serializeDocument(document, { compact: true })
   // A block holds this text and more, for writing a text of it as a page takes it only lengthens it: past the bound none is made.
   if (written.length > BLOCK_BOUND) throw tooHeavy(document.name, typed, { atLeast: written.length })
-  const made = makeBlock(JSON.parse(written) as object, options)
+  const files = await brandFontFiles(document, handle)
+  const made = makeBlock(JSON.parse(written) as object, options, files ? lettersOfText(files, written) : undefined)
   if ('refused' in made) throw tooHeavy(document.name, typed, { bytes: made.length })
   // Every look of --offline is taken here: before a note is said and before the first byte is written.
   const toLay = page === undefined || app === undefined ? undefined : await lookedBeside(page.at, app)
@@ -197,11 +200,13 @@ async function blockSaid(ctx: Context, args: Parsed, options: BlockOptions, body
   const block = toLay === undefined ? made.block : `${made.div}\n${head}`
   const note = made.length >= NOTE_FROM ? `this block is ${bytes(made.length)}: a page with it opens slower.` : undefined
   const lacked = lackedBy(document)
+  const font = fontOfBlockSaid(document, files)
   // A page with the viewer beside it asks no address, so whether the address answers is nothing to it.
   const notYet = toLay === undefined ? notYetSaid(published) : undefined
   // Standard output is the block alone: the notes go beside it, and as JSON each is a key of the answer.
   if (note !== undefined && !ctx.json) ctx.io.err(`Note: ${note}`)
   if (lacked.length > 0 && !ctx.json) ctx.io.err(`Note: ${outsideSaid(lacked)}`)
+  if (font !== undefined && !ctx.json) ctx.io.err(`Note: ${font}`)
   if (notYet !== undefined && !ctx.json) ctx.io.err(`Note: ${notYet}`)
   if (partsLeft.count > 0 && !ctx.json) ctx.io.err(`Note: ${partsLeftSaid(partsLeft)}`)
   const writePage = page === undefined ? undefined : () => pageWritten(page.at, pageOf(text(args, 'title') ?? document.name, block))
@@ -219,6 +224,7 @@ async function blockSaid(ctx: Context, args: Parsed, options: BlockOptions, body
       shapes: summarize(document).totalShapes,
       options,
       ...(note === undefined ? {} : { note }),
+      ...(font === undefined ? {} : { font }),
       ...Object.fromEntries(lacked.map(([{ key }, count]) => [key, count])),
       ...(wrote === undefined ? {} : { out: wrote.at }),
       ...(laid === undefined ? {} : { beside: laid.beside }),
@@ -252,7 +258,7 @@ name on the page and a line that says so. The exit code is then the one of the f
 such diagram, 4: too large). All of them hold ${bytes(MOST_OF_MANY)} at the most: past it nothing is written (exit 4).
 
 The block holds the whole diagram, also what the page does not show at first (hidden layers, notes, decisions,
-kept runs): whoever can read the page can read all of it.
+kept runs and the files of a factory folder it was made from): whoever can read the page can read all of it.
 
 A diagram file alone is enough: no server, no built app and no browser. The command writes nothing unless -o is
 given, and asks no network. A page with the block loads the viewer over the network when it is opened, a page

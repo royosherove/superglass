@@ -59,7 +59,7 @@ function drawRound(host: NodeItem, concept: string): NodeItem {
   if (phase) made.phase = phase
   useDoc.getState().apply((draft) => {
     draft.nodes[made.id] = made
-  })
+  }, { placesOfFile: true })
   return made
 }
 

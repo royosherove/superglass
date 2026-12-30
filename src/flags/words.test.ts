@@ -6,7 +6,7 @@ const shape = (name: string, more: Partial<Changed> = {}): Changed => ({ kind: '
 
 describe('the words of the flags', () => {
   it('names who changed something as the page’s message of an update does', () => {
-    expect(['mcp', 'browser-ab12cd.1', 'file', 'cli', null].map(whoSaid)).toEqual(['by an agent', 'in another tab', 'on disk', 'from the command line', 'by somebody else'])
+    expect(['mcp', 'browser-ab12cd.1', 'file', 'cli', 'live', null].map(whoSaid)).toEqual(['by an agent', 'in another tab', 'on disk', 'from the command line', 'with the original of a copy', 'by somebody else'])
   })
 
   it('counts on the chip, and says how many the stage cannot show', () => {

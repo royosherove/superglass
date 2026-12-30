@@ -131,6 +131,15 @@ describe('at a server on another computer', () => {
     expect([second.exit, second.last]).toEqual([EXIT.ok, 'Made 1 of 2, 1 already there.'])
     expect(await standing()).toEqual(['plan', 'zest'])
   })
+
+  it('makes an original before the diagram that holds its copy, and a dry run says that a copy waits for it', async () => {
+    await lay({ box: [box('shelf'), { op: 'insertDiagram', from: 'zest', shape: 'shelf' }], zest: [box('lemon')] })
+    const tried = await make('--dry-run')
+    expect(tried.exit).toBe(EXIT.refused)
+    expect(tried.out).toContain('there a copy of a diagram of this folder is tried once that diagram is made.\nDry run: nothing was made. 1 of 2 files can be made. Refused: box.')
+    const { exit, last } = await make()
+    expect([exit, last]).toEqual([EXIT.ok, 'Made 2 of 2.'])
+  })
 })
 
 describe('where the answer to a write does not come', () => {

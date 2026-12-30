@@ -275,6 +275,10 @@ export class Fields {
   /** Of the outermost object: whether the refusal of a field inside it waits until every field was read, and the one that waits. */
   private waits = false
   private waiting: (() => string) | undefined
+  /** An entry of a list, or an object that a reader of its own reads: a field looks for its place here before it looks further out. */
+  private listed = false
+  /** Of the outermost object: the entries that are being read, the innermost last. */
+  private readonly entries: Fields[] = []
 
   constructor(raw: Record<string, unknown>, fail: Fail, prefix = '', roads: Roads = {}, outer?: Fields) {
     this.raw = raw
@@ -294,6 +298,22 @@ export class Fields {
     const whole = new Fields(raw, fail, '', roads)
     whole.waits = true
     return whole
+  }
+
+  /**
+   * The fields of an entry of a list of this operation, by the path that messages name it with: `changes[0]`. A
+   * field that it does not take is refused as one of any object is: its place is looked for in the entry first,
+   * then in the entry around it, then in the whole operation. With another `fail` than the operation's own
+   * (whoever asks catches the refusal) the entry stands alone.
+   */
+  entry(raw: Record<string, unknown>, path: string, fail: Fail = this.fail): Fields {
+    const whole = this.outermost()
+    if (fail !== whole.fail) return new Fields(raw, fail, `${path}.`)
+    while (whole.entries.length > 0 && !path.startsWith(whole.entries[whole.entries.length - 1].prefix)) whole.entries.pop()
+    const one = new Fields(raw, fail, `${path}.`, {}, whole.entries[whole.entries.length - 1] ?? whole)
+    one.listed = true
+    whole.entries.push(one)
+    return one
   }
 
   /** What a refusal of this operation says: the field that waits to be refused, where there is one, for it came first. */
@@ -504,19 +524,25 @@ export class Fields {
     })
   }
 
-  /** The place of a refused field in another object of the operation, a blank before it; '' where no other object takes it. */
-  private placed(key: string): string {
-    const top = this.outermost()
-    if (top !== this && key !== 'op' && top.known.includes(key)) {
-      const beside = this.prefix.slice(top.prefix.length).split('.')[0]
-      return ` Did you mean ${show(top.path(key))} beside ${show(top.path(beside))}${top.prefix === '' ? ', at the top of the operation' : ''}?`
+  /** The place of a refused field in another object of the operation, a blank before it; '' where no other object takes it. The nearest is named: the entry of a list before what stands around it. */
+  private placed(key: string, sent: Fields = this): string {
+    const here = this.outer === undefined || this.listed ? this.placeOf(key, sent) : ''
+    return here || (this.outer?.placed(key, sent) ?? '')
+  }
+
+  /** The place in this object, or in one inside it, of a field that `sent` was given and does not take. */
+  private placeOf(key: string, sent: Fields): string {
+    // What was sent here as well is not what was meant.
+    if (sent !== this && key !== 'op' && this.known.includes(key) && !Object.hasOwn(this.raw, key)) {
+      const beside = sent.prefix.slice(this.prefix.length).split(/[.[]/)[0]
+      return ` Did you mean ${show(this.path(key))} beside ${show(this.path(beside))}${this.prefix === '' ? ', at the top of the operation' : ''}?`
     }
-    const places = top.takenInside(key, this.raw[key])
+    const places = this.takenInside(key, sent.raw[key])
     if (places.length === 0) return ''
     // A field that several objects have is meant where its value is taken: a "role" is another thing in "flow" than in "factory".
     const fitting = places.length > 1 ? places.filter(({ fits }) => fits()) : []
     const paths = (fitting.length > 0 ? fitting : places).map(({ path }) => path)
-    const written = paths[0].split('.').reduceRight((inside, name) => `${show(name)}: ${inside === '' ? '…' : `{ ${inside} }`}`, '')
+    const written = paths[0].slice(this.prefix.length).split('.').reduceRight((inside, name) => `${show(name)}: ${inside === '' ? '…' : `{ ${inside} }`}`, '')
     return ` Did you mean ${paths.map((path) => show(path)).join(' or ')}? Write ${written}.`
   }
 

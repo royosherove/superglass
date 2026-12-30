@@ -3,7 +3,8 @@ import { memo, useMemo, useRef } from 'react'
 import { PlaneGeometry } from 'three'
 import type { MeshBasicMaterial } from 'three'
 import { photoSaysNoSize } from '../../art/imageText'
-import type { Color, NodeStyle } from '../../model/types'
+import type { WordStyle } from '../../look/brandType'
+import type { Color } from '../../model/types'
 import { useUI } from '../../store/uiStore'
 import { PICTURE_MISSING, PICTURE_TOO_LARGE, PICTURE_UNSIZED, PICTURES_WAIT } from '../../ui/explain/words'
 import { noRaycast } from '../nodes/constants'
@@ -23,7 +24,7 @@ interface PictureRoom {
   width: number
   height: number
   /** The note's own style and ink: what the words of a picture that cannot be shown are set in. */
-  style: NodeStyle
+  style: WordStyle
   color: Color
   opacity: number
 }

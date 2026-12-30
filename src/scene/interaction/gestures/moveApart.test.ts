@@ -14,6 +14,7 @@ import { bridge } from '../../bridge'
 import { viewGoesAlong } from '../../viewGoesAlong'
 import type { Mods, PointerSample } from '../pointer'
 import { useVisuals } from '../visuals'
+import { ZONE_ELSEWHERE_SAYS } from '../zoneElsewhere'
 import { createMoveGesture } from './move'
 
 /*
@@ -144,6 +145,24 @@ describe('a drag in the flat view that draws the layers apart', () => {
     open((made) => void (made.nodes.Room = createNode({ id: 'Room', kind: 'zone', layerId: 'Kitchen', x: 150, z: 100, size: { width: 520, depth: 380 } })))
     drag('Room', { x: 33, z: 41 })
     expect(['Kitchen1', 'Kitchen4', 'Shop1', 'Stores1'].map(place)).toEqual([{ x: 33, z: 41 }, { x: 333, z: 241 }, { x: 0, z: 0 }, { x: 0, z: 0 }])
+  })
+
+  it('over a zone of another layer a shape stays on its own, and one sentence says so; in a zone of its own nothing is said', () => {
+    const benches = (made: ArchDocument): void => {
+      for (const layerId of ['Kitchen', 'Shop']) made.nodes[`Bench${layerId}`] = createNode({ id: `Bench${layerId}`, kind: 'zone', layerId, x: 900, z: 100, size: { width: 300, depth: 300 } })
+    }
+    const said = (): string[] => useUI.getState().toasts.map(({ message }) => message)
+    open(benches)
+    const bench = seen('BenchKitchen')
+    drag('Shop1', { x: bench.x, z: bench.z })
+    expect(doc().nodes.Shop1.layerId).toBe('Shop')
+    expect(said()).toEqual([ZONE_ELSEWHERE_SAYS])
+    open(benches)
+    drag('Kitchen1', { x: bench.x, z: bench.z - seen('Kitchen1').z })
+    expect(said()).toEqual([])
+    open(benches, '2d', false)
+    drag('Shop1', { x: 900, z: 100 })
+    expect(said()).toEqual([])
   })
 
   it('with a later phase in hand the step counts from that phase on', () => {

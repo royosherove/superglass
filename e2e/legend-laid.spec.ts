@@ -43,7 +43,7 @@ interface Sources {
   LEGEND_SAMPLE: { width: number; depth: number }
   LEGEND_TEXT_SIZE: number
   legendTextRoom: (letters: number) => { width: number; depth: number }
-  legendPlaces: (sample: { width: number; depth: number }, texts: readonly { width: number; depth: number }[]) => Places
+  legendPlaces: (rows: readonly { sample: { width: number; depth: number }; text: { width: number; depth: number } }[]) => Places
 }
 
 /**
@@ -91,7 +91,7 @@ const made = (sources: Sources): Drawing =>
 function laidByHand(sources: Sources, doc: Drawing): Drawing {
   const { rows } = sources.lineLegendRows(doc)
   const texts = rows.map((row) => sources.legendTextRoom(row.words.length))
-  const places = sources.legendPlaces(sources.LEGEND_SAMPLE, texts)
+  const places = sources.legendPlaces(texts.map((text) => ({ sample: sources.LEGEND_SAMPLE, text })))
   const frames = Object.values(doc.nodes).map((node) => ({ left: node.position.x - node.size.width / 2, foot: node.position.z + node.size.depth / 2 }))
   const corner = { x: Math.min(...frames.map((frame) => frame.left)), z: Math.max(...frames.map((frame) => frame.foot)) + 80 }
   const at = (place: { x: number; z: number }) => ({ x: corner.x + place.x, z: corner.z + place.z })

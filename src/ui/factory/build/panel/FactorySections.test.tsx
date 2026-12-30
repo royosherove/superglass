@@ -21,6 +21,8 @@ import {
   nextKindColor,
   nextKindName,
   officeWith,
+  ONLY_EXPLAINS,
+  ONLY_EXPLAINS_MEANS,
   removedWords,
   TAKES_PART_TIP,
   takesPartWords,
@@ -139,10 +141,23 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('how the drawing runs', () => {
-  it('has no switch for it', () => {
-    const switches = () => host.querySelectorAll('[data-testid="factory-runs"]').length
-    expect(switches()).toBe(0)
+describe('a drawing that only explains', () => {
+  const only = () => host.querySelector<HTMLInputElement>(`[role="switch"][aria-label="${ONLY_EXPLAINS}"]`)!
+  const row = () => host.querySelector<HTMLElement>('[data-build-row="explains"]')!
+
+  it('is said by one switch, one undo step, with what it does below it while it is on', () => {
+    const [before, was] = [steps(), serializeDocument(doc())]
+    expect(row().textContent).toBe(ONLY_EXPLAINS)
+    expect(only().checked).toBe(false)
+    click(only())
+    expect(doc().settings.explains).toBe(true)
+    expect(steps()).toBe(before + 1)
+    expect(row().textContent).toContain(ONLY_EXPLAINS_MEANS)
+    click(only())
+    expect(serializeDocument(doc())).toBe(was)
+    expect(row().textContent).toBe(ONLY_EXPLAINS)
+    undo()
+    expect(only().checked).toBe(true)
   })
 })
 

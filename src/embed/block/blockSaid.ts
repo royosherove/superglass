@@ -1,6 +1,9 @@
 import { isPicture } from '../../files/kinds'
 import { usedFiles } from '../../files/refs'
 import { entryOf } from '../../files/table'
+import { lettersOfText } from '../../look/brandFiles'
+import { brandTypeOf } from '../../look/brandType'
+import type { BrandFiles } from '../../look/brandFiles'
 import { sizeWords } from '../../files/words'
 import { flattenToRoot } from '../../model/diagrams'
 import { homeLoopsOf } from '../../model/homeLoop'
@@ -32,7 +35,7 @@ export const BLOCK_SAID = {
   copyBlock: 'Copy the block',
   loads: `A page with this block needs the internet: it loads the ${NAME.display} viewer from ${new URL(VIEWER_BASE).host} when it opens.`,
   notYet: VIEWER_NOT_YET,
-  holds: 'The block holds the whole diagram, also what the page does not show at first (hidden layers, notes, decisions, kept runs): whoever can read the page can read all of it.',
+  holds: 'The block holds the whole diagram, also what the page does not show at first (hidden layers, notes, decisions, kept runs and the files of a factory folder it was made from): whoever can read the page can read all of it.',
   pastViewer: 'This diagram is too large for the embedded viewer: a page with this block shows a sentence in place of the diagram.',
 } as const
 
@@ -59,6 +62,8 @@ export interface EmbedMade {
   lines: string[]
   /** The line of a heavy block, where the block is one: the first of `lines` then. */
   note?: string
+  /** What is said of the font of the diagram's brand, where it has one. */
+  font?: string
   /** How many pictures and how many 3D models the diagram shows whose bytes are not in it, and so not in the block. */
   picturesOutside: number
   modelsOutside: number
@@ -97,23 +102,33 @@ function outsideSaid(kinds: Array<[count: number, name: string]>): string {
   return `${named.join(' and ')} that this diagram shows ${are} stored outside the diagram and ${are} not in the block: the embedded diagram shows ${places} without ${without}.`
 }
 
+/** What is said of the font of the drawing's brand; nothing where it has none, and where nobody was asked for it. */
+export function fontOfBlockSaid(doc: Pick<ArchDocument, 'settings'>, files: BrandFiles | null | undefined): string | undefined {
+  if (files === undefined || !brandTypeOf(doc.settings)) return undefined
+  return files ? "The block holds the letters of the brand's font that the diagram uses." : "The font of the brand is not here, or may not be put into files: the words of the block are in the usual font."
+}
+
 /**
  * The block of a document: the whole document as its file holds it, with its main diagram on top whichever
  * diagram is open, written on one line and handed to the maker with the options that are set. The text on one
  * line is what is held against the bound of a block: where it alone is longer, the maker is not asked, for a
  * block holds that text and more. Whether the viewer draws the diagram is asked as its frame asks: of the main
- * diagram, with the loops that are drawn.
+ * diagram, with the loops that are drawn. `files`: the font of the drawing's brand (`brandFilesOf` of
+ * src/look/brandFiles.ts); the block then brings the letters that the drawing holds.
+ * null: whoever has the fonts was asked and has it not. Absent: nobody was asked yet, and nothing is said of it.
  */
-export function embedSaid(doc: ArchDocument, options: BlockOptions = {}): EmbedMade | EmbedRefused {
+export function embedSaid(doc: ArchDocument, options: BlockOptions = {}, files?: BrandFiles | null): EmbedMade | EmbedRefused {
   const whole = flattenToRoot(doc)
   const written = serializeDocument(whole, { compact: true })
   if (written.length > BLOCK_BOUND) return { refused: tooLongSaid(`more than ${sizeWords(written.length)}`) }
-  const made = makeBlock(JSON.parse(written) as object, options)
+  const read = JSON.parse(written) as object
+  const made = files ? makeBlock(read, options, lettersOfText(files, written)) : makeBlock(read, options)
   if ('refused' in made) return { refused: tooLongSaid(pastTheBound(made.length)) }
   const { pictures, models } = shownFromOutside(whole)
   const outside = ([[pictures, 'picture'], [models, '3D model']] as Array<[number, string]>).filter(([count]) => count > 0)
   const note = made.length >= HEAVY_FROM ? heavySaid(made.length) : undefined
-  const lines = [...(note === undefined ? [] : [note]), ...(outside.length > 0 ? [outsideSaid(outside)] : [])]
+  const font = fontOfBlockSaid(doc, files)
+  const lines = [...(note === undefined ? [] : [note]), ...(font === undefined ? [] : [font]), ...(outside.length > 0 ? [outsideSaid(outside)] : [])]
   return {
     name: whole.name,
     block: made.block,
@@ -122,6 +137,7 @@ export function embedSaid(doc: ArchDocument, options: BlockOptions = {}): EmbedM
     length: made.length,
     lines,
     ...(note === undefined ? {} : { note }),
+    ...(font === undefined ? {} : { font }),
     picturesOutside: pictures,
     modelsOutside: models,
     pastViewer: overTheBound(whole, homeLoopsOf(whole).length),

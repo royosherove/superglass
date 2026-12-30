@@ -1,17 +1,17 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { applyOps, createFromOps } from '../src/api/ops'
 import { FONT_LIMITS } from '../src/files/fontRead'
 import { sha256 } from '../src/files/sha256'
-import { madeTtf } from '../src/files/testing/fontMade'
+import { madeTtf, oneHeavyLetter } from '../src/files/testing/fontMade'
 import { BRAND_LIMITS } from '../src/look/brandRead'
 import { CRUMB, file, HEAVY_PICTURE, SPOKE } from '../src/look/testing/brandsMadeUp'
 import { startServer } from './app'
 import type { RunningServer } from './app'
 import { listBrands, putBrand, removeBrand, saveBrand, saveFont, showBrand } from './brandDoor'
-import { brandFile, brandsOf } from './brands'
+import { brandFile, brandsOf, fontOf } from './brands'
 import { Workspace, WorkspaceError } from './workspace'
 
 let root: string
@@ -41,6 +41,12 @@ interface Answer {
 
 async function ask(method: string, address: string, body?: unknown): Promise<Answer> {
   const response = await fetch(`${running.url}${address}`, { method, ...(body !== undefined && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) })
+  return { status: response.status, body: JSON.parse(await response.text()) }
+}
+
+/** Sends the bytes of a font. */
+const put = async (address: string, bytes: Uint8Array): Promise<Answer> => {
+  const response = await fetch(`${running.url}/api/brands/${address}`, { method: 'PUT', body: Buffer.from(bytes) })
   return { status: response.status, body: JSON.parse(await response.text()) }
 }
 
@@ -152,15 +158,47 @@ describe('a brand out of a diagram', () => {
     await ask('DELETE', '/api/diagrams/orders')
   })
 
-  it('says so where the brand whose place it takes cannot be read, and what is lost with it', async () => {
-    await ask('POST', '/api/diagrams', { name: 'Orders', id: 'orders', ops: STYLED })
-    mkdirSync(path.join(dir, 'brands'))
-    writeFileSync(path.join(dir, brandFile('crumb')), JSON.stringify({ ...CRUMB, settings: { background: 'oats' }, pictures: { logo: '<svg viewBox="0 0 9 9"><rect width="9" height="9" fill="#4a1d3f"/></svg>' } }))
-    const { status, body } = await ask('PUT', '/api/brands/crumb?replace=true', { from: 'orders' })
-    expect([status, body.replaced, body.warnings]).toEqual([200, true, [expect.stringMatching(/^The brand that stood here could not be read, so a logo or another picture in it did not come along: .*background/)]])
-    expect(Object.keys(body)).not.toContain('lost')
-    expect((await ask('PUT', '/api/brands/crumb?replace=true', { from: 'orders' })).body.warnings).toEqual([])
-    await ask('DELETE', '/api/diagrams/orders')
+  describe('names the pictures that would be lost with the brand whose place it takes, and writes nothing without the word for it', () => {
+    const PLAIN = '<svg viewBox="0 0 9 9"><rect width="9" height="9" fill="#4a1d3f"/></svg>'
+    const lie = (written: string): void => {
+      mkdirSync(path.join(dir, 'brands'), { recursive: true })
+      writeFileSync(path.join(dir, brandFile('crumb')), written)
+    }
+    const take = (words: string, more: object = {}): Promise<Answer> => ask('PUT', `/api/brands/crumb?replace=true${words}`, { from: 'orders', ...more })
+    const TO_GO = 'To keep them, keep this brand under another id. To let them go: --force beside --replace (?force=true over HTTP, "force": true in save_brand).'
+    beforeEach(async () => void (await ask('POST', '/api/diagrams', { name: 'Orders', id: 'orders', ops: STYLED })))
+    afterEach(async () => void (await ask('DELETE', '/api/diagrams/orders')))
+
+    it('where they are too much together', async () => {
+      const written = JSON.stringify({ ...SPOKE, pictures: { logo: PLAIN, p1: HEAVY_PICTURE, small1: PLAIN, small2: PLAIN } })
+      lie(written)
+      expect(await take('')).toMatchObject({ status: 409, body: { error: `Nothing was written. Pictures of the brand "crumb" that stands here would be lost with it, with no undo: "small1", "small2". Together its pictures ask for more work than a brand may. ${TO_GO}` } })
+      expect(readFileSync(path.join(dir, brandFile('crumb')), 'utf8')).toBe(written)
+      const { status, body } = await take('&force=true')
+      expect([status, body.warnings]).toEqual([200, ['With the brand that stood here these pictures went: "small1", "small2".']])
+      expect(Object.keys((await ask('GET', '/api/brands/crumb')).body.brand.pictures)).toEqual(['logo', 'p1'])
+      expect((await take('')).body.warnings).toEqual([])
+    })
+
+    it('where a new logo leaves no room for them', async () => {
+      lie(JSON.stringify({ ...CRUMB, pictures: { logo: PLAIN, small1: PLAIN } }))
+      expect((await take('', { logo: HEAVY_PICTURE })).body.error).toContain('with no undo: "small1". Together')
+      expect((await take('&force=true', { logo: HEAVY_PICTURE })).body.warnings).toContain('With the brand that stood here these pictures went: "small1".')
+    })
+
+    it('where it cannot be read: by the names that its file says, and none where a new logo takes the place of the only one', async () => {
+      const faulty = { ...CRUMB, settings: { background: 'oats' } }
+      lie(JSON.stringify({ ...faulty, pictures: { logo: PLAIN } }))
+      expect((await take('')).body.error).toMatch(/with no undo: "logo"\. The brand cannot be read: .*background/)
+      expect((await take('', { logo: PLAIN })).status).toBe(200)
+      lie(JSON.stringify({ ...faulty, pictures: {} }))
+      expect((await take('')).status).toBe(200)
+      lie(JSON.stringify({ ...faulty, logo: PLAIN }))
+      expect((await take('')).body.error).toContain('A logo or another picture of the brand "crumb" that stands here may be lost with it, with no undo. The brand cannot be read: ')
+      lie('{')
+      expect((await take('')).body.error).toContain('A logo or another picture of the brand "crumb" that stands here may be lost with it, with no undo. The brand cannot be read: ')
+      expect((await take('&force=true')).body.warnings).toEqual([expect.stringContaining('The brand that stood here could not be read, so a logo or another picture in it may have gone with it: ')])
+    })
   })
 
   it('is refused where the diagram wears the usual look, is not there, or more is sent beside it', async () => {
@@ -173,11 +211,77 @@ describe('a brand out of a diagram', () => {
   })
 })
 
-describe('the font of a brand', () => {
-  const put = async (address: string, bytes: Uint8Array): Promise<Answer> => {
-    const response = await fetch(`${running.url}/api/brands/${address}`, { method: 'PUT', body: Buffer.from(bytes) })
-    return { status: response.status, body: JSON.parse(await response.text()) }
+describe('the font of a brand, to draw in', () => {
+  const file = madeTtf()
+  const hash = sha256(file)
+  const font = async (address: string, method = 'GET'): Promise<{ status: number; type: string | null; bytes: Uint8Array }> => {
+    const answer = await fetch(`${running.url}/api/fonts/${address}`, { method })
+    return { status: answer.status, type: answer.headers.get('content-type'), bytes: new Uint8Array(await answer.arrayBuffer()) }
   }
+  beforeEach(() => {
+    saveBrand(new Workspace(dir), 'spoke', SPOKE, false)
+    writeFileSync(path.join(dir, 'brands', 'other.ttf'), madeTtf({ width: () => 610 }))
+  })
+
+  it('is answered by the hash of its file, written anew', async () => {
+    await saveFont(new Workspace(dir), 'spoke', 'regular', file, undefined, false)
+    const { status, type, bytes } = await font(hash)
+    expect([status, type]).toEqual([200, 'font/ttf'])
+    expect(sha256(bytes)).not.toBe(hash)
+    expect(fontOf(bytes)).toMatchObject({ name: `brand-${hash.slice(0, 16)}`, widths: [[0x20, expect.any(Array)]] })
+  })
+
+  it('is not answered once its file is another or gone', async () => {
+    const workspace = new Workspace(dir)
+    await saveFont(workspace, 'spoke', 'regular', file, undefined, false)
+    expect((await font(hash)).status).toBe(200)
+    await saveFont(workspace, 'spoke', 'regular', madeTtf({ width: () => 610 }), undefined, true)
+    expect((await font(hash)).status).toBe(404)
+  })
+
+  it('is found again where another brand names it, and not once none does', async () => {
+    const workspace = new Workspace(dir)
+    await saveFont(workspace, 'spoke', 'regular', file, undefined, false)
+    expect((await font(hash)).status).toBe(200)
+    saveBrand(workspace, 'crumb', { ...CRUMB, font: { name: 'Kettle Sans', regular: 'spoke.regular.ttf' } }, false)
+    await ask('DELETE', '/api/brands/spoke')
+    expect((await font(hash)).status).toBe(200)
+    await ask('DELETE', '/api/brands/crumb')
+    expect((await font(hash)).status).toBe(404)
+  })
+
+  it('answers no file that no brand names, and nothing that is no hash', async () => {
+    expect((await font(sha256(madeTtf({ width: () => 610 })))).status).toBe(404)
+    for (const address of ['spoke', 'other.ttf', hash.toUpperCase(), `${hash}0`, '..%2Fbrands%2Fother.ttf']) expect((await font(address)).status, address).toBe(400)
+    expect((await font(`${hash}/regular`)).status).toBe(404)
+    expect((await font(hash, 'PUT')).status).toBe(405)
+  })
+
+  it('is answered too by a server that draws files and is told of the folder, which has no brand of its own', async () => {
+    await saveFont(new Workspace(dir), 'spoke', 'regular', file, undefined, false)
+    const empty = path.join(root, 'draws')
+    mkdirSync(empty)
+    let folder: string | undefined
+    const draws = await startServer({ dir: empty, port: 0, appDir: path.join(root, 'app'), watch: false, agents: false, fontsOf: () => folder })
+    try {
+      const status = async (): Promise<number> => (await fetch(`${draws.url}/api/fonts/${hash}`)).status
+      expect(await status()).toBe(404)
+      folder = dir
+      expect(await status()).toBe(200)
+    } finally {
+      await draws.close()
+    }
+  })
+})
+
+describe('the font of a brand', () => {
+  it('is not taken where it would be too large to draw in', async () => {
+    await ask('PUT', '/api/brands/spoke', SPOKE)
+    const answer = await put('spoke/font', oneHeavyLetter())
+    expect(answer.status).toBe(400)
+    expect(JSON.stringify(answer.body)).toContain('With a letter for each character the font is more than 512 KB.')
+    expect((await ask('GET', '/api/brands/spoke')).body.brand.font?.regular).toBeUndefined()
+  })
 
   it('is sent as its bytes, and a drawing that takes the brand keeps the widths of its letters', async () => {
     await ask('PUT', '/api/brands/spoke', SPOKE)
@@ -186,7 +290,7 @@ describe('the font of a brand', () => {
     expect(given.body.text.split('\n')).toEqual([
       'The brand "spoke" has the font "Kettle Sans", regular: brands/spoke.regular.ttf, 95 letters measured.',
       'You need the right to use this font: its licence says what you may do with it.',
-      'The font "Kettle Sans" is kept with the widths of its letters. Slides (export --format pptx) are set in it, and whoever opens them needs the font; nothing else is drawn in it yet.',
+      'The words of the drawing are drawn in the font "Kettle Sans", in the app and in the files that leave it. A 3D model (.glb) keeps the usual font. Slides (export --format pptx) are set in it, and whoever opens them needs the font.',
       'On a whole drawing: { "op": "setSettings", "brand": "spoke" }',
     ])
     await ask('POST', '/api/diagrams', wearing('noon', 'spoke'))
@@ -219,6 +323,58 @@ describe('the font of a brand', () => {
     expect((await put('spoke/font?cut=slanted', madeTtf())).status).toBe(400)
     expect((await ask('GET', '/api/brands/spoke/font')).status).toBe(405)
   })
+})
+
+describe('the place of a font file', () => {
+  const lying = (id: string, cut: string): string => path.join(dir, 'brands', `${id}.${cut}.ttf`)
+  const TURNED = `Kettle${String.fromCodePoint(0x202e)}Sans`
+
+  it.each(['True', 'yes', ''])('is refused, and nothing is written, where a dry run is asked for as %j', async (said) => {
+    await ask('PUT', '/api/brands/spoke', SPOKE)
+    const answer = await put(`spoke/font?replace=true&dryRun=${said}`, madeTtf())
+    expect([answer.status, JSON.stringify(answer.body)]).toEqual([400, expect.stringContaining('in the address must be 1 or 0: ?dryRun=1.')])
+    expect((await ask('GET', '/api/brands/spoke')).body.brand.font?.regular).toBeUndefined()
+  })
+
+  it('is the one part of a brand that can be tried: a whole brand with "dryRun" is refused and not kept', async () => {
+    expect((await ask('PUT', '/api/brands/only-tried?dryRun=1', SPOKE)).status).toBe(400)
+    expect((await ask('GET', '/api/brands/only-tried')).status).toBe(404)
+  })
+
+  it('is looked at with nothing written where that is asked', async () => {
+    await ask('PUT', '/api/brands/spoke', SPOKE)
+    const { status, body } = await put('spoke/font?cut=bold&dryRun=true', madeTtf())
+    expect([status, body.dryRun, body.changed, body.file]).toEqual([200, true, true, 'brands/spoke.bold.ttf'])
+    expect(body.text).toBe('Dry run: nothing was written. The brand "spoke" would have the font "Kettle Sans", bold: brands/spoke.bold.ttf, 95 letters measured.')
+    expect(body.warnings).toContain('The brand has no regular font yet: give that one first.')
+    expect([existsSync(lying('spoke', 'bold')), (await ask('GET', '/api/brands/spoke')).body.brand]).toEqual([false, SPOKE])
+  })
+
+  it('is refused where a file lies there that the brand does not name, and where a folder does', async () => {
+    await ask('PUT', '/api/brands/spoke', SPOKE)
+    writeFileSync(lying('spoke', 'regular'), madeTtf({ width: () => 610 }))
+    expect(await put('spoke/font', madeTtf())).toMatchObject({ status: 409, body: { error: expect.stringMatching(/^The file brands\/spoke\.regular\.ttf lies there already, though the brand "spoke" does not name it, and it was left as it is\. .*: --replace/) } })
+    mkdirSync(lying('crumb', 'regular'))
+    await ask('PUT', '/api/brands/crumb', { ...CRUMB, font: undefined })
+    expect(await put('crumb/font?replace=true', madeTtf())).toMatchObject({ status: 422, body: { error: 'brands/crumb.regular.ttf is a folder: nothing was written. Move it away, then give the font again.' } })
+  })
+
+  it('and its name: one that gives way is said, and one with a mark that turns the text behind it is refused', async () => {
+    await ask('PUT', '/api/brands/spoke', { ...SPOKE, font: { name: 'House Sans' } })
+    expect((await put(`spoke/font?name=${encodeURIComponent(TURNED)}`, madeTtf())).body.error).toContain('The name of the font, "Kettle\\u202eSans", holds a mark that nobody sees and that turns the text behind it: type it without.')
+    expect((await ask('PUT', '/api/brands/rye', { ...SPOKE, font: { name: TURNED } })).body.error).toContain('holds a mark that nobody sees')
+    expect((await put('spoke/font', madeTtf())).body.warnings).toEqual(['The brand called its font "House Sans". It says "Kettle Sans" now, as the file does. To keep the earlier name, give the font again with --name (?name= over HTTP).'])
+    expect((await put('spoke/font', madeTtf())).body.warnings).toEqual([])
+    expect((await put('spoke/font?name=House%20Sans', madeTtf())).body.warnings).toEqual([])
+  })
+})
+
+it('a brand that takes the place of one with a font says that it has none, and where the file of the earlier one lies', async () => {
+  await ask('PUT', '/api/brands/spoke', SPOKE)
+  await put('spoke/font', madeTtf())
+  const { body } = await ask('PUT', '/api/brands/spoke?replace=true', { ...SPOKE, name: 'Spoke' })
+  expect(body.warnings).toEqual(['The brand that stood here had the font "Kettle Sans", and this one has none. Its file is still in the folder "brands": spoke.regular.ttf. To give this one a font: superglass brand font spoke <file.ttf> [--bold <file.ttf>]'])
+  expect((await ask('PUT', '/api/brands/spoke?replace=true', SPOKE)).body.warnings).toEqual([])
 })
 
 describe('a brand by its name', () => {

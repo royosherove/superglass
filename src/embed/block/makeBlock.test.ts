@@ -134,7 +134,7 @@ describe('what the block loads', () => {
 
   it('the reader loads its own folder and the declaration of the name: no validator, no interface, no package', () => {
     expect(loads('src/embed/block/readBlock.ts')).toEqual({
-      files: ['src/embed/block/blockForm.ts', 'src/embed/block/blockOptions.ts', 'src/embed/block/readBlock.ts'],
+      files: ['src/embed/block/blockFonts.ts', 'src/embed/block/blockForm.ts', 'src/embed/block/blockOptions.ts', 'src/embed/block/readBlock.ts'],
       packages: [],
       others: ['src/name.mjs'],
     })
@@ -142,7 +142,7 @@ describe('what the block loads', () => {
 
   it('the maker loads one leaf of the model beside that, for the rule of a name on one line', () => {
     expect(loads('src/embed/block/makeBlock.ts')).toEqual({
-      files: ['src/embed/block/blockForm.ts', 'src/embed/block/blockOptions.ts', 'src/embed/block/blockText.ts', 'src/embed/block/makeBlock.ts', 'src/model/line.ts'],
+      files: ['src/embed/block/blockFonts.ts', 'src/embed/block/blockForm.ts', 'src/embed/block/blockOptions.ts', 'src/embed/block/blockText.ts', 'src/embed/block/makeBlock.ts', 'src/model/line.ts'],
       packages: [],
       others: ['src/embed/block/blockAddress.mjs', 'src/name.mjs'],
     })

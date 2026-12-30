@@ -515,7 +515,7 @@ function operationOf(was: EdgeItem, is: EdgeItem, diagram: ID | null): Connector
     ...(was.target.side === is.target.side ? {} : { toSide: is.target.side }),
     ...(offsetGoes(was.source, is.source) ? { fromOffset: null } : {}),
     ...(offsetGoes(was.target, is.target) ? { toOffset: null } : {}),
-    ...(bendsOf(was) + bendsOf(is) === 0 || was.waypoints === is.waypoints ? {} : { waypoints: is.waypoints ?? [] }),
+    ...((bendsOf(was) + bendsOf(is) === 0 || was.waypoints === is.waypoints) && was.waypointsApart === is.waypointsApart ? {} : { waypoints: is.waypoints ?? [] }),
     ...(was.labelAlong === is.labelAlong ? {} : { labelAlong: is.labelAlong }),
   }
 }

@@ -30,6 +30,8 @@ import { withoutCut } from '../scene/layerDive'
 import { withPicturesInHand } from '../remote/files'
 import { docOnStage } from '../store/docOnStage'
 import { useDoc } from '../store/docStore'
+import { brandCalled } from '../look/brandCalled'
+import { brandTypeOf, fontInFileSays, fontNotInFileSays, modelWordsSay } from '../look/brandType'
 import { useUI } from '../store/uiStore'
 import { picturesNotInFile } from '../ui/explain/words'
 import { useWorkspaceNames } from '../ui/linkedDiagram/workspaceNames'
@@ -376,9 +378,11 @@ async function produceDiagram(
       const { loadSvgFonts, renderSvg, solidPictures } = await import('./svg')
       const embedFont = options.embedFont !== false
       if (embedFont) await loadSvgFonts()
+      const { brandFilesOf } = await import('../look/brandFiles')
+      const brandFiles = embedFont ? await brandFilesOf(doc) : null
       const background = text(options.background)
       const page = background === 'transparent' ? null : background === 'document' ? undefined : background
-      const { svg } = renderSvg(doc, defined({ layerIds: layersAsked(options), background: page, embedFont, solidPictures: await solidPictures(doc), ...shownShapes() }))
+      const { svg } = renderSvg(doc, defined({ layerIds: layersAsked(options), background: page, embedFont, brandFiles, solidPictures: await solidPictures(doc), ...shownShapes() }))
       return new Blob([svg], { type: `${mime};charset=utf-8` })
     }
     case 'pdf': {
@@ -982,8 +986,21 @@ export async function exportDiagram(
   throwIfAborted(signal)
   if (leftOut !== '') useUI.getState().toast(leftOut, 'info')
   if (bare > 0) useUI.getState().toast(picturesNotInFile(bare), 'info')
+  const font = what === 'diagram' ? await brandFontSaid(doc, format, options) : undefined
+  if (font !== undefined) useUI.getState().toast(font, 'info')
   onProgress?.(1, 'Done')
   return { blob, filename: exportFileName(base, EXPORT_FORMATS[format].extension) }
+}
+
+/** What the app says of the font of the drawing's brand in a file that is made. Nothing of a picture, which is drawn in it. */
+async function brandFontSaid(doc: ArchDocument, format: ExportFormat, options: ExportOptions): Promise<string | undefined> {
+  const type = brandTypeOf(doc.settings)
+  if (!type) return undefined
+  const name = `"${brandCalled(type.name)}"`
+  if (format === 'glb') return modelWordsSay(name)
+  if ((format !== 'svg' && format !== 'pdf') || options.embedFont === false) return undefined
+  const { brandFilesOf } = await import('../look/brandFiles')
+  return ((await brandFilesOf(doc)) ? fontInFileSays : fontNotInFileSays)(name)
 }
 
 function isAbort(error: unknown): boolean {

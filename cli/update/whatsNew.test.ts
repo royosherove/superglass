@@ -25,6 +25,11 @@ describe('the page docs/whats-new.md', () => {
     }
   })
 
+  it('has lines for the version in package.json: a new version is raised together with them', () => {
+    const { version } = JSON.parse(readFileSync(fileURLToPath(new URL('../../package.json', import.meta.url)), 'utf8')) as { version: string }
+    expect(whatsNewField(PAGE, version).says, `Write "## ${version}" at the top of docs/whats-new.md, with 1 to ${MOST_LINES} short lines under it.`).toEqual([])
+  })
+
   it('gives a field that the reader of the answer takes whole, through JSON', () => {
     const { whatsNew } = whatsNewField(PAGE, '0.13.0')
     expect(whatsNew).toHaveLength(MOST_RELEASES)

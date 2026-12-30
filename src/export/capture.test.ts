@@ -4,6 +4,7 @@ import { drawingOf } from '../geometry/testing/homeLoops'
 import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
 import { contentBounds, nodeStandingHeight, sheetRect } from '../model/geometry'
 import { layerElevation } from '../model/layers'
+import { nameAsDrawn } from '../model/linkedDiagram'
 import type { ArchDocument } from '../model/types'
 import { sameContent } from '../persistence/wholeDocument'
 import { loadSample, SAMPLES } from '../samples'
@@ -20,6 +21,7 @@ import { layerSheet } from '../scene/stage/sheets/sheetBox'
 import { roughTabWidth, TAB, tabLabel } from '../scene/stage/sheets/tabSlide'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
+import { useWorkspaceNames } from '../ui/linkedDiagram/workspaceNames'
 import {
   borrowDocument,
   clampCaptureSize,
@@ -460,6 +462,25 @@ describe('framedPoints', () => {
       // It lies on the sheet: nothing is added above or below the shape.
       expect(box.minY).toBe(0)
       expect(box.maxY).toBe(nodeStandingHeight(node))
+    })
+
+    it('reaches to the ends of the line under a shape that links to a diagram, by the name that the stage draws there', () => {
+      const { doc, node, caption } = named('Plan')
+      Object.assign(node, { concept: 'linked-diagram', linkedDiagram: './the-long-plan-of-the-harbour-and-its-warehouses.superglass.json' })
+      const known = (names: Map<string, string> | null): number => {
+        useWorkspaceNames.setState({ names })
+        const { minX, maxX } = extent(framedPoints(doc, false))
+        expect(maxX - 100).toBeCloseTo(100 - minX)
+        return maxX - minX
+      }
+      const file = known(null)
+      const line = captionBlock({ ...node, label: nameAsDrawn(node, null) })!
+      expect(line.width).toBeGreaterThan(caption.width)
+      expect(file).toBeCloseTo(line.width)
+      expect(depths(framedPoints(doc, false)).maxZ).toBeCloseTo(50 + node.size.depth / 2 + CAPTION_GAP + line.depth)
+      // With the workspace at hand the line is the linked diagram's own name.
+      expect(known(new Map([['the-long-plan-of-the-harbour-and-its-warehouses', 'Harbour']]))).toBeLessThan(file)
+      useWorkspaceNames.setState({ names: undefined })
     })
 
     it('takes a longer name, on more lines, further down', () => {

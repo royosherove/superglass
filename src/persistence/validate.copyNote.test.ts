@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseDocument, serializeDocument } from '../model/validate'
 import { at, expectSound, full } from './testing/documents'
 
-/** The note of a copy in a file (`copyOf`, `copyPhase`, `copyLevel`, `copyPrint`): what is kept, what is left out, and what is said of it. */
+/** The note of a copy in a file (`copyOf`, `copyPhase`, `copyLevel`, `copyPrint`, `copyLive`): what is kept, what is left out, and what is said of it. */
 
 type Note = Record<string, unknown>
 const NOTE = { copyOf: 'corner-bakery', copyPhase: 'After the new oven', copyPrint: 'n:oven=0f1e2d3c' }
@@ -11,7 +11,7 @@ const made = (...codes: number[]): string => String.fromCodePoint(...codes)
 function withNote(note: Note): ReturnType<typeof full> {
   const doc = full()
   const inside = at(doc, 'diagrams', 'g_inside')
-  for (const key of ['copyOf', 'copyPhase', 'copyLevel', 'copyPrint']) delete inside[key]
+  for (const key of ['copyOf', 'copyPhase', 'copyLevel', 'copyPrint', 'copyLive']) delete inside[key]
   Object.assign(inside, note)
   return doc
 }
@@ -74,6 +74,13 @@ describe('the note of a copy, in a file', () => {
     expect(kept).toEqual({ copyOf: NOTE.copyOf, copyPhase: NOTE.copyPhase })
     expect(said).toHaveLength(1)
     expect(said[0].length).toBeLessThan(400)
+  })
+
+  it('that somebody asked for it to follow is kept as true beside its original, and is nothing without one', () => {
+    expect(read({ ...NOTE, copyLive: true })).toEqual({ kept: { ...NOTE, copyLive: true }, said: [] })
+    expect(read({ ...NOTE, copyLive: false })).toEqual({ kept: NOTE, said: [] })
+    for (const copyLive of ['true', 1, {}, null]) expect(read({ ...NOTE, copyLive }).kept).toEqual(NOTE)
+    expect(read({ copyLevel: 'g2', copyPrint: '', copyLive: true })).toEqual({ kept: { copyLevel: 'g2', copyPrint: '' }, said: [expect.stringContaining('"copyLive" is said only beside "copyOf"')] })
   })
 
   it('names of the language are ids like any other, and touch nothing', () => {

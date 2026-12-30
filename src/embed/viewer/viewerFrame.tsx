@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { setConsoleFunction } from 'three'
 import { homeLoopsOf } from '../../model/homeLoop'
+import { fontsBrought } from '../../files/fontAsked'
 import { DocumentError, parseDocument } from '../../model/validate'
 import { bridge } from '../../scene/bridge'
 import { handedToTheStage, handToTheStage } from '../../scene/readersStage'
@@ -14,6 +15,7 @@ import { takeTheBlock } from './frameHandover.ts'
 import { graphicsCanBeMade } from './graphicsTold'
 import { oneFingerScrollsThePage } from './guestManners'
 import { holdStill } from './holdStill'
+import { fontKept, fontsOfBlock } from './keptFont'
 import { InsidePlate } from './insidePlate'
 import { showForAPhone, staysWhole, suitTheFrame } from './phoneView'
 import { hearPlayTurned, playByItself } from './playOfTheBar'
@@ -95,7 +97,12 @@ async function shows(text: string, stopped: boolean, { failed, hasPlay, turned, 
   try {
     const read = readBlock(text)
     if ('refused' in read) return read.refused
-    const { doc } = parseDocument(read.diagram)
+    const parsed = parseDocument(read.diagram)
+    // Of the brand the still drawing has the font alone: the rest of it is for what is made later.
+    const fonts = fontsOfBlock(read.fonts)
+    const font = fontKept(read.diagram, fonts)
+    const doc = font ? { ...parsed.doc, settings: { ...parsed.doc.settings, brand: { name: font.name, font } } } : parsed.doc
+    fontsBrought(fonts)
     // The six words of a block are a fixed list: a diagram past the bound of the still stage is said with the word of a block that is too long. Of its loops those that are drawn count.
     if (overTheBound(doc, homeLoopsOf(doc).length)) return 'too long'
     playsByItself = read.play === 'auto'

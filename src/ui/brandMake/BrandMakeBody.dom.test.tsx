@@ -114,7 +114,7 @@ describe('the window "Make a brand of this drawing"', () => {
     files.crumb = { ...files.crumb, pictures }
     await press()
     await vi.waitFor(() => expect(text()).toContain('“awning”'), SOON)
-    expect(text()).toMatch(/If you replace it, \d pictures in it are lost: .*“awning”\. A brand that is replaced/)
+    expect(text()).toMatch(/Its pictures are too heavy to be read together, so these are lost if you replace it: .*“awning”\. A brand that is replaced/)
     expect(files.crumb.pictures).toEqual(pictures)
     await press()
     await vi.waitFor(() => expect(useUI.getState().dialog).toBeNull(), SOON)

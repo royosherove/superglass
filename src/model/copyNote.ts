@@ -33,7 +33,7 @@ const SHAPE_HELD: Record<keyof NodeItem, Held> = {
 }
 
 const CONNECTOR_HELD: Record<keyof EdgeItem, Held> = {
-  id: 'look', source: 'read', target: 'read', routing: 'look', label: 'is', labelAlong: 'look', logic: 'is', means: 'is', style: 'look', headsSaid: 'look', dashSaid: 'look', flow: 'read', waypoints: 'look',
+  id: 'look', source: 'read', target: 'read', routing: 'look', label: 'is', labelAlong: 'look', logic: 'is', means: 'is', style: 'look', headsSaid: 'look', dashSaid: 'look', flow: 'read', waypoints: 'look', waypointsApart: 'look',
   factory: 'read', explainedBy: 'read', phase: 'read', until: 'read', value: 'is', sankey: 'is', back: 'look', bow: 'look',
 }
 

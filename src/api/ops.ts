@@ -27,6 +27,7 @@ import { keptFile, layFiles, sentPicture, takeFile } from './files'
 import type { SentFile } from './files'
 import { insertDiagramBy } from './insertDiagram'
 import { updateFromOriginalBy } from './updateFromOriginal'
+import type { Follows } from './followSaid'
 import type { InsertDoor } from './insertDiagram'
 import { layLink, readSentLink, warnAddressesGone } from './linkSentForShape'
 import { FIELD_OF_INSERT, INSERT_DOES_THAT, madeEmptyButThere, originalId } from './originals'
@@ -222,7 +223,8 @@ import type {
 import { arrangedLeaves, leftToFixIn, ordersIn } from './arrangedLeaves'
 import { brandAsked, brandLaid, COLOURS_ARE_A_BRAND, FONT_IS_OF_A_BRAND, withRoad } from './brandLaid'
 import type { BrandAsked } from './brandLaid'
-import type { BrandHere, BrandsDoor } from './brandsForBatch'
+import { brandsOfBatch } from './brandsForBatch'
+import type { BrandHere, BrandsDoor, BrandsOfBatch } from './brandsForBatch'
 import { brandPicture } from './brandPicture'
 import type { BrandWorn } from './brandPicture'
 import { BATCH_KINDS_TELL, LAYING_PLACE_WORK, LEAVES_LABELS, LEGEND_THING_WORK, listedWork, MARKING_THING_WORK, RULE_THING_WORK, ruleLettersWork, toldBeforehand, toldOfDocument, writtenWork } from './batchKindsTell'
@@ -261,7 +263,11 @@ import { colourSaid, colourSample, readColourMeanings } from './colourLegendRows
 import type { ColourMeaning } from './colourLegendRows'
 import { legendRowIds, legendZoneId } from './legendIds'
 import { LEGEND_TEXT_SIZE, legendPlaces, legendTextRoom, legendWordsRoom } from './legendLaid'
-import { coloursStanding, legendsStanding } from './legendStanding'
+import type { LegendThing } from './legendIds'
+import type { Footprint } from './legendLaid'
+import { coloursStanding, legendsStanding, legendThingsStanding } from './legendStanding'
+import { badgeSample, LEGEND_BADGE, lookOf, readThings, shapeSample } from './legendThings'
+import type { ShapeLook, ThingAsked } from './legendThings'
 import { LEGEND_SAMPLE, lineLegendRows } from './lineLegendRows'
 import type { Count } from './layoutShapes'
 import { tidyConnectorsAlone } from './connectorsAlone'
@@ -884,7 +890,8 @@ export interface RemoveConnectorOp extends Targeted {
 /**
  * Lays a legend: a zone named Legend that holds a row for each thing it lists, a small sample and its words beside
  * it. With `colours` it says what they mean, in the words sent, and lists the styles of the connectors below them
- * where the diagram uses two or more. Without, it lists the connector styles alone, the style that the most
+ * where the diagram uses two or more. With `rows` it shows single things of the diagram, each with the words sent. Without
+ * either, it lists the connector styles alone, the style that the most
  * connectors wear first. All of it is ordinary shapes and follows no restyle. Sent again, it takes away the legend
  * that it laid before, the zone and what it laid in it, and lays the new one in its place.
  */
@@ -892,7 +899,9 @@ export interface AddLegendOp extends Targeted {
   op: 'addLegend'
   /** What the colours mean: each fill, by its name or as `#2f7d5b`, with its words; 12 at the most, listed in this order. A colour that no shape wears is listed too, and the answer says it. */
   colours?: Record<string, string>
-  /** Beside `colours`: false leaves the styles of the connectors out, true lists them where only one is in use too. */
+  /** What single things of the diagram stand for, a row each with its words: the line of a connector, the badge of a shape (its state, or that it opens a diagram) or a small picture of a shape. 12 at the most, listed under the colours. Left out: those of the legend that stands stay; an empty list takes them out. */
+  rows?: ({ words: string } & ({ connector: ConnectorRef } | { badge: string } | { shape: string }))[]
+  /** Beside `colours` or `rows`: false leaves the styles of the connectors out, true lists them where only one is in use too, or where a row shows a line. */
   connectors?: boolean
   /** true: a legend in every diagram of the document that has something to list (the root and all sub-diagrams) instead of one. Without `layer`, `at` and `diagram`. */
   everywhere?: boolean
@@ -1169,6 +1178,8 @@ export interface InsertDiagramOp extends Targeted {
   phase?: string
   /** What comes along beside the drawing itself: its stories, told inside the shape, and its decisions. Left out, they stay in the original. */
   with?: Along[]
+  /** With `from`: the copy follows the original by itself from then on, as long as nothing in it is changed here. */
+  live?: boolean
 }
 
 /**
@@ -1186,6 +1197,8 @@ export interface UpdateFromOriginalOp extends Targeted {
   overwrite?: boolean
   /** The places and the looks of the original too. */
   looks?: 'original'
+  /** `true`: these copies follow their originals by themselves from then on; `false`: no longer, and nothing else is done. */
+  live?: boolean
 }
 
 /** Points shapes at an existing sub-diagram (several shapes may share one), or at none with `to: null`. */
@@ -1786,6 +1799,8 @@ export interface OpResult {
   removedLoops?: ID[]
   /** updateFromOriginal: the copies that something came to or went from, each by its diagram with the original that it was brought up to date from. */
   updated?: Array<{ diagram: ID; from: string }>
+  /** insertDiagram / updateFromOriginal with "live": the copies that follow their originals from now on, or no longer. */
+  follows?: Follows[]
   /** updateFromOriginal: what of this drawing's own work went, a sentence each; each is a warning too. Absent where nothing did. */
   lost?: string[]
   /** removeLayer: shapes that were on it. removePhase with "into": the shapes that were in no other phase and were deleted. */
@@ -2471,8 +2486,8 @@ interface Context {
   originals?: Originals
   /** The brands of the workspace (`ApplyOptions`). */
   brands?: BrandsDoor
-  /** The brand that this batch laid last, with its pictures, which a drawing does not keep. */
-  brandHere: { laid?: BrandHere }
+  /** The brand that this batch laid last, with its pictures, which a drawing does not keep; and what its brands were read to. */
+  brandHere: { laid?: BrandHere; read: BrandsOfBatch }
   /** The diagrams of the workspace under whose names createSubDiagram made an empty one in this batch. */
   madeEmpty: Set<ID>
   /** Whether an insertDiagram of this batch has said how stories and decisions come along. */
@@ -2484,6 +2499,8 @@ interface Context {
   warnings: string[]
   index: number
   fail: Fail
+  /** The fields of the operation in hand: an entry of one of its lists names the place of a field by them. */
+  whole?: Fields
   /**
    * Refuses because a reference fits several things in the diagram it was looked for in. The same as `fail`,
    * but for a reference of a scenario, which is looked for in more than one diagram: several in one of them is
@@ -4512,20 +4529,35 @@ const addShape: Handler = (c, f, scope) => {
   return { op: 'addShape', id, position: { ...node.position }, ...(built && figure && { size: built.size, say: figure }), ...(zoneByConcept && { say: DREW_A_ZONE }), ...(behind && { say: said ? `${said}${zoneByConcept ? '.' : ''} ${behind}` : behind }) }
 }
 
+
 /** The name of the zone of a legend, and how its answer ends: a legend is ordinary shapes and follows nothing. */
 const LEGEND_NAME = 'Legend'
 const LEGEND_FOLLOWS_NOTHING = 'It follows no restyle and no change of look: send addLegend again, and a new legend replaces this one in its place.'
 
-const LEGEND_FOLLOWS_NO_COLOUR = 'It follows no later change: send addLegend with "colours" again, and the new legend takes the place of this one.'
+/** How the answer ends: the rows that were sent are not worked out again from the drawing. */
+const legendFollows = (colours: boolean, things: boolean): string =>
+  colours || things ? `It follows no later change: send addLegend with ${[colours && '"colours"', things && '"rows"'].filter(Boolean).join(' and ')} again, and the new legend takes the place of this one.` : LEGEND_FOLLOWS_NOTHING
+
+/** A row that shows a thing of the diagram: its sample, and the line that says it to a reader who sees none. */
+interface ThingShown {
+  of: LegendThing
+  words: string
+  said: string
+  /** A picture, or how a shape looks. */
+  sample: string | ShapeLook
+  room: Footprint
+}
 
 /** What an addLegend asks for, read before anything is laid. */
 interface LegendAsked {
   /** The colours to list; null for a legend of the connectors alone. */
   colours: ColourMeaning[] | null
+  /** The things to show; null where the operation says nothing of them, so that those of the legend that stands stay. */
+  things: ThingShown[] | null
   /** The fills that the shapes beside a legend wear; read for a legend of colours alone. */
   fills: readonly FillInUse[]
-  /** The fewest styles of connector that are listed: below it none is. */
-  linesFrom: number
+  /** "connectors" of the operation. */
+  connectors: boolean | undefined
   layer?: Layer
   at: Vec2 | null
 }
@@ -4533,6 +4565,8 @@ interface LegendAsked {
 /** A legend as it was laid in one diagram, for the sentence that says it. */
 interface LegendLaid {
   ids: ID[]
+  /** The things that it shows, each as a line says it. */
+  things: string[]
   /** The styles of connector that it lists, each as a line says it, and how many it leaves out. */
   lines: string[]
   unlisted: number
@@ -4558,34 +4592,38 @@ function shapesBesideLegend(content: DiagramContent): NodeItem[] {
  * would lie there on a shape that the old one left free stands under everything. The texts are told of no label
  * that stands twice: two styles that differ in colour or in width alone read the same words.
  */
-function layLegend(c: Context, scope: Scope, { colours, fills, linesFrom, layer: named, at: asked }: LegendAsked): LegendLaid {
+function layLegend(c: Context, scope: Scope, { colours, things: sent, fills, connectors, layer: named, at: asked }: LegendAsked): LegendLaid {
   const stood = legendsStanding(scope.content)
   const coloursGone = colours ? 0 : coloursStanding(scope.content, c.doc.settings).length
+  const things = sent ?? thingsOfLegend(scope.content)
   const before: NodeItem | undefined = stood.zones[0]
-  const layer = named ?? scope.content.layers.find((one) => one.id === before?.layerId) ?? legendLayerOf(c, scope.content, colours !== null)
+  const layer = named ?? scope.content.layers.find((one) => one.id === before?.layerId) ?? legendLayerOf(c, scope.content, colours !== null || things.length > 0)
   const frame = before && footprintBounds(before)
   const went = stood.shapes.length > 0 ? HANDLERS.removeShape(c, new Fields({ shapes: stood.shapes }, c.fail), scope) : null
   const inUse = lineLegendRows(asItStands(scope.content))
-  const { rows: lines, unlisted } = inUse.rows.length >= linesFrom ? inUse : { rows: [], unlisted: 0 }
-  if (!colours && lines.length === 0) c.fail(`${scope.where} has no connector for a legend to list (the bands of a Sankey are not listed). Draw one with connect, then send addLegend again.`)
+  const told = new Set(things.map(({ sample }) => sample))
+  // A style whose line stands in a row of its own, with words of whoever sent it, is not listed a second time.
+  const { rows: lines, unlisted } = inUse.rows.length >= linesFrom(colours !== null, things, connectors) ? { ...inUse, rows: inUse.rows.filter(({ sample }) => !told.has(sample)) } : { rows: [], unlisted: 0 }
+  if (!colours && things.length === 0 && lines.length === 0) c.fail(`${scope.where} has no connector for a legend to list (the bands of a Sankey are not listed). Draw one with connect, then send addLegend again.`)
   const rows = [
     ...(colours ?? []).map(({ colour, words }) => {
       // The sample is painted as the shapes of the colour are drawn, in the look of the drawing.
       const { fill, line } = fillNamed(fills, colour)?.seen ?? { fill: colour }
-      return { words, sample: colourSample(colour, line), style: { fill }, room: legendWordsRoom(words), of: 'colour' as const }
+      return { words, sample: colourSample(colour, line), style: { fill }, sampleRoom: LEGEND_SAMPLE, room: legendWordsRoom(words), of: 'colour' as const }
     }),
-    ...lines.map(({ words, sample }) => ({ words, sample, style: undefined, room: colours ? legendWordsRoom(words) : legendTextRoom(words.length), of: 'sample' as const })),
+    ...things.map(({ of, words, sample, room }) => ({ words, sample, style: undefined, sampleRoom: room, room: legendWordsRoom(words), of })),
+    ...lines.map(({ words, sample }) => ({ words, sample, style: undefined, sampleRoom: LEGEND_SAMPLE, room: colours || things.length > 0 ? legendWordsRoom(words) : legendTextRoom(words.length), of: 'sample' as const })),
   ]
   const shapes = 1 + 2 * rows.length
   const inAll = heldInAll(c.doc).shapes + shapes
   if (inAll > LIMITS.nodes) c.fail(`a legend of ${counted(rows.length)} ${rows.length === 1 ? 'row' : 'rows'} is ${shapes} shapes: that would make ${counted(inAll)} shapes in the document, and a document keeps ${counted(LIMITS.nodes)} at the most. Remove shapes first.`)
   const texts = rows.map((row) => row.room)
-  const places = legendPlaces(LEGEND_SAMPLE, texts)
+  const places = legendPlaces(rows.map(({ sampleRoom, room }) => ({ sample: sampleRoom, text: room })))
   let corner = asked ?? (frame ? { x: frame.minX, z: frame.minZ } : freeCorner(scope.content))
   const lies = { minX: corner.x, minZ: corner.z, maxX: corner.x + places.zone.width, maxZ: corner.z + places.zone.depth }
   // What lay on the legend that stood lies there by a person's hand.
   const elsewhere =
-    colours !== null &&
+    (colours !== null || things.length > 0) &&
     !asked &&
     frame !== undefined &&
     Object.values(scope.content.nodes)
@@ -4611,16 +4649,48 @@ function layLegend(c: Context, scope: Scope, { colours, fills, linesFrom, layer:
   const at = (place: Vec2): Vec2 => ({ x: corner.x + place.x, z: corner.z + place.z })
   const made = (context: Context, fields: Record<string, unknown>): ID => addShape(context, new Fields({ ...fields, layer: layer.id }, c.fail), scope).id as ID
   const ids = [made(c, { id: wears.zone, kind: 'zone', label: LEGEND_NAME, size: places.zone, position: at({ x: places.zone.width / 2, z: places.zone.depth / 2 }) })]
+  // A table of labels of its own, with nothing in it: what a row shows and says is held against no other shape.
+  const alone = (): Context => ({ ...c, labelled: new Map([[scope.content, new Map<string, NodeItem>()]]) })
   rows.forEach((row, index) => {
-    ids.push(made(c, { id: wears.rows[index].sample, artSvg: row.sample, ...(row.style && { style: row.style }), position: at(places.rows[index].sample) }))
-    // A table of labels of its own, with nothing in it: the words of this row are held against no other shape.
-    const alone: Context = { ...c, labelled: new Map([[scope.content, new Map<string, NodeItem>()]]) }
-    ids.push(made(alone, { id: wears.rows[index].text, kind: 'text', label: row.words, size: texts[index], style: { fontSize: LEGEND_TEXT_SIZE, bold: false }, position: at(places.rows[index].text) }))
+    const { sample } = wears.rows[index]
+    const drawn = typeof row.sample === 'string' ? { artSvg: row.sample } : { kind: 'box', size: row.sampleRoom }
+    ids.push(made(alone(), { id: sample, ...drawn, ...(row.style && { style: row.style }), position: at(places.rows[index].sample) }))
+    // The small picture of a shape wears its look, as the drawing has it, and nothing of what the shape means.
+    if (typeof row.sample !== 'string') Object.assign(scope.content.nodes[sample], row.sample, { label: '' })
+    ids.push(made(alone(), { id: wears.rows[index].text, kind: 'text', label: row.words, size: texts[index], style: { fontSize: LEGEND_TEXT_SIZE, bold: false }, position: at(places.rows[index].text) }))
   })
   // The texts joined no table: an addShape that follows reads the labels of the diagram anew, and its footprints.
   c.labelled.delete(scope.content)
   c.spots.delete(scope.content)
-  return { ids, lines: lines.map((row) => row.said), unlisted, stood, went, coloursGone, elsewhere }
+  return { ids, things: things.map((row) => row.said), lines: lines.map((row) => row.said), unlisted, stood, went, coloursGone, elsewhere }
+}
+
+/** The things that the legend that stands shows, to be shown again. */
+function thingsOfLegend(content: DiagramContent): ThingShown[] {
+  return legendThingsStanding(content).map(({ of, sample, words }) => {
+    const { maxX, minX, maxZ, minZ } = footprintBounds(sample)
+    return { of, words, said: `${show(words)}, as before`, sample: of !== 'shape' && sample.artSvg !== undefined ? sample.artSvg : lookOf(sample), room: { width: maxX - minX, depth: maxZ - minZ } }
+  })
+}
+
+/** The things that an operation names, each found in the diagram, with its sample. */
+function thingsNamed(c: Context, scope: Scope, asked: readonly ThingAsked[]): ThingShown[] {
+  return asked.map(({ of, named, path, words }) => {
+    if (of === 'connector') {
+      const edge = resolveConnector(c, scope, named, path)
+      const [line] = lineLegendRows({ ...asItStands(scope.content), edges: { [edge.id]: edge } }).rows
+      if (!line) return c.fail(`"${path}" ${nameConnector(scope.content, edge)} is a band of a Sankey, which has no line to show.`)
+      return { of, words, said: `${show(words)}, the line of ${nameConnector(scope.content, edge)}`, sample: line.sample, room: LEGEND_SAMPLE }
+    }
+    const shape = resolveShape(c, scope, named, path)
+    if (of === 'badge') {
+      const badge = badgeSample(shape) ?? c.fail(`"${path}" ${nameShape(shape)} wears no badge: a shape wears one for its state (updateShape with "state": "planned") and one where it opens a diagram.`)
+      return { of, words, said: `${show(words)}, ${badge.said}`, sample: badge.sample, room: LEGEND_BADGE }
+    }
+    const { maxX, minX, maxZ, minZ } = footprintBounds(shape)
+    const small = shapeSample(shape, { width: maxX - minX, depth: maxZ - minZ }) ?? c.fail(`"${path}" ${nameShape(shape)} is a ${shape.kind}, which has no picture without its words. What its colour means goes into "colours".`)
+    return { of, words, said: `${show(words)}, a small ${nameShape(shape)}`, sample: small.look, room: small.room }
+  })
 }
 
 /** What a legend that was laid in the place of another says of that one; empty where none stood. */
@@ -4636,7 +4706,7 @@ function legendReplaced({ stood, went, coloursGone, elsewhere }: LegendLaid): st
 /** The lines of a legend, each with its number. */
 const numbered = (lines: readonly string[]): string => lines.map((line, at) => `(${at + 1}) ${line}`).join('; ')
 
-/** A legend of the colours with the words sent, of the connector styles of the diagram, or of both. */
+/** A legend of the colours and of single things with the words sent, of the connector styles of the diagram, or of all of them. */
 const addLegend: Handler = (c, f, scope) => {
   const everywhere = f.boolean('everywhere') === true
   if (everywhere && scope.diagramId !== null) c.fail('"everywhere" already means every diagram of the document: leave "diagram" out.')
@@ -4646,22 +4716,25 @@ const addLegend: Handler = (c, f, scope) => {
   const placing = pointSent(f, 'at')
   const at = placing === undefined ? null : readPoint(c, placing, 'at')
   const colours = readColourMeanings(f, c.fail)
+  const things = readThings(f, c.fail)
   const connectors = f.boolean('connectors')
   f.finish()
-  if (!colours && connectors === false) c.fail('"connectors": false leaves a legend with nothing to list. Say what the colours mean with "colours", like { "colours": { "#2f7d5b": "We bake it" } }.')
-  const asked = { colours, linesFrom: linesFrom(colours !== null, connectors), layer, at }
-  if (everywhere) return legendEverywhere(c, asked)
+  if (everywhere && things) c.fail('"rows" names things of one diagram, so it cannot be used with "everywhere": send a legend with "rows" for each diagram.')
+  if (!colours && !things?.length && connectors === false) c.fail('"connectors": false leaves a legend with nothing to list. Say what the colours mean with "colours", like { "colours": { "#2f7d5b": "We bake it" } }.')
+  const asked = { colours, connectors, layer, at }
+  if (everywhere) return legendEverywhere(c, { ...asked, things: null })
   const beside = shapesBesideLegend(scope.content)
   if (colours && beside.length === 0) c.fail(`${scope.where} holds no shape whose colour a legend could say. Send addLegend after its shapes.`)
   const fills = colours ? fillsInUse(beside, c.doc.settings) : []
-  const laid = layLegend(c, scope, { ...asked, fills })
+  const laid = layLegend(c, scope, { ...asked, things: things && thingsNamed(c, scope, things), fills })
   const { lines, unlisted } = laid
   const styles = `${counted(lines.length)} ${lines.length === 1 ? 'style of connector' : 'styles of connector'}`
-  const listed = colours
-    ? `A legend of ${coloursListed(colours, fills)}.${lines.length > 0 ? ` Below, ${styles}: ${numbered(lines)}.` : ''}`
+  const shown = `${counted(laid.things.length)} ${laid.things.length === 1 ? 'thing' : 'things'}: ${numbered(laid.things)}`
+  const listed = colours || laid.things.length > 0
+    ? `A legend of ${colours ? coloursListed(colours, fills) : shown}.${colours && laid.things.length > 0 ? ` Below, ${shown}.` : ''}${lines.length > 0 ? ` Below, ${styles}: ${numbered(lines)}.` : ''}`
     : `A legend of ${counted(lines.length)} ${lines.length === 1 ? 'row' : 'rows'}: ${numbered(lines)}.`
   const more = unlisted > 0 ? ` ${counted(unlisted)} more ${unlisted === 1 ? 'style is' : 'styles are'} not listed.` : ''
-  return { ...legendAnswer([laid]), say: `${listed}${more}${legendReplaced(laid)} ${colours ? LEGEND_FOLLOWS_NO_COLOUR : LEGEND_FOLLOWS_NOTHING}` }
+  return { ...legendAnswer([laid]), say: `${listed}${more}${legendReplaced(laid)} ${legendFollows(colours !== null, laid.things.length > 0)}` }
 }
 
 /** The colours of a legend as its answer lists them, each with how many shapes wear it. */
@@ -4712,13 +4785,14 @@ function legendEverywhere(c: Context, asked: Omit<LegendAsked, 'fills'>): OpResu
   const below = colours && withLines > 0 ? ` The styles of the connectors stand below the colours in ${counted(withLines)} ${withLines === 1 ? 'diagram' : 'diagrams'}.` : ''
   const replaced = laid.filter((one) => one.went).length
   const instead = replaced === 0 ? '' : ` ${counted(replaced)} of them ${replaced === 1 ? 'takes' : 'take'} the place of a legend that stood.`
-  return { ...legendAnswer(laid), say: `${listed}${none}${below}${instead} ${colours ? LEGEND_FOLLOWS_NO_COLOUR : LEGEND_FOLLOWS_NOTHING}` }
+  return { ...legendAnswer(laid), say: `${listed}${none}${below}${instead} ${legendFollows(colours !== null, false)}` }
 }
 
-/** The fewest styles of connector that a legend lists: below colours two, since one style tells nothing apart, unless "connectors" says otherwise. */
-function linesFrom(ofColours: boolean, connectors: boolean | undefined): number {
-  if (connectors === false) return Infinity
-  return ofColours && connectors === undefined ? 2 : 1
+/** The fewest styles of connector that a legend lists: below colours or things two, since one style tells nothing apart, and none where a row shows a line of its own, unless "connectors" says otherwise. */
+function linesFrom(ofColours: boolean, things: readonly ThingShown[], connectors: boolean | undefined): number {
+  if (connectors !== undefined) return connectors ? 1 : Infinity
+  if (things.some(({ of }) => of === 'connector')) return Infinity
+  return ofColours || things.length > 0 ? 2 : 1
 }
 
 /** Refuses a glyph this build cannot draw, with the nearest one that it can. */
@@ -5089,7 +5163,7 @@ function ownBodyWent(c: Context, node: NodeItem, was: Pick<NodeItem, 'artSvg' | 
 }
 
 /** The brand that the drawing wears, and where its pictures are: for a picture that an operation asks of it. */
-const brandWorn = (c: Context) => (): BrandWorn => ({ kept: c.doc.settings.brand, laid: c.brandHere.laid, door: c.brands })
+const brandWorn = (c: Context) => (): BrandWorn => ({ kept: c.doc.settings.brand, laid: c.brandHere.laid, door: c.brands, work: c.brandHere.read.work })
 
 /** A sent picture, or one that is asked of the brand of the drawing ("brand:logo"), as the document keeps it: judged in one place (`sentArtwork.ts`), refused or warned of in the operation's own answer. */
 function keptArtwork(c: Context, sent: string): string {
@@ -6234,6 +6308,7 @@ const updateConnector: Handler = (c, f, scope) => {
     if (said !== undefined && logic === undefined) c.warn(saysItsLogicNoMore(scope, edge, said))
     if (said !== undefined || logic === null) delete edge.logic
   }
+  if (reattached) delete edge.waypointsApart
   if (reattached && waypoints === undefined) delete edge.waypoints
   const boreFont = edge.style.font !== undefined
   change?.lay(edge, scope.content)
@@ -6248,8 +6323,10 @@ const updateConnector: Handler = (c, f, scope) => {
     if (edge.label.trim() === '') c.fail(alongNeedsLabel(edge.id))
     edge.labelAlong = tidyAlong(along)
   } else if (clearAlong) delete edge.labelAlong
-  if (clearWaypoints || waypoints?.length === 0) delete edge.waypoints
-  else if (waypoints) {
+  if (clearWaypoints || waypoints?.length === 0) {
+    delete edge.waypoints
+    delete edge.waypointsApart
+  } else if (waypoints) {
     edge.waypoints = waypoints
     warnBendsNotDrawn(c, scope, edge)
   }
@@ -8024,7 +8101,7 @@ const setSettings: Handler = (c, f, scope) => {
     // The name of a set from outside is a stranger's text: it stands in marks that it cannot close.
     c.fail(`"shapeTheme" ${show(shapeTheme)} is not a shape theme.${ofAPack === null ? didYouMean(shapeTheme, themes.map((t) => t.id)) : ` ${ofAPack}`} Themes: ${themes.map((t) => `"${t.id}" (${isOutsideSet(t.id) ? show(t.name) : t.name})`).join(', ')}.`)
   }
-  const brand = brandAsked(f, c.brands, c.fail)
+  const brand = brandAsked(f, c.brands, c.brandHere.read, c.fail)
   const palette = (brand === undefined ? withRoad(f, 'palette', LOOKS_ASKED, COLOURS_ARE_A_BRAND, c.fail) : f).oneOf('palette', LOOKS_ASKED)
   const dimLevel = dimLevelAsked(c, f)
   const connectorFontSize = f.isNull('connectorFontSize') ? null : f.number('connectorFontSize', TEXT_SIZE_BOUNDS.least, TEXT_SIZE_BOUNDS.most)
@@ -9588,13 +9665,16 @@ function edgeRef(scope: Scope, edge: EdgeItem): EdgeRef {
   return scope.diagramId === null ? { edge: edge.id } : { edge: edge.id, diagram: scope.diagramId }
 }
 
+/** The fields of an entry of a list of the operation in hand (`Fields.entry`), by its path: `steps[0]`. */
+const entryOf = (c: Context, raw: Record<string, unknown>, path: string): Fields => c.whole?.entry(raw, path, c.fail) ?? new Fields(raw, c.fail, `${path}.`)
+
 /** A shape of a scenario: its id or label, or the stored form `{ node, diagram }`, looked for in `where` and then wherever it is. */
 function readNodeRef(c: Context, value: unknown, field: string, where: Places, inside: Inside): NodeRef {
   let own: Scope | undefined
   let reference = value
   let at = field
   if (isRecord(value)) {
-    const f = new Fields(value, c.fail, `${field}.`)
+    const f = entryOf(c, value, field)
     own = ownScope(c, f)
     reference = f.peek('node')
     at = `${field}.node`
@@ -9622,7 +9702,7 @@ const LOOK_SAYS = 'a name ("label"), a state ("state": "closed"), a fill colour 
  */
 function readLook(c: Context, written: unknown, field: string, where: Places, inside: Inside): StepLook {
   if (!isRecord(written)) return c.fail(`"${field}" must be a look: an object that names its shape under "node" and says ${LOOK_SAYS}, not ${show(written)}.`)
-  const f = new Fields(written, c.fail, `${field}.`)
+  const f = entryOf(c, written, field)
   const [node, diagram] = [f.peek('node'), f.peek('diagram')]
   const ref = readNodeRef(c, diagram === undefined ? { node } : { node, diagram }, field, where, inside)
   const label = f.text('label', { max: LABEL_MAX })
@@ -9630,9 +9710,11 @@ function readLook(c: Context, written: unknown, field: string, where: Places, in
   if (label !== undefined && emptyName(label)) c.fail(`"${field}.label" is empty: a look says a name of at least one letter, or no name. Leave "label" out to keep the name that the shape has.`)
   const noState = f.isNull('state')
   const state = readState(c, f, 'leave "state" out to keep the state that the shape has')
-  const style = f.object('style')
-  const fill = style?.color('fill', { names: PALETTE })
-  style?.finish()
+  const fill = f.inside('style', (style) => {
+    const read = style.color('fill', { names: PALETTE })
+    style.finish()
+    return read
+  })
   const drawn = f.wrote('asDrawn')
   const once = f.isNull('forThisStep') ? false : f.boolean('forThisStep') === true
   f.finish()
@@ -9670,7 +9752,7 @@ function readHop(c: Context, value: unknown, field: string, where: Places, found
       return arrow && !named ? resolveConnector(quiet, place, { from: arrow[1].trim(), to: arrow[2].trim() }, field) : resolveConnector(quiet, place, value, field)
     }
   } else if (isRecord(value)) {
-    const f = new Fields(value, c.fail, `${field}.`)
+    const f = entryOf(c, value, field)
     own = ownScope(c, f)
     const forms = ['edge', 'connector', 'from'].filter((key) => f.wrote(key))
     if (forms.length !== 1 || f.wrote('from') !== f.wrote('to')) {
@@ -9730,7 +9812,7 @@ function namingField(c: Context, field: string): Context {
  */
 function readLight(c: Context, written: unknown, field: string, where: Places, inside: Inside): StepLight {
   if (!isRecord(written)) return c.fail(`"${field}" must be ${LIGHT_FORM}, not ${show(written)}.`)
-  const f = new Fields(written, c.fail, `${field}.`)
+  const f = entryOf(c, written, field)
   const forms = ['node', 'connector', 'edge'].filter((key) => f.wrote(key))
   if (forms.length !== 1) c.fail(`"${field}" names ${forms.length === 0 ? 'nothing' : `${forms.map((key) => `"${key}"`).join(' and ')} at once`}: it must be ${LIGHT_FORM}.`)
   const [node, connector, edge, diagram] = [f.peek('node'), f.peek('connector'), f.peek('edge'), f.peek('diagram')]
@@ -9744,7 +9826,7 @@ function readLight(c: Context, written: unknown, field: string, where: Places, i
   const naming = namingField(c, at)
   if (typeof connector === 'string') return readHop(naming, connector, at, placesOf(own, ...where), told(at, connector))
   if (!isRecord(connector)) return c.fail(`"${at}" must be a connector's id, its label, "A -> B" or { "from": …, "to": … }, not ${show(connector)}.`)
-  const ends = new Fields(connector, c.fail, `${at}.`)
+  const ends = entryOf(c, connector, at)
   const [from, to] = [ends.peek('from'), ends.peek('to')]
   ends.finish()
   return readHop(naming, { from, to, ...inDiagram }, at, where, told(at, `${String(from)} -> ${String(to)}`))
@@ -9777,7 +9859,7 @@ function readSteps(c: Context, value: unknown, scope: Scope, inside: Inside, alo
     const told = (place: Scope): void => inside.step(alone?.number ?? index + 1, place)
     if (typeof raw === 'string') return { step: { hops: [readHop(c, raw, field, [scope], told, true)], say: '' } }
     if (!isRecord(raw)) return c.fail(`"${field}" must be a step: a hop as text ("Ticket -> Coding agent"), or { "hop": …, "say": … }, not ${show(raw)}.`)
-    const f = new Fields(raw, c.fail, `${field}.`)
+    const f = entryOf(c, raw, field)
     // The diagram the step is in: where its hops, what its caption points at and what it shows are looked for first.
     const where = placesOf(ownScope(c, f), scope)
     const one = f.peek('hop')
@@ -9871,7 +9953,7 @@ function readStarts(c: Context, value: unknown, scope: Scope, inside: Inside): S
     const field = `starts[${index}]`
     if (typeof raw === 'string') return { at: readNodeRef(c, raw, field, [scope], inside), when: 0 }
     if (!isRecord(raw)) return c.fail(`"${field}" must be a shape (its id or label) or { "at": …, "when": …, "count": …, "kind": …, "label": … }, not ${show(raw)}.`)
-    const f = new Fields(raw, c.fail, `${field}.`)
+    const f = entryOf(c, raw, field)
     const where = placesOf(ownScope(c, f), scope)
     if (!f.wrote('at')) c.fail(`"${field}.at" is required: the shape the work enters at (its id or label).`)
     const at = readNodeRef(c, f.peek('at'), `${field}.at`, where, inside)
@@ -9894,7 +9976,7 @@ const CHANGE_EXAMPLE = '{ "shape": "Reviewer", "set": { "workers": 6 }, "say": "
 /** One change: what it is about (a shape, a connector, every shape of a concept) and the run properties that are different. */
 function readChange(c: Context, raw: unknown, field: string, scope: Scope, inside: Inside): ScenarioChange {
   if (!isRecord(raw)) return c.fail(`"${field}" must be a change like ${CHANGE_EXAMPLE}, not ${show(raw)}.`)
-  const f = new Fields(raw, c.fail, `${field}.`)
+  const f = entryOf(c, raw, field)
   const own = ownScope(c, f)
   const forms = ['shape', 'connector', 'concept', 'target'].filter((key) => f.wrote(key))
   if (forms.length !== 1) c.fail(`"${field}" says what it changes one way: "shape" (an id or label), "connector" (an id, a label or { "from", "to" }) or "concept" (every shape of that concept), like ${CHANGE_EXAMPLE}.`)
@@ -9928,8 +10010,14 @@ function readChange(c: Context, raw: unknown, field: string, scope: Scope, insid
   } else if (f.wrote('shape')) target = shapeAt(f.peek('shape'), `${field}.shape`, placesOf(own, scope), 'shape')
   else if (f.wrote('connector')) target = connectorAt(f.peek('connector'), `${field}.connector`, placesOf(own, scope), 'connector')
   else target = { concept: findConcept(c.fail, f.requiredText('concept', 'a concept id from the catalogue')).id }
+  f.holds('set', (run) => ('edge' in target ? readEdgeFactory(c, run, false) : readNodeFactory(c, run, false)))
   const fields = f.object('set')
-  if (!fields) return c.fail(`"${field}.set" is required: the run properties that are different, like { "workers": 6 }.`)
+  if (!fields) {
+    // A run property that was sent beside "set" is named with its place before "set" is asked for.
+    for (const key of ['from', 'until', 'say']) f.peek(key)
+    f.finish()
+    return c.fail(`"${field}.set" is required: the run properties that are different, like { "workers": 6 }.`)
+  }
   const set = 'edge' in target ? readEdgeFactory(c, fields, false) : readNodeFactory(c, fields, false)
   if (!set || Object.keys(set).length === 0) c.fail(`"${field}.set" changes nothing: give at least one run property, like { "workers": 6 }.`)
   if ('edge' in target) {
@@ -9962,7 +10050,7 @@ function readExpects(c: Context, value: unknown, scope: Scope, inside: Inside): 
   return value.map((raw, index): ScenarioCheck => {
     const field = `expects[${index}]`
     if (!isRecord(raw)) return c.fail(`"${field}" must be a check like ${example}, not ${show(raw)}.`)
-    const f = new Fields(raw, c.fail, `${field}.`)
+    const f = entryOf(c, raw, field)
     const where = placesOf(ownScope(c, f), scope)
     const measure = f.oneOf('measure', MEASURE_IDS)
     const is = f.oneOf('is', ['under', 'over'] as const)
@@ -10099,7 +10187,7 @@ function readPreset(
   inside: Inside,
   there: InForceThere,
 ): { changes: ScenarioChange[]; name: string; unfit?: string } {
-  const f = new Fields(raw, c.fail, `${field}.`)
+  const f = entryOf(c, raw, field)
   const preset = f.requiredText('preset', 'the name of a ready-made change, like "A second reviewer"', { max: 80 }).replace(/\s+/g, ' ').trim()
   const where = placesOf(ownScope(c, f), scope)
   const reference = f.peek('at')
@@ -10213,7 +10301,7 @@ function readWhatIf(
   opts: { named?: (name: string) => void; play?: boolean } = {},
 ): { name: string; about?: string; play?: string; id?: ID; changes: ScenarioChange[] } {
   if (!isRecord(raw)) return c.fail(`"${field}" must be a what-if like ${WHAT_IF_EXAMPLE}, not ${show(raw)}.`)
-  const f = new Fields(raw, c.fail, `${field}.`)
+  const f = entryOf(c, raw, field)
   const written = f.peek('changes')
   if (!Array.isArray(written)) {
     return c.fail(`"${field}.changes" is required: the list of changes to try (it may be empty), each a change like ${CHANGE_EXAMPLE} or a ready-made one like { "preset": "A second reviewer" }.`)
@@ -11128,7 +11216,7 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
     const laidOnOriginals: Context['laidOnOriginals'] = new Map()
     const diagramsMade: Context['diagramsMade'] = new Map()
     const madeEmpty: Context['madeEmpty'] = new Set()
-    const brandHere: Context['brandHere'] = {}
+    const brandHere: Context['brandHere'] = { read: brandsOfBatch() }
     const copyWithSaid: Context['copyWithSaid'] = { done: false }
     const storiesCopied: Context['storiesCopied'] = new Map()
     const layersUpdated: Context['layersUpdated'] = new Set()
@@ -11200,6 +11288,7 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
       if (name !== 'updateShape') barsTrue.clear()
       const f = Fields.ofOperation(raw as Record<string, unknown>, fail, ROADS_OF[name as OpName] ?? ROADS)
       whole = f
+      c.whole = f
       f.peek('op')
       const stood = takesNothingOffALayer(name, f.source()) ? undefined : thingsStanding(work)
       // Each shape that is counted on its layer here is counted once more after the operation.

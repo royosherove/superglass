@@ -67,12 +67,16 @@ describe('a font file of a brand', () => {
 })
 
 describe('what a font says of its use in documents', () => {
+  it.each([[0x100], [0x104], [0x108]])('fsType %i may be put into files only whole, and is refused: a file gets some letters', (allows) => {
+    expect(refused({ allows })).toContain(`only whole (fsType ${allows})`)
+  })
+
   it.each([[0x2], [0x102], [0x200], [0x208]])('fsType %i may not be put into files, and is refused', (allows) => {
     expect(refused({ allows })).toContain(`may be put into files (fsType ${allows})`.replace('may be', allows & 0x200 ? 'may be' : 'may not be'))
   })
 
   it('a font that may be seen and printed alone is taken and says so; of several marks the widest holds', () => {
-    expect([0, 0x4, 0x8, 0xc, 0xa, 0x6, 0x100].map((allows) => read(madeTtf({ allows })).viewOnly)).toEqual([undefined, true, undefined, undefined, undefined, true, undefined])
+    expect([0, 0x4, 0x8, 0xc, 0xa, 0x6].map((allows) => read(madeTtf({ allows })).viewOnly)).toEqual([undefined, true, undefined, undefined, undefined, true])
   })
 })
 
@@ -143,6 +147,7 @@ const BROKEN: ReadonlyArray<readonly [what: string, make: () => Uint8Array, says
   ['letters that are 64 of the one before, five deep', () => madeTtf({ more: [madeOf(...Array.from({ length: 64 }, () => 1)), ...Array.from({ length: 4 }, (_, n) => madeOf(...Array.from({ length: 64 }, () => LETTERS + n)))] }), '16,384 points'],
   ['a letter of 65 others', () => madeTtf({ more: [madeOf(...Array.from({ length: 65 }, () => 1))] }), 'more than 64 others'],
   ['a letter of one that is not there', () => madeTtf({ more: [madeOf(60_000)] }), 'which it does not have'],
+  ['letters that are 8 of the one before, two deep, and none that is drawn', () => madeTtf({ more: [[], madeOf(...Array.from({ length: 8 }, () => LETTERS)), madeOf(...Array.from({ length: 8 }, () => LETTERS + 1))] }), 'made of more than 64 others'],
   ['a letter whose parts never end', () => madeTtf({ more: [[...u16(-1, 0, 0, 0, 0), ...u16(0x22, 1), 0, 0]] }), 'ends too early'],
   ['a list of 4 thousand million characters', () => madeTtf({ tables: { cmap: [...u16(0, 1, 3, 10), ...u32(12), ...u16(12, 0), ...u32(16, 0, 0xffff_ffff)] } }), 'groups'],
   ['a list of characters that is not there', () => madeTtf({ tables: { cmap: [...u16(0, 1, 3, 10), ...u32(12), ...u16(12, 0), ...u32(16, 0, 9_000)] } }), 'says more than it holds'],

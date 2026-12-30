@@ -81,8 +81,8 @@ export function workspace(diagrams: Record<string, ArchDocument> = {}) {
     /** The reader of what is sent: the server's own, unless a test gives another. */
     reader: ((sent) => parseDocument(sent)) as Reader,
     holds: (place: string): ArchDocument | undefined => held.get(place),
-    /** Another hand (an agent) writes into a diagram of the workspace. */
-    change: (place: string, next: ArchDocument): void => void write(place, next, 'mcp'),
+    /** Another hand (an agent, unless `by` names somebody else) writes into a diagram of the workspace. */
+    change: (place: string, next: ArchDocument, by = 'mcp'): void => void write(place, next, by),
     /** A hand writes the file at `place` word for word as `file` says it, also what the reader then leaves out of it. */
     wroteByHand: (place: string, file: unknown): void => {
       const { doc } = parseDocument(JSON.stringify(file))

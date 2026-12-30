@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { BRAND_LIMITS } from '../look/brandRead'
-import { brandOf, CRUMB, file, SPOKE } from '../look/testing/brandsMadeUp'
+import { brandOf, CRUMB, file, HEAVY_PICTURE, SPOKE } from '../look/testing/brandsMadeUp'
 import { keptOfBrand } from '../look/brand'
 import type { ArchDocument } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
 import { applyOps, createFromOps } from './ops'
 import type { ApplyResult } from './ops'
 import { COLOURS_ARE_A_BRAND, FONT_IS_OF_A_BRAND } from './brandLaid'
+import { SPLIT_THE_BATCH } from './brandsForBatch'
 import { describeDocument } from './outline'
 import { describeChanges } from './diff'
 
@@ -272,4 +273,22 @@ describe('the brand of a drawing in words', () => {
     expect(JSON.stringify(describeChanges(before, after))).toContain('the drawing is now in the brand')
     expect(JSON.stringify(describeChanges(after, before))).toContain('the drawing is in no brand any more')
   })
+})
+
+describe('the work of the brands of one batch', () => {
+  const heavy = (n: number): object => ({ op: 'setSettings', brand: file({ name: `Crumb ${n}`, pictures: { logo: HEAVY_PICTURE } }) })
+  const batch = (count: number, each: (n: number) => object): object[] => Array.from({ length: count }, (_, n) => each(n))
+
+  it('has one bound: a brand past it is refused by its place, with the way to split the batch', () => {
+    const doc = bakery()
+    expect(refusal(() => applyOps(doc, batch(12, heavy)))).toBe(`ops[3] (setSettings): "brand": ${SPLIT_THE_BATCH}`)
+    expect(doc.settings.brand).toBeUndefined()
+    // The rest, sent as it says, goes on.
+    expect(applyOps(doc, batch(3, heavy)).doc.settings.brand?.name).toBe('Crumb 2')
+  })
+
+  it('counts a brand once that is sent again in the same words, and hundreds of light ones are within it', () => {
+    expect(applyOps(bakery(), batch(12, () => heavy(1))).doc.settings.brand?.name).toBe('Crumb 1')
+    expect(applyOps(bakery(), batch(300, (n) => ({ op: 'setSettings', brand: { ...SPOKE, name: `Spoke ${n}` } }))).doc.settings.brand?.name).toBe('Spoke 299')
+  }, 20_000)
 })

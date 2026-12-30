@@ -44,17 +44,19 @@ export function registerBrandTools(server: McpServer, backend: Backend, onDiagra
         name: z.string().min(1).max(BRAND_LIMITS.name).optional().describe('With "from": what the brand is called. Default: the name of the diagram.'),
         logo: z.string().min(1).max(BRAND_LIMITS.bytes).optional().describe('With "from": the logo of the brand, as SVG text. A shape takes it with "artSvg": "brand:logo". In "brand" it is "pictures": { "logo": "<svg …>" }.'),
         replace: z.boolean().optional().describe('true puts it in the place of a brand that has this id, with no undo; without it that brand stays and the call is refused. The answer names the diagrams that wear the earlier one: lay it on each again.'),
+        force: z.boolean().optional().describe('With "from" and "replace": true goes on where pictures of the earlier brand cannot be taken along. Without it the call names them and is refused: ask the user first.'),
         remove: z.boolean().optional().describe('true removes the brand of this id for good, instead of keeping one: only when the user asked for it. Diagrams that wear it keep their look. Give nothing but "id" with it.'),
       }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
-    async ({ id, brand, from, name, logo, replace, remove }): Promise<CallToolResult> => {
-      if (remove && [brand, from, name, logo, replace].some((other) => other !== undefined)) throw new Error('"remove": true goes with "id" and nothing else.')
+    async ({ id, brand, from, name, logo, replace, force, remove }): Promise<CallToolResult> => {
+      if (remove && [brand, from, name, logo, replace, force].some((other) => other !== undefined)) throw new Error('"remove": true goes with "id" and nothing else.')
       if (!remove && (brand === undefined) === (from === undefined)) throw new Error('Give one of the two: "from", a diagram to take the brand from, or "brand", the whole brand as an object.')
       if (name !== undefined && from === undefined) throw new Error('"name" goes with "from": a brand that is sent says its own name.')
       if (logo !== undefined && from === undefined) throw new Error('"logo" goes with "from": a brand that is sent has it in "pictures".')
+      if (force !== undefined && from === undefined) throw new Error('"force" goes with "from": a brand that is sent has the pictures that it is to have.')
       const keep = async (client: ArchClient, body: unknown): Promise<string> => {
-        const { text, warnings } = await askToKeep(client, id, body, replace === true)
+        const { text, warnings } = await askToKeep(client, id, body, replace === true, force === true)
         return [text, ...(warnings.length > 0 ? ['', 'Warnings:', ...warnings.map((warning) => `- ${warning}`)] : [])].join('\n')
       }
       const said =

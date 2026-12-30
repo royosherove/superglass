@@ -1,5 +1,6 @@
 import { paintedArtwork } from '../../art/painted'
 import { artworkParts } from '../../geometry/shapes3d'
+import { fontKey, typeInHand } from '../../look/brandType'
 import { nodeLabelPlacement } from '../../model/defaults'
 import { nodeStandingHeight } from '../../model/geometry'
 import { readsAsMarkdown } from '../../model/noteDoc'
@@ -51,7 +52,7 @@ function standingBlock(node: NodeItem, tagOver: number | null, page = false): Wo
   const padX = onTag ? style.fontSize * TAG_PAD_X + tagBorder(style.strokeWidth) : 0
   const padY = onTag ? style.fontSize * TAG_PAD_Y + tagBorder(style.strokeWidth) : 0
   const foot = onTag ? tagOver + FLOAT_GAP - padY : LABEL_LIFT
-  const key = [wide, padX, padY, foot, style.fontSize, style.bold, style.italic, style.font, page ? (node.pictures ?? []).join('\n') : null, node.label].join('\u0000')
+  const key = [wide, padX, padY, foot, style.fontSize, style.bold, style.italic, fontKey(style.font ?? typeInHand()), page ? (node.pictures ?? []).join('\n') : null, node.label].join('\u0000')
   let block = blocks.get(key)
   if (block === undefined) {
     const words = page ? tagWords(firstLineOf(noteDocRows(noteDocBlocks(node.label, node.pictures), style.font)), style, wide) : displayText(node.label, style.font)

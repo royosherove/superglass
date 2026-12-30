@@ -40,6 +40,7 @@ import { AGENT_NATIVE } from './host/words'
 import { inLettersAlone } from './io'
 import type { Io } from './io'
 import { isPath } from './pathSaid'
+import { copiesFollowAtEnd } from './where'
 import { OPS } from './vocabulary'
 
 /**
@@ -303,5 +304,7 @@ export async function run(argv: readonly string[], streams: Io): Promise<ExitCod
       if (failure instanceof UsageError) io.err(failure.command ? `Run "${commandName()} ${failure.command} --help" for its options.` : `Run "${commandName()} --help" for the commands.`)
     }
     return failure.exit
+  } finally {
+    await copiesFollowAtEnd(io).catch(() => undefined)
   }
 }

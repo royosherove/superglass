@@ -1,5 +1,7 @@
 import { FIT_MARGIN } from '../geometry/fitMargin'
 import { exactRoutes } from '../geometry/routing'
+import { measuredAs, typeFor } from '../look/brandType'
+import type { BrandType } from '../look/brandType'
 import { nodeLabelPlacement } from '../model/defaults'
 import { contentOf, diagramAsDocument, flattenToRoot } from '../model/diagrams'
 import { footprintBounds, leastAndMost, nodeBaseY } from '../model/geometry'
@@ -37,20 +39,26 @@ export const labelLineWidth = (line: string, size: number): number => lineWidth(
 /** The size of the picture `screenshot_diagram` and `superglass screenshot` take unless one is given. */
 export const PICTURE_SIZE = { width: 1600, height: 1000 }
 
-/** The corners of the names that lie under their shapes, as the frame of a picture counts them: by the shapes' own names. */
+/**
+ * The corners of the names that lie under their shapes, as the frame of a picture counts them: with the line of
+ * what a shape links to, which is the name of the file here (the page may know the diagram's own).
+ */
 export const cornersOfNames = (view: ArchDocument): Vec3[] =>
-  visibleNodes(view).flatMap((node) => (nameOnStage(node)?.corners ?? []).map(({ x, z }) => ({ x, y: nodeBaseY(view, node), z })))
+  measuredAs(view, () => visibleNodes(documentAsDrawn(view, null)).flatMap((node) => (nameOnStage(node)?.corners ?? []).map(({ x, z }) => ({ x, y: nodeBaseY(view, node), z }))))
 
 /** No diagram of the workspace is known: the line of a link is then as long as it can be. */
 const NONE_KNOWN: ReadonlyMap<string, string> = new Map()
 
 /**
  * The corners of those names as a picture of `scale` pixels a unit draws them: with the line of what a shape
- * links to, and no smaller than a name that can be read. The frame of the picture counts neither.
+ * links to, as long as it can be, and no smaller than a name that can be read. The frame of the picture counts
+ * neither the size nor a line longer than the file's name.
  */
 export function cornersOfNamesDrawn(view: ArchDocument, scale: number): Vec3[] {
-  return visibleNodes(documentAsDrawn(view, NONE_KNOWN)).flatMap((node) => {
-    const name = nameOnStage(node)
+  const named = visibleNodes(documentAsDrawn(view, NONE_KNOWN))
+  const names = measuredAs(view, () => named.map((node) => nameOnStage(node)))
+  return named.flatMap((node, n) => {
+    const name = names[n]
     if (!name) return []
     const grown = Math.max(1, NAME_FLOOR / (node.style.fontSize * scale))
     const y = nodeBaseY(view, node)
@@ -83,7 +91,9 @@ export function smallNames(doc: ArchDocument, diagramId: ID | null, picture: { w
 }
 
 /** `smallNames` of the diagram that is the open content of `view`: whoever has routed that view already asks here, and its routes are not worked out again. */
-export function smallNamesIn(view: ArchDocument, picture: { width: number; height: number }): NodeItem[] {
+export const smallNamesIn = (view: ArchDocument, picture: { width: number; height: number }): NodeItem[] => measuredAs(view, () => smallHere(view, picture))
+
+function smallHere(view: ArchDocument, picture: { width: number; height: number }): NodeItem[] {
   const inFrame = visibleNodes(view)
   if (inFrame.length === 0) return []
   const bounds = inFrame.map(footprintBounds)
@@ -103,8 +113,8 @@ export function smallNamesIn(view: ArchDocument, picture: { width: number; heigh
     const drawnAt = node.style.fontSize * fitScale(node.label, node.style.fontSize, room.maxWidth, room.maxHeight, variant)
     if (!isSmall(drawnAt * scale, drawnAt)) return false
     const size = readableSize(drawnAt)
-    const lines = wrapLines(displayText(node.label), room.maxWidth, (text) => lineWidth(text, drawnAt, variant))
-    const block = nameBlock(lines.map((line) => lineWidth(line, size, variant)), size)
+    const lines = wrapLines(displayText(node.label), room.maxWidth, (text) => lineWidth(text, drawnAt, variant, typeFor(node.style)))
+    const block = nameBlock(lines.map((line) => lineWidth(line, size, variant, typeFor(node.style))), size)
     return block.width > node.size.width * scale || block.height > node.size.depth * scale
   })
 }
@@ -125,13 +135,15 @@ function faceNamedIn(doc: ArchDocument, diagramId: ID | null, framed?: (node: No
  * than one line above the shape: such a plate is tall, and lies over what stands behind it.
  */
 export function standingNames(doc: ArchDocument, diagramId: ID | null, framed?: (node: NodeItem) => boolean): NodeItem[] {
-  return faceNamedIn(doc, diagramId, framed).filter(tallOnPlate)
+  return tallOf(doc, faceNamedIn(doc, diagramId, framed))
 }
+
+const tallOf = (doc: ArchDocument, nodes: readonly NodeItem[]): NodeItem[] => measuredAs(doc, () => nodes.filter(tallOnPlate))
 
 /** Whether the name of a shape, turned to face the camera, has more than one line on its plate. */
 function tallOnPlate(node: NodeItem): boolean {
   const size = node.style.fontSize
-  return wrapLines(displayText(node.label), floatingLabelWidth(node.size, size), (text) => lineWidth(text, size, fontVariant(node.style.bold, node.style.italic))).length > 1
+  return wrapLines(displayText(node.label), floatingLabelWidth(node.size, size), (text) => lineWidth(text, size, fontVariant(node.style.bold, node.style.italic), typeFor(node.style))).length > 1
 }
 
 /** How many names a sentence under a picture spells out. */
@@ -202,7 +214,7 @@ export function pictureNames(doc: ArchDocument, picture: Pictured): string | nul
   const drawn = picture.facing ? { settings: { ...flat.settings, labelMode: 'billboard' as const } } : flat
   const standing = faces.filter((node) => labelFloats(drawn, node))
   if (standing.length === 0) return null
-  const tall = standing.filter(tallOnPlate)
+  const tall = tallOf(flat, standing)
   const view = opened(flat, picture.diagram)
   const lifted = view !== null && visibleNodes(view).some((node) => nodeLabelPlacement(node) === 'below' && captionFloats(node))
   const more = tall.length === 0 ? '' : `; ${tall.length === 1 ? '1 has' : `${tall.length} have`} more than one line and may lie over what stands behind: ${namesSaid(tall)}`
@@ -224,12 +236,14 @@ export interface LyingName {
 }
 
 /** The names of the open diagram that lie flat in its 3D view. Not the title of a zone, a text, a name on a picture's own face, or a name that floats. */
-export function lyingNames(view: ArchDocument, baseOf: (node: NodeItem) => number): LyingName[] {
+export const lyingNames = (view: ArchDocument, baseOf: (node: NodeItem) => number): LyingName[] => measuredAs(view, () => lyingHere(view, baseOf))
+
+function lyingHere(view: ArchDocument, baseOf: (node: NodeItem) => number): LyingName[] {
   return visibleNodes(view).flatMap((node): LyingName[] => {
     if (node.kind === 'zone' || node.kind === 'text' || node.label.trim() === '') return []
     const { fontSize, bold, italic, font } = node.style
     const variant = fontVariant(bold, italic)
-    const lines = (width: number, size: number): string[] => wrapLines(displayText(node.label, font), width, (text) => lineWidth(text, size, variant))
+    const lines = (width: number, size: number): string[] => wrapLines(displayText(node.label, font), width, (text) => lineWidth(text, size, variant, typeFor(node.style)))
     if (nodeLabelPlacement(node) === 'below') {
       if (captionFloats(node)) return []
       const name = nameOnStage(node)
@@ -239,7 +253,7 @@ export function lyingNames(view: ArchDocument, baseOf: (node: NodeItem) => numbe
     const room = faceLabelBox(node.kind, standingSize(node), fontSize)
     const drawnAt = fontSize * fitScale(node.label, fontSize, room.maxWidth, room.maxHeight, variant)
     const said = lines(room.maxWidth, drawnAt)
-    const block = nameBlock(said.map((line) => lineWidth(line, drawnAt, variant)), drawnAt)
+    const block = nameBlock(said.map((line) => lineWidth(line, drawnAt, variant, typeFor(node.style))), drawnAt)
     const { x, z } = node.position
     const [wide, deep] = [Math.min(block.width, room.maxWidth) / 2, Math.min(block.height, room.maxHeight) / 2]
     return [{ node, lies: 'face', corners: [{ x: x - wide, z: z - deep }, { x: x + wide, z: z - deep }, { x: x + wide, z: z + deep }, { x: x - wide, z: z + deep }], y: baseOf(node) + node.size.height, drawnAt, lines: said }]
@@ -268,7 +282,7 @@ export interface SeenName {
  * the scene's own rule. What else stands on a stage (texts, titles, signs, numbers) is not told here, so a plate
  * may have less room than this says and never more.
  */
-export function namesWithoutPlate(seen: readonly SeenName[], shapes: ReadonlyArray<{ id: ID; box: InPicture & { width: number; height: number } }>, frame: { width: number; height: number }): Set<ID> {
+export function namesWithoutPlate(seen: readonly SeenName[], shapes: ReadonlyArray<{ id: ID; box: InPicture & { width: number; height: number } }>, frame: { width: number; height: number }, type?: BrandType): Set<ID> {
   const boxes = new Map(shapes.map((shape) => [shape.id, shape.box]))
   const small = seen.flatMap(({ lying: { node, lies, drawnAt, lines }, here, along, up, degree }, index) => {
     const own = drawnAt * seenAcross({ x: along.x - here.x, y: along.y - here.y }, { x: up.x - here.x, y: up.y - here.y })
@@ -276,7 +290,7 @@ export function namesWithoutPlate(seen: readonly SeenName[], shapes: ReadonlyArr
     if (!shape || !isSmall(own, drawnAt)) return []
     const size = readableSize(drawnAt)
     const variant = fontVariant(node.style.bold, node.style.italic)
-    const widthOf = (line: string): number => lineWidth(line, size, variant)
+    const widthOf = (line: string): number => lineWidth(line, size, variant, node.style.font === undefined ? type : undefined)
     // A label of three lines or more is named by its first line, and stays drawn itself.
     const rows = displayText(node.label, node.style.font).split('\n')
     const said = rows.length > 2 ? [rows[0]] : lines

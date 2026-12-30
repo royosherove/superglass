@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { chmodSync, closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, opendirSync, readSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, opendirSync, readSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import type { Stats } from 'node:fs'
 import path from 'node:path'
 
@@ -53,8 +53,28 @@ export function lookAt(file: string): Stats | undefined {
 /** True where the folder is there as a folder of its own: nothing is read or written through a link to another place. */
 export const isOwnFolder = (folder: string): boolean => lookAt(folder)?.isDirectory() === true
 
-/** True for a plain file that bears one name: under a second name the folder would hold a file of another place. */
-export const isOwnFile = (seen: Stats | undefined): seen is Stats => seen?.isFile() === true && seen.nlink <= 1
+/** True for a plain file that bears one name: under a second name the folder would hold a file of another place. `names`: how many the caller knows of, all of them in the folder. */
+export const isOwnFile = (seen: Stats | undefined, names = 1): seen is Stats => seen?.isFile() === true && seen.nlink <= names
+
+/** Whether two names are those of one file. False where one of them cannot be looked at. */
+export function isSameFile(one: string, other: string): boolean {
+  try {
+    const [a, b] = [one, other].map((file) => lstatSync(file, { bigint: true }))
+    return a.dev === b.dev && a.ino === b.ino
+  } catch {
+    return false
+  }
+}
+
+/** Takes a name off, and says whether it is gone: what a step leaves behind never decides what the step answers. */
+export function takenOff(file: string): boolean {
+  try {
+    unlinkSync(file)
+    return true
+  } catch {
+    return seenAt(file) === undefined
+  }
+}
 
 /**
  * Which folder of its own lies at a path, by its device and its inode number, both exact: two looks that
@@ -173,7 +193,7 @@ export function layFile(folder: string, name: string, written: string | Uint8Arr
       writeFileSync(temporary, written, { mode: 0o600, flag: 'wx' })
       renameSync(temporary, path.join(at, name))
     } catch (error) {
-      rmSync(temporary, { force: true })
+      takenOff(temporary)
       throw error
     }
   })
@@ -185,20 +205,21 @@ export function layFile(folder: string, name: string, written: string | Uint8Arr
  * is not read), and never waiting for what is no file. It is looked at first: not every system can refuse a
  * link or a pipe at the open, and none refuses a second name there. Its size is asked of the open file before
  * a byte is read, and so many bytes are read and no more: of a file that grows meanwhile, what it held then.
+ * `names`: how many names of the file the caller knows of, all of them in the folder.
  */
-export function bytesOf(folder: string, name: string, most: number): Buffer | null {
+export function bytesOf(folder: string, name: string, most: number, names = 1): Buffer | null {
   if (!namesAFile(name)) return null
   try {
-    return inFolderHeld(folder, (at) => fileBytes(path.join(at, name), most))
+    return inFolderHeld(folder, (at) => fileBytes(path.join(at, name), most, names))
   } catch {
     return null
   }
 }
 
-function fileBytes(file: string, most: number): Buffer | null {
+function fileBytes(file: string, most: number, names: number): Buffer | null {
   const bytes = inFileHeld(file, (handle, stat) => {
     // Held so that a bound that is no number reads nothing.
-    if (!isOwnFile(stat) || !(stat.size <= most)) return null
+    if (!isOwnFile(stat, names) || !(stat.size <= most)) return null
     const buffer = Buffer.alloc(stat.size)
     return readSync(handle, buffer, 0, buffer.length, 0) === buffer.length ? buffer : null
   })
@@ -226,8 +247,8 @@ export function inFileHeld<T>(file: string, read: (handle: number, stat: Stats) 
 }
 
 /** A whole file of the folder as text, read as `bytesOf` reads it; null also where its bytes are no UTF-8. */
-export function textOf(folder: string, name: string, most: number): string | null {
-  const bytes = bytesOf(folder, name, most)
+export function textOf(folder: string, name: string, most: number, names = 1): string | null {
+  const bytes = bytesOf(folder, name, most, names)
   if (bytes === null) return null
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes)

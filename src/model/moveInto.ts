@@ -390,6 +390,7 @@ function carryOut(content: Pick<DiagramContent, 'layers' | 'groundLayerId' | 'no
     const next = within(edge)
     next[edge.target.nodeId === plan.target ? 'target' : 'source'] = { nodeId: one.at, side: 'auto' }
     delete next.waypoints
+    delete next.waypointsApart
     inner.edges[next.id] = stored(next)
     delete content.edges[one.edge]
   }

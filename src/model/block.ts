@@ -226,6 +226,7 @@ function endingAt(edge: EdgeItem, holder: ID, bends: readonly Vec2[]): EdgeItem 
   const next: EdgeItem = { ...edge, target: { nodeId: holder, side: 'auto' } }
   if (bends.length > 0) next.waypoints = bends.map((bend) => ({ ...bend }))
   else delete next.waypoints
+  delete next.waypointsApart
   return next
 }
 

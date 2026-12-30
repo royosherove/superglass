@@ -7,7 +7,7 @@ import type { AnchorSide, ArchDocument, DiagramContent, EdgeEnd, EdgeItem, ID, L
  */
 
 /** What a turn writes of a connector: its two ends and, where it has them, its bend points and its text's place. */
-export type ReversedEdge = Pick<EdgeItem, 'source' | 'target'> & Partial<Pick<EdgeItem, 'waypoints' | 'labelAlong'>>
+export type ReversedEdge = Pick<EdgeItem, 'source' | 'target'> & Partial<Pick<EdgeItem, 'waypoints' | 'waypointsApart' | 'labelAlong'>>
 
 /** A side that a connector's end is drawn on: an end that leaves the choice to the app is drawn on one all the same. */
 type DrawnSide = Exclude<AnchorSide, 'auto'>
@@ -44,6 +44,7 @@ export function reversedEdge(edge: EdgeItem): ReversedEdge {
     target: { ...edge.source },
   }
   if (edge.waypoints?.length) out.waypoints = edge.waypoints.map((p) => ({ ...p })).reverse()
+  if (edge.waypointsApart?.length) out.waypointsApart = edge.waypointsApart.map((bend) => ({ ...bend, end: bend.end === 'source' ? ('target' as const) : ('source' as const) })).reverse()
   // A label a person put somewhere along the line stands where it stood: its place is a share of the line
   // measured from the start, and the start is now the other end.
   if (edge.labelAlong !== undefined) out.labelAlong = mirroredAlong(edge.labelAlong)

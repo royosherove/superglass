@@ -67,7 +67,7 @@ export async function layLegend(asked: { colours?: readonly SaidOfColour[]; conn
   if (!layer) return false
   let answer: ReturnType<typeof applyOps>
   try {
-    answer = applyOps(drawing, [{ op: 'addLegend', ...(drawing.openDiagramId != null && { diagram: drawing.openDiagramId }), ...(!before && { layer: layer.id }), ...(said > 0 && { colours, ...(asked.connectors !== undefined && { connectors: asked.connectors }) }) }])
+    answer = applyOps(drawing, [{ op: 'addLegend', ...(drawing.openDiagramId != null && { diagram: drawing.openDiagramId }), ...(!before && { layer: layer.id }), ...(said > 0 ? { colours, ...(asked.connectors !== undefined && { connectors: asked.connectors }) } : { connectors: true }) }])
   } catch {
     toast(refusalSaid(drawing, stood.shapes, LEGEND_ROWS_MOST, said), 'error')
     return false
@@ -77,8 +77,8 @@ export async function layLegend(asked: { colours?: readonly SaidOfColour[]; conn
   const { ids = [], removedConnectors = [], removedLoops = [] } = answer.results[0]
   keepShown(ids)
   selectFromKeyboard(ids.slice(0, 1))
-  // One zone, then a sample and a text a row, the colours first.
-  const rows = (ids.length - 1) / 2 - said
+  // The rows of the lines alone: what a legend says of single things is not counted.
+  const rows = ids.filter((id) => id.includes('-sample-')).length
   const counts = { colours: said, rows, unlisted: rows === 0 ? 0 : lineStylesInUse(currentDoc()).length - rows }
   toast(before ? legendMadeAnew(counts, { stay: stood.changed, connectorsGone: removedConnectors.length, loopsGone: removedLoops.length }) : legendAdded(counts), 'success')
   return true

@@ -1326,7 +1326,7 @@ export function applyFix(fix: Fix, at: StationId): void {
       try {
         useDoc.getState().apply((draft) => {
           made = chosen.apply(draft)
-        })
+        }, { placesOfFile: true })
       } catch (error) {
         // The document store takes all of a change or none of it.
         console.error('A fix offered in the Simulate view failed', error)

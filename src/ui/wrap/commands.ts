@@ -392,7 +392,7 @@ export function unwrapSelected(): ID[] | null {
       }
       d.edges[one.id] = next
     }
-  })
+  }, { placesOfFile: true })
   const after = currentDoc()
   const came = plan.shapes.map((one) => one.id).filter((id) => !!after.nodes[id])
   if (after.nodes[shape.id] || came.length === 0) return null

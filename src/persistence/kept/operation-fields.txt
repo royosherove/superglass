@@ -44,6 +44,12 @@ addLegend parts: refused
 addLegend phase: refused
 addLegend position: refused
 addLegend rotation: refused
+addLegend rows: refused
+addLegend rows[] (a name): refused
+addLegend rows[].badge: refused
+addLegend rows[].connector: refused
+addLegend rows[].shape: refused
+addLegend rows[].words: refused
 addLegend size: refused
 addLegend startPoint: refused
 addLegend state: refused
@@ -291,6 +297,7 @@ insertDiagram document.phases[].id: nothing kept
 insertDiagram document.phases[].name: nothing kept
 insertDiagram from: refused
 insertDiagram id: refused
+insertDiagram live: refused
 insertDiagram name: kept
 insertDiagram op: refused
 insertDiagram phase: refused
@@ -922,6 +929,7 @@ updateConnector waypoints[].x: refused
 updateConnector waypoints[].z: refused
 updateFromOriginal diagram: refused
 updateFromOriginal from: refused
+updateFromOriginal live: refused
 updateFromOriginal looks: refused
 updateFromOriginal op: refused
 updateFromOriginal overwrite: refused

@@ -7,6 +7,7 @@ import { useDoc } from '../../store/docStore'
 import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { pointUnderFloor } from '../stage/sheets/floorView'
+import { bentDrawing } from './bendRemoval'
 import { drawnRoutes, lineUnderShape } from './carried'
 import { endsHideText } from './crowding'
 import { HANDLING_SAYS, removeBend, startBendMove, startEndDrag, startLinePull } from './edgeDrags'
@@ -101,14 +102,14 @@ export function EdgeHandles({ edgeId }: EdgeHandlesProps) {
   // The bend point in hand is let go when these handles go (the selection changed, a text is typed), when
   // another hand changes the connector's bend points (an agent, another drag) and at every step back or forward.
   useEffect(() => {
-    let watched = useDoc.getState().doc.edges[edgeId]?.waypoints
+    let watched = bentDrawing().edges[edgeId]?.waypoints
     const offHandles = useHandleState.subscribe((s, prev) => {
-      if (s.inHand !== prev.inHand) watched = useDoc.getState().doc.edges[edgeId]?.waypoints
+      if (s.inHand !== prev.inHand) watched = bentDrawing().edges[edgeId]?.waypoints
     })
     const offDoc = useDoc.subscribe((s, prev) => {
       if (!useHandleState.getState().inHand) return
       const stepped = s.future.length > prev.future.length || (s.future.length < prev.future.length && s.past.length > prev.past.length)
-      if (stepped || s.doc.edges[edgeId]?.waypoints !== watched) letGoOfBend()
+      if (stepped || bentDrawing().edges[edgeId]?.waypoints !== watched) letGoOfBend()
     })
     return () => {
       offHandles()

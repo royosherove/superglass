@@ -11,6 +11,9 @@ import { drawnOnPages, heldByDiagrams, shapesDrawn } from './flat/drawn'
 import { dashPattern, endDirections, headPath, headSize, headSizeOn, pairInset, pairMeasure, pairOfLines, polylineLength, shortenPolyline } from './flat/connectors'
 import { insideTitle } from './flat/deck'
 import type { PageBackground } from './flat/deck'
+import { brandFaceCss, brandFamily, hasAllOf, inBrand, measureIn, weightIn } from './brandInFiles'
+import type { BrandFiles } from '../look/brandFiles'
+import { isBrandType } from '../look/brandType'
 import { cutOf, fontFaceCss, loadedLabelFonts, loadLabelFonts } from './flat/fonts'
 import type { FontCut } from './flat/fonts'
 import { penStrokes, headByHand, connectorLineByHand } from './flat/freehand'
@@ -78,6 +81,8 @@ export interface SvgOptions {
    * The font files are loaded on demand: `await loadSvgFonts()` once before asking for this.
    */
   embedFont?: boolean
+  /** The files of the font of the drawing's brand: `await brandFilesOf(doc)` (src/look/brandFiles.ts) before asking. With `embedFont` the letters that the drawing uses go into the file. */
+  brandFiles?: BrandFiles | null
   /**
    * The pictures of the shapes of parts and of the 3D models in hand, by their keys: `await solidPictures(doc)`
    * (flat/solid.ts) before asking. Without them a shape of parts is drawn as its name alone, and a 3D model as
@@ -163,7 +168,9 @@ export function renderSvg(doc: ArchDocument, opts: SvgOptions = {}): SvgResult {
   if (opts.embedFont) {
     const fonts = loadedLabelFonts()
     if (!fonts) throw new Error('The label font is not loaded yet. Call "await loadSvgFonts()" before renderSvg with embedFont.')
-    fontCss = (byPen) => fontFaceCss(fonts, usedFontCuts(flat, byPen))
+    const files = opts.brandFiles ?? null
+    const branded = files ? inBrand(flat) : []
+    fontCss = (byPen) => [fontFaceCss(fonts, usedFontCuts(flat, byPen, files !== null)), files && branded.length > 0 ? brandFaceCss(files, branded) : ''].filter(Boolean).join('\n')
   }
   const pictures = opts.drawnPictures ? new Map([...(opts.solidPictures ?? []), ...opts.drawnPictures]) : opts.solidPictures
   return renderFlatSvg(flat, { scale: opts.scale, fontCss, artPictures: pictures, tell, whileWorking: opts.whileWorking })
@@ -171,12 +178,13 @@ export function renderSvg(doc: ArchDocument, opts: SvgOptions = {}): SvgResult {
 
 /**
  * The font cuts that the labels of a diagram are printed in. `byPen`: the labels that a writer wrote by the pen
- * (`FlatSvgOptions.fontCss`): such a label is strokes in the file and asks for no cut.
+ * (`FlatSvgOptions.fontCss`): such a label is strokes in the file and asks for no cut. `brandIsHere`: the file carries
+ * the font of its brand, and words that this font has whole ask for none either.
  */
-export function usedFontCuts(flat: FlatDiagram, byPen: ReadonlySet<FlatLabel> = new Set()): Set<FontCut> {
+export function usedFontCuts(flat: FlatDiagram, byPen: ReadonlySet<FlatLabel> = new Set(), brandIsHere = false): Set<FontCut> {
   const cuts = new Set<FontCut>()
   // Words in the monospace font ask for no cut of the label font.
-  const printed = (label: FlatLabel | null | undefined): label is FlatLabel => !!label && label.font !== 'mono' && !byPen.has(label)
+  const printed = (label: FlatLabel | null | undefined): label is FlatLabel => !!label && label.font !== 'mono' && !byPen.has(label) && !(brandIsHere && isBrandType(label.font) && hasAllOf(label.font, label.text))
   for (const layer of flat.layers) {
     for (const { label } of layer.shapes) if (printed(label)) cuts.add(cutOf(label.bold, label.italic))
     for (const { label } of layer.connectors) if (printed(label)) cuts.add(cutOf(label.bold, label.italic))
@@ -208,6 +216,8 @@ export interface MeasuredText {
    * into the file that its titles do not bring. Absent: such words stand in the cut of their name.
    */
   carried?: { bold: boolean; italic: boolean }
+  /** The family of a cut of the font of the drawing's brand, where the converter's file carries it. Absent: its words stand in the font above, their lines as they are. */
+  brandFamily?: (bold: boolean) => string
 }
 
 export interface FlatSvgOptions {
@@ -785,7 +795,8 @@ function layoutLabel(label: FlatLabel, ctx: Context): LabelLayout {
   let lines = label.lines
   let width = label.width
   // A label that goes in as a picture keeps the layout it was drawn with; so does a name by the pen, which the pen measured.
-  if (ctx.text && !label.raster && label.penSeed === undefined) {
+  if (ctx.text && isBrandType(label.font) && !label.raster) width = blockWidth(lines, label.fontSize, label.bold, label.italic, setIn(ctx.text, label).measure)
+  else if (ctx.text && !label.raster && label.penSeed === undefined) {
     lines = wrapText(label.text, label.maxWidth, label.fontSize, label.bold, { italic: label.italic, measure: ctx.text.measure, wholeWords: label.wholeWords })
     width = blockWidth(lines, label.fontSize, label.bold, label.italic, ctx.text.measure)
   }
@@ -821,6 +832,11 @@ function penOf(label: FlatLabel, { lines, top }: LabelLayout, ctx: Context): Pen
   return label.raster || label.strength === 0 ? null : penNamePath(label, lines, top, ctx.penRoom)
 }
 
+/** How a converter sets a label: in the font of the brand where its file carries that, else in its own. */
+function setIn(text: MeasuredText, { font }: FlatLabel): Pick<MeasuredText, 'measure' | 'fontFamily' | 'styled'> {
+  return isBrandType(font) && text.brandFamily ? { measure: measureIn(font), fontFamily: text.brandFamily, styled: false } : text
+}
+
 function labelSvg(label: FlatLabel, ctx: Context, layout: LabelLayout = layoutLabel(label, ctx), pen: PenNamePath | null = penOf(label, layout, ctx)): string[] {
   // A title at a share of nought has no words in the file: a text that nobody sees would still be found there.
   if (label.strength === 0) return []
@@ -836,7 +852,7 @@ function labelSvg(label: FlatLabel, ctx: Context, layout: LabelLayout = layoutLa
   const inked = lineStretches(label, layout.lines)
 
   if (ctx.text) {
-    const { measure, fontFamily, styled } = ctx.text
+    const { measure, fontFamily, styled } = setIn(ctx.text, label)
     const font = {
       'font-family': fontFamily(label.bold, label.italic),
       'font-size': label.fontSize,
@@ -857,8 +873,9 @@ function labelSvg(label: FlatLabel, ctx: Context, layout: LabelLayout = layoutLa
   if (label.font === 'mono') return monoLabelSvg(label, layout.lines, baseline, inked)
 
   const font = {
+    'font-family': label.font ? brandFamily(label.font) : null,
     'font-size': label.fontSize,
-    'font-weight': label.bold ? LABEL_WEIGHT_BOLD : LABEL_WEIGHT_REGULAR,
+    'font-weight': label.font ? weightIn(label.font, label.bold) : label.bold ? LABEL_WEIGHT_BOLD : LABEL_WEIGHT_REGULAR,
     'font-style': label.italic ? 'italic' : null,
     fill: label.color,
     'fill-opacity': label.strength,

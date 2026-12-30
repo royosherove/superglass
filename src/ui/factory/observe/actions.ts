@@ -897,7 +897,7 @@ export async function fixFinding(finding?: WorthALook): Promise<void> {
   try {
     useDoc.getState().apply((draft) => {
       made = fix.apply(draft)
-    })
+    }, { placesOfFile: true })
   } catch {
     // The document takes all of a change or none of it.
     say('That fix did not work: nothing was changed.', 'error')

@@ -267,9 +267,9 @@ export const OPS: readonly OpDoc[] = [
   },
   {
     op: 'addLegend',
-    does: 'lay a legend: what the colours mean, in your words, and the connector styles in use',
-    fields: ['colours', 'connectors', 'everywhere', 'layer', 'at'],
-    signature: 'colours {"<fill>": "<what it means>"} (12 at the most; left out: the connector styles alone), connectors (false leaves the connector styles out; beside colours they are listed where two or more are in use), everywhere: true (every diagram of the document), layer (the layer it stands on; default: the ground layer, or the lowest layer with something on it while the ground is the empty first layer), at {x, z} (the top left corner of its zone; default: under everything the diagram holds, at its left edge); sent again, it replaces the legend it laid before, in its place',
+    does: 'lay a legend: what colours, lines, badges and shapes mean, and the connector styles',
+    fields: ['colours', 'rows', 'connectors', 'everywhere', 'layer', 'at'],
+    signature: 'colours {"<fill>": "<what it means>"} (12 at the most), rows [{connector, badge or shape: what to show, words: what it means}] (the line of a connector, the badge of a shape, or a small picture of a shape; 12 at the most; left out: those of the legend that stands stay), connectors (false leaves the connector styles out; beside colours or rows they are listed where two or more are in use and no row shows a line; with neither, they are the legend), everywhere: true (every diagram of the document), layer (the layer it stands on; default: the ground layer, or the lowest layer with something on it while the ground is the empty first layer), at {x, z} (the top left corner of its zone; default: under everything the diagram holds, at its left edge); sent again, it replaces the legend it laid before, in its place',
     example: { op: 'addLegend', colours: { '#2f7d5b': 'We bake it', smoke: 'We buy it' } },
   },
   {
@@ -390,15 +390,15 @@ export const OPS: readonly OpDoc[] = [
   {
     op: 'insertDiagram',
     does: 'put a copy of a diagram that exists already inside a shape, with every diagram inside it, its pictures and its explanations: one operation in place of writing its shapes again; the shapes of the copy keep the ids they have in the original, the diagrams get new ones, and the result says which, and what stayed in the original (its stories and decisions come with "with")',
-    fields: ['shape', 'from', 'document', 'name', 'id', 'replace', 'phase', 'with'],
-    signature: 'shape! (add it first), from (the id or the file name of a diagram of the workspace, as it stands now) or document (a whole drawing), name (default: the name of the original), id (of the diagram inside), replace (true: takes the place of a diagram with shapes that the shape has; an empty one gives way without it), phase (the phase of the original to copy, by its name), with (["stories", "decisions"]: they come along, told of the copy)',
+    fields: ['shape', 'from', 'document', 'name', 'id', 'replace', 'phase', 'with', 'live'],
+    signature: 'shape! (add it first), from (the id or the file name of a diagram of the workspace, as it stands now) or document (a whole drawing), name (default: the name of the original), id (of the diagram inside), replace (true: takes the place of a diagram with shapes that the shape has; an empty one gives way without it), phase (the phase of the original to copy, by its name), with (["stories", "decisions"]: they come along, told of the copy), live (true, with from: the copy follows the original by itself, until something in it is changed here)',
     example: { op: 'insertDiagram', from: 'bakery', shape: 'Orders' },
   },
   {
     op: 'updateFromOriginal',
     does: 'bring copies that insertDiagram made up to date from their originals; what was changed here stays',
-    fields: ['shape', 'shapes', 'from', 'overwrite', 'looks'],
-    signature: 'shape or shapes [..] (the shapes that open the copies), or from (the id of an original: every copy of it), or "diagram": "g1" (that copy); none of them: every copy in the drawing. overwrite (true: takes the original for what was changed here too), looks ("original": the places and the looks of the original too)',
+    fields: ['shape', 'shapes', 'from', 'overwrite', 'looks', 'live'],
+    signature: 'shape or shapes [..] (the shapes that open the copies), or from (the id of an original: every copy of it), or "diagram": "g1" (that copy); none of them: every copy in the drawing. overwrite (true: takes the original for what was changed here too), looks ("original": the places and the looks of the original too), live (true: they follow their originals by themselves from now on; false: no longer, and nothing is brought in)',
     example: { op: 'updateFromOriginal', shape: 'Orders' },
   },
   {

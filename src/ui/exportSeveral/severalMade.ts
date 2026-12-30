@@ -3,6 +3,7 @@ import { levelsOf } from '../../api/levels'
 import { MOST_FILES, namesTaken, stemOf } from '../../api/namesOfMany'
 import type { Inside } from '../../api/namesOfMany'
 import { PICTURE_SIZE } from '../../api/pictureNames'
+import { brandFilesOf } from '../../look/brandFiles'
 import { embedSaid } from '../../embed/block/blockSaid'
 import { SCRIPT_LINE } from '../../embed/block/makeBlock'
 import { MOST_OF_MANY, pageOfMany, TITLE_OF_MANY } from '../../embed/block/pageOfMany'
@@ -85,24 +86,42 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 
 const reasonOf = (error: unknown): string => cutTo(nameSaid(error instanceof Error ? error.message : String(error)), LONGEST_REASON)
 
-/** A text as JSON; undefined where it is none. */
+/** The most lists and objects of an answer that stand in one another. The browser holds a place for each that is open: millions of them end the tab. */
+const DEEPEST = 1_000
+
+/** Whether so many lists and objects stand in one another in a JSON text at the most. The brackets in its texts are none. */
+function isWithinDepth(json: string, deepest: number): boolean {
+  let depth = 0
+  for (let at = 0; at < json.length; at++) {
+    const letter = json[at]
+    if (letter === '"') {
+      for (at++; at < json.length && json[at] !== '"'; at++) if (json[at] === '\\') at++
+    } else if (letter === '[' || letter === '{') {
+      if (++depth > deepest) return false
+    } else if (letter === ']' || letter === '}') depth--
+  }
+  return true
+}
+
+/** A text as JSON; undefined where it is none, or stands too deep in itself. */
 function jsonIn(text: string): unknown {
   try {
-    return jsonOf(text)
+    return isWithinDepth(text, DEEPEST) ? jsonOf(text) : undefined
   } catch {
     return undefined
   }
 }
 
-/** Asks the server. A stop goes on as the browser throws it; a server that does not answer ends the run. */
+/** Asks the server. A stop goes on as the browser throws it; a server that does not answer, or sends the page elsewhere, ends the run. No other address is asked. */
 async function asked(address: string, signal: AbortSignal, body?: object): Promise<Response> {
   let response: Response
   try {
-    response = await fetch(address, { signal, cache: 'no-store', redirect: 'error', ...(body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) })
+    response = await fetch(address, { signal, cache: 'no-store', redirect: 'manual', ...(body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) })
   } catch (error) {
     if (signal.aborted) throw error
     throw new EndsAll(SEVERAL_SAYS.serverGone)
   }
+  if (response.type === 'opaqueredirect') throw new EndsAll(SEVERAL_SAYS.sentElsewhere)
   if (response.ok) return response
   const said = jsonIn((await bodyUpTo(response, MOST_BYTES.refusal).catch(() => null)) ?? '')
   const why = isRecord(said) && typeof said.error === 'string' ? said.error : SEVERAL_SAYS.answered(response.status)
@@ -207,13 +226,15 @@ async function makePage({ rows }: SeveralAsked, run: Run, hand: Hand): Promise<v
   const laid: DiagramOnPage[] = []
   const past: string[] = []
   const outside: string[] = []
+  const fonts = new Set<string>()
   let length = 0
-  hand.notes = () => [...(past.length > 0 ? [SEVERAL_SAYS.pastViewer(past)] : []), ...(outside.length > 0 ? [SEVERAL_SAYS.outside(outside)] : [])]
+  hand.notes = () => [...(past.length > 0 ? [SEVERAL_SAYS.pastViewer(past)] : []), ...(outside.length > 0 ? [SEVERAL_SAYS.outside(outside)] : []), ...fonts]
   hand.file = async () => ({ blob: new Blob([pageOfMany(TITLE_OF_MANY, laid, SCRIPT_LINE)], { type: 'text/html' }), name: 'diagrams.html' })
   await each(rows, run, { atOnce: 1 }, ({ name }) => name, async (row) => {
     // A block is made in one go: the window draws its line first, and hears a stop.
     await turn()
-    const made = embedSaid(await drawingOf(row, run.signal))
+    const drawing = await drawingOf(row, run.signal)
+    const made = embedSaid(drawing, {}, await brandFilesOf(drawing))
     if ('refused' in made) {
       laid.push({ name: row.name })
       throw new Error(made.refused)
@@ -221,6 +242,7 @@ async function makePage({ rows }: SeveralAsked, run: Run, hand: Hand): Promise<v
     length += made.div.length
     if (length > MOST_OF_MANY) throw new EndsAll(SEVERAL_SAYS.pageTooLarge)
     laid.push({ name: made.name, element: made.div })
+    if (made.font !== undefined) fonts.add(made.font)
     if (made.pastViewer) past.push(row.name)
     if (made.picturesOutside + made.modelsOutside > 0) outside.push(row.name)
     hand.made += 1

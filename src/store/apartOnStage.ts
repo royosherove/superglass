@@ -2,7 +2,7 @@ import { freeze } from 'immer'
 import { apartEdit } from '../model/apartEdit'
 import { laidApart, layersDown, openLaidApart } from '../model/layersApart'
 import type { LayersDown } from '../model/layersApart'
-import type { ArchDocument, EdgeItem, ID, Vec2 } from '../model/types'
+import type { ArchDocument, ID, Vec2 } from '../model/types'
 import { useUI } from './uiStore'
 
 /*
@@ -76,7 +76,7 @@ function keepingTheLast(file: ArchDocument, drawn: ArchDocument, down: LayersDow
   return {
     ...drawn,
     nodes: keptItems(file.nodes, drawn.nodes, fileBefore.nodes, before.nodes, (a, b) => samePlace(a.position, b.position)),
-    edges: keptItems(file.edges, drawn.edges, fileBefore.edges, before.edges, (a, b) => a.waypoints?.length === b.waypoints?.length && samePlace(a.waypoints?.[0], b.waypoints?.[0])),
+    edges: keptItems(file.edges, drawn.edges, fileBefore.edges, before.edges, (a, b) => a.waypoints?.length === b.waypoints?.length && (a.waypoints ?? []).every((bend, at) => samePlace(bend, b.waypoints?.[at]))),
   }
 }
 
@@ -100,13 +100,6 @@ export function apartOnStage(doc: ArchDocument): ArchDocument {
 
 /** Whether the stage draws the layers of that drawing elsewhere than the file has them: a place taken from the stage is then no place of the file. */
 export const drawnApart = (doc: ArchDocument): boolean => apartOnStage(doc) !== doc
-
-/** Whether the two ends of a connector of that drawing lie in two parts of the page: it is then drawn without its bend points, and there is no place on the page that would be one of them. */
-export function endsLaidApart(doc: ArchDocument, { source, target }: Pick<EdgeItem, 'source' | 'target'>): boolean {
-  const down = downOnStage(doc)
-  const goes = (shape: ID): number => down?.get(doc.nodes[shape]?.layerId) ?? 0
-  return goes(source.nodeId) !== goes(target.nodeId)
-}
 
 /** The file after an edit of what the stage draws of it (`apartOnStage`): each place that the edit changed at the place that belongs to it in the file. */
 export function editOnStage(file: ArchDocument, edit: (drawn: ArchDocument) => ArchDocument): ArchDocument {

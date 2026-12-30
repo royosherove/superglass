@@ -44,6 +44,8 @@ import { serializeDocument, writtenTooLong } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
 import { withStoredPictures } from './files'
 import { withoutKeys } from './agent/harnesses'
+import { brandFontOut } from './brandFontOut'
+import { fontByHash } from './brands'
 import { logWithinSpan } from './logSpan'
 import { PageLine, pagesIn, roomOfProcess } from './pagesAtOnce'
 import { byLastName, wholeForLog } from './pathFromWorkspace'
@@ -1786,6 +1788,8 @@ export interface ExporterOptions {
   appUrl: () => string | null
   /** The workspace's folder, whose store holds the pictures a diagram names (./files); absent where an export is made with no workspace. */
   files?: string
+  /** The folder whose brands have the fonts of a file. Default: `files`. */
+  fontsOf?: () => string | undefined
   /** The clock of `EXPORT_LAYS_OUT_AT_MOST_MS` and of `EXPORT_PAINTS_AT_MOST_MS`: the work done so far, in milliseconds. Default: the processor time of this process; a test hands a clock of its own. */
   worked?: () => number
   /** True where a command exports a file by itself, with no server: the refusals of `EXPORT_LAYS_OUT_AT_MOST_MS` and of `EXPORT_PAINTS_AT_MOST_MS` then name none. */
@@ -1814,6 +1818,7 @@ function levelAsked(doc: ArchDocument, written: string): string | undefined {
 export class Exporter {
   private readonly appUrl: () => string | null
   private readonly files: string | undefined
+  private readonly fontsOf: () => string | undefined
   private readonly worked: () => number
   private readonly alone: boolean
   private readonly stopsHeard: boolean
@@ -1829,6 +1834,7 @@ export class Exporter {
   constructor(options: ExporterOptions) {
     this.appUrl = options.appUrl
     this.files = options.files
+    this.fontsOf = options.fontsOf ?? (() => options.files)
     this.worked = options.worked ?? workOfProcess
     this.alone = options.alone === true
     this.stopsHeard = options.stopsHeard === true
@@ -1967,7 +1973,7 @@ export class Exporter {
     const { extension, mime } = EXPORT_FORMATS[format]
     // The film of a kept recording is named after the drawing, as the app names the file that it saves of one.
     const filename = exportFileName(what === 'diagram' ? (phase ? nameAsOf(doc.name, phase) : doc.name) : what === 'recording' ? doc.name : filmed ? filmed.movie.name : entryName(what, doc, told), extension)
-    const toldWith = [inHand.told.said, notHeld, recording?.said].filter((one) => one !== undefined)
+    const toldWith = [inHand.told.said, notHeld, recording?.said, what === 'diagram' ? await brandFontOut(doc, format, this.fontsOf(), options.embedFont !== false) : undefined].filter((one) => one !== undefined)
     const saying = (sentences: readonly string[]): { said?: string; phase?: string } => ({ ...(sentences.length > 0 ? { said: sentences.join(' ') } : {}), ...(phase ? { phase: phase.name } : {}) })
 
     if (!Exporter.needsBrowser(format, options)) {
@@ -2037,7 +2043,10 @@ export class Exporter {
       if (embedFont) await loadSvgFonts()
       const wanted = text(options.background)
       const background = wanted === 'transparent' ? null : wanted === 'document' ? undefined : wanted
-      const { svg } = renderSvg(named, { layerIds, background, embedFont, solidPictures: await solidPictures(named, drawn, whilePainting('svg')), padding: number(options.padding), scale: number(options.scale), beforeDrawing, whileWorking: whileWorking('svg') })
+      const { brandFilesOf } = await import('../src/look/brandFiles')
+      const fonts = this.fontsOf()
+      const brandFiles = embedFont && fonts !== undefined ? await brandFilesOf(named, (hash) => fontByHash(fonts, hash)) : null
+      const { svg } = renderSvg(named, { layerIds, background, embedFont, brandFiles, solidPictures: await solidPictures(named, drawn, whilePainting('svg')), padding: number(options.padding), scale: number(options.scale), beforeDrawing, whileWorking: whileWorking('svg') })
       return new TextEncoder().encode(svg)
     }
     const { buildPptx, heldByDeck, picturesCounted, shapesOfDeck } = await import('../src/export/pptx')

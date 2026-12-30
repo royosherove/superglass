@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { fontSaid, typeSaid } from '../../look/testing/fontsMadeUp'
 import { createEdge, createNode } from '../../model/defaults'
 import { LABEL_FONT_FAMILY, labelFontFamily } from '../fonts'
 import { typedFont } from './typedFont'
@@ -23,5 +24,14 @@ describe('the font of the field in which a text is typed', () => {
     const tank = createNode({ id: 'tank', layerId: 'yard', x: 0, z: 0, label: 'Tank' })
     expect(typedFont(tank, undefined, false)).toBeUndefined()
     expect(typedFont({ style: { ...tank.style, font: 'mono' } }, undefined, false)).toBe('mono')
+  })
+
+  it('is the font of the brand for words that say none, with the usual family behind it, and not for one that says a font or for an amount', () => {
+    const type = typeSaid(fontSaid(420))
+    const tank = createNode({ id: 'tank', layerId: 'yard', x: 0, z: 0, label: 'Tank' })
+    expect(typedFont(tank, undefined, false, type)).toBe(type)
+    expect(family(undefined, hose(), false, type)).toBe(`'${type.id}', ${LABEL_FONT_FAMILY}`)
+    expect(typedFont(undefined, hose('mono'), false, type)).toBe('mono')
+    expect(typedFont(undefined, hose(), true, type)).toBeUndefined()
   })
 })

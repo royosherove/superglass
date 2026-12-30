@@ -848,7 +848,7 @@ describe('the help of embed', () => {
   })
 
   it('says that the block holds the whole diagram, also what a page does not show at first', () => {
-    expect(help()).toContain('The block holds the whole diagram, also what the page does not show at first (hidden layers, notes, decisions, kept runs): whoever can read the page can read all of it.')
+    expect(help()).toContain('The block holds the whole diagram, also what the page does not show at first (hidden layers, notes, decisions, kept runs and the files of a factory folder it was made from): whoever can read the page can read all of it.')
   })
 
   /** The one sentence of the network: a page of -o and a page that a printed block was pasted into load the viewer alike. */

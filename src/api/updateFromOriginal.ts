@@ -9,7 +9,9 @@ import { changedInWords } from './copySaid'
 import { idToCopy, isRecord, show, showLines, showSome } from './fields'
 import type { Fail, Fields } from './fields'
 import { count, inWords, takeOut, thingsIn } from './insertDiagram'
-import { originalId } from './originals'
+import { FOLLOWS_WHILE, whyNoFollowing } from './followSaid'
+import type { Follows } from './followSaid'
+import { holdsCopyOf, originalId } from './originals'
 import type { Originals } from './originals'
 
 /**
@@ -170,23 +172,46 @@ function broughtSaid(name: string, done: readonly Done[]): string {
   return `Brought ${copies.length === 1 ? `the copy of ${which} in ${copies[0].id} up to date` : `${copies.length} copies of ${which} up to date, in ${inIds(copies)}`}${parts.length === 0 ? '' : `: ${parts.join(', ')}`}.`
 }
 
+/** Turns following off for these copies, and does nothing else to them. */
+function turnedOff(copies: readonly Copy[]): { ids: ID[]; say: string; follows: Follows[] } {
+  const followed = copies.filter((copy) => copy.copyLive)
+  for (const copy of copies) delete copy.copyLive
+  const say = followed.length === 0
+    ? `${inIds(copies)}: ${copies.length === 1 ? 'this copy does' : 'these copies do'} not follow ${copies.length === 1 ? 'its original' : 'their originals'}, and nothing was changed.`
+    : `${inIds(followed)} ${followed.length === 1 ? 'no longer follows its original: it stays as it is' : 'no longer follow their originals: they stay as they are'} until updateFromOriginal brings what is new.`
+  return { ids: followed.map(({ id }) => id), say, follows: copies.map(({ id, copyOf }) => ({ diagram: id, from: copyOf, live: false })) }
+}
+
+/** Has these copies of one original follow it, and says so, with those that wait because something in them was changed here. */
+function turnedOn(of: string, done: readonly Done[]): string {
+  const copies = done.map(({ copy }) => copy)
+  for (const copy of copies) copy.copyLive = true
+  const changed = done.filter(({ did }) => did.stays.length > 0 || changedInWords(did.changedHere) !== undefined).map(({ copy }) => copy)
+  const waits = changed.length === 0 ? '' : ` ${inIds(changed)} ${changed.length === 1 ? 'has' : 'have'} changes of this drawing now, so ${changed.length === 1 ? 'it is' : 'they are'} left alone while those stand: updateFromOriginal brings what is new and keeps them.`
+  return `${inIds(copies)} ${copies.length === 1 ? 'follows' : 'follow'} ${idToCopy(of)} from now on: ${FOLLOWS_WHILE}${waits}`
+}
+
 /** Carries out "updateFromOriginal": the copies hold what their originals have now. */
-export function updateFromOriginalBy(f: Fields, door: UpdateDoor): { ids: ID[]; say: string; updated?: Array<{ diagram: ID; from: string }>; lost?: string[] } {
+export function updateFromOriginalBy(f: Fields, door: UpdateDoor): { ids: ID[]; say: string; updated?: Array<{ diagram: ID; from: string }>; lost?: string[]; follows?: Follows[] } {
   const { doc, fail, warn, originals } = door
   const from = f.text('from', { empty: false })
   const overwrite = f.boolean('overwrite')
   const looks = f.text('looks', { empty: false })
+  const live = f.boolean('live')
   const copies = copiesMeant(door, from)
   f.finish()
   if (looks !== undefined && looks !== 'original') return fail(`"looks" is "original", which takes the places and the looks of the original too, not ${show(looks)}. Left out, those given here stay.`)
   if (copies.length === 0) return { ids: [], say: 'This drawing holds no copy of another diagram: nothing was changed.' }
+  if (live === false) return overwrite || looks !== undefined ? fail('"live": false only ends the following, and brings nothing in: leave "overwrite" and "looks" out, or send them as an operation of their own first.') : turnedOff(copies)
   if (!originals) return fail('updateFromOriginal needs a workspace, where the originals are, and this drawing is in none here.')
 
   const lines: string[] = []
   const stay: string[] = []
+  const followed: string[] = []
   const lostDiagrams: string[] = []
   const lostAlong: string[] = []
   const done: Done[] = []
+  const follows: Follows[] = []
   let anyStayed = false
   for (const of of new Set(copies.map((copy) => copy.copyOf))) {
     const those = copies.filter((copy) => copy.copyOf === of)
@@ -199,7 +224,7 @@ export function updateFromOriginalBy(f: Fields, door: UpdateDoor): { ids: ID[]; 
     if (of === originals.itself) leave(`${inIds(those)}: the original ${show(of)} is this diagram itself.`)
     else if (!read) leave(`The original ${show(of)} of ${inIds(those)} is not in this workspace.`)
     else if ('unreadable' in read) leave(`The original ${show(of)} of ${inIds(those)} could not be read: ${showLines(read.unreadable)}`)
-    else if (originals.itself !== null && copiesIn(read.doc).some((copy) => copy.copyOf === originals.itself)) leave(`${show(of)} holds a copy of this diagram, so ${inIds(those)} would grow at every update of either.`)
+    else if (holdsCopyOf(read.doc, originals.itself)) leave(`${show(of)} holds a copy of this diagram, so ${inIds(those)} would grow at every update of either.`)
     else {
       const ofThis: Done[] = []
       for (const copy of those) {
@@ -223,6 +248,10 @@ export function updateFromOriginalBy(f: Fields, door: UpdateDoor): { ids: ID[]; 
       const brought = ofThis.filter(moved)
       if (brought.length > 0) lines.push(broughtSaid(read.doc.name, brought))
       done.push(...ofThis)
+      if (!live || ofThis.length === 0) continue
+      const whyNot = whyNoFollowing(of, read.doc, originals)
+      if (whyNot === undefined) follows.push(...ofThis.map(({ copy }) => ({ diagram: copy.id, from: of, live })))
+      followed.push(whyNot === undefined ? turnedOn(of, ofThis) : `${inIds(ofThis.map(({ copy }) => copy))} cannot follow ${idToCopy(of)}: ${whyNot}`)
     }
   }
 
@@ -243,11 +272,12 @@ export function updateFromOriginalBy(f: Fields, door: UpdateDoor): { ids: ID[]; 
     if (left > 0) lines.push(`${count(left, what)} did not come along: the drawing has no room for more.`)
   }
   if (letGo) lines.push(letGo)
+  lines.push(...followed)
   // What was drawn here and is gone comes before what stays, and a whole diagram before a connector.
   const lost = someOf([...lostDiagrams, ...lostAlong])
   for (const line of [...lost, ...someOf(stay)]) warn(line)
   const updated = brought.map(({ copy }) => ({ diagram: copy.id, from: copy.copyOf }))
-  return { ids: updated.map(({ diagram }) => diagram), say: lines.join(' '), ...(updated.length > 0 && { updated }), ...(lost.length > 0 && { lost }) }
+  return { ids: updated.map(({ diagram }) => diagram), say: lines.join(' '), ...(updated.length > 0 && { updated }), ...(follows.length > 0 && { follows }), ...(lost.length > 0 && { lost }) }
 }
 
 /** What of the drawings' own work went with the operations of a batch, a sentence each: read from an answer of any version. */

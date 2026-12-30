@@ -555,8 +555,8 @@ export class ArchClient {
   }
 
   /** The same with bytes as they are for the body. */
-  async requestBytes(method: string, pathname: string, bytes: Uint8Array): Promise<{ status: number; body: unknown }> {
-    return ArchClient.said(await this.send(method, pathname, { bytes }))
+  async requestBytes(method: string, pathname: string, bytes: Uint8Array, within?: number, most?: number): Promise<{ status: number; body: unknown }> {
+    return ArchClient.said(await this.send(method, pathname, { bytes, most, ...(within !== undefined && { signal: AbortSignal.timeout(within) }) }))
   }
 
   /**
@@ -843,6 +843,12 @@ export class ArchClient {
       ...(shown === undefined ? {} : { only: shown }),
       ...(phase === undefined ? {} : { phase }),
     }
+  }
+
+  /** The font of a brand of this workspace, by the SHA-256 of its file; null where the server has none, or no such answer yet. */
+  async font(hash: string): Promise<Uint8Array | null> {
+    const answer = await this.send('GET', `/api/fonts/${hash}`, { headers: { Accept: 'font/ttf' } })
+    return answer.status === 200 && answer.headers['content-type'] === 'font/ttf' ? new Uint8Array(answer.body) : null
   }
 
   /**

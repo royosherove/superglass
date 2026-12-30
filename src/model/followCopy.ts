@@ -170,7 +170,7 @@ function connectorOf(is: EdgeItem, looks: EdgeItem): EdgeItem {
   }
   const flow = withKeys(is.flow ?? {}, looks.flow ?? {}, FLOW_LOOK)
   const said: EdgeItem = { ...is, flow: Object.keys(flow).length > 0 ? flow : undefined }
-  const out = withKeys(looks, said, [...CONNECTOR_IS, 'flow', 'explainedBy', 'phase', 'until', 'factory', ...(moved ? (['waypoints', 'labelAlong'] as const) : [])])
+  const out = withKeys(looks, said, [...CONNECTOR_IS, 'flow', 'explainedBy', 'phase', 'until', 'factory', ...(moved ? (['waypoints', 'waypointsApart', 'labelAlong'] as const) : [])])
   return structuredClone({ ...out, source: end('source'), target: end('target') })
 }
 

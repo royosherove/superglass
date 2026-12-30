@@ -154,12 +154,12 @@ function shapeWhich(old: NodeItem, now: NodeItem, was: Version, is: Version): Wh
 function connectorWhich(old: EdgeItem, now: EdgeItem, was: Version, is: Version, band: boolean): Which[] {
   const which: Which[] = []
   if (old.label !== now.label) which.push('renamed')
-  const route = (edge: EdgeItem): unknown => (band ? [edge.source.nodeId, edge.target.nodeId, edge.waypoints, edge.labelAlong] : [edge.source, edge.target, edge.routing, edge.waypoints, edge.labelAlong])
+  const route = (edge: EdgeItem): unknown => (band ? [edge.source.nodeId, edge.target.nodeId, edge.waypoints, edge.labelAlong] : [edge.source, edge.target, edge.routing, edge.waypoints, edge.waypointsApart, edge.labelAlong])
   if (!alike(route(old), route(now))) which.push('route')
   if (band && !alike(old.value, now.value)) which.push('amount')
   if (!sameStyle(old.style, now.style, CONNECTOR_STYLE_TO_THE_LETTER)) which.push('restyled')
   if (!alike(old.factory, now.factory)) which.push('run')
-  const told = ['label', 'source', 'target', 'routing', 'waypoints', 'labelAlong', 'style', 'factory', 'explainedBy', ...(band ? ['value'] : [])]
+  const told = ['label', 'source', 'target', 'routing', 'waypoints', 'waypointsApart', 'labelAlong', 'style', 'factory', 'explainedBy', ...(band ? ['value'] : [])]
   if (!alike(without(old, told), without(now, told)) || !alike(explained(old, was.explanations), explained(now, is.explanations))) which.push('other')
   return which
 }

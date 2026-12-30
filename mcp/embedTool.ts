@@ -14,6 +14,7 @@ import { BLOCK_BOUND } from '../src/embed/block/blockForm'
 import { blockPage } from '../src/embed/block/blockPage'
 import { BLOCK_OPTIONS } from '../src/embed/block/blockOptions'
 import type { BlockOption, BlockOptions } from '../src/embed/block/blockOptions'
+import { brandFilesOf } from '../src/look/brandFiles'
 import { BLOCK_SAID, embedSaid, notYetSaid } from '../src/embed/block/blockSaid'
 import { SCRIPT_LINE } from '../src/embed/block/makeBlock'
 import { pageOfMany, TITLE_OF_MANY } from '../src/embed/block/pageOfMany'
@@ -71,17 +72,19 @@ interface PageAsked {
 async function pageOfThem(over: OverSeveral, connection: Connection, asked: PageAsked, written: EmbedToolGiven['written']): Promise<{ text: string; file: string }> {
   const { options, offline, title, alone, notYet, app } = asked
   const laid: Laid[] = []
+  const fonts: Array<{ label: string; said: string }> = []
   let length = 0
   const { done, refused, notTried, forAll } = await severally(over, async (id) => {
     const document = drawingTaken(id, (await over.client.get(id)).document)
     const kept = keptListed(document).length
     if (kept > 0) throw new Error(`it ${keepsFiles(kept)}, and a page would hold what they say. ${COPIED_IN_THE_APP}`)
-    const said = embedSaid(document, options)
+    const said = embedSaid(document, options, await brandFilesOf(document, (hash) => over.client.font(hash)))
     const label = idToCopy(id)
     if ('refused' in said) {
       laid.push({ label, name: document.name })
       throw new Error(said.refused)
     }
+    if (said.font !== undefined) fonts.push({ label, said: said.font })
     length += said.div.length
     // Past the bound there is no page, so no element is kept any more.
     if (length > MOST_OF_MANY) for (const one of laid) one.element = ''
@@ -107,6 +110,7 @@ async function pageOfThem(over: OverSeveral, connection: Connection, asked: Page
       offline ? `It opens from the file with no internet: keep ${VIEWER_FILE} and ${NOTICES_FILE} beside it, one of each for every page of that folder.` : 'It needs the internet when it opens: it loads the viewer. With "offline": true the viewer stands beside it.',
       WHOLE,
       ...notesOn(shown),
+      ...linesOf(fonts),
       ...(offline || notYet === undefined ? [] : [notYet]),
       ...notOnIt,
       ...(isPath(file) ? [] : [PATH_IS_IN_THE_FACTS.trim()]),
@@ -219,7 +223,7 @@ export function registerEmbedTool(server: McpServer, given: EmbedToolGiven, publ
       }
       return onDiagram(oneOf(id), async (client, name, connection) => {
         const document = drawingTaken(name, (await client.get(name)).document)
-        const said = embedSaid(document, options)
+        const said = embedSaid(document, options, await brandFilesOf(document, (hash) => client.font(hash)))
         if ('refused' in said) throw new Error(said.refused)
         const kept = keptListed(document).length
         const shapes = summarize(document).totalShapes
@@ -232,6 +236,7 @@ export function registerEmbedTool(server: McpServer, given: EmbedToolGiven, publ
           shapes,
           options,
           ...(said.note === undefined ? {} : { note: said.note }),
+          ...(said.font === undefined ? {} : { font: said.font }),
           ...(said.picturesOutside > 0 ? { picturesOutside: said.picturesOutside } : {}),
           ...(said.modelsOutside > 0 ? { modelsOutside: said.modelsOutside } : {}),
           ...(said.pastViewer ? { pastViewer: true } : {}),

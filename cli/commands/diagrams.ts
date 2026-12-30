@@ -49,7 +49,7 @@ import { openOnce } from '../openOnce'
 import { LONGEST_PATH, pathSaid } from '../pathSaid'
 import { nextTyped } from '../nextTyped'
 import { commandOver, toCopy } from '../toCopy'
-import { describeWhere, expandHome, fileStem, noRevisions, openDiagram, originalsBeside, replaceFile, resolveWhere, shown } from '../where'
+import { copiesOfFileFollow, describeWhere, expandHome, fileStem, nameFromFile, noRevisions, openDiagram, originalsBeside, replaceFile, resolveWhere, shown } from '../where'
 import type { DiagramHandle, Where } from '../where'
 import { asTyped, fixAnswer, fixFound, fixLine, fixSaid, foundAgain, severalFixedSaid, triedSaid, typedAgain, typedOf } from './checkFix'
 import type { FixedOne, Fixing } from './checkFix'
@@ -58,6 +58,7 @@ import { AS_SANKEY, AS_SHAPES, askEachPage, drawnOf, lookedAt, madeOf, makeEachP
 import type { DrawioPageRead, PageAnswer } from './newFromDrawio'
 import { FROM_READS, readFileOf } from './newFromFile'
 import { folderOfOps, newFromFolder } from './newFromFolder'
+import type { Drawn } from './newFromFolder'
 import { responseCommand } from './response'
 import { threatsCommand } from './threats'
 
@@ -115,14 +116,6 @@ Examples
       text: `${plural(diagrams.length, 'diagram')} ${where.kind === 'server' ? 'on' : 'in'} ${place}\n\n${table(['ID', 'NAME', 'LAYERS', 'SHAPES', 'CONNECTORS', 'MODIFIED (UTC)'], rows)}`,
     }
   },
-}
-
-/** `software-factory.superglass.json` → `Software factory` */
-export function nameFromFile(file: string): string {
-  const base = fileStem(file)
-    .replace(/[-_]+/g, ' ')
-    .trim()
-  return base === '' ? 'Untitled diagram' : base.charAt(0).toUpperCase() + base.slice(1)
 }
 
 interface Made {
@@ -289,9 +282,9 @@ const wearing = (args: Parsed): Array<{ op: 'setSettings'; brand: string }> => {
  * Makes the one diagram of a command line of `new`: empty, of operations, of a factory folder, or of `page`, a
  * page of a file of another diagram tool that was read, and answers where it was made. `asking`: a dry run, for
  * which the workspace is asked what would be made, or become of the one that stands, and nothing is written. `several`: the file has other pages too.
- * `opsRead`: the operations, where they were read before.
+ * `opsRead`: the operations, where they were read before; `opsDrawn`: what they drew, in the place of them.
  */
-async function newDiagram(ctx: Context, args: Parsed, page?: DrawioPageRead, { asking = false, several = false, opsRead }: { asking?: boolean; several?: boolean; opsRead?: readonly unknown[] } = {}): Promise<PageAnswer> {
+async function newDiagram(ctx: Context, args: Parsed, page?: DrawioPageRead, { asking = false, several = false, opsRead, opsDrawn }: { asking?: boolean; several?: boolean; opsRead?: readonly unknown[]; opsDrawn?: Drawn } = {}): Promise<PageAnswer> {
   const factoryFolder = text(args, 'from-open-factory')
   const folder = factoryFolder === undefined ? undefined : readFactoryFolderOf(ctx, args, factoryFolder)
   if (folder === undefined) {
@@ -322,7 +315,7 @@ async function newDiagram(ctx: Context, args: Parsed, page?: DrawioPageRead, { a
   // The name is held as a workspace holds one, cleaned and cut as a file's reader would: the file keeps what is read from it.
   const nameHeld = cutTo(cleanText(name, 'name'), LIMITS.name)
   // A factory folder is drawn here, so that the drawing keeps the files that were read: each door below is handed the whole drawing, and so it is of a draw.io file.
-  const kept = page !== undefined ? drawnOf(page, nameHeld) : folder === undefined || drawing === undefined ? undefined : drawnKeepingItsFolder(nameHeld, drawing, folder.factory)
+  const kept = opsDrawn ?? (page !== undefined ? drawnOf(page, nameHeld) : folder === undefined || drawing === undefined ? undefined : drawnKeepingItsFolder(nameHeld, drawing, folder.factory))
   const document = kept === undefined ? undefined : (JSON.parse(serializeDocument(kept.doc, { compact: true })) as unknown)
 
   const otherName = (standing: OtherNamed): string => waysPast(standing, args, several ? page?.number : undefined)
@@ -345,7 +338,8 @@ async function newDiagram(ctx: Context, args: Parsed, page?: DrawioPageRead, { a
     const inKept = kept !== undefined && worn.length > 0 ? kept : { results: [], warnings: [] }
     const placed = stands && replace ? await replaceFile(target, built.doc, ctx.io.cwd, asking) : undefined
     if (placed === undefined && !asking) await writeDiagramFile(target, built.doc)
-    const { copies } = asking || placed?.changed === false ? {} : await new Workspace(path.dirname(target)).copiesAfter(fileStem(target), { after: placed?.doc ?? built.doc, originals, anew: true })
+    const { copies } = asking || placed?.changed === false ? {} : await new Workspace(path.dirname(target)).copiesAfter(fileStem(target), { after: placed?.doc ?? built.doc, originals, anew: true, results: built.results })
+    if (!asking && placed?.changed !== false) await copiesOfFileFollow(target)
     const said = shown(target, ctx.io.cwd)
     made = {
       json: { file: target, name: built.doc.name },
@@ -428,7 +422,7 @@ async function newOfNoOtherTool(ctx: Context, args: Parsed): Promise<Outcome> {
     return newDiagram(ctx, args, undefined, { asking: flag(args, 'dry-run') === true })
   }
   if (list(args, 'leave-out').length > 0) throw new UsageError(USAGE.leaveOutAlone, 'new')
-  return newFromFolder(ctx, args, folder, wearing(args), (there, { id, replace, ops, asking, strict }) => newDiagram(there, { positionals: [nameFromFile(id)], values: { id, ...(replace && { replace }), ...(strict && { strict }) } }, undefined, { opsRead: ops, asking }))
+  return newFromFolder(ctx, args, folder, wearing(args), (there, { id, replace, ops, asking, strict, drawn }) => newDiagram(there, { positionals: [nameFromFile(id)], values: { id, ...(replace && { replace }), ...(strict && { strict }) } }, undefined, { opsRead: ops, opsDrawn: drawn, asking }))
 }
 
 /**
@@ -491,6 +485,7 @@ Options
   --from-ops <folder>    make a diagram of each file in the folder whose name ends in .ops.json:
                          orders.ops.json makes "orders". All are read and tried first, and where
                          one is refused nothing is made: the answer says what is wrong with each.
+                         One that another holds a copy of (insertDiagram "from") is made first.
                          Links, hidden names and folders inside are left out and counted
   --skip-refused         with a folder: make the others where one is refused, and exit with 4
   --strict               with --from-ops: refuse operations that would leave a warning, such as a story

@@ -1363,6 +1363,12 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   same choice and the same `layerNames: false` rule them: `rowNamesOnPage` asks. On the stage a name is called
   `sheet-tab` as a tab is, so the names of the shapes keep off it. Tests: `rowNames.test.ts`,
   `LayerRowNames.test.tsx`, `export/rowNamesInStill.test.ts` and `export/flat/layersApartInFiles.test.ts`.
+- **A connector whose ends such a view draws at different steps down the page has bends of its own there.**
+  `EdgeItem.waypointsApart` holds them, each measured from the shape at the nearer end, so a bend goes along when a
+  layer is given more room. `model/bendsApart.ts` is the one place that turns them into places of the page and
+  back; `laidApart` puts them on the drawn copy as its `waypoints`, and the 3D view never reads them. The router
+  gives each connector of one column a line of its own there and goes round the shapes of every layer
+  (`isOnePage` of `model/layersApart.ts`). Tests: `bendsApart.test.ts`, `routing.layersApart.test.ts`.
 - **Each layer sheet lies around the shapes of its own layer.** Where a sheet lies is answered in one file,
   `scene/stage/sheets/sheetBox.ts`: `layerSheet` gives the box of one layer's sheet, around the shapes of that
   layer, and `stackSheet` the box that holds every sheet. What draws, hides or is pressed by one sheet asks the
@@ -1684,6 +1690,10 @@ the rest, Esc folds it back into the shape, and several shapes can share one dia
   `diagram.updateCopy` run the operations `insertDiagram` and `updateFromOriginal` in the page, each as one step
   of Undo. What a window says before it writes is what the same functions of the model answer on a drawing that
   is thrown away. Both need the workspace of a local server; the windows come with their first opening.
+- A copy that follows its original (`"live": true`): `server/copiesFollow.ts` waits until a changed diagram stands
+  still, and sends the ordinary update to each diagram that `.copies.json` notes as following it, originals first
+  (`src/api/copyOrder.ts`). `src/api/followLive.ts` says which copies are left alone and why, to the round and to the
+  check alike. The word in the drawing (`copyLive`) counts only beside the note of the workspace.
 - Files, autosave and JSON export always contain every sub-diagram (flattened form). Image, SVG and video
   exports show the open diagram; PowerPoint and PDF add a section for each sub-diagram reachable from it in
   which something is drawn. An empty inner diagram gets no slide and no page, and the shape that leads to it
@@ -3768,6 +3778,11 @@ and connectors' labels are not names.
   paints a name on its plate: in the label font, or, for a shape whose style says the monospace font, in
   that font where the page has its face and the font draws every letter of the name (`nameInMono`), each
   line as wide as its letters by `MONO_ADVANCE` and set from the left.
+- **The font of a brand.** A drawing whose brand has a font keeps the widths of its letters, and
+  `src/look/brandType.ts` hands them to whatever measures words: the stage, the check, the routes and the flat
+  files all break a name in the same places, with the font's file or without it. Off the page `measuredAs` says
+  whose drawing is measured. `src/scene/brandFaces.ts` brings the file to the page by its hash, and
+  `src/look/brandFiles.ts` and `src/export/brandInFiles.ts` put the letters that are used into a file.
 - **Who shows.** A name is small when its own size on screen is under the floor, `NAME_FLOOR` (11 px, or the
   size it is drawn at when that is smaller), measured as a person sees it (`NAME_MEASURE`). The small names
   come in one order (`nameOrder`). The names in hand always show (`namesInHand`): the shape pointed at, the

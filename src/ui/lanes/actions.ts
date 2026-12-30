@@ -79,7 +79,7 @@ export function arrangeInLanes(): void {
   useDoc.getState().apply((draft) => {
     applyLanes(draft, plan)
     for (const planned of Object.values(tidy.edges)) draft.edges[planned.id] = planned
-  })
+  }, { placesOfFile: true })
   const after = currentDoc()
   // The store kept none of it and said why.
   if (after === doc) return
@@ -124,7 +124,7 @@ export function putShapesBack(): void {
   let shapes = 0
   useDoc.getState().apply((draft) => {
     shapes = putBack(draft, places)
-  })
+  }, { placesOfFile: true })
   // The store kept none of it and said why.
   if (currentDoc() === doc) return
   toast(putBackSays(shapes, undoKey()), 'success')

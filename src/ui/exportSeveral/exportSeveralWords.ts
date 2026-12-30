@@ -74,6 +74,7 @@ export function willMake(make: Make, diagrams: number, onOneSheet: number): stri
 export const SEVERAL_SAYS = {
   otherWorkspace: 'Another workspace was opened at this address, and the ticks are of the one before. Close this window and open it again for the diagrams that are there now.',
   serverGone: `The ${NAME.display} server does not answer any more.`,
+  sentElsewhere: 'The server sends what this window asks to another address, such as a page to sign in. Load this page again, then export again.',
   answered: (status: number): string => `The server answered with the error ${status}.`,
   noPicture: 'The server sent no picture.',
   tooLong: (most: number): string => `The server sent more than ${sizeWords(most)}, so it was not read to its end.`,

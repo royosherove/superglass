@@ -63,6 +63,12 @@ describe('the height of a picture that fits its drawing', () => {
     }
   })
 
+  it('counts the line under a shape as wide as it is drawn: a long name of a file widens the picture and does not lose its ends', () => {
+    const linking = (file: string): ArchDocument =>
+      stalls(0, () => ({ x: 0, z: 0 }), [0, 1, 2, 3].map((at) => ({ op: 'addShape', concept: 'linked-diagram', id: `l${at}`, label: 'Plan', position: { x: (at % 2) * 300, z: at < 2 ? 0 : 300 }, linkedDiagram: file })))
+    expect(heightOfPicture(linking('./the-long-plan-of-the-harbour-and-its-warehouses.superglass.json'), null, 1600, FLAT)!).toBeLessThan(heightOfPicture(linking('./plan.superglass.json'), null, 1600, FLAT)!)
+  })
+
   it('leaves the ways of the connectors out where they are not found in time, and asks the clock for each', () => {
     const joined = stalls(8, (at) => ({ x: at * 260, z: 0 }), Array.from({ length: 6 }, (_, at) => ({ op: 'connect', from: `s${at}`, to: `s${at + 2}` })))
     let asked = 0

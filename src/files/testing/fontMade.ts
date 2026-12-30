@@ -21,6 +21,19 @@ export function heap(points: number): number[] {
   const letter = [...u16(1, 0, 0, 0, 0), ...u16(points - 1), ...u16(0), ...marks]
   return letter.length % 2 === 0 ? letter : [...letter, 0]
 }
+/** A letter of so many points in one place, with five bytes for each. */
+export const heavy = (points: number): number[] => [...u16(1, 0, 0, 0, 0), ...u16(points - 1), ...u16(0), ...Array.from({ length: points }, () => 1), ...Array.from({ length: points * 4 + (points % 2) }, () => 0)]
+/** The list of characters of a font in which all of them have the first letter. */
+export const allOneLetter = (first: number, last: number): number[] => {
+  const body = [...u16(4, 0, 0, 0), ...u16(last, 0xffff), ...u16(0), ...u16(first, 0xffff), ...u16(0, 1), ...u16(4, 0)]
+  const letters = Array.from({ length: last - first + 1 }, () => u16(1)).flat()
+  return [...u16(0, 1, 3, 1), ...u32(12), ...u16(4, 6 + body.length + letters.length, 0), ...body, ...letters]
+}
+/** A font of 25 KB that has one heavy letter for the whole keyboard: with a letter for each character it is more than 2 MB. */
+export function oneHeavyLetter(): Uint8Array {
+  const letters = [BOX, heavy(5_000)]
+  return madeTtf({ characters: [0x20], tables: { cmap: allOneLetter(0x20, 0x7e), glyf: letters.flat(), loca: u32(0, BOX.length, BOX.length + letters[1].length) } })
+}
 /** A letter that is made of others. */
 export const madeOf = (...parts: number[]): number[] => [...u16(-1, 0, 0, 0, 0), ...parts.flatMap((part, n) => [...u16(n < parts.length - 1 ? 0x22 : 0x2, part), 0, 0])]
 

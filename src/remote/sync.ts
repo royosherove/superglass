@@ -419,6 +419,8 @@ function whoChanged(by: string): string {
   if (by.startsWith('browser')) return 'in another tab'
   if (by === 'file') return 'on disk'
   if (by === 'cli') return 'from the command line'
+  // A copy in the drawing that follows its original (server/copiesFollow.ts).
+  if (by === 'live') return 'with the original of a copy'
   return 'by an agent'
 }
 

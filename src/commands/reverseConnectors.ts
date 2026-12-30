@@ -206,7 +206,7 @@ export function reverseConnectors(): void {
   useDoc.getState().apply((draft) => {
     for (const [id, turn] of turns) Object.assign(draft.edges[id], turn)
     for (const [id, look] of Object.entries(plan?.looks ?? {})) Object.assign(draft.edges[id], look)
-  })
+  }, { placesOfFile: true })
   const moved = new Set(leftTheirLine(before, turns, getRoutes))
   const doc = currentDoc()
   // What is said names each shape as the stage draws it.

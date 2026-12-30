@@ -4,6 +4,8 @@ import { BufferAttribute, BufferGeometry, Mesh, MeshBasicMaterial, Vector3 } fro
 import type { Camera, Group, Material, Object3D, WebGLRenderer } from 'three'
 import { connectorLook, playbackIsAnimating, stagePicture, stageTies, stationLook, stepShapes } from '../../factory'
 import { pictureIsSingle } from '../../factory/workShown'
+import { brandTypeOf } from '../../look/brandType'
+import type { BrandType } from '../../look/brandType'
 import { backgroundOf } from '../../model/backgroundOf'
 import { resolveTextColor } from '../../model/colors'
 import { nodeLabelPlacement } from '../../model/defaults'
@@ -67,7 +69,7 @@ import { penSeedOfName } from './nameByPen'
 import { backAsSeen, barsByHand, sidesAsLaid } from './sideAsLaid'
 import { lineInRoom, lineUnderSaid, measuredLine, nameBlocks } from './nameLink'
 import type { MeasuredLine } from './nameLink'
-import { loadNameFonts, measureName, monoFontsFor, pageHasMonoFace, paintName, plateOffset, plateOver, tabKey, tabReach } from './namePaint'
+import { brandFontFor, loadNameFonts, measureName, monoFontsFor, pageHasMonoFace, paintName, plateOffset, plateOver, tabKey, tabReach } from './namePaint'
 import type { NameTab, NameWords } from './namePaint'
 import { roomBeforeMark, roomInZone, titleLines } from './titleMark'
 import { arcShare, atRest, awaitsSize, breakMeasure, cameraTaken, captureIsClip, choiceSeen, forcedNames, isSmall, layOutNames, lineWidth, lingers, looksForTabs, NAME_GONE, namesArriving, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NO_STAGE, nameBlock, nameDrawOrder, nameFades, nameGround, nameInMono, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, readableSize, readAgainst, restsAsOpened, seenAcross, sizeWaited, stageRemembered, stepClock, stepName, tabInZone, tabSeen, titleInCorner, titleOnTabAt, whoseLine } from './nameRules'
@@ -155,6 +157,8 @@ interface Named {
   saysMono: boolean
   /** It is broken, measured and painted in the monospace font (`nameInMono`). */
   mono: boolean
+  /** The font of the brand that it is broken, measured and painted in, where its shape says no font. */
+  type: BrandType | undefined
   /** Its seed text where the pen writes it (`penSeedOfName`), with what that was answered for; null until it is asked. */
   pen: { load: NameLoad; drawnAt: number; besideByPen: boolean | undefined; seed: string | undefined } | null
   ink: string
@@ -482,6 +486,7 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
     for (const start of scenario.starts ?? []) if ((start.at.diagram ?? null) === open) starts.add(start.at.node)
   }
   const background = backgroundOf(doc)
+  const brandType = brandTypeOf(doc.settings)
   const named = new Map<ID, Named>()
   let index = 0
   for (const node of Object.values(doc.nodes)) {
@@ -502,8 +507,9 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
     const mono = inFont !== null && nameInMono(node.style.font, true, inFont.text, inFont.link)
     const { text, link, whole } = inFont !== null && mono ? inFont : read()
     if (text === '') continue
+    const type = node.style.font === undefined ? brandType : undefined
     const was = before.get(node.id)
-    if (was && was.node === node && was.index === at && was.link === link && was.mono === mono && was.rim === (was.lies === 'face' ? node.style.fill : background)) {
+    if (was && was.node === node && was.index === at && was.link === link && was.mono === mono && was.type === type && was.rim === (was.lies === 'face' ? node.style.fill : background)) {
       was.degree = degree.get(node.id) ?? 0
       was.ends = endsWork(doc, node, starts)
       named.set(node.id, was)
@@ -527,6 +533,7 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
       italic: node.style.italic,
       saysMono,
       mono,
+      type,
       pen: null,
       ink: resolveTextColor(node, background),
       rim,
@@ -603,7 +610,7 @@ function makeBlock(named: Named, drawnAt: number): void {
   const room = standingSize(node)
   const wrapAt = named.lies === 'under' ? captionWidth(room) : named.lies === 'corner' ? cornerTitle(room, fontSize, signBefore(named), radiusDrawn(node.kind, room, node.style)).width : faceLabelBox(node.kind, room, fontSize).maxWidth
   const variant = fontVariant(named.bold, named.italic)
-  const own = wrapLines(named.text, wrapAt, breakMeasure(named.mono, drawnAt, variant))
+  const own = wrapLines(named.text, wrapAt, breakMeasure(named.mono, drawnAt, variant, named.type))
   named.madeFor = drawnAt
   named.madeSign = signBefore(named)
   named.wrapAt = wrapAt
@@ -626,7 +633,7 @@ function penOf(named: Named, load: NameLoad, { besideByPen }: SmallName): string
 function floorWidth(named: Named): (line: string) => number {
   const size = readableSize(named.madeFor)
   const variant = fontVariant(named.bold, named.italic)
-  return (line) => measureName(line, size, named.bold, named.italic, named.mono) || lineWidth(line, size, variant)
+  return (line) => measureName(line, size, named.bold, named.italic, named.mono ? 'mono' : named.type) || lineWidth(line, size, variant, named.type)
 }
 
 /** The two blocks a name is asked by at the floor's size, for its own words on these lines. */
@@ -708,6 +715,8 @@ function Names() {
   const namedRef = useRef<Map<ID, Named>>(new Map())
   const madeFor = useRef<{ doc: ArchDocument | null; links: WorkspaceNames; handed: number; fonts: number; under: string }>({ doc: null, links: undefined, handed: -1, fonts: 0, under: '' })
   const fonts = useRef(0)
+  /** The font of the brand that the page was asked for: it is asked once for a drawing. */
+  const typeAsked = useRef<BrandType | undefined>(undefined)
   const load = useRef<NameLoad | null>(null)
   /**
    * What the first layout of a drawing left for the second. `both`: a choice of "Shapes show" is on, and both
@@ -1737,6 +1746,15 @@ function Names() {
           invalidate()
         })
       }
+      const type = brandTypeOf(doc.settings)
+      const face = brandFontFor(type, typeAsked.current)
+      typeAsked.current = type
+      if (face) {
+        void face.then(() => {
+          fonts.current++
+          invalidate()
+        })
+      }
       // What lies under a title may have turned with the document: it is asked anew below.
       madeFor.current = { doc, links, handed: smallNamesEpoch(), fonts: fonts.current, under: '' }
     }
@@ -1803,6 +1821,7 @@ function Names() {
         bold: entry.bold,
         italic: entry.italic,
         mono: entry.mono,
+        type: entry.type,
         pen: penOf(entry, asked, small),
         ink: entry.ink,
         rim: readAgainst(entry.against, entry.shown.put ? entry.shown.put.place : entry.place, entry.tab !== null),

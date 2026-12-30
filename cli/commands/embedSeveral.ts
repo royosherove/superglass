@@ -3,6 +3,7 @@ import { summarize } from '../../src/api/outline'
 import { SCRIPT_LINE_BESIDE } from '../../src/embed/block/besideNames'
 import { BLOCK_CONTRACT, VIEWER_ADDRESS, VIEWER_FILE } from '../../src/embed/block/blockAddress.mjs'
 import type { BlockOptions } from '../../src/embed/block/blockOptions'
+import { brandFontFiles } from '../brandFontFiles'
 import { embedSaid, notYetSaid } from '../../src/embed/block/blockSaid'
 import { SCRIPT_LINE } from '../../src/embed/block/makeBlock'
 import { MOST_OF_MANY, pageOfMany, TITLE_OF_MANY } from '../../src/embed/block/pageOfMany'
@@ -65,12 +66,12 @@ async function laidOne(ctx: Context, { label, open }: DiagramAsked, { options }:
   // A drawing of a folder is found for good only by its read, so the look is taken again.
   if (page !== undefined) await refusePageOverDrawing(page, handle)
   const { document, warnings } = drawingTaken(handle, read)
-  const made = embedSaid(document, options)
+  const made = embedSaid(document, options, await brandFontFiles(document, handle))
   if ('refused' in made) {
     hand.laid.push({ label, name: document.name })
     throw new CliError(made.refused, EXIT.refused)
   }
-  const { name, div, length, pastViewer, picturesOutside, modelsOutside } = made
+  const { name, div, length, pastViewer, picturesOutside, modelsOutside, font } = made
   hand.length += div.length
   if (hand.length > MOST_OF_MANY) for (const one of hand.laid) one.element = ''
   hand.laid.push({ label, name, element: hand.length > MOST_OF_MANY ? '' : div, pastViewer, outside: picturesOutside + modelsOutside })
@@ -78,10 +79,11 @@ async function laidOne(ctx: Context, { label, open }: DiagramAsked, { options }:
     for (const warning of warnings) ctx.io.err(`Warning: ${label}: ${warning}`)
     const kept = keptSaid(read.kept)
     if (kept !== undefined) ctx.io.err(`${label}: ${kept}`)
+    if (font !== undefined) ctx.io.err(`Note: ${label}: ${font}`)
   }
   const outside = { ...(picturesOutside > 0 ? { picturesOutside } : {}), ...(modelsOutside > 0 ? { modelsOutside } : {}) }
   const body = page === undefined && hand.length <= MOST_OF_MANY ? { body: div } : {}
-  return { json: { ...identity(handle), name, ...body, bytes: length, shapes: summarize(document).totalShapes, ...(pastViewer ? { pastViewer } : {}), ...outside, warnings, ...read.kept }, text: '' }
+  return { json: { ...identity(handle), name, ...body, bytes: length, shapes: summarize(document).totalShapes, ...(pastViewer ? { pastViewer } : {}), ...outside, ...(font === undefined ? {} : { font }), warnings, ...read.kept }, text: '' }
 }
 
 /** How the runner answered, as far as this command reads it. */

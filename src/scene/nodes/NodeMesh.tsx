@@ -12,6 +12,8 @@ import { isWalled, zoneDashPaint, zoneLinePaint, zoneWalled } from '../../geomet
 import { useLabelWithLink } from '../../ui/linkedDiagram/workspaceNames'
 import { useZoneWallsInUse } from '../../ui/settings/zoneWallChoices'
 import { lineColor } from '../../freehand/ink'
+import { brandTypeOf, inBrandType } from '../../look/brandType'
+import type { BrandType } from '../../look/brandType'
 import { wireframeFace, wireframeFill } from '../../freehand/wireframe'
 import { backgroundOf } from '../../model/backgroundOf'
 import { hoverColor, inkFor, isDark, labelOnBackground, resolveTextColor, selectionColor } from '../../model/colors'
@@ -40,6 +42,7 @@ import type { TellMark } from '../cornerMarks/CornerMarks'
 import { signOnStage } from '../cornerMarks/zoneSignRules'
 import { interaction } from '../interaction'
 import { presenceOpacity } from '../layerDive'
+import { useBrandType } from '../brandFaces'
 import { shapeHaloInk, wearsHalo } from '../look/haloOfShape'
 import { ShapeHalo } from '../look/ShapeHalo'
 import { HaloWithinBound } from '../look/WithinBound'
@@ -111,6 +114,8 @@ interface Setting {
   wired: boolean
   /** Whether the fill of the shape gets the slanted lines of the pen. */
   filled: boolean
+  /** The font of the brand of the drawing, for a shape that says none. */
+  brandType: BrandType | undefined
 }
 
 /** How far gone a shape that was just removed is: 0 just removed … 1 gone. Written by NodesView every frame. */
@@ -131,7 +136,7 @@ const answersNoRay = (): false => false
 
 function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
   const { id, kind, size, style, layerId } = node
-  const { elevation, rank, background, layerLocked, billboardLabels, passes, wired, filled } = setting
+  const { elevation, rank, background, layerLocked, billboardLabels, passes, wired, filled, brandType } = setting
   const in3d = useUI((s) => s.viewMode === '3d')
   const wireframe = useWireframe((s) => s.on)
   const walls = useZoneWallsInUse()
@@ -426,7 +431,7 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
             label={typed ?? drawnLabel}
             size={stands}
             under={nameTop(node)}
-            style={style}
+            style={inBrandType(style, brandType)}
             placement={placement}
             // Ink for whatever the name is drawn on: the shape's own colour for a name on its face (artwork
             // that carries its name included), the sheet for a caption or a title.
@@ -502,10 +507,11 @@ function LiveNode({ node }: { node: NodeItem }) {
   const passes = useDoc((s) => penPasses(s.doc, node))
   const wired = useDoc((s) => wiredByHand(s.doc, node.kind))
   const filled = useDoc((s) => filledByHand(s.doc, node))
+  const brandType = useBrandType()
   const flags = useNodeFlags(id, layerId)
   const setting = useMemo(
-    () => ({ elevation, rank, background, layerLocked, billboardLabels, passes, wired, filled }),
-    [elevation, rank, background, layerLocked, billboardLabels, passes, wired, filled],
+    () => ({ elevation, rank, background, layerLocked, billboardLabels, passes, wired, filled, brandType }),
+    [elevation, rank, background, layerLocked, billboardLabels, passes, wired, filled, brandType],
   )
   return <NodeView node={node} setting={setting} flags={flags} />
 }
@@ -549,6 +555,7 @@ export const LeavingNodeMesh = memo(function LeavingNodeMesh({ node, doc, leavin
       passes: penPasses(doc, node),
       wired: wiredByHand(doc, node.kind),
       filled: filledByHand(doc, node),
+      brandType: brandTypeOf(doc.settings),
     }),
     [doc, node],
   )

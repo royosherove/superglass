@@ -1,3 +1,4 @@
+import { apartOnPage } from './bendsApart'
 import { footprintBounds, rectsIntersect, rectUnion } from './geometry'
 import type { Rect2 } from './geometry'
 import { keepSheetBox, sheetBoxKept } from './layerSheet'
@@ -40,8 +41,11 @@ export interface LaidCopy {
   laidApart?: true
 }
 
+/** Whether a drawing is the copy in which the layers lie apart: the page is then one level, whatever heights the two ends of a connector have. */
+export const isOnePage = (doc: ArchDocument & LaidCopy): boolean => doc.laidApart === true
+
 /** Whether a flat view of that drawing lays its layers apart: the setting, or the copy in which that is done. */
-export const liesApart = (doc: ArchDocument & LaidCopy): boolean => doc.settings.layersApart === true || doc.laidApart === true
+export const liesApart = (doc: ArchDocument & LaidCopy): boolean => doc.settings.layersApart === true || isOnePage(doc)
 
 /** The layers of each floor of a diagram, the top floor first: those that the flat view keeps in one picture when it lays the layers apart. */
 export function floorsOf(content: DiagramContent, read: SankeysRead = readSankeys(content)): ID[][] {
@@ -139,13 +143,14 @@ function shapeDown(shape: NodeItem, down: number): NodeItem {
 
 /**
  * A connector whose ends went down that far: with its bends where both went alike, each held to what a file may hold. Else the bends are left out,
- * as a phase that moves one end leaves them out: they were made for the places that the two shapes had.
+ * as a phase that moves one end leaves them out: they were made for the places that the two shapes had. In their place
+ * come those that were made for this page (`waypointsApart`). `source` and `target`: where the two shapes lie on it.
  */
-function connectorDown(connector: EdgeItem, from: number, to: number): EdgeItem {
-  if (!connector.waypoints || (from === 0 && to === 0)) return connector
-  if (from === to) return { ...connector, waypoints: connector.waypoints.map((bend) => placeMoved(bend, { x: 0, z: from }, WORLD)) }
-  const { waypoints: _bends, ...straight } = connector
-  return straight
+function connectorDown(connector: EdgeItem, from: number, to: number, source: Vec2 | undefined, target: Vec2 | undefined): EdgeItem {
+  if (from === to) return connector.waypoints && from !== 0 ? { ...connector, waypoints: connector.waypoints.map((bend) => placeMoved(bend, { x: 0, z: from }, WORLD)) } : connector
+  if (!connector.waypoints && !connector.waypointsApart) return connector
+  const { waypoints: _bends, waypointsApart, ...straight } = connector
+  return waypointsApart?.length && source && target ? { ...straight, waypoints: apartOnPage(waypointsApart, source, target) } : straight
 }
 
 /** A layer whose kept sheet lies that far down the page. */
@@ -180,11 +185,14 @@ function contentApart<Content extends DiagramContent>(doc: ArchDocument, content
   const endGoes = (shape: ID): number => goes(content.nodes[shape]?.layerId)
   const before = asked?.down === offsets ? asked : undefined
   const onItsLayer = (shape: ID): boolean => before?.file.nodes[shape]?.layerId === content.nodes[shape]?.layerId
+  /** Bend points of the page lie where the shape has them, so it must be the shape that it was. */
+  const standsStill = (edge: EdgeItem, shape: ID): boolean => (edge.waypointsApart ? before?.file.nodes[shape] === content.nodes[shape] : onItsLayer(shape))
+  const nodes = laidTable(content.nodes, (shape) => (goes(shape.layerId) > 0 ? shapeDown(shape, goes(shape.layerId)) : shape), before && { file: before.file.nodes, drawn: before.drawn.nodes, goesAsBefore: () => true })
   const laid: Content = {
     ...content,
     layers: content.layers.map((layer) => layerDown(layer, goes(layer.id))),
-    nodes: laidTable(content.nodes, (shape) => (goes(shape.layerId) > 0 ? shapeDown(shape, goes(shape.layerId)) : shape), before && { file: before.file.nodes, drawn: before.drawn.nodes, goesAsBefore: () => true }),
-    edges: laidTable(content.edges, (edge) => connectorDown(edge, endGoes(edge.source.nodeId), endGoes(edge.target.nodeId)), before && { file: before.file.edges, drawn: before.drawn.edges, goesAsBefore: (edge) => onItsLayer(edge.source.nodeId) && onItsLayer(edge.target.nodeId) }),
+    nodes,
+    edges: laidTable(content.edges, (edge) => connectorDown(edge, endGoes(edge.source.nodeId), endGoes(edge.target.nodeId), nodes[edge.source.nodeId]?.position, nodes[edge.target.nodeId]?.position), before && { file: before.file.edges, drawn: before.drawn.edges, goesAsBefore: (edge) => standsStill(edge, edge.source.nodeId) && standsStill(edge, edge.target.nodeId) }),
   }
   return sankeysOf(content).reduce((diagram, sankey) => withSankey(diagram, { ...sankey, at: { x: sankey.at.x, z: sankey.at.z + sankeyGoes(read, offsets, sankey.id) } }), laid)
 }

@@ -8,6 +8,7 @@ import { backgroundOf, hasOtherBackgrounds, onePage } from '../model/backgroundO
 import { isDark, isHexColor, parseHex, toHex } from '../model/colors'
 import { contentBounds, nodeBaseY, shapeBoxes } from '../model/geometry'
 import { layerElevation, visibleEdges, visibleNodes } from '../model/layers'
+import { nameAsDrawn } from '../model/linkedDiagram'
 import { storeyPlaces } from '../model/storey'
 import type { ArchDocument, ID } from '../model/types'
 import { bridge } from '../scene/bridge'
@@ -28,6 +29,7 @@ import { roughTabWidth, tabLabel } from '../scene/stage/sheets/tabSlide'
 import { apartOnStage } from '../store/apartOnStage'
 import { asKept, beforeGesture, lendStage, stillOnStage, useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
+import { useWorkspaceNames } from '../ui/linkedDiagram/workspaceNames'
 import { ALONE_MARGIN, aloneSize, drawnAlone } from './shapesAlone'
 
 /**
@@ -447,10 +449,13 @@ export function framedPoints(
     }
   }
   // A name under its shape (an icon tile's, a picture's) lies on the sheet south of the footprint and may be
-  // wider than it: the four corners of the room it takes, as the stage draws it.
+  // wider than it: the four corners of the room it takes, as the stage draws it, with the line that a shape
+  // which links to a diagram says under its name (`nameAsDrawn`).
+  const { names } = useWorkspaceNames.getState()
   for (const node of shapes) {
     const y = nodeBaseY(drawn, node)
-    for (const corner of nameOnStage(node)?.corners ?? []) points.push(new THREE.Vector3(corner.x, y, corner.z))
+    const label = nameAsDrawn(node, names)
+    for (const corner of nameOnStage(label === node.label ? node : { ...node, label })?.corners ?? []) points.push(new THREE.Vector3(corner.x, y, corner.z))
   }
   try {
     // Routes are worked out for the document itself (and remembered for it); only which ones count changes.

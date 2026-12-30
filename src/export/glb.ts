@@ -44,6 +44,7 @@ import { captionFloats, labelFloats } from '../model/labelFloats'
 import { layerElevation, visibleEdges } from '../model/layers'
 import { sheetShapeOf } from '../model/layerSheet'
 import { nodeStandingHeight } from '../model/nodeStanding'
+import { IN_NO_BRAND, measuredAs } from '../look/brandType'
 import { labelWords } from '../model/noteDocPlain'
 import { cornerHanded, radiusDrawn } from '../model/radiusWord'
 import { sheetOutline } from '../model/sheetPlace'
@@ -1789,5 +1790,6 @@ export async function buildGlb(doc: ArchDocument, options: GlbOptions = {}): Pro
   const pictures = inBrowser ? await loadPictures(doc, options.shownNodeIds) : new Map<string, HTMLImageElement>()
   const models = await modelsInHand(Object.values(doc.nodes), doc.files)
   const marks = withText ? await paintedMarks(doc) : null
-  return writeGlb(buildModel(doc, options, inBrowser ? createLabelPainter() : null, pictures, models, marks))
+  // The model has its words in the usual font whatever the brand of the drawing, so they are fitted in that.
+  return writeGlb(measuredAs(IN_NO_BRAND, () => buildModel(doc, options, inBrowser ? createLabelPainter() : null, pictures, models, marks)))
 }

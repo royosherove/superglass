@@ -36,7 +36,8 @@ describe('a drawing that only explains, said once for the whole drawing', () => 
     expect(text).not.toContain(OFFER)
     expect(text).not.toContain('intended')
     expect(describeDocument(doc)).toContain('explains and does not run')
-    expect(describeChanges(SHOP, doc).join('\n')).toContain('the drawing now only explains and does not run')
+    expect(describeChanges(SHOP, doc)).toEqual(['the drawing now only explains and does not run'])
+    expect(describeChanges(doc, SHOP)).toEqual(['the drawing no longer says that it only explains'])
     // A shape that is added later is no reason to list them again.
     expect(factoryProblems(applyOps(doc, [{ op: 'addShape', label: 'Paint box', concept: 'agent' }]).doc)).toEqual([])
   })

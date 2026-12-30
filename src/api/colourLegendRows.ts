@@ -42,10 +42,15 @@ export function readColourMeanings(f: Fields, fail: Fail): ColourMeaning[] | nul
     const before = byColour.get(colour)
     if (before !== undefined) return fail(`"colours" names one colour twice, as ${show(before)} and as ${show(key)}. Give it one line of words.`)
     byColour.set(colour, key)
-    const words = sent.requiredText(key, 'what the colour means, in a few words', { max: LEGEND_WORDS_MOST, kept: 'label' }).trim()
-    if (/[\n\u2028\u2029]/.test(words)) return fail(`${show(sent.path(key))} is one line of a legend: write its words without a line break.`)
-    return { colour, words }
+    return { colour, words: legendWordsSent(sent, key, 'what the colour means, in a few words', fail) }
   })
+}
+
+/** The words of a row as they were sent: one line, within the bound. */
+export function legendWordsSent(f: Fields, key: string, what: string, fail: Fail): string {
+  const words = f.requiredText(key, what, { max: LEGEND_WORDS_MOST, kept: 'label' }).trim()
+  if (/[\n\u2028\u2029]/.test(words)) return fail(`${show(f.path(key))} is one line of a legend: write its words without a line break.`)
+  return words
 }
 
 /** Where the patch of colour lies in a sample: as far from its sides as the line of a connector's sample. */

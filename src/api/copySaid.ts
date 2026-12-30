@@ -16,10 +16,10 @@ export function changedInWords({ shapes, connectors, others }: ChangedHere): str
   return parts.length === 0 ? undefined : inWords(parts)
 }
 
-/** `, a copy of bakery`; nothing for a diagram that is no copy. */
-export function copyOfSaid({ copyOf, copyPhase }: SubDiagram): string {
+/** `, a copy of bakery (set to follow it)`; nothing for a diagram that is no copy. Whether the workspace was asked for that too, its check says. */
+export function copyOfSaid({ copyOf, copyPhase, copyLive }: SubDiagram): string {
   if (copyOf === undefined) return ''
-  return `, a copy of ${idToCopy(copyOf)}${copyPhase === undefined ? '' : ` as of its phase ${quotedWhole(copyPhase)}`}`
+  return `, a copy of ${idToCopy(copyOf)}${copyPhase === undefined ? '' : ` as of its phase ${quotedWhole(copyPhase)}`}${copyLive ? ' (set to follow it)' : ''}`
 }
 
 /** The same, with what was changed in the copy since it was made or last brought up to date. */
@@ -33,5 +33,7 @@ export function copySaid(doc: ArchDocument, diagram: SubDiagram): string {
 /** What became of the note of a copy; undefined where it says what it said. */
 export function copyTurnedSaid(was: SubDiagram, is: SubDiagram): string | undefined {
   if (was.copyOf !== is.copyOf || was.copyPhase !== is.copyPhase) return is.copyOf === undefined ? `is no longer kept as a copy of ${idToCopy(was.copyOf ?? '')}` : `is now kept as${copyOfSaid(is).slice(1)}`
-  return is.copyOf !== undefined && was.copyPrint !== is.copyPrint ? 'brought up to date with its original' : undefined
+  if (is.copyOf === undefined) return undefined
+  const said = [was.copyPrint !== is.copyPrint && 'brought up to date with its original', was.copyLive !== is.copyLive && (is.copyLive ? 'set to follow its original' : 'no longer set to follow its original')].filter((one) => one !== false)
+  return said.length === 0 ? undefined : said.join(', ')
 }

@@ -26,7 +26,7 @@ import { appDir } from './paths'
 /** The name of the diagram of an id where the drawing comes from; undefined where none lies there. */
 export type NameOfDiagram = (id: string) => Promise<string | undefined>
 
-/** The names of the diagrams that lie where a drawing comes from, and which folder that is. */
+/** The names of the diagrams that lie where a drawing comes from, and which folder that is: its brands have the fonts of the files. */
 export interface NamesOfFolder {
   folder: string
   nameOf: NameOfDiagram
@@ -64,7 +64,7 @@ interface Drawing {
   close: () => Promise<void>
 }
 
-async function drawingServer(stopsHeard: boolean): Promise<Drawing> {
+async function drawingServer(stopsHeard: boolean, fontsOf: () => string | undefined): Promise<Drawing> {
   // The server's workspace is a folder of these exports' own: made for this user alone, under a name that nobody
   // can lay beforehand, so the server reads nothing that another account put in the system's temporary folder.
   // A drawing is handed to the exporter and never written there; what is laid is the name of a diagram that a
@@ -93,7 +93,7 @@ async function drawingServer(stopsHeard: boolean): Promise<Drawing> {
   try {
     // An export asks no agent for anything, so its server is started with none: while it runs, no other program
     // of this computer can have an agent started through this server.
-    const running = await startServer({ port: 0, dir, watch: false, appDir: appDir(), agents: false, stopsHeard })
+    const running = await startServer({ port: 0, dir, watch: false, appDir: appDir(), agents: false, stopsHeard, fontsOf })
     return {
       running,
       namesLaid: async (document, nameOf) => {
@@ -129,7 +129,7 @@ export function localExports({ stopsHeard = false } = {}): LocalExports {
       standing = undefined
       await drawing.then((other) => other.close(), () => undefined)
     }
-    standing ??= { drawing: drawingServer(stopsHeard), folder, under: new Set() }
+    standing ??= { drawing: drawingServer(stopsHeard, () => standing?.folder), folder, under: new Set() }
     standing.folder ??= folder
     return standing
   }
@@ -150,7 +150,7 @@ export function localExports({ stopsHeard = false } = {}): LocalExports {
       if (!isExportFormat(format) || !Exporter.needsBrowser(format, options) || options.what === 'recording') {
         // An unknown format is refused by the exporter itself, with the list of the ones there are; and so is a kept
         // recording, the list of them and a film of one alike: a server keeps them, and no server is started for one.
-        return new Exporter({ appUrl: () => null, alone: true }).export(document, format, options)
+        return new Exporter({ appUrl: () => null, alone: true, fontsOf: () => names?.folder }).export(document, format, options)
       }
       return onServer(names?.folder, async ({ running, namesLaid }) => {
         if (names) await namesLaid(document, names.nameOf)

@@ -98,9 +98,26 @@ async function mustAnswer(client: ArchClient, how: string): Promise<Where> {
   return { kind: 'server', client, health }
 }
 
+/** The folders that a command works on without a server. */
+const folders = new WeakMap<Io, Workspace[]>()
+
+/** At the end of a command: the copies that follow a diagram which it changed are brought up to date, as a server does it a moment after a change. */
+export async function copiesFollowAtEnd(io: Io): Promise<void> {
+  for (const workspace of folders.get(io) ?? []) await workspace.copiesFollowNow()
+  folders.delete(io)
+}
+
+/** The same for a diagram that was changed by the path of its file. */
+export async function copiesOfFileFollow(file: string): Promise<void> {
+  const workspace = new Workspace(path.dirname(file))
+  workspace.writtenBeside(fileStem(file), 'cli')
+  await workspace.copiesFollowNow()
+}
+
 /** A folder of diagram files with no server: this process works on it itself, and holds the icon sets of its packs as a server does. */
-function onFolder(folder: string): Where {
+function onFolder(folder: string, io: Io): Where {
   const workspace = new Workspace(folder)
+  folders.set(io, [...(folders.get(io) ?? []), workspace])
   holdPackSetsOf(workspace.dir)
   return { kind: 'folder', workspace }
 }
@@ -108,7 +125,7 @@ function onFolder(folder: string): Where {
 /** The workspace a command works in: a running server, or a folder of diagram files. */
 export async function resolveWhere(globals: Globals, io: Io, label = 'cli'): Promise<Where> {
   if (globals.server !== undefined) return mustAnswer(clientFor(globals.server, label), 'given with --server')
-  if (globals.dir !== undefined) return onFolder(path.resolve(io.cwd, expandHome(globals.dir, io.home)))
+  if (globals.dir !== undefined) return onFolder(path.resolve(io.cwd, expandHome(globals.dir, io.home)), io)
   const named = variableSet(io.env, 'SERVER')
   if (named?.value) return mustAnswer(clientFor(named.value, label), `from ${named.setAs}`)
   const client = new ArchClient(defaultServerUrl(io.env), label)
@@ -131,7 +148,7 @@ export async function resolveWhere(globals: Globals, io: Io, label = 'cli'): Pro
         `To work on the same folder from anywhere, pass --dir <folder>, set ${variableWritten('DIR')}, or start a server on it: ${commandName()} serve --dir <folder> --background`,
     )
   }
-  return onFolder(folder)
+  return onFolder(folder, io)
 }
 
 /** `http://127.0.0.1:4317` or the folder path: where the work happened, for messages. */
@@ -440,6 +457,14 @@ export function fileStem(file: string): string {
   return fileNameParts('drawing', name, 'in any capitals')?.stem ?? name.replace(/\.json$/i, '')
 }
 
+/** The name of the diagram that a file makes, where nobody gives it one: `software-factory.superglass.json` → `Software factory` */
+export function nameFromFile(file: string): string {
+  const base = fileStem(file)
+    .replace(/[-_]+/g, ' ')
+    .trim()
+  return base === '' ? 'Untitled diagram' : base.charAt(0).toUpperCase() + base.slice(1)
+}
+
 /** The name a file's earlier states are kept under: what the file is called without its ending, so that a file renamed from one ending to another keeps them. */
 function historyName(file: string): string {
   return fileStem(file) || 'diagram'
@@ -541,7 +566,8 @@ async function appliedToFile(file: string, ops: readonly unknown[], options: App
       await writeDiagramText(file, diagramFileText(document))
     }
   }
-  const { copies } = options.dryRun ? {} : await new Workspace(path.dirname(file)).copiesAfter(fileStem(file), { before: document, after: applied.doc, originals })
+  const { copies } = options.dryRun ? {} : await new Workspace(path.dirname(file)).copiesAfter(fileStem(file), { before: document, after: applied.doc, originals, results: applied.results })
+  if (changed && !options.dryRun) await copiesOfFileFollow(file)
   return { results: bend?.results ?? applied.results, warnings: [...warnings, ...applied.warnings], kept, revision: null, changed: changed || bend?.cleared === true, summary: summarize(applied.doc), next: options.dryRun ? undefined : applied.next, copies }
 }
 
@@ -608,6 +634,7 @@ function fileHandle(file: string, cwd: string): DiagramHandle {
       if (stepped === null) throw new CliError(`There is nothing to undo for ${shown(file, cwd)}: no earlier state of it is kept (the last 50 changes made through ${NAME.display} are).`, EXIT.refused)
       const { nothingToUndo, ...said } = saidOfAStep(stepped)
       if (nothingToUndo !== undefined) throw new CliError(`There is nothing to undo for ${shown(file, cwd)}: ${nothingToUndo}`, EXIT.refused)
+      await copiesOfFileFollow(file)
       return { summary: summarize(stepped.written ?? document), revision: null, remaining: 0, ...said }
     },
     export: async (format, options, by) => (by?.export ?? exportLocally)((await readFile(file)).document, format, options, namesIn(new Workspace(path.dirname(file)))),

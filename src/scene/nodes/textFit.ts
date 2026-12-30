@@ -1,5 +1,6 @@
 import { holdsBoxCharacters, MONO_ADVANCE, MONO_LINE_HEIGHT } from '../../look/mono'
-import type { ShapeFont } from '../../model/types'
+import { isBrandType, typeInHand } from '../../look/brandType'
+import type { BrandType, WordFont } from '../../look/brandType'
 import { bundledAdvance, estimatedAdvance, UNITS_PER_EM } from './fontMetrics'
 import type { FontVariant } from './fontMetrics'
 import { needsSystemFont, wordsStayWhole } from './labelText'
@@ -22,7 +23,7 @@ export const LINE_HEIGHT = 1.2
  * True for words that the monospace font draws and that hold a box-drawing or a block character: the font draws
  * such characters to meet their neighbours, on their line and on the lines above and below.
  */
-export function drawsFrames(text: string, font?: ShapeFont): boolean {
+export function drawsFrames(text: string, font?: WordFont): boolean {
   return font === 'mono' && holdsBoxCharacters(text) && !needsSystemFont(text, font)
 }
 
@@ -31,7 +32,7 @@ export function drawsFrames(text: string, font?: ShapeFont): boolean {
  * box-drawing or a block character stand at the font's own line distance, where the lines of a frame meet; every
  * other text keeps `LINE_HEIGHT`. The stage, the inline label editor and the exports ask here.
  */
-export function lineHeightOf(text: string, font?: ShapeFont): number {
+export function lineHeightOf(text: string, font?: WordFont): number {
   return drawsFrames(text, font) ? MONO_LINE_HEIGHT : LINE_HEIGHT
 }
 /** A label is never shrunk below this fraction of the font size its shape asks for. */
@@ -48,13 +49,14 @@ export function fontVariant(bold: boolean, italic: boolean): FontVariant {
 }
 
 /**
- * Width of one character as a fraction of the font size: read from the label font for every character it
- * draws (accented letters included), assumed for the rest, which the system's fonts draw.
+ * Width of one character as a fraction of the font size: what the drawing keeps of the font of its brand, else
+ * read from the label font for every character it draws (accented letters included), assumed for the rest, which
+ * the system's fonts draw.
  */
-function advance(char: string, variant: FontVariant): number {
+export function advance(char: string, variant: FontVariant, type?: BrandType): number {
   const code = char.codePointAt(0) ?? 32
   if (code < 32) return 0
-  return (bundledAdvance(code, variant) ?? estimatedAdvance(code)) / UNITS_PER_EM
+  return type?.advance(code, variant === 'bold' || variant === 'boldItalic') ?? (bundledAdvance(code, variant) ?? estimatedAdvance(code)) / UNITS_PER_EM
 }
 
 export interface TextBlock {
@@ -66,8 +68,8 @@ export interface TextBlock {
   wideWords: number
 }
 
-/** The block a text occupies when wrapped at `maxWidth`, in the units of `fontSize`; `font` is the font its shape asks for. */
-export function layoutText(text: string, fontSize: number, maxWidth: number, variant: FontVariant, font?: ShapeFont): TextBlock {
+/** The block a text occupies when wrapped at `maxWidth`, in the units of `fontSize`; `font` is the font its shape asks for. Absent: that of the brand of the drawing in hand, else the usual one. */
+export function layoutText(text: string, fontSize: number, maxWidth: number, variant: FontVariant, font?: WordFont): TextBlock {
   return laidOut(text, fontSize, maxWidth, variant, font, wordsStayWhole(text))
 }
 
@@ -75,7 +77,7 @@ export function layoutText(text: string, fontSize: number, maxWidth: number, var
  * The lines of a text as `layoutText` breaks them at `maxWidth`, as texts: as many as its block counts. A line
  * comes without the white space that ends it, so the widths of its characters add up to its inked width.
  */
-export function textLines(text: string, fontSize: number, maxWidth: number, variant: FontVariant, font?: ShapeFont): string[] {
+export function textLines(text: string, fontSize: number, maxWidth: number, variant: FontVariant, font?: WordFont): string[] {
   const lines: string[] = []
   laidOut(text, fontSize, maxWidth, variant, font, wordsStayWhole(text), lines)
   return lines
@@ -96,9 +98,10 @@ function closed(into: string[], line: string[], count: number): string[] {
  * `layoutText` for a caller that knows already whether the words of the text stay `whole`. Where a list is
  * handed, the lines are collected `into` it as the walk breaks them.
  */
-function laidOut(text: string, fontSize: number, maxWidth: number, variant: FontVariant, font: ShapeFont | undefined, whole: boolean, into?: string[]): TextBlock {
+function laidOut(text: string, fontSize: number, maxWidth: number, variant: FontVariant, font: WordFont | undefined, whole: boolean, into?: string[]): TextBlock {
   // In the monospace font every character is that font's one advance wide, unless the system's fonts paint the text.
   const mono = font === 'mono' && !needsSystemFont(text, font)
+  const type = font === undefined ? typeInHand() : isBrandType(font) ? font : undefined
   let lines = 1
   let widest = 0
   let wideWords = 0
@@ -129,7 +132,7 @@ function laidOut(text: string, fontSize: number, maxWidth: number, variant: Font
       newLine()
       continue
     }
-    const width = (mono ? MONO_ADVANCE : advance(char, variant)) * fontSize
+    const width = (mono ? MONO_ADVANCE : advance(char, variant, type)) * fontSize
     const isSpace = WHITE_SPACE.test(char)
     if (!isSpace && count > 0 && pen + width > maxWidth) {
       if (previousBreaks) {
@@ -176,7 +179,7 @@ function laidOut(text: string, fontSize: number, maxWidth: number, variant: Font
  * no size gives every word room, `MIN_FIT`: a whole word then runs over the box the least. A text whose words
  * are cut (`wordsStayWhole`) takes the largest size at which its block is low enough instead.
  */
-export function fitScale(text: string, fontSize: number, maxWidth: number, maxHeight: number, variant: FontVariant, font?: ShapeFont): number {
+export function fitScale(text: string, fontSize: number, maxWidth: number, maxHeight: number, variant: FontVariant, font?: WordFont): number {
   if (!Number.isFinite(maxHeight)) return 1
   const whole = wordsStayWhole(text)
   let fitsWithCutWords: number | null = null

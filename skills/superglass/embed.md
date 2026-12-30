@@ -50,8 +50,8 @@ is on the page: read that list, for `--all` takes every diagram of the workspace
 
 Say these before the page goes out, each in a sentence:
 
-- The block holds the whole diagram, also what the page does not show at first (hidden layers, notes,
-  decisions, kept runs): whoever can read the page can read all of it.
+- The block holds the whole diagram, also what the page does not show at first (hidden layers, notes, decisions,
+  kept runs and the files of a factory folder it was made from): whoever can read the page can read all of it.
 - A page with the block needs the internet when it opens: it loads the viewer. A page that `-o` wrote with
   `--offline` does not: the viewer stands beside it, so the page and the two files beside it go out together.
 - Pictures and 3D models whose bytes a workspace stores outside the diagram are not in the block.

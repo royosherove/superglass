@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ASCII_ADVANCES } from '../scene/nodes/fontMetrics'
 import { legendOfId, legendRowIds, legendZoneId } from './legendIds'
 import { LEGEND_ADVANCES, LEGEND_NAME_ROOM, legendPlaces, legendTextRoom } from './legendLaid'
-import type { Footprint } from './legendLaid'
+import type { Footprint, LegendPlaces } from './legendLaid'
 
 const SAMPLE: Footprint = { width: 64, depth: 16 }
 
@@ -25,9 +25,12 @@ const lieOnEachOther = (a: Rect, b: Rect): boolean => a.minX < b.maxX && b.minX 
 /** Texts of `count` rows whose words grow from 9 letters to 67. */
 const textsOf = (count: number): Footprint[] => Array.from({ length: count }, (_, row) => legendTextRoom(9 + 2 * row))
 
+/** The places of texts beside samples of one size. */
+const placesOf = (texts: readonly Footprint[]): LegendPlaces => legendPlaces(texts.map((text) => ({ sample: SAMPLE, text })))
+
 /** The frame of every sample and of every text of a legend, a row after another. */
 function framesOf(texts: readonly Footprint[]): { zone: Footprint; frames: Rect[] } {
-  const { zone, rows } = legendPlaces(SAMPLE, texts)
+  const { zone, rows } = placesOf(texts)
   return { zone, frames: rows.flatMap((row, at) => [rectOf(row.sample, SAMPLE), rectOf(row.text, texts[at])]) }
 }
 
@@ -54,7 +57,7 @@ describe.each([1, 4, 30])('the places of a legend of %i rows', (count) => {
   })
 
   it('stands each text on the line of its sample, to its right, and all texts begin at one edge', () => {
-    const { rows } = legendPlaces(SAMPLE, texts)
+    const { rows } = placesOf(texts)
     expect(rows.every((row) => row.text.z === row.sample.z)).toBe(true)
     const edges = new Set(rows.map((row, at) => row.text.x - texts[at].width / 2))
     expect(edges.size).toBe(1)
@@ -77,14 +80,14 @@ describe('the ids of a legend', () => {
 
 describe('the places of a legend', () => {
   it('make the zone as wide as its widest text asks, and no wider for a narrow one beside it', () => {
-    const wide = legendPlaces(SAMPLE, [legendTextRoom(60), legendTextRoom(8)])
-    const narrow = legendPlaces(SAMPLE, [legendTextRoom(8), legendTextRoom(8)])
+    const wide = placesOf([legendTextRoom(60), legendTextRoom(8)])
+    const narrow = placesOf([legendTextRoom(8), legendTextRoom(8)])
     expect(wide.zone.width).toBeGreaterThan(narrow.zone.width)
     expect(wide.zone.depth).toBe(narrow.zone.depth)
   })
 
   it('grow the zone by one same step a row', () => {
-    const depths = [1, 2, 3].map((count) => legendPlaces(SAMPLE, textsOf(count)).zone.depth)
+    const depths = [1, 2, 3].map((count) => placesOf(textsOf(count)).zone.depth)
     expect(depths[2] - depths[1]).toBe(depths[1] - depths[0])
   })
 

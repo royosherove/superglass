@@ -21,6 +21,8 @@ export interface Originals {
   read: ReadonlyMap<string, Read>
   /** The diagrams of the workspace, asked for only where an operation names one that it does not have. */
   there: ReadonlyArray<{ id: string; name: string }>
+  /** The way from the drawing over this original back to itself, by the copies that follow by themselves, as `ringOf` gives it; undefined where there is none. */
+  ring?: (original: string) => readonly string[] | undefined
 }
 
 /** How a workspace is read: one diagram by its id (null where it has none of that id), and the list of them all. */
@@ -54,6 +56,9 @@ export function originalId(from: string): string | null {
   return place.id ?? place.file
 }
 
+/** Whether a drawing holds a copy of the diagram of this id. */
+export const holdsCopyOf = (doc: ArchDocument, id: string | null): boolean => id !== null && Object.values(subDiagramsOf(doc)).some(({ copyOf }) => copyOf === id)
+
 /** Whether these operations bring copies up to date: which originals are read for them is said by the drawing. */
 export function updatesCopies(ops: unknown): boolean {
   return Array.isArray(ops) && ops.some((op) => isRecord(op) && op.op === 'updateFromOriginal')
@@ -71,7 +76,7 @@ interface Wanted {
 }
 
 /** Each diagram that these operations take a copy of, once, in the order they name them. `drawing`: the one that they are for, whose copies name their originals. */
-function originalsNamed(ops: readonly unknown[], drawing: ArchDocument | undefined): Map<string, Wanted> {
+export function originalsNamed(ops: readonly unknown[], drawing: ArchDocument | undefined): Map<string, Wanted> {
   const named = new Map<string, Wanted>()
   const want = (id: string | null, index: number, by: Wanted['by']): void => {
     if (id === null || named.has(id)) return

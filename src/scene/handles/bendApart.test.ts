@@ -6,7 +6,6 @@ import { bakeryStack } from '../../model/testing/bakeryStack'
 import type { ID, Vec2 } from '../../model/types'
 import { apartOnStage } from '../../store/apartOnStage'
 import { useDoc } from '../../store/docStore'
-import { LAYERS_APART_SAYS } from '../../store/layersApartSays'
 import { useUI } from '../../store/uiStore'
 import { IDLE, useHandleState } from './handleStore'
 import { removeBend } from './bendRemoval'
@@ -28,7 +27,7 @@ vi.mock('../interaction', () => ({ interaction: { claimPointer: vi.fn() } }))
 
 const ALONG = 'along'
 const bends = (id: ID = ALONG) => useDoc.getState().doc.edges[id].waypoints
-const seen = () => apartOnStage(useDoc.getState().doc).edges[ALONG].waypoints
+const seen = (id: ID = ALONG) => apartOnStage(useDoc.getState().doc).edges[id].waypoints
 
 function press(at: Vec2): ThreeEvent<PointerEvent> {
   const native = new PointerEvent('pointerdown', { button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse', clientX: at.x, clientY: at.z })
@@ -70,14 +69,38 @@ describe('a connector in the flat view that draws the layers apart', () => {
     expect(useUI.getState().toasts).toEqual([])
   })
 
-  it('that joins two layers has no bend point on the page: the pull says where it is bent, and the bends of the file stay', () => {
+  it('that joins two layers is bent there by points of its own, which the 3D view does not have', () => {
     const across = 'Shop1-Kitchen1'
-    useDoc.getState().updateEdge(across, { routing: 'straight', waypoints: [{ x: 40, z: 30 }] })
+    const { doc } = useDoc.getState()
+    useDoc.getState().setDocument({ ...doc, edges: { ...doc.edges, [across]: { ...doc.edges[across], routing: 'straight', waypoints: [{ x: 40, z: 30 }] } } })
     const before = useDoc.getState().doc
     const middle = { x: 0, z: 220 }
     expect(startLinePull(press(middle), across)).toBe(true)
     pull(middle, { x: 90, z: 0 })
+    expect(seen(across)).toEqual([{ x: 90, z: 220 }])
+    expect(bends(across), 'the bends of the 3D view').toEqual([{ x: 40, z: 30 }])
+    expect(useDoc.getState().doc.edges[across].waypointsApart).toEqual([{ end: 'source', x: 90, z: 220 }])
+
+    startBendMove(press({ x: 90, z: 220 }), across, 0, { x: 90, y: 0, z: 220 })
+    pull({ x: 90, z: 220 }, { x: 0, z: 100 })
+    expect(useDoc.getState().doc.edges[across].waypointsApart, 'nearer the kitchen').toEqual([{ end: 'target', x: 90, z: -120 }])
+    expect(seen(across)).toEqual([{ x: 90, z: 320 }])
+
+    removeBend(across, 0)
+    expect([seen(across), bends(across)]).toEqual([undefined, [{ x: 40, z: 30 }]])
+    expect(useDoc.getState().doc.edges[across]).not.toHaveProperty('waypointsApart')
+    for (let step = 0; step < 3; step++) useDoc.getState().undo()
     expect(useDoc.getState().doc).toBe(before)
-    expect(useUI.getState().toasts.map(({ message }) => message)).toEqual([LAYERS_APART_SAYS])
+    expect(useUI.getState().toasts).toEqual([])
+  })
+
+  it('that runs straight down between two layers with right angles is pulled aside at its middle too: no part of it rises there', () => {
+    const { doc } = useDoc.getState()
+    useDoc.getState().setDocument({ ...doc, edges: { down: createEdge({ id: 'down', source: 'Shop3', target: 'Kitchen1' }) } })
+    const middle = { x: 0, z: 320 }
+    expect(startLinePull(press(middle), 'down')).toBe(true)
+    pull(middle, { x: 130, z: 0 })
+    expect(seen('down')!.every(({ x }) => x === 130)).toBe(true)
+    expect(useUI.getState().toasts).toEqual([])
   })
 })

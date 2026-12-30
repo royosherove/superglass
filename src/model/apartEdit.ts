@@ -1,3 +1,4 @@
+import { apartFromPage, withApart } from './bendsApart'
 import { keepSheetBox, sheetBoxKept } from './layerSheet'
 import type { LaidCopy, LayersDown } from './layersApart'
 import { readSankeys, sankeysOf, withSankey } from './sankey'
@@ -11,8 +12,9 @@ import { WORLD } from './validate'
  * the layer of that thing goes down: the 3D view then has it at the place that belongs to it on its own layer.
  *
  * - A place that the edit left is the very number of the file, and one that it put back where it was is so too.
- * - A connector between two layers that go down differently is shown without its hand-made bends. The file keeps
- *   them; they go along where the edit moved both its shapes by one step, as they do in the 3D view.
+ * - A connector between two layers that go down differently is shown with the bends that were made for this page
+ *   (./bendsApart.ts), and what the edit left of them is written there. The bends of the 3D view are not shown and
+ *   stay in the file; they go along where the edit moved both its shapes by one step, as they do in the 3D view.
  * - Whatever says no place is as the edit left it. The setting stays in the file, though the copy does not say it.
  *
  * Pure: neither drawing is written.
@@ -79,6 +81,15 @@ function bendsTogether(edge: EdgeItem, from: Shown, edited: ArchDocument): Vec2[
   return together ? bends.map((bend) => cleanPlace(placeMoved(bend, a, WORLD))) : bends
 }
 
+/** Whether a connector joins the same two shapes as before. */
+const sameShapes = (edge: EdgeItem, was: EdgeItem | undefined): boolean => edge.source.nodeId === was?.source.nodeId && edge.target.nodeId === was.target.nodeId
+
+/** Whether an edit moved one of the two shapes of a connector and not the other by the same step. */
+function movedAlone(from: ArchDocument, edited: ArchDocument, { source, target }: EdgeItem): boolean {
+  const [a, b] = [source, target].map((end) => wentBy(from, edited, end.nodeId))
+  return a !== undefined && b !== undefined && (clean(a.x - b.x) !== 0 || clean(a.z - b.z) !== 0)
+}
+
 const samePlaces = (a: readonly Vec2[] | undefined, b: readonly Vec2[] | undefined): boolean => a?.length === b?.length && (a ?? []).every(({ x, z }, at) => x === b?.[at].x && z === b[at].z)
 
 /** A connector with these bends, or none. */
@@ -116,22 +127,35 @@ export function apartEdit(now: Shown, down: LayersDown, edited: ArchDocument, be
   })
 
   const wayOf = (end: ID): number => goes(edited.nodes[end]?.layerId)
-  /** Whether the view shows a connector of the file without the bends that the file has. */
-  const isAside = (edge: EdgeItem, own: EdgeItem | undefined): boolean => wayOf(edge.source.nodeId) !== wayOf(edge.target.nodeId) && own?.waypoints !== undefined
+  /** Whether the two shapes of a connector lie in two parts of the page in that drawing, which is this view or the edit of it. */
+  const isApart = ({ source, target }: EdgeItem, from = edited): boolean => goes(from.nodes[source.nodeId]?.layerId) !== goes(from.nodes[target.nodeId]?.layerId)
+  /** A connector of two parts with those places of the page as its bends there, and the bends that the file has for the 3D view. */
+  const bentApart = (edge: EdgeItem, own: EdgeItem | undefined, places: readonly Vec2[] | undefined): EdgeItem => {
+    const [source, target] = [edge.source, edge.target].map((end) => edited.nodes[end.nodeId]?.position)
+    return withApart(withBends(edge, own?.waypoints), places && source && target && apartFromPage(places, source, target))
+  }
   let edges = tableBack(edited.edges, drawn.edges, file.edges, (edge, was, own) => {
-    if (isAside(edge, own)) return withBends(edge, own?.waypoints)
+    if (isApart(edge)) {
+      if (was && !isApart(was, drawn)) return withBends(edge, own?.waypoints)
+      const asItWas = edge.waypoints === was?.waypoints && sameShapes(edge, was) && !movedAlone(drawn, edited, edge)
+      return asItWas ? withApart(withBends(edge, own?.waypoints), own?.waypointsApart) : bentApart(edge, own, edge.waypoints)
+    }
     const way = wayOf(edge.source.nodeId)
     if (!edge.waypoints || way === 0) return edge
-    if (edge.waypoints === was?.waypoints) return withBends(edge, own?.waypoints)
-    return withBends(edge, edge.waypoints.map((bend, at) => placeBack(bend, way, [pairOf(now, edge.id, at), pairOf(began, edge.id, at)])))
+    // Bends of the page that one end took along to another shape have no number of the file yet.
+    const cameFromApart = was !== undefined && isApart(was, drawn)
+    if (edge.waypoints === was?.waypoints && !cameFromApart) return withBends(edge, own?.waypoints)
+    return withBends(edge, edge.waypoints.map((bend, at) => placeBack(bend, way, cameFromApart ? [] : [pairOf(now, edge.id, at), pairOf(began, edge.id, at)])))
   })
   if (edited.nodes !== drawn.nodes) {
     for (const [id, edge] of Object.entries(edges)) {
-      if (!edge.waypoints || !isAside(edge, edge)) continue
-      const bends = bendsTogether(edge, began.file.edges[id] ? began : now, edited)
-      if (samePlaces(bends, edge.waypoints)) continue
+      if ((!edge.waypoints && !edge.waypointsApart) || !isApart(edge)) continue
+      const bends = edge.waypoints && bendsTogether(edge, began.file.edges[id] ? began : now, edited)
+      // A shape that moves alone leaves the bends of the page where they are, as it does those of one layer.
+      const stay = edge.waypointsApart && edited.edges[id] === drawn.edges[id] && movedAlone(drawn, edited, edge)
+      if (samePlaces(bends, edge.waypoints) && !stay) continue
       if (edges === file.edges) edges = { ...edges }
-      edges[id] = withBends(edge, bends)
+      edges[id] = stay ? bentApart(edge, { ...edge, waypoints: bends }, drawn.edges[id].waypoints) : withBends(edge, bends)
     }
   }
 

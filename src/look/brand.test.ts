@@ -60,10 +60,10 @@ describe('a brand laid on a drawing', () => {
     expect(turn.kept).toEqual(keptOfBrand(crumb))
     expect(turn.start).toEqual({ look: 'iso' })
     expect(turn.font).toEqual({ name: 'Kettle Sans', regular: 'KettleSans.ttf' })
-    const drawnIn = 'Slides (export --format pptx) are set in it, and whoever opens them needs the font; nothing else is drawn in it yet.'
-    expect(fontKeptSays({ name: 'Kettle Sans' })).toBe(`The font "Kettle Sans" is kept as a name. ${drawnIn}`)
+    const slides = 'Slides (export --format pptx) are set in it, and whoever opens them needs the font.'
+    expect(fontKeptSays({ name: 'Kettle Sans' })).toBe(`The font "Kettle Sans" is kept as a name: nothing is drawn in it without its file. ${slides}`)
     expect(fontKeptSays({ name: 'Kettle Sans', regular: 'KettleSans.ttf' })).toContain('Its file KettleSans.ttf could not be read: superglass brand font <id> <file.ttf> gives')
-    expect(fontKeptSays({ name: 'Kettle Sans', regular: 'KettleSans.ttf', cuts: { regular: { hash: '0'.repeat(64), widths: [[0x41, [600]]] } } })).toBe(`The font "Kettle Sans" is kept with the widths of its letters. ${drawnIn}`)
+    expect(fontKeptSays({ name: 'Kettle Sans', regular: 'KettleSans.ttf', cuts: { regular: { hash: '0'.repeat(64), widths: [[0x41, [600]]] } } })).toBe(`The words of the drawing are drawn in the font "Kettle Sans", in the app and in the files that leave it. A 3D model (.glb) keeps the usual font. ${slides}`)
   })
 
   it('leaves the given drawing as it was, and a start view where the main diagram has one', () => {

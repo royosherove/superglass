@@ -108,7 +108,7 @@ import { isCopiedShapeId } from '../packs/id'
 import { keepFirstStartView, startViewOf } from './startView'
 import { STEP_REF_LISTS, type StepRefList } from './stepFields'
 import { asTextSizeField, TEXT_SIZE_BOUNDS, TEXT_SIZE_FIELD } from './textSize'
-import type { AnchorSide, ArchDocument, AutoColor, CameraPose, Color, DiagramContent, DiagramFrame, DocSettings, EdgeEnd, EdgeFactory, EdgeFlow, EdgeItem, EdgeRef, EdgeStyle, Explanation, FactoryDoc, FactoryRun, HomeLoop, HomeLoopBendPoint, ID, InsidePlace, KindChoice, LaterShape, Layer, NodeFactory, NodeItem, NodeRef, NodeSim, NodeStyle, Phase, RecordedFacts, RunItem, RunMark, RunSpan, RunSummary, RunTotals, Sankey, SankeyHand, SavedView, Scenario, ScenarioChange, ScenarioCheck, ScenarioClock, ScenarioStart, ScenarioStep, ShapeKind, ShapeWas, SimSettings, Size3, StationTotals, StepHop, StepLight, StepLook, SubDiagram, TimeSplit, Vec2, WasSort, WhatIf, WorkKind, WorkMark } from './types'
+import type { AnchorSide, ApartBend, ArchDocument, AutoColor, CameraPose, Color, DiagramContent, DiagramFrame, DocSettings, EdgeEnd, EdgeFactory, EdgeFlow, EdgeItem, EdgeRef, EdgeStyle, Explanation, FactoryDoc, FactoryRun, HomeLoop, HomeLoopBendPoint, ID, InsidePlace, KindChoice, LaterShape, Layer, NodeFactory, NodeItem, NodeRef, NodeSim, NodeStyle, Phase, RecordedFacts, RunItem, RunMark, RunSpan, RunSummary, RunTotals, Sankey, SankeyHand, SavedView, Scenario, ScenarioChange, ScenarioCheck, ScenarioClock, ScenarioStart, ScenarioStep, ShapeKind, ShapeWas, SimSettings, Size3, StationTotals, StepHop, StepLight, StepLook, SubDiagram, TimeSplit, Vec2, WasSort, WhatIf, WorkKind, WorkMark } from './types'
 import { laidOutByLetters, laidOutCounts, type WrittenCounts } from './writtenLength'
 
 /**
@@ -1931,6 +1931,26 @@ function buildEnd(r: Reader, key: 'source' | 'target', nodeId: ID, reader: Reade
   return end
 }
 
+/** The bend points of a connector for the flat view that lays the layers apart: one that names no end of it, or no place, is left out. */
+function buildWaypointsApart(r: Reader): ApartBend[] | undefined {
+  const value = r.peek('waypointsApart')
+  if (value === undefined) return undefined
+  if (!Array.isArray(value)) {
+    r.warn(`"waypointsApart" was ${describe(value)}, not a list; ignored.`)
+    return undefined
+  }
+  const bends = value.slice(0, LIMITS.waypoints).flatMap((bend: unknown): ApartBend[] => {
+    if (!isRecord(bend)) return []
+    const [end, x, z] = [own(bend, 'end'), own(bend, 'x'), own(bend, 'z')]
+    const usable = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 2 * WORLD
+    return (end === 'source' || end === 'target') && usable(x) && usable(z) ? [{ end, x: asWritten(x), z: asWritten(z) }] : []
+  })
+  if (value.length > LIMITS.waypoints) r.warn(`had ${count(value.length)} bend points for the layers laid apart; kept the first ${count(LIMITS.waypoints)}.`)
+  const malformed = Math.min(value.length, LIMITS.waypoints) - bends.length
+  if (malformed > 0) r.warn(`removed ${count(malformed)} malformed bend ${malformed === 1 ? 'point' : 'points'} for the layers laid apart.`)
+  return bends.length > 0 ? bends : undefined
+}
+
 function buildWaypoints(report: Report, r: Reader): Vec2[] | undefined {
   const value = r.peek('waypoints')
   if (value === undefined) return undefined
@@ -2126,6 +2146,8 @@ function buildEdge(
   if (run) edge.factory = readEdgeFactory(run, kinds)
   const waypoints = buildWaypoints(report, r)
   if (waypoints) edge.waypoints = waypoints
+  const waypointsApart = buildWaypointsApart(r)
+  if (waypointsApart) edge.waypointsApart = waypointsApart
   // Where a person put the label along the line (`EdgeItem.labelAlong`): a share of the line's length, kept as
   // written. Anything else is no place: the label then stands where the router puts it.
   const along = r.peek('labelAlong')
@@ -4241,8 +4263,9 @@ function readCopyNote(r: Reader, diagram: SubDiagram): void {
   const phase = r.optional('copyPhase', text(LIMITS.phaseName, 'name'))
   const level = r.optional('copyLevel', levelId)
   const print = r.optional('copyPrint', copyPrint)
+  const live = r.optional('copyLive', flag)
   /** What stands only beside another word, and is let go of where that is not there. */
-  const beside = <K extends 'copyPhase' | 'copyLevel' | 'copyPrint'>(key: K, value: SubDiagram[K], stands: boolean, why: string): void => {
+  const beside = <K extends 'copyPhase' | 'copyLevel' | 'copyPrint' | 'copyLive'>(key: K, value: SubDiagram[K], stands: boolean, why: string): void => {
     if (stands) put(diagram, key, value)
     else if (value !== undefined) r.warn(`"${key}" ${why}; ignored.`)
   }
@@ -4250,6 +4273,7 @@ function readCopyNote(r: Reader, diagram: SubDiagram): void {
   beside('copyPhase', phase, of !== undefined, 'is said only beside "copyOf"')
   beside('copyLevel', level, of === undefined, 'is not said beside "copyOf"')
   beside('copyPrint', print, of !== undefined || level !== undefined, 'is said only beside "copyOf" or "copyLevel"')
+  beside('copyLive', live || undefined, of !== undefined, 'is said only beside "copyOf"')
 }
 
 /**
@@ -5094,7 +5118,7 @@ type SavedDocument = Omit<ArchDocument, 'openDiagramId' | 'trail'>
 // Small, document-level things first, so they are in view when the file is opened in an editor; then the content
 // of the main diagram; then the diagrams inside its shapes, each in the same order.
 const DOCUMENT_KEYS = keysOf<SavedDocument>()(['format', 'version', 'id', 'name', 'settings', 'factory', 'explanations', 'decisions', 'cover', 'phases', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys', 'diagrams', 'files', 'factoryFolder'])
-const DIAGRAM_KEYS = keysOf<SubDiagram>()(['id', 'name', 'background', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys', 'copyOf', 'copyPhase', 'copyLevel', 'copyPrint'])
+const DIAGRAM_KEYS = keysOf<SubDiagram>()(['id', 'name', 'background', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys', 'copyOf', 'copyPhase', 'copyLevel', 'copyPrint', 'copyLive'])
 const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'gridColor', 'gridStyle', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'brand', 'bundles', 'layersApart', 'explains', 'sim', 'backgroundPicture', 'backgroundPictureTile', 'backgroundDirection', 'backgroundFrom', 'backgroundTo'])
 const BRAND_KEYS = keysOf<BrandKept>()(['id', 'name', 'settings', 'shapes', 'connectors', 'layers', 'start', 'font'])
 const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 'showCounters'])
@@ -5108,11 +5132,12 @@ const VIEW_KEYS = keysOf<SavedView>()(['id', 'name', 'pose', 'start', 'slowTurn'
 const POSE_KEYS = keysOf<CameraPose>()(['position', 'target', 'projection', 'zoom'])
 const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'labelAs', 'pictures', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'was', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'partsLook', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])
 const VEC2_KEYS = keysOf<Vec2>()(['x', 'z'])
+const APART_BEND_KEYS = keysOf<ApartBend>()(['end', 'x', 'z'])
 const SIZE_KEYS = keysOf<Size3>()(['width', 'depth', 'height'])
 export const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'dash', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn', 'picture', 'pictureTile', 'fillDirection', 'fillFrom', 'fillTo', 'labelMode', 'radius', 'corner', 'frame', 'titleAs', 'prompt', 'inks', 'fillOpacity', 'labelOpacity', 'strokeOpacity'])
 const NODE_SIM_KEYS = keysOf<NodeSim>()(['role', 'rate', 'delay', 'routing'])
 const WORK_MARK_KEYS = keysOf<WorkMark>()(['color', 'glyph', 'form'])
-const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'means', 'style', 'headsSaid', 'dashSaid', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until', 'value', 'sankey', 'back', 'bow'])
+const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'means', 'style', 'headsSaid', 'dashSaid', 'flow', 'factory', 'waypoints', 'waypointsApart', 'explainedBy', 'phase', 'until', 'value', 'sankey', 'back', 'bow'])
 const SANKEY_KEYS = keysOf<Sankey>()(['id', 'at', 'along', 'across', 'unit', 'style', 'theme', 'fall', 'columns', 'hand'])
 const SANKEY_HAND_KEYS = keysOf<SankeyHand>()(['x', 'z', 'height', 'followed'])
 const HOME_LOOP_KEYS = keysOf<HomeLoop>()(['id', 'home', 'end', 'color', 'out', 'back', 'wide', 'outBends', 'backBends', 'outLabel', 'backLabel', 'hidden'])
@@ -5342,6 +5367,7 @@ function orderedEdge(edge: EdgeItem): EdgeItem {
   if (out.flow !== undefined) out.flow = ordered(out.flow, EDGE_FLOW_KEYS)
   if (out.factory !== undefined) out.factory = ordered(out.factory, EDGE_FACTORY_KEYS)
   if (out.waypoints !== undefined) out.waypoints = each(out.waypoints, (point) => ordered(point, VEC2_KEYS))
+  if (out.waypointsApart !== undefined) out.waypointsApart = each(out.waypointsApart, (bend) => ordered(bend, APART_BEND_KEYS))
   // Only a loop says a logic: a connector that came to join two shapes, as a merge can leave one, writes none.
   if (out.logic !== undefined && !isLoop(out)) delete out.logic
   // Only what the reader takes is written: an amount within its bound, that a band goes back by true alone, and

@@ -24,7 +24,7 @@ const FROM_DOCS = PAGE.replace('docs/', '')
 const PAGE_BEFORE = 'sankey.md'
 
 /** The most lines the page has, and the most letters of one line. */
-const MOST_LINES = 91
+const MOST_LINES = 93
 const MOST_LETTERS = 110
 /** The most lines of README.md. */
 const README_MOST_LINES = 130

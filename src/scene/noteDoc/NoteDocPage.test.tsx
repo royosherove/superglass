@@ -329,7 +329,7 @@ describe('a sticky note on the stage', () => {
     const pieces = row.pieces ?? []
     expect(pieces.map((piece) => piece.text)).toEqual(['Ship the', 'first', 'cut', 'today', 'with', 'npm', 'test', '.'])
     expect(drawn.map((one) => one.text)).toEqual(['Plan', ...pieces.map((piece) => piece.text)])
-    expect(drawn.slice(1).map((one) => one.font)).toEqual(pieces.map((piece) => labelFont(piece.bold, piece.italic, piece.font)))
+    expect(drawn.slice(1).map((one) => one.font)).toEqual(pieces.map((piece) => labelFont(piece.bold, piece.italic, piece.font === 'mono' ? 'mono' : undefined)))
     expect(new Set(drawn.slice(1).map((one) => one.font)).size).toBe(4)
     const top = drawn[1].z
     for (const [at, piece] of pieces.entries()) {

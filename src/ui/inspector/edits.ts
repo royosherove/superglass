@@ -29,6 +29,7 @@ import type {
   Size3,
   Vec2,
 } from '../../model/types'
+import { bentDrawing } from '../../scene/handles/bendRemoval'
 import { movedSettled, settleSized, sizedApart } from '../../scene/handles/laterShape'
 import { takenToLayer } from '../../scene/handles/ridersInZone'
 import { isLayerCutAway, isLayerSetAside, unrevealedLayerIds } from '../../scene/layerDive'
@@ -376,7 +377,7 @@ function bendsGivenBack(doc: ArchDocument, ids: readonly ID[]): Map<ID, Vec2[]> 
  * kind already are left alone, so choosing what is chosen files nothing.
  */
 export function setEdgeRouting(ids: readonly ID[], routing: EdgeRouting): void {
-  const { doc } = useDoc.getState()
+  const doc = bentDrawing()
   const targets = ids.filter((id) => doc.edges[id] && doc.edges[id].routing !== routing)
   if (targets.length === 0) return
   const left = routing === 'orthogonal' ? bendsGivenBack(doc, targets) : new Map<ID, Vec2[]>()
@@ -390,7 +391,7 @@ export function setEdgeRouting(ids: readonly ID[], routing: EdgeRouting): void {
       if (kept.length > 0) edge.waypoints = kept
       else delete edge.waypoints
     }
-  })
+  }, { placesOfStage: true })
 }
 
 /**
@@ -491,7 +492,7 @@ export function reverseEdges(ids: readonly ID[]): void {
   if (turns.size === 0) return
   useDoc.getState().apply((draft) => {
     for (const [id, turn] of turns) Object.assign(draft.edges[id], turn)
-  })
+  }, { placesOfFile: true })
 }
 
 /** Removes the manual bend points that are seen (`showsBends`), letting the router choose the path again. */
@@ -502,7 +503,7 @@ export function clearBends(ids: readonly ID[]): void {
       const edge = draft.edges[id]
       if (edge && showsBends(edge)) delete edge.waypoints
     }
-  })
+  }, { placesOfStage: true })
 }
 
 /* --------------------------------------------------------- diagram inside */

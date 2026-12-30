@@ -1,3 +1,6 @@
+import { IN_NO_BRAND, measuredAs, typeFor, typeInHand } from '../../look/brandType'
+import type { WordFont } from '../../look/brandType'
+import { measureIn } from '../brandInFiles'
 import { artFit, buildRelief, officialArtworkAtHand, paintedArtwork } from '../../art'
 import type { Artwork } from '../../art'
 import { drawnHere, tellLeftOut } from '../../art/drawn'
@@ -125,6 +128,8 @@ export interface FlatOptions {
    * Default: the lines as the drawing draws them, by hand under a set that says so (src/freehand/on.ts).
    */
   lines?: 'exact'
+  /** The words in the usual font also where the drawing wears a brand with a font: for a writer that names a font by itself (slides). */
+  usualFont?: true
   /**
    * True for a writer that draws the bands of a Sankey (./sankey.ts): each band is its outline and no connector,
    * and the name and the amount of a bar lie beside the bar, not on it. `'alone'` for a writer that draws the
@@ -276,9 +281,10 @@ function shapeLabel(node: NodeItem, inkBackground: Color, art: Artwork | null, s
   const { mono, text } = name
   if (!text) return null
   const bold = node.style.bold
-  // The monospace font has no slanted cut: such words stand upright, as on the stage.
-  const italic = mono === null && node.style.italic
-  const usual = mono === null ? measureText : measureMono
+  // The monospace font and the font of a brand have no slanted cut: such words stand upright, as on the stage.
+  const type = mono === null ? typeFor(node.style) : undefined
+  const italic = mono === null && !type && node.style.italic
+  const usual = mono !== null ? measureMono : type ? measureIn(type) : measureText
   const placement = placementOf(node)
   const box = nameBox(node, placement, art, signWidth)
   const wholeWords = keepsWordsWhole(placement, text)
@@ -322,6 +328,7 @@ function shapeLabel(node: NodeItem, inkBackground: Color, art: Artwork | null, s
     italic,
     color,
     ...(inks ? { inks } : null),
+    ...(type && penSeed === undefined && { font: type }),
     ...(penSeed !== undefined && { penSeed }),
     width,
     height,
@@ -595,15 +602,15 @@ function betweenOutlines(points: Pt[], source: NodeItem, target: NodeItem): Pt[]
 
 /**
  * The label of a line: small text on a plate, centred on a place. Of a connector, and of a trip of a loop, whose
- * plate is in the colour of the page. `mono`: the words stand in the monospace font, each line as wide as its
- * letters and centred on the place, as the stage draws them. `penSeed`: the pen writes the words, which are then
+ * plate is in the colour of the page. `font`: the words stand in the monospace font or in that of a brand, each line
+ * as wide as its letters and centred on the place, as the stage draws them. `penSeed`: the pen writes the words, which are then
  * measured as the pen lays them.
  */
-function lineLabel(text: string, anchor: Pt, color: Color, plate: Color, fontSize: number, mono = false, penSeed?: string): FlatLabel {
+function lineLabel(text: string, anchor: Pt, color: Color, plate: Color, fontSize: number, font: WordFont | undefined, penSeed?: string): FlatLabel {
   const lineHeight = fontSize * EDGE_LABEL.lineHeight
   const maxWidth = LINE_LABEL_MAX_WIDTH * (fontSize / CONNECTOR_TEXT_SIZE)
   const wholeWords = keepsWordsWhole('line', text)
-  const measure = mono ? measureMono : penSeed === undefined ? undefined : measurePenName
+  const measure = font === 'mono' ? measureMono : penSeed !== undefined ? measurePenName : font && measureIn(font)
   const lines = wrapText(text, maxWidth, fontSize, false, { wholeWords, measure })
   return {
     text,
@@ -618,7 +625,7 @@ function lineLabel(text: string, anchor: Pt, color: Color, plate: Color, fontSiz
     lineHeight,
     bold: false,
     italic: false,
-    ...(mono && { font: 'mono' as const }),
+    ...(font && penSeed === undefined && { font }),
     ...(penSeed !== undefined && { penSeed }),
     color,
     width: blockWidth(lines, fontSize, false, false, measure),
@@ -657,9 +664,9 @@ function connectorLook(edge: EdgeItem, source: NodeItem, target: NodeItem, inkBa
  */
 function connectorLabel(text: string, anchor: Pt, edge: EdgeItem, inkBackground: Color, fontSize: number, names: PenNames | null): FlatLabel {
   const { text: color, plate, noPlate } = edgeTextColors(edge, inkBackground)
-  const mono = lineInMono(edge, text)
+  const font = lineInMono(edge, text) ? 'mono' : typeFor(edge.style)
   const penSeed = penSeedOf(names, edge.id, { words: text, font: edge.style.font, inks: false, size: fontSize })
-  const label = lineLabel(wordsWritten(penSeed, text), anchor, color, plate, fontSize, mono, penSeed)
+  const label = lineLabel(wordsWritten(penSeed, text), anchor, color, plate, fontSize, font, penSeed)
   return noPlate && label.plate ? { ...label, plate: { ...label.plate, notDrawn: true } } : label
 }
 
@@ -823,7 +830,9 @@ function toBounds(box: Box | null, padding: number): FlatBounds {
  * A loop is included when both its shapes are drawn (./homeLoops.ts): it lies with the layer of its home, and
  * the bounds take it in whole. With `states` the bounds take in the marks of the states and the key under the drawing.
  */
-export function buildFlatDiagram(asHanded: ArchDocument, options: FlatOptions = {}): FlatDiagram {
+export const buildFlatDiagram = (asHanded: ArchDocument, options: FlatOptions = {}): FlatDiagram => measuredAs(options.usualFont ? IN_NO_BRAND : asHanded, () => laidFlat(asHanded, options))
+
+function laidFlat(asHanded: ArchDocument, options: FlatOptions): FlatDiagram {
   // One layer alone has nothing to lie clear of: it is drawn where its shapes stand.
   const doc = shapesHeldStill(options.layerIds?.length === 1 ? asHanded : openLaidApart(asHanded))
   const background = resolvePageBackground(doc, options.background)
@@ -951,7 +960,7 @@ export function buildFlatDiagram(asHanded: ArchDocument, options: FlatOptions = 
   }
 
   // The texts of a loop are labels of a line, at the size of the text on a connector that says none of its own.
-  const loopLabel: LineLabelMaker = (text, at, color) => lineLabel(cleanLabel(text), at, color, inkBackground, homeLoopTextSize(doc.settings))
+  const loopLabel: LineLabelMaker = (text, at, color) => lineLabel(cleanLabel(text), at, color, inkBackground, homeLoopTextSize(doc.settings), typeInHand())
   for (const { layerId, loop } of flatHomeLoops(doc, nodes, inkBackground, shapeName, loopLabel)) {
     byId.get(layerId)?.homeLoops.push(loop)
     box = unionBox(box, homeLoopBox(loop))

@@ -10,11 +10,10 @@ import { listWords } from '../model/listWords'
 import { shapeTest } from '../model/shapeFilter'
 import type { ArchDocument, Color, DiagramContent, DocSettings } from '../model/types'
 import { count as counted } from '../model/validate'
-import { brandNamed } from './brandsForBatch'
-import type { BrandHere, BrandsDoor } from './brandsForBatch'
+import { BRAND_STEPS, brandNamed, judgeCounted, SPLIT_THE_BATCH } from './brandsForBatch'
+import type { BrandHere, BrandsDoor, BrandsOfBatch } from './brandsForBatch'
 import { didYouMean, Fields, show, showWhole } from './fields'
 import type { Fail } from './fields'
-import { judgeSentArtwork } from './sentArtwork'
 
 /**
  * The field "brand" of `setSettings`: how it is read, how the brand is laid on a drawing (../look/brand.ts says
@@ -49,15 +48,32 @@ export interface BrandAsked extends Pick<BrandHere, 'left' | 'picturesLeft'> {
   id?: string
 }
 
+/** A brand that was sent, as the words that it is known by in its batch; undefined where it has none, which its reader says. */
+function wordsOf(sent: unknown): string | undefined {
+  try {
+    return JSON.stringify(sent)
+  } catch {
+    return undefined
+  }
+}
+
 /** The brand that an operation asks for, by its name in the workspace (`door`) or as the brand itself, or undefined where it says none. Whatever is wrong in it is refused in one answer. */
-export function brandAsked(f: Fields, door: BrandsDoor | undefined, fail: Fail): BrandAsked | undefined {
+export function brandAsked(f: Fields, door: BrandsDoor | undefined, batch: BrandsOfBatch, fail: Fail): BrandAsked | undefined {
   const sent = f.peek('brand')
   if (f.isNull('brand') || sent === NONE) return { brand: NONE }
   if (sent === undefined) return undefined
-  if (typeof sent === 'string') return door ? { ...brandNamed(sent, door, fail), id: sent } : fail(sendTheBrand(sent))
-  const { brand, faults, picturesLeft } = readBrand(sent, judgeSentArtwork)
+  if (typeof sent === 'string') return door ? { ...brandNamed(sent, door, batch.work, fail), id: sent } : fail(sendTheBrand(sent))
+  const words = wordsOf(sent)
+  const before = words === undefined ? undefined : batch.sent.get(words)
+  if (before) return before
+  if (batch.work.left <= 0) return fail(`"brand": ${SPLIT_THE_BATCH}`)
+  batch.work.left -= BRAND_STEPS.brand
+  const { brand, faults, picturesLeft } = readBrand(sent, judgeCounted(batch.work))
   if (faults.length > 1) return fail(`"brand" has ${faults.length} faults, and nothing was changed: ${faults.join(' ')}`)
-  return faults.length === 0 && brand ? { brand, ...(picturesLeft && { picturesLeft }) } : fail(`"brand": ${faults[0]}`)
+  if (faults.length > 0 || !brand) return fail(`"brand": ${faults[0]}`)
+  const read = { brand, ...(picturesLeft && { picturesLeft }) }
+  if (words !== undefined) batch.sent.set(words, read)
+  return read
 }
 
 /** The words of a canvas: one of them, sent, is the whole canvas. */

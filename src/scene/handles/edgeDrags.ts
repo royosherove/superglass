@@ -2,10 +2,9 @@ import type { ThreeEvent } from '@react-three/fiber'
 import { isCompassSide } from '../../geometry/outline'
 import { getRoutes, ROUTE_METRICS } from '../../geometry/routing'
 import { endAttachY, snap } from '../../model/geometry'
+import { isOnePage } from '../../model/layersApart'
 import type { ArchDocument, EdgeEnd, ID, Vec2, Vec3 } from '../../model/types'
-import { endsLaidApart } from '../../store/apartOnStage'
 import { useDoc } from '../../store/docStore'
-import { LAYERS_APART_SAYS } from '../../store/layersApartSays'
 import { useUI } from '../../store/uiStore'
 import { routeWith } from '../../ui/connectors/handling/loops'
 import { bridge } from '../bridge'
@@ -64,7 +63,6 @@ export const HANDLING_SAYS = {
   rise: "This part rises between two layers. A connector bends on a layer's sheet.",
   edgeOn: 'This layer is seen edge-on. Tilt the view to bend its connectors.',
   full: `A connector holds ${MAX_BEND_POINTS} bend points at most.`,
-  apart: LAYERS_APART_SAYS,
   givenBack: 'Let go to remove it',
   inHand: 'Delete removes it',
 } as const
@@ -459,11 +457,10 @@ export interface PullAt {
   /**
    * 'slide': the leg under the pointer slides square to itself (a right-angled connector). 'bend': one bend
    * point where it is grabbed. 'none': nothing can be pulled there, and `why` says what stands in the way
-   * ('aside': the stage draws the connector without its bend points, laterShape.ts; 'apart': its two shapes are on
-   * layers that the flat view lays apart, and it is bent where they stand over one another).
+   * ('aside': the stage draws the connector without its bend points, laterShape.ts).
    */
   kind: 'slide' | 'bend' | 'none'
-  why?: 'rise' | 'edgeOn' | 'short' | 'full' | 'aside' | 'apart'
+  why?: 'rise' | 'edgeOn' | 'short' | 'full' | 'aside'
   /** For a slide: the axis the leg runs along on the plan ('x': a level leg, 'z': an upright one). */
   axis?: 'x' | 'z'
   /** The place on the line under the pointer, in space: its height is the sheet the drag runs on. */
@@ -490,7 +487,6 @@ export function pullAt(doc: ArchDocument, edgeId: ID, ray: Ray3, route = getRout
   const at = approach.point
   // Wherever on the line: the route handed may be the file's, which is then not the one that is drawn.
   if (bendsAsideOf(edgeId)) return { kind: 'none', why: 'aside', at, leg: 0, station: 0 }
-  if (endsLaidApart(useDoc.getState().doc, edge)) return { kind: 'none', why: 'apart', at, leg: 0, station: 0 }
   // What a solid sheet hides takes no press.
   if (hiddenOnStage(at, doc)) return null
   const count = edge.waypoints?.length ?? 0
@@ -508,7 +504,8 @@ export function pullAt(doc: ArchDocument, edgeId: ID, ray: Ray3, route = getRout
   const place = placeOnPlan(plan, here)
   if (!place) return null
   const { leg, station } = place
-  if (isRise(route.points, pieceAt(route.points, at))) return { kind: 'none', why: 'rise', at, leg, station }
+  // On the page that lays the layers apart no part rises: the whole line lies on it.
+  if (!isOnePage(doc) && isRise(route.points, pieceAt(route.points, at))) return { kind: 'none', why: 'rise', at, leg, station }
   const what = pullOf(plan, leg)
   if (what === 'none') return { kind: 'none', why: 'short', at, leg, station }
   if (edgeOn) return { kind: 'none', why: 'edgeOn', at, leg, station }

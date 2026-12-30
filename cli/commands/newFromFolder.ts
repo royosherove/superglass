@@ -1,11 +1,11 @@
 import { constants } from 'node:fs'
 import { lstat, open, opendir, stat } from 'node:fs/promises'
 import path from 'node:path'
-import { slugify } from '../../server'
+import { slugify, Workspace } from '../../server'
 import { brandsOf } from '../../server/brands'
 import { holdPackSetsOf } from '../../server/packs'
 import { createFromOps } from '../../src/api'
-import type { DocumentSummary } from '../../src/api'
+import type { ApplyResult, DocumentSummary } from '../../src/api'
 import { withEqualJoined } from '../../src/api/equalWarnings'
 import { isPlainId, LONGEST_ID, show, showBare, showSome } from '../../src/api/fields'
 import { originalId } from '../../src/api/originals'
@@ -25,13 +25,15 @@ import type { Item, Ran } from '../many'
 import { nextTyped } from '../nextTyped'
 import { pathSaid } from '../pathSaid'
 import { commandOver } from '../toCopy'
-import { expandHome, resolveWhere } from '../where'
+import { expandHome, nameFromFile, resolveWhere } from '../where'
 import type { Where } from '../where'
+import { copiesInFolder, wasRefused } from './copiesInFolder'
+import type { CopiesInFolder } from './copiesInFolder'
 import { withFilesRead } from './fromFile'
 
 /**
  * `new --from-ops <folder>`: every `<id>.ops.json` of the folder makes the diagram `<id>`, in the order of the
- * ids. All of them are read and tried before the first is made, and with `--replace` it is asked of each diagram
+ * ids, but for an original that another file puts inside a shape: that one is first. All of them are read and tried before the first is made, and with `--replace` it is asked of each diagram
  * that stands whether the new one may take its place, so one run says all that is wrong. Where one is refused
  * nothing is made, unless `--skip-refused` asks for the others.
  *
@@ -63,13 +65,20 @@ interface Tried {
   /** What is said of it: its id, else the name of the file. */
   label: string
   ops: readonly unknown[]
+  /** Its operations could not be read. */
+  unread: boolean
   /** What the operations had to say when they were tried. */
   warnings: readonly string[]
+  /** What they drew, where a dry run is asked of it: it holds a copy of a diagram of the folder, which the workspace does not have as it will be. */
+  drawn?: Drawn
   refusals: readonly CliError[]
 }
 
-/** Makes one diagram as `new` makes it, by the same door and under the same rules. `asking`: says what would be made, or become of the one that stands, or refuses it, and writes nothing. */
-export type MakeOne = (ctx: Context, made: { id: string; replace: boolean; ops: readonly unknown[]; asking?: boolean; strict?: boolean }) => Promise<Outcome>
+/** What operations drew when they were tried. */
+export type Drawn = Pick<ApplyResult, 'doc' | 'results' | 'warnings' | 'next'>
+
+/** Makes one diagram as `new` makes it, by the same door and under the same rules. `asking`: says what would be made, or become of the one that stands, or refuses it, and writes nothing. `drawn`: what the operations drew, in the place of them. */
+export type MakeOne = (ctx: Context, made: { id: string; replace: boolean; ops: readonly unknown[]; asking?: boolean; strict?: boolean; drawn?: Drawn }) => Promise<Outcome>
 
 /** The folder that `--from-ops` names; undefined where it names a file, a pipe or nothing that is there. */
 export async function folderOfOps({ io }: Context, source: string | undefined): Promise<string | undefined> {
@@ -146,11 +155,13 @@ async function standingIn(where: Where): Promise<{ taken: ReadonlySet<string>; d
 }
 
 /**
- * Reads the files and tries the operations of each, and makes nothing. `dir`: see `standingIn`; where the
+ * Reads the files and tries the operations of each, and makes nothing: an original before the diagram that holds
+ * its copy, and the others in the order of their ids. `dir`: see `standingIn`; where the
  * workspace stands on another computer its packs are not known here, so the operations are not tried and the
- * server refuses them in their turn. `last`: operations that follow those of every file.
+ * server refuses them in their turn. `last`: operations that follow those of every file. `dryRun`: nothing is made
+ * afterwards either, so what holds a copy of a diagram of the folder is kept as it was drawn.
  */
-async function tried(folder: string, names: readonly string[], { taken, dir }: { taken: ReadonlySet<string>; dir?: string }, { replace, strict, last, io }: { replace: boolean; strict: boolean; last: readonly unknown[]; io: Context['io'] }): Promise<Tried[]> {
+async function tried(folder: string, names: readonly string[], { taken, dir }: { taken: ReadonlySet<string>; dir?: string }, { replace, strict, dryRun, last, io }: { replace: boolean; strict: boolean; dryRun: boolean; last: readonly unknown[]; io: Context['io'] }): Promise<{ all: Tried[]; copies: CopiesInFolder }> {
   const files = names.map((from) => {
     const stem = from.slice(0, -ENDING.length)
     return { from, stem, id: isPlainId(stem) ? stem : undefined, near: isPlainId(stem) ? stem : idNear(stem) }
@@ -160,47 +171,70 @@ async function tried(folder: string, names: readonly string[], { taken, dir }: {
   const hasDiagram = (asked: string): boolean => coming.has(asked) || taken.has(asked)
   /** The other diagram that a text is the id of, or the name that such an id is made from: as the workspace tells a batch, with those of the folder in sight. */
   const otherCalled = (text: string, itself: string): string | undefined => [originalId(text), /[a-z0-9]/i.test(text) ? slugify(text) : null].find((asked): asked is string => asked !== null && asked !== itself && hasDiagram(asked))
-  const built = (id: string, ops: readonly unknown[]): string[] =>
-    dir === undefined ? [] : withEqualJoined(createFromOps(id, ops, { packsOf: dir, brands: brandsOf(dir), hasDiagram, diagramCalled: (text) => otherCalled(text, id), strict })).warnings
 
-  const all: Tried[] = []
+  const read: Tried[] = []
   for (const { from, stem, id, near } of files) {
     const refusals: CliError[] = []
     const same = near === undefined ? [] : files.filter((other) => other.near === near)
     if (same.length > 1) refusals.push(new CliError(`${same.length} files would make "${near}": ${showSome(same, (other) => showBare(other.from))}. Give each a name of its own.`, EXIT.refused))
     else if (id === undefined) refusals.push(new CliError(noIdSaid(stem), EXIT.refused))
     else if (taken.has(id) && !replace) refusals.push(new CliError(takenSaid(id, '--replace puts this one in its place, and undo brings the earlier one back. Or give the file another name.'), EXIT.refused))
-    let ops: unknown[] = []
-    let warnings: string[] = []
+    let ops: unknown[] | undefined
     try {
       ops = [...(await withFilesRead(readOps(await textIn(folder, from), showBare(from)), folder, io)), ...last]
-      warnings = built(id ?? stem, ops)
+    } catch (error) {
+      refusals.push(refusalOf(error))
+    }
+    read.push({ from, id, label: id ?? showBare(from), ops: ops ?? [], unread: ops === undefined, warnings: [], refusals })
+  }
+
+  /** What a file is known by among the copies: its id, or its whole name, which is no id. */
+  const keyOf = ({ id, from }: Tried): string => id ?? from
+  const copies = copiesInFolder(read.map((file) => ({ id: keyOf(file), ops: file.ops })))
+  const workspace = dir === undefined ? undefined : new Workspace(dir)
+  /** The file with what its operations have to say and draw, or refused. They are not tried where the packs of the workspace are not known here. */
+  const trial = async (file: Tried): Promise<Tried> => {
+    if (dir === undefined || workspace === undefined || file.unread) return file
+    const { from, ops, refusals } = file
+    const [key, itself] = [keyOf(file), file.id ?? from.slice(0, -ENDING.length)]
+    copies.drop(key)
+    try {
+      const originals = await copies.read(key, ops, workspace, (one) => !replace && taken.has(one))
+      const { doc, results, warnings } = withEqualJoined(createFromOps(nameFromFile(itself), ops, { packsOf: dir, brands: brandsOf(dir), hasDiagram, diagramCalled: (text) => otherCalled(text, itself), originals, strict }))
+      if (refusals.length > 0) return file
+      // The workspace cannot be asked of a copy whose original is still to be made: it is handed what was drawn.
+      const asked = copies.of(key).length > 0 && (dryRun || taken.has(key))
+      copies.hold(key, doc, asked)
+      return { ...file, warnings, ...(asked && { drawn: { doc, results, warnings } }) }
     } catch (error) {
       // Whatever is wrong with it, it is a refusal of that file: the command line is right, and the others go on.
-      const { message, details } = toCliError(error)
-      refusals.push(new CliError(message, EXIT.refused, details))
+      return { ...file, refusals: [...refusals, refusalOf(error)] }
     }
-    all.push({ from, id, label: id ?? showBare(from), ops, warnings, refusals })
   }
-  // A link to a diagram of this folder that is refused leads nowhere: those that are made are asked again, and
-  // once more where `strict` then refuses one of them.
-  let standing = all
+
+  const byKey = new Map(read.map((file) => [keyOf(file), file]))
+  // A link to a diagram of this folder that is refused leads nowhere, and neither does a copy of one: those that
+  // are made are asked again, and once more where one of them is refused then.
+  let standing: Tried[] = []
+  for (const key of copies.order) {
+    const file = byKey.get(key) as Tried
+    const ring = copies.ring(key)
+    standing.push(ring === undefined ? await trial(file) : { ...file, refusals: [...file.refusals, new CliError(ring, EXIT.refused)] })
+  }
   for (;;) {
     const gone = standing.flatMap(({ id, refusals }) => (refusals.length > 0 && id !== undefined && coming.has(id) ? [id] : []))
-    if (gone.length === 0) return standing
+    if (gone.length === 0) return { all: standing, copies }
     for (const id of gone) coming.delete(id)
-    standing = standing.map((file) => (file.refusals.length > 0 || file.id === undefined ? file : triedAgain(file, () => built(file.id ?? '', file.ops))))
+    const again: Tried[] = []
+    for (const file of standing) again.push(file.refusals.length > 0 || file.id === undefined ? file : await trial(file))
+    standing = again
   }
 }
 
-/** A file whose operations are tried once more: with what they have to say now, or refused. */
-function triedAgain(file: Tried, built: () => readonly string[]): Tried {
-  try {
-    return { ...file, warnings: built() }
-  } catch (error) {
-    const { message, details } = toCliError(error)
-    return { ...file, refusals: [new CliError(message, EXIT.refused, details)] }
-  }
+/** What was thrown, as the refusal of one file. */
+function refusalOf(error: unknown): CliError {
+  const { message, details } = toCliError(error)
+  return new CliError(message, EXIT.refused, details)
 }
 
 /**
@@ -208,11 +242,11 @@ function triedAgain(file: Tried, built: () => readonly string[]): Tried {
  * is refused already.
  * @throws CliError where no answer comes, as every other question would meet the same
  */
-async function askedInPlace(files: readonly Tried[], taken: ReadonlySet<string>, ask: (id: string, ops: readonly unknown[]) => Promise<unknown>): Promise<Tried[]> {
+async function askedInPlace(files: readonly Tried[], taken: ReadonlySet<string>, ask: (file: Tried & { id: string }) => Promise<unknown>): Promise<Tried[]> {
   const asked: Tried[] = []
   for (const file of files) {
-    const { id, ops, refusals } = file
-    const refusal = id === undefined || !taken.has(id) || refusals.length > 0 ? undefined : await ask(id, ops).then(() => undefined, toCliError)
+    const { id, refusals } = file
+    const refusal = id === undefined || !taken.has(id) || refusals.length > 0 ? undefined : await ask({ ...file, id }).then(() => undefined, toCliError)
     if (refusal !== undefined && failsForAll(refusal)) throw refusal
     asked.push(refusal === undefined ? file : { ...file, refusals: [refusal] })
   }
@@ -271,6 +305,9 @@ function nothingMade({ io, json }: Context, all: readonly Tried[], left: LeftOut
 const linksThereSaid = (dryRun: boolean, replace: boolean): string =>
   `The workspace is on another computer: there a link to a diagram of this folder is a warning until that diagram is made.${dryRun ? '' : ` Where that was all, run the same command again${replace ? '' : ' with --replace'}.`}`
 
+/** Said of a dry run there that was refused a copy. */
+const COPIES_THERE = 'The workspace is on another computer: there a copy of a diagram of this folder is tried once that diagram is made.'
+
 /**
  * What became of the diagram of a file that has no answer: `none`, a refusal or a server that was never reached;
  * `written`, by a server of an earlier version, though it was only to be tried, or only without a warning; `unknown`,
@@ -292,6 +329,8 @@ interface FolderRun {
   replace: boolean
   /** True where `strict` was asked of a workspace on another computer. */
   strictFar: boolean
+  /** The files that hold a copy of a diagram of the folder, where the workspace is on another computer. */
+  copiesFar: ReadonlySet<string>
   /** The ids whose drawing was replaced. */
   replaced: readonly string[]
   /** How many of the drawings stood there already, so that nothing was written. */
@@ -305,10 +344,10 @@ interface FolderRun {
 }
 
 /** The last lines of a run: what was left out, what to know of a link or an undo, and how many were made. */
-function endSaid({ of, done, failed, notTried }: Ran, { left, dryRun, replace, strictFar, replaced, alike, missing, became, place }: FolderRun): string {
+function endSaid({ of, done, failed, notTried }: Ran, { left, dryRun, replace, strictFar, copiesFar, replaced, alike, missing, became, place }: FolderRun): string {
   const those = (one: Became): string[] => failed.filter((label) => (became.get(label) ?? 'none') === one)
   const [none, written, unknown] = [those('none'), those('written'), those('unknown')]
-  const about = [...leftSaid(left), ...(strictFar && none.length > 0 ? [linksThereSaid(dryRun, replace)] : [])]
+  const about = [...leftSaid(left), ...(strictFar && none.length > 0 ? [linksThereSaid(dryRun, replace)] : []), ...(dryRun && none.some((label) => copiesFar.has(label)) ? [COPIES_THERE] : [])]
   const rest = notTried > 0 ? ` ${notTried} not tried.` : ''
   if (dryRun) {
     const said = written.length > 0 ? `This was no dry run: the server wrote ${labelsSaid(written)}.` : `Dry run: nothing was made. ${done} of ${plural(of, 'file')} can be made.`
@@ -344,21 +383,24 @@ export async function newFromFolder(ctx: Context, args: Parsed, folder: string, 
   const standing = await standingIn(where)
   // All go to the place that was asked what stands there, also where its server ends meanwhile.
   const there: Context = { ...ctx, globals: where.kind === 'server' ? { server: where.client.url } : { dir: where.workspace.dir } }
-  const read = await tried(folder, names, standing, { replace, strict, last, io: ctx.io })
-  const all = replace ? await askedInPlace(read, standing.taken, (id, ops) => make(there, { id, replace, ops, asking: true })) : read
+  const { all: read, copies } = await tried(folder, names, standing, { replace, strict, dryRun, last, io: ctx.io })
+  const all = replace ? await askedInPlace(read, standing.taken, ({ id, ops, drawn }) => make(there, { id, replace, ops, drawn, asking: true })) : read
   if (!flag(args, 'skip-refused') && all.some(({ refusals }) => refusals.length > 0)) return nothingMade(ctx, all, left, replace)
 
   const replaced: string[] = []
   let alike = 0
   const missing = new Set(all.filter(({ id }) => id === undefined || !standing.taken.has(id)).map(({ label }) => label))
   const became = new Map<string, Became>()
-  const items = all.map(({ id, from, label, ops, warnings, refusals }): Item => ({
+  const copiesFar = new Set(standing.dir === undefined ? all.filter(({ id }) => id !== undefined && copies.of(id).length > 0).map(({ label }) => label) : [])
+  const items = all.map(({ id, from, label, ops, drawn, warnings, refusals }): Item => ({
     label,
     named: { ...(id === undefined ? {} : { id }), from },
     run: async () => {
       if (id === undefined || refusals.length > 0) throw asOne(refusals)
+      const lost = dryRun ? undefined : copies.of(id).find((one) => became.has(one))
+      if (lost !== undefined) throw wasRefused(lost, 'not made')
       // Where the operations were tried here, their warnings were judged with every diagram of the folder in sight.
-      const { json } = await make(there, { id, replace, ops, asking: dryRun, strict: strict && standing.dir === undefined }).catch((error: unknown) => {
+      const { json } = await make(there, { id, replace, ops, ...(dryRun && { drawn }), asking: dryRun, strict: strict && standing.dir === undefined }).catch((error: unknown) => {
         became.set(label, becameOf(error))
         throw asOne([toCliError(error)])
       })
@@ -373,6 +415,6 @@ export async function newFromFolder(ctx: Context, args: Parsed, folder: string, 
     },
   }))
   const place = placeTyped(ctx.globals)
-  const ran = await oneByOne(ctx, items, (counted) => endSaid(counted, { left, dryRun, replace, strictFar: strict && standing.dir === undefined, replaced, alike, missing, became, place }))
+  const ran = await oneByOne(ctx, items, (counted) => endSaid(counted, { left, dryRun, replace, strictFar: strict && standing.dir === undefined, copiesFar, replaced, alike, missing, became, place }))
   return { ...ran, ...(!dryRun && (ran.json as { done: number }).done > 0 && { next: nextTyped({ id: 'check-all' }, '', place) }), json: { ...(ran.json as Record<string, unknown>), leftOut: left, ...(dryRun && { dryRun, made: [...became.values()].includes('written') }) } }
 }

@@ -92,3 +92,29 @@ test('the arrow keys move the shape that is selected, and no shape of another la
   await expect(toasts(page)).toHaveCount(0)
   expect(errors).toEqual([])
 })
+
+test('a connector between two layers is bent by hand; the bend goes along with its layer, the 3D view keeps its own way, and Undo takes it back', async ({ page }) => {
+  const errors = await stacked(page, true)
+  const kept = (): Promise<{ waypoints?: unknown; waypointsApart?: unknown[] }> => page.evaluate(() => window.__app.useDoc.getState().doc.edges['Shop1-Kitchen1'] as object)
+  const [above, below] = [await seenAt(page, 'Shop1'), await seenAt(page, 'Kitchen1')]
+  const middle = { x: (above.x + below.x) / 2, y: (above.y + below.y) / 2 }
+  await page.mouse.click(middle.x, middle.y)
+  await viewAtRest(page)
+  await drag(page, middle, { x: middle.x + 70, y: middle.y })
+  await viewAtRest(page)
+
+  const bent = await kept()
+  expect(bent.waypointsApart?.length).toBeGreaterThan(0)
+  expect(bent.waypoints).toBeUndefined()
+  expect(await steps(page)).toBe(1)
+  await expect(toasts(page)).toHaveCount(0)
+
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('3')
+  await viewAtRest(page)
+  expect(await kept()).toEqual(bent)
+  await page.keyboard.press('ControlOrMeta+z')
+  await viewAtRest(page)
+  expect((await kept()).waypointsApart).toBeUndefined()
+  expect(errors).toEqual([])
+})

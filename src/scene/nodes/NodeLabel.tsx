@@ -1,6 +1,6 @@
 import { Billboard, Text } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
-import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement, ReactNode, RefObject } from 'react'
 import { BufferAttribute, Shape, ShapeGeometry, Vector3 } from 'three'
 import type { Camera, Group, Material, MeshBasicMaterial, MeshStandardMaterial, Object3D } from 'three'
@@ -10,18 +10,21 @@ import { sankeyLaid } from '../../geometry/sankeyLaid'
 import { ZONE_TAB } from '../../geometry/zoneTab'
 import type { ZoneTab } from '../../geometry/zoneTab'
 import { zoneTabStrength } from '../../geometry/zoneWall'
+import { isBrandType } from '../../look/brandType'
+import type { BrandType, WordFont, WordStyle } from '../../look/brandType'
 import { asColorRanges, labelInks } from '../../look/labelInks'
 import type { LabelPlacement } from '../../model/defaults'
 import { captionFloats } from '../../model/labelFloats'
 import { cornerDrawn, radiusDrawn } from '../../model/radiusWord'
-import type { Color, ID, NodeItem, NodeStyle, ShapeKind, Size3 } from '../../model/types'
+import type { Color, ID, NodeItem, ShapeKind, Size3 } from '../../model/types'
 import { titleOnTab, zoneFrame } from '../../model/zoneWords'
 import { useDoc } from '../../store/docStore'
 import { useShapeOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { useZoneWallsInUse } from '../../ui/settings/zoneWallChoices'
 import { stageFrame } from '../factory/frame'
-import { labelFont } from '../fonts'
+import { useBrandFace, wordFile } from '../brandFaces'
+import type { BrandFace } from '../brandFaces'
 import { registerSmallName } from '../names'
 import type { SmallName } from '../names'
 import { seenAcross } from '../names/nameRules'
@@ -45,6 +48,7 @@ import {
   titleTab,
 } from './labelLayout'
 import type { FaceSpot } from './labelLayout'
+import { brokenText, placeIn } from './brandLines'
 import { displayText, needsSystemFont, wordsStayWhole } from './labelText'
 import { isTurned, labelHeading, standsUp, textFacing, useLowView } from './labelView'
 import { useNameLoad } from './nameLoad'
@@ -54,6 +58,7 @@ import { paintOpacity, PresenceContext, usePresencePaint } from './presence'
 import { litNameClear } from './ring'
 import { SystemText } from './systemText'
 import { drawsFrames, fitScale, fontVariant, layoutText, lineHeightOf, MIN_FIT } from './textFit'
+import { WordsToCome } from './WordsToCome'
 import { WordsWhenRead } from './WordsWhenRead'
 import { useFaceDrawn } from './wornPicture'
 
@@ -61,7 +66,7 @@ export interface NodeLabelProps {
   kind: ShapeKind
   label: string
   size: Size3
-  style: NodeStyle
+  style: WordStyle
   /** Where the name goes: on the face, under the shape or in its corner (`nodeLabelPlacement(node)`). */
   placement: LabelPlacement
   /** Colour of the text where it lies: ink for the shape's face, or for the sheet under a caption or a title. */
@@ -135,7 +140,7 @@ export interface LaidOutText {
 
 interface LabelTextProps {
   text: string
-  style: NodeStyle
+  style: WordStyle
   fontSize: number
   color: Color
   opacity: number
@@ -159,16 +164,19 @@ interface TextObject extends LaidOutText {
   material: Material | Material[]
 }
 
-/** Text in the label font. Suspends while its font loads. */
-function TextBody({ text, style, fontSize, color, opacity, maxWidth, anchorX, anchorY, pickable, onSync, ground }: LabelTextProps) {
+/** Text in the label font, or in the font of a brand. Suspends while its font loads. */
+function TextBody({ text, style, fontSize, color, opacity, maxWidth, anchorX, anchorY, pickable, onSync, ground, face = null }: LabelTextProps & { face?: BrandFace }) {
   const object = useRef<TextObject>(null)
   const frames = drawsFrames(text, style.font)
-  const { inks, prompt } = style
+  const { bold, italic, font, inks, prompt } = style
+  const broken = useMemo(() => (isBrandType(font) ? brokenText(text, fontSize, maxWidth, fontVariant(bold, italic), font) : null), [text, fontSize, maxWidth, bold, italic, font])
   // One object while nothing of it changes: the renderer lays the text out again for a new one. null is its own word for one ink.
   const colorRanges = useMemo(() => {
     const runs = ground === undefined ? undefined : labelInks(text, { inks, prompt }, color, ground)
-    return runs ? asColorRanges(runs) : null
-  }, [text, inks, prompt, color, ground])
+    if (!runs) return null
+    const ranges = asColorRanges(runs)
+    return broken ? Object.fromEntries(Object.entries(ranges).map(([at, ink]) => [placeIn(broken, Number(at)), ink])) : ranges
+  }, [text, broken, inks, prompt, color, ground])
   usePresencePaint((presence) => {
     const shown = opacity * presence
     const mesh = object.current
@@ -185,11 +193,12 @@ function TextBody({ text, style, fontSize, color, opacity, maxWidth, anchorX, an
   return (
     <Text
       ref={object}
-      font={labelFont(style.bold, style.italic, style.font)}
+      font={wordFile(bold, italic, font, face)}
       fontSize={fontSize}
       lineHeight={lineHeightOf(text, style.font)}
       color={color}
-      maxWidth={maxWidth}
+      // The lines of a brand's words stand in the text.
+      maxWidth={broken ? undefined : maxWidth}
       // Words in the monospace font are set from the left, so that their columns line up; the block keeps its anchor.
       textAlign={style.font === 'mono' ? 'left' : anchorX}
       anchorX={anchorX}
@@ -202,7 +211,7 @@ function TextBody({ text, style, fontSize, color, opacity, maxWidth, anchorX, an
       {...{ colorRanges }}
       {...(pickable ? null : { raycast: noRaycast })}
     >
-      {text}
+      {broken ? broken.text : text}
     </Text>
   )
 }
@@ -234,7 +243,7 @@ function NameText(props: LabelTextProps & { name: NonNullable<LabelTextProps['na
   const { font, inks, prompt } = style
   const { id, kind } = name
   const byPen = useMemo(
-    () => nameByHand(plan, names, { words: text, font, kind, inks: ground !== undefined && labelInks(text, { inks, prompt }, color, ground) !== undefined, size: fontSize }),
+    () => nameByHand(plan, names, { words: text, font: font === 'mono' ? font : undefined, kind, inks: ground !== undefined && labelInks(text, { inks, prompt }, color, ground) !== undefined, size: fontSize }),
     [plan, names, text, font, kind, inks, prompt, color, ground, fontSize],
   )
   return byPen ? penText(props, id) : usualText(props)
@@ -250,19 +259,39 @@ function penText(props: LabelTextProps, id: ID): ReactElement {
   )
 }
 
-/** A text in the usual letters: vector text, or text painted with the system's fonts. */
+/** A text in the usual letters: vector text, or text painted with the system's fonts. In the font of a brand it waits for the font. */
 function usualText(props: LabelTextProps): ReactElement {
+  const { font } = props.style
+  if (!isBrandType(font)) return drawnText(props, font, null)
+  return (
+    <Suspense fallback={<WordsToCome />}>
+      <InBrandType {...props} type={font} />
+    </Suspense>
+  )
+}
+
+/** A text in the font of a brand, or in the usual font where that has not come. */
+function InBrandType({ type, ...props }: LabelTextProps & { type: BrandType }): ReactElement {
+  const face = useBrandFace(type)
+  return drawnText(props, face ? type : undefined, face)
+}
+
+/** `font`: what the letters are asked of. */
+function drawnText(props: LabelTextProps, font: WordFont | undefined, face: BrandFace): ReactElement {
   const { text, style, fontSize, color, opacity, maxWidth, anchorX, anchorY, pickable, onSync } = props
-  if (needsSystemFont(text, style.font)) {
+  if (needsSystemFont(text, font)) {
+    // The widths that the drawing keeps break the words where the usual fonts have the other letters: those of the system are measured here alone.
+    const broken = isBrandType(style.font) && !needsSystemFont(text) ? brokenText(text, fontSize, maxWidth, fontVariant(style.bold, style.italic), style.font).text : null
     return (
       <SystemText
-        text={text}
+        text={broken ?? text}
         fontSize={fontSize}
         bold={style.bold}
         italic={style.italic}
+        font={font}
         color={color}
         opacity={opacity}
-        maxWidth={maxWidth}
+        maxWidth={broken === null ? maxWidth : Infinity}
         anchorX={anchorX}
         anchorY={anchorY}
         pickable={pickable}
@@ -271,8 +300,8 @@ function usualText(props: LabelTextProps): ReactElement {
     )
   }
   return (
-    <WordsWhenRead font={labelFont(style.bold, style.italic, style.font)}>
-      <TextBody {...props} />
+    <WordsWhenRead font={wordFile(style.bold, style.italic, style.font, face)}>
+      <TextBody {...props} face={face} />
     </WordsWhenRead>
   )
 }

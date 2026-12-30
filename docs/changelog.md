@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- A copy of a diagram can follow its original by itself. Tick "Keep it up to date by itself from now on"
+  in the window of the copy, or send `"live": true` with `insertDiagram` or `updateFromOriginal`. A few
+  seconds after the original changes the copy has the change, and one Undo takes it back. A copy that you
+  changed is left alone, and the check says why.
+- With the layers laid apart in the flat view, each connector between two layers has a line of its own and
+  goes round the shapes between. You can bend it there by hand, and the 3D view stays as it is. Team
+  lanes, the legend, "Fix lines and layers" and reversing connectors work there too. A picture leaves room
+  for the name of the diagram under a shape that links to one.
+- A legend can show what a line, a badge or a shape stands for: `addLegend` takes `rows`, each with your
+  words. `superglass new --from-ops <folder>` makes a diagram before those that hold a copy of it. An
+  operation with a field at the wrong place in a list is told the right one. With nothing selected, the
+  section Factory has the switch "Only explains", for a drawing that is not run.
+- The words of a diagram are drawn in the font of its brand, in 2D and in 3D, once the brand has a font
+  file (`superglass brand font crumb KettleSans.ttf`). An SVG, a PDF and a page made with `embed` carry
+  the letters that they use, and the answer says so. Where a letter is missing in the font, all words
+  stand in the usual font and the app says why. A 3D model keeps the usual font.
+- Replacing a brand with the look of a diagram names the pictures that would be lost, and writes nothing
+  until you add `--force`. `superglass brand font` with `--bold` checks both files before it keeps the
+  first. One change with very many heavy brands is refused, and the answer says where to split it. When a
+  server does not answer, `superglass brand` gives up after a minute.
 - An export of several diagrams goes on when you press Export twice, and says what it saved when its
   window closes. It takes only whole pictures, and only from the workspace that you chose them in. "Make a
   brand" names the brand that "Replace it" replaces and the pictures that go with it. A brand with heavy
@@ -21,7 +41,7 @@
   and bend. New shapes land on the layer you point at.
 - A brand can keep its own font: `superglass brand font <id> <file.ttf>`, with `--bold` for the bold one.
   The app reads the file, says what is wrong where it cannot take it, and refuses a font that may not be
-  put into files. Nothing is drawn in the font yet.
+  put into files.
 - Answers on the command line and over MCP say more exactly what happened. Two brands saved at once no
   longer replace each other, and a full disk is named. An SVG file says when only a part of it is in the
   shape, and why when nothing is.

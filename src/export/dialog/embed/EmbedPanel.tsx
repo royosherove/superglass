@@ -1,10 +1,15 @@
 import { Check, Copy, TriangleAlert } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { VIEWER_IS_PUBLISHED } from '../../../embed/block/blockAddress.mjs'
 import { blockPage } from '../../../embed/block/blockPage'
 import { useDoc } from '../../../store/docStore'
 import { Button, Field, Segmented, TextField } from '../../../ui/kit'
 import { useCopy } from '../../../ui/kit/useCopy'
+import { brandTypeOf } from '../../../look/brandType'
+import type { ArchDocument } from '../../../model/types'
+import { brandFilesOf } from '../../../look/brandFiles'
+import type { BrandFiles } from '../../../look/brandFiles'
+import type { BrandType } from '../../../look/brandType'
 import { downloadBlob, exportFileName } from '../../download'
 import { fieldsAsk, VIEW_CHOICES } from './embedFields'
 import { useEmbedRow } from './embedRow'
@@ -108,12 +113,29 @@ function savePage(made: EmbedMade): void {
  * whole width to the choices of Opens in, which go onto a second row there, and to the sentence under Height; a
  * name of a button goes onto a second line, and the drawn page gives its room to the stack.
  */
+/** The files of the font of the drawing's brand, once the server has answered: the block is then made with its letters. null: the server has them not; undefined: it has not answered. */
+function useBrandFiles(doc: ArchDocument): BrandFiles | null | undefined {
+  const [found, setFound] = useState<{ type: BrandType; files: BrandFiles | null }>()
+  const type = brandTypeOf(doc.settings)
+  useEffect(() => {
+    let over = false
+    if (type) void brandFilesOf(doc).then((files) => over || setFound({ type, files }))
+    return () => {
+      over = true
+    }
+    // The font alone is asked for, and it is the same one for as long as the drawing says it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [type])
+  return found && found.type === type ? found.files : undefined
+}
+
 export function EmbedPanel() {
   const doc = useDoc((s) => s.doc)
   const fields = useEmbedRow((s) => s.fields)
   const asked = fieldsAsk(fields)
   const { view, height } = asked.options
-  const said = useMemo(() => embedSaid(doc, { view, height }), [doc, view, height])
+  const files = useBrandFiles(doc)
+  const said = useMemo(() => embedSaid(doc, { view, height }, files), [doc, view, height, files])
   const made = 'refused' in said ? null : said
   const heightRow = useRef<HTMLDivElement>(null)
   const refused = asked.underHeight?.refused === true

@@ -1,12 +1,13 @@
 import { zoneTab } from '../../geometry/zoneTab'
 import type { TabbedZone } from '../../geometry/zoneTab'
 import { cornerArcAt, roundForTitle, zoneTitle } from '../../geometry/zoneTitle'
+import type { BrandType } from '../../look/brandType'
 import { MONO_ADVANCE } from '../../look/mono'
 import type { ID, ShapeFont } from '../../model/types'
 import type { Box } from '../factory/plateLayout'
-import { bundledAdvance, estimatedAdvance, UNITS_PER_EM } from '../nodes/fontMetrics'
 import type { FontVariant } from '../nodes/fontMetrics'
 import { needsSystemFont } from '../nodes/labelText'
+import { advance } from '../nodes/textFit'
 
 /**
  * The rule of a shape's readable name: which names are too
@@ -137,14 +138,10 @@ export function readableSize(drawnAt: number): number {
 
 /* ------------------------------------------------------------- measuring words */
 
-/** The width of a line of words in the label font at `fontSize`, from the font's own table of advances. */
-export function lineWidth(text: string, fontSize: number, variant: FontVariant): number {
+/** The width of a line of words in the label font at `fontSize`, from the font's own table of advances, or in the font of a brand by what the drawing keeps of it. */
+export function lineWidth(text: string, fontSize: number, variant: FontVariant, type?: BrandType): number {
   let width = 0
-  for (const char of text) {
-    const code = char.codePointAt(0) ?? 32
-    if (code < 32) continue
-    width += ((bundledAdvance(code, variant) ?? estimatedAdvance(code)) / UNITS_PER_EM) * fontSize
-  }
+  for (const char of text) width += advance(char, variant, type) * fontSize
   return width
 }
 
@@ -155,9 +152,9 @@ export function monoLineWidth(text: string, fontSize: number): number {
   return letters * MONO_ADVANCE * fontSize
 }
 
-/** What measures a line of a name where the document breaks it: the one advance in the monospace font, else the label font's table. */
-export function breakMeasure(mono: boolean, fontSize: number, variant: FontVariant): (text: string) => number {
-  return mono ? (text) => monoLineWidth(text, fontSize) : (text) => lineWidth(text, fontSize, variant)
+/** What measures a line of a name where the document breaks it: the one advance in the monospace font, else the widths of the brand's font or the label font's table. */
+export function breakMeasure(mono: boolean, fontSize: number, variant: FontVariant, type?: BrandType): (text: string) => number {
+  return mono ? (text) => monoLineWidth(text, fontSize) : (text) => lineWidth(text, fontSize, variant, type)
 }
 
 /**

@@ -39,6 +39,7 @@ import { sankeysCopied } from '../model/sankeyTravel'
 import { TEXT_SIZE_BOUNDS } from '../model/textSize'
 import { shapeThemeOf } from '../model/themes'
 import type {
+  ApartBend,
   ArchDocument,
   AutoColor,
   EdgeFlow,
@@ -518,6 +519,10 @@ function parseEdge(raw: unknown, nodeIds: ReadonlySet<ID>, sankeys: ReadonlyMap<
       if (x !== undefined && z !== undefined) waypoints.push({ x, z })
     }
   }
+  const waypointsApart = (Array.isArray(raw.waypointsApart) ? raw.waypointsApart.slice(0, MAX_WAYPOINTS) : []).flatMap((bend: unknown): ApartBend[] => {
+    const [end, x, z] = isRecord(bend) ? [oneOf(bend.end, ['source', 'target'] as const), finite(bend.x), finite(bend.z)] : []
+    return end && x !== undefined && z !== undefined ? [{ end, x, z }] : []
+  })
   const edge = createEdge({
     id,
     source: from,
@@ -552,6 +557,7 @@ function parseEdge(raw: unknown, nodeIds: ReadonlySet<ID>, sankeys: ReadonlyMap<
   })
   if (fromInside) edge.source.inside = fromInside
   if (toInside) edge.target.inside = toInside
+  if (waypointsApart.length > 0) edge.waypointsApart = waypointsApart
   const explainedBy = text(raw.explainedBy, 200)
   if (explainedBy) edge.explainedBy = explainedBy
   // What a loop says of itself: a word of the one table, on a connector from a shape to itself and on no other.

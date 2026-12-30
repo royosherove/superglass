@@ -56,7 +56,7 @@ export const ROUTE_STEPS_BOUND = 20_000_000
  */
 interface Counted {
   nodes: Readonly<Record<string, { label?: string }>>
-  edges: Readonly<Record<string, { label?: string; routing?: string; waypoints?: readonly unknown[] }>>
+  edges: Readonly<Record<string, { label?: string; routing?: string; waypoints?: readonly unknown[]; waypointsApart?: readonly unknown[] }>>
 }
 
 const lettersCost = (label: string | undefined) => Math.floor((label?.length ?? 0) / 10) * WEIGHTS.tenLetters
@@ -68,8 +68,8 @@ const lettersCost = (label: string | undefined) => Math.floor((label?.length ?? 
 export function costOf(diagram: Counted, loops: number): number {
   let cost = loops * WEIGHTS.loop
   for (const { label } of Object.values(diagram.nodes)) cost += WEIGHTS.shape + lettersCost(label)
-  for (const { label, routing, waypoints } of Object.values(diagram.edges)) {
-    const bendPoints = waypoints?.length ?? 0
+  for (const { label, routing, waypoints, waypointsApart } of Object.values(diagram.edges)) {
+    const bendPoints = Math.max(waypoints?.length ?? 0, waypointsApart?.length ?? 0)
     const curved = routing === 'curved' ? WEIGHTS.curvedConnector : 0
     const bent = bendPoints > 0 ? WEIGHTS.bentConnector + bendPoints * WEIGHTS.bendPoint : 0
     cost += WEIGHTS.connector + lettersCost(label) + curved + bent

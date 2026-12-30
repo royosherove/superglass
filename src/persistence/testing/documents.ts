@@ -148,8 +148,8 @@ type CompleteConnector = CompleteFields<Omit<EdgeItem, 'logic' | 'back'>> & { lo
  */
 type CompleteDiagram<T extends DiagramContent> = CompleteFields<Omit<T, 'loops' | 'sankeys' | keyof CopyNote>> & ('format' extends keyof T ? unknown : CopyNoted) & { sankeys?: Record<ID, Required<Sankey>> } & { loops?: Record<ID, Required<Omit<HomeLoop, 'out' | 'back' | 'wide' | 'outBends' | 'backBends' | 'hidden' | 'outLabel' | 'backLabel'>> & { out?: never; back?: never; wide?: never; outBends?: never; backBends?: never; hidden?: never; outLabel?: never; backLabel?: never }> }
 
-type CopyNote = Pick<SubDiagram, 'copyOf' | 'copyPhase' | 'copyLevel' | 'copyPrint'>
-type CopyNoted = (Required<Omit<CopyNote, 'copyLevel'>> & { copyLevel?: never }) | (Required<Pick<CopyNote, 'copyLevel' | 'copyPrint'>> & { copyOf?: never; copyPhase?: never })
+type CopyNote = Pick<SubDiagram, 'copyOf' | 'copyPhase' | 'copyLevel' | 'copyPrint' | 'copyLive'>
+type CopyNoted = (Required<Omit<CopyNote, 'copyLevel'>> & { copyLevel?: never }) | (Required<Pick<CopyNote, 'copyLevel' | 'copyPrint'>> & { copyOf?: never; copyPhase?: never; copyLive?: never })
 
 /**
  * A layer that leaves nothing out. Its sheet has a number or is outline only, never both (`Layer.outlineOnly`),
@@ -550,6 +550,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
       dashSaid: true,
       flow: { enabled: false, speed: 120, weight: 3, color: 'auto', size: 9 },
       factory: RUN_CONNECTOR,
+      waypointsApart: [{ end: 'source', x: 40, z: 12.5 }, { end: 'target', x: 40, z: -8 }],
       waypoints: [
         { x: 1, z: 2 },
         { x: -3.5, z: 4 },
@@ -636,6 +637,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
       copyOf: 'corner-bakery',
       copyPhase: 'After the new oven',
       copyPrint: 'n:oven=0f1e2d3c e:loaves=4b5a6978 d:name=8796a5b4',
+      copyLive: true,
       layers: [{ id: 'l_base', name: 'Inner', visible: true, locked: true, color: '#2fc5a0', solid: 0.5, sheetDepth: 600.5, sheetWidth: 800, sheetX: 0, sheetZ: 0, sheetShape: 'diamond', sheetGlow: 0.15, sheetTint: 0.05 }],
       groundLayerId: 'l_base',
       nodes: {
@@ -811,6 +813,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
           flow: { enabled: true, speed: 60, weight: 0.5, color: '#2fc5a0', size: 3 },
           factory: RUN_CONNECTOR,
           waypoints: [{ x: 130, z: 12.5 }],
+          waypointsApart: [{ end: 'target', x: -30, z: 0 }],
           explainedBy: 'x_rest',
           phase: 'p_pilot',
           until: 'p_scale',
@@ -1673,7 +1676,7 @@ export function problems(doc: ArchDocument): string[] {
       totals.connectors += Object.keys(d.edges).length
       for (const [key, edge] of Object.entries(d.edges)) {
         const w = `${of}connector ${key}`
-        if (!plain(edge, w, ['id', 'source', 'target', 'routing', 'label', 'style'], ['labelAlong', 'logic', 'means', 'headsSaid', 'dashSaid', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until', 'value', 'sankey', 'back', 'bow'], true)) continue
+        if (!plain(edge, w, ['id', 'source', 'target', 'routing', 'label', 'style'], ['labelAlong', 'logic', 'means', 'headsSaid', 'dashSaid', 'flow', 'factory', 'waypoints', 'waypointsApart', 'explainedBy', 'phase', 'until', 'value', 'sankey', 'back', 'bow'], true)) continue
         check(edge.id === key && id(key), `${w} id`)
         // What a band of a Sankey says: an amount, the id of its Sankey, true where it goes back, and a bend where it has one.
         if ('value' in edge) check(num(edge.value, 0, 1e15), `${w} amount`)
@@ -1738,6 +1741,12 @@ export function problems(doc: ArchDocument): string[] {
           check(Array.isArray(edge.waypoints) && edge.waypoints.length <= 200, `${w} waypoints`)
           for (const point of edge.waypoints ?? []) {
             if (plain(point, `${w} bend point`, ['x', 'z'])) check(num(point.x, -1e6, 1e6) && num(point.z, -1e6, 1e6), `${w} bend point values`)
+          }
+        }
+        if ('waypointsApart' in edge) {
+          check(Array.isArray(edge.waypointsApart) && edge.waypointsApart.length >= 1 && edge.waypointsApart.length <= 200, `${w} waypointsApart`)
+          for (const bend of edge.waypointsApart ?? []) {
+            if (plain(bend, `${w} bend apart`, ['end', 'x', 'z'])) check((bend.end === 'source' || bend.end === 'target') && num(bend.x, -2e6, 2e6) && num(bend.z, -2e6, 2e6), `${w} bend apart values`)
           }
         }
       }
@@ -1885,12 +1894,13 @@ export function problems(doc: ArchDocument): string[] {
     check(Object.keys(doc.diagrams).length <= 1000, 'diagram count')
     for (const [key, diagram] of Object.entries(doc.diagrams)) {
       const w = `diagram ${key}`
-      if (!plain(diagram, w, ['id', 'name', 'layers', 'groundLayerId', 'nodes', 'edges', 'views'], ['background', 'loops', 'sankeys', 'copyOf', 'copyPhase', 'copyLevel', 'copyPrint'], true)) continue
-      const { copyOf, copyPhase, copyLevel, copyPrint } = diagram as Raw
+      if (!plain(diagram, w, ['id', 'name', 'layers', 'groundLayerId', 'nodes', 'edges', 'views'], ['background', 'loops', 'sankeys', 'copyOf', 'copyPhase', 'copyLevel', 'copyPrint', 'copyLive'], true)) continue
+      const { copyOf, copyPhase, copyLevel, copyPrint, copyLive } = diagram as Raw
       check(copyOf === undefined || (name(copyOf) && !HIDDEN.test(copyOf as string) && !/[\\/:]/.test(copyOf as string)), `${w} copyOf`)
       check(copyPhase === undefined || (copyOf !== undefined && name(copyPhase)), `${w} copyPhase`)
       check(copyLevel === undefined || (copyOf === undefined && /^[A-Za-z0-9_.:-]{1,80}$/.test(String(copyLevel))), `${w} copyLevel`)
       check(copyPrint === undefined || ((copyOf ?? copyLevel) !== undefined && /^([neoklvd]:[A-Za-z0-9_.:-]{1,80}=[0-9a-f]{8}( (?=[a-z])|$))*$/.test(String(copyPrint))), `${w} copyPrint`)
+      check(copyLive === undefined || (copyLive === true && copyOf !== undefined), `${w} copyLive`)
       if (diagram.background !== undefined) check(hex(diagram.background), `${w} has a background that is no colour`)
       check(diagram.id === key && id(key), `${w} id`)
       check(name(diagram.name), `${w} name`)

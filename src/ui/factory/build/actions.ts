@@ -48,7 +48,7 @@ function change(finding: Finding, fix: Fix): void {
   try {
     useDoc.getState().apply((draft) => {
       made = fix.apply(draft)
-    })
+    }, { placesOfFile: true })
   } catch (error) {
     sayFailed(error)
     return

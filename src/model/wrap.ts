@@ -347,6 +347,8 @@ export function crossTo(edge: EdgeItem, far: Vec2 | undefined, going: ReadonlySe
     if (kept.length > 0) next.waypoints = kept
     else delete next.waypoints
   }
+  // Bends of the page are measured from the shapes that the connector ran between.
+  delete next.waypointsApart
   return next
 }
 

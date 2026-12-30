@@ -1,3 +1,4 @@
+import { keptByType } from '../look/brandType'
 import { rotateLocal, unrotateLocal } from '../model/geometry'
 import { zoneOfNode } from '../model/factory'
 import { HOME_LOOP_BENDS, homeLoopBendAngle, homeLoopBends, homeLoopWide, homeLoopsOf, patchedHomeLoop, putHomeLoop, ringOf, whyNoHomeLoop } from '../model/homeLoop'
@@ -994,11 +995,12 @@ const nothingShows = (ring: Ring, ends: Ends): boolean => outsideSpans(ring, end
 
 /** The room of the name under a shape with a little air round it, asked once for each shape object. */
 const NAME_AIR = 4
-const rooms = new WeakMap<NodeItem, ReturnType<typeof nameOnStage>>()
+const rooms = keptByType<NodeItem, ReturnType<typeof nameOnStage>>()
 
 function roomOf(shape: NodeItem): ReturnType<typeof nameOnStage> {
-  if (!rooms.has(shape)) rooms.set(shape, nameOnStage(shape, NAME_AIR))
-  return rooms.get(shape) ?? null
+  const kept = rooms()
+  if (!kept.has(shape)) kept.set(shape, nameOnStage(shape, NAME_AIR))
+  return kept.get(shape) ?? null
 }
 
 /** The angles of a turn, from PI on, at which `swing * cos(a - lead)` is `level`: none, or two. */

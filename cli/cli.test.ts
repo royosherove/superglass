@@ -17,7 +17,6 @@ import { fontsOfDeck } from '../src/testing/deckFonts'
 import { namesOnSlides } from '../src/testing/deckSlides'
 import { NAME, TECH } from '../src/name.mjs'
 import { resolveGroup, selectCatalogue } from './commands/catalogue'
-import { nameFromFile } from './commands/diagrams'
 import { exportOptions, formatFromFile, OPTIONS_BY_KEY_ALONE } from './commands/output'
 import { mcpConfig } from './commands/running'
 import { catalogue } from '../src/api'
@@ -27,6 +26,7 @@ import { AGENT_NATIVE, startWords } from './host/words'
 import type { Io } from './io'
 import { skillDir } from './paths'
 import { COMMANDS, commandHelp, run, topHelp } from './run'
+import { nameFromFile } from './where'
 
 /**
  * The command line, run in-process: each test hands `run` an argument list and a stand-in for the terminal,

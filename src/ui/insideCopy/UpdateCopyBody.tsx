@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { changedInWords } from '../../api/copySaid'
-import { currentDoc, onlySelectedNode } from '../../commands/context'
+import { currentDoc, onlySelectedNode, toast } from '../../commands/context'
 import type { ArchDocument } from '../../model/types'
+import { useRemote } from '../../remote/status'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { Button, Dialog, Segmented } from '../kit'
+import { Button, Checkbox, Dialog, Segmented } from '../kit'
 import { useWorkspaceNames } from '../linkedDiagram/workspaceNames'
 import { copyInHand } from './copyInHand'
+import { followCopyHere, notAskedHere, saysFollow } from './followCopyHere'
 import './updateCopy.css'
-import { bringsSomething, planUpdate, readOriginal, updateCopyHere } from './updateCopyHere'
+import { bringsSomething, broughtBy, planUpdate, readOriginal, updateCopyHere } from './updateCopyHere'
 import type { UpdateSide } from './updateCopyHere'
-import { alsoLost, bothHeading, bothRow, BRING, CANCEL, CLOSE, firstNames, goesToo, KEEP_HERE, nothingNew, READING_ORIGINAL, staysHere, TAKE_ORIGINAL, updateTitle } from './updateCopySaid'
+import { alsoLost, bothHeading, bothRow, BRING, CANCEL, cannotFollow, CLOSE, firstNames, FOLLOW, FOLLOW_TICK, FOLLOW_WAITS, FOLLOWS_NOT, followsNoMoreSaid, followsSaid, goesToo, KEEP_HERE, nothingNew, READING_ORIGINAL, staysHere, STOP_FOLLOWING, TAKE_ORIGINAL, updateTitle } from './updateCopySaid'
 
 const close = (): void => useUI.getState().openDialog(null)
 
@@ -45,7 +47,8 @@ function Lines({ side: { did, came, went, taken } }: { side: UpdateSide }) {
 /**
  * The window that brings the copy in hand up to date: what comes, goes and changes, what stays, and what was changed
  * both here and in the original, with one choice for all of it. It reads the original once, as it opens, and what it
- * says is reckoned anew whenever the drawing changes. Nothing is written before its button is pressed.
+ * says is reckoned anew whenever the drawing changes. One tick has the copy follow its original by itself; in a drawing
+ * of the workspace alone. Nothing is written before its button is pressed.
  */
 export default function UpdateCopyBody() {
   const doc = useDoc((s) => s.doc)
@@ -54,12 +57,18 @@ export default function UpdateCopyBody() {
   const [way, setWay] = useState<Way>('keep')
   const [failed, setFailed] = useState<string | undefined>()
   const [busy, setBusy] = useState(false)
+  // Whether it follows now, and what the person made of the tick; undefined where they left it alone.
+  const inWorkspace = useRemote((s) => s.documentId !== null)
+  const [notAsked, setNotAsked] = useState(false)
+  const [ticked, setTicked] = useState<boolean | undefined>()
   const open = useRef(true)
 
   useEffect(() => {
     open.current = true
     if (copy) void readOriginal(copy).then((read) => open.current && setOriginal(read))
     else close()
+    // A drawing that came from elsewhere may say that a copy follows, though nobody here asked for it.
+    if (copy && saysFollow(currentDoc(), copy)) void notAskedHere(copy).then((not) => open.current && setNotAsked(not))
     return () => {
       open.current = false
     }
@@ -68,9 +77,9 @@ export default function UpdateCopyBody() {
   const held = useWorkspaceNames((s) => (copy ? s.names?.get(copy.of) : undefined))
   const called = held ?? copy?.of ?? ''
   const planned = useMemo(() => (copy && original !== 'reading' ? planUpdate(doc, copy, original, called) : null), [doc, copy, original, called])
-  const shown = useRef({ planned, way })
+  const shown = useRef({ planned, way, ticked })
   useEffect(() => {
-    shown.current = { planned, way }
+    shown.current = { planned, way, ticked }
   })
   if (!copy) return null
 
@@ -80,10 +89,30 @@ export default function UpdateCopyBody() {
   const goes = plan ? goesToo(plan[way].did.wentAlong, plan[way].inside) : undefined
   const writes = plan !== null && failed === undefined && bringsSomething(plan)
 
+  const follows = !notAsked && saysFollow(doc, copy)
+  const follow = ticked ?? follows
+  const turns = failed === undefined && follow !== follows ? (follow ? 'on' : 'off') : undefined
+  // A copy whose original is gone or cannot be read can be told to follow no more, and nothing else.
+  const tick = inWorkspace && planned !== null && failed === undefined && (plan !== null || follows)
+  const waits = follow && plan !== null && ((way === 'keep' && plan.both.length > 0) || changedInWords(plan[way].did.changedHere) !== undefined)
+
+  const asShown = (): boolean => open.current && shown.current.planned === planned && shown.current.way === way && shown.current.ticked === ticked && currentDoc() === doc
+
+  /** Turns following on or off. Answers as updateCopyHere does. */
+  const turn = async (live: boolean): Promise<string | false | undefined> => {
+    const answer = await followCopyHere(copy, live, way === 'take', asShown)
+    if (answer === false) return false
+    if (typeof answer === 'object') return answer.says
+    const brought = live && writes ? [broughtBy(plan.original, plan[way])] : []
+    if (answer === 'done') toast([...brought, live ? followsSaid(name) : followsNoMoreSaid(name)].join(' '), 'success')
+    else toast([...brought, cannotFollow(name)].join(' '), 'error')
+    return undefined
+  }
+
   const bring = async (): Promise<void> => {
-    if (!plan || busy) return
+    if (busy) return
     setBusy(true)
-    const why = await updateCopyHere(copy, plan, way === 'take', () => open.current && shown.current.planned === planned && shown.current.way === way && currentDoc() === doc)
+    const why = turns !== undefined ? await turn(turns === 'on') : plan ? await updateCopyHere(copy, plan, way === 'take', asShown) : undefined
     if (!open.current) return
     setBusy(false)
     // The drawing or the choice was changed between the press and the writing: the window says it anew.
@@ -101,12 +130,12 @@ export default function UpdateCopyBody() {
       title={<span className="update-copy__title">{updateTitle(name)}</span>}
       width={460}
       footer={
-        writes ? (
+        writes || turns !== undefined ? (
           <>
             <Button onClick={close}>{CANCEL}</Button>
             {/* An Enter that is still held from the list of commands presses nothing: the window is read first. */}
             <Button variant="primary" data-autofocus="" disabled={busy} onKeyDown={(e) => e.repeat && e.preventDefault()} onClick={() => void bring()}>
-              {BRING}
+              {turns === 'off' ? STOP_FOLLOWING : writes ? BRING : FOLLOW}
             </Button>
           </>
         ) : (
@@ -119,8 +148,8 @@ export default function UpdateCopyBody() {
       <div className="update-copy">
         {!planned && <p role="status">{READING_ORIGINAL}</p>}
         {says !== undefined && <p role="status">{says}</p>}
-        {plan && !writes && failed === undefined && <p role="status">{nothingNew(name, plan.keep.did.changedHere)}</p>}
-        {plan && writes && (
+        {plan && !writes && turns !== 'off' && failed === undefined && <p role="status">{nothingNew(name, plan.keep.did.changedHere)}</p>}
+        {plan && writes && turns !== 'off' && (
           <>
             <Lines side={plan[way]} />
             {goes !== undefined && <p role="status">{goes}</p>}
@@ -139,6 +168,9 @@ export default function UpdateCopyBody() {
             <p className="update-copy__stays">{staysHere(plan[way].did.changedHere)}</p>
           </>
         )}
+        {tick && <Checkbox checked={follow} onChange={setTicked} disabled={busy} label={FOLLOW_TICK} />}
+        {tick && turns === 'off' && <p role="status">{FOLLOWS_NOT}</p>}
+        {tick && waits && <p role="status">{FOLLOW_WAITS}</p>}
       </div>
     </Dialog>
   )

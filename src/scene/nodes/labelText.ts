@@ -1,6 +1,7 @@
 import { monoCovers, monoText } from '../../look/mono'
 import { lettersOf } from '../../model/letters'
-import type { ShapeFont } from '../../model/types'
+import { isBrandType } from '../../look/brandType'
+import type { WordFont } from '../../look/brandType'
 import { BUNDLED_CODE_RANGES } from './fontMetrics'
 
 /**
@@ -54,7 +55,7 @@ function allBundled(text: string): boolean {
  * The text of a label as it is drawn: without white space around it, and without invisible characters when
  * they are all that stands between the text and the bundled font.
  */
-export function displayText(label: string, font?: ShapeFont): string {
+export function displayText(label: string, font?: WordFont): string {
   // In the monospace font the white space inside a label is its columns (src/look/mono.ts).
   if (font === 'mono') return monoText(label)
   const text = label.trim()
@@ -63,8 +64,12 @@ export function displayText(label: string, font?: ShapeFont): string {
   return allBundled(visible) ? visible : text
 }
 
-/** True when drawing this (display) text takes more than the font that is bundled with the app. */
-export function needsSystemFont(text: string, font?: ShapeFont): boolean {
+/** True when drawing this (display) text takes more than the font that is bundled with the app, or than the font of the brand that is handed. */
+export function needsSystemFont(text: string, font?: WordFont): boolean {
+  if (isBrandType(font)) {
+    for (const char of text) if (!WHITE_SPACE.test(char) && font.advance(char.codePointAt(0)!, false) === undefined) return true
+    return false
+  }
   return font === 'mono' ? !monoCovers(text) : !allBundled(text)
 }
 
@@ -169,7 +174,8 @@ export function wrapLines(text: string, maxWidth: number, measure: Measure): str
  */
 export const SYSTEM_FONT_FAMILY = "'Barlow Semi Condensed', 'Barlow', system-ui, sans-serif"
 
-/** The font the browser is asked for: the label font for what it covers, the system's fonts for the rest. */
-export function systemFont(pixels: number, bold: boolean, italic: boolean): string {
-  return `${italic ? 'italic ' : ''}${bold ? 700 : 500} ${pixels}px ${SYSTEM_FONT_FAMILY}`
+/** The font the browser is asked for: that of a brand where one is handed, which stands upright, the label font for what it covers, the system's fonts for the rest. */
+export function systemFont(pixels: number, bold: boolean, italic: boolean, font?: WordFont): string {
+  const type = isBrandType(font) ? font : undefined
+  return `${italic && !type ? 'italic ' : ''}${bold ? 700 : 500} ${pixels}px ${type ? `'${type.id}', ` : ''}${SYSTEM_FONT_FAMILY}`
 }

@@ -16,6 +16,7 @@ import { useUI } from '../../store/uiStore'
 import type { EditingTarget } from '../../store/uiStore'
 import { edgeLook } from '../edges/look'
 import { tintOn } from '../edges/tint'
+import { useBrandType } from '../brandFaces'
 import { labelFontFamily } from '../fonts'
 import { lineHeightOf } from '../nodes/textFit'
 import { useLowView } from '../nodes/labelView'
@@ -63,6 +64,7 @@ function OpenEditor({ target: asked }: { target: EditingTarget }) {
   const unit = useDoc((s) => (amount ? amountUnit(s.doc, id) : undefined))
   const homeLoop = useDoc((s) => (type === 'loop' ? homeLoopsOf(s.doc).find((one) => one.id === id) : undefined))
   const background = useDoc((s) => backgroundOf(s.doc))
+  const brandType = useBrandType()
   // Near level, the scene stands every name up; the field is told as the names are, so it stands where they do.
   const low = useLowView()
   const [initial] = useState(() => currentLabel(target) ?? '')
@@ -87,14 +89,16 @@ function OpenEditor({ target: asked }: { target: EditingTarget }) {
   const lying = node && fieldColours(node, background, false)
   const onTag = node && fieldColours(node, background, true)
 
+  const font = typedFont(node, edge, amount, brandType)
+
   // Size, position and alignment are written straight to the element every frame by the session; React only
   // sets what follows from the item's style, and leaves the properties it does not name alone.
   const style: CSSProperties & Record<'--so-backing', string> & Partial<Record<'--so-tag' | '--so-tag-ink', string>> = {
-    fontFamily: labelFontFamily(typedFont(node, edge, amount)),
+    fontFamily: labelFontFamily(font),
     // An amount is set as its plate sets it: bold, in the ink for the canvas, on the canvas's colour.
     fontWeight: node?.style.bold || amount ? 700 : 500,
-    // The monospace font has no slanted face: the scene draws its upright one, and so does the field.
-    fontStyle: node?.style.italic && node.style.font !== 'mono' ? 'italic' : 'normal',
+    // The monospace font and the font of a brand have no slanted face: the scene draws the upright one, and so does the field.
+    fontStyle: node?.style.italic && font === undefined ? 'italic' : 'normal',
     // A frame in the monospace font stands at that font's own line distance on the stage, and so in the field.
     lineHeight: lineHeightOf(initial, node?.style.font),
     color: lying?.ink ?? (amount ? inkFor(background) : edge ? edgeLook(edge, background, PLAIN).label : homeLoop ? tintOn(homeLoop.color, background) : undefined),

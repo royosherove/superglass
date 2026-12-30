@@ -1,9 +1,10 @@
+import { isBrandType } from '../../look/brandType'
+import type { WordFont } from '../../look/brandType'
 import { MONO_ADVANCE } from '../../look/mono'
-import type { ExplanationRun, ShapeFont } from '../../model/types'
-import { bundledAdvance, estimatedAdvance, UNITS_PER_EM } from '../nodes/fontMetrics'
+import type { ExplanationRun } from '../../model/types'
 import type { FontVariant } from '../nodes/fontMetrics'
 import { needsSystemFont } from '../nodes/labelText'
-import { fontVariant, LINE_HEIGHT } from '../nodes/textFit'
+import { advance, fontVariant, LINE_HEIGHT } from '../nodes/textFit'
 import type { PageStyle } from './noteDocCut'
 import { CODE_SCALE } from './noteDocRows'
 import type { NoteDocRow } from './noteDocRows'
@@ -45,7 +46,7 @@ const BREAK_AFTER = /[^\S\u00A0]|[-\u007C\u00AD\u2010\u2012-\u2014\u2027\u2056\u
 interface Face {
   bold: boolean
   italic: boolean
-  font: ShapeFont | undefined
+  font: WordFont | undefined
 }
 
 /** One text of a row that is laid as pieces: neighbouring words of one face on one line. */
@@ -80,11 +81,9 @@ const variantOf = (face: Face): FontVariant => fontVariant(face.bold, face.itali
 const sameFace = (a: Face, b: Face): boolean => a.font === b.font && variantOf(a) === variantOf(b)
 
 /** How wide a letter is in sizes of the row's text. Words in the monospace font are code here: a note in that font has no pieces. */
-function advance(char: string, face: Face): number {
-  const code = char.codePointAt(0) ?? 32
-  if (code < 32) return 0
-  if (face.font === 'mono') return MONO_ADVANCE * CODE_SCALE
-  return (bundledAdvance(code, variantOf(face)) ?? estimatedAdvance(code)) / UNITS_PER_EM
+function advanceIn(char: string, face: Face): number {
+  if (face.font === 'mono') return char.charCodeAt(0) < 32 ? 0 : MONO_ADVANCE * CODE_SCALE
+  return advance(char, variantOf(face), isBrandType(face.font) ? face.font : undefined)
 }
 
 /** The letters of a row's runs, each in the face of its run on the ground of the row's own. */
@@ -93,8 +92,8 @@ function lettersOf(runs: readonly ExplanationRun[], ground: Face): Letter[] {
     const marked: Face = { bold: ground.bold || run.strong === true, italic: ground.italic || run.em === true, font: run.code ? 'mono' : ground.font }
     const face = sameFace(marked, ground) ? ground : marked
     return Array.from(run.text, (char) => {
-      const own = advance(char, face)
-      return { char, face, own, room: Math.max(own, advance(char, ground)) }
+      const own = advanceIn(char, face)
+      return { char, face, own, room: Math.max(own, advanceIn(char, ground)) }
     })
   })
 }

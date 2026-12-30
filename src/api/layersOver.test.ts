@@ -20,10 +20,11 @@ function inRows(): ArchDocument {
   return doc
 }
 
-/** The rows with a connector that skips the layer in between, from a shape of the top layer to the one two layers below. */
+/** That drawing with a straight connector that skips the layer in between, so it runs through the shape there: from a shape of the top layer to the one two layers below. */
 function skipping(): ArchDocument {
   const doc = inRows()
   joinIn(doc, 'Shop1', 'Stores1')
+  doc.edges['Shop1-Stores1'].routing = 'straight'
   return doc
 }
 
@@ -77,10 +78,18 @@ describe('a check of layers that lie over one another in the flat view', () => {
   })
 
   it('says how many others show then, which the drawing laid apart does have', () => {
+    // Two straight connectors that pass beside a shape of the layer in between, and through it once that layer lies between their ends.
     const doc = bakeryStack(false)
+    for (const nth of [5, 6]) {
+      for (const [layerId, x, z] of [['Shop', 700, 0], ['Kitchen', 900, 160], ['Stores', 1000, 0]] as const) {
+        doc.nodes[`${layerId}${nth}`] = createNode({ id: `${layerId}${nth}`, layerId, kind: 'box', label: `${layerId} ${nth}`, x: x + (nth - 5) * 700, z, size: { width: 160, depth: 120 } })
+      }
+      joinIn(doc, `Shop${nth}`, `Stores${nth}`)
+      doc.edges[`Shop${nth}-Stores${nth}`].routing = 'straight'
+    }
     const { findings, layersOver } = checkAnswered(doc)
     const after = checkReport(applyOps(doc, [LAY_APART]).doc).findings
-    expect(after.length).toBeGreaterThan(0)
+    expect(after).toHaveLength(2)
     expect(layersOver).toMatchObject({ gone: findings.length, others: after.length })
     expect(linesOf(doc)[1]).toMatch(new RegExp(` ${after.length} others show then: check again\\.$`))
   })

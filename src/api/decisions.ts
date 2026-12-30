@@ -72,7 +72,7 @@ function consideredOf(f: Fields, fail: Fail): Considered[] | undefined {
   if (!Array.isArray(written)) return fail(`"${path}" must be a list of the options that were considered, each in words or as { "what": "…", "why": "…" }, not ${show(written)}.`)
   if (written.length > DECISION_LIMITS.considered) return fail(`"${path}" has ${DECISION_LIMITS.considered} options at the most; this has ${written.length}.`)
   const options = written.map((entry: unknown, at) => {
-    const one = new Fields(isRecord(entry) ? entry : { what: entry }, fail, `${path}[${at}].`)
+    const one = f.entry(isRecord(entry) ? entry : { what: entry }, `${path}[${at}]`, fail)
     const what = one.requiredText('what', 'the option that was considered', { max: DECISION_LIMITS.what, kept: 'line' })
     seenWhole(fail, one.path('what'), what)
     const why = wordsOf(one, fail, 'why', 'label', DECISION_LIMITS.whyNot)

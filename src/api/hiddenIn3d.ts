@@ -5,6 +5,7 @@ import { standingOutline } from '../geometry/outline'
 import { measurePath } from '../geometry/path'
 import type { RoutedEdge } from '../geometry/routeTypes'
 import { SOLID_FROM, standingBody } from '../geometry/standingBody'
+import { brandTypeOf } from '../look/brandType'
 import { basesOf, footprintBounds, leastAndMost, sheetRect } from '../model/geometry'
 import { layerHeights } from '../model/layerRoom'
 import { visibleEdges, visibleNodes } from '../model/layers'
@@ -282,7 +283,7 @@ export function hiddenIn3d(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdg
     const ys = leastAndMost(corners.map((corner) => corner!.y))
     return [{ id: node.id, box: { x: xs.least, y: ys.least, width: xs.most - xs.least, height: ys.most - ys.least } }]
   })
-  const bare = namesWithoutPlate(seen, boxes, frame)
+  const bare = namesWithoutPlate(seen, boxes, frame, brandTypeOf(view.settings))
   return { hidden: seen.flatMap(({ lying: { node } }) => (bare.has(node.id) && behind.has(node.id) ? [{ name: node, by: behind.get(node.id)! }] : [])), onHeads, crossed: through.filter(({ name }) => bare.has(name.id) && !behind.has(name.id)), eye }
 }
 

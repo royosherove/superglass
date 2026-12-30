@@ -1,5 +1,5 @@
 import { changedInCopy } from '../model/copyNote'
-import { isBehind, printsOfOriginal } from '../model/copyBehind'
+import { addedUnderOneId, isBehind, printsOfOriginal } from '../model/copyBehind'
 import type { OriginalPrints } from '../model/copyBehind'
 import { flattenToRoot, subDiagramsOf } from '../model/diagrams'
 import type { ArchDocument, ID, SubDiagram } from '../model/types'
@@ -14,6 +14,7 @@ import { inWords } from './insertDiagram'
 import { quotedWhole } from './labelSaid'
 import { openersOf } from './levels'
 import type { Originals } from './originals'
+import { followedCopy } from './followLive'
 
 /**
  * What a check says of the copies inside shapes: which are behind their originals, and the operation that brings
@@ -23,14 +24,18 @@ import type { Originals } from './originals'
  */
 
 /** The operation that brings copies up to date, as a finding offers it. */
-export type CopyOperation = { op: 'updateFromOriginal'; diagram: ID } | { op: 'updateFromOriginal'; from: string }
+export type CopyOperation = { op: 'updateFromOriginal'; diagram: ID; live?: boolean } | { op: 'updateFromOriginal'; from: string }
 
 /** The originals of the copies in a drawing that are told of them. */
-export interface CopiesRead extends Pick<Originals, 'itself' | 'read'> {
+export interface CopiesRead extends Pick<Originals, 'itself' | 'read' | 'ring'> {
   /** The originals that are told of: one that is not among `read` is not in the workspace. */
   told: ReadonlySet<string>
   /** The originals that were not read, because those before them hold as much as one answer reads. */
   unread: readonly string[]
+  /** The copies that follow their originals by themselves. */
+  follows?: ReadonlySet<ID>
+  /** The copies that the drawing says to follow, though nobody asked for that in this workspace. */
+  unasked?: readonly ID[]
 }
 
 type Copy = SubDiagram & { copyOf: string }
@@ -47,22 +52,24 @@ export function copiesByOriginal(doc: ArchDocument): Map<string, Copy[]> {
   return all
 }
 
-/** Those of some copies of one original that are behind it. `not`: what keeps a copy from being held against it. */
-export function behindOf(doc: ArchDocument, copies: readonly Copy[], original: ArchDocument): { behind: Copy[]; not: Array<{ copy: Copy; why: string }> } {
+/** Those of some copies of one original that are behind it. `twice`: those set to follow it that are not, and that have something of their own under the id of a new thing of it. `not`: what keeps a copy from being held against it. */
+export function behindOf(doc: ArchDocument, copies: readonly Copy[], original: ArchDocument): { behind: Copy[]; twice: Copy[]; not: Array<{ copy: Copy; why: string }> } {
   const prints = new Map<string | undefined, ReturnType<typeof printsOfOriginal>>()
   const behind: Copy[] = []
+  const twice: Copy[] = []
   const not: Array<{ copy: Copy; why: string }> = []
   for (const copy of copies) {
     const now = prints.get(copy.copyPhase) ?? printsOfOriginal(doc, original, copy.copyPhase)
     prints.set(copy.copyPhase, now)
     if ('ok' in now) not.push({ copy, why: now.why === 'noPhase' ? `that has no phase ${quotedWhole(copy.copyPhase ?? '')} any more` : 'that holds too much for this drawing' })
     else if (isBehind(doc, copy, now as OriginalPrints)) behind.push(copy)
+    else if (copy.copyLive && addedUnderOneId(doc, copy, now as OriginalPrints)) twice.push(copy)
   }
-  return { behind, not }
+  return { behind, twice, not }
 }
 
 /** What the drawing's own check found, with what is said of its copies. */
-export function withCopies(answer: CheckAnswer, drawing: ArchDocument, { itself, read, told, unread }: CopiesRead, asked: CheckAsked = {}): CheckAnswer {
+export function withCopies(answer: CheckAnswer, drawing: ArchDocument, { itself, read, told, unread, ring, follows, unasked }: CopiesRead, asked: CheckAsked = {}): CheckAnswer {
   const doc = flattenToRoot(drawing)
   const only = diagramAsked(doc, asked)
   const openers = openersOf(doc)
@@ -72,10 +79,13 @@ export function withCopies(answer: CheckAnswer, drawing: ArchDocument, { itself,
   }
   const findings: CuredFinding[] = []
   const notes: CheckNote[] = []
-  const note = (copies: readonly Copy[], message: string): void => {
-    notes.push({ kind: 'copy-original', message, shapes: copies.flatMap(({ id }) => openers.get(id)?.[0].node.id ?? []), ...(copies.length === 1 && { diagram: copies[0].id }) })
+  const note = (copies: readonly Copy[], message: string, kind: 'copy-original' | 'copy-not-following' = 'copy-original'): void => {
+    notes.push({ kind, message, shapes: copies.flatMap(({ id }) => openers.get(id)?.[0].node.id ?? []), ...(copies.length === 1 && { diagram: copies[0].id }) })
   }
 
+  for (const copy of Object.values(subDiagramsOf(doc)).filter(isCopy)) {
+    if (unasked?.includes(copy.id) && (only === undefined || copy.id === only)) note([copy], notFollowing(copy, inside(copy)), 'copy-not-following')
+  }
   for (const [of, copies] of copiesByOriginal(doc)) {
     const those = only === undefined ? copies : copies.filter(({ id }) => id === only)
     if (those.length === 0 || !told.has(of) || of === itself) continue
@@ -86,9 +96,13 @@ export function withCopies(answer: CheckAnswer, drawing: ArchDocument, { itself,
     else if (!found) note(those, `The original ${show(of)} is not in this workspace. ${which} ${one ? 'stands as it is' : 'stand as they are'}.`)
     else if ('unreadable' in found) note(those, `The original ${show(of)} could not be read: ${showLines(found.unreadable)} ${which} ${one ? 'stands as it is' : 'stand as they are'}.`)
     else {
-      const { behind, not } = behindOf(doc, those, found.doc)
+      const { behind, twice, not } = behindOf(doc, those, found.doc)
+      for (const copy of twice) if (follows?.has(copy.id)) note([copy], `The copy ${inside(copy)} follows ${show(of)} and has not all of it: something was added here and there under one id. updateFromOriginal names it.`)
       for (const { copy, why } of not) note([copy], `The copy of ${show(of)} ${inside(copy)} was not held against its original: ${why}.`)
-      if (behind.length > 0) findings.push(behindFound(doc, behind, found.doc, itself, inside, openers.get(behind[0].id)?.[0].node.id))
+      const alone = behind.filter(({ id }) => follows?.has(id))
+      const others = behind.filter(({ id }) => !follows?.has(id))
+      if (others.length > 0) findings.push(behindFound(doc, others, found.doc, itself, inside, openers.get(others[0].id)?.[0].node.id))
+      for (const copy of alone) findings.push(followerFound(doc, copy, found.doc, { itself, read, there: [], ring }, inside(copy), openers.get(copy.id)?.[0].node.id))
     }
   }
   if (findings.length + notes.length === 0) return answer
@@ -122,9 +136,31 @@ function behindFound(doc: ArchDocument, copies: readonly Copy[], original: ArchD
   }
 }
 
+/** What is said of a copy that a drawing alone says to follow. Whoever turns it on takes what the original holds into this drawing. */
+const notFollowing = (copy: Copy, inside: string): string =>
+  `The copy ${inside} is set to follow ${show(copy.copyOf)}, and nobody asked for that in this workspace, so it does not. ${operationWritten({ op: 'updateFromOriginal', diagram: copy.id, live: true })} asks for it, and puts what ${show(copy.copyOf)} holds into this drawing: ask the person first.`
+
+/** The finding of a copy that follows its original by itself and is behind: whether it comes by itself, or why it is left alone and how to go on. */
+function followerFound(doc: ArchDocument, copy: Copy, original: ArchDocument, originals: Originals, inside: string, shape: ID | undefined): CuredFinding {
+  const which = `The copy of ${show(original.name)} (${idToCopy(copy.copyOf)}) ${inside} follows it, and is behind`
+  const at = { kind: 'copy-behind' as const, shapes: shape === undefined ? [] : [shape], connectors: [], diagram: copy.id }
+  const came = followedCopy(doc, copy.id, originals)
+  const operation: CopyOperation = { op: 'updateFromOriginal', diagram: copy.id }
+  const cure = (say: string): Pick<CuredFinding, 'cures'> => ({ cures: [{ say, sure: false, operations: [operation] }] })
+  if ('doc' in came) {
+    const say = 'It comes by itself once the original has stood still for a few seconds and a server runs.'
+    return { ...at, message: `${which}: the original has changed. ${say} ${operationWritten(operation)} brings it now.`, ...cure(say) }
+  }
+  if (originals.ring?.(copy.copyOf) !== undefined || copiesByOriginal(original).has(originals.itself ?? '')) return { ...at, message: `${which}. It is left alone: ${came.why}. End it for one of them: ${operationWritten({ ...operation, live: false })}` }
+  const say = 'What was changed here stays, but for what speaks of shapes that go.'
+  return { ...at, message: `${which}. It is left alone, because ${came.why}. ${operationWritten(operation)} brings what is new. ${say}`, ...cure(say) }
+}
+
 /** The diagrams of a workspace whose copies of a diagram are behind it since it was changed. */
 export interface CopiesBehind {
   behind: string[]
+  /** Those where every such copy follows the diagram by itself. */
+  follow?: string[]
   /** How many more hold a copy and were not held against it: together they are too large for one answer. */
   notRead?: number
 }
@@ -132,8 +168,10 @@ export interface CopiesBehind {
 /** What an answer of a server says of copies that are behind, read as one of any version may write it. */
 export function readCopies(said: unknown): CopiesBehind | undefined {
   if (!isRecord(said) || !Array.isArray(said.behind)) return undefined
-  const behind = said.behind.filter((id): id is string => typeof id === 'string')
-  return behind.length === 0 ? undefined : { behind, ...(typeof said.notRead === 'number' && { notRead: said.notRead }) }
+  const ids = (list: unknown): string[] => (Array.isArray(list) ? list.filter((id): id is string => typeof id === 'string') : [])
+  const behind = ids(said.behind)
+  const follow = ids(said.follow)
+  return behind.length + follow.length === 0 ? undefined : { behind, ...(follow.length > 0 && { follow }), ...(typeof said.notRead === 'number' && { notRead: said.notRead }) }
 }
 
 /** The most diagrams that the sentence names. */
@@ -159,7 +197,14 @@ const updateAll = (by: ForAll): string =>
 export const copiesLeftSaid = (ids: readonly string[], by: ForAll): string => `Copies in ${holders(ids)} are behind their originals now. ${updateAll(by)}`
 
 /** Which diagrams hold a copy of the one that was changed, and what brings those up to date. */
-export function copiesBehindSaid({ behind, notRead = 0 }: CopiesBehind, by: UpdateDoorSaid): string {
+export function copiesBehindSaid({ behind, follow = [], notRead = 0 }: CopiesBehind, by: UpdateDoorSaid): string {
+  const following = follow.length === 0 ? '' : follow.length === 1
+    ? `The copy in ${holders(follow)} follows this diagram and is brought up to date by itself. Where it is left alone, the check of ${holders(follow)} says why.`
+    : `The copies in ${holders(follow)} follow this diagram and are brought up to date by themselves. Where one is left alone, the check of its diagram says why.`
+  return [behind.length === 0 ? '' : behindSaid({ behind, notRead }, by), following].filter(Boolean).join(' ')
+}
+
+function behindSaid({ behind, notRead = 0 }: Pick<CopiesBehind, 'behind' | 'notRead'>, by: UpdateDoorSaid): string {
   const one = behind.length === 1
   const which = holders(behind)
   const head = one ? `A copy of this diagram is in ${which}, and it is behind now.` : `Copies of this diagram are in ${which}, and they are behind now.`

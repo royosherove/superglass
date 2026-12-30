@@ -28,6 +28,7 @@ export function whoSaid(by: string | null): string {
   if (by.startsWith('browser')) return 'in another tab'
   if (by === 'file') return 'on disk'
   if (by === 'cli') return 'from the command line'
+  if (by === 'live') return 'with the original of a copy'
   return 'by an agent'
 }
 

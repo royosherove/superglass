@@ -360,7 +360,7 @@ export async function buildPptx(doc: ArchDocument, opts: PptxOptions = {}): Prom
   const flatOf = (diagram: ArchDocument, isMain: boolean) =>
     picturesInOneColour(
       bandsInOneColour(
-        buildFlatDiagram(diagram, { layerIds: isMain ? layerIds : undefined, shownNodeIds: isMain ? opts.shownNodeIds : null, background, states: true, bands: true, modelPictures: modelsInHand, whileWorking: opts.whileWorking, lines: 'exact' }),
+        buildFlatDiagram(diagram, { usualFont: true, layerIds: isMain ? layerIds : undefined, shownNodeIds: isMain ? opts.shownNodeIds : null, background, states: true, bands: true, modelPictures: modelsInHand, whileWorking: opts.whileWorking, lines: 'exact' }),
         (_why, band) => void inOneColour.add(band),
       ),
       tellLeftOut,

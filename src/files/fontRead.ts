@@ -29,7 +29,7 @@ export const FONT_LIMITS = {
   pointsOfLetter: 5_000,
   /** The points of all letters as the file holds them. */
   points: 500_000,
-  /** The letters that one letter is made of, and how deep that goes. */
+  /** The letters that one letter is made of, with those that these are made of in their turn, and how deep that goes: whoever draws it walks each of them. */
   parts: 64,
   deep: 5,
   /** The letters of a font's name that are kept. */
@@ -59,7 +59,7 @@ const kilobytes = (bytes: number): string => `${Math.ceil(bytes / 1024).toLocale
 const counted = (count: number): string => count.toLocaleString('en-US')
 
 /** Bytes that are read by their place; what lies outside of them is a damaged file. */
-class Bytes {
+export class Bytes {
   readonly length: number
   readonly #view: DataView
   readonly #bytes: Uint8Array
@@ -148,7 +148,7 @@ function placesOf(file: Bytes, packed: boolean): Place[] {
   return places
 }
 
-type Tables = (tag: string) => Bytes
+export type Tables = (tag: string) => Bytes
 
 /** The tables of a font. Those of a .woff file are all unpacked, so that whoever reads the file later meets no table that is longer than it says. */
 function tablesOf(file: Bytes, packed: boolean, inflate: Inflate): Tables {
@@ -176,12 +176,14 @@ function unpackedTo(raw: Uint8Array, length: number, inflate: Inflate): Uint8Arr
 const RESTRICTED = 0x2
 const VIEW_AND_PRINT = 0x4
 const EDITABLE = 0x8
+const WHOLE_ALONE = 0x100
 const BITMAPS_ALONE = 0x200
 
 /** Whether the font may be put into a document to be seen alone; refused where it may not be put into one. An older font may set several marks: the widest of them holds. */
 function seenAlone(os2: Bytes): boolean {
   const allows = os2.u16(8)
   if ((allows & (RESTRICTED | VIEW_AND_PRINT | EDITABLE)) === RESTRICTED) refuse(`This font says that it may not be put into files (fsType ${allows}). Use one that may, or ask its maker for such a licence.`)
+  if (allows & WHOLE_ALONE) refuse(`This font says that it may be put into files only whole (fsType ${allows}), and the app puts in the letters that a drawing uses. Use one that may be cut down.`)
   if (allows & BITMAPS_ALONE) refuse(`This font says that only its bitmaps may be put into files (fsType ${allows}). Use one whose outlines may.`)
   return (allows & (VIEW_AND_PRINT | EDITABLE)) === VIEW_AND_PRINT
 }
@@ -209,7 +211,7 @@ function familyOf(name: Bytes): string | undefined {
 
 /* ------------------------------------------------------------ which letter stands for a character */
 
-type LetterOf = (code: number) => number
+export type LetterOf = (code: number) => number
 
 /** The table of the font that says which letter stands for which character of Unicode: the wide one where there is one. */
 function letterOf(cmap: Bytes): LetterOf {
@@ -258,11 +260,11 @@ function bySegments(table: Bytes): LetterOf {
 
 /* ------------------------------------------------------------ how the letters are drawn */
 
-const POINT = { shortX: 0x02, shortY: 0x04, again: 0x08, sameX: 0x10, sameY: 0x20 } as const
-const PART = { wideArguments: 0x1, scale: 0x8, more: 0x20, twoScales: 0x40, matrix: 0x80 } as const
+export const POINT = { shortX: 0x02, shortY: 0x04, again: 0x08, sameX: 0x10, sameY: 0x20 } as const
+export const PART = { wideArguments: 0x1, scale: 0x8, more: 0x20, twoScales: 0x40, matrix: 0x80 } as const
 
 /** The bytes that one direction of a point takes, by its mark. */
-const stepBytes = (mark: number, short: number, same: number): number => (mark & short ? 1 : mark & same ? 0 : 2)
+export const stepBytes = (mark: number, short: number, same: number): number => (mark & short ? 1 : mark & same ? 0 : 2)
 
 /** The points of a letter that is drawn by itself: its contours, its marks and its steps are walked, and must all lie in it. */
 function pointsOf(letter: Bytes, contours: number, which: number): number {
@@ -290,12 +292,14 @@ function pointsOf(letter: Bytes, contours: number, which: number): number {
 const tooManyPoints = (which: number, points: number): never =>
   refuse(`Letter ${which} of the font is drawn with ${counted(points)} points; ${counted(FONT_LIMITS.pointsOfLetter)} is the most. Give a plainer cut of the font.`)
 
+const tooManyParts = (which: number): never => refuse(`Letter ${which} of the font is made of more than ${FONT_LIMITS.parts} others. Give a plainer cut of the font.`)
+
 /** The letters that a letter is made of. */
 function partsOf(letter: Bytes, which: number): number[] {
   const parts: number[] = []
   for (let at = 10, more = true; more; ) {
     const marks = letter.u16(at)
-    if (parts.push(letter.u16(at + 2)) > FONT_LIMITS.parts) refuse(`Letter ${which} of the font is made of more than ${FONT_LIMITS.parts} others. Give a plainer cut of the font.`)
+    if (parts.push(letter.u16(at + 2)) > FONT_LIMITS.parts) tooManyParts(which)
     at += 4 + (marks & PART.wideArguments ? 4 : 2) + (marks & PART.scale ? 2 : marks & PART.twoScales ? 4 : marks & PART.matrix ? 8 : 0)
     more = (marks & PART.more) !== 0
     letter.raw(at, 0)
@@ -324,20 +328,21 @@ function walkLetters(tables: Tables, count: number, wideOffsets: boolean): void 
   walkParts(own, madeOf)
 }
 
-/** Holds the letters that are made of letters: no ring, not too deep, and not too many points once each part is drawn. */
+/** Holds the letters that are made of letters: no ring, not too deep, and not too many parts or points once each part is drawn. */
 function walkParts(own: Uint32Array, madeOf: ReadonlyMap<number, readonly number[]>): void {
-  const known = new Map<number, { points: number; deep: number }>()
-  const walk = (which: number, above: number): { points: number; deep: number } => {
+  const known = new Map<number, { points: number; deep: number; parts: number }>()
+  const walk = (which: number, above: number): { points: number; deep: number; parts: number } => {
     const parts = madeOf.get(which)
-    if (!parts) return which < own.length ? { points: own[which], deep: 0 } : damaged(`a letter is made of letter ${which}, which it does not have`)
+    if (!parts) return which < own.length ? { points: own[which], deep: 0, parts: 0 } : damaged(`a letter is made of letter ${which}, which it does not have`)
     const before = known.get(which)
     const deep = before ? before.deep : 1
     // A ring goes on for ever, so it ends here too.
     if (above + deep > FONT_LIMITS.deep) refuse(`Letter ${which} of the font is made of letters that are made of others, more than ${FONT_LIMITS.deep} deep or in a ring. ${EXPORT_ANEW}`)
     if (before) return before
     const walked = parts.map((part) => walk(part, above + 1))
-    const found = { points: walked.reduce((sum, { points }) => sum + points, 0), deep: 1 + Math.max(...walked.map((part) => part.deep)) }
+    const found = { points: walked.reduce((sum, { points }) => sum + points, 0), deep: 1 + Math.max(...walked.map((part) => part.deep)), parts: walked.reduce((sum, part) => sum + 1 + part.parts, 0) }
     if (found.points > FONT_LIMITS.pointsOfLetter) tooManyPoints(which, found.points)
+    if (found.parts > FONT_LIMITS.parts) tooManyParts(which)
     known.set(which, found)
     return found
   }
@@ -347,8 +352,7 @@ function walkParts(own: Uint32Array, madeOf: ReadonlyMap<number, readonly number
 /* ------------------------------------------------------------ the widths */
 
 /** How wide each measured character is, where the font has a letter for it. */
-function widthsOf(tables: Tables, letters: number, unit: number): WidthRun[] {
-  const letter = letterOf(tables('cmap'))
+function widthsOf(tables: Tables, letter: LetterOf, letters: number, unit: number): WidthRun[] {
   const hmtx = tables('hmtx')
   const wide = tables('hhea').u16(34)
   if (wide === 0 || wide > letters || hmtx.length < wide * 4 + (letters - wide) * 2) damaged('its widths do not go with its letters')
@@ -376,7 +380,20 @@ const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
 /** True where the widths say the character. */
 const hasLetter = (widths: readonly WidthRun[], code: number): boolean => widths.some(([first, run]) => code >= first && code < first + run.length)
 
-function readFontOf(bytes: Uint8Array, inflate: Inflate): FontRead {
+/** A font that was read and judged, for whoever writes one anew from it (./fontAnew.ts). */
+export interface FontJudged {
+  read: FontRead
+  tables: Tables
+  /** The letter of the font that stands for a character. */
+  letter: LetterOf
+  /** How many letters the font has, and how many of its units are the height of the text. */
+  letters: number
+  unit: number
+  /** Whether the places of the letters are written in four bytes each. */
+  wideOffsets: boolean
+}
+
+function judged(bytes: Uint8Array, inflate: Inflate, cutDown: boolean): FontJudged {
   if (bytes.length === 0) refuse('The file is empty.')
   if (bytes.length > FONT_LIMITS.bytes) refuse(`The file holds ${kilobytes(bytes.length)}; ${kilobytes(FONT_LIMITS.bytes)} is the most for one font. Give one with fewer letters, such as its Latin part.`)
   const file = new Bytes(bytes, 'it')
@@ -394,20 +411,28 @@ function readFontOf(bytes: Uint8Array, inflate: Inflate): FontRead {
   if (unit < 16 || unit > 16_384) damaged('it does not say how large its letters are drawn')
   const letters = tables('maxp').u16(4)
   if (letters > FONT_LIMITS.letters) refuse(`The font has ${counted(letters)} letters; ${counted(FONT_LIMITS.letters)} is the most. Give its Latin part.`)
-  walkLetters(tables, letters, head.i16(50) !== 0)
-  const widths = widthsOf(tables, letters, unit)
+  const wideOffsets = head.i16(50) !== 0
+  walkLetters(tables, letters, wideOffsets)
+  const letter = letterOf(tables('cmap'))
+  const widths = widthsOf(tables, letter, letters, unit)
   const missing = [...ALPHABET].filter((one) => !hasLetter(widths, one.charCodeAt(0)))
-  if (missing.length > 0) refuse(`The font has no ${missing.length === ALPHABET.length ? 'Latin letters' : `"${missing.slice(0, 5).join('", "')}"`}. A brand's font has all from A to Z, large and small.`)
+  if (missing.length > 0 && !cutDown) refuse(`The font has no ${missing.length === ALPHABET.length ? 'Latin letters' : `"${missing.slice(0, 5).join('", "')}"`}. A brand's font has all from A to Z, large and small.`)
   const name = familyOf(tables('name'))
-  return { type, hash: sha256(bytes), widths, ...(name !== undefined && { name }), ...(viewOnly && { viewOnly }) }
+  return { read: { type, hash: sha256(bytes), widths, ...(name !== undefined && { name }), ...(viewOnly && { viewOnly }) }, tables, letter, letters, unit, wideOffsets }
 }
 
-/** A font file as it was read, or why the app does not take it. */
-export function readFont(bytes: Uint8Array, inflate: Inflate): FontRead | { refusal: string } {
+/** A font file as it was judged, or why the app does not take it. `cutDown`: it may have a few letters alone, as the font of one drawing has. */
+export function judgeFont(bytes: Uint8Array, inflate: Inflate, cutDown = false): FontJudged | { refusal: string } {
   try {
-    return readFontOf(bytes, inflate)
+    return judged(bytes, inflate, cutDown)
   } catch (error) {
     if (error instanceof Refusal) return { refusal: error.message }
     throw error
   }
+}
+
+/** What a font file says, or why the app does not take it. */
+export function readFont(bytes: Uint8Array, inflate: Inflate): FontRead | { refusal: string } {
+  const font = judgeFont(bytes, inflate)
+  return 'refusal' in font ? font : font.read
 }

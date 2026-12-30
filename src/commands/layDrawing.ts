@@ -25,6 +25,6 @@ export function layDrawing(answered: ArchDocument): boolean {
   // is taken for walking between diagrams, and what it brings beside that is not sent to the workspace.
   while (openIn(currentDoc()) !== openIn(laid) && useDoc.getState().exitDiagram() !== null) laid = openedAsOnStage(answered)
   const drawing = currentDoc()
-  useDoc.getState().apply((draft) => layOver(draft, laid))
+  useDoc.getState().apply((draft) => layOver(draft, laid), { placesOfFile: true })
   return currentDoc() !== drawing
 }

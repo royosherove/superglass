@@ -120,7 +120,7 @@ export interface TidyPlan {
 
 /** A hand-made route, in every count of this seat: a connector that has bend points. */
 export function isHandMade(edge: EdgeItem): boolean {
-  return (edge.waypoints?.length ?? 0) > 0
+  return (edge.waypoints?.length ?? 0) + (edge.waypointsApart?.length ?? 0) > 0
 }
 
 function isFace(side: AnchorSide): boolean {
@@ -142,9 +142,10 @@ function freeEnd(end: EdgeEnd): EdgeEnd {
 export function givenUp(edge: EdgeItem): EdgeItem {
   const source = freeEnd(edge.source)
   const target = freeEnd(edge.target)
-  if (source === edge.source && target === edge.target && edge.waypoints === undefined) return edge
+  if (source === edge.source && target === edge.target && edge.waypoints === undefined && edge.waypointsApart === undefined) return edge
   const next: EdgeItem = { ...edge, source, target }
   delete next.waypoints
+  delete next.waypointsApart
   return next
 }
 
@@ -160,7 +161,7 @@ function sameBends(a: EdgeItem['waypoints'], b: EdgeItem['waypoints']): boolean 
 
 /** True when two versions of one connector say the same route: all a tidy ever writes. */
 export function sameRoute(a: EdgeItem, b: EdgeItem): boolean {
-  return a === b || (sameEnd(a.source, b.source) && sameEnd(a.target, b.target) && sameBends(a.waypoints, b.waypoints))
+  return a === b || (sameEnd(a.source, b.source) && sameEnd(a.target, b.target) && sameBends(a.waypoints, b.waypoints) && sameBends(a.waypointsApart, b.waypointsApart))
 }
 
 /* ------------------------------------------------------------ the drawing, read */

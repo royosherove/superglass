@@ -92,6 +92,12 @@ export const readOriginal = (copy: CopyInHand): Promise<ArchDocument | 'gone' | 
 export const bringsSomething = ({ keep: { did }, both }: UpdatePlan): boolean =>
   both.length > 0 || [did.came, did.went, did.taken].some(({ shapes, connectors, others }) => shapes + connectors + others > 0) || did.wentAlong.length > 0
 
+/** What is said once a side of the plan was written. */
+export function broughtBy(original: ArchDocument, { did, inside }: UpdateSide): string {
+  const { came, went, taken, filesLeft, picturesLeft } = did
+  return broughtSaid({ original: original.name, came, went, taken, onAnother: did.onAnother.map(({ shape, on }) => [shapeName(shape), shapeName(on)]), goneToo: goesToo(did.wentAlong, inside, true), filesLeft, picturesLeft, undo: shortcutLabel('edit.undo') })
+}
+
 /** Writes what the plan says, from the original that it was made from. Answers why nothing was written, where nothing was. `asShown`: asked once the code that writes is here; false, and nothing is written, where the window is closed or shows something else by then. */
 export async function updateCopyHere(copy: CopyInHand, { original, keep, take }: UpdatePlan, overwrite: boolean, asShown: () => boolean = () => true): Promise<string | false | undefined> {
   const { applyOps } = await import('../../api/ops')
@@ -104,10 +110,6 @@ export async function updateCopyHere(copy: CopyInHand, { original, keep, take }:
   } catch {
     return NOT_BROUGHT
   }
-  if (layDrawing(answer)) {
-    const { did, inside } = overwrite ? take : keep
-    const { came, went, taken, filesLeft, picturesLeft } = did
-    toast(broughtSaid({ original: original.name, came, went, taken, onAnother: did.onAnother.map(({ shape, on }) => [shapeName(shape), shapeName(on)]), goneToo: goesToo(did.wentAlong, inside, true), filesLeft, picturesLeft, undo: shortcutLabel('edit.undo') }), 'success')
-  }
+  if (layDrawing(answer)) toast(broughtBy(original, overwrite ? take : keep), 'success')
   return undefined
 }

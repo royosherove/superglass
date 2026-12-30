@@ -14,6 +14,14 @@ export const CLOSE = 'Close'
 export const BRING = 'Bring up to date'
 export const COPY_GONE = 'The copy is no longer in this drawing. Nothing was changed.'
 export const NOT_BROUGHT = 'The copy could not be brought up to date. Nothing was changed.'
+/** The tick that has the copy follow its original, the two buttons that it brings, and what is said of it. */
+export const FOLLOW_TICK = 'Keep it up to date by itself from now on'
+export const FOLLOW = 'Follow the original'
+export const STOP_FOLLOWING = 'Stop following'
+export const FOLLOWS_NOT = 'It no longer follows then, and stays as it is.'
+export const FOLLOW_WAITS = 'While it has changes made here, it is left alone and does not follow.'
+export const FOLLOW_UNSAVED = 'This drawing is not saved to the workspace yet. Nothing was changed: try again in a moment.'
+export const FOLLOW_REFUSED = 'The workspace did not take it. Nothing was changed.'
 export const LOOKS_STAY = 'Places and colours given here stay.'
 
 export const updateTitle = (original: string): string => `Bring the copy of ${inMarks(original)} up to date`
@@ -23,6 +31,10 @@ export const phaseGone = (original: string, phase: string): string => `The copy 
 export const holdsThis = (original: string): string => `${inMarks(original)} holds a copy of this drawing, so each would grow at every update. The copy stays as it is.`
 
 export const isItself = (original: string): string => `This drawing is ${inMarks(original)} itself. The copy stays as it is.`
+
+export const followsSaid = (original: string): string => `The copy follows ${inMarks(original)} from now on.`
+export const followsNoMoreSaid = (original: string): string => `The copy no longer follows ${inMarks(original)}.`
+export const cannotFollow = (original: string): string => `The copy cannot follow ${inMarks(original)}: the diagrams would copy each other in a circle.`
 
 /** How many of the names of a list are shown. */
 const NAMES = 5

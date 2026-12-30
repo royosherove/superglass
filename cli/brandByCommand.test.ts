@@ -1,14 +1,16 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
+import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startServer } from '../server'
 import type { RunningServer } from '../server'
 import { brandFile } from '../server/brands'
 import { FONT_LIMITS } from '../src/files/fontRead'
 import { madeTtf } from '../src/files/testing/fontMade'
 import { CRUMB, SPOKE } from '../src/look/testing/brandsMadeUp'
+import { BRAND_ANSWER_MOST, BRAND_WITHIN } from './brandsAsked'
 import { EXIT } from './errors'
 import { commandName } from './host/installed'
 import type { Io } from './io'
@@ -100,6 +102,25 @@ describe('superglass brand', () => {
     }
   })
 
+  it.each([
+    ['a folder', async () => ['--dir', shelf]],
+    ['a server', async () => ['--server', (server ??= await startServer({ dir: served, port: 0, watch: false })).url]],
+  ])('puts the font of a brand into an SVG and into the block of a page, on %s', async (_, where) => {
+    const on = await where()
+    await writeFile(path.join(root, 'kettle.ttf'), madeTtf())
+    await typed(['brand', 'add', path.join(root, 'crumb.json'), '--as', 'crumb', ...on])
+    expect(await typed(['brand', 'font', 'crumb', path.join(root, 'kettle.ttf'), ...on])).toMatchObject({ exit: EXIT.ok })
+    expect(await typed(['new', 'Bakery', '--brand', 'crumb', ...on])).toMatchObject({ exit: EXIT.ok })
+    expect(await typed(['add-shape', 'bakery', '--label', 'Bread oven', ...on])).toMatchObject({ exit: EXIT.ok })
+    const svg = path.join(root, 'bakery.svg')
+    expect(await typed(['export', 'bakery', '--format', 'svg', '--out', svg, ...on])).toMatchObject({ exit: EXIT.ok })
+    expect(await readFile(svg, 'utf8')).toContain('url(data:font/ttf;base64,')
+    expect(JSON.stringify(await typed(['export', 'bakery', '--format', 'svg', '--out', `${svg}2`, '--json', ...on]))).toContain('The file holds the letters of the font')
+    const block = await typed(['embed', 'bakery', ...on])
+    expect([block.exit, /"fonts":\{"[0-9a-f]{64}":"AAEAAAAK[^"]{400,}"\}/.test(block.out)]).toEqual([EXIT.ok, true])
+    expect(block.err).toContain("The block holds the letters of the brand's font that the diagram uses.")
+  })
+
   it('gives a brand its font from files of this computer, and sends nothing where one of them is refused', async () => {
     const files = { 'kettle.ttf': madeTtf(), 'bold.ttf': madeTtf({ width: () => 610 }), 'closed.ttf': madeTtf({ allows: 2 }), 'photo.ttf': Uint8Array.of(0x89, 0x50, 0x4e, 0x47), 'large.ttf': new Uint8Array(FONT_LIMITS.bytes + 1) }
     for (const [name, bytes] of Object.entries(files)) await writeFile(path.join(root, name), bytes)
@@ -114,6 +135,52 @@ describe('superglass brand', () => {
     expect((await both('brand', 'font', 'spoke', 'bold.ttf')).err).toContain('with no undo: --replace')
     expect((await both('brand', 'font', 'spoke', 'bold.ttf', '--name', 'Spoke Sans', '--replace')).out).toContain('has the font "Spoke Sans", regular')
     for (const line of [['font', 'spoke'], ['show', 'spoke', 'kettle.ttf']]) expect((await typed(['brand', ...line, '--dir', shelf])).exit).toBe(EXIT.usage)
+  })
+
+  it('keeps neither font file where the second has no place', async () => {
+    for (const [name, bytes] of Object.entries({ 'kettle.ttf': madeTtf(), 'bold.ttf': madeTtf({ width: () => 610 }) })) await writeFile(path.join(root, name), bytes)
+    await both('brand', 'add', 'spoke.json')
+    for (const place of [shelf, served]) await writeFile(path.join(place, 'brands', 'spoke.bold.ttf'), madeTtf({ width: () => 700 }))
+    const refused = await both('brand', 'font', 'spoke', 'kettle.ttf', '--bold', 'bold.ttf')
+    expect([refused.exit, refused.err]).toEqual([EXIT.refused, expect.stringMatching(/brands\/spoke\.bold\.ttf lies there already.* Neither file was kept\./s)])
+    for (const place of [shelf, served]) expect((await readdir(path.join(place, 'brands'))).sort()).toEqual([path.basename(brandFile('spoke')), 'spoke.bold.ttf'].sort())
+    expect((await both('brand', 'font', 'spoke', 'kettle.ttf', '--bold', 'bold.ttf', '--replace')).exit).toBe(EXIT.ok)
+    // A bold file that says no name goes by the name of the regular one, which is not written yet when its place is looked at.
+    await writeFile(path.join(root, 'bold.ttf'), madeTtf({ family: ' ' }))
+    await both('brand', 'add', 'spoke.json', '--as', 'rye')
+    expect((await both('brand', 'font', 'rye', 'kettle.ttf', '--bold', 'bold.ttf')).out).toContain('has the font "Kettle Sans", bold: brands/rye.bold.ttf')
+  })
+
+  it('says that the regular font was kept where the bold one is refused after it', async () => {
+    let given = 0
+    const odd = createServer((req, res) => {
+      const looks = req.url?.includes('dryRun=true')
+      const font = req.url?.includes('/font')
+      if (font && !looks) given += 1
+      const answer = !font ? { ok: true, name: 'superglass', workspace: served } : { font: 'Kettle Sans', cut: 'regular', file: 'brands/spoke.regular.ttf', letters: 95, changed: true, warnings: [], wornAsItWas: [], text: 'x', ...(looks && { dryRun: true }) }
+      res.writeHead(given === 2 ? 409 : 200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify(given === 2 ? { error: 'It stands.' } : answer))
+    })
+    await new Promise<void>((done) => odd.listen(0, '127.0.0.1', done))
+    const { port } = odd.address() as { port: number }
+    await writeFile(path.join(root, 'kettle.ttf'), madeTtf())
+    const ran = await typed(['brand', 'font', 'spoke', 'kettle.ttf', '--bold', 'kettle.ttf', '--server', `http://127.0.0.1:${port}`])
+    expect([ran.exit, ran.out, ran.err]).toEqual([EXIT.refused, '', expect.stringContaining('The regular font was kept: brands/spoke.regular.ttf. Then, for the bold one: It stands.')])
+    await new Promise((done) => odd.close(done))
+  })
+
+  it('says which file was written by a server that only knows how to write', async () => {
+    const earlier = createServer((req, res) => {
+      const font = req.url?.includes('/font')
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify(font ? { font: 'Kettle Sans', cut: 'regular', file: 'brands/spoke.regular.ttf', letters: 95, changed: true, warnings: [], wornAsItWas: [], text: 'x' } : { ok: true, name: 'superglass', workspace: served }))
+    })
+    await new Promise<void>((done) => earlier.listen(0, '127.0.0.1', done))
+    const { port } = earlier.address() as { port: number }
+    await writeFile(path.join(root, 'kettle.ttf'), madeTtf())
+    const ran = await typed(['brand', 'font', 'spoke', 'kettle.ttf', '--bold', 'kettle.ttf', '--server', `http://127.0.0.1:${port}`])
+    expect([ran.exit, ran.err]).toEqual([EXIT.unavailable, expect.stringMatching(/runs an older build .* It wrote brands\/spoke\.regular\.ttf\.$/s)])
+    await new Promise((done) => earlier.close(done))
   })
 
   it('lays a brand by its name through apply', async () => {
@@ -136,6 +203,11 @@ describe('superglass brand', () => {
     expect((await both('brand', 'from', 'morning-orders', '--as', 'crumb')).err).toContain('There is a brand "crumb" already')
     await writeFile(path.join(root, 'logo.svg'), '<svg viewBox="0 0 40 20"><rect width="40" height="20" fill="#b5482a"/></svg>')
     expect((await both('brand', 'from', 'morning-orders', '--as', 'crumb', '--logo', 'logo.svg', '--replace')).out).toContain('- the logo that was sent')
+    for (const place of [shelf, served]) await writeFile(path.join(place, brandFile('crumb')), '{')
+    const lost = await both('brand', 'from', 'morning-orders', '--as', 'crumb', '--replace')
+    expect([lost.exit, lost.err]).toEqual([EXIT.refused, expect.stringContaining('To let them go: --force beside --replace')])
+    expect((await both('brand', 'from', 'morning-orders', '--as', 'crumb', '--logo', 'logo.svg', '--replace', '--force')).exit).toBe(EXIT.ok)
+    expect((await both('brand', 'add', 'crumb.json', '--force')).err).toContain('--force goes with "brand from".')
     expect((await both('brand', 'add', 'spoke.json', '--logo', 'logo.svg')).exit).toBe(0)
     expect((await both('brand')).out.match(/, a logo/g)).toHaveLength(2)
     expect((await both('brand', 'show', 'crumb', '--logo', 'logo.svg')).err).toContain('--logo goes with "brand add" and "brand from".')
@@ -193,6 +265,61 @@ describe('superglass brand', () => {
       expect([ran.exit, ran.out, ran.err], line.join(' ')).toEqual([EXIT.unavailable, '', expect.stringContaining('what answered there is not a Superglass server')])
     }
     await new Promise((done) => odd.close(done))
+  })
+
+  describe('a server that is slow or says too much', () => {
+    let odd: Server
+    let place: string
+    /** What the server does with a question about brands. */
+    let does: (req: IncomingMessage, res: ServerResponse) => void
+    let late: AbortController
+    beforeEach(async () => {
+      late = new AbortController()
+      const real = AbortSignal.timeout.bind(AbortSignal)
+      vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => (ms === BRAND_WITHIN ? late.signal : real(ms)))
+      odd = createServer((req, res) => {
+        if (!req.url?.startsWith('/api/health')) return does(req, res)
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ ok: true, name: 'superglass', workspace: served }))
+      })
+      await new Promise<void>((done) => odd.listen(0, '127.0.0.1', done))
+      place = `http://127.0.0.1:${(odd.address() as { port: number }).port}`
+      await writeFile(path.join(root, 'kettle.ttf'), madeTtf())
+    })
+    afterEach(async () => {
+      vi.restoreAllMocks()
+      odd.closeAllConnections()
+      await new Promise((done) => odd.close(done))
+    })
+    const LINES = [[], ['show', 'crumb'], ['add', 'crumb.json'], ['font', 'crumb', 'kettle.ttf'], ['remove', 'crumb']]
+    const unknown = (line: string[]): string => (['add', 'font', 'remove'].includes(line[0]) ? ` Not known whether it was ${line[0] === 'remove' ? 'removed' : 'written'}. To see what stands there: ${commandName()} brand show crumb --server ${place}` : '')
+
+    it('is waited for so long and no longer, also where its answer drips, and what may have been written is said', async () => {
+      does = (_req, res) => {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.write('{', () => late.abort(new DOMException('late', 'TimeoutError')))
+      }
+      for (const line of LINES) {
+        late = new AbortController()
+        const ran = await typed(['brand', ...line, '--server', place])
+        expect([ran.exit, ran.out, ran.err], line.join(' ')).toEqual([EXIT.unavailable, '', `superglass: The server at ${place} did not answer within ${BRAND_WITHIN / 1000} seconds.${unknown(line)}`])
+      }
+    })
+
+    it('is read so far and no further', async () => {
+      const long = JSON.stringify({ text: 'x'.repeat(BRAND_ANSWER_MOST), brands: [], brand: {}, warnings: [] })
+      does = (_req, res) => void res.end(long)
+      for (const line of LINES) {
+        const ran = await typed(['brand', ...line, '--server', place])
+        expect([ran.exit, ran.out, ran.err], line.join(' ')).toEqual([EXIT.failed, '', expect.stringMatching(/is longer than this call reads: reading stopped after \d+ bytes\./)])
+        expect(ran.err.endsWith(unknown(line))).toBe(true)
+      }
+    })
+
+    it.each(['[]', 'null', '{}', '"x"', ''])('and an answer that is none is said as that: %s', async (answer) => {
+      does = (_req, res) => void res.end(answer)
+      for (const line of LINES) expect((await typed(['brand', ...line, '--server', place])).err, line.join(' ')).toContain('what answered there is not a Superglass server')
+    })
   })
 
   it('says of a server that knows no brands that it is of an older build', async () => {

@@ -7,16 +7,17 @@ import { countFindings } from '../../../../factory/advice'
 import type { FactoryGraph } from '../../../../factory/engine/types'
 import { PALETTE } from '../../../../model/defaults'
 import { DEFAULT_FACTORY_DOC, factoryOf } from '../../../../model/factory'
+import { onlyExplains } from '../../../../model/saysNoWork'
 import type { WorkKind, WorkKindId } from '../../../../model/types'
 import { FACTORY_LIMITS, LIMITS } from '../../../../model/validate'
 import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
 import { chordOf, oneUndoStep } from '../../../inspector/bind'
-import { endGesture } from '../../../inspector/edits'
+import { endGesture, patchSettings } from '../../../inspector/edits'
 import { Button, ColorField, IconButton, NumberField, Select, Switch, TextField, Tooltip } from '../../../kit'
 import { showFindings } from '../actions'
 import { useFindings } from '../store'
-import { addKind, findingsWords, keepersWords, kindsWords, officeWith, removeKind, renameKind, TAKES_PART_TIP, takesPartWords } from './factoryRows'
+import { addKind, findingsWords, keepersWords, kindsWords, officeWith, ONLY_EXPLAINS, ONLY_EXPLAINS_MEANS, removeKind, renameKind, TAKES_PART_TIP, takesPartWords } from './factoryRows'
 import type { Office } from './factoryRows'
 import { UsualRow } from './fields'
 import { glyphOptions } from './glyphOptions'
@@ -26,7 +27,7 @@ import './connectors.css'
 /**
  * "Factory": what is said of the factory as a whole, shown first in the Design tab when nothing is selected
  * (docs/design/ai-factory-build.md, 3.4): the office hours, the document's own kinds of work, what takes part,
- * and the way to what there is to fix. The panel draws the section's title (`src/ui/factory/slots.ts`,
+ * whether the drawing only explains, and the way to what there is to fix. The panel draws the section's title (`src/ui/factory/slots.ts`,
  * `InspectorSections.Diagram`). Every edit is one undo step.
  */
 
@@ -161,6 +162,19 @@ function KindRows({ own }: { own: readonly WorkKind[] }) {
   )
 }
 
+/* ----------------------------------------------------------- only explains */
+
+/** The setting by which a drawing says that nobody runs it: what it holds is then no reason to list what is to fix about a run. */
+function OnlyExplainsRow({ on }: { on: boolean }) {
+  return (
+    <UsualRow label={ONLY_EXPLAINS} row="explains" className="bc-row--switch" own={on} usual="off" onUsual={() => patchSettings({ explains: undefined })} hint={on ? ONLY_EXPLAINS_MEANS : undefined}>
+      <Tooltip content={ONLY_EXPLAINS_MEANS}>
+        <Switch checked={on} aria-label={ONLY_EXPLAINS} onChange={(explains) => patchSettings({ explains: explains ? true : undefined })} />
+      </Tooltip>
+    </UsualRow>
+  )
+}
+
 /* ------------------------------------------------------- check the factory */
 
 /** Shows what there is to fix: the command when the view has registered it, the action itself until then. */
@@ -194,6 +208,7 @@ export function FactorySections(): ReactNode {
           </Button>
         </Tooltip>
       )}
+      <OnlyExplainsRow on={onlyExplains(doc)} />
       <div className="bc-check">
         <Button shortcut={chordOf('build.findings')} onClick={check}>
           Check the factory

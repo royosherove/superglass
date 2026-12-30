@@ -18,6 +18,8 @@ import { isCopiedShapeId } from '../packs/id'
 import { INSERT_THING_WORK } from './batchKindsTell'
 import { didYouMean, idToCopy, show, showLines, showSome } from './fields'
 import type { Fail, Fields } from './fields'
+import { FOLLOWS_WHILE, whyNoFollowing } from './followSaid'
+import type { Follows } from './followSaid'
 import { noSuchOriginal, originalId } from './originals'
 import type { Originals } from './originals'
 
@@ -238,7 +240,7 @@ function laidSaid(answer: InsideCopied, original: Original, copy: SubDiagram, sh
 }
 
 /** Carries out "insertDiagram": the diagrams of the original are in the document, and the shape opens the first. */
-export function insertDiagramBy(f: Fields, door: InsertDoor): { id: ID; ids: ID[]; say: string } {
+export function insertDiagramBy(f: Fields, door: InsertDoor): { id: ID; ids: ID[]; say: string; follows?: Follows[] } {
   const { doc, fail, named } = door
   const at = door.shape(f.peek('shape'), 'shape')
   const from = f.text('from', { empty: false })
@@ -248,10 +250,14 @@ export function insertDiagramBy(f: Fields, door: InsertDoor): { id: ID; ids: ID[
   const replace = f.boolean('replace')
   const phase = f.text('phase', { max: LIMITS.name, empty: false, kept: 'name' })
   const along = alongOf(f, fail)
+  const live = f.boolean('live')
   f.finish()
   if (from !== undefined && document !== undefined) return fail('give "from" or "document", not both.')
   if (from === undefined && document === undefined) return fail(noOriginal(at.node))
+  if (live && from === undefined) return fail('"live" goes with "from": a drawing that is sent whole has no original to follow.')
   const original = from === undefined ? originalSent(document, door) : originalFrom(from, door)
+  const whyNot = live && original.id !== undefined ? whyNoFollowing(original.id, original.doc, door.originals) : undefined
+  if (whyNot !== undefined) return fail(`"live": ${whyNot} Without "live" the copy goes in as it is now.`)
   door.tell(INSERT_THING_WORK * (thingsIn(original.doc) + (along.includes('stories') ? thingsToldIn(original.doc) : 0) + (along.includes('decisions') ? decisionsOf(original.doc).length : 0)))
 
   const stood = at.node.explodesTo === undefined ? undefined : subDiagramsOf(doc)[at.node.explodesTo]
@@ -276,12 +282,16 @@ export function insertDiagramBy(f: Fields, door: InsertDoor): { id: ID; ids: ID[
   if (answer.stories) door.told(original.doc, answer.stories.stories)
   // What came from the workspace remembers from where. Nothing is known of a drawing that was sent.
   if (isOriginalId(original.id)) noteCopy(doc, new Map(diagrams.map((diagram, at) => [at === 0 ? OUTERMOST : answer.inside[at - 1].from, diagram])), { of: original.id, phase: phase === undefined ? undefined : answer.phase?.name, named: name !== undefined })
+  const follows = live && diagrams[0].copyOf !== undefined ? [{ diagram: answer.id, from: diagrams[0].copyOf, live }] : undefined
+  if (follows) diagrams[0].copyLive = true
   const { say: letGo } = door.letGo()
   return {
     id: answer.id,
     ids: answer.inside.map(({ id }) => id),
+    ...(follows && { follows }),
     say: [
       laidSaid(answer, original, diagrams[0], named(at.node)),
+      follows && `It follows ${idToCopy(follows[0].from)} from now on: ${FOLLOWS_WHILE}`,
       phaseSaid(answer, original, phase),
       stood && placeSaid(doc, stood, freed, gone),
       wentTooSaid(told - toldNow, unshownNow - unshown),

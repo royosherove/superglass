@@ -283,7 +283,7 @@ describe('parseDocument survives a wrong value in any place', () => {
         // has no band, and each is said. Its bend may go: a band that says none has none. Of the record of a Sankey,
         // what it may leave out.
         '|(diagrams\\.\\w+\\.)?sankeys\\.\\w+\\.(id|unit|style|theme|fall|columns(\\.\\w+)?|hand(\\.\\w+){0,2})' +
-        '|(diagrams\\.\\w+\\.)?edges\\.\\w+\\.(id|labelAlong|means|headsSaid|dashSaid|style\\.(fontSize|textColor|textBackground|glow|colorDrawn|font|animate|textPlate)|flow(\\.\\w+)?|waypoints|bow|(source|target)\\.(offset|rise|insideAt))' +
+        '|(diagrams\\.\\w+\\.)?edges\\.\\w+\\.(id|labelAlong|means|headsSaid|dashSaid|style\\.(fontSize|textColor|textBackground|glow|colorDrawn|font|animate|textPlate)|flow(\\.\\w+)?|waypoints(Apart)?|bow|(source|target)\\.(offset|rise|insideAt))' +
         // No connector may go without a repair: each of the fixture's two is the one band of a Sankey, and a Sankey
         // without a band is removed, which is said. (The one inside the first shape is also what the scenario's
         // step travels and one of its changes names.)
@@ -313,8 +313,8 @@ describe('parseDocument survives a wrong value in any place', () => {
         '|(diagrams\\.\\w+\\.)?(nodes|edges)\\.\\w+\\.(phase|until)' +
         '|phases\\.\\d+\\.(about|changes(\\.\\d+\\.(say|set\\.\\w+))?)' +
         // The background of a diagram inside a shape: one that says none is drawn on that of the document.
-        // And of the note of a copy (model/copyNote.ts) the phase and the print: what stands beside the word that is gone goes with it, and that is said.
-        '|diagrams\\.\\w+\\.(id|background|copyPhase|copyPrint)' +
+        // And of the note of a copy (model/copyNote.ts) the phase, the print and whether it follows: what stands beside the word that is gone goes with it, and that is said.
+        '|diagrams\\.\\w+\\.(id|background|copyPhase|copyPrint|copyLive)' +
         // The artwork shape of the diagram inside may go whole, and so may the word of a group on any shape of
         // that diagram: its three shapes are one group, and two of them are a group still. (In the main diagram
         // the group has two shapes: with one of them or its word gone, the other is ungrouped, and that is said.)

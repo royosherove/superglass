@@ -3,7 +3,9 @@ import type { Artwork, Relief } from '../art'
 import { linesPass } from '../model/crossed'
 import { basesOf, endAttachOver, footprintBounds, topOver, unrotateLocal } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
+import { keptByType, measuredAs } from '../look/brandType'
 import { layerElevation } from '../model/layers'
+import { isOnePage } from '../model/layersApart'
 import { SANKEY_PICTURE } from '../model/sankeyStyle'
 import { connectorTextSize } from '../model/textSize'
 import type { AnchorSide, ArchDocument, EdgeEnd, EdgeItem, ID, NodeItem, Vec2, Vec3 } from '../model/types'
@@ -275,7 +277,7 @@ function pictureExtent(node: NodeItem, outline: readonly Vec2[]): Pick<Shape, 'r
  * changes a shape's kind, size or artwork makes a new node, and a set of pictures may come, gain pictures or
  * go under a node that stays (`picturesCount`).
  */
-const shapes = new WeakMap<NodeItem, Shape>()
+const shapes = keptByType<NodeItem, Shape>()
 
 /**
  * Another number whenever a picture may be another: a set came, gained pictures or went, or official pictures
@@ -320,7 +322,7 @@ function standingExtent(node: NodeItem): Pick<Shape, 'rect' | 'span'> {
 }
 
 function shapeOf(node: NodeItem): Shape {
-  let shape = shapes.get(node)
+  let shape = shapes().get(node)
   if (!shape || !pictureStands(shape)) {
     const n = usable(node)
     const pictures = picturesCount()
@@ -337,7 +339,7 @@ function shapeOf(node: NodeItem): Shape {
       caption: captionOf(n, extent.rect),
       ...extent,
     }
-    shapes.set(node, shape)
+    shapes().set(node, shape)
   }
   return shape
 }
@@ -606,8 +608,9 @@ interface Surroundings {
   layer(id: ID): readonly Shape[]
   /**
    * The shapes of two layers in one list, those of the layer that the document lists first before the other's:
-   * what a connector from one layer to the other should not run through. The same object for as long as the
-   * two layers' own lists are.
+   * what a connector from one layer to the other should not run through. Where the layers lie apart on one page
+   * it is the shapes of every layer that shows, for the line runs past those between the two. The same object for
+   * as long as the layers' own lists are.
    */
   between(one: ID, other: ID): readonly Shape[]
   /**
@@ -615,6 +618,8 @@ interface Surroundings {
    * one that leaves by the east side, `e<` for one that arrives on it.
    */
   taken: Map<ID, Set<string>>
+  /** Whether the layers lie apart on one page (`isOnePage`). */
+  onePage: boolean
 }
 
 const surroundings = new WeakMap<ArchDocument, Surroundings>()
@@ -643,10 +648,10 @@ function listsStand(lists: LayerShapes): boolean {
   return true
 }
 
-const layersOfNodes = new WeakMap<ArchDocument['nodes'], LayerShapes>()
+const layersOfNodes = keptByType<ArchDocument['nodes'], LayerShapes>()
 
 function layerShapes(nodes: ArchDocument['nodes']): LayerShapes {
-  let known = layersOfNodes.get(nodes)
+  let known = layersOfNodes().get(nodes)
   if (!known || !listsStand(known)) {
     const byLayer = new Map<ID, NodeItem[]>()
     for (const node of Object.values(nodes)) {
@@ -656,7 +661,7 @@ function layerShapes(nodes: ArchDocument['nodes']): LayerShapes {
       else byLayer.set(node.layerId, [node])
     }
     known = { nodes: byLayer, shapes: new Map(), pairs: new Map(), pictures: picturesCount() }
-    layersOfNodes.set(nodes, known)
+    layersOfNodes().set(nodes, known)
   }
   return known
 }
@@ -674,12 +679,14 @@ function surroundingsOf(doc: ArchDocument): Surroundings {
       return shapes
     }
     const place = new Map(doc.layers.map((one, i) => [one.id, i]))
+    const onePage = isOnePage(doc)
     const between = (one: ID, other: ID): readonly Shape[] => {
-      const [first, second] = (place.get(one) ?? -1) <= (place.get(other) ?? -1) ? [one, other] : [other, one]
-      const key = `${first}\u0000${second}`
+      const pair = (place.get(one) ?? -1) <= (place.get(other) ?? -1) ? [one, other] : [other, one]
+      const among = onePage ? doc.layers.filter(({ id, visible }) => visible || pair.includes(id)).map(({ id }) => id) : pair
+      const key = among.join('\u0000')
       let shapes = layers.pairs.get(key)
       if (!shapes) {
-        shapes = [...layer(first), ...layer(second)]
+        shapes = among.flatMap(layer)
         layers.pairs.set(key, shapes)
       }
       return shapes
@@ -696,7 +703,7 @@ function surroundingsOf(doc: ArchDocument): Surroundings {
       note(edge.source, '>')
       note(edge.target, '<')
     }
-    known = { lists: layers, layer, between, taken }
+    known = { lists: layers, layer, between, taken, onePage }
     surroundings.set(doc, known)
   }
   return known
@@ -1302,6 +1309,15 @@ function facingSides(a: Shape, b: Shape): [PlanSide, PlanSide] {
   return Math.abs(b.centre.x - a.centre.x) >= Math.abs(b.centre.z - a.centre.z) ? across : down
 }
 
+/** The side by which an end meets the bend next to it: the one that the bend lies squarely before, else the one that faces it. */
+function sideTowardsBend(shape: Shape, bend: Vec2): PlanSide {
+  const { minX, maxX, minZ, maxZ } = shape.rect
+  const over = bend.x >= minX && bend.x <= maxX
+  const beside = bend.z >= minZ && bend.z <= maxZ
+  if (over !== beside) return beside ? (bend.x > shape.centre.x ? 'e' : 'w') : bend.z > shape.centre.z ? 's' : 'n'
+  return sideNearest(planDirection(shape.centre, bend, { x: 1, z: 0 }))
+}
+
 /**
  * The side for one free end when the other end is fixed: the one that gives the fewest bends, then the
  * shortest route, going round the shapes in the way. A side on which a connector was put that runs the other
@@ -1560,6 +1576,8 @@ function resolveSides(edge: EdgeItem, a: End, b: End, field: Field, around: Surr
 
   const straight = edge.routing === 'straight'
   const via = waypointsOf(edge)
+  // Where the layers lie apart, the lines between them run beside the columns of shapes: one that is bent there keeps the sides it had.
+  const bentOnPage = around.onePage && via.length > 0 && a.shape.node.layerId !== b.shape.node.layerId
 
   if (source === 'auto' && target === 'auto') {
     const stack = via.length === 0 ? stackOf(a, b) : null
@@ -1584,6 +1602,7 @@ function resolveSides(edge: EdgeItem, a: End, b: End, field: Field, around: Surr
         floatTarget: true,
       }
     }
+    if (bentOnPage) return fixed(sideTowardsBend(a.shape, via[0]), sideTowardsBend(b.shape, via[via.length - 1]))
     const facing = facingSides(a.shape, b.shape)
     const [sourceSide, targetSide] = (via.length === 0 ? sidesRound(a.shape, b.shape, facing, field, edge.routing === 'orthogonal') : null) ?? facing
     return fixed(sourceSide, targetSide)
@@ -1605,6 +1624,8 @@ function resolveSides(edge: EdgeItem, a: End, b: End, field: Field, around: Surr
     const aim = (freeIsSource ? via[0] : via[via.length - 1]) ?? heldAt
     freeSide = sideNearest(planDirection(free.shape.centre, aim, { x: 1, z: 0 }))
     floats = true
+  } else if (bentOnPage) {
+    freeSide = sideTowardsBend(free.shape, freeIsSource ? via[0] : via[via.length - 1])
   } else {
     freeSide = bestSideFor(
       free.shape,
@@ -2386,14 +2407,20 @@ function onAnothersLine(
   return null
 }
 
+/** How many lanes aside a leg may go to leave another connector's line. */
+const LANES_ASIDE = 2
+/** The same where the flat view lays the layers apart: the connectors of a column of layers run down the page side by side. */
+const LANES_ASIDE_APART = 6
+
 /**
  * The corners of an orthogonal route with every middle leg that would lie on another connector's line moved
  * a lane (or two) aside, and the route's legs added to `runs` for the connectors that come after it. The
  * first and last legs stay where they are: they belong to the route's own two shapes. A leg is moved only
  * to where its neighbours keep their direction and a stub's length, and it passes through no shape; with no
- * such place it stays. The same array comes back when nothing was moved.
+ * such place it stays. The same array comes back when nothing was moved. On `onePage` it may go further aside, and
+ * goes away from its two shapes before it goes nearer: a line beside a column then crosses no arrow into it.
  */
-function offLines(runs: Runs, plan: Plan, level: number, a: Shape, b: Shape, field: () => Field, movable: boolean): Vec2[] {
+function offLines(runs: Runs, plan: Plan, level: number, onePage: boolean, a: Shape, b: Shape, field: () => Field, movable: boolean): Vec2[] {
   let corners = plan.corners
   const idA = a.node.id
   const idB = b.node.id
@@ -2423,8 +2450,8 @@ function offLines(runs: Runs, plan: Plan, level: number, a: Shape, b: Shape, fie
       return along > other.from + 1e-6 && along < other.to - 1e-6
     }
     const crossings = (shift: number) => (before * shift > 0 && beside(p) ? 1 : 0) + (after * shift < 0 && beside(q) ? 1 : 0)
-    const shifts = [step, -step, 2 * step, -2 * step].sort(
-      (m, n) => Math.abs(m) - Math.abs(n) || crossings(m) - crossings(n) || lengthAfter(m) - lengthAfter(n) || n - m,
+    const shifts = Array.from({ length: 2 * (onePage ? LANES_ASIDE_APART : LANES_ASIDE) }, (_, i) => (i % 2 === 0 ? 1 : -1) * (Math.floor(i / 2) + 1) * step).sort(
+      (m, n) => Math.abs(m) - Math.abs(n) || (onePage ? lengthAfter(n) - lengthAfter(m) : 0) || crossings(m) - crossings(n) || lengthAfter(m) - lengthAfter(n) || n - m,
     )
     for (const shift of shifts) {
       const keeps = (was: number, now: number) => was * now > 0 && Math.abs(now) >= ROUTE_METRICS.minStub - 1e-6
@@ -2740,8 +2767,8 @@ interface Entry {
   moved: { a: NodeItem; b: NodeItem; edge: EdgeItem; route: RoutedEdge } | null
 }
 
-/** True for a route whose legs other connectors keep off, and which keeps off theirs: orthogonal, on one level. */
-function keepsOffLines(edge: EdgeItem, entry: Entry): boolean {
+/** True for a route whose legs other connectors keep off, and which keeps off theirs: orthogonal, on one level, as every level is on `onePage`. */
+function keepsOffLines(edge: EdgeItem, entry: Entry, onePage: boolean): boolean {
   const { resolved, source, target } = entry
   return (
     edge.routing === 'orthogonal' &&
@@ -2749,7 +2776,7 @@ function keepsOffLines(edge: EdgeItem, entry: Entry): boolean {
     isPlanSide(resolved.sourceSide) &&
     isPlanSide(resolved.targetSide) &&
     source.shape !== target.shape &&
-    Math.abs(source.base - target.base) < 1e-6
+    (onePage || Math.abs(source.base - target.base) < 1e-6)
   )
 }
 
@@ -2781,6 +2808,7 @@ const WAY_READS: Record<keyof EdgeItem, boolean> = {
   target: true,
   routing: true,
   waypoints: true,
+  waypointsApart: false,
   value: true,
   sankey: true,
   back: true,
@@ -3465,7 +3493,7 @@ function sameCorners(p: readonly Vec2[] | null, q: readonly Vec2[] | null, withi
  * own Map.
  */
 export function getRoutes(doc: ArchDocument, whileWorking?: () => void): Map<ID, RoutedEdge> {
-  return textsApart(doc, cabled(doc, ownRoutes(doc, whileWorking), whileWorking))
+  return measuredAs(doc, () => textsApart(doc, cabled(doc, ownRoutes(doc, whileWorking), whileWorking)))
 }
 
 /** True where the drawing lays a cable: what it draws is then not the router's own routes. */
@@ -3612,6 +3640,8 @@ function routesOf(doc: ArchDocument, from: ArchDocument | null, whileWorking?: (
    * between them stands: how they stand apart on a side and which lines they keep off.
    */
   const together = new Map<number, Vec2 | null>()
+  const onePage = isOnePage(doc)
+  const levelOf = (entry: Entry): number => (onePage ? 0 : entry.source.base)
   for (const { edge, entry, step } of routed) {
     ask?.()
     let lane = SOLO
@@ -3626,10 +3656,12 @@ function routesOf(doc: ArchDocument, from: ArchDocument | null, whileWorking?: (
     const laneKey = lane === SOLO ? SOLO_KEY : `${lane.index}/${lane.count}${holds(entry) ? HELD_LANE : ''}`
     laneKeys.push(laneKey)
     const laneKept = entry.lane === laneKey
-    if (!laneKept) entry.plan = null
-    if (keepsOffLines(edge, entry)) {
+    // An entry may have come from the page of the layers laid apart, where a connector between two levels has a plan too.
+    const laid = keepsOffLines(edge, entry, onePage)
+    if (!laneKept || !laid) entry.plan = null
+    if (laid) {
       entry.plan ??= orthogonalCorners(edge, entry.source, entry.target, entry.resolved, lane, fieldFor(entry)())
-      const level = Math.round(entry.source.base)
+      const level = Math.round(levelOf(entry))
       const others = together.get(level)
       const one = laneKept ? step : null
       together.set(level, others === undefined ? one : others && one && oneMove(others, one) ? others : null)
@@ -3649,12 +3681,12 @@ function routesOf(doc: ArchDocument, from: ArchDocument | null, whileWorking?: (
     let spread: readonly Vec2[] | null = null
     // A route that moved with its shapes is held to its moved numbers as closely as two moves are one.
     const within = entry.moved ? ONE_MOVE : 0
-    const settled = entry.plan !== null && entry.route !== null && !!together.get(Math.round(entry.source.base))
+    const settled = entry.plan !== null && entry.route !== null && !!together.get(Math.round(levelOf(entry)))
     // In a part (a step from the document to itself) a route that still stands moved is not built again:
     // it lays its lines for those after it and stays the very route it is until its own part.
     const stands = from === doc && entry.moved !== null && entry.route !== null
     if (entry.plan && !settled) {
-      const { shape: a, base } = entry.source
+      const { shape: a } = entry.source
       const b = entry.target.shape
       const aside = asides.get(i)
       let apart = entry.plan
@@ -3670,7 +3702,7 @@ function routesOf(doc: ArchDocument, from: ArchDocument | null, whileWorking?: (
           entry.apart = { from: entry.plan, source: aside.source, target: aside.target, plan: apart, held }
         }
       }
-      const corners = offLines(runs, apart, base, a, b, field, waypointsOf(edge).length === 0)
+      const corners = offLines(runs, apart, levelOf(entry), onePage, a, b, field, waypointsOf(edge).length === 0)
       plan = { corners, leave: entry.plan.leave }
       if (corners !== entry.plan.corners) spread = corners
     }

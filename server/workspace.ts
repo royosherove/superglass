@@ -11,6 +11,8 @@ import type { DocumentSummary } from '../src/api'
 import { withEqualJoined } from '../src/api/equalWarnings'
 import { copiesByOriginal, withCopies } from '../src/api/copiesCheck'
 import type { CopiesBehind, CopiesRead } from '../src/api/copiesCheck'
+import { followedCopy, updateOf } from '../src/api/followLive'
+import { followsOf } from '../src/api/followSaid'
 import { namesOriginals, originalId, readOriginals, updatesCopies } from '../src/api/originals'
 import type { Originals } from '../src/api/originals'
 import { isFoundId, isPlainId, LONGEST_FOUND_ID, LONGEST_ID, show, showId, showLines, showSome } from '../src/api/fields'
@@ -34,7 +36,9 @@ import type { KeptNamed, ParsedDocument } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
 import { brandsOf } from './brands'
 import type { CopiesFolder } from './copies'
-import { copiesBehind, forgetCopies, noteCopies, notNoted, originalsTold } from './copies'
+import { copiesBehind, followedRings, followingIn, forgetCopies, noteCopies, notNoted, originalsTold } from './copies'
+import { BY_FOLLOWING, CopiesFollow } from './copiesFollow'
+import type { HolderFollowed } from './copiesFollow'
 import { DIAGRAM_FILE_BYTES } from './diagramBytes'
 import { askToKeepReplaced, depth, forget, keepReplaced, remember, saidOfAStep, stepBack, stepBackFromShut, withWayOut } from './history'
 import { failureFromWorkspaceOn } from './pathFromWorkspace'
@@ -405,9 +409,15 @@ export class Workspace {
   private readonly listeners = new Set<(event: ChangeEvent) => void>()
   private watcher: FSWatcher | null = null
   private readonly pending = new Map<string, ReturnType<typeof setTimeout>>()
+  private readonly copiesFollow: CopiesFollow
+  /** The revision at which the copies in a diagram followed last. */
+  private readonly followedAt = new Map<string, number>()
 
   constructor(dir: string) {
     this.dir = path.resolve(dir)
+    this.copiesFollow = new CopiesFollow({ dir: this.dir, follow: (holder, originals) => this.follow(holder, originals) })
+    // Beside a watched folder the copies follow by the clock, else where `copiesFollowNow` is asked.
+    this.onChange((event) => this.copiesFollow.heard(event, this.watcher !== null))
   }
 
   /* ---------------------------------------------------------------- events */
@@ -451,6 +461,51 @@ export class Workspace {
     this.watcher = null
     for (const timer of this.pending.values()) clearTimeout(timer)
     this.pending.clear()
+    this.copiesFollow.close()
+  }
+
+  /** Has the copies follow that wait for a changed original, and ends once they did: before a server or a command ends. */
+  copiesFollowNow(): Promise<void> {
+    return this.copiesFollow.now()
+  }
+
+  /** Tells of a change that was written to a diagram's file by its path and not through this workspace. */
+  writtenBeside(id: string, by: string): void {
+    this.copiesFollow.heard({ id, kind: 'updated', by }, false)
+  }
+
+  /**
+   * Brings the copies in `holder` that follow one of these originals up to date, as one change like any other. Those that
+   * an update would take something from stay as they are (src/api/followLive.ts). The originals are read once, and the
+   * change is laid on the diagram as it was read, or tried again on what somebody wrote meanwhile.
+   */
+  private async follow(holder: string, from: readonly string[]): Promise<HolderFollowed> {
+    for (let tries = 0; tries < 5; tries += 1) {
+      const { document, revision } = await this.get(holder)
+      const follows = followingIn(this.dir, holder, document)
+      const copies = Object.values(document.diagrams ?? {}).filter(({ id, copyOf }) => copyOf !== undefined && follows.has(id) && from.includes(copyOf))
+      if (copies.length === 0) return 'same'
+      const originals = await this.originalsFor(from.map((of) => ({ op: 'updateFromOriginal', from: of })), holder, document)
+      if (originals === undefined) return 'same'
+      const ops: unknown[] = []
+      let doc = document
+      for (const { id } of copies) {
+        const came = followedCopy(doc, id, originals)
+        if ('doc' in came) {
+          doc = came.doc
+          ops.push(updateOf(id))
+        }
+        // Others are answered between two copies.
+        await new Promise((resolve) => setImmediate(resolve))
+      }
+      if (ops.length === 0) return 'same'
+      try {
+        return (await this.applyWith(originals, holder, ops, { by: BY_FOLLOWING, ifRevision: revision }, () => undefined, true)).changed ? 'changed' : 'same'
+      } catch (error) {
+        if (!(error instanceof WorkspaceError) || error.code !== 'conflict') throw error
+      }
+    }
+    return 'busy'
   }
 
   /* ----------------------------------------------------------------- files */
@@ -733,17 +788,18 @@ export class Workspace {
    */
   async originalsFor(ops: unknown, itself: string | null, drawing?: ArchDocument, skip: readonly string[] = []): Promise<Originals | undefined> {
     try {
-      return await readOriginals(ops, itself, {
+      const originals = await readOriginals(ops, itself, {
         read: async (id) => (skip.includes(id) ? { unreadable: NOT_NOTED } : await this.readOne(id)),
         list: () => this.list(),
       }, drawing)
+      return originals && itself !== null ? { ...originals, ring: followedRings(this.dir, itself) } : originals
     } catch (error) {
       throw Workspace.refused(error)
     }
   }
 
   /** One diagram for whoever asks in the turn of none: null where there is none of that id. */
-  private async readOne(id: string): Promise<{ doc: ArchDocument } | { unreadable: string } | null> {
+  async readOne(id: string): Promise<{ doc: ArchDocument } | { unreadable: string } | null> {
     try {
       return { doc: (await this.get(id)).document }
     } catch (error) {
@@ -772,8 +828,8 @@ export class Workspace {
    * of it are behind since then. The change is written: what cannot be found out is not said, and fails nothing.
    * `anew`: the drawing is no change of the one that had this id.
    */
-  async copiesAfter(id: string, { before, after, originals, anew }: { before?: ArchDocument; after: ArchDocument; originals?: Originals; anew?: boolean }): Promise<{ copies?: CopiesBehind }> {
-    noteCopies(this.dir, id, after, originals, anew)
+  async copiesAfter(id: string, { before, after, originals, anew, results = [] }: { before?: ArchDocument; after: ArchDocument; originals?: Originals; anew?: boolean; results?: readonly OpResult[] }): Promise<{ copies?: CopiesBehind }> {
+    noteCopies(this.dir, id, after, originals, { anew, follows: followsOf(results) })
     const copies = await copiesBehind(this.dir, id, before, after, this.copiesFolder()).catch(() => undefined)
     return copies === undefined ? {} : { copies }
   }
@@ -858,11 +914,12 @@ export class Workspace {
       const given = id
       if (input.dryRun) return { ...Workspace.stored(given, Workspace.unwritten(built)), results: built.results, dryRun: true as const, ...this.takenBy(input, built, given) }
       const entry = await this.turns.take(given, () => this.store(given, built.doc, 1, built.warnings))
+      forgetCopies(this.dir, given)
       this.emit({ id: given, kind: 'created', revision: entry.revision, by, modified: Workspace.stamp(entry) })
       return { ...Workspace.stored(given, entry), results: built.results, next: built.next, ...this.takenBy(input, built, given) }
     })
     if ('dryRun' in answer || ('changed' in answer && !answer.changed)) return answer
-    return { ...answer, ...(await this.copiesAfter(answer.id, { before: stood, after: answer.document, originals, anew: true })) }
+    return { ...answer, ...(await this.copiesAfter(answer.id, { before: stood, after: answer.document, originals, anew: true, results: answer.results })) }
   }
 
   /** The id made from the name of a new diagram, where another diagram has it and this one got the next. */
@@ -964,11 +1021,15 @@ export class Workspace {
       before = current
     })
     const kept = drawing && skip.length > 0 ? { ...applied, warnings: [...applied.warnings, ...notNotedSaid(drawing, skip)] } : applied
-    return applied.dryRun ? kept : { ...kept, ...(await this.copiesAfter(id, { before, after: applied.document, originals })) }
+    return applied.dryRun ? kept : { ...kept, ...(await this.copiesAfter(id, { before, after: applied.document, originals, results: applied.results })) }
   }
 
-  /** Applies a batch in the turn of its diagram, with the diagrams that it puts inside shapes read before. `stood`: is handed the drawing as it is before the batch. */
-  private applyWith(originals: Originals | undefined, id: string, ops: readonly unknown[], options: WriteOptions, stood: (current: ArchDocument) => void): Promise<StoredDiagram & Applied> {
+  /**
+   * Applies a batch in the turn of its diagram, with the diagrams that it puts inside shapes read before. `stood`: is
+   * handed the drawing as it is before the batch. `following`: its copies follow their originals. Where that was the
+   * last change too, no further state is kept, so that such updates do not push out those of the person.
+   */
+  private applyWith(originals: Originals | undefined, id: string, ops: readonly unknown[], options: WriteOptions, stood: (current: ArchDocument) => void, following = false): Promise<StoredDiagram & Applied> {
     return this.turns.take(id, async () => {
       const current = await this.load(id)
       stood(current.doc)
@@ -1002,7 +1063,8 @@ export class Workspace {
         Workspace.readAsWritten(text)
         return { ...Workspace.stored(id, current), document: applied.doc, warnings: applied.warnings, results: applied.results, changed: true, ...tried }
       }
-      const entry = await this.store(id, applied.doc, current.revision + 1, applied.warnings, { from: current, undoable: true })
+      const entry = await this.store(id, applied.doc, current.revision + 1, applied.warnings, { from: current, undoable: !following || this.followedAt.get(id) !== current.revision })
+      if (following) this.followedAt.set(id, entry.revision)
       this.emit({ id, kind: 'updated', revision: entry.revision, by: options.by ?? 'api', modified: Workspace.stamp(entry) })
       return { ...Workspace.stored(id, entry), results: applied.results, changed: true, next: applied.next }
     })
@@ -1113,6 +1175,7 @@ export class Workspace {
       await rm(this.fileOf(id), { force: true })
       await forget(this.dir, id)
       forgetCopies(this.dir, id)
+      this.followedAt.delete(id)
       this.entries.delete(id)
       this.emit({ id, kind: 'deleted', revision: current.revision, by: options.by ?? 'api', modified: new Date().toISOString() })
       return { id, revision: current.revision }

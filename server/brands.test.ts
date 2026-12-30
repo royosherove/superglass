@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { applyOps, createFromOps } from '../src/api/ops'
+import { SPLIT_THE_BATCH } from '../src/api/brandsForBatch'
 import { sha256 } from '../src/files/sha256'
 import { madeTtf, madeWoff } from '../src/files/testing/fontMade'
 import { BRAND_LIMITS } from '../src/look/brandRead'
@@ -122,13 +124,13 @@ describe('the font of a brand', () => {
     expect(new Uint8Array(readFileSync(file('spoke.regular.ttf')))).toEqual(plain)
     expect(JSON.parse(readFileSync(at('spoke'), 'utf8'))).toEqual({ ...SPOKE, font: { name: 'Kettle Sans', regular: 'spoke.regular.ttf', bold: 'spoke.bold.ttf' } })
     const found = brandsOf(dir).named('spoke')
-    expect(found && 'brand' in found && found.brand.font?.cuts?.bold?.widths).toEqual([[0x20, Array.from({ length: 95 }, () => 610)]])
+    expect(typeof found === 'object' && found && 'brand' in found && found.brand.font?.cuts?.bold?.widths).toEqual([[0x20, Array.from({ length: 95 }, () => 610)]])
   })
 
   it('gives way to another only where that is said, and the same one twice is no change', () => {
     give(madeTtf())
     expect(give(madeTtf())).toMatchObject({ changed: false })
-    for (const other of [madeTtf({ width: () => 610 }), madeWoff(deflateSync)]) expect(give(other)).toEqual({ refused: 'stands' })
+    for (const other of [madeTtf({ width: () => 610 }), madeWoff(deflateSync)]) expect(give(other)).toEqual({ refused: 'stands', file: 'brands/spoke.regular.ttf' })
     expect(new Uint8Array(readFileSync(file('spoke.regular.ttf')))).toEqual(madeTtf())
     expect(give(madeWoff(deflateSync, { family: 'Spoke Sans' }), 'regular', true)).toMatchObject({ changed: true, brand: { font: { name: 'Spoke Sans', regular: 'spoke.regular.woff' } } })
   })
@@ -164,8 +166,37 @@ describe('the font of a brand', () => {
     writeFileSync(outside, madeTtf())
     symlinkSync(outside, file('spoke.regular.ttf'))
     expect(layBrand(dir, 'spoke', { ...SPOKE, font: { name: 'Kettle Sans', regular: 'spoke.regular.ttf' } }, true)).toMatchObject({ absent: [expect.stringContaining('spoke.regular.ttf')] })
-    expect(give(madeTtf({ width: () => 610 }))).toEqual({ refused: 'stands' })
+    expect(give(madeTtf({ width: () => 610 }))).toEqual({ refused: 'stands', file: 'brands/spoke.regular.ttf' })
     expect(give(madeTtf({ width: () => 610 }), 'regular', true)).toMatchObject({ changed: true })
     expect(new Uint8Array(readFileSync(outside))).toEqual(madeTtf())
+  })
+})
+
+describe('a batch that names many brands', () => {
+  const doc = createFromOps('Orders', [{ op: 'addShape', id: 'oven', kind: 'box' }]).doc
+  const lie = (count: number, each: (n: number) => object): object[] => {
+    mkdirSync(path.join(dir, 'brands'), { recursive: true })
+    return Array.from({ length: count }, (_, n) => {
+      writeFileSync(at(`b${n}`), JSON.stringify(each(n)))
+      return { op: 'setSettings', brand: `b${n}` }
+    })
+  }
+  const run = (ops: object[]) => applyOps(doc, ops, { brands: brandsOf(dir) })
+
+  it('reads them on one bound of work: pictures', () => {
+    const ops = lie(6, (n) => file({ name: `Crumb ${n}`, pictures: { logo: HEAVY_PICTURE } }))
+    expect(() => run(ops)).toThrow(`ops[3] (setSettings): "brand" "b3": ${SPLIT_THE_BATCH}`)
+    expect(run([...ops.slice(0, 3), ops[0], ops[1]]).doc.settings.brand?.id).toBe('b1')
+    expect(run(ops.slice(3)).doc.settings.brand?.id).toBe('b5')
+  })
+
+  it('and fonts, where one file under many names is read once', () => {
+    const font = (n: number): object => ({ ...SPOKE, name: `Spoke ${n}`, font: { name: 'Kettle Sans', regular: `f${n}.ttf` } })
+    const ops = lie(150, font)
+    for (let n = 0; n < 150; n++) writeFileSync(path.join(dir, 'brands', `f${n}.ttf`), madeTtf())
+    expect(run(ops).doc.settings.brand?.font?.cuts?.regular?.hash).toBe(sha256(madeTtf()))
+    for (let n = 0; n < 150; n++) writeFileSync(path.join(dir, 'brands', `f${n}.ttf`), madeTtf({ width: () => 400 + n }))
+    expect(() => run(ops)).toThrow(SPLIT_THE_BATCH)
+    expect(run(ops.slice(120)).doc.settings.brand?.id).toBe('b149')
   })
 })

@@ -1,5 +1,6 @@
 import type { Corner } from '../../cornerMark/worn'
 import { bodyOutlines, outlineHeight } from '../../geometry/shapes3d'
+import { CHIP_CORNER } from '../../cornerMark/insideChip'
 import { inkFor, mix } from '../../model/colors'
 import type { Color, ShapeKind, Size3, Vec2 } from '../../model/types'
 
@@ -19,7 +20,7 @@ export const BADGE_HALF = 11
 /** The chip is never wider than this share of the shape's shorter side. */
 export const BADGE_SHARE = 0.34
 /** Corner radius of the chip, as a fraction of half its side. */
-export const BADGE_CORNER = 0.36
+export const BADGE_CORNER = CHIP_CORNER
 /** How far the chip's rounded corners reach from its centre, in half-sides. */
 const CORNER_REACH = (1 - BADGE_CORNER) * Math.SQRT2 + BADGE_CORNER
 /** How far the chip is raised above the face it lies on: above the label and the picture. */

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CanvasTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, PlaneGeometry, SRGBColorSpace } from 'three'
 import type { MeshBasicMaterial } from 'three'
+import type { WordFont } from '../../look/brandType'
 import type { Color } from '../../model/types'
 import { invalidate } from '../bridge'
 import { useGraphicsEpoch } from '../stageSurface'
@@ -45,11 +46,11 @@ interface Picture {
   bleed: number
 }
 
-function paintText(text: string, fontSize: number, bold: boolean, italic: boolean, color: Color, maxWidth: number, align: 'left' | 'center' | 'right'): Picture | null {
+function paintText(text: string, fontSize: number, bold: boolean, italic: boolean, color: Color, maxWidth: number, align: 'left' | 'center' | 'right', font?: WordFont): Picture | null {
   const measuring = measuringContext()
   if (!measuring || !(fontSize > 0)) return null
   let pixels = Math.max(PIXELS_PER_EM.min, Math.min(PIXELS_PER_EM.max, fontSize * PIXELS_PER_EM.perUnit))
-  measuring.font = systemFont(pixels, bold, italic)
+  measuring.font = systemFont(pixels, bold, italic, font)
   const scaleOf = () => pixels / fontSize
   const lines = wrapLines(text, maxWidth * scaleOf(), (run) => measuring.measureText(run).width)
   let widest = 0
@@ -68,7 +69,7 @@ function paintText(text: string, fontSize: number, bold: boolean, italic: boolea
   canvas.height = Math.max(2, Math.ceil(lines.length * lineHeight + bleed * 2))
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
-  ctx.font = systemFont(pixels, bold, italic)
+  ctx.font = systemFont(pixels, bold, italic, font)
   ctx.fillStyle = color
   ctx.textBaseline = 'middle'
   ctx.textAlign = align
@@ -97,6 +98,8 @@ export interface SystemTextProps {
   anchorY: 'top' | 'middle' | 'bottom'
   /** Whether pointing at the text counts as pointing at the shape. */
   pickable: boolean
+  /** The font of a brand whose letters the text has, and others with them: these are drawn in the fonts behind it. */
+  font?: WordFont
   /** Told the block the text takes, in the form the scene's text renderer reports it. */
   onSync?: (laidOut: { textRenderInfo: { blockBounds: [number, number, number, number] } }) => void
 }
@@ -105,12 +108,12 @@ export interface SystemTextProps {
  * A text painted with the system's fonts, standing in its own XY plane like the scene's other text: `anchorX`
  * and `anchorY` say which point of its block is at the origin.
  */
-export function SystemText({ text, fontSize, bold, italic, color, opacity, maxWidth, anchorX, anchorY, pickable, onSync }: SystemTextProps) {
+export function SystemText({ text, fontSize, bold, italic, color, opacity, maxWidth, anchorX, anchorY, pickable, font: words, onSync }: SystemTextProps) {
   // The label font arrives a moment after the page: what was painted before it did is painted again.
   const [fontsReady, setFontsReady] = useState(0)
   useEffect(() => {
     const fonts = typeof document !== 'undefined' ? document.fonts : undefined
-    const font = systemFont(PIXELS_PER_EM.min, bold, italic)
+    const font = systemFont(PIXELS_PER_EM.min, bold, italic, words)
     // Only the font files that ship with the app are ever asked for: the page declares no others.
     if (!fonts || fonts.check(font, text)) return
     let live = true
@@ -121,15 +124,15 @@ export function SystemText({ text, fontSize, bold, italic, color, opacity, maxWi
     return () => {
       live = false
     }
-  }, [bold, italic, text])
+  }, [bold, italic, text, words])
 
   // A crash of the graphics process empties every canvas on the page, this text's among them: once the
   // graphics are back it is painted again, into a canvas of its own.
   const graphics = useGraphicsEpoch()
   const picture = useMemo(
     // `fontsReady` and `graphics` only say that the same text has to be painted again.
-    () => (fontsReady >= 0 && graphics >= 0 ? paintText(text, fontSize, bold, italic, color, maxWidth, anchorX) : null),
-    [text, fontSize, bold, italic, color, maxWidth, anchorX, fontsReady, graphics],
+    () => (fontsReady >= 0 && graphics >= 0 ? paintText(text, fontSize, bold, italic, color, maxWidth, anchorX, words) : null),
+    [text, fontSize, bold, italic, color, maxWidth, anchorX, words, fontsReady, graphics],
   )
   useEffect(() => {
     // The canvas only draws on demand: ask for a frame now that there is something new to show.

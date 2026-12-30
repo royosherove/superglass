@@ -21,6 +21,7 @@ import type { Rect2 } from '../model/geometry'
 import { CONNECTOR_TEXT_SIZE, connectorTextSize } from '../model/textSize'
 import type { AnchorSide, ArchDocument, DiagramContent, EdgeItem, ID, NodeItem, Vec3 } from '../model/types'
 import { wordsAreAll } from '../model/wordsAreAll'
+import { measuredAs } from '../look/brandType'
 import { monoCovers, monoText } from '../look/mono'
 import { LEAST_SEEN_OPACITY } from '../solid/look'
 import { FACE_INSET, faceLabelBox } from '../scene/nodes/labelLayout'
@@ -108,8 +109,8 @@ export interface Finding {
 
 /** What the check says beside its findings: nothing to fix, and worth a look. */
 export interface CheckNote {
-  /** A Sankey has bars that take in and send on unequal amounts; a Sankey says a place by hand for bars and does not follow it; shapes say a prompt that their first line does not begin with; layers that somebody named hold nothing; a diagram inside a shape holds nothing; connectors cross; the labels of two connectors read as one, in the flat view or in 3D; in 3D a shape hides a name, a line runs through one, or words lie on an arrowhead; the original of a copy cannot be read; a part of a figure is so see-through that nobody sees it. */
-  kind: 'sankey-uneven' | 'sankey-not-followed' | 'prompt-missing' | 'empty-layer' | 'empty-diagram' | 'crossings' | 'hidden-in-3d' | 'words-on-head' | 'name-crossed' | 'labels-crowded' | 'copy-original' | 'part-unseen'
+  /** A Sankey has bars that take in and send on unequal amounts; a Sankey says a place by hand for bars and does not follow it; shapes say a prompt that their first line does not begin with; layers that somebody named hold nothing; a diagram inside a shape holds nothing; connectors cross; the labels of two connectors read as one, in the flat view or in 3D; in 3D a shape hides a name, a line runs through one, or words lie on an arrowhead; the original of a copy cannot be read; a copy is set to follow its original, and nobody asked for that here; a part of a figure is so see-through that nobody sees it. */
+  kind: 'sankey-uneven' | 'sankey-not-followed' | 'prompt-missing' | 'empty-layer' | 'empty-diagram' | 'crossings' | 'hidden-in-3d' | 'words-on-head' | 'name-crossed' | 'labels-crowded' | 'copy-original' | 'copy-not-following' | 'part-unseen'
   /** One sentence, naming the Sankey by its id and its bars by label and id, the shapes by label and id, the layers by name and id, or the diagram by the shape that opens it. */
   message: string
   shapes: ID[]
@@ -815,7 +816,7 @@ export function checkContent(doc: ArchDocument, content: DiagramContent, diagram
     trail: [],
   }
   const steps = checkSteps()
-  return stopSaid(checkOpen(drawnFlat(asIs ? view : ownCopy(view), steps), diagramId ?? undefined, steps), steps, diagramId)
+  return measuredAs(doc, () => stopSaid(checkOpen(drawnFlat(asIs ? view : ownCopy(view), steps), diagramId ?? undefined, steps), steps, diagramId))
 }
 
 /** What is looked for in one diagram, which is the open (top-level) content of the document that is handed; `steps` are those of the whole check. */
@@ -827,7 +828,9 @@ type Looked = (open: ArchDocument, diagram: ID | undefined, steps: CheckSteps) =
  * diagram but the names is looked at all the same: it is little beside its routes and is laid without one. The
  * steps of the loops count where the check still runs.
  */
-const checkWhole: Looked = (open, diagram, steps) => {
+const checkWhole: Looked = (open, diagram, steps) => measuredAs(open, () => foundInOpen(open, diagram, steps))
+
+const foundInOpen: Looked = (open, diagram, steps) => {
   const found = checkOpen(open, diagram, steps)
   if (!steps.spent) steps.count(STEPS_OF_A_LOOP * homeLoopsOf(open).length)
   return [...found, ...loopsWithNoRoom(open, diagram), ...sankeysCrowded(open, diagram), ...layersUnused(open, diagram), ...(steps.spent ? [] : namesUnread(open, diagram, steps))]

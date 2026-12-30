@@ -30,6 +30,9 @@ beforeEach(() => {
   useUI.setState({ phaseHolds: null })
 })
 
+/** The drawing without its connectors: between layers laid apart they are given more room than between shapes moved by hand. */
+const bare = (doc: ArchDocument): ArchDocument => ({ ...doc, edges: {} })
+
 describe('a flat file of a drawing whose layers lie apart in the flat view', () => {
   it('has each layer below the one above it, and one of a drawing that does not say so has them over one another', () => {
     expect(reaches(buildFlatDiagram(bakeryStack()))).toEqual(APART)
@@ -62,28 +65,28 @@ describe('a flat file of a drawing whose layers lie apart in the flat view', () 
     expect(renderSvg({ ...doc, settings }).svg).toBe(renderSvg({ ...bakeryStack(false), id: 'bakery' }).svg)
   })
 
-  it('is, but for the names of its layers, the SVG and the slide of a drawing whose layers were moved by hand', async () => {
+  it('is, but for the names of its layers and the ways of its connectors, the SVG and the slide of a drawing whose layers were moved by hand', async () => {
     keepLayerNames(false)
-    const moved = bakeryMovedApart()
-    expect(renderSvg({ ...bakeryStack(), id: 'bakery' }).svg).toBe(renderSvg({ ...moved, id: 'bakery' }).svg)
+    const [laid, moved] = [bakeryStack(), bakeryMovedApart()].map(bare)
+    expect(renderSvg({ ...laid, id: 'bakery' }).svg).toBe(renderSvg({ ...moved, id: 'bakery' }).svg)
     const slide = async (doc: ArchDocument): Promise<string> => {
       const { default: JSZip } = await import('jszip')
       const zip = await JSZip.loadAsync(await (await buildPptx(doc)).arrayBuffer())
       return zip.file('ppt/slides/slide2.xml')!.async('string')
     }
-    expect(await slide(bakeryStack())).toBe(await slide(moved))
-    expect(await slide(bakeryStack())).not.toBe(await slide(bakeryStack(false)))
+    expect(await slide(laid)).toBe(await slide(moved))
+    expect(await slide(laid)).not.toBe(await slide(bare(bakeryStack(false))))
   })
 })
 
 describe('a flat file that the app saves', () => {
   it('has the layers apart, and the drawing that is open stays as it is', async () => {
     keepLayerNames(false)
-    useDoc.getState().setDocument(bakeryStack())
+    useDoc.getState().setDocument(bare(bakeryStack()))
     const open = useDoc.getState().doc
     const apart = await svgOf()
     expect(useDoc.getState().doc).toBe(open)
-    useDoc.getState().setDocument(bakeryMovedApart())
+    useDoc.getState().setDocument(bare(bakeryMovedApart()))
     expect(apart).toBe(await svgOf())
   })
 

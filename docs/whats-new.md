@@ -1,5 +1,14 @@
 # What's new
 
+## 0.14.0
+
+- When a newer version is out, press "Update and restart" on its card, or type superglass update.
+- Stand a logo up in 3D: right-click its picture and choose More, "Stand it up in 3D".
+- View, Notation turns a whole drawing into a C4 model, a threat model or plain shapes, and back.
+- Put several diagrams on one web page, each one live: File, Export as, "Several diagrams…".
+- Recordings and saved videos show the shape or connector that you pointed at.
+- Give your drawings one look: keep the look of one as a brand, and lay it on the others.
+
 ## 0.13.0
 
 - With the icon set Hand-drawn, the names in a drawing look written by hand too.

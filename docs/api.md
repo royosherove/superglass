@@ -144,6 +144,7 @@ All bodies are JSON (`Content-Type: application/json` is welcome, not required).
 | `PUT` | `/api/brands/:id` | keep a brand, or take it out of a diagram that looks right (`?replace=true`: in the place of one that has the id) |
 | `DELETE` | `/api/brands/:id` | remove a brand |
 | `PUT` | `/api/brands/:id/font` | give a brand the file of its font |
+| `GET` | `/api/fonts/:sha256` | the font of a brand, to draw in |
 | `GET` | `/api/patterns` | the patterns: each draws a factory that runs, from the answers to a few questions |
 | `POST` | `/api/patterns/:id/make` | make the factory of a pattern and keep it as a diagram |
 | `GET` | `/api/diagrams/:id` | the document and its revision |
@@ -643,7 +644,8 @@ curl -X PUT localhost:4317/api/brands/crumb -d '{ "from": "orders", "name": "Cru
 - No brand is kept as `none`: that word takes the brand off a diagram. Where the disk does not take a brand the answer
   is `500` with the reason, and the brand that stood under the id stands as it was.
 - `logo` beside `from` is the logo of the brand, as SVG. A drawing has no pictures of a brand, so with
-  `?replace=true` those of the earlier brand stay. If its file cannot be read they are lost, and `warnings` says so.
+  `?replace=true` those of the earlier brand stay. Where some cannot come along, or its file cannot be read, the answer
+  is `409`: it names them, and nothing is written. `?force=true` beside it lets them go.
 - The pictures of a brand are judged together, the logo first, with a bound on the work. A picture past it is left out,
   and the answer names it.
 - `GET /api/brands` answers `{ "brands": [{ "id", "name", "colours", "rules", "font"?, "logo"? }], "more", "text" }`.
@@ -662,10 +664,15 @@ curl -X PUT --data-binary @KettleSans-Bold.ttf "localhost:4317/api/brands/crumb/
 - The answer is `{ "id", "font", "cut", "file", "letters", "changed", "wornAsItWas", "warnings", "text" }`: what the
   font is called, where its file lies, how many letters were measured, and the diagrams to lay the brand on again.
   `?name=` gives the font another name than its own.
-- The app reads the file before it keeps it, and draws nothing in it yet. It takes a `.ttf` or a `.woff` of 512 KB at
-  the most, with TrueType outlines and all letters from A to Z. A `.woff2`, an `.otf` and a font that says it may not
-  be put into files are refused, and the answer says what would pass.
+- The app reads the file before it keeps it, and draws the words of a diagram that wears the brand in it. It takes a
+  `.ttf` or a `.woff` of 512 KB at the most, with TrueType outlines and all letters from A to Z. A `.woff2`, an `.otf`
+  and a font that says it may not be put into files, or only whole, are refused, and the answer says what would
+  pass.
+- `GET /api/fonts/<sha256>` answers that font to draw in, by the SHA-256 of its file, which a diagram that wears the brand
+  says in `settings.brand.font.cuts`. It is a `.ttf` that the app writes anew: the outlines and the widths of the
+  measured letters, and nothing else of the file. `404`: no brand of the workspace names a file with this hash.
 - Where the brand has another file for this cut the answer is `409`. `?replace=true` puts yours in its place, with no undo.
+  `?dryRun=true` says what would come of it and writes nothing: ask it for both files before you send the first.
 - A diagram that wears the brand keeps the widths of the letters and not the file. When the brand is removed, the font file stays in
   the folder.
 
@@ -916,7 +923,7 @@ whoever needs the findings alone.
 | `sankey-crowded` | a column of a Sankey holds more bars than its frame has room to name: the sentence says the column, how many bars it holds and how many names have room, and how many bands are thinner than 1 and drawn as a line |
 | `empty-layer` | the layer that a diagram started with (`Layer 1`) is shown and holds nothing, while something is drawn in the diagram: it stands as a blank sheet in 3D. The sentence ends in the operation that removes it, such as `{ "op": "removeLayer", "diagram": "g1", "layer": "l3" }`, and the finding carries `layers`, the id of that layer. Not reported: a hidden layer, a diagram with nothing drawn in it yet, a layer that a later phase fills |
 | `name-unread` | a name stands in a colour that somebody set for it (`textColor`) and that cannot be told from what it stands on: a contrast under 3. A name on its shape is read against the fill, the label of a connector against its plate, and a name beside its shape, a text and the title of a zone against the canvas and the zones that lie there. A gradient counts by both ends and its middle. On a middling colour, where the automatic ink stays under 3 too, a colour that does as well is not reported. The sentence ends in the operation that lets the app choose, such as `{ "op": "updateShape", "shape": "n1", "style": { "textColor": "auto" } }`. Not judged: a name on artwork's own face, over another shape, on a picture, a see-through fill or a tab, on a layer with a solid sheet, a name beside a bar of a Sankey, and a label with no plate. A batch that gives a name such a colour, or lays such a canvas under it, says the same once in its `warnings`, with how many more there are |
-| `copy-behind` | a copy that [`insertDiagram`](#insertdiagram) put inside a shape is behind its original, a diagram of the workspace that was changed since. The sentence names the original and the shape, and has the operation that brings the copy up to date; several copies of one original are one finding. `cures` has that operation with `"sure": false`, and `fix` leaves it. A change of places and looks alone puts no copy behind |
+| `copy-behind` | a copy that [`insertDiagram`](#insertdiagram) put inside a shape is behind its original, a diagram of the workspace that was changed since. The sentence names the original and the shape, and has the operation that brings the copy up to date; several copies of one original are one finding. A copy that follows its original has a finding of its own, which says why it was left alone. `cures` has that operation with `"sure": false`, and `fix` leaves it. A change of places and looks alone puts no copy behind |
 | `too-large` | the drawing is too large to check whole: the check counts its work and stops at a bound. This finding is the first of `findings`; after it comes what the check found until it stopped, 100,000 findings of shapes and connectors at the most, and where a loop has no room or a Sankey is crowded in the diagram where it stopped. A diagram that it did not reach is in `notChecked`: `diagram` checks it alone |
 
 **Notes.** `notes` (left out where there is none) is what is worth a look and is nothing to fix, each with
@@ -931,7 +938,9 @@ operation in the sentence; `crossings`, how many pairs of connectors of a diagra
 shape whose name it is and the one before it; `words-on-head`, words of a connector that lie on an arrowhead in 3D
 that no shape hides, with the connector in `connectors`; `name-crossed`, a name under its shape with the line of
 another connector through its letters in 3D: `shapes` holds the shape and `connectors` the line; `copy-original`, a
-copy whose original is no longer in the workspace or cannot be read; `part-unseen`, parts of figures whose `opacity` is
+copy whose original is no longer in the workspace or cannot be read, or that follows it and has not all of it;
+`copy-not-following`, a copy that the drawing says to follow its original, where nobody asked for that in this
+workspace; `part-unseen`, parts of figures whose `opacity` is
 under 0.05, so that nobody sees them. Those of 3D are reckoned from the view that the diagram opens with, else from
 the usual one. More than five hidden names, or words on arrowheads, are one note with their count.
 `labels-crowded`, the labels of two connectors that stand so close that they read as one, in the flat view or in
@@ -2066,7 +2075,7 @@ shapes must be bars of the same Sankey; to add a bar, use [`setSankey`](#setsank
 ### updateConnector
 
 `connector` (required), then any of `label`, `labelAlong`, `means` (as in [`connect`](#connect); `null` takes it off), `routing`, `fromSide`, `toSide`, `fromOffset`, `toOffset` (`null`
-lets the router place that end again), `style` (as in [`connect`](#connect); `"glow": null` or `0` takes a glow off; `"animate": "still"` or `null` stops a line that moves; `"font": "none"` or `null` gives the label the usual font back; a band of a Sankey takes them where it bears a font, which takes that font off, and refuses `font` otherwise; a connector that `value` makes a band gives up its font), `flow`, `waypoints` (`null` or `[]` removes them), `explanation`
+lets the router place that end again), `style` (as in [`connect`](#connect); `"glow": null` or `0` takes a glow off; `"animate": "still"` or `null` stops a line that moves; `"font": "none"` or `null` gives the label the usual font back; a band of a Sankey takes them where it bears a font, which takes that font off, and refuses `font` otherwise; a connector that `value` makes a band gives up its font), `flow`, `waypoints` (`null` or `[]` removes them, with the bends made by hand while the [layers are laid apart](#setsettings)), `explanation`
 (the words its card shows, as in [`addShape`](#addshape); `null` takes it off), `phase`, `until` (as in
 [`addShape`](#addshape); `null` takes one off), `logic` (what a connector from a shape to itself says, as in
 [`connect`](#connect): `"while"`, `"recursive"`, or `null` to take it off), `reverse: true`
@@ -2142,14 +2151,28 @@ in the order you send them. The result says how many shapes wear each colour (a 
 of its two colours, a shape also by the colour that a later phase gives it), and names a colour that no shape
 wears; that one is drawn too.
 
-Below the colours stand the styles of the connectors, where the diagram uses two or more. `"connectors": false`
-leaves them out, and `true` lists a single style too.
+`rows` says what single things of the diagram mean, each with your words:
+
+```json
+{ "op": "addLegend", "rows": [
+  { "connector": { "from": "Oven", "to": "Till" }, "words": "Carried by hand" },
+  { "badge": "Oven", "words": "We build it next year" },
+  { "shape": "Till", "words": "A place to pay" }
+] }
+```
+
+`connector` shows the line of that connector, `badge` the badge that a shape wears (its state, or else that a
+diagram is inside), and `shape` a small picture of the shape. 12 rows at the most, under the colours. Leave `rows`
+out and the rows of the legend that stands stay as they are; an empty list takes them out.
+
+Below them stand the styles of the connectors, where the diagram uses two or more and no row shows a line.
+`"connectors": false` leaves them out, and `true` lists them in any case.
 
 `"everywhere": true` lays the legend in the main diagram and in every sub-diagram: the same colours in each, with
 the connector styles of that diagram below them. A diagram with no shape gets none. The result counts the shapes
-of the whole document and says where the legends stand. `layer`, `at` and `diagram` cannot stand beside it.
+of the whole document and says where the legends stand. `rows`, `layer`, `at` and `diagram` cannot stand beside it.
 
-Without `colours` the legend lists the connector styles alone: for each style a
+Without `colours` and `rows` the legend lists the connector styles alone: for each style a
 small sample of the line and a line of words beside it, such as `dashed, no arrowheads (4 connectors)`, or
 what the connectors of the style say they mean. The style that the most connectors wear comes first. There
 are 30 rows at the most, and the result says how many styles are not listed. Every connector of the diagram
@@ -2169,9 +2192,9 @@ place. A zone that a person renamed or moved is still found, by its id (`legend-
 person added in the zone stays; a connector that ends at one of the removed shapes goes with it, and the
 result names it. A sample or a text that was changed since it was laid (a diagram opened inside it, or
 turned into another kind of shape) stays where it is, and the result says how many stay. Where the zone
-was deleted, a new legend is laid. A legend of colours that would grow over a shape beside it goes under
+was deleted, a new legend is laid. A legend of colours or rows that would grow over a shape beside it goes under
 everything the diagram holds instead, and the result says so. Send `colours` each time: without it the new legend
-lists the connectors alone.
+says no colour.
 
 The legend is ordinary shapes: a person moves it, types over its words and deletes it as any shape, and
 `updateShape` writes what a line stands for over the words of its row. The result names them: `id` is the
@@ -2426,7 +2449,8 @@ moved: the positions and the 3D view stay as they are. `false` draws each layer 
 no key in the file. While it is on, the name of each layer stands left of its row, in the flat view and in those
 files; a first layer that is still called "Layer 1" has no name there, and `layerNames` of [an export](#exports)
 leaves the names out. A shape that is dragged in the flat view stays on its layer. A connector between two layers
-is drawn there without its bend points. The answer says so where nothing looks
+is drawn there without the bend points of its `waypoints`. A person can bend it by hand in that view: those bends are
+kept beside the others, as `waypointsApart`, and the 3D view does not draw them. The answer says so where nothing looks
 different: no two layers lie over one another, or a layer would pass the bounds of what a file may hold. While it
 is on, `layout` stands each shape over its partner on the layer below, so the stack in 3D is a true one. A batch
 that puts shapes of different layers over one another while it is off says so once in its `warnings`, with how many
@@ -2501,9 +2525,13 @@ wears the set keeps it as written.
 - `start` is the start view for a drawing that has none: `{ "look": "iso" }`, or `top`, `front`, `side`.
 - `pictures` is `{ "logo": "<svg …>" }`, up to eight pictures by their names, each judged as every
   [`artSvg`](#addshape). A shape takes one by its name: `{ "op": "addShape", "artSvg": "brand:logo" }`.
-- `font` is `{ "name": "Kettle Sans" }`. Slides are set in it, and whoever opens them needs the font. Nothing else is
-  drawn in it yet. A brand of the workspace
-  can hold [the file of its font](#get-apibrands-get-put-and-delete-apibrandsid) too: `regular` and `bold` name files beside the brand.
+- `font` is `{ "name": "Kettle Sans" }`. Slides are set in it, and whoever opens them needs the font. A brand of the
+  workspace can hold [the file of its font](#get-apibrands-get-put-and-delete-apibrandsid) too: `regular` and `bold` name
+  files beside the brand. The app then draws the words of the diagram in it, except where a style says `mono`. A letter
+  that the font lacks is drawn in the usual font. Names break where the widths that the diagram keeps break them, also on
+  a computer without the file, which draws them in the usual font. An SVG, a PDF and an
+  embedded page carry the letters of it that the diagram uses, which the answer says, and a picture is drawn in it. A 3D model (`.glb`) keeps
+  the usual font.
 
 A colour, a line or a size that somebody chose for a shape stays, and so does an official icon. The answer
 counts what took the brand, names what kept its own look, and lists the colours that cannot be read on their
@@ -2517,6 +2545,8 @@ A brand holds 64 KB, 100 rules and 60 colours at the most, also as the drawing k
 colours written out.
 
 `"brand": "crumb"` lays a brand that the workspace keeps under that id: see [`/api/brands`](#get-apibrands-get-put-and-delete-apibrandsid).
+One batch reads its brands with a bound on their work together. A brand past it is refused with the place to split the
+batch, and nothing is written.
 
 `palette` turns the whole drawing to a look: `"dark"` or `"neon"` writes ordinary colours into every diagram
 (the canvas, plain shapes in stock colours, the wash of zones, and every line, text and connector colour that
@@ -2621,6 +2651,7 @@ Puts a copy of a diagram that exists already inside a shape, with every diagram 
   first phase, and `say` names it.
 - `with`: what comes along beside the drawing, a list of `"stories"`, `"decisions"` or both. Left out, they stay in
   the original. [Below](#stories-and-decisions-of-a-copy) is what becomes of them.
+- `live`: `true` with `from`: the copy follows the original by itself. [Below](#a-copy-that-follows-its-original) is when.
 
 ```json
 { "op": "addShape", "id": "bread", "concept": "service", "label": "Bread" }
@@ -2676,6 +2707,8 @@ Brings copies that `insertDiagram` made up to date from their originals, as thos
   every copy of it). With none of these, every copy in the drawing.
 - `overwrite`: `true` takes the original for what was changed here too.
 - `looks`: `"original"` takes the places, the sizes and the colours of the original too.
+- `live`: `true` has these copies follow their originals by themselves from now on. `false` ends that and does nothing
+  else: nothing is brought in. [Below](#a-copy-that-follows-its-original) is what following means.
 
 ```json
 { "op": "updateFromOriginal" }
@@ -2723,6 +2756,37 @@ it was brought up to date. With `"notedCopies": true` beside `ops`, `updateFromO
 not noted as they are, and a warning names them, and the answer says `"notedCopies": true` too: a server that does
 not know the word leaves it out. `superglass apply --all` and `apply_ops` with `"ids": "all"` send it. An undo of a
 change does not name the copies.
+
+#### A copy that follows its original
+
+```json
+{ "op": "insertDiagram", "from": "bakery", "shape": "bread", "live": true }
+{ "op": "updateFromOriginal", "shape": "bread", "live": false }
+```
+
+Once the original was changed and has stood still for five seconds, the server brings each copy that follows it up to
+date, as `updateFromOriginal` does. A command that works on a folder without a server does it before it ends. It is a
+change like any other: an open page takes it in, one undo takes it back, and the change event says `"by": "live"`.
+Updates in a row are one step among the earlier states that the workspace keeps.
+A copy of a copy follows in the same round, and a diagram that holds several copies is changed once.
+
+A copy is left alone, and nothing in your drawing goes, where
+
+- something in the copy was changed here: a word, a shape, a connector. Moving and colouring do not count;
+- a story, or a connector that goes in at a shape of the copy, speaks of a shape that the original has no more;
+- the update does not fit into the drawing.
+
+The [check](#get-apidiagramsidcheck) then says why (`copy-behind`), with the `updateFromOriginal` that brings what is
+new. While something in the copy is changed here, that is how it takes what is new.
+
+A copy that would make a diagram follow itself, over any number of others, is refused: each would grow at every change.
+
+The answer to `"live"` has `follows`: `[{ "diagram": "g1", "from": "bakery", "live": true }]`. The outline says
+`a copy of bakery (set to follow it)`. The answer to a change of an original names the diagrams whose copies follow it in
+`copies.follow`, apart from `copies.behind`. A copy follows only where it was asked for in this workspace, which
+`.copies.json` keeps. A drawing that came from elsewhere and says it of itself does not, and the check notes it
+(`copy-not-following`). An undo of `"live": true` ends the following; after an undo of `"live": false` send
+`"live": true` again. A copy stops following when its original is deleted, also where a new diagram gets that id.
 
 ### linkSubDiagram
 
@@ -4599,6 +4663,7 @@ brackets after it.
 | a shape, in the brackets after `data flow` | `role`, `rate`, `delay`, `routing` | `flow` of `addShape` and `updateShape` |
 | a connector | `colour` (`color`), `width`, `opacity`, `text size` (`fontSize`), `font`, `text colour` (`textColor`), `text background` (`textBackground`), `glow`, `movement` (`animate`), `text plate` (`textPlate`) | `style` of `connect` and `updateConnector` |
 | a connector | `2 bends` (`waypoints`), `label at 0.3 along` (`labelAlong`) | `connect` and `updateConnector` |
+| a connector | `2 bends with the layers laid apart` (`waypointsApart`: made by hand in the flat view) | none; `"waypoints": null` of `updateConnector` takes them off |
 | a layer | `colour` (`color`) | `addLayer` and `updateLayer` |
 | a loop | `colour` (`color`) | `addLoop` and `updateLoop` |
 | a saved view | `camera at` (`position`), `looks at` (`target`), `orthographic` (`projection`), `zoom` | `saveView` |
@@ -4806,8 +4871,8 @@ overview that reads well at the same size; `layer` or `shapes`, which close in o
 **Video** (`mp4`, `webm`, `gif`): `width`, `height` (default 1920 × 1080), `fps`, `duration` (seconds),
 `quality` (`medium`, `high`, `very-high`), `motion` (what moves: see `VideoMotion` in `src/export/video.ts`).
 
-**SVG**: `embedFont` (default true: the label font travels inside the file), `padding` (units around the
-drawing, default 40), `scale`.
+**SVG**: `embedFont` (default true: the label font travels inside the file, and of the font of a brand the letters that
+are used), `padding` (units around the drawing, default 40), `scale`.
 
 **Words in the monospace font** (`style.font`) are exported in it. A picture shows them as the stage draws
 them. An SVG names the font with the system's monospace fonts behind it and gives every line its width, so the
@@ -6027,8 +6092,8 @@ apply: `&mode=2d|3d`, `&theme=dark|light`, `&ui=0`.
   number that a decision can have, that decision alone is not kept, and the tab says so.
 - Changes made by others (an agent, the CLI, another tab, an editor) appear on the stage as they happen. The
   camera stays where it is, and so does an inner diagram the person has open; a quiet toast says "Updated by an
-  agent" (or "from the command line", "in another tab", "on disk"). What was added arrives and what was removed
-  leaves with a short animation, and shapes that moved or changed size **glide** to where they now are (about
+  agent" (or "from the command line", "in another tab", "on disk", "with the original of a copy"). What was added
+  arrives and what was removed leaves with a short animation, and shapes that moved or changed size **glide** to where they now are (about
   0.4 seconds; at once with reduced motion, when more than 400 shapes moved, or when a mouse button is already
   down).
 - **A glide ends the moment the person presses a mouse button or a key** (keys typed into a text field, such as

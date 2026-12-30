@@ -67,7 +67,7 @@ export interface BrandRule {
   style: BrandStyle
 }
 
-/** The font of a brand: its name, and its files beside the brand. Slides are set in it by its name (../model/deckFont.ts); nothing else is drawn in it yet. */
+/** The font of a brand: its name, and its files beside the brand. The words of a drawing are drawn in its files (brandType.ts), and slides are set in it by its name (../model/deckFont.ts). */
 export interface BrandFont extends Partial<Record<FontCutName, string>> {
   name: string
   /** What the files were read to, where the brand was read with them at hand. A brand's file does not say it, a drawing keeps it. */
@@ -117,7 +117,7 @@ export interface BrandTurn {
   kept?: BrandKept
   /** The start view that the brand asks for, where the main diagram has none. */
   start?: { look: MovieViewpoint }
-  /** The brand's font, which is kept and which slides alone are set in (`fontKeptSays`). */
+  /** The brand's font, and what an answer says of it (`fontKeptSays`). */
   font?: BrandFont
   count: BrandCount
 }
@@ -127,12 +127,17 @@ export const fontAsWritten = ({ cuts: _cuts, ...written }: BrandFont): BrandFont
 
 /** What an answer says of the font of a brand that was laid. */
 export function fontKeptSays(font: BrandFont): string {
-  const kept = `The font ${showWhole(font.name)} is kept ${font.cuts?.regular ? 'with the widths of its letters' : 'as a name'}`
+  const measured = font.cuts?.regular !== undefined
+  const name = showWhole(font.name)
+  const kept = measured
+    ? `The words of the drawing are drawn in the font ${name}, in the app and in the files that leave it. A 3D model (.glb) keeps the usual font.`
+    : `The font ${name} is kept as a name: nothing is drawn in it without its file.`
   const unread = FONT_CUTS.flatMap((cut) => (font[cut] !== undefined && font.cuts?.[cut] === undefined ? [font[cut]] : []))
   return [
+    kept,
     fontName(font.name) === null
-      ? `${kept}: nothing is drawn in it yet, and slides cannot be set in it: the name of a font there holds ${FONT_NAME_HOLDS}.`
-      : `${kept}. Slides (export --format pptx) are set in it, and whoever opens them needs the font; nothing else is drawn in it yet.`,
+      ? `Slides cannot be set in it: the name of a font there holds ${FONT_NAME_HOLDS}.`
+      : 'Slides (export --format pptx) are set in it, and whoever opens them needs the font.',
     unread.length === 0 ? '' : `Its ${unread.length === 1 ? 'file' : 'files'} ${unread.join(' and ')} could not be read: ${NAME.command} brand font <id> <file.ttf> gives a brand of the workspace its font.`,
   ].filter(Boolean).join(' ')
 }

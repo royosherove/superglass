@@ -24,6 +24,7 @@ import type { Across } from '../../layerAcross/across'
 import { resolveDrag } from '../snapping'
 import type { Axis } from '../snapping'
 import { clearGuides, showGuides } from '../visuals'
+import { overZoneElsewhere, ZONE_ELSEWHERE_SAYS } from '../zoneElsewhere'
 import { bendsWithin, edgesWithin, movableIds, moveSet } from '../zones'
 import { barStopsOf } from './barStops'
 import type { BarStops } from './barStops'
@@ -467,7 +468,10 @@ export function createMoveGesture(
         const gone = giveBackBesideMoved(drag.starts)
         if (gone > 0) useUI.getState().toast(movedShapeSays(gone))
         drag.stops?.dropped()
+        // Asked before the layers make room for what was dropped.
+        const elsewhere = overZoneElsewhere(getDoc(), drag.starts.keys())
         land(drag)
+        if (elsewhere) useUI.getState().toast(ZONE_ELSEWHERE_SAYS)
         return 'done'
       }
       if (dragging || dead || !wasSelected || options.clickSelects === false) return 'done'

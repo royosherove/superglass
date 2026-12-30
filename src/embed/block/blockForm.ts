@@ -3,7 +3,8 @@ import { TECH } from '../../name.mjs'
 /**
  * The form of the block that shows a diagram in a page of a person's own: an element of one class whose one
  * attribute holds a JSON object, and after it a script line that names the viewer. The object holds the
- * diagram, exactly as a diagram's file holds it, and beside it the options that are set (blockOptions.ts).
+ * diagram, exactly as a diagram's file holds it, and beside it the options that are set (blockOptions.ts) and the
+ * letters of the font of its brand, where it has one (blockFonts.ts).
  */
 
 /** The class of the element: `written` in a new block, and `read` with every word that the app's files were ever spelled with. */

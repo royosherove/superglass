@@ -453,7 +453,9 @@ export function applyUnwrap(doc: ArchDocument, content: DiagramContent, diagramI
     const towards = one.end === 'source' ? bends[0] : bends[bends.length - 1]
     const side = one.said && home && towards ? sideToward(was.side, footprintBounds(home), towards, (one.end === 'source' ? bends[1] : bends[bends.length - 2]) ?? far ?? towards, bends.length > 1) : was.side
     const end: EdgeEnd = one.said ? { nodeId: one.to, side, ...(side === was.side && was.offset !== undefined ? { offset: was.offset } : {}) } : { nodeId: one.to, side: 'auto' }
-    content.edges[one.edge] = one.end === 'source' ? { ...edge, source: end } : { ...edge, target: end }
+    // Bends of the page are measured from the shape that is gone.
+    const { waypointsApart: _ofTheShape, ...joined } = edge
+    content.edges[one.edge] = one.end === 'source' ? { ...joined, source: end } : { ...joined, target: end }
   }
   // A connector of the shape to itself may join two shapes now, and only a loop says a logic.
   for (const one of plan.ends) {

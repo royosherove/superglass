@@ -6,6 +6,8 @@ import monoBold from '../assets/fonts/dejavu-sans-mono/DejaVuSansMono-Bold.ttf?u
 import monoRegular from '../assets/fonts/dejavu-sans-mono/DejaVuSansMono.ttf?url'
 // Never inlined: the licence is a file of the build, beside the font's.
 import monoLicence from '../assets/fonts/dejavu-sans-mono/LICENSE.txt?no-inline'
+import { isBrandType } from '../look/brandType'
+import type { WordFont } from '../look/brandType'
 import type { ShapeFont } from '../model/types'
 
 /**
@@ -57,7 +59,8 @@ export const LABEL_FONT_FAMILY = "'Barlow Semi Condensed', 'Barlow', system-ui, 
 /** The same for the monospace font: its faces are declared in src/assets/fonts/dejavu-sans-mono/mono.css. */
 const MONO_FONT_FAMILY = "'DejaVu Sans Mono', ui-monospace, monospace"
 
-/** CSS font-family of a shape's words, by the font its style asks for. */
-export function labelFontFamily(font?: ShapeFont): string {
+/** CSS font-family of a shape's words, by the font its style asks for, or by that of the brand of its drawing. */
+export function labelFontFamily(font?: WordFont): string {
+  if (isBrandType(font)) return `'${font.id}', ${LABEL_FONT_FAMILY}`
   return font === 'mono' ? MONO_FONT_FAMILY : LABEL_FONT_FAMILY
 }

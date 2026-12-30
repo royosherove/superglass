@@ -1,4 +1,5 @@
 import type { EdgeItem } from '../../../model/types'
+import { bentDrawing } from '../../../scene/handles/bendRemoval'
 import { bendsAsideOf, pullRefusedSays } from '../../../scene/handles/laterShape'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
@@ -10,12 +11,12 @@ import { useUI } from '../../../store/uiStore'
  * offers it and whoever runs it asks here, and the status line asks here why the selected line shows none.
  */
 
-/** True where the file has bend points for that connector, seen or not. */
+/** True where the file has bend points for that connector in this view, seen or not: the flat view that lays the layers apart has some of its own for a connector between two of them. */
 export function keepsBends(edge: EdgeItem): boolean {
-  return (edge.waypoints?.length ?? 0) > 0
+  return (bentDrawing().edges[edge.id]?.waypoints?.length ?? 0) > 0
 }
 
-/** THE ONE ANSWER to whether "Remove all bend points" has something to take from a connector: the file has bend points and the stage draws the line through them. */
+/** THE ONE ANSWER to whether "Remove all bend points" has something to take from a connector: the file has bend points for this view and the stage draws the line through them. */
 export function showsBends(edge: EdgeItem): boolean {
   return keepsBends(edge) && bendsAsideOf(edge.id) === undefined
 }
