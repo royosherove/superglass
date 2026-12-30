@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.14.0
 
 - A part of a figure that you build can be see-through and can have rounded edges: `"opacity": 0.4` and
   `"bevel": 2` on a part, or on an SVG that you send as a part. An SVG that is see-through in places
