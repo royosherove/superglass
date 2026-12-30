@@ -77,6 +77,8 @@ const NOT_TO_COPY: readonly string[] = [
   'Written by \\`${NAME.command} skill install\\`.',
   // The release's sh launcher, copied out of its release, names the file to run: it is no command typed with words after it.
   'Run the ${NAME.command} of the unpacked release',
+  // An answer of the server names no folder of the disk, which the line for this copy may do: it names the command by its name.
+  '"${NAME.command} doctor" gives the lines that add it.',
 ]
 
 /** The strings of one source file that give the command with something after it to type, without asking the function. */

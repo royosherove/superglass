@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { topFaceInset } from '../../geometry/shapes3d'
+import { itByTheClock } from '../../testing/time'
 import { containPicture, PICTURE_MARGIN, pictureRoom, pictureSize, slabInset } from './pictureSize'
 
 function dataUrl(type: string, bytes: number[]): string {
@@ -79,6 +80,31 @@ describe('the size of a picture, read from its data URL', () => {
     ]) {
       expect(pictureSize(bad), String(bad)).toBeNull()
     }
+  })
+})
+
+describe('the size of a vector picture whose text is long', () => {
+  const svg = (text: string): string => `data:image/svg+xml;utf8,${encodeURIComponent(text)}`
+  /** How long a text takes, in thousandths of a second. */
+  const taken = (text: string): number => {
+    const href = svg(text)
+    const from = performance.now()
+    pictureSize(href)
+    return performance.now() - from
+  }
+
+  // Held in seconds, with much room: read more than once from each place, one of these texts takes minutes.
+  itByTheClock.each([
+    ['a width of 200,000 digits that ends in a letter', `<svg width="${'1'.repeat(200_000)}x" height="10">`],
+    ['a width behind 200,000 blanks', `<svg width="${' '.repeat(200_000)}x" height="10">`],
+    ['a width before 200,000 blanks', `<svg width="10${' '.repeat(200_000)}x" height="10">`],
+    ['50,000 tags that do not end', '<svg '.repeat(50_000)],
+  ])('is read in one go: %s', (_, text) => {
+    expect(taken(text)).toBeLessThan(2_000)
+  })
+
+  it.each([['12', 12], ['12.5', 12.5], ['.5', 0.5], [' 7px ', 7]])('takes the number %s', (written, width) => {
+    expect(pictureSize(svg(`<svg width="${written}" height="4"/>`))).toEqual({ width, height: 4 })
   })
 })
 

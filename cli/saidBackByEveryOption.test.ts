@@ -79,6 +79,9 @@ const WRITE_AN_ADDRESS = [
   ['skill', 'install'],
 ]
 
+/** The most that a refusal says in all, in UTF-16 units: the longest of them names a folder, a usage line and a dozen words to choose from. */
+const MOST_REFUSED = 2000
+
 /**
  * The fields of a command's answer as JSON that carry a text of the caller as data, each whole up to a bound of
  * its own in characters: such a field is held to its bound, and is not counted as sixty units in a row. These
@@ -91,6 +94,8 @@ const CARRIED: Record<string, Record<string, number>> = {
   status: { url: LONGEST_ADDRESS },
   // The id of a diagram that was not checked, one of several: as it was typed, up to the longest id that finds one.
   check: { id: LONGEST_FOUND_ID },
+  // The element of a small diagram, one of several: it is answered beside the refusal of another.
+  embed: { body: MOST_REFUSED },
   // The name of the diagram that was made, as a diagram keeps one: in a workspace and on a file.
   new: { name: LIMITS.name },
   // The name of the file that was stored, as the store keeps one: in a workspace and inside a diagram file.
@@ -105,8 +110,6 @@ const CARRIED: Record<string, Record<string, number>> = {
 const NEVER_RUN = ['serve', 'start', 'stop', 'mcp']
 /** A command with many arguments reads those after the fourth as it reads the fourth. */
 const ARGUMENTS_TRIED = 4
-/** The most that a refusal says in all, in UTF-16 units: the longest of them names a folder, a usage line and a dozen words to choose from. */
-const MOST_REFUSED = 2000
 /** The most of a text that an answer says in all where the command did what was asked, in UTF-16 units. */
 const MOST_OF_THE_TEXT = 2000
 /**
@@ -250,7 +253,7 @@ async function said(args: string[], folder: string): Promise<Said> {
 
 /**
  * How an answer says a text back, where it does: nothing where it says little of it. `inARow`: the answer
- * without what may stand in it whole, which is where sixty units in a row are looked for.
+ * without what may stand in it whole, which is where sixty units in a row are looked for and how long a refusal is.
  */
 function saidBack({ exit, text }: Said, inARow: string): string[] {
   // An address holds a blank as %20 and a line break as %0A: the text is looked for in that form as well.
@@ -260,7 +263,7 @@ function saidBack({ exit, text }: Said, inARow: string): string[] {
     ...(holdsAMark(text) ? [A_MARK] : []),
     ...(MORE_THAN_SIXTY.test(plain) ? ['more than sixty units in a row'] : []),
     ...(text.includes('\nSYSTEM') ? ['a line of the text'] : []),
-    ...(exit !== EXIT.ok && text.length > MOST_REFUSED ? [`a refusal of ${text.length} units`] : []),
+    ...(exit !== EXIT.ok && inARow.length > MOST_REFUSED ? [`a refusal of ${inARow.length} units`] : []),
     ...(exit === EXIT.ok && ofTheText > MOST_OF_THE_TEXT ? [`${ofTheText} units of the text where the command did what was asked`] : []),
   ]
 }

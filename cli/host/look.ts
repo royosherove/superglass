@@ -7,6 +7,8 @@ import type { ArchClient, Health } from '../client'
 import { packageRoot, packageVersion } from '../paths'
 import { examine, HEALTH_WAIT_SECONDS, isCount, LIST_WAIT_SECONDS, readAgentList, saysHosted } from './checks'
 import type { AgentList, Local, Pictures, Report } from './checks'
+import { onThisComputer } from './found'
+import { mayLoadStarter } from './installed'
 import type { Tried } from './tryAgent'
 import { portAgain, stopLine } from './words'
 
@@ -70,8 +72,9 @@ export function runsThisInstallation(health: Health): boolean {
   return mine.flatMap(writtenAt).includes(health.built)
 }
 
-/** Whether what draws pictures is on this machine: the package that starts the browser, and the browser. It is asked where it would be, and never started. */
+/** Whether what draws pictures is on this machine: the package that starts the browser, where an export of this copy would load it, and the browser. It is asked where it would be, and never started. */
 async function picturesHere(): Promise<Pictures> {
+  if (!mayLoadStarter()) return 'no-package'
   try {
     return existsSync((await import('playwright-core')).chromium.executablePath()) ? 'here' : 'no-chromium'
   } catch {
@@ -153,8 +156,9 @@ export function diagramsIn(dir: string): number {
  * `doctor`'s report of the server behind `client`, and beside it the agents as that server listed them where it
  * runs on this computer (null where it does not, and where it did not say). This machine's disk is read only
  * for a server that is this machine's: one that says it is hosted, or whose workspace is no folder here, is
- * described by its own answers. `env` is the terminal's that asked: a line of the report that stops the server
- * is one that runs there. `tryIt`, where `doctor` was asked for a trial, is handed whether a server answered
+ * described by its own answers. Where none answers at an address of this computer, this installation is looked
+ * at for what draws pictures: a server started now would draw with it. `env` is the terminal's that asked: a
+ * line of the report that stops the server is one that runs there. `tryIt`, where `doctor` was asked for a trial, is handed whether a server answered
  * and its list of agents after the three questions, and what it comes to is a line of the report. The list
  * and how the server is reached are each waited for `within` thousandths of a second at the most: a list that
  * has not come by then, or is longer than is read, is said in a line of its own, none is handed on, and no trial is asked.
@@ -174,9 +178,10 @@ export async function reportWithAgents(
   // What this installation carries says nothing of a server that runs from another one (a release beside the repository).
   const mine = here && runsThisInstallation(health)
   const local: Local | null = here ? { writable: canWrite(health.workspace), tools: mine ? toolsAreBuilt() : null, pictures: mine ? await picturesHere() : null } : null
+  const ownPictures = said === null && onThisComputer(client.url) ? await picturesHere() : undefined
   const { network, tabs } = here ? await connectSaid(client, within) : NOTHING_SAID
   const trial = tryIt ? { trial: late ? LIST_LATE : await tryIt(health !== null, agents) } : {}
-  const report = examine({ version: packageVersion(), node: process.versions.node, nodeAsked: nodeAsked(), address: client.url, stop: stopLine(client.url, env), port: portAgain(client.url, env), health, agents, ...(said === 'late' ? { healthLate: true as const } : {}), ...(late ? { agentsLate: true as const } : {}), local, network, tabs, ...trial, ...(said === 'sign-in' ? { signIn: client.signInSaid() } : {}) })
+  const report = examine({ version: packageVersion(), node: process.versions.node, nodeAsked: nodeAsked(), address: client.url, stop: stopLine(client.url, env), port: portAgain(client.url, env), health, agents, ...(said === 'late' ? { healthLate: true as const } : {}), ...(late ? { agentsLate: true as const } : {}), local, ...(ownPictures ? { ownPictures } : {}), network, tabs, ...trial, ...(said === 'sign-in' ? { signIn: client.signInSaid() } : {}) })
   return { report, agents: here ? agents : null }
 }
 

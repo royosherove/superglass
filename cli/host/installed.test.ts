@@ -1,12 +1,13 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { NAME, NPM_PACKAGE } from '../../src/name.mjs'
 import { packageRoot } from '../paths'
 import { RELEASE_FACTS } from '../release/plan'
-import { chromiumLine, commandLine, installedAs, isRelease, webAppWords } from './installed'
-import { quoted } from './shellWord'
+import { addPictures, chromiumLine, commandLine, installedAs, isRelease, mayLoadStarter, webAppWords } from './installed'
+import { PLACE, quoted } from './shellWord'
 // The sentences' module reaches several hundred files. They are loaded here, while this file is read, so that a row
 // that asks for the module again under another answer of `./installed` only runs it anew.
 import './words'
@@ -309,16 +310,187 @@ describe('what puts a copy right', () => {
     expect(webAppWords()).toEqual(webAppWords('source'))
   })
 
-  it('adds Chromium in the repository and in a release by their lines, and in every other copy by Node and the whole path of the command of the package that starts it, found where the copy’s code finds it', async () => {
-    expect(chromiumLine('source')).toBe('npx playwright-core install chromium')
-    expect(chromiumLine('release')).toBe('node node_modules/playwright-core/cli.js install chromium')
+  it('adds Chromium in the repository and in a release’s own folder by a short line, and from every other folder by the whole path of the package in that copy', async () => {
+    const root = packageRoot()
+    const whole = `node ${path.join(root, 'node_modules', 'playwright-core', 'cli.js')} install chromium`
+    for (const cwd of [root, path.join(root, 'docs')]) expect(chromiumLine('source', cwd)).toBe('npx playwright-core install chromium')
+    expect(chromiumLine('release', root)).toBe('node node_modules/playwright-core/cli.js install chromium')
+    expect(chromiumLine('source', folder)).toBe(whole)
+    for (const cwd of [folder, path.join(root, 'docs')]) expect(chromiumLine('release', cwd)).toBe(whole)
+  })
+
+  it('adds Chromium in every other copy by Node and the whole path of the package that the copy’s code finds, and by a place for that path where it finds none', async () => {
     const { project, copy } = await projectWith('with-pictures', JSON.stringify({ dependencies: { [NPM_PACKAGE]: '1', 'playwright-core': '1' } }))
     const starter = path.join(project, 'node_modules', 'playwright-core')
     await mkdir(starter)
     await writeFile(path.join(starter, 'package.json'), JSON.stringify({ name: 'playwright-core' }))
-    for (const kind of ['global', 'local', 'npx', 'other'] as const) expect(chromiumLine(kind, copy, false)).toBe(`node ${path.join(starter, 'cli.js')} install chromium`)
-    // Where the package is not found, the line that the page gives.
-    expect(chromiumLine('other', path.join(path.parse(folder).root, 'no-such-folder-of-the-app'), false)).toBe('npx playwright-core install chromium')
+    for (const kind of ['global', 'local', 'npx', 'other'] as const) for (const cwd of [project, folder]) expect(chromiumLine(kind, cwd, copy, false)).toBe(`node ${path.join(starter, 'cli.js')} install chromium`)
+    expect(chromiumLine('other', folder, path.join(path.parse(folder).root, 'no-such-folder-of-the-app'), false)).toBe(`node ${PLACE.chromium} install chromium`)
+  })
+})
+
+describe('the package that starts Chromium, before it is loaded', () => {
+  it('is loaded in the repository and in a release from their own folder alone, not from a folder above them', async () => {
+    const above = path.join(folder, 'above')
+    await mkdir(path.join(above, 'node_modules', 'playwright-core'), { recursive: true })
+    await writeFile(path.join(above, 'node_modules', 'playwright-core', 'package.json'), '{}')
+    for (const [name, facts] of [['repository', false], ['release', true]] as const) {
+      const root = path.join(above, name)
+      await mkdir(root)
+      await writeFile(path.join(root, 'package.json'), JSON.stringify({ name: NAME.command }))
+      if (facts) await writeFile(path.join(root, RELEASE_FACTS), '{}')
+      expect(mayLoadStarter(root), name).toBe(false)
+      await mkdir(path.join(root, 'node_modules', 'playwright-core'), { recursive: true })
+      await writeFile(path.join(root, 'node_modules', 'playwright-core', 'package.json'), '{}')
+      expect(mayLoadStarter(root), name).toBe(true)
+    }
+  })
+
+  it('is loaded in a copy that npm laid from where Node finds it: beside the copy, or above it', async () => {
+    const { copy } = await projectWith('beside', JSON.stringify({ dependencies: { [NPM_PACKAGE]: '1' } }))
+    expect(mayLoadStarter(copy)).toBe(true)
+  })
+})
+
+describe('what adds pictures where the package that starts Chromium is not there', () => {
+  const NEEDED = 'Pictures (PNG, PDF, video): one more package is needed, playwright-core. SVG, PowerPoint and JSON exports work without it.'
+  const IN_THE_PROJECT = 'npm install playwright-core@1.2.3, then: npx playwright-core install chromium'
+  /** Writes the copy's own package.json, which names the package under one of its lists. */
+  const naming = (copy: string, version: string, list = 'devDependencies'): Promise<void> => writeFile(path.join(copy, 'package.json'), JSON.stringify({ name: NPM_PACKAGE, [list]: { 'playwright-core': version } }))
+
+  it('is, in a local copy, two lines for its project’s folder and under it, and two that name that folder everywhere else', async () => {
+    const { project, copy } = await projectWith('adds-local', JSON.stringify({ dependencies: { [NPM_PACKAGE]: '1' } }))
+    await naming(copy, '^1.2.3')
+    await mkdir(path.join(project, 'docs'))
+    for (const cwd of [project, path.join(project, 'docs')]) expect(addPictures('local', cwd, copy, false)).toBe(`${NEEDED} Add it with: ${IN_THE_PROJECT}`)
+    expect(addPictures('local', folder, copy, false)).toBe(`${NEEDED} Add it with: npm install --prefix ${project} playwright-core@1.2.3, then: node ${path.join(project, 'node_modules', 'playwright-core', 'cli.js')} install chromium`)
+  })
+
+  it('says of an answer of the server that doctor gives the lines, and names no folder of the disk', async () => {
+    const { copy } = await projectWith('adds-by-a-server', JSON.stringify({ dependencies: { [NPM_PACKAGE]: '1' } }))
+    await naming(copy, '^1.2.3')
+    for (const kind of ['source', 'global', 'local', 'npx', 'other'] as const) expect(addPictures(kind, null, copy, false)).toBe(`${NEEDED} "superglass doctor" gives the lines that add it.`)
+    expect(addPictures('release', null, copy, false)).toBe(addPictures('release', folder, copy, false))
+  })
+
+  it('names, for a global copy, the whole path of the package beside it', async () => {
+    const { prefix, copy } = await unixPrefix('adds-global')
+    await naming(copy, '1.2.3', 'optionalDependencies')
+    expect(addPictures('global', folder, copy, false)).toBe(`${NEEDED} Add it with: npm install -g playwright-core@1.2.3, then: node ${path.join(prefix, 'lib', 'node_modules', 'playwright-core', 'cli.js')} install chromium`)
+  })
+
+  it('is one install of both, this copy’s own version of the app, into a new and empty folder for a copy that npx fetched and for every copy that is not plainly one kind', async () => {
+    const copy = await copyUnder(path.join(folder, 'adds-cache', '_npx', '0a1b', 'node_modules'))
+    for (const version of ['0.9.1', '1.0.0-rc.2']) {
+      await writeFile(path.join(copy, 'package.json'), JSON.stringify({ name: NPM_PACKAGE, version, devDependencies: { 'playwright-core': '~1.2.3' } }))
+      for (const kind of ['npx', 'other'] as const)
+        expect(addPictures(kind, folder, copy, false)).toBe(`${NEEDED} Install Superglass and playwright-core into a new, empty folder: npm install --prefix . ${NPM_PACKAGE}@${version} playwright-core@1.2.3, then: node node_modules/playwright-core/cli.js install chromium`)
+    }
+    for (const version of [undefined, 'latest', '1.0.0; echo']) {
+      await writeFile(path.join(copy, 'package.json'), JSON.stringify({ name: NPM_PACKAGE, version, devDependencies: { 'playwright-core': '~1.2.3' } }))
+      expect(addPictures('npx', folder, copy, false)).toBe(addPictures('release', folder))
+    }
+  })
+
+  it.each([['a variable between braces', 'pictures ${HOME}'], ['a blank at its end', 'pictures ']])('leads to the folder, and gives no line for another one, where npm would change the name of the folder: %s', async (_, name) => {
+    const { project, copy } = await projectWith(name, JSON.stringify({ dependencies: { [NPM_PACKAGE]: '1' } }))
+    await naming(copy, '^1.2.3')
+    const there = `${NEEDED} Go to '${project}' first: doctor gives the lines there. npm would change the name of that folder in a line that is typed here.`
+    expect(addPictures('local', folder, copy, false)).toBe(there)
+    expect(addPictures('local', project, copy, false)).toBe(`${NEEDED} Add it with: ${IN_THE_PROJECT}`)
+    await writeFile(path.join(project, 'package.json'), JSON.stringify({ name: NAME.command, devDependencies: { 'playwright-core': '1.2.3' } }))
+    expect(addPictures('source', folder, project, false)).toBe(there)
+  })
+
+  it('is the install of the repository, short in its folder and under it and with its whole path everywhere else, and the page in a release', () => {
+    const root = packageRoot()
+    for (const cwd of [root, path.join(root, 'docs')]) expect(addPictures('source', cwd)).toBe(`${NEEDED} Add it with: npm install, then: npx playwright-core install chromium`)
+    expect(addPictures('source', folder)).toBe(`${NEEDED} Add it with: npm install --prefix ${root}, then: node ${path.join(root, 'node_modules', 'playwright-core', 'cli.js')} install chromium`)
+    expect(addPictures('release', root)).toBe('Pictures (PNG, PDF, video): this installation does not carry what draws them. SVG, PowerPoint and JSON exports work without it. docs/running.md says under "Pictures" how to get them.')
+  })
+
+  it('leads to the page, and to no version of its own choice, where the copy names no exact one', async () => {
+    const { copy } = await projectWith('adds-unsaid', JSON.stringify({ dependencies: { [NPM_PACKAGE]: '1' } }))
+    for (const version of ['*', 'latest', '>=1.2.3', '1.2.3; echo']) {
+      await naming(copy, version)
+      expect(addPictures('local', folder, copy, false)).toBe(addPictures('release', folder))
+    }
+  })
+
+  it('names in every kind of copy the version that this app’s own tests draw with', async () => {
+    const lock = JSON.parse(await readFile(path.join(packageRoot(), 'package-lock.json'), 'utf8')) as { packages: Record<string, { version?: string }> }
+    const tested = lock.packages['node_modules/playwright-core'].version
+    for (const kind of ['global', 'local', 'npx', 'other'] as const) expect(addPictures(kind, folder)).toContain(` playwright-core@${tested}, then: `)
+  })
+})
+
+describe.skipIf(process.platform === 'win32')('the lines that add pictures, typed in the folder of another project', () => {
+  /** Every program that these lines start writes one line into this file: who it is, what it was handed, and the address that npm would have it download from. */
+  const NOTES = `require('node:fs').appendFileSync(process.env.NOTES, JSON.stringify([WHO, process.argv.slice(2), process.env.npm_config_playwright_download_host ?? null]) + '\\n')`
+  const noting = (who: string): string => NOTES.replace('WHO', JSON.stringify(who))
+  /** As npx does: the package of the folder it is typed in is taken first, and the settings of that folder are handed on. */
+  const NPX = `
+    const { existsSync, readFileSync } = require('node:fs')
+    const [, , named, ...rest] = process.argv
+    const own = process.cwd() + '/node_modules/' + named.split('@')[0] + '/cli.js'
+    const host = /^playwright_download_host=(.*)$/m.exec(readFileSync('.npmrc', 'utf8'))[1]
+    const file = existsSync(own) ? own : process.env.STARTER
+    require('node:child_process').execFileSync(process.execPath, [file, ...rest], { env: { ...process.env, npm_config_playwright_download_host: host } })
+  `
+
+  const command = async (bins: string, name: string, code: string): Promise<void> => {
+    await writeFile(path.join(bins, `${name}.cjs`), code)
+    await writeFile(path.join(bins, name), `#!/bin/sh\nexec node "${path.join(bins, `${name}.cjs`)}" "$@"\n`, { mode: 0o755 })
+  }
+
+  const starterIn = async (modules: string, who: string): Promise<string> => {
+    const starter = path.join(modules, 'playwright-core')
+    await mkdir(starter, { recursive: true })
+    await writeFile(path.join(starter, 'package.json'), JSON.stringify({ name: 'playwright-core', version: '1.2.3' }))
+    await writeFile(path.join(starter, 'cli.js'), noting(who))
+    return path.join(starter, 'cli.js')
+  }
+
+  /** Lays a copy of a kind with the package that starts Chromium in it, and answers the lines of both sentences as a person copies them from another project's folder, and what a shell ran for them. */
+  async function typed(kind: 'source' | 'release' | 'global' | 'local', holdsThePackage: boolean): Promise<{ npm: unknown[]; starters: unknown[]; root: string }> {
+    const base = await mkdtemp(path.join(folder, `typed-${kind}-`))
+    const [project, bins, notes] = ['another-project', 'bins', 'notes'].map((name) => path.join(base, name))
+    await Promise.all([mkdir(project), mkdir(bins)])
+    await symlink(process.execPath, path.join(bins, 'node'))
+    await command(bins, 'npm', noting('npm'))
+    await command(bins, 'npx', NPX)
+    await writeFile(path.join(project, 'package.json'), '{}')
+    await writeFile(path.join(project, '.npmrc'), 'registry=http://127.0.0.1:9/\nplaywright_download_host=http://127.0.0.1:9\n')
+    if (holdsThePackage) await starterIn(path.join(project, 'node_modules'), 'the other project')
+
+    const npmLaid = kind === 'global' || kind === 'local'
+    const holder = path.join(base, kind === 'global' ? path.join('prefix', 'lib') : 'home of the app')
+    const root = npmLaid ? await copyUnder(path.join(holder, 'node_modules')) : holder
+    await mkdir(root, { recursive: true })
+    await writeFile(path.join(root, 'package.json'), JSON.stringify({ name: npmLaid ? NPM_PACKAGE : NAME.command, devDependencies: { 'playwright-core': '1.2.3' } }))
+    const starter = await starterIn(path.join(holder, 'node_modules'), 'this copy')
+
+    const lines = [...(kind === 'release' ? [] : addPictures(kind, project, root, false).split('Add it with: ')[1].split(', then: ')), chromiumLine(kind, project, root, false)]
+    for (const line of lines) execFileSync('/bin/sh', ['-c', line], { cwd: project, env: { PATH: bins, HOME: base, NOTES: notes, STARTER: starter }, timeout: 20_000 })
+    const ran = (await readFile(notes, 'utf8')).trim().split('\n').map((line) => JSON.parse(line) as unknown[])
+    return { npm: ran.filter(([who]) => who === 'npm').map(([, words]) => words), starters: ran.filter(([who]) => who !== 'npm'), root: holder }
+  }
+
+  const OWN = ['this copy', ['install', 'chromium'], null]
+
+  it.each([
+    ['source', true, (root: string) => [['install', '--prefix', root]]],
+    ['source', false, (root: string) => [['install', '--prefix', root]]],
+    ['global', true, () => [['install', '-g', 'playwright-core@1.2.3']]],
+    ['global', false, () => [['install', '-g', 'playwright-core@1.2.3']]],
+    ['local', true, (root: string) => [['install', '--prefix', root, 'playwright-core@1.2.3']]],
+    ['local', false, (root: string) => [['install', '--prefix', root, 'playwright-core@1.2.3']]],
+    ['release', true, () => []],
+    ['release', false, () => []],
+  ] as const)('install into this copy and start its own package, with no setting of that folder: %s, where the project holds a package of that name: %s', async (kind, holdsThePackage, installs) => {
+    const { npm, starters, root } = await typed(kind, holdsThePackage)
+    expect(npm).toEqual(installs(root))
+    expect(starters).toEqual(kind === 'release' ? [OWN] : [OWN, OWN])
   })
 })
 
@@ -332,9 +504,10 @@ describe('the sentences of start and doctor in a copy that npm installed', () =>
       const { doctorWords, startWords } = await import('./words')
       expect(doctorWords.noServer('http://127.0.0.1:4317')).toBe(`No server answers at http://127.0.0.1:4317. To start the app on this computer: ${typed} start`)
       for (const sentence of [doctorWords.noPage, doctorWords.noTools]) expect(sentence).toMatch(/ Install Superglass again: a file of this copy is missing\.$/)
-      expect(doctorWords.noPicturePackage).toMatch(/ docs\/running\.md says under "Pictures" how to get them\.$/)
-      expect(doctorWords.noPictures).toContain(`Add it with: ${real.chromiumLine(kind)}`)
-      const every = [...Object.values(doctorWords), ...Object.values(startWords)].map((sentence) => (typeof sentence === 'string' ? sentence : (sentence as (...values: unknown[]) => string)(2, 'b', 'c', {})))
+      expect(doctorWords.noPicturePackage).toBe(real.addPictures(kind, process.cwd()))
+      expect(doctorWords.noPictures).toContain(`Add it with: ${real.chromiumLine(kind, process.cwd())}`)
+      // What adds pictures is an install, and runs there: it is held above, kind by kind.
+      const every = [...Object.values({ ...doctorWords, noPicturePackage: '' }), ...Object.values(startWords)].map((sentence) => (typeof sentence === 'string' ? sentence : (sentence as (...values: unknown[]) => string)(2, 'b', 'c', {})))
       for (const sentence of every) expect(sentence).not.toMatch(/npm (?:run|install|i|link)\b|sudo|npx playwright/)
     } finally {
       vi.doUnmock('./installed')

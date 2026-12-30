@@ -85,9 +85,12 @@ afterEach(() => {
   logged.mockRestore()
 })
 
+/** An exporter that makes one picture at a time, so that the export asked next waits for the one before it. */
+const oneAtATime = (): Exporter => new Exporter({ appUrl: () => 'http://app.test', pagesAtOnce: () => 1 })
+
 describe('an export whose asker has gone away', () => {
   it.each(['drawing', 'loading'] as Stall[])('is stopped while its page is %s: its context is closed once, and the export asked next starts after that', async (stall) => {
-    const exporter = new Exporter({ appUrl: () => 'http://app.test' })
+    const exporter = oneAtATime()
     onTestFinished(() => exporter.close())
     browser.stalls.push(stall)
     const first = exporter.export(drawing(), 'png', {}, goneOnceItRuns)
@@ -100,7 +103,7 @@ describe('an export whose asker has gone away', () => {
   })
 
   it('is not started where its asker went while it waited: no context is opened for it, and the export behind it is answered', async () => {
-    const exporter = new Exporter({ appUrl: () => 'http://app.test' })
+    const exporter = oneAtATime()
     onTestFinished(() => exporter.close())
     const first = exporter.export(drawing(), 'png', {}, () => false)
     const waiting = exporter.export(drawing(), 'png', {}, () => true)
@@ -115,7 +118,7 @@ describe('an export whose asker has gone away', () => {
     ['an asker that stays', () => false],
     ['a caller that hands no question', undefined],
   ] as const)('%s is answered with the file: one context, opened and closed', async (_asker, gone) => {
-    const exporter = new Exporter({ appUrl: () => 'http://app.test' })
+    const exporter = oneAtATime()
     onTestFinished(() => exporter.close())
     const file = await exporter.export(drawing(), 'png', {}, gone)
     expect(file).toMatchObject({ filename: 'Pictured.png', renderer: 'browser' })
@@ -140,6 +143,8 @@ describe('an export whose asker has gone away', () => {
     await vi.waitFor(() => expect(browser.log).toEqual(['open 1']), SLOW_RUNNER)
     givenUp.abort()
     expect(await first).toBe('given up')
+    // The server learns of it by itself, and may make the next picture beside this one until then.
+    await vi.waitFor(() => expect(browser.log).toEqual(['open 1', 'close 1']), SLOW_RUNNER)
     const second = await ask()
     expect(second.status).toBe(200)
     expect(await second.text()).toBe('file')

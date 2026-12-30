@@ -3018,8 +3018,8 @@ of the words. The list of what changed between two versions says each part that 
 `factory` part: it is read, decides nothing and is not written again.
 
 Whether the findings about running a drawing are listed is read from what the drawing holds. Of a drawing of
-plain shapes (an architecture drawing) the outline (`get_diagram`) and `superglass check` say, so that whoever
-comes later learns of it:
+plain shapes (an architecture drawing) `superglass check` says in one sentence that it is not read as a factory,
+and the outline (`get_diagram`) says, so that whoever comes later learns of it:
 
 "Nothing in this drawing says how work runs: the findings about running it are not listed, and no load is
 worked out unasked. It says how work runs once it holds a shape that takes part in work, such as an agent, a
@@ -4110,6 +4110,11 @@ a very long base counts as more than one. One whose pictures take more than 15 s
 refused in the same way. A `pptx` with
 `includeView` and the slides of a `story` are drawn by the browser and are not counted.
 
+**Several pictures.** Ask for them without waiting for each. A server makes up to four pictures (`png`, `jpeg`,
+`webp`) at a time, and fewer where it has few processors or little memory; the others wait their turn. A film is
+made alone. Where the browser closes while a file is made, the answer is `500`: it says which file was not made,
+and to ask for fewer at once.
+
 A `glb` has a bound on its lines. The tubes, dashes and dots that all the lines of the drawing are made of are
 counted in triangles before one is made; shapes, arrowheads, bands, labels and sheets are not counted, nor is a
 line that is not in the file (on a hidden layer, or between shapes that are not shown). Past 4,000,000 triangles no file
@@ -4191,7 +4196,7 @@ How it went: done in 1.2 h, $1.80, one person, once.
 | `view` | the iso view | `iso`, `top`, `front`, `side`, or the name or id of a saved view. With the flat view asked too, a camera still gives a picture of the 3D view; only a saved view that looks straight down without perspective keeps it flat. |
 | `viewport` | `{ "width": 1600, "height": 1000 }` | size of the stage in CSS pixels |
 | `theme` | `"dark"` | `"light"` |
-| `settle` | until the page has come to rest | By default the picture is taken once everything on the stage has arrived: the label font is read, every text is laid out and the readable names stand. That is waited for 8 seconds at the most. A number: wait that many milliseconds instead, 10,000 at the most. |
+| `settle` | until the page has come to rest | By default the picture is taken once everything on the stage has arrived: the label font is read, every text is laid out, the shapes have their pictures and the readable names stand. That is waited for up to 8 seconds, longer on a busy computer. A number: wait that many milliseconds instead, 10,000 at the most. |
 | `timeout` | 2 minutes (15 for video) | milliseconds before giving up (`504`), 15 minutes at the most |
 | `layerNames` | `true` | `false`: a 3D picture of a diagram whose layer sheets are hidden has no layer names and closes in on the shapes |
 | `only` | every shape | A picture (`png`, `jpeg`, `webp`) of the diagram: the id or the label of a shape, or a list of them. The picture shows those shapes alone, with the connectors between them, each where it stands in the picture of the whole diagram: the same frame, the same camera, the same layer sheets and layer names. Pictures taken this way with the same size and camera line up shape for shape, so a diagram can be built up step by step. Nothing of the diagram changes. With `framing` `"view"` the picture is the view as the camera has it, with those shapes alone. It does not go with `shapes`, `layer`, a scenario or a movie. The answer says in the header `X-Superglass-Only` how many shapes the picture shows; an answer without that header did not take `only`. |

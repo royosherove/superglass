@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { commandName } from '../cli/host/installed'
 import type { Io } from '../cli/io'
 import { run } from '../cli/run'
 import { OPS } from '../cli/vocabulary'
@@ -305,10 +306,13 @@ describe('a drawing in which nothing says how work runs, and the key of an older
 
   it('the factory\'s answer opens at every door with what holds and what changes it', async () => {
     const doors = await threeDoors(factoryAsked({ only: 'findings' }), QUIET)
-    for (const door of [doors.api, doors.cli, doors.mcp]) {
-      expect(told(door)).toBe(told(doors.api))
-      expect(told(door)).toMatch(/^Nothing in this drawing says how work runs: (\d+ findings? about running it (is|are) not listed, and )?no load is worked out unasked; what a story cannot do is still said, and check_diagram still checks how it is drawn\. It says how work runs once it holds a shape that takes part in work, such as an agent, a workflow or a step of a flow, or a number of a run set on a shape\. One operation that does it: \{ "op": "addShape", "concept": "agent" \}\.\n/)
-      expect(told(door)).not.toMatch(/marked|picture/)
+    // The command names itself where the API and the tool name the tool.
+    const byCommand = `and ${commandName()} check "${DIAGRAM}" still checks`
+    expect(told(doors.cli)).toContain(byCommand)
+    for (const text of [told(doors.api), told(doors.cli).replace(byCommand, 'and check_diagram still checks'), told(doors.mcp)]) {
+      expect(text).toBe(told(doors.api))
+      expect(text).toMatch(/^Nothing in this drawing says how work runs: (\d+ findings? about running it (is|are) not listed, and )?no load is worked out unasked; what a story cannot do is still said, and check_diagram still checks how it is drawn\. It says how work runs once it holds a shape that takes part in work, such as an agent, a workflow or a step of a flow, or a number of a run set on a shape\. One operation that does it: \{ "op": "addShape", "concept": "agent" \}\.\n/)
+      expect(text).not.toMatch(/marked|picture/)
     }
     expect(doors.api.body.problems).toEqual([])
     // With the key of an older script the ticket line is told as it is without it.
@@ -421,14 +425,15 @@ describe('a drawing in which nothing says how work runs, and the key of an older
     }
   })
 
-  it('whoever comes later learns what holds: the outline says it and so does the command line\'s check; a drawing that says work says nothing of it', async () => {
+  it('whoever comes later learns what holds: the outline says it, and the command line\'s check says in one sentence that it is not read as a factory; a drawing that says work says nothing of it', async () => {
     const dir = await freshWorkspace(QUIET)
     expect((await byMcp(dir, { tool: 'get_diagram' })).text).toContain(QUIET_LINE)
     const checked = await arch3d(dir, ['check', DIAGRAM])
-    expect(checked.out).toContain(`\n\n${QUIET_LINE}`)
+    expect(checked.out).toContain(`\n\nNot read as a factory: nothing in it says how work runs (${commandName()} factory "${DIAGRAM}").`)
+    expect(checked.out).not.toContain(QUIET_LINE)
     for (const before of [WITH_CALL, MARKED]) {
       const said = (await arch3d(await freshWorkspace(before), ['check', DIAGRAM])).out
-      expect(said).not.toMatch(/Nothing in this drawing says how work runs|marked as/)
+      expect(said).not.toMatch(/Not read as a factory|Nothing in this drawing says how work runs|marked as/)
       expect(said).toContain('Step 2 is a call from Wrapped and nothing else')
     }
   })

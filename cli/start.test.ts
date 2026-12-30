@@ -10,6 +10,7 @@ import { variableNames } from '../src/api/variables.mjs'
 import { TECH } from '../src/name.mjs'
 import { ArchClient } from './client'
 import { EXIT } from './errors'
+import type { Report } from './host/checks'
 import { arch3d, homeOf, testServer } from './host/testing'
 import { startAgain, startWords, withDiagrams } from './host/words'
 
@@ -65,15 +66,17 @@ describe('start where the app already runs on its workspace', () => {
       expect(lines[2]).toBe(startWords.stopIt())
       expect(lines[2]).toBe('  Stop it with: npx superglass stop')
       expect(lines[3]).toBe(`${NOT_OPENED} Open ${server.url} yourself.`)
-      // Under them only what is missing: no line "ok", no agent's line while one is installed, nothing of pictures.
+      // Under them only what is missing: no line "ok", no agent's line while one is installed, and pictures only where they cannot be taken here.
       expect(lines[4]).toBe('')
       expect(lines.filter((line) => line.startsWith('ok'))).toEqual([])
-      expect(ran.out).not.toMatch(/Agent:|Pictures/)
+      expect(ran.out).not.toMatch(/Agent:/)
       expect(lines.at(-3)).toMatch(/^Reached from: this computer only\./)
       // Under who can reach it, and an empty line: that an agent drives the app.
       expect(lines.slice(-2)).toEqual(['', startWords.agentNative])
       const json = (await arch3d(root, ['start', '--json'], { cwd: elsewhere, env })).json()
       expect(json).toMatchObject({ url: server.url, workspace: homeWorkspace, started: false, opened: false, report: { running: true, here: true } })
+      const pictures = (json.report as Report).checks.filter((check) => check.id === 'pictures' && check.status === 'no').map((check) => `no   ${check.says}`)
+      expect(lines.filter((line) => line.includes('Pictures ('))).toEqual(pictures)
       // It exits as its report does: 0 when the app is whole.
       expect(ran.code).toBe(json.report.exit)
       expect(ran.code).not.toBe(EXIT.refused)

@@ -167,12 +167,12 @@ command that is given no address finds the app when nothing answers on the usual
 folder they are typed in (or --dir, or ${variableWritten('DIR')}), then in the workspace "start" uses.
 
 After its own lines "start" prints only what is missing or not known: a line that begins "no" for a part
-the app needs or for an error in the agents' settings, a line that begins "?" for a thing that is not known,
-and the first agent's line while no agent is installed and signed in. The last of these lines says who can
-reach the app. Under them one line says that an agent drives ${NAME.display} by the command line, the MCP server
-or the skill, with the command that connects one; after the questions below, their box has said it
-instead. "${NAME.command} doctor" prints the whole report. "start" exits
-with 0 when the app is there and whole, and with 1 when a part the app needs is missing.
+the app needs or for an error in the agents' settings, the line that adds pictures where they cannot be
+taken, a line that begins "?" for a thing that is not known, and the first agent's line while no agent is
+installed and signed in. The last of these lines says who can reach the app. Under them one line says that an
+agent drives ${NAME.display} by the command line, the MCP server or the skill, with the command that connects one;
+after the questions below, their box has said it instead. "${NAME.command} doctor" prints the whole report.
+"start" exits with 0 when the app is there and whole, and with 1 when a part the app needs is missing.
 
 Where Claude Code, Codex CLI or Kiro CLI is on this computer and lacks the ${NAME.display} skill or the
 ${NAME.display} tools (MCP), "start" asks about them at a terminal BEFORE it starts the app or opens a browser:
@@ -314,8 +314,9 @@ const doctorCommand: Command = {
 this command and Node; the server and where it answers; the page; the workspace folder and how many diagrams
 it holds; whether the workspace can be written; for an app of this computer, how many browser tabs have a
 diagram of the workspace open; the agent's tools (the MCP server); each agent the server offers (installed and
-which version, or the line that installs it); pictures (PNG, PDF). The last line, always, says who can reach
-the app.
+which version, or the line that installs it); pictures (PNG, PDF, video), with the line that adds what they
+need. The last line, always, says who can reach the app. Where no server answers, the lines of this command
+and of pictures are still answered, from this installation: run it before you draw.
 
 Without --try-agent it only looks: it asks the server three questions (/api/health, /api/agent/harnesses,
 /api/connect), waiting ${HEALTH_WAIT_SECONDS} seconds at the most for the first and ${LIST_WAIT_SECONDS} for each of the others and reading

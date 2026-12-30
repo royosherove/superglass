@@ -28,6 +28,7 @@ The app opens in your browser at http://127.0.0.1:4317. `npx superglass stop` st
 
 - Type `npx superglass` in the folder where Superglass is installed.
 - `npx superglass doctor` shows what works and what is missing, and `npx superglass version` shows the version.
+- PNG, PDF, video and 3D models from the command line or an agent need one more package. In the folder where Superglass is installed: `npm install playwright-core@1.65.1`, then `npx playwright-core install chromium` ([more](docs/cli.md#getting-it-to-run)).
 
 ### Install from source
 
@@ -89,7 +90,6 @@ text. `export` takes the format from the file extension.
 - **App running**: the commands work on the app's diagrams, in `superglass-diagrams` in your home folder.
 - **No app running**: the commands work on files in `./diagrams`, in the folder where you run them.
 - **Headless**: `superglass start --no-open` starts the app without opening a browser. Through a pipe or in CI it asks no question; `--set-up` says what to set up for your agents.
-- **Chromium**: exports to PNG, PDF, video and 3D models need it: [how to add it](docs/cli.md#getting-it-to-run).
 
 ## Use it from an AI agent (MCP)
 

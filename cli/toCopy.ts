@@ -1,4 +1,6 @@
 import { LONGEST_SHOWN, showWhole } from '../src/api/fields'
+import { commandName } from './host/installed'
+import { LONGEST_PATH } from './pathSaid'
 
 /**
  * A text that someone else wrote, in a line that the command line prints for a person to paste into a shell. A
@@ -24,3 +26,6 @@ export function toCopy(text: string, place: string, longest = LONGEST_SHOWN): st
   const whole = text !== '' && text.length <= longest && showWhole(text) === between
   return whole && !text.startsWith('-') && Array.from(text).every((character) => PLAIN.test(character)) ? between : place
 }
+
+/** A command over a diagram, for a person to copy: it names the diagram as it was typed, only where a shell hands it on as it is. */
+export const commandOver = (command: string, diagram: string): string => `${commandName()} ${command} ${toCopy(diagram, '<the diagram>', LONGEST_PATH)}`

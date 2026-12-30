@@ -11,7 +11,7 @@ Superglass draws box-and-arrow diagrams whose **layers stack in 3D**: clients ab
 
 ## Before the first shape
 
-1. **Pictures**: with the app running (`superglass start --no-open --no-connect`; the MCP tools start it themselves) run `superglass doctor` now. Where the line `Pictures` says `no`, do what that line says before you draw (the package that starts the browser is `playwright-core`): you need to look at what you draw.
+1. **Pictures**: run `superglass doctor` now. Where the line `Pictures` says `no`, run the lines that it gives before you draw (they add `playwright-core`, the package that starts the browser): you need to look at what you draw. Then start the app: `superglass start --no-open --no-connect` (the MCP tools start it themselves).
 2. **Concepts**: give each shape one. It brings a colour, what the shape does when the diagram runs, and nearly always a picture of the thing, which stands as a figure in 3D; without one you get a plain box. A website is `client`, a payment provider `external`. Search each before you write it: `superglass catalogue --search "rate limit"` / `get_catalogue {search}`. A guess refuses the whole batch. Nothing fits: leave `concept` out and send `"kind": "roundedBox"` with a label.
 3. **More than three diagrams, or diagrams inside shapes**: read `big-job.md` first (from a shell: `superglass skill show big-job`; the other pages of this skill the same way). Finish ONE with one diagram inside it, look at both in 3D, then make the rest.
 4. **In a script** stop at the first command that fails. Exit 4 of `new` and `apply`: refused, nothing was made or changed. A later command on a diagram that `new` was refused finds none, or an older one of that name. Exit 4 of `check` only says that it found something.

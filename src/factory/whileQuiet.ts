@@ -120,10 +120,25 @@ export function quietWithShapes(doc: ArchDocument): boolean {
 /** One line for a text that is not the factory's own (the outline, the check, the business case): what holds, what changes it, and the operation. */
 export const QUIET_LINE = `${QUIET_MEANS} ${ADDS_ONE}`
 
+/** What the check of the command line says of such a drawing: one sentence with the command that says the rest (`factory`, as it is typed). */
+export const notReadAsFactory = (factory: string): string => `Not read as a factory: nothing in it says how work runs (${factory}).`
+
+/** How the opening of the factory's text names the check: by its tool, as whoever asks by MCP or over HTTP calls it. */
+const checksDrawing = (check: string): string => `and ${check} still checks how it is drawn.`
+const CHECKED_BY_TOOL = checksDrawing('check_diagram')
+
 /** What the factory's text opens with for such a drawing: how many findings are not listed, what is still said, and what changes it. */
 export function quietOpening(resting: number): string {
   const count = resting === 0 ? '' : `${resting === 1 ? '1 finding about running it is not listed' : `${resting} findings about running it are not listed`}, and `
-  return `${NOTHING_SAYS_WORK}: ${count}no load is worked out unasked; what a story cannot do is still said, and check_diagram still checks how it is drawn. ${SAYS_IT_ONCE}. ${ADDS_ONE}`
+  return `${NOTHING_SAYS_WORK}: ${count}no load is worked out unasked; what a story cannot do is still said, ${CHECKED_BY_TOOL} ${SAYS_IT_ONCE}. ${ADDS_ONE}`
+}
+
+/**
+ * The factory's text as the command line prints it: its opening names the command that checks the drawing
+ * (`check`, as it is typed). A text that opens otherwise is as it was: what stands further down is the drawing's.
+ */
+export function factoryTextTyped(text: string, check: string): string {
+  return text.startsWith(NOTHING_SAYS_WORK) ? text.replace(CHECKED_BY_TOOL, () => checksDrawing(check)) : text
 }
 
 /** The sentence that heads a run where no part was asked: the lead was taken, and how a load is asked. */

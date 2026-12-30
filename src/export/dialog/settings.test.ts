@@ -5,6 +5,7 @@ import type { ArchDocument } from '../../model/types'
 import { blocked } from '../../store/doorTestkit'
 import { memoryStorage } from '../../store/testkit'
 import { NAME } from '../../name.mjs'
+import { itByTheClock } from '../../testing/time'
 import { registerFactoryView } from '../../ui/factory/slots'
 import {
   backgroundChoice,
@@ -1258,6 +1259,13 @@ describe('what to export: it says what it will make', () => {
     expect(firstLines('')).toEqual({ lines: '', more: 0 })
     expect(firstLines('  \n\n')).toEqual({ lines: '', more: 0 })
     expect(firstLines(Array.from({ length: 100 }, (_, index) => `line ${index + 1}`).join('\n')).more).toBe(40)
+  })
+
+  itByTheClock('reads a line with 100,000 blanks inside in one go', () => {
+    const blanks = `a${' '.repeat(100_000)}b`
+    const from = performance.now()
+    expect(firstLines(`${blanks}\n`)).toEqual({ lines: blanks, more: 0 })
+    expect(performance.now() - from).toBeLessThan(2_000)
   })
 
   it('says of a movie what its file will hold: the captions in the picture, or "without captions" for a movie that leaves them out; its small picture has no legend, as the file has none', () => {

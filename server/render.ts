@@ -1,4 +1,4 @@
-import type { Browser } from 'playwright-core'
+import type { Browser, BrowserContext } from 'playwright-core'
 import { describeFactory, FACTORY_LENS_IDS, FactoryRequestError, readFollow, scenarioNamed, whatWasTriedAsking, workAsked, workedOutInSlices, workToFollow } from '../src/api'
 import type { RunWanted, UiAction, UiFactoryLens, UiFactoryView, UiFollow } from '../src/api'
 import { withUnreached } from '../src/api/factoryText'
@@ -42,6 +42,7 @@ import { NAME } from '../src/name.mjs'
 import { withStoredPictures } from './files'
 import { withoutKeys } from './agent/harnesses'
 import { logWithinSpan } from './logSpan'
+import { PageLine, pagesIn, roomOfProcess } from './pagesAtOnce'
 import { byLastName, wholeForLog } from './pathFromWorkspace'
 import { isTakeName, listTakes } from './recordings'
 import { folderListed, recordingsListed, recordingToFilm } from './recordingsOfDrawing'
@@ -60,7 +61,7 @@ import { asOfSaid } from '../src/api/roadmapText'
 import { innerDiagram } from '../src/api/view'
 import { filmOf, filmRefusal, filmTimesOf } from '../src/export/movie'
 import type { Film } from '../src/export/movie'
-import { addChromiumLine, isRelease, PICTURES_IN_A_RELEASE } from '../cli/host/installed'
+import { addPictures, installedAs, mayLoadStarter } from '../cli/host/installed'
 
 /**
  * Turning a diagram into a file.
@@ -76,7 +77,8 @@ import { addChromiumLine, isRelease, PICTURES_IN_A_RELEASE } from '../cli/host/i
  *   export dialog. The film of a kept recording is made there too, by the function of the page that plays the
  *   recording and draws it (`filmOfKeptRecording`): the page reads the recording from the server itself. The
  *   film of a script of timed view steps is made there as well (`filmOfScript`): the server reads the script
- *   whole first and hands the page what it read. One browser is kept for all requests and closed with the server.
+ *   whole first and hands the page what it read. Pictures asked at the same time are made side by side,
+ *   each in a browser of its own (./pagesAtOnce.ts); one browser is kept for the requests to come and closed with the server.
  */
 
 export type ExportFormat = 'json' | 'svg' | 'pptx' | 'pdf' | 'png' | 'jpeg' | 'webp' | 'mp4' | 'webm' | 'gif' | 'glb' | 'md' | 'yaml'
@@ -320,22 +322,28 @@ export function givesUpAfter(timeout: unknown, slow: boolean): number {
 /** The longest that the page of a picture is waited for until its stage has arrived, in milliseconds: then the picture is taken as the stage stands, and the server's log says so. */
 export const PAGE_ARRIVES_WITHIN_MS = 8_000
 
+/** How often a page is asked at the least before its picture is taken as the stage stands: on a busy computer one drawing can take a second, and the time alone would be over after a few looks. */
+export const PAGE_LOOKS_AT_LEAST = 40
+
+/** The example that the page of a picture opens on before the drawing of the picture is laid (src/samples): three shapes. */
+const SMALLEST_EXAMPLE = 'tiny'
+
 /** What a page of an older build, which cannot say whether its stage has arrived, waits by the clock, in milliseconds. */
 const OLDER_PAGE_SETTLES_MS = 700
 
-/** How a page waits before its picture is taken: so many milliseconds by the clock, or until its stage has arrived, `atMost` milliseconds at the most (`older`: by the clock, where its build cannot say so). */
-export type PageSettle = number | { atMost: number; older: number }
+/** How a page waits before its picture is taken: so many milliseconds by the clock, or until its stage has arrived, `atMost` milliseconds at the most and `looks` looks at the least (`older`: by the clock, where its build cannot say so). */
+export type PageSettle = number | { atMost: number; looks: number; older: number }
 
 /**
  * How the page of this request waits before its picture is taken. A request that names `settle` is given that
  * many milliseconds by the clock, ten seconds at the most. Any other is waited for until its stage has arrived
- * (`stageHasArrived` of src/export/arrived.ts): what the clock gave was too short on a busy machine, where a
+ * (`bringStageToRest` of src/export/arrived.ts): what the clock gave was too short on a busy machine, where a
  * picture then lacked a layer's name tab and had names elsewhere than the next picture of the same drawing.
  * Pure. (Exported for its tests.)
  */
 export function settleOfJob(settle: unknown): PageSettle {
   if (typeof settle === 'number' && settle >= 0) return Math.min(settle, 10_000)
-  return { atMost: PAGE_ARRIVES_WITHIN_MS, older: OLDER_PAGE_SETTLES_MS }
+  return { atMost: PAGE_ARRIVES_WITHIN_MS, looks: PAGE_LOOKS_AT_LEAST, older: OLDER_PAGE_SETTLES_MS }
 }
 
 /** What the server's log says of a picture whose page had not arrived within the bound. The answer says nothing of it: the picture is made as before. */
@@ -356,6 +364,16 @@ const ASKER_ASKED_EVERY_MS = 250
 
 /** What whoever asked is told of a file that could not be made: its format, then why in one sentence of the app. */
 const exportFailed = (format: ExportFormat, reason: string): ExportError => new ExportError(`The ${format} export failed: ${reason}`, 500)
+
+/** What Playwright answers whatever was asked of a browser, a context or a page that is no longer there. A fault of the page's own is written after the word "Error". */
+const CLOSED = /^\w+\.\w+: (Target (page, context or browser has been closed|crashed)|Page crashed)/
+
+/** Whether something failed because the browser or the page that it was asked of had closed. */
+const isClosed = (error: unknown): boolean => CLOSED.test(firstLine(error))
+
+/** What whoever asked is told where the browser or its page closed while a file was made. A command writes nothing then, so a file of an earlier run stands as it was. */
+const browserClosed = (format: ExportFormat, name: string): ExportError =>
+  new ExportError(`The browser closed while the ${format} of ${show(name)} was being made, so nothing was written; a file already there is an older one. Ask again, with fewer at once.`, 500)
 
 /** What an export ends with once nobody waits for it: said to a connection that is closed, so nobody reads it. */
 const askerGone = (): ExportError => new ExportError('The export was stopped: nobody is waiting for it any more.', 499)
@@ -1357,6 +1375,14 @@ export function shapesNamed(doc: ArchDocument, written: readonly unknown[], fiel
 /** The formats that are a picture: what "only" is for. */
 const PICTURES: readonly ExportFormat[] = ['png', 'jpeg', 'webp']
 
+/** Whether the browser takes minutes for this export. */
+function isSlow(format: ExportFormat, { what }: ExportRequestOptions): boolean {
+  // A video is a frame at a time, and a story's slides are a picture of the stage for every step.
+  const slides = what !== undefined && what !== 'diagram' && (format === 'pptx' || format === 'pdf')
+  // A picture of a movie's film is told to its second as the film is, frame by frame.
+  return format === 'mp4' || format === 'webm' || format === 'gif' || slides || what === 'movie'
+}
+
 /**
  * The shapes that `options.only` shows alone, by id, and how many of them are on a layer that is shown: the
  * shapes of the picture. Null where it was not asked. Refuses, before a browser is asked, what is no list of
@@ -1485,6 +1511,8 @@ interface PageApp {
     FRAMINGS?: readonly string[]
     /** Whether nothing of the stage is still arriving: there in a build that can say so. */
     stageHasArrived?: () => boolean
+    /** The same, asked by a page that is there for one picture: it ends what waits for a clock alone. There in a build that can. */
+    bringStageToRest?: () => boolean
     /** The film of a kept recording, by the name that the server gave the recording: there in a build that films one. With ticks, every one that is on, the film and those that the recording does not hold. */
     filmOfKeptRecording?: { (take: string, kind: string): Promise<Blob>; (take: string, kind: string, ticks: readonly string[]): Promise<{ film: Blob; notRecorded: unknown }> }
     /** The ticks that the film of a kept recording takes: there in a build that takes ticks. */
@@ -1625,17 +1653,17 @@ async function exportInPage(job: PageJob): Promise<{ base64: string; waitedOut: 
     await pause(250)
   }
   // Labels are laid out off the main thread, the label font is read from a file and the names of a drawing that opens take their places: all of it lands before the picture is taken.
-  const arrived = app.exportApi.stageHasArrived
+  const arrived = app.exportApi.bringStageToRest ?? app.exportApi.stageHasArrived
   let waitedOut = false
   if (typeof job.settle === 'number') await pause(job.settle)
   else if (!arrived) await pause(job.settle.older)
   else {
     const until = Date.now() + job.settle.atMost
     // Two readings in a row: what the last line above asked of the stage has reached it by the second.
-    for (let quiet = 0; quiet < 2 && !waitedOut; ) {
+    for (let quiet = 0, looks = 1; quiet < 2 && !waitedOut; looks++) {
       await pause(50)
       quiet = arrived() ? quiet + 1 : 0
-      waitedOut = quiet < 2 && Date.now() >= until
+      waitedOut = quiet < 2 && looks >= job.settle.looks && Date.now() >= until
     }
   }
   let blob: Blob
@@ -1691,6 +1719,8 @@ export interface ExporterOptions {
   alone?: boolean
   /** True where the server of this exporter answers this computer alone: only then are the kept recordings of the workspace listed. Default false. */
   thisComputerOnly?: boolean
+  /** How many pictures are made at a time, asked each time one could begin. Default: as many as this process has room for (./pagesAtOnce.ts). */
+  pagesAtOnce?: () => number
 }
 
 export class Exporter {
@@ -1700,10 +1730,12 @@ export class Exporter {
   private readonly alone: boolean
   /** Where the recordings that this exporter lists are kept. */
   private readonly kept: KeptBy
-  private browser: Promise<Browser> | null = null
+  /** Every browser that stands, and those of them that no export is made in. */
+  private readonly browsers = new Set<Promise<Browser>>()
+  private readonly free: Array<Promise<Browser>> = []
   private readonly log = logWithinSpan()
-  /** Browser exports run one at a time: each one has the GPU to itself. */
-  private line: Promise<unknown> = Promise.resolve()
+  /** Pictures are made several at a time, each in a browser of its own; a film, and a file of many pictures, is made alone. */
+  private readonly line: PageLine
 
   constructor(options: ExporterOptions) {
     this.appUrl = options.appUrl
@@ -1711,6 +1743,7 @@ export class Exporter {
     this.worked = options.worked ?? workOfProcess
     this.alone = options.alone === true
     this.kept = { dir: options.files, thisComputerOnly: options.thisComputerOnly === true }
+    this.line = new PageLine(options.pagesAtOnce ?? (() => pagesIn(roomOfProcess())))
   }
 
   /** True when this format is (or, with these options, has to be) rendered in the browser. */
@@ -1932,19 +1965,15 @@ export class Exporter {
     return new Uint8Array(await blob.arrayBuffer())
   }
 
-  private launch(): Promise<Browser> {
-    this.browser ??= (async () => {
+  private newBrowser(): Promise<Browser> {
+    const started = (async () => {
       let chromium
       try {
+        if (!mayLoadStarter()) throw new Error('playwright-core is not in the folder of this installation')
         chromium = (await import('playwright-core')).chromium
       } catch (error) {
         logNotStarted(this.log, 'Playwright could not be loaded', error)
-        throw new ExportError(
-          `This export needs headless Chromium, and Playwright is not installed (${byLastName(firstLine(error))}). ` +
-            // A release carries no package that starts Chromium and no npm to add one with: there the page says how pictures are had.
-            (isRelease() ? `SVG, PowerPoint and JSON exports work without it. ${PICTURES_IN_A_RELEASE}` : `Install it with "npm install playwright-core" and "${addChromiumLine(false)}".`),
-          503,
-        )
+        throw new ExportError(`This export needs headless Chromium, and the package that starts it is not here. ${addPictures(installedAs(), null)}`, 503)
       }
       // The browser is started for the host that the app is served on, which the address of this server names.
       const forApp = drawingBrowserFlags(this.appUrl() ?? '')
@@ -1965,17 +1994,47 @@ export class Exporter {
         )
       }
     })()
+    this.browsers.add(started)
     // A failed start is not remembered: the next export tries again (Chromium may have been installed since).
-    this.browser.catch(() => {
-      this.browser = null
-    })
-    return this.browser
+    started.catch(() => this.browsers.delete(started))
+    return started
+  }
+
+  /** What `work` makes in a context of its own, in a browser that no other export uses. The browser stays for the next export: for each that waits, and one where none does. */
+  private async inContext<Made>(viewport: { width: number; height: number }, work: (context: BrowserContext) => Promise<Made>): Promise<Made> {
+    const open = async (started: Promise<Browser>): Promise<BrowserContext> => (await started).newContext({ viewport, deviceScaleFactor: 1 })
+    let browser = this.free.pop() ?? this.newBrowser()
+    let context: BrowserContext
+    try {
+      context = await open(browser)
+    } catch (error) {
+      if (!isClosed(error)) throw error
+      // It closed while it stood free: it is let go, and another is started in its place.
+      this.browsers.delete(browser)
+      browser = this.newBrowser()
+      context = await open(browser)
+    }
+    try {
+      return await work(context)
+    } finally {
+      // The one place that closes a context: a page that still loads or still records a film ends with it.
+      await context.close().catch(() => undefined)
+      if (this.free.length < Math.max(1, this.line.waits)) this.free.push(browser)
+      else await this.closed(browser)
+    }
+  }
+
+  private async closed(started: Promise<Browser>): Promise<void> {
+    this.browsers.delete(started)
+    await started.then((browser) => browser.close()).catch(() => undefined)
   }
 
   private inBrowser(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, focus: string[] | null, run: PageJob['run'], only: string[] | null, recording: RecordingFilmed | null, gone?: () => boolean): Promise<Uint8Array> {
-    const job = this.line.then(() => this.render(doc, format, options, focus, run, only, recording, gone))
-    this.line = job.catch(() => undefined)
-    return job
+    return this.line.run(PICTURES.includes(format) && !isSlow(format, options), () =>
+      this.render(doc, format, options, focus, run, only, recording, gone).catch((error: unknown) => {
+        throw isClosed(error) ? browserClosed(format, doc.name) : error
+      }),
+    )
   }
 
   private async render(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, focus: string[] | null, run: PageJob['run'], only: string[] | null, recording: RecordingFilmed | null, gone?: () => boolean): Promise<Uint8Array> {
@@ -1995,11 +2054,7 @@ export class Exporter {
       }
     }
     const size = stageSize(viewport)
-    // A video is a frame at a time, and a story's slides are a picture of the stage for every step: both take minutes.
-    const slides = options.what !== undefined && options.what !== 'diagram' && (format === 'pptx' || format === 'pdf')
-    // A picture of a movie's film is told to its second as the film is, frame by frame.
-    const slow = format === 'mp4' || format === 'webm' || format === 'gif' || slides || options.what === 'movie'
-    const limit = givesUpAfter(timeout, slow)
+    const limit = givesUpAfter(timeout, isSlow(format, options))
     // A picture of the whole diagram is what someone asking over an API wants, wherever the camera happens to be;
     // one that closes in on a layer or on some shapes shows what the camera was pointed at.
     // Shapes shown alone stand where the picture of the whole diagram has them, unless the view as the camera has it was asked.
@@ -2013,16 +2068,15 @@ export class Exporter {
 
     // Its asker went while it waited its turn: no browser, no context and no page for it.
     if (gone?.()) throw askerGone()
-    const browser = await this.launch()
-    const context = await browser.newContext({ viewport: size, deviceScaleFactor: 1 })
-    const made = async (): Promise<Uint8Array> => {
+    const made = async (context: BrowserContext): Promise<Uint8Array> => {
       const page = await context.newPage()
       const problems: string[] = []
       page.on('pageerror', (error) => problems.push(error.message))
       // The plain diagram is pictured in the Basic interface, as it always was; a scenario's work in AI factory:
       // the lead told step by step in Story (with its caption), the load at a moment in Simulate. The part, when
       // one was asked for, decides; else a step is Story's and a moment Simulate's.
-      const query = new URLSearchParams({ ui: '0', mode: mode ?? '3d', app: run ? 'factory' : 'basic' })
+      // The page opens on the smallest example: with no drawing named it would first draw the large one of a first run.
+      const query = new URLSearchParams({ sample: SMALLEST_EXAMPLE, ui: '0', mode: mode ?? '3d', app: run ? 'factory' : 'basic' })
       if (run) query.set('view', run.view)
       if (theme === 'dark' || theme === 'light') query.set('theme', theme)
       await page.goto(`${appUrl}/?${query.toString()}`, { waitUntil: 'load', timeout: 60_000 })
@@ -2036,7 +2090,8 @@ export class Exporter {
           null,
           { timeout: 45_000 },
         )
-      } catch {
+      } catch (error) {
+        if (isClosed(error)) throw error
         throw new ExportError(`The web app did not start in headless Chromium${problems.length ? `: ${wordsOfPage(problems[0])}` : '.'}`, 500)
       }
       await page.evaluate(() => document.fonts.ready.then(() => undefined))
@@ -2067,7 +2122,7 @@ export class Exporter {
         if (kept?.ticks) kept.notRecorded = ticksNotRecorded(kept.ticks, result.notRecorded)
         return new Uint8Array(Buffer.from(result.base64, 'base64'))
       } catch (error) {
-        if (error instanceof ExportError) throw error
+        if (error instanceof ExportError || isClosed(error)) throw error
         // Playwright prefixes page errors with the call that failed; the app's own sentence is what matters.
         const reason = firstLine(error).replace(/^page\.evaluate:\s*/, '').replace(/^Error:\s*/, '')
         throw exportFailed(format, wordsOfPage(reason))
@@ -2075,19 +2130,12 @@ export class Exporter {
         clearTimeout(timer)
       }
     }
-    try {
-      return await unlessGone(gone, made())
-    } finally {
-      // The one place that closes a context: a page that still loads or still records a film ends with it.
-      await context.close().catch(() => undefined)
-    }
+    return this.inContext(size, (context) => unlessGone(gone, made(context)))
   }
 
-  /** Closes the browser, if one was started. */
+  /** Closes every browser that was started. */
   async close(): Promise<void> {
-    const browser = this.browser
-    this.browser = null
-    if (!browser) return
-    await browser.then((b) => b.close()).catch(() => undefined)
+    this.free.length = 0
+    await Promise.all([...this.browsers].map((browser) => this.closed(browser)))
   }
 }

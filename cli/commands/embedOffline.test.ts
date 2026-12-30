@@ -168,13 +168,13 @@ describe('embed --offline into a folder that holds neither file', () => {
     expect(page).not.toMatch(/https?:/)
   })
 
-  it('says the page as ever, then each of the two files with its bytes', async () => {
+  it('says the page as ever, then each of the two files with its bytes, and of the viewer that one serves every page of the folder', async () => {
     await appWith()
     const folder = await desk()
     const said = (await offline(folder)).out.split('\n')
     expect(said).toHaveLength(3)
     expect(said[0]).toMatch(new RegExp(`^Wrote .*${PAGE} \\(`))
-    expect(said.slice(1)).toEqual([`Wrote ${path.join(folder, VIEWER_FILE)} (${bytes(KILN_VIEWER.byteLength)})`, `Wrote ${path.join(folder, NOTICES_FILE)} (${bytes(KILN_LICENCES.byteLength)})`])
+    expect(said.slice(1)).toEqual([`Wrote ${path.join(folder, VIEWER_FILE)} (${bytes(KILN_VIEWER.byteLength)}): one for every page of this folder`, `Wrote ${path.join(folder, NOTICES_FILE)} (${bytes(KILN_LICENCES.byteLength)})`])
   })
 
   it('the page without the option is the same page but for its script line, and has nothing beside it', async () => {

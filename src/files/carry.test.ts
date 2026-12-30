@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { arrivingFile, carriedFiles, landCarried, withCarried } from './carry'
+import { arrivingFile, carriedFiles, landCarried, landedIds, withCarried } from './carry'
 import { dataUrl } from './base64'
 import { FILE_LIMITS } from './limits'
 import { DEFAULT_NODE_STYLE } from '../model/defaults'
@@ -114,5 +114,34 @@ describe('withCarried: the table a copy lands in takes the entries it carries', 
     expect(withCarried(landing, { f1: photo })).toBe(landing)
     expect(withCarried(landing, undefined)).toBe(landing)
     expect(withCarried(undefined, undefined)).toBeUndefined()
+  })
+})
+
+describe('landedIds: the ids that the files of a copy have where it landed', () => {
+  const fern = entry('fern.png', factsOf(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x46])))
+
+  it('answers the file of a shape and the picture of a style by their bytes, and only what the place may show', () => {
+    const ids = landedIds({ f1: fern, f2: spec }, { f4: spec, f7: fern })
+    expect(ids.file({ kind: 'image', file: 'f1' })).toBe('f7')
+    expect(ids.file({ kind: 'image', file: 'f2' })).toBe('f4')
+    expect(ids.file({ kind: 'art', file: 'f1' })).toBeUndefined()
+    expect(ids.file({ kind: 'box', file: 'f1' })).toBeUndefined()
+    expect(ids.picture('f1')).toBe('f7')
+    expect(ids.picture('f2')).toBeUndefined()
+  })
+
+  it('answers nothing for what the copy does not carry or the table did not take', () => {
+    expect(landedIds({ f1: fern }, undefined).picture('f1')).toBeUndefined()
+    expect(landedIds(undefined, { f1: fern }).picture('f1')).toBeUndefined()
+    expect(landedIds({ f1: fern }, { f1: fern }).file({ kind: 'image' })).toBeUndefined()
+  })
+
+  it('searches the table once for a file, however many shapes name it', () => {
+    let searched = 0
+    const landing = { f7: fern }
+    const counted = new Proxy(landing, { ownKeys: (table) => ((searched += 1), Reflect.ownKeys(table)) })
+    const ids = landedIds({ f1: fern }, counted)
+    for (let shape = 0; shape < 500; shape++) expect(ids.picture('f1')).toBe('f7')
+    expect(searched).toBe(1)
   })
 })

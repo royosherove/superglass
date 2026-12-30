@@ -31,9 +31,19 @@ npx superglass --help      # from the Superglass folder
 | anywhere | `node /path/to/superglass/cli/bin.js …` |
 | anywhere, after `npm link` or a global install | `superglass …` |
 
-Picture, PDF, video and 3D-model exports also need the web app built and Chromium installed
-(`npx playwright-core install chromium`, typed in the Superglass folder; on a bare Linux, Chromium also wants
-system libraries, which that line does not add); everything else needs neither.
+Picture, PDF, video and 3D-model exports also need the web app built, one more package and Chromium. In the
+folder where you installed Superglass with npm:
+
+```bash
+npm install playwright-core@1.65.1
+npx playwright-core install chromium
+```
+
+From source, `npm install` brought the package, and only the second line is needed, in the Superglass folder. A
+release is told in [running.md](running.md#pictures). In any other folder, or with another kind of install,
+type the lines that `superglass doctor` gives: they are made for your copy and for the folder you are in, also
+before a server runs. On a bare Linux, Chromium also wants system libraries, which these lines do not add.
+Everything else needs none of this.
 
 ---
 
@@ -518,7 +528,7 @@ Simulated in Superglass, run 1. 3 of 5 shapes run on usual numbers.
 | `superglass screenshot <diagram> --movie <name> --second <s> --out <file.png>` | ONE frame of that movie's film at that second, as the film's file has it (`--second` is needed: there is no default): look at what you authored (`superglass factory <diagram> --only movies` says each camera mark's second) |
 | `superglass screenshot <diagram> --out <file.png> [--view 3d\|2d] [--camera <name>] [--layer <layer>] [--shapes a,b] [--only a,b] [--phase <name>] [--labels billboard\|flat\|document]` | a 1600 x 1000 picture to look at: the whole diagram, one layer alone, or a close-up of some shapes. `--only a,b` shows those shapes alone, each where it stands in the picture of the whole diagram. `--labels flat` (and `document` on a diagram whose labels are flat) lays every shape name and zone title as the diagram has it, with no readable copy facing the screen; with `billboard` (the default) the name under a picture shape still lies on its layer, and one too small to read there is drawn again facing the screen; a connector's label always faces the camera, and a camera lower than 20 degrees (`front`, `side`) stands every name up. A shape gets a label mode of its own by `superglass apply`: `"labelMode": "flat"` or `"billboard"` in its `style`, and `null` takes it off |
 | `superglass screenshot <diagram> --scenario <name> [--part lead\|load] [--what-if <name>] [--lens <lens>] [--work <which>] [--beat <n> \| --time <s>] --out <file.png>` | the AI factory's stage with that scenario's run on it: the work at a step (1 is the first, and the default) or at a moment, a what-if, a lens with its legend, a piece of work followed. Add `--shapes` to close in on a step: the picture shows those shapes with the step lit. `superglass export` takes the same flags for a picture or a video |
-| `superglass embed <diagram> [--head \| --body] [--view 2d\|3d] [--play auto] [--screen phone\|computer] [--height <pixels>] [-o <file.html> [--offline]]` | the block of HTML that shows the diagram live in a page of your own: the element that holds the diagram, then the script line. A diagram file alone is enough: no server and no browser. With `-o` and `--offline` the viewer is written beside the page, and the page opens with no internet. See [A diagram in a page of your own](#a-diagram-in-a-page-of-your-own-superglass-embed) |
+| `superglass embed <diagram> [<diagram> …] \| --all [--head \| --body] [--view 2d\|3d] [--play auto] [--screen phone\|computer] [--height <pixels>] [-o <file.html> [--title <text>] [--offline]]` | the block of HTML that shows the diagram live in a page of your own: the element that holds the diagram, then the script line. Several diagrams, or `--all`, with `-o`: one page with each of them live. A diagram file alone is enough: no server and no browser. With `-o` and `--offline` the viewer is written beside the page, and the page opens with no internet. See [A diagram in a page of your own](#a-diagram-in-a-page-of-your-own-superglass-embed) |
 | `superglass scaffold <diagram> [--out <folder>] [--dry-run] [--force] [--phase <name>]` | a starter repository made from the drawing: a README that tells its story and says where to begin, a folder for every agent, a page for every gate, store, model, tool, pipeline, test suite and environment, the drawing and its design under `docs`. Every place the drawing does not answer says `TO WRITE:`; nothing is invented. `--force` writes an earlier starter again and keeps every file a person changed. [scaffold.md](scaffold.md) |
 
 `--format` may be left out when `--out` has the extension; `--out` may be left out (the file is then named after
@@ -599,6 +609,7 @@ superglass embed --head >> report.html            # several diagrams in one page
 superglass embed checkout --body >> report.html   # then the element of each diagram
 superglass embed checkout -o look.html            # one small page to look at
 superglass embed checkout -o report/checkout.html --offline   # that page with the viewer beside it
+superglass embed --all --offline -o gallery.html   # every diagram live on one page
 ```
 
 A reader of the page moves the diagram, zooms it, switches between flat and 3D, and shows it on the whole
@@ -610,6 +621,15 @@ the reader back. A scenario is not run in a page. Nothing that a reader does cha
 
 The block holds the whole diagram, also what the page does not show at first (hidden layers, notes, decisions,
 kept runs): whoever can read the page can read all of it.
+
+**Many diagrams on one page.** Name several diagrams, or give `--all`, and `-o` writes one page: a title
+(`--title`, else Diagrams), a list of the names, and each diagram live under its name. The options of a block hold
+for all of them. The answer names the diagrams, so look at the list before you send the page: `--all` takes every
+diagram of the workspace, and the page holds each of them whole. A diagram that is missing is named on standard
+error and the page has the others (exit 3). One that makes a block of more than 2.1 MB has its name on the page
+and a line that says it is too large (exit 4). A page holds 50 MB at the most: past it nothing is written (exit 4). With `--offline`
+one viewer stands beside the page, for all its diagrams and for every other page of that folder. Without `-o` the
+elements are printed, then the script line once.
 
 `--view` and `--height` set the view that the diagram opens in and how tall it stands, `--play auto` starts
 its data flow as it opens and keeps the bar with Stop in sight, and `--screen phone` frames it close for a page
@@ -1124,9 +1144,10 @@ was run in: `--dir`, else `SUPERGLASS_DIR`, else `~/superglass-diagrams`. So the
 are, and `start` shows a new, empty workspace unless it is given that folder.
 
 After its own lines `start` prints only these lines of `doctor`'s report: a line `no` for a part the app needs
-or for an error in the agents' settings, every line `?`, and the first agent's line while no agent is
-installed and signed in. Then, after an empty line, who can reach the app. It prints no line `ok` and no line
-about pictures: `doctor` prints the whole report. Its line `Workspace` says how many diagrams the folder holds.
+or for an error in the agents' settings, the line that adds pictures where they cannot be taken, every other
+line `?`, and the first agent's line while no agent is installed and signed in. Then, after an empty line, who
+can reach the app. It prints no line `ok`: `doctor` prints the whole report. Missing pictures do not change its
+exit code. Its line `Workspace` says how many diagrams the folder holds.
 Under these lines, one line says that Superglass is agent-native: an agent drives it by the command line, the
 MCP server or the skill, and `npx superglass connect-agent` says how to connect yours. After the questions
 below, their box has said this instead.
@@ -1251,9 +1272,9 @@ server and where it answers; the page; the workspace folder and how many diagram
 workspace can be written; for an app of this computer, how many browser tabs have a diagram of the workspace
 open; the agent's tools (the MCP server); one line for each agent the server offers
 (installed and which version, or the server's own line of how to install it, or that nobody is signed in where
-the server knows); pictures (PNG, PDF): whether Chromium is here, or what still exports and the line that adds
-it. The last line, in every state: who can reach the app. `superglass start` asks the server the same three
-questions, and to answer which agents are installed the server runs each agent program it finds with
+the server knows); pictures (PNG, PDF, video): whether Chromium is here, or what still exports and the line that
+adds what is missing. The last line, in every state: who can reach the app. `superglass start` asks the
+server the same three questions, and to answer which agents are installed the server runs each agent program it finds with
 `--version` ([Programs it starts](../SECURITY.md#programs-it-starts)).
 
 ```text
@@ -1266,7 +1287,19 @@ ok   Open tabs: 2
 ok   The agent's tools (the MCP server) are here
 ok   Agent: Claude Code is installed, version 2.1.0. The chat starts with this one; one agent is enough.
 no   Agent: Kiro CLI is not installed. Install Kiro CLI (kiro.dev), then run "kiro-cli login".
-ok   Pictures (PNG, PDF): Chromium is here
+ok   Pictures (PNG, PDF, video): Chromium is here
+
+Reached from: this computer only. Nothing asks who a person is: do not open this port to a network.
+```
+
+Where no server answers it exits with 5, and still looks at its own installation for pictures. What only a
+server tells is then one line (`--json` keeps each of those things by its `id`):
+
+```text
+ok   Superglass 0.1.0 on Node 22.12.0
+no   No server answers at http://127.0.0.1:4317. To start the app on this computer: npx superglass start
+?    The page, the workspace, the tools and the agent: not known until a server answers
+no   Pictures (PNG, PDF, video): one more package is needed, playwright-core. SVG, PowerPoint and JSON exports work without it. Add it with: npm install playwright-core@1.65.1, then: npx playwright-core install chromium
 
 Reached from: this computer only. Nothing asks who a person is: do not open this port to a network.
 ```
@@ -1404,7 +1437,7 @@ $ superglass apply checkout ops.json --json
 | `outline` | `{ id \| file, revision, outline, summary, warnings, keptProperties, keptPropertiesCount }` |
 | `show` | `{ id \| file, revision, warnings, keptProperties, keptPropertiesCount, document }` (without `--json`: the document itself) |
 | `export`, `screenshot` | `{ id \| file, format, out, bytes, mime, renderer }` |
-| `embed` | `{ contract, script, head, body, block, bytes, most, shapes, options, note, picturesOutside, modelsOutside, out, beside, partsLeft, partsLeftCount, notPublished, id \| file, warnings, keptProperties, keptPropertiesCount }`: `block` is `body`, a line break, `head`; `bytes` is the size that `most` is held against; `picturesOutside` and `modelsOutside` are how many pictures and 3D models are not in the block; `notPublished` is the sentence of a viewer that is not published yet; `note`, `picturesOutside`, `modelsOutside`, `out` and `notPublished` only where there is one. With `--offline`: `beside` is the two files beside the page, each `{ file, out, bytes, written }`, `partsLeft` is the paths of up to 5 files there that an earlier run may have left unfinished and `partsLeftCount` is how many there are (only where there is one), `script` is the name of the viewer's file alone, and `head` and `block` hold that script line. With `--head`: `{ contract, script, head }` |
+| `embed` | `{ contract, script, head, body, block, bytes, most, shapes, options, note, picturesOutside, modelsOutside, out, beside, partsLeft, partsLeftCount, notPublished, id \| file, warnings, keptProperties, keptPropertiesCount }`: `block` is `body`, a line break, `head`; `bytes` is the size that `most` is held against; `picturesOutside` and `modelsOutside` are how many pictures and 3D models are not in the block; `notPublished` is the sentence of a viewer that is not published yet; `note`, `picturesOutside`, `modelsOutside`, `out` and `notPublished` only where there is one. With `--offline`: `beside` is the two files beside the page, each `{ file, out, bytes, written }`, `partsLeft` is the paths of up to 5 files there that an earlier run may have left unfinished and `partsLeftCount` is how many there are (only where there is one), `script` is the name of the viewer's file alone, and `head` and `block` hold that script line. With `--head`: `{ contract, script, head }`. For several diagrams: `{ contract, script, head, of, done, failed, results, options, bytes, most, out, beside }`, with an entry of `results` for each: `{ id \| file, ok: true, name, body, bytes, shapes, pastViewer, picturesOutside, modelsOutside, warnings }`, or `{ id \| file, ok: false, error, exit }`; `bytes` beside `results` is the size of the whole HTML, `body` is there only without `-o`, `pastViewer` only where the diagram is too large for the viewer, and `notTried` counts what was left where the run stopped |
 | `factory` | `{ id \| file, shapes, apart, connectors, kinds, office, entries, problems, kept, basis, text }`: `problems` are the findings, each `{ level, group, code, title, say, at, fixes, canBeIntended }` ([GET …/factory](api.md#get-apidiagramsidfactory)) |
 | `scenarios`, `scenario` | `{ id \| file, scenarios }`; `{ id \| file, scenario }`: each scenario as it is stored, with `builtIn`, `problems` and `text` |
 | `check` | `{ id \| file, findings, checked, notChecked, keptProperties, keptPropertiesCount, factory }`: the picture's findings, the diagrams that were checked and (with `--in`) those that were not, the names of the look properties that the drawing keeps without knowing them, and `factory`, the findings about the factory (left out with `--in`) |

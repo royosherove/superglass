@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { LIMITS } from '../model/validate'
-import { fitText, LINE_HEIGHT, measureText, MIN_FIT, wrapText } from './text'
+import { itByTheClock } from '../testing/time'
+import { fitText, LINE_HEIGHT, measureText, MIN_FIT, tidyLabel, wrapText } from './text'
 import type { TextMeasurer } from './text'
 
 /** A mark that joins the letter before it and has no width of its own. */
@@ -97,5 +98,15 @@ describe('the cost of fitting a text that has no room on its shape', () => {
   it('a text that has room at the size asked for is wrapped once', () => {
     const text = inWords(180)
     expect(lettersFitted(text, 20, 40)).toBe(lettersMeasured(text, 20))
+  })
+})
+
+describe('the cost of tidying a label', () => {
+  // Held in seconds, with much room: a run of blanks read again from each of its places takes many seconds.
+  itByTheClock('a label of many long runs of blanks comes back as it was, in one go', () => {
+    const label = Array.from({ length: 100 }, () => `a${' '.repeat(LIMITS.label - 2)}b`).join('\n')
+    const from = performance.now()
+    expect(tidyLabel(label)).toBe(label)
+    expect(performance.now() - from).toBeLessThan(2_000)
   })
 })

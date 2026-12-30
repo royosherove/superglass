@@ -533,7 +533,7 @@ describe('the size of a film of a script: viewport beside it', () => {
   const STEPS = [{ at: 0, actions: [{ type: 'showOnly', shapes: ['Lever'] }] }]
   /** The size and the address of the page where nothing is asked. */
   const USUAL = { width: STAGE_SIZE.width, height: STAGE_SIZE.height }
-  const ADDRESS = 'http://127.0.0.1:9/?ui=0&mode=3d&app=basic'
+  const ADDRESS = 'http://127.0.0.1:9/?sample=tiny&ui=0&mode=3d&app=basic'
   const TAKES = '"options.viewport" beside a script holds "width" and "height", each a number of pixels, and nothing else.'
   /** What a viewport may be handed as: a row sends forms that the type of the options does not hold. */
   const beside = (viewport: unknown, more: ExportRequestOptions = {}): ExportRequestOptions => ({ ...more, viewport: viewport as ExportRequestOptions['viewport'] })

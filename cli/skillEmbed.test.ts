@@ -209,8 +209,15 @@ describe('the command lines of the page, each run as it is written on a made dra
     expect(BLOCK_OPTIONS.filter(({ name }) => !bodies.some(({ options }) => options[name] !== undefined))).toEqual([])
   })
 
-  it('the line with -o prints no block: it says the page that it wrote, and that page holds the block', async () => {
-    const [{ out, options, facts }, ...more] = linesWith('out')
+  it('the line with --all and -o writes one page with the element of every diagram of the workspace', async () => {
+    const [{ options }, ...more] = linesWith('all')
+    expect(more).toEqual([])
+    const page = await readFile(path.join(root, String(options.out)), 'utf8')
+    for (const { facts } of linesWith()) expect(page).toContain(facts?.body)
+  })
+
+  it('the line with a diagram and -o prints no block: it says the page that it wrote, and that page holds the block', async () => {
+    const [{ out, options, facts }, ...more] = linesWith('out').filter(({ diagram }) => diagram !== undefined)
     expect(more).toEqual([])
     expect(out).toMatch(/^Wrote \S.* \(\d[^)]*\)$/)
     expect(out).toContain(String(options.out))

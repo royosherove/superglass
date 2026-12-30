@@ -144,6 +144,16 @@ describe('what doctor says when no server answers', () => {
     expect(report.checks.slice(2).every((check) => check.status === '?' && check.says.endsWith('not known until a server answers'))).toBe(true)
     expect(report.reach).toBe(doctorWords.reachedHere)
   })
+
+  it.each([
+    ['here', 'ok', doctorWords.pictures],
+    ['no-chromium', 'no', doctorWords.noPictures],
+    ['no-package', 'no', doctorWords.noPicturePackage],
+  ] as const)('says of pictures what this copy has (%s), where it was looked at, and nothing else changes', (ownPictures, status, says) => {
+    const looked = examine(seen({ health: null, agents: null, local: null, ownPictures }))
+    expect(line(looked.checks, 'pictures')).toEqual({ id: 'pictures', status, says })
+    expect(looked).toEqual({ ...report, checks: [...report.checks.slice(0, -1), line(looked.checks, 'pictures')] })
+  })
 })
 
 describe('what doctor says of a server that is not on this computer', () => {

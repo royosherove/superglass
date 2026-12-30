@@ -38,9 +38,9 @@ Superglass is running at http://127.0.0.1:4317 in the background (process 41873)
 Opening http://127.0.0.1:4317 in your browser. If no window comes, open that address yourself.
 ```
 
-and under it one more line: who can reach the app. If something the app needs is missing or not known, lines
-that begin `no` or `?` say so above that line; [`doctor`](#does-it-work) prints the whole report. The
-workspace is the folder your diagrams are kept in:
+and under it one more line: who can reach the app. If something the app needs is missing or not known, or
+pictures cannot be taken yet, lines that begin `no` or `?` say so above that line; [`doctor`](#does-it-work)
+prints the whole report. The workspace is the folder your diagrams are kept in:
 `superglass-diagrams` in your home, whichever folder you ran `start` from. With `--no-open` (or the variable
 `SUPERGLASS_NO_BROWSER=1`) no browser is opened and `start` prints the address to open; on a computer with no
 desktop no window comes, and that line says what to do.
@@ -145,14 +145,15 @@ ok   Open tabs: 2
 ok   The agent's tools (the MCP server) are here
 ok   Agent: Claude Code is installed, version 2.1.0. The chat starts with this one; one agent is enough.
 no   Agent: Kiro CLI is not installed. Install Kiro CLI (kiro.dev), then run "kiro-cli login".
-ok   Pictures (PNG, PDF): Chromium is here
+ok   Pictures (PNG, PDF, video): Chromium is here
 
 Reached from: this computer only. Nothing asks who a person is: do not open this port to a network.
 ```
 
 The app is whole when the server, the page, the workspace and the agent's tools say `ok`. An agent that is
 not installed, or pictures that cannot be made, do not stop you from drawing: one agent is enough, and you
-can add either later. `doctor` only looks: it starts no agent, writes no file and changes no setting.
+can add either later. Before a server runs, `doctor` already says whether pictures can be made. It only looks:
+it starts no agent, writes no file and changes no setting.
 
 For a script: it exits with 0 when the app is whole, 5 when no server answers, 1 when a needed part is
 missing. `npx superglass doctor --json` prints the same facts as JSON.
@@ -403,17 +404,23 @@ service has no key is greyed and names the variable to set.
 ## Pictures
 
 SVG, PowerPoint and JSON exports work as soon as the app runs. Pictures (PNG, PDF), videos and 3D models are
-drawn by a browser without a window, Chromium, which is not part of the build. `doctor` says whether it is
-here. To add it:
+drawn by a browser without a window, Chromium, which one more package starts. `doctor` says what is missing and
+gives the lines for your copy and for the folder you are in, also before a server runs. In the folder where
+you installed Superglass with npm:
 
 ```bash
+npm install playwright-core@1.65.1
 npx playwright-core install chromium
 ```
 
-(Not tried: Chromium was already there.)
+Take the version that stands here: another one asks for another Chromium. From source, `npm install` brought
+the package, and only the second line is needed, in the Superglass folder. A server that
+runs need not be started again.
 
-**A release draws no pictures.** It does not carry the package that starts Chromium, and `doctor` says so:
-"Pictures (PNG, PDF): this installation does not carry what draws them." SVG, PowerPoint and JSON exports
+(Not tried: the package and Chromium were already there.)
+
+**A release you unpacked draws no pictures.** It does not carry that package, and `doctor` says so:
+"Pictures (PNG, PDF, video): this installation does not carry what draws them." SVG, PowerPoint and JSON exports
 work in a release. For pictures, run Superglass from the repository ([The road](#the-road)) and add Chromium.
 
 ## Who can reach it

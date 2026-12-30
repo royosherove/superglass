@@ -1,5 +1,3 @@
-import { stat } from 'node:fs/promises'
-import path from 'node:path'
 import type { ParseArgsOptionsConfig } from 'node:util'
 import { show } from '../../src/api/fields'
 import { summarize } from '../../src/api/outline'
@@ -15,21 +13,22 @@ import { isPicture } from '../../src/files/kinds'
 import { everyDiagram, usedFiles } from '../../src/files/refs'
 import { entryOf } from '../../src/files/table'
 import type { ArchDocument } from '../../src/model/types'
-import { parseDocument, serializeDocument } from '../../src/model/validate'
+import { serializeDocument } from '../../src/model/validate'
 import { NAME as PRODUCT_NAME, TECH } from '../../src/name.mjs'
 import { bodyModel } from '../../src/solid/body'
-import { flag, parserSaid, text } from '../args'
+import { flag, text } from '../args'
 import type { Parsed } from '../args'
 import { DIAGRAM_ARGUMENT, GLOBAL_HELP, identity } from '../command'
 import type { Command, Context, Outcome } from '../command'
 import { CliError, EXIT, UsageError } from '../errors'
-import { writeOutput } from '../files'
 import { bytes, plural } from '../format'
-import { isPath, pathSaid } from '../pathSaid'
-import { expandHome, openDiagram } from '../where'
-import type { DiagramHandle, ReadDiagram } from '../where'
+import { asksSeveral, MOST_NAMED, oneAsked, SEVERAL_OPTIONS } from '../many'
+import { pathSaid } from '../pathSaid'
+import { openDiagram } from '../where'
+import { besideSaid, drawingTaken, pageAt, pageWritten, partsLeftSaid, refusePageOverDrawing } from './embedPage'
+import { MOST_OF_MANY, severalSaid } from './embedSeveral'
 import { laidThenPage, lookedBeside, PARTS_NAMED, partsLeftBeside, thisCopy } from './viewerBesidePage'
-import type { AppCopy, Beside, PartsLeft } from './viewerBesidePage'
+import type { AppCopy, PartsLeft } from './viewerBesidePage'
 
 /**
  * `superglass embed`: the block of HTML that shows a diagram in a page of a person's own, printed from the
@@ -46,9 +45,6 @@ const NOTE_FROM = 256 * 1024
 
 /** The title of a page whose drawing has no name. */
 const NO_NAME = 'A diagram'
-
-/** The endings of a page that --out writes: no other name is written. A drawing whose own name ends so is held apart by `refusePageOverDrawing`. */
-const PAGE_ENDS = /\.html?$/i
 
 /** A word of the command line that stands in a line to type as it is: no blank and no mark that a shell reads. */
 const PLAIN_WORD = /^[\w./~-]{1,60}$/
@@ -89,54 +85,9 @@ function optionsTyped(args: Parsed): BlockOptions {
   return set
 }
 
-/** The page of --out: its name as it was typed, and where it is written. */
-interface Page {
-  typed: string
-  at: string
-}
-
-/**
- * The page of --out.
- * @throws UsageError where the name is not that of a page
- */
-function pageAt(out: string, { io }: Context): Page {
-  if (out === '-' || !isPath(out) || !PAGE_ENDS.test(out)) {
-    throw new UsageError(`--out takes the name of a page to write, a file that ends in .html or .htm; got ${show(out)}. Without --out the block is printed.`, NAME)
-  }
-  return { typed: out, at: path.resolve(io.cwd, expandHome(out, io.home)) }
-}
-
-/**
- * Whether two paths name one file, by whatever spelling, link or capitals the disk reads them as the same: the
- * file's device and its number there. False where either is not there.
- */
-async function oneFile(first: string, second: string): Promise<boolean> {
-  const [one, other] = await Promise.all([first, second].map((file) => stat(file, { bigint: true }).catch(() => undefined)))
-  return one !== undefined && other !== undefined && one.dev === other.dev && one.ino === other.ino
-}
-
-/**
- * Refuses a page whose name is the file of the drawing that is read: the page would replace the drawing.
- * @throws UsageError where they are one file; nothing was written by then
- */
-async function refusePageOverDrawing(page: Page, handle: DiagramHandle): Promise<void> {
-  const drawing = handle.file()
-  if (drawing === null || !(await oneFile(page.at, drawing))) return
-  throw new UsageError(`--out ${show(page.typed)} names the drawing that is read, ${handle.describe()}: a page is never written over its drawing, so nothing was written. Give the page a name of its own.`, NAME)
-}
-
-/** One small page that holds a block: the name of the drawing as its title, then the block. Plain ASCII whole. */
+/** One small page that holds a block: its title, which is the name of the drawing where none is given, then the block. Plain ASCII whole. */
 function pageOf(name: string, block: string): string {
   return ['<!doctype html>', '<meta charset="utf-8">', `<title>${htmlText(name === '' ? NO_NAME : name)}</title>`, block, ''].join('\n')
-}
-
-/**
- * Writes a page and says where it stands and how many bytes it is.
- * @throws CliError (exit 4) where the name is a link: nothing is written through it
- */
-async function pageWritten(file: string, page: string): Promise<{ at: string; size: number }> {
-  const letters = new TextEncoder().encode(page)
-  return { at: await writeOutput(file, letters), size: letters.byteLength }
 }
 
 /** How long a block that is refused would be: its length where it was made, or the least that it would be where it was not. */
@@ -151,26 +102,6 @@ function tooHeavy(name: string, typed: string, weight: Weight): CliError {
     EXIT.refused,
     { ...weight, most: BLOCK_BOUND },
   )
-}
-
-/**
- * The drawing that a block is made of, as the validator takes it. A file was read through the validator; what
- * a server answered passes it here, as a file of now does, so that nothing reaches a page from either that
- * the validator leaves out.
- * @throws CliError (exit 4) where a server answered what is no drawing
- */
-function drawingTaken(handle: DiagramHandle, read: ReadDiagram): { document: ArchDocument; warnings: string[] } {
-  if (handle.kind !== 'server') return read
-  const noDrawing = (why: string): CliError => new CliError(`What the server answered for ${handle.describe()} cannot be opened as a drawing: ${why}`, EXIT.refused)
-  // The types are a promise of this build's server: one of another build keeps none of them.
-  const said: unknown = read.warnings
-  if (!Array.isArray(said) || !said.every((warning): warning is string => typeof warning === 'string')) throw noDrawing('its warnings are not a list of sentences.')
-  try {
-    const { doc, warnings } = parseDocument(read.document)
-    return { document: doc, warnings: [...said, ...warnings] }
-  } catch (error) {
-    throw noDrawing(parserSaid(error))
-  }
 }
 
 /**
@@ -240,16 +171,6 @@ function headSaid(): Outcome {
   return { json: { contract: BLOCK_CONTRACT, script: VIEWER_ADDRESS, head: SCRIPT_LINE }, text: SCRIPT_LINE }
 }
 
-/** Said of the files beside a page that an earlier run may have left unfinished: the first of them, how many more, and that they stay. */
-function partsLeftSaid({ named, count }: PartsLeft): string {
-  const more = count - named.length
-  const them = count === 1 ? 'it' : 'them'
-  return `an earlier run with --offline that was stopped may have left ${named.map(pathSaid).join(', ')}${more > 0 ? ` and ${more} more` : ''} beside the page. This run leaves ${them} there. If no other run is writing beside this page now, nothing needs ${them} and you can remove ${them}.`
-}
-
-/** The line that says what became of a file beside the page. */
-const besideSaid = ({ out, bytes: size, written }: Beside): string => (written ? `Wrote ${pathSaid(out)} (${bytes(size)})` : `Left ${pathSaid(out)} as it is: the same file is there already`)
-
 /**
  * The block of a drawing, printed or written as a page. `app` is the copy of the app whose viewer goes beside
  * the page: handed in where --offline was given, and then the script of the page names the file alone.
@@ -257,7 +178,8 @@ const besideSaid = ({ out, bytes: size, written }: Beside): string => (written ?
 async function blockSaid(ctx: Context, args: Parsed, options: BlockOptions, bodyAlone: boolean, published: boolean, app: AppCopy | undefined): Promise<Outcome> {
   const out = text(args, 'out')
   const page = out === undefined ? undefined : pageAt(out, ctx)
-  const handle = await openDiagram(args.positionals[0], ctx.globals, ctx.io)
+  const typed = oneAsked(args)
+  const handle = await openDiagram(typed, ctx.globals, ctx.io)
   if (page !== undefined) await refusePageOverDrawing(page, handle)
   const read = await handle.read()
   // A drawing of a folder is found for good only by its read: before it the handle knows the file of its first name alone. So the look is taken again.
@@ -265,9 +187,9 @@ async function blockSaid(ctx: Context, args: Parsed, options: BlockOptions, body
   const { document, warnings } = drawingTaken(handle, read)
   const written = serializeDocument(document, { compact: true })
   // A block holds this text and more, for writing a text of it as a page takes it only lengthens it: past the bound none is made.
-  if (written.length > BLOCK_BOUND) throw tooHeavy(document.name, args.positionals[0], { atLeast: written.length })
+  if (written.length > BLOCK_BOUND) throw tooHeavy(document.name, typed, { atLeast: written.length })
   const made = makeBlock(JSON.parse(written) as object, options)
-  if ('refused' in made) throw tooHeavy(document.name, args.positionals[0], { bytes: made.length })
+  if ('refused' in made) throw tooHeavy(document.name, typed, { bytes: made.length })
   // Every look of --offline is taken here: before a note is said and before the first byte is written.
   const toLay = page === undefined || app === undefined ? undefined : await lookedBeside(page.at, app)
   const partsLeft: PartsLeft = page === undefined || toLay === undefined ? { named: [], count: 0 } : await partsLeftBeside(page.at)
@@ -282,7 +204,7 @@ async function blockSaid(ctx: Context, args: Parsed, options: BlockOptions, body
   if (lacked.length > 0 && !ctx.json) ctx.io.err(`Note: ${outsideSaid(lacked)}`)
   if (notYet !== undefined && !ctx.json) ctx.io.err(`Note: ${notYet}`)
   if (partsLeft.count > 0 && !ctx.json) ctx.io.err(`Note: ${partsLeftSaid(partsLeft)}`)
-  const writePage = page === undefined ? undefined : () => pageWritten(page.at, pageOf(document.name, block))
+  const writePage = page === undefined ? undefined : () => pageWritten(page.at, pageOf(text(args, 'title') ?? document.name, block))
   const laid = page === undefined || toLay === undefined || writePage === undefined ? undefined : await laidThenPage(page.at, toLay, writePage)
   const wrote = laid === undefined ? await writePage?.() : laid.wrote
   return {
@@ -320,8 +242,14 @@ shows one line of text in place of the diagram.
 
 const helpWhile = (published: boolean): string => `Prints the block of HTML that shows a diagram live in a page of your own: the element that holds the
 diagram, on one line, then the script line that loads the viewer. Nothing else goes to standard output, so the
-answer can be appended to a page as it comes. A page with several diagrams takes the script line once
-(--head) and one element for each diagram (--body).
+answer can be appended to a page as it comes.
+
+Several diagrams, or --all, with -o: one page with every diagram live, a gallery. It has a title, a list of
+the names, and each diagram under its name. Without -o the elements are printed, then the script line once,
+for a page of your own; --body leaves the script line out, and --head prints it alone. A diagram that cannot be
+read is said on standard error and the others are shown all the same. One that is too large for a block has its
+name on the page and a line that says so. The exit code is then the one of the first that is not shown (3: no
+such diagram, 4: too large). All of them hold ${bytes(MOST_OF_MANY)} at the most: past it nothing is written (exit 4).
 
 The block holds the whole diagram, also what the page does not show at first (hidden layers, notes, decisions,
 kept runs): whoever can read the page can read all of it.
@@ -344,12 +272,15 @@ ${DIAGRAM_ARGUMENT}
                          (--head takes no diagram)
 
 Options
+  --all                  every diagram of the workspace, in the order of "${PRODUCT_NAME.command} list"
   --head                 print the script line alone. It is the same for every diagram, so it takes no diagram
   --body                 print the element alone
 ${BLOCK_OPTIONS.map(optionHelp).join('\n')}
   -o, --out <file.html>  write one small page that holds the block, to look at it. The name ends in .html
                          or .htm, and a file that is there is replaced, but never the diagram file that is
                          read. Not with --head or --body
+  --title <text>         with -o: the title of the page. Not given: Diagrams, or the name of the one diagram
+  --every-level          not taken: a click on a shape in the page opens the diagram inside it
   --offline              with -o: also write the viewer (${VIEWER_FILE}) and its licences (${NOTICES_FILE})
                          beside the page. The page then names the file alone and shows its diagram with no
                          internet: keep the three files together. A file that is already there under either
@@ -371,14 +302,22 @@ ${GLOBAL_HELP}
                          the page, each { file, out, bytes, written }, partsLeft is up to ${PARTS_NAMED} files there
                          that an earlier run may have left unfinished and partsLeftCount how many there
                          are, only where there is one, script is the name of the viewer's file alone, and
-                         head and block hold that script line; with --head: { contract, script, head })
+                         head and block hold that script line; with --head: { contract, script, head }; for
+                         several { contract, script, head, of, done, failed, results, options, bytes, most,
+                         out, beside }: an entry of results is { id, ok: true, name, body, bytes, shapes,
+                         pastViewer, picturesOutside, modelsOutside, warnings }, or { id, ok: false, error,
+                         exit }; bytes beside results is the size of the HTML; body only without -o;
+                         pastViewer where the diagram is too large for the viewer; notTried where it
+                         stopped)
 
 Examples
   ${PRODUCT_NAME.command} ${NAME} checkout >> report.html
   ${PRODUCT_NAME.command} ${NAME} --head
   ${PRODUCT_NAME.command} ${NAME} ./checkout${TECH.drawing.written} --body --view 3d --height 480
   ${PRODUCT_NAME.command} ${NAME} checkout -o look.html
-  ${PRODUCT_NAME.command} ${NAME} checkout -o report/checkout.html --offline`
+  ${PRODUCT_NAME.command} ${NAME} checkout -o report/checkout.html --offline
+  ${PRODUCT_NAME.command} ${NAME} --all --offline -o gallery.html
+  ${PRODUCT_NAME.command} ${NAME} checkout billing --title "The shop" -o shop.html`
 
 const runWhile =
   (published: boolean, app: () => AppCopy): Command['run'] =>
@@ -389,22 +328,28 @@ const runWhile =
     if (head && body) throw new UsageError('Give --head or --body, not both: with neither, the whole block is printed.', NAME)
     if (offline && (head || body || text(args, 'out') === undefined)) throw new UsageError('--offline writes the viewer beside the page that --out writes, so it goes with --out <file.html> and with neither --head nor --body.', NAME)
     if (text(args, 'out') !== undefined && (head || body)) throw new UsageError('--out writes a page with the whole block, so it goes with neither --head nor --body.', NAME)
+    const several = asksSeveral(args)
+    if (head && several) throw new UsageError('--head prints the script line, which is the same for every diagram: give it without diagrams and without --all.', NAME)
+    if (flag(args, 'every-level') === true) throw new UsageError('The page shows every level already: a click on a shape opens the diagram inside it.', NAME)
+    if (text(args, 'title') !== undefined && text(args, 'out') === undefined) throw new UsageError('--title is the title of the page that --out writes, so it goes with --out <file.html>.', NAME)
     const options = optionsTyped(args)
     const [set] = Object.keys(options)
     if (head && set !== undefined) throw new UsageError(`--${set} is an option of the element, and --head prints the script line, which holds none: give --${set} where the element is printed.`, NAME)
-    return head ? headSaid() : blockSaid(ctx, args, options, body, published, offline ? app() : undefined)
+    if (head) return headSaid()
+    const copy = offline ? app() : undefined
+    return several ? severalSaid(ctx, args, { options, bodyAlone: body, published, app: copy }) : blockSaid(ctx, args, options, body, published, copy)
   }
 
 /** The command of the list: it reads whether the viewer is published where the fact is typed. */
 export const embedCommand: Command = {
   name: NAME,
   group: 'Output',
-  summary: 'print the block of HTML that shows a diagram live in a page of your own',
-  usage: `${PRODUCT_NAME.command} ${NAME} <diagram> [--head | --body] [options]`,
+  summary: 'print the block of HTML that shows a diagram live in a page of your own, or write one page with many diagrams live (a gallery)',
+  usage: `${PRODUCT_NAME.command} ${NAME} <diagram> [<diagram> ...] | --all | --head [options]`,
   help: helpWhile(VIEWER_IS_PUBLISHED),
-  options: { head: { type: 'boolean' }, body: { type: 'boolean' }, ...BLOCK_FLAGS, out: { type: 'string', short: 'o' }, offline: { type: 'boolean' } },
-  positionals: [1, 1],
-  fewerWith: ['head'],
+  options: { ...SEVERAL_OPTIONS, head: { type: 'boolean' }, body: { type: 'boolean' }, ...BLOCK_FLAGS, out: { type: 'string', short: 'o' }, title: { type: 'string' }, offline: { type: 'boolean' }, 'every-level': { type: 'boolean' } },
+  positionals: [1, MOST_NAMED],
+  fewerWith: ['head', ...Object.keys(SEVERAL_OPTIONS)],
   run: runWhile(VIEWER_IS_PUBLISHED, thisCopy),
 }
 

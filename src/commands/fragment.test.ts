@@ -292,7 +292,7 @@ describe('serializeFragment and parseFragment', () => {
     const doc = sample()
     doc.settings.connectorFontSize = 20
     const text = serializeFragment(buildFragment(doc, ['a', 'b', 'c'], 'base')!)
-    expect(text).toBe(serializeFragment(buildFragment(sample(), ['a', 'b', 'c'], 'base')!))
+    expect(text).toBe(serializeFragment(buildFragment({ ...sample(), id: doc.id }, ['a', 'b', 'c'], 'base')!))
     expect(parseFragment(text)!.edges.map((edge) => 'fontSize' in edge.style)).toEqual([false, false])
   })
 

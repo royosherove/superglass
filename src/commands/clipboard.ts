@@ -3,6 +3,7 @@ import { saidName } from '../drop/words'
 import { copyTurned, joinsLook } from '../look/joins'
 import { carriedInLoopRoom, shiftOnto, someFoundRoom } from '../model/copy'
 import type { CopiesLaid } from '../model/copy'
+import { pastBoundSays } from '../model/copyLanding'
 import { KINDS } from '../model/defaults'
 import { keepExplanations } from '../model/explanation'
 import { isMark, marksRead } from '../model/formatMarks'
@@ -48,7 +49,7 @@ import {
 } from './context'
 import { copyOffset, pasteOffset } from './copyBeside'
 import { COPIED_SANKEY_UNREAD, copiedBandsPast, copiedBandsPlain, drawingFullOfSankeys, laidOntoSankey, lockedBarsKeep, NOT_WHILE_PRESENTING, madeFromRows, tableKeptText, tableTooLong, tableUnread, tooManyBands } from './defs/sankeyWords'
-import { buildFragment, fragmentBounds, parseFragment, planPaste, retargetFragment, serializeFragment, withArrivingExplanations } from './fragment'
+import { asArriving, buildFragment, fragmentBounds, parseFragment, planPaste, retargetFragment, serializeFragment, withPictureRoom } from './fragment'
 import type { ClipboardFragment, LayerLook } from './fragment'
 import { addImageFromFile } from './images'
 import { inputHeld, isTextInput, shortcutLabel } from './registry'
@@ -199,9 +200,10 @@ function sayPlainBands(laid: CopiesLaid, unread = false): void {
   else if (unread) toast(COPIED_SANKEY_UNREAD)
 }
 
-/** Says where copies of sticky notes were laid without pictures for which the drawing has no room left: then, and not when the drawing is next opened. */
-function sayPicturesPast(laid: CopiesLaid): void {
-  if (laid.picturesPast) toast(picturesLeftOutOfCopies(laid.picturesPast, LIMITS.explanationPictures))
+/** Says where copies of sticky notes were laid without pictures for which the drawing has no room left: then, and not when the drawing is next opened. `before`: how many were left out before the copies were laid. */
+function sayPicturesPast(laid: CopiesLaid, before = 0): void {
+  const past = (laid.picturesPast ?? 0) + before
+  if (past > 0) toast(picturesLeftOutOfCopies(past, LIMITS.explanationPictures))
 }
 
 /**
@@ -255,7 +257,8 @@ function addLayers(below: ReadonlyArray<LayerLook | null>, above: ReadonlyArray<
  *
  * A piece that spans layers keeps its storeys: when the document has too few layers above or below the active
  * one, the missing ones are added, named and coloured like the layers the shapes came from. Shapes that
- * explode into a diagram bring it along when the document does not have it. Shapes and connectors that show an
+ * explode into a diagram bring it along, with its pictures and everything further in, when the document does not
+ * have that very diagram. Shapes and connectors that show an
  * explanation bring it along too, each kept in the very step that brings an item that shows it: an explanation
  * that nothing shows does not outlive a step. Copied bars with the bands between them are a Sankey of their own
  * (`layCopies` of the model), and a toast says where their bands came as plain connectors instead. Shapes that were copied while their drawing was in another look, or
@@ -266,11 +269,18 @@ export function pasteFragment(copied: ClipboardFragment, sourceText: string): bo
   const layer = layerForNewShapes()
   if (!layer) return false
   // The copy comes in the look of this drawing before anything of it is planned or laid.
-  const fragment = withArrivingExplanations(copyTurned(copied, currentDoc().settings), currentDoc())
-  const plan = planPaste(fragment, currentDoc(), layer.id)
+  const arriving = asArriving(copyTurned(copied, currentDoc().settings), currentDoc())
+  const planned = planPaste(arriving, currentDoc(), layer.id)
+  if (planned.past) {
+    toast(`Nothing was pasted: ${pastBoundSays(planned.past)}.`)
+    return false
+  }
+  const { fragment, plan, unplaced } = withPictureRoom(arriving, planned, currentDoc())
   const outcome = transact(() => {
     const layers = addLayers(plan.layersBelow, plan.layersAbove)
     if (!layers) return null
+    // The files of every level come along in this step, before what names them: where a copy lands, a file is found by its bytes.
+    keepCarriedFiles(plan.files)
     // The loops inside the diagrams that come along share the room of the document with the loops that stand.
     const carried = carriedInLoopRoom(currentDoc(), plan.diagrams)
     if (carried.diagrams.length > 0) {
@@ -280,13 +290,12 @@ export function pasteFragment(copied: ClipboardFragment, sourceText: string): bo
         keepExplanations(draft as ArchDocument, plan.explanations)
       })
     }
-    // The files the copied shapes name come along in this step: where a copy lands, a file is found by its bytes.
-    keepCarriedFiles(fragment.files)
     const placed = retargetFragment(fragment, currentDoc(), layer.id)
     const { offset, beside } = placeOfPaste(placed, layer.id, sourceText)
     const created = useDoc.getState().insertFragment({ ...placed, sankeyRecords: copied.sankeyRecords ?? {}, homeLoops: copied.homeLoops ?? {} }, { offset, fallbackLayerId: layer.id })
     if (created.nodeIds.length > 0) sayPlainBands(created, copied.bandsUnread)
-    sayPicturesPast(created)
+    if (unplaced.explanations > 0) toast(picturesLeftOutOfCopies(unplaced.explanations, LIMITS.explanationPictures, 'explanations'))
+    sayPicturesPast(created, unplaced.notes)
     sayHomeLoopsPast(created, carried.homeLoopsPast)
     for (const id of created.nodeIds) laid.ids.add(id)
     return { created, layers, beside }
@@ -302,7 +311,7 @@ export function pasteFragment(copied: ClipboardFragment, sourceText: string): bo
     said.push(`${plural(plan.withNewDiagram, 'shape')} brought the diagram inside ${plan.withNewDiagram === 1 ? 'it' : 'them'} along.`)
   }
   if (plan.withoutDiagram > 0) {
-    said.push(`The diagram inside ${plan.withoutDiagram === 1 ? '1 shape' : `${plan.withoutDiagram} shapes`} did not come along.`)
+    said.push(`The diagram inside ${plan.withoutDiagram === 1 ? '1 shape' : `${plan.withoutDiagram} shapes`} did not come along${plan.insidePast ? `: ${pastBoundSays(plan.insidePast)}` : ''}.`)
   }
   if (copied.explanationsNotWhole) said.push(`${plural(copied.explanationsNotWhole, 'explanation')} did not come along whole.`)
   if (plan.withoutModel > 0) said.push(plan.withoutModel === 1 ? 'The 3D model of 1 shape did not come along, so it is a plain box here.' : `The 3D models of ${plan.withoutModel} shapes did not come along, so they are plain boxes here.`)

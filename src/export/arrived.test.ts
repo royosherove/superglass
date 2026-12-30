@@ -1,9 +1,18 @@
 import * as THREE from 'three'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { bridge } from '../scene/bridge'
+import { namesOpeningHeld, namesOpeningOver, sayNamesArriving } from '../scene/names'
 import { wordsComingMark } from '../scene/nodes/wordsComing'
-import { hasArrived } from './arrived'
+import { bringStageToRest, hasArrived } from './arrived'
 import type { StageAsked } from './arrived'
 import { textBeingLaidOut } from './capture'
+
+/** The scenes with a shape whose picture is on its way: a shape says it as it is laid on the stage (src/scene/nodes/imageTextures.ts). */
+const pictured = vi.hoisted(() => new Set<object>())
+vi.mock('../scene/nodes/imageTextures', async (original) => ({
+  ...(await original<typeof import('../scene/nodes/imageTextures')>()),
+  picturesOnTheirWay: (scene: object) => pictured.has(scene),
+}))
 
 /** A stage that owes no drawing, with these objects in its scene. */
 function stageWith(...objects: THREE.Object3D[]): StageAsked {
@@ -46,6 +55,14 @@ describe('hasArrived', () => {
     expect(hasArrived(waiting, false)).toBe(false)
   })
 
+  it('is false while a shape waits for its picture', () => {
+    const stage = stageWith(new THREE.Mesh())
+    pictured.add(stage.scene)
+    expect(hasArrived(stage, false)).toBe(false)
+    pictured.delete(stage.scene)
+    expect(hasArrived(stage, false)).toBe(true)
+  })
+
   it('is false while readable names are still on their way', () => {
     expect(hasArrived(stageWith(), true)).toBe(false)
   })
@@ -55,5 +72,60 @@ describe('hasArrived', () => {
     hidden.visible = false
     hidden.add(textInTheMaking({ _needsSync: true }), wordsToCome(0))
     expect(hasArrived(stageWith(hidden), false)).toBe(true)
+  })
+})
+
+describe('bringStageToRest', () => {
+  const invalidate = vi.fn<() => void>()
+  /** Puts a stage with these objects on the page: how many drawings it owes is set by each row. */
+  const onThePage = (...objects: THREE.Object3D[]): StageAsked => {
+    const stage = Object.assign(stageWith(...objects), { invalidate })
+    vi.spyOn(bridge, 'root', 'get').mockReturnValue(stage as unknown as typeof bridge.root)
+    return stage
+  }
+  /** What a look answers, and how the opening of the names stands after it: held, over, and how many drawings were asked for. */
+  const look = (): unknown[] => [bringStageToRest(), namesOpeningHeld(), !namesOpeningHeld() && namesOpeningOver(false), invalidate.mock.calls.length]
+
+  beforeEach(() => {
+    invalidate.mockClear()
+    sayNamesArriving(true)
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    sayNamesArriving(false)
+  })
+
+  it('holds the opening of the names while anything else is on its way, ends it once two looks in a row find nothing else, and asks for the drawing it ends with', () => {
+    const stage = onThePage()
+    stage.internal.frames = 1
+    expect(look()).toEqual([false, true, false, 0])
+    stage.internal.frames = 0
+    expect(look()).toEqual([false, true, false, 0])
+    expect(look()).toEqual([false, false, true, 1])
+    // That drawing says that the names have arrived.
+    sayNamesArriving(false)
+    expect(look()).toEqual([true, false, true, 1])
+  })
+
+  it('counts its two looks anew after one that finds a text in the making, and holds an opening again that it had ended', () => {
+    const text = textInTheMaking({ _isSyncing: true })
+    onThePage(text)
+    const making = (is: boolean): void => void Object.assign(text, { _isSyncing: is })
+    expect(look()).toEqual([false, true, false, 0])
+    making(false)
+    expect(look()).toEqual([false, true, false, 0])
+    making(true)
+    expect(look()).toEqual([false, true, false, 0])
+    making(false)
+    expect(look()).toEqual([false, true, false, 0])
+    expect(look()).toEqual([false, false, true, 1])
+    making(true)
+    expect(look()).toEqual([false, true, false, 1])
+  })
+
+  it('answers at once where nothing is on its way, and asks for no drawing', () => {
+    sayNamesArriving(false)
+    onThePage()
+    expect(look().filter((_, at) => at === 0 || at === 3)).toEqual([true, 0])
   })
 })

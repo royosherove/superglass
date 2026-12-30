@@ -5,6 +5,7 @@ import { listCopies } from '../../server/linkedCopies'
 import { copiesSaid } from '../../server/linkedList'
 import { createFromOps, describeCheck, describeDocument, describeFindings, readCheckAsked, summarize } from '../../src/api'
 import type { CheckReport, DocumentSummary, FactoryProblemInfo, OpResult } from '../../src/api'
+import { notReadAsFactory } from '../../src/factory/whileQuiet'
 import { idToCopy, show, showBare } from '../../src/api/fields'
 import { runningAt } from '../../src/api/runningAt.mjs'
 import { variableValue, variableWritten } from '../../src/api/variables.mjs'
@@ -35,7 +36,7 @@ import { asksSeveral, diagramsAsked, labelsSaid, MOST_NAMED, oneAsked, oneByOne,
 import { afterMaking } from '../newDiagram'
 import { openOnce } from '../openOnce'
 import { LONGEST_PATH, pathSaid } from '../pathSaid'
-import { toCopy } from '../toCopy'
+import { commandOver, toCopy } from '../toCopy'
 import { describeWhere, expandHome, fileStem, openDiagram, resolveWhere, shown } from '../where'
 import type { DiagramHandle, Where } from '../where'
 import { AS_SANKEY, AS_SHAPES, drawnOf, lookedAt, madeOf, NAMES_A_FILE, readDrawioFileOf, readingFlag, refuseOneNameForSeveral, refuseWhatMakes } from './newFromDrawio'
@@ -560,7 +561,7 @@ export function toFixText(problems: ReadonlyArray<Pick<FactoryProblemInfo, 'leve
 }
 
 /** The command that lists the factory's findings of a diagram, for a person to copy: it names the diagram as it was typed, only where a shell hands it on as it is. */
-export const factoryOfIt = (diagram: string): string => `${commandName()} factory ${toCopy(diagram, '<the diagram>', LONGEST_PATH)}`
+export const factoryOfIt = (diagram: string): string => commandOver('factory', diagram)
 
 /** One diagram as the check of several says it: a clean one in a line, else with its findings under it. */
 function checkSaid({ findings, checked, notChecked }: CheckReport): string {
@@ -680,7 +681,7 @@ Examples
     if (one !== undefined) return { json: { ...identity(handle), ...report, ...kept }, text: `${said}\n\nThe factory's findings are of the whole drawing: ${factoryOfIt(written)}.`, kept, exit }
     // Of the factory, the findings alone; a drawing marked as not meant to run says so where the list stands.
     const { problems, marked } = await handle.factory({ only: 'findings' })
-    return { json: { ...identity(handle), ...report, ...kept, factory: problems }, text: `${said}${marked === undefined ? '' : `\n\n${marked}`}${toFixText(problems)}`, kept, exit }
+    return { json: { ...identity(handle), ...report, ...kept, factory: problems }, text: `${said}${marked === undefined ? '' : `\n\n${notReadAsFactory(factoryOfIt(args.positionals[0]))}`}${toFixText(problems)}`, kept, exit }
   },
 }
 

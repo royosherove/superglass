@@ -4,9 +4,9 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { NAME } from '../../src/name.mjs'
+import { NAME, NPM_PACKAGE } from '../../src/name.mjs'
 import { marksWrittenOut } from '../../src/testing/marks'
-import { chromiumLine, commandLine } from './installed'
+import { addPictures, chromiumLine, commandLine } from './installed'
 import { PLACE, quoted } from './shellWord'
 import { seeded } from './testing'
 import { startAgain } from './words'
@@ -418,6 +418,18 @@ describe('the place in a line to copy', () => {
     expect(quoted('MY-FOLDER', false, PLACE.folder)).toBe('MY-FOLDER')
   })
 
+  it('stands for the project in the two lines that add pictures where the folder cannot be said, and a folder that a shell would part is one word there', async () => {
+    const linesIn = async (project: string): Promise<string> => {
+      const copy = path.join(folder, project, 'node_modules', ...NPM_PACKAGE.split('/'))
+      await mkdir(copy, { recursive: true })
+      await writeFile(path.join(copy, 'package.json'), JSON.stringify({ optionalDependencies: { 'playwright-core': '1.2.3' } }))
+      return addPictures('local', path.parse(folder).root, copy, false).split('Add it with: ')[1]
+    }
+    expect(await linesIn(`adds ${HOSTILE}`)).toBe(`npm install --prefix ${PLACE.folder} playwright-core@1.2.3, then: node ${PLACE.chromium} install chromium`)
+    const parted = `bike${mark(0x3b)} $(shop)`
+    expect(await linesIn(parted)).toBe(`npm install --prefix '${path.join(folder, parted)}' playwright-core@1.2.3, then: node '${path.join(folder, parted, 'node_modules', 'playwright-core', 'cli.js')}' install chromium`)
+  })
+
   it.skipIf(process.platform === 'win32' || SHELLS.length === 0)('is handed on as it stands by the shells of this computer, the command prompt and PowerShell: a line with a place runs nothing more and makes no file, also in a folder that holds a file named "the"', async () => {
     const standing = path.join(folder, 'standing')
     await mkdir(standing)
@@ -434,7 +446,7 @@ describe('the place in a line to copy', () => {
       `start${afterStart('C:\\Users\\ada\\sch\u00e9mas', true)} --port 5000 --ask`,
       `${commandLine(false, false, '/work/project', `/opt/${HOSTILE}/${NAME.command}`, '')} start`,
       `${commandLine(true, false, '/work/project', `/opt/${HOSTILE}/${NAME.command}-0.1.0`)} start`,
-      chromiumLine('global', path.join(folder, HOSTILE), false),
+      chromiumLine('global', standing, path.join(folder, HOSTILE), false),
     ]
     expect(lines).toEqual([
       `start --dir ${PLACE.folder} --port 5000 --ask`,

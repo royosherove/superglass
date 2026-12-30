@@ -197,12 +197,12 @@ describe.each(ROADS)('a shape of the diagram inside a copied shape, pasted by %s
   }
   const slab = () => doc().diagrams!['g-pit'].nodes.slab.style
 
-  it('stands in its colour in another drawing, whatever file has its id there, while the copied shape wears its picture', async () => {
+  it('wears its picture in another drawing too, under the id that it has there, whatever file has its first id there', async () => {
     const text = copied(quarryWithPit())
     open(landing({ f31: slate }))
     await paste(text)
     expect(worn()).toEqual([['f32', TILE, FILL]])
-    expect([slab().picture, slab().pictureTile, slab().fill]).toEqual([undefined, undefined, INNER_FILL])
+    expect([slab().picture, slab().pictureTile, slab().fill]).toEqual(['f32', TILE, INNER_FILL])
     expect([...usedFiles(doc())]).toEqual(['f32'])
     expect(saidOfPicturesOnReading()).toEqual([])
   })

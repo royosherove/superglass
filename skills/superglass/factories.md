@@ -373,8 +373,8 @@ what the agent gave up on, the outcome by its name (`gaveUp`: `superglass factor
 `outcome`). `--dry-run` tries it and changes nothing; without it `superglass factory` then says `Nothing to fix.`
 For the list alone: `superglass factory <diagram> --only findings` (`get_factory` with `"only": "findings"`), and
 with `--scenario <name>` the drawing's findings and that scenario's. **A drawing of plain shapes** (an
-architecture drawing) needs no operation to say what it is: the app reads it from what the drawing holds. Its
-outline (`get_diagram`) and `superglass check` say: "Nothing in this drawing says how work runs: the findings
+architecture drawing) needs no operation to say what it is: the app reads it from what the drawing holds. `superglass check` says of it in one sentence
+that it is not read as a factory, and its outline (`get_diagram`) says: "Nothing in this drawing says how work runs: the findings
 about running it are not listed, and no load is worked out unasked. It says how work runs once it holds a shape
 that takes part in work, such as an agent, a workflow or a step of a flow, or a number of a run set on a shape.
 One operation that does it: { "op": "addShape", "concept": "agent" }." What a story cannot do is still said, and a

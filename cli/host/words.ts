@@ -8,7 +8,7 @@ import { plural } from '../format'
 import { NO_HOME, startedIn } from '../io'
 import type { ClaudeAdd } from './claudeAdds'
 import { onOneLine } from './heldLine'
-import { chromiumLine, commandLine, installedAs, makeWhole, PICTURES_IN_A_RELEASE } from './installed'
+import { addPictures, chromiumLine, commandLine, EXPORTS_WITHOUT, installedAs, makeWhole, PICTURES } from './installed'
 import type { Left } from '../mcpFile'
 import { pathSaid } from '../pathSaid'
 import { cliScript } from '../paths'
@@ -31,8 +31,7 @@ const STOP_LINE = `${RUN} stop`
 const OPEN_LINE = `${RUN} open <diagram>`
 /** What makes a part that should be built be there, in this copy. */
 const MAKE_WHOLE = makeWhole(KIND)
-const ADD_CHROMIUM_LINE = chromiumLine(KIND)
-const EXPORTS_WITHOUT = 'SVG, PowerPoint and JSON exports work without it.'
+const ADD_CHROMIUM_LINE = chromiumLine(KIND, startedIn())
 
 const UNTIL_A_SERVER = 'not known until a server answers'
 /** A server on this computer whose code is not this command's: a release beside the repository, or two releases. */
@@ -215,13 +214,16 @@ export const doctorWords = {
   trialSilent: (name: string, seconds: number): string => `Whether ${name} answers is not known: the server gave no answer within ${plural(seconds, 'second')}`,
   trialGone: (name: string): string => `Whether ${name} answers is not known: the connection to the server ended before its answer`,
 
-  pictures: 'Pictures (PNG, PDF): Chromium is here',
-  noPictures: `Pictures (PNG, PDF): Chromium is not here. ${EXPORTS_WITHOUT} Add it with: ${ADD_CHROMIUM_LINE}`,
-  /** The package that starts Chromium is not in this installation: a release leaves it out unless it was made to carry it. */
-  noPicturePackage: `Pictures (PNG, PDF): this installation does not carry what draws them. ${EXPORTS_WITHOUT} ${KIND === 'source' ? 'Add it with: npm install' : PICTURES_IN_A_RELEASE}`,
-  picturesNotSeen: `Pictures (PNG, PDF): whether Chromium is there ${NOT_SEEN}`,
-  picturesOfAnother: `Pictures (PNG, PDF): ${OF_ANOTHER}, so whether it draws them ${NOT_SEEN}`,
-  picturesUnknown: `Pictures (PNG, PDF): ${UNTIL_A_SERVER}`,
+  /** What only a server tells, in one line where none answers. */
+  untilAServer: `The page, the workspace, the tools and the agent: ${UNTIL_A_SERVER}`,
+
+  pictures: `${PICTURES}: Chromium is here`,
+  noPictures: `${PICTURES}: Chromium is not here. ${EXPORTS_WITHOUT} Add it with: ${ADD_CHROMIUM_LINE}`,
+  /** The package that starts Chromium is not in this installation. */
+  noPicturePackage: addPictures(KIND, startedIn()),
+  picturesNotSeen: `${PICTURES}: whether Chromium is there ${NOT_SEEN}`,
+  picturesOfAnother: `${PICTURES}: ${OF_ANOTHER}, so whether it draws them ${NOT_SEEN}`,
+  picturesUnknown: `${PICTURES}: ${UNTIL_A_SERVER}`,
 
   /**
    * A server that stands behind an address with a sign-in: the address, what has

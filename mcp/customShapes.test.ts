@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest'
+import { commandName } from '../cli/host/installed'
 import type { ArchDocument } from '../src/model/types'
 import { BICYCLE, LEGO_PERSON } from '../src/solid/testing/figures'
 import { partsOf } from '../src/solid/testing/partsOf'
@@ -48,7 +49,7 @@ describe('addShape with "parts", by every door', () => {
         expect(door.text).not.toContain('Warnings:')
       } else {
         const answer = JSON.parse(door.text) as { warnings?: string[]; results: Array<{ op: string; say?: string }> }
-        expect(answer.results.find((result) => result.op === 'addShape')?.say).toBe(SAID)
+        expect(answer.results.find((result) => result.op === 'addShape')?.say).toBe(by === 'cli' ? SAID.replace('screenshot_diagram in "3d"', `${commandName()} screenshot "${DIAGRAM}" --view 3d`) : SAID)
         expect(answer.warnings ?? []).toEqual([])
       }
       const { shape, connector } = figureIn(door.document)

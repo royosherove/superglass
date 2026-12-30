@@ -6,8 +6,10 @@ import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { RunningServer } from '../server'
+import { ArchClient } from './client'
 import { EXIT } from './errors'
 import type { Check, Report } from './host/checks'
+import { doctorReport } from './host/look'
 import { ABSENT, arch3d, homeOf, STAND_IN, testServer } from './host/testing'
 import { TRIAL_WAIT_SECONDS } from './host/tryAgent'
 import { doctorWords, NOT_SEEN } from './host/words'
@@ -86,8 +88,19 @@ describe('doctor with no server', () => {
     const { things, last } = lines(ran.out)
     expect(things[1]).toBe('no   No server answers at http://127.0.0.1:1. To start the app on this computer: npx superglass start')
     expect(things.filter((line) => line.includes('npx superglass'))).toHaveLength(1)
+    expect(things.filter((line) => line.startsWith('?'))).toEqual([`?    ${doctorWords.untilAServer}`])
     expect(last).toBe(doctorWords.reachedHere)
     expect(ran.err).toBe('')
+  })
+
+  it('says of pictures what this copy has, and of another computer’s address that nothing is known until a server answers', async () => {
+    const own = check((await doctor(['--json'])).json(), 'pictures')
+    expect([doctorWords.pictures, doctorWords.noPictures, doctorWords.noPicturePackage]).toContain(own.says)
+    expect(own.status).toBe(own.says === doctorWords.pictures ? 'ok' : 'no')
+    const client = new ArchClient('http://diagrams.invalid')
+    client.question = () => Promise.reject(new Error('nothing answers'))
+    client.askInTime = () => Promise.resolve(null)
+    expect(check(await doctorReport(client, {}), 'pictures')).toEqual({ id: 'pictures', status: '?', says: doctorWords.picturesUnknown })
   })
 
   it('says a wrong address is wrong, with no stack trace', async () => {

@@ -6,6 +6,7 @@
 
 import { shapePictureFill } from '../model/pictureFill'
 import type { NodeItem } from '../model/types'
+import { readFileRef, readShapeFile } from './refs'
 import { addEntry, entryOf, idOfHash, pastInside } from './table'
 import type { DocFile, FileTable } from './table'
 
@@ -32,6 +33,27 @@ export function carriedFiles(doc: { files?: FileTable }, shapes: Iterable<Pick<N
 export function arrivingFile(file: string | undefined, carried: FileTable | undefined, landing: FileTable | undefined): string | undefined {
   const card = entryOf({ files: carried }, file)
   return card ? idOfHash(landing, card.hash) : undefined
+}
+
+/** The ids that the files of a copy have in the table it landed in. */
+export interface LandedIds {
+  /** The file that a shape shows, where it came along and is one that a shape of its kind may show. */
+  file(shape: Pick<NodeItem, 'kind' | 'file'>): string | undefined
+  /** The picture that a style names by this id, where it came along and is a picture. */
+  picture(id: string): string | undefined
+}
+
+/** `LandedIds` of a copy and the table it landed in, which is searched once for each file, however many shapes name it. */
+export function landedIds(carried: FileTable | undefined, landing: FileTable | undefined): LandedIds {
+  const found = new Map<string, string | undefined>()
+  const idHere = (id: string | undefined): string | undefined => {
+    if (id !== undefined && !found.has(id)) found.set(id, arrivingFile(id, carried, landing))
+    return id === undefined ? undefined : found.get(id)
+  }
+  return {
+    file: (shape) => readShapeFile(idHere(shape.file), landing, shape.kind, () => undefined),
+    picture: (id) => readFileRef(idHere(id), landing, 'picture', () => undefined),
+  }
 }
 
 /** The table that a copy landed in, and how many of the files that the copy carries it did not take, by why. */

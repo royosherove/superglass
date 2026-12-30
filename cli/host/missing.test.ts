@@ -55,8 +55,9 @@ describe('what start prints of doctor’s report', () => {
     expect(missingText(report(no('agent-settings'))).split('\n')).toEqual(['no   the line of agent-settings', '', REACH])
   })
 
-  it.each([no('pictures'), unknown('pictures')])('has no line of the pictures, where their line begins "$status"', (pictures) => {
-    expect(missingText(report(pictures))).toBe(REACH)
+  it('has the line of the pictures where they cannot be taken, and none where that is not known', () => {
+    expect(missingText(report(no('pictures'))).split('\n')).toEqual(['no   the line of pictures', '', REACH])
+    expect(missingText(report(unknown('pictures')))).toBe(REACH)
   })
 
   it('has the line that no server answers above the lines of what is not known until one does', () => {
@@ -95,11 +96,12 @@ describe('what start prints of a report that doctor’s own maker made', () => {
     expect(missingText(sound)).toBe(sound.reach)
   })
 
-  it.each(NOT_KNOWN)('has each line "?" of the report but the pictures’, where %s', (_state, over) => {
+  it.each(NOT_KNOWN)('has each thing of the report that is not known but the pictures, where %s', (_state, over) => {
     const made = examine({ ...SOUND_COMPUTER, ...over })
     const notKnown = made.checks.filter((check) => check.status === '?' && check.id !== 'pictures')
     expect(notKnown).not.toEqual([])
-    expect(missingText(made).split('\n').filter((printed) => printed.startsWith('?'))).toEqual(notKnown.map((check) => `?    ${check.says}`))
+    const says = made.running ? notKnown.map((check) => check.says) : [doctorWords.untilAServer]
+    expect(missingText(made).split('\n').filter((printed) => printed.startsWith('?'))).toEqual(says.map((said) => `?    ${said}`))
   })
 
   it('walks, in those states, each thing the maker can call not known', () => {

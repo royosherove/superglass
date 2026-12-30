@@ -10,8 +10,10 @@ import { show } from '../../src/api/fields'
 import { LINE_MEANINGS, meaningReads } from '../../src/model/lineMeaning'
 import { LOOP_LOGIC_KINDS, LOOP_LOGICS } from '../../src/model/loopLogic'
 import type { LoopLogic } from '../../src/model/loopLogic'
+import { builtWordsTyped } from '../../src/solid/words'
 import { counts, resultLine, sentence, wrapped } from '../format'
 import { commandName } from '../host/installed'
+import { commandOver } from '../toCopy'
 import { OPS_RULES, opsAsked, opsInBrief, opsReference } from '../vocabulary'
 import { openDiagram } from '../where'
 import { isNone } from './view'
@@ -37,12 +39,14 @@ async function change(ctx: Context, diagram: string, ops: readonly unknown[], if
     throw own && about ? new CliError(sentence(about[1]), failure.exit, failure.details) : failure
   })
   const where = handle.describe()
-  const lines = applied.results.map((result) => sentence(resultLine(result)))
+  const picture = `${commandOver('screenshot', diagram)} --view 3d`
+  const results = applied.results.map((result) => (result.say === undefined ? result : { ...result, say: builtWordsTyped(result.say, picture) }))
+  const lines = results.map((result) => sentence(resultLine(result)))
   if (lines.length === 0) lines.push('Nothing to do: the list of operations is empty.')
   if (dryRun) lines.push(`Dry run: nothing was changed. ${where} would be: ${counts(applied.summary)}`)
   else lines.push(`${where}: ${counts(applied.summary)}${applied.revision === null ? '' : ` (revision ${applied.revision})`}`)
   return {
-    json: { ...identity(handle), revision: applied.revision, results: applied.results, warnings: applied.warnings, ...applied.kept, summary: applied.summary, ...(dryRun ? { dryRun: true } : {}) },
+    json: { ...identity(handle), revision: applied.revision, results, warnings: applied.warnings, ...applied.kept, summary: applied.summary, ...(dryRun ? { dryRun: true } : {}) },
     text: lines.join('\n'),
     warnings: applied.warnings,
     kept: applied.kept,

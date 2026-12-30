@@ -12,6 +12,7 @@ import type { RunningServer } from '../../server'
 import { versionLine } from '../commands/version'
 import { EXIT } from '../errors'
 import type { Io } from '../io'
+import { addPictures } from './installed'
 import { RELEASE_FACTS } from '../release/plan'
 
 /**
@@ -187,17 +188,36 @@ describe('a picture export where the package that starts Chromium is not there',
     return { status: answer.status, error: ((await answer.json()) as { error: string }).error }
   }
 
-  it('says in the repository the two lines that install it, the second as doctor gives it', async () => {
+  it('says in the repository doctor’s own sentence, and that doctor gives the lines', async () => {
     const { status, error } = await exported(false)
     expect(status).toBe(503)
-    expect(error).toMatch(/^This export needs headless Chromium, and Playwright is not installed \(/)
-    expect(error).toContain('Install it with "npm install playwright-core" and "npx playwright-core install chromium".')
+    expect(error).toBe(`This export needs headless Chromium, and the package that starts it is not here. ${addPictures('source', null)}`)
+    expect(error).toMatch(/ "superglass doctor" gives the lines that add it\.$/)
+  })
+
+  it('loads no package that is not this copy’s own, in doctor and in an export alike, and both say what adds it', async () => {
+    let loaded = 0
+    vi.doMock('playwright-core', () => {
+      loaded += 1
+      return { chromium: { executablePath: () => root, launch: () => Promise.reject(new Error('started')) } }
+    })
+    vi.resetModules()
+    const real = await vi.importActual<typeof import('./installed')>('./installed')
+    vi.doMock('./installed', () => ({ ...real, mayLoadStarter: () => false }))
+    const { arch3d, serve } = await installation(false)
+    server = await serve('pictures-of-another')
+    await server.workspace.create({ id: 'flow', name: 'Flow', ops: [{ op: 'addShape', concept: 'service', label: 'API' }] })
+    const answer = await fetch(`${server.url}/api/diagrams/flow/export`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ format: 'png' }) })
+    expect([answer.status, ((await answer.json()) as { error: string }).error]).toEqual([503, `This export needs headless Chromium, and the package that starts it is not here. ${addPictures('source', null)}`])
+    const said = await arch3d(['doctor', '--server', 'http://127.0.0.1:1'])
+    expect(said.out).toContain(`\nno   ${addPictures('source', process.cwd())}\n`)
+    expect(loaded).toBe(0)
   })
 
   it('says in a release what still exports and where the page says how pictures are had, and no line that needs npm', async () => {
     const { status, error } = await exported(true)
     expect(status).toBe(503)
-    expect(error).toMatch(/^This export needs headless Chromium, and Playwright is not installed \(/)
+    expect(error).toBe(`This export needs headless Chromium, and the package that starts it is not here. ${addPictures('release', null)}`)
     expect(error).toContain('SVG, PowerPoint and JSON exports work without it. docs/running.md says under "Pictures" how to get them.')
     expect(error).not.toMatch(/npm|npx/)
   })

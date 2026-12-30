@@ -159,33 +159,108 @@ export function commandName(kind: Installed | boolean = installedAs()): string {
   return commandLine(kind)
 }
 
-/**
- * The line that adds Chromium where the package that starts it is there: playwright-core's own command (its
- * `install [browser...]`), by the name of its bin in the repository, by its file in a release, which has no
- * folder of bins.
- */
-export function addChromiumLine(release: boolean): string {
-  return release ? 'node node_modules/playwright-core/cli.js install chromium' : 'npx playwright-core install chromium'
-}
+/** How every sentence about pictures begins. */
+export const PICTURES = 'Pictures (PNG, PDF, video)'
+export const EXPORTS_WITHOUT = 'SVG, PowerPoint and JSON exports work without it.'
+
+/** The package that starts Chromium. */
+const STARTER = 'playwright-core'
 
 /**
- * The line that adds Chromium in a copy of a kind. The repository and a release have their lines. In every
- * other copy a person laid the package that starts Chromium beside the copy, and npx finds its command only in
- * the project that it was installed into: so the line is that package's own command by Node and its whole
- * path, found where this copy's code finds the package, and it runs in every folder.
+ * Whether the package that starts Chromium is loaded, by `doctor` as by an export. Node takes a package from
+ * the nearest `node_modules` from the code up to the top of the disk. The repository and a release hold their
+ * packages in their own folder, so one that Node finds above it was laid there for something else and is not
+ * loaded; a copy that npm laid has its packages beside it or above it.
  */
-export function chromiumLine(kind: Installed, root: string = packageRoot(), windows: boolean = process.platform === 'win32'): string {
-  if (kind === 'release' || kind === 'source') return addChromiumLine(kind === 'release')
+export function mayLoadStarter(root: string = packageRoot()): boolean {
+  const kind = installedAs(root)
+  return (kind !== 'source' && kind !== 'release') || existsSync(path.join(root, 'node_modules', STARTER, 'package.json'))
+}
+
+/** The line that adds Chromium in the folder of a project that holds the package: npx takes it from there. */
+const CHROMIUM_THERE = `npx ${STARTER} install chromium`
+
+/** The line that adds Chromium in every folder: the package's own command by Node and its whole path, so that nothing of the folder it is typed in has a part in it. */
+const chromiumBy = (modules: string, windows: boolean): string => `node ${quoted(path.join(modules, STARTER, 'cli.js'), windows, PLACE.chromium)} install chromium`
+
+/**
+ * The line that adds Chromium where the package that starts it is there, for the folder a person stands in
+ * (`cwd`). In the repository, and in a release's own folder, it is short; everywhere else, and in every
+ * other copy, it names the whole path of the package that this copy's code finds.
+ */
+export function chromiumLine(kind: Installed, cwd: string, root: string = packageRoot(), windows: boolean = process.platform === 'win32'): string {
+  if (kind === 'source' && within(cwd, root)) return CHROMIUM_THERE
+  // A release has no folder of bins, so npx finds nothing there.
+  if (kind === 'release' && onDisk(cwd) === onDisk(root)) return `node node_modules/${STARTER}/cli.js install chromium`
+  if (kind === 'source' || kind === 'release') return chromiumBy(path.join(root, 'node_modules'), windows)
   try {
-    const starter = path.dirname(createRequire(path.join(root, 'package.json')).resolve('playwright-core/package.json'))
-    return `node ${quoted(path.join(starter, 'cli.js'), windows, PLACE.chromium)} install chromium`
+    const starter = path.dirname(createRequire(path.join(root, 'package.json')).resolve(`${STARTER}/package.json`))
+    return chromiumBy(path.dirname(starter), windows)
   } catch {
-    return addChromiumLine(false)
+    return `node ${PLACE.chromium} install chromium`
   }
 }
 
-/** Where a person reads how pictures are had in a release, which does not carry what draws them. */
-export const PICTURES_IN_A_RELEASE = 'docs/running.md says under "Pictures" how to get them.'
+/**
+ * The package that starts Chromium at the one version that this copy was tried with, as npm takes it
+ * (`playwright-core@1.2.3`), read from the copy's own package.json: a newer one asks for another Chromium.
+ * Nothing where the copy names no such version.
+ */
+function starterWanted(root: string): string | undefined {
+  const manifest = manifestOf(root)
+  for (const listed of [manifest?.optionalDependencies, manifest?.devDependencies]) {
+    const asked: unknown = typeof listed === 'object' && listed !== null ? (listed as Record<string, unknown>)[STARTER] : undefined
+    const version = typeof asked === 'string' ? /^[\^~]?(\d+\.\d+\.\d+)$/.exec(asked)?.[1] : undefined
+    if (version !== undefined) return `${STARTER}@${version}`
+  }
+  return undefined
+}
+
+/** The app at the version of this copy, as npm takes it. Nothing where the copy names no such version. */
+function thisApp(root: string): string | undefined {
+  const version = manifestOf(root)?.version
+  return typeof version === 'string' && /^\d+\.\d+\.\d+(-[\w.-]+)?$/.test(version) ? `${NPM_PACKAGE}@${version}` : undefined
+}
+
+/**
+ * What is said of pictures in a copy that lacks the package that starts Chromium, with the two lines that add
+ * the package and then Chromium. `doctor` and `start` say it, and so does the answer of a picture that was
+ * asked for.
+ *
+ * `cwd` is the folder a person stands in: each line runs there, and takes nothing from that folder unless it
+ * is the copy's own. It is null for an answer of the server, which names no folder of the disk and does not
+ * know where its reader stands: that one says that `doctor` gives the lines.
+ */
+export function addPictures(kind: Installed, cwd: string | null, root: string = packageRoot(), windows: boolean = process.platform === 'win32'): string {
+  const wanted = starterWanted(root)
+  const add = kind === 'release' || wanted === undefined ? undefined : cwd === null ? `"${NAME.command} doctor" gives the lines that add it.` : linesToAdd(kind, wanted, cwd, root, windows)
+  if (add === undefined) return `${PICTURES}: this installation does not carry what draws them. ${EXPORTS_WITHOUT} docs/running.md says under "Pictures" how to get them.`
+  return `${PICTURES}: one more package is needed, ${STARTER}. ${EXPORTS_WITHOUT} ${add}`
+}
+
+/** The two lines for the folder a person stands in, or the words that lead to them. Nothing for a copy that is to be installed anew and names no version of itself. */
+function linesToAdd(kind: Exclude<Installed, 'release'>, wanted: string, cwd: string, root: string, windows: boolean): string | undefined {
+  // The repository names the package itself, so that a plain install brings it.
+  if (kind === 'source') return linesFor(root, '', cwd, windows)
+  const modules = modulesOf(root)
+  if (kind === 'global' && modules !== undefined) return `Add it with: npm install -g ${wanted}, then: ${chromiumBy(modules, windows)}`
+  if (kind === 'local' && modules !== undefined) return linesFor(path.dirname(modules), ` ${wanted}`, cwd, windows)
+  const app = thisApp(root)
+  if (app === undefined) return undefined
+  // Without the prefix npm would take a project that lies above the new folder, and so would npx: the package just laid there is started by its file.
+  return `Install ${NAME.display} and ${STARTER} into a new, empty folder: npm install --prefix . ${app} ${wanted}, then: node node_modules/${STARTER}/cli.js install chromium`
+}
+
+/** Whether npm takes the name of a folder as it is written: it lays the value of a variable in the place of `${NAME}` and drops a blank at the end. */
+const npmKeeps = (folder: string): boolean => folder === folder.trimEnd() && !folder.includes('${')
+
+/** The two lines that add the package to a project: short in the project's folder and under it, and with its whole path everywhere else. */
+function linesFor(project: string, named: string, cwd: string, windows: boolean): string {
+  if (within(cwd, project)) return `Add it with: npm install${named}, then: ${CHROMIUM_THERE}`
+  const folder = quoted(project, windows, PLACE.folder)
+  if (!npmKeeps(project)) return `Go to ${folder} first: doctor gives the lines there. npm would change the name of that folder in a line that is typed here.`
+  return `Add it with: npm install --prefix ${folder}${named}, then: ${chromiumBy(path.join(project, 'node_modules'), windows)}`
+}
 
 /** What puts a copy right that an installer laid: it came built, so no line of a build runs there. No line that installs is printed here. */
 const INSTALL_AGAIN = `Install ${NAME.display} again`

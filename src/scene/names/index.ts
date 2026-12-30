@@ -118,6 +118,36 @@ export function namesStillArriving(): boolean {
   return arriving
 }
 
+/** When the opening of the names ends: after a time by the clock, or as whoever waits for the stage says it. */
+let opening: 'byTheClock' | 'held' | 'over' = 'byTheClock'
+
+/**
+ * Said by a page that is there for one picture while anything of its stage is still on its way: until
+ * `endNamesOpening` nothing is kept from one drawing to the next, however long that takes. By the clock the
+ * names of a slow page would keep places that were laid out on a stage with half of its words.
+ */
+export function holdNamesOpening(): void {
+  opening = 'held'
+}
+
+/**
+ * Said by that page once nothing but the names is on its way: the next drawing at rest is the one whose places
+ * the stage keeps, however short the opening was. Whoever says it asks for that drawing.
+ */
+export function endNamesOpening(): void {
+  opening = 'over'
+}
+
+/** Whether nothing is kept in the drawing in hand because a page holds the opening (`holdNamesOpening`). */
+export function namesOpeningHeld(): boolean {
+  return opening === 'held'
+}
+
+/** Whether a drawing at rest is the last of the opening. `ranOut`: the time by the clock has passed, which counts where nobody has said more. */
+export function namesOpeningOver(ranOut: boolean): boolean {
+  return opening === 'byTheClock' ? ranOut : opening === 'over'
+}
+
 /** Whether the layout of the names counts a shape: it is on the stage, or the names are laid out as for everything. */
 export function nameCounts(id: ID): boolean {
   return forEverything > 0 || isNodeShown(id)

@@ -3,9 +3,10 @@ import { reportText } from './report'
 
 /**
  * What `start` prints of `doctor`'s report: only the lines a person must act on or cannot know, then who can
- * reach the app. A line `ok` says the usual state, and so does a line about pictures (they can be added
- * later, and an export says so when it is asked for one): `doctor` prints those. One agent is enough, so an
- * agent's line is printed only while none is installed and signed in, and then the first agent's alone.
+ * reach the app. A line `ok` says the usual state: `doctor` prints those. The line about pictures is printed
+ * where they cannot be taken, with what adds them, so that it is known before the first one is asked for; where
+ * that is not known, `doctor` says so. One agent is enough, so an agent's line is printed only while none is
+ * installed and signed in, and then the first agent's alone.
  */
 
 const isAgent = (check: Check): boolean => check.id.startsWith('agent:')
@@ -13,7 +14,7 @@ const isAgent = (check: Check): boolean => check.id.startsWith('agent:')
 function said(checks: readonly Check[]): Check[] {
   const agents = checks.filter(isAgent)
   const oneIsReady = agents.some((agent) => agent.status === 'ok')
-  return checks.filter((check) => check.status !== 'ok' && check.id !== 'pictures' && (!isAgent(check) || (!oneIsReady && check === agents[0])))
+  return checks.filter((check) => check.status !== 'ok' && (check.id !== 'pictures' || check.status === 'no') && (!isAgent(check) || (!oneIsReady && check === agents[0])))
 }
 
 /** With nothing to say it is the last line alone, so that one empty line stands above it and not two. */

@@ -56,7 +56,7 @@ import { surfacesKey } from '../stage/sheets/surface'
 import type { SheetsUI } from '../stage/sheets/surface'
 import { useGraphicsEpoch } from '../stageSurface'
 import { barTopSeen } from './barTop'
-import { nameAsDrawn, nameCounts, namesBegun, namesForEverything, NOTHING_SAID, noteLines, noteNamesUnder, sayNamesArriving, smallName, smallNames, smallNamesEpoch, stackAsked } from './index'
+import { nameAsDrawn, nameCounts, namesBegun, namesForEverything, namesOpeningHeld, namesOpeningOver, NOTHING_SAID, noteLines, noteNamesUnder, sayNamesArriving, smallName, smallNames, smallNamesEpoch, stackAsked } from './index'
 import { lineHangs, namesComeFirst, NO_LINES_PLACED, placeLines } from './linesAfter'
 import type { LineAsk, LinesPlaced } from './linesAfter'
 import type { SmallName } from './index'
@@ -1082,6 +1082,8 @@ function Names() {
       seen.fresh = true
       seen.arrivals++
     }
+    // A page that waits for its stage holds the opening for as long as anything else is on its way.
+    if (!capture && namesOpeningHeld()) seen.fresh = true
     const wasMoving = seen.moving
     seen.moving = !resting && !seen.fresh
     // A camera that moves on without rest: the names are laid out afresh every 0.6 s of it.
@@ -1556,7 +1558,7 @@ function Names() {
     const selected = selectionDrawn(ui)
     state.settled = resting && (!capture || recording) && inHand.size === 0 && selected.nodeIds.length === 0 && selected.edgeIds.length === 0
     // The first layout at rest is the one from the order alone: from here on a name keeps its place.
-    if (resting && !capture && now >= seen.freshUntil) seen.fresh = false
+    if (resting && !capture && namesOpeningOver(now >= seen.freshUntil)) seen.fresh = false
     // The opening of a picture's names is this one drawing's.
     if (opens) seen.fresh = keptBefore
     sayNamesArriving(namesArriving(seen.fresh, asks.length))

@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- A shape that you paste into another diagram brings its own diagram inside along, with every level further in
+  and all its pictures.
+- One command writes one page with all your diagrams on it, each one live:
+  `superglass embed --all --offline -o gallery.html`. The page has a list of the names, opens from the file
+  with no internet, and needs one viewer file beside it however many diagrams it holds. Name diagrams in
+  place of `--all` to choose them.
+- `superglass doctor` says whether pictures and video can be made before you start the app, and gives the
+  exact lines that add what is missing, for the way you installed Superglass and for the folder you are in.
+  `superglass start` gives the same lines, and a picture that cannot be made says where to find them.
+- Pictures are made faster. A server that is asked for several at once makes up to four side by side: ten
+  pictures of our examples took 19 to 30 seconds in place of 78. One picture alone takes about a fifth less
+  time. If the browser closes on the way, the answer names the picture that was not made.
+- `superglass check` of a drawing that says nothing of how work runs ends with one short sentence about it,
+  and the answers of the command line name the command to type, no longer a tool of MCP.
 - A legend can say what the colours mean. An agent sends `addLegend` with `colours`, each with its words,
   and `"everywhere": true` for every diagram; sent again, the new legend takes the old one's place. By hand:
   "Add a legend of the colours…" in the list of commands shows the colours in use, and you type what each

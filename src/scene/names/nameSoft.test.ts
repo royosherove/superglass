@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { freshSession } from '../../store/uiStore'
 import type { Box } from '../factory/plateLayout'
 import { namesStillArriving, sayNamesArriving } from './index'
@@ -278,6 +278,19 @@ describe('the names’ clock', () => {
     // The drawing asks the rule with its own clock, for a single picture and while nothing is kept.
     expect(drawing).toMatch(/\n    const single = capture && !seen\.clip\n/)
     expect(drawing).toMatch(/\n    if \(looksForTabs\(now, tabs\.current\.at, single \|\| seen\.fresh \|\| begins\)\) \{\n/)
+  })
+
+  it('ends an opening by the clock, or, on a page that waits for its stage, once that page says so and not before', async () => {
+    vi.resetModules()
+    const fresh = await import('./index')
+    expect([fresh.namesOpeningHeld(), fresh.namesOpeningOver(false), fresh.namesOpeningOver(true)]).toEqual([false, false, true])
+    fresh.holdNamesOpening()
+    expect([fresh.namesOpeningHeld(), fresh.namesOpeningOver(false), fresh.namesOpeningOver(true)]).toEqual([true, false, false])
+    fresh.endNamesOpening()
+    expect([fresh.namesOpeningHeld(), fresh.namesOpeningOver(false), fresh.namesOpeningOver(true)]).toEqual([false, true, true])
+    // The drawing keeps nothing while the opening is held, and what is laid out at rest once it is over is kept.
+    expect(drawing).toMatch(/\n    if \(!capture && namesOpeningHeld\(\)\) seen\.fresh = true\n/)
+    expect(drawing).toMatch(/\n    if \(resting && !capture && namesOpeningOver\(now >= seen\.freshUntil\)\) seen\.fresh = false\n/)
   })
 
   it('says that readable names are still on their way while nothing is kept and a name was asked, in every drawing, says so of a stage with no name only while a diagram opens, and takes it back with the names', () => {

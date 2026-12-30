@@ -150,7 +150,15 @@ const EVERYDAY_WORDS: ReadonlyMap<string, string> = new Map([
   ['lint', 'check'],
 ])
 
+/** Words for what one line of a command makes: each with what it is and the line to type, without the name of the command. */
+const WORDS_FOR_A_LINE: ReadonlyMap<string, readonly [what: string, line: string]> = new Map([
+  ['gallery', ['one page with every diagram live', 'embed --all --offline -o gallery.html']],
+  ['contact-sheet', ['a picture of each diagram, once for each', 'screenshot <diagram> --out <file.png>']],
+])
+
 function commandMeant(name: string): string {
+  const [what, line] = WORDS_FOR_A_LINE.get(name) ?? []
+  if (what !== undefined) return ` For ${what}: ${commandName()} ${line}`
   const meant = EVERYDAY_WORDS.get(name)
   return meant === undefined ? didYouMean(typed(name), COMMANDS.map((candidate) => candidate.name)) : ` Did you mean ${show(meant)}?`
 }

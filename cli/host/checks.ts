@@ -89,6 +89,8 @@ export interface Seen {
   agentsLate?: true
   /** Null: the server is not this machine's, or none answers. */
   local: Local | null
+  /** Only where no server answers at an address of this computer: what this installation has, which is what a server started now would draw with. */
+  ownPictures?: Pictures
   /** The server says that it listens beyond this computer (it was started with `--host`). */
   network: boolean
   /** How many browser tabs have a diagram of the workspace open. Null: the server is not this machine's, or it did not list its open diagrams. */
@@ -268,12 +270,11 @@ function addressChecks(health: Health | null): Check[] {
   return [front.seen === 'nothing' ? unknown('address', says) : ok('address', says)]
 }
 
-function picturesCheck(health: Health | null, local: Local | null): Check {
-  if (!health) return unknown('pictures', say.picturesUnknown)
-  if (!local) return unknown('pictures', say.picturesNotSeen)
-  if (local.pictures === null) return unknown('pictures', say.picturesOfAnother)
-  if (local.pictures === 'here') return ok('pictures', say.pictures)
-  return no('pictures', local.pictures === 'no-chromium' ? say.noPictures : say.noPicturePackage)
+function picturesCheck({ health, local, ownPictures }: Seen): Check {
+  const pictures = health ? local?.pictures : ownPictures
+  if (pictures === 'here') return ok('pictures', say.pictures)
+  if (pictures) return no('pictures', pictures === 'no-chromium' ? say.noPictures : say.noPicturePackage)
+  return unknown('pictures', !health ? say.picturesUnknown : local ? say.picturesOfAnother : say.picturesNotSeen)
 }
 
 function reach({ address, stop, port, health, agents, network, signIn }: Seen, here: boolean): string {
@@ -300,7 +301,7 @@ export function examine(seen: Seen): Report {
     toolsCheck(health, local),
     ...agentChecks(seen),
     ...(trial ? [trialCheck(trial)] : []),
-    picturesCheck(health, local),
+    picturesCheck(seen),
   ]
   const missing = checks.some((check) => check.status === 'no' && NEEDED.has(check.id))
   const parts = !health ? EXIT.unavailable : missing ? EXIT.failed : EXIT.ok

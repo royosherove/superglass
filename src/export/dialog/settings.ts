@@ -567,7 +567,7 @@ export const TEXT_PREVIEW_LINES = 60
  * at the end of the text are not counted. Empty for a text with nothing in it.
  */
 export function firstLines(text: string, most = TEXT_PREVIEW_LINES): { lines: string; more: number } {
-  const all = text.replace(/\s+$/, '').split('\n')
+  const all = text.trimEnd().split('\n')
   if (all.length === 1 && all[0].trim() === '') return { lines: '', more: 0 }
   return { lines: all.slice(0, most).join('\n'), more: Math.max(0, all.length - most) }
 }

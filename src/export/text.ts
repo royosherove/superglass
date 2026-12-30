@@ -438,7 +438,7 @@ export function baselineOf(index: number, top: number, fontSize: number, lineHei
 
 /** Removes blank lines at the start and the end of a label and trailing spaces on every line. */
 export function tidyLabel(label: string): string {
-  const lines = label.replace(/\r\n?/g, '\n').split('\n').map((l) => l.replace(/\s+$/, ''))
+  const lines = label.replace(/\r\n?/g, '\n').split('\n').map((line) => line.trimEnd())
   while (lines.length && lines[0].trim() === '') lines.shift()
   while (lines.length && lines[lines.length - 1].trim() === '') lines.pop()
   return lines.join('\n')

@@ -85,11 +85,11 @@ function sized(width: number, height: number): PictureSize | null {
 
 /** A vector picture's size: its `width` and `height` when they are plain numbers, else its view box. */
 function svgSize(text: string): PictureSize | null {
-  const open = /<svg\b[^>]*>/i.exec(text)?.[0]
+  const open = /<svg\b[^<>]*>/i.exec(text)?.[0]
   if (!open) return null
   const attribute = (name: string) => new RegExp(`\\s${name}\\s*=\\s*["']([^"']*)["']`, 'i').exec(open)?.[1]
   const length = (value: string | undefined) => {
-    const match = value === undefined ? null : /^\s*(\d*\.?\d+)(?:px)?\s*$/.exec(value)
+    const match = value === undefined ? null : /^\s*(\d+(?:\.\d+)?|\.\d+)(?:px)?\s*$/.exec(value)
     return match ? Number(match[1]) : NaN
   }
   const stated = sized(length(attribute('width')), length(attribute('height')))

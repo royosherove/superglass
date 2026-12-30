@@ -35,12 +35,16 @@ superglass embed checkout --body >> report.html          # then the element of e
 superglass embed payments --body --view 3d --play auto --height 480 >> report.html
 superglass embed payments --body --screen phone >> phone.html   # for a page that phones show
 superglass embed checkout -o look.html                   # one small page to look at
+superglass embed --all -o gallery.html                   # one page with every diagram live
 superglass embed checkout --json                         # the block and its facts as data
 ```
 
 `--view`, `--play` and `--height` take what `view`, `play` and `height` of the tool take. `--offline` goes with `-o`: it also
-writes the viewer and its licences beside the page, never over a file that is there. It alone needs the built
-viewer of this copy of Superglass.
+writes the viewer and its licences beside the page, once for all pages of that folder, never over a file that is
+there. It alone needs the built viewer of this copy of Superglass.
+
+For a page of several diagrams, name them or give `--all`, with `-o`; `--offline` goes with it too. `--title` is its title. The answer names what
+is on the page: read that list, for `--all` takes every diagram of the workspace.
 
 ## What to tell the person
 

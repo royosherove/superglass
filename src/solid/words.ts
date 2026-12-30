@@ -80,10 +80,22 @@ function capital(text: string): string {
 /** How many parts a figure has, as a person counts them: `6 parts`. */
 export const countedParts = (parts: number): string => `${thousands(parts)} ${parts === 1 ? 'part' : 'parts'}`
 
+const seenStanding = (how: string): string => `To see it standing: ${how}.`
+const SEEN_BY_TOOL = seenStanding('screenshot_diagram in "3d"')
+
 /** What was built, and how to look at it: one sentence among the notes of the operation that made it. */
 export function builtWords(name: string, parts: number, triangles: number, solid: { width: number; height: number; depth: number }): string {
   const whole = (n: number): string => thousands(Math.round(n))
   const counted = `${countedParts(parts)}, ${thousands(triangles)} triangles`
   const measured = `${whole(solid.width)} wide, ${whole(solid.height)} tall and ${whole(solid.depth)} deep`
-  return `"${name}": ${counted}, ${measured}. To see it standing: screenshot_diagram in "3d".`
+  return `"${name}": ${counted}, ${measured}. ${SEEN_BY_TOOL}`
+}
+
+/**
+ * The notes of an operation as the command line prints them: how to look at what was built is the command
+ * `picture`, as it is typed. The last place that says it is turned: a name of the drawing may stand before it.
+ */
+export function builtWordsTyped(note: string, picture: string): string {
+  const at = note.lastIndexOf(SEEN_BY_TOOL)
+  return at < 0 ? note : `${note.slice(0, at)}${seenStanding(picture)}${note.slice(at + SEEN_BY_TOOL.length)}`
 }

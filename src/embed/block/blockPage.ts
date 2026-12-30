@@ -2,7 +2,7 @@ import { oneLine } from '../../model/line'
 import { htmlText } from './blockText'
 
 /** What the page says in the place of a name where the drawing has none to say. */
-const UNNAMED = 'Untitled diagram'
+export const UNNAMED = 'Untitled diagram'
 
 /**
  * A whole page of HTML that already holds a block: the doctype, the language, the charset and the viewport,

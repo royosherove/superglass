@@ -2,7 +2,7 @@ import { stat } from 'node:fs/promises'
 import path from 'node:path'
 import { readRunAsked } from '../../server'
 import { AskedError, FactoryRequestError, IMPORT_WORDS, importRun, readFactoryAsked, readImportRequest, STANDARD_INPUT, traceFileName } from '../../src/api'
-import { QUIET_LINE } from '../../src/factory/whileQuiet'
+import { factoryTextTyped, QUIET_LINE } from '../../src/factory/whileQuiet'
 import { CAPTION_LIMIT } from '../../src/factory/story/captionFit'
 import type { OpResult } from '../../src/api'
 import { show, showSome } from '../../src/api/fields'
@@ -16,8 +16,7 @@ import { CliError, EXIT, UsageError } from '../errors'
 import { readSource } from '../files'
 import { plural, resultLine, sentence, sentenceInLines } from '../format'
 import { commandName } from '../host/installed'
-import { LONGEST_PATH } from '../pathSaid'
-import { toCopy } from '../toCopy'
+import { commandOver, toCopy } from '../toCopy'
 import { openDiagram } from '../where'
 import { isNone, WORK_WORDS, workNamed } from './view'
 
@@ -76,7 +75,8 @@ Examples
     const flags = { only: text(args, 'only'), scenario: text(args, 'scenario') }
     try {
       const report = await handle.factory(readFactoryAsked(Object.fromEntries(Object.entries(flags).filter(([, word]) => word !== undefined))))
-      return { json: { ...identity(handle), ...report }, text: report.text.trimEnd() }
+      const said = factoryTextTyped(report.text, commandOver('check', args.positionals[0]))
+      return { json: { ...identity(handle), ...report, text: said }, text: said.trimEnd() }
     } catch (error) {
       // A part or a scenario that is none is a refusal, whoever reads it: this command, or the server it asked.
       if (error instanceof AskedError || error instanceof FactoryRequestError || (error instanceof ServerError && error.status === 400)) throw new CliError(error.message, EXIT.refused)
@@ -133,7 +133,7 @@ Examples
 const stepNamed = (written: string): number | string => (/^\d+$/.test(written.trim()) ? Number(written.trim()) : written.trim())
 
 /** The line that says how a scenario is run, for a person to copy: it names the diagram as it was typed and the scenario, each only where a shell hands it on as it is. */
-export const runItWith = (diagram: string, name: string): string => `Run it with: ${commandName()} run ${toCopy(diagram, '<the diagram>', LONGEST_PATH)} ${toCopy(name, '<the name of the scenario>')}`
+export const runItWith = (diagram: string, name: string): string => `Run it with: ${commandOver('run', diagram)} ${toCopy(name, '<the name of the scenario>')}`
 
 /**
  * The fields "addStep", "setStep", "removeSteps" and "removeWhatIf" of setScenario as the flags of "superglass

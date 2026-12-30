@@ -1,6 +1,6 @@
 import { CLASSIC_THEME, isShapeTheme, packArtwork, parseArtwork, serializeArtwork } from '../art'
-import { arrivingFile, carriedFiles, withCarried } from '../files/carry'
-import { readFileRef, readShapeFile, withRoom } from '../files/refs'
+import { carriedFiles, landedIds, withCarried } from '../files/carry'
+import { withRoom } from '../files/refs'
 import { readFiles } from '../files/table'
 import type { FileTable } from '../files/table'
 import { GLOW_BOUNDS } from '../look/glow'
@@ -11,6 +11,8 @@ import { readParts } from '../solid/parts'
 import { ARROW_HEADS, DASHES, ICON_MODES, LABEL_MODES, NODE_ROLES, NODE_ROUTINGS, ROUTINGS, SHAPE_FONTS, SIDES } from '../model/choices'
 import { earlierTextPlate, isHexColor } from '../model/colors'
 import { homeLoopsCopied, storeysLacking } from '../model/copy'
+import { lostArtwork, pastBound, picturesPast, tallyOf } from '../model/copyLanding'
+import type { PastBound, PicturesPast } from '../model/copyLanding'
 import { conceptById, createEdge, createNode, KINDS } from '../model/defaults'
 import { NO_MARK_COLOUR } from '../model/drawn'
 import { flattenToRoot, subDiagramsOf } from '../model/diagrams'
@@ -23,17 +25,18 @@ import { HEADS_SAID } from '../model/headsSaid'
 import { homeLoopsOf } from '../model/homeLoop'
 import type { Rect2 } from '../model/geometry'
 import { newId } from '../model/ids'
+import { liveDiagrams } from '../model/insideEnds'
 import { layerById, layerIndex } from '../model/layers'
 import { cleanText, cutTo, nameTyped } from '../model/line'
 import { isStickyNote, readsAsMarkdown } from '../model/noteDoc'
 import { readNotePictures } from '../model/noteDocPictures'
 import { connectorIn, shapeIn } from '../model/neighbours'
 import { diagramIn, ownEntry } from '../model/ownEntry'
-import { drawnInHand, readCopiedMarks } from '../model/phases'
+import { drawnInHand, phasesOf, readCopiedMarks } from '../model/phases'
 import { createSankey, isAmount, isBandBow, SANKEY_LIMITS } from '../model/sankey'
 import { sankeysCopied } from '../model/sankeyTravel'
 import { TEXT_SIZE_BOUNDS } from '../model/textSize'
-import { restyleNode, shapeThemeOf } from '../model/themes'
+import { shapeThemeOf } from '../model/themes'
 import type {
   ArchDocument,
   AutoColor,
@@ -46,6 +49,7 @@ import type {
   NodeItem,
   NodeSim,
   NodeStyle,
+  Phase,
   Sankey,
   ShapeDash,
   ShapeKind,
@@ -54,11 +58,12 @@ import type {
   Vec2,
 } from '../model/types'
 import { isLoop, isLoopLogic } from '../model/loopLogic'
-import { readShapePictureWords, shapePictureLanded } from '../model/pictureFill'
+import { readShapePictureWords } from '../model/pictureFill'
 import { isPrompt } from '../model/prompt'
 import { readRadiusWord } from '../model/radiusWord'
 import { animateWord, cornerWord, DOCUMENT_FORMAT, inksWord, isEmbeddedImage, parseDocument, readAccountId, readLater, readState, textPlateWord, zoneFrameWord, zoneStrengthWord, zoneTitleWord } from '../model/validate'
 import type { Fragment } from '../store/docStore'
+import { diagramTurned, insideLanded, namesPhase, shapeLanded, themesOfPaste, wireLanded, withArrivingDiagrams, withArrivingPhases } from './pasteLevels'
 
 /**
  * The clipboard format: a self-contained piece of a diagram (shapes plus the connectors between them) as JSON
@@ -80,6 +85,11 @@ const MAX_LAYER_NAME_LENGTH = 200
 const MAX_WAYPOINTS = 64
 
 export interface ClipboardFragment extends Fragment {
+  /**
+   * The drawing that the shapes were copied from, by its id: pasted there, a shape opens the diagram that is there.
+   * A text that does not say it is told by what is in its diagrams (`withArrivingDiagrams`).
+   */
+  drawing?: ID
   /**
    * For every layer the shapes came from: how many layers above (+) or below (−) the anchor layer it was.
    * Pasting maps the anchor onto the active layer and keeps the others the same distance away, so a piece
@@ -115,11 +125,17 @@ export interface ClipboardFragment extends Fragment {
    */
   explanations?: Record<ID, Explanation>
   /**
-   * The entries of the table of files that the copied shapes name, by the ids they have where they were copied
+   * The entries of the table of files that the copied shapes and those of the carried diagrams name, by the ids they
+   * have where they were copied
    * (src/files/carry.ts): an id names nothing in another document, so where the copy lands a file is found by
    * its hash.
    */
   files?: FileTable
+  /**
+   * The phases of the drawing that the shapes were copied from, by id and name, where a copied item or one of a
+   * carried diagram says something of a phase: in another drawing a phase is known by its name.
+   */
+  phases?: Array<Pick<Phase, 'id' | 'name'>>
   /** A connector of the text names a Sankey of which the text holds no record that reads: it is a plain connector, and the paste says so. */
   bandsUnread?: true
   /**
@@ -142,7 +158,8 @@ function explanationsShown(doc: Pick<ArchDocument, 'explanations'>, items: reado
   const shown: Record<ID, Explanation> = {}
   for (const { explainedBy } of items) {
     const explanation = explanationOf(doc, explainedBy)
-    if (explanation) shown[explanation.id] = structuredClone(explanation)
+    // One explanation can be shown by thousands of them: it is copied once.
+    if (explanation && !Object.hasOwn(shown, explanation.id)) shown[explanation.id] = structuredClone(explanation)
   }
   return Object.keys(shown).length > 0 ? shown : undefined
 }
@@ -211,6 +228,7 @@ export function buildFragment(doc: ArchDocument, nodeIds: readonly ID[], anchorL
   )
 
   const fragment: ClipboardFragment = {
+    drawing: doc.id,
     nodes: nodes.map((n) => structuredClone(n)),
     edges: edges.map((e) => structuredClone(e)),
     layerOffsets,
@@ -222,8 +240,10 @@ export function buildFragment(doc: ArchDocument, nodeIds: readonly ID[], anchorL
   if (diagrams) fragment.diagrams = diagrams
   const explanations = explanationsShown(doc, [...nodes, ...edges, ...itemsIn(Object.values(diagrams ?? {}))])
   if (explanations) fragment.explanations = explanations
-  const files = carriedFiles(doc, nodes)
+  const files = carriedFiles(doc, [...nodes, ...Object.values(diagrams ?? {}).flatMap((diagram) => Object.values(diagram.nodes))])
   if (files) fragment.files = files
+  const inside = Object.values(diagrams ?? {}).flatMap((diagram) => [...Object.values(diagram.nodes), ...Object.values(diagram.edges)])
+  if ([...nodes, ...edges, ...inside].some(namesPhase)) fragment.phases = namesOf(phasesOf(doc))
   const sankeys = sankeysCopied(doc, nodes, edges)
   if (sankeys) fragment.sankeyRecords = sankeys
   const homeLoops = homeLoopsCopied(doc, nodes)
@@ -231,10 +251,13 @@ export function buildFragment(doc: ArchDocument, nodeIds: readonly ID[], anchorL
   return fragment
 }
 
+const namesOf = (phases: readonly Phase[]): ClipboardFragment['phases'] => phases.map(({ id, name }) => ({ id, name }))
+
 export function serializeFragment(fragment: ClipboardFragment): string {
   return JSON.stringify({
     [markWritten('fragment')]: FRAGMENT_MARK,
     version: FRAGMENT_VERSION,
+    drawing: fragment.drawing,
     nodes: fragment.nodes,
     edges: fragment.edges,
     layerOffsets: fragment.layerOffsets,
@@ -244,6 +267,7 @@ export function serializeFragment(fragment: ClipboardFragment): string {
     diagrams: fragment.diagrams,
     explanations: fragment.explanations,
     files: fragment.files,
+    phases: fragment.phases,
     sankeyRecords: fragment.sankeyRecords,
     homeLoops: fragment.homeLoops,
   })
@@ -380,14 +404,6 @@ function ownArtwork(value: unknown): string | undefined {
 function builtInArtwork(value: unknown): string | undefined {
   const id = text(value, 200)
   return id && packArtwork(id) ? id : undefined
-}
-
-/**
- * Whether an artwork shape has nothing left to be drawn from: no parts, no picture of its own or by name, and no
- * stored 3D model.
- */
-function lostArtwork(shape: Pick<NodeItem, 'kind' | 'parts' | 'artSvg' | 'art' | 'file'>): boolean {
-  return shape.kind === 'art' && !shape.parts && !shape.artSvg && !shape.art && !namesModel(shape)
 }
 
 /** @param theme the shape theme the fragment was copied in */
@@ -624,6 +640,8 @@ export function parseFragment(input: string): ClipboardFragment | null {
   // A layer is named by any word: made from entries, each name is an entry of the table's own.
   const layerOffsets: Record<ID, number> = Object.fromEntries(nodes.map((node) => [node.layerId, Math.round(finite(ownEntry(rawOffsets, node.layerId), -100, 100) ?? 0)]))
   const fragment: ClipboardFragment = { nodes, edges, layerOffsets }
+  const drawing = text(raw.drawing, 200)
+  if (drawing) fragment.drawing = drawing
   if (theme) fragment.theme = theme
   const palette = oneOf(ownEntry(raw, 'palette'), LOOKS_ASKED)
   if (palette) fragment.palette = palette
@@ -639,14 +657,16 @@ export function parseFragment(input: string): ClipboardFragment | null {
   }
   if (layerLooks.size > 0) fragment.layerLooks = Object.fromEntries(layerLooks)
 
-  const { diagrams, explanations } = parseCarried(raw.diagrams, raw.explanations, nodes, edges)
+  // The cards of the files the shapes name, read as a document's table is: nothing of an entry is trusted.
+  const files = readFiles(raw.files, () => undefined)
+  if (files && Object.keys(files).length > 0) fragment.files = files
+  const phases = parsePhases(raw.phases)
+  if (phases) fragment.phases = phases
+  const { diagrams, explanations } = parseCarried(raw, fragment, nodes, edges)
   if (diagrams) fragment.diagrams = diagrams
   if (explanations) fragment.explanations = explanations
   const notWhole = isRecord(raw.explanations) ? notArrivedWhole(raw.explanations, explanations ?? {}) : 0
   if (notWhole > 0) fragment.explanationsNotWhole = notWhole
-  // The cards of the files the shapes name, read as a document's table is: nothing of an entry is trusted.
-  const files = readFiles(raw.files, () => undefined)
-  if (files && Object.keys(files).length > 0) fragment.files = files
   // A record travels with its bands alone: one that no connector of the copy names is not carried.
   const named = new Set(edges.map((edge) => edge.sankey))
   const carried = [...records].filter(([id]) => named.has(id))
@@ -740,6 +760,16 @@ function parseHomeLoops(raw: unknown, nodes: readonly NodeItem[]): Record<ID, Ho
   return loops.length > 0 ? Object.fromEntries(loops.map((loop) => [loop.id, loop])) : undefined
 }
 
+/** Reads the phases that a copy says, by the reader of whole documents, as the phases of a document with nothing in it. Nothing where the text says none. */
+function parsePhases(raw: unknown): ClipboardFragment['phases'] {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined
+  try {
+    return namesOf(phasesOf(parseDocument({ ...emptyShell(), nodes: {}, edges: {}, phases: raw }).doc))
+  } catch {
+    return undefined
+  }
+}
+
 /** Says which explanation a pasted shape or connector shows, as the reader of whole documents answered it: the name it found, or none. */
 function nameAsRead(item: Named, read: Named | undefined): void {
   if (read?.explainedBy) item.explainedBy = read.explainedBy
@@ -756,8 +786,8 @@ function nameAsRead(item: Named, read: Named | undefined): void {
  * shows; a name that found no explanation among those that came is taken off its item.
  */
 function parseCarried(
-  rawDiagrams: unknown,
-  rawExplanations: unknown,
+  { diagrams: rawDiagrams, explanations: rawExplanations }: Raw,
+  { files, phases }: Pick<ClipboardFragment, 'files' | 'phases'>,
   nodes: readonly NodeItem[],
   edges: readonly EdgeItem[],
 ): Pick<ClipboardFragment, 'diagrams' | 'explanations'> {
@@ -775,6 +805,9 @@ function parseCarried(
         edges.map((edge) => [edge.id, { ...createEdge({ id: edge.id, source: edge.source.nodeId, target: edge.target.nodeId }), ...defined({ explainedBy: edge.explainedBy }) }]),
       ),
       diagrams: opens ? rawDiagrams : undefined,
+      // What the shapes of those diagrams say of files and of phases is held to those that came along. The bytes of a file were read with its card.
+      files: opens && files ? Object.fromEntries(Object.entries(files).map(([id, { data: _bytes, ...card }]) => [id, card])) : undefined,
+      phases,
       explanations: isRecord(rawExplanations) ? rawExplanations : undefined,
     }
     read = parseDocument(shell).doc
@@ -809,6 +842,9 @@ export function fragmentBounds(fragment: Fragment): Rect2 | null {
   return footprintUnion(fragment.nodes)
 }
 
+/** The fragment as it arrives in `doc`: what of its phases, its explanations and its diagrams the drawing has already, and the ids that the others get. */
+export const asArriving = (fragment: ClipboardFragment, doc: ArchDocument): ClipboardFragment => withArrivingDiagrams(withArrivingExplanations(withArrivingPhases(fragment, doc), doc), doc)
+
 /** What a paste has to add to a document first, so that the fragment arrives whole. */
 export interface PastePlan {
   /** Layers to add on top of the stack, the nearest to it first; null where no copied shape says what it was. */
@@ -823,6 +859,12 @@ export interface PastePlan {
   withoutDiagram: number
   /** Explanations to add in the same step as the diagrams: the ones the shapes and connectors of those diagrams show. */
   explanations: Explanation[]
+  /** The files of the copy that the pasted shapes and the added diagrams name: the caller lays them before both. */
+  files?: FileTable
+  /** The bound of a document that the shapes alone would break: nothing of the paste is laid. */
+  past?: PastBound
+  /** The bound that the diagrams inside would break: none of them comes along, and the shapes land without them. */
+  insidePast?: PastBound
   /** How many of the shapes stood by a 3D model whose file did not come along: each arrives as a plain shape. */
   withoutModel: number
 }
@@ -853,23 +895,14 @@ export function withArrivingExplanations(fragment: ClipboardFragment, doc: ArchD
 }
 
 /**
- * A shape of a diagram that a paste lays anew, in its colour. The picture that it wore does not come along: the id
- * is of the table of the drawing that it was copied in, and names nothing in this one, or another file.
- */
-function withoutPicture(shape: NodeItem): NodeItem {
-  const style = shapePictureLanded(shape.style, () => undefined)
-  return style === shape.style ? shape : { ...shape, style }
-}
-
-/**
  * What pasting the fragment with its anchor layer on `activeLayerId` needs from the document: layers above and
  * below when it has too few to keep the fragment's storeys apart, and the diagrams inside the shapes when it
  * does not have them. Pure: the caller makes the changes, then places the fragment with `retargetFragment`.
  *
- * A diagram the document already has under the same id is the same diagram (cut and paste, a copy within one
- * document): it is not added again, and the pasted shape opens the one that is there. The explanations that the
- * shapes and connectors of the added diagrams show are named with them (`explanations`), as they arrive
- * (`withArrivingExplanations`, which the caller has asked first).
+ * The caller has asked `asArriving` first: a diagram the document has under the same id is then the same diagram.
+ * It is not added again, and the pasted shape opens the one that is there. The added diagrams are as they land, with
+ * the ids that their files have once the caller has laid the files of the copy, and the explanations that their
+ * shapes and connectors show are named with them (`explanations`).
  */
 export function planPaste(fragment: ClipboardFragment, doc: ArchDocument, activeLayerId: ID): PastePlan {
   const active = Math.max(0, layerIndex(doc, activeLayerId))
@@ -889,74 +922,85 @@ export function planPaste(fragment: ClipboardFragment, doc: ArchDocument, active
   const layersBelow = lacking.below.map((offset) => lookAt.get(offset) ?? null)
 
   const have = subDiagramsOf(doc)
-  const from = isShapeTheme(fragment.theme) ? fragment.theme : CLASSIC_THEME
-  const to = shapeThemeOf(doc)
-  const added = new Map<ID, SubDiagram>()
-  const wanted: ID[] = []
-  let withNewDiagram = 0
-  let withoutDiagram = 0
-  for (const node of fragment.nodes) {
-    if (!node.explodesTo || diagramIn(have, node.explodesTo)) continue
-    if (diagramIn(fragment.diagrams, node.explodesTo)) {
-      withNewDiagram += 1
-      wanted.push(node.explodesTo)
-    } else {
-      withoutDiagram += 1
-    }
+  const opening = fragment.nodes.flatMap((node) => (node.explodesTo && !diagramIn(have, node.explodesTo) ? [node.explodesTo] : []))
+  const landing = diagramsLanding(fragment, have, opening)
+  const { past, insidePast } = boundsPast(fragment, doc, landing)
+  const inside = insidePast ? [] : landing
+  const withNewDiagram = insidePast ? 0 : opening.filter((id) => diagramIn(fragment.diagrams, id)).length
+
+  const arriving = [...fragment.nodes, ...inside.flatMap((diagram) => Object.values(diagram.nodes))]
+  const carried = carriedFiles(fragment, arriving)
+  const files = landedIds(carried, withCarried(doc.files, carried, () => withRoom(doc)))
+  const themes = themesOfPaste(fragment, doc)
+  /** A shape of a diagram that is added: one that opens a diagram that did not come along opens none here. */
+  const landed = (node: NodeItem): NodeItem => {
+    const copy = insideLanded(node, doc, themes, files)
+    if (copy.explodesTo && !diagramIn(have, copy.explodesTo) && !diagramIn(fragment.diagrams, copy.explodesTo)) delete copy.explodesTo
+    return copy
   }
+  const diagrams = inside.map((diagram) => diagramTurned(diagram, landed, (edge) => wireLanded(edge, doc)))
+  const explanations = Object.values(explanationsShown(fragment, itemsIn(diagrams)) ?? {})
+  const withoutModel = arriving.filter((node) => namesModel(node) && lostArtwork({ ...node, file: files.file(node) })).length
+  return { layersAbove, layersBelow, diagrams, withNewDiagram, withoutDiagram: opening.length - withNewDiagram, explanations, files: carried, withoutModel, ...(past && { past }), ...(insidePast && { insidePast }) }
+}
+
+/** The diagrams of the copy that these ids open and `have` holds not, with everything further in, each once, as the copy has them. */
+function diagramsLanding(fragment: ClipboardFragment, have: Record<ID, SubDiagram>, opening: readonly ID[]): SubDiagram[] {
+  const found = new Map<ID, SubDiagram>()
+  const wanted = [...opening]
   while (wanted.length > 0) {
     const id = wanted.pop()!
     const diagram = diagramIn(fragment.diagrams, id)
-    if (!diagram || added.has(id) || diagramIn(have, id)) continue
-    // A document is drawn in one shape theme, the diagrams inside its shapes included.
-    const nodes: Record<ID, NodeItem> = {}
-    for (const node of Object.values(diagram.nodes)) {
-      const copy = withoutPicture(restyleNode(node, from, to))
-      // A diagram further in that did not come along cannot be opened here.
-      if (copy.explodesTo && !diagramIn(have, copy.explodesTo) && !diagramIn(fragment.diagrams, copy.explodesTo)) {
-        const { explodesTo: _lost, ...plain } = copy
-        nodes[node.id] = plain
-      } else {
-        nodes[node.id] = copy
-        if (copy.explodesTo) wanted.push(copy.explodesTo)
-      }
-    }
-    added.set(id, { ...diagram, nodes })
+    if (!diagram || found.has(id) || diagramIn(have, id)) continue
+    found.set(id, diagram)
+    for (const node of Object.values(diagram.nodes)) if (node.explodesTo) wanted.push(node.explodesTo)
   }
-  const diagrams = [...added.values()]
-  const explanations = Object.values(explanationsShown(fragment, itemsIn(diagrams)) ?? {})
-  // The files the copy carries are laid into the document's table before its shapes are placed.
-  const files = withCarried(doc.files, fragment.files, () => withRoom(doc))
-  const withoutModel = fragment.nodes.filter((node) => namesModel(node) && lostArtwork({ ...node, file: landedFile(node, fragment.files, files) })).length
-  return { layersAbove, layersBelow, diagrams, withNewDiagram, withoutDiagram, explanations, withoutModel }
+  return [...found.values()]
 }
 
 /**
- * The id a copied shape's file has in the table of the document the copy lands in. A file is the same file by its
- * bytes, and a shape keeps only a file it may show: on an artwork shape a 3D model alone (`readShapeFile`).
- * Undefined where the file did not come along or is not one the shape may show.
+ * The bounds of a document that a paste would break (`pastBound` of the model), counted before anything is laid:
+ * by its shapes and connectors alone, and by those with the diagrams that they bring. The loops and the Sankeys
+ * between the copied shapes are not counted here: they are left out one by one where they find no room.
  */
-function landedFile(shape: Pick<NodeItem, 'kind' | 'file'>, carried: FileTable | undefined, landing: FileTable | undefined): string | undefined {
-  return readShapeFile(arrivingFile(shape.file, carried, landing), landing, shape.kind, () => undefined)
+function boundsPast(fragment: ClipboardFragment, doc: ArchDocument, diagrams: readonly SubDiagram[]): Pick<PastePlan, 'past' | 'insidePast'> {
+  const stays = { ...tallyOf(liveDiagrams(doc).map((one) => one.content)), diagrams: Object.keys(subDiagramsOf(doc)).length, explanations: Object.keys(doc.explanations ?? {}).length, kinds: 0 }
+  const shapes = { nodes: Object.fromEntries(fragment.nodes.map((node) => [node.id, node])), edges: Object.fromEntries(fragment.edges.map((edge) => [edge.id, edge])) }
+  const pastWith = (inside: readonly SubDiagram[]): PastBound | undefined => {
+    const shown = explanationsShown(fragment, [...fragment.nodes, ...fragment.edges, ...itemsIn(inside)])
+    const explanations = Object.keys(shown ?? {}).filter((id) => !explanationOf(doc, id)).length
+    return pastBound(stays, { ...tallyOf([shapes, ...inside]), loops: 0, diagrams: inside.length, explanations, kinds: 0 })
+  }
+  const past = pastWith([])
+  if (past) return { past }
+  return { insidePast: diagrams.length > 0 ? pastWith(diagrams) : undefined }
+}
+
+/** A paste as its pictures find room in the drawing: the fragment and the plan, and how many found none. */
+export interface PasteWithRoom {
+  fragment: ClipboardFragment
+  plan: PastePlan
+  unplaced: PicturesPast
 }
 
 /**
- * The id that the picture of a copied shape has in the table of the document the copy lands in: the entry that
- * the copy carries under the id that the style names, found there by its bytes, and a picture in that table.
- * Undefined where the picture did not come along, found no room there, or is a file of another kind there.
+ * The paste with only the pictures that the drawing has room for: those of the explanations that it does not have
+ * yet first, then those of the notes in the diagrams that come along, then those of the copied notes. One that
+ * finds no room is gone in its copy. What was handed in is not changed.
  */
-function landedPicture(id: ID, carried: FileTable | undefined, landing: FileTable | undefined): ID | undefined {
-  return readFileRef(arrivingFile(id, carried, landing), landing, 'picture', () => undefined)
-}
-
-/**
- * A copy whose stored 3D model did not arrive, as a paste leaves any shape whose artwork did not come: drawn the
- * way its concept is drawn in this document's shape theme, or as a plain box. The size and style it had were the
- * model's and go with it; its name, its place and whatever else travels with a shape stay.
- */
-function withoutArtwork(copy: NodeItem, theme: string): NodeItem {
-  const look = createNode({ layerId: copy.layerId, concept: copy.concept, theme })
-  return { ...copy, kind: look.kind, size: look.size, style: look.style, ...(look.art ? { art: look.art } : {}) }
+export function withPictureRoom(fragment: ClipboardFragment, plan: PastePlan, doc: ArchDocument): PasteWithRoom {
+  const inside = itemsIn(plan.diagrams)
+  const arriving = Object.values(explanationsShown(fragment, [...fragment.nodes, ...fragment.edges, ...inside]) ?? {}).filter((one) => !explanationOf(doc, one.id))
+  const noted = (shape: NodeItem): NodeItem => (shape.pictures ? { ...shape, pictures: [...shape.pictures] } : shape)
+  const diagrams = plan.diagrams.map((diagram) => diagramTurned(diagram, noted, (edge) => edge))
+  const nodes = fragment.nodes.map(noted)
+  const unplaced = picturesPast(doc, arriving, [...diagrams.flatMap((diagram) => Object.values(diagram.nodes)), ...nodes])
+  const explanations = { ...fragment.explanations, ...Object.fromEntries(arriving.map((one) => [one.id, one])) }
+  return {
+    fragment: { ...fragment, nodes, ...(fragment.explanations && { explanations }) },
+    plan: { ...plan, diagrams, explanations: plan.explanations.map((one) => explanations[one.id] ?? one) },
+    unplaced,
+  }
 }
 
 /**
@@ -976,34 +1020,23 @@ export function retargetFragment(fragment: ClipboardFragment, doc: ArchDocument,
   const active = Math.max(0, layerIndex(doc, activeLayerId))
   const top = doc.layers.length - 1
   const diagrams = subDiagramsOf(doc)
-  const from = isShapeTheme(fragment.theme) ? fragment.theme : CLASSIC_THEME
-  const to = shapeThemeOf(doc)
+  const themes = themesOfPaste(fragment, doc)
   /** The item as it arrives: without the name of an explanation that neither came along nor is in the document. */
   const explained = <T extends Named>(item: T): T => {
     if (item.explainedBy === undefined || explanationOf(fragment, item.explainedBy) || explanationOf(doc, item.explainedBy)) return item
     const { explainedBy: _lost, ...plain } = item
     return plain as T
   }
-  // Many shapes may wear one picture: the table of the document is asked once for each picture, not once a shape.
-  const pictures = new Map<ID, ID | undefined>()
-  const pictureHere = (id: ID): ID | undefined => {
-    if (!pictures.has(id)) pictures.set(id, landedPicture(id, fragment.files, doc.files))
-    return pictures.get(id)
-  }
+  const files = landedIds(fragment.files, doc.files)
   const nodes = fragment.nodes.map((node) => {
     const offset = layersAway(fragment, node)
     const wanted = doc.layers[Math.max(0, Math.min(top, active + offset))]
     const layer = wanted.visible && !wanted.locked ? wanted : doc.layers[active]
-    const copy: NodeItem = { ...restyleNode(node, from, to), layerId: layer.id }
+    // A file is the same file by its bytes: what the copy shows and wears has the id it has here, or is left out.
+    const copy: NodeItem = { ...shapeLanded(node, themes, files), layerId: layer.id }
     delete copy.locked
     if (copy.explodesTo && !diagramIn(diagrams, copy.explodesTo)) delete copy.explodesTo
-    // A file is the same file by its bytes: the copy names the id they have in this document, or no file.
-    const file = landedFile(copy, fragment.files, doc.files)
-    if (file === undefined) delete copy.file
-    else copy.file = file
-    // So is the picture that it wears: the id it has here, or the copy stands in its colour. The text of the clipboard and the copy held in the page are read alike.
-    copy.style = shapePictureLanded(copy.style, pictureHere)
-    return explained(lostArtwork(copy) ? withoutArtwork(copy, to) : copy)
+    return explained(copy)
   })
   const edges = fragment.edges.map(explained)
   const explanations = explanationsShown(fragment, [...nodes, ...edges])
