@@ -428,6 +428,11 @@ A server that runs need not be started again. Where the package is missing, for 
 leave out optional packages, `doctor` says so and gives the line that adds it too, with its version: another
 version asks for another Chromium.
 
+**Several at once, by hand.** File, "Export as", "Several diagrams…" lists the diagrams of your workspace with a
+tick each and makes one file: a web page with all of them live, a picture of each in a .zip, or one picture with all of
+them. The page needs nothing of the above. The pictures are drawn by the server in that Chromium, so the window
+says what is missing where it cannot draw.
+
 (Not tried: Chromium was already there.)
 
 **A release you unpacked** carries the package too. In the release's folder:

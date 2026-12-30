@@ -49,6 +49,9 @@ const sourceOf = async (file) => (await runnerImport(from(file), { root: ROOT, c
 
 const { latePart, CUT_PART, SWAPPED_OUT } = await sourceOf('src/embed/build/viewerCuts.ts')
 const { packWordsLeftOut } = await sourceOf('src/embed/build/packWordsLeftOut.ts')
+const { pictureInShort } = await sourceOf('src/embed/build/pictureInShort.ts')
+const { sharedFont } = await sourceOf('src/embed/build/sharedFonts.ts')
+const { woffOfWoff2 } = await sourceOf('src/embed/build/woffOfWoff2.ts')
 const { styleModule } = await sourceOf('src/embed/build/styleText.ts')
 const { weightsOf, weightLines, filesHead, WEIGHTS_HEAD } = await sourceOf('src/embed/build/weights.ts')
 const { writtenForAScript, asciiWhole, singleQuoted, refusedIn, notForHandingOut, VIEWER_BUDGET } = await sourceOf('src/embed/build/stageText.ts')
@@ -90,7 +93,32 @@ function packLoaded(id) {
   return asText ? { code: `export default ${JSON.stringify(shorter)}`, moduleType: 'js' } : shorter
 }
 
-/** Cuts the late parts, lays the stand-ins, leaves the words of the packs out and turns each style sheet into a module, by the tables of src/embed/build. */
+/** A picture of a pack that is asked for as a text, in fewer letters. Null for every other file. */
+function pictureLoaded(id) {
+  const file = named(id)
+  if (!file.startsWith('builtin/') || !id.endsWith('.svg?raw')) return null
+  return { code: `export default ${JSON.stringify(pictureInShort(readFileSync(from(file), 'utf8')))}`, moduleType: 'js' }
+}
+
+/** The address of the one file that the page and the stage share of a font, as the stage asks for it. */
+const sharedFile = (font) => `${from(font)}.woff?url`
+
+/** The one file of a shared font as the address that the stage reads it by. Null for every other file. */
+function fontLoaded(id) {
+  const font = id.endsWith('.woff?url') ? sharedFont(named(id)) : undefined
+  if (font === undefined) return null
+  const file = orStop(() => woffOfWoff2(readFileSync(from(`${font}.woff2`))))
+  return { code: `export default ${JSON.stringify(`data:font/woff;base64,${file.toString('base64')}`)}`, moduleType: 'js' }
+}
+
+/** The file that a face of a style sheet names: the shared one, or its own bytes. */
+function fileOfAFace(sheet, address) {
+  const file = resolve(dirname(sheet), address)
+  const font = sharedFont(named(file))
+  return font === undefined ? { bytes: readFileSync(file).toString('base64') } : { module: sharedFile(font) }
+}
+
+/** Cuts the late parts, lays the stand-ins, leaves the words of the packs out, shortens their pictures, lays a shared font once and turns each style sheet into a module, by the tables of src/embed/build. */
 function cutsOfTheViewer() {
   return {
     name: 'cuts-of-the-viewer',
@@ -114,9 +142,9 @@ function cutsOfTheViewer() {
       order: 'pre',
       handler(id) {
         if (id === CUT) return CUT_PART
-        if (!id.startsWith(LAID)) return packLoaded(id)
+        if (!id.startsWith(LAID)) return packLoaded(id) ?? pictureLoaded(id) ?? fontLoaded(id)
         const sheet = id.slice(LAID.length, -'.js'.length)
-        return styleModule(readFileSync(sheet, 'utf8'), (address) => readFileSync(resolve(dirname(sheet), address)).toString('base64'), from('src/embed/build/laidStyles.ts'))
+        return styleModule(readFileSync(sheet, 'utf8'), (address) => fileOfAFace(sheet, address), from('src/embed/build/laidStyles.ts'))
       },
     },
   }

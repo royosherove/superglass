@@ -1,16 +1,17 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { RefObject } from 'react'
-import { BoxGeometry, Color as LinearColor, DoubleSide, MeshLambertMaterial, PlaneGeometry } from 'three'
-import type { Mesh, MeshBasicMaterial } from 'three'
+import { BoxGeometry, Color as LinearColor, DoubleSide, Matrix4, MeshLambertMaterial, PlaneGeometry, Vector3 } from 'three'
+import type { Camera, Mesh, MeshBasicMaterial, OrthographicCamera } from 'three'
 import { mix } from '../../model/colors'
 import type { Color, Size3 } from '../../model/types'
 import type { ShapeParts } from '../../solid/parts'
+import { seenFrom } from '../../solid/seeThrough'
 import { fit, frontFit } from '../../solid/solid'
 import { MATTE_GAIN } from '../stage/lighting'
 import { noRaycast, PULSE_GLOW, SHADOW_PRESENCE } from './constants'
 import { PictureNote } from './NodePicture'
 import { paintOpacity, usePresencePaint } from './presence'
-import { releaseStageSolid, retainStageSolid, stageModel, stageSolid } from './solids'
+import { releaseStageSolid, retainStageSolid, showFrom, stageModel, stageSolid } from './solids'
 import type { ModelHere } from './stageModels'
 
 export interface NodeModelProps {
@@ -42,6 +43,23 @@ const SOLID = new MeshLambertMaterial({ vertexColors: true, color: new LinearCol
  */
 const MODEL = SOLID.clone()
 MODEL.side = DoubleSide
+/**
+ * The parts of a figure that are seen through: how solid each is stands in its colours. They hide nothing from one
+ * another, and only their sides that face the viewer are drawn, so that a part is as solid as it says.
+ */
+const SEEN_THROUGH = SOLID.clone()
+SEEN_THROUGH.transparent = true
+SEEN_THROUGH.depthWrite = false
+
+const eye = new Vector3()
+const inward = new Matrix4()
+/** Asked as the parts that are seen through are about to be drawn: puts them in order for the camera that draws them. */
+function orderFor(this: Mesh, _renderer: unknown, _scene: unknown, camera: Camera): void {
+  inward.copy(this.matrixWorld).invert()
+  if ((camera as OrthographicCamera).isOrthographicCamera) eye.setFromMatrixColumn(camera.matrixWorld, 2).transformDirection(inward)
+  else eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inward)
+  showFrom(this.geometry, seenFrom(eye.x, eye.y, eye.z))
+}
 const UNIT_BOX = new BoxGeometry(1, 1, 1)
 const UNIT_PLANE = new PlaneGeometry(1, 1)
 const FACE_UP: [number, number, number] = [-Math.PI / 2, 0, 0]
@@ -63,7 +81,8 @@ const LIFT = 0.15
  *
  * It is drawn as artwork's relief is: one mesh with the colours in its geometry, one material shared by every
  * solid while it is simply there, and a material of the shape's own only while it is faint or flashing. Nothing
- * of it is picked: the shape's pick target is the block of its base.
+ * of it is picked: the shape's pick target is the block of its base. The parts of a figure that are seen through are
+ * a second mesh, drawn after everything solid, and they throw no shadow: what is faint throws none.
  */
 export const NodeModel = memo(function NodeModel({ parts, model, says, size, fill, opacity, shadow, pulse, flat }: NodeModelProps) {
   const body = model?.body
@@ -76,15 +95,19 @@ export const NodeModel = memo(function NodeModel({ parts, model, says, size, fil
   }, [held])
 
   const solid = useRef<Mesh>(null)
+  const seeThrough = useRef<Mesh>(null)
   const picture = useRef<MeshBasicMaterial>(null)
   const plate = useRef<MeshLambertMaterial>(null)
   // The material every body of this sort shares while it is simply there; the shape's own is a copy of it.
   const shared = parts ? SOLID : MODEL
   const own = useRef<MeshLambertMaterial | null>(null)
+  const ownSeeThrough = useRef<MeshLambertMaterial | null>(null)
   useEffect(
     () => () => {
       own.current?.dispose()
       own.current = null
+      ownSeeThrough.current?.dispose()
+      ownSeeThrough.current = null
     },
     [shared],
   )
@@ -97,14 +120,19 @@ export const NodeModel = memo(function NodeModel({ parts, model, says, size, fil
     const glow = state.current.pulse
     paintOpacity(plate.current, shown * PLATE_OPACITY)
     paintOpacity(picture.current, shown, true)
-    if (!solid.current) return
-    if (shown >= 1 && glow === 0) solid.current.material = shared
-    else {
-      const material = (own.current ??= shared.clone())
-      paintOpacity(material, shown)
+    const lit = (material: MeshLambertMaterial): MeshLambertMaterial => {
       material.emissive.set(flash)
       material.emissiveIntensity = glow * PULSE_GLOW
-      solid.current.material = material
+      return material
+    }
+    const plain = shown >= 1 && glow === 0
+    if (solid.current) {
+      if (!plain) paintOpacity((own.current ??= shared.clone()), shown)
+      solid.current.material = plain ? shared : lit(own.current as MeshLambertMaterial)
+    }
+    if (seeThrough.current) {
+      if (!plain) (ownSeeThrough.current ??= SEEN_THROUGH.clone()).opacity = shown
+      seeThrough.current.material = plain ? SEEN_THROUGH : lit(ownSeeThrough.current as MeshLambertMaterial)
     }
   }
   // Nothing faint throws a shadow, whether it is faint by nature or for the moment.
@@ -127,6 +155,7 @@ export const NodeModel = memo(function NodeModel({ parts, model, says, size, fil
   })
 
   const lying = held && flat ? held.lying(model?.picture) : null
+  const [body3d, body3dSeeThrough] = held && !flat ? [held.geometry(), held.seeThrough()] : [null, null]
   const scale = !held ? 1 : lying ? frontFit(held.solid, size, lying.along) : fit(held.solid, size)
   return (
     <>
@@ -138,8 +167,18 @@ export const NodeModel = memo(function NodeModel({ parts, model, says, size, fil
           <meshBasicMaterial ref={picture} map={lying.texture} color={lying.tint} transparent depthWrite={false} toneMapped={false} />
         </mesh>
       )}
-      {held && !flat && (
-        <mesh ref={solid} geometry={held.geometry()} material={shared} scale={scale} castShadow={castsShadow} receiveShadow raycast={noRaycast} />
+      {body3d && <mesh ref={solid} geometry={body3d} material={shared} scale={scale} castShadow={castsShadow} receiveShadow raycast={noRaycast} />}
+      {held && body3dSeeThrough && (
+        <mesh
+          ref={seeThrough}
+          geometry={body3dSeeThrough}
+          material={SEEN_THROUGH}
+          position={[0, (held.solid.height * scale) / 2, 0]}
+          scale={scale}
+          receiveShadow
+          raycast={noRaycast}
+          onBeforeRender={orderFor}
+        />
       )}
       {says !== undefined && <PictureNote text={says} fontSize={Math.min(13, size.width / 11)} opacity={opacity} width={size.width} depth={size.depth} y={PLATE_HEIGHT + LIFT} />}
     </>

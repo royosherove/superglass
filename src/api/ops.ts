@@ -16,7 +16,7 @@ import { lookAtPackSets } from '../extend/icons/packSetsHere'
 import { svgWorkOfBatch } from '../art/readSvg'
 import type { SvgWork } from '../art/readSvg'
 import { judgeSentArtwork, readSentArtwork } from './sentArtwork'
-import { bodyParts } from '../solid/body'
+import { bodyParts, wearFigure } from '../solid/body'
 import { builtParts, giveHeight, KEEP, liesFlat, noFigureOf, readSentParts, sentParts, standOnBase, takeParts } from './sentParts'
 import type { SentBeside } from './sentParts'
 import { svgParts } from './svgPart'
@@ -74,7 +74,8 @@ import { GLOW_BOUNDS, HALO_GONE } from '../look/glow'
 import { batchHand, began, beginsAgain, handWins, laidIntoLook } from '../look/hand'
 import type { BatchHand } from '../look/hand'
 import { brandWork, layerIntoBrand } from '../look/brand'
-import { joinsLook } from '../look/joins'
+import type { Brand } from '../look/brand'
+import { connectorJoins, joinsLook } from '../look/joins'
 import { keptOf, LOOKS_ASKED, withKept } from '../look/kept'
 import { fillNamed, fillsInUse } from '../look/fillsInUse'
 import type { FillInUse } from '../look/fillsInUse'
@@ -218,9 +219,11 @@ import type {
   WorkKindId,
 } from '../model/types'
 import { arrangedLeaves, leftToFixIn, ordersIn } from './arrangedLeaves'
-import { brandAsked, brandLaid, COLOURS_ARE_A_BRAND, connectorJoins, FONT_IS_OF_A_BRAND, withRoad } from './brandLaid'
+import { brandAsked, brandLaid, COLOURS_ARE_A_BRAND, FONT_IS_OF_A_BRAND, withRoad } from './brandLaid'
 import type { BrandAsked } from './brandLaid'
 import type { BrandsDoor } from './brandsForBatch'
+import { brandPicture } from './brandPicture'
+import type { BrandWorn } from './brandPicture'
 import { BATCH_KINDS_TELL, LAYING_PLACE_WORK, LEAVES_LABELS, LEGEND_THING_WORK, listedWork, MARKING_THING_WORK, RULE_THING_WORK, ruleLettersWork, toldBeforehand, toldOfDocument, writtenWork } from './batchKindsTell'
 import { NOT_BUNDLED } from './bundlesSaid'
 import { copiesLaidSaid } from './copiesLaidSaid'
@@ -668,6 +671,7 @@ export interface AddShapeOp extends Targeted {
   /**
    * A picture of your own, as SVG text in the artwork format (docs/api.md: a viewBox, plain shapes, no scripts
    * or images). The shape becomes artwork: its footprint follows the picture and its name goes underneath.
+   * "brand:logo" is the logo of the brand that the drawing wears.
    */
   artSvg?: string
   /**
@@ -709,7 +713,7 @@ export interface UpdateShapeOp extends Targeted {
   /**
    * A new picture for ONE shape that is artwork (kind "art"), as SVG text, judged as `addShape` judges it. The
    * shape keeps its id, its connectors and its places in the scenarios; its size follows the picture where it
-   * still had the size its old picture gave it. "keep" beside a new "concept" leaves the picture the shape has.
+   * still had the size its old picture gave it. "brand:logo" is the logo of the brand that the drawing wears. "keep" beside a new "concept" leaves the picture the shape has.
    */
   artSvg?: string
   /**
@@ -2454,6 +2458,8 @@ interface Context {
   originals?: Originals
   /** The brands of the workspace (`ApplyOptions`). */
   brands?: BrandsDoor
+  /** The brand that this batch laid last, with its pictures, which a drawing does not keep. */
+  brandHere: { brand?: Brand }
   /** The diagrams of the workspace under whose names createSubDiagram made an empty one in this batch. */
   madeEmpty: Set<ID>
   /** The interface the batch draws for: what `connect` gives a new connector, and what `reverse` lays and says of a run (12.1). */
@@ -4382,7 +4388,7 @@ const addShape: Handler = (c, f, scope) => {
   if (overFull) c.fail(notRead('"image"', overFull))
   const file = keptFile(c, f.peek('file'), { kind, image, artSvg: f.peek('artSvg'), parts: readSentParts(f), concept: conceptName })
   const sentSvg = readSentArtwork(f)
-  const pictured = svgParts(c.svgWork)
+  const pictured = svgParts(c.svgWork, undefined, brandWorn(c))
   const parts = keptParts(c, f, readSentParts(f), { kind, concept: concept?.id, artSvg: sentSvg, image }, pictured)
   // Of a figure the concept says what it is and gives the name where nothing else does: its size and its colours are those of its parts.
   const meant = parts === undefined ? undefined : concept
@@ -5054,9 +5060,14 @@ function ownBodyWent(c: Context, node: NodeItem, was: Pick<NodeItem, 'artSvg' | 
   if (was.parts !== undefined && node.parts === undefined) say('parts', 'parts')
 }
 
-/** A sent picture as the document keeps it: judged in one place (`sentArtwork.ts`), refused or warned of in the operation's own answer. */
+/** The brand that the drawing wears, and where its pictures are: for a picture that an operation asks of it. */
+const brandWorn = (c: Context) => (): BrandWorn => ({ kept: c.doc.settings.brand, laid: c.brandHere.brand, door: c.brands })
+
+/** A sent picture, or one that is asked of the brand of the drawing ("brand:logo"), as the document keeps it: judged in one place (`sentArtwork.ts`), refused or warned of in the operation's own answer. */
 function keptArtwork(c: Context, sent: string): string {
-  const judged = judgeSentArtwork(sent, c.svgWork)
+  const ofBrand = brandPicture(sent, brandWorn(c))
+  if (ofBrand && 'refusal' in ofBrand) return c.fail(ofBrand.refusal)
+  const judged = judgeSentArtwork(ofBrand?.svg ?? sent, c.svgWork)
   if ('refusal' in judged) return c.fail(judged.refusal)
   for (const line of judged.warnings) c.warn(line)
   return judged.artSvg
@@ -5108,7 +5119,7 @@ function repaint(c: Context, node: NodeItem, artSvg: string): void {
   if (gaveWay.length > 0) c.warn(`${show(node.id)} is drawn by its new picture now, and a shape has one body: ${gaveWay.join(' and ')}.`)
   node.artSvg = artSvg
   delete node.art
-  delete node.parts
+  wearFigure(node, undefined)
   delete node.file
 }
 
@@ -5174,7 +5185,7 @@ const updateShape: Handler = (c, f, scope) => {
   }
   if (zone && nodes.includes(zone)) c.fail(`"in" ${show(zoneReference)} is the shape itself: a zone cannot be put inside itself.`)
   const artSvg = sentSvg === undefined ? undefined : newPictureFor(c, f, nodes, sentSvg)
-  const pictured = svgParts(c.svgWork, nodes.length === 1 ? nodes[0].artSvg : undefined)
+  const pictured = svgParts(c.svgWork, nodes.length === 1 ? nodes[0].artSvg : undefined, brandWorn(c))
   const parts = keptParts(c, f, sentFigure, { kind: f.peek('kind'), concept: typeof f.peek('concept') === 'string' ? findConcept(c.fail, String(f.peek('concept'))).id : undefined, artSvg: sentSvg }, pictured, nodes)
 
   if (nodes.length > 1) tellWritten(c, nodes, f)
@@ -7908,6 +7919,7 @@ function layBrand(c: Context, f: Fields, scope: Scope, asked: BrandAsked): strin
   c.askTheCount()
   // As a look is laid: what the batch wrote up to here is a hand's, and the hand begins again on what the brand leaves.
   const { doc, say, start } = brandLaid(handWins(began(c.hand, c.doc), c.doc), asked, Object.keys(f.source()))
+  c.brandHere.brand = asked.brand === 'none' ? undefined : asked.brand
   c.doc.settings = doc.settings
   c.doc.nodes = doc.nodes
   c.doc.edges = doc.edges
@@ -11036,6 +11048,7 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
     const laidOnOriginals: Context['laidOnOriginals'] = new Map()
     const diagramsMade: Context['diagramsMade'] = new Map()
     const madeEmpty: Context['madeEmpty'] = new Set()
+    const brandHere: Context['brandHere'] = {}
     const layersUpdated: Context['layersUpdated'] = new Set()
     const layersAdded: Context['layersAdded'] = new Map()
     const hand = batchHand(start)
@@ -11095,7 +11108,7 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
         warnings.push(line)
         if (name === 'layout' || name === 'fix') letPass(warnings, [line])
       }
-      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, fixing, leftByLayout, searching, walking, askTheCount, intended, svgWork, zonesCounted, loopsFound, laidOnOriginals, diagramsMade, layersUpdated, layersAdded, hand, loopCounts, labelled, byName, spots, spotsSure, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, hasDiagram: opts.hasDiagram, diagramCalled: opts.diagramCalled, originals: opts.originals, brands: opts.brands, madeEmpty, warnings, index, fail, several: fail, warn }
+      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, fixing, leftByLayout, searching, walking, askTheCount, intended, svgWork, zonesCounted, loopsFound, laidOnOriginals, diagramsMade, layersUpdated, layersAdded, hand, loopCounts, labelled, byName, spots, spotsSure, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, hasDiagram: opts.hasDiagram, diagramCalled: opts.diagramCalled, originals: opts.originals, brands: opts.brands, brandHere, madeEmpty, warnings, index, fail, several: fail, warn }
       // Where the operation before said a bar by hand or gave one a column, the bars follow now: this operation meets
       // the drawing that one operation a batch leaves. A diagram that the batch holds no more is left.
       for (const content of barsBehind) if (diagramIdIn(work, content) !== undefined) laySankeysNow(c, content)

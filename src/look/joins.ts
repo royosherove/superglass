@@ -1,5 +1,5 @@
 import type { EdgeItem, ID, NodeItem, SubDiagram } from '../model/types'
-import { shapeIntoBrand } from './brand'
+import { connectorIntoBrand, shapeIntoBrand } from './brand'
 import type { InBrand } from './brand'
 import { connectorTurned, lookGround, shapeIntoLook, shapeTurned } from './palette'
 import type { Look, LookAsked, LookOf } from './palette'
@@ -19,6 +19,16 @@ import type { Look, LookAsked, LookOf } from './palette'
 export function joinsLook(node: NodeItem, drawing: LookOf & InBrand): NodeItem {
   const branded = shapeIntoBrand(node, drawing)
   return drawing.palette === undefined ? branded : shapeIntoLook(branded, drawing)
+}
+
+/**
+ * A new connector comes in the brand of its drawing and over it in the look, whoever makes it: the operation, the
+ * Connect tool, a command, a pull that is still in the hand. In a drawing with no brand it is the very connector.
+ */
+export function connectorJoins(edge: EdgeItem, drawing: LookOf & InBrand): EdgeItem {
+  if (drawing.brand === undefined) return edge
+  const branded = connectorIntoBrand(edge, drawing)
+  return drawing.palette === undefined ? branded : connectorTurned(branded, { background: drawing.background }, drawing)
 }
 
 /** What a paste holds of a copy: the look that it says, its shapes, its connectors and the diagrams that came along. */

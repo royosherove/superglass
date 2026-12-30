@@ -7,13 +7,13 @@ import { markWritten } from '../model/formatMarks'
  */
 
 const PART_SAYS = {
-  box: '"is", "at", "size", "turn" and "colour"',
-  cylinder: '"is", "at", "size", "turn" and "colour"',
-  cone: '"is", "at", "size", "turn" and "colour"',
-  sphere: '"is", "at", "size", "turn" and "colour"',
-  outline: '"is", "at", "path", "height", "turn" and "colour"',
-  svg: '"is", "svg", "at", "size", "turn" and "colour"',
-  rod: '"is", "from", "to", "width" and "colour"',
+  box: '"is", "at", "size", "turn", "colour", "opacity" and "bevel"',
+  cylinder: '"is", "at", "size", "turn", "colour", "opacity" and "bevel"',
+  cone: '"is", "at", "size", "turn", "colour" and "opacity"',
+  sphere: '"is", "at", "size", "turn", "colour" and "opacity"',
+  outline: '"is", "at", "path", "height", "turn", "colour", "opacity" and "bevel"',
+  svg: '"is", "svg", "at", "size", "turn", "colour", "opacity" and "bevel"',
+  rod: '"is", "from", "to", "width", "colour" and "opacity"',
 } as const
 
 type Kind = keyof typeof PART_SAYS
@@ -46,7 +46,16 @@ export const tooLong = (length: number, most: number): string =>
 export const tooMany = (count: number, most: number): string => `There are ${thousands(count)} parts; at most ${thousands(most)} are taken.`
 export const nameTooLong = (most: number): string => `"name" is a text of at most ${most} characters.`
 export const unknownTopKey = (key: string): string => `${show(key)} is not part of the parts form. It has ${PARTS_MARK}, "name", "size" and "parts".`
-export const tooManyTriangles = (most: number): string => `These parts make more than ${thousands(most)} triangles. Use fewer or simpler parts.`
+/** `bevelled`: a part of the figure has a rounded edge, which takes the most triangles. */
+export const tooManyTriangles = (most: number, bevelled = false): string =>
+  `These parts make more than ${thousands(most)} triangles. ${bevelled ? 'Leave "bevel" out of some, or use' : 'Use'} fewer or simpler parts.`
+
+/** The parts that take a rounded edge, for whoever asks it of another. */
+const BEVELLED = 'A box, a cylinder, an outline and an svg take "bevel".'
+
+/** Said where an outline is too thin for its bevel. */
+const thinnedWords = (parts: number): string =>
+  `The rounded edge of ${countedParts(parts)} is smaller than its "bevel", or left out: the outline is too thin for it.`
 
 /** Said where the outlines of a figure cancel each other. */
 export const NOTHING_STANDS = 'nothing of these parts can be seen: their outlines take each other away. Give each outline an area of its own.'
@@ -54,9 +63,6 @@ export const NOTHING_STANDS = 'nothing of these parts can be seen: their outline
 /** Said where the figures and the pictures of a batch have drawn what one batch may. */
 export const BUILD_SPENT =
   'the figures and pictures of this batch take more work than one batch may. Send this shape and those after it in another batch, or give its outlines fewer points and holes.'
-
-/** The way to a see-through figure, for whoever asks it of one part. */
-const WHOLE_FIGURE_OPACITY = 'For the whole figure: "style": { "opacity": 0.4 } beside "parts".'
 
 /** How a picture is sent as a part, for whoever has a logo or any other SVG. */
 export const SVG_LIKE = '{ "is": "svg", "svg": "<svg …>" }'
@@ -71,6 +77,8 @@ const LIES_FLAT = 'or send it as "artSvg" in place of "parts": it then lies flat
 export const SVG_SPENT = 'this batch reads more SVG than one batch may. Send the rest in another.'
 export const SVG_GRADIENTS = 'a gradient stands in its middle colour.'
 export const SVG_EDGE_ON = 'turned so, it is seen edge on in the flat view, which shows a figure from its front. A logo that lies flat in both views is "artSvg" in place of "parts".'
+export const svgBevel = (most: number): string => `"bevel" is a number above 0 and at most half of how thick the SVG stands: here ${Math.floor(most * 1000) / 1000}.`
+export const svgBevelLess = (bevel: number): string => `its edges are rounded by ${bevel}, half of what stands out of one colour, and no more.`
 export const SVG_SIMPLIFIED = 'its finest detail was simplified, so that it fits a figure.'
 export const SVG_STANDS_NOT = 'nothing in this SVG can stand in 3D: it needs a filled shape or a line with a width, and a photo inside an SVG does not count.'
 export const svgOutlines = (count: number, most: number): string =>
@@ -85,8 +93,6 @@ export const svgLinesLeftOut = (count: number): string =>
   `${count === 1 ? '1 stroke was' : `${thousands(count)} strokes were`} left out: a figure has no room for so many lines, or for one that crosses itself so often. To keep a stroke, turn it into an outline in a drawing tool.`
 export const svgCrossed = (count: number): string =>
   `${count === 1 ? '1 outline crosses itself' : `${thousands(count)} outlines cross themselves`}, so a part of it may be missing or filled. Unite the shape in a drawing tool.`
-export const svgSeeThrough = (count: number): string =>
-  `${count === 1 ? '1 see-through shape stands' : `${thousands(count)} see-through shapes stand`} solid. ${WHOLE_FIGURE_OPACITY}`
 
 /** The sentences about one part, each beginning with its number as a person counts: `part 4: …`. */
 export function partWords(number: number) {
@@ -102,13 +108,15 @@ export function partWords(number: number) {
     /** Something said of the part as a whole. */
     about: (sentence: string) => say(sentence),
     svg: (most: number) => say(`"svg" is the text of an SVG, at most ${thousands(most)} characters.`),
-    unknownKey: (key: string, kind: Kind) => say(`${show(key)} is not part of ${article(kind)}. ${capital(article(kind))} has ${PART_SAYS[kind]}.${key === 'opacity' ? ` ${WHOLE_FIGURE_OPACITY}` : ''}`),
+    unknownKey: (key: string, kind: Kind) => say(`${show(key)} is not part of ${article(kind)}. ${capital(article(kind))} has ${PART_SAYS[kind]}.${key === 'bevel' ? ` ${BEVELLED}` : ''}`),
     at: (kind: Kind) => say(`"at" is [x, y, z], ${kind === 'outline' ? 'where the 0 0 of "path" stands, at the foot of the outline' : kind === 'svg' ? 'the middle of what the SVG draws' : 'the middle of the part'}.`),
     size: (kind: keyof typeof SIZE_OF) => say(`${SIZE_OF[kind]}.`),
     tooSmall: (least: number) => say(`a size is at least ${least}.`),
     tooFar: (most: number) => say(`every number is within ${thousands(most)} either way.`),
     turn: () => say('"turn" is [degrees about x, degrees about y, degrees about z].'),
     colour: () => say('"colour" is "#rrggbb", as "#d01c1f".'),
+    opacity: () => say('"opacity" is a number above 0 and at most 1, as 0.4.'),
+    bevel: (most: number) => say(`"bevel" is a number above 0 and at most half of the part's least side: here ${Math.floor(most * 1000) / 1000}.`),
     rod: () => say('a rod has "from" [x, y, z], "to" [x, y, z] and "width".'),
     rodEnds: () => say('the two ends of a rod, "from" and "to", are different points.'),
     outline: () => say('an outline has "path" (SVG path data seen from above) and "height" (how far it rises from "at").'),
@@ -140,11 +148,12 @@ const seenStanding = (how: string): string => `To see it standing: ${how}.`
 const SEEN_BY_TOOL = seenStanding('screenshot_diagram in "3d"')
 
 /** What was built, and how to look at it: one sentence among the notes of the operation that made it. */
-export function builtWords(name: string, parts: number, triangles: number, solid: { width: number; height: number; depth: number }, svg?: OutOfSvg): string {
+export function builtWords(name: string, parts: number, triangles: number, solid: { width: number; height: number; depth: number; thinned?: number }, svg?: OutOfSvg): string {
   const whole = (n: number): string => thousands(Math.round(n))
   const counted = `${countedParts(parts)}${svg ? outOfSvg(svg, parts) : ''}, ${thousands(triangles)} triangles`
   const measured = `${whole(solid.width)} wide, ${whole(solid.height)} tall and ${whole(solid.depth)} deep`
-  return `"${name}": ${counted}, ${measured}. ${SEEN_BY_TOOL}`
+  const thinned = solid.thinned ? ` ${thinnedWords(solid.thinned)}` : ''
+  return `"${name}": ${counted}, ${measured}.${thinned} ${SEEN_BY_TOOL}`
 }
 
 /**

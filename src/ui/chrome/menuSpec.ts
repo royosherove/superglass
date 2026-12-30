@@ -2,6 +2,7 @@ import { CONNECT_TITLE, LIVE_EVENTS_TITLE } from '../../api/connect'
 import { GRID_STYLES } from '../../model/choices'
 import { MOTION_HELD_COMMAND } from '../../commands/defs/motionHeldWords'
 import { ICON_SET, NEXT_ICON_SET } from '../../commands/defs/themeWords'
+import { BRAND_LOGO, BRAND_LOGO_COMMAND } from '../../commands/defs/brandWords'
 import { NOTATION_MENU, WRITE_AS, writeAsCommand } from '../../commands/defs/writeAsWords'
 import type { WrittenAs } from '../../commands/defs/writeAsWords'
 import { BREAKPOINTS_MENU } from '../../runDebug/words'
@@ -248,7 +249,7 @@ const FILE: MenuSpec = {
     later('extend.manage', 'Extensions'),
     sep,
     cmd('file.export', 'Export'),
-    sub('Export as', [list('exportFormats')]),
+    sub('Export as', [list('exportFormats'), sep, named('file.exportSeveral', 'Several diagrams…')]),
     cmd('file.copyImage', 'Copy as image'),
     titled('file.copyImage.selection'),
     sep,
@@ -366,6 +367,8 @@ const INSERT: MenuSpec = {
     sub(FROM_A_FILE, [cmd('insert.image', 'Image'), named('insert.artwork', 'Artwork from an SVG file'), named('insert.file', 'Any file…'), rescue('insert.asPicture', 'Add as a picture instead')]),
     // The shapes of one's own, in this diagram and kept in this browser: placed again from one list.
     cmd('insert.myShapes', 'My shapes…'),
+    // There only while the brand that the drawing wears has a logo.
+    extra(BRAND_LOGO_COMMAND, BRAND_LOGO),
     sep,
     // The Connect tool, offered here as one more thing to insert: this is where people look for arrows.
     cmd('tool.connect', 'Connector tool', 'Connector'),

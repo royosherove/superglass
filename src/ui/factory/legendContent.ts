@@ -1,5 +1,6 @@
 import { LENSES } from '../../factory/lenses'
 import type { LensReading } from '../../factory/lenses'
+import { runNumbersShown } from '../../factory/runNumbers'
 import { STOP_WORDS } from '../../factory/waits'
 import type { WaitCause } from '../../factory/waits'
 import { formatCount } from '../../factory/words'
@@ -112,7 +113,8 @@ export function kindCounts(run: Pick<FactoryRun, 'items'>): ReadonlyMap<WorkKind
  * own comes before a built-in one (a kind a person made is the one whose colour nobody knows yet: in a run of
  * one piece of work, where most kinds have one item, it is not the one the six leave out), and then the one
  * that came into the record first. A kind the document does not know reads as a task, on the stage and here
- * (core 2.4), so it is counted with the tasks and listed once.
+ * (core 2.4), so it is counted with the tasks and listed once. A story that says only what the drawing says
+ * (../../factory/runNumbers.ts) lists the document's own kinds alone.
  */
 export function legendKinds(doc: ArchDocument, run: Pick<FactoryRun, 'items'> | null): LegendContent['kinds'] {
   if (!run) return []
@@ -121,6 +123,7 @@ export function legendKinds(doc: ArchDocument, run: Pick<FactoryRun, 'items'> | 
   let first = 0
   for (const [id, count] of kindCounts(run)) {
     const kind = workKind(doc, id)
+    if (!runNumbersShown() && !own.has(kind.id)) continue
     const entry = byKind.get(kind.id)
     if (entry) entry.count += count
     else byKind.set(kind.id, { kind: { id: kind.id, name: kind.name, color: kind.color, glyph: kind.glyph }, count, own: own.has(kind.id), first: first++ })

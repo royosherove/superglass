@@ -2,6 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { Group, Mesh } from 'three'
 import { lensReading, playhead, useRun } from '../../factory'
+import { runNumbersShown } from '../../factory/runNumbers'
 import { runHidden, stageWaits } from '../../factory/stage'
 import type { ArchDocument, ID } from '../../model/types'
 import { usePartOnStage } from '../../store/shapeOnStage'
@@ -211,7 +212,7 @@ export function LegendPlate() {
     const ofRun = ui.appMode === 'factory' && !runHidden()
     const content = ofRun ? legendOf(ui.lens[ui.factoryView], lensReading(), lensGroups, diagram, onStage) : NO_RUN
     // The plate has no line for the ring of a shape at work: a block that lists no sign is no block here.
-    const waits = ofRun && ui.waits ? legendWaits(onStage, true, waitsOnStage(), signsShown()) : null
+    const waits = ofRun && ui.waits && runNumbersShown() ? legendWaits(onStage, true, waitsOnStage(), signsShown()) : null
     const states = statesBlock(diagram, ui.shownNodeIds)
     const size = paintLegend(plate, {
       title: content.title,

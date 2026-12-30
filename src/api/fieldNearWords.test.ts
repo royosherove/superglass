@@ -42,7 +42,7 @@ describe('a near word leads to the name of the field', () => {
   })
 
   it('"color" in a part, a new figure and one that stands: "colour"', () => {
-    const said = `part 1: "color" is not part of a box. A box has "is", "at", "size", "turn" and "colour". ${IN_A_PART}`
+    const said = `part 1: "color" is not part of a box. A box has "is", "at", "size", "turn", "colour", "opacity" and "bevel". ${IN_A_PART}`
     expect(refusal(bakery(), loaf(box({ color: '#d01c1f' })))).toContain(said)
     const { doc, results } = applyOps(bakery(), [loaf(box({}))])
     expect(refusal(doc, { ...loaf(box({ color: '#d01c1f' })), op: 'updateShape', shape: results[0].id })).toContain(said)

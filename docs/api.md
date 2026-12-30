@@ -639,8 +639,10 @@ curl -X PUT localhost:4317/api/brands/crumb -d '{ "from": "orders", "name": "Cru
 - An id has lower-case letters, digits, `-` and `_`. Where a brand has the id the answer is `409`, and that brand
   stays. With `?replace=true` yours takes its place, with no undo, and `wornAsItWas` names the diagrams that wear the earlier
   one: lay it on each again.
-- `GET /api/brands` answers `{ "brands": [{ "id", "name", "colours", "rules", "font"? }], "more", "text" }`. A file
-  that is no brand has `error` in the place of the rest.
+- `logo` beside `from` is the logo of the brand, as SVG. A drawing has no pictures of a brand, so with
+  `?replace=true` those of the earlier brand stay.
+- `GET /api/brands` answers `{ "brands": [{ "id", "name", "colours", "rules", "font"?, "logo"? }], "more", "text" }`.
+  `"logo": true` stands where the brand has one. A file that is no brand has `error` in the place of the rest.
 - `GET /api/brands/:id` answers `{ "id", "brand", "text" }`, with the brand as its file has it.
 - `DELETE` removes the file, with no undo. A diagram that wears the brand keeps its look and its rules.
 - A workspace keeps 200 brands at the most. A link in the folder, or in its place, is not followed.
@@ -1468,6 +1470,10 @@ The pictures and the [figures](#a-shape-of-parts) of one batch share one budget 
 SVG, their letters, the letters of their words, and building each figure. It is enough for dozens of very
 detailed logos or some thousand plain icons. A picture past it is refused by name
 (`this batch reads more SVG than one batch may. Send the rest in another.`), and the batch changes nothing.
+
+`"artSvg": "brand:logo"` takes the picture `logo` of the [brand](#setsettings) that the drawing wears, as the
+workspace has it now; `svg` of a [part](#a-shape-of-parts) and `artSvg` of `updateShape` take it too. The shape keeps
+a copy: send it again after the brand has a new logo.
 
 A `<text>` element in the picture becomes paths: the outlines of its letters in the app's monospace font, at
 the place of the element. The first warning of the answer says how many were laid. A picture whose comments,
@@ -2444,7 +2450,10 @@ wears the set keeps it as written.
 - `settings` takes `background` or the three words of a gradient, `gridColor`, `gridStyle`, `shapeTheme`,
   `connectorFontSize`, `shapeFontSize` and `labelMode`. A setting that the same operation sends beside the brand wins.
 - `start` is the start view for a drawing that has none: `{ "look": "iso" }`, or `top`, `front`, `side`.
-- `font` is `{ "name": "Kettle Sans" }`. The name is kept, and nothing is drawn in it yet.
+- `pictures` is `{ "logo": "<svg …>" }`, up to eight pictures by their names, each judged as every
+  [`artSvg`](#addshape). A shape takes one by its name: `{ "op": "addShape", "artSvg": "brand:logo" }`.
+- `font` is `{ "name": "Kettle Sans" }`. Slides are set in it, and whoever opens them needs the font. Nothing else is
+  drawn in it yet.
 
 A colour, a line or a size that somebody chose for a shape stays, and so does an official icon. The answer
 counts what took the brand, names what kept its own look, and lists the colours that cannot be read on their
@@ -2997,7 +3006,8 @@ large drawing it looks at a part of what the layouts left, and the sentence begi
 Result: `ids` (the connectors that changed), `removedLayers` (the empty layers that went; left out where none did),
 `fixed` (how many findings are gone), `findings` (how many stay; left out where the operation came to its bound before it
 cured anything, since it may not have looked at everything: `say` says so), `ended` (`true` where it came to its bound and there
-may be more to cure; left out else) and `say`. From a shell: `superglass check <diagram> --fix`.
+may be more to cure; left out else) and `say`. From a shell: `superglass check <diagram> --fix`. In the app: Fix lines and
+layers, in the list of commands.
 
 ```json
 { "op": "fix" }
@@ -3960,7 +3970,9 @@ The text of a run, block by block:
 6. `Compared with the kept run "…":` and a row for each measure, when it is compared with a kept run.
 7. The trace, when asked: a line for the piece of work, what is worth a look about it, and under `Trace` its
    visits, indented, with a diagram inside a shape one level deeper.
-8. Last, that it is simulated: which run it is, and how many shapes run on usual numbers nobody set.
+8. Where a time stands in a label and in no field: `A time in a label is not read: "job card, 5 min".`, with the
+   operation that says it to the run (`takes` of the shape, in seconds). Once a run, whatever number of labels hold one.
+9. Last, that it is simulated: which run it is, and how many shapes run on usual numbers nobody set.
 
 A tour asked for its lead answers one line: "A tour in 8 steps: nothing travels".
 
@@ -4675,6 +4687,7 @@ How it went: done in 1.2 h, $1.80, one person, once.
 | `settle` | until the page has come to rest | By default the picture is taken once everything on the stage has arrived: the label font is read, every text is laid out, the shapes have their pictures and the readable names stand. That is waited for up to 8 seconds, longer on a busy computer. A number: wait that many milliseconds instead, 10,000 at the most. |
 | `timeout` | 2 minutes (15 for video) | milliseconds before giving up (`504`), 15 minutes at the most |
 | `layerNames` | `true` | `false`: a 3D picture of a diagram whose layer sheets are hidden has no layer names and closes in on the shapes |
+| `runNumbers` | `true` | `false`: a picture (with `beat`), a film, slides or the Markdown of a story says only what the drawing says. The times, the waits, the costs, how it went and the usual name of the work are left out: the app works them out or chooses them by itself. The captions, the shapes, the path and the names that were given stay. A load, results, a trace and a bottleneck are the numbers of a run, so they are refused with it (`400`). |
 | `layersApart` | as the diagram is set | A flat picture or clip (`mode` `"2d"`), `svg`, `pdf` or `pptx` of the diagram. `true`: each layer is drawn below the one above it. `false`: each where its shapes stand. It is of this one file, and nothing of the diagram changes. One layer alone is drawn where it stands. Any other file is refused with it. |
 | `only` | every shape | A picture (`png`, `jpeg`, `webp`) of the diagram: the id or the label of a shape, or a list of them. The picture shows those shapes alone, with the connectors between them, each where it stands in the picture of the whole diagram: the same frame, the same camera, the same layer sheets and layer names. Pictures taken this way with the same size and camera line up shape for shape, so a diagram can be built up step by step. Nothing of the diagram changes. With `framing` `"view"` the picture is the view as the camera has it, with those shapes alone. It does not go with `shapes`, `layer`, a scenario or a movie. The answer says in the header `X-Superglass-Only` how many shapes the picture shows; an answer without that header did not take `only`. |
 | `projection` | as the camera has it | `"orthographic"`: a 3D picture or clip of the diagram without perspective, from any camera, with no view saved in the diagram. `"perspective"`: with perspective, also from a saved view that has none. Only a picture or a clip of the diagram takes it, or a PDF or a deck that does not leave out the picture of the view |
@@ -4707,8 +4720,8 @@ stage and a picture show it; an SVG, a PDF, a deck and a 3D model draw it as the
 true: a section for each diagram inside a shape), `title` (PowerPoint), `slideTitles` (PowerPoint: default
 true; `false` leaves out the title slide and the title on each slide, and does not go with `includeView`),
 `fontFace` (PowerPoint: the font of all
-text, default `Arial Narrow`; a name such as `Calibri` or `Segoe UI`, of up to 64 letters, digits, blanks,
-hyphens, underscores and full stops), `pageSize` (PDF: `slide` default, `a4`, `letter`), `includeView` (open
+text, default the font of the brand that the drawing wears, or `Arial Narrow`; a name such as `Calibri` or
+`Segoe UI`, of up to 64 letters, digits, blanks, hyphens, underscores and full stops), `pageSize` (PDF: `slide` default, `a4`, `letter`), `includeView` (open
 with a picture of the 3D view: PowerPoint default false, and true makes it render in the app; PDF default
 true). The slides are laid out for Arial Narrow: a wider font may take more lines for a name.
 
@@ -6180,7 +6193,10 @@ ring written so). The figure is stood in the middle of its base and fitted by it
 takes the path as it is, with no centring and no scaling by hand; beside other parts, `at` says where the path's
 0 0 goes. Where two outlines face the reader one over the other, give the one in front a greater `height`: at one
 height the flat view shows only the first of them there. For a logo, send its SVG instead (below). `colour` is `#rrggbb`; a part with none
-takes the shape's fill. At the top, `name` names the shape where the operation gives no `label`, and `size`
+takes the shape's fill. `opacity` is a number above 0 and at most 1: a part with `"opacity": 0.4` is glass, and what
+stands behind it or in it is seen through it. `bevel` rounds the edges of a box, a cylinder and an outline: `"bevel": 2`
+takes 2 off each edge, at most half of the part's least side. An outline that is too thin for it gets a smaller one or
+none, and the answer says so. At the top, `name` names the shape where the operation gives no `label`, and `size`
 (`{ "width", "depth", "height" }`, the box the parts were written in) is taken and not kept.
 
 ### A logo as a part
@@ -6200,6 +6216,8 @@ A part may also be the text of an SVG. It stands up in its own colours, with its
 | `at` | the middle of what the SVG draws | it stands on the base |
 | `turn` | degrees about x, y and z, about that middle: `[-90, 0, 0]` lays it on its back | upright, facing the reader |
 | `colour` | `#rrggbb`, one colour for all of it | the colours of the SVG |
+| `opacity` | above 0 and at most 1, for all of it | what the SVG says of each shape and line |
+| `bevel` | how far the edges are rounded, at most half of how thick it is | sharp edges |
 
 The operation turns the picture into `outline` parts, and the drawing keeps those, never the SVG. Groups, turns,
 styles and copies are read as a browser reads them. A colour that is drawn over another stands a little further out,
@@ -6207,8 +6225,8 @@ so both are seen from the front, from above and in the flat view. Words become o
 answer counts what came of it: `"Corner bakery": 2 parts out of an SVG in 2 colours, …`.
 
 Filled shapes stand, and so do lines: a stroke is a band as wide as it is drawn, with its ends and corners, in its own
-colour. A dashed line stands as one whole line, a photo is left out, a see-through shape stands solid, and a gradient
-stands in its middle colour; a warning says each. Where the fills and the lines together are more than a figure takes,
+colour. What the SVG draws with an `opacity` is as see-through standing. A dashed line stands as one whole line, a photo
+is left out, and a gradient stands in its middle colour; a warning says each. Where the fills and the lines together are more than a figure takes,
 the fills stand alone and a warning counts the lines. An SVG that makes more than 200 outlines, or an outline too long
 for a part, is refused with the numbers. Simplify it in a drawing tool, or send it as `artSvg`: it then lies flat.
 
@@ -6225,8 +6243,10 @@ what stands.
 The bounds: 200 parts; 100,000 characters as text; every number within 2,000 either way; a size at least 0.5; a
 `path` of at most 4,000 characters (the letters M L H V C S Q T A Z and numbers) and 2,000 points; 100,000
 triangles when built. Nothing else is part of the form: a key that is not named here is refused by name, and no
-key can name a file, a picture or an address. For a see-through figure, `"style": { "opacity": 0.4 }` stands beside
-`"parts"` and holds for the whole of it. A refusal says EVERY thing that is wrong, one sentence each, naming
+key can name a file, a picture or an address. For one see-through part, say `"opacity"` in the part; for the whole
+figure, `"style": { "opacity": 0.4 }` beside `"parts"`. Every view and every export shows what is seen through, and it
+throws no shadow. The drawing keeps `opacity` and `bevel` beside the parts, as
+`"partsLook": [{ "part": 2, "opacity": 0.4, "bevel": 2 }]`, the first part being 1: send them in the part. A refusal says EVERY thing that is wrong, one sentence each, naming
 the part by its number: `part 4: a cylinder's size is [across, height].` Nothing is added by a refused batch. The
 figures and pictures of one batch share one budget of work, and one past it is refused with what to send in another
 batch: outlines with hundreds of points or holes take the most.

@@ -11,6 +11,7 @@ import { doerWords, formatSpan, formatTokens } from '../words'
 import { captionFor, firstWords, startCaption } from './captions'
 import { dressFor } from './dress'
 import { endLine, factsOf, journeyOf, tellsWait, waitWords } from './facts'
+import { storyScript } from './script'
 import { buildStoryboard, STORY_PACE } from './storyboard'
 import type { Storyboard, StoryFrame, StoryPicture } from './storyboard'
 import type { Storyboard as BoardOfTypes, StoryFrame as FrameOfTypes } from './types'
@@ -574,5 +575,19 @@ describe('the lead among other work', () => {
     expect(words(busy.board)).toEqual(words(alone.board))
     expect(busy.board.seconds).toBe(alone.board.seconds)
     expect(busy.board.lead).toBe('Fix the login page')
+  })
+})
+
+describe('a story written without the numbers of its run', () => {
+  it('has the same captions and hops, no time, no wait, no cost and no last frame', () => {
+    const told = tell(ticketToPr(), ticket({}, { day: 4, hour: 18 }))
+    const plain = buildStoryboard(told.doc, told.graph, told.run, told.reader, told.beats, false)
+    expect(stepsOf(plain).map(({ say, moves, tone }) => ({ say, moves, tone }))).toEqual(stepsOf(told.board).map(({ say, moves, tone }) => ({ say, moves, tone })))
+    expect(plain.frames.map(({ facts }) => facts).join('')).toBe('')
+    expect(plain.frames.some(({ kind }) => kind === 'end')).toBe(false)
+    expect(told.board.frames.some(({ kind }) => kind === 'end')).toBe(true)
+    const script = storyScript(plain)
+    expect(storyScript(told.board)).toMatch(/How it went: done in .*\$/)
+    expect(script).not.toMatch(/How it went|takes \d|waits \d|\$|\d\d:\d\d/)
   })
 })

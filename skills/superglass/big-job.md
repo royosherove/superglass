@@ -2,7 +2,7 @@
 
 For more than three diagrams, or diagrams inside shapes. Do the steps in this order, and stop where one fails.
 
-**With tools alone** (MCP) the steps are the same and the batches too: `get_catalogue {search}`, `create_diagram {name, id, ops}`, `apply_ops {id, ops}` for the look, `check_diagram {id}`, `screenshot_diagram {id, view: "3d"}` and once more with `diagram: "g1"` for the inside of a shape, `set_scenario` for a story, `open_in_browser {id, launch: false}` for the address.
+**With tools alone** (MCP) the steps are the same and the batches too: `get_catalogue {search}`, `create_diagram {name, id, ops}`, `apply_ops {id, ops}` for the look, `check_diagram {id}`, `screenshot_diagram {id, view: "3d"}` and once more with `diagram: "g1"` for the inside of a shape, `set_scenario` for a story, `open_in_browser {id, launch: false}` for the address. For all of them in one call give `ids: "all"` in place of `id`: `check_diagram`, `apply_ops` with the `fix` that it names, `screenshot_diagram` with `everyLevel: true` (one picture of 20; `from` asks for the next), `export_diagram`, `embed_diagram` with `offline: true` (one page in `exports/`).
 
 1. **Get ready.** In a shell script, a function and not a variable, so that it works in every shell. Where `superglass` is not on the PATH, put the command that `LOCAL.md` gives in its place:
 

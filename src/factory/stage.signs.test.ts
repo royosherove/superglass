@@ -6,6 +6,7 @@ import { useUI } from '../store/uiStore'
 import { doorway, lineWithReviewer } from './engine/testcases'
 import { factoryDoc, scenario } from './engine/testkit'
 import { registerConstraint, runBeats, runInternals, useRun } from './runStore'
+import { showRunNumbers } from './runNumbers'
 import { advancePlayback, chainOfCard, connectorLook, hideRun, playbackIsAnimating, restBeatsFrom, stageLeast, stageMoment, stageTies, stageWaits, stationLook, stepShapes, stillPicture, waitCard } from './stage'
 import type { WaitSign } from './stage'
 import { groundOf } from './waits'
@@ -248,6 +249,22 @@ describe('one sign a shape, its text and its tie (T2.2)', () => {
     expect(stationLook('tickets').wait).toMatchObject({ never: false, tone: 'plain' })
     expect(connectorLook('toReviewer').tie).toMatchObject({ end: 'bar', never: true })
     expect(connectorLook('toAgent').tie).toMatchObject({ toward: 'to', end: 'dot', never: false })
+  })
+
+  it('a line under a shape that a run counted is not on a stage that says only what the drawing says', () => {
+    load()
+    ui().setLens('waiting')
+    run().seek(HOUR)
+    watch(0.3)
+    expect(stationLook('reviewer').badge?.text).toMatch(/^\d+ waiting/)
+    showRunNumbers(false)
+    try {
+      run().seek(HOUR + 60)
+      watch(0.3)
+      expect(stationLook('reviewer').badge).toBeNull()
+    } finally {
+      showRunNumbers(true)
+    }
   })
 
   it('under the lens Waiting a sign drops its text where the line under its shape speaks and keeps it where that line has nothing to say; with the signs off, in Basic and with the run left out nothing is there', () => {

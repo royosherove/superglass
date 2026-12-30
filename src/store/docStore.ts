@@ -55,7 +55,8 @@ import { applyShapeTheme, shapeThemeOf } from '../model/themes'
 import { isAlready, takeMeaning } from '../model/become'
 import { bodyParts } from '../solid/body'
 import { handWins } from '../look/hand'
-import { blockTurned, joinsLook } from '../look/joins'
+import { layerIntoBrand } from '../look/brand'
+import { blockTurned, connectorJoins, joinsLook } from '../look/joins'
 import { keptOf, withKept } from '../look/kept'
 import { applyLook, shapeIntoLook, shapeOutOfLook } from '../look/palette'
 import type { LookAsked, LookCount } from '../look/palette'
@@ -1174,7 +1175,7 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
       const anchor = refIndex >= 0 ? refIndex : where === 'above' ? d.layers.length - 1 : 0
       const index = where === 'above' ? anchor + 1 : anchor
       const name = opts?.name ? uniqueLayerName(d as ArchDocument, opts.name) : nextLayerName(d as ArchDocument)
-      addLayerAt(d.layers, index, createLayer(name, d.layers.length, id))
+      addLayerAt(d.layers, index, layerIntoBrand(createLayer(name, d.layers.length, id), get().doc.settings))
     })
     return id
   },
@@ -1240,7 +1241,7 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
 
   addIsland: (island, ids) => {
     const id = newId('l')
-    get().apply((d) => applyIsland(d, island, ids, createLayer(nextLayerName(d as ArchDocument), d.layers.length, id)))
+    get().apply((d) => applyIsland(d, island, ids, layerIntoBrand(createLayer(nextLayerName(d as ArchDocument), d.layers.length, id), get().doc.settings)))
     return layerIndex(get().doc, id) >= 0 ? id : null
   },
 
@@ -1366,7 +1367,7 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
   addEdge: (input) => {
     const { doc } = get()
     if (!ownEntry(doc.nodes, input.source) || !ownEntry(doc.nodes, input.target)) return null
-    const edge = createEdge({ ...input, phase: phaseOfNew(doc, input.phase, get().phaseForNew) })
+    const edge = connectorJoins(createEdge({ ...input, phase: phaseOfNew(doc, input.phase, get().phaseForNew) }), doc.settings)
     get().apply((d) => {
       d.edges[edge.id] = edge
     })

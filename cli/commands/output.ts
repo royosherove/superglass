@@ -542,6 +542,7 @@ ${SCRIPT_ROW}
                          --option slideTitles=false (pptx: no title slide and no titles on the slides)
                          --option projection=orthographic (a 3D picture without perspective)
                          --option layerNames=false (a 3D picture with the sheets hidden: no layer names)
+                         --option runNumbers=false (a story: no times, waits or costs, which the app works out)
                          ${FILM_TYPED.slice(0, 3).join(' ')}
                          ${FILM_TYPED.slice(3).join(' ')}
                          (the film of a kept recording shows what the pointer brought up;

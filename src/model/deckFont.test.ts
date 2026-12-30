@@ -32,3 +32,12 @@ describe('the font that a deck is set in', () => {
     expect(DECK_FONT).toBe('Arial Narrow')
   })
 })
+
+describe('the font of a deck of a drawing that wears a brand', () => {
+  it('is that of the brand, where nobody asked for another and it is the name of a font', () => {
+    expect(deckFont(undefined, { font: { name: 'Kettle Sans' } })).toBe('Kettle Sans')
+    expect(deckFont('Calibri', { font: { name: 'Kettle Sans' } })).toBe('Calibri')
+    expect(deckFont(undefined, { font: { name: 'Kettle" b="' } })).toBe(DECK_FONT)
+    expect(deckFont(undefined, {})).toBe(DECK_FONT)
+  })
+})

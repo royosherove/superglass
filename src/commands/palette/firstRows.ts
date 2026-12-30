@@ -3032,6 +3032,17 @@ const THE_BUNDLING_OF_CONNECTORS: FirstRows[] = [
   ...inStates(['B0', 'BASIC'], 'zones', [c('aws-local-zones'), 'view.bundles'], UNDER_WHAT_LED_BEFORE_BUNDLING),
 ]
 
+const THE_CHECKS_OWN_WORDS = 'the check of the picture and the row that mends it lead for what is wrong with a picture, and for no word that led with another row before they came'
+const THE_CHECK_OF_THE_PICTURE: FirstRows[] = (['B0', 'B1', 'BASIC'] as const).flatMap((state) =>
+  each(state, THE_CHECKS_OWN_WORDS, {
+    check: 'arrange.checkPicture',
+    'check the picture': 'arrange.checkPicture',
+    problems: 'arrange.checkPicture',
+    'fix lines': 'arrange.fixLines',
+    fix: 'arrange.fixLines',
+  }),
+)
+
 const UNDER_WHAT_LED_BEFORE_THE_LEGEND = 'steps aside for the row under it: what led before the command of the legend of the lines came leads, in Basic too'
 const THE_LEGEND_OF_THE_LINES: FirstRows[] = [
   { typed: 'legend', state: 'B0', first: ['factory.lens.none', 'insert.legend'], rule: UNDER_WHAT_LED_BEFORE_THE_LEGEND },
@@ -3076,6 +3087,10 @@ const AN_EMBEDDED_DIAGRAM: FirstRows[] = [
   ...inStates(EMBED_STATES, 'ifr', ['file.embed'], 'the start of the keyword finds the command alone, where letters scattered over other names found rows before', { whole: true }),
   ...inStates(EMBED_STATES, 'web page', [c('cloudflare-pages')], AS_IT_WAS),
   { typed: 'page', state: 'BASIC', first: ['file.export.pdf', 'file.embed'], rule: 'the export leads as it did; the command by a word of its hint, under it' },
+]
+
+const SEVERAL_AT_ONCE: FirstRows[] = [
+  ...inStates(EMBED_STATES, 'export several', ['file.exportSeveral'], 'the way to its title leads to the command'),
 ]
 
 /**
@@ -3152,6 +3167,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...THE_GRADIENT_OF_A_FILL,
   ...A_PICTURE_ON_SHAPES,
   ...AN_EMBEDDED_DIAGRAM,
+  ...SEVERAL_AT_ONCE,
   ...THE_HANDOFFS,
   ...THE_ICON_SETS,
   ...THE_KEPT_COPY_OF_A_LINKED_DIAGRAM,
@@ -3192,6 +3208,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...THE_WAY_BACK_TO_CLEARED_BREAKPOINTS,
   ...THE_BUNDLING_OF_CONNECTORS,
   ...THE_LEGEND_OF_THE_LINES,
+  ...THE_CHECK_OF_THE_PICTURE,
   ...THE_NOTATIONS,
   ...THE_WAY_OUT_OF_A_DIAGRAM,
   ...THE_WORDS_OF_HEARING,

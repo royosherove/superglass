@@ -1,0 +1,42 @@
+/* The window "Make a brand of this drawing": the name, then what the brand takes and what it leaves, a line each. */
+.brand-make {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.brand-make__title {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.brand-make__lines {
+  display: grid;
+  gap: var(--sp-1);
+  margin: 0;
+  padding-left: var(--sp-4);
+  font-size: var(--text-md);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.brand-make__colour {
+  white-space: nowrap;
+}
+
+.brand-make__patch {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: 0.3em;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  vertical-align: -0.1em;
+}
+
+.brand-make__says {
+  margin: 0;
+  font-size: var(--text-md);
+  color: var(--text);
+}

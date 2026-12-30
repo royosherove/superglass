@@ -1,5 +1,6 @@
 import type { RoutedEdge } from '../../../geometry/routeTypes'
 import { getRoutes, routeToPoint } from '../../../geometry/routing'
+import { connectorJoins } from '../../../look/joins'
 import { createEdge } from '../../../model/defaults'
 import { edgeAttachY } from '../../../model/geometry'
 import type { ArchDocument, EdgeEnd, EdgeItem, ID, NodeItem, Vec3 } from '../../../model/types'
@@ -36,7 +37,7 @@ interface PulledTo {
  * pull then draws its plain line.
  */
 export function pulledConnector(doc: ArchDocument, source: NodeItem, side: DotSide, to: PulledTo | null, point: Vec3 | null): PulledConnector | null {
-  const edge = to ? toShape(source, side, to) : createEdge({ id: PULLED, source: source.id, target: source.id, sourceSide: side })
+  const edge = to ? toShape(source, side, to) : connectorJoins(createEdge({ id: PULLED, source: source.id, target: source.id, sourceSide: side }), doc.settings)
   const route = to ? routeWhenLanded(doc, edge) : point && routeToPoint(doc, edge, 'target', { x: point.x, y: edgeAttachY(doc, source), z: point.z })
   return route ? { edge, route } : null
 }

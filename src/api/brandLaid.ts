@@ -1,16 +1,15 @@
-import { applyBrand, connectorIntoBrand, fontKeptSays, keptOfBrand } from '../look/brand'
-import type { Brand, BrandCount, BrandKept, InBrand } from '../look/brand'
+import { applyBrand, fontKeptSays, keptOfBrand } from '../look/brand'
+import type { Brand, BrandCount, BrandKept } from '../look/brand'
 import { BRAND_FORMAT, BRAND_VERSION, readBrand, rulesLeftSays } from '../look/brandRead'
 import type { RuleLeft } from '../look/brandRead'
-import { connectorTurned, READS } from '../look/palette'
-import type { LookOf } from '../look/palette'
+import { READS } from '../look/palette'
 import { groundsOfCanvas, groundsOfName, readsOn } from '../look/reads'
 import { settingsInside } from '../model/backgroundOf'
 import { CANVAS_RUN_WORDS } from '../model/fillRun'
 import { liveDiagrams } from '../model/insideEnds'
 import { listWords } from '../model/listWords'
 import { shapeTest } from '../model/shapeFilter'
-import type { ArchDocument, Color, DiagramContent, DocSettings, EdgeItem } from '../model/types'
+import type { ArchDocument, Color, DiagramContent, DocSettings } from '../model/types'
 import { count as counted } from '../model/validate'
 import { brandNamed } from './brandsForBatch'
 import type { BrandsDoor } from './brandsForBatch'
@@ -26,7 +25,7 @@ import { judgeSentArtwork } from './sentArtwork'
 /** Said behind the refusal of a look that is none of the app's. */
 export const COLOURS_ARE_A_BRAND = 'Colours of your own are a brand: "brand" in setSettings.'
 /** Said behind the refusal of a font that is none of the app's. */
-export const FONT_IS_OF_A_BRAND = 'A font of your own is the "font" of a brand ("brand" in setSettings). For slides alone: export --format pptx --option fontFace=<name>.'
+export const FONT_IS_OF_A_BRAND = 'A font of your own is the "font" of a brand ("brand" in setSettings): slides are set in it. For one export alone: export --format pptx --option fontFace=<name>.'
 
 const NONE = 'none'
 
@@ -96,14 +95,7 @@ export function brandLaid(doc: ArchDocument, { brand, id, left }: BrandAsked, se
   const kept = keptOfBrand(brand, id)
   const laid = { ...turn.doc, settings: { ...settings, brand: kept } }
   const same = turn.doc === doc && !turn.start && JSON.stringify(was) === JSON.stringify(kept)
-  return { doc: laid, say: [laidSays(brand, was, doc, laid, turn.count, same, fields), rulesLeftSays(left)].filter(Boolean).join(' '), ...(turn.start && { start: turn.start.look }) }
-}
-
-/** A connector that an operation makes, in the brand of its drawing and over it in the look, as a new shape comes (`joinsLook`). The very connector where the drawing is in no brand. */
-export function connectorJoins(edge: EdgeItem, drawing: LookOf & InBrand): EdgeItem {
-  if (drawing.brand === undefined) return edge
-  const branded = connectorIntoBrand(edge, drawing)
-  return drawing.palette === undefined ? branded : connectorTurned(branded, { background: drawing.background }, drawing)
+  return { doc: laid, say: [laidSays(brand, id, was, doc, laid, turn.count, same, fields), rulesLeftSays(left)].filter(Boolean).join(' '), ...(turn.start && { start: turn.start.look }) }
 }
 
 /* ------------------------------------------------------------ the answer */
@@ -126,7 +118,15 @@ function offSays(was: BrandKept, before: ArchDocument, after: ArchDocument, coun
   return `The brand ${showWhole(was.name)} is off: ${parts.length === 0 ? 'nothing stood as it had laid it' : `${listWords(parts)}${inDiagrams(count)} went back to the usual look`}. Undo gives back what stood before the brand.`
 }
 
-function laidSays(brand: Brand, was: BrandKept | undefined, before: ArchDocument, after: ArchDocument, count: BrandCount, same: boolean, sent: ReadonlySet<string>): string {
+/** How a shape takes a picture of the brand (./brandPicture.ts). A drawing keeps none of them: one of a brand that came as an object is there for its own batch alone. */
+function picturesSay({ pictures }: Brand, id: string | undefined): string {
+  const names = Object.keys(pictures ?? {})
+  if (names.length === 0) return ''
+  const name = names.includes('logo') ? 'logo' : names[0]
+  return `Its ${name === 'logo' ? 'logo' : `picture ${show(name)}`} on a shape${id === undefined ? ', in this batch alone' : ''}: { "op": "addShape", "artSvg": "brand:${name}" }.`
+}
+
+function laidSays(brand: Brand, id: string | undefined, was: BrandKept | undefined, before: ArchDocument, after: ArchDocument, count: BrandCount, same: boolean, sent: ReadonlySet<string>): string {
   const name = `Brand ${showWhole(brand.name)}`
   const parts = turned(before, after, count)
   const look = after.settings.palette === undefined ? before.settings.palette : undefined
@@ -139,7 +139,7 @@ function laidSays(brand: Brand, was: BrandKept | undefined, before: ArchDocument
     count.official > 0 ? `${plural(count.official, 'official icon')} ${count.official === 1 ? 'keeps its' : 'keep their'} own colours.` : '',
     unreadSays(brand, after, count),
     brand.font ? fontKeptSays(brand.font.name) : '',
-    brand.pictures && Object.keys(brand.pictures).length > 0 ? 'Its "pictures" are not kept in the drawing: "artSvg" puts one on a shape.' : '',
+    picturesSay(brand, id),
   ]
     .filter(Boolean)
     .join(' ')

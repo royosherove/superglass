@@ -330,6 +330,14 @@ export function fileCommands(): CommandDef[] {
       meta: { hint: 'Choose a format and its options' },
     },
     {
+      id: 'file.exportSeveral',
+      title: 'Export several diagrams…',
+      group: 'File',
+      keywords: 'all gallery contact sheet zip many',
+      run: () => useUI.getState().openDialog('exportSeveral'),
+      meta: { hint: 'Live on one page, or as pictures' },
+    },
+    {
       id: 'file.embed',
       title: EMBED_WORDS.row,
       group: 'File',

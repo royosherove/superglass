@@ -1,0 +1,177 @@
+import JSZip from 'jszip'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MOST_FILES } from '../../api/namesOfMany'
+import { createFromOps } from '../../api/ops'
+import { SCRIPT_LINE } from '../../embed/block/makeBlock'
+import type { ArchDocument } from '../../model/types'
+import { SEVERAL_SAYS } from './exportSeveralWords'
+import type { DiagramListed } from './severalListed'
+import { countAsked, makeSeveral } from './severalMade'
+import type { SeveralAsked, SeveralMade, SeveralStep } from './severalMade'
+
+/** What the window makes, against a server of these rows: what is asked for, what comes of it, a failure, a stop. */
+
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1])
+
+interface Asked {
+  address: string
+  body: Record<string, unknown> | undefined
+}
+let asked: Asked[]
+let answers: (one: Asked) => Response | Promise<Response>
+
+const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status })
+
+/** A drawing called `name`, with a diagram inside a shape for each of `inside`: g1, g2 and so on. */
+const drawing = (name: string, inside: readonly string[] = []): ArchDocument =>
+  createFromOps(name, inside.flatMap((title, at) => [
+    { op: 'addShape' as const, id: `s${at}`, label: title, position: { x: at * 240, z: 0 } },
+    { op: 'createSubDiagram' as const, shape: `s${at}`, name: title, id: `g${at + 1}` },
+  ])).doc
+
+beforeEach(() => {
+  asked = []
+  answers = ({ address, body }) => {
+    if (address.endsWith('/export')) return new Response(PNG)
+    if (address === '/api/sheet') return json({ png: btoa(String.fromCharCode(...PNG)), cells: (body!.of as unknown[]).map(() => ({ ok: true })) })
+    return json({ document: drawing(address.split('/').at(-1)!, ['Inside the oven', 'The cold room']) })
+  }
+  vi.stubGlobal('fetch', async (address: string, init?: RequestInit) => {
+    init?.signal?.throwIfAborted()
+    const one = { address, body: init?.body === undefined ? undefined : (JSON.parse(init.body as string) as Record<string, unknown>) }
+    asked.push(one)
+    return await answers(one)
+  })
+})
+afterEach(() => vi.unstubAllGlobals())
+
+const row = (id: string, more: Partial<DiagramListed> = {}): DiagramListed => ({ id, name: `The ${id}`, inside: 0, ...more })
+const ask = (more: Partial<SeveralAsked>): SeveralAsked => ({ make: 'pictures', rows: [row('bakery'), row('mill')], everyLevel: false, mode: '3d', large: false, ...more })
+const make = (more: Partial<SeveralAsked>, signal = new AbortController().signal, say: (step: SeveralStep) => void = () => {}): Promise<SeveralMade> => makeSeveral(ask(more), signal, say)
+
+const inZip = async (made: SeveralMade): Promise<string[]> => Object.keys((await JSZip.loadAsync(await made.file!.blob.arrayBuffer())).files)
+
+describe('a picture of each', () => {
+  it('asks the server for each as a screenshot is asked for, and lays them in one .zip under the names of the command', async () => {
+    const made = await make({ rows: [row('bakery', { inside: 2 }), row('mill')], everyLevel: true })
+    expect(await inZip(made)).toEqual(['bakery.png', 'bakery--g1-inside-the-oven.png', 'bakery--g2-the-cold-room.png', 'mill.png'])
+    expect(made).toMatchObject({ made: 4, of: 4, missing: [], stopped: false, file: { name: 'pictures.zip' } })
+    expect(asked.find(({ body }) => (body?.options as { diagram?: string })?.diagram === 'g1')).toEqual({ address: '/api/diagrams/bakery/export', body: { format: 'png', options: { mode: '3d', width: 1600, height: 1000, labelMode: 'billboard', diagram: 'g1' } } })
+  })
+
+  it('is a .png by itself where one is asked for, flat and large as chosen', async () => {
+    const made = await make({ rows: [row('mill')], mode: '2d', large: true })
+    expect([made.file?.name, asked[0].body]).toEqual(['mill.png', { format: 'png', options: { mode: '2d', scale: 2 } }])
+  })
+
+  it('goes on past one that fails, and says which and why', async () => {
+    const well = answers
+    answers = (one) => (one.address.includes('bakery') ? json({ error: 'The drawing is too large.' }, 422) : well(one))
+    const made = await make({})
+    expect(made).toMatchObject({ made: 1, of: 2, missing: [{ name: 'The bakery', why: 'The drawing is too large.' }], file: { name: 'mill.png' } })
+  })
+
+  it('takes no answer for a picture that is none', async () => {
+    answers = () => new Response('<!doctype html>')
+    expect(await make({})).toMatchObject({ file: null, made: 0, missing: [{ why: SEVERAL_SAYS.noPicture }, { why: SEVERAL_SAYS.noPicture }] })
+  })
+
+  it('ends at once where nothing can be drawn at all, in the words of the server', async () => {
+    answers = () => json({ error: 'No browser is installed.' }, 503)
+    const made = await make({ rows: Array.from({ length: 9 }, (_, at) => row(`stall-${at}`)) })
+    expect(made).toMatchObject({ file: null, ended: 'No browser is installed.', missing: [] })
+    expect(asked.length).toBeLessThan(9)
+  })
+
+  it('keeps what is made by a stop', async () => {
+    const stop = new AbortController()
+    const well = answers
+    answers = (one) => {
+      if (one.address.includes('stall-3')) stop.abort()
+      return well(one)
+    }
+    const made = await make({ rows: Array.from({ length: 9 }, (_, at) => row(`stall-${at}`)) }, stop.signal)
+    expect([made.stopped, made.missing, made.file !== null]).toEqual([true, [], true])
+    expect(made.made).toBeGreaterThanOrEqual(3)
+    expect(made.made).toBeLessThan(9)
+  })
+
+  it('gives two of one file name a name each', async () => {
+    const made = await make({ rows: [row('Mill'), row('mill')] })
+    expect(await inZip(made)).toEqual(['Mill.png', 'mill-2.png'])
+  })
+
+  it('says as each begins and ends how many are done, and which is still in work', async () => {
+    const steps: SeveralStep[] = []
+    let endMill: () => void = () => {}
+    const well = answers
+    answers = async (one) => {
+      if (one.address.includes('mill')) await new Promise<void>((resolve) => (endMill = resolve))
+      return well(one)
+    }
+    const made = make({}, undefined, (step) => steps.push(step))
+    await vi.waitFor(() => expect(steps.at(-1)).toEqual({ done: 1, of: 2, now: 'The mill' }))
+    endMill()
+    await made
+    expect(steps[0]).toEqual({ done: 0, of: 2, now: 'The bakery' })
+  })
+})
+
+describe('one page', () => {
+  it('holds each drawing under its name, with the viewer’s line once', async () => {
+    const made = await make({ make: 'page' })
+    const page = await made.file!.blob.text()
+    expect(made).toMatchObject({ made: 2, of: 2, notes: [], file: { name: 'diagrams.html' } })
+    expect([page.split(SCRIPT_LINE).length - 1, page.match(/<h2>[^<]*/g)]).toEqual([1, ['<h2>bakery', '<h2>mill']])
+  })
+
+  it('is made of what is open, and asks no server for it', async () => {
+    const made = await make({ make: 'page', rows: [row('a', { open: drawing('My bakery') })] })
+    expect([made.made, asked]).toEqual([1, []])
+    expect(await made.file!.blob.text()).toContain('<h2>My bakery</h2>')
+  })
+
+  it('goes on past a drawing that cannot be read', async () => {
+    const well = answers
+    answers = (one) => (one.address.includes('mill') ? json({ document: 7 }) : well(one))
+    const made = await make({ make: 'page' })
+    expect([made.made, made.missing.map(({ name }) => name)]).toEqual([1, ['The mill']])
+  })
+
+  it('is not saved without the rest where the server goes away', async () => {
+    const well = answers
+    answers = (one) => {
+      if (one.address.includes('mill')) throw new TypeError('gone')
+      return well(one)
+    }
+    expect(await make({ make: 'page' })).toMatchObject({ file: null, made: 0, ended: SEVERAL_SAYS.serverGone })
+  })
+})
+
+describe('one picture of all', () => {
+  it('asks for twenty at a time, each sheet a file', async () => {
+    const made = await make({ make: 'sheet', rows: Array.from({ length: 23 }, (_, at) => row(`stall-${at}`)) })
+    expect(asked.map(({ address, body }) => [address, (body!.of as unknown[]).length, body?.options])).toEqual([['/api/sheet', 20, { mode: '3d' }], ['/api/sheet', 3, { mode: '3d' }]])
+    expect([await inZip(made), made.file?.name, made.made]).toEqual([['sheet.png', 'sheet-2.png'], 'sheets.zip', 23])
+  })
+
+  it('names the diagrams inside, and says which cell was not drawn', async () => {
+    const well = answers
+    answers = (one) => (one.address === '/api/sheet' ? json({ png: btoa(String.fromCharCode(...PNG)), cells: [{ ok: true }, { ok: false, error: 'It took too long.' }, { ok: true }] }) : well(one))
+    const made = await make({ make: 'sheet', rows: [row('bakery', { inside: 2 })], everyLevel: true })
+    expect(asked.at(-1)?.body?.of).toEqual([{ id: 'bakery' }, { id: 'bakery', diagram: 'g1' }, { id: 'bakery', diagram: 'g2' }])
+    expect(made).toMatchObject({ made: 2, of: 3, missing: [{ name: 'Inside the oven (inside The bakery)', why: 'It took too long.' }], file: { name: 'sheet.png' } })
+  })
+})
+
+describe('how many an export comes to', () => {
+  it('counts the diagrams inside for pictures alone: a page holds them with their drawing', () => {
+    const rows = [row('bakery', { inside: 2 }), row('mill')]
+    expect((['page', 'pictures', 'sheet'] as const).map((one) => countAsked({ make: one, rows, everyLevel: true }))).toEqual([2, 4, 4])
+  })
+
+  it('makes no more than one command makes', async () => {
+    const made = await make({ rows: Array.from({ length: MOST_FILES + 1 }, (_, at) => row(`stall-${at}`)) })
+    expect([made.file, made.ended, asked]).toEqual([null, SEVERAL_SAYS.tooMany(MOST_FILES + 1), []])
+  })
+})

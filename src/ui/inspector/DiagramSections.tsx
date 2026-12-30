@@ -17,6 +17,7 @@ import type { SegmentedOption } from '../kit'
 import { endGesture, patchSettings, setFlowSpeed, setShowCounters } from './edits'
 import { useRegistryVersion } from '../rail/run'
 import { chordOf, oneUndoStep } from './bind'
+import { BrandRow } from './BrandRow'
 import { CanvasPictureRow } from './CanvasPictureRow'
 import { CanvasRunRow } from './CanvasRunRow'
 import { Lead, Tip } from './fields'
@@ -64,6 +65,7 @@ export function DiagramSections({ shown, factory }: DiagramSectionsProps) {
       {factory ? (
         <LookSection title="Look of the diagram" after="Diagram" shown={shown}>
           {shown && <ShapeTheme />}
+          {shown && <BrandRow />}
           {shown && <StepBackRow />}
           {shown && <Canvas />}
         </LookSection>
@@ -71,6 +73,7 @@ export function DiagramSections({ shown, factory }: DiagramSectionsProps) {
         shown && (
           <Lead>
             <ShapeTheme />
+            <BrandRow />
             <Canvas />
           </Lead>
         )

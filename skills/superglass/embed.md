@@ -10,7 +10,7 @@ several diagrams takes one element for each diagram and the script line once.
 
 ## With the tools
 
-`embed_diagram {id, view?, play?, screen?, height?}` answers with what to know of the block, then the block, then its facts as JSON.
+`embed_diagram {id?, ids?, offline?, title?, view?, play?, screen?, height?}` with `id` answers with what to know of the block, then the block, then its facts as JSON. With `ids` (a list, or "all") or `offline: true` it writes one page into `exports/` and answers its path: every diagram live, and with `offline` no internet needed.
 
 - `view` takes 2d or 3d: what the diagram shows first. `play` takes auto: the
   data flow starts as the diagram opens, and the bar with its Stop stays in sight. `screen` takes phone or computer: the

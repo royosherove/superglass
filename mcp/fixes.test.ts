@@ -214,7 +214,7 @@ describe('a caption that will be cut, by all three doors', () => {
     const of = (name: string) => tools.find((tool) => tool.name === name)?.inputSchema.properties ?? {}
     expect(of('set_scenario').steps.description).toContain(CAPTION_LIMIT)
     expect(of('screenshot_diagram').scenario.description).toContain(CAPTION_LIMIT)
-    expect(Object.keys(of('check_diagram'))).toEqual(['id', 'diagram'])
+    expect(Object.keys(of('check_diagram'))).toEqual(['id', 'ids', 'diagram'])
   })
 })
 

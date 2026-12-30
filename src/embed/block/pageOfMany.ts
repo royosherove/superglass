@@ -8,6 +8,9 @@ export const TITLE_OF_MANY = 'Diagrams'
 /** What stands in the place of a diagram that makes a longer block than a block may be. */
 export const NOT_ON_THE_PAGE = 'Not on this page: it is too large.'
 
+/** The most that the HTML of several diagrams holds: 50 MB. A page that is longer takes a browser long to read. */
+export const MOST_OF_MANY = 50_000_000
+
 /** The most of a name that the list at the head of the page says, in characters. The heading over the diagram has it whole. */
 const LONGEST_IN_THE_LIST = 80
 

@@ -5,7 +5,7 @@ import { isPlainId } from '../src/api/fields'
 import { judgeSentArtwork } from '../src/api/sentArtwork'
 import type { Brand } from '../src/look/brand'
 import { BRAND_FORMAT, BRAND_LIMITS, readBrand, readBrandText } from '../src/look/brandRead'
-import type { RuleLeft } from '../src/look/brandRead'
+import type { JudgePicture, RuleLeft } from '../src/look/brandRead'
 import { inFolderHeld, isOwnFile, isOwnFolder, layFile, lookAt, namesOf, textOf } from './keptFolder'
 
 /**
@@ -13,7 +13,8 @@ import { inFolderHeld, isOwnFile, isOwnFolder, layFile, lookAt, namesOf, textOf 
  * such a file. A person may write one there by hand, keep the folder in git and hand it on.
  *
  * - AN ID IS A PLAIN ID (`isPlainId`), as that of a new diagram is, and every path is made of one: no name
- *   leads out of the folder. A file whose name says no such id is no brand and is passed by.
+ *   leads out of the folder. A file whose name says no such id is no brand and is passed by. So is one of the
+ *   id "none": an operation takes the brand off a drawing by that word.
  * - NO LINK IS FOLLOWED: neither the folder nor a file of it is read, written or removed through one
  *   (./keptFolder.ts).
  * - WHAT LIES THERE IS NOT TRUSTED: each file is read by the reader of brands, to its bound, every time.
@@ -24,6 +25,9 @@ import { inFolderHeld, isOwnFile, isOwnFolder, layFile, lookAt, namesOf, textOf 
 
 const FOLDER = 'brands'
 const END = `.${BRAND_FORMAT}.json`
+
+/** Whether a brand can have this id. */
+export const isBrandId = (id: string): boolean => isPlainId(id) && id !== 'none'
 
 /** How many brands a workspace keeps. */
 export const MOST_BRANDS = 200
@@ -50,7 +54,7 @@ export function folderStands(dir: string): 'own' | 'none' | 'other' {
 export function brandIds(dir: string): { ids: string[]; more: boolean } {
   try {
     const { names, more } = namesOf(folderOf(dir), MOST_NAMES)
-    const ids = names.filter((name) => name.endsWith(END)).map((name) => name.slice(0, -END.length)).filter(isPlainId)
+    const ids = names.filter((name) => name.endsWith(END)).map((name) => name.slice(0, -END.length)).filter(isBrandId)
     return { ids: ids.slice(0, MOST_BRANDS), more: more || ids.length > MOST_BRANDS }
   } catch {
     return { ids: [], more: false }
@@ -66,14 +70,17 @@ export interface BrandKeptHere {
 
 const NOT_PLAIN = `it is no plain file of at most ${BRAND_LIMITS.bytes / 1024} KB in UTF-8.`
 
+/** Takes a picture as it is: for a list, which says that a brand has a logo and draws none. Judging one can take a second. */
+export const NOT_JUDGED: JudgePicture = (svg) => ({ artSvg: svg, warnings: [] })
+
 /** The brand of an id; null where nothing lies under its name, and why it is not read where something does. */
-export function brandAt(dir: string, id: string): BrandKeptHere | { unreadable: string } | null {
-  if (!isPlainId(id) || folderStands(dir) !== 'own') return null
+export function brandAt(dir: string, id: string, judge: JudgePicture = judgeSentArtwork): BrandKeptHere | { unreadable: string } | null {
+  if (!isBrandId(id) || folderStands(dir) !== 'own') return null
   const folder = folderOf(dir)
   if (lookAt(path.join(folder, fileOf(id))) === undefined) return null
   const text = textOf(folder, fileOf(id), BRAND_LIMITS.bytes)
   if (text === null) return { unreadable: NOT_PLAIN }
-  const { brand, faults, left } = readBrandText(text, judgeSentArtwork, true)
+  const { brand, faults, left } = readBrandText(text, judge, true)
   if (!brand || faults.length > 0) return { unreadable: faults.join(' ') }
   return { brand, written: JSON.parse(text) as Record<string, unknown>, ...(left && { left }) }
 }

@@ -27,9 +27,7 @@ const sentence = (words: string): string => `${words.charAt(0).toUpperCase()}${w
  * sentences with a field to send in its place.
  */
 export function forAPerson(said: string): string {
-  return said
-    .replace(/, or send it as "artSvg".*$/, '.')
-    .replace(/ For the whole figure: "style".*$/, '')
+  return said.replace(/, or send it as "artSvg".*$/, '.')
 }
 
 /** What is said once a picture stands. `flat`: the person looks at the flat view, and `view` is the key of the 3D view; `undo` is the key of Undo. Each key in its brackets, as this machine writes it. */

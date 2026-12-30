@@ -37,8 +37,22 @@ describe('the lock of the updates', () => {
       return asked.filter(({ status }) => status === 'fulfilled').length
     }
     expect(await winners(Date.now)).toBe(1)
-    utimesSync(path.join(updates, 'lock'), 1, 1)
-    expect(await winners(Date.now)).toBe(1)
+    // One round hardly ever shows two that take it: a lock taken away while another update had just made it.
+    for (let round = 0; round < 20; round++) {
+      utimesSync(path.join(updates, 'lock'), 1, 1)
+      expect(await winners(Date.now)).toBe(1)
+      expect(readdirSync(updates)).toEqual(['lock'])
+    }
+  })
+
+  it('goes to the second that asks where one that took an old lock away was cut off', async () => {
+    for (const name of ['lock', 'lock.old']) {
+      writeFileSync(path.join(updates, name), '')
+      utimesSync(path.join(updates, name), 1, 1)
+    }
+    await takeLock(updates).catch(() => undefined)
+    if (!readdirSync(updates).includes('lock.old')) await takeLock(updates).catch(() => undefined)
+    expect(readFileSync(path.join(updates, 'lock'), 'utf8')).toContain('"pid"')
     expect(readdirSync(updates)).toEqual(['lock'])
   })
 

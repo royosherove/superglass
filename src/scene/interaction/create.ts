@@ -2,7 +2,7 @@ import { asideSaid } from '../../api/view'
 import { connectedPosition } from '../../commands/connected'
 import { phaseForNew, revealNodes, toast } from '../../commands/context'
 import { getCommand, shortcutLabel } from '../../commands/registry'
-import { joinsLook } from '../../look/joins'
+import { connectorJoins, joinsLook } from '../../look/joins'
 import { conceptById, createEdge, createNode, KINDS } from '../../model/defaults'
 import type { NewEdgeInput, NewNodeInput } from '../../model/defaults'
 import { homeLoopByHand } from '../../geometry/homeLoopLayout'
@@ -249,7 +249,11 @@ export function connectorToBe(
   }
   const will = asItWillBe(input)
   const given = will && lookWhenDrawn(input, will)
-  return { input: given ? { ...input, ...given } : input, will }
+  const { settings } = getDoc()
+  // The brand is laid when the connector is added; here it is laid too, so that the pull draws what will land.
+  if (settings.brand === undefined) return { input: given ? { ...input, ...given } : input, will }
+  const { style } = connectorJoins(createEdge({ ...input, ...given }), settings)
+  return { input: { ...input, ...given, style }, will }
 }
 
 /**
@@ -484,6 +488,7 @@ function addConnected(sourceId: ID, side: DotSide, shapeFor: (source: NodeItem) 
     Object.assign(edge, connectDefaults(after, edge))
     follow = othersThatFollow(doc, after)
   }
+  edge.style = connectorJoins(edge, doc.settings).style
   useDoc.getState().apply((draft) => {
     draft.nodes[node.id] = node
     draft.edges[edge.id] = edge

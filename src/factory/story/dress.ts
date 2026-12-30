@@ -1,4 +1,4 @@
-import { isTour, outcomeTone } from '../../model/factory'
+import { factoryOf, isTour, outcomeTone } from '../../model/factory'
 import type { Tone } from '../../model/factory'
 import type { ArchDocument, FactoryRun, ID, NodeRef, RunItem, RunSpan, Scenario, ScenarioStep, Seconds, StationId } from '../../model/types'
 import type { Beat, FactoryGraph, RunReader, Station } from '../engine/types'
@@ -58,6 +58,11 @@ export interface DressOptions {
    * it out (`filmShowsCaptions`). On when left out.
    */
   captions?: boolean
+  /**
+   * False for a picture that says only what the drawing says: no end plate, no plate of a wait, and a name tag
+   * only where the drawing names the work or its kind (../runNumbers.ts). On when left out.
+   */
+  numbers?: boolean
 }
 
 export interface Dress {
@@ -157,6 +162,15 @@ function nameTag(doc: ArchDocument, run: FactoryRun, reader: RunReader, graph: F
   return { id: NAME_TAG, at: { item: work.id }, title, text: kinds === title ? more.replace(/^, /, '') : kinds + more }
 }
 
+/** The name tag with what the drawing itself says of the work: its name, and its kind where the kind is the document's own. Null where it says neither. */
+function ownNameTag(doc: ArchDocument, run: FactoryRun, reader: RunReader, scenario: Scenario, work: RunItem): Callout | null {
+  const name = nameOf(run, reader, scenario, work)
+  const first = work.kinds[0]?.[1]
+  const kind = factoryOf(doc).kinds.find(({ id }) => id === first)?.name.trim() ?? ''
+  if (name === '' && kind === '') return null
+  return { id: NAME_TAG, at: { item: work.id }, title: name || kind, text: name === '' ? '' : kind }
+}
+
 /** The plate of the last step: how the journey ended, on the shape it ended at, with one line of totals. Null when that shape is not on the stage. */
 function endPlate(run: FactoryRun, reader: RunReader, graph: FactoryGraph, work: RunItem, scope: StationId): Callout | null {
   const view = caseView(run, reader, work.case)
@@ -179,13 +193,13 @@ function plateFor(run: FactoryRun, reader: RunReader, graph: FactoryGraph, beat:
   // Node ids are unique within one diagram only: a plate on a shape is for the diagram the beat is in.
   if (beat.scope !== opts.scope) return null
   const onItsWay = opts.arrived === false && beat.moves.length > 0
-  if (work && beat.index === opts.beats.length - 1 && !onItsWay && opts.captions !== false) {
+  if (work && beat.index === opts.beats.length - 1 && !onItsWay && opts.captions !== false && opts.numbers !== false) {
     const end = endPlate(run, reader, graph, work, opts.scope)
     if (end) return end
   }
   // Where the beat ends: the visit its last hop leads to.
   const hop = reading.last
-  if (hop !== null && tellsWait(facts) && scopeOf(hop.to) === opts.scope) {
+  if (opts.numbers !== false && hop !== null && tellsWait(facts) && scopeOf(hop.to) === opts.scope) {
     // A waiting place is its own reason, whether work stands in line there or is held by it on purpose;
     // anywhere else, and for anything else (an answer, above all), the plate says what the work waits for.
     return { id: PLATE, at: { node: hop.to.nodeId }, text: `Waits ${waitInWords(facts, hop.to)}`, tone: 'plain' }
@@ -302,7 +316,10 @@ export function dressFor(
   const work = itemOf(run, caseOfBeats(run, reader, beats))
 
   const callouts: Callout[] = []
-  if (opts.nameTag && work) callouts.push(nameTag(doc, run, reader, graph, scenario, beat, work, reading, facts))
+  if (opts.nameTag && work) {
+    const tag = opts.numbers === false ? ownNameTag(doc, run, reader, scenario, work) : nameTag(doc, run, reader, graph, scenario, beat, work, reading, facts)
+    if (tag) callouts.push(tag)
+  }
   const plate = plateFor(run, reader, graph, beat, work, reading, facts, opts)
   if (plate) callouts.push(plate)
 

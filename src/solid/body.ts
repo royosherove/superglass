@@ -7,6 +7,7 @@
 import { entryOf } from '../files/table'
 import type { DocFile, FileSolid, FileTable } from '../files/table'
 import type { NodeItem } from '../model/types'
+import { putTogether, takenApart } from './look'
 import type { ShapeParts } from './parts'
 
 /** What of a shape says which body it has. */
@@ -15,9 +16,19 @@ type Carried = Pick<NodeItem, 'kind' | 'parts' | 'file'>
 /** The entry of a stored 3D model: one that says what is known of the model without reading it. */
 export type ModelFile = DocFile & { solid: FileSolid }
 
-/** The parts a shape's body is built from, or null for a shape that is no figure of parts. */
-export function bodyParts(node: Pick<NodeItem, 'kind' | 'parts'>): ShapeParts | null {
-  return node.kind === 'art' && node.parts ? node.parts : null
+/** The parts a shape's body is built from, each with how it looks, or null for a shape that is no figure of parts. */
+export function bodyParts(node: Pick<NodeItem, 'kind' | 'parts' | 'partsLook'>): ShapeParts | null {
+  return node.kind === 'art' && node.parts ? putTogether(node.parts, node.partsLook) : null
+}
+
+/** Gives a shape a figure, as `bodyParts` answers one, or takes the one that it has: THE ONE WRITER of its two fields. */
+export function wearFigure(node: Pick<NodeItem, 'parts' | 'partsLook'>, figure: ShapeParts | undefined): void {
+  delete node.parts
+  delete node.partsLook
+  if (!figure) return
+  const { parts, look } = takenApart(figure)
+  node.parts = parts
+  if (look) node.partsLook = look
 }
 
 /**

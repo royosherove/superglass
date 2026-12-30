@@ -50,6 +50,7 @@ const KEPT: Record<string, Kept> = Object.fromEntries([
   ...kept('the loop itself, the line from a shape out to another and back: the row Loops of the colour legend, named to keep its arrowheads moving', ['docs/cli.md', 'docs/live-feed.md'], /names the row Loops/),
   ...kept('the loop itself, the line from a shape out to another and back: the one that lit up under a resting pointer, as a video of a recording draws it', ['docs/record-videos.md'], /A loop that lit up while the pointer rested/),
   ...kept('the loop itself, the line from a shape out to another and back: the tip of the row Loops of the colour legend, and what a refusal calls that row', ['src/workMark/words.ts'], /Show only the loops/),
+  ...kept('the loop itself, the line from a shape out to another and back: a finding of the check, said to a person', ['src/ui/connectors/arrange/foundSaid.ts'], /has no room/),
   ...kept('the loop itself, the line from a shape out to another and back: the tip of the row Loops of the colour legend, and what a refusal calls that row', ['src/sim/flowNamed.ts'], /'the loops'/),
   ...kept('a line that doubles back on itself, and work that comes back for ever in a run', ['cli/commands/diagrams.ts', 'mcp/server.ts'], /connectors that loop|loops over itself|a loop without a limit/),
   ...kept('work that comes back in a run', ['src/factory/engine/simulate.ts', 'src/sim/bar/readout.ts']),

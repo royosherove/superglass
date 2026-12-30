@@ -28,6 +28,9 @@ const TABLE = 'src/api/agentWays.ts'
  */
 const COPIED_SHAPE = 'insert.concept.x-garden.rose'
 
+/** And this one for the commands of the brands that a workspace keeps, which the page lays once it was told them. */
+const KEPT_BRAND = 'brand.lay.crumb'
+
 /**
  * The commands that the page lays when it mounts, or only while there is something for them to do, so the
  * registry of a test has none: each id with the file that types it, from the root of the repository.
@@ -37,6 +40,7 @@ const LAID_BY_THE_PAGE: Readonly<Record<string, string>> = {
   'file.openAsShapes': 'src/commands/defs/file.ts',
   'file.openAsSankey': 'src/commands/defs/file.ts',
   'help.menuBar': 'src/ui/chrome/AppMenus.tsx',
+  'insert.brandLogo': 'src/commands/defs/brandCommands.ts',
   'view.shell.more': 'src/ui/lean/leanCommands.ts',
   'view.shell.bars': 'src/ui/lean/leanCommands.ts',
   'view.shell.keepSide': 'src/ui/lean/leanCommands.ts',
@@ -77,7 +81,7 @@ beforeAll(async () => {
 
 describe('every command of the app', () => {
   it('has a way for an agent or a reason why it stays with the person', () => {
-    expect(faultsOf([...allCommands().map((command) => command.id), COPIED_SHAPE, ...Object.keys(LAID_BY_THE_PAGE)], AGENT_WAYS)).toEqual([])
+    expect(faultsOf([...allCommands().map((command) => command.id), COPIED_SHAPE, KEPT_BRAND, ...Object.keys(LAID_BY_THE_PAGE)], AGENT_WAYS)).toEqual([])
   })
 
   it('that the page lays when it mounts is still typed in the file that lays it', () => {
@@ -87,6 +91,7 @@ describe('every command of the app', () => {
 
   it('that adds a shape of a copied pack answers the operation addShape, as every shape of the catalogue does, and is not owed', () => {
     expect(agentWayOf(COPIED_SHAPE)).toEqual({ op: 'addShape' })
+    expect(agentWayOf(KEPT_BRAND)).toEqual({ op: 'setSettings' })
     expect(agentWayOf('insert.concept.agent')).toEqual({ op: 'addShape' })
     expect(Object.keys(AGENT_WAYS.owed).filter((id) => id.startsWith('insert.concept.'))).toEqual([])
   })

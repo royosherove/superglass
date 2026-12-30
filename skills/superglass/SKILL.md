@@ -59,7 +59,7 @@ The address is `http://127.0.0.1:4317`; a diagram opens at `/?doc=<id>`. `start`
 6. **Fix what it lists**: `superglass check <diagram> --fix` / `apply_ops [{ "op": "fix", "everywhere": true }]` cures connectors, their
    labels and empty first layers on every level, moves no shape and says why the rest stays. What is left needs you: move a shape
    (`updateShape` `position`) or change the model. `superglass check <diagram>` / `check_diagram` repeats the list (`--in g2` / `"diagram": "g2"`: one level alone); work until it is empty. `superglass undo <diagram>` / `undo_change` takes back the last stored change, also one that the person saved from the app.
-7. **Look**: screenshot in 2D and 3D. Several diagrams at once: `screenshot --all --every-level --sheet --out all.png`. A large diagram is unreadable in one picture: look per layer (`--layer Agents` / `layer`) or close in (`--shapes "A,B"` / `shapes`). Where you cannot see a picture, `check` until it is empty and `outline` are your look. Then give the user the address
+7. **Look**: screenshot in 2D and 3D. Several diagrams at once: `screenshot --all --every-level --sheet --out all.png` / `screenshot_diagram {ids: "all", everyLevel: true}`. A large diagram is unreadable in one picture: look per layer (`--layer Agents` / `layer`) or close in (`--shapes "A,B"` / `shapes`). Where you cannot see a picture, `check` until it is empty and `outline` are your look. Then give the user the address
    (`superglass open <id> --print` / `open_in_browser {id, launch: false}`) and export what they asked for. Several diagrams: open ONE and give the addresses of the others in your answer, or open none where the answers say that the open app adds them as tabs. Where the user has another diagram open, say there what you made: `say {id, message}` with that diagram's id / `superglass view <id> say "<message>"` (`superglass connect-agent` lists what is open).
 
 One batch of operations is the fastest route (`examples/software-factory.md`, 13 shapes;
@@ -76,7 +76,7 @@ By single commands, the same thing: `reference.md`, "The command line".
 
 With MCP tools: `create_diagram {name, layers: ["Clients", "Services", "Data"]}` → `add_shapes {id, shapes: [{concept, label,
 layer, in}…]}` → `connect_shapes {id, connections: [{from, to, label}…]}` → `layout_diagram {id}` → fix what it lists with
-`apply_ops` → `check_diagram {id}` → `screenshot_diagram {id, view: "2d"}` → `open_in_browser {id}`.
+`apply_ops` → `check_diagram {id}` → `screenshot_diagram {id, view: "2d"}` → `open_in_browser {id}`. Several diagrams in one call: `ids` (a list, or "all") for `id`.
 
 ## Operations
 

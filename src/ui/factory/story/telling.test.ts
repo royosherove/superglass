@@ -343,7 +343,7 @@ describe('enter', () => {
     expect(record).toBe(run().run)
     expect(scenario).toBe(told)
     expect(beat).toBeNull()
-    expect(opts).toEqual({ beats: runBeats(), scope: '', nameTag: true, route: false, draft: null, opening: null, dim: true, arrived: true, capture: false, captions: true })
+    expect(opts).toEqual({ beats: runBeats(), scope: '', nameTag: true, route: false, draft: null, opening: null, dim: true, arrived: true, capture: false, captions: true, numbers: true })
   })
 
   it('keeps the run that is on the stage, and the step it is at', () => {

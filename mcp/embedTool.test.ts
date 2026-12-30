@@ -132,14 +132,14 @@ afterAll(async () => {
 })
 
 describe('embed_diagram in the list of tools', () => {
-  it('stands after export_diagram, reaches nothing outside, and takes the id and one argument for each row of the table of options', async () => {
+  it('stands after export_diagram, reaches nothing outside, and takes one diagram or several, what goes with a page, and one argument for each row of the table of options', async () => {
     const { tools } = await client.listTools()
     const names = tools.map((tool) => tool.name)
     const tool = tools[names.indexOf('embed_diagram')]
     expect(names.slice(names.indexOf('export_diagram'), names.indexOf('export_diagram') + 3)).toEqual(['export_diagram', 'embed_diagram', 'screenshot_diagram'])
     expect(tool.annotations).toMatchObject({ openWorldHint: false })
-    expect(Object.keys(tool.inputSchema.properties ?? {})).toEqual(['id', ...BLOCK_OPTIONS.map((option) => option.name)])
-    expect(tool.inputSchema.required).toEqual(['id'])
+    expect(Object.keys(tool.inputSchema.properties ?? {})).toEqual(['id', 'ids', 'offline', 'title', ...BLOCK_OPTIONS.map((option) => option.name)])
+    expect(tool.inputSchema.required ?? []).toEqual([])
   })
 
   it('describes each option by what its row says, takes and holds where it is left out', async () => {

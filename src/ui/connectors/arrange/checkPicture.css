@@ -1,0 +1,32 @@
+/* The window of "Check the picture": one row for each thing found, a press goes to it. */
+.check-picture {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: min(52vh, 420px);
+  overflow-y: auto;
+}
+
+.check-picture__row {
+  width: 100%;
+  padding: var(--sp-2) var(--sp-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-md);
+  text-align: left;
+  cursor: pointer;
+}
+
+.check-picture__row:hover,
+.check-picture__row:focus-visible {
+  background: var(--bg-hover);
+}
+
+.check-picture__more {
+  margin: var(--sp-2) var(--sp-3) 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}

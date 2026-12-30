@@ -6,6 +6,8 @@
  *
  * Axes: x to the right, y UP from the base, z towards the reader (the front is the side that faces the reader);
  * the origin is the middle of the base. `at` is the middle of a part; `turn` is degrees about x, y and z.
+ * Any part may be seen through (`opacity`) and some have rounded edges (`bevel`): a shape keeps both beside its
+ * parts (./look.ts), never in them.
  *
  * Safety: the form holds numbers, six words, path letters and hex colours, and nothing else. Nothing of what
  * came in is trusted or kept as it came: `readParts` answers the parts written out again, and that reads back as
@@ -27,6 +29,8 @@ export type Triple = [number, number, number]
 interface Painted {
   /** `#rrggbb`. A part with none takes the shape's fill. */
   colour?: string
+  /** How solid it is seen, above 0 and below 1. A part with none is solid. */
+  opacity?: number
 }
 
 interface Placed extends Painted {
@@ -36,11 +40,17 @@ interface Placed extends Painted {
   turn?: Triple
 }
 
+interface Bevelled {
+  /** How far its edges are rounded: above 0, and at most half of the part's least side. */
+  bevel?: number
+}
+
 export type ShapePart =
-  | (Placed & { is: 'box'; size: Triple })
-  | (Placed & { is: 'cylinder' | 'cone'; size: [number, number] })
+  | (Placed & Bevelled & { is: 'box'; size: Triple })
+  | (Placed & Bevelled & { is: 'cylinder'; size: [number, number] })
+  | (Placed & { is: 'cone'; size: [number, number] })
   | (Placed & { is: 'sphere'; size: [number] | Triple })
-  | (Placed & { is: 'outline'; path: string; height: number })
+  | (Placed & Bevelled & { is: 'outline'; path: string; height: number })
   | (Painted & { is: 'rod'; from: Triple; to: Triple; width: number })
 
 /** The value under the mark of parts. */
@@ -90,14 +100,14 @@ const HEX = /^#[0-9a-fA-F]{6}$/
 const PATH_LETTERS = /^[MLHVCSQTAZmlhvcsqtaz0-9.,+\-\s]*$/
 /** The keys of the form beside its mark: the mark's key is the one that the parts are found to carry. */
 const TOP_KEYS = ['name', 'size', 'parts']
-const PLACED_KEYS = ['is', 'at', 'size', 'turn', 'colour']
+const PLACED_KEYS = ['is', 'at', 'size', 'turn', 'colour', 'opacity']
 const KEYS: Record<PartKind, readonly string[]> = {
-  box: PLACED_KEYS,
-  cylinder: PLACED_KEYS,
+  box: [...PLACED_KEYS, 'bevel'],
+  cylinder: [...PLACED_KEYS, 'bevel'],
   cone: PLACED_KEYS,
   sphere: PLACED_KEYS,
-  outline: ['is', 'at', 'path', 'height', 'turn', 'colour'],
-  rod: ['is', 'from', 'to', 'width', 'colour'],
+  outline: ['is', 'at', 'path', 'height', 'turn', 'colour', 'opacity', 'bevel'],
+  rod: ['is', 'from', 'to', 'width', 'colour', 'opacity'],
 }
 /** How many numbers the size of a part has. */
 const SIZE_COUNTS = { box: [3], cylinder: [2], cone: [2], sphere: [1, 3] } as const
@@ -110,6 +120,15 @@ const isNumber = (value: unknown): value is number => typeof value === 'number' 
 const numbers = (value: unknown, count: number): value is number[] => Array.isArray(value) && value.length === count && value.every(isNumber)
 /** A number as it is kept: to a thousandth, and never a negative zero. */
 const kept = (value: number): number => Math.round(value * 1000) / 1000 || 0
+/** An opacity as it is kept, or null for what is none. */
+export const keptOpacity = (value: unknown): number | null => (isNumber(value) && kept(value) > 0 && value <= 1 ? kept(value) : null)
+/** The most that the edges of a part may be rounded: half of its least side. Null for a part that has no such edges. */
+export function mostBevel(part: ShapePart): number | null {
+  if (part.is === 'box' || part.is === 'cylinder') return Math.min(...part.size) / 2
+  return part.is === 'outline' ? part.height / 2 : null
+}
+/** A bevel as it is kept, or null for what is none. Never past the most, also where that is no whole thousandth: what is kept is read again. */
+export const keptBevel = (value: unknown, most: number): number | null => (isNumber(value) && value > 0 && value <= most ? Math.min(kept(value), Math.floor(most * 1000 + 1e-6) / 1000) || null : null)
 const keptTriple = (value: number[]): Triple => [kept(value[0]), kept(value[1]), kept(value[2])]
 
 /**
@@ -202,6 +221,11 @@ function readPart(value: unknown, number: number, svgTaken: boolean, road: RoadO
     if (typeof value.colour === 'string' && HEX.test(value.colour)) painted.colour = value.colour.toLowerCase()
     else problems.push(say.colour())
   }
+  if (value.opacity !== undefined) {
+    const opacity = keptOpacity(value.opacity)
+    if (opacity === null) problems.push(say.opacity())
+    else if (opacity < 1) painted.opacity = opacity
+  }
 
   let part: ShapePart | null = null
   if (kind === 'rod') {
@@ -240,16 +264,23 @@ function readPart(value: unknown, number: number, svgTaken: boolean, road: RoadO
     }
   }
 
+  const most = part && mostBevel(part)
+  if (part && most !== null && 'bevel' in value && value.bevel !== undefined) {
+    const bevel = keptBevel(value.bevel, most)
+    if (bevel === null) problems.push(say.bevel(most))
+    else part = { ...part, bevel } as ShapePart
+  }
   if (sizes.some((n) => n < PARTS_LIMITS.minSize)) problems.push(say.tooSmall(PARTS_LIMITS.minSize))
   if ([...sizes, ...places].some((n) => Math.abs(n) > PARTS_LIMITS.extent)) problems.push(say.tooFar(PARTS_LIMITS.extent))
   return problems.length > 0 || !part ? problems : part
 }
 
-/** What a placed part says beside where it is: its turn and its colour, where it has them. */
-function rest(placed: Partial<Placed>): Pick<Placed, 'turn' | 'colour'> {
-  const said: Pick<Placed, 'turn' | 'colour'> = {}
+/** What a placed part says beside where it is: its turn, its colour and its opacity, where it has them. */
+function rest(placed: Partial<Placed>): Omit<Placed, 'at'> {
+  const said: Omit<Placed, 'at'> = {}
   if (placed.turn) said.turn = placed.turn
   if (placed.colour) said.colour = placed.colour
+  if (placed.opacity !== undefined) said.opacity = placed.opacity
   return said
 }
 

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
 import type { ArchDocument, ID } from '../model/types'
+import { ticketToPullRequest } from '../samples/factory/ticketToPullRequest'
 import { arrangedLeaves, leftToFixIn, ordersIn } from './arrangedLeaves'
 import { ROUTE_WORK } from './check'
 import { countCrossings } from './connectorCrossings'
@@ -55,6 +56,15 @@ describe('a layout tries other orders where connectors cross', () => {
   it('leaves at most ten of the twenty-eight crossings of eighteen drawings of thin layers', () => {
     expect(sum(each.map(({ found }) => found.crossings))).toBe(28)
     expect(sum(each.map(({ tried }) => tried.crossings))).toBeLessThanOrEqual(10)
+  })
+
+  it('sends no single shape past the other end of a long flow, however few connectors would cross then', () => {
+    const before = ticketToPullRequest()
+    const line = before.layers.find((layer) => layer.name === 'The line')?.id as ID
+    const doc = structuredClone(before)
+    layoutDiagram(doc, { layerIds: [line], grid: doc.settings.gridSize, orders: ordersIn(before, null) }, leftToFixIn(before, null))
+    const inOrder = (one: ArchDocument): string[] => Object.values(one.nodes).filter((node) => node.layerId === line).sort((a, b) => a.position.x - b.position.x).map((node) => node.label)
+    expect(inOrder(doc)).toEqual(['New ticket', 'Coding agent', 'Pull request', 'CI pipeline', 'Reviewer agent', 'Main branch'])
   })
 
   it('leaves no drawing with more crossings or more to fix than the order it finds by itself', () => {

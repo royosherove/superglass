@@ -7,8 +7,11 @@
  * that fitting it to a shape is one number of scale (see solid.ts).
  */
 import { flattenPath, ringArea, toRegions } from '../art/flatten'
-import type { Point } from '../art/flatten'
+import type { Point, Region } from '../art/flatten'
 import { opened } from '../art/unite'
+import { bevelledBox, bevelledCylinder, drawnIn } from './bevel'
+import type { DrawnIn, Laying, Place } from './bevel'
+import { crosses, turnOf } from './crossing'
 import type { ShapePart, ShapeParts, Triple } from './parts'
 import { NOTHING_STANDS, tooManyTriangles } from './words'
 
@@ -20,6 +23,13 @@ const ROUND_SIDES = 24
 const ROD_SIDES = 12
 const SPHERE_RINGS = 16
 
+/** The corners of a part that is seen through, from the first to before the last, and how solid it is seen. */
+export interface SeeThrough {
+  from: number
+  to: number
+  opacity: number
+}
+
 export interface SolidArrays {
   /** x, y, z of every corner, three corners a triangle. */
   positions: Float32Array
@@ -29,6 +39,10 @@ export interface SolidArrays {
   colours: Uint8Array
   /** The corners of parts with no colour of their own, as stretches [from, to): they take the shape's fill. */
   unpainted: Array<[number, number]>
+  /** The parts that are seen through, where there are any: they stand behind all the corners of those that are not. */
+  seeThrough?: SeeThrough[]
+  /** How many parts have less of a rounded edge than they ask for, since they are too thin for it. Left out where none has. */
+  thinned?: number
   /** The box the solid fills. It stands in the middle of it, on its base. */
   width: number
   height: number
@@ -47,10 +61,15 @@ export type BuiltSolid = ({ ok: true; solid: SolidArrays } | { ok: false; proble
 /** Points of an outline that are held against a corner or a cut for one step. A triangle that is laid is a step as well. */
 const HELD_A_STEP = 100
 
-type Place = (p: Triple) => Triple
+/** Steps of work for the rounded edges of all the outlines of one figure: those after that have none. */
+const BEVEL_STEPS = 30_000
 
 /** Collects triangles. Each is turned to face the way its normals point, so no part minds its own winding. */
-class Mesh {
+class Mesh implements Laying {
+  /** What drawing outlines in for their rounded edges may still take. */
+  readonly bevelling = { left: BEVEL_STEPS * HELD_A_STEP }
+  /** The part that is built has less of a rounded edge than it asks for. */
+  thin = false
   readonly positions: number[] = []
   readonly normals: number[] = []
   readonly colours: number[] = []
@@ -119,18 +138,32 @@ export function buildSolid(parts: ShapeParts, left: number): BuiltSolid | null
 export function buildSolid(parts: ShapeParts, left = Infinity): BuiltSolid | null {
   const mesh = new Mesh(left)
   const unpainted: Array<[number, number]> = []
-  for (const part of parts.parts) {
+  const seeThrough: SeeThrough[] = []
+  let thinned = 0
+  for (const part of solidFirst(parts.parts)) {
     const from = mesh.corners
     mesh.paint(part.colour)
+    mesh.thin = false
     buildPart(mesh, part)
+    if (mesh.thin) thinned++
     if (!part.colour && mesh.corners > from) unpainted.push([from, mesh.corners])
+    if (part.opacity !== undefined && mesh.corners > from) seeThrough.push({ from, to: mesh.corners, opacity: part.opacity })
     if (!mesh.hold(0)) return null
-    if (mesh.corners / 3 > MAX_TRIANGLES) return { ok: false, problem: tooManyTriangles(MAX_TRIANGLES), steps: mesh.steps }
+    if (mesh.corners / 3 > MAX_TRIANGLES) return { ok: false, problem: tooManyTriangles(MAX_TRIANGLES, parts.parts.some((one) => 'bevel' in one)), steps: mesh.steps }
   }
   // Outlines that cancel each other leave no triangle, and so no size.
   if (mesh.corners === 0) return { ok: false, problem: NOTHING_STANDS, steps: mesh.steps }
-  return { ok: true, solid: stood(mesh, unpainted), steps: mesh.steps }
+  return { ok: true, solid: { ...stood(mesh, unpainted), ...(seeThrough.length > 0 && { seeThrough }), ...(thinned > 0 && { thinned }) }, steps: mesh.steps }
 }
+
+/** The parts in the order they are built: what is seen through comes after what is not. */
+function solidFirst(parts: readonly ShapePart[]): readonly ShapePart[] {
+  const seen = parts.filter((part) => part.opacity !== undefined)
+  return seen.length === 0 ? parts : [...parts.filter((part) => part.opacity === undefined), ...seen]
+}
+
+/** How many corners of a solid belong to parts that are not seen through: they come first. */
+export const solidCorners = (solid: SolidArrays): number => solid.seeThrough?.[0].from ?? solid.positions.length / 3
 
 /** The collected triangles as typed arrays, moved so that the solid stands in the middle of its box, on y = 0. */
 function stood(mesh: Mesh, unpainted: Array<[number, number]>): SolidArrays {
@@ -162,10 +195,11 @@ function buildPart(mesh: Mesh, part: ShapePart): void {
     const t = turned(p)
     return [t[0] + part.at[0], t[1] + part.at[1], t[2] + part.at[2]]
   }
-  if (part.is === 'box') return box(mesh, part.size, place, turned)
+  if (part.is === 'box') return part.bevel ? bevelledBox(mesh, part.size, part.bevel, place, turned) : box(mesh, part.size, place, turned)
   if (part.is === 'sphere') return sphere(mesh, part.size.length === 1 ? [part.size[0], part.size[0], part.size[0]] : part.size, place, turned)
-  if (part.is === 'outline') return outline(mesh, part.path, part.height, place, turned)
+  if (part.is === 'outline') return outline(mesh, part, place, turned)
   const [across, height] = part.size
+  if (part.is === 'cylinder' && part.bevel) return bevelledCylinder(mesh, across / 2, height, part.bevel, ROUND_SIDES, place, turned)
   round(mesh, across / 2, part.is === 'cone' ? 0 : across / 2, height, ROUND_SIDES, place, turned)
 }
 
@@ -264,24 +298,38 @@ function sphere(mesh: Mesh, [w, h, d]: Triple, place: Place, turned: Place): voi
   }
 }
 
+type Outline = Extract<ShapePart, { is: 'outline' }>
+
 /** Steps of work for opening the holes of one outline that touch its edge. */
 const OPENING_STEPS = 50_000
 
 /**
  * An outline drawn as seen from above (the path's x is x, down the page is towards the reader), raised by
- * `height` from where the part is. A sub-path that lies inside another is a hole.
+ * `height` from where the part is. A sub-path that lies inside another is a hole. With a `bevel` its two faces are
+ * drawn in by that, and a band runs from each to the wall.
  */
-function outline(mesh: Mesh, path: string, height: number, place: Place, turned: Place): void {
+function outline(mesh: Mesh, { path, height, bevel = 0 }: Outline, place: Place, turned: Place): void {
   const up = turned([0, 1, 0])
   const down = turned([0, -1, 0])
   const at = (p: Point, level: number): Triple => place([p.x, level, p.y])
   const opening = { left: OPENING_STEPS }
   const regions = opened(toRegions(flattenPath(path)), opening)
   mesh.hold((OPENING_STEPS - opening.left) * HELD_A_STEP)
+  const bevelling = (points: number): boolean => {
+    mesh.bevelling.left -= points
+    return mesh.hold(points) && mesh.bevelling.left > 0
+  }
   for (const region of regions) {
-    for (const [a, b, c] of triangulate(region.outer, region.holes, (points) => mesh.hold(points))) {
+    const cut = ({ outer, holes }: Region): Corner[] => triangulate(outer, holes, (points) => mesh.hold(points))
+    const drawn = bevel > 0 ? drawnIn(region, bevel, bevelling, cut) : null
+    if (bevel > 0 && (drawn?.bevel ?? 0) < bevel) mesh.thin = true
+    for (const [a, b, c] of drawn?.face ?? cut(region)) {
       mesh.flat(at(a, height), at(b, height), at(c, height), up)
       mesh.flat(at(a, 0), at(b, 0), at(c, 0), down)
+    }
+    if (drawn) {
+      bevelledWalls(mesh, drawn, height, at, turned)
+      continue
     }
     // Walls: along the outer ring they face out of it, along a hole into the hole.
     for (const [ring, outwards] of [[region.outer, 1], ...region.holes.map((hole) => [hole, -1])] as Array<[Point[], number]>) {
@@ -296,6 +344,23 @@ function outline(mesh: Mesh, path: string, height: number, place: Place, turned:
   }
 }
 
+/** The walls of an outline whose faces are drawn in, with the band to each face. */
+function bevelledWalls(mesh: Mesh, { rings, bevel }: DrawnIn, height: number, at: (p: Point, level: number) => Triple, turned: Place): void {
+  for (const { was, now } of rings) {
+    was.forEach((p, i) => {
+      const next = (i + 1) % was.length
+      const [q, pIn, qIn] = [was[next], now[i], now[next]]
+      const out = turned(unit([q.y - p.y, 0, p.x - q.x]))
+      if (height > 2 * bevel) mesh.quad(at(p, bevel), at(q, bevel), at(q, height - bevel), at(p, height - bevel), out)
+      for (const [edge, face, up] of [[height - bevel, height, 1], [bevel, 0, -1]]) {
+        const normal = turned([0, up, 0])
+        mesh.triangle(at(p, edge), out, at(q, edge), out, at(pIn, face), normal)
+        if (pIn.x !== qIn.x || pIn.y !== qIn.y) mesh.triangle(at(q, edge), out, at(qIn, face), normal, at(pIn, face), normal)
+      }
+    })
+  }
+}
+
 /* ------------------------------------------------------------ a ring with holes, cut into triangles */
 
 type Corner = [Point, Point, Point]
@@ -306,14 +371,6 @@ type Hold = (points: number) => boolean
 const SORTED = 20
 const CROSSING = 2
 const WALL_ASKED = 4
-
-/** Twice the area of the three points: above 0 where they turn the way `ringArea` counts as positive, 0 on one line. */
-export const turnOf = (a: Point, b: Point, c: Point): number => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
-
-/** True when the stretches a-b and c-d cross each other away from their ends. */
-export function crosses(a: Point, b: Point, c: Point, d: Point): boolean {
-  return turnOf(a, b, c) * turnOf(a, b, d) < 0 && turnOf(c, d, a) * turnOf(c, d, b) < 0
-}
 
 /** A ring running the given way round (positive: the way `ringArea` counts as positive). */
 function running(ring: readonly Point[], positive: boolean): Point[] {

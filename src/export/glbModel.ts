@@ -2,7 +2,7 @@
  * A shape with a solid of its own in the 3D model: the REAL solid, one object named as the shape, at the scale
  * the stage draws it on its base, in the diagram's units (the file's own scale is the caller's).
  *
- * A SHAPE OF PARTS has a few colours. The stage keeps them in its geometry; programs differ in what they make of
+ * A SHAPE OF PARTS has a few colours, and parts that are seen through. The stage keeps them in its geometry; programs differ in what they make of
  * that and every one understands a material, so the triangles are sorted by colour into the model's ordinary
  * shared materials, as artwork's relief is (`buildArtwork` in glb.ts).
  *
@@ -15,6 +15,8 @@ import * as THREE from 'three'
 import type { NodeItem } from '../model/types'
 import type { ModelHere } from '../scene/nodes/stageModels'
 import { bodyParts } from '../solid/body'
+import { solidCorners } from '../solid/build'
+import { farToNear, FROM_THE_FRONT } from '../solid/seeThrough'
 import { fillKey, fit, paintedColours, solidOf } from '../solid/solid'
 import { LIGHT_OF_BYTE } from './light'
 
@@ -40,15 +42,18 @@ export function solidMesh(node: NodeItem, name: string, materialFor: MaterialFor
   const { solid } = built
   const colours = paintedColours(solid, node.style.fill)
 
-  // Corners by colour, in the order the colours first come.
-  const byColour = new Map<string, number[]>()
-  for (let corner = 0; corner < solid.positions.length / 3; corner += 3) {
-    const colour = `#${[0, 1, 2].map((part) => colours[corner * 3 + part].toString(16).padStart(2, '0')).join('')}`
-    let corners = byColour.get(colour)
-    if (!corners) byColour.set(colour, (corners = []))
-    corners.push(corner, corner + 1, corner + 2)
+  // Corners by colour and by how solid they are seen, in the order these first come: what is seen through comes last.
+  const byLook = new Map<string, { colour: string; opacity: number; corners: number[] }>()
+  for (const { from, to, opacity } of [{ from: 0, to: solidCorners(solid), opacity: 1 }, ...farToNear(solid, FROM_THE_FRONT)]) {
+    for (let corner = from; corner < to; corner += 3) {
+      const colour = `#${[0, 1, 2].map((part) => colours[corner * 3 + part].toString(16).padStart(2, '0')).join('')}`
+      const key = `${colour}|${opacity}`
+      let look = byLook.get(key)
+      if (!look) byLook.set(key, (look = { colour, opacity, corners: [] }))
+      look.corners.push(corner, corner + 1, corner + 2)
+    }
   }
-  const order = [...byColour.values()].flat()
+  const order = [...byLook.values()].flatMap(({ corners }) => corners)
   const sorted = (from: Float32Array): THREE.BufferAttribute => {
     const to = new Float32Array(from.length)
     order.forEach((corner, at) => to.set(from.subarray(corner * 3, corner * 3 + 3), at * 3))
@@ -59,9 +64,9 @@ export function solidMesh(node: NodeItem, name: string, materialFor: MaterialFor
   geometry.setAttribute('normal', sorted(solid.normals))
   const materials: THREE.Material[] = []
   let start = 0
-  for (const [colour, corners] of byColour) {
+  for (const { colour, opacity, corners } of byLook.values()) {
     geometry.addGroup(start, corners.length, materials.length)
-    materials.push(materialFor(colour, node.style.opacity))
+    materials.push(materialFor(colour, opacity * node.style.opacity))
     start += corners.length
   }
 

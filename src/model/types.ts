@@ -14,6 +14,7 @@ import type { ShapeDiffers } from './shapeDiffers'
  *   n = −Z (top of the screen in Top view), s = +Z, w = −X, e = +X, up = +Y, down = −Y.
  */
 import type { BrandKept } from '../look/brand'
+import type { PartLook } from '../solid/look'
 import type { ShapeParts } from '../solid/parts'
 import type { DocFile } from '../files/table'
 import type { Cover } from './cover'
@@ -253,6 +254,8 @@ export interface NodeItem {
    * solid that stands on the shape's base. A shape holds parts or artwork, never both.
    */
   parts?: ShapeParts
+  /** How single parts look, where they are not plainly solid (src/solid/look.ts). Beside `parts` alone, and never empty. */
+  partsLook?: PartLook[]
   /** What the shape does in an AI factory run, where it differs from its concept's defaults (`resolveNodeFactory`). */
   factory?: Partial<NodeFactory>
   /** Id of the explanation this shape shows (see `ArchDocument.explanations`). Several items may share one. */

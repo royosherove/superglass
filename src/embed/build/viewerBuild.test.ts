@@ -82,17 +82,25 @@ describe('a style sheet as a module of the build', () => {
 
   it('lays each face with the bytes of its first file and the other rules as they stand', () => {
     const asked: string[] = []
-    const text = styleModule(sheet, (address) => (asked.push(address), 'QUJD'), '/opt/laid.ts')
+    const text = styleModule(sheet, (address) => (asked.push(address), { bytes: 'QUJD' }), '/opt/laid.ts')
     expect(asked).toEqual(['./files/a.woff2'])
     expect(text.split('\n')).toEqual([
       'import { layFace, layStyle } from "/opt/laid.ts"',
-      'layFace({"family":"A Face","bytes":"QUJD","style":"italic","weight":"500","unicodeRange":"U+0000-00FF,U+0131"})',
+      'layFace({"family":"A Face","style":"italic","weight":"500","unicodeRange":"U+0000-00FF,U+0131","bytes":"QUJD"})',
       'layStyle(".tag { color: red; }")',
     ])
   })
 
+  it('takes the file of a face from the module that the stage has it by, where the build says one', () => {
+    expect(styleModule(sheet, () => ({ module: '/opt/a.woff?url' }), '/opt/laid.ts').split('\n').slice(0, 3)).toEqual([
+      'import { layFace, layStyle } from "/opt/laid.ts"',
+      'import file0 from "/opt/a.woff?url"',
+      'layFace({ ...{"family":"A Face","style":"italic","weight":"500","unicodeRange":"U+0000-00FF,U+0131"}, bytes: file0 })',
+    ])
+  })
+
   it('stops at a rule that asks for a file that is no face', () => {
-    expect(() => styleModule('.a { background: url(./a.png); }', () => '', '/opt/laid.ts')).toThrow('no face')
+    expect(() => styleModule('.a { background: url(./a.png); }', () => ({ bytes: '' }), '/opt/laid.ts')).toThrow('no face')
   })
 })
 

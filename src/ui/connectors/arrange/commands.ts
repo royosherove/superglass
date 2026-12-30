@@ -16,6 +16,7 @@ import { useUI } from '../../../store/uiStore'
 import { NAME_ROOM_ALONE, shortName } from '../../phases/words'
 import { planArrangement } from './arrangeShapes'
 import type { ArrangePlan, ArrangeRefusal } from './arrangeShapes'
+import { pictureCheckCommands } from './checkCommands'
 import {
   ARRANGE_ALREADY,
   ARRANGE_DOWN_TITLE,
@@ -409,6 +410,7 @@ export function connectorArrangeCommands(): CommandDef[] {
       enabled: () => tidySet().ids.length > 0,
       meta: { hint: TIDY_HINT, unavailable: TIDY_UNAVAILABLE },
     },
+    ...pictureCheckCommands(),
     arrange('arrange.shapes.right', ARRANGE_RIGHT_TITLE, 'right', 'horizontal'),
     arrange('arrange.shapes.down', ARRANGE_DOWN_TITLE, 'down', 'vertical'),
     arrange('arrange.layer.right', ARRANGE_LAYER_RIGHT_TITLE, 'right', 'horizontal', ONE_LAYER),

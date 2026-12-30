@@ -7,11 +7,14 @@
 import { BufferAttribute, BufferGeometry, DataTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace } from 'three'
 import type { Texture } from 'three'
 import type { Color } from '../../model/types'
+import { solidCorners } from '../../solid/build'
 import type { SolidArrays } from '../../solid/build'
 import { frontPicture } from '../../solid/front'
 import type { ModelBody, ModelPicture } from '../../solid/model'
 import { writeParts } from '../../solid/parts'
 import type { ShapeParts } from '../../solid/parts'
+import { CORNERS, farToNear } from '../../solid/seeThrough'
+import type { SeenFrom } from '../../solid/seeThrough'
 import { fillKey, paintedColours, solidOf } from '../../solid/solid'
 
 /** The picture that lies on a solid's base in the flat view. */
@@ -26,8 +29,10 @@ interface Lying {
 
 interface StageSolid {
   solid: SolidArrays
-  /** The solid in its own units, standing on y = 0 in the middle of its box, its colours in it. */
-  geometry(): BufferGeometry
+  /** What of it is not seen through, in its own units, standing on y = 0 in the middle of its box, its colours in it. Null where all of it is seen through. */
+  geometry(): BufferGeometry | null
+  /** Its parts that are seen through, about the middle of its box, or null where it has none. */
+  seeThrough(): BufferGeometry | null
   /**
    * Its picture for the flat view: the front of a figure of parts, painted here; of a stored model what the worker
    * painted of it (`painted`: its front, or its top where it is lower than deep), and null while there is none.
@@ -41,6 +46,7 @@ interface Entry {
   key: string
   holds: number
   geometry?: BufferGeometry
+  seeThrough?: BufferGeometry
   front?: Texture
 }
 
@@ -64,7 +70,8 @@ export function stageSolid(parts: ShapeParts, fill: Color): StageSolid | null {
   const entry = entryFor(`${fillKey(solid, fill)}|${writeParts(parts)}`)
   const held: StageSolid = {
     solid,
-    geometry: () => (entry.geometry ??= geometryOf(solid, fill)),
+    geometry: () => (solidCorners(solid) === 0 ? null : (entry.geometry ??= geometryOf(solid, fill))),
+    seeThrough: () => (solid.seeThrough ? (entry.seeThrough ??= seeThroughOf(solid, fill)) : null),
     lying: () => ({ texture: (entry.front ??= textureOf(frontPicture(solid, fill))), across: solid.width, along: solid.height, tint: WHITE }),
   }
   entryOf.set(held, entry)
@@ -80,6 +87,7 @@ export function stageModel(hash: string, body: ModelBody, fill: Color): StageSol
   const held: StageSolid = {
     solid: body,
     geometry: () => (entry.geometry ??= geometryOf(body, fill)),
+    seeThrough: () => null,
     lying: (painted) =>
       painted
         ? {
@@ -114,19 +122,58 @@ export function releaseStageSolid(held: StageSolid): void {
   entry.holds = Math.max(0, entry.holds - 1)
   if (entry.holds > 0) return
   entry.geometry?.dispose()
+  entry.seeThrough?.dispose()
   entry.front?.dispose()
   entry.geometry = undefined
+  entry.seeThrough = undefined
   entry.front = undefined
   if (entries.get(entry.key) === entry) entries.delete(entry.key)
 }
 
 function geometryOf(solid: SolidArrays, fill: Color): BufferGeometry {
   const geometry = new BufferGeometry()
-  geometry.setAttribute('position', new BufferAttribute(solid.positions, 3))
-  geometry.setAttribute('normal', new BufferAttribute(solid.normals, 3))
-  geometry.setAttribute('color', new BufferAttribute(Float32Array.from(paintedColours(solid, fill), (byte) => LINEAR[byte]), 3))
+  const end = solidCorners(solid) * 3
+  geometry.setAttribute('position', new BufferAttribute(solid.positions.subarray(0, end), 3))
+  geometry.setAttribute('normal', new BufferAttribute(solid.normals.subarray(0, end), 3))
+  geometry.setAttribute('color', new BufferAttribute(Float32Array.from(paintedColours(solid, fill).subarray(0, end), (byte) => LINEAR[byte]), 3))
   geometry.computeBoundingSphere()
   return geometry
+}
+
+/**
+ * The parts that are seen through, how solid each is in its colours. It stands about the middle of the solid's box, so
+ * that the stage orders it among what else is seen through by where it is. Its index holds the parts in the order of
+ * each corner they may be seen from, one after the other: `showFrom` picks one.
+ */
+function seeThroughOf(solid: SolidArrays, fill: Color): BufferGeometry {
+  const first = solidCorners(solid)
+  const count = solid.positions.length / 3 - first
+  const colours = paintedColours(solid, fill)
+  const rgba = new Float32Array(count * 4)
+  for (const { from, to, opacity } of solid.seeThrough ?? []) {
+    for (let corner = from; corner < to; corner++) rgba.set([LINEAR[colours[corner * 3]], LINEAR[colours[corner * 3 + 1]], LINEAR[colours[corner * 3 + 2]], opacity], (corner - first) * 4)
+  }
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new BufferAttribute(solid.positions.slice(first * 3), 3))
+  geometry.setAttribute('normal', new BufferAttribute(solid.normals.subarray(first * 3), 3))
+  geometry.setAttribute('color', new BufferAttribute(rgba, 4))
+  geometry.translate(0, -solid.height / 2, 0)
+  if (solid.seeThrough && solid.seeThrough.length > 1) {
+    const index = new Uint32Array(count * CORNERS)
+    let at = 0
+    for (let from = 0; from < CORNERS; from++) for (const part of farToNear(solid, from)) for (let corner = part.from; corner < part.to; corner++) index[at++] = corner - first
+    geometry.setIndex(new BufferAttribute(index, 1))
+    showFrom(geometry, 0)
+  }
+  geometry.computeBoundingSphere()
+  return geometry
+}
+
+/** Has the parts that are seen through drawn in the order of the corner that the viewer stands at. */
+export function showFrom(geometry: BufferGeometry, from: SeenFrom): void {
+  if (!geometry.index) return
+  const count = geometry.index.count / CORNERS
+  geometry.setDrawRange(from * count, count)
 }
 
 /** A texture of plain pixels: red, green, blue and alpha of each, row by row from the top. */

@@ -1,5 +1,5 @@
 import { artworkFor, artworkFromText, CLASSIC_THEME, defaultShapeTheme, lookArtwork, packArtwork, packPictureId, registerPackPictures, setLikeSource, setStandInTile, setTileSource, themeArtId } from '../art/registry'
-import { bodyParts } from '../solid/body'
+import { bodyParts, wearFigure } from '../solid/body'
 import type { ShapeParts } from '../solid/parts'
 import { baseOf, solidOf } from '../solid/solid'
 import { fallbackTile } from '../art/tile'
@@ -754,7 +754,7 @@ export function createNode(input: NewNodeInput): NodeItem {
   if (Object.keys(sim).length > 0) node.sim = sim
   if (input.imageSrc) node.imageSrc = input.imageSrc
   if (input.phase) node.phase = input.phase
-  if (figure) node.parts = input.parts
+  if (figure) wearFigure(node, input.parts)
   else if (ownArt) node.artSvg = input.artSvg
   else if (namedArt) node.art = input.art
   else if (look?.art) node.art = look.art

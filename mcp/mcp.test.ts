@@ -164,7 +164,8 @@ describe('what the server tells a model', () => {
     expect(byName.screenshot_diagram.annotations).toMatchObject({ readOnlyHint: true })
     expect(byName.delete_diagram.annotations).toMatchObject({ destructiveHint: true })
     expect(byName.create_diagram.inputSchema.required).toEqual(['name'])
-    expect(byName.apply_ops.inputSchema.required).toEqual(['id', 'ops'])
+    // One of "id" and "ids" is asked of the call itself, which says so where neither or both are given.
+    expect(byName.apply_ops.inputSchema.required).toEqual(['ops'])
   })
 
   it('apply_ops names every operation, and get_catalogue carries the whole operation vocabulary', async () => {

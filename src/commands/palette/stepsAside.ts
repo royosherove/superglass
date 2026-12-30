@@ -2302,6 +2302,11 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     why: 'The command that adds a Sankey has a title that begins with "Add a" and keywords that are everyday words: it led "add a", where the row that adds an extension leads, and in Story "add a s", where the row that adds a step leads. A new command takes no leading row from a typing that led before it came: it stands behind until "sankey" is typed whole, and on the way to that word it is in the list.',
   },
   {
+    commands: ['brand.make'],
+    words: ['brand', 'brands'],
+    why: 'The command that makes a brand of the drawing has a title that begins with "Make a": it led "make a" in Basic, where the row that creates a diagram inside leads. A new command takes no leading row from a typing that led before it came: it stands behind until "brand" is typed whole.',
+  },
+  {
     commands: ['edit.makeSankey'],
     words: ['sankey', 'sankeys'],
     why: 'The command that makes a Sankey of a table that was pasted as text has a title that begins with "Make a": it led "make a" in Basic, where the row that creates a diagram inside leads. A new command takes no leading row from a typing that led before it came: it stands behind until "sankey" is typed whole, and there it stands under the command that adds one.',
@@ -2377,5 +2382,15 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     words: ['it', 'logo', 'solid'],
     alsoWhileItCannotRun: true,
     why: 'The command that stands the SVG picture of a shape up as a solid body and the one that lays it flat say "stand", "up", "3D", "lay" and "flat" in their titles: they led for the layers, for the views, for the switch of the labels and for the beginnings of names of shapes. They stand behind until "logo", "solid" or the "it" of their titles is typed whole: "stand it" and "lay it" are the way to them.',
+  },
+  {
+    commands: ['arrange.checkPicture', 'arrange.fixLines'],
+    words: ['check', 'fix', 'problems', 'warnings', 'repair', 'mend'],
+    why: '"Check the picture" and "Fix lines and layers" hold whole words that led with other rows: "picture" chooses one for the canvas or shows the one of an explanation, "line" draws a connector and "lines" is the grid. They stand behind until one of their own words is typed.',
+  },
+  {
+    commands: ['file.exportSeveral'],
+    words: ['export'],
+    why: 'The command that exports several diagrams says "diagrams" in its title and is found by "gallery" and "many": it led for the recent diagrams, for the browser of examples and for the tick of a layer. It stands behind until "export" is typed whole.',
   },
 ]

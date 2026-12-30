@@ -1,0 +1,136 @@
+/* The window "Export several diagrams": the list with a tick box a row, what to make, and what is missing at the end. */
+.xs {
+  display: grid;
+  gap: var(--sp-2);
+  /* A long name gives way instead of widening the window. */
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.xs__reading {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.xs__list {
+  max-height: 240px;
+  overflow-y: auto;
+  padding: var(--sp-1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  margin-bottom: var(--sp-2);
+}
+
+.xs__list[aria-disabled='true'] {
+  opacity: 0.6;
+}
+
+.xs__row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-md);
+  line-height: 1.45;
+}
+
+.xs__row:hover {
+  background: var(--bg-hover);
+}
+
+.xs__row:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.xs__row--off {
+  color: var(--text-muted);
+}
+
+/* The box is drawn like the kit's. */
+.xs__box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--line-control);
+  border-radius: 3px;
+  background: var(--bg-inset);
+}
+
+.xs__row--off .xs__box {
+  opacity: 0.45;
+}
+
+.xs__box--on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.xs__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.xs__beside {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.xs__says {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+  line-height: 1.45;
+}
+
+.xs__will {
+  flex: 1;
+  align-self: center;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+
+/* The fold's line is a row of this window, not a heading. */
+.xs .settings-fold__line {
+  font-size: var(--text-md);
+}
+
+.xs__progress {
+  flex: 1;
+  min-width: 0;
+}
+
+.xs__made {
+  max-height: 180px;
+  overflow-y: auto;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  font-size: var(--text-md);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.xs__made p {
+  margin: 0 0 var(--sp-1);
+}
+
+.xs__made ul {
+  margin: 0;
+  padding-left: var(--sp-4);
+}

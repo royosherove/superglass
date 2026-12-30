@@ -35,6 +35,7 @@ import { CAUSE_WORD, groundOf, heldLongest, sayLegend, sayPace, sayStop, sayTie,
 import type { SayContext, Stop, TriedRun, Wait, WaitCard, WaitCause, Waiting } from './waits'
 import { movieDrives } from './movie/driving'
 import { advancePlayback as advanceClock, playbackIsAnimating as clockIsAnimating, pictureRevision, playbackInternals } from './playback'
+import { runNumbersShown } from './runNumbers'
 import { factoryGraph, graphOfRun, openScenario, playhead, runInternals, runReader, stageScope, useRun } from './runStore'
 import { inSlideLight } from './slideLight'
 import { awayWords, formatCount, formatMoney, formatShare, formatSpan, formatTokens, linkTags, outcomeWords, setupLine } from './words'
@@ -1478,6 +1479,11 @@ const TONE_ORDER: Record<Tone, number> = { good: 0, plain: 1, warn: 2, bad: 3 }
  * shapes print nothing. The five that need a run read it, and print nothing without one.
  */
 function badgeOf(ui: UIState, lens: FactoryLens, nodeId: ID, frame: RunFrame | null, now: StationNow | null): Badge | null {
+  // A picture that says only what the drawing says: the line of a shape that stores one of its numbers, and no other.
+  if (!runNumbersShown()) {
+    const line = lens === 'setup' ? lineOf(nodeId) : null
+    return line?.set === true ? line : null
+  }
   if (lens === 'setup') return lineOf(nodeId)
   if (lens === 'none') {
     if (ui.factoryView !== 'build') return null
@@ -2003,6 +2009,7 @@ function signText(
   say: { of?: number; missing?: number; places?: number; line?: boolean } = {},
 ): string | null {
   const places = say.places === undefined ? {} : { places: say.places }
+  if (lead !== null && !runNumbersShown()) lead = { ...lead, lasts: null }
   if (lead !== null) {
     if (sign === 'holds') {
       const word = signWords('holds', cause, lead.past || cause === 'budget' ? places : { count, ...places })

@@ -82,6 +82,7 @@ import { SYSTEM_REDUCES_MOTION } from './motionHeldWords'
 import { NO_LINE_TO_LIST } from './legendOfLinesWords'
 import { hasOwnPicture, hasStandingPicture } from './standPicture'
 import { STANDS_NOT } from './standPictureWords'
+import { NO_BRAND_ON, NO_WORKSPACE } from './brandWords'
 import { NOTHING_TO_WRITE } from './writeAsWords'
 
 vi.mock('../../export', () => ({ quickExport: vi.fn(async () => {}), copyImageToClipboard: vi.fn(async () => {}) }))
@@ -463,6 +464,9 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [new RegExp(`^${TOO_LARGE_FOR_WIRES}$`), () => linesOf(doc().settings) === 'freehand' && !byHand(freehandPlan(doc().settings, freehandLoad(doc())), 'edges', 'box')],
   // “Stop pulsing and moving” (./motionHeldSwitch.ts) turns where lines may move on this computer.
   [new RegExp(`^${SYSTEM_REDUCES_MOTION}$`), () => lessMotionHolds()],
+  // A brand by hand (./brandCommands.ts): none to take off where the drawing wears none, and one is kept only in a workspace.
+  [new RegExp(`^${NO_BRAND_ON}$`), () => doc().settings.brand === undefined],
+  [new RegExp(`^${NO_WORKSPACE}$`), () => !useRemote.getState().connected],
   // The commands that write the drawing in another notation (./writeAs.ts), asked of every diagram.
   [new RegExp(`^${NOTHING_TO_WRITE.already}$`), () => everyContent(doc()).some(({ nodes }) => Object.keys(nodes).length > 0)],
   [/^No shape here turns: /, () => everyContent(doc()).some(({ nodes }) => Object.keys(nodes).length > 0)],

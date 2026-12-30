@@ -343,7 +343,7 @@ export async function buildPptx(doc: ArchDocument, opts: PptxOptions = {}): Prom
   // A slide always has a colour: a transparent export becomes a white deck (which is what the inks assume).
   const background = resolvePageBackground(doc, opts.background) ?? '#ffffff'
   const title = (typeof opts.title === 'string' && opts.title.trim()) || shownDiagramName(doc) || 'Diagram'
-  const fontFace = deckFont(opts.fontFace)
+  const fontFace = deckFont(opts.fontFace, doc.settings.brand)
   const perLayer = opts.perLayerSlides ?? opts.perLayer ?? true
   const titled = opts.slideTitles !== false
   const hero = opts.heroImage && isImageDataUrl(opts.heroImage.dataUrl) && opts.heroImage.width > 0 && opts.heroImage.height > 0 ? opts.heroImage : null

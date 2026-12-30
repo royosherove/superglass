@@ -161,6 +161,10 @@ export const LABELS_WAYS =
 /** What "layerNames" does to a picture: said by both doors. */
 export const LAYER_NAMES_WAY = '3D pictures of a diagram whose layer sheets are hidden: false leaves the names of the layers out, and the picture closes in on the shapes. Default true: the names stay.'
 
+/** What "runNumbers" does to a picture or a file of a story: said by every door. */
+export const RUN_NUMBERS_WAY =
+  'A story: false leaves out what the app worked out or chose by itself, which is the times, the waits, the costs, how it went and the usual name of the work, and keeps what the drawing says: captions, shapes, the path and names that were given. Default true: they are said.'
+
 /** What "layersApart" does to a picture or a file: said by both doors. */
 export const LAYERS_APART_WAY =
   'The flat view, svg, pdf and pptx: true draws each layer below the one above it, so shapes that stand one above another in 3D do not hide each other; false draws each where its shapes stand. ' +

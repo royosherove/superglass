@@ -3,9 +3,11 @@ import { ENGINE_LIMITS, SINGLE_LAPS } from '../../factory/engine/simulate'
 import * as brandRead from '../../look/brandRead'
 import { brandOf, CRUMB } from '../../look/testing/brandsMadeUp'
 import { NOW_IN_BROWSER } from '../../remote/sync'
+import * as figureWords from '../../solid/words'
 import { CHAT_COULD_NOT_START } from '../../ui/agent/words'
 import * as noAgentQuestion from './noAgentQuestion.ts'
 import * as noBrandRead from './noBrandRead.ts'
+import * as noFigureWords from './noFigureWords.ts'
 import * as noRunEngine from './noRunEngine.ts'
 import * as noRunReader from './noRunReader.ts'
 import * as noServerTalk from './noServerTalk.ts'
@@ -56,6 +58,15 @@ describe('the stand-in of the reader of a brand', () => {
   it('gives the mark and the limits of a brand as the reader itself says them', () => {
     const said = ({ BRAND_FORMAT, BRAND_LIMITS, BRAND_VERSION }: typeof brandRead) => [BRAND_FORMAT, BRAND_LIMITS, BRAND_VERSION]
     expect(said(noBrandRead)).toEqual(said(brandRead))
+  })
+})
+
+describe('the stand-in of the sentences about the parts of a figure', () => {
+  it('has the empty sentence wherever the app says one: nobody writes a part in a still drawing', () => {
+    const { partWords, ...others } = noFigureWords
+    expect(Object.values(others).filter((said) => (typeof said === 'string' ? said : (said as () => string)()) !== '')).toEqual([])
+    const about = partWords(3) as unknown as Record<string, () => string>
+    expect(Object.keys(figureWords.partWords(3)).filter((sentence) => about[sentence]() !== '')).toEqual([])
   })
 })
 

@@ -7,6 +7,7 @@ import { GLOW_BOUNDS } from '../look/glow'
 import { LOOKS_ASKED } from '../look/kept'
 import type { LookAsked } from '../look/palette'
 import { namesModel } from '../solid/body'
+import { wearing } from '../solid/look'
 import { readParts } from '../solid/parts'
 import { ARROW_HEADS, DASHES, ICON_MODES, LABEL_MODES, NODE_ROLES, NODE_ROUTINGS, ROUTINGS, SHAPE_FONTS, SIDES } from '../model/choices'
 import { earlierTextPlate, isHexColor } from '../model/colors'
@@ -429,7 +430,7 @@ function parseNode(raw: unknown, theme: string): NodeItem | null {
   // Artwork is what an artwork shape is made of: its own picture, or a built-in one by name.
   // Or its body as parts, read as anything from outside is: they win over artwork.
   const sent = kind === 'art' && raw.parts !== undefined ? readParts(raw.parts) : null
-  const parts = sent?.ok ? sent.parts : undefined
+  const parts = sent?.ok ? wearing(sent.parts, raw.partsLook, () => undefined) : undefined
   const artSvg = kind === 'art' ? ownArtwork(raw.artSvg) : undefined
   const art = kind === 'art' && !artSvg ? builtInArtwork(raw.art) : undefined
   // The id of the file it shows, which only a picture or an artwork shape may name. On an artwork shape it names

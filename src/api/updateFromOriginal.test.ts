@@ -69,6 +69,16 @@ describe('updateFromOriginal', () => {
     expect(describeChanges(town, done.doc).join('\n')).toContain(`in sub-diagram ${COPY} "Our bakery": brought up to date with its original`)
   })
 
+  it('brings what of a figure is seen through, with the parts that it is said of', () => {
+    const bottle = (opacity: number): unknown[] => [{ is: 'box', at: [0, 30, 0], size: [40, 60, 40] }, { is: 'box', at: [0, 45, 0], size: [60, 90, 60], opacity }]
+    const solid = drawn('Our bakery', [...BAKERY, { op: 'addShape', id: 'bottle', label: 'Bottle', parts: bottle(1), position: { x: 0, z: 600 } }])
+    const holding = apply(street, [{ op: 'insertDiagram', from: 'bakery', shape: 'bread' }], solid).doc
+    const glass = later([{ op: 'updateShape', shape: 'bottle', parts: bottle(0.4) }], solid)
+    const done = apply(holding, [UPDATE], glass)
+    expect(glass.nodes.bottle.partsLook).toEqual([{ part: 2, opacity: 0.4 }])
+    expect(copyIn(done.doc).nodes.bottle).toMatchObject({ parts: glass.nodes.bottle.parts, partsLook: glass.nodes.bottle.partsLook })
+  })
+
   it('leaves a copy that is as its original to the byte', () => {
     const done = apply(town, [UPDATE])
     expect(serializeDocument(done.doc)).toBe(serializeDocument(town))

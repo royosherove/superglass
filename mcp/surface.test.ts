@@ -120,11 +120,11 @@ describe('what the server tells a model about factories (12.3, the last paragrap
 })
 
 describe('the two tools that say what is wrong with a diagram take what every door takes', () => {
-  it('check_diagram takes "id" and "diagram" and get_factory "id", "only" and "scenario": a key that is added is added here, and no tool is', async () => {
+  it('check_diagram takes "id" or "ids" and "diagram" and get_factory "id", "only" and "scenario": a key that is added is added here, and no tool is', async () => {
     const { tools } = await client.listTools()
     expect(tools).toHaveLength(37)
     const keys = (name: string): string[] => Object.keys(tools.find((tool) => tool.name === name)?.inputSchema.properties ?? {})
-    expect(keys('check_diagram')).toEqual(['id', 'diagram'])
+    expect(keys('check_diagram')).toEqual(['id', 'ids', 'diagram'])
     expect(keys('get_factory')).toEqual(['id', 'only', 'scenario'])
   })
 })

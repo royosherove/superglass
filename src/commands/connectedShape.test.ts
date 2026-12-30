@@ -197,11 +197,11 @@ describe('adding a connected shape', () => {
   })
 
   it('follows a shape of parts with another of the same parts, which reads back as it was drawn', () => {
-    const parts: ShapeParts = { superglass: 'shape/1', parts: [{ is: 'box', at: [0, 0.5, 0], size: [1, 1, 1] }] }
+    const parts: ShapeParts = { superglass: 'shape/1', parts: [{ is: 'box', at: [0, 0.5, 0], size: [1, 1, 1], opacity: 0.4 }] }
     const first = useDoc.getState().addNode({ id: 'first', parts, label: 'Kiosk', layerId: 'top', x: 0, z: 0 })
     select([first])
     const id = addConnectedShape('right')!
-    expect(node(id)).toMatchObject({ kind: 'art', parts: node(first).parts, size: node(first).size })
+    expect(node(id)).toMatchObject({ kind: 'art', parts: node(first).parts, partsLook: [{ part: 1, opacity: 0.4 }], size: node(first).size })
     expect(readAgain(doc())).toMatchObject(READ_AS_WRITTEN)
   })
 

@@ -59,7 +59,7 @@ describe('a brand laid on a drawing', () => {
     expect(turn.count).toMatchObject({ shapes: 5, connectors: 2, layers: 2, diagrams: 2, left: { shapes: 0, connectors: 0, layers: 0, ids: [], settings: [] }, official: 0 })
     expect(turn.kept).toEqual(keptOfBrand(crumb))
     expect(turn.start).toEqual({ look: 'iso' })
-    expect(fontKeptSays(turn.font ?? '')).toBe('The font "Kettle Sans" is kept as a name: nothing is drawn in it yet. Slides alone take it: export --format pptx --option fontFace=<name>.')
+    expect(fontKeptSays(turn.font ?? '')).toBe('The font "Kettle Sans" is kept as a name. Slides (export --format pptx) are set in it, and whoever opens them needs the font; nothing else is drawn in it yet.')
   })
 
   it('leaves the given drawing as it was, and a start view where the main diagram has one', () => {

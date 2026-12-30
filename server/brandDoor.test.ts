@@ -128,6 +128,27 @@ describe('a brand out of a diagram', () => {
     await ask('DELETE', '/api/diagrams/orders')
   })
 
+  it('takes a logo with it, judged as every picture is, and keeps the one that stands', async () => {
+    const LOGO = '<svg viewBox="0 0 40 20"><rect width="40" height="20" fill="#4a1d3f"/></svg>'
+    await ask('POST', '/api/diagrams', { name: 'Orders', id: 'orders', ops: STYLED })
+    expect((await ask('PUT', '/api/brands/crumb', { from: 'orders', logo: LOGO })).body.took).toContain('the logo that was sent')
+    const { pictures } = (await ask('GET', '/api/brands/crumb')).body.brand
+    expect(pictures.logo).toContain('#4a1d3f')
+    expect((await ask('GET', '/api/brands')).body).toMatchObject({ brands: [{ id: 'crumb', logo: true }], text: expect.stringContaining(', a logo') })
+    const again = await ask('PUT', '/api/brands/crumb?replace=true', { from: 'orders', name: 'Crumb & Kettle' })
+    expect(again.body.took).toContain('of the brand that stood here its pictures: "logo"')
+    expect((await ask('GET', '/api/brands/crumb')).body.brand.pictures).toEqual(pictures)
+    expect(await ask('PUT', '/api/brands/plain', { from: 'orders', logo: 7 })).toMatchObject({ status: 400, body: { error: '"logo" must be a text: the logo of the brand as SVG.' } })
+    expect((await ask('PUT', '/api/brands/plain', { from: 'orders', logo: '<svg viewBox="0 0 9 9"><script>x</script></svg>' })).body.error).toContain('"pictures.logo" cannot be used:')
+    expect((await ask('GET', '/api/brands')).body.brands).toHaveLength(1)
+    // An operation takes it from the brand that the drawing wears.
+    const laid = await ask('POST', '/api/diagrams/orders/ops', { ops: [{ op: 'setSettings', brand: 'crumb' }] })
+    expect(laid.body.results[0].say).toContain('{ "op": "addShape", "artSvg": "brand:logo" }')
+    await ask('POST', '/api/diagrams/orders/ops', { ops: [{ op: 'addShape', id: 'mark', artSvg: 'brand:logo' }] })
+    expect((await ask('GET', '/api/diagrams/orders')).body.document.nodes.mark).toMatchObject({ kind: 'art', artSvg: pictures.logo })
+    await ask('DELETE', '/api/diagrams/orders')
+  })
+
   it('is refused where the diagram wears the usual look, is not there, or more is sent beside it', async () => {
     await ask('POST', '/api/diagrams', { name: 'Plain', id: 'plain', ops: [{ op: 'addShape', id: 'oven', kind: 'box' }] })
     expect((await ask('PUT', '/api/brands/crumb', { from: 'plain' })).body.error).toBe('There is no brand to take from "Plain". It wears the usual look, so there is nothing to take. Style it until it looks right, then ask again.')
@@ -194,6 +215,24 @@ describe('a folder without a server', () => {
     for (const run of [() => listBrands(own.dir), () => showBrand(own.dir, 'crumb'), () => saveBrand(own, 'crumb', CRUMB, true), () => removeBrand(own.dir, 'crumb')]) {
       expect(await refusal(run)).toContain('unreadable: "brands" in this workspace is no folder of its own')
     }
+  })
+
+  it('the list says that a brand has a logo and judges none, which can take a second each; whoever asks for the brand is told what is wrong with it', async () => {
+    const workspace = folder()
+    mkdirSync(path.join(workspace.dir, 'brands'))
+    writeFileSync(path.join(workspace.dir, brandFile('crumb')), JSON.stringify({ ...CRUMB, pictures: { logo: 'no picture' } }))
+    expect(listBrands(workspace.dir).brands).toEqual([expect.objectContaining({ id: 'crumb', logo: true })])
+    expect(await refusal(() => showBrand(workspace.dir, 'crumb'))).toMatch(/^unreadable: .*logo/)
+  })
+
+  it('no brand has the id "none", which takes a brand off a drawing: a file of that name is passed by', async () => {
+    const workspace = folder()
+    mkdirSync(path.join(workspace.dir, 'brands'))
+    writeFileSync(path.join(workspace.dir, 'brands', brandFile('crumb').replace(/^.*crumb/, 'none')), JSON.stringify(CRUMB))
+    expect(listBrands(workspace.dir).brands).toEqual([])
+    const said = 'invalid: No brand can have the id "none": { "op": "setSettings", "brand": "none" } takes the brand off a drawing. Use another, such as "plain".'
+    expect(await refusal(() => saveBrand(workspace, 'none', CRUMB, false))).toBe(said)
+    expect(await refusal(() => removeBrand(workspace.dir, 'none'))).toBe(said)
   })
 
   it('words of a stranger in a file cannot end their line', () => {

@@ -802,10 +802,11 @@ export class ArchClient {
 
   /**
    * One picture of several diagrams: a cell for each of `of`, in its order.
+   * @param signal whoever asked no longer waits: the server is told, and draws no further
    * @throws ServerOlder where the server has no such answer yet
    */
-  async sheet(of: ReadonlyArray<{ id: string; diagram?: string }>, options: SheetOptions): Promise<Sheet> {
-    const answer = await this.json<Omit<Sheet, 'bytes'> & { png: string }>('POST', '/api/sheet', { body: { of, options } }).catch((error: unknown) => {
+  async sheet(of: ReadonlyArray<{ id: string; diagram?: string }>, options: SheetOptions, signal?: AbortSignal): Promise<Sheet> {
+    const answer = await this.json<Omit<Sheet, 'bytes'> & { png: string }>('POST', '/api/sheet', { body: { of, options }, signal }).catch((error: unknown) => {
       // A diagram that is missing is said in its cell: only a server that does not know the address answers so.
       throw error instanceof ServerError && error.status === 404 ? new ServerOlder(this.url, '--sheet') : error
     })

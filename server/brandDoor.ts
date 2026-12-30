@@ -10,7 +10,7 @@ import type { ArchDocument } from '../src/model/types'
 import { count as counted } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
 import { noRouteSaid } from './addressWritten'
-import { brandAt, brandFile, brandIds, folderStands, layBrand, MOST_BRANDS, removeBrandFile } from './brands'
+import { brandAt, brandFile, brandIds, folderStands, isBrandId, layBrand, MOST_BRANDS, NOT_JUDGED, removeBrandFile } from './brands'
 import { slugify, WorkspaceError } from './workspace'
 import type { Workspace } from './workspace'
 
@@ -19,12 +19,12 @@ import type { Workspace } from './workspace'
  * `/api/brands`, and the command line where it works on a folder, ask the same functions, so both say the same.
  * - `GET /api/brands`: every brand.
  * - `GET /api/brands/<id>`: one, as its file says it.
- * - `PUT /api/brands/<id>`: keeps the brand that is the body, or takes it out of a diagram: `{ "from": "<diagram>", "name"? }`. Where one stands it is refused with 409, but with `?replace=true`.
+ * - `PUT /api/brands/<id>`: keeps the brand that is the body, or takes it out of a diagram: `{ "from": "<diagram>", "name"?, "logo"? }`. Where one stands it is refused with 409, but with `?replace=true`.
  * - `DELETE /api/brands/<id>`: removes its file.
  */
 
 /** A brand in the list: what it holds, or why it is not read. */
-export type BrandListed = { id: string; name: string; colours: number; rules: number; font?: string } | { id: string; error: string }
+export type BrandListed = { id: string; name: string; colours: number; rules: number; font?: string; logo?: true } | { id: string; error: string }
 
 export interface BrandsListed {
   brands: BrandListed[]
@@ -75,6 +75,9 @@ function coloursOf(brand: Brand): number {
 const figures = (brand: Brand): { name: string; colours: number; rules: number } => ({ name: brand.name, colours: coloursOf(brand), rules: brand.shapes?.length ?? 0 })
 const figured = ({ colours, rules }: { colours: number; rules: number }): string => `${plural(colours, 'colour')}, ${plural(rules, 'rule')}`
 
+/** Whether an operation finds a picture under "brand:logo" where a drawing wears this brand. */
+const hasLogo = (brand: Brand): boolean => brand.pictures !== undefined && Object.hasOwn(brand.pictures, 'logo')
+
 /** The most lines that an answer has of what was taken, and of what was left: all of them stand in the fields. */
 const MOST_LINES = 25
 
@@ -92,7 +95,8 @@ const NO_BRANDS = `This workspace has no brand yet. ${NAME.command} brand from <
 
 /** The refusal of an id that no brand can have, with one that it can. */
 function refuseNoId(id: string): void {
-  if (isPlainId(id)) return
+  if (isBrandId(id)) return
+  if (isPlainId(id)) throw new WorkspaceError('invalid', `No brand can have the id "${id}": ${laidBy(id)} takes the brand off a drawing. Use another, such as "plain".`)
   const near = /[a-z0-9]/i.test(id) ? slugify(id) : undefined
   throw new WorkspaceError('invalid', `The id of a brand has 1 to ${LONGEST_ID} lower-case letters, digits, "-" or "_", and starts with a letter or a digit; got ${showId(id)}.${near === undefined ? '' : ` Use "${near}".`}`)
 }
@@ -114,13 +118,13 @@ export function listBrands(dir: string): BrandsListed {
   refuseOtherFolder(dir)
   const { ids, more } = brandIds(dir)
   const brands = ids.flatMap((id): BrandListed[] => {
-    const found = brandAt(dir, id)
+    const found = brandAt(dir, id, NOT_JUDGED)
     if (!found) return []
-    return ['unreadable' in found ? { id, error: found.unreadable } : { id, ...figures(found.brand), ...(found.brand.font && { font: found.brand.font.name }) }]
+    return ['unreadable' in found ? { id, error: found.unreadable } : { id, ...figures(found.brand), ...(found.brand.font && { font: found.brand.font.name }), ...(hasLogo(found.brand) && { logo: true }) }]
   })
   if (brands.length === 0) return { brands, more, text: NO_BRANDS }
   const width = Math.max(...brands.map(({ id }) => id.length))
-  const lines = brands.map((one) => `${one.id.padEnd(width)}  ${'error' in one ? `cannot be read: ${showBare(one.error)}` : `${showWhole(one.name)}, ${figured(one)}${one.font === undefined ? '' : `, font ${showWhole(one.font)}`}`}`)
+  const lines = brands.map((one) => `${one.id.padEnd(width)}  ${'error' in one ? `cannot be read: ${showBare(one.error)}` : `${showWhole(one.name)}, ${figured(one)}${one.font === undefined ? '' : `, font ${showWhole(one.font)}`}${one.logo ? ', a logo' : ''}`}`)
   return { brands, more, text: [...lines, ...(more ? ['More files lie in the folder "brands" than are listed here.'] : []), '', `On a whole drawing: ${laidBy(brands[0].id)}`].join('\n') }
 }
 
@@ -172,24 +176,41 @@ export async function saveBrand(workspace: Workspace, id: string, sent: unknown,
   return { id, ...figures(brand), replaced, changed, wornAsItWas: worn, warnings, ...taken, text: lines.filter(Boolean).join('\n') }
 }
 
-/** Keeps the brand of a drawing under an id: its colours, its lines and the rules that its shapes show. `name`: what the brand is called; absent, as the drawing is. */
-export function saveBrandOf(workspace: Workspace, id: string, document: ArchDocument, name: string | undefined, replace: boolean): Promise<BrandSaved> {
-  refuseNoId(id)
-  const from = brandFrom(document, name ?? cutTo(document.name, BRAND_LIMITS.name))
-  if (!from) throw new WorkspaceError('invalid', `There is no brand to take from ${showWhole(document.name)}. ${NOTHING_TO_TAKE}`)
-  return saveBrand(workspace, id, from.file, replace, { took: from.took, left: from.left })
+/** The pictures of the brand that stands under an id. */
+function picturesAt(dir: string, id: string): Record<string, string> {
+  const stands = brandAt(dir, id)
+  return (stands && 'brand' in stands && stands.brand.pictures) || {}
 }
 
-/** Keeps what is sent under an id: a brand, or `{ "from": "<diagram>", "name"? }`, which takes it out of a diagram of the workspace. */
+/** What else is said of a brand that is taken from a drawing: what it is called (absent, as the drawing is), and its logo as SVG. */
+export interface BrandToTake {
+  name?: string
+  logo?: string
+}
+
+/** Keeps the brand of a drawing under an id: its colours, its lines and the rules that its shapes show. A drawing has no pictures of a brand, so those of one that it takes the place of stay. */
+export function saveBrandOf(workspace: Workspace, id: string, document: ArchDocument, { name, logo }: BrandToTake, replace: boolean): Promise<BrandSaved> {
+  refuseNoId(id)
+  const kept = replace ? picturesAt(workspace.dir, id) : {}
+  const pictures = { ...kept, ...(logo !== undefined && { logo }) }
+  const from = brandFrom(document, name ?? cutTo(document.name, BRAND_LIMITS.name))
+  if (!from) throw new WorkspaceError('invalid', `There is no brand to take from ${showWhole(document.name)}. ${NOTHING_TO_TAKE}`)
+  const stay = Object.keys(kept).filter((one) => logo === undefined || one !== 'logo')
+  const took = [...from.took, ...(logo === undefined ? [] : ['the logo that was sent']), ...(stay.length > 0 ? [`of the brand that stood here its pictures: ${showSome(stay, show, 8)}`] : [])]
+  return saveBrand(workspace, id, Object.keys(pictures).length === 0 ? from.file : { ...from.file, pictures }, replace, { took, left: from.left })
+}
+
+/** Keeps what is sent under an id: a brand, or `{ "from": "<diagram>", "name"?, "logo"? }`, which takes it out of a diagram of the workspace. */
 export async function putBrand(workspace: Workspace, id: string, sent: unknown, replace: boolean): Promise<BrandSaved> {
   if (!isRecord(sent)) throw new WorkspaceError('invalid', `Send the brand as the request body: { "format": "${BRAND_FORMAT}", "version": ${BRAND_VERSION}, "name": "...", ... }, or { "from": "<diagram>" } to take it out of a diagram.`)
   if (!Object.hasOwn(sent, 'from')) return saveBrand(workspace, id, sent, replace)
-  const { from, name, ...more } = sent
+  const { from, name, logo, ...more } = sent
   const [other] = Object.keys(more)
-  if (other !== undefined) throw new WorkspaceError('invalid', `"from" takes the brand out of a diagram: send "name" beside it and nothing else, without ${show(other)}.`)
+  if (other !== undefined) throw new WorkspaceError('invalid', `"from" takes the brand out of a diagram: send "name" and "logo" beside it and nothing else, without ${show(other)}.`)
   if (typeof from !== 'string') throw new WorkspaceError('invalid', '"from" must be the id of a diagram of this workspace.')
   if (name !== undefined && typeof name !== 'string') throw new WorkspaceError('invalid', '"name" must be a text: what the brand is called.')
-  return saveBrandOf(workspace, id, (await workspace.get(from)).document, name, replace)
+  if (logo !== undefined && typeof logo !== 'string') throw new WorkspaceError('invalid', '"logo" must be a text: the logo of the brand as SVG.')
+  return saveBrandOf(workspace, id, (await workspace.get(from)).document, { name, logo }, replace)
 }
 
 export function removeBrand(dir: string, id: string): BrandRemoved {

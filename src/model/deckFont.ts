@@ -31,7 +31,7 @@ export function fontName(value: unknown): string | null {
   return name.length <= FONT_NAME_AT_MOST && FONT_NAME.test(name) ? name : null
 }
 
-/** The font that a deck is set in: the one that was asked for where it is a font name, and the usual one otherwise. */
-export function deckFont(asked: unknown): string {
-  return fontName(asked) ?? DECK_FONT
+/** The font that a deck is set in: the one that was asked for where it is a font name, else that of the brand that the drawing wears, else the usual one. */
+export function deckFont(asked: unknown, brand?: { font?: { name: string } }): string {
+  return fontName(asked) ?? fontName(brand?.font?.name) ?? DECK_FONT
 }

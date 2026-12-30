@@ -9,6 +9,7 @@ import type { TriedRun } from '../factory'
 import { bottleneckDocument, inLineAt, triedRows } from '../factory/bottleneck'
 import type { FactoryGraph, RunReader, SimulateOptions } from '../factory/engine'
 import { traceText } from '../factory/observe'
+import { runNumbersShown } from '../factory/runNumbers'
 import { resultsText, verdict } from '../factory/simulate'
 import { buildStoryboard, storyScript } from '../factory/story'
 import type { Storyboard } from '../factory/story'
@@ -574,7 +575,7 @@ function stepRange(steps: unknown): [number, number] | undefined {
  */
 export function storyBoard(steps?: [number, number]): Storyboard {
   const { run, graph, reader } = workOut('lead')
-  const board = buildStoryboard(useDoc.getState().doc, graph, run, reader, reader.beats())
+  const board = buildStoryboard(useDoc.getState().doc, graph, run, reader, reader.beats(), runNumbersShown())
   const range = stepRange(steps)
   if (!range) return board
   const within = (stop: number | null): boolean => stop !== null && stop >= range[0] && stop <= range[1]
@@ -725,7 +726,7 @@ async function produceStory(
     onProgress?.(0.9, format === 'pptx' ? 'Building the slides' : 'Laying out the pages')
     const { buildStoryPdf, buildStoryPptx } = await import('./story/slides')
     const build = format === 'pptx' ? buildStoryPptx : buildStoryPdf
-    return typed(await build(board, pictures, defined({ background: backgroundOf(doc), fontFace: text(options.fontFace) })), EXPORT_FORMATS[format].mime)
+    return typed(await build(board, pictures, defined({ background: backgroundOf(doc), fontFace: text(options.fontFace) ?? doc.settings.brand?.font?.name })), EXPORT_FORMATS[format].mime)
   }
   onProgress?.(0.5, 'Writing the story')
   return markdown(exportText('story', steps))

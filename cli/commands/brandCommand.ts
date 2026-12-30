@@ -68,6 +68,16 @@ async function brandIn(ctx: Context, written: string): Promise<unknown> {
   }
 }
 
+/** The logo in a file of this computer, as text: the reader of brands judges it as every picture that is sent. */
+function logoIn(ctx: Context, written: string): Promise<string> {
+  const file = path.resolve(ctx.io.cwd, expandHome(written, ctx.io.home))
+  const most = BRAND_LIMITS.bytes
+  return textOf(file, { most, what: 'a logo', tooLargeFor: 'to be the logo of a brand', tooLarge: () => `${show(path.basename(file))} holds more than a brand may: ${most / 1024} KB, its rules too. Simplify it in a drawing tool.`, pipeWithin: ctx.io.pipeWithin ?? PIPE_WITHIN })
+}
+
+/** A brand that was read, with a logo. What is no brand is left for its reader to say. */
+const withLogo = (brand: unknown, logo: string): unknown => (isRecord(brand) ? { ...brand, pictures: { ...(isRecord(brand.pictures) ? brand.pictures : {}), logo } } : brand)
+
 /** The diagram that a brand is taken from, found by its id or its name in the same place that keeps the brand. */
 async function diagramOf(ctx: Context, written: string): Promise<string> {
   const handle = await openDiagram(written, ctx.globals, ctx.io)
@@ -85,13 +95,13 @@ type Verb = (typeof VERBS)[number]
 /** What each word takes behind it, for the refusal of a line that lacks it. */
 const LINES: Record<Verb, string> = {
   show: 'show <id>',
-  add: 'add <file.json> [--as <id>] [--replace]',
-  from: 'from <diagram> --as <id> [--name <text>] [--replace]',
+  add: 'add <file.json> [--as <id>] [--logo <file.svg>] [--replace]',
+  from: 'from <diagram> --as <id> [--name <text>] [--logo <file.svg>] [--replace]',
   remove: 'remove <id>',
 }
 
 /** The options that belong to some of the words alone. */
-const OPTION_OF: Record<string, readonly Verb[]> = { as: ['add', 'from'], name: ['from'], replace: ['add', 'from'] }
+const OPTION_OF: Record<string, readonly Verb[]> = { as: ['add', 'from'], name: ['from'], logo: ['add', 'from'], replace: ['add', 'from'] }
 
 function refuseStrayOptions(args: Parsed, verb: Verb | undefined): void {
   for (const [option, verbs] of Object.entries(OPTION_OF)) {
@@ -127,6 +137,8 @@ Options
   --as <id>              the id to keep it under: lower-case letters, digits, "-" and "_"
                          (with add, default: the name of the file)
   --name <text>          with from: what the brand is called (default: the name of the diagram)
+  --logo <file.svg>      the logo of the brand. On a diagram that wears it:
+                         { "op": "addShape", "artSvg": "brand:logo" }
   --replace              put it in the place of a brand that has this id. There is no undo. The answer names
                          the diagrams that wear the earlier one
 
@@ -136,7 +148,7 @@ Examples
   ${NAME.command} brand add crumb.json --replace
 
 ${GLOBAL_HELP}`,
-  options: { as: { type: 'string' }, name: { type: 'string' }, replace: { type: 'boolean' } },
+  options: { as: { type: 'string' }, name: { type: 'string' }, logo: { type: 'string' }, replace: { type: 'boolean' } },
   positionals: [0, 2],
   verbs: { at: 0, names: VERBS },
   run: async (ctx, args) => {
@@ -148,11 +160,13 @@ ${GLOBAL_HELP}`,
     if (what === undefined) throw new UsageError(`Give it so: ${commandName()} brand ${LINES[verb]}`, 'brand')
     const id = text(args, 'as')
     if (verb === 'from' && id === undefined) throw new UsageError(`Say the id to keep it under: ${commandName()} brand ${LINES.from}`, 'brand')
+    const written = text(args, 'logo')
+    const logo = written === undefined ? undefined : await logoIn(ctx, written)
     const sent = verb === 'add' ? await brandIn(ctx, what) : undefined
     const where = await resolveWhere(ctx.globals, ctx.io)
     if (verb === 'show') return shown(where, what)
     if (verb === 'remove') return removed(where, what)
-    if (verb === 'from') return kept(where, id ?? '', { from: await diagramOf(ctx, what), ...(text(args, 'name') !== undefined && { name: text(args, 'name') }) }, flag(args, 'replace') === true)
-    return kept(where, id ?? idOfFile(what), sent, flag(args, 'replace') === true)
+    if (verb === 'from') return kept(where, id ?? '', { from: await diagramOf(ctx, what), ...(text(args, 'name') !== undefined && { name: text(args, 'name') }), ...(logo !== undefined && { logo }) }, flag(args, 'replace') === true)
+    return kept(where, id ?? idOfFile(what), logo === undefined ? sent : withLogo(sent, logo), flag(args, 'replace') === true)
   },
 }

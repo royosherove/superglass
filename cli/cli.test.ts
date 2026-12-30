@@ -297,12 +297,13 @@ describe('on a file, with no server', () => {
     const from = help.indexOf('  --option <key=value>')
     const row = help.slice(from, help.indexOf('\n\n', from))
     expect(row).toContain('--option layerNames=false')
+    expect(row).toContain('--option runNumbers=false')
     const api = await readFile(path.resolve(__dirname, '../docs/api.md'), 'utf8')
     /** A part of the page: from its heading to the next heading of that level. */
     const part = (heading: string): string => api.slice(api.indexOf(`\n## ${heading}\n`)).split('\n## ')[1]
     const page = part('Exports') + part('Looking at part of a diagram')
     const shown = [...row.matchAll(/--option (\w+)[=.]/g)].map((found) => found[1])
-    expect(shown).toHaveLength(12)
+    expect(shown).toHaveLength(13)
     for (const key of [...shown, ...OPTIONS_BY_KEY_ALONE]) {
       expect(row).toContain(key)
       expect(page).toContain(`\`${key}\``)

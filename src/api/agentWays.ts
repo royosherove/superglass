@@ -250,6 +250,8 @@ const WAYS: AgentWayTable['ways'] = {
   'arrange.layer.down': { op: 'layout' },
   // "connectorsOnly" tidies every connector of the diagram, and with "connectors" the ones it names, as a selection.
   'arrange.tidyConnectors': { op: 'layout' },
+  'arrange.fixLines': { op: 'fix' },
+  'arrange.checkPicture': { tool: 'check_diagram', chat: true },
   'style.bold': { op: 'updateShape' },
   'style.italic': { op: 'updateShape' },
   'style.fontLarger': { op: 'updateShape' },
@@ -387,6 +389,13 @@ const WAYS: AgentWayTable['ways'] = {
   'notation.threat': { op: 'setNotation' },
   'notation.plain': { op: 'setNotation' },
   'notation.none': { op: 'setNotation' },
+  // A family: one command for each brand of the workspace. The brand is a setting of the drawing: "brand".
+  'brand.lay.': { op: 'setSettings' },
+  'brand.none': { op: 'setSettings' },
+  // "artSvg": "brand:logo".
+  'insert.brandLogo': { op: 'addShape' },
+  // The chat of the app has no tool that writes over a brand: it would have no undo.
+  'brand.make': { tool: 'save_brand', chat: false },
   'theme.': { op: 'setSettings' },
   'theme.next': { op: 'setSettings' },
   // The data flow plays, pauses and stops by one action. Its speed and its counters are settings of the drawing: "sim".
@@ -552,6 +561,8 @@ const WAYS: AgentWayTable['ways'] = {
   'file.export.gif': { tool: 'export_diagram', chat: false },
   'file.export.glb': { tool: 'export_diagram', chat: false },
   'file.export.json': { tool: 'export_diagram', chat: false },
+  // Opens the window that exports several diagrams for the person; an agent exports them one after the other by the same tool.
+  'file.exportSeveral': { tool: 'export_diagram', chat: false },
   // Opens the Export window on the block to paste into a page; an agent makes the block by a tool, which the chat of the app does not have.
   'file.embed': { tool: 'embed_diagram', chat: false },
   // One action frames, zooms and pans, sets the flat or the 3D view and a viewpoint, and goes to a saved view.
@@ -1040,7 +1051,7 @@ const OWED: AgentWayTable['owed'] = {
   'aws.playRecorded': 'unplanned',
 }
 
-const FAMILIES: AgentWayTable['families'] = ['insert.concept.', 'theme.', 'help.tutorial.', 'factory.view.', 'sankey.bend.']
+const FAMILIES: AgentWayTable['families'] = ['insert.concept.', 'theme.', 'brand.lay.', 'help.tutorial.', 'factory.view.', 'sankey.bend.']
 
 export const AGENT_WAYS: AgentWayTable = { ways: WAYS, owed: OWED, families: FAMILIES }
 

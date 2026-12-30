@@ -119,6 +119,17 @@ describe('a shape of parts in the 3D model', () => {
     expect(sizeOf('Dev shape').x).toBeCloseTo(drawing().nodes.dev.size.width, 1)
   })
 
+  it('has a material a colour and a strength, and what is seen through comes last, the furthest part first', () => {
+    const box = (z: number, colour: string, opacity?: number) => ({ is: 'box', at: [0, 10, z], size: [20, 20, 4], colour, ...(opacity && { opacity }) })
+    const window = createNode({ layerId: 'l', style: { opacity: 0.5 }, parts: partsOf({ superglass: 'shape/1', parts: [box(10, '#0000ff', 0.4), box(0, '#0000ff'), box(-10, '#ff0000', 0.2)] }) })
+    const said: string[] = []
+    solidMesh(window, 'Window', (colour, opacity) => {
+      said.push(`${colour} ${opacity}`)
+      return { name: colour } as Material
+    })
+    expect(said).toEqual(['#0000ff 0.5', '#ff0000 0.1', '#0000ff 0.2'])
+  })
+
   it('is nothing for a shape that has no parts', () => {
     expect(solidMesh(drawing().nodes.dev, 'Dev', material)).toBeNull()
   })

@@ -18,7 +18,8 @@ import { simplifyRing } from '../art/relief'
 import { APART, asPainted, united } from '../art/unite'
 import type { Color } from '../model/types'
 import { bandOf } from './band'
-import { crosses, turner, turnOf } from './build'
+import { turner } from './build'
+import { crosses, turnOf } from './crossing'
 import { PARTS_LIMITS } from './parts'
 import type { ShapePart, Triple } from './parts'
 import * as words from './words'
@@ -33,6 +34,10 @@ export interface Stance {
   turn?: Triple
   /** One colour for all of it. */
   colour?: Color
+  /** How solid all of it is seen, on top of what the picture says of each shape. */
+  opacity?: number
+  /** How far the edges of all of it are rounded. */
+  bevel?: number
 }
 
 export type StoodUp =
@@ -64,6 +69,10 @@ const LOOP_SAID = 0.001
 /** How far a round corner or end of a line is drawn from the true circle, for a picture that stands in its usual size. */
 const ROUND = 0.2
 
+/** What of a picture is fainter than this is not seen, and what is no fainter than the other is solid. */
+const LEAST_SEEN = 0.005
+const LEAST_SOLID = 0.995
+
 /** How little of a picture faces the reader, as a share of all of it, where the answer says so. */
 const EDGE_ON = 0.35
 
@@ -72,10 +81,11 @@ const TOLERANCES = [0.0004, 0.001, 0.002, 0.004] as const
 /** Characters of path that all the outlines of a picture may have: what is left of the form is for what stands around them. */
 const ALL_PATHS = PARTS_LIMITS.text * 0.8
 
-/** What one fill or one line paints: its regions, its colour and how many colours it lies over. */
+/** What one fill or one line paints: its regions, its colour, how solid it is seen and how many colours it lies over. */
 interface Fill {
   regions: Region[]
   colour: Color
+  opacity: number
   box: Extent
   level: number
 }
@@ -103,7 +113,7 @@ function standing(elements: readonly ArtElement[], art: Artwork, stance: Stance,
   // An icon counts in 24 units and stands ten times as large: its curves are drawn for the size at which it stands.
   const side = Math.max(art.width, art.depth)
   const closer = Math.max(1, USUAL_SIDE / side)
-  const drawn = elements.map((e) => ({ e, rings: flattenElement(e.tag, e.geometry, closer) }))
+  const drawn = elements.filter((e) => e.opacity >= LEAST_SEEN).map((e) => ({ e, rings: flattenElement(e.tag, e.geometry, closer) }))
   const rings = drawn.reduce((sum, { rings: own }) => sum + own.length, 0)
   const points = drawn.reduce((sum, { rings: own }) => sum + pointsOf(own), 0)
   work.left -= Math.ceil(points / POINTS_DRAWN_A_STEP)
@@ -120,7 +130,7 @@ function standing(elements: readonly ArtElement[], art: Artwork, stance: Stance,
     const painted: Fill[] = []
     if (work.left <= 0) return painted
     const paint = (regions: Region[], colour: Color): void => {
-      if (regions.length > 0) painted.push({ regions, colour, box: extentOf(regions.flatMap(({ outer }) => outer)), level: 0 })
+      if (regions.length > 0) painted.push({ regions, colour, opacity: e.opacity * (stance.opacity ?? 1), box: extentOf(regions.flatMap(({ outer }) => outer)), level: 0 })
     }
     if (e.fill !== null) {
       const { regions, lost: some } = regionsOf(own.filter((ring) => ring.points.length >= 3), e.fillRule, side, work)
@@ -150,17 +160,24 @@ function standing(elements: readonly ArtElement[], art: Artwork, stance: Stance,
 
   const highest = levelled(fills)
   const step = highest > 0 ? Math.min(thick * STEP, (thick * ALL_STEPS) / highest) : 0
+  // As the outlines keep it: the bevel is held to half of this.
+  const height = Math.round((thick - highest * step) * 1000) / 1000
+  if (stance.bevel !== undefined && stance.bevel > thick / 2) return refused(words.svgBevel(thick / 2))
+  const bevel = stance.bevel && Math.min(stance.bevel, height / 2)
   const place = placing(stance, [wide * scale, tall * scale, thick])
   const said = notKept(elements, tangled, written.simplified, lost + crossed(written.paths.flat(), wide * tall * scale * scale, work))
   if (place.edgeOn) said.push(words.SVG_EDGE_ON)
-  const parts = fills.flatMap(({ colour, level }, index): ShapePart[] =>
+  if (stance.bevel && bevel && bevel < stance.bevel) said.push(words.svgBevelLess(Math.round(bevel * 100) / 100))
+  const parts = fills.flatMap(({ colour, opacity, level }, index): ShapePart[] =>
     written.paths[index].map((path) => ({
       is: 'outline',
       at: place.foot(level * step),
       path,
-      height: thick - highest * step,
+      height,
       ...(place.turn && { turn: place.turn }),
       colour: stance.colour ?? colour,
+      ...(opacity < LEAST_SOLID && { opacity: Math.max(opacity, LEAST_SEEN) }),
+      ...(bevel && { bevel }),
     })),
   )
   return { ok: true, parts, colours: [...new Set(parts.map((part) => part.colour as Color))], said, drawn: { width: wide, depth: tall } }
@@ -182,10 +199,8 @@ function extentOf(points: readonly Point[]): Extent {
 
 /** What of a picture does not stand, or not as it is painted: a sentence each. */
 function notKept(elements: readonly ArtElement[], tangled: number, simplified: boolean, crossing: number): string[] {
-  const seeThrough = elements.filter((e) => e.opacity < 0.995).length
   return [
     ...(tangled > 0 ? [words.svgLinesLeftOut(tangled)] : []),
-    ...(seeThrough > 0 ? [words.svgSeeThrough(seeThrough)] : []),
     ...(elements.some((e) => e.run) ? [words.SVG_GRADIENTS] : []),
     ...(crossing > 0 ? [words.svgCrossed(crossing)] : []),
     ...(simplified ? [words.SVG_SIMPLIFIED] : []),
@@ -248,11 +263,14 @@ function crossed(paths: readonly string[], area: number, work: { left: number })
 function levelled(fills: Fill[]): number {
   fills.forEach((fill, i) => {
     for (const under of fills.slice(0, i)) {
-      if (overlap(fill.box, under.box)) fill.level = Math.max(fill.level, under.level + (under.colour === fill.colour ? 0 : 1))
+      if (overlap(fill.box, under.box)) fill.level = Math.max(fill.level, under.level + (alike(under, fill) ? 0 : 1))
     }
   })
   return Math.max(...fills.map(({ level }) => level))
 }
+
+/** Whether one of two fills would not be seen on the other. */
+const alike = (a: Fill, b: Fill): boolean => a.colour === b.colour && a.opacity >= LEAST_SOLID && b.opacity >= LEAST_SOLID
 
 const overlap = (a: Extent, b: Extent): boolean => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 

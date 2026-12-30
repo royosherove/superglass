@@ -7,6 +7,7 @@ import type { LensGroup, LensReading } from '../../factory/lenses'
 import { factoryOf } from '../../model/factory'
 import type { ArchDocument, FactoryRun, WorkKindId } from '../../model/types'
 import { FACTORY_LENSES } from '../../store/uiStore'
+import { showRunNumbers } from '../../factory/runNumbers'
 import { kindCounts, LEGEND_GAP, LEGEND_KINDS, LEGEND_LEAST, LEGEND_LINE, LEGEND_WIDTH, legendHasRoom, legendKinds, legendOf, legendRoom, legendTitle, litAfter } from './legendContent'
 import type { LegendContent } from './legendContent'
 import { SHAPES_SHOW } from './shellWords'
@@ -180,6 +181,18 @@ describe('the legend: the kinds of work of a run', () => {
       result: 2,
       lesson: 2,
     })
+  })
+
+  it('lists the kinds of the document alone in a story that says only what the drawing says', () => {
+    const own = { ...doc, factory: { ...factoryOf(doc), kinds: [{ id: 'request', name: 'Bicycle', color: '#336699', glyph: 'box' }] } } as ArchDocument
+    showRunNumbers(false)
+    try {
+      expect(legendKinds(doc, run)).toEqual([])
+      expect(legendKinds(own, run).map(({ name }) => name)).toEqual(['Bicycle'])
+    } finally {
+      showRunNumbers(true)
+    }
+    expect(legendKinds(own, run).length).toBeGreaterThan(1)
   })
 
   it('counts every item once for each kind it was at any time, a call too', () => {

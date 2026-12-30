@@ -5,7 +5,7 @@ import { BLOCK_CONTRACT, VIEWER_ADDRESS, VIEWER_FILE } from '../../src/embed/blo
 import type { BlockOptions } from '../../src/embed/block/blockOptions'
 import { embedSaid, notYetSaid } from '../../src/embed/block/blockSaid'
 import { SCRIPT_LINE } from '../../src/embed/block/makeBlock'
-import { pageOfMany, TITLE_OF_MANY } from '../../src/embed/block/pageOfMany'
+import { MOST_OF_MANY, pageOfMany, TITLE_OF_MANY } from '../../src/embed/block/pageOfMany'
 import type { DiagramOnPage } from '../../src/embed/block/pageOfMany'
 import { text } from '../args'
 import type { Parsed } from '../args'
@@ -29,11 +29,10 @@ import type { AppCopy, PartsLeft } from './viewerBesidePage'
  * to standard error. A page is written last, when all of it is in hand.
  */
 
-/** The most that the HTML of several diagrams holds: 50 MB. A page that is longer takes a browser long to read. */
-export const MOST_OF_MANY = 50_000_000
+export { MOST_OF_MANY }
 
 /** The most diagrams that the answer names; the rest are counted. */
-const NAMED_ON_THE_PAGE = 40
+export const NAMED_ON_THE_PAGE = 40
 
 /** What a command line asks of the HTML, beside which diagrams. */
 export interface SeveralAsked {
@@ -46,7 +45,7 @@ export interface SeveralAsked {
 }
 
 /** A diagram that was read: what the page holds of it, and what is to say of it. */
-interface Laid extends DiagramOnPage {
+export interface Laid extends DiagramOnPage {
   label: string
   pastViewer?: boolean
   outside?: number
@@ -117,7 +116,7 @@ function nothingSaid(answer: Answered): string {
 }
 
 /** The notes on what the HTML shows otherwise than the app, each with the diagrams that it holds for. */
-function notesOn(laid: readonly Laid[]): string[] {
+export function notesOn(laid: readonly Laid[]): string[] {
   const those = (holds: (one: Laid) => boolean): string[] => laid.filter(holds).map(({ label }) => label)
   const past = those(({ pastViewer }) => pastViewer === true)
   const outside = those(({ outside: count = 0 }) => count > 0)
@@ -134,7 +133,7 @@ function pageSaid(at: string, size: number, shown: readonly Laid[], { of, failed
   return `Wrote ${pathSaid(at)} (${bytes(size)}): ${count}, live: ${showSome(shown.map(({ label }) => label), showBare, NAMED_ON_THE_PAGE)}.${not}`
 }
 
-const WHOLE = 'It holds the whole of each diagram, also notes and hidden layers: whoever has the page can read them.'
+export const WHOLE = 'It holds the whole of each diagram, also notes and hidden layers: whoever has the page can read them.'
 const OPENS_ALONE = 'The page opens from the file with no internet: keep the two files beside it.'
 const LOADS_THE_VIEWER = 'The page needs the internet when it opens: it loads the viewer. With --offline the viewer stands beside it.'
 

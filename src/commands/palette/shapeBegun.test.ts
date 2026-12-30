@@ -127,6 +127,7 @@ const BACKWARD = 'backward: select.previous' // Backward compatibility check. Th
 const STEP_BACKWARD = 'backward: run.stepBack' // Backward compatibility check. The other two step back in the run.
 // THE WHOLE FIRST WORD OF ITS TITLE.
 const BACK = 'back: visited.back' // Backward compatibility check
+const CHECK = 'check: arrange.checkPicture' // Check point
 const HAND = 'hand: tool.hand' // Handoff, Handoff from an agent
 const HOLD = 'hold: run.follow' // Holdout scenarios
 const LINE_COLOUR = 'line: style.line.ink' // Linear. The classic Basic list leads with the colour of a line where the others lead with the tool that draws one.
@@ -143,10 +144,10 @@ const UNT = 'unt: layer.tickNone' // Untrusted-input filter
 
 /** Which of them each list holds, in the order of the letters. */
 const STAYS_A_COMMAND: Record<string, readonly string[]> = {
-  'full B0': [BACK, STEP_BACKWARD, CHANGE, CHAT, FACTORY, FAS, HAND, HOLD, LEARN, LINE, LIVE, NEW, OPEN, PACK, RUN, SEARCH, SHARE, STOP, TOP, TRACE, UNT, WHAT],
-  'full BASIC': [AGENT, BACK, BACKWARD, CHANGE, FACTORY, FAS_IN_BASIC, HAND, LEARN, LINE_COLOUR, LIVE, OPEN, PACK, STOP_AND, STOP, TOP, TRACE, UNT, WHAT],
-  'lean B0': [BACK, STEP_BACKWARD, CHANGE, CHAT, FACTORY, FAS, HAND, HOLD, LEARN, LINE, LIVE, NEW, OPEN, PACK, RUN, SEARCH, SHARE, STOP, TOP, TRACE, UNT, WHAT],
-  'lean BASIC': [BACK, BACKWARD, CHANGE, CHAT, FACTORY, FAS_IN_BASIC, HAND, LEARN, LINE, LIVE, NEW, OPEN, PACK, SEARCH, SHARE, STOP_AND, STOP, TOP, TRACE, UNT, WHAT],
+  'full B0': [BACK, STEP_BACKWARD, CHANGE, CHAT, CHECK, FACTORY, FAS, HAND, HOLD, LEARN, LINE, LIVE, NEW, OPEN, PACK, RUN, SEARCH, SHARE, STOP, TOP, TRACE, UNT, WHAT],
+  'full BASIC': [AGENT, BACK, BACKWARD, CHANGE, CHECK, FACTORY, FAS_IN_BASIC, HAND, LEARN, LINE_COLOUR, LIVE, OPEN, PACK, STOP_AND, STOP, TOP, TRACE, UNT, WHAT],
+  'lean B0': [BACK, STEP_BACKWARD, CHANGE, CHAT, CHECK, FACTORY, FAS, HAND, HOLD, LEARN, LINE, LIVE, NEW, OPEN, PACK, RUN, SEARCH, SHARE, STOP, TOP, TRACE, UNT, WHAT],
+  'lean BASIC': [BACK, BACKWARD, CHANGE, CHAT, CHECK, FACTORY, FAS_IN_BASIC, HAND, LEARN, LINE, LIVE, NEW, OPEN, PACK, SEARCH, SHARE, STOP_AND, STOP, TOP, TRACE, UNT, WHAT],
 }
 
 describe('the list as “/” opens it, the key that adds a shape by its name', () => {

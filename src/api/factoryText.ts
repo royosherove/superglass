@@ -53,6 +53,7 @@ import { notChecked, notCompared, notTried } from './runCut'
 import { statesOfLooks } from './lookStates'
 import { lookWritten } from '../model/shapeDiffers'
 import { logicNoted } from './loopSaid'
+import { timesNotRead } from './timeInLabel'
 import { LIGHTS_BESIDE, SHOWS_ADDS, STARTS_AGAIN_FOR_AGENT } from './stepWords'
 import { workToFollow } from './view'
 import { callWaitsWords } from '../factory/words/callWaits'
@@ -1149,6 +1150,7 @@ function bottleneckLines(run: FactoryRun, graph: FactoryGraph, reader: RunReader
  * - For a load, with the document: the bottleneck's block (`bottleneckText`, ai-factory-toc.md T8.1): what limits
  *   how much gets done, always; the things to try (`plays`), what work waits for at a moment (`at`) and what was
  *   tried (`trials`) when asked. For a lead only when one of the three is asked (`prove` says that the trials were).
+ * - With the document, where a time stands in a label and the shape says no `takes`: one line that it is not read (`timesNotRead`).
  * - Last: "Simulated in Superglass, run 1." and, with the document, how many shapes run on usual numbers ("All
  *   34 shapes run on usual numbers."), once: the last line of the results for a load, the same sentence for a
  *   lead. A run that no work entered has no result, and is not called simulated.
@@ -1233,6 +1235,8 @@ export function describeRun(run: FactoryRun, graph: FactoryGraph, options: Descr
   if (options.compare) blocks.push(comparedLines(run.totals, options.compare))
   if (trace.length > 0) blocks.push(trace)
   if (bottleneck.length > 0) blocks.push(bottleneck)
+  const notRead = options.doc ? timesNotRead(flattenToRoot(options.doc), graph) : null
+  if (notRead) blocks.push([notRead])
   // A run that no work entered came to nothing: there is no result to call simulated.
   if (run.totals.started > 0) blocks.push([last])
   return textSaid(`${blocks.map((block) => block.join('\n')).join('\n\n')}\n`)

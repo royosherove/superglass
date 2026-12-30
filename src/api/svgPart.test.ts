@@ -291,9 +291,31 @@ describe('what is said of a picture that stands', () => {
       ),
     )
     expect(warnings).toEqual([
-      'ops[0] (addShape): part 1: 1 see-through shape stands solid. For the whole figure: "style": { "opacity": 0.4 } beside "parts".',
       'ops[0] (addShape): part 1: a gradient stands in its middle colour.',
     ])
+  })
+
+  it('keeps what a shape and a line of it say of how solid they are', () => {
+    const { node, warnings } = made(logo(`${PLATE}<circle cx="60" cy="40" r="9" fill="#ffffff" opacity="0.5"/><path d="M0 70H90" stroke="#000000" stroke-width="3" opacity="0.25"/><rect width="9" height="9" fill="#ff0000" opacity="0"/>`))
+    expect(warnings).toEqual([])
+    expect(node.partsLook).toEqual([{ part: 2, opacity: 0.5 }, { part: 3, opacity: 0.25 }])
+    expect(node.parts?.parts).toHaveLength(3)
+  })
+
+  it('is seen through as a whole where its part says so, on top of what each shape says', () => {
+    const { node } = made(logo(`${PLATE}<circle cx="60" cy="40" r="9" fill="#ffffff" opacity="0.5"/>`, { opacity: 0.5 }))
+    expect(node.partsLook).toEqual([{ part: 1, opacity: 0.5 }, { part: 2, opacity: 0.25 }])
+  })
+
+  it('has rounded edges where its part says so, on every outline', () => {
+    const { node, warnings } = made(logo(`${PLATE}<circle cx="60" cy="40" r="9" fill="#ffffff"/>`, { bevel: 2 }))
+    expect([node.partsLook, warnings]).toEqual([[{ part: 1, bevel: 2 }, { part: 2, bevel: 2 }], []])
+  })
+
+  it('rounds no further than half of what a colour stands out, and says so', () => {
+    const { node, warnings } = made(logo(`${PLATE}<circle cx="60" cy="40" r="9" fill="#ffffff"/>`, { size: [100, 100, 10], bevel: 5 }))
+    expect(node.partsLook).toEqual([{ part: 1, bevel: 4.5 }, { part: 2, bevel: 4.5 }])
+    expect(warnings).toEqual(['ops[0] (addShape): part 1: its edges are rounded by 4.5, half of what stands out of one colour, and no more.'])
   })
 
   it('says it of an outline that crosses itself thousands of times', () => {
@@ -343,10 +365,12 @@ describe('a picture that cannot stand', () => {
     ['is one line that crosses itself thousands of times', logo(`<path fill="none" stroke="#336699" stroke-width="0.3" d="M${Array.from({ length: 400 }, (_, i) => `${(i * 37) % 97} ${(i * 53) % 79}`).join('L')}"/>`), 'part 1: 1 stroke was left out: a figure has no room for so many lines, or for one that crosses itself so often. To keep a stroke, turn it into an outline in a drawing tool.'],
     ['makes more outlines than a figure has parts', logo(squares(412)), 'part 1: this SVG makes 412 outlines, and a figure has at most 200 parts. Simplify it, or send it as "artSvg" in place of "parts": it then lies flat.'],
     ['has an outline that no simplifying makes short', logo(teeth(1200)), 'characters of path when simplified, and an outline has at most 4,000. Simplify it, or send it as "artSvg"'],
-    ['says a key that an svg has not', logo(PLATE, { height: 20 }), 'part 1: "height" is not part of an svg. An svg has "is", "svg", "at", "size", "turn" and "colour".'],
+    ['says a key that an svg has not', logo(PLATE, { height: 20 }), 'part 1: "height" is not part of an svg. An svg has "is", "svg", "at", "size", "turn", "colour", "opacity" and "bevel".'],
     ['has a size of two numbers', logo(PLATE, { size: [40, 40] }), "part 1: an svg's size is [width, height, how thick]."],
     ['is too thin for its steps', logo(PLATE, { size: [40, 40, 0.5] }), 'part 1: a size is at least 1.'],
     ['stands too far away', logo(PLATE, { at: [9000, 0, 0] }), 'part 1: every number is within 2,000 either way.'],
+    ['is rounded past half of how thick it is', logo(PLATE, { size: [90, 90, 10], bevel: 6 }), 'part 1: "bevel" is a number above 0 and at most half of how thick the SVG stands: here 5.'],
+    ['is rounded by nothing', logo(PLATE, { bevel: 0 }), 'part 1: "bevel" is a number above 0, as 2.'],
     ['has a colour by its name', logo(PLATE, { colour: 'red' }), 'part 1: "colour" is "#rrggbb"'],
   ])('is refused where it %s', (_what, parts, sentence) => {
     expect(refusal(parts)).toContain(sentence)

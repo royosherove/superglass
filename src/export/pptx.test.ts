@@ -493,6 +493,13 @@ describe('buildPptx options', () => {
     expect(await zip.file('docProps/core.xml')!.async('string')).toContain('Q3 &lt;review&gt; &amp; plan')
   })
 
+  it('is set in the font of the brand that the drawing wears, where nobody asks for another', async () => {
+    const drawing = sample('tiny')
+    const branded = { ...drawing, settings: { ...drawing.settings, brand: { name: 'Crumb & Kettle', font: { name: 'Kettle Sans' } } } }
+    expect(new Set((await fontsOfDeck(await buildPptx(branded))).runs)).toEqual(new Set(['Kettle Sans']))
+    expect(new Set((await fontsOfDeck(await buildPptx(branded, { fontFace: 'Calibri' }))).runs)).toEqual(new Set(['Calibri']))
+  })
+
   it('writes a font name to the letter, without the blanks at its ends, in every run of text and in the theme', async () => {
     for (const name of [EVERY_KIND_OF_LETTER, 'a'.repeat(FONT_NAME_AT_MOST)]) {
       expect(writtenToTheLetter(name)).toBe(true)

@@ -146,7 +146,7 @@ export function builtParts(node: Pick<NodeItem, 'kind' | 'label' | 'size' | 'par
   if (!parts || !built?.ok) return null
   const { solid } = built
   const scale = fit(solid, node.size)
-  const fitted = { width: solid.width * scale, height: solid.height * scale, depth: solid.depth * scale }
+  const fitted = { width: solid.width * scale, height: solid.height * scale, depth: solid.depth * scale, thinned: solid.thinned }
   // The sentence sets the name between quotation marks of its own: it is handed the label as a message says a text, without those marks.
   return { size: { ...node.size }, note: builtWords(showBare(node.label), parts.parts.length, solid.triangles, fitted, svg) }
 }

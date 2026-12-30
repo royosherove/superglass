@@ -490,6 +490,8 @@ const KEYS: Record<string, string[]> = {
   'arrange.taller': ['Shift+PageUp'],
   'arrange.shorter': ['Shift+PageDown'],
   'arrange.tidyConnectors': ['Alt+Shift+T'],
+  'arrange.checkPicture': [],
+  'arrange.fixLines': [],
   'arrange.shapes.right': [],
   'arrange.shapes.down': [],
   'arrange.layer.right': [],

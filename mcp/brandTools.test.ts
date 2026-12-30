@@ -66,6 +66,10 @@ describe('brands by the tools', () => {
     await call('create_diagram', { name: 'Evening', ops: [{ op: 'addShape', id: 'rack', kind: 'box' }], brand: 'crumb' })
     expect(await call('get_diagram', { id: 'evening', format: 'json' })).toContain('"fill":"#4a1d3f"')
     expect(await call('save_brand', { id: 'crumb', from: 'orders', brand: CRUMB })).toContain('Give one of the two')
+    const logo = '<svg viewBox="0 0 40 20"><rect width="40" height="20" fill="#b5482a"/></svg>'
+    expect(await call('save_brand', { id: 'crumb', brand: CRUMB, replace: true, logo })).toContain('"logo" goes with "from"')
+    expect(await call('save_brand', { id: 'crumb', from: 'orders', replace: true, logo })).toContain('- the logo that was sent')
+    expect(await call('get_catalogue', { brands: true })).toContain(', a logo')
     expect(await call('save_brand', { id: 'spoke', from: 'noon' })).toContain('"noon"')
   })
 

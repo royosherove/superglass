@@ -11,6 +11,7 @@ import { backgroundPatch, colourParts } from '../model/shapeColours'
 import { shapeTest } from '../model/shapeFilter'
 import type { ShapeFilter } from '../model/shapeFilter'
 import { startViewOf } from '../model/startView'
+import { FONT_NAME_HOLDS, fontName } from '../model/deckFont'
 import { boundMetBy, newShapeTextSize, scaledFontSize, SHAPE_TEXT_SIZE, shapeTextSize, withShapeTextSize } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
 import type { ArchDocument, Color, DiagramContent, DocSettings, EdgeItem, EdgeStyle, ID, Layer, NodeItem, NodeStyle } from '../model/types'
@@ -63,7 +64,7 @@ export interface BrandRule {
   style: BrandStyle
 }
 
-/** The font of a brand: its name, and its files beside the brand. Nothing draws it yet. */
+/** The font of a brand: its name, and its files beside the brand. Slides are set in it by its name (../model/deckFont.ts); nothing else is drawn in it yet. */
 export interface BrandFont {
   name: string
   regular?: string
@@ -113,13 +114,16 @@ export interface BrandTurn {
   kept?: BrandKept
   /** The start view that the brand asks for, where the main diagram has none. */
   start?: { look: MovieViewpoint }
-  /** The name of the brand's font, which is kept and which nothing draws yet (`fontKeptSays`). */
+  /** The name of the brand's font, which is kept and which slides alone are set in (`fontKeptSays`). */
   font?: string
   count: BrandCount
 }
 
 /** What an answer says of the font of a brand that was laid. */
-export const fontKeptSays = (name: string): string => `The font ${showWhole(name)} is kept as a name: nothing is drawn in it yet. Slides alone take it: export --format pptx --option fontFace=<name>.`
+export const fontKeptSays = (name: string): string =>
+  fontName(name) === null
+    ? `The font ${showWhole(name)} is kept as a name: nothing is drawn in it yet, and slides cannot be set in it: the name of a font there holds ${FONT_NAME_HOLDS}.`
+    : `The font ${showWhole(name)} is kept as a name. Slides (export --format pptx) are set in it, and whoever opens them needs the font; nothing else is drawn in it yet.`
 
 /** What a drawing keeps of a brand. */
 export function keptOfBrand(brand: Brand, id?: string): BrandKept {

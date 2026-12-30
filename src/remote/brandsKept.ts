@@ -1,0 +1,93 @@
+import { create } from 'zustand'
+import type { Brand } from '../look/brand'
+import { useRemote } from './status'
+
+/**
+ * The page's side of the brands of its workspace (server/brandDoor.ts): which there are, what one says, and how one
+ * is kept. A page that no server answers asks nothing and has none.
+ *
+ * What comes is a file that anybody may have written. The list is read for its words and no more; a brand is read
+ * by the reader of brands (../look/brandRead.ts), its pictures by the judge of every picture that is sent.
+ */
+
+const ADDRESS = '/api/brands'
+/** How long an answer is waited for, in ms. */
+const WITHIN = 10_000
+/** The most brands that the page lists, and the most letters of a name: as many as a workspace keeps and a brand has. */
+const MOST = { brands: 200, name: 80, sentence: 600 }
+
+/** A brand as the page lists it. */
+export interface BrandHere {
+  id: string
+  name: string
+  /** It has a picture "logo". */
+  logo: boolean
+}
+
+export const useBrands = create<{ brands: readonly BrandHere[] }>()(() => ({ brands: [] }))
+
+const isRaw = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** The brands of an answer, those that can be read, by their names. */
+function readList(answer: unknown): BrandHere[] {
+  const listed = isRaw(answer) && Array.isArray(answer.brands) ? answer.brands.slice(0, MOST.brands) : []
+  return listed
+    .flatMap((one): BrandHere[] => (isRaw(one) && typeof one.id === 'string' && typeof one.name === 'string' && one.error === undefined ? [{ id: one.id, name: one.name.slice(0, MOST.name), logo: one.logo === true }] : []))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+}
+
+interface Answer {
+  status: number
+  body: unknown
+}
+
+/** What the server answers; null where none comes. */
+async function asked(address: string, init?: RequestInit): Promise<Answer | null> {
+  try {
+    const response = await fetch(address, { cache: 'no-store', signal: AbortSignal.timeout(WITHIN), ...init })
+    return { status: response.status, body: await response.json().catch(() => null) }
+  } catch {
+    return null
+  }
+}
+
+const isOk = (answer: Answer | null): answer is Answer => answer !== null && answer.status >= 200 && answer.status < 300
+
+let underWay: Promise<void> | null = null
+
+/** Asks which brands there are. An answer that does not come leaves the list as it was; a page with no server has none. */
+export function askBrands(): Promise<void> {
+  if (!useRemote.getState().connected) {
+    if (useBrands.getState().brands.length > 0) useBrands.setState({ brands: [] })
+    return Promise.resolve()
+  }
+  underWay ??= asked(ADDRESS).then((answer) => {
+    underWay = null
+    if (!isOk(answer) || !useRemote.getState().connected) return
+    const brands = readList(answer.body)
+    if (JSON.stringify(brands) !== JSON.stringify(useBrands.getState().brands)) useBrands.setState({ brands })
+  })
+  return underWay
+}
+
+/** Why a brand did not come, or was not kept: the workspace's own sentence, or null where no answer came. */
+export type NotDone = { refused: string | null; status?: number }
+
+const refusal = (answer: Answer | null): NotDone => ({ refused: answer && isRaw(answer.body) && typeof answer.body.error === 'string' ? answer.body.error.slice(0, MOST.sentence) : null, ...(answer && { status: answer.status }) })
+
+/** The brand of an id, as its file says it now. */
+export async function brandById(id: string): Promise<{ brand: Brand } | NotDone> {
+  const answer = await asked(`${ADDRESS}/${encodeURIComponent(id)}`)
+  if (!isOk(answer) || !isRaw(answer.body)) return refusal(answer)
+  const [{ readBrand }, { judgeSentArtwork }] = await Promise.all([import('../look/brandRead'), import('../api/sentArtwork')])
+  const { brand, faults } = readBrand(answer.body.brand, judgeSentArtwork, true)
+  return brand && faults.length === 0 ? { brand } : { refused: faults.join(' ') || null }
+}
+
+/** Keeps a brand under an id. One that stands there gives way only where `replace` says so; without it the answer has the status 409. */
+export async function keepBrand(id: string, file: Record<string, unknown>, replace: boolean): Promise<{ kept: true } | NotDone> {
+  const answer = await asked(`${ADDRESS}/${encodeURIComponent(id)}${replace ? '?replace=true' : ''}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(file) })
+  if (!isOk(answer)) return refusal(answer)
+  await askBrands()
+  return { kept: true }
+}

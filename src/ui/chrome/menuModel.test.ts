@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { CLASSIC_THEME, registerShapeTheme, shapeThemes } from '../../art'
 import type { ShapeTheme } from '../../art'
 import { atEveryPlace } from '../../commands/letterPlacesTestkit'
+import { BRAND_LOGO_COMMAND } from '../../commands/defs/brandWords'
 import { MOTION_HELD_COMMAND } from '../../commands/defs/motionHeldWords'
 import { setSingleKeysEnabled } from '../../commands/registry'
 import type { Command } from '../../commands/registry'
@@ -301,6 +302,13 @@ describe('resolveMenu', () => {
       chord: 'Shift+W',
       enabled: true,
     })
+  })
+
+  it('has the logo of the brand right under "My shapes…" only while there is one', () => {
+    const idsOf = (rows: MenuRow[]): string[] => rows.map((row) => (row.type === 'command' ? row.id : row.type))
+    expect(idsOf(resolveMenu(menu('insert'), context()))).not.toContain(BRAND_LOGO_COMMAND)
+    const rows = resolveMenu(menu('insert'), context([command(BRAND_LOGO_COMMAND)]))
+    expect(idsOf(rows).indexOf(BRAND_LOGO_COMMAND)).toBe(idsOf(rows).indexOf('insert.myShapes') + 1)
   })
 
   it('keeps the projection with the viewpoints, as the camera bar of the 3D view does', () => {
@@ -1043,7 +1051,8 @@ describe('dynamic lists', () => {
     expectTidy(rows)
     const ids = commandIdsIn(rows)
     expect(ids.slice(0, 4)).toEqual(['file.export.png', 'file.export.jpeg', 'file.export.webp', 'file.export.svg'])
-    expect(ids[ids.length - 1]).toBe('file.export.usdz')
+    // The row for several diagrams stands after the formats.
+    expect(ids.slice(-2)).toEqual(['file.export.usdz', 'file.exportSeveral'])
     // The plain "Export" command is not a format and must not be swept into the list.
     expect(ids).not.toContain('file.export')
     expect(findCommand(rows, 'file.export.png')).toMatchObject({ title: 'PNG image', chord: 'Shift+Mod+E', enabled: true })

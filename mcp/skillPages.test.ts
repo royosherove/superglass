@@ -145,11 +145,13 @@ describe('the pages as an agent with tools alone reads them', () => {
     }
   })
 
-  it('on a big job, name before the first step the tool for each step, every one a tool of this server that takes the arguments beside it', async () => {
+  it('on a big job, name before the first step the tool for each step, then those that take all diagrams in one call, every one a tool of this server that takes the arguments beside it', async () => {
+    const FOR_ALL_IN_ONE_CALL = ['check_diagram', 'apply_ops', 'screenshot_diagram', 'export_diagram', 'embed_diagram']
     const opening = (await pageOf(BIG_JOB_PAGE)).split('\n1. ')[0]
     const { tools } = await whole.listTools()
     const named = [...opening.matchAll(/`([a-z]+(?:_[a-z]+)+)(?: \{([^}`]*)\})?`/g)]
-    expect(named.map(([, name]) => name)).toEqual(['get_catalogue', 'create_diagram', 'apply_ops', 'check_diagram', 'screenshot_diagram', 'set_scenario', 'open_in_browser'])
+    expect(named.map(([, name]) => name)).toEqual(['get_catalogue', 'create_diagram', 'apply_ops', 'check_diagram', 'screenshot_diagram', 'set_scenario', 'open_in_browser', ...FOR_ALL_IN_ONE_CALL])
+    for (const name of FOR_ALL_IN_ONE_CALL) expect(Object.keys(tools.find((tool) => tool.name === name)?.inputSchema.properties ?? {}), name).toContain('ids')
     for (const [, name, fields = ''] of named) {
       const takes = Object.keys(tools.find((tool) => tool.name === name)?.inputSchema.properties ?? {})
       for (const field of fields.split(',').map((part) => part.split(':')[0].trim()).filter(Boolean)) expect(takes, `${name} ${field}`).toContain(field)

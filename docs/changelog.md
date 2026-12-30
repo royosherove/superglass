@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- A part of a figure that you build can be see-through and can have rounded edges: `"opacity": 0.4` and
+  `"bevel": 2` on a part, or on an SVG that you send as a part. An SVG that is see-through in places
+  keeps that. Rounded edges cost corners, and the answer says when an edge got a smaller one or none.
+- A web page with a live diagram is about 0.7 MB smaller. Its pictures and letters look the same.
+- Choose a brand by hand: once your workspace keeps one, the settings of a diagram have a row "Brand", and
+  the list of commands has each brand by its name. "Make a brand of this drawing" shows what it takes
+  before it keeps it. A brand can have a logo: `superglass brand add crumb.json --logo logo.svg`, then
+  "Brand: logo" under Insert, or `"artSvg": "brand:logo"` in an operation. PowerPoint slides use the font
+  of the brand.
+- Export several diagrams at once: File, Export as, "Several diagrams…" makes one web page with all of them
+  live, a picture of each, or one picture with all of them.
+- "Check the picture" in the list of commands lists what is hard to read in a diagram and takes you to
+  each. "Fix lines and layers" mends what it can, and no shape moves.
+- A picture, film or slides of a story can leave out the times, waits and costs that the app works out:
+  `--option runNumbers=false` (`runNumbers` in the API and the tools). When a time stands only in a label,
+  a run says so once and names the field that it reads.
+- After an update that was cut off, only one of several updates that begin at once goes on.
+- An agent connected by MCP works on several diagrams in one call: `check_diagram`, `apply_ops`,
+  `screenshot_diagram`, `export_diagram` and `embed_diagram` take `ids`, a list or `"all"`. `everyLevel` adds
+  the diagrams inside their shapes, and `offline` writes one page that opens with no internet.
 - The package that starts the browser for pictures, `playwright-core`, comes with every install now. One line
   is left before the first picture, and `superglass doctor` gives it: `npx playwright-core install chromium`.
 - A shape that you built from your own parts can say what it is. Send `parts` with a `concept`, or

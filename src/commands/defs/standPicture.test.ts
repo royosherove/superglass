@@ -94,11 +94,20 @@ describe('"Stand it up in 3D"', () => {
     expect(colours(node(id))).toEqual(['#e2572b', '#fff4e0'])
   })
 
-  it('says that it stands, where to see it from the flat view, and what was left out', async () => {
+  it('is as see-through as it was drawn, standing and lying again', async () => {
     open(bakery(SIGN.replace('<circle ', '<circle opacity="0.5" ')))
+    await press(STAND_UP)
+    expect(node('sign').partsLook).toEqual([{ part: 2, opacity: 0.5 }])
+    await press(LAY_FLAT)
+    expect(node('sign').artSvg).toMatch(/fill="#fff4e0" opacity="0\.5"/)
+    expect('partsLook' in node('sign')).toBe(false)
+  })
+
+  it('says that it stands, where to see it from the flat view, and what was left out', async () => {
+    open(bakery(SIGN.replace(/<circle [^>]*>/, '<defs><linearGradient id="g"><stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff"/></linearGradient></defs><circle cx="12" cy="12" r="6" fill="url(#g)"/>')))
     useUI.getState().setViewMode('3d')
     await press(STAND_UP)
-    expect(toasts().at(-1)).toMatch(/^It stands in 3D now\. Undo.* lays it flat again\. 1 see-through shape stands solid\.$/)
+    expect(toasts().at(-1)).toMatch(/^It stands in 3D now\. Undo.* lays it flat again\. A gradient stands in its middle colour\.$/)
     open(bakery(SIGN))
     useUI.getState().setViewMode('2d')
     await press(STAND_UP)
@@ -205,7 +214,7 @@ describe('the words of the reader, for a person', () => {
   it('name no field of an operation', () => {
     const said = [
       reader.SVG_STANDS_NOT, reader.svgLinesLeftOut(1), reader.svgOutlines(300, 200), reader.svgPoints(300, 200), reader.svgPathTooLong(300, 200), reader.svgPathsTooLong(300, 200),
-      reader.svgLinesLeftOut(2), reader.svgCrossed(1), reader.svgCrossed(2), reader.svgSeeThrough(1), reader.svgSeeThrough(2), reader.SVG_GRADIENTS, reader.SVG_SIMPLIFIED,
+      reader.svgLinesLeftOut(2), reader.svgCrossed(1), reader.svgCrossed(2), reader.SVG_GRADIENTS, reader.SVG_SIMPLIFIED,
     ].map(forAPerson)
     for (const sentence of said) {
       expect(sentence).not.toContain('"')

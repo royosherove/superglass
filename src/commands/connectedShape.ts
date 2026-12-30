@@ -1,5 +1,5 @@
 import { ROUTE_METRICS } from '../geometry/routing'
-import { joinsLook } from '../look/joins'
+import { connectorJoins, joinsLook } from '../look/joins'
 import { conceptById, createEdge, createNode, DEFAULT_EDGE_STYLE, KINDS } from '../model/defaults'
 import { connectDefaults, relookDefaults } from '../model/factory'
 import type { Rect2 } from '../model/geometry'
@@ -54,6 +54,7 @@ function shapeLike(source: NodeItem, layerId: ID, at: Vec2): NodeItem {
   if (source.art) node.art = source.art
   if (source.artSvg) node.artSvg = source.artSvg
   if (source.parts) node.parts = source.parts
+  if (source.partsLook) node.partsLook = source.partsLook
   if (namesModel(source)) node.file = source.file
   return node
 }
@@ -297,6 +298,7 @@ export function addJoinedShape(joined: JoinedShape): ID | null {
     })
     const withShape = { ...doc, nodes: { ...doc.nodes, [node.id]: node } }
     lookLikeTheirRoles(withShape, [edge])
+    edge.style = connectorJoins(edge, doc.settings).style
     const follow = looksThatFollow(doc, { ...withShape, edges: { ...doc.edges, [edge.id]: edge } })
     useDoc.getState().apply((draft) => {
       draft.nodes[node.id] = node
@@ -424,6 +426,7 @@ export function connectInOrder(shapeIds: readonly ID[]): number {
   }
   if (edges.length === 0) return 0
   lookLikeTheirRoles(doc, edges)
+  for (const edge of edges) edge.style = connectorJoins(edge, doc.settings).style
   const made = Object.fromEntries(edges.map((edge) => [edge.id, edge]))
   const follow = looksThatFollow(doc, { ...doc, edges: { ...doc.edges, ...made } })
   useDoc.getState().apply((draft) => {

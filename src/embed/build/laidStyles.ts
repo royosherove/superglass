@@ -1,4 +1,5 @@
 import { bytesOfBase64 } from './bytesOfBase64.ts'
+import { bytesOfData } from './dataRequests.ts'
 
 /**
  * How a style sheet of the stage stands in the frame of the viewer. The frame's policy lets in no style
@@ -6,9 +7,10 @@ import { bytesOfBase64 } from './bytesOfBase64.ts'
  * adopted as a sheet made by script, and a face is made of its own bytes.
  */
 
-/** A face of a font as the build lays it: what its rule said, and the bytes of its file in base64. */
+/** A face of a font as the build lays it: what its rule said, and the bytes of its file. */
 export interface FaceLaid {
   family: string
+  /** The bytes in base64, or as the data address that the stage has the file by. */
   bytes: string
   style?: string
   weight?: string
@@ -16,7 +18,7 @@ export interface FaceLaid {
 }
 
 export function layFace({ family, bytes, ...said }: FaceLaid): void {
-  document.fonts.add(new FontFace(family, bytesOfBase64(bytes), said))
+  document.fonts.add(new FontFace(family, bytesOfData(bytes) ?? bytesOfBase64(bytes), said))
 }
 
 export function layStyle(rules: string): void {

@@ -1,11 +1,13 @@
 import * as art from '../art'
 import { registerAllCommands } from '../commands/defs'
+import { followBrands } from '../commands/defs/brandCommands'
 import { allCommands, installHotkeys, runCommand } from '../commands/registry'
 import { installStaysOnPage } from '../commands/staysOnPage'
 import { layLeanRoom } from '../commands/shellSwitch'
 import * as exportApi from '../export'
 import { readTheWorkspace, startExtensions } from '../extend/start'
 import type { WaitSign } from '../factory'
+import { showRunNumbers } from '../factory/runNumbers'
 import { nameNow } from '../factory/words'
 import { initPersistence, inPractice, useKeeping } from '../persistence'
 import { startsEmpty } from '../persistence/startsEmpty'
@@ -145,6 +147,7 @@ export function boot(): void {
   startStoreSync()
   startLiveChanges()
   registerAllCommands()
+  followBrands()
   installHotkeys()
   installStaysOnPage()
 
@@ -199,7 +202,8 @@ export function boot(): void {
   // Handle for the browser console, the e2e tests and the screenshot harness.
   // `stageRoom`: the last pass of the stage's room (what it was told, every place it gave, the fit, the fixed boxes); null while nothing is declared; with a link's plates alone declared it holds their places and no thing.
   // `chooseLayerNames`: the one writer of whether the names of the layers stay while the sheets are hidden; the page that draws a picture lets them go by it.
-  const debug: Record<string, unknown> = { useDoc, useUI, bridge, runCommand, allCommands, exportApi, sim, art, chooseLayerNames, get stageRoom() { return room.last() } }
+  // `showRunNumbers`: the one writer of whether a story says the times and the costs of its run; the page that draws a picture lets them go by it.
+  const debug: Record<string, unknown> = { useDoc, useUI, bridge, runCommand, allCommands, exportApi, sim, art, chooseLayerNames, showRunNumbers, get stageRoom() { return room.last() } }
   ;(window as unknown as { __app: typeof debug }).__app = debug
   // The same object under the name that the handle had before, so that a script written for that name still reaches the app.
   ;(window as unknown as Record<string, unknown>).__arch3d = debug

@@ -233,6 +233,12 @@ export interface ExportRequestOptions {
    */
   layerNames?: boolean
   /**
+   * A picture, a film, slides or the text of a story: `false` leaves out the times, the waits and the costs that
+   * the app worked out, how it went and the usual name of the work, and keeps what the drawing says. Default
+   * true. Not for a load, whose picture is what the run counted.
+   */
+  runNumbers?: boolean
+  /**
    * A flat picture or clip, an SVG, a PDF or a deck of the diagram itself: `true` draws each layer below the one
    * above it and `false` each where its shapes stand, whatever the diagram is set to (`DocSettings.layersApart`). It
    * is of this one file: nothing of the diagram changes.
@@ -536,6 +542,8 @@ function workOfProcess(): number {
 }
 
 const PRESET_VIEWS = ['iso', 'top', 'front', 'side']
+/** Said where a file without the numbers of its run is asked of a run whose file is those numbers. */
+const NUMBERS_ARE_THE_RUN = '"options.runNumbers" is of a story: a file of a load, of results, of a trace or of a bottleneck is the numbers of its run. Leave it out, or ask for a step ("options.beat") or for "what": "story".'
 /** The options that put a run on the stage of a picture or a video. */
 const RUN_OPTIONS = ['scenario', 'beat', 'time', 'part', 'whatIf', 'lens', 'work'] as const
 
@@ -665,6 +673,7 @@ async function runAsked(doc: ArchDocument, what: ExportWhat, format: ExportForma
     lens,
     follow: work === null ? null : { type: 'playback', do: 'pause', follow: work },
   }
+  if (options.runNumbers === false && view !== 'story') throw new ExportError(NUMBERS_ARE_THE_RUN)
   return { run, told: scenario, ...(notHeld === undefined ? {} : { notHeld }) }
 }
 
@@ -734,6 +743,12 @@ interface ToDraw extends Readied<Exclude<ExportWhat, 'document'>> {
 /** The writer of a text of a run: it hands out the runs that it needs and comes to the file. */
 type TextOfRun = () => Generator<RunWanted, ExportedFile, RunWorked>
 
+/** @throws ExportError for a "runNumbers" that is no yes or no, and for a no beside a file that is the numbers of its run or that has no run */
+function runNumbersChecked({ runNumbers }: ExportRequestOptions, what: ExportWhat): void {
+  if (runNumbers !== undefined && typeof runNumbers !== 'boolean') throw new ExportError('"options.runNumbers" must be true or false.')
+  if (runNumbers === false && !['diagram', 'story', 'movie'].includes(what)) throw new ExportError(NUMBERS_ARE_THE_RUN)
+}
+
 /**
  * What an export comes to before any run is worked out: the file itself of a text that needs no run (the design
  * document, the factory as text, the list of the recordings that `kept` holds), the writer of a text of a run, or
@@ -748,6 +763,7 @@ function textOrDrawing(ready: Readied, format: ExportFormat, options: ExportRequ
   if (what === 'document') return asText(documentText(doc, besideDocument(options, given)), documentFileName(doc.name, 'md'))
   // The file that the app saves, to the byte and by its name. Its own sentence refuses every option.
   if (definitionMap !== null) return definitionFile(doc, besideDefinition(options, given), definitionMap)
+  runNumbersChecked(options, what)
   // The file is named after the drawing, as every export names its file; the text itself holds no letter of that name.
   if (what === 'recording' && format === 'md') return asText(recordingsText(doc.name, besideRecordings(options, given), kept), exportFileName(`${doc.name} - recordings`, 'md'))
   if (what === 'recording') return { ...ready, what, recording: recordingFilmed(doc, format, options, given, kept) }
@@ -1000,7 +1016,7 @@ function* textOf(run: FactoryRun, graph: FactoryGraph, { doc, what, scenario, op
   // Of a run that the working time cut before anything arrived there is nothing to tell but that.
   if (cutBeforeAnyArrived(run)) return `${whyCut(run.outgrew, 'this')}\n`
   const reader = readRun(run, graph)
-  if (what === 'story') return storyScript(buildStoryboard(doc, graph, run, reader, reader.beats()))
+  if (what === 'story') return storyScript(buildStoryboard(doc, graph, run, reader, reader.beats(), options.runNumbers !== false))
   if (what === 'results') {
     // What is worth a look is one list wherever it is shown whole (ai-factory-toc.md, T6.2):
     // the bottleneck of the load written of is handed to the results, as the browser's export hands it
@@ -1516,6 +1532,8 @@ interface PageApp {
   useUI?: { getState: () => { setScenario?: (id: string | null) => void; setLens?: (lens: string) => void; setNames?: (on: boolean) => void; showOnly?: (shapes: string[]) => void } }
   /** The one writer of whether the names of the layers stay while the sheets are hidden: there in a build that knows `options.layerNames`. */
   chooseLayerNames?: (shown: 'never') => void
+  /** The one writer of whether a story says the numbers of its run: there in a build that knows `options.runNumbers`. */
+  showRunNumbers?: (on: boolean) => void
   /** The AI factory side: there once the app has loaded it. */
   factory?: {
     useRun: {
@@ -1582,6 +1600,8 @@ interface PageJob {
   names?: 'document'
   /** `false`: the names of the layers are left out where the sheets are hidden. Absent: they stay. */
   layerNames?: false
+  /** `false`: a story says none of the numbers of its run. Absent: it says them. */
+  runNumbers?: false
   /** The projection of this picture, whatever the camera says. Absent: a preset camera has perspective, a saved view its own. */
   projection?: Projection
   /** The kept recording that the file is the film of, by the name that the server gave it. Absent: the file is of no recording. */
@@ -1608,6 +1628,11 @@ async function exportInPage(job: PageJob): Promise<{ base64: string; waitedOut: 
   if (job.names === 'document') app.useUI?.getState().setNames?.(false)
   // Before the document is laid too: the fit of its first frame asks whether the names of the layers are on the stage. The choice is kept by this page's browser alone, which ends with the picture.
   if (job.layerNames === false) app.chooseLayerNames?.('never')
+  if (job.runNumbers === false) {
+    // A build from before the option would hand back the picture with the numbers, and nobody would be told.
+    if (!app.showRunNumbers) throw old('leave the numbers of a run out')
+    app.showRunNumbers(false)
+  }
   app.useDoc.getState().setDocument(job.doc)
   // Let React commit the new diagram before the camera is asked to look at it.
   await pause(100)
@@ -2136,7 +2161,7 @@ export class Exporter {
     if (!appUrl) {
       throw new ExportError(`A ${format} export is rendered by the web app, which has not been built yet. Run "npm run build" and try again.`, 503)
     }
-    const { diagram: _diagram, layer: _layer, shapes: _shapes, only: _only, phase: _phase, labelMode: _labelMode, layerNames: _layerNames, layersApart: _layersApart, projection: _projection, scenario: _scenario, beat: _beat, time: _time, part: _part, whatIf: _whatIf, lens: _lens, work: _work, mode, view, viewport, theme, settle, timeout, ...passed } = options
+    const { diagram: _diagram, layer: _layer, shapes: _shapes, only: _only, phase: _phase, labelMode: _labelMode, layerNames: _layerNames, runNumbers: _runNumbers, layersApart: _layersApart, projection: _projection, scenario: _scenario, beat: _beat, time: _time, part: _part, whatIf: _whatIf, lens: _lens, work: _work, mode, view, viewport, theme, settle, timeout, ...passed } = options
     if (mode !== undefined && mode !== '2d' && mode !== '3d') throw new ExportError('"options.mode" must be "2d" or "3d".')
     if (view !== undefined) {
       const wanted = typeof view === 'string' ? view.trim().toLowerCase() : ''
@@ -2202,6 +2227,7 @@ export class Exporter {
         ...(kept?.ticks ? { ticks: kept.ticks.on, named: kept.ticks.named } : {}),
         settle: settleOfJob(settle),
         ...namesForPage(options.labelMode, { mode, camera: view, views: doc.views }, doc),
+        ...(run && options.runNumbers === false ? { runNumbers: false } : {}),
         ...layerNamesForPage(options.layerNames, { mode, camera: view, views: doc.views }),
         ...projectionForPage(options.projection, { mode, camera: view, views: doc.views }),
       }

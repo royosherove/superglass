@@ -13,6 +13,7 @@ import { decisionsOf, tagOf } from '../model/decisions'
 import type { Decision } from '../model/decisions'
 import { conceptById } from '../model/defaults'
 import { CONNECTOR_DRAWN, drawnOf, NO_MARK_COLOUR } from '../model/drawn'
+import { bodyParts } from '../solid/body'
 import { writeParts } from '../solid/parts'
 import { flattenToRoot } from '../model/diagrams'
 import { gridStyleOf } from '../model/gridLook'
@@ -118,6 +119,12 @@ const TEXT_UP_TO = 60
 
 function number(value: number): string {
   return String(Math.round(value * 100) / 100)
+}
+
+/** The figure of a shape as text, each part with how it looks; null for a shape with none. */
+function figureText(node: NodeItem): string | null {
+  const figure = bodyParts(node)
+  return figure && writeParts(figure)
 }
 
 function shapeName(node: NodeItem): string {
@@ -694,7 +701,7 @@ function shapeLines(before: DiagramContent, after: DiagramContent, sankeys: Sank
       (all) => `changed the picture of ${all.length} shapes`,
     ),
     ...listed(
-      kept.filter((p) => (p.old.parts ? writeParts(p.old.parts) : null) !== (p.now.parts ? writeParts(p.now.parts) : null)),
+      kept.filter((p) => figureText(p.old) !== figureText(p.now)),
       (p) => `changed the parts of ${shapeName(p.now)}`,
       (all) => `changed the parts of ${all.length} shapes`,
     ),

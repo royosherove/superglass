@@ -1036,3 +1036,29 @@ describe('dressFor: a film that leaves its captions out', () => {
     expect(tag(bare)).toEqual(tag(dress(told, last)))
   })
 })
+
+describe('dressFor: a story that says no number of its run', () => {
+  const quiet = { numbers: false } as const
+  it('wears no end plate and no plate of a wait, and keeps what the drawing names: the outcome and the caption', () => {
+    const last = told.beats[told.beats.length - 1]
+    expect(plate(dress(told, last))).toBeDefined()
+    expect(plate(dress(told, last, quiet))?.text ?? '').not.toMatch(/\d/)
+    expect(plate(dress(told, told.beats[4], quiet))).toEqual(plate(dress(told, told.beats[4])))
+    const friday = toldTicket(toldTicketSteps, { day: 4, hour: 18 })
+    const waits = friday.beats.filter((beat) => plate(dress(friday, beat))?.text.startsWith('Waits'))
+    expect(waits.length).toBeGreaterThan(0)
+    for (const beat of waits) {
+      expect(plate(dress(friday, beat, quiet))?.text ?? '').not.toContain('Waits')
+      expect(dress(friday, beat, quiet).caption).toEqual(dress(friday, beat).caption)
+    }
+  })
+
+  it('the name tag says a name that was given, and no usual kind of the app', () => {
+    const named = toldTicket(toldTicketSteps.map((step, i) => (i === 0 ? { ...step, hops: step.hops.map((hop) => ({ ...hop, label: 'Ticket 4711' })) } : step)))
+    const worn = named.beats.map((beat) => tag(dress(named, beat, quiet)))
+    expect(worn.some((one) => one?.title === 'Ticket 4711' && one.text === '')).toBe(true)
+    const nameless = walkOf(ticketDoc())
+    expect(tag(dress(nameless, nameless.beats[0]))).toBeDefined()
+    expect(tag(dress(nameless, nameless.beats[0], quiet))).toBeUndefined()
+  })
+})

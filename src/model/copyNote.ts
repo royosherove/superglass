@@ -29,7 +29,7 @@ type Held = 'is' | 'read' | 'look'
 const SHAPE_HELD: Record<keyof NodeItem, Held> = {
   id: 'look', layerId: 'is', groupId: 'look', kind: 'read', label: 'is', labelAs: 'is', pictures: 'is', position: 'look', lift: 'look', size: 'look', rotation: 'look', style: 'look',
   concept: 'read', was: 'read', sim: 'is', imageSrc: 'is', file: 'read', locked: 'look', state: 'is', accountId: 'is', explodesTo: 'read', linkedDiagram: 'is', art: 'look', artSvg: 'is',
-  parts: 'is', factory: 'read', explainedBy: 'read', mark: 'is', startPoint: 'is', endPoint: 'is', phase: 'read', until: 'read', later: 'read',
+  parts: 'is', partsLook: 'is', factory: 'read', explainedBy: 'read', mark: 'is', startPoint: 'is', endPoint: 'is', phase: 'read', until: 'read', later: 'read',
 }
 
 const CONNECTOR_HELD: Record<keyof EdgeItem, Held> = {

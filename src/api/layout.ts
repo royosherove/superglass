@@ -957,7 +957,6 @@ function planLayer(content: DiagramContent, layerId: ID, partner: Partner, edge:
       parts,
       starts: settled.map((start, k) => start + off[k]),
       aside: settled.reduce((sum, start, k) => sum + Math.abs(start - wants[k]), 0),
-      place: Math.max(0, ...separation),
       // Where a part and the one before it want places too near each other.
       crowded: wants.map((want, k) => k > 0 && want - wants[k - 1] < separation[k]),
     }
@@ -967,8 +966,10 @@ function planLayer(content: DiagramContent, layerId: ID, partner: Partner, edge:
     const changed = [...parts]
     swapped(changed, (h) => firstOf(h.block).id, s.ordering.swaps)
     const other = setInRow(changed)
-    // Another order of the row is taken only where its parts move aside by one place more at the most, all told.
-    const row = other.aside <= asWanted.aside + asWanted.place ? other : asWanted
+    // Another order of the row is taken only where its parts move aside by one place more at the most, all told: a
+    // place of the shortest part that changed about, so that no single shape goes to the other end of a long flow.
+    const place = ceilTo(leastAndMost(changed.filter((h, k) => h !== parts[k]).map((h) => length(h.block.rect))).least + gap, s.grid) + s.grid
+    const row = other.aside <= asWanted.aside + place ? other : asWanted
     // Only parts that want places too near each other change about: one with a place to itself keeps it.
     const crowds: ID[][] = []
     row.parts.forEach((h, k) => {

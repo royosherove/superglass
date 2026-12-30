@@ -97,8 +97,8 @@ type CompleteStep = CompleteFields<Omit<ScenarioStep, 'startsAgain' | 'looks'>> 
  * shape of the fixture says a concept. validate.notePictures.test.ts holds that list.
  */
 type CompleteShape =
-  | (CompleteFields<Omit<NodeItem, 'kind' | 'style' | 'art' | 'artSvg' | 'parts' | 'file' | 'groupId' | 'was' | 'later' | 'labelAs' | 'pictures'>> & { kind: Exclude<ShapeKind, 'art'>; style: CompleteStyle; art?: never; artSvg?: never; parts?: never; file?: never; groupId?: ID; was?: ShapeWas; later?: never; labelAs?: never; pictures?: never })
-  | (CompleteFields<Omit<NodeItem, 'kind' | 'style' | 'parts' | 'file' | 'groupId' | 'was' | 'later' | 'labelAs' | 'pictures'>> & { kind: 'art'; style: CompleteStyle; parts?: never; file?: never; groupId?: ID; was?: ShapeWas; later?: never; labelAs?: never; pictures?: never })
+  | (CompleteFields<Omit<NodeItem, 'kind' | 'style' | 'art' | 'artSvg' | 'parts' | 'partsLook' | 'file' | 'groupId' | 'was' | 'later' | 'labelAs' | 'pictures'>> & { kind: Exclude<ShapeKind, 'art'>; style: CompleteStyle; art?: never; artSvg?: never; parts?: never; partsLook?: never; file?: never; groupId?: ID; was?: ShapeWas; later?: never; labelAs?: never; pictures?: never })
+  | (CompleteFields<Omit<NodeItem, 'kind' | 'style' | 'parts' | 'partsLook' | 'file' | 'groupId' | 'was' | 'later' | 'labelAs' | 'pictures'>> & { kind: 'art'; style: CompleteStyle; parts?: never; partsLook?: never; file?: never; groupId?: ID; was?: ShapeWas; later?: never; labelAs?: never; pictures?: never })
 
 /**
  * The style of a shape that leaves nothing out but what a drawing look kept of it. A shape of the fixture says
@@ -1568,7 +1568,7 @@ export function problems(doc: ArchDocument): string[] {
             node,
             w,
             ['id', 'layerId', 'kind', 'label', 'position', 'lift', 'size', 'rotation', 'style'],
-            ['labelAs', 'pictures', 'groupId', 'concept', 'was', 'sim', 'factory', 'imageSrc', 'file', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'art', 'artSvg', 'parts', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'],
+            ['labelAs', 'pictures', 'groupId', 'concept', 'was', 'sim', 'factory', 'imageSrc', 'file', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'art', 'artSvg', 'parts', 'partsLook', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'],
           )
         ) {
           continue
@@ -1661,6 +1661,7 @@ export function problems(doc: ArchDocument): string[] {
         if ('artSvg' in node) check(node.kind === 'art' && isPlainArtwork(node.artSvg), `${w} artwork text`)
         // A built-in picture is there when the registry can draw the id: its theme's own file, or what stands in for it.
         if ('parts' in node) check(node.kind === 'art' && !('art' in node) && !('artSvg' in node) && readParts(node.parts).ok, `${w} parts`)
+        if ('partsLook' in node) check('parts' in node && Array.isArray(node.partsLook) && node.partsLook.length > 0, `${w} look of its parts`)
         // A stored 3D model is a body as well: the file the shape names says in the table that it is one.
         const model = doc.files?.[node.file as string]?.solid !== undefined
         if (node.kind === 'art') check('parts' in node || 'artSvg' in node || packArtwork(node.art) !== null || model, `${w} has a body to draw`)

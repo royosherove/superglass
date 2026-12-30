@@ -153,10 +153,11 @@ export function restOn(text: string): number {
  * (`startCaption`: what the story shows, and where it says nothing of that, how many steps there are: "12
  * steps."), then for each stop its glide and the rest the playback takes for its caption. The clip holds its
  * title for the same words and the export dialog says its length from them, so the three are one number, with
- * an `about` and without. (Play pressed on the title in the app lets the first step leave at once: it plays for
+ * an `about` and without. With `numbers` false the frames say what the drawing says: no time of the run, no wait, no
+ * cost, and no last frame of how it went (../runNumbers.ts). (Play pressed on the title in the app lets the first step leave at once: it plays for
  * `seconds` less the hold on the title.)
  */
-export function buildStoryboard(doc: ArchDocument, graph: FactoryGraph, run: FactoryRun, reader: RunReader, beats: readonly Beat[]): Storyboard {
+export function buildStoryboard(doc: ArchDocument, graph: FactoryGraph, run: FactoryRun, reader: RunReader, beats: readonly Beat[], numbers = true): Storyboard {
   const scenario: Scenario = scenariosOf(doc).find((own) => own.id === run.scenario.id) ?? run.scenario
   const tour = isTour(scenario)
   const name = (scenario.name ?? '').trim()
@@ -165,7 +166,7 @@ export function buildStoryboard(doc: ArchDocument, graph: FactoryGraph, run: Fac
   // The lead (the piece of work the reader marks, 2.3), and what it came to: the line the end plate on the stage says, too.
   const lead = tour ? -1 : leadOf(run, reader)
   const work = lead < 0 ? undefined : run.items.find((item) => item.id === lead)
-  const journey = work ? journeyOf(run, reader, lead) : null
+  const journey = work && numbers ? journeyOf(run, reader, lead) : null
   const ended = journey ? ENDED[journey.fate][journey.totals.leadTime ? 0 : 1] + endLine(journey.totals, journey.fate, journey.people) : ''
 
   const frames: StoryFrame[] = [
@@ -179,7 +180,7 @@ export function buildStoryboard(doc: ArchDocument, graph: FactoryGraph, run: Fac
       moves: '',
       tone: 'plain',
       // Where and when the lead starts; nothing where no work entered, as in a tour.
-      facts: work ? sentence(`Starts ${startsOf(run, graph, reader, work)}`) : '',
+      facts: work && numbers ? sentence(`Starts ${startsOf(run, graph, reader, work)}`) : '',
     },
   ]
   // The title is held for as long as the words the stage shows there take to read: the `about`, and with none
@@ -205,7 +206,7 @@ export function buildStoryboard(doc: ArchDocument, graph: FactoryGraph, run: Fac
         .join('\n'),
       moves: reading ? movesOf(reading, worn) : '',
       tone: words.tone,
-      facts: reading ? factsLine(factsOf(run, reader, graph, beat), reading.last?.to ?? null) : pointedAt(graph, told.find((step) => step.at !== undefined)?.at, worn),
+      facts: reading ? (numbers ? factsLine(factsOf(run, reader, graph, beat), reading.last?.to ?? null) : '') : pointedAt(graph, told.find((step) => step.at !== undefined)?.at, worn),
     })
     seconds += STORY_PACE.glide + restOn(words.text)
   }

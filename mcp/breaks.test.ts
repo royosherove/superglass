@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { ArchClient } from '../cli/client'
-import { A_CAMERA_IS_OF_THE_3D_VIEW, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, LAYERS_APART_WAY, LYING_NAMES_ARE_SMALL, ONLY_WAY, PROJECTION_WAY } from '../server/pictureNames'
+import { A_CAMERA_IS_OF_THE_3D_VIEW, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, LAYERS_APART_WAY, LYING_NAMES_ARE_SMALL, ONLY_WAY, PROJECTION_WAY, RUN_NUMBERS_WAY } from '../server/pictureNames'
 import type { ArchDocument } from '../src/model/types'
 import { checkReport } from '../src/api/check'
 import { applyOps } from '../src/api/ops'
@@ -169,12 +169,14 @@ describe('the words an agent and a person read', () => {
     for (const words of [described, help]) expect(words).toContain('An id that the same batch removed stays in use until the batch has ended: to change the picture alone, updateShape with artSvg; to put another thing under the id, send a second batch.')
   })
 
-  it('screenshot_diagram and "options" of export_diagram say what "layerNames" does in the same sentence', async () => {
+  it('screenshot_diagram and "options" of export_diagram say what "layerNames" and "runNumbers" do in the same sentence', async () => {
     const tools = await toolsOfMcp(await freshWorkspace())
     const fieldsOf = (tool: string): Record<string, { description?: string; properties?: Record<string, { description?: string }> }> => tools.find((one) => one.name === tool)?.inputSchema.properties ?? {}
     expect(LAYER_NAMES_WAY).toContain('false leaves the names of the layers out, and the picture closes in on the shapes')
     expect(fieldsOf('screenshot_diagram').layerNames?.description).toBe(LAYER_NAMES_WAY)
     expect(fieldsOf('export_diagram').options?.properties?.layerNames?.description).toBe(LAYER_NAMES_WAY)
+    expect(fieldsOf('screenshot_diagram').runNumbers?.description).toBe(RUN_NUMBERS_WAY)
+    expect(fieldsOf('export_diagram').options?.properties?.runNumbers?.description).toBe(RUN_NUMBERS_WAY)
   })
 
   it('screenshot_diagram and "options" of export_diagram say what "layersApart" does in the same sentence, and a 3D picture is refused with it by the names of the tool', async () => {
@@ -256,6 +258,7 @@ describe('the words an agent and a person read', () => {
     only: ['n2'],
     labels: 'flat',
     layerNames: false,
+    runNumbers: false,
     layersApart: true,
     projection: 'orthographic',
     diagram: 'g1',
@@ -268,8 +271,8 @@ describe('the words an agent and a person read', () => {
     lens: 'none',
     work: 'lead',
   }
-  /** What screenshot_diagram takes beside them: the diagram, and what goes with a picture of a film. */
-  const NOT_OF_THE_DIAGRAM = ['id', 'width', 'height', 'movie', 'second']
+  /** What screenshot_diagram takes beside them: the diagram or several of them, and what goes with a picture of a film. */
+  const NOT_OF_THE_DIAGRAM = ['id', 'ids', 'everyLevel', 'from', 'most', 'width', 'height', 'movie', 'second']
 
   it('the table above has a value for every option of a picture of the diagram that screenshot_diagram takes, in its order', async () => {
     const tools = await toolsOfMcp(await freshWorkspace())
@@ -592,6 +595,7 @@ describe('the words under a picture and what a picture asks the server for (held
     expect(pictureOptions({ layerNames: false }, SIZE, false)).toStrictEqual({ ...SIZE, mode: '3d', labelMode: 'billboard', layerNames: false })
     expect(pictureOptions({ layerNames: true, camera: 'top' }, SIZE, false)).toStrictEqual({ ...SIZE, mode: '3d', view: 'top', labelMode: 'billboard', layerNames: true })
     expect(pictureOptions({}, SIZE, false)).not.toHaveProperty('layerNames')
+    expect(pictureOptions({ runNumbers: false }, SIZE, false)).toStrictEqual({ ...SIZE, mode: '3d', labelMode: 'billboard', runNumbers: false })
   })
 
   it('asks for the layers apart, or not, only where the tool was given a word on them', () => {

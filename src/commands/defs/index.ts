@@ -36,6 +36,7 @@ import { selectCommands } from './select'
 import { slowTurnCommands } from './slowTurnSwitch'
 import { wireframeCommands } from './wireframeSwitch'
 import { standPictureCommands } from './standPicture'
+import { brandCommands } from './brandCommands'
 import { writeAsCommands } from './writeAs'
 import { motionHeldCommands } from './motionHeldSwitch'
 import { styleCommands } from './style'
@@ -115,6 +116,7 @@ export function commandDefs(): CommandDef[] {
     ...sankeyAddCommands(),
     ...legendOfLinesCommands(),
     ...writeAsCommands(),
+    ...brandCommands(),
     // The SVG picture of a shape as a solid body, and flat again.
     ...standPictureCommands(),
     // What is changed of a picked Sankey: its style, and whether its columns step down in 3D.

@@ -1,5 +1,5 @@
 import { hasOfficialArt } from '../art/registry'
-import { bodyParts, namesModel } from '../solid/body'
+import { bodyParts, namesModel, wearFigure } from '../solid/body'
 import type { ShapeParts } from '../solid/parts'
 import { conceptById, createNode, KINDS } from './defaults'
 import type { ConceptSpec } from './defaults'
@@ -92,7 +92,7 @@ export function changeKind(docTheme: string, node: NodeItem, kind: ShapeKind): v
   // Artwork belongs to the kind 'art' only.
   delete node.art
   delete node.artSvg
-  delete node.parts
+  wearFigure(node, undefined)
 }
 
 /**
@@ -116,7 +116,7 @@ function takeSort(node: NodeItem, to: NodeItem): void {
   else delete node.art
   delete node.artSvg
   // Parts are a body, and a shape has one: beside them the file would keep no picture, and a kind that is no artwork no parts.
-  delete node.parts
+  wearFigure(node, undefined)
   // Nor does it stay the stored picture or the 3D model it was: a file would win over the ready-made shape's artwork.
   delete node.file
 }
@@ -132,7 +132,7 @@ export function becomeFigure(docTheme: string, node: NodeItem, parts: ShapeParts
     node.kind = 'art'
     delete node.file
   }
-  node.parts = parts
+  wearFigure(node, parts)
   delete node.art
   delete node.artSvg
 }

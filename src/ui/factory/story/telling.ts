@@ -4,6 +4,7 @@ import { playhead, runNamesGraph, runReader, showBeat, stageScope, useRun } from
 import type { RunState } from '../../../factory'
 import type { Beat } from '../../../factory/engine/types'
 import { filmShowsCaptions, movieDrives } from '../../../factory/movie/driving'
+import { runNumbersShown } from '../../../factory/runNumbers'
 import { planShots, routeShot } from '../../../scene/factory/director'
 import type { Lens, Shot } from '../../../scene/factory/director'
 import { dressFor } from '../../../factory/story/dress'
@@ -192,6 +193,7 @@ function dress(): void {
       // A movie that leaves its captions out is told without its end plate, in the Movie view as in its file
       // (its caption is left out where it is drawn: the rests stay as long as its words take to read).
       captions: filmShowsCaptions(),
+      numbers: runNumbersShown(),
     })
     const caption = captionOf(wear.caption)
     if (JSON.stringify(caption) !== JSON.stringify(playback.caption)) playback.setCaption(caption)

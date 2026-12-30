@@ -54,7 +54,7 @@ export interface FilesAsked {
 }
 
 /** The formats of one picture: a server makes several of them at a time. */
-const PICTURES: readonly ExportFormat[] = ['png', 'jpeg', 'webp']
+export const PICTURES: readonly ExportFormat[] = ['png', 'jpeg', 'webp']
 
 /** The formats of a text, which a person may have written by hand under such a name: a run says how many it replaced. */
 const TEXTS: readonly ExportFormat[] = ['md', 'yaml', 'svg']
@@ -66,7 +66,7 @@ const TEXTS: readonly ExportFormat[] = ['md', 'yaml', 'svg']
 export const LAID_OUT_LONG = 200
 
 /** The options that put a run, a story or a movie into a file: those are of the main diagram. */
-const OF_THE_MAIN_DIAGRAM = ['scenario', 'part', 'whatIf', 'lens', 'work', 'beat', 'time', 'movie', 'second'] as const
+export const OF_THE_MAIN_DIAGRAM = ['scenario', 'part', 'whatIf', 'lens', 'work', 'beat', 'time', 'movie', 'second'] as const
 
 function refuseWhatIsOfOne(args: Parsed, { format, options }: FilesAsked): void {
   if (flag(args, 'every-level') !== true) {

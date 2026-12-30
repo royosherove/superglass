@@ -3,6 +3,8 @@ import type { Artwork } from '../art/parse'
 import { CLASSIC_THEME, packArtwork, themeArtId } from '../art/registry'
 import { NAME } from '../name.mjs'
 import { sideOnRotatedShape, tiedToStage } from '../geometry/stageSides'
+import { wearFigure } from '../solid/body'
+import { takenApart, wearing } from '../solid/look'
 import { readParts } from '../solid/parts'
 import type { ShapeParts } from '../solid/parts'
 import { baseOf, boxOfModel, solidOf } from '../solid/solid'
@@ -1319,7 +1321,7 @@ function plainLook(kind: ShapeKind, preset?: ConceptSpec): Look {
 
 /** Artwork belongs to artwork shapes only: a box that carries some is still a box, and the artwork is dropped. */
 function dropArtwork(r: Reader): void {
-  for (const key of ['art', 'artSvg', 'parts']) {
+  for (const key of ['art', 'artSvg', 'parts', 'partsLook']) {
     if (r.peek(key) !== undefined) r.warn(`"${key}" is for artwork shapes, and this is not one; ignored.`)
   }
 }
@@ -1332,17 +1334,28 @@ function dropArtwork(r: Reader): void {
  */
 function partsLook(r: Reader): Look | null {
   const value = r.peek('parts')
+  const worn = r.peek('partsLook')
   if (value === undefined) return null
   const read = readParts(value)
-  const built = read.ok ? solidOf(read.parts) : null
-  if (!read.ok || !built?.ok) {
+  let parts = read.ok ? wearing(read.parts, worn, (note) => r.warn(note)) : null
+  let built = parts ? solidOf(parts) : null
+  if (parts && built && !built.ok) {
+    // How the parts look never costs a shape its figure: it stands without that where it stands at all.
+    const plain = takenApart(parts)
+    const stands = plain.look ? solidOf(plain.parts) : null
+    if (stands?.ok) {
+      r.warn(`"partsLook" cannot be used: ${built.problem} Ignored.`)
+      ;[parts, built] = [plain.parts, stands]
+    }
+  }
+  if (!read.ok || !parts || !built?.ok) {
     r.warn(`"parts" cannot be used: ${read.ok ? (built && !built.ok ? built.problem : '') : read.problems[0]} Ignored.`)
     return null
   }
   for (const key of ['art', 'artSvg']) {
     if (r.peek(key) !== undefined) r.warn(`"${key}" is not drawn beside "parts"; ignored.`)
   }
-  return { kind: 'art', parts: read.parts, size: baseOf(built.solid), style: { ...DEFAULT_NODE_STYLE, ...KINDS.art.style }, settled: false }
+  return { kind: 'art', parts, size: baseOf(built.solid), style: { ...DEFAULT_NODE_STYLE, ...KINDS.art.style }, settled: false }
 }
 
 /**
@@ -1681,7 +1694,7 @@ function buildNode(
   if (file !== undefined) node.file = file
   if (look.art !== undefined) node.art = look.art
   if (look.artSvg !== undefined) node.artSvg = look.artSvg
-  if (look.parts !== undefined) node.parts = look.parts
+  if (look.parts !== undefined) wearFigure(node, look.parts)
   const locked = r.optional('locked', boolean)
   if (locked !== undefined) node.locked = locked
   const state = r.optional('state', stateText)
@@ -5091,7 +5104,7 @@ const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 
 const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 'solid', 'outlineOnly', ...SHEET_BOX_NAMES, 'sheetShape', 'beside', 'sheetGlow', 'sheetTint'])
 const VIEW_KEYS = keysOf<SavedView>()(['id', 'name', 'pose', 'start', 'slowTurn'])
 const POSE_KEYS = keysOf<CameraPose>()(['position', 'target', 'projection', 'zoom'])
-const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'labelAs', 'pictures', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'was', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])
+const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'labelAs', 'pictures', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'was', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'partsLook', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])
 const VEC2_KEYS = keysOf<Vec2>()(['x', 'z'])
 const SIZE_KEYS = keysOf<Size3>()(['width', 'depth', 'height'])
 export const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'dash', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn', 'picture', 'pictureTile', 'fillDirection', 'fillFrom', 'fillTo', 'labelMode', 'radius', 'corner', 'frame', 'titleAs', 'prompt', 'inks', 'fillOpacity', 'labelOpacity', 'strokeOpacity'])

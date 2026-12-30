@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { link, lstat, open, rename, unlink } from 'node:fs/promises'
+import { lstat, open, unlink } from 'node:fs/promises'
 import path from 'node:path'
 import { pathSaid } from '../pathSaid'
 import { plainFile } from '../skillFiles'
@@ -36,15 +36,25 @@ function processOf(text: string): number | null {
 }
 
 /**
- * Moves a lock that was left out of the way. The file is moved first and looked at then: where it is not the one
- * that was found old, another update made it meanwhile, and it is put back.
+ * Takes away a lock that was left. Only one at a time may do so, by a second file that only one can make: it looks
+ * at the lock again while it holds that file, so a lock that another update made meanwhile is never touched.
  */
-async function movedAway(file: string, found: { ino: number; mtimeMs: number }): Promise<void> {
-  const aside = `${file}.${randomUUID()}`
-  await rename(file, aside)
-  const moved = await lstat(aside)
-  if (moved.ino !== found.ino || moved.mtimeMs !== found.mtimeMs) await link(aside, file).catch(() => undefined)
-  await unlink(aside)
+async function leftAway(file: string, now: () => number): Promise<void> {
+  const turn = `${file}.old`
+  try {
+    await (await open(turn, 'wx', 0o600)).close()
+  } catch {
+    // Another takes it away right now. One that was cut off while it did so has left its file.
+    const at = await lstat(turn).catch(() => null)
+    if (at?.isFile() === true && isLeft(at, now())) await unlink(turn).catch(() => undefined)
+    return
+  }
+  try {
+    const at = await lstat(file)
+    if (at.isFile() && isLeft(at, now())) await unlink(file)
+  } finally {
+    await unlink(turn).catch(() => undefined)
+  }
 }
 
 /**
@@ -83,7 +93,7 @@ export async function takeLock(updates: string, now: () => number = Date.now): P
       const pid = processOf((await plainFile(file))?.toString('utf8') ?? '')
       throw new NotBegun(`Another update is at work since ${clock(at.mtimeMs)}${pid === null ? '' : ` (process ${pid})`}. If it was cut off, you can update again from ${clock(at.mtimeMs + LEFT_AFTER_MS + 60_000)} on.`)
     }
-    await movedAway(file, at).catch(() => undefined)
+    await leftAway(file, now).catch(() => undefined)
   }
   throw new NotBegun('Another update has just begun.')
 }

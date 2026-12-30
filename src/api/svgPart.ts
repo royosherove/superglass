@@ -10,13 +10,15 @@ import { parseArtwork } from '../art/parse'
 import type { SvgWork } from '../art/readSvg'
 import { standUp } from '../solid/fromArtwork'
 import type { Stance } from '../solid/fromArtwork'
-import { PARTS_LIMITS } from '../solid/parts'
+import { keptOpacity, PARTS_LIMITS } from '../solid/parts'
 import type { SvgDoor, Triple } from '../solid/parts'
 import { partWords } from '../solid/words'
 import type { OutOfSvg } from '../solid/words'
+import { brandPicture } from './brandPicture'
+import type { BrandWorn } from './brandPicture'
 import { ARTWORK_MAX, judgeSentArtwork } from './sentArtwork'
 
-const KEYS = ['is', 'svg', 'at', 'size', 'turn', 'colour']
+const KEYS = ['is', 'svg', 'at', 'size', 'turn', 'colour', 'opacity', 'bevel']
 /** The least side of a standing picture: half of its thickness may go into the steps between its colours. */
 const LEAST_SIDE = 1
 const HEX = /^#[0-9a-f]{6}$/i
@@ -29,8 +31,9 @@ export interface SvgParts extends SvgDoor {
   came(): OutOfSvg | undefined
 }
 
-/** `work` is what is left of the steps of the batch; `own` is the picture that the shape has, for a part that sends none. */
-export function svgParts(work: SvgWork, own?: string): SvgParts {
+/** `work` is what is left of the steps of the batch; `own` is the picture that the shape has, for a part that sends none;
+ * `worn` is where a picture is found that is asked of the brand of the drawing ("brand:logo"). */
+export function svgParts(work: SvgWork, own?: string, worn: () => BrandWorn = () => ({})): SvgParts {
   const said: string[] = []
   const colours = new Set<string>()
   let parts = 0
@@ -45,7 +48,9 @@ export function svgParts(work: SvgWork, own?: string): SvgParts {
       const sent = part.svg ?? own
       if (typeof sent !== 'string' || sent.trim() === '' || sent.length > ARTWORK_MAX) problems.push(say.svg(ARTWORK_MAX))
       if (problems.length > 0 || typeof sent !== 'string') return { problems }
-      const judged = judgeSentArtwork(sent, work, { is: say.about('this SVG'), of: say.about('') })
+      const ofBrand = brandPicture(sent, worn)
+      if (ofBrand && 'refusal' in ofBrand) return { problems: [say.about(ofBrand.refusal)] }
+      const judged = judgeSentArtwork(ofBrand?.svg ?? sent, work, { is: say.about('this SVG'), of: say.about('') })
       if ('refusal' in judged) return { problems: [judged.refusal] }
       const { artwork } = parseArtwork(judged.artSvg)
       const stood = artwork && standUp(artwork, stance, work)
@@ -81,5 +86,11 @@ function stanceOf(part: Readonly<Record<string, unknown>>, number: number): { st
   if (stance.size?.some((side) => side < LEAST_SIDE)) problems.push(say.tooSmall(LEAST_SIDE))
   if (typeof part.colour === 'string' && HEX.test(part.colour)) stance.colour = part.colour.toLowerCase()
   else if (part.colour !== undefined) problems.push(say.colour())
+  const opacity = keptOpacity(part.opacity)
+  if (opacity !== null) stance.opacity = opacity
+  else if (part.opacity !== undefined) problems.push(say.opacity())
+  // The reader of the picture knows how thick it stands, and so how far its edges may be rounded.
+  if (typeof part.bevel === 'number' && part.bevel > 0 && Number.isFinite(part.bevel)) stance.bevel = part.bevel
+  else if (part.bevel !== undefined) problems.push(say.about('"bevel" is a number above 0, as 2.'))
   return { stance, problems }
 }

@@ -27,12 +27,12 @@ import { isReadAsInstructions } from '../cli/readAsInstructions'
 import { ACCOUNT_ID_IS, FONT_MONO_IS, FONT_NONE_IS, GLOW_IS, LABEL_AS_IS, MOVEMENT_IS, OPS_RULES, opsAsked, shapeStyleWords, STATE_KEPT_AND_DRAWN } from '../cli/vocabulary'
 import { BAND_TAKES_NO_FONT, LABEL_FONT_MONO_IS } from '../cli/vocabulary'
 import { expandHome, forgivingId } from '../cli/where'
-import { diagramsAmong, EXPORT_FORMATS, EXPORT_WHATS, isExportWhat, isOfARun, refuseSecondFile, slugify } from '../server'
+import { diagramsAmong, EXPORT_FORMATS, EXPORT_WHATS, isExportWhat, isOfARun, refuseSecondFile, SHEET_CELLS_AT_MOST, slugify } from '../server'
 import { pathUnder } from '../server/agent/file'
 import { CHAT_ID, CHAT_ID_SAID } from '../server/agent/kept'
 import { isOwnFolder } from '../server/agent/scratch'
 import type { ExportedFile, ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
-import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, LAYERS_APART_WAY, A_CAMERA_IS_OF_THE_3D_VIEW, LYING_NAMES_ARE_SMALL, ONLY_WAY, PHASE_WAY, PROJECTION_WAY, drawnWithoutPerspective, isFlatView, namesShownLying, withLabelsAsked } from '../server/pictureNames'
+import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, LAYERS_APART_WAY, A_CAMERA_IS_OF_THE_3D_VIEW, LYING_NAMES_ARE_SMALL, ONLY_WAY, PHASE_WAY, PROJECTION_WAY, RUN_NUMBERS_WAY, drawnWithoutPerspective, isFlatView, namesShownLying, withLabelsAsked } from '../server/pictureNames'
 import { PROJECTIONS } from '../src/model/choices'
 import { diagramAsDocument } from '../src/model/diagrams'
 import { fileEndsRead } from '../src/model/fileEnds'
@@ -103,6 +103,8 @@ import { changesPart, forChat, partAnswer } from './chat'
 import { registerEmbedTool } from './embedTool'
 import { BRANDS, brandsText, registerBrandTools } from './brandTools'
 import { registerExtensionTools } from './extend'
+import { appliedSeveral, checkedSeveral, exportedSeveral, idsAsked, oneOf, refuseOfOne, refuseOfOneFile, refuseOfOnePicture, severalAsked, sheetOfSeveral } from './many'
+import type { Ids, OverSeveral } from './many'
 import { opSchema } from './opAsSent'
 import { appliedWithPictures, askedPictures, keptInStore, PASTED, refusePictures, whyNotShown } from './pastedPictureLaid'
 import { BIG_JOB_PAGE, registerSkillPages, skillPageAddress } from './skillPages'
@@ -155,12 +157,14 @@ const THREAT_ENTRIES_MOST = 40
 const THREAT_LETTERS_MOST = 24_000
 /** The shapes that a picture shows alone, where they stand in the picture of the whole diagram: the field of both picture tools. */
 const onlyAsked = z.array(z.string().min(1)).min(1).max(ONLY_ASKED_MOST).optional().describe(ONLY_WAY)
+/** Each diagram inside a shape too: the field of both picture tools. `gives`: what is made of them. */
+const everyLevelAsked = (gives: string) => z.boolean().optional().describe(`true: the diagram and each diagram inside a shape, ${gives}. Goes with "id" or "ids".`)
 /** The phase that a picture or a file is of, by its id or its name: the field of both picture tools. */
 const phaseAsked = z.string().min(1).max(200).optional().describe(PHASE_WAY)
 
 /** What the server refuses of a picture, with the fields that it names as the API takes them ("options.shapes") said as screenshot_diagram takes them. */
 const inPictureFields = (message: string): string =>
-  message.replace(/"options\.(layer|shapes|only|phase|layerNames|layersApart|projection|diagram|scenario|beat|time|part|whatIf|lens|work|width|height|movie|second)"/g, '"$1"').replace('"options.mode"', '"view"')
+  message.replace(/"options\.(layer|shapes|only|phase|layerNames|runNumbers|layersApart|projection|diagram|scenario|beat|time|part|whatIf|lens|work|width|height|movie|second)"/g, '"$1"').replace('"options.mode"', '"view"')
 
 /** The longer side of the box these shapes stand in, in the drawing's units. */
 function reach(shapes: readonly NodeItem[]): number {
@@ -221,6 +225,7 @@ interface PictureAsked {
   phase?: string
   labels?: (typeof LABELS_ASKED)[number]
   layerNames?: boolean
+  runNumbers?: boolean
   layersApart?: boolean
   projection?: Projection
   diagram?: string
@@ -250,7 +255,7 @@ interface PictureSize {
  * where the tool was given a word on them.
  */
 export function pictureOptions(asked: PictureAsked, size: PictureSize, staged: boolean): ExportRequestOptions {
-  const { view, camera, layer, shapes, only, phase, labels, layerNames, layersApart, projection, diagram, scenario, beat, time, part, whatIf, lens, work } = asked
+  const { view, camera, layer, shapes, only, phase, labels, layerNames, runNumbers, layersApart, projection, diagram, scenario, beat, time, part, whatIf, lens, work } = asked
   const exportOptions: ExportRequestOptions = { ...size, mode: view ?? '3d' }
   if (camera !== undefined) exportOptions.view = camera
   if (diagram !== undefined) exportOptions.diagram = diagram
@@ -260,6 +265,7 @@ export function pictureOptions(asked: PictureAsked, size: PictureSize, staged: b
   if (phase !== undefined) exportOptions.phase = phase
   if (!isFlatView({ mode: view, camera, views: [] })) exportOptions.labelMode = labels ?? 'billboard'
   if (layerNames !== undefined) exportOptions.layerNames = layerNames
+  if (runNumbers !== undefined) exportOptions.runNumbers = runNumbers
   if (layersApart !== undefined) exportOptions.layersApart = layersApart
   if (projection !== undefined) exportOptions.projection = projection
   if (staged) {
@@ -366,7 +372,7 @@ A big job (several diagrams, or diagrams inside shapes): finish ONE whole first,
 
 How to draw one:
 1. get_catalogue: see the concepts (ready-made shapes such as service, database, claude-code, orchestrator). Prefer them to bare kinds. "packs" lists the packs they come in; "pack" says when to use one pack and how its shapes go together. "search" takes any words from the request. ${AWS_BY_MCP}
-   A thing that is in no catalogue and should stand in 3D (a lego person, a bicycle, a robot arm) is a shape of your own "parts": add_shapes with "parts": ${PARTS_LIKE} and a "concept" that says what it is. A part is { "is": "box" | "cylinder" | "cone" | "sphere" | "rod" | "outline", "at": [x, y, z], "size": [ … ], "colour": "#rrggbb" }; x is right, y is UP from the base, z is towards the reader, "at" is the part's middle (of an outline: where the 0 0 of its path stands, at its foot). A lego person is two boxes for the legs, a box for the body, two cylinders for the arms and a cylinder for the head. A flat drawing is "artSvg".
+   A thing that is in no catalogue and should stand in 3D (a lego person, a bicycle, a robot arm) is a shape of your own "parts": add_shapes with "parts": ${PARTS_LIKE} and a "concept" that says what it is. A part is { "is": "box" | "cylinder" | "cone" | "sphere" | "rod" | "outline", "at": [x, y, z], "size": [ … ], "colour": "#rrggbb" }, "opacity": 0.4 makes it glass and "bevel": 2 rounds the edges of a box, a cylinder or an outline; x is right, y is UP from the base, z is towards the reader, "at" is the part's middle (of an outline: where the 0 0 of its path stands, at its foot). A lego person is two boxes for the legs, a box for the body, two cylinders for the arms and a cylinder for the head. A flat drawing is "artSvg".
 2. create_diagram with a name, and "layers" from the top down when the system has tiers or concerns.
 3. add_shapes: a concept and a label each, and the layer it belongs on. A group goes in a zone: add the zone (kind "zone", or the concepts sandbox and boundary), then its shapes with "in": "<zone label>".
 4. connect_shapes: by label or id. ${PICTURE_DECIDES_THE_ARROWS}
@@ -474,7 +480,7 @@ const shapeSchema = z.looseObject({
   parts: z
     .union([z.looseObject({}), z.array(z.looseObject({}))])
     .optional()
-    .describe(`A shape of your own that stands in 3D: ${PARTS_LIKE}, or the list alone. "concept" beside it says what it is; its look stays that of the parts. The description of this tool says what a part is. A logo or any other SVG is one part, ${SVG_LIKE}: it stands up in its own colours, with its holes. Give it "size" [width, height, how thick], "at" (its middle), "turn" and "colour" only where you need them.`),
+    .describe(`A shape of your own that stands in 3D: ${PARTS_LIKE}, or the list alone. "concept" beside it says what it is; its look stays that of the parts. The description of this tool says what a part is. A logo or any other SVG is one part, ${SVG_LIKE}: it stands up in its own colours, with its holes. Give it "size" [width, height, how thick], "at" (its middle), "turn", "colour", "opacity" and "bevel" only where you need them.`),
   model: z
     .strictObject({ path: z.string().min(1).max(4000) })
     .optional()
@@ -606,6 +612,10 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     return backend.call((client, connection) => name.run((id) => action(client, id, connection)))
   }
 
+  /** Runs `action` on the several diagrams that `ids` names. `stop`: the caller has gone. */
+  const onSeveral = <T>(ids: Ids, stop: AbortSignal, action: (over: OverSeveral, connection: Connection) => Promise<T>): Promise<T> =>
+    backend.call((client, connection) => action({ client, ids, way: LISTS_THEM, stop }, connection))
+
   /**
    * Where exports go while the workspace of the app's server is no folder on this computer: a folder of this
    * process's own in the system's temporary folder. It is made at the first such export, for this user alone
@@ -647,7 +657,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
   /**
    * Writes the file of an export and returns where it stands, with what was made for it: the one way in which
    * a tool of this server writes a file under a name of its own. `make` gives the bytes; it is asked once the
-   * path was judged, and the path is judged again after it.
+   * path was judged, is told the path, and the path is judged again after it.
    *
    * The workspace is a path on the server's machine. Where that is not this machine, a path that is not
    * whole is taken from the folder of this process's own, and may not lead out of it: around that folder
@@ -656,14 +666,14 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
    * anything is drawn, and the folder is asked for again before the file is written: a drawing can take
    * minutes.
    */
-  const exportWritten = async <Made extends { bytes: Uint8Array }>(connection: Connection, { filename, asked }: ExportPlace, make: () => Promise<Made>): Promise<{ target: string; made: Made }> => {
+  const exportWritten = async <Made extends { bytes: Uint8Array }>(connection: Connection, { filename, asked, keeps }: ExportPlace, make: (at: string) => Promise<Made>): Promise<{ target: string; made: Made }> => {
     const wanted = asked?.path
     // The name is written only where no path was given, and is then joined to a folder as it comes: asked before anything is judged or made.
     const atAPath = (wanted ?? '').trim() !== ''
     if (!atAPath && !isOneFileName(filename)) throw new Error(EXPORT_NAME_NOT_ONE_FILE)
     const pathIn = (folder: string): string => (asked === undefined ? inExports(folder, filename) : exportPath(folder, asked.path, filename, asked.format))
     // A file that a person keeps and edits by hand is only ever made new at a path that was given.
-    const neverOver = asked?.neverOver === true && atAPath
+    const neverOver = asked?.neverOver === true && atAPath ? DEFINITION_NOT_OVER_WHAT_STANDS : keeps
     const standsIn = !isHere(connection.workspace) && !isWhole(wanted ?? '')
     const judged = async (): Promise<{ own: string | undefined; where: string }> => {
       if (!standsIn) {
@@ -693,7 +703,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       // A file that is there is replaced, but never a diagram of the workspace.
       const diagram = await diagramAt(connection.workspace, where)
       if (diagram !== undefined) throw new Error(exportNotOverADiagram(diagram))
-      if (neverOver && (await standsAt(where))) throw new Error(DEFINITION_NOT_OVER_WHAT_STANDS)
+      if (neverOver !== undefined && (await standsAt(where))) throw new Error(neverOver)
     }
     // A file at a path is named by its real path where a link stands on the way to it; in the folder of this server's own, and with no path, by its letters.
     const named = (written: string): Promise<string> => (atAPath && !standsIn ? namedWhereItStands(judgedIn, written) : Promise.resolve(written))
@@ -701,21 +711,22 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     const onDisk = <Got>(step: () => Promise<Got>): Promise<Got> => step().catch((error: unknown) => Promise.reject(saidOfARefusedWriting(error, wanted)))
     // A refusal of the writer of the command line names the whole path: the tool says it in a sentence of its own.
     const refusedAs = (sentence: string) => (error: unknown): Promise<never> => Promise.reject(error instanceof CliError ? new Error(sentence) : error)
-    await onDisk(async () => {
+    const at = await onDisk(async () => {
       await refuseWhatStands()
       const first = await judged()
       // Asked here and not again before the writing: nothing is asked between the look at the folder and the first thing made in it.
       if (first.own !== undefined) await refuseTooLong(first.own, first.where)
+      return first.where
     })
-    const made = await make()
+    const made = await make(at)
     return onDisk(async () => {
       const { own, where } = await judged()
       await refuseWhatStands()
       // Asked before anything is written: a file that would be a diagram's second one in the workspace's folder.
       refuseSecondFile(connection.workspace, where, 'agentExport')
       // Never over what stands: made in one step that fails where a name stands, so a file that came to the name after the last look keeps what it holds.
-      if (own !== undefined) return { target: await named(await writeAnew(own, where, made.bytes, { neverOver })), made }
-      if (neverOver) return { target: await named(await writeOutput(where, made.bytes, { replace: false }).catch(refusedAs(DEFINITION_NOT_OVER_WHAT_STANDS))), made }
+      if (own !== undefined) return { target: await named(await writeAnew(own, where, made.bytes, { neverOver: neverOver !== undefined })), made }
+      if (neverOver !== undefined) return { target: await named(await writeOutput(where, made.bytes, { replace: false }).catch(refusedAs(neverOver))), made }
       // A file that another name shares is not written into: the other name keeps what it held. A link that came to the name after the last look is refused by the writer.
       return { target: await named((await hasASecondName(where)) ? await madeNew(path.resolve(where), made.bytes) : await writeOutput(where, made.bytes).catch(refusedAs(EXPORT_NOT_THROUGH_A_LINK_AT_ITS_FILE))), made }
     })
@@ -987,7 +998,8 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         `Rules to know before a first batch\n${RULES_FIRST.map((rule) => `- ${rule}`).join('\n')}\n\n` +
         'A refusal says which operation, which field and what would have been accepted, and changes nothing: correct it and send the batch again. "dryRun": true tries a batch and changes nothing.',
       inputSchema: z.strictObject({
-        id: diagramId,
+        id: diagramId.optional(),
+        ids: idsAsked,
         ops: z.array(opSchema).min(1).max(MAX_OPS).describe('The operations, applied in order as one step: all of them or none.'),
         ifRevision: z
           .number()
@@ -1000,7 +1012,12 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     },
-    async ({ id, ops, ifRevision, dryRun, strict }) => onDiagram(id, async (client, name) => say(appliedSaid(await appliedWithPictures(client, ownChat, name, ops, ifRevision, dryRun === true, strict === true)))),
+    async ({ id, ids, ops, ifRevision, dryRun, strict }, { signal }) => {
+      const several = severalAsked({ id, ids })
+      if (several === undefined) return onDiagram(oneOf(id), async (client, name) => say(appliedSaid(await appliedWithPictures(client, ownChat, name, ops, ifRevision, dryRun === true, strict === true))))
+      refuseOfOne({ ifRevision })
+      return onSeveral(several, signal, async (over) => say(await appliedSeveral(over, (one) => appliedWithPictures(over.client, ownChat, one, ops, undefined, dryRun === true, strict === true), dryRun === true)))
+    },
   )
 
   server.registerTool(
@@ -1401,16 +1418,23 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       description:
         'Say in words what is wrong with how a diagram is drawn: shapes that overlap, a connector that runs through a shape or along another connector (the picture then shows a relationship that is not in the diagram), a connector that loops over itself (it doubles back, crosses itself or goes round its own end: named with the operation that straightens it), a connector label lying on a shape, a zone with nothing in it, a label the app cannot fit on its shape even at its smallest letters, the first layer of a diagram left empty (a blank sheet in 3D: named with the operation that removes it), a name in a colour that cannot be told from what it stands on (named with the operation that lets the app choose). It measures the routes the app draws in the flat view, so it sees what a small screenshot hides; for 3D look at screenshot_diagram. An empty layer that somebody named and an empty diagram inside a shape are noted and are no findings. The answer ends with what was checked: the main diagram and each diagram inside a shape, with what was found in each. Where the drawing holds look properties that this version does not know and keeps, a last line names the first 50 of them and counts the rest: they are no finding. It is of the drawing as the document draws it. Where some of what it finds can be cured with no shape moved, it ends with how much and with the operation to send by apply_ops; this tool changes nothing. Use it after layout_diagram and after moving things by hand, until it finds nothing.',
       inputSchema: z.strictObject({
-        id: diagramId,
+        id: diagramId.optional(),
+        ids: idsAsked,
         diagram: z.string().min(1).max(200).optional().describe('Check one diagram alone: "main", or a diagram inside a shape by its id ("g1") or its name. The answer then says which diagrams were not checked. Leave out to check them all.'),
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ id, diagram }) =>
-      onDiagram(id, async (client, name) => {
+    async ({ id, ids, diagram }, { signal }) => {
+      const several = severalAsked({ id, ids })
+      if (several !== undefined) {
+        refuseOfOne({ diagram })
+        return onSeveral(several, signal, async (over) => say(await checkedSeveral(over)))
+      }
+      return onDiagram(oneOf(id), async (client, name) => {
         const checked = await client.check(name, diagram === undefined ? {} : { diagram })
         return say(withKept(checkedText(checked, diagram !== undefined), checked))
-      }),
+      })
+    },
   )
 
   server.registerTool(
@@ -1469,7 +1493,9 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         'the answer says how much the file holds and what of the drawing is not in it) or "recording" (md: the list of the recordings that the server keeps of the drawing, the one made last first, with no option; mp4, gif or webm: the film of ONE as it was recorded, the one made last or the one that "take" in "options" names, or in its place the film of the timed view steps that "script" in "options" lists; it needs a server on this computer); the film of a kept recording shows what the pointer brought up unless "hover" in "options" is false, and more where "pointer", "canvasTools" or "labels" in "options" is true; "scenario", "part" and "whatIf" in "options" say which run. Every "what" that is exported as md is written by the server with no browser. ' +
         'The file goes into the "exports" folder of the workspace unless "path" says otherwise. For svg, json, md and yaml the text is returned too when it is small. To look at the diagram yourself, use screenshot_diagram.',
       inputSchema: z.strictObject({
-        id: diagramId,
+        id: diagramId.optional(),
+        ids: idsAsked,
+        everyLevel: everyLevelAsked('a file each'),
         format: z.enum(FORMATS).describe('The file format. "md" goes only with a "what" other than the diagram, "yaml" only with "what": "definition".'),
         what: z.enum(WHATS).optional().describe('What to export: "diagram" (default), "story", "results", "trace", "factory" (the factory as text) "bottleneck" (what limits how much the load gets done, and what to try), "movie" (the film of a movie: "movie" in "options" says which), "document" (the design document as text), "definition" (the definition file of the drawing as yaml) or "recording" (the list of the recordings that the server keeps of the drawing as md, or the film of one of them as mp4, gif or webm).'),
         path: z.string().max(4000).optional().describe('Where to write the file: an absolute path, or one relative to the workspace folder. Default: exports/<diagram id>.<extension> in the workspace.'),
@@ -1509,6 +1535,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
             fontFace: z.string().optional().describe('pptx: the font of all text. Default Arial Narrow.'),
             slideTitles: z.boolean().optional().describe('pptx: false leaves out the title slide and the title on each slide, so a slide holds the drawing alone. Default true.'),
             layerNames: z.boolean().optional().describe(LAYER_NAMES_WAY),
+            runNumbers: z.boolean().optional().describe(RUN_NUMBERS_WAY),
             layersApart: z.boolean().optional().describe(LAYERS_APART_WAY),
             projection: z.enum(PROJECTIONS_ASKED).optional().describe(PROJECTION_WAY),
             duration: z.number().positive().optional().describe('Video: seconds.'),
@@ -1520,8 +1547,18 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       // Not the same again: a definition at a path is written once, and the second asking is refused.
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     },
-    async ({ id, format, what, path: wanted, options: exportOptions }) =>
-      onDiagram(id, async (client, name, connection) => {
+    async ({ id, ids, everyLevel, format, what, path: wanted, options: exportOptions }, { signal }) => {
+      const several = severalAsked({ id, ids })
+      if (several !== undefined || everyLevel === true) {
+        const inOptions = exportOptions?.what
+        const files = { format, what: what ?? (isExportWhat(inOptions) ? inOptions : undefined), options: { ...exportOptions, ...(what === undefined ? {} : { what }) } as ExportRequestOptions & Record<string, unknown> }
+        refuseOfOneFile({ ...files, everyLevel: everyLevel === true, path: wanted })
+        const keeps = format === 'json' ? JSON_KEEPS_WHAT_STANDS : undefined
+        return onSeveral(several ?? [oneOf(id)], signal, async (over, connection) =>
+          say(await exportedSeveral({ ...over, workspace: connection.workspace, everyLevel: everyLevel === true }, { ...files, written: async (filename, make) => (await exportWritten(connection, { filename, keeps }, make)).target })),
+        )
+      }
+      return onDiagram(oneOf(id), async (client, name, connection) => {
         // Named after the diagram's id (and the sub-diagram's, or what of the factory, when one was asked for): no spaces or brackets to quote.
         // The kind is said by the field or, where the field is left out, by the key of the options, which go to the server as they came: the name of the file and the answer are the same either way.
         // A word there that is no kind is no part of a name: the server refuses it.
@@ -1543,10 +1580,11 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         const part = ofRun ? partSaid((await client.get(name)).document, exportOptions?.part) : []
         const said = exportLines({ target, format, kind, file, handedBack: text !== undefined, ofPhase: word !== undefined, part }).join('\n')
         return text === undefined ? say(said) : say(said, text)
-      }),
+      })
+    },
   )
 
-  registerEmbedTool(server, { onDiagram, say, diagramId, mostLetters: INLINE_TEXT_LIMIT, written: async (connection, filename, bytes) => (await exportWritten(connection, { filename }, async () => ({ bytes }))).target })
+  registerEmbedTool(server, { onDiagram, onSeveral, say, diagramId, mostLetters: INLINE_TEXT_LIMIT, written: async (connection, filename, make) => (await exportWritten(connection, { filename }, async (at) => ({ bytes: await make(at) }))).target })
 
   server.registerTool(
     'screenshot_diagram',
@@ -1558,7 +1596,11 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         'With "scenario" (or "part", "whatIf", "lens", "work") the picture is of the AI factory\'s stage with a run on it: the work at a step or a moment, the lens with its legend, the plates and the caption, since all of them are in the scene. The answer also lists what check_diagram finds, in words. Takes a second or two. ' +
         `${CLOSE_IN_ON_STEP} While a step is lit the rest steps back to a level reckoned from the drawing's background (about 0.47 on near-black, 0.67 on paper), or to the drawing's own "dimLevel" (setSettings: 0.1 to 0.9, or "auto"); 0.25 gives what every drawing had before.`,
       inputSchema: z.strictObject({
-        id: diagramId,
+        id: diagramId.optional(),
+        ids: idsAsked,
+        everyLevel: everyLevelAsked('in one picture'),
+        from: z.number().int().min(1).optional().describe('With "ids" or "everyLevel": the first diagram of the picture, counted from 1.'),
+        most: z.number().int().min(1).max(SHEET_CELLS_AT_MOST).optional().describe(`With "ids" or "everyLevel": how many diagrams the picture shows. Default ${SHEET_CELLS_AT_MOST}; fewer are larger and take less time.`),
         view: z.enum(['3d', '2d']).optional().describe('"3d" (default): the layers stacked in space. "2d": flat, from above.'),
         camera: z.string().optional().describe('3D only: "iso" (default), "top", "front", "side", or the name or id of a saved view.'),
         layer: z.string().optional().describe('Show this layer alone, filling the picture: its name or id. The other layers are hidden in the picture only.'),
@@ -1566,6 +1608,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         only: onlyAsked,
         labels: z.enum(LABELS_ASKED).optional().describe(`3D only, how shape names and zone titles are drawn. ${LABELS_WAYS} ${LABELS_NEVER_REACH}`),
         layerNames: z.boolean().optional().describe(LAYER_NAMES_WAY),
+        runNumbers: z.boolean().optional().describe(RUN_NUMBERS_WAY),
         layersApart: z.boolean().optional().describe(LAYERS_APART_WAY),
         projection: z.enum(PROJECTIONS_ASKED).optional().describe(PROJECTION_WAY),
         width: z.number().int().min(200).max(4096).optional().describe(`Width in pixels. Default ${SCREENSHOT.width}.`),
@@ -1585,8 +1628,18 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     // `asked` is every option of a picture of the diagram as it stands, in the order of the schema above.
-    async ({ id, width, height, movie, second, ...asked }) =>
-      onDiagram(id, async (client, name) => {
+    async ({ id, ids, everyLevel, from, most, width, height, movie, second, ...asked }, { signal }) => {
+      const several = severalAsked({ id, ids })
+      if (several !== undefined || everyLevel === true) {
+        const { view, camera, labels, ...ofOne } = asked
+        refuseOfOnePicture({ ...ofOne, width, height, movie, second })
+        return onSeveral(several ?? [oneOf(id)], signal, async (over, { workspace }) => {
+          const { png, text } = await sheetOfSeveral({ ...over, workspace, everyLevel: everyLevel === true }, pictureOptions({ view, camera, labels }, SCREENSHOT, false), { from, most })
+          return { content: [{ type: 'image', data: Buffer.from(png).toString('base64'), mimeType: 'image/png' }, { type: 'text', text }] }
+        })
+      }
+      if (from !== undefined || most !== undefined) throw new Error('"from" and "most" are of one picture of several diagrams: give "ids" or "everyLevel": true with them.')
+      return onDiagram(oneOf(id), async (client, name) => {
         if (movie !== undefined || second !== undefined) {
           // One frame of a movie's film: the film is the movie's own (its story, its view mode, its camera), so nothing of the diagram's picture goes with it.
           const beside = Object.entries(asked).filter(([, given]) => given !== undefined)
@@ -1629,7 +1682,8 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
             { type: 'text', text: lines.join('\n') },
           ],
         }
-      }),
+      })
+    },
   )
 
   // The pictures of a chat's messages are shown by the chat's own process and by no other: one that was told no
@@ -1861,6 +1915,9 @@ export function layerOps(names: readonly string[]): Array<Record<string, unknown
 /** Where a file is written that was given no path: the folder's `exports`. */
 const inExports = (folder: string, filename: string): string => path.join(folder, 'exports', filename)
 
+/** Said of one of several drawings that are exported as JSON: a drawing in the folder may be one that a person went on with. */
+const JSON_KEEPS_WHAT_STANDS = 'a drawing of that name is in the exports folder already, and it was left as it is. Export this one alone to replace it.'
+
 /**
  * The file that a tool has written as an export is written: its name, and the path and the format that the tool
  * was asked for. A tool that takes no path leaves those two out: its file goes to `exports`.
@@ -1869,6 +1926,8 @@ interface ExportPlace {
   filename: string
   /** `neverOver`: the file is one that a person keeps and edits by hand, so at a path that was given it is never written over what stands. */
   asked?: { path: string | undefined; format: ExportFormat; neverOver?: boolean }
+  /** What is said where something stands at the name, which is then left as it is. Left out: a file there is replaced. */
+  keeps?: string
 }
 
 /**
