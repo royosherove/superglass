@@ -143,9 +143,10 @@ describe('the shapes of the pack "Data parts"', () => {
 
   it('leave the first answer of the catalogue as it was for the words that an agent or a script asked before they came', () => {
     const first = (typed: string) => findConcepts(typed)[0]?.id
-    expect(['item', 'row', 'entry', 'flag', 'index', 'table', 'data', 'store', 'document', 'version'].map(first)).toEqual([
-      'task-item', 'cloudflare-browser-isolation', 'edelbyte-lake-table', 'feature-flag', first('index'), 'table', 'database', 'threat-data-store', 'file-change', 'skill-registry',
+    expect(['item', 'row', 'flag', 'index', 'table', 'data', 'store', 'document', 'version'].map(first)).toEqual([
+      'task-item', 'cloudflare-browser-isolation', 'feature-flag', first('index'), 'table', 'database', 'threat-data-store', 'spec', 'skill-registry',
     ])
+    expect(IDS).not.toContain(first('entry'))
     expect(IDS).not.toContain(first('index'))
   })
 

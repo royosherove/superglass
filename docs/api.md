@@ -242,6 +242,11 @@ factories (agents, harnesses such as `claude-code` and `kiro-cli`, triggers, mod
 architecture (`service`, `database`, `queue`, `gateway`…). Prefer concepts: they make a diagram read well with no
 styling.
 
+A concept that is not in the catalogue is refused, and the batch with it. The refusal names every such concept that
+the batch sends for a shape, ten at the most, with the concepts that fit what each word means, where there are any
+(`"timeout"`: `"wait" or "threshold"`). A word that is a kind is told to be one: `"note"` is sent as
+`"kind": "note"`. Where no concept fits, leave `concept` out and send `"kind": "roundedBox"` with your label.
+
 **AWS's services** and their parts are concepts too, in a list of their own: `aws.concepts`, 346 of them in AWS's
 24 categories (`aws.categories`, Artificial Intelligence first: AWS Bedrock, its parts and the model families
 it serves, AgentCore and its parts, Nova, Q, SageMaker AI; then every service of AWS's icon package, and the zone
@@ -699,19 +704,24 @@ is never passed over.
 | `loop` | a connector loops over itself: it doubles back on itself, crosses itself (two of its legs cut each other, or one ends on or runs along another), or goes round its own end (a side of it is held, or its bend points lead it past one of its own two shapes on both sides, and the line runs round that shape where the app's own way would be shorter: usual after an operation moved a shape). The sentence ends in the operation that was tried and straightens it, such as `{ "op": "updateConnector", "diagram": "g2", "connector": "e3", "fromSide": "auto", "toSide": "auto" }`. A way round that a person laid out corner by corner with bend points, and two connectors that cross each other, are not reported |
 | `crowded-loop` | a loop has no room: a loop is the thing that runs from one shape out to another and back, and this one lies over another loop at a shape that the two share, or cannot be seen because its two shapes lie on each other. The sentence names the loops and the shape to move, and the finding carries `loops`, the ids of the loops it names |
 | `sankey-crowded` | a column of a Sankey holds more bars than its frame has room to name: the sentence says the column, how many bars it holds and how many names have room, and how many bands are thinner than 1 and drawn as a line |
+| `empty-layer` | the layer that a diagram started with (`Layer 1`) is shown and holds nothing, while something is drawn in the diagram: it stands as a blank sheet in 3D. The sentence ends in the operation that removes it, such as `{ "op": "removeLayer", "diagram": "g1", "layer": "l3" }`, and the finding carries `layers`, the id of that layer. Not reported: a hidden layer, a diagram with nothing drawn in it yet, a layer that a later phase fills |
 | `too-large` | the drawing is too large to check whole: the check counts its work and stops at a bound. This finding is the first of `findings`; after it comes what the check found until it stopped, 100,000 findings of shapes and connectors at the most, and where a loop has no room or a Sankey is crowded in the diagram where it stopped. A diagram that it did not reach is in `notChecked`: `diagram` checks it alone |
 
 **Notes.** `notes` (left out where there is none) is what is worth a look and is nothing to fix, each with
 `kind`, `message` and `shapes`: `sankey-uneven`, a Sankey with bars that take in and send on unequal amounts;
 `sankey-not-followed`, a Sankey with bars whose place by hand it does not follow;
 `prompt-missing`, shapes whose `style` says a `prompt` that their first line does not begin with, as a file can
-bring them: send the label again and the sign is laid, or take the prompt off.
+bring them: send the label again and the sign is laid, or take the prompt off;
+`empty-layer`, layers that somebody named and that hold nothing yet, one note for all of a diagram, with their
+ids in `layers`; `empty-diagram`, a diagram inside a shape with nothing in it: draw in it, or take it off with the
+operation in the sentence.
 The text says them under `Noted, nothing to fix:`.
 
 A finding in a sub-diagram carries `"diagram": "g1"`. Hidden layers are left out. An empty `findings` means the
 picture can be trusted to show what the diagram says: the text then reads `Nothing to fix: no shapes overlap, no
-connector runs through a shape, along another or round on itself, every label has room on its shape at the size
-the document draws it.`
+connector runs through a shape, along another or round on itself, no shown layer is left empty, every label has
+room on its shape at the size the document draws it. Judged in the flat view. In 3D: look at a picture.` The
+words on empty layers are left out where a note names one, and where a diagram that was checked has no shape.
 
 The check is of the drawing as the document draws it. Not judged: a name on artwork's own face, a caption
 under a shape, a zone's title. **What a picture does to names is said, and is no finding.** In a flat picture
@@ -5651,17 +5661,22 @@ a shape (120 wide and deep at the most, 160 tall), by one number of scale, never
 | `cylinder`, `cone` | `at`, `size` [across, height] | upright until turned; a cone's point is up |
 | `sphere` | `at`, `size` [across] or [width, height, depth] | |
 | `rod` | `from` [x, y, z], `to` [x, y, z], `width` | a cylinder from one point to another; no `at`, no `turn` |
-| `outline` | `at`, `path`, `height` | `path` is SVG path data drawn as seen from above (x is x, down the page is towards the reader), raised by `height` from `at`; every sub-path is closed, and one that lies inside another is a hole |
+| `outline` | `at`, `path`, `height` | `path` is SVG path data drawn as seen from above (x is x, down the page is towards the reader), raised by `height` from `at`, which is where the path's 0 0 stands, at the foot; every sub-path is closed, and one that lies inside another is a hole |
 
-Every part but a rod may have `turn` [degrees about x, about y, about z], about its middle: an outline turned
-`[90, 0, 0]` stands up and faces the reader (a wheel is a ring written so). `colour` is `#rrggbb`; a part with none
+Every part but a rod may have `turn` [degrees about x, about y, about z], about its `at`: the middle of the part,
+and for an outline the 0 0 of its path. An outline turned `[90, 0, 0]` stands up and faces the reader (a wheel is a
+ring written so). The figure is stood in the middle of its base and fitted by itself, so a figure of one outline
+takes the path as it is, with no centring and no scaling by hand; beside other parts, `at` says where the path's
+0 0 goes. Where two outlines face the reader one over the other, give the one in front a greater `height`: at one
+height the flat view shows only the first of them there. `colour` is `#rrggbb`; a part with none
 takes the shape's fill. At the top, `name` names the shape where the operation gives no `label`, and `size`
 (`{ "width", "depth", "height" }`, the box the parts were written in) is taken and not kept.
 
 The bounds: 200 parts; 100,000 characters as text; every number within 2,000 either way; a size at least 0.5; a
 `path` of at most 4,000 characters (the letters M L H V C S Q T A Z and numbers) and 2,000 points; 100,000
 triangles when built. Nothing else is part of the form: a key that is not named here is refused by name, and no
-key can name a file, a picture or an address. A refusal says EVERY thing that is wrong, one sentence each, naming
+key can name a file, a picture or an address. For a see-through figure, `"style": { "opacity": 0.4 }` stands beside
+`"parts"` and holds for the whole of it. A refusal says EVERY thing that is wrong, one sentence each, naming
 the part by its number: `part 4: a cylinder's size is [across, height].` Nothing is added by a refused batch.
 
 The answer carries the shape's `size` and one sentence, its result's `say` (no warning), that says what was built:

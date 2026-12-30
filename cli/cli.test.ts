@@ -671,13 +671,13 @@ describe('catalogue', () => {
   const SETS = setFacts()
 
   it('lists kinds and concepts with no server', async () => {
-    const all = await arch3d(['catalogue'])
+    const all = await arch3d(['catalogue', '--all'])
     expect(all.code).toBe(EXIT.ok)
     expect(all.out).toContain('Shape kinds (--kind)')
     expect(all.out).toMatch(/roundedBox\s+160x80x28/)
     expect(all.out).toMatch(/Architecture\n\s+CONCEPT/)
     expect(all.out).toMatch(/claude-code\s+\w+\s+\d+x\d+\s+#[0-9a-f]{6}\s+Claude as a coding agent/)
-    expect((await arch3d(['catalogue', '--json'])).json()).toEqual(JSON.parse(JSON.stringify(catalogue())))
+    for (const whole of [['catalogue', '--json'], ['catalogue', '--all', '--json']]) expect((await arch3d(whole)).json()).toEqual(JSON.parse(JSON.stringify(catalogue())))
   })
 
   it('filters by section and by words', async () => {

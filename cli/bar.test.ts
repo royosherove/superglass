@@ -91,8 +91,8 @@ describe('a bar as an end, on the command line', () => {
     expect(refused.err).toContain('"style.arrowEnd" must be one of "none", "arrow", "dot", "bar", not "bars". Did you mean "bar"?')
   })
 
-  it('apply --help and the catalogue list the bar among the ends', async () => {
-    const help = await arch3d(['apply', '--help'])
+  it('apply --help all and the catalogue list the bar among the ends', async () => {
+    const help = await arch3d(['apply', '--help', 'all'])
     expect(help.code).toBe(EXIT.ok)
     expect(help.out).toContain('arrowStart, arrowEnd: none|arrow|dot|bar (a short line across the end)')
     expect(help.out).toContain(opsReference('  '))

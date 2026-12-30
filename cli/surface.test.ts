@@ -511,7 +511,7 @@ describe('what work waits for, and the view Bottleneck, on the command line (ai-
     const help = (await arch3d(['scenario', '--help'])).out
     for (const text of ['"addWhatIf"', 'the whole list anew']) expect(help).toContain(text)
     // The vocabulary a reader of "superglass apply --help" is given names the field, and what a full scenario answers.
-    const apply = (await arch3d(['apply', '--help'])).out
+    const apply = (await arch3d(['apply', '--help', 'all'])).out
     for (const text of ['addWhatIf {name, about, play', 'a scenario that holds 24 takes no more']) expect(apply).toContain(text)
   })
 
@@ -655,6 +655,6 @@ describe('what the commands say of findings and of the new operations', () => {
     // The line is the operation's own sentence where it has one: the MCP server's answer reads the same function.
     expect(resultLine({ op: 'saveView', id: 'v1', say: '"Overview" (v1) is the start view.' })).toBe('"Overview" (v1) is the start view')
     expect(resultLine({ op: 'saveView', id: 'v1' })).toBe('saved view v1')
-    expect((await arch3d(['apply', '--help'])).out).toContain('start: true')
+    expect((await arch3d(['apply', '--help', 'all'])).out).toContain('start: true')
   })
 })

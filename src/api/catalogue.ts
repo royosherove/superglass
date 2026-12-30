@@ -10,6 +10,7 @@ import { MARK_FORMS } from '../model/choices'
 import type { ConceptSpec } from '../model/defaults'
 import { aProductGivesWay, aWholeLabelLeads, MAKER_SHAPES } from '../model/productShapes'
 import type { ShapeKind, Size3 } from '../model/types'
+import { alsoMeant } from './alsoMeant'
 import { awsResourcesNamed } from './awsResourceIcons'
 import { show } from './fields'
 import { ARROW_HEADS, DASHES, NODE_ROLES, NODE_ROUTINGS, OP_NAMES, ROUTINGS, SHAPE_KINDS, SIDES, VIEW_LOOKS } from './ops'
@@ -294,107 +295,12 @@ export function conceptAbout(concept: ConceptInfo): string {
   return `${concept.hint === '' ? concept.name : concept.hint} (AWS, ${concept.category})`
 }
 
-/**
- * Words people use for things the catalogue calls something else. A request says "nightly" and "cron"; the
- * catalogue says "schedule". Each word of a query is also tried as the words it stands for.
- *
- * A word that people say for one shape stands in that shape's own file (`words`), where the library and this
- * search both read it. This table holds a word that stands for another word of the catalogue, which several
- * shapes may share.
- */
-const ALSO: Record<string, readonly string[]> = {
-  // The app says "AWS" where AWS writes "Amazon" before a name (`awsWording` of src/model/aws.ts).
-  amazon: ['aws'],
-  nightly: ['schedule'],
-  cron: ['schedule'],
-  timer: ['schedule'],
-  daily: ['schedule'],
-  db: ['database'],
-  sql: ['database'],
-  postgres: ['database'],
-  redis: ['cache'],
-  kafka: ['topic'],
-  sqs: ['queue'],
-  topic: ['queue'],
-  bucket: ['storage'],
-  s3: ['storage'],
-  lambda: ['function'],
-  api: ['gateway', 'service'],
-  microservice: ['service'],
-  backend: ['service'],
-  frontend: ['client'],
-  browser: ['client'],
-  app: ['client'],
-  llm: ['model', 'inference'],
-  ai: ['model', 'agent'],
-  vector: ['rag'],
-  embeddings: ['embedding'],
-  knowledge: ['rag', 'memory'],
-  bot: ['agent'],
-  subagent: ['ephemeral'],
-  worker: ['ephemeral', 'agent'],
-  always: ['always-on', 'orchestrator'],
-  pr: ['pull-request'],
-  merge: ['pull-request'],
-  ticket: ['task', 'new-ticket'],
-  issue: ['task', 'new-ticket'],
-  jira: ['task', 'new-ticket'],
-  ci: ['ci-pipeline', 'build'],
-  cd: ['cd-pipeline', 'deploy'],
-  pipeline: ['ci-pipeline', 'cd-pipeline'],
-  test: ['tests'],
-  prod: ['production'],
-  stage: ['staging'],
-  human: ['developer', 'user', 'human-in-the-loop'],
-  person: ['developer', 'user', 'product-person'],
-  engineer: ['developer'],
-  pm: ['product-person'],
-  chat: ['slack', 'teams', 'web-chat', 'chat-message'],
-  message: ['chat-message', 'slack'],
-  hook: ['webhook', 'hook'],
-  trigger: ['webhook', 'schedule'],
-  logs: ['traces', 'monitoring'],
-  observability: ['traces', 'monitoring'],
-  container: ['sandbox'],
-  vm: ['sandbox'],
-  isolation: ['sandbox'],
-  group: ['boundary'],
-  zone: ['boundary', 'sandbox'],
-  tool: ['mcp-server', 'skill'],
-  plugin: ['mcp-server', 'skill'],
-  prompt: ['steering', 'spec'],
-  rules: ['steering', 'guardrail'],
-  policy: ['guardrail'],
-  judge: ['evaluator', 'evals'],
-  review: ['code-review', 'reviewer'],
-  approve: ['approval-gate'],
-  git: ['github', 'repo'],
-  shell: ['script'],
-  // What people type for a shape of data and analytics: the everyday words of the pack "Data platforms".
-  olap: ['clickhouse'],
-  spark: ['databricks'],
-  hive: ['data-catalog'],
-  unity: ['data-catalog'],
-  airflow: ['ingestion-job'],
-  dbt: ['ingestion-job'],
-  etl: ['ingestion-job'],
-  trino: ['query-engine'],
-  duckdb: ['query-engine'],
-  snowflake: ['data-warehouse'],
-  jupyter: ['notebook'],
-}
-
 /** One number for how each word of a query was found: the concepts that have every word first, then the ones with most. */
 function tally(hits: readonly number[]): { score: number; every: boolean } {
   const matched = hits.filter((score) => score > 0).length
   const sum = hits.reduce<number>((total, score) => total + score, 0)
   const every = matched > 0 && matched === hits.length
   return { score: matched === 0 ? 0 : (every ? 1000 : 0) + matched * 20 + sum, every }
-}
-
-/** What a word of a query also stands for. Asked of the table's own words alone: every object answers to "constructor". */
-function alsoMeant(word: string): readonly string[] {
-  return Object.hasOwn(ALSO, word) ? ALSO[word] : []
 }
 
 /** What a shape of the catalogue is found by, in lower case. */

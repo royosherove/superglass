@@ -3,8 +3,8 @@ import { diagramFile, refuseSecondFile } from '../../server'
 import type { DiagramInfo } from '../../server'
 import { listCopies } from '../../server/linkedCopies'
 import { copiesSaid } from '../../server/linkedList'
-import { createFromOps, describeCheck, describeDocument, readCheckAsked, summarize } from '../../src/api'
-import type { DocumentSummary, FactoryProblemInfo, OpResult } from '../../src/api'
+import { createFromOps, describeCheck, describeDocument, describeFindings, readCheckAsked, summarize } from '../../src/api'
+import type { CheckReport, DocumentSummary, FactoryProblemInfo, OpResult } from '../../src/api'
 import { idToCopy, show, showBare } from '../../src/api/fields'
 import { runningAt } from '../../src/api/runningAt.mjs'
 import { variableValue, variableWritten } from '../../src/api/variables.mjs'
@@ -31,6 +31,7 @@ import { counts, jsonPrinted, plural, table } from '../format'
 import { serverLookedAt, startedApp } from '../host/found'
 import { commandName, webAppWords } from '../host/installed'
 import { stopLine } from '../host/words'
+import { asksSeveral, diagramsAsked, labelsSaid, MOST_NAMED, oneAsked, oneByOne, placeTyped, SEVERAL_OPTIONS } from '../many'
 import { afterMaking } from '../newDiagram'
 import { openOnce } from '../openOnce'
 import { LONGEST_PATH, pathSaid } from '../pathSaid'
@@ -561,11 +562,52 @@ export function toFixText(problems: ReadonlyArray<Pick<FactoryProblemInfo, 'leve
 /** The command that lists the factory's findings of a diagram, for a person to copy: it names the diagram as it was typed, only where a shell hands it on as it is. */
 export const factoryOfIt = (diagram: string): string => `${commandName()} factory ${toCopy(diagram, '<the diagram>', LONGEST_PATH)}`
 
+/** One diagram as the check of several says it: a clean one in a line, else with its findings under it. */
+function checkSaid({ findings, checked, notChecked }: CheckReport): string {
+  const all = checked.length + notChecked.length
+  const levels = notChecked.length === 0 ? plural(all, 'diagram') : `${checked.length} of ${plural(all, 'diagram')}`
+  if (findings.length === 0) return `nothing to fix (${levels})`
+  const listed = describeFindings(findings).trimEnd().split('\n').slice(1)
+  return [`${plural(findings.length, 'thing')} to look at (${levels})`, ...listed].join('\n')
+}
+
+/** `check` over several: each as it is done, then a line that counts them and says how many findings the factories have. */
+async function checkSeveral(ctx: Context, args: Parsed): Promise<Outcome> {
+  const asked = await diagramsAsked(ctx, args)
+  let clean = 0
+  let findings = 0
+  const toFix: Array<{ label: string; count: number; command: string }> = []
+  const items = asked.map(({ label, named, open }) => ({
+    label,
+    named,
+    run: async (): Promise<Outcome> => {
+      const handle = await open()
+      const { kept, ...report } = await handle.check()
+      const { problems } = await handle.factory({ only: 'findings' })
+      if (report.findings.length === 0) clean += 1
+      findings += report.findings.length
+      if (problems.length > 0) toFix.push({ label, count: problems.length, command: `${factoryOfIt(handle.id() ?? label)}${handle.id() === null ? '' : placeTyped(ctx.globals)}` })
+      return { json: { ...identity(handle), ...report, ...kept, factory: problems }, text: checkSaid(report), kept, exit: report.findings.length > 0 ? EXIT.refused : EXIT.ok }
+    },
+  }))
+  return oneByOne(ctx, items, ({ done, failed, notTried }) => {
+    const parts = [
+      ...(clean > 0 ? [`${clean} clean`] : []),
+      ...(done > clean ? [`${done - clean} with ${plural(findings, 'thing')} to look at`] : []),
+      ...(failed.length > 0 ? [`${failed.length} not read (${labelsSaid(failed)})`] : []),
+    ]
+    const counted = `${plural(done + failed.length, 'diagram')} checked: ${parts.join(', ')}.${notTried > 0 ? ` ${notTried} not tried.` : ''}`
+    if (toFix.length === 0) return counted
+    const which = toFix.length === 1 ? '' : ` (${labelsSaid(toFix.map(({ label }) => label))})`
+    return `${counted} Factory findings, ${toFix.reduce((sum, { count }) => sum + count, 0)} in ${plural(toFix.length, 'diagram')}${which}: ${toFix[0].command}`
+  })
+}
+
 const checkCommand: Command = {
   name: 'check',
   group: 'Diagrams',
   summary: 'say in words what is wrong with the picture: overlaps, crossed shapes, connectors that loop, labels',
-  usage: `${NAME.command} check <diagram> [options]`,
+  usage: `${NAME.command} check <diagram> [<diagram> ...] | --all [options]`,
   help: `Looks at the diagram the way the picture is drawn and lists what a person would see at once: shapes that
 overlap, a connector that runs through a shape or along another connector (so the picture shows a relationship
 that is not there) or loops over itself, a connector label lying on a shape, a zone with nothing in it, a label
@@ -584,6 +626,12 @@ the operation that straightens it. A label is reported only where the app cannot
 Exits with 0 when nothing is found in the picture and with 4 when something is, so a script can stop on it.
 What it says about the factory does not change the exit code.
 
+Several diagrams, or --all: a line for each as it is done, the findings of a diagram under it, and a last line
+that counts them. One that cannot be read is said in its place and the others are looked at all the same; the
+exit code is then the one of the first that was not read (3: no such diagram). What is left to fix as a factory
+is counted in the last line, and the notes are left out: check that diagram alone for both. With no server
+answering where one was asked for, it stops there.
+
 A drawing can hold look properties that this version does not know and keeps, as one written by hand or by a
 newer version may. The check names them in one line on standard error, the first 50 and a count of the rest:
 "Kept 2 properties this copy does not know: dapple, gloss." They are no finding: the exit code stays.
@@ -592,31 +640,44 @@ Arguments
 ${DIAGRAM_ARGUMENT}
 
 Options
+  --all                  every diagram of the workspace, in the order of "${NAME.command} list"
   --in <diagram>         check one diagram alone: main, or a diagram inside a shape by its id (g1) or its
                          name. The answer says which diagrams were not checked, and the factory's list
                          (which is of the whole drawing) is left out.
+  --every-level          not taken: it is what check does by itself
 
 ${GLOBAL_HELP}
                          (with --json: { findings: [{ kind, message, shapes, connectors, diagram }],
                          checked: [{ diagram, name, inside, shapes, connectors, findings }], notChecked,
                          keptProperties, keptPropertiesCount,
-                         factory: [{ level, group, code, title, say, at, fixes, canBeIntended }] })
+                         factory: [{ level, group, code, title, say, at, fixes, canBeIntended }] }; for
+                         several { of, done, failed, results }: an entry of results is that answer with
+                         ok: true, or { id, ok: false, error, exit }; notTried where it stopped)
 
 Examples
   ${NAME.command} check checkout
+  ${NAME.command} check checkout billing
+  ${NAME.command} check --all --json
   ${NAME.command} check checkout --in g2
   ${NAME.command} check ./checkout${TECH.drawing.written} --json`,
-  options: { in: { type: 'string' } },
-  positionals: [1, 1],
+  options: { ...SEVERAL_OPTIONS, in: { type: 'string' }, 'every-level': { type: 'boolean' } },
+  positionals: [1, MOST_NAMED],
+  fewerWith: Object.keys(SEVERAL_OPTIONS),
   run: async (ctx, args) => {
-    const handle = await openDiagram(args.positionals[0], ctx.globals, ctx.io)
     const one = text(args, 'in')
+    if (flag(args, 'every-level')) throw new UsageError('check looks at every level by itself.')
+    if (asksSeveral(args)) {
+      if (one !== undefined) throw new UsageError('--in looks at one diagram inside one drawing: name one drawing with it.')
+      return checkSeveral(ctx, args)
+    }
+    const written = oneAsked(args)
+    const handle = await openDiagram(written, ctx.globals, ctx.io)
     // `kept`: the properties the drawing keeps without knowing them, named in one line. They are no finding: the exit code is the picture's alone.
     const { kept, ...report } = await handle.check(readCheckAsked(one === undefined ? {} : { diagram: one }))
     const exit = report.findings.length > 0 ? EXIT.refused : EXIT.ok
     const said = describeCheck(report).trimEnd()
     // The factory's list is of the whole drawing: with one diagram asked for it is left out, and a line says where it is.
-    if (one !== undefined) return { json: { ...identity(handle), ...report, ...kept }, text: `${said}\n\nThe factory's findings are of the whole drawing: ${factoryOfIt(args.positionals[0])}.`, kept, exit }
+    if (one !== undefined) return { json: { ...identity(handle), ...report, ...kept }, text: `${said}\n\nThe factory's findings are of the whole drawing: ${factoryOfIt(written)}.`, kept, exit }
     // Of the factory, the findings alone; a drawing marked as not meant to run says so where the list stands.
     const { problems, marked } = await handle.factory({ only: 'findings' })
     return { json: { ...identity(handle), ...report, ...kept, factory: problems }, text: `${said}${marked === undefined ? '' : `\n\n${marked}`}${toFixText(problems)}`, kept, exit }

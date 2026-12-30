@@ -92,7 +92,7 @@ on standard error), `--server <url>`, `--dir <folder>` and `--help`.
 | `embed <diagram> [--head \| --body] [--view 2d\|3d] [--play auto] [--screen phone\|computer] [--height <pixels>] [--out <file.html> [--offline]]` | the block of HTML that shows the diagram live in a web page; `--head` prints the script line alone and takes no diagram, `--body` the element alone, `--out` writes one small page to look at, and with `--offline` the viewer beside it, so the page opens with no internet; see `embed.md` |
 | `screenshot <diagram> --out <file.png> [--view 3d\|2d] [--camera <name>]` | a 1600 x 1000 picture to look at |
 | `factory`, `scenarios`, `scenario`, `run`, `pattern`, `view <diagram> scenario <name>`, `export --what`, `screenshot --scenario` | the diagram as a factory that runs: see `factories.md` |
-| `catalogue [--group <section>] [--search <words>] [--kinds] [--packs] [--pack <folder>]` | the shape kinds and concepts; the packs of shapes, or one |
+| `catalogue [--group <section>] [--search <words> …] [--kinds] [--all] [--packs] [--pack <folder>]` | the shape kinds and the sections of concepts, or with `--all` every concept; several `--search` in one call are each answered; the packs of shapes, or one |
 | `extend [--page] [--json]` | what can be added to the app (a pack, and each kind of extension), who makes it and where its steps are; `--page` prints `extend.md` |
 | `pack <new\|check\|install\|list\|remove> [<folder>\|<address>...\|<id>]` | packs of shapes: `new <folder>` writes the starter pack into a new folder to change, and installs nothing; `check <folder>` says whether Superglass takes the pack and writes nothing (`--page` prints its README); `install` shows each pack, asks before it writes it into `packs/` of the workspace, and asks once more for the views and rules of the packs, also of one that is installed already (the person types it: `extend.md`); `list` prints the installed packs; `remove <id>` asks once and moves the pack out of `packs/`, and never deletes it |
 | `extension <list\|show\|contract\|try\|add\|on\|off\|remove\|undo> [<id>\|<kind>\|<file>]` | what is added to the app itself, a view, an icon set or a rule (`extensions.md`): `list` the kinds and what is there; `show <id>` one as it is kept; `contract <kind>` how one is written, with an example; `try <file>` checks it and keeps nothing; `add <file>` offers it to the person; `on`, `off`, `remove` and `undo` (put back) take an id |
@@ -347,7 +347,7 @@ drawn only round a colour that has a hue of its own.
 
 | Need | Command line | MCP tool | Operation / API |
 | --- | --- | --- | --- |
-| What is wrong with the picture, in words | `superglass check <diagram>` (exit 4 when something is); `--in g2` for one diagram alone | `check_diagram` (`diagram`) | `GET /api/diagrams/:id/check` (`?diagram=g2`) |
+| What is wrong with the picture, in words | `superglass check <diagram>` (exit 4 when something is); `--in g2` for one diagram alone; `superglass check --all`, or several ids, for many in one answer (`--json`: `results`, one for each) | `check_diagram` (`diagram`) | `GET /api/diagrams/:id/check` (`?diagram=g2`) |
 | What the drawing shows as a threat model | `superglass threats <diagram>` (exit 4 when something is worth fixing) | `get_threat_model` (`only`) | `GET /api/diagrams/:id/threat-model` |
 | Take back a change (the last 50 states; no redo) | `superglass undo <diagram>` | `undo_change` | `POST /api/diagrams/:id/undo` |
 | Try without changing | `apply --dry-run`, `layout --dry-run` | `dryRun: true` | `POST …/ops?dryRun=1` |
@@ -383,10 +383,13 @@ cannot fit on its shape even at its smallest letters), `loop` (a connector that 
 goes round its own end: its sentence ends in the operation that straightens it; `layout` does not count it) and
 `crowded-loop` (a loop that has no room beside another loop at a shape the two share, or that cannot be seen: its
 sentence says which shape to move; `layout` does not count it either) and `sankey-crowded` (a column of a Sankey
-holds more bars than its frame has room to name; `layout` does not count it). A Sankey with bars that take in
-and send on unequal amounts is a note under `Noted, nothing to fix:`, not a finding.
+holds more bars than its frame has room to name; `layout` does not count it). `superglass check` / `check_diagram` also
+finds `empty-layer` on every level: the first layer of a diagram, `Layer 1`, left empty stands as a blank sheet in 3D,
+and the sentence ends in the operation that removes it. A Sankey with bars that take in and send on unequal amounts,
+a layer that you named with nothing on it yet and an empty diagram inside a shape are notes under
+`Noted, nothing to fix:`, not findings. The check judges the flat view: for 3D look at a picture.
 
-Sizes for placing by hand: `superglass catalogue` and `get_catalogue` list every kind (width x depth x height) and
+Sizes for placing by hand: `superglass catalogue --all` and `get_catalogue` list every kind (width x depth x height) and
 every concept (width x depth, and its colour) as a new shape of it is made; `superglass outline` says where each shape
 is.
 
@@ -964,11 +967,15 @@ letters, with the shape's id beside it where two shapes inside read alike. The r
 For a thing that is in no catalogue and should stand in 3D (a lego person, a bicycle): `addShape` with `"parts":
 { "superglass": "shape/1", "parts": [ … ] }` and no concept (MCP: `add_shapes`, `apply_ops`; CLI: `superglass apply`).
 A part is `{ "is": "box" | "cylinder" | "cone" | "sphere" | "rod" | "outline", "at": [x, y, z], "size": [ … ],
-"colour": "#rrggbb" }`: x is right, y is UP from the base, z is towards the reader, `at` is the part's middle.
+"colour": "#rrggbb" }`: x is right, y is UP from the base, z is towards the reader, `at` is the part's middle
+(of an `outline`: where the 0 0 of its path stands, at its foot).
 `box` size `[width, height, depth]`; `cylinder` and `cone` `[across, height]`; `sphere` `[across]`; `rod` has
-`from`, `to`, `width` and no `at`; `outline` has `path` (SVG path data seen from above, inner sub-paths are holes)
-and `height`; `turn` is `[degrees about x, y, z]`. A lego person is two boxes for the legs, a box for the body,
-two cylinders for the arms and a cylinder for the head. The answer says the size it was given (the base the
+`from`, `to`, `width` and no `at`; `outline` has `path` (SVG path data seen from above, inner sub-paths are holes) and
+`height` (how far it rises from `at`); `turn` is `[degrees about x, y, z]`, about `at`: an outline turned `[90, 0, 0]`
+stands up and faces the reader. The figure is centred and fitted by itself: take a path as it is. Of two outlines one
+over the other, the one in front needs the greater `height`, or the flat view shows only the first. A lego person is
+two boxes for the legs, a box for the body, two cylinders for the arms and a cylinder for the head. The answer says
+the size it was given (the base the
 figure stands on, where connectors end); `"size"` beside `"parts"` makes it smaller or larger; `updateShape` with
 `"parts"` changes the figure and keeps the shape's id and connectors. A flat drawing is `artSvg`. Look at it with a
 picture in 3D. The whole form: `docs/api.md`, "A shape of parts".

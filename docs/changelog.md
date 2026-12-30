@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- An agent that guesses a concept that does not exist gets every wrong guess of its batch in one answer,
+  each with the one or two concepts that fit what it meant: for "timeout", `wait` or `threshold`. The answer
+  also says when a word is a kind, and how to draw a shape without a concept. A search of the catalogue
+  finds more of these words too.
+- `superglass check` finds the empty "Layer 1" that a diagram started with, in every diagram inside a shape
+  too, and gives the operation that takes it out. A layer that you named and left empty, and an empty diagram
+  inside a shape, are noted. An older drawing with such a layer now ends the check with exit 4, so a script
+  that passed may stop there. An agent that checks by MCP is told the same.
+- `superglass check shop orders` looks at several diagrams in one command, and `superglass check --all` at
+  every diagram of the workspace. Each has its line as it is done, one that cannot be read does not stop the
+  others, and the last line counts them.
+- `superglass apply --help` fits on a page or two: the rules and one line for each operation. It was about
+  10,000 words. `superglass apply --help all` prints them all.
+- `superglass catalogue` prints its sections and how many concepts each has, in place of the whole list of
+  about 10,000 words. `superglass catalogue --all` prints that list, and `--json` stays as it was. `--search`
+  may be given several times in one command: each search is answered with its three best.
 - In the flat view a connector between two layers no longer runs through its own words. The line stops at
   the words and goes on at their other side. The 3D view is as it was.
 - The guide for agents can be read from a shell, without installing it: `superglass skill show` prints the

@@ -69,7 +69,7 @@ describe('the check, by all three doors', () => {
     const doors = await threeDoors(checkAsked('Inside Front'), LOOPS)
     expect(doors.mcp.text).toBe(
       [
-        'Nothing to fix: no shapes overlap, no connector runs through a shape, along another or round on itself, every label has room on its shape at the size the document draws it.',
+        'Nothing to fix: no shapes overlap, no connector runs through a shape, along another or round on itself, no shown layer is left empty, every label has room on its shape at the size the document draws it. Judged in the flat view. In 3D: look at a picture.',
         'Checked 1 diagram of 3:',
         '- g1 "Inside Front" (inside "Front"): 1 shape, 0 connectors: nothing to fix',
         'Not checked: main, g2 "Inside Back". Leave "diagram" out to check them all.',

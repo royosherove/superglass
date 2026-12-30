@@ -12,7 +12,7 @@ import { LOOP_LOGIC_KINDS, LOOP_LOGICS } from '../../src/model/loopLogic'
 import type { LoopLogic } from '../../src/model/loopLogic'
 import { counts, resultLine, sentence, wrapped } from '../format'
 import { commandName } from '../host/installed'
-import { OPS_RULES, opsAsked, opsReference } from '../vocabulary'
+import { OPS_RULES, opsAsked, opsInBrief, opsReference } from '../vocabulary'
 import { openDiagram } from '../where'
 import { isNone } from './view'
 
@@ -561,8 +561,56 @@ Examples
   },
 }
 
-/** One operation as the help of apply says it alone, and how it is sent. */
+/** The word after `apply --help` that asks for every operation whole. */
+const EVERY_OPERATION = 'all'
+
+/** The two ways the help of apply lists the operations: a line each, or whole. */
+const LISTED = {
+  brief: {
+    help: `One operation whole, with its fields and an example: ${NAME.command} apply --help addShape
+Every operation whole: ${NAME.command} apply --help ${EVERY_OPERATION}`,
+    list: () => opsInBrief('  '),
+  },
+  whole: {
+    help: `This is every operation whole. In brief: ${NAME.command} apply --help`,
+    list: () => ({ rules: OPS_RULES.map((rule) => `  - ${rule}`).join('\n'), operations: opsReference('  ') }),
+  },
+}
+
+/** The help of apply, in brief or whole. */
+function applyHelp(asked: keyof typeof LISTED): string {
+  const { rules, operations } = LISTED[asked].list()
+  return `Applies a batch of operations: the general tool, for anything the other commands do not cover and for doing
+many things at once. The batch is a JSON list, [{ "op": "addShape", … }, …], or { "ops": [ … ] }.
+${LISTED[asked].help}
+
+Arguments
+${DIAGRAM_ARGUMENT}
+  <ops.json|->           a JSON file with the operations, or - to read them from standard input
+
+Options
+  --if-revision <n>      only when the diagram is still at this revision (needs a running server); exits
+                         with 4 and changes nothing when it has moved on
+  --dry-run              try the operations and say what they would do; change nothing
+
+${GLOBAL_HELP}
+
+Rules
+${rules}
+
+Operations${asked === 'whole' ? ' (! marks a required field)' : ''}
+${operations}
+
+Examples
+  ${NAME.command} apply checkout changes.json
+  echo '[{"op":"updateShape","shape":"Orders","style":{"fill":"violet"}},{"op":"layout"}]' | ${NAME.command} apply checkout -
+
+docs/api.md describes every operation in full.`
+}
+
+/** What the help of apply says of the word after it: one operation and how it is sent, or every operation whole. */
 function operationHelp(name: string): string {
+  if (name === EVERY_OPERATION) return `${applyCommand.usage}\n\n${applyHelp('whole')}`
   let asked: string
   try {
     asked = opsAsked(name)
@@ -577,32 +625,7 @@ const applyCommand: Command = {
   group: 'Drawing',
   summary: 'apply any operations, from a JSON file or standard input',
   usage: `${NAME.command} apply <diagram> <ops.json|-> [--if-revision <n>] [options]\n       ${NAME.command} apply --help <operation>`,
-  help: `Applies a batch of operations: the general tool, for anything the other commands do not cover and for doing
-many things at once. The batch is a JSON list, [{ "op": "addShape", … }, …], or { "ops": [ … ] }.
-This help lists every operation; one alone: ${NAME.command} apply --help addShape
-
-Arguments
-${DIAGRAM_ARGUMENT}
-  <ops.json|->           a JSON file with the operations, or - to read them from standard input
-
-Options
-  --if-revision <n>      only when the diagram is still at this revision (needs a running server); exits
-                         with 4 and changes nothing when it has moved on
-  --dry-run              try the operations and say what they would do; change nothing
-
-${GLOBAL_HELP}
-
-Rules
-${OPS_RULES.map((rule) => `  - ${rule}`).join('\n')}
-
-Operations (! marks a required field)
-${opsReference('  ')}
-
-Examples
-  ${NAME.command} apply checkout changes.json
-  echo '[{"op":"updateShape","shape":"Orders","style":{"fill":"violet"}},{"op":"layout"}]' | ${NAME.command} apply checkout -
-
-docs/api.md describes every operation in full.`,
+  help: applyHelp('brief'),
   helpOn: operationHelp,
   options: { 'if-revision': { type: 'string' }, 'dry-run': { type: 'boolean' } },
   positionals: [2, 2],

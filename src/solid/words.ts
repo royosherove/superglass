@@ -46,14 +46,17 @@ export const nameTooLong = (most: number): string => `"name" is a text of at mos
 export const unknownTopKey = (key: string): string => `${show(key)} is not part of the parts form. It has ${PARTS_MARK}, "name", "size" and "parts".`
 export const tooManyTriangles = (most: number): string => `These parts make more than ${thousands(most)} triangles. Use fewer or simpler parts.`
 
+/** The way to a see-through figure, for whoever asks it of one part. */
+const WHOLE_FIGURE_OPACITY = 'For the whole figure: "style": { "opacity": 0.4 } beside "parts".'
+
 /** The sentences about one part, each beginning with its number as a person counts: `part 4: …`. */
 export function partWords(number: number) {
   const say = (rest: string): string => `part ${number}: ${rest}`
   return {
     notAPart: () => say('a part is { "is": "box" | "cylinder" | "cone" | "sphere" | "rod" | "outline", … }.'),
     unknownKind: (given: string) => say(`"is" must be one of "box", "cylinder", "cone", "sphere", "rod" and "outline", not ${given}.`),
-    unknownKey: (key: string, kind: Kind) => say(`${show(key)} is not part of ${article(kind)}. ${capital(article(kind))} has ${PART_SAYS[kind]}.`),
-    at: () => say('"at" is [x, y, z], the middle of the part.'),
+    unknownKey: (key: string, kind: Kind) => say(`${show(key)} is not part of ${article(kind)}. ${capital(article(kind))} has ${PART_SAYS[kind]}.${key === 'opacity' ? ` ${WHOLE_FIGURE_OPACITY}` : ''}`),
+    at: (kind: Kind) => say(`"at" is [x, y, z], ${kind === 'outline' ? 'where the 0 0 of "path" stands, at the foot of the outline' : 'the middle of the part'}.`),
     size: (kind: keyof typeof SIZE_OF) => say(`${SIZE_OF[kind]}.`),
     tooSmall: (least: number) => say(`a size is at least ${least}.`),
     tooFar: (most: number) => say(`every number is within ${thousands(most)} either way.`),
@@ -61,7 +64,7 @@ export function partWords(number: number) {
     colour: () => say('"colour" is "#rrggbb", as "#d01c1f".'),
     rod: () => say('a rod has "from" [x, y, z], "to" [x, y, z] and "width".'),
     rodEnds: () => say('the two ends of a rod, "from" and "to", are different points.'),
-    outline: () => say('an outline has "path" (SVG path data seen from above) and "height".'),
+    outline: () => say('an outline has "path" (SVG path data seen from above) and "height" (how far it rises from "at").'),
     pathTooLong: (length: number, most: number) => say(`"path" is ${thousands(length)} characters; at most ${thousands(most)} are taken.`),
     pathLetters: () => say('"path" holds only the letters M L H V C S Q T A Z and numbers.'),
     pathOpen: () => say('every sub-path of "path" is closed: end each with Z.'),

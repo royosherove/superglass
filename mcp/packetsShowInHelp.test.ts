@@ -5,7 +5,7 @@ import { type McpSession, mcpSession } from './testing/mcpSession'
 
 /**
  * Where packets show, in the help of the operations: `get_catalogue` asked for one operation and
- * `superglass apply --help` say it with the flow of a connector, and the other fields of the data flow say
+ * `superglass apply --help all` say it with the flow of a connector, and the other fields of the data flow say
  * where it stands.
  */
 
@@ -34,9 +34,9 @@ describe('where packets show, in the help of the operations', () => {
     expect(said).not.toContain(PACKETS_SHOW_WHERE)
   })
 
-  it('superglass apply --help says it twice: with connect and with updateConnector', async () => {
+  it('superglass apply --help all says it twice: with connect and with updateConnector', async () => {
     const out: string[] = []
-    const code = await run(['apply', '--help'], { out: (text) => out.push(text), err: () => {}, outBytes: () => {}, readStdin: async () => '', env: {}, cwd: '/srv', home: '/srv/home' })
+    const code = await run(['apply', '--help', 'all'], { out: (text) => out.push(text), err: () => {}, outBytes: () => {}, readStdin: async () => '', env: {}, cwd: '/srv', home: '/srv/home' })
     expect(code).toBe(0)
     expect(times(out.join('\n').replace(/\s+/g, ' '), PACKETS_SHOW_WHERE)).toBe(2)
   })

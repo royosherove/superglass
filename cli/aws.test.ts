@@ -73,8 +73,8 @@ const awsIds = (text: string): string[] => [...text.matchAll(/\baws-[a-z0-9][a-z
 const rows = (text: string): string[] => [...text.matchAll(/^ *([a-z0-9-]+) +(?:picture|[a-zA-Z]+) +\d+x\d+ +#[0-9a-f]{6}/gm)].map((match) => match[1])
 
 describe('superglass catalogue', () => {
-  it('with no option prints the catalogue as it did, one line of AWS\'s set and one of the resource types', async () => {
-    const all = await arch3d(['catalogue'])
+  it('with --all prints the whole catalogue, one line of AWS\'s set and one of the resource types', async () => {
+    const all = await arch3d(['catalogue', '--all'])
     expect(all.code).toBe(EXIT.ok)
     expect(all.out.split(LINE)).toHaveLength(2)
     expect(all.out.endsWith(`\n\n${LINE}\n\n${TYPES_LINE}\n\n${FULL.concepts.length} concepts. Add one with: npx superglass add-shape <diagram> --concept <id> --label "…"`)).toBe(true)

@@ -53,6 +53,6 @@ describe('a change from a phase on by superglass apply', () => {
   })
 
   it('the help of the operation names the field and what goes with it', async () => {
-    expect((await arch3d(root, ['apply', '--help'])).out).toContain('fromPhase (a later phase, by id or name: the label, position, size and concept or kind sent here count from it on')
+    expect((await arch3d(root, ['apply', '--help', 'all'])).out).toContain('fromPhase (a later phase, by id or name: the label, position, size and concept or kind sent here count from it on')
   })
 })

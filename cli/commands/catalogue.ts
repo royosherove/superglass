@@ -15,11 +15,12 @@ import { awsPackLaysShapes } from '../../src/model/defaults'
 import { packFacts, setFacts } from '../../src/model/packFacts'
 import type { PackFacts, SetFacts } from '../../src/model/packFacts'
 import { NAME } from '../../src/name.mjs'
-import { flag, text } from '../args'
-import type { Command, Context } from '../command'
+import { flag, list, text } from '../args'
+import type { Command, Context, Outcome } from '../command'
 import { EXIT, UsageError } from '../errors'
 import { plural, table } from '../format'
 import { commandName } from '../host/installed'
+import { toCopy } from '../toCopy'
 import { workspaceHere } from './pack'
 
 /**
@@ -167,18 +168,81 @@ export function catalogueText(selection: CatalogueSelection, query: CatalogueQue
       if (categories.length > 0) blocks.push(`AWS's services and their parts (--concept): each is drawn with AWS's own icon, in AWS's colours\n\n${categories.join('\n\n')}`)
     }
   }
-  if (blocks.length === 0) return `Nothing in the catalogue matches any of those words. Try other words, "${commandName()} catalogue --group <section>", or "${commandName()} catalogue" for everything.`
-  // AWS's set is not listed unasked: one line says that it is there and how to see it.
-  if (selection.awsSet && !selection.awsSet.listed) {
-    blocks.push(`AWS: ${awsCount(selection.awsSet)}, drawn with AWS's own icons (ids begin aws-; AWS Bedrock is bedrock). Their ids by category: --group AWS. What each is: a category, such as --group "Artificial Intelligence". Or look for one: --search lambda.`)
-  }
-  // Nor are the resource types: one line says that they are concepts and how to see a service's.
-  if (selection.resourceTypes !== undefined) {
-    blocks.push(`AWS CloudFormation: ${selection.resourceTypes.toLocaleString('en-US')} resource types are concepts too, each by AWS's own name of it ("AWS::S3::Bucket"). The types of one service: --search "AWS::S3".`)
-  }
+  if (blocks.length === 0) return `${NOTHING_MATCHES} Try other words, "${commandName()} catalogue --group <section>", or "${commandName()} catalogue --all" for everything.`
+  blocks.push(...inOneLine(selection))
   if (selection.moreTypes !== undefined) blocks.push(moreCfnTypes(selection.moreTypes))
   if (selection.moreResources !== undefined) blocks.push(moreAwsResources(selection.moreResources))
   return blocks.join('\n\n')
+}
+
+const NOTHING_MATCHES = 'Nothing in the catalogue matches any of those words.'
+
+/** What is not listed unasked, a line each: that it is there and how to see it. */
+function inOneLine(selection: CatalogueSelection): string[] {
+  const lines: string[] = []
+  if (selection.awsSet && !selection.awsSet.listed) {
+    lines.push(`AWS: ${awsCount(selection.awsSet)}, drawn with AWS's own icons (ids begin aws-; AWS Bedrock is bedrock). Their ids by category: --group AWS. What each is: a category, such as --group "Artificial Intelligence". Or look for one: --search lambda.`)
+  }
+  if (selection.resourceTypes !== undefined) {
+    lines.push(`AWS CloudFormation: ${selection.resourceTypes.toLocaleString('en-US')} resource types are concepts too, each by AWS's own name of it ("AWS::S3::Bucket"). The types of one service: --search "AWS::S3".`)
+  }
+  return lines
+}
+
+/** How many concepts a section names in brief, and how many a search names where several are asked in one call. */
+const NAMED_IN_BRIEF = 3
+
+/** The first answer: the kinds by name, the sections with how many concepts each has, and how to look further. */
+export function catalogueInBrief(full: Catalogue): string {
+  const all = selectCatalogue(full, {})
+  const sections = all.groups.map((group) => {
+    const ids = all.concepts.filter((concept) => concept.group === group && !isAwsConcept(concept)).map(({ id }) => id)
+    return [`  ${group}`, String(ids.length), ids.slice(0, NAMED_IN_BRIEF).join(', ')]
+  })
+  const further = [
+    ['--search "vector store" --search queue', 'the best for each search'],
+    [`--group ${toCopy(all.groups[0], '<section>', 80)}`, 'one section: what each concept is, its size and its colour'],
+    ['--kinds', 'what each kind is for, and its size'],
+    ['--packs', 'the packs of shapes, a line each'],
+    ['--all', 'every kind and every concept, about 11,000 words'],
+  ].map(([options, gives]) => [`  ${commandName()} catalogue ${options}`, gives])
+  return [
+    `Shape kinds (--kind): bare shapes\n\n  ${all.kinds.map(({ kind }) => kind).join(', ')}`,
+    `Concepts (--concept): ready-made shapes with a colour, a size and a label\n\n${table(['  SECTION', 'CONCEPTS', 'SUCH AS'], sections)}`,
+    ...inOneLine(all),
+    `Look further\n${further.map(([typed, gives]) => `${typed}\n      ${gives}`).join('\n')}`,
+  ].join('\n\n')
+}
+
+/** One search of several in a call: its words, the best that it finds, and how to see the rest. */
+function searchInBrief(search: string, selection: CatalogueSelection): string {
+  const { kinds, concepts, moreTypes = 0, moreResources = 0 } = selection
+  const lines: string[] = []
+  const [first, ...others] = concepts.slice(0, NAMED_IN_BRIEF).map((concept) => [`  ${concept.id}`, conceptAbout(concept)])
+  if (first !== undefined) lines.push(table(first, others))
+  if (kinds.length > 0) lines.push(`  As a bare shape (--kind): ${kinds.map(({ kind }) => kind).join(', ')}`)
+  const more = concepts.length - NAMED_IN_BRIEF + moreTypes + moreResources
+  if (more > 0) lines.push(`  ${more.toLocaleString('en-US')} more: ${commandName()} catalogue --search ${toCopy(search, '<words>', 200)}`)
+  return `${show(search)}\n${lines.length > 0 ? lines.join('\n') : `  ${NOTHING_MATCHES}`}`
+}
+
+const foundNothing = ({ kinds, concepts }: CatalogueSelection): boolean => kinds.length === 0 && concepts.length === 0
+
+/** What `--json` prints of a part of the catalogue. */
+function partAsJson({ kinds, concepts, groups, categories, moreTypes, moreResources }: CatalogueSelection): Record<string, unknown> {
+  return { kinds, concepts, groups, categories, ...(moreTypes === undefined ? {} : { moreTypes }), ...(moreResources === undefined ? {} : { moreResources }) }
+}
+
+const addOne = (): string => `Add one with: ${commandName()} add-shape <diagram> --concept <id> --label "…"`
+
+/** Several searches in one call, each answered under its own words. */
+function searchesAnswered(searches: ReadonlyArray<{ search: string; selection: CatalogueSelection }>): Outcome {
+  const nothing = searches.every(({ selection }) => foundNothing(selection))
+  return {
+    json: { searches: searches.map(({ search, selection }) => ({ search, ...partAsJson(selection) })) },
+    text: `${searches.map(({ search, selection }) => searchInBrief(search, selection)).join('\n\n')}${nothing ? '' : `\n\n${addOne()}`}`,
+    ...(nothing ? { exit: EXIT.notFound } : {}),
+  }
 }
 
 /** The packs of a workspace, with the keys that `pack list --json` prints. */
@@ -414,8 +478,9 @@ export const catalogueCommand: Command = {
   name: 'catalogue',
   group: 'Reference',
   summary: 'the shape kinds and concepts there are to draw with',
-  usage: `${NAME.command} catalogue [--group <section>] [--search <words>] [--kinds] [--theme <theme>] [--packs] [--pack <folder>] [options]`,
-  help: `Lists what a diagram can be made of. A kind is a bare shape (roundedBox, cylinder, cloud…). A concept is a
+  usage: `${NAME.command} catalogue [--group <section>] [--search <words> …] [--kinds] [--theme <theme>] [--all] [--packs] [--pack <folder>] [options]`,
+  help: `Says what a diagram can be made of: the kinds, and the sections of concepts with how many each has. A search or
+a section says what each concept is, and --all prints the whole list. A kind is a bare shape (roundedBox, cylinder, cloud…). A concept is a
 ready-made shape with a colour, a size (listed, width x depth), a label and data-flow behaviour: they come by section, for AI software
 factories (agents, harnesses, triggers, models, CI/CD, tests…) and for architecture (service, database, queue…).
 Prefer concepts: a diagram made of them reads well with no styling. Needs no server.
@@ -427,7 +492,10 @@ ${HELP_OF_AWS.about}Options
 ${HELP_OF_AWS.groups}  --search <words>       what matches the words, best first: everything that matches all of them, then
                          what matches some. Everyday words work ("nightly" finds schedule). A shape is
                          also found by the words that the page of its pack lists after "Also found by"
-${HELP_OF_AWS.search}  --kinds                only the shape kinds
+${HELP_OF_AWS.search}                         Given more than once, each search is answered under its words with its three
+                         best, and the exit is 3 only when none finds a thing
+  --kinds                only the shape kinds, with the size of each and what it is for
+  --all                  every kind and every concept with its size, its colour and what it is
   --theme <theme>        sizes as this shape theme draws the concepts: tiles (the default for new
                          diagrams), notation, schematic, slate, pictograms, silhouettes,
                          factory-floor, hand-drawn, or classic (plain basic shapes). A diagram's theme is
@@ -441,16 +509,18 @@ ${HELP_OF_AWS.search}  --kinds                only the shape kinds
   --json                 print { kinds, concepts, groups, categories } (with no filter the whole
 ${HELP_OF_AWS.json}                         (and "yours" where the workspace has packs), with --pack { pack } or, for
                          an icon set, { set } or, for an installed pack, { yours }
+                         With several searches: { searches: [{ search, kinds, concepts, … }] }
   -h, --help             show this help
 
-${HELP_OF_AWS.examples}  ${NAME.command} catalogue --kinds --json
+${HELP_OF_AWS.examples}  ${NAME.command} catalogue --search queue --search "rate limit" --search cache
+  ${NAME.command} catalogue --kinds --json
   ${NAME.command} catalogue --packs
   ${NAME.command} catalogue --pack c4`,
-  options: { group: { type: 'string' }, search: { type: 'string' }, kinds: { type: 'boolean' }, theme: { type: 'string' }, packs: { type: 'boolean' }, pack: { type: 'string' } },
+  options: { group: { type: 'string' }, search: { type: 'string', multiple: true }, kinds: { type: 'boolean' }, theme: { type: 'string' }, all: { type: 'boolean' }, packs: { type: 'boolean' }, pack: { type: 'string' } },
   positionals: [0, 0],
   run: async (ctx, args) => {
     // A switch that is written off ("--no-packs", "--no-kinds") is not asked for.
-    const asked = ['packs', 'pack', 'group', 'search', 'kinds', 'theme'].filter((name) => args.values[name] !== undefined && args.values[name] !== false)
+    const asked = ['packs', 'pack', 'group', 'search', 'kinds', 'theme', 'all'].filter((name) => args.values[name] !== undefined && args.values[name] !== false)
     if (asked[0] === 'packs' || asked[0] === 'pack') {
       if (asked.length > 1) throw new UsageError(`--pack prints one pack's page and --packs lists the packs: ${asked[1] === 'pack' ? 'give one of the two' : `leave --${asked[1]} out`}.`, 'catalogue')
       const pack = text(args, 'pack')
@@ -468,22 +538,26 @@ ${HELP_OF_AWS.examples}  ${NAME.command} catalogue --kinds --json
     if (theme !== undefined && full.theme !== theme) {
       throw new UsageError(`There is no shape theme called ${show(theme)}. Themes: ${full.themes.map((t) => t.id).join(', ')}.`, 'catalogue')
     }
-    const query: CatalogueQuery = { group: text(args, 'group'), search: text(args, 'search') }
-    if (query.search !== undefined && isTooLongToSearch(query.search)) throw new UsageError(SEARCH_TOO_LONG, 'catalogue')
+    const written = list(args, 'search')
+    if (written.some(isTooLongToSearch)) throw new UsageError(SEARCH_TOO_LONG, 'catalogue')
+    const searches = written.filter((search) => search.trim() !== '')
+    const group = text(args, 'group')
     const kindsOnly = flag(args, 'kinds') === true
-    if (kindsOnly && query.group !== undefined) throw new UsageError('--kinds lists shape kinds, which have no sections: leave --group out.', 'catalogue')
-    const picked = selectCatalogue(full, query)
-    const selection: CatalogueSelection = kindsOnly
-      ? { kinds: query.search?.trim() ? picked.kinds : full.kinds, concepts: [], groups: [], categories: [] }
-      : picked
-    const unfiltered = !kindsOnly && query.group === undefined && !query.search?.trim()
-    const footer = selection.concepts.length > 0 ? `\n\n${plural(selection.concepts.length, 'concept')}. Add one with: ${commandName()} add-shape <diagram> --concept <id> --label "…"` : ''
-    const nothing = selection.kinds.length === 0 && selection.concepts.length === 0
-    const { kinds, concepts, groups, categories, moreTypes, moreResources } = selection
+    if (kindsOnly && group !== undefined) throw new UsageError('--kinds lists shape kinds, which have no sections: leave --group out.', 'catalogue')
+    const narrowed = kindsOnly || group !== undefined || searches.length > 0
+    if (flag(args, 'all') === true && narrowed) throw new UsageError(`--all prints the whole catalogue: leave --${asked.find((name) => name !== 'all' && name !== 'theme')} out.`, 'catalogue')
+    const select = (search?: string): CatalogueSelection => {
+      const picked = selectCatalogue(full, { group, search })
+      return kindsOnly ? { kinds: search === undefined ? full.kinds : picked.kinds, concepts: [], groups: [], categories: [] } : picked
+    }
+    if (searches.length > 1) return searchesAnswered(searches.map((search) => ({ search, selection: select(search) })))
+    const selection = select(searches[0])
+    const footer = selection.concepts.length > 0 ? `\n\n${plural(selection.concepts.length, 'concept')}. ${addOne()}` : ''
     return {
-      json: unfiltered ? full : { kinds, concepts, groups, categories, ...(moreTypes === undefined ? {} : { moreTypes }), ...(moreResources === undefined ? {} : { moreResources }) },
-      text: catalogueText(selection, query) + footer,
-      ...(nothing ? { exit: EXIT.notFound } : {}),
+      json: narrowed ? partAsJson(selection) : full,
+      // A theme named alone asks for the sizes that it draws at, which the list says and the first answer does not.
+      text: (asked.length === 0 ? catalogueInBrief(full) : catalogueText(selection, { group, search: searches[0] })) + footer,
+      ...(foundNothing(selection) ? { exit: EXIT.notFound } : {}),
     }
   },
 }

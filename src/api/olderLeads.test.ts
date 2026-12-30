@@ -213,7 +213,7 @@ const LED_BEFORE_CLOUD_MONITORING: readonly (readonly [typed: string, first: str
   ['azure monitor', 'azure-monitor'],
   ['metric', 'metric'],
   ['dashboard', 'dashboard'],
-  ['alert', 'aws-chatbot'],
+  ['alert', 'alarm'],
   ['and', 'handoff'],
   ['for', 'kiro-vscode'],
   ['everything', 'inbox'],

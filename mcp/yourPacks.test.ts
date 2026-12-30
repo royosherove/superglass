@@ -198,7 +198,7 @@ describe('get_catalogue over the packs that a person installed', () => {
     await tool('delete_diagram', { id: 'proofs' })
   })
 
-  it('the page of the operation addShape says behind the words of concept that it takes the id of a shape of an installed pack, in 110 letters at the most, and "apply --help" prints the same clause once', async () => {
+  it('the page of the operation addShape says behind the words of concept that it takes the id of a shape of an installed pack, in 110 letters at the most, and "apply --help all" prints the same clause once', async () => {
     const clause = '; also the id of a shape of an installed pack, x-<folder>.<file>, as the page of the pack lists it'
     const concept = `concept (catalogue id; drawn the way the document's shape theme draws it${clause}) and / or kind,`
     expect(clause.length).toBeLessThanOrEqual(110)
@@ -206,7 +206,7 @@ describe('get_catalogue over the packs that a person installed', () => {
     expect(page).toContain(concept)
     expect(page.length).toBeLessThanOrEqual(10_000)
     const help: string[] = []
-    const code = await run(['apply', '--help'], { out: (text) => help.push(text), err: () => {}, outBytes: () => {}, readStdin: async () => '', env: { SUPERGLASS_PORT: '1' }, cwd: dir, home: dir })
+    const code = await run(['apply', '--help', 'all'], { out: (text) => help.push(text), err: () => {}, outBytes: () => {}, readStdin: async () => '', env: { SUPERGLASS_PORT: '1' }, cwd: dir, home: dir })
     expect(code).toBe(0)
     expect(help.join('\n').split(concept)).toHaveLength(2)
     expect(help.join('\n').split(clause)).toHaveLength(2)

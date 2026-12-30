@@ -47,7 +47,7 @@ superglass outline ai-software-factory | grep -E 'Short-term memory|RAG DB'   # 
 # The connector skips the layer in between, so no choice of sides clears it: take it through the gap between the two.
 superglass update-connector ai-software-factory opens --to-side e --waypoints "380,380"
 superglass check ai-software-factory
-# Nothing to fix: no shapes overlap, no connector runs through a shape, along another or round on itself, every label has room on its shape at the size the document draws it.
+# Nothing to fix: no shapes overlap, no connector runs through a shape, along another or round on itself, no shown layer is left empty, every label has room on its shape at the size the document draws it. Judged in the flat view. In 3D: look at a picture.
 # Checked … diagrams: (then a line for the main diagram and one for each diagram inside a shape, with what was found in it)
 ```
 

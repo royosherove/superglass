@@ -1,27 +1,45 @@
 import { awsNameBefore, awsOwnWords } from '../model/aws'
 import { cfnTypes } from '../model/cfn'
 import { namesCfnType } from '../model/cfnFind'
-import { offeredLateShapesLast } from '../model/arrivals'
+import { FIRST_SETS, offeredLateShapesLast } from '../model/arrivals'
 import { cloudMakers } from '../model/cloudMakers'
-import { AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS, conceptById, CONCEPTS, isAwsIdAway } from '../model/defaults'
+import { AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS, conceptById, CONCEPTS, isAwsIdAway, KINDS } from '../model/defaults'
 import type { ConceptSpec } from '../model/defaults'
 import { aProductGivesWay } from '../model/productShapes'
 import { nameKey } from '../model/shapeFilter'
 import { NAME } from '../name.mjs'
 import { packOfCopiedShape } from '../packs/id'
 import type { PackStands } from '../packs/packStands'
+import { alsoMeant } from './alsoMeant'
 import { ALSO_CALLED, awsResourceDrawn } from './awsResourceIcons'
 import { AWS_PACK_AWAY } from './awsToldAgents'
-import { closest, distance, show } from './fields'
+import { closest, distance, isRecord, show } from './fields'
 import type { Fail } from './fields'
 import { batchKeepsAPackShape, packForBatch } from './packsForBatch'
 import { isTooLongToSearch } from './searchWords'
 
+/** A text without its blanks, hyphens and underscores, in lower case: "rounded-box" and "Rounded box" are the kind `roundedBox`. */
+const runTogether = (text: string): string => text.toLowerCase().replace(/[\s_-]+/g, '')
+
+/** The kind that a text names by its id or its name; `art` is none here, for no operation takes it as a word alone. */
+function kindWritten(written: string): string | undefined {
+  const wanted = runTogether(written)
+  return Object.values(KINDS).find(({ kind, name }) => kind !== 'art' && [kind, name].some((text) => runTogether(text) === wanted))?.kind
+}
+
+/** The one sentence for a kind that was sent as a concept. */
+const isAKind = (kind: string): string => `"${kind}" is a kind, not a concept: send "kind": "${kind}" and leave "concept" out.`
+
+/** Ids to choose from, each as it is sent. */
+const oneOf = (ids: readonly string[]): string => ids.map((id) => `"${id}"`).join(' or ')
+
+/** Where a concept is looked up, for each door that an asker may have. */
+const SEARCH_THEM = `Search the concepts with the catalogue command ("${NAME.command} catalogue --search …"), the get_catalogue tool or GET /api/catalogue.`
+
 /** The one sentence for a concept that is not in the catalogue, with those that were most likely meant; an id of the pack of AWS is told that this copy has no such pack. */
 function notInCatalogue(written: string, ids: readonly string[]): string {
   return (
-    `"concept" ${show(written)} is not in the catalogue${isAwsIdAway(written) ? `: ${AWS_PACK_AWAY}` : ''}.${ids.length > 0 ? ` Did you mean ${ids.map((id) => `"${id}"`).join(' or ')}?` : ''} ` +
-    `Search the concepts with the catalogue command ("${NAME.command} catalogue --search …"), the get_catalogue tool or GET /api/catalogue.`
+    `"concept" ${show(written)} is not in the catalogue${isAwsIdAway(written) ? `: ${AWS_PACK_AWAY}` : ''}.${ids.length > 0 ? ` Did you mean ${oneOf(ids)}?` : ''} ${SEARCH_THEM}`
   )
 }
 
@@ -154,12 +172,8 @@ function pluralOfPartAsItsName(words: string[], concepts: readonly ConceptSpec[]
   return calledSo ? words : wordsOf(name)
 }
 
-/**
- * The concept a written id or name means, in the catalogue and in AWS's set; one that is in neither is refused
- * in the one sentence there is for it, with the concepts that were most likely meant. Whoever reads a concept
- * from outside asks here: the operations (src/api/ops.ts) and the reader of a filter (src/api/filterRead.ts).
- */
-export function findConcept(fail: Fail, written: string): ConceptSpec {
+/** The concept a written id or name means, in the catalogue and in AWS's set; undefined for one that is in neither. */
+function conceptOf(written: string): ConceptSpec | undefined {
   // By id from the catalogue and from AWS's set, else by name: the catalogue's concept first where both have one,
   // and a service before a resource icon, which is named by its service and its part ("AWS Lambda: Lambda Function").
   // A name is the app's, or AWS's own where the app words it otherwise ("Amazon Simple Storage Service"). Two names
@@ -167,20 +181,118 @@ export function findConcept(fail: Fail, written: string): ConceptSpec {
   // read once, not once for each name that it is held against. An icon's name is the same without its colon too.
   const key = nameKey(written)
   const named = (spec: ConceptSpec): boolean => [spec.name, awsOwnWords(spec.id).name, awsNameBefore(spec.id)].some((name) => name !== undefined && nameKey(name) === key)
-  const concept = conceptById(written) ?? CONCEPTS.find(named) ?? AWS_CONCEPTS.find(named) ?? iconNamed(written)
-  if (concept) return concept
+  return conceptById(written) ?? CONCEPTS.find(named) ?? AWS_CONCEPTS.find(named) ?? iconNamed(written)
+}
+
+/** The resource types that a name written as AWS writes a resource type's most likely meant: such a name can mean nothing else. */
+const typesMeant = (written: string): string[] => (namesCfnType(written) ? nearestCfnTypes(written) : [])
+
+/** The sentences that refuse a text which means no concept (`conceptOf`), with the concepts that were most likely meant. */
+function refusalOf(written: string): string {
   // The id of a copied pack's shape that is not laid is said as what it is, with how its pack stands: a shape of
   // the app's whose words it holds ("x-acme.database") is not what was meant.
   const folder = packOfCopiedShape(written)
-  if (folder !== null) return fail(copiedShapeSays(written, folder))
-  // A name written as AWS writes a resource type's can mean nothing else: the types nearest to it are named.
-  const types = namesCfnType(written) ? nearestCfnTypes(written) : []
-  if (types.length > 0) return fail(notInCatalogue(written, types))
-  return fail(`${notInCatalogue(written, offeredFor(written))}${batchKeepsAPackShape() ? ` ${PLACED_BY_ID} ${PACKS_LISTED}` : ''}`)
+  if (folder !== null) return copiedShapeSays(written, folder)
+  const kind = kindWritten(written)
+  if (kind) return isAKind(kind)
+  const types = typesMeant(written)
+  if (types.length > 0) return notInCatalogue(written, types)
+  return `${notInCatalogue(written, offeredFor(written))}${batchKeepsAPackShape() ? ` ${PLACED_BY_ID} ${PACKS_LISTED}` : ''}`
+}
+
+/**
+ * The concept a written id or name means, in the catalogue and in AWS's set; one that is in neither is refused
+ * in the one sentence there is for it, with the concepts that were most likely meant. Whoever reads a concept
+ * from outside asks here: the operations (src/api/ops.ts) and the reader of a filter (src/api/filterRead.ts).
+ */
+export function findConcept(fail: Fail, written: string): ConceptSpec {
+  return conceptOf(written) ?? fail(refusalOf(written))
+}
+
+/** How many concepts one refusal of a batch names at the most, the first with them. */
+const MOST_NAMED = 10
+
+/** What a shape is drawn as where no concept fits. */
+const NO_CONCEPT_FITS = 'No concept fits? Leave "concept" out and send "kind": "roundedBox" with your label.'
+
+/** The operations that add a shape: each takes a kind and a label in place of a concept. */
+const ADDS_A_SHAPE: ReadonlySet<unknown> = new Set(['addShape', 'wrapShapes'])
+
+/** The concept that an operation sends for a shape to be, as it was written; undefined for one that sends none. */
+function conceptSent(op: unknown): string | undefined {
+  if (!isRecord(op)) return undefined
+  const fields = ADDS_A_SHAPE.has(op.op) || op.op === 'updateShape' ? op : op.op === 'updateWhere' ? op.set : undefined
+  return isRecord(fields) && typeof fields.concept === 'string' ? fields.concept : undefined
+}
+
+/** What the refusal of a batch says of one more text that means no concept, after the text and its place. */
+function alsoRefused(written: string): string {
+  if (packOfCopiedShape(written) !== null) return 'no shape of a pack has this id here'
+  const kind = kindWritten(written)
+  if (kind) return `a kind, send "kind": "${kind}"`
+  const types = typesMeant(written)
+  const ids = types.length > 0 ? types : offeredFor(written)
+  return ids.length > 0 ? oneOf(ids.slice(0, MOST_MEANT)) : 'nothing near'
+}
+
+/**
+ * The refusal of an operation, with every other concept of the batch that is refused too: a batch is read up to
+ * its first fault, and an asker that is told of all of them mends them in one go. Any other refusal is answered
+ * as it came. Each text is named once, with the first operation that sends it.
+ * @param message what operation `at` was refused with
+ */
+export function withOtherConcepts(message: string, ops: readonly unknown[], at: number): string {
+  const first = conceptSent(ops[at])
+  if (first === undefined || conceptOf(first)) return message
+  const kind = kindWritten(first)
+  if (message !== (kind && isAKind(kind)) && !message.startsWith(`"concept" ${show(first)} `)) return message
+  const named = new Set([nameKey(first)])
+  const others: Array<{ written: string; index: number }> = []
+  for (let index = at + 1; index < ops.length && others.length < MOST_NAMED; index++) {
+    const written = conceptSent(ops[index])
+    if (written === undefined || named.has(nameKey(written))) continue
+    named.add(nameKey(written))
+    if (!conceptOf(written)) others.push({ written, index })
+  }
+  const told = others.slice(0, MOST_NAMED - 1)
+  const said = [message]
+  if (told.length > 0) {
+    const more = others.length > told.length ? '; and more after these' : ''
+    said.push(`Also not in the catalogue: ${told.map(({ written, index }) => `${show(written)} (ops[${index}]): ${alsoRefused(written)}`).join('; ')}${more}.`)
+  }
+  const unknown = [first, ...told.map(({ written }) => written)].filter((written) => packOfCopiedShape(written) === null && !kindWritten(written))
+  if (unknown.length > 0 && !message.includes(SEARCH_THEM)) said.push(SEARCH_THEM)
+  if (unknown.length > 0 && [at, ...told.map(({ index }) => index)].some((index) => ADDS_A_SHAPE.has((ops[index] as Record<string, unknown>).op))) said.push(NO_CONCEPT_FITS)
+  return said.join(' ')
 }
 
 /** How many concepts a refusal offers at the most. */
 const MOST_OFFERED = 3
+
+/** How many it offers at the most where it answers by what the words mean: the one or two that fit best. */
+const MOST_MEANT = 2
+
+/** A word as it was written, then in the singular where it ends as a plural does. */
+function alsoInSingular(word: string): string[] {
+  if (word.length <= 3 || !word.endsWith('s')) return [word]
+  return [word, word.endsWith('ies') ? `${word.slice(0, -3)}y` : word.slice(0, -1)]
+}
+
+/** A shape of a pack that keeps growing (`FIRST_SETS`): a guess means it only where it holds the written words in its name. */
+const ofGrowingPack = (spec: ConceptSpec): boolean => FIRST_SETS.some(({ pack }) => spec.id.startsWith(`${pack}-`))
+
+/** The shapes that are called by a word, by their id or their name. A word of several parts has hyphens between them. */
+const calledBy = (word: string, shapes: readonly ConceptSpec[]): ConceptSpec[] => shapes.filter((spec) => [spec.id, spec.name].some((text) => wordsOf(text).join('-') === word))
+
+/** The shapes that the table of stand-in words names for a word (`alsoMeant`), in its order. */
+const stoodFor = (word: string, shapes: readonly ConceptSpec[]): ConceptSpec[] => alsoMeant(word).flatMap((name) => calledBy(name, shapes))
+
+/** The shapes that have a word among their everyday words, but for those of a growing pack: the general ones, else those that name a product. */
+function knownBy(word: string, shapes: readonly ConceptSpec[]): ConceptSpec[] {
+  const known = shapes.filter((spec) => !ofGrowingPack(spec) && wordsOf(spec.words ?? '').includes(word))
+  const general = known.filter((spec) => !aProductGivesWay(spec.id, word))
+  return general.length > 0 ? general : known
+}
 
 /**
  * The ids of the concepts that a refusal offers for a text which names none, the likeliest first: a shape that came
@@ -192,14 +304,31 @@ export function offeredFor(written: string, catalogue: readonly ConceptSpec[] = 
   const words = wordsOf(written)
   const plain = words.join(' ')
   const names = (spec: ConceptSpec): boolean => textsOf(spec).some((text) => wordsOf(text).join(' ') === plain)
-  return offeredLateShapesLast(catalogue, (among) => likelyMeant(written, among), { words, names }, past).slice(0, MOST_OFFERED)
+  // In the singular too: "Failing checks" is held by the shape Failing check. An id of an extension ("x-costs") is no English name.
+  const held = written.startsWith('x-') || alsoInSingular(words[words.length - 1] ?? '').some((last) => catalogue.some((spec) => holdsAll(spec, [...words.slice(0, -1), last].filter(Boolean))))
+  const offered = (lastWord: LastWordRead): readonly string[] => offeredLateShapesLast(catalogue, (among) => likelyMeant(written, among, lastWord), { words, names }, past)
+  const found = offered(held ? 'not' : 'as a name')
+  return (found.length > 0 || held || words.length < 2 ? found : offered('as an everyday word')).slice(0, MOST_OFFERED)
 }
+
+/** Whether the own words of a concept hold every one of these words, and there is a word. */
+function holdsAll(spec: ConceptSpec, words: readonly string[]): boolean {
+  const own = new Set(textsOf(spec).flatMap(wordsOf))
+  return words.length > 0 && words.every((word) => own.has(word))
+}
+
+/**
+ * How the last of several words is read alone ("payment-gateway" is a gateway): not where a shape holds every
+ * word, one that stands back too; else as what a shape is called or the table of stand-in words has; and as an
+ * everyday word of a shape only where nothing else was found.
+ */
+type LastWordRead = 'not' | 'as a name' | 'as an everyday word'
 
 /**
  * The ids of the concepts that a text which names none most likely meant, the likeliest first: among these shapes
  * of the catalogue and AWS's set. A refusal asks through `offeredFor`.
  */
-function likelyMeant(written: string, catalogue: readonly ConceptSpec[]): string[] {
+function likelyMeant(written: string, catalogue: readonly ConceptSpec[], lastWord: LastWordRead): string[] {
   const concepts = [...catalogue, ...AWS_CONCEPTS]
   // One suggestion per concept: its id, which is what an op takes (the name differs only in case and spaces).
   // One of AWS's is also compared by what people call it ("S3") and by its label ("AWS S3"), which no op takes.
@@ -242,25 +371,20 @@ function likelyMeant(written: string, catalogue: readonly ConceptSpec[]): string
   const aLetterAway = (plain.length > 3 ? askedFirst(specsOf(texts.filter(oneAway))) : []).filter((spec) => exact.every((one) => ofCatalogue(one) !== ofCatalogue(spec)))
   // 3. The concepts whose own words hold every word written, for an id that was guessed with a part left out
   //    ("aws-bedrock-claude", "aws-opensearch"): after an exact one only where that is not of the list asked for.
-  const holding = askedFirst(
-    all.filter((spec) => {
-      const own = new Set(textsOf(spec).flatMap(wordsOf))
-      return said.length > 0 && said.every((word) => own.has(word))
-    }),
-  )
+  const holding = askedFirst(all.filter((spec) => holdsAll(spec, said)))
   const ofTheMakerNamed = (spec: ConceptSpec): boolean => oneMaker && !vendor && makerOf.get(spec.id) === makersNamed[0]
   // A shape of the pack "Identity parts" is no slip of the pen where a concept holds the written words whole
   // ("permissions" is a service of AWS, not the shape Permission), and neither is a shape of the maker that is named
   // ("gcp cloud vpc" is Google Cloud VPC, one letter from the id of Google Cloud VPN).
   const nearly = aLetterAway.filter((spec) => !((ofIdentityParts(spec) || ofTheMakerNamed(spec)) && holding.length > 0))
   // 4. And where nothing is called so and no concept holds the words, the nearest by their letters, as always. Not
-  //    where nothing but the vendor's word was written (nothing is near an empty text), and a text of fewer than
-  //    three letters or digits is near only what is ONE letter away: two letters from it is every two-letter word
-  //    ("MQ", "IQ", "S3"). A text is measured only against those whose length is within its reach.
+  //    where nothing but the vendor's word was written (nothing is near an empty text), and a text of five
+  //    letters or fewer is near only what is ONE letter away: two letters from a short word is another word ("lock"
+  //    is no slip for "slack"). A text is measured only against those whose length is within its reach.
   const reach = Math.max(2, Math.floor(written.length / 3))
   const size = written.toLowerCase().length
   const inReach = texts.filter((text) => Math.abs(text.toLowerCase().length - size) <= reach)
-  const byLetters = said.length === 0 ? [] : closest(written, inReach, 6).filter((text) => said.join('').length >= 3 || distance(written, text) <= 1)
+  const byLetters = said.length === 0 ? [] : closest(written, inReach, 6).filter((text) => plain.length > 5 || distance(written, text) <= 1)
   // 5. One word too many, where no step before found a concept ("aws_s3_bucket", "aws-bedrock-nova-pro", "Guardrails
   //    for Amazon Bedrock"): a concept is counted by how many of the written words its own words hold (all of them
   //    where they are one of its words written apart: "open search"), and by one more where a run of the written
@@ -304,6 +428,7 @@ function likelyMeant(written: string, catalogue: readonly ConceptSpec[]): string
   const wordsNameAnother = (spec: ConceptSpec): boolean =>
     worded.includes(spec) && said.some((word) => !ownWordsOf(spec).has(word) && worded.some((other) => ownWordsOf(other).has(word)))
   const lettered = worded.length > 0 ? byLetters.filter((text) => distance(written, text) <= 2) : byLetters
+  const nearByLetters = specsOf(lettered).filter((spec) => !wordsNameAnother(spec))
   // A resource icon whose name the written words say ("DynamoDB Table", "aws-dynamodb-table") is named before every
   // other, and after a concept that is called exactly so: a service before an icon, as where a name is found.
   // Where no icon is named so and no concept is called so, one icon more stands first only where the words name
@@ -340,11 +465,44 @@ function likelyMeant(written: string, catalogue: readonly ConceptSpec[]): string
   const oneOrTwo = allThatRunLikeIt.length <= 2 ? allThatRunLikeIt.filter((spec) => !found.includes(spec)) : []
   const ofAws = [...found, ...oneOrTwo].slice(0, 2)
   const awsHas = awsMayLead && ofAws.length === 0 ? drawnForAws() : ofAws
-  const steps = exact.length > 0 ? [awsHas, exact, icons, nearly, exact.some(asked) ? [] : holding.filter(asked)] : [icons, nearly, holding, ...(holding.length > 0 ? [] : [specsOf(lettered).filter((spec) => !wordsNameAnother(spec)), worded])]
   // Among the concepts that one step finds, a shape that names a product stands after those that name none, unless a
   // word that was written is the product's own (`aProductGivesWay`): "claude" names Claude Code before Claude Duet.
   // A product of the one maker that the text names gives way to none.
   const givesWay = new Set(all.filter((spec) => !ofTheMakerNamed(spec) && said.every((word) => aProductGivesWay(spec.id, word))))
   const generalFirst = (step: ConceptSpec[]): ConceptSpec[] => [...step.filter((spec) => !givesWay.has(spec)), ...step.filter((spec) => givesWay.has(spec))]
-  return [...new Set(steps.flatMap(generalFirst).map((spec) => spec.id))]
+  // 6. What the words mean, before what only looks like them. The table of stand-in words answers the text whole
+  //    ("rate-limit") before a concept that only holds it; not before one that is what it says, of the list asked
+  //    for and with a name that ends with the word ("Merge queue" is a queue, "Customer need" is no customer).
+  //    Where no concept holds the words, the everyday words of the shapes answer the text whole, and then the last
+  //    word, the noun of an English name, is asked for alone ("payment-gateway" is a gateway), unless a concept
+  //    holds two of the written words (`LastWordRead`). Each is read as it is written and in the singular. Where the
+  //    text names one maker, all of it gives way to each product of that maker that a step found.
+  const meant = (): ConceptSpec[] => {
+    if (said.length === 0 || exact.length > 0 || icons.length > 0 || nearly.length > 0) return []
+    if (oneMaker && [...holding, ...worded].some(ofNamedMaker)) return []
+    const last = said[said.length - 1]
+    if (holding.some((spec) => asked(spec) && !ofGrowingPack(spec) && textsOf(spec).some((text) => wordsOf(text).pop() === last))) return []
+    const shapes = catalogue.filter(mayBeNamed)
+    const read = (word: string, by: typeof calledBy): ConceptSpec[] => alsoInSingular(word).map((one) => by(one, shapes)).find((found) => found.length > 0) ?? []
+    const whole = said.join('-')
+    const stands = read(whole, stoodFor)
+    if (stands.length > 0) return said.length > 1 ? [...stands, ...read(last, calledBy)] : stands
+    if (holding.length > 0) return []
+    const known = read(whole, knownBy)
+    const twoHeld = worded.some((spec) => said.filter((word) => ownWordsOf(spec).has(word)).length > 1)
+    // A service of AWS that a run of the words calls is what they are about ("S3 bucket policy").
+    const ofAService = worded.some((spec) => spec.aws !== undefined && runOf(spec).length > 0)
+    if (known.length > 0 || said.length === 1 || twoHeld || ofAService || lastWord === 'not') return known
+    if (lastWord === 'as an everyday word') return read(last, knownBy).slice(0, 1)
+    // What the steps before found stands where it has the last word's shape already, and where the word is "service",
+    // which says little behind the name of another shape.
+    const called = read(last, calledBy)
+    const before = [...nearByLetters, ...worded]
+    const namesAnother = alsoInSingular(last).includes('service') && worded.some((spec) => !called.includes(spec) && runOf(spec).length > 0)
+    if (namesAnother || called.some((spec) => before.includes(spec))) return []
+    return called.length > 0 ? called : read(last, stoodFor)
+  }
+  const steps = exact.length > 0 ? [awsHas, exact, icons, nearly, exact.some(asked) ? [] : holding.filter(asked)] : [icons, nearly, holding, ...(holding.length > 0 ? [] : [nearByLetters, worded])]
+  const byMeaning = [...new Set(meant())].slice(0, MOST_MEANT)
+  return [...new Set((byMeaning.length > 0 ? byMeaning : steps.flatMap(generalFirst)).map((spec) => spec.id))]
 }

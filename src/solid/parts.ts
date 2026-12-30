@@ -29,9 +29,9 @@ interface Painted {
 }
 
 interface Placed extends Painted {
-  /** The middle of the part. */
+  /** The middle of the part; of an outline, where the 0 0 of its path stands, at its foot. */
   at: Triple
-  /** Degrees about x, y and z, about the part's middle. */
+  /** Degrees about x, y and z, about the point that `at` names. */
   turn?: Triple
 }
 
@@ -184,7 +184,7 @@ function readPart(value: unknown, number: number): ShapePart | string[] {
     if (numbers(value.at, 3)) {
       places.push(...value.at)
       placed.at = keptTriple(value.at)
-    } else problems.push(say.at())
+    } else problems.push(say.at(kind))
     if (value.turn !== undefined) {
       if (!numbers(value.turn, 3)) problems.push(say.turn())
       else {

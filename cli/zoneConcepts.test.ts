@@ -50,14 +50,14 @@ const shapes = (text: string): Array<[string, string]> => [...text.matchAll(/^ *
 
 describe('superglass catalogue, of a concept that is drawn as a zone', () => {
   it('says zone in the column SHAPE of each such concept and of no other', async () => {
-    const zones = shapes(await printed(['catalogue'])).filter(([, shape]) => shape === 'zone').map(([id]) => id)
+    const zones = shapes(await printed(['catalogue', '--all'])).filter(([, shape]) => shape === 'zone').map(([id]) => id)
     // The table lists section by section; the catalogue's own order differs.
     expect([...zones].sort()).toEqual([...ZONES].sort())
     expect(zones).toContain('sandbox')
   })
 
   it.each([
-    ['with no option', ['catalogue'], '  sandbox                     zone     440x300  #8a94a6  An isolated workspace where an agent runs code'],
+    ['with --all', ['catalogue', '--all'], '  sandbox                     zone     440x300  #8a94a6  An isolated workspace where an agent runs code'],
     ['with --group', ['catalogue', '--group', 'Tools'], '  sandbox                     zone     440x300  #8a94a6  An isolated workspace where an agent runs code'],
     ['with --search', ['catalogue', '--search', 'sandbox'], 'sandbox                                 zone     440x300  #8a94a6  An isolated workspace where an agent runs code'],
   ])('prints the row of sandbox %s as it did, letter for letter', async (_what, args, row) => {
@@ -65,7 +65,7 @@ describe('superglass catalogue, of a concept that is drawn as a zone', () => {
   })
 
   it('says once where it lists the whole catalogue, under the heading of the concepts, what zone means and that --kind draws a plain shape', async () => {
-    const all = await printed(['catalogue'])
+    const all = await printed(['catalogue', '--all'])
     expect(ZONE_COLUMN_MEANS).toBe(SENTENCE)
     expect(SENTENCE.length).toBeLessThanOrEqual(160)
     expect(all).toContain(`${HEADING}\n${SENTENCE}\n\n`)

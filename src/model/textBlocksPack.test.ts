@@ -263,6 +263,7 @@ describe('what was there before the pack "Text blocks"', () => {
   })
 
   it('refuses, as before, a word of its hint and an everyday word that an agent writes as the name of a shape', () => {
-    for (const written of ['heading', 'headline', 'text', 'monospace', 'font', 'line']) expect(() => put(written), written).toThrow('is not in the catalogue')
+    for (const written of ['heading', 'headline', 'monospace', 'font', 'line']) expect(() => put(written), written).toThrow('is not in the catalogue')
+    expect(() => put('text')).toThrow('"text" is a kind, not a concept')
   })
 })

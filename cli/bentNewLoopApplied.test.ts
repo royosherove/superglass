@@ -78,7 +78,7 @@ describe('a loop made bent by superglass apply', () => {
   })
 
   it('the help of the operation names the two fields', async () => {
-    const help = (await arch3d(root, ['apply', '--help'])).out
+    const help = (await arch3d(root, ['apply', '--help', 'all'])).out
     expect(help).toContain('outBends, backBends (the points that bend the way out and the way back: a list of {at, by} for each side, as updateLoop takes it')
   })
 })

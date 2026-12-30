@@ -131,6 +131,8 @@ async function up(page: Page, address: string): Promise<string[]> {
 const stageName = (page: Page): Promise<string> => page.evaluate(() => window.__app.useDoc.getState().doc.name as string)
 const named = (page: Page): string | null => new URL(page.url()).searchParams.get('doc')
 const list = (asked: readonly string[]): string[] => asked.filter((request) => request === 'GET /api/diagrams')
+/** What was asked on the way to a drawing: other parts of the page ask for things of their own in between. */
+const towardsDrawing = (asked: readonly string[]): string[] => asked.filter((request) => request === 'GET /api/health' || request.startsWith('GET /api/diagrams'))
 
 test('a new browser opens the diagram of the workspace that was changed last, never the empty diagram first; its address names it, and a reload comes back to it', async ({ page, baseURL }, info) => {
   // By its name the newest stands in the middle of the server's list.
@@ -144,7 +146,7 @@ test('a new browser opens the diagram of the workspace that was changed last, ne
     await expect(page.locator(HINT)).toHaveCount(0)
     expect(await emptyWasDrawn()).toBe(false)
     expect(named(page)).toBe('beta')
-    expect(server.asked.slice(0, 3)).toEqual(['GET /api/health', 'GET /api/diagrams', 'GET /api/diagrams/beta'])
+    expect(towardsDrawing(server.asked).slice(0, 3)).toEqual(['GET /api/health', 'GET /api/diagrams', 'GET /api/diagrams/beta'])
     expect(await page.evaluate((key) => window.localStorage.getItem(key), DRAWING), 'the workspace’s diagram is not kept as the browser’s own').toBeNull()
 
     await page.reload()

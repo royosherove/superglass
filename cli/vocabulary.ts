@@ -20,10 +20,10 @@ import { FORMS_READ } from '../src/drop/words'
 import { PARTS_MARK } from '../src/solid/words'
 
 /**
- * The operation vocabulary, written out once for readers: `superglass apply --help` prints it whole, and the MCP
- * server's `get_catalogue` answers it a piece at a time (`opsAsked`), since an agent program cuts a long tool
- * description off: the list of all operations with the rules of every batch, or one operation whole with the
- * rules that are about it (`RULES_WITH`). docs/api.md is the full reference; `applyOps` in src/api is what
+ * The operation vocabulary, written out once for readers. An agent program cuts a long answer off, so it is told
+ * a piece at a time: `superglass apply --help` lists every operation in one line with the rules of every batch
+ * (`opsInBrief`), and the MCP server's `get_catalogue` does the same in its own words (`opsAsked`); both say one
+ * operation whole with the rules that are about it (`RULES_WITH`). `superglass apply --help all` prints the whole. docs/api.md is the full reference; `applyOps` in src/api is what
  * actually reads an operation.
  *
  * vocabulary.test.ts holds this table to the implementation: every operation is here, every field listed is
@@ -621,6 +621,29 @@ const rulesListed = (): string[] => [
 
 /** One operation as text: what it does, its fields and one example. */
 const opEntry = (doc: OpDoc, indent: string): string[] => [`${indent}${doc.op}: ${doc.does}.`, `${indent}  ${doc.signature}`, `${indent}  ${JSON.stringify(doc.example)}`]
+
+/** The most letters of a line `does` that the short list prints whole. */
+const LISTED_WHOLE = 150
+
+/** Where a line `does` says which command of the page does the same: ", as Group does in the app". */
+const AS_ON_THE_PAGE = /, as [^,:;]* (?:in the app|pane does)(?=[,:;]|$)/
+
+/**
+ * What an operation does, as the short list says it: whole where it is short, else its first clause without what
+ * stands in brackets. What the page calls it is left out: whoever reads this list has no page before them.
+ */
+function doesInBrief(does: string): string {
+  const said = does.replace(AS_ON_THE_PAGE, '')
+  return said.length <= LISTED_WHOLE ? said : said.replace(/ \([^()]*\)/g, '').split(/[:;.] /)[0]
+}
+
+/** The rules of every batch and one line for each operation: the first answer about the vocabulary. */
+export function opsInBrief(indent = ''): { rules: string; operations: string } {
+  return {
+    rules: rulesListed().map((rule) => `${indent}- ${rule}`).join('\n'),
+    operations: OPS.map((doc) => `${indent}${doc.op}: ${doesInBrief(doc.does)}`).join('\n'),
+  }
+}
 
 /** The vocabulary as text: one entry per operation, with its fields and one example. */
 export function opsReference(indent = ''): string {

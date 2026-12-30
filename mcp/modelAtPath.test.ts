@@ -29,7 +29,7 @@ import { closeThreeDoors, DIAGRAM, documentIn, freshWorkspace } from './threeDoo
 
 const FORM_TYPE = 'application/octet-stream' as const
 /** The letters of the description of add_shapes before the sentence of "model": for an agent outside, and as the chat is handed it. */
-const BEFORE = { outside: 1124, chat: 1080 }
+const BEFORE = { outside: 1230, chat: 1186 }
 
 /** A made-up model: a cube of twelve triangles, as a binary STL. A wider one lies outside every workspace. */
 let gate: Buffer

@@ -818,9 +818,12 @@ export function createLayer(name: string, index = 0, id?: ID): Layer {
   }
 }
 
+/** The name of the layer that every new diagram starts with. */
+export const FIRST_LAYER_NAME = 'Layer 1'
+
 /** The one empty layer that every new diagram starts with. */
 export function createFirstLayer(id?: ID): Layer {
-  return createLayer('Layer 1', 0, id)
+  return createLayer(FIRST_LAYER_NAME, 0, id)
 }
 
 export function createDocument(name = 'Untitled diagram'): ArchDocument {

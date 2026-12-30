@@ -105,7 +105,7 @@ describe('what the check says of a loop that has no room', () => {
       '{"findings":[],"checked":[{"diagram":null,"shapes":4,"connectors":0,"findings":0}],"notChecked":[]}',
     )
     expect(describeCheck(checkReport(homeLoops()))).toBe(
-      'Nothing to fix: no shapes overlap, no connector runs through a shape, along another or round on itself, every label has room on its shape at the size the document draws it.\nChecked 1 diagram:\n- main: 4 shapes, 0 connectors: nothing to fix\n',
+      'Nothing to fix: no shapes overlap, no connector runs through a shape, along another or round on itself, no shown layer is left empty, every label has room on its shape at the size the document draws it. Judged in the flat view. In 3D: look at a picture.\nChecked 1 diagram:\n- main: 4 shapes, 0 connectors: nothing to fix\n',
     )
   })
 })

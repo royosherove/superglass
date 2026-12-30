@@ -26,7 +26,7 @@ async function typed(...args: string[]): Promise<{ code: number; out: string; er
   return { code, out: out.join('\n'), err: err.join('\n') }
 }
 
-const WHOLE = COMMANDS.filter(({ name }) => name === 'apply').map(commandHelp).join('')
+const IN_BRIEF = COMMANDS.filter(({ name }) => name === 'apply').map(commandHelp).join('')
 
 describe('apply --help with an operation', () => {
   it.each(OPS.map(({ op }) => op))('says %s alone: what it does, its fields, an example and its rules, then how it is sent', async (op) => {
@@ -42,9 +42,9 @@ describe('apply --help with an operation', () => {
     expect((await typed('help', 'apply', 'linkSubDiagram')).out).toBe(out)
   })
 
-  it('is the whole help where no word stands after --help', async () => {
-    for (const line of [['apply', '--help'], ['apply', 'checkout', '--help'], ['apply', 'checkout', 'ops.json', '-h'], ['help', 'apply'], ['help', 'apply', '--json']]) expect((await typed(...line)).out).toBe(WHOLE)
-    expect(WHOLE).toContain('superglass apply --help <operation>')
+  it('is the help in brief where no word stands after --help', async () => {
+    for (const line of [['apply', '--help'], ['apply', 'checkout', '--help'], ['apply', 'checkout', 'ops.json', '-h'], ['help', 'apply'], ['help', 'apply', '--json']]) expect((await typed(...line)).out).toBe(IN_BRIEF)
+    expect(IN_BRIEF).toContain('superglass apply --help <operation>')
   })
 
   it('refuses a word that is no operation, with the nearest name, and a second word', async () => {

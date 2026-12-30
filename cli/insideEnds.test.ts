@@ -122,7 +122,7 @@ describe('superglass apply: "fromInside", "toInside" and unwrapShape', () => {
     const { updatedAt: _then, ...was } = before
     const { updatedAt: _now, ...is } = await saved()
     expect(is).toEqual(was)
-    expect((await arch3d(['apply', '--help'])).out).toContain('{"op":"moveInto","shapes":["Orders","Payments"],"into":"Shipping"}')
+    expect((await arch3d(['apply', '--help', 'all'])).out).toContain('{"op":"moveInto","shapes":["Orders","Payments"],"into":"Shipping"}')
   })
 
   it('a refusal says what is there, and the file is as it was', async () => {
@@ -138,7 +138,7 @@ describe('superglass apply: "fromInside", "toInside" and unwrapShape', () => {
   })
 
   it('the help of superglass apply lists the two fields and unwrapShape, with an example', async () => {
-    const help = (await arch3d(['apply', '--help'])).out
+    const help = (await arch3d(['apply', '--help', 'all'])).out
     expect(help).toContain('unwrapShape: unwrap a shape, the reverse of wrapShapes')
     expect(help).toContain('{"op":"unwrapShape","shape":"Payments"}')
     expect(help.match(/fromInside, toInside/g)?.length).toBe(2)

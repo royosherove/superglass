@@ -3,7 +3,7 @@ import {
   conceptLook,
   createDocument,
   createEdge,
-  createFirstLayer,
+  FIRST_LAYER_NAME,
   createLayer,
   createNode,
   LINE_COLORS,
@@ -205,7 +205,7 @@ import { NOT_BUNDLED } from './bundlesSaid'
 import { copiesLaidSaid } from './copiesLaidSaid'
 import { arrangingCures, checkContent, checkWork, columnsWidth, loopsLeft, summarizeFindings } from './check'
 import type { LoopsKept } from './check'
-import { findConcept } from './conceptNamed'
+import { findConcept, withOtherConcepts } from './conceptNamed'
 import { writeCover } from './coverDoor'
 import { removeDecisionNamed, setDecision as setDecisionBy } from './decisions'
 import { CONNECTOR_TEXT_COLOURS } from './diff'
@@ -2458,7 +2458,7 @@ function resolveLayer(c: Context, scope: Scope, reference: unknown, field: strin
   return c.fail(
     `"${field}" ${show(reference)} is not the id or the name of a layer in ${scope.where}.` +
       `${didYouMean(reference, layers.flatMap((l) => [l.name, l.id]))} Layers there, top first: ${listed([...layers].reverse().map(nameLayer))}. ` +
-      (normal(reference) === normal(createFirstLayer().name) ? 'The empty first layer of a diagram goes by itself when a batch gives the diagram layers of its own. ' : '') +
+      (normal(reference) === normal(FIRST_LAYER_NAME) ? 'The empty first layer of a diagram goes by itself when a batch gives the diagram layers of its own. ' : '') +
       'Add one with { "op": "addLayer", "name": … }.',
   )
 }
@@ -10324,7 +10324,7 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
     ops.forEach((raw, index) => {
       const name = opName(raw)
       const fail: Fail = (message) => {
-        throw new OpError(index, name || 'unknown', message)
+        throw new OpError(index, name || 'unknown', withOtherConcepts(message, ops, index))
       }
       if (!isRecord(raw)) fail(`an operation is an object like { "op": "addShape", … }, not ${show(raw)}.`)
       if (!Object.hasOwn(HANDLERS, name)) {

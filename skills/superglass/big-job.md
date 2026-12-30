@@ -12,7 +12,7 @@ For more than three diagrams, or diagrams inside shapes. Do the steps in this or
    sg start --no-open --no-connect
    sg doctor                              # the line Pictures must say ok
    ```
-2. **Choose the shapes** for the whole job at once: `sg catalogue --search "<word>"` for each part. Keep a list of the ids that you will use.
+2. **Choose the shapes** for the whole job at once, all in one call: `sg catalogue --search "<word>" --search "<word>"`. Keep a list of the ids that you will use.
 3. **One file of operations a diagram**, named by its id in lower case: `orders.ops.json`. Give layers, shapes and connectors an `id` of your own. An `id` is used once in the whole drawing, the diagrams inside its shapes included.
 
    ```json
@@ -60,8 +60,8 @@ For more than three diagrams, or diagrams inside shapes. Do the steps in this or
    ```
 
    Look at all three pictures. What is wrong here is wrong in every diagram that you make after it.
-6. **Then the rest**: the same lines for each file, in a script. Where one is refused, mend its file and send it again before you go on. A diagram that a script made is changed in its file of operations, not beside it: the next run of the script would lose the change.
-7. **Fix** what `findings` of the check lists: `kind`, `shapes`, `connectors` and `diagram` (left out for the main one). A label that is too long: put the long text into `explanation`. A connector through a shape: move a shape, or give the connector `waypoints`.
+6. **Then the rest**: the same lines for each file, in a script, without `sg check`: the next step checks them all. Where one is refused, mend its file and send it again before you go on. A diagram that a script made is changed in its file of operations, not beside it: the next run of the script would lose the change.
+7. **Check them all in one command**: `sg check --all` gives a line for each and names what was not read. A script reads `sg check --all --json`: `results` holds an answer for each diagram. Then **fix** what its `findings` list: `kind`, `shapes`, `connectors` and `diagram` (left out for the main one). A label that is too long: put the long text into `explanation`. A connector through a shape: move a shape, or give the connector `waypoints`.
 8. **Stories last**: `sg scenario orders "One order" --from orders.story.json --dry-run`, then without `--dry-run` (`factories.md` says what the file holds).
 9. **Tell the person** the address of each (`sg open orders --print`) and what the check still says.
 

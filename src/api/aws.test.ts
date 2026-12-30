@@ -566,8 +566,8 @@ describe('an operation takes an AWS concept', () => {
     ['Table storage', ['table', 'storage']],
     ['App Service', ['azure-app-service']],
     ['Cloud Functions', ['gcp-cloud-run-functions']],
-    ['the bucket', []],
-    ['a bucket', []],
+    ['the bucket', ['storage']],
+    ['a bucket', ['storage']],
   ] as const)('names no icon of AWS\'s for "%s": AWS was not named, or it drew no such part of the service', (written, named) => {
     expect(suggested(written)).toEqual(named)
   })
@@ -678,7 +678,7 @@ describe('an operation takes an AWS concept', () => {
     vi.mocked(awsResourceDrawn).mockClear()
     expect(suggested('the agent')).toEqual(['agent'])
     expect(suggested('message-queue')).toEqual(['event-message', 'c4-queue'])
-    expect(suggested('bucket')).toEqual(['budget', 'aws-braket'])
+    expect(suggested('bucket')).toEqual(['storage'])
     expect(vi.mocked(awsResourceDrawn)).not.toHaveBeenCalled()
     expect(suggested('KMS key')).toEqual(['aws-key-management-service'])
     expect(vi.mocked(awsResourceDrawn)).toHaveBeenCalledTimes(1)
@@ -686,7 +686,7 @@ describe('an operation takes an AWS concept', () => {
 
   it('names an icon so only where no concept of AWS is called by the words written, and never for a text longer than a search reads', () => {
     // One word, a word that is a service's own, and a word that the search does not pass over: answered as before.
-    expect(suggested('bucket')).toEqual(['budget', 'aws-braket'])
+    expect(suggested('bucket')).toEqual(['storage'])
     expect(suggested('S3')).toEqual(['aws-simple-storage-service'])
     expect(suggested('bucket for s3')).toEqual(['aws-simple-storage-service'])
     // Words that a concept of AWS is called by in another writing mean that concept: not the part that AWS drew by the same words.

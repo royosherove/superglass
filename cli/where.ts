@@ -231,6 +231,12 @@ export function forgivingId(written: string): { current: () => string; run: <T>(
   }
 }
 
+/** An id in hand: how it is said, and how what is asked of its diagram is asked. */
+type IdInHand = ReturnType<typeof forgivingId>
+
+/** An id out of the workspace's own list: that one to the letter, where `forgivingId` would find the diagram of a like name first. */
+export const exactId = (id: string): IdInHand => ({ current: () => id, run: (action) => action(id) })
+
 /** What a command says where the address answers as a server of the app does and hands back, for a drawing, something that is none. */
 export const noDrawingSaid = (url: string): string =>
   `What answers at ${url} is not ${NAME.withArticle} server that this command can read a drawing from. Give the address of your ${NAME.display} server with --server, or work on a folder with --dir.`
@@ -247,8 +253,7 @@ function hasThePartsOfADrawing(answer: unknown): boolean {
   return isObject(settings) && Array.isArray(layers) && Array.isArray(views) && isObject(nodes) && isObject(edges)
 }
 
-function serverHandle(client: ArchClient, written: string, workspace: string): DiagramHandle {
-  const id = forgivingId(written)
+function serverHandle(client: ArchClient, id: IdInHand, workspace: string): DiagramHandle {
   return {
     kind: 'server',
     id: id.current,
@@ -288,8 +293,7 @@ function noRevisions(ifRevision: number | undefined): void {
   }
 }
 
-function folderHandle(workspace: Workspace, written: string, cwd: string): DiagramHandle {
-  const id = forgivingId(written)
+function folderHandle(workspace: Workspace, id: IdInHand, cwd: string): DiagramHandle {
   // The file that `remove` took away: an answer names it, and no longer finds it.
   let removed: string | undefined
   const file = (): string => removed ?? diagramFile(workspace.dir, id.current())
@@ -469,10 +473,14 @@ function fileHandle(file: string, cwd: string): DiagramHandle {
   }
 }
 
+/** A diagram of a workspace that is found already, for a command that works on several of them. */
+export function inWorkspace(where: Where, id: IdInHand, cwd: string): DiagramHandle {
+  return where.kind === 'server' ? serverHandle(where.client, id, where.health.workspace) : folderHandle(where.workspace, id, cwd)
+}
+
 /** The diagram a command line names: a file, or an id in the workspace the globals point at. */
 export async function openDiagram(written: string, globals: Globals, io: Io): Promise<DiagramHandle> {
   const ref = parseDiagramRef(written, io.cwd, io.home)
   if (ref.kind === 'file') return fileHandle(ref.path, io.cwd)
-  const where = await resolveWhere(globals, io)
-  return where.kind === 'server' ? serverHandle(where.client, ref.id, where.health.workspace) : folderHandle(where.workspace, ref.id, io.cwd)
+  return inWorkspace(await resolveWhere(globals, io), forgivingId(ref.id), io.cwd)
 }

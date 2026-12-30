@@ -73,7 +73,7 @@ describe('no rule is lost', () => {
   })
 
   it('the help of apply says every rule, each a line of its own, in the order of the table', () => {
-    const help = drawingCommands.find((command) => command.name === 'apply')?.help ?? ''
+    const help = drawingCommands.find((command) => command.name === 'apply')?.helpOn?.('all') ?? ''
     expect(help).toContain(`\nRules\n${OPS_RULES.map((rule) => `  - ${rule}`).join('\n')}\n\nOperations`)
     expect(OPS_RULES).toHaveLength(SAID_WITH.length + KEPT)
   })

@@ -7,7 +7,8 @@ import { exactRoutes, routeEdge, ROUTE_METRICS } from '../geometry/routing'
 import { planLength, runsRound, selfCrossings, turningCorners, turnsBack } from '../geometry/selfCross'
 import { KINDS, nodeLabelPlacement } from '../model/defaults'
 import { linesPass } from '../model/crossed'
-import { allNodes, flattenToRoot } from '../model/diagrams'
+import { flattenToRoot } from '../model/diagrams'
+import type { PlacedNode } from '../model/diagrams'
 import { homeLoopsOf } from '../model/homeLoop'
 import { withPrompt } from '../model/prompt'
 import { sankeysCarried, sankeysHeld } from '../model/sankey'
@@ -23,9 +24,12 @@ import { diagramAsked, insideNamed, MAIN_DIAGRAM } from './asked'
 import type { CheckAsked } from './asked'
 import { bandSteps, checkSteps, CheckStopped, findingSteps, labelSteps, ROUTES_OF_A_LOOP, routeSteps, STEPS_OF_A_BEND_POINT, STEPS_OF_A_LEG_AT_A_SHAPE, STEPS_OF_A_SEARCH_STEP, STEPS_OF_A_LOOP, STEPS_OF_A_SANKEY_AT_A_SHAPE, STEPS_OF_A_ZONE, STEPS_OF_A_ZONE_EDGE, STEPS_OF_TWO_BEND_POINTS, STEPS_OF_TWO_CONNECTORS, STEPS_OF_TWO_LEGS, TOO_LARGE } from './checkBound'
 import type { CheckSteps } from './checkBound'
+import { emptyDiagramSaid, emptyLayersOf, namedLayersSaid, unusedLayerSaid } from './emptySaid'
 import { LONGEST_SHOWN, show, showSome } from './fields'
 import { homeLoopCrowded, homeLoopUnseen } from './homeLoopSaid'
 import type { LoopFound } from './homeLoopSaid'
+import { levelsOf, openersOf } from './levels'
+import type { Level } from './levels'
 import { opened, PICTURE_SIZE, smallNamesIn, smallWords } from './pictureNames'
 import { barsNotFollowed, fullestColumn, namesRoom, sankeyCrowded, sankeyNotFollowed, sankeysSaid, sankeyUneven, thinBands, unevenBars } from './sankeyRead'
 
@@ -35,8 +39,9 @@ import { barsNotFollowed, fullestColumn, namesRoom, sankeyCrowded, sankeyNotFoll
  * connector (which makes the picture state a relationship that is not in the diagram), a connector that loops
  * over itself, a connector label that lands on a shape, a zone with nothing in it, a label the app cannot fit
  * on its shape; a loop, the line from one shape out to another and back, that lies over another loop or
- * that nobody can see; and a Sankey with more bars in a column than it has room to name. A bar of a Sankey that takes in
- * and sends on unequal amounts is noted and is no finding: it may be meant.
+ * that nobody can see; a Sankey with more bars in a column than it has room to name; and the layer that a diagram
+ * started with, left empty. A bar of a Sankey that takes in and sends on unequal amounts, an empty layer that
+ * somebody named and an empty diagram inside a shape are noted and are no findings: they may be meant.
  *
  * It measures the routes the app itself draws (`geometry/routing.ts`), so what it reports is what the 2D view,
  * the exports and the 3D view show. Pure: nothing is changed.
@@ -63,6 +68,8 @@ export type FindingKind =
   | 'crowded-loop'
   /** A column of a Sankey holds more bars than its frame has room to name. */
   | 'sankey-crowded'
+  /** The layer that a diagram started with holds nothing, while something is drawn in the diagram. */
+  | 'empty-layer'
   /** The check stopped at its bound (./checkBound.ts): the drawing is too large to check whole. */
   | 'too-large'
 
@@ -74,17 +81,21 @@ export interface Finding {
   connectors: ID[]
   /** Of a loop that has no room alone: the loops that the sentence names, the one with no room first. */
   loops?: ID[]
+  /** Of an empty layer alone: that layer. */
+  layers?: ID[]
   /** The sub-diagram it is in; absent for the main diagram. */
   diagram?: ID
 }
 
 /** What the check says beside its findings: nothing to fix, and worth a look. */
 export interface CheckNote {
-  /** A Sankey has bars that take in and send on unequal amounts; a Sankey says a place by hand for bars and does not follow it; shapes say a prompt that their first line does not begin with. */
-  kind: 'sankey-uneven' | 'sankey-not-followed' | 'prompt-missing'
-  /** One sentence, naming the Sankey by its id and its bars by label and id, or the shapes by label and id. */
+  /** A Sankey has bars that take in and send on unequal amounts; a Sankey says a place by hand for bars and does not follow it; shapes say a prompt that their first line does not begin with; layers that somebody named hold nothing; a diagram inside a shape holds nothing. */
+  kind: 'sankey-uneven' | 'sankey-not-followed' | 'prompt-missing' | 'empty-layer' | 'empty-diagram'
+  /** One sentence, naming the Sankey by its id and its bars by label and id, the shapes by label and id, the layers by name and id, or the diagram by the shape that opens it. */
   message: string
   shapes: ID[]
+  /** Of empty layers alone: those layers. */
+  layers?: ID[]
   /** The sub-diagram it is in; absent for the main diagram. */
   diagram?: ID
 }
@@ -634,8 +645,23 @@ function sankeysCrowded(doc: ArchDocument, diagram: ID | undefined): Finding[] {
   })
 }
 
+/** The layer that one diagram started with, where it is left empty (./emptySaid.ts). */
+function layersUnused(doc: ArchDocument, diagram: ID | undefined): Finding[] {
+  return emptyLayersOf(doc).unused.map((layer) => inDiagram({ kind: 'empty-layer', message: unusedLayerSaid(layer, diagram ?? null, doc.settings.showLayerPlanes), shapes: [], connectors: [], layers: [layer.id] }, diagram))
+}
+
+/** The notes of what is empty in one diagram: the layers that somebody named, all in one, and the diagram itself where a shape opens it. */
+function emptyNotes(content: DiagramContent, diagram: ID | undefined, openers: readonly PlacedNode[], sheets: boolean): CheckNote[] {
+  const { named } = emptyLayersOf(content)
+  const bare = diagram !== undefined && openers.length > 0 && Object.keys(content.nodes).length === 0
+  return [
+    ...(named.length === 0 ? [] : [inDiagram({ kind: 'empty-layer' as const, message: namedLayersSaid(named, diagram ?? null, sheets), shapes: [], layers: named.map((layer) => layer.id) }, diagram)]),
+    ...(bare ? [inDiagram({ kind: 'empty-diagram' as const, message: emptyDiagramSaid(diagram, openers), shapes: [] }, diagram)] : []),
+  ]
+}
+
 /**
- * The notes of one diagram: of each Sankey with bars that take in and send on unequal amounts, one, and one of
+ * The notes of what one diagram draws: of each Sankey with bars that take in and send on unequal amounts, one, and one of
  * each that says a place by hand for bars and does not follow it; and one of the shapes whose style says a
  * prompt and whose first line does not begin with it. Nothing is measured for a note, so the diagram is read as
  * it stands.
@@ -696,15 +722,15 @@ export function checkContent(doc: ArchDocument, content: DiagramContent, diagram
 type Looked = (open: ArchDocument, diagram: ID | undefined, steps: CheckSteps) => Finding[]
 
 /**
- * Everything the check finds in one diagram: its shapes and connectors, then its loops, then its Sankeys. Where
- * the steps are spent, the shapes and connectors are those found until then, and the loops and the Sankeys of
- * that diagram are looked at all the same: they are few beside its routes and are laid without one. Their
- * steps count where the check still runs.
+ * Everything the check finds in one diagram: its shapes and connectors, then its loops, its Sankeys and its
+ * layers. Where the steps are spent, the shapes and connectors are those found until then, and the rest of that
+ * diagram is looked at all the same: it is little beside its routes and is laid without one. The steps of the
+ * loops count where the check still runs.
  */
 const checkWhole: Looked = (open, diagram, steps) => {
   const found = checkOpen(open, diagram, steps)
   if (!steps.spent) steps.count(STEPS_OF_A_LOOP * homeLoopsOf(open).length)
-  return [...found, ...loopsWithNoRoom(open, diagram), ...sankeysCrowded(open, diagram)]
+  return [...found, ...loopsWithNoRoom(open, diagram), ...sankeysCrowded(open, diagram), ...layersUnused(open, diagram)]
 }
 
 /** What is found in one diagram of a document: the main one (`null`) or a sub-diagram by id. */
@@ -751,18 +777,19 @@ const TITLES: Record<FindingKind, [one: string, many: string]> = {
   loop: ['connector loops over itself', 'connectors loop over themselves'],
   'crowded-loop': ['loop has no room', 'loops have no room'],
   'sankey-crowded': ['Sankey is crowded', 'Sankeys are crowded'],
+  'empty-layer': ['layer is empty', 'layers are empty'],
   'too-large': ['drawing is too large to check whole', 'drawings are too large to check whole'],
 }
 
 /**
  * True for a finding that arranging the shapes can cure. A connector that loops over itself is not one (its
  * held side or its bend points make the loop, wherever its shapes stand), and neither is a crowded Sankey (its
- * frame and its amounts place its bars), so `layout` neither counts it among
+ * frame and its amounts place its bars) or an empty layer, so `layout` neither counts it among
  * what there is to fix nor among what the arrangement leaves: an agent told of a loop that reaches for `layout`
  * does not have its drawing moved for it.
  */
 export function arrangingCures(finding: Finding): boolean {
-  return finding.kind !== 'loop' && finding.kind !== 'sankey-crowded'
+  return finding.kind !== 'loop' && finding.kind !== 'sankey-crowded' && finding.kind !== 'empty-layer'
 }
 
 /** What `loopsLeft` found in one diagram: its connectors that loop over themselves, and the steps that looking through it took. */
@@ -828,15 +855,16 @@ export function summarizeFindings(findings: readonly Finding[]): string {
   return [...counts].map(([kind, count]) => `${count} ${TITLES[kind][count === 1 ? 0 : 1]}`).join(', ')
 }
 
-/** The clean answer: it lists what was looked for. */
-const NOTHING_TO_FIX = 'Nothing to fix: no shapes overlap, no connector runs through a shape, along another or round on itself, every label has room on its shape at the size the document draws it.'
+/** The clean answer: it lists what was looked for, and says what was not looked at. `filled`: whether each layer that is shown holds something. */
+const nothingToFix = (filled: boolean): string =>
+  `Nothing to fix: no shapes overlap, no connector runs through a shape, along another or round on itself, ${filled ? 'no shown layer is left empty, ' : ''}every label has room on its shape at the size the document draws it. Judged in the flat view. In 3D: look at a picture.`
 
 /** The line above the notes of a check. */
 const NOTED = 'Noted, nothing to fix:'
 
-/** The findings as text: a line that counts them, then one line each. */
-export function describeFindings(findings: readonly Finding[], limit = 40): string {
-  if (findings.length === 0) return `${NOTHING_TO_FIX}\n`
+/** The findings as text: a line that counts them, then one line each; with none the clean answer (`nothingToFix`). */
+export function describeFindings(findings: readonly Finding[], limit = 40, filled = true): string {
+  if (findings.length === 0) return `${nothingToFix(filled)}\n`
   const lines = [`${findings.length} ${findings.length === 1 ? 'thing' : 'things'} to look at: ${summarizeFindings(findings)}.`]
   for (const finding of findings.slice(0, limit)) lines.push(`- ${finding.diagram ? `[${finding.diagram}] ` : ''}${finding.message}`)
   if (findings.length > limit) lines.push(`- and ${findings.length - limit} more.`)
@@ -844,15 +872,7 @@ export function describeFindings(findings: readonly Finding[], limit = 40): stri
 }
 
 /** One diagram of a document as the check counts it. */
-export interface DiagramChecked {
-  /** The diagram: null for the main one, else the id of a diagram inside a shape. */
-  diagram: ID | null
-  /** Of a diagram inside: its name. */
-  name?: string
-  /** Of a diagram inside: the label of the shape it is inside. */
-  inside?: string
-  shapes: number
-  connectors: number
+export interface DiagramChecked extends Level {
   /** How many of the findings are in it; absent for a diagram that was not checked. */
   findings?: number
   /** How many names a picture of the whole diagram, at the usual size, draws again beside their shapes (`smallNames`); absent where none. */
@@ -879,19 +899,12 @@ export interface CheckReport {
 export function checkReport(doc: ArchDocument, asked: CheckAsked = {}, steps: CheckSteps = checkSteps()): CheckReport {
   const flat = flattenToRoot(doc)
   const only = diagramAsked(flat, asked)
-  const hosts = allNodes(flat)
-  const rows: DiagramChecked[] = [
-    { diagram: null, shapes: Object.keys(flat.nodes).length, connectors: Object.keys(flat.edges).length },
-    ...Object.values(flat.diagrams ?? {}).map((sub) => {
-      const host = hosts.find((placed) => placed.node.explodesTo === sub.id)?.node.label.replace(/\s+/g, ' ').trim()
-      return { diagram: sub.id, name: sub.name, ...(host ? { inside: host } : {}), shapes: Object.keys(sub.nodes).length, connectors: Object.keys(sub.edges).length }
-    }),
-  ]
   const findings: Finding[] = []
   const notes: CheckNote[] = []
   const checked: DiagramChecked[] = []
   const notChecked: DiagramChecked[] = []
-  for (const row of rows) {
+  const openers = openersOf(flat)
+  for (const row of levelsOf(flat, openers)) {
     if (steps.spent || (only !== undefined && row.diagram !== only)) {
       notChecked.push(row)
       continue
@@ -907,7 +920,7 @@ export function checkReport(doc: ArchDocument, asked: CheckAsked = {}, steps: Ch
       continue
     }
     const content = row.diagram === null ? flat : flat.diagrams?.[row.diagram]
-    if (content) notes.push(...notesOf(content, row.diagram ?? undefined))
+    if (content) notes.push(...notesOf(content, row.diagram ?? undefined), ...emptyNotes(content, row.diagram ?? undefined, openers.get(row.diagram ?? '') ?? [], flat.settings.showLayerPlanes))
     const small = view ? smallNamesIn(view, PICTURE_SIZE).length : 0
     checked.push({ ...row, findings: found.length, ...(small > 0 ? { smallNames: small } : {}) })
   }
@@ -923,7 +936,9 @@ const diagramNamed = (row: DiagramChecked): string => (row.diagram === null ? MA
 export function describeCheck(report: CheckReport, limit?: number): string {
   const all = report.checked.length + report.notChecked.length
   const noted = (report.notes ?? []).map((note) => `- ${note.diagram ? `[${note.diagram}] ` : ''}${note.message}`)
-  const lines = [describeFindings(report.findings, limit).trimEnd(), ...(noted.length > 0 ? [NOTED, ...noted] : []), `Checked ${counted(report.checked.length, 'diagram')}${report.notChecked.length > 0 ? ` of ${all}` : ''}:`]
+  // A layer that a note names is empty, and so is every layer of a diagram with no shape.
+  const filled = !(report.notes ?? []).some((note) => note.kind === 'empty-layer') && report.checked.every((row) => row.shapes > 0)
+  const lines = [describeFindings(report.findings, limit, filled).trimEnd(), ...(noted.length > 0 ? [NOTED, ...noted] : []), `Checked ${counted(report.checked.length, 'diagram')}${report.notChecked.length > 0 ? ` of ${all}` : ''}:`]
   for (const row of report.checked) {
     const inside = row.inside ? ` (inside ${show(row.inside)})` : ''
     // What a picture does to names is said with the diagram and is no finding: the check is of the drawing as the document draws it.

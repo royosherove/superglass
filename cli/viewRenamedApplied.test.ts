@@ -41,6 +41,6 @@ describe('a saved view renamed by superglass apply', () => {
   })
 
   it('the help of the operations names the field', async () => {
-    expect((await arch3d(root, ['apply', '--help'])).out).toContain('view (the saved view to change, by its id or name: "name" is then its new name')
+    expect((await arch3d(root, ['apply', '--help', 'all'])).out).toContain('view (the saved view to change, by its id or name: "name" is then its new name')
   })
 })

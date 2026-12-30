@@ -42,6 +42,6 @@ describe('the first page of the design document filled by superglass apply', () 
   })
 
   it('the help of the operations names the field and its three parts', async () => {
-    expect((await arch3d(root, ['apply', '--help'])).out).toContain('cover {for (Prepared for, 80 characters at the most), by (Prepared by, 80), intro (Introduction, 1500; it keeps its line breaks)}')
+    expect((await arch3d(root, ['apply', '--help', 'all'])).out).toContain('cover {for (Prepared for, 80 characters at the most), by (Prepared by, 80), intro (Introduction, 1500; it keeps its line breaks)}')
   })
 })

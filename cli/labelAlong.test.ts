@@ -165,7 +165,7 @@ describe('superglass apply: "labelAlong"', () => {
     const refused = await apply([{ op: 'updateConnector', connector: 'e1', labelAlong: 1.4 }])
     expect(refused.code).not.toBe(EXIT.ok)
     expect(refused.err).toContain('"labelAlong" must be between 0 and 1, not 1.4.')
-    const help = (await arch3d(['apply', '--help'])).out
+    const help = (await arch3d(['apply', '--help', 'all'])).out
     expect(help).toContain('from!, to!, label, labelAlong: 0..1 (where the label stands along the line: 0 its start, 1 its end; left out: where the router puts it)')
     expect(help).toContain('label, labelAlong: 0..1 (as in connect; null gives the label\'s place back to the router)')
   })

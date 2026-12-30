@@ -46,6 +46,6 @@ describe('a link of a Diagram shape by superglass apply', () => {
   })
 
   it('is named in the help of the operation', async () => {
-    expect((await arch3d(root, ['apply', '--help'])).out).toContain('linkedDiagram (on a Diagram shape alone, concept "linked-diagram"')
+    expect((await arch3d(root, ['apply', '--help', 'all'])).out).toContain('linkedDiagram (on a Diagram shape alone, concept "linked-diagram"')
   })
 })

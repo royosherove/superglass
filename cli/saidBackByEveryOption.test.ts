@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startServer } from '../server'
-import { showLines } from '../src/api/fields'
+import { LONGEST_FOUND_ID, showLines } from '../src/api/fields'
 import { FILE_LIMITS } from '../src/files/limits'
 import { fileNameWritten } from '../src/model/fileEnds'
 import { LIMITS } from '../src/model/validate'
@@ -89,6 +89,8 @@ const WRITE_AN_ADDRESS = [
 const CARRIED: Record<string, Record<string, number>> = {
   // The address of the server that was looked at, as it is read.
   status: { url: LONGEST_ADDRESS },
+  // The id of a diagram that was not checked, one of several: as it was typed, up to the longest id that finds one.
+  check: { id: LONGEST_FOUND_ID },
   // The name of the diagram that was made, as a diagram keeps one: in a workspace and on a file.
   new: { name: LIMITS.name },
   // The name of the file that was stored, as the store keeps one: in a workspace and inside a diagram file.

@@ -115,13 +115,13 @@ describe('a loop, on the command line', () => {
     expect(await readFile(file, 'utf8')).toBe(before)
   })
 
-  it('apply --help lists the two lists of addLoop, with the most shapes that they name', async () => {
-    const help = (await superglass(['apply', '--help'])).out
+  it('apply --help all lists the two lists of addLoop, with the most shapes that they name', async () => {
+    const help = (await superglass(['apply', '--help', 'all'])).out
     expect(help).toContain('out, back (lists of the shapes passed on the trip out and on the trip back, in order, each by id or label; 6 at the most in all)')
   })
 
-  it('apply --help lists the three operations with their fields', async () => {
-    const help = (await superglass(['apply', '--help'])).out
+  it('apply --help all lists the three operations with their fields', async () => {
+    const help = (await superglass(['apply', '--help', 'all'])).out
     expect(help).toContain('addLoop: add a loop: a thing of its own that runs from one shape (its home) out to another (its end) and back; it is not a connector.')
     expect(help).toContain('loop! (id or {home, end}), home, end (another shape), out, back (a list replaces that list, an empty one empties it), color, outLabel, backLabel (the text on the way out and on the way back; null takes it away), wide (as in addLoop; null gives the usual width again), hidden: "out", "back" or "none" (the trip that is not drawn; "none" draws both again), reverse: true (swaps home with end and out with back; not together with any of the four)')
     expect(help).toContain('removeLoop: remove a loop.')
@@ -142,8 +142,8 @@ describe('the points that bend a side of a loop, on the command line', () => {
     expect((await saved()).loops.h1.backBends).toBeUndefined()
   })
 
-  it('apply --help says the two fields of updateLoop with their bounds', async () => {
-    const help = (await superglass(['apply', '--help'])).out
+  it('apply --help all says the two fields of updateLoop with their bounds', async () => {
+    const help = (await superglass(['apply', '--help', 'all'])).out
     expect(help).toContain('outBends, backBends (the points that bend the way out and the way back: a list of {at, by} replaces the points of that side, null or [] makes it plain again;')
     expect(help).toContain('at, from 0.1465 to 0.8535,')
     expect(help).toContain('6 a side at the most')

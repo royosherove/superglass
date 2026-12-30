@@ -98,6 +98,12 @@ describe('the page on a big job', () => {
     }
   })
 
+  it('checks the diagrams that a script made with one command, once they are all there', async () => {
+    const text = await page(FILE)
+    expect(text).toContain('`sg check --all`')
+    expect(text.indexOf('sg check --all')).toBeGreaterThan(text.indexOf('6. **Then the rest**'))
+  })
+
   it('has a batch for the look that reaches the shapes of every level', async () => {
     const [make, look] = fenced(await page(FILE), 'json').map((block) => JSON.parse(block) as Op[])
     const { doc, warnings } = applyOps(createFromOps('Orders', make).doc, look)
