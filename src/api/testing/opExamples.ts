@@ -47,7 +47,7 @@ export const FIELD_EXAMPLES: Record<OpName, Example[]> = {
   connect: [{ from: 'b', to: 'a', phase: 'Scale' }, { id: 'ba', from: 'b', to: 'a', label: 'back', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
   updateConnector: [{ connector: 'ab', until: 'Scale' }, { connector: 'ab', label: 'on', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
   removeConnector: [{ connector: 'ab' }],
-  addLegend: [{ layer: 'top', at: { x: 1, z: 1 } }],
+  addLegend: [{ layer: 'top', at: { x: 1, z: 1 } }, { colours: { teal: 'We bake it', '#2f7d5b': 'We buy it' }, connectors: false, everywhere: true }],
   addLoop: [{ id: 'hba', home: 'b', end: 'a', color: '#cc79a7', outLabel: 'out', backLabel: 'back', wide: 1 }, { id: 'hbga', home: 'b', end: 'a', out: ['g'], back: [] }, { id: 'hbab', home: 'b', end: 'a', outBends: [{ at: 0.3, by: 1.5 }], backBends: null }, { id: 'hbak', home: 'b', end: 'a', backBends: [{ at: 0.6, by: 2 }] }],
   updateLoop: [{ loop: 'hab', color: '#cc79a7', outLabel: 'on', backLabel: null, wide: 0.5 }, { loop: { home: 'a', end: 'b' }, reverse: true }, { loop: 'hab', out: [], back: ['g'] }, { loop: 'hab', outBends: [{ at: 0.3, by: 1.5 }], backBends: null }, { loop: 'hab', backBends: [{ at: 0.6, by: 2 }] }],
   removeLoop: [{ loop: 'hab' }, { loop: { home: 'a', end: 'b' } }],

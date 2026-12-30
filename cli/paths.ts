@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { NAME, NPM_PACKAGE, TECH } from '../src/name.mjs'
+import { readVersion } from './update/version'
 
 /**
  * Where Superglass is installed: the folder that holds `package.json`, the built web app (`dist/`), the bundled
@@ -79,4 +80,13 @@ export function cliBuilt(): boolean {
 export function packageVersion(): string {
   const version = manifestOf(packageRoot())?.version
   return typeof version === 'string' ? version : '0.0.0'
+}
+
+/**
+ * The version that the files of the app are of now, or null where their package.json is not there, is not whole or
+ * says no version: an install lays that file anew, and a server that runs may look in the middle of it.
+ */
+export function versionOnDisk(root: string = packageRoot()): string | null {
+  const version = manifestOf(root)?.version
+  return readVersion(version) === null ? null : (version as string)
 }

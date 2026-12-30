@@ -19,6 +19,8 @@ import { ownFolder, startWorkspace } from './place'
  * A note is looked for under every word of its name, today's first, and the app is the first noted one that
  * still answers and still shows that workspace. A note is written under the name that is written today and
  * under each earlier one, never under a newer one.
+ * While the app starts again (server/handOver.ts) nobody answers at its address for a moment. The note then names
+ * the process that hands the port over, and `stop` waits for as long as that process lives (./stopping.ts).
  */
 
 /**
@@ -35,11 +37,11 @@ export interface Found {
   health: Health
 }
 
-/** Notes where the app of `workspace` answers, under each name that is written, each by itself. A folder that cannot be written keeps no note: the lines `start` prints name the address all the same. */
-export function noteStarted(workspace: string, url: string): void {
+/** Notes where the app of `workspace` answers, under each name that is written, each by itself, and the process that is `restarting` it where one is. A folder that cannot be written keeps no note: the lines `start` prints name the address all the same. */
+export function noteStarted(workspace: string, url: string, restarting?: number): void {
   for (const name of noteNames().written) {
     try {
-      writeFileSync(path.join(workspace, name), `${JSON.stringify({ url })}\n`)
+      writeFileSync(path.join(workspace, name), `${JSON.stringify({ url, restarting })}\n`)
     } catch {
       // The note is a help, never a condition of starting.
     }
@@ -71,27 +73,33 @@ export function onThisComputer(address: string, own?: readonly string[]): boolea
 /** The most bytes of a note that is read. A note is one address in a line of JSON, about 40 bytes, and an address is at most about 2,000 letters. */
 export const NOTE_MOST = 4096
 
+interface Noted {
+  client: ArchClient
+  /** The process that hands the port of this address over, as the note names it. */
+  restarting: unknown
+}
+
 /**
- * A client for each address of this computer that the notes of `workspace` name, in the order in which a note is
+ * Each address of this computer that the notes of `workspace` name, in the order in which a note is
  * looked for: an address that two notes name is asked once, and a note that names any other address is not followed.
  * A note is read only where it is a file of its own of at most `NOTE_MOST` bytes: a link may lead to a file without
  * an end.
  */
-function notedClients(workspace: string, label?: string): ArchClient[] {
-  const clients: ArchClient[] = []
+function notesOf(workspace: string, label?: string): Noted[] {
+  const notes: Noted[] = []
   for (const name of noteNames().read) {
     try {
       const file = path.join(workspace, name)
       const looked = lstatSync(file)
       if (!looked.isFile() || looked.size > NOTE_MOST) continue
-      const note = JSON.parse(readFileSync(file, 'utf8')) as { url?: unknown }
+      const note = JSON.parse(readFileSync(file, 'utf8')) as { url?: unknown; restarting?: unknown }
       const client = typeof note.url === 'string' ? new ArchClient(note.url, label) : null
-      if (client && onThisComputer(client.url) && !clients.some((noted) => noted.url === client.url)) clients.push(client)
+      if (client && onThisComputer(client.url) && !notes.some((noted) => noted.client.url === client.url)) notes.push({ client, restarting: note.restarting })
     } catch {
       // No note under this name, or one that names no address: the same as none, and it hides no other.
     }
   }
-  return clients
+  return notes
 }
 
 /**
@@ -99,7 +107,7 @@ function notedClients(workspace: string, label?: string): ArchClient[] {
  * folder. A note outlives its app, and two notes may name two addresses, so no name wins by its word.
  */
 export async function startedApp(workspace: string, label?: string): Promise<Found | null> {
-  for (const client of notedClients(workspace, label)) {
+  for (const { client } of notesOf(workspace, label)) {
     const health = await client.health(1000)
     if (health && (await sameFolder(health.workspace, workspace))) return { client, health }
   }
@@ -128,13 +136,37 @@ export async function startedInHand(globals: Globals, io: Io, label?: string): P
   return null
 }
 
+/** Whether `pid` is a process of this user that lives. It is looked for and sent nothing. */
+function lives(pid: unknown): boolean {
+  if (typeof pid !== 'number' || !Number.isInteger(pid) || pid <= 1) return false
+  try {
+    return process.kill(pid, 0)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The app of a folder in hand that starts again now, by its note: the process that hands its port over still
+ * lives. Where an address was `named`, only the app at that port. The process of a note is only looked for and
+ * never sent a signal: a note is a file of a folder, and a folder may come from somebody else.
+ */
+export function restartingInHand(globals: Globals, io: Io, named?: string): ArchClient | null {
+  const portOf = (url: string): string => new URL(url).port
+  const isMeant = (url: string): boolean => named === undefined || (onThisComputer(named) && portOf(url) === portOf(named))
+  return foldersInHand(globals, io).flatMap((folder) => notesOf(folder)).find(({ client, restarting }) => isMeant(client.url) && lives(restarting))?.client ?? null
+}
+
+/** The address that a person named: `--server`, else SUPERGLASS_SERVER. */
+export const namedServer = (globals: Globals, io: Io): string | undefined => globals.server ?? variableValue(io.env, 'SERVER')
+
 /**
  * The server `stop`, `doctor` and `status` look at: the one that was named (`--server`, else SUPERGLASS_SERVER),
  * else the usual address; and where nothing answers there, the app `start` noted (`startedInHand`).
  * An address that is none throws what `ArchClient` throws.
  */
 export async function serverLookedAt(globals: Globals, io: Io): Promise<ArchClient> {
-  const named = globals.server ?? variableValue(io.env, 'SERVER')
+  const named = namedServer(globals, io)
   const first = new ArchClient(named ?? defaultServerUrl(io.env))
   if (named !== undefined || (await first.health(1000))) return first
   return (await startedInHand(globals, io))?.client ?? first

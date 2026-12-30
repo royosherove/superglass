@@ -43,14 +43,14 @@ beforeEach(async () => {
 })
 
 const OFF = variableWritten('NO_UPDATE_CHECK')
-const USAGE = `${NAME.command} update --check | --dry-run [--json]`
+const USAGE = `${NAME.command} update [--yes] | --check | --dry-run [--json]`
 
 /** Every plan that a command handed to the installer of a row: none may. */
 const installed: unknown[] = []
 afterEach(() => expect(installed).toEqual([]))
 
 /** One command line with a folder and a home of its own; `asks` hands it the stand-in, and without it the streams hand it nobody to ask. */
-async function typed(args: string[], { env = {}, asks = true }: { env?: NodeJS.ProcessEnv; asks?: boolean } = {}) {
+async function typed(args: string[], { env = {}, asks = true, terminal = false }: { env?: NodeJS.ProcessEnv; asks?: boolean; terminal?: boolean } = {}) {
   const out: string[] = []
   const err: string[] = []
   const io: Io = {
@@ -61,6 +61,7 @@ async function typed(args: string[], { env = {}, asks = true }: { env?: NodeJS.P
     env,
     cwd: path.join(root, 'work'),
     home: path.join(root, 'home'),
+    ...(terminal ? { inIsTerminal: true, errIsTerminal: true } : {}),
     ...(asks ? { registry: { address: registry.address, dial: registry.dial } } : {}),
     installer: (plan) => {
       installed.push(plan)
@@ -114,15 +115,6 @@ describe('superglass update --check', () => {
     expect(registry.got).toEqual([])
   })
 
-  it('without --check or --dry-run is a wrong command line: it says the usage and asks nothing', async () => {
-    const said = await typed(['update'])
-    expect(said.code).toBe(EXIT.usage)
-    expect(said.out).toBe('')
-    expect(said.err).toContain(`"update" needs the option --check or --dry-run.\nUsage: ${USAGE}`)
-    expect((await typed(['update', '--no-check'])).code).toBe(EXIT.usage)
-    expect(registry.got).toEqual([])
-  })
-
   it('reads no setting of npm: a registry that the environment and the home name is not asked', async () => {
     writeFileSync(path.join(root, 'home', '.npmrc'), `registry=${other.address}/\n`)
     const said = await typed(['update', '--check'], { env: { npm_config_registry: other.address, NPM_CONFIG_REGISTRY: other.address, HOME: path.join(root, 'home') } })
@@ -158,7 +150,7 @@ describe('superglass update --check', () => {
 describe('superglass update --dry-run', () => {
   /** No app is looked for at the usual address: nothing listens on port 1. */
   const NO_APP = { [variableWritten('SERVER')]: 'http://127.0.0.1:1' }
-  const KEYS = ['package', 'from', 'to', 'installed', 'root', 'does', 'because', 'npm', 'mayWrite', 'cannotWrite', 'stage', 'skills', 'app']
+  const KEYS = ['package', 'from', 'to', 'installed', 'root', 'does', 'because', 'npm', 'mayWrite', 'cannotWrite', 'workspace', 'stage', 'skills', 'app']
 
   it('says the lines of --check, then how this copy is installed, and last that nothing was installed: one request, and no npm command for a copy that is no global one', async () => {
     const checked = await typed(['update', '--check'])
@@ -222,6 +214,43 @@ describe('superglass update --dry-run', () => {
   it('--help names the option and says that nothing is installed', async () => {
     const { out } = await typed(['update', '--help'])
     expect(out).toContain('  --dry-run ')
-    expect(out).toContain('Nothing is installed.')
+    expect(out).toContain('it installs nothing')
+  })
+})
+
+describe('superglass update', () => {
+  const NO_APP = { [variableWritten('SERVER')]: 'http://127.0.0.1:1' }
+
+  it('needs a yes typed with it where nobody can be asked, and for --json: it says so before it asks the registry', async () => {
+    const said = await typed(['update'])
+    expect(said).toMatchObject({ code: EXIT.usage, out: '' })
+    expect(said.err).toMatch(/Nobody can be asked here: to update without a question, type: .* update --yes\n/)
+    expect(said.err).toContain(`Usage: ${USAGE}`)
+    const json = await typed(['update', '--json'], { terminal: true })
+    expect(json.code).toBe(EXIT.usage)
+    expect(`${json.out}${json.err}`).toContain('needs --yes, --check or --dry-run.')
+    for (const beside of ['--check', '--dry-run']) expect((await typed(['update', '--yes', beside])).code).toBe(EXIT.usage)
+    expect(registry.got).toEqual([])
+  })
+
+  it('installs nothing over the repository: it says why, and the command that updates it', async () => {
+    const said = await typed(['update', '--yes'], { env: NO_APP })
+    expect(said.code).toBe(EXIT.refused)
+    expect(said.out.split('\n')).toEqual([`${NAME.display} 99.0.0 is out. You have ${packageVersion()}.`, 'The app does not update a copy that was installed this way.', expect.stringMatching(/^To update, run this in /), 'git pull && npm install && npm run build'])
+    const json = await typed(['update', '--yes', '--json'], { env: NO_APP })
+    expect(json).toMatchObject({ code: EXIT.refused, err: '' })
+    const object = JSON.parse(json.out) as Record<string, unknown>
+    expect(object).toMatchObject({ state: 'newer', latest: '99.0.0', plan: { does: 'line' }, update: { state: 'refused', because: 'not-global' } })
+    expect(Object.keys(object).slice(-2)).toEqual(['plan', 'update'])
+  })
+
+  it('has nothing to do where this copy is the newest, says that no answer came with 5, and asks and installs nothing with the variable set', async () => {
+    registry.latestIs(packageVersion())
+    const newest = await typed(['update', '--yes'], { env: NO_APP })
+    expect(newest).toMatchObject({ code: EXIT.ok, out: `${NAME.display} ${packageVersion()} is the newest.` })
+    expect(await typed(['update', '--yes'], { env: NO_APP, asks: false })).toMatchObject({ code: EXIT.unavailable })
+    registry.reset()
+    expect(await typed(['update', '--yes'], { env: { ...NO_APP, [OFF]: '1' } })).toEqual({ code: EXIT.refused, out: `${OFF} is set: nothing was asked. Nothing was installed.`, err: '' })
+    expect(registry.got).toEqual([])
   })
 })

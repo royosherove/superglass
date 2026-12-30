@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- A legend can say what the colours mean. An agent sends `addLegend` with `colours`, each with its words,
+  and `"everywhere": true` for every diagram; sent again, the new legend takes the old one's place. By hand:
+  "Add a legend of the colours…" in the list of commands shows the colours in use, and you type what each
+  one means. The samples keep the colours of the look in which the legend was made.
+- `superglass update` now installs the newest version for you. Stop the app, type the command and answer one
+  question; `--yes` answers it for a script. The new version is fetched into a folder of its own and tried
+  there before your copy is touched, and it is tried again once it is in place. At the end the command says
+  that the version is installed, that nothing was changed, or that your copy may be broken, with the line that
+  repairs it. It works for a copy from `npm install -g` and for one in a project that names Superglass in its
+  `package.json`. For every other copy, it says which command to type. If your agents have the skill that came
+  with your version, it is updated too. This was tried on Linux, not yet on a Mac or on Windows.
+- If you update the app's files while it is running, its page now says so once when you come back to it, and
+  `superglass status` shows both versions. Stop the app and start it again to use the new one.
 - An agent that guesses a concept that does not exist gets every wrong guess of its batch in one answer,
   each with the one or two concepts that fit what it meant: for "timeout", `wait` or `threshold`. The answer
   also says when a word is a kind, and how to draw a shape without a concept. A search of the catalogue

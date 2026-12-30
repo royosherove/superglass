@@ -7,6 +7,8 @@ import { updateCommand } from '../commands/update'
 import { REGISTRY, latestPath } from './ask'
 import { checkForNewer } from './check'
 import { asksByItself, FIRST_MS, HOUR_MS } from './daily'
+import { FETCHED_MOST_GB } from './fetchBound'
+import { NPM_REMOVES } from './planSaid'
 import { startRegistry } from './registryStandIn'
 import type { Asked, Registry } from './registryStandIn'
 
@@ -80,6 +82,11 @@ describe('the pages on the check for a newer version', () => {
     expect(HOUR_MS).toBe(60 * 60 * 1000)
     expect(text).toMatch(/about a minute after (its server|the server|it) starts,? (and )?then at most once an hour/)
     expect(text).not.toMatch(/then at most once (a day|every 24 hours)/)
+  })
+
+  it('the pages say the bound of a fetch, and what npm removes in a project as the command says it', () => {
+    expect(page('SECURITY.md')).toContain(`more than ${FETCHED_MOST_GB} GB`)
+    expect(page('docs/running.md').replace(/\s+/g, ' ')).toContain(NPM_REMOVES.replace('its node_modules', '`node_modules`').replace('its package.json', '`package.json`').slice('npm also '.length))
   })
 
   it('the help of the command and docs/cli.md say that on Windows the words of the npm command stand one on each line', () => {

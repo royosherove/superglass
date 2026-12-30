@@ -265,10 +265,10 @@ export const OPS: readonly OpDoc[] = [
   },
   {
     op: 'addLegend',
-    does: 'lay a legend of the connector styles in use',
-    fields: ['layer', 'at'],
-    signature: 'layer (the layer it stands on; default: the ground layer, or the lowest layer with something on it while the ground is the empty first layer), at {x, z} (the top left corner of its zone; default: under everything the diagram holds, at its left edge); sent again, it replaces the legend it laid before, in its place',
-    example: { op: 'addLegend' },
+    does: 'lay a legend: what the colours mean, in your words, and the connector styles in use',
+    fields: ['colours', 'connectors', 'everywhere', 'layer', 'at'],
+    signature: 'colours {"<fill>": "<what it means>"} (12 at the most; left out: the connector styles alone), connectors (false leaves the connector styles out; beside colours they are listed where two or more are in use), everywhere: true (every diagram of the document), layer (the layer it stands on; default: the ground layer, or the lowest layer with something on it while the ground is the empty first layer), at {x, z} (the top left corner of its zone; default: under everything the diagram holds, at its left edge); sent again, it replaces the legend it laid before, in its place',
+    example: { op: 'addLegend', colours: { '#2f7d5b': 'We bake it', smoke: 'We buy it' } },
   },
   {
     op: 'addLoop',

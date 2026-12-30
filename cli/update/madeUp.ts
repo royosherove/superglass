@@ -37,3 +37,14 @@ export function globalCopyIn(prefix: string, windows: boolean): string {
   }
   return copy
 }
+
+/** Lays a project with a copy of the app in it, as npm lays one there: the project names the app among its dependencies. Answers the folder of the copy. */
+export function projectCopyIn(project: string): string {
+  const copy = path.join(project, 'node_modules', ...NPM_PACKAGE.split('/'))
+  mkdirSync(path.join(copy, 'cli'), { recursive: true })
+  writeFileSync(path.join(copy, 'package.json'), JSON.stringify({ name: NPM_PACKAGE }))
+  writeFileSync(path.join(copy, 'cli', 'bin.js'), '')
+  writeFileSync(path.join(project, 'package.json'), JSON.stringify({ dependencies: { [NPM_PACKAGE]: '^0.3.0' } }))
+  writeFileSync(path.join(project, 'package-lock.json'), '{}')
+  return copy
+}

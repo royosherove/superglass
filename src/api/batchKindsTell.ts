@@ -124,7 +124,8 @@ export const BATCH_KINDS_TELL: Readonly<Record<OpName, KindTells>> = {
   // The connectors of its diagram are read for the one that is named and for a twin.
   updateConnector: tells(0, 1),
   removeConnector: tells(0, 1),
-  addLegend: tells(LEGEND_THING_WORK, LEGEND_THING_WORK),
+  // And the things of the other diagrams where it is laid in every diagram.
+  addLegend: tells(LEGEND_THING_WORK, LEGEND_THING_WORK, true),
   addLoop: NOTHING_MORE,
   updateLoop: NOTHING_MORE,
   removeLoop: NOTHING_MORE,

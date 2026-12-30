@@ -266,11 +266,43 @@ Known:
 
 ## Update it, remove it
 
+A copy that npm installed updates itself when you type:
+
+```bash
+superglass stop          # if the app runs
+superglass update        # asks once, then installs the newest version
+superglass start
+```
+
+(In a project where you ran `npm install @inceptionstack/superglass`, type `npx superglass update` in its folder.) The
+new version is fetched into a folder in your home and tried there first, then npm installs it in the place of
+your copy, and it is tried once more. At its end the command says one of three things: the new version is installed;
+it failed and nothing was changed; or it failed and the copy may be broken, with the one line that repairs it. If
+the computer loses its power while npm installs, that line is the one the command printed just before.
+
+- In a project, `package.json` and the lock file change. npm also removes from `node_modules` every package that
+  `package.json` does not ask for, such as one that you linked or copied there. If `package.json` names one exact
+  version, it names the new one exactly.
+- The command installs nothing, and says why, if git has changes to those two files that are not committed, or if the
+  project uses yarn, pnpm or bun. It is the same for a member of a workspace: there it gives the line to type in the
+  project, for the tool that keeps the workspace.
+- Your own settings of npm, such as a proxy, are not used. Where only a proxy reaches the network, type the npm
+  line that `superglass update --dry-run` shows.
+- The skill of your agents is written again where it is the one that came with your version. A copy that differs is
+  left, and so is one where you keep a file under a name that the new version brings. The command then says what to
+  do.
+- An agent session that was open keeps the old tools. In Claude Code, type `/mcp` and choose Reconnect. In other
+  agents, start a new session.
+- It was tried on Linux, and not yet on a Mac or on Windows.
+
 To update a clone, in the repository's folder: `git pull`, then `npm install` and `npm run build` again,
 then `npx superglass stop` and `npx superglass start`.
 
 After `npm run build`, start the app and your agents' sessions again: a running server and a running MCP
 server stay the old build.
+
+A running server keeps the version it started as. When the files of the app are updated under it, its pages say so
+once, and `superglass status` says both versions, until you stop it and start it again.
 
 To remove Superglass, stop the app (`npx superglass stop`) and delete the repository's folder. What stays
 behind, each yours to delete: the workspace with your diagrams, the chats, the history and the files; what

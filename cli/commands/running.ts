@@ -6,6 +6,7 @@ import { runMcpServer } from '../../mcp/run'
 import { startServer } from '../../server'
 import { CONFIG_FILE, findProgram, loadConfig, NAMED_AT_START } from '../../server/agent/harnesses'
 import { whereFrom } from '../../server/agent/place'
+import { LAID, PORT_WITHIN_MS, START_WORD, startWord, STOP_SIGNALS, successorOf } from '../../server/handOver'
 import type { ServerOptions, UpdateCheck } from '../../server'
 import { didYouMean, LONGEST_SHOWN, show } from '../../src/api/fields'
 import { addressSaid, runningAt } from '../../src/api/runningAt.mjs'
@@ -23,16 +24,18 @@ import { sayVersion } from './version'
 import { CliError, EXIT, UsageError } from '../errors'
 import { sameFolder } from '../files'
 import { jsonSaid } from '../format'
-import { serverLookedAt } from '../host/found'
+import { noteStarted, serverLookedAt } from '../host/found'
 import type { AgentList } from '../host/checks'
 import type { Found } from '../host/found'
 import { commandName, installedAs, webAppWords } from '../host/installed'
 import type { Installed } from '../host/installed'
+import { answersAtLast, stopFound } from '../host/stopping'
 import { stopLine } from '../host/words'
 import { LONGEST_PATH, pathSaid } from '../pathSaid'
-import { appDir, cliScript, packageRoot, skillDir } from '../paths'
+import { appDir, cliScript, packageRoot, packageVersion, skillDir } from '../paths'
 import { earlierPlaceSaid, earlierSaid, installedSaid, installSkill, listFiles, localNotes, NEW_SESSION, SKILL_NAME, SKILL_TARGETS, skillDestination } from '../skill'
 import { plainFile } from '../skillFiles'
+import { keptFolder, noteSkill } from '../skillNote'
 import { toCopy } from '../toCopy'
 import { askerOf, hostOf } from '../update/check'
 import { asksByItself } from '../update/daily'
@@ -119,7 +122,7 @@ export function serverCheck(io: Pick<Io, 'env' | 'registry'>, { noCheck, served 
 async function serveInBackground(ctx: Context, args: Parsed): Promise<Outcome> {
   const passed = backgroundWords(args, workspaceOption(ctx))
   const { log, out } = newLog()
-  const child = spawn(process.execPath, [process.argv[1], ...passed], { cwd: ctx.io.cwd, env: ctx.io.env, detached: true, stdio: ['ignore', out, out] })
+  const child = spawn(process.execPath, [process.argv[1], ...passed], { cwd: ctx.io.cwd, env: { ...ctx.io.env, [START_WORD]: LAID }, detached: true, stdio: ['ignore', out, out] })
   let exited: number | null = null
   child.on('exit', (code) => {
     exited = code ?? 1
@@ -241,6 +244,9 @@ Examples
   },
   positionals: [0, 0],
   run: async (ctx, args) => {
+    // Read before anything else and taken out of the environment: no program that this server starts is handed it.
+    const laid = startWord(ctx.io.env)
+    const successor = laid.successor === null ? undefined : successorOf(laid.successor)
     const port = number(text(args, 'port'), '--port', { min: 0, max: 65535, integer: true })
     const megabytes = number(text(args, 'max-body'), '--max-body', { min: 1, max: 4096 })
     const storeMegabytes = number(text(args, 'max-files'), '--max-files', { min: 1, max: 1048576 })
@@ -250,7 +256,8 @@ Examples
     const wanted = dir ?? path.resolve(ctx.io.cwd, expandHome(variableValue(ctx.io.env, 'DIR') || 'diagrams', ctx.io.home))
 
     // Already there? Starting it twice should not be an error for whoever just wants it running.
-    const there = await answering(addressAsked(ctx.io, args))
+    // A successor finds the server that it takes over from there: it waits for its port instead.
+    const there = successor ? null : await answering(addressAsked(ctx.io, args))
     if (there) {
       const { client, health } = there
       // A server someone runs on purpose is the one commands here use, whatever folder it serves; one that an
@@ -289,8 +296,12 @@ Examples
       maxBody: megabytes === undefined ? undefined : megabytes * 1024 * 1024,
       maxFiles: storeMegabytes === undefined ? undefined : storeMegabytes * 1024 * 1024,
       agentConfig: agentConfigAsked(ctx, args),
+      ...(laid.background ? { startedAs: { program: process.execPath, options: process.execArgv, words: process.argv.slice(1), cwd: ctx.io.cwd, env: { ...ctx.io.env } }, noteRestart: noteStarted } : {}),
     }
-    const running = await startServer({ ...served, updateCheck: serverCheck(ctx.io, { noCheck: noUpdateCheck(args), served }) })
+    // All of the app's own code is loaded by now, and every word was read: only the port is missing.
+    const handed = successor && { port: await successor.port(packageVersion()), portWithin: PORT_WITHIN_MS }
+    const running = await startServer({ ...served, ...handed, updateCheck: serverCheck(ctx.io, { noCheck: noUpdateCheck(args), served }) })
+    successor?.listening()
     const health = await new ArchClient(running.url).health()
     // Said once the server stands: a server that fails to start says what it said before, and the log of one in the background begins with its version.
     sayVersion(ctx.io, ctx.json)
@@ -306,16 +317,18 @@ Examples
       )
     }
     if (flag(args, 'open')) openInBrowser(running.url, ctx.io.env)
+    ctx.io.serving?.(running)
     await new Promise<void>((resolve) => {
+      // A successor has taken its place: there is nothing more to run here.
+      void running.closed.then(resolve)
       const stop = (): void => {
+        successor?.stopped()
         running.close().then(resolve, resolve)
       }
       // Heard every time, as the server's own script hears them: a closing terminal sends its hang-up twice and a
       // person presses Ctrl+C again, and a signal that finds no listener ends the process in the middle of its close.
-      process.on('SIGINT', stop)
-      process.on('SIGTERM', stop)
-      // A closed terminal window or a dropped SSH session: unheard, it would end the server with nothing closed.
-      process.on('SIGHUP', stop)
+      // The hang-up is of a closed terminal window or a dropped SSH session.
+      for (const signal of STOP_SIGNALS) process.on(signal, stop)
     })
     return null
   },
@@ -448,6 +461,7 @@ Examples
     // alone, and starts a server of its own where nothing answers there.
     const config = mcpConfig(packageRoot(), undefined, ctx.globals.server)
     const installed = await installSkill(source, destination.dir, flag(args, 'force') === true, localNotes(packageRoot(), config))
+    if (destination.harness !== null) await noteSkill(keptFolder(ctx.io.home), destination.dir, source)
     const earlier = earlierEntrySaid()
     const earlierCopy = earlierSaid(installed)
     const earlierPlace = await earlierPlaceSaid(destination.harness, ctx.io.home)
@@ -492,24 +506,13 @@ Examples
     } catch (error) {
       throw new UsageError(error instanceof Error ? error.message : String(error), 'stop')
     }
-    const health = await client.health(3000)
-    if (!health) return { json: { stopped: false, url: client.url }, text: `No ${NAME.display} server is answering at ${client.url}: there is nothing to stop.`, exit: EXIT.unavailable }
-    if (health.startedBy !== undefined) {
-      throw new CliError(`The server at ${client.url} was started by ${health.startedBy === 'mcp' ? 'an agent session (the MCP server)' : health.startedBy} for its own use and stops with it. It is left running.`, EXIT.refused)
-    }
-    if (!/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(client.url) || typeof health.pid !== 'number' || !Number.isInteger(health.pid) || health.pid <= 1) {
-      throw new CliError(`The server at ${client.url} is not a process this command can stop from here. Stop it where it was started (Ctrl+C, or "kill <its process>").`, EXIT.refused)
-    }
-    try {
-      process.kill(health.pid, 'SIGTERM')
-    } catch (error) {
-      throw new CliError(`Process ${health.pid} could not be stopped: ${error instanceof Error ? error.message : String(error)}`, EXIT.failed)
-    }
-    for (let waited = 0; waited < 5000; waited += 100) {
-      if (!(await client.health(300))) return { json: { stopped: true, url: client.url, pid: health.pid, workspace: health.workspace }, text: `Stopped the ${NAME.display} server at ${client.url} (process ${health.pid}). Its diagrams are in ${health.workspace}.` }
-      await sleep(100)
-    }
-    throw new CliError(`Process ${health.pid} was asked to stop but the server at ${client.url} is still answering.`, EXIT.failed)
+    const answered = await client.health(3000)
+    const found = answered ? { client, health: answered } : await answersAtLast(ctx.globals, ctx.io, client)
+    if (!found) return { json: { stopped: false, url: client.url }, text: `No ${NAME.display} server is answering at ${client.url}: there is nothing to stop.`, exit: EXIT.unavailable }
+    const pid = await stopFound(ctx.globals, ctx.io, found)
+    const { url } = found.client
+    const { workspace } = found.health
+    return { json: { stopped: true, url, pid, workspace }, text: `Stopped the ${NAME.display} server at ${url} (process ${pid}). Its diagrams are in ${workspace}.` }
   },
 }
 

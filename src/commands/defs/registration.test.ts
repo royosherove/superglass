@@ -467,6 +467,7 @@ const KEYS: Record<string, string[]> = {
   'insert.connectTo': [],
   'insert.homeLoop': ['Alt+Shift+L'],
   'insert.legend': [],
+  'insert.legendOfColours': [],
   'select.byName': [],
   'suggest.open': ['Alt+R'],
   'shape.putIn': ['Alt+I'],

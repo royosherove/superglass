@@ -14,9 +14,16 @@ addLegend artSvg: refused
 addLegend at (a name): refused
 addLegend at.x: refused
 addLegend at.z: refused
+addLegend at: refused
+addLegend colours (a name): refused
+addLegend colours.#2f7d5b: refused
+addLegend colours.teal: refused
+addLegend colours: refused
 addLegend concept: refused
+addLegend connectors: refused
 addLegend diagram: refused
 addLegend endPoint: refused
+addLegend everywhere: refused
 addLegend explanation: refused
 addLegend factory: refused
 addLegend file: refused

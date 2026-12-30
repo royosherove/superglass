@@ -69,6 +69,11 @@ describe('who asks the registry of npm', () => {
     }
   })
 
+  it('only the program’s own start hands a command what starts npm; the stand-in of the tests starts with it the made-up command line that it laid', () => {
+    expect(takers('cli/update/programRun', 'runProgram')).toEqual(['cli/main.ts', 'cli/update/npmStandIn.ts'])
+    expect(takers('cli/update/install', 'installUpdate')).toEqual(['cli/update/updateByCommand.ts'])
+  })
+
   it('no file that is no test names the stand-in registry: the dial that it hands out is the system’s own', () => {
     expect(namingStandIn(SOURCES)).toEqual([])
     expect(namingStandIn([...SOURCES, ['cli/commands/road.ts', "import { startRegistry } from '../update/registryStandIn'"]])).toEqual(['cli/commands/road.ts'])

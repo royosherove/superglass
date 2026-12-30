@@ -5107,6 +5107,9 @@ that fits is drawn round the selected shapes, which stay on the drawing; AI fact
 step: a zone named Legend with a sample of each kind of line, on the layer in hand; run again, it makes the legend
 that stands anew in its place; greyed with its reason where the diagram has no connector to list; no key: a row of
 the list of commands alone, in Basic as in AI factory; `src/commands/defs/legendOfLines.ts`)
+· `insert.legendOfColours` ("Add a legend of the colours…": a window with a row for each fill in use and an empty
+field for what it means; the legend that is laid is the same one, each command keeps the rows of the other; no key;
+`src/ui/legendColours`)
 Insert a block… (`insert.block`, no chord; Insert, Connected shape, the last row): a part of a factory lands at the
 selection, wired, with its steps in the stories, in one undo step. `planInsert` and `applyInsert`
 (src/model/block.ts) lay the block's diagram under a holder shape and bring it out by the unwrap's own plan; between

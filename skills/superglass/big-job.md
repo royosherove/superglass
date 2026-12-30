@@ -39,7 +39,7 @@ For more than three diagrams, or diagrams inside shapes. Do the steps in this or
 
    - A new inner diagram has one empty layer, `Layer 1`: rename it and use it, as here. Where the batch adds layers of its own to that diagram, `Layer 1` goes by itself.
    - `linkSubDiagram` lets a second shape open the same inner diagram, drawn once. A shape that leads to another diagram of the workspace is `"concept": "linked-diagram"` with `"linkedDiagram": "returns"`, the id of that diagram.
-   - What the colours mean is one shape of `"kind": "text"` with a line for each colour. `addLegend` lists the line styles of the connectors: name its `"layer"`.
+   - What the colours mean: `{ "op": "addLegend", "colours": { "#2f7d5b": "We build it", "smoke": "We buy it" }, "everywhere": true }`, last in `style.json`: a legend in every diagram, with the line styles below where there are two or more. Sent again, it takes its own place.
 4. **One file for the look**, `style.json`, for every diagram and every level of it:
 
    ```json

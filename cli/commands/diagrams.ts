@@ -759,12 +759,13 @@ Examples
     const folder = path.resolve(ctx.io.cwd, expandHome(ctx.globals.dir ?? variableValue(ctx.io.env, 'DIR') ?? 'diagrams', ctx.io.home))
     const used = ctx.globals.server !== undefined || variableValue(ctx.io.env, 'SERVER') !== undefined || health.startedBy === undefined || (await sameFolder(health.workspace, folder))
     return {
-      json: { running: true, url: client.url, workspace: health.workspace, diagrams: health.diagrams, app: health.app, api: health.api, pid: health.pid ?? null, built: health.built ?? null, appBuilt: health.appBuilt ?? null, usedByCommandsHere: used, ...owner },
+      json: { running: true, url: client.url, workspace: health.workspace, diagrams: health.diagrams, app: health.app, api: health.api, pid: health.pid ?? null, version: health.version ?? null, ...(health.filesVersion === undefined ? {} : { filesVersion: health.filesVersion }), built: health.built ?? null, appBuilt: health.appBuilt ?? null, usedByCommandsHere: used, ...owner },
       text:
         `${runningAt(client.url)}${health.pid ? ` (process ${health.pid})` : ''}\n` +
         `  Workspace  ${health.workspace} (${plural(health.diagrams, 'diagram')})\n` +
         `  Web app    ${health.app ? `built${stamp(health.appBuilt) ? ` ${stamp(health.appBuilt)} UTC` : ''}` : webAppWords().status}` +
         (stamp(health.built) ? `\n  Server     built ${stamp(health.built)} UTC` : '') +
+        (health.filesVersion === undefined ? '' : `\n             The files of this app were updated to ${showBare(String(health.filesVersion))}, and this server still runs ${showBare(String(health.version))}: stop it and start it again.`) +
         (stale ? `\n             The web app is older than the server: pictures may not show what newer exports do. ${webAppWords().old}` : '') +
         (health.startedBy === undefined
           ? `\n  Stop it with: ${stopLine(client.url, ctx.io.env)}`

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
 import type { Stats } from 'node:fs'
 import { lstat, open, readdir, readFile, realpath } from 'node:fs/promises'
@@ -118,15 +119,47 @@ async function sameFile(mine: string, theirs: string): Promise<boolean | null> {
   return bytes === undefined ? null : (await readFile(mine)).equals(bytes)
 }
 
+/** Whether each folder on the way to a file of a skill folder is a folder of its own, or is not there: a link would lead the reading elsewhere. */
+async function throughNoLink(folder: string, file: string): Promise<boolean> {
+  for (let inside = path.dirname(file); inside !== '.'; inside = path.dirname(inside)) {
+    const on = await looked(path.join(folder, inside))
+    if (on !== undefined && !on?.isDirectory()) return false
+  }
+  return true
+}
+
+/** A digest of the bytes of each file of a skill, by its path in the folder of the skill. */
+export type Prints = Readonly<Record<string, string>>
+
+const printOf = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('hex')
+
+/** The digests of a skill as it lies in a folder, or null where a file of it cannot be read or is too large to be. */
+export async function printsOf(source: string): Promise<Prints | null> {
+  const files = await listFiles(source).catch((): string[] => [])
+  if (!files.includes('SKILL.md') || files.length > FILES_MOST) return null
+  const prints: Record<string, string> = {}
+  for (const file of files) {
+    const bytes = await plainFile(path.join(source, file))
+    if (bytes === undefined) return null
+    prints[file] = printOf(bytes)
+  }
+  return prints
+}
+
+/** Whether a folder holds every one of these files with those bytes. A file beside them is a person's own and says nothing. */
+export async function holdsPrints(folder: string, prints: Prints): Promise<boolean> {
+  for (const [file, print] of Object.entries(prints)) {
+    const bytes = (await throughNoLink(folder, file)) ? await plainFile(path.join(folder, file)) : undefined
+    if (bytes === undefined || printOf(bytes) !== print) return false
+  }
+  return true
+}
+
 /** The files of the installation's skill held against a folder: all the same, some that differ or are missing, or `other` where a link, or anything that is no plain file or folder, stands in the place of one. */
 async function heldAgainst(source: string, files: readonly string[], folder: string): Promise<'current' | 'changed' | 'other'> {
   let held: 'current' | 'changed' = 'current'
   for (const file of files) {
-    // Each folder on the way to the file is a folder of its own: a link there would lead the reading elsewhere.
-    for (let inside = path.dirname(file); inside !== '.'; inside = path.dirname(inside)) {
-      const on = await looked(path.join(folder, inside))
-      if (on !== undefined && !on?.isDirectory()) return 'other'
-    }
+    if (!(await throughNoLink(folder, file))) return 'other'
     const same = await sameFile(path.join(source, file), path.join(folder, file))
     if (same === null) return 'other'
     if (!same) held = 'changed'

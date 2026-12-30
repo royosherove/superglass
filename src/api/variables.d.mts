@@ -10,8 +10,8 @@ export declare const CHECKS_VARIABLES: readonly ['ANGLE', 'PICTURES_ANGLE', 'E2E
 /** One of the variables that the checks read. */
 export type ChecksVariable = (typeof CHECKS_VARIABLES)[number]
 
-/** The variable that the server sets for its own launcher and no person sets, by the name behind the head. */
-export type OwnVariable = 'LAUNCHER_NODE_OPTIONS'
+/** The variables that the app sets for a program of its own and no person sets, each by the name behind the head: for the launcher of an agent, and for a server that it starts. */
+export type OwnVariable = 'LAUNCHER_NODE_OPTIONS' | 'START_WORD'
 
 /** An environment as a process and a command of the command line hold it. */
 export type Environment = Readonly<Record<string, string | undefined>>

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { appendFile, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -15,7 +15,7 @@ import { isPath } from '../pathSaid'
 import { skillDir } from '../paths'
 import { installSkill } from '../skill'
 import { EARLIER_NAMES } from '../skillFiles'
-import { globalCopyIn, nodeIn, npmIn } from './madeUp'
+import { globalCopyIn, nodeIn, npmIn, projectCopyIn } from './madeUp'
 import { planOf } from './plan'
 import type { Plan, PlanFacts } from './plan'
 import { planLines } from './planSaid'
@@ -33,7 +33,7 @@ beforeAll(async () => {
 afterAll(() => rm(folder, { recursive: true, force: true }))
 
 const REGISTRY = 'https://registry.npmjs.org'
-const KEYS = ['package', 'from', 'to', 'installed', 'root', 'does', 'because', 'npm', 'mayWrite', 'cannotWrite', 'stage', 'skills', 'app']
+const KEYS = ['package', 'from', 'to', 'installed', 'root', 'does', 'because', 'npm', 'mayWrite', 'cannotWrite', 'workspace', 'stage', 'skills', 'app']
 
 /** The folder of a home where a newer version would be tried. */
 const stageOf = (home: string): string => path.join(home, path.dirname(TECH.homeSettings.written), 'update')
@@ -53,7 +53,7 @@ function made(name: string, windows = false, named: { prefix?: string; node?: st
   const cli = npmIn(path.join(place, 'node', ...(windows ? ['bin'] : ['lib']), 'node_modules'))
   const home = path.join(place, 'home')
   mkdirSync(home)
-  const facts: PlanFacts = { copy: { version: '0.3.0', root: copy, skill: skillDir() }, latest: '0.4.0', registry: REGISTRY, node, windows, asRoot: false, home, app: { url: 'http://127.0.0.1:1', health: async () => null, mine: () => true } }
+  const facts: PlanFacts = { copy: { version: '0.3.0', root: copy, skill: skillDir() }, latest: '0.4.0', registry: REGISTRY, node, windows, uncommitted: undefined, asRoot: false, home, app: { url: 'http://127.0.0.1:1', health: async () => null, mine: () => true } }
   return { prefix, copy, node, cli, home, facts }
 }
 
@@ -91,15 +91,16 @@ describe('the plan of an update for a global copy', () => {
       root: copy,
       does: 'install',
       because: null,
-      npm: { node, cli, prefix, registry: REGISTRY, args: ['install', `${NPM_PACKAGE}@0.4.0`, '--global', '--prefix', prefix, '--registry', REGISTRY, '--ignore-scripts', '--no-audit', '--no-fund', '--no-update-notifier'] },
+      npm: { node, cli, prefix, registry: REGISTRY, args: ['install', `${NPM_PACKAGE}@0.4.0`, '--global', '--prefix', prefix, '--registry', REGISTRY, '--ignore-scripts', '--no-audit', '--no-fund', '--no-update-notifier'], folder: null },
       mayWrite: true,
       cannotWrite: null,
+      workspace: null,
       stage: stageOf(home),
       skills: noSkills(home),
       app: null,
     })
     expect(Object.keys(plan)).toEqual(KEYS)
-    expect(Object.keys(plan.npm)).toEqual(['node', 'cli', 'prefix', 'registry', 'args'])
+    expect(Object.keys(plan.npm)).toEqual(['node', 'cli', 'prefix', 'registry', 'args', 'folder'])
     expect(copy).toBe(path.join(prefix, 'lib', 'node_modules', NPM_PACKAGE))
   })
 
@@ -114,9 +115,10 @@ describe('the plan of an update for a global copy', () => {
       root: copy,
       does: 'install',
       because: null,
-      npm: { node, cli, prefix, registry: REGISTRY, args: ['install', `${NPM_PACKAGE}@0.4.0`, '--global', '--prefix', prefix, '--registry', REGISTRY, '--ignore-scripts', '--no-audit', '--no-fund', '--no-update-notifier'] },
+      npm: { node, cli, prefix, registry: REGISTRY, args: ['install', `${NPM_PACKAGE}@0.4.0`, '--global', '--prefix', prefix, '--registry', REGISTRY, '--ignore-scripts', '--no-audit', '--no-fund', '--no-update-notifier'], folder: null },
       mayWrite: true,
       cannotWrite: null,
+      workspace: null,
       stage: stageOf(home),
       skills: noSkills(home),
       app: null,
@@ -242,6 +244,134 @@ describe('what an update does, and why it does not install', () => {
 
   it('names no folder of a home and no skill folder where no home is known', async () => {
     expect(await planOf({ ...made('homeless').facts, home: '' })).toMatchObject({ stage: null, skills: [] })
+  })
+})
+
+describe('the plan of an update for a copy in a project', () => {
+  /** A made-up computer whose copy stands in a project. Where git is asked without being handed, the row fails. */
+  function inProject(name: string): { project: string; facts: PlanFacts } {
+    const { facts } = made(name)
+    const project = path.join(folder, name, 'project')
+    return { project, facts: { ...facts, copy: { ...facts.copy, root: projectCopyIn(project) }, uncommitted: () => Promise.reject(new Error('git was asked')) } }
+  }
+
+  it('installs it: npm runs in that project alone, with the exact version and whatever a .npmrc of the project says, and git is not asked where there is no repository', async () => {
+    const { project, facts } = inProject('project')
+    // The rows run in a folder of a repository: this one ends at the project.
+    const plan = await planOf({ ...facts, uncommitted: async () => false })
+    expect(plan).toMatchObject({ installed: 'local', does: 'install', because: null, mayWrite: true, cannotWrite: null, npm: { prefix: null, folder: project } })
+    expect(plan.npm.args).toEqual(['install', `${NPM_PACKAGE}@0.4.0`, '--prefix', project, '--git=git', '--no-global', '--location=project', '--install-strategy=hoisted', '--no-package-lock-only', '--no-dry-run', '--workspaces=false', '--save', '--registry', REGISTRY, '--ignore-scripts', '--no-audit', '--no-fund', '--no-update-notifier'])
+  })
+
+  it.each([
+    ['0.3.0', 'dependencies', true],
+    ['=0.3.0', 'dependencies', true],
+    ['0.3.0', 'devDependencies', true],
+    ['^0.3.0', 'dependencies', false],
+    ['~0.3.0', 'devDependencies', false],
+    ['latest', 'dependencies', false],
+  ])('asks npm to write the exact version only where the project names one: %s in %s', async (range, list, exact) => {
+    const { project, facts } = inProject(`names ${range} in ${list}`)
+    writeFileSync(path.join(project, 'package.json'), JSON.stringify({ [list]: { [NPM_PACKAGE]: range } }))
+    const { npm } = await planOf({ ...facts, uncommitted: async () => false })
+    expect(npm.args?.includes('--save-exact')).toBe(exact)
+  })
+
+  it('asks npm for the packages of development only where the project names the app among them: a setting of the project may leave them out', async () => {
+    const { project, facts } = inProject('of development')
+    const included = async (): Promise<boolean | undefined> => (await planOf({ ...facts, uncommitted: async () => false })).npm.args?.includes('--include=dev')
+    expect(await included()).toBe(false)
+    writeFileSync(path.join(project, 'package.json'), JSON.stringify({ devDependencies: { [NPM_PACKAGE]: '^0.3.0' } }))
+    expect(await included()).toBe(true)
+  })
+
+  it('gives the line where package.json or the lock file has changes that are not committed, and where git does not say', async () => {
+    const { project, facts } = inProject('committed')
+    mkdirSync(path.join(project, '.git'))
+    const asked: unknown[] = []
+    const says = (answer: boolean | null): PlanFacts => ({
+      ...facts,
+      uncommitted: async (...of) => {
+        asked.push(of)
+        return answer
+      },
+    })
+    expect(await planOf(says(true))).toMatchObject({ does: 'line', because: 'uncommitted' })
+    expect(await planOf(says(null))).toMatchObject({ does: 'line', because: 'git-silent' })
+    expect(await planOf({ ...facts, uncommitted: undefined })).toMatchObject({ does: 'line', because: 'git-silent' })
+    expect(await planOf(says(false))).toMatchObject({ does: 'install', because: null })
+    expect(asked[0]).toEqual([project, ['package.json', 'package-lock.json', 'npm-shrinkwrap.json']])
+    // Where something else holds the update back, git is not asked.
+    for (const held of [{ latest: null }, { asRoot: true }]) expect((await planOf({ ...facts, ...held })).does).not.toBe('install')
+  })
+
+  it.each(['yarn.lock', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'bun.lock', 'bun.lockb'])('gives the line where the project has a %s: another tool keeps it', async (lock) => {
+    const { project, facts } = inProject(`kept by ${lock}`)
+    writeFileSync(path.join(project, lock), '')
+    expect(await planOf(facts)).toMatchObject({ does: 'line', because: 'other-tool' })
+  })
+
+  describe('under a folder that keeps the packages of several projects', () => {
+    const npmLine = `npm install ${NPM_PACKAGE}@0.4.0`
+    /** Lays files in the folder above the project, which holds no lock file of its own, and plans. */
+    const under = async (name: string, above: Record<string, string>, own?: string): Promise<{ plan: Plan; top: string }> => {
+      const { project, facts } = inProject(name)
+      const top = path.dirname(project)
+      unlinkSync(path.join(project, 'package-lock.json'))
+      for (const [file, text] of Object.entries(above)) writeFileSync(path.join(top, file), text)
+      if (own !== undefined) writeFileSync(path.join(project, own), '')
+      return { plan: await planOf(facts), top }
+    }
+
+    it.each([
+      ['workspaces in a package.json', { 'package.json': '{"workspaces":["project"]}' }, 'workspaces in its package.json', npmLine],
+      ['the workspaces of yarn', { 'package.json': '{"workspaces":{"packages":["project"]}}', 'yarn.lock': '' }, 'workspaces in its package.json', `yarn add ${NPM_PACKAGE}@0.4.0`],
+      ['a pnpm-workspace.yaml', { 'pnpm-workspace.yaml': '' }, 'the file pnpm-workspace.yaml', `pnpm add ${NPM_PACKAGE}@0.4.0`],
+      ['a pnpm-lock.yaml', { 'pnpm-lock.yaml': '' }, 'the file pnpm-lock.yaml', `pnpm add ${NPM_PACKAGE}@0.4.0`],
+      ['a bun.lock', { 'bun.lock': '' }, 'the file bun.lock', `bun add ${NPM_PACKAGE}@0.4.0`],
+    ])('%s: installs nothing, has no npm command and gives the line of the tool that keeps them', async (name, above, has, line) => {
+      const { plan, top } = await under(`under ${name}`, above)
+      expect(plan).toMatchObject({ does: 'line', because: 'workspace', npm: { args: null }, workspace: { root: top, has, line } })
+    })
+
+    it('gives the line of npm to a project with a lock file of npm, whatever lies above it, and finds a folder two levels up', async () => {
+      const { plan } = await under('under a stray yarn.lock', { 'yarn.lock': '' }, 'package-lock.json')
+      expect(plan).toMatchObject({ because: 'workspace', workspace: { has: 'the file yarn.lock', line: npmLine } })
+      const { project, facts } = inProject('two up')
+      writeFileSync(path.join(path.dirname(project), 'package.json'), '{"workspaces":["none/*"]}')
+      const inner = path.join(project, 'packages', 'inner')
+      expect(await planOf({ ...facts, copy: { ...facts.copy, root: projectCopyIn(inner) } })).toMatchObject({ because: 'workspace', workspace: { root: path.dirname(project) } })
+    })
+
+    it('installs where the package.json above says no workspaces, and opens nothing above that is no plain file', async () => {
+      const { project, facts } = inProject('above without')
+      const above = path.join(path.dirname(project), 'package.json')
+      writeFileSync(above, '{"name":"above"}')
+      const free = { ...facts, uncommitted: async () => false }
+      expect(await planOf(free)).toMatchObject({ does: 'install', workspace: null })
+      unlinkSync(above)
+      execFileSync('mkfifo', [above])
+      expect(await planOf(free)).toMatchObject({ does: 'install', workspace: null })
+    })
+
+    it('installs at the top of a workspace of npm', async () => {
+      const { project, facts } = inProject('the top')
+      writeFileSync(path.join(project, 'package.json'), JSON.stringify({ workspaces: ['packages/*'], dependencies: { [NPM_PACKAGE]: '^0.3.0' } }))
+      expect(await planOf({ ...facts, uncommitted: async () => false })).toMatchObject({ does: 'install', workspace: null })
+    })
+  })
+
+  it('gives the line where the project, its package.json or its lock file cannot be written, and for a copy that the project does not name', async () => {
+    const { project, facts } = inProject('shut')
+    for (const shut of [project, path.join(project, 'node_modules'), path.join(project, 'package.json'), path.join(project, 'package-lock.json')]) {
+      const { mode } = statSync(shut)
+      chmodSync(shut, 0o555)
+      const plan = await planOf(facts)
+      chmodSync(shut, mode)
+      expect(plan).toMatchObject({ does: 'line', because: 'not-writable', mayWrite: false, cannotWrite: shut })
+    }
+    writeFileSync(path.join(project, 'package.json'), '{"dependencies":{"another":"1"}}')
+    expect(await planOf(facts)).toMatchObject({ installed: 'other', does: 'line', because: 'not-global', npm: { folder: null } })
   })
 })
 

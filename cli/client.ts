@@ -103,6 +103,10 @@ export interface Health {
   startedBy?: string
   /** The server's process, to stop it with. */
   pid?: number
+  /** The version that the server started as. A server of before 0.14 says none. */
+  version?: string
+  /** The version that the app's files on the disk are of now, only where that is another one: the server runs what it started as until it is started again. */
+  filesVersion?: string
   /** When the server's own code was built, and the web app that draws the pictures (ISO 8601; null: not built). */
   built?: string | null
   appBuilt?: string | null

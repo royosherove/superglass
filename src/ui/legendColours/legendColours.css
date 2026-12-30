@@ -1,0 +1,34 @@
+/* The window "Legend of the colours": a row for each fill, its patch, its name with how many shapes wear it, and the field for its words. */
+.legend-colours {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.legend-colours__row {
+  display: grid;
+  grid-template-columns: 28px 92px 1fr;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.legend-colours__patch {
+  height: 20px;
+  border-radius: 4px;
+  border: 1px solid var(--line-strong);
+}
+
+.legend-colours__name {
+  display: grid;
+  font-size: var(--text-md);
+}
+
+.legend-colours__worn {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.legend-colours__bound {
+  margin: 0;
+  font-size: var(--text-md);
+  color: var(--text);
+}

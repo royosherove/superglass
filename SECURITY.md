@@ -69,6 +69,9 @@ no more, and it starts no other program.
 | While the agent works | The agent program starts the Superglass MCP server (`node`), which talks to the local API. On Windows, `taskkill` ends the agent's processes when a message stops, and is handed the same environment as the opener. |
 | The folder button of the chat ("Choose a folder…") and the button beside a file that waits for its folder ("Choose its folder…") | The folder dialog of your own computer: `osascript` on macOS, `powershell` with one fixed script on Windows, `zenity` or `kdialog` elsewhere. It is handed the same environment as the opener. |
 | An export of a picture, a film or a 3D model | A headless Chromium through `playwright-core`, if you installed it. It opens the app's own page, and is handed the server's environment without the variables that end as a key does or that a built-in agent's recipe lists. It is started with the flags `--disable-background-networking`, `--disable-domain-reliability`, `--no-pings` and `--no-proxy-server`, and with a `--host-resolver-rules` rule by which it finds the host of this server and no other. |
+| `superglass update`, after your yes or with `--yes` | npm, twice: the `npm-cli.js` that came with your Node, run by that Node and never found by the `PATH`. It first installs the exact new version into an empty folder in your home, then in the place of your copy. Each run has five minutes and is ended with all that it started when that is over or you press Ctrl+C. The first one is also ended when it has fetched more than 2 GB. No install script of any package runs. npm is handed the home, the folder for temporary files, what Windows needs, `NODE_EXTRA_CA_CERTS` and nothing else of your environment, and two empty files in the place of your settings of npm and of this computer's: no key, no token, no other registry. In a project, npm reads that project's own `.npmrc` too, for example for a proxy. What decides which git npm starts, where it installs and whether it writes `package.json` and the lock file is said on the command line, which counts for more than that file. In a member of a workspace, npm is not started. |
+| The same command, after each of the two | The new version's own command line (`node cli/bin.js version --json`), which loads the whole server and answers its version. It is handed the same variables and has a minute. |
+| `superglass update` and `superglass update --dry-run`, for a copy in a project that is in a git repository | `git config`, to see whether the settings of the repository name a filter, which is a program that git starts when it looks at a file. If they do, git is asked nothing more and nothing is installed. If not, `git status` for `package.json` and the lock file, to see that nothing there is uncommitted. git is taken from the `PATH`, but never from the project or from a `node_modules`. It runs no hook and no file watcher, fetches nothing, looks into no other repository inside this one, is handed your home and those two settings alone, and has ten seconds for each question. |
 
 ### What the agent in the chat may do
 
@@ -220,6 +223,14 @@ Forgetting the copy of a linked diagram takes its address out of both, for that 
 one line for each thing you said no to when `start` offered it (the skill of an agent, the tools of an
 agent), so that you are not asked for that thing again; one line where Claude Code added the tools or said
 that it already has a server under their name; and nothing else. A question that you left (Ctrl-C, a closed terminal) is not kept as a no. `superglass start --ask` asks about the things you said no to again, and what you pick there is taken out of the file.
+`superglass skill install` keeps a second file beside it, `skills.json`: for each folder that it wrote the skill
+into, for Claude Code, Kiro or Codex, a SHA-256 of every file that it wrote there. By it a later version knows a
+copy that nobody changed.
+`superglass update` works in the folder `update` beside it, which only you can read: a file that says that an
+update is at work, and one folder with the new version and what npm fetched for it. Both are gone when the command
+ends. What an update left that was cut off is taken away by the next one, once it is 20 minutes old. The command
+writes the new version in the place of the old copy; in a project npm also changes `package.json` and the lock file. It
+writes the skill of an agent again only where it is the one that the app wrote.
 To say whether the skill is installed, the server looks into the folders where Claude Code, Codex and Kiro
 keep skills (`~/.claude/skills`, `~/.agents/skills`, `~/.kiro/skills`): it reads the names there and the files
 of the Superglass skill, and writes nothing. `superglass start` writes the skill there only where you say yes to it at the question it asks at a terminal, or with `--set-up` or `--connect`. A no writes nothing.
@@ -463,7 +474,8 @@ folder is yours alone.
   says: at "Links I paste", which is how the app comes, it fetches pages of the sites that your message
   names, from this computer; at "The whole web" any page, and it searches the web; at "No web" none.
 - **Installing.** `npm install` fetches the packages from npm's registry, and installing Chromium for
-  pictures downloads it. You run both yourself.
+  pictures downloads it. You run both yourself. `superglass update` fetches the newest version from that
+  registry when you type it and say yes.
 
 ## What Superglass reads from a 3D model file
 

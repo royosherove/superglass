@@ -11,6 +11,8 @@ import type { ServerAnswer } from './agent'
 export interface Health {
   answer: ServerAnswer
   folder: string | null
+  /** The version that the app's files are of by now, only where the server that runs was started as another one. */
+  filesVersion?: string
 }
 
 /**
@@ -29,8 +31,8 @@ export async function askHealth(doFetch: typeof fetch): Promise<Health> {
     const response = await doFetch('/api/health', { signal: giveUp.signal, cache: 'no-store' })
     const body: unknown = response.ok ? await response.json() : null
     if (typeof body !== 'object' || body === null) return { answer: none(), folder: null }
-    const { name, workspace } = body as { name?: unknown; workspace?: unknown }
-    return { answer: isHealthName(name) ? 'there' : none(), folder: typeof workspace === 'string' && workspace !== '' ? workspace : null }
+    const { name, workspace, filesVersion } = body as { name?: unknown; workspace?: unknown; filesVersion?: unknown }
+    return { answer: isHealthName(name) ? 'there' : none(), folder: typeof workspace === 'string' && workspace !== '' ? workspace : null, ...(typeof filesVersion === 'string' ? { filesVersion } : {}) }
   } catch {
     return { answer: none(), folder: null }
   } finally {

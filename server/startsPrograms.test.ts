@@ -30,6 +30,7 @@ const PLACES: Place[] = [
   { file: 'agent/harnesses.ts', call: 'execFile(file, args, {', handed: 'windowsHide: true, env }', rule: "the two checks of the list of agents, a program's version and who is signed in: no key and no mark of an agent session; who is signed in is not asked where the recipe's own key is set" },
   { file: 'agent/folderDialog.ts', call: 'const child = spawn(program, [...args], {', handed: 'env: withoutKeys(process.env)', rule: "the computer's own folder dialog: no key" },
   { file: 'render.ts', call: 'return await chromium.launch({', handed: 'env: withoutKeys(process.env)', rule: 'the headless browser of an export: no key' },
+  { file: 'handOver.ts', call: 'const child = spawn(as.program, [...as.options, ...as.words], {', handed: 'env: { ...as.env, [START_WORD]: word }', rule: 'the app itself, which takes the place of this server: the whole environment that this server was started with, and the word that it takes out as it reads it' },
   { file: 'render.ts', call: 'const browser = await this.launch()', handed: '', rule: "the exporter's own method, which holds the place above" },
 ]
 

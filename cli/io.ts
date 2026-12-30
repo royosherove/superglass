@@ -1,12 +1,13 @@
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { showLines } from '../src/api/fields'
+import type { RunningServer } from '../server'
 import { NAME } from '../src/name.mjs'
 import type { ModelRead } from '../src/solid/model/index'
 import { EXIT } from './errors'
 import type { BytesStillOpen } from './files'
 import type { Dial } from './update/ask'
-import type { Installer } from './update/plan'
+import type { RunProgram } from './update/programRun'
 
 /**
  * Everything the commands touch outside their arguments: the two output streams, standard input, the
@@ -47,10 +48,12 @@ export interface Io {
    */
   registry?: { address: string; dial: Dial }
   /**
-   * What installs the plan of an update. Unset, nothing can be installed. No command calls it yet: a test of an
-   * update hands one that fails where it is called.
+   * What starts npm, and the new version's own command line, for an update. Unset, nothing can be installed. The
+   * program's own start alone hands the one that starts a program; a test hands a stand-in.
    */
-  installer?: Installer
+  installer?: RunProgram
+  /** Is handed the server that `serve` started, once it stands. Unset for every command that a person types; a browser test of a restart hands one, because nothing else begins a restart yet. */
+  serving?: (running: RunningServer) => void
   /** What opens the file that `files add` names and reads its bytes. Unset: `fileStillOpen`; a test hands one that changes the disk once the file is open. */
   readAdded?: (file: string, name: string, pipeWithin?: number) => Promise<BytesStillOpen>
   /** What reads the bytes of a 3D model file. Unset: a thread of its own (`readModelInThread`); a test hands a reader that answers in its own realm. */

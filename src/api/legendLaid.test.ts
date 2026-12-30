@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { LEGEND_NAME_ROOM, legendOfId, legendPlaces, legendRowIds, legendTextRoom, legendZoneId } from './legendLaid'
+import { ASCII_ADVANCES } from '../scene/nodes/fontMetrics'
+import { LEGEND_ADVANCES, LEGEND_NAME_ROOM, legendOfId, legendPlaces, legendRowIds, legendTextRoom, legendZoneId } from './legendLaid'
 import type { Footprint } from './legendLaid'
 
 const SAMPLE: Footprint = { width: 64, depth: 16 }
@@ -91,4 +92,8 @@ describe('the places of a legend', () => {
     expect(legendTextRoom(0)).toEqual(legendTextRoom(1))
     expect(legendTextRoom(40).depth).toBe(legendTextRoom(12).depth)
   })
+})
+
+it('reckons the words of a row by the widths of the label font', () => {
+  expect(LEGEND_ADVANCES).toEqual(ASCII_ADVANCES.regular)
 })

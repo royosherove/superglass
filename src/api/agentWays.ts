@@ -124,6 +124,8 @@ const WAYS: AgentWayTable['ways'] = {
   'insert.homeLoop': { op: 'addLoop' },
   // The row of a person runs this very operation; sent again, it makes the legend that stands anew.
   'insert.legend': { op: 'addLegend' },
+  // The window hands the words that a person typed to the same operation, as "colours".
+  'insert.legendOfColours': { op: 'addLegend' },
   // The table of the clipboard is the person's; an agent sends its links.
   'sankey.add': { op: 'setSankey' },
   'sankey.style.ribbons': { op: 'setSankey' },

@@ -16,6 +16,7 @@ export function noAgents(fail: AgentContext['fail']): AgentService {
     windowRefused: () => windowRefused(null),
     workRefused: () => workRefused(null),
     switchRefused: () => switchRefused(null),
+    keepUnwritten: () => undefined,
     close: async () => undefined,
   }
 }

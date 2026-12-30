@@ -115,6 +115,10 @@ export interface AgentContext {
   clientOf: (req: IncomingMessage) => string
   /** Sends who is at work to the open event streams, a diagram's and the workspace's alike, that the app's own page or a program opened: called when a turn about a diagram starts and when it ends. */
   tell: (at: AtWork[]) => void
+  /** Says that a turn has begun, and answers what says that its program has ended and what it said is written. */
+  turnBegins?: () => () => void
+  /** Says that this answer is an event stream, which stays open for as long as somebody listens. */
+  streams?: (res: ServerResponse) => void
 }
 
 /**
@@ -145,6 +149,8 @@ export interface AgentService {
   workRefused: (chatId: string, diagram: string) => string | null
   /** Why the agent of this chat may not turn a switch of the page of the person in this diagram now (./presentHold.ts), in a sentence for the agent; null when it may. */
   switchRefused: (chatId: string, diagram: string) => string | null
+  /** Writes the chats that could not be written before, where the folder lets it now (kept.ts): before another server takes this one's place. */
+  keepUnwritten: () => void
   /** Stops every agent that is running. Called when the server closes. */
   close: () => Promise<void>
 }
@@ -1351,13 +1357,15 @@ export function createAgentService(context: AgentContext): AgentService {
     chat.editedNow = false
     running.add(turn)
     if (subject.sort === 'diagram') context.tell(atWork())
-    void run(chat, turn, recipe, status.file, subject, readUi(body.ui), settings.limits)
+    const over = context.turnBegins?.()
+    void run(chat, turn, recipe, status.file, subject, readUi(body.ui), settings.limits).finally(over)
     context.send(res, 202, { chatId, turn: turn.turn })
   }
 
   const listen = (req: IncomingMessage, res: ServerResponse, chatId: string): void => {
     const chat = chatToGoOn(chatId)
     if (chat.streams.size >= MAX_LISTENERS) refuse(429, 'Too many tabs are listening to this chat.')
+    context.streams?.(res)
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-transform',
@@ -1707,6 +1715,8 @@ export function createAgentService(context: AgentContext): AgentService {
 
       refuse(404, noRouteSaid(method, `/api/agent/${parts.join('/')}`, 'See docs/agent.md for the endpoints.'))
     },
+
+    keepUnwritten: keeper.keepUnwritten,
 
     async close() {
       if (closed) return

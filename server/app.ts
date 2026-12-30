@@ -38,17 +38,20 @@ import { LONGEST_FOUND_ID, wellFormed } from '../src/api/fields'
 import { OPEN_NAMES_NO_OTHER_DIAGRAM, SWITCH_NAMES_NO_OTHER_DIAGRAM, UI_ACTION_TYPES, addedViewPlays, addedViewRefused, asksSwitch, didSomething, goesToOnePage, innerDiagram, isAddedViewId, personNowSees, readDid } from '../src/api/view'
 import { show, showBare } from '../src/api/fields'
 import type { UiView } from '../src/api/view'
+import { AGENT_LABEL } from '../src/api/agentLabel.mjs'
 import { variableValue } from '../src/api/variables.mjs'
 import { headerNames, headersSaying, healthNameWritten, sentHeader } from '../src/api/wire.mjs'
 import { hasLoad } from '../src/model/factory'
 import type { ArchDocument, Scenario, WhatIf } from '../src/model/types'
 import { isMark } from '../src/model/formatMarks'
 import { documentAnswered } from '../src/model/validate'
+import { versionOnDisk } from '../cli/paths'
 import { MAX_TABS } from '../src/docTabs/tabs'
 import { NAME } from '../src/name.mjs'
 import { threatModelTold } from '../src/threats/told'
 import { leadsNowhereSaid, noRouteSaid, whereAddressLeads } from './addressWritten'
 import { createAgentService } from './agent'
+import { whereFrom } from './agent/place'
 import { noAgents } from './agent/none'
 import { newerRelease } from './updateCheck'
 import type { UpdateCheck } from './updateCheck'
@@ -68,10 +71,14 @@ import { failureFromWorkspaceOn, wholeForLog } from './pathFromWorkspace'
 import { holdPackSetsOf, makePacksFolder, packRoute } from './packs'
 import { patternRoutes } from './patternRoutes'
 import { NEEDS, recordingsRoute } from './recordingsRoute'
+import { handOver, handOverWords, listenOn, notHandedOver, PORT_WITHIN_MS, requestsUnderWay } from './handOver'
+import type { HandOverEnd, HandOverParts, Laid, StartedAs } from './handOver'
 import { Exporter, ExportError, followedOn, noStepThere, RUN_NOT_HELD, runEndedEarly, stagedRunInTurn, stepsOn } from './render'
 import type { ExportRequestOptions, StagedRun } from './render'
 import { readRunAsked } from './runs'
 import { hasApp, serveStatic } from './static'
+import { ASK_AGAIN_SECONDS, updateGate, workOf } from './updateGate'
+import type { UpdateGate } from './updateGate'
 import { isSafeName, Workspace, WorkspaceError } from './workspace'
 import type { ChangeEvent } from './workspace'
 
@@ -140,6 +147,16 @@ export interface ServerOptions {
    * with, or why it does not ask. Unset, the server asks nobody, ever: it has no asker of its own.
    */
   updateCheck?: UpdateCheck
+  /** How this server was started, where the app laid it into the background: what a successor on the same port is started with (./handOver.ts). */
+  startedAs?: StartedAs
+  /** Notes for the command `stop` that the app of a workspace answers at `url`, with the process that hands its port over while one does. Unset: nothing is noted. */
+  noteRestart?: (workspace: string, url: string, restarting?: number) => void
+  /** What starts a successor, how long a hand-over may take, and how long the port is tried where it is taken back, in milliseconds. Unset: a process of its own, `WITHIN_MS` and `PORT_WITHIN_MS`; a test hands a stand-in. */
+  successor?: Pick<HandOverParts, 'start' | 'within'> & { portWithin?: number }
+  /** How long the port is tried where it is still taken, in milliseconds (default 0): a successor listens where another server has just stopped. */
+  portWithin?: number
+  /** The version that the app's files on the disk are of. Null: it cannot be read now. Default: what their package.json says; a test says another. */
+  filesVersion?: () => string | null
 }
 
 export interface RunningServer {
@@ -152,6 +169,21 @@ export interface RunningServer {
   extensions: ExtensionShelf
   exporter: Exporter
   server: Server
+  /** Says what a restart would cut off now, and keeps new work from beginning while the app is updated (./updateGate.ts). */
+  gate: UpdateGate
+  /** Why this server cannot be updated by a press now, as a sentence: how it was started, an update that is under way, or work that a restart would cut off. Null where it can. */
+  whyNotUpdated: () => string | null
+  /** Lays the new files with `install` and hands the port over to them, one update at a time (./handOver.ts says in what order the parts are called). */
+  update: (install: () => Promise<Laid>) => Promise<HandOverEnd>
+  /**
+   * Hands the port over to a new process of the app, which runs the files as they are on the disk now
+   * (./handOver.ts). Where it is taken this server closes; else it goes on and says why. A route that asks for it
+   * answers first: a request that is still under way holds the port. `version`: the one that
+   * the new process must be of (default: the one that the files are of).
+   */
+  handOver: (version?: string) => Promise<HandOverEnd>
+  /** Settled once the server is closed, by whoever closed it. */
+  closed: Promise<void>
   /** Stops listening, ends the event streams and closes the headless browser. */
   close: () => Promise<void>
 }
@@ -492,6 +524,11 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   const boundName = host.includes(':') ? `[${host}]` : host
   let url = ''
   let appBuilt = await hasApp(appDir)
+  const filesVersion = options.filesVersion ?? versionOnDisk
+  /** The version that runs: read once, because the files of a copy can change under a server that runs. */
+  const version = filesVersion()
+  const gate = updateGate()
+  const underWay = requestsUnderWay()
   const exporter = new Exporter({ appUrl: () => (appBuilt ? url : null), files: workspace.dir, thisComputerOnly: LOCAL_HOST.test(boundName) })
   const streams = new Set<ServerResponse>()
   /** The streams that are told who is at work: those that the app's own page or a program opened, as the routes under /api/agent answer. */
@@ -570,6 +607,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     tell: (at) => {
       for (const stream of agentStreams) stream.write(`event: agents\ndata: ${JSON.stringify({ at })}\n\n`)
     },
+    turnBegins: () => gate.begin('turn'),
+    streams: underWay.stream,
   })
 
   // Speech (everything under /api/voice) lives in ./voice: the page hands over what was said, and it is passed to Whisper.
@@ -636,6 +675,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const beat = setInterval(() => res.write(': keep-alive\n\n'), 20_000)
     beat.unref()
     streams.add(res)
+    underWay.stream(res)
     if (hearsAgents) agentStreams.add(res)
     const told = follower.tab && client !== null && isLabel(client) && browserSaysOwnPage(req) ? client : null
     // The page says its tabs behind anew at the hello of every stream: with each stream that it gains it begins with none.
@@ -681,10 +721,11 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       appBuilt = await hasApp(appDir)
       const diagrams = await workspace.list()
       const owner = options.startedBy ? { startedBy: options.startedBy } : {}
+      const onDisk = filesVersion()
       // When each half was built, so that a stale one can be told from the other: pictures are drawn by the web
       // app, everything else by this server.
       const builds = { built: await modified(fileURLToPath(import.meta.url)), appBuilt: appBuilt ? await modified(path.join(appDir, 'index.html')) : null }
-      return send(res, 200, { ok: true, name: healthNameWritten(), api: API_VERSION, workspace: workspace.dir, diagrams: diagrams.length, app: appBuilt, pid: process.pid, ...builds, ...owner })
+      return send(res, 200, { ok: true, name: healthNameWritten(), api: API_VERSION, workspace: workspace.dir, diagrams: diagrams.length, app: appBuilt, pid: process.pid, ...(version === null ? {} : { version }), ...(version === null || onDisk === null || onDisk === version ? {} : { filesVersion: onDisk }), ...builds, ...owner })
     }
     if (first === 'update' && parts.length === 1) {
       allow('GET')
@@ -1064,7 +1105,21 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       } catch {
         throw new HttpError(400, 'The address is not valid: it has a broken % escape.')
       }
-      await api(req, res, parts, target.searchParams)
+      if (clientOf(req) === AGENT_LABEL) gate.agentAsked()
+      const work = workOf(req.method ?? 'GET', parts)
+      if (work === undefined) return await api(req, res, parts, target.searchParams)
+      const refused = gate.refused()
+      if (refused !== null) {
+        // Read away, as the server reads a body it refuses: the sender would else write into a closed socket and never read the answer.
+        req.resume()
+        return send(res, 503, { error: refused }, { 'Retry-After': String(ASK_AGAIN_SECONDS) })
+      }
+      const over = gate.begin(work)
+      try {
+        await api(req, res, parts, target.searchParams)
+      } finally {
+        over()
+      }
     } catch (error) {
       if (res.headersSent) {
         res.destroy()
@@ -1091,19 +1146,12 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   }
 
   const newer = newerRelease(options.updateCheck)
-  const server = createServer(answeringAlways(handle))
+  const server = createServer(answeringAlways(underWay.counted(handle)))
   server.keepAliveTimeout = KEPT_CONNECTION_SILENT_MS
   /** The port that was asked for: the one the server listens on, and the one a refusal names. */
   const askedPort = options.port ?? Number(variableValue(process.env, 'PORT') ?? DEFAULT_PORT)
-  await new Promise<void>((resolve, reject) => {
-    server.once('error', (error: NodeJS.ErrnoException) => {
-      reject(
-        error.code === 'EADDRINUSE'
-          ? new Error(`Port ${askedPort} is already in use on ${host}. Is ${NAME.display} already running? Pick another with --port.`, { cause: error })
-          : error,
-      )
-    })
-    server.listen(askedPort, host, resolve)
+  await listenOn(server, askedPort, host, options.portWithin).catch((error: NodeJS.ErrnoException) => {
+    throw error.code === 'EADDRINUSE' ? new Error(`Port ${askedPort} is already in use on ${host}. Is ${NAME.display} already running? Pick another with --port.`, { cause: error }) : error
   })
   const { port } = server.address() as AddressInfo
   url = `http://${anyHost ? '127.0.0.1' : boundName}:${port}`
@@ -1117,21 +1165,89 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   // The server stands: the wait for its first question is begun, and nothing waits for the answer.
   newer.start()
 
+  /** Ends the event streams and stops listening. Every request that is still under way is cut off. */
+  const stopListening = async (): Promise<void> => {
+    for (const stream of streams) stream.end()
+    await new Promise<void>((resolve) => {
+      server.close(() => resolve())
+      server.closeAllConnections()
+    })
+  }
+  const isClosed = new AbortController()
+  let sayClosed = (): void => undefined
+  const closed = new Promise<void>((resolve) => (sayClosed = resolve))
+  /** The hand-over that is under way: a close ends its successor with it, and waits until that is gone. */
+  let handing: Promise<HandOverEnd> | null = null
   let closing: Promise<void> | null = null
   const close = (): Promise<void> => {
     closing ??= (async () => {
+      isClosed.abort()
       newer.close()
       await agent.close()
       workspace.close()
-      for (const stream of streams) stream.end()
-      await new Promise<void>((resolve) => {
-        server.close(() => resolve())
-        server.closeAllConnections()
-      })
+      await stopListening()
       await exporter.close()
-    })()
+      await handing
+    })().finally(sayClosed)
     return closing
   }
 
-  return { url, port, host, workspace, extensions, exporter, server, close }
+  const standing = {
+    as: options.startedAs,
+    startedBy: options.startedBy,
+    // A hosted server may listen on this computer alone, behind a program that others reach it through.
+    thisComputerOnly: LOCAL_HOST.test(boundName) && whereFrom(process.env).place !== 'hosted',
+    root: process.getuid?.() === 0,
+  }
+  const handsOver = async (to: string): Promise<HandOverEnd> => {
+    let noted = false
+    const end = await handOver({
+      ...standing,
+      gate,
+      version: to,
+      url,
+      port,
+      letGo: async (within) => {
+        if (!(await underWay.rest(within))) return false
+        // Noted while it still listens: whoever finds nobody at the port reads why.
+        noted = true
+        options.noteRestart?.(workspace.dir, url, process.pid)
+        await stopListening()
+        // What could not be written of a chat is tried once more: the successor reads the files, and writes them from then on.
+        agent.keepUnwritten()
+        return true
+      },
+      listenAgain: async () => {
+        const back = await listenOn(server, port, host, options.successor?.portWithin ?? PORT_WITHIN_MS, isClosed.signal).then(() => true, () => false)
+        // Closed while it tried the port: it does not stand again.
+        if (back && isClosed.signal.aborted) await stopListening()
+        return back
+      },
+      closed: isClosed.signal,
+      ...options.successor,
+    })
+    if (noted) options.noteRestart?.(workspace.dir, url)
+    console.error(end.state === 'taken' ? handOverWords.taken(to, url, process.pid) : end.says)
+    // With its port gone to another program nobody reaches this server any more.
+    if (end.state === 'taken' || !server.listening) void close()
+    return end
+  }
+  const whyNotUpdated = (): string | null => notHandedOver(standing) ?? (gate.updating() ? handOverWords.underWay : gate.blocked())
+  const update = async (install: () => Promise<Laid>): Promise<HandOverEnd> => {
+    const why = whyNotUpdated()
+    const letWorkIn = why === null ? gate.beginUpdate() : null
+    if (letWorkIn === null) return { state: 'stayed', says: why ?? handOverWords.underWay }
+    try {
+      const laid = await install()
+      if ('says' in laid) return { state: 'stayed', says: laid.says }
+      handing = handsOver(laid.version)
+      return await handing
+    } finally {
+      handing = null
+      letWorkIn()
+    }
+  }
+  const restart = (to = filesVersion()): Promise<HandOverEnd> => update(async () => (to === null ? { says: handOverWords.unread } : { version: to }))
+
+  return { url, port, host, workspace, extensions, exporter, server, gate, whyNotUpdated, update, handOver: restart, closed, close }
 }

@@ -113,7 +113,7 @@ async function person(): Promise<string> {
 /** A person in whose home Claude Code has the skill of this version, so that its tools are the one thing to set up. */
 async function withSkill(): Promise<string> {
   const own = await person()
-  expect((await arch3d(own, ['skill', 'install', '--target', 'claude'])).code).toBe(EXIT.ok)
+  expect((await arch3d(own, ['skill', 'install', '--target', path.join(homeOf(own), '.claude', 'skills')])).code).toBe(EXIT.ok)
   return own
 }
 

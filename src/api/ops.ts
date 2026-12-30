@@ -64,6 +64,8 @@ import { batchHand, began, beginsAgain, handWins, laidIntoLook } from '../look/h
 import type { BatchHand } from '../look/hand'
 import { joinsLook } from '../look/joins'
 import { keptOf, LOOKS_ASKED, withKept } from '../look/kept'
+import { fillNamed, fillsInUse } from '../look/fillsInUse'
+import type { FillInUse } from '../look/fillsInUse'
 import { applyLook, lookOfTheCanvas, shapeIntoLook, shapeOutOfLook } from '../look/palette'
 import type { LookAsked } from '../look/palette'
 import { canvasGradientSays, leftToTheme, lookLaidSays } from '../look/words'
@@ -78,7 +80,7 @@ import { followDecisions } from '../model/decisionsFollow'
 import { contentOf, flattenToRoot, newSubDiagram, subDiagramNameFor } from '../model/diagrams'
 import { DIM_AUTO, DIM_LEVEL } from '../model/dimSetting'
 import { adoptChanges, BUILT_IN_SCENARIOS, connectDefaults, createWhatIf, DEFAULT_FACTORY_DOC, defaultLinkRole, edgeLookForRole, edgeLookForRoleWithMeaning, headsAsMade, kindsOf, relookDefaults, resolveEdgeFactory, resolveNodeFactory, scenarioIdFromOutside, WORK_KINDS, withoutRefs } from '../model/factory'
-import { DEG2RAD, footprintBounds, footprintUnion, pointInFootprint, rotateLocal } from '../model/geometry'
+import { DEG2RAD, footprintBounds, footprintUnion, pointInFootprint, rectsIntersect, rotateLocal } from '../model/geometry'
 import { ACCOUNT_ID_MAX_LENGTH, accountIdOf, accountZoneConcepts, isAccountZone } from '../model/accountId'
 import { PatternWork } from '../model/labelPattern'
 import { layerHeights } from '../model/layerRoom'
@@ -200,7 +202,7 @@ import type {
   WorkKindId,
 } from '../model/types'
 import { arrangedLeaves, leftToFixIn } from './arrangedLeaves'
-import { BATCH_KINDS_TELL, LEAVES_LABELS, listedWork, MARKING_THING_WORK, RULE_THING_WORK, ruleLettersWork, toldBeforehand, toldOfDocument, writtenWork } from './batchKindsTell'
+import { BATCH_KINDS_TELL, LEAVES_LABELS, LEGEND_THING_WORK, listedWork, MARKING_THING_WORK, RULE_THING_WORK, ruleLettersWork, toldBeforehand, toldOfDocument, writtenWork } from './batchKindsTell'
 import { NOT_BUNDLED } from './bundlesSaid'
 import { copiesLaidSaid } from './copiesLaidSaid'
 import { arrangingCures, checkContent, checkWork, columnsWidth, loopsLeft, summarizeFindings } from './check'
@@ -226,8 +228,10 @@ import type { PictureOnShapes } from './pictureOnShapes'
 import { readConnectorFilter, readShapeFilter } from './filterRead'
 import { barsLeftSaid, layoutDiagram, pastAFile, sankeysStanding, ZONE_PADDING, ZONE_TITLE, ZONES_DEEP_AT_MOST, ZonesTooDeep } from './layout'
 import { noRoom, placeShapes, ROOM_WORK_AT_MOST, tooLong, zoneFinder } from './layoutShapes'
-import { LEGEND_TEXT_SIZE, legendPlaces, legendRowIds, legendTextRoom, legendZoneId } from './legendLaid'
-import { legendsStanding } from './legendStanding'
+import { colourSaid, colourSample, readColourMeanings } from './colourLegendRows'
+import type { ColourMeaning } from './colourLegendRows'
+import { LEGEND_TEXT_SIZE, legendPlaces, legendRowIds, legendTextRoom, legendWordsRoom, legendZoneId } from './legendLaid'
+import { coloursStanding, legendsStanding } from './legendStanding'
 import { LEGEND_SAMPLE, lineLegendRows } from './lineLegendRows'
 import type { Count } from './layoutShapes'
 import { tidyConnectorsAlone } from './connectorsAlone'
@@ -839,14 +843,21 @@ export interface RemoveConnectorOp extends Targeted {
 }
 
 /**
- * Lays a legend of the connector styles that the diagram uses: a zone named Legend that holds, for each style, a
- * small sample of the line and its words beside it, the style that the most connectors wear first. All of it is
- * ordinary shapes and follows no restyle. Sent again, it takes away the legend that it laid before, the zone and
- * what it laid in it, and lays the new one in its place.
+ * Lays a legend: a zone named Legend that holds a row for each thing it lists, a small sample and its words beside
+ * it. With `colours` it says what they mean, in the words sent, and lists the styles of the connectors below them
+ * where the diagram uses two or more. Without, it lists the connector styles alone, the style that the most
+ * connectors wear first. All of it is ordinary shapes and follows no restyle. Sent again, it takes away the legend
+ * that it laid before, the zone and what it laid in it, and lays the new one in its place.
  */
 export interface AddLegendOp extends Targeted {
   op: 'addLegend'
-  /** The layer the legend stands on. Default: the layer of the legend that stands, else the ground layer. */
+  /** What the colours mean: each fill, by its name or as `#2f7d5b`, with its words; 12 at the most, listed in this order. A colour that no shape wears is listed too, and the answer says it. */
+  colours?: Record<string, string>
+  /** Beside `colours`: false leaves the styles of the connectors out, true lists them where only one is in use too. */
+  connectors?: boolean
+  /** true: a legend in every diagram of the document that has something to list (the root and all sub-diagrams) instead of one. Without `layer`, `at` and `diagram`. */
+  everywhere?: boolean
+  /** The layer the legend stands on. Default: the layer of the legend that stands, else the ground layer; a legend of colours goes to the lowest layer that holds something where the ground layer holds nothing. */
   layer?: LayerRef
   /** The top left corner of the zone. Default: where the legend that stands has its corner, else under everything the diagram holds, at its left edge. */
   at?: Vec2
@@ -1713,7 +1724,7 @@ export interface OpResult {
    * saveView: a view's old and new name where "view" gave it a new one, and what became of the start view and the slow turn.
    * setSankey and removeSankey: always, the Sankey by its id and how much it holds (src/api/sankeySaid.ts; `id` is
    * the Sankey; `ids` the bars that setSankey made or that removeSankey took away).
-   * addLegend: always, each row as a reader who sees no picture reads it, how many styles are not listed, what
+   * addLegend: always, each row as a reader who sees no picture reads it (a colour with how many shapes wear it), how many styles are not listed, what
    * it replaced, how many connectors went with that, how many shapes of the old legend were changed
    * since and stay, and how the legend is made again (`id` is the zone; `ids` the zone, then the sample and the
    * text of each row; `removedShapes` the shapes of the legend that stood, `removedConnectors` what ended at them).
@@ -2470,10 +2481,12 @@ function groundLayerOf(content: DiagramContent): Layer {
 
 /**
  * The layer that a legend stands on where it is told none: the ground layer. While that is the first layer as it
- * was made, with nothing on it, the legend stands with the shapes, on the lowest layer that holds something.
+ * was made, with nothing on it, the legend stands with the shapes, on the lowest layer that holds something. A
+ * legend of colours does so wherever the ground layer holds nothing.
  */
-function legendLayerOf(c: Context, content: DiagramContent): Layer {
+function legendLayerOf(c: Context, content: DiagramContent, ofColours: boolean): Layer {
   const ground = groundLayerOf(content)
+  if (ofColours) return thingsOnLayers(content.nodes)[ground.id] ? ground : (lowestLayerInUse(content) ?? ground)
   if (c.layersUpdated.has(ground.id) || !looksLikeFirstLayer(ground)) return ground
   return lowestLayerInUse(content) ?? ground
 }
@@ -4202,31 +4215,82 @@ const addShape: Handler = (c, f, scope) => {
 const LEGEND_NAME = 'Legend'
 const LEGEND_FOLLOWS_NOTHING = 'It follows no restyle and no change of look: send addLegend again, and a new legend replaces this one in its place.'
 
+const LEGEND_FOLLOWS_NO_COLOUR = 'It follows no later change: send addLegend with "colours" again, and the new legend takes the place of this one.'
+
+/** What an addLegend asks for, read before anything is laid. */
+interface LegendAsked {
+  /** The colours to list; null for a legend of the connectors alone. */
+  colours: ColourMeaning[] | null
+  /** The fills that the shapes beside a legend wear; read for a legend of colours alone. */
+  fills: readonly FillInUse[]
+  /** The fewest styles of connector that are listed: below it none is. */
+  linesFrom: number
+  layer?: Layer
+  at: Vec2 | null
+}
+
+/** A legend as it was laid in one diagram, for the sentence that says it. */
+interface LegendLaid {
+  ids: ID[]
+  /** The styles of connector that it lists, each as a line says it, and how many it leaves out. */
+  lines: string[]
+  unlisted: number
+  /** What the legend that stood before left, and what its removal took; `went` is null where none stood. */
+  stood: ReturnType<typeof legendsStanding>
+  went: OpResult | null
+  /** How many colours the legend that stood said, where this one says none. */
+  coloursGone: number
+  /** True where it could not stand where the one before stood, since another shape stands there. */
+  elsewhere: boolean
+}
+
+/** The shapes of a diagram that are part of no legend. */
+function shapesBesideLegend(content: DiagramContent): NodeItem[] {
+  const left = new Set(legendsStanding(content).shapes)
+  return Object.values(content.nodes).filter((node) => !left.has(node.id))
+}
+
 /**
- * A legend of the connector styles of the diagram: a zone, then for each row a picture of the line and a text with
- * its words, each made by `addShape` as an operation would ask for it, at the places of ./legendLaid.ts. A legend
- * that the operation laid before is taken away first, by `removeShape`, and the new one stands in its place. The
- * texts are told of no label that stands twice: two styles that differ in colour or in width alone read the same
- * words.
+ * Lays a legend in one diagram: a zone, then for each row a picture and a text with its words, each made by
+ * `addShape` as an operation would ask for it, at the places of ./legendLaid.ts. A legend that the operation laid
+ * before is taken away first, by `removeShape`, and the new one stands in its place; a legend of colours that
+ * would lie there on a shape that the old one left free stands under everything. The texts are told of no label
+ * that stands twice: two styles that differ in colour or in width alone read the same words.
  */
-const addLegend: Handler = (c, f, scope) => {
+function layLegend(c: Context, scope: Scope, { colours, fills, linesFrom, layer: named, at: asked }: LegendAsked): LegendLaid {
   const stood = legendsStanding(scope.content)
+  const coloursGone = colours ? 0 : coloursStanding(scope.content, c.doc.settings).length
   const before: NodeItem | undefined = stood.zones[0]
-  const layerReference = f.peek('layer')
-  const layer = layerReference === undefined ? (scope.content.layers.find((one) => one.id === before?.layerId) ?? legendLayerOf(c, scope.content)) : resolveLayer(c, scope, layerReference, 'layer')
-  const placing = f.peek('at')
-  const asked = placing === undefined ? null : readPoint(c, placing, 'at')
-  f.finish()
+  const layer = named ?? scope.content.layers.find((one) => one.id === before?.layerId) ?? legendLayerOf(c, scope.content, colours !== null)
   const frame = before && footprintBounds(before)
   const went = stood.shapes.length > 0 ? HANDLERS.removeShape(c, new Fields({ shapes: stood.shapes }, c.fail), scope) : null
-  const corner = asked ?? (frame ? { x: frame.minX, z: frame.minZ } : freeCorner(scope.content))
-  const { rows, unlisted } = lineLegendRows(asItStands(scope.content))
-  if (rows.length === 0) c.fail(`${scope.where} has no connector for a legend to list (the bands of a Sankey are not listed). Draw one with connect, then send addLegend again.`)
+  const inUse = lineLegendRows(asItStands(scope.content))
+  const { rows: lines, unlisted } = inUse.rows.length >= linesFrom ? inUse : { rows: [], unlisted: 0 }
+  if (!colours && lines.length === 0) c.fail(`${scope.where} has no connector for a legend to list (the bands of a Sankey are not listed). Draw one with connect, then send addLegend again.`)
+  const rows = [
+    ...(colours ?? []).map(({ colour, words }) => {
+      // The sample is painted as the shapes of the colour are drawn, in the look of the drawing.
+      const { fill, line } = fillNamed(fills, colour)?.seen ?? { fill: colour }
+      return { words, sample: colourSample(colour, line), style: { fill }, room: legendWordsRoom(words), of: 'colour' as const }
+    }),
+    ...lines.map(({ words, sample }) => ({ words, sample, style: undefined, room: colours ? legendWordsRoom(words) : legendTextRoom(words.length), of: 'sample' as const })),
+  ]
   const shapes = 1 + 2 * rows.length
   const inAll = heldInAll(c.doc).shapes + shapes
   if (inAll > LIMITS.nodes) c.fail(`a legend of ${counted(rows.length)} ${rows.length === 1 ? 'row' : 'rows'} is ${shapes} shapes: that would make ${counted(inAll)} shapes in the document, and a document keeps ${counted(LIMITS.nodes)} at the most. Remove shapes first.`)
-  const texts = rows.map((row) => legendTextRoom(row.words.length))
+  const texts = rows.map((row) => row.room)
   const places = legendPlaces(LEGEND_SAMPLE, texts)
+  let corner = asked ?? (frame ? { x: frame.minX, z: frame.minZ } : freeCorner(scope.content))
+  const lies = { minX: corner.x, minZ: corner.z, maxX: corner.x + places.zone.width, maxZ: corner.z + places.zone.depth }
+  // What lay on the legend that stood lies there by a person's hand.
+  const elsewhere =
+    colours !== null &&
+    !asked &&
+    frame !== undefined &&
+    Object.values(scope.content.nodes)
+      .map(footprintBounds)
+      .some((other) => rectsIntersect(other, lies) && !rectsIntersect(other, frame))
+  if (elsewhere) corner = freeCorner(scope.content)
   if (corner.x + places.zone.width > WORLD || corner.z + places.zone.depth > WORLD) {
     const place = `x ${corner.x}, z ${corner.z}`
     const past = `reach past where a shape may stand (${-WORLD} to ${WORLD})`
@@ -4234,11 +4298,11 @@ const addLegend: Handler = (c, f, scope) => {
     c.fail(
       asked
         ? `"at" ${place}: the legend would ${past}. Give a point further up and to the left.`
-        : `the legend would stand at ${place}${frame ? ', where the corner of the legend that stands is,' : ''} and ${past}. Send addLegend again with a point further up and to the left.`,
+        : `the legend would stand at ${place}${frame && !elsewhere ? ', where the corner of the legend that stands is,' : ''} and ${past}. Send addLegend again with a point further up and to the left.`,
     )
   }
   // The first number after the legends that stand whose ids nothing wears: an id that this batch took away stays in use until the batch has ended.
-  const idsOf = (number: number): { zone: ID; rows: { sample: ID; text: ID }[] } => ({ zone: legendZoneId(number), rows: rows.map((_, row) => legendRowIds(legendZoneId(number), row)) })
+  const idsOf = (number: number): { zone: ID; rows: { sample: ID; text: ID }[] } => ({ zone: legendZoneId(number), rows: rows.map(({ of }, row) => legendRowIds(legendZoneId(number), row, of)) })
   const taken = ({ zone, rows: ofRows }: ReturnType<typeof idsOf>): boolean => c.ids.has(zone) || ofRows.some(({ sample, text }) => c.ids.has(sample) || c.ids.has(text))
   let number = stood.highest + 1
   while (taken(idsOf(number))) number++
@@ -4247,7 +4311,7 @@ const addLegend: Handler = (c, f, scope) => {
   const made = (context: Context, fields: Record<string, unknown>): ID => addShape(context, new Fields({ ...fields, layer: layer.id }, c.fail), scope).id as ID
   const ids = [made(c, { id: wears.zone, kind: 'zone', label: LEGEND_NAME, size: places.zone, position: at({ x: places.zone.width / 2, z: places.zone.depth / 2 }) })]
   rows.forEach((row, index) => {
-    ids.push(made(c, { id: wears.rows[index].sample, artSvg: row.sample, position: at(places.rows[index].sample) }))
+    ids.push(made(c, { id: wears.rows[index].sample, artSvg: row.sample, ...(row.style && { style: row.style }), position: at(places.rows[index].sample) }))
     // A table of labels of its own, with nothing in it: the words of this row are held against no other shape.
     const alone: Context = { ...c, labelled: new Map([[scope.content, new Map<string, NodeItem>()]]) }
     ids.push(made(alone, { id: wears.rows[index].text, kind: 'text', label: row.words, size: texts[index], style: { fontSize: LEGEND_TEXT_SIZE, bold: false }, position: at(places.rows[index].text) }))
@@ -4255,18 +4319,105 @@ const addLegend: Handler = (c, f, scope) => {
   // The texts joined no table: an addShape that follows reads the labels of the diagram anew, and its footprints.
   c.labelled.delete(scope.content)
   c.spots.delete(scope.content)
-  const listed = rows.map((row, index) => `(${index + 1}) ${row.said}`).join('; ')
-  const more = unlisted > 0 ? ` ${counted(unlisted)} more ${unlisted === 1 ? 'style is' : 'styles are'} not listed.` : ''
-  const withThem = went?.removedConnectors?.length ? `, and with them ${counted(went.removedConnectors.length)} ${went.removedConnectors.length === 1 ? 'connector that ended' : 'connectors that ended'} at one of them` : ''
+  return { ids, lines: lines.map((row) => row.said), unlisted, stood, went, coloursGone, elsewhere }
+}
+
+/** What a legend that was laid in the place of another says of that one; empty where none stood. */
+function legendReplaced({ stood, went, coloursGone, elsewhere }: LegendLaid): string {
+  if (!went) return ''
+  const withThem = went.removedConnectors?.length ? `, and with them ${counted(went.removedConnectors.length)} ${went.removedConnectors.length === 1 ? 'connector that ended' : 'connectors that ended'} at one of them` : ''
   const stays = stood.changed === 0 ? '' : `; ${counted(stood.changed)} ${stood.changed === 1 ? 'shape of that one was changed since it was laid and stays where it is' : 'shapes of that one were changed since they were laid and stay where they are'}`
-  const replaced = went ? ` It replaces the legend that stood: ${stood.changed === 0 ? 'the ' : ''}${counted(stood.shapes.length)} shapes of that one are removed${withThem}${stays}.` : ''
+  const gone = coloursGone === 0 ? '' : ` That one said what ${coloursGone === 1 ? 'a colour means' : `${coloursGone} colours mean`}: send "colours" to list them again.`
+  const away = elsewhere ? ' It stands under everything the diagram holds: a shape stands where it would have grown.' : ''
+  return ` It replaces the legend that stood: ${stood.changed === 0 ? 'the ' : ''}${counted(stood.shapes.length)} shapes of that one are removed${withThem}${stays}.${gone}${away}`
+}
+
+/** The lines of a legend, each with its number. */
+const numbered = (lines: readonly string[]): string => lines.map((line, at) => `(${at + 1}) ${line}`).join('; ')
+
+/** A legend of the colours with the words sent, of the connector styles of the diagram, or of both. */
+const addLegend: Handler = (c, f, scope) => {
+  const everywhere = f.boolean('everywhere') === true
+  if (everywhere && scope.diagramId !== null) c.fail('"everywhere" already means every diagram of the document: leave "diagram" out.')
+  for (const field of ['layer', 'at'] as const) if (everywhere && f.peek(field) !== undefined) c.fail(`"${field}" names a place in one diagram, so it cannot be used with "everywhere": leave it out, or name the diagram with "diagram" instead.`)
+  const layerReference = f.peek('layer')
+  const layer = layerReference === undefined ? undefined : resolveLayer(c, scope, layerReference, 'layer')
+  const placing = f.peek('at')
+  const at = placing === undefined ? null : readPoint(c, placing, 'at')
+  const colours = readColourMeanings(f, c.fail)
+  const connectors = f.boolean('connectors')
+  f.finish()
+  if (!colours && connectors === false) c.fail('"connectors": false leaves a legend with nothing to list. Say what the colours mean with "colours", like { "colours": { "#2f7d5b": "We bake it" } }.')
+  const asked = { colours, linesFrom: linesFrom(colours !== null, connectors), layer, at }
+  if (everywhere) return legendEverywhere(c, asked)
+  const beside = shapesBesideLegend(scope.content)
+  if (colours && beside.length === 0) c.fail(`${scope.where} holds no shape whose colour a legend could say. Send addLegend after its shapes.`)
+  const fills = colours ? fillsInUse(beside, c.doc.settings) : []
+  const laid = layLegend(c, scope, { ...asked, fills })
+  const { lines, unlisted } = laid
+  const styles = `${counted(lines.length)} ${lines.length === 1 ? 'style of connector' : 'styles of connector'}`
+  const listed = colours
+    ? `A legend of ${coloursListed(colours, fills)}.${lines.length > 0 ? ` Below, ${styles}: ${numbered(lines)}.` : ''}`
+    : `A legend of ${counted(lines.length)} ${lines.length === 1 ? 'row' : 'rows'}: ${numbered(lines)}.`
+  const more = unlisted > 0 ? ` ${counted(unlisted)} more ${unlisted === 1 ? 'style is' : 'styles are'} not listed.` : ''
+  return { ...legendAnswer([laid]), say: `${listed}${more}${legendReplaced(laid)} ${colours ? LEGEND_FOLLOWS_NO_COLOUR : LEGEND_FOLLOWS_NOTHING}` }
+}
+
+/** The colours of a legend as its answer lists them, each with how many shapes wear it. */
+const coloursListed = (colours: readonly ColourMeaning[], fills: readonly FillInUse[]): string =>
+  `${counted(colours.length)} ${colours.length === 1 ? 'colour' : 'colours'}: ${numbered(colours.map((row) => colourSaid(row, fillNamed(fills, row.colour)?.count ?? 0)))}`
+
+/** What an answer names of the legends that were laid: the first zone, every shape of them, and what went with those that they replaced. */
+function legendAnswer(laid: readonly LegendLaid[]): OpResult {
+  const ids = laid.flatMap((one) => one.ids)
+  const removedConnectors = laid.flatMap((one) => one.went?.removedConnectors ?? [])
+  const removedLoops = laid.flatMap((one) => one.went?.removedLoops ?? [])
   return {
     op: 'addLegend',
     id: ids[0],
     ids,
-    ...(went && { removedShapes: stood.shapes, ...(went.removedConnectors?.length ? { removedConnectors: went.removedConnectors } : {}), ...(went.removedLoops && { removedLoops: went.removedLoops }) }),
-    say: `A legend of ${counted(rows.length)} ${rows.length === 1 ? 'row' : 'rows'}: ${listed}.${more}${replaced} ${LEGEND_FOLLOWS_NOTHING}`,
+    ...(laid.some((one) => one.went) && {
+      removedShapes: laid.flatMap((one) => (one.went ? one.stood.shapes : [])),
+      ...(removedConnectors.length > 0 && { removedConnectors }),
+      ...(removedLoops.length > 0 && { removedLoops }),
+    }),
   }
+}
+
+/** The most diagrams that the answer of a legend in every diagram names. */
+const LEGEND_DIAGRAMS_NAMED = 12
+
+/**
+ * One legend in every diagram that has something for it to list: the same colours in each, below them the
+ * connector styles of that diagram. The colours are counted over the whole document.
+ */
+function legendEverywhere(c: Context, asked: Omit<LegendAsked, 'fills'>): OpResult {
+  const { colours } = asked
+  const scopes = allScopes(c.doc)
+  // The table of the kinds told the things of the main diagram; those of the others are told here, before they are read.
+  for (const { content } of scopes.slice(1)) c.walking.work += LEGEND_THING_WORK * (Object.keys(content.nodes).length + Object.keys(content.edges).length)
+  c.askTheCount()
+  const takes = scopes.filter(({ content }) => (colours ? shapesBesideLegend(content).length > 0 : lineLegendRows(asItStands(content)).rows.length > 0))
+  if (takes.length === 0) c.fail(colours ? 'no diagram of the document holds a shape whose colour a legend could say. Send addLegend after the shapes.' : 'no diagram of the document has a connector for a legend to list (the bands of a Sankey are not listed). Draw one with connect, then send addLegend again.')
+  const fills = colours ? fillsInUse(takes.flatMap(({ content }) => shapesBesideLegend(content)), c.doc.settings) : []
+  const laid = takes.map((scope) => layLegend({ ...c, fail: (message) => c.fail(`${scope.where}: ${message}`) }, scope, { ...asked, fills }))
+  const named = laid.slice(0, LEGEND_DIAGRAMS_NAMED).map(({ ids }, at) => `${takes[at].where} (${ids[0]})`)
+  const others = laid.length - named.length
+  const where = `${named.join(', ')}${others > 0 ? ` and ${counted(others)} more` : ''}`
+  const listed = colours ? `A legend of ${coloursListed(colours, fills)}. It stands in ${where}.` : `A legend of the connector styles stands in ${where}.`
+  const without = scopes.length - takes.length
+  const none = without === 0 ? '' : ` ${counted(without)} ${without === 1 ? 'diagram has' : 'diagrams have'} none: ${colours ? 'no shape stands there' : 'no connector is there to list'}.`
+  const withLines = laid.filter((one) => one.lines.length > 0).length
+  const below = colours && withLines > 0 ? ` The styles of the connectors stand below the colours in ${counted(withLines)} ${withLines === 1 ? 'diagram' : 'diagrams'}.` : ''
+  const replaced = laid.filter((one) => one.went).length
+  const instead = replaced === 0 ? '' : ` ${counted(replaced)} of them ${replaced === 1 ? 'takes' : 'take'} the place of a legend that stood.`
+  return { ...legendAnswer(laid), say: `${listed}${none}${below}${instead} ${colours ? LEGEND_FOLLOWS_NO_COLOUR : LEGEND_FOLLOWS_NOTHING}` }
+}
+
+/** The fewest styles of connector that a legend lists: below colours two, since one style tells nothing apart, unless "connectors" says otherwise. */
+function linesFrom(ofColours: boolean, connectors: boolean | undefined): number {
+  if (connectors === false) return Infinity
+  return ofColours && connectors === undefined ? 2 : 1
 }
 
 /** Refuses a glyph this build cannot draw, with the nearest one that it can. */

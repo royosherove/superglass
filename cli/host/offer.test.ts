@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RunningServer } from '../../server'
-import { entryForms, MCP_FILES } from '../../src/api/connect'
+import { AGENT_KINDS, entryForms, MCP_FILES } from '../../src/api/connect'
 import type { McpFileAgent } from '../../src/api/connect'
 import { NAME, TECH } from '../../src/name.mjs'
 import { mcpConfig } from '../commands/running'
@@ -756,7 +756,8 @@ describe('the skill for Codex CLI', () => {
     expect(ran.code).toBe(EXIT.ok)
     const dir = path.join(homeOf(own), '.agents', 'skills', SKILL)
     expect(ran.out.split('\n')[0]).toBe(`Installed the Superglass skill for Codex and harnesses that read ~/.agents/skills in ${dir} (${files} files)`)
-    expect(await readdir(homeOf(own))).toEqual(['.agents'])
+    expect((await readdir(homeOf(own))).sort()).toEqual(['.agents', SETTINGS])
+    expect(await readdir(path.join(homeOf(own), SETTINGS))).toEqual(['skills.json'])
     const again = await arch3d(own, ['skill', 'install', '--target', 'agents'])
     expect(again.code).toBe(EXIT.refused)
     expect(again.err).toContain('already installed')
@@ -940,7 +941,7 @@ describe('the tools for Kiro CLI and Codex CLI, at a terminal', () => {
   /** A person whose agent has the skill of this version, so that only the tools are left to offer: the folder of the agent is in their home, and its file of MCP servers where `text` is given. */
   async function has(agent: Agent, text?: string | Buffer): Promise<string> {
     const own = await person()
-    expect((await arch3d(own, ['skill', 'install', '--target', agent])).code).toBe(EXIT.ok)
+    expect((await arch3d(own, ['skill', 'install', '--target', path.join(homeOf(own), ...AGENT_KINDS[agent].folder)])).code).toBe(EXIT.ok)
     await mkdir(text === undefined ? path.join(homeOf(own), MCP_FILES[agent].file[0]) : path.dirname(fileOf(own, agent)), { recursive: true })
     if (text !== undefined) await writeFile(fileOf(own, agent), text)
     return own
@@ -1153,7 +1154,7 @@ describe('the tools for Kiro CLI and Codex CLI, at a terminal', () => {
 
   it('where the agent has no folder in the home, and where the variable that moves its folder is set, nothing is asked and nothing is written', async () => {
     const none = await person()
-    expect((await arch3d(none, ['skill', 'install', '--target', 'codex'])).code).toBe(EXIT.ok)
+    expect((await arch3d(none, ['skill', 'install', '--target', path.join(homeOf(none), ...AGENT_KINDS.codex.folder)])).code).toBe(EXIT.ok)
     saysAsToday(await start(none, codex))
     expect(await readdir(homeOf(none))).toEqual(['.agents'])
     const moved = await has('kiro', '{}')
@@ -1353,7 +1354,7 @@ describe('the pages on the tools for Kiro CLI and Codex CLI', () => {
   it('the line of a file that was left comes at every start at a terminal and with --connect, and no longer at a terminal once a no is kept for that agent', async () => {
     const kiro = await appWith(['kiro'])
     const own = await person()
-    expect((await arch3d(own, ['skill', 'install', '--target', 'kiro'])).code).toBe(EXIT.ok)
+    expect((await arch3d(own, ['skill', 'install', '--target', path.join(homeOf(own), ...AGENT_KINDS.kiro.folder)])).code).toBe(EXIT.ok)
     const file = path.join(homeOf(own), ...MCP_FILES.kiro.file)
     await mkdir(path.dirname(file), { recursive: true })
     await writeFile(file, 'no JSON')

@@ -169,12 +169,15 @@ curl http://127.0.0.1:4317/api/health
 
 ```json
 { "ok": true, "name": "superglass", "api": 1, "workspace": "/path/to/diagrams", "diagrams": 2, "app": true,
-  "pid": 47601, "built": "2026-11-22T15:26:02.000Z", "appBuilt": "2026-11-22T15:21:40.000Z" }
+  "pid": 47601, "version": "0.13.0", "built": "2026-11-22T15:26:02.000Z", "appBuilt": "2026-11-22T15:21:40.000Z" }
 ```
 
 `pid` is the server's process (`superglass stop` uses it). `built` is when the server's own code was built and
 `appBuilt` when the web app was (null when it is not built): pictures are drawn by the web app and everything
 else by the server, so a web app much older than the server explains a picture that lacks what an SVG shows.
+
+`version` is the version that the server started as. `filesVersion` is there only when the app's files on the disk
+are of another version by now: the server runs what it started as until you stop it and start it again.
 
 `app` says whether the built web app was found (needed for the app itself and for picture exports).
 `startedBy` is there only when a program started the server for its own use: `"mcp"` for the server an
@@ -1835,17 +1838,33 @@ shape changes nothing):
 ### addLegend
 
 ```json
-{ "op": "addLegend" }
+{ "op": "addLegend", "colours": { "#2f7d5b": "We bake it", "smoke": "We buy it" } }
 ```
 
-Lays a legend of the connector styles that the diagram uses: a zone named Legend that holds, for each style, a
+Lays a legend: a zone named Legend with a small sample and a line of words for each thing it lists.
+
+`colours` says what the colours mean. Each key is a fill, by its name or as `#2f7d5b`, and its value is what you
+write beside it: 80 characters at the most, drawn as plain text on one line. A legend lists up to 12 colours,
+in the order you send them. The result says how many shapes wear each colour (a gradient counts by the middle
+of its two colours, a shape also by the colour that a later phase gives it), and names a colour that no shape
+wears; that one is drawn too.
+
+Below the colours stand the styles of the connectors, where the diagram uses two or more. `"connectors": false`
+leaves them out, and `true` lists a single style too.
+
+`"everywhere": true` lays the legend in the main diagram and in every sub-diagram: the same colours in each, with
+the connector styles of that diagram below them. A diagram with no shape gets none. The result counts the shapes
+of the whole document and says where the legends stand. `layer`, `at` and `diagram` cannot stand beside it.
+
+Without `colours` the legend lists the connector styles alone: for each style a
 small sample of the line and a line of words beside it, such as `dashed, no arrowheads (4 connectors)`, or
 what the connectors of the style say they mean. The style that the most connectors wear comes first. There
 are 30 rows at the most, and the result says how many styles are not listed. Every connector of the diagram
 counts, on every layer and in every phase.
 
 Optional: `layer` (the layer the legend stands on; left out: the ground layer, or the lowest layer that holds
-something while the ground layer is the empty first one) and `at` (`{ "x", "z" }`: the top left corner of the
+something while the ground layer is the empty first one; a legend of colours stands on the lowest layer that
+holds something whenever the ground layer is empty) and `at` (`{ "x", "z" }`: the top left corner of the
 zone; left out: under everything the diagram holds, at its left edge).
 
 The legend follows no restyle and no change of look. Send `addLegend` again and the legend that it laid
@@ -1855,17 +1874,22 @@ place. A zone that a person renamed or moved is still found, by its id (`legend-
 person added in the zone stays; a connector that ends at one of the removed shapes goes with it, and the
 result names it. A sample or a text that was changed since it was laid (a diagram opened inside it, or
 turned into another kind of shape) stays where it is, and the result says how many stay. Where the zone
-was deleted, a new legend is laid.
+was deleted, a new legend is laid. A legend of colours that would grow over a shape beside it goes under
+everything the diagram holds instead, and the result says so. Send `colours` each time: without it the new legend
+lists the connectors alone.
 
 The legend is ordinary shapes: a person moves it, types over its words and deletes it as any shape, and
 `updateShape` writes what a line stands for over the words of its row. The result names them: `id` is the
-zone, and `ids` the zone, then the sample and the text of the first row, of the second, and so on. It also
+zone, and `ids` the zone, then the sample and the text of the first row, of the second, and so on. The sample
+of a colour is painted as the shapes of that colour are drawn, in a dark or neon look too. It is a shape with that
+fill, so `updateWhere` paints it with the others. It also
 says each row with its colour and its width, for a reader who sees no picture, and `removedShapes` lists the
 shapes of a legend that it replaced.
 
 No row: the bands of a Sankey, the outline of a zone and what `addLoop` draws. A glow is said in the words of
 a row and is not drawn in its sample. Two styles that differ in colour or in width alone read the same words: the sample
-tells them apart. Refused: a diagram with no connector to list (draw one with `connect` first), and a
+tells them apart. Refused: without `colours`, a diagram with no connector to list (draw one with `connect`
+first); with `colours`, a diagram with no shape, a colour sent twice in two spellings and one without words; and a
 document with no room left for the shapes of the legend, one zone and two a row.
 
 ### addLoop

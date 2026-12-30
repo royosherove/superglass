@@ -58,14 +58,9 @@ describe('npm beside the Node that runs the app', () => {
 })
 
 describe('the environment that npm is handed', () => {
-  it('is the one it is given without the settings of npm, in any case of their letters, and without the keys: neither a name nor a value of them is in it', () => {
-    const held = { npm_config_registry: 'http://held-back.example', NPM_CONFIG_PREFIX: '/held/prefix', Npm_Execpath: '/held/npm', npm_lifecycle_event: 'held-event', MADE_UP_API_KEY: 'held-secret' }
-    const handed = npmEnvironment({ ...held, PATH: '/usr/bin', HOME: '/home/someone', NODE_OPTIONS: undefined })
-    expect(handed).toEqual({ PATH: '/usr/bin', HOME: '/home/someone' })
-    const said = JSON.stringify(handed).toLowerCase()
-    for (const [name, value] of Object.entries(held)) {
-      expect(said).not.toContain(name.toLowerCase())
-      expect(said).not.toContain(value.toLowerCase())
-    }
+  it('is a short list of its own: the home, the folder for temporary files, what Windows needs and the certificates, whatever else stands beside them', () => {
+    const handed = { HOME: '/home/someone', TMPDIR: '/srv/tmp', NODE_EXTRA_CA_CERTS: '/srv/ca.pem', SystemRoot: 'C:\\Windows' }
+    const held = { npm_config_registry: 'http://held-back.example', NPM_CONFIG_PREFIX: '/held/prefix', Npm_Execpath: '/held/npm', MADE_UP_API_KEY: 'held-key', MADE_UP_SECRET_ACCESS_KEY: 'held-secret', NODE_AUTH_TOKEN: 'held-token', NODE_OPTIONS: '--held', PATH: '/held/bin', HTTPS_PROXY: 'http://held-proxy.example', LANG: undefined }
+    expect(npmEnvironment({ ...held, ...handed })).toEqual(handed)
   })
 })

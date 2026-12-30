@@ -1,6 +1,5 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-import { withoutKeys } from '../../server/agent/harnesses'
 import { manifestOf } from '../paths'
 
 /**
@@ -23,13 +22,17 @@ export function npmCliBeside(node: string, windows: boolean): string | null {
   return manifestOf(folder)?.name === 'npm' && existsSync(cli) ? cli : null
 }
 
-/** A variable that npm reads as a setting of its own, in any case of its letters. */
-const OF_NPM = /^npm_/i
+/**
+ * The variables that npm is handed, and no other: the home and the folder for temporary files, by the names that
+ * each system gives them; what Windows needs before a program can open a connection; and the file of further
+ * certificates that the check for a newer version trusts as well.
+ */
+const HANDED = ['HOME', 'TMPDIR', 'USERPROFILE', 'TEMP', 'TMP', 'APPDATA', 'LOCALAPPDATA', 'SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR', 'NODE_EXTRA_CA_CERTS']
 
 /**
- * The environment that npm is handed: the one that it is given, without the settings of npm and without the
- * keys (`withoutKeys`). What is held back is said nowhere.
+ * The environment that npm is handed, out of the one that is given: the variables of the list alone. No setting
+ * of npm, no key, no PATH and no option of Node is among them, and what is held back is said nowhere.
  */
 export function npmEnvironment(env: NodeJS.ProcessEnv): Record<string, string> {
-  return withoutKeys(Object.fromEntries(Object.entries(env).filter(([name]) => !OF_NPM.test(name))))
+  return Object.fromEntries(Object.entries(env).flatMap(([name, value]) => (value !== undefined && HANDED.includes(name.toUpperCase()) ? [[name, value]] : [])))
 }

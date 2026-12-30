@@ -3035,7 +3035,8 @@ const THE_LEGEND_OF_THE_LINES: FirstRows[] = [
   { typed: 'legend', state: 'B0', first: ['factory.lens.none', 'insert.legend'], rule: UNDER_WHAT_LED_BEFORE_THE_LEGEND },
   { typed: 'legend', state: 'BASIC', first: [c('threat-legend'), 'insert.legend'], rule: 'steps aside for the legend of the pack Threat modelling, which Enter ran before the command came' },
   ...inStates(['B0', 'BASIC'], 'lines', ['view.grid', 'insert.legend'], UNDER_WHAT_LED_BEFORE_THE_LEGEND),
-  ...inStates(['B0', 'BASIC'], 'add a legend', ['insert.legend'], 'its title typed further leads to the command'),
+  ...inStates(['B0', 'BASIC'], 'add a legend', ['insert.legend', 'insert.legendOfColours'], 'its title typed further leads to the command'),
+  ...inStates(['B0', 'BASIC'], 'legend of the colours', ['insert.legendOfColours'], 'the title of the legend of the colours typed further leads to its window'),
 ]
 
 const EMBED_STATES = ['B0', 'BASIC', 'SIM'] as const

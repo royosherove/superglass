@@ -1917,6 +1917,11 @@ const CLOUD_ZONES: ReadonlyArray<readonly [zone: string, ownWords: readonly stri
 
 export const STANDS_BEHIND: readonly StandsBehind[] = [
   {
+    commands: ['insert.legendOfColours'],
+    words: ['means', 'meaning'],
+    why: 'The command that lays a legend of the colours has a title that says "add a", "legend" and "colours": each of those led to another command before it came. It stands behind them, and leads for its title typed as far as "legend of the colours" and for "means".',
+  },
+  {
     commands: ['diagram.openInTab'],
     words: ['tab', 'tabs', 'explode', 'exploding'],
     why: 'The command that gives the diagram inside a shape a tab of its own has a title that says "open", "diagram", "inside" and "new": it led the fifth row of "new" in Basic, where "Add layer above" led. It stands behind until "tab" or "explode" is typed.',

@@ -55,6 +55,7 @@ import { WrapDialog } from './ui/wrap/WrapDialog'
 import { BlockDialog } from './ui/blocks/BlockDialog'
 import { TeamMenu } from './ui/teams/TeamMenu'
 import { MoveIntoDialog } from './ui/moveInto/MoveIntoDialog'
+import { LegendColoursDialog } from './ui/legendColours/LegendColoursDialog'
 import { FactoryFoldersDialog } from './ui/openFactory/FactoryFoldersDialog'
 import { AllRecentDialog } from './ui/recentAll/AllRecentDialog'
 import { PutInMenu } from './ui/putIn/PutInMenu'
@@ -81,6 +82,7 @@ import { DocumentDialog } from './ui/deliver/DocumentDialog'
 import { ShapeOptionsDialog } from './ui/shapeOptions/ShapeOptionsDialog'
 import { OfferCard } from './ui/extend/OfferCard'
 import { PackCard } from './ui/packs/PackCard'
+import { FilesUpdated } from './ui/update/filesUpdated'
 import { UpdateCard } from './ui/update/UpdateCard'
 import { useLeanLines } from './app/leanFolder'
 import { NARROW_WINDOW, windowIsNarrow } from './app/narrowWindow'
@@ -428,6 +430,7 @@ export default function App() {
         <MoveIntoDialog />
         <AllRecentDialog />
         <FactoryFoldersDialog />
+        <LegendColoursDialog />
         <MyShapesDialog />
         <TraceDialog />
         <TutorialsDialog />
@@ -456,6 +459,7 @@ export default function App() {
       <OfferCard />
       <PackCard />
       <UpdateCard />
+      <FilesUpdated />
       <Toasts />
     </div>
   )

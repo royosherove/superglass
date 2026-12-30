@@ -113,15 +113,16 @@ describe('the page on a big job', () => {
     expect(shapes.map((shape) => shape.style.fill)).toEqual(shapes.map(() => '#2f7d5b'))
   })
 
-  it('writes in its sentences only what an operation takes: a shape that leads to another diagram, a text and a legend on a layer', async () => {
+  it('writes in its sentences only what an operation takes: a shape that leads to another diagram and a legend of the colours', async () => {
     const text = await page(FILE)
-    for (const said of ['"concept": "linked-diagram"', '"linkedDiagram": "returns"', '"kind": "text"', '`addLegend`', '`linkSubDiagram`']) expect(text).toContain(said)
+    for (const said of ['"concept": "linked-diagram"', '"linkedDiagram": "returns"', '`linkSubDiagram`']) expect(text).toContain(said)
     const [make] = fenced(text, 'json').map((block) => JSON.parse(block) as Op[])
-    const { warnings } = applyOps(createFromOps('Orders', make).doc, [
+    const legend = JSON.parse(/`(\{ "op": "addLegend".+?\})`/.exec(text)?.[1] ?? '{}') as Op
+    const { warnings, results } = applyOps(createFromOps('Orders', make).doc, [
       { op: 'addShape', concept: 'linked-diagram', label: 'All returns', linkedDiagram: 'returns' },
-      { op: 'addShape', kind: 'text', label: 'Green: we built it\nGrey: we buy it', layer: 'data' },
-      { op: 'addLegend', layer: 'data' },
+      legend,
     ])
+    expect(results[1].say).toMatch(/^A legend of 2 colours: /)
     expect(warnings).toEqual([])
     for (const op of ['linkSubDiagram', 'addLegend']) expect(OP_NAMES).toContain(op)
   })
