@@ -1,10 +1,20 @@
-import type { ArchDocument, NodeItem } from '../model/types'
+import { wasSort } from '../model/shapeWas'
+import type { ArchDocument, NodeItem, ShapeWas } from '../model/types'
 import { quotedWhole } from './labelSaid'
 import { byPhaseSaid } from './zoneByPhase'
 
-/** The sort of a shape as a line of the outline says it: its concept, where it is a ready-made shape, and its kind. */
-export function sortSaid({ concept, kind }: Pick<NodeItem, 'concept' | 'kind'>): string {
-  return `[${concept ? `${concept}, ` : ''}${kind}]`
+/** What a shape was, as its sort says it. */
+function wasSaid(was: ShapeWas): string {
+  const sort = wasSort(was)
+  return `was ${typeof sort === 'string' ? sort : `a plain ${sort.kind}`}, `
+}
+
+/**
+ * The sort of a shape as a line of the outline says it: its concept, where it is a ready-made shape, what it was
+ * before its drawing was turned to a notation, and its kind (`[c4-container, was service, roundedBox]`).
+ */
+export function sortSaid({ concept, was, kind }: Pick<NodeItem, 'concept' | 'was' | 'kind'>): string {
+  return `[${concept ? `${concept}, ${was === undefined ? '' : wasSaid(was)}` : ''}${kind}]`
 }
 
 /** The name and the sort of a shape, in the order and in the words of the head of its line. */

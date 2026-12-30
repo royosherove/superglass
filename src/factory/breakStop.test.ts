@@ -314,7 +314,7 @@ describe('in time the playhead never passes an arrival at a breakpoint', () => {
     inside.factory = { scenarios: [scenario({ id: 's_in', name: 'Changes', starts: [{ at: { node: 'src' }, when: 0, count: 3 }] })], kinds: [], office: DEFAULT_FACTORY_DOC.office, kept: [] }
     useDoc.getState().setDocument(inside)
     open('simulate', 's_in')
-    setBreakpoints({ ...doc(), nodes: doc().diagrams!.in.nodes }, ['build'], true)
+    setBreakpoints({ ...doc(), nodes: doc().diagrams!.in.nodes, openDiagramId: 'in' }, ['build'], true)
     expect(stageScope()).toBe('')
     // The first arrival, in the run's first moment here: work that is at a breakpoint as the run begins stops it there.
     const [first] = arrivals()
@@ -561,9 +561,9 @@ describe('the breakpoints Basic’s data flow never pauses at', () => {
   it('are the one where the flow begins, one that no connector leads to from a shape that sends, and one in a diagram that is not open', () => {
     setBreakpoints(doc(), ['tickets', 'ci', 'review', 'notes'], true)
     // "step" is a shape of the diagram inside the notes: set while that diagram was the open one.
-    setBreakpoints({ ...doc(), nodes: doc().diagrams!.aside.nodes }, ['step'], true)
+    setBreakpoints({ ...doc(), nodes: doc().diagrams!.aside.nodes, openDiagramId: 'aside' }, ['step'], true)
     // The notes send nothing, so their connector brings no packet to the review.
-    expect(breaksOutOfFlow(graph(['tickets'], { ...sends, e9: ['notes', 'review'] }))).toEqual(['tickets', 'review', 'notes', 'step'])
+    expect(breaksOutOfFlow(graph(['tickets'], { ...sends, e9: ['notes', 'review'] }))).toEqual(['tickets', 'review', 'notes', 'aside/step'])
   })
 
   it('are not the shape the flow begins at where a connector leads back to it', () => {

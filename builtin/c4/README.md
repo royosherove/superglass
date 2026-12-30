@@ -15,6 +15,8 @@ components inside it. An external system stands outside the system you describe.
 - To add a shape by its id: `superglass add-shape <diagram> --concept c4-person`. `<diagram>` is a diagram's id or name, or a file; `superglass new <name>`
   makes one.
 - As an [operation](../../docs/api.md#operations) from a terminal: `echo '[{"op":"addShape","concept":"c4-person"}]' | superglass apply <diagram> -`.
+- To turn a drawing that exists into these shapes: `{ "op": "setNotation", "to": "c4" }`; `"to": "none"` turns it back
+  ([setNotation](../../docs/api.md#setnotation)).
 - With the MCP server: `get_catalogue` with `"pack": "c4"` answers this pack and `add_shapes` adds its shapes ([mcp.md](../../docs/mcp.md)).
 - What can be set on one: `--kind`, `--label`, `--layer`, `--at`, `--zone`, `--size`, `--fill`, `--id`, `--in` (`superglass add-shape --help` says each).
 - To join two shapes or put one inside a zone, a shape that holds other shapes: [Drawing](../../docs/cli.md#drawing) for the command line,

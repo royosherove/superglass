@@ -10,9 +10,9 @@
  * Safety: the form holds numbers, six words, path letters and hex colours, and nothing else. Nothing of what
  * came in is trusted or kept as it came: `readParts` answers the parts written out again, and that reads back as
  * itself. No key can name a file, a picture or an address, and a key that is not of the form is refused by name.
+ * The text of a picture that an operation sends in the place of a part (`SvgDoor`) is read elsewhere and never kept.
  * The reading is one walk over the parts, in proportion to the text's length.
  */
-import { show } from '../api/fields'
 import { flattenPath } from '../art/flatten'
 import { marksRead, markWritten } from '../model/formatMarks'
 import { cleanText } from '../model/line'
@@ -67,6 +67,18 @@ export const PARTS_LIMITS = {
   name: 120,
 } as const
 
+/**
+ * What only an operation may send in the place of a part, and no drawing keeps: a picture, which becomes outlines.
+ * They are read as if they had been sent themselves, so what is kept is the form and nothing else. Whoever reads
+ * parts that lie in a file or in a drawing hands no such door, and the picture is refused there as any other word.
+ */
+export interface SvgDoor {
+  /** The parts that stand in the place of part `number`, or every sentence about what is wrong with it. */
+  outlines(part: Readonly<Record<string, unknown>>, number: number): readonly ShapePart[] | { problems: string[] }
+  /** Characters that the parts may have as text with the pictures in them. */
+  text: number
+}
+
 type ReadParts = { ok: true; parts: ShapeParts; text: string } | { ok: false; problems: string[] }
 
 type Raw = Record<string, unknown>
@@ -97,13 +109,14 @@ const keptTriple = (value: number[]): Triple => [kept(value[0]), kept(value[1]),
 /**
  * Reads parts that came from outside: as an object, or as the JSON text of one. Either all of it can be used,
  * and the answer is the parts as the app writes them, or none of it is, and the answer says everything that is
- * wrong, one sentence each.
+ * wrong, one sentence each. `svg`: the door for a part that is a picture, where an operation is judged.
  */
-export function readParts(value: unknown): ReadParts {
+export function readParts(value: unknown, svg?: SvgDoor): ReadParts {
   const refused = (...problems: string[]): ReadParts => ({ ok: false, problems })
   let raw = value
   if (typeof value === 'string') {
-    if (value.length > PARTS_LIMITS.text) return refused(words.tooLong(value.length, PARTS_LIMITS.text))
+    const most = svg?.text ?? PARTS_LIMITS.text
+    if (value.length > most) return refused(words.tooLong(value.length, most))
     try {
       raw = JSON.parse(value)
     } catch {
@@ -116,11 +129,24 @@ export function readParts(value: unknown): ReadParts {
 
   const problems = topProblems(raw)
   const parts: ShapePart[] = []
-  raw.parts.forEach((part, index) => {
-    const read = readPart(part, index + 1)
-    if (Array.isArray(read)) problems.push(...read)
-    else parts.push(read)
-  })
+  for (const [index, part] of raw.parts.entries()) {
+    const sent = svg && isRaw(part) && part.is === 'svg' ? svg.outlines(part, index + 1) : [part]
+    if ('problems' in sent) {
+      problems.push(...sent.problems)
+      continue
+    }
+    for (const one of sent) {
+      const read = readPart(one, index + 1, svg !== undefined)
+      if (!Array.isArray(read)) {
+        parts.push(read)
+        continue
+      }
+      problems.push(...read)
+      // What is wrong with one outline of a picture is wrong with its place or its size: it is said once.
+      break
+    }
+    if (parts.length > PARTS_LIMITS.parts) return refused(...problems, words.tooMany(parts.length + raw.parts.length - index - 1, PARTS_LIMITS.parts))
+  }
   if (problems.length > 0) return refused(...problems)
 
   const name = typeof raw.name === 'string' ? cleanText(raw.name, 'name').trim() : ''
@@ -154,11 +180,11 @@ function topProblems(raw: Raw): string[] {
 }
 
 /** One part as the app keeps it, or every sentence about what is wrong with it. */
-function readPart(value: unknown, number: number): ShapePart | string[] {
+function readPart(value: unknown, number: number, svgTaken: boolean): ShapePart | string[] {
   const say = words.partWords(number)
   if (!isRaw(value)) return [say.notAPart()]
   const kind = PART_KINDS.find((known) => known === value.is)
-  if (!kind) return [say.unknownKind(show(value.is))]
+  if (!kind) return [say.unknownKind(value.is, svgTaken)]
 
   const problems: string[] = []
   for (const key of Object.keys(value)) if (!KEYS[kind].includes(key)) problems.push(say.unknownKey(key, kind))

@@ -354,7 +354,7 @@ function seenFromMiddle(centre: Point, segments: readonly Segment[], hull: reado
  * Drops points that add nothing to a closed outline (Douglas-Peucker on the two halves of the ring).
  * Points flagged in `pinned` are always kept.
  */
-function simplifyRing(points: readonly Point[], tolerance: number, pinned: readonly boolean[] = []): Point[] {
+export function simplifyRing(points: readonly Point[], tolerance: number, pinned: readonly boolean[] = []): Point[] {
   if (points.length <= 8) return [...points]
   const keep = new Uint8Array(points.length)
   const half = Math.floor(points.length / 2)

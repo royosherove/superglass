@@ -1,5 +1,8 @@
+import { globSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ART_LIMITS } from '../art/parse'
+import { readSentSvg } from '../art/readSvg'
 import { alreadyArtwork } from '../art/writtenForFormat'
 import { takePackSetsHere } from '../extend/icons/packSetsHere'
 import { joinsLook } from '../look/joins'
@@ -18,12 +21,16 @@ import { readPackWithPictures, readShape, wayToRead } from './testing/laidPacksK
 /**
  * A batch that places a shape of an installed pack by its id: the shape comes with the picture of its pack
  * where that picture is written in the artwork format, as its outline with one sentence for every other
- * picture, and the batch reads and judges each picture once, within its bounds, and keeps nothing after.
+ * picture, and the batch reads each picture once, by the test of the page, within its bounds, and keeps nothing after.
  */
 
-vi.mock('./sentArtwork', async (original) => {
-  const real = await original<typeof import('./sentArtwork')>()
-  return { ...real, judgeSentArtwork: vi.fn(real.judgeSentArtwork) }
+vi.mock('../art/writtenForFormat', async (original) => {
+  const real = await original<typeof import('../art/writtenForFormat')>()
+  return { ...real, alreadyArtwork: vi.fn(real.alreadyArtwork) }
+})
+vi.mock('../art/readSvg', async (original) => {
+  const real = await original<typeof import('../art/readSvg')>()
+  return { ...real, readSentSvg: vi.fn(real.readSentSvg) }
 })
 
 const WICKYARD = '/srv/wickyard'
@@ -61,7 +68,7 @@ function handed(pictures: Record<string, string>, way = true): void {
 const inWickyard = (ops: unknown[], doc: ArchDocument = createDocument()) => applyOps(doc, ops, { packsOf: WICKYARD })
 const everyShape = (doc: ArchDocument): NodeItem[] => everyContent(doc).flatMap((content) => Object.values(content.nodes))
 const ofPacks = (warnings: readonly string[]): string[] => warnings.filter((warning) => warning.includes('installed pack'))
-const judgings = (): number => vi.mocked(judgeSentArtwork).mock.calls.length
+const readings = (): number => vi.mocked(alreadyArtwork).mock.calls.length
 
 const REST =
   'an operation lays the picture of a pack only with addShape that sends no kind and no picture of its own, and only a picture that it reads as written in the artwork format. A person who adds'
@@ -72,13 +79,14 @@ const many = (count: string): string =>
 beforeEach(() => {
   takePackSetsHere(() => null)
   handed({ snuffer: AUTHORED })
-  vi.mocked(judgeSentArtwork).mockClear()
+  vi.mocked(alreadyArtwork).mockClear()
+  vi.mocked(readSentSvg).mockClear()
 })
 
 afterEach(() => takePackSetsHere(() => null))
 
 describe('addShape with the id of a shape of an installed pack whose picture is written in the artwork format', () => {
-  it('places the shape with the picture as the one judge writes it out, and says nothing of it', () => {
+  it('places the shape with the picture as the judge of a sent picture writes it out too, and says nothing of it', () => {
     const answer = inWickyard([{ op: 'addShape', concept: SNUFFER }])
     expect(answer.warnings).toEqual([])
     expect(everyShape(answer.doc).map(({ concept, kind, artSvg, label, size }) => ({ concept, kind, artSvg, label, size }))).toEqual([{ concept: SNUFFER, kind: 'art', artSvg: KEPT, label: 'Snuffer', size: SIZE }])
@@ -144,7 +152,7 @@ describe('a picture of a pack that does not come with the shape', () => {
     expect(asked).toEqual(['chandlery/snuffer'])
   })
 
-  it('holds the longest of them to what the test and the judge say: authored, and refused only for its length as kept', () => {
+  it('holds the longest of them to what the test says and to what the judge says of the same picture sent: authored, and refused only for its length as kept', () => {
     const long = outlines[5][1] as string
     expect([alreadyArtwork(long)?.authored, ART_LIMITS.text - long.length < 4]).toEqual([true, true])
     expect(judgeSentArtwork(long)).toEqual({ refusal: expect.stringContaining('too long as it would be kept') })
@@ -167,31 +175,31 @@ describe('a picture of a pack that does not come with the shape', () => {
       drawing,
     )
     expect(everyShape(answer.doc).filter(({ concept }) => concept === SNUFFER).map(({ artSvg }) => artSvg)).toEqual([undefined, undefined, undefined])
-    expect([asked, judgings(), ofPacks(answer.warnings)]).toEqual([[], 0, [many('3')]])
+    expect([asked, readings(), ofPacks(answer.warnings)]).toEqual([[], 0, [many('3')]])
   })
 })
 
-describe('how often a batch reads and judges', () => {
-  it('reads and judges one picture once for 300 placements of its id, and once where the batch is asked 10,000 times for the id', () => {
+describe('how often a batch reads a picture', () => {
+  it('reads one picture once for 300 placements of its id, and once where the batch is asked 10,000 times for the id', () => {
     const answer = inWickyard(Array.from({ length: 300 }, (_, nth) => ({ op: 'addShape', concept: SNUFFER, label: `Snuffer ${nth}` })))
     expect(everyShape(answer.doc).filter(({ artSvg }) => artSvg === KEPT)).toHaveLength(300)
-    expect([asked, judgings()]).toEqual([['chandlery/snuffer'], 1])
+    expect([asked, readings()]).toEqual([['chandlery/snuffer'], 1])
     const answers = withPackShapesLaid(WICKYARD, createDocument(), [SNUFFER], () => new Set(Array.from({ length: 10_000 }, () => pictureForBatch(SNUFFER))))
-    expect([[...answers], asked, judgings()]).toEqual([[KEPT], ['chandlery/snuffer', 'chandlery/snuffer'], 2])
+    expect([[...answers], asked, readings()]).toEqual([[KEPT], ['chandlery/snuffer', 'chandlery/snuffer'], 2])
   })
 
   it('reads three pictures for three ids, each once', () => {
     handed({ snuffer: AUTHORED, wick: AUTHORED, mould: AUTHORED })
     inWickyard(['snuffer', 'wick', 'mould', 'wick', 'snuffer'].map((file, nth) => ({ op: 'addShape', concept: idOf(file), label: `Shape ${nth}` })))
-    expect([asked, judgings()]).toEqual([['chandlery/snuffer', 'chandlery/wick', 'chandlery/mould'], 3])
+    expect([asked, readings()]).toEqual([['chandlery/snuffer', 'chandlery/wick', 'chandlery/mould'], 3])
   })
 
   it('reads nothing for a batch that names no id of a pack on a drawing that holds such a shape', () => {
     const drawing = inWickyard([{ op: 'addShape', concept: SNUFFER, id: 'old' }]).doc
     asked.length = 0
-    vi.mocked(judgeSentArtwork).mockClear()
+    vi.mocked(alreadyArtwork).mockClear()
     const answer = inWickyard([{ op: 'addShape', label: 'Beside' }, { op: 'connect', from: 'old', to: 'Beside' }], drawing)
-    expect([asked, judgings(), ofPacks(answer.warnings)]).toEqual([[], 0, []])
+    expect([asked, readings(), ofPacks(answer.warnings)]).toEqual([[], 0, []])
   })
 
   it('keeps nothing of a picture after a batch that was taken, after one that was only tried and after one that throws at each of its operations in turn', () => {
@@ -206,6 +214,36 @@ describe('how often a batch reads and judges', () => {
     expect(asked).toHaveLength(3)
     inWickyard([{ op: 'addShape', concept: SNUFFER }])
     expect(asked).toHaveLength(4)
+  })
+})
+
+describe('what a batch keeps of the picture of a pack', () => {
+  /** A picture that says a marker, with a group and copies of it under a prefix of their own: the format passes over such tags. */
+  const prefixed = (nth: number): string =>
+    picture(`<rect data-role="body" width="${100 + nth}" height="80" fill="#2f6fde"/><_:g id="p">${'<_:line x2="9"/>'.repeat(20)}</_:g><_:g fill="red" stroke="red">${'<_:use href="#p"/>'.repeat(20)}</_:g>`, ' xmlns:_="u"')
+  const placing = (files: readonly string[]): unknown[] => files.map((file) => ({ op: 'addShape', concept: idOf(file), label: file }))
+
+  it('is what the test of the page read, once each for 60 shapes, and none of them is read as SVG', () => {
+    const files = Array.from({ length: 60 }, (_, nth) => `mould-${nth}`)
+    handed(Object.fromEntries(files.map((file, nth) => [file, prefixed(nth)])))
+    const answer = inWickyard(placing(files))
+    const plain = (nth: number): string => KEPT.replace(/\n[^\n]*<circle[^\n]*/, '').replace('width="120"', `width="${100 + nth}"`)
+    expect([answer.warnings, everyShape(answer.doc).map(({ artSvg }) => artSvg)]).toEqual([[], files.map((_, nth) => plain(nth))])
+    expect([readings(), vi.mocked(readSentSvg).mock.calls.length]).toEqual([60, 0])
+  })
+
+  it('is, for each picture of the packs that ship and of the examples, what the judge keeps of it where it is sent', () => {
+    const root = resolve(import.meta.dirname, '../..')
+    const texts = globSync(['builtin/**/*.svg', 'examples/**/*.svg'], { cwd: root }).map((path) => readFileSync(resolve(root, path), 'utf8'))
+    const authored = texts.filter((text) => alreadyArtwork(text)?.authored)
+    expect(authored.length).toBeGreaterThan(1000)
+    for (let from = 0; from < authored.length; from += 100) {
+      const some = authored.slice(from, from + 100)
+      const files = some.map((_, nth) => `mould-${nth}`)
+      handed(Object.fromEntries(some.map((text, nth) => [files[nth], text])))
+      const kept = everyShape(inWickyard(placing(files)).doc).map(({ artSvg }) => artSvg)
+      expect(kept).toEqual(some.map((text) => (judgeSentArtwork(text) as { artSvg: string }).artSvg))
+    }
   })
 })
 

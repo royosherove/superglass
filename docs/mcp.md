@@ -589,6 +589,8 @@ Notes on a few of them:
   connectors and its steps ([api.md](api.md#updateshape)). An id that an earlier operation of the same batch
   removed stays in use until the batch has ended: a new thing under it is refused, and the refusal says the two
   ways on (`updateShape` with `artSvg`, or a second batch).
+- **A picture in `artSvg`** (`add_shapes`, `apply_ops`) keeps what its groups say: the colour and the `transform` of
+  a `<g>`, a style, a copy by `<use>` ([api.md](api.md#addshape)).
 - **Words in `artSvg`**: a `<text>` element in the picture of a shape (`add_shapes`, `apply_ops`) becomes paths
   of its letters in the app's monospace font, and the first warning says how many were laid. In 3D a word
   is raised a little by itself, one step above the highest filled part that is drawn before it (an earlier

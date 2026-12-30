@@ -242,6 +242,7 @@ copyShapes position.z: refused
 copyShapes position: refused
 copyShapes shapes[]: refused
 createSubDiagram diagram: refused
+createSubDiagram id: refused
 createSubDiagram name: kept
 createSubDiagram op: refused
 createSubDiagram shape: refused
@@ -413,6 +414,12 @@ setMovie setMark.way: refused
 setMovie setMark: refused
 setMovie shape: refused
 setMovie story: refused
+setNotation diagram: refused
+setNotation map (a name): refused
+setNotation map.cloud-account: refused
+setNotation map: refused
+setNotation op: refused
+setNotation to: refused
 setPhase about: kept
 setPhase diagram: refused
 setPhase index: refused

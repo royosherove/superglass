@@ -58,6 +58,7 @@ export const FIELD_EXAMPLES: Record<OpName, Example[]> = {
   ],
   removeSankey: [{ sankey: 'flows', keepShapes: true }],
   setSettings: [{ showGrid: true, sim: {} }],
+  setNotation: [{ to: 'c4', map: { 'cloud-account': 'c4-boundary' } }, { to: 'threat' }, { to: 'none' }],
   rename: [{ name: 'Renamed' }],
   createSubDiagram: [{ shape: 'a', name: 'Inside A' }],
   linkSubDiagram: [{ shape: 'b', to: 'Inside C' }],

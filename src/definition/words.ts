@@ -179,7 +179,14 @@ export const withFact = (key: string): string => under(INVARIANT.with, key)
 export const withOf = (fact: string): string | undefined => nameUnder(INVARIANT.with, fact)
 
 /** What these rules read of a shape of the model. */
-export type SlotShape = Pick<NodeItem, 'id' | 'concept' | 'label' | 'factory'>
+export type SlotShape = Pick<NodeItem, 'id' | 'concept' | 'was' | 'label' | 'factory'>
+
+/** The shape of the catalogue that a shape stands for here: what it was before its drawing was turned to a notation, else what it is. */
+export function standsFor({ concept, was }: Pick<NodeItem, 'concept' | 'was'>): string | undefined {
+  if (was === undefined) return concept
+  if (typeof was === 'string') return was
+  return 'concept' in was ? was.concept : undefined
+}
 
 /** What a shape says under a fact's name; nothing where the fact is missing or blank. */
 function said(shape: SlotShape, fact: string): string | undefined {
@@ -188,7 +195,7 @@ function said(shape: SlotShape, fact: string): string | undefined {
 
 /** Whether the shape is the card: the pack's shape that stands for the head of the file. */
 export function isCard(shape: SlotShape): boolean {
-  return shape.concept === CARD_SHAPE
+  return standsFor(shape) === CARD_SHAPE
 }
 
 /** Whether the shape is a standing check: any shape that says which check it is. */
@@ -198,12 +205,12 @@ export function isCheck(shape: SlotShape): boolean {
 
 /** Whether the shape is a slot: a shape of the pack other than the card, or any shape that says what it is. A standing check is no slot. */
 export function isSlot(shape: SlotShape): boolean {
-  return !isCheck(shape) && (said(shape, FACT.is) !== undefined || (shape.concept?.startsWith(PACK_PREFIX) === true && !isCard(shape)))
+  return !isCheck(shape) && (said(shape, FACT.is) !== undefined || (standsFor(shape)?.startsWith(PACK_PREFIX) === true && !isCard(shape)))
 }
 
 /** What the slot is: what its fact `is` says, else the `is` that its shape stands for; nothing where neither says. */
 export function slotIs(shape: SlotShape, map: DefinitionMap): string | undefined {
-  return said(shape, FACT.is) ?? isOfShape(map, shape.concept)
+  return said(shape, FACT.is) ?? isOfShape(map, standsFor(shape))
 }
 
 /** A text as a key: its small letters and digits, with one hyphen wherever something else stood between them. */

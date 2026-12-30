@@ -33,3 +33,12 @@ export function readStageFrame(gl: WebGLRenderer, stage: { width: number; height
   stageFrame.width = width / stageFrame.pixelRatio.value
   stageFrame.height = height / stageFrame.pixelRatio.value
 }
+
+/**
+ * Where on the stage a box is that is laid out in the frame of a picture. The picture holds the whole stage in its
+ * middle and has more beside it, or above and below it, where it has another shape than the stage: that strip is
+ * taken off here. For what a film places for the stage alone.
+ */
+export function onStageOf<Box extends { x: number; y: number }>(box: Box, stage: { width: number; height: number }): Box {
+  return { ...box, x: box.x - (stageFrame.width - stage.width) / 2, y: box.y - (stageFrame.height - stage.height) / 2 }
+}

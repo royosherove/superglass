@@ -27,7 +27,7 @@ vi.mock('./selectors', async (original) => {
   const selectors = await original<typeof import('./selectors')>()
   const selects: typeof selectors.selects = (selector, el, asked) => {
     own.asked += 1
-    if (el.id.startsWith('t')) own.askedOfT += 1
+    if (el.getAttribute('id')?.startsWith('t')) own.askedOfT += 1
     const afford: typeof asked.afford = (steps) => {
       const paid = asked.afford(steps)
       if (paid) {

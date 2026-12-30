@@ -139,6 +139,8 @@ describe.each(STATES)('the list of commands of the %s UI in the state %s, with t
 const ofThePack = (command: Command): boolean => THREAT.map(c).includes(command.id)
 /** Every other shape came before these fourteen: the list as it was holds them all. */
 const nothingCameAfter = (): boolean => false
+/** The commands that write a drawing in another notation came after these fourteen. */
+const aNotation = (command: Command): boolean => command.id.startsWith('notation.')
 const EVERYDAY = THREAT.flatMap((shape) => (conceptById(shape)?.words ?? '').split(' ').filter((word) => word !== ''))
 /** Every beginning of each name and each label, and of each of their later words alone (“actor mark”, “mark”), the everyday words whole, and every beginning of every word of the hints. */
 const ON_THE_WAY = [...new Set([...typingsOf(THREAT.flatMap((shape) => [nameOf(shape), labelOf(shape)])), ...EVERYDAY, ...hintTypingsOf(THREAT)])]
@@ -175,7 +177,7 @@ const SAID_OF: readonly (readonly string[])[] = OF_THE_NODES.map((nodes, at) => 
 
 describe('the list of commands with the pack “Threat modelling”', () => {
   it.each(LISTS.map((list, at) => [...list, at] as const))('leads with one of the fourteen only where nothing led before and for the typings said (the %s UI, %s, opened by “/”: %s)', (shell, state, afterTheKey, at) => {
-    expect(ledElsewhere(ON_THE_WAY, ofThePack, shell, state, afterTheKey, nothingCameAfter).sort()).toEqual([...SAID_OF[at]].sort())
+    expect(ledElsewhere(ON_THE_WAY, ofThePack, shell, state, afterTheKey, aNotation).sort()).toEqual([...SAID_OF[at]].sort())
   }, AS_LONG_AS_IT_TAKES)
 })
 

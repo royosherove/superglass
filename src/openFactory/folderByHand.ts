@@ -20,7 +20,7 @@ import { specChecked } from './schema'
 import type { SpecFinding } from './schema/files'
 import { looksSecret } from './secrets'
 import { FACTORY_FILE } from './tree'
-import { KIND_OF, noFieldFor, own } from './undraw'
+import { kindOf, noFieldFor, own } from './undraw'
 import type { NotWritten } from './undraw'
 import { filesForADisk } from './write'
 import type { Unwritable } from './write'
@@ -466,7 +466,7 @@ const isNoField = (one: NotWritten): one is NoField => one.why === 'noField'
  */
 export function folderByHand(doc: Pick<ArchDocument, 'nodes' | 'edges' | 'diagrams'>, limits: FactoryFolderLimits = FACTORY_FOLDER_LIMITS): FolderByHand {
   const nodes = Object.values(doc.nodes)
-  const kinds = nodes.map((node) => KIND_OF.get(node.concept ?? ''))
+  const kinds = nodes.map(kindOf)
   // A skill is drawn with a shape of another pack: it makes a file, and alone it makes no factory.
   const drawn = kinds.filter((kind) => kind !== undefined).length
   const refused = new Refused()

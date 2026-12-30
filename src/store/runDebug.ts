@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { StoreApi, UseBoundStore } from 'zustand'
-import { allNodes } from '../model/diagrams'
+import { allNodes, spotOf, spotSaid } from '../model/diagrams'
+import type { Spot } from '../model/diagrams'
 import type { ArchDocument, FactoryRun, ID, NodeItem, Seconds, ShapeKind } from '../model/types'
 import type { Arrival } from '../runDebug/arrivals'
 import { browserKey, savedTabJson, saveTabJson } from './browserMemory'
@@ -9,7 +10,7 @@ import { browserKey, savedTabJson, saveTabJson } from './browserMemory'
  * What a run is debugged with, and this tab's alone: the breakpoints on shapes, the stop a run stands at, and
  * the stop Basic's data flow stands at.
  *
- * A BREAKPOINT is the id of a shape of one drawing. It is in no document, no saved file and no undo step: the
+ * A BREAKPOINT is a shape of one drawing: its id with the diagram it is in (`Spot`). It is in no document, no saved file and no undo step: the
  * tab keeps it (the browser's memory for one tab, `saveTabJson`) by the drawing's `id`, for the drawings it
  * last had breakpoints on. So a reload of the same drawing finds them, and another drawing has its own. It is
  * never dropped because a document came onto the stage: a shared drawing takes every change of the other
@@ -39,7 +40,7 @@ export function takesBreakpoint(node: Pick<NodeItem, 'kind'> | undefined): boole
 }
 
 /** The breakpoints of the drawings, by the drawing's id: the one last touched last. */
-type Kept = ReadonlyArray<readonly [drawing: ID, shapes: readonly ID[]]>
+type Kept = ReadonlyArray<readonly [drawing: ID, shapes: readonly Spot[]]>
 
 const NO_IDS: readonly ID[] = Object.freeze([])
 
@@ -178,7 +179,7 @@ function keep(drawing: ID, shapes: readonly ID[], byAgent: readonly ID[], took: 
 
 const NONE: ReadonlySet<ID> = new Set()
 /** What `breakpointsNow` answered last, and for what. */
-let answered: { doc: ArchDocument; of: readonly ID[]; shapes: ReadonlySet<ID> } | null = null
+let answered: { doc: ArchDocument; of: readonly Spot[]; shapes: ReadonlySet<Spot> } | null = null
 
 function sameMembers(a: ReadonlySet<ID>, b: ReadonlySet<ID>): boolean {
   if (a.size !== b.size) return false
@@ -186,14 +187,14 @@ function sameMembers(a: ReadonlySet<ID>, b: ReadonlySet<ID>): boolean {
   return true
 }
 
-/** Those of these ids that name a shape of the drawing that can take a breakpoint, in any of its diagrams. */
-function standingOn(doc: ArchDocument, ids: readonly ID[]): Set<ID> {
+/** Those of these breakpoints that name a shape of the drawing that can take one, in any of its diagrams. */
+function standingOn(doc: ArchDocument, kept: readonly Spot[]): Set<Spot> {
   const taking = new Set(
     allNodes(doc)
       .filter((placed) => takesBreakpoint(placed.node))
-      .map((placed) => placed.node.id),
+      .map((placed) => spotOf(placed.diagramId, placed.node.id)),
   )
-  return new Set(ids.filter((id) => taking.has(id)))
+  return new Set(kept.filter((spot) => taking.has(spot)))
 }
 
 /**
@@ -201,7 +202,7 @@ function standingOn(doc: ArchDocument, ids: readonly ID[]): Set<ID> {
  * in any of its diagrams. The same set for as long as it says the same, so that what is worked out for a set is
  * worked out once.
  */
-export function breakpointsNow(doc: ArchDocument): ReadonlySet<ID> {
+export function breakpointsNow(doc: ArchDocument): ReadonlySet<Spot> {
   const of = keptOf(doc.id)
   if (of.length === 0) return NONE
   if (answered && answered.doc === doc && answered.of === of) return answered.shapes
@@ -211,12 +212,23 @@ export function breakpointsNow(doc: ArchDocument): ReadonlySet<ID> {
   return shapes
 }
 
+/** The shapes of the open diagram that have a breakpoint, by their ids. */
+export function breakpointsHere(doc: ArchDocument): ID[] {
+  const open = doc.openDiagramId ?? null
+  return [...breakpointsNow(doc)].map(spotSaid).flatMap(({ diagramId, nodeId }) => (diagramId === open ? [nodeId] : []))
+}
+
+/** Whether a shape of the open diagram has a breakpoint. */
+export const hasBreakpoint = (doc: ArchDocument, nodeId: ID): boolean => breakpointsNow(doc).has(spotOf(doc.openDiagramId ?? null, nodeId))
+
 /**
  * Sets a breakpoint on each of these shapes of the open diagram, or clears theirs. A shape that can take none
  * is passed over. `refused`: true when one or more were not set because the drawing has the most it takes.
  */
-export function setBreakpoints(doc: ArchDocument, shapes: readonly ID[], on: boolean): { refused: boolean } {
+export function setBreakpoints(doc: ArchDocument, ids: readonly ID[], on: boolean): { refused: boolean } {
   const before = keptOf(doc.id)
+  const spotHere = (id: ID): Spot => spotOf(doc.openDiagramId ?? null, id)
+  const shapes = ids.map(spotHere)
   if (!on) {
     keep(
       doc.id,
@@ -228,13 +240,13 @@ export function setBreakpoints(doc: ArchDocument, shapes: readonly ID[], on: boo
   let room = MOST_BREAKPOINTS - breakpointsNow(doc).size
   const after = [...before]
   let refused = false
-  for (const id of shapes) {
-    if (after.includes(id) || !takesBreakpoint(doc.nodes[id])) continue
+  for (const id of ids) {
+    if (after.includes(spotHere(id)) || !takesBreakpoint(doc.nodes[id])) continue
     if (room <= 0) {
       refused = true
       continue
     }
-    after.push(id)
+    after.push(spotHere(id))
     room--
   }
   // Set by an agent, the new ones are noted as an agent's; set by the person, every shape that was asked for is the person's from here on.

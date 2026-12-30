@@ -46,13 +46,13 @@ describe('the layer of each shape in the refusal of a label that several shapes 
   for (const [name, op] of Object.entries(BY_LABEL)) {
     it(`has its unseen marks written out, by ${name}`, () => {
       const said = refusal(twinsOn([`Pay${TURN}ments${NO_WIDTH}`, `Tag${TAG}ged`]), op)
-      expect(said).toContain('(a on layer "Pay\\u202ements\\u200b", b on layer "Tag\\udb40\\udc41ged"). Use the id.')
+      expect(said).toContain('(a on layer "Pay\\u202ements\\u200b", b on layer "Tag\\udb40\\udc41ged"). Use the id, or give each an "id" of its own when you add it.')
       for (const mark of [TURN, NO_WIDTH, TAG]) expect(said).not.toContain(mark)
     })
 
     it(`is sixty units of its name at the most, on one line, by ${name}`, () => {
       const said = refusal(twinsOn(['L'.repeat(200), `Two${of(0x2028)}lines "quoted"`]), op)
-      expect(said).toContain(`(a on layer "${'L'.repeat(60)}…", b on layer "Two\\u2028lines \\"quoted\\""). Use the id.`)
+      expect(said).toContain(`(a on layer "${'L'.repeat(60)}…", b on layer "Two\\u2028lines \\"quoted\\""). Use the id, or give each an "id" of its own when you add it.`)
       expect(said).not.toMatch(/[\n\r\u2028\u2029]/)
     })
   }
@@ -60,7 +60,7 @@ describe('the layer of each shape in the refusal of a label that several shapes 
   it('reads to the letter for a name of sixty units or fewer with no such mark', () => {
     const name = 'N'.repeat(60)
     expect(refusal(twinsOn(['Layer 1', name]), BY_LABEL.connect)).toBe(
-      `ops[0] (connect): "from" "Twin" is ambiguous: 2 shapes in the diagram have that label (a on layer "Layer 1", b on layer "${name}"). Use the id.`,
+      `ops[0] (connect): "from" "Twin" is ambiguous: 2 shapes in the diagram have that label (a on layer "Layer 1", b on layer "${name}"). Use the id, or give each an "id" of its own when you add it.`,
     )
   })
 })

@@ -112,7 +112,7 @@ describe('connect: "fromInside" and "toInside"', () => {
     // A label that two shapes inside share, as a shared label is refused everywhere.
     const twice = applyOps(factory(), [{ op: 'addShape', concept: 'lint', label: 'Lint', diagram: INSIDE }]).doc
     expect(refusal([{ op: 'connect', from: 'Source control', to: 'CI pipeline', toInside: 'Lint' }], twice)).toMatch(
-      /^ops\[0\] \(connect\): "toInside" "Lint" is ambiguous: 2 shapes in sub-diagram "Inside CI" \(g_inside_ci\) have that label \(n_inside_ci_lint on layer "[^"]+", n1 on layer "[^"]+"\)\. Use the id\.$/,
+      /^ops\[0\] \(connect\): "toInside" "Lint" is ambiguous: 2 shapes in sub-diagram "Inside CI" \(g_inside_ci\) have that label \(n_inside_ci_lint on layer "[^"]+", n1 on layer "[^"]+"\)\. Use the id, or give each an "id" of its own when you add it\.$/,
     )
     // A zone, a text, a note or a picture.
     const decorated = applyOps(factory(), [

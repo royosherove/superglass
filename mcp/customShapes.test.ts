@@ -146,7 +146,7 @@ describe('an agent is told that parts exist, where it reads first', () => {
     const lines = INSTRUCTIONS.split('\n')
     const at = lines.findIndex((line) => line.startsWith('1. get_catalogue'))
     expect(lines[at + 1]).toContain('A thing that is in no catalogue and should stand in 3D (a lego person, a bicycle, a robot arm) is a shape of your own "parts"')
-    expect(lines[at + 1]).toContain('x is right, y is UP from the base, z is towards the reader, "at" is the part\'s middle.')
+    expect(lines[at + 1]).toContain('x is right, y is UP from the base, z is towards the reader, "at" is the part\'s middle (of an outline: where the 0 0 of its path stands, at its foot).')
     expect(lines[at + 1]).toContain('A flat drawing is "artSvg".')
   })
 

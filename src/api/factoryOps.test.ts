@@ -1166,6 +1166,14 @@ describe('adoptWhatIf: a what-if is written into the drawing', () => {
     expect(scenariosOf(doc).find((one) => one.name === 'Day')?.whatIfs ?? []).toEqual([])
   })
 
+  it('names every shape that a change of one concept wrote to, on a drawing that was turned to a notation', () => {
+    const turned = applyOps(line(), [tried]).doc
+    for (const node of Object.values(turned.nodes)) Object.assign(node, { was: node.concept, concept: 'c4-container' })
+    const { doc, results } = applyOps(turned, [{ op: 'adoptWhatIf', scenario: 'Day', whatIf: 'Slow and dear' }])
+    expect(doc.nodes.n3.factory).toEqual({ takes: 30 })
+    expect(results[0].ids).toEqual(['n4', 'e2', 'n3'])
+  })
+
   it('writes every change into what it names, as the model\'s adoptChanges does, and removes the what-if', () => {
     const before = applyOps(line(), [tried]).doc
     const { doc, results, warnings } = applyOps(before, [{ op: 'adoptWhatIf', scenario: 'Day', whatIf: 'Slow and dear' }])

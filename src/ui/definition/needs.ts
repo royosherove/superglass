@@ -2,7 +2,7 @@ import { asData, asText, unitsTaken } from '../../definition/kinds'
 import type { Units } from '../../definition/kinds'
 import { NEED_TYPE, PART, allowedNeeds, entryOf, isOfShape, sharedNeeds } from '../../definition/map'
 import type { AllowedNeeds, DefinitionMap, MapEntry, Need } from '../../definition/map'
-import { AXIS, FACT, GATE_NEED, MODE, isCard, isSlot, needFact, needOf, slotIs } from '../../definition/words'
+import { AXIS, FACT, GATE_NEED, MODE, isCard, isSlot, needFact, needOf, slotIs, standsFor } from '../../definition/words'
 import { flattenToRoot } from '../../model/diagrams'
 import type { ArchDocument, NodeItem } from '../../model/types'
 import { FACTORY_LIMITS } from '../../model/validate'
@@ -308,7 +308,7 @@ export type ItIsPlace = (typeof IT_IS_PLACE)[keyof typeof IT_IS_PLACE]
  */
 export function itIsPlace(nodes: readonly NodeItem[], map: DefinitionMap | undefined, held: boolean): ItIsPlace | undefined {
   if (!held || nodes.length === 0) return undefined
-  const saidByShape = (node: NodeItem): boolean => !saysIs(node) && (map === undefined || isOfShape(map, node.concept) !== undefined)
+  const saidByShape = (node: NodeItem): boolean => !saysIs(node) && (map === undefined || isOfShape(map, standsFor(node)) !== undefined)
   if (nodes.some(saidByShape)) return undefined
   return nodes.some(saysIs) ? IT_IS_PLACE.behind : IT_IS_PLACE.first
 }

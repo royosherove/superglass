@@ -40,6 +40,7 @@ export type {
   RenameOp,
   SaveViewOp,
   SetFactoryOp,
+  SetNotationOp,
   SetScenarioOp,
   SetSettingsOp,
   SetWorkKindOp,

@@ -104,6 +104,9 @@ const GLOWING_EDGE_SHEET = ['glowing edge sheet', 'glowing sheet edge', 'edge gl
  */
 const THE_GLOWING_EDGE_OF_A_SHEET = [...GLOWING_EDGE_SHEET, ...GLOWING_EDGE_SHEET.map((words) => `the ${words}`), 'glowing edges', 'edges glowing', 'layers glowing', 'glowing layers']
 
+/** The commands that write the drawing in another notation (../defs/writeAs.ts), in the order in which they stand. */
+const WRITE_AS_ROWS: readonly string[] = ['notation.c4', 'notation.threat', 'notation.plain', 'notation.none']
+
 export const STEPS_ASIDE: readonly StepsAside[] = [
   {
     aside: 'view.background.gradient',
@@ -1667,6 +1670,17 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     inBasicToo: true,
     why: 'The command that takes the glowing edge off every sheet has the words "glowing edge" earlier in its title than the command that gives a sheet the edge: it led those words, and "edge glow", "sheet glow" and "glow sheet" while a sheet glows, where Enter would take away what the typing asks for. The pair holds for every order of the words that both titles say (glowing, edge, sheet), begun or whole, also after "the", in the plural and beside "layers": a typing made of them names the edge and does not say take off or every. It stands under the command that gives the edge, in Basic too, because at Enter it changes what the drawing keeps.',
   },
+  ...WRITE_AS_ROWS.map(
+    (aside): StepsAside => ({
+      aside,
+      for: THE_ROW_UNDER_IT,
+      when: 'whether or not the other can run',
+      upTo: ['write', 'write a'],
+      inBasicToo: true,
+      underRowsThatWait: true,
+      why: 'The titles of the four commands that write the drawing in another notation begin with "write", which found the row that saves: it leads again for the word, and what led for "write a" leads there. "write as" and "write in", with what is typed after them, are the way to their titles.',
+    }),
+  ),
 ]
 
 /**
@@ -2337,5 +2351,11 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     commands: ['view.record.take'],
     words: ['record', 'recording'],
     why: 'The command that starts and stops a recording has a title that begins with "Start" and holds "stop": by it the command led "start" in Basic, greyed, where the new chat with the agent led, stood among the first rows of "start view", and stood third for "stop", above the setting of scrolling. It stands behind until "record" or "recording" is typed.',
+  },
+  {
+    commands: WRITE_AS_ROWS,
+    words: ['notation', 'write'],
+    inThisOrder: true,
+    why: 'The four commands that write the drawing in another notation say "threat model", "plain shapes", "C4 model" and "the same drawing" in their titles and second lines: they led for words of the packs C4 model and Threat modelling, of an icon set, of the Basic interface and of a view. They stand behind until "write" or "notation" is typed whole.',
   },
 ]

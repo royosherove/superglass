@@ -94,12 +94,13 @@ import { isStickyNote, readsAsMarkdown } from './noteDoc'
 import { readNotePictures } from './noteDocPictures'
 import type { PictureRoom } from './noteDocPictures'
 import { isState, STATE_MAX_LENGTH, stateOf } from './shapeState'
+import { wasSort } from './shapeWas'
 import { ACCOUNT_ID_MAX_LENGTH, accountIdOf, isAccountId } from './accountId'
 import { isCopiedShapeId } from '../packs/id'
 import { keepFirstStartView, startViewOf } from './startView'
 import { STEP_REF_LISTS, type StepRefList } from './stepFields'
 import { asTextSizeField, TEXT_SIZE_BOUNDS, TEXT_SIZE_FIELD } from './textSize'
-import type { AnchorSide, ArchDocument, AutoColor, CameraPose, Color, DiagramContent, DiagramFrame, DocSettings, EdgeEnd, EdgeFactory, EdgeFlow, EdgeItem, EdgeRef, EdgeStyle, Explanation, FactoryDoc, FactoryRun, HomeLoop, HomeLoopBendPoint, ID, InsidePlace, KindChoice, LaterShape, Layer, NodeFactory, NodeItem, NodeRef, NodeSim, NodeStyle, Phase, RecordedFacts, RunItem, RunMark, RunSpan, RunSummary, RunTotals, Sankey, SankeyHand, SavedView, Scenario, ScenarioChange, ScenarioCheck, ScenarioClock, ScenarioStart, ScenarioStep, ShapeKind, SimSettings, Size3, StationTotals, StepHop, StepLight, StepLook, SubDiagram, TimeSplit, Vec2, WhatIf, WorkKind, WorkMark } from './types'
+import type { AnchorSide, ArchDocument, AutoColor, CameraPose, Color, DiagramContent, DiagramFrame, DocSettings, EdgeEnd, EdgeFactory, EdgeFlow, EdgeItem, EdgeRef, EdgeStyle, Explanation, FactoryDoc, FactoryRun, HomeLoop, HomeLoopBendPoint, ID, InsidePlace, KindChoice, LaterShape, Layer, NodeFactory, NodeItem, NodeRef, NodeSim, NodeStyle, Phase, RecordedFacts, RunItem, RunMark, RunSpan, RunSummary, RunTotals, Sankey, SankeyHand, SavedView, Scenario, ScenarioChange, ScenarioCheck, ScenarioClock, ScenarioStart, ScenarioStep, ShapeKind, ShapeWas, SimSettings, Size3, StationTotals, StepHop, StepLight, StepLook, SubDiagram, TimeSplit, Vec2, WasSort, WhatIf, WorkKind, WorkMark } from './types'
 import { laidOutByLetters, laidOutCounts, type WrittenCounts } from './writtenLength'
 
 /**
@@ -674,6 +675,29 @@ const concept: Coerce<string> = (value) =>
   typeof value === 'string' && (conceptById(value) || isCopiedShapeId(value) || isAwsIdAway(value))
     ? { ok: true, value }
     : { ok: false, note: `was ${describe(value)}, which is not a known concept` }
+
+/** The outlines that a shape can have been made as with no ready-made shape: each but a picture. */
+const WAS_KINDS: readonly string[] = Object.keys(KINDS).filter((kind) => kind !== 'art' && kind !== 'image')
+
+/** What a shape was before a turn of notation: a ready-made shape, by the rule of `concept`, or a basic outline. */
+const wasSortRead: Coerce<WasSort> = (value) => {
+  if (!isRecord(value)) return concept(value)
+  const [id, kind] = [own(value, 'concept'), own(value, 'kind')]
+  if (id !== undefined && kind === undefined) return concept(id)
+  return id === undefined && typeof kind === 'string' && WAS_KINDS.includes(kind)
+    ? { ok: true, value: { kind: kind as ShapeKind } }
+    : { ok: false, note: 'named no outline that a shape can be made as' }
+}
+
+/** `wasSortRead` with the names of what somebody had set (a measure, a word of the style), each once. Names that nobody knows are passed over. */
+const shapeWas: Coerce<ShapeWas> = (value) => {
+  const sort = wasSortRead(value)
+  const said = isRecord(value) ? own(value, 'set') : undefined
+  if (!sort.ok || !Array.isArray(said)) return sort
+  const set = [...SIZE_KEYS, ...NODE_STYLE_KEYS].filter((name) => said.includes(name))
+  if (set.length === 0) return sort
+  return { ok: true, value: typeof sort.value === 'string' ? { concept: sort.value, set } : { ...sort.value, set } }
+}
 
 const IMAGE_HEADER = /^data:image\/[a-z0-9][a-z0-9.+-]{0,40}(?:;[a-z0-9.+=_-]{1,60}){0,4};base64,/i
 
@@ -1793,6 +1817,12 @@ function buildNode(
   // A fill that runs is of the style as it was drawn: a settled style reads none of its words, as it reads no fill.
   if (style) Object.assign(node.style, readFillRun(style))
   if (conceptId !== undefined) node.concept = conceptId
+  const was = r.optional('was', shapeWas)
+  if (was !== undefined) {
+    if (conceptId === undefined) r.warn('"was" is a word of a ready-made shape, which this shape is not; ignored.')
+    else if (wasSort(was) === conceptId) r.warn('"was" names the ready-made shape that this shape is; ignored.')
+    else node.was = was
+  }
   // How the label reads is the word of a sticky note alone (./noteDoc.ts), and it has one value.
   const labelAs = r.optional('labelAs', choice(['markdown'] as const))
   if (labelAs !== undefined) {
@@ -1896,6 +1926,7 @@ const LATER_FAULTS = {
   both: ['1 change from a phase on named both a ready-made shape and an outline; kept neither', (n: number) => `${n} changes from a phase on named both a ready-made shape and an outline; kept neither`],
   concept: ['1 change of shape named a ready-made shape that is not known; removed it', (n: number) => `${n} changes of shape named ready-made shapes that are not known; removed them`],
   kind: ['1 change of shape named no outline that a shape can change into; removed it', (n: number) => `${n} changes of shape named no outline that a shape can change into; removed them`],
+  was: ['1 change of shape said by nothing that is known what the shape was before; removed that word', (n: number) => `${n} changes of shape said by nothing that is known what the shapes were before; removed those words`],
   zone: ['1 change of shape was into a zone, which is one shape in every phase; removed it', (n: number) => `${n} changes of shape were into a zone, which is one shape in every phase; removed them`],
   place: ['1 place from a phase on was not written as two numbers, x and z, within the bounds of a drawing; removed it', (n: number) => `${n} places from a phase on were not written as two numbers, x and z, within the bounds of a drawing; removed them`],
   name: [`1 name from a phase on was not written as a text of ${count(LIMITS.label)} characters at the most, free of control characters; removed it`, (n: number) => `${n} names from a phase on were not written as texts of ${count(LIMITS.label)} characters at the most, free of control characters; removed them`],
@@ -1929,6 +1960,15 @@ function laterChoice(written: Raw, onZone: boolean): KindChoice | LaterFault | u
   return canBeLater({ concept: read.value }) ? { concept: read.value } : 'zone'
 }
 
+/** The change of shape with what the shape was before a turn of notation, where the entry says that beside a ready-made shape; `fell` where what it says cannot stand. */
+function withWas(written: Raw, choice: KindChoice | LaterFault | undefined): { choice: KindChoice | LaterFault | undefined; fell: boolean } {
+  const said = own(written, 'was')
+  if (said === undefined) return { choice, fell: false }
+  if (typeof choice !== 'object' || !('concept' in choice)) return { choice, fell: true }
+  const was = wasSortRead(said)
+  return was.ok && was.value !== choice.concept ? { choice: { ...choice, was: was.value }, fell: false } : { choice, fell: true }
+}
+
 /**
  * One entry as written, checked key by key: what stands of it, and why each thing that does not stand cannot.
  * What falls leaves standing what is written beside it: a change of shape, a place, a name, a size, and of a
@@ -1943,11 +1983,11 @@ function laterRead(written: unknown, { lets, zone }: LaterOf, unknownKey: Unknow
   for (const key of unknownInSize(written)) unknownKey(LATER_SIZE_NOUN, key)
   const from = own(written, 'from')
   if (typeof from !== 'string') return { faults: ['phase'] }
-  const choice = laterChoice(written, zone)
+  const { choice, fell: noWas } = withWas(written, laterChoice(written, zone))
   const { differs, fell } = readDiffers(written, lets, UNMENDED_FIELDS)
   const noMeasure = own(written, 'size') !== undefined && differs.size === undefined && !fell.includes('size')
   const oneName = !lets.includes('label') && own(written, 'label') !== undefined
-  const faults: LaterFault[] = [...(typeof choice === 'string' ? [choice] : []), ...fell.map(fellAs), ...(noMeasure ? ['size' as const] : []), ...(oneName ? [zone ? ('zoneName' as const) : ('note' as const)] : [])]
+  const faults: LaterFault[] = [...(typeof choice === 'string' ? [choice] : []), ...(noWas ? ['was' as const] : []), ...fell.map(fellAs), ...(noMeasure ? ['size' as const] : []), ...(oneName ? [zone ? ('zoneName' as const) : ('note' as const)] : [])]
   const entry = laterEntry(from, typeof choice === 'string' ? undefined : choice, differs)
   return entry ? { entry, faults } : { faults: faults.length > 0 ? faults : ['nothing'] }
 }
@@ -5161,7 +5201,7 @@ const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 
 const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 'solid', 'outlineOnly', ...SHEET_BOX_NAMES, 'sheetShape', 'beside', 'sheetGlow', 'sheetTint'])
 const VIEW_KEYS = keysOf<SavedView>()(['id', 'name', 'pose', 'start', 'slowTurn'])
 const POSE_KEYS = keysOf<CameraPose>()(['position', 'target', 'projection', 'zoom'])
-const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'labelAs', 'pictures', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])
+const NODE_KEYS = keysOf<NodeItem>()(['id', 'layerId', 'groupId', 'kind', 'label', 'labelAs', 'pictures', 'position', 'lift', 'size', 'rotation', 'style', 'concept', 'was', 'sim', 'factory', 'imageSrc', 'file', 'art', 'artSvg', 'parts', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'])
 const VEC2_KEYS = keysOf<Vec2>()(['x', 'z'])
 const SIZE_KEYS = keysOf<Size3>()(['width', 'depth', 'height'])
 export const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'dash', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn', 'picture', 'pictureTile', 'fillDirection', 'fillFrom', 'fillTo', 'labelMode', 'radius', 'corner', 'frame', 'titleAs', 'prompt', 'inks', 'fillOpacity', 'labelOpacity', 'strokeOpacity'])

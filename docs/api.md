@@ -874,33 +874,39 @@ An operation is a JSON object with an `op` name. Operations are what `POST /api/
 
 - A **shape** is named by its id (`n4`) or its label (`"API gateway"`). Labels are matched exactly first, then
   ignoring case and spacing. The reference must fit exactly one shape: when two shapes share a label, or none
-  has it, the op is refused and the message lists what is there.
+  has it, the op is refused and the message lists what is there. A shape of another diagram is not found: the message
+  says which `diagram` has it, or all of them where several have one of that id or label.
 - A **layer** is named by its id (`l2`) or its name (`"Services"`). Layer names are unique.
 - A **connector** is named by its id (`e3`), its label, or its two ends: `{ "from": "API", "to": "Orders" }`.
 - A **loop** is named by its id (`h1`) or its two shapes: `{ "home": "Coding agent", "end": "Tests" }`. A text
   that it says never names it.
 - **New ids** are short and predictable: `n1, n2…` for shapes, `e1…` connectors, `h1…` loops, `l1…` layers,
   `g1…` sub-diagrams, `v1…` saved views, `u1…` groups. They come back in `results`. `addLayer`, `addShape`, `connect`,
-  `addLoop`, `wrapShapes` and `groupShapes` also take an `id` of your own (a letter, then letters, digits, `_ - . :`), which
-  later ops in the same batch can use. An id that something of the document has is refused, and so is an id
-  that an earlier op of the SAME batch removed: a batch keeps every id it has met until it has ended (the
-  shapes a `removeShape` names and the connectors and loops that go with them, a `removeConnector`'s
-  connector, a `removeLoop`'s loop, a `removeLayer`'s layer with its shapes and their connectors, the shape
-  an `unwrapShape` dissolves, what the diagram inside a removed shape holds). The
-  refusal is the same for both and says the two ways on: `"id" "n4" is already in use in this document. Leave
-  "id" out to get a fresh one. If an earlier operation of this batch removed it, it stays in use until the batch
-  has ended: to change a shape's picture and keep the shape, use updateShape with "artSvg"; to put another thing
-  under the id, send a second batch.` To give a shape a new picture, [`updateShape`](#updateshape) with `artSvg`
-  keeps the shape, its connectors and its places in the scenarios. To put another thing under an old id, remove
-  in one batch and add in the next: whatever still names the old id then points at the new thing (a decision
-  about the removed shape, a movie's camera mark that frames it, and a phase's change of it until the drawing is
-  next read from its file), so leave `id` out for a fresh one where that is not meant. A fresh id (no `id`
-  written) skips a removed id too.
+  `addLoop`, `wrapShapes`, `groupShapes` and `createSubDiagram` also take an `id` of your own (a letter, then letters,
+  digits, `_ - . :`, 64 at most), which later ops in the same batch can use.
+- **An id is used once in its own diagram.** Two diagrams of a document may each have a shape, a connector, a
+  layer or a loop of the id `db`; an op means the one of the diagram it works in (`"diagram"`, or the main
+  diagram without it). The ids of diagrams, groups, saved views, stories, phases and decisions are used once in
+  the whole document, and no shape, connector, layer or loop takes the id of a diagram, a group, a view, a story
+  or a phase. An id that the diagram has is refused, and so is an id that an earlier op of the SAME batch
+  removed: a batch keeps every id it has met until it has ended (the shapes a `removeShape` names and the
+  connectors and loops that go with them, a `removeConnector`'s connector, a `removeLoop`'s loop, a
+  `removeLayer`'s layer with its shapes and their connectors, the shape an `unwrapShape` dissolves). What went
+  with the diagram inside a removed shape is free for another diagram. The refusal is the same for both and says
+  the two ways on: `"id" "n4" is already in use in this document. Leave "id" out to get a fresh one. If an
+  earlier operation of this batch removed it, it stays in use until the batch has ended: to change a shape's
+  picture and keep the shape, use updateShape with "artSvg"; to put another thing under the id, send a second
+  batch.` To give a shape a new picture, [`updateShape`](#updateshape) with `artSvg` keeps the shape, its
+  connectors and its places in the scenarios. To put another thing under an old id, remove in one batch and add
+  in the next: whatever still names the old id then points at the new thing (a decision about the removed shape,
+  a movie's camera mark that frames it, and a phase's change of it until the drawing is next read from its
+  file), so leave `id` out for a fresh one where that is not meant. A fresh id (no `id` written) skips a removed
+  id too.
 
 **Working inside a shape's own diagram.** A shape can "explode" into a diagram of its own (a sub-diagram).
 Every op except `setSettings` takes `"diagram": "<sub-diagram id or name>"` and then works inside that
 diagram: its layers, its shapes. Without `diagram` an op works on the main diagram. `setSettings` takes it
-beside `background` alone.
+beside `background` alone. [`setNotation`](#setnotation) without it turns every diagram.
 
 **Colours** are `#rgb` / `#rrggbb`, or a name from the catalogue: `white, smoke, slate, ink, red, orange,
 yellow, green, teal, sky, blue, violet, pink` for fills; `ink, white, slate, red, orange, yellow, green, teal,
@@ -1231,6 +1237,21 @@ the shape's footprint) and plain shapes with fills (`path`, `rect`, `circle`, `e
 The document keeps the picture as it was understood, written out plain, not the text that was sent: what was
 dropped is not in the file either.
 
+A picture that says more than that is read as SVG and written in the format: the colour and the `transform` of a
+`<g>` or of the `<svg>` itself, a `style` or a class, a copy by `<use>`, a clip, a colour by its name or as
+`rgb()`, a measure with a unit. The command line, MCP, HTTP and the page read it alike, without a browser. It keeps
+the size of its `viewBox`, and a `viewBox` that begins elsewhere is moved to 0 0. In such a picture:
+
+- a gradient becomes one colour, its middle, and a warning says so; a colour in a form that is not read (`lab()`,
+  `oklch()`, `color-mix()`) is drawn black, and a warning says so;
+- the 60 largest parts are kept where there are more;
+- a text that is not well-formed XML is read by its tags alone. What a `<g>` says is then not in the picture, and
+  where something was left out a warning says that too.
+
+The pictures of one batch share one budget of work: what is drawn of them as SVG, and the letters of every picture,
+some 16 million where nothing is read as SVG. A picture past it is refused by name
+(`this batch reads more SVG than one batch may. Send the rest in another.`), and the batch changes nothing.
+
 A `<text>` element in the picture becomes paths: the outlines of its letters in the app's monospace font, at
 the place of the element. The first warning of the answer says how many were laid. A picture whose comments,
 processing instructions or document type nest inside one another is read as it was sent: no `<text>` of it is
@@ -1250,9 +1271,11 @@ laid, and a warning says that it was ignored.
   (a hex colour; black where unsaid), `text-anchor` (`start`, `middle`, `end`), `font-weight` (`normal` or
   `400`, `bold` or `700`), `data-role` and `data-raise`. An element that says `display="none"`, or that
   stands inside `<defs>` or another element that is not drawn, is left out. Nothing else is read: no
-  `font-family`, `style` or `transform`, and nothing that a `<g>` around the element says. A letter that
-  reaches outside the frame of the picture is left out: the frame runs from 0 0 to the width and the height
-  of the `viewBox`, wherever the `viewBox` starts.
+  `font-family`, `style` or `transform`. A `<g>` around the element that says a `transform` gives it its place
+  and its turn; the size, the colour and the anchor are read of the element alone. A letter that reaches outside
+  the frame of the picture is left out: the frame runs from 0 0 to the width and the height of the `viewBox`,
+  wherever the `viewBox` starts, and the letters are held to it where the element itself puts them, before a
+  group moves them.
 - What a word costs: a letter is about 300 characters of path in the kept picture, and up to 1 300 for a
   heavy sign such as `%`, so 100 letters are about 29 000 of the 300 000 characters. An element is one path
   for every 15 letters (two underscores side by side are two paths as well), and each path is one of the 60
@@ -2172,6 +2195,43 @@ take in shapes copied in an older version of the app. In the app it is "Drawing 
 { "op": "setSettings", "diagram": "g1", "background": "#14202e" }
 ```
 
+### setNotation
+
+`to` (required), `map`. Writes the same drawing in another notation. Each shape that has a counterpart there
+becomes it, and remembers what it was.
+
+| `to` | the drawing becomes |
+| --- | --- |
+| `c4` | a C4 model: people, containers, databases, queues, external systems and boundaries |
+| `threat` | a threat model: processes, data stores, external entities and trust boundaries |
+| `plain` | plain shapes: users, services, databases, queues, external systems and boundaries |
+| `aws` | the AWS services it had before, where a shape was one |
+| `none` | what it was before the first turn |
+
+Names, places, layers, connectors, stories, facts and run properties stay, and so do a size and a colour that
+somebody set. A run gives the same numbers before and after. Without `diagram` it turns every diagram of the
+document; `"diagram": "root"` turns the main one alone, and the id or name of a sub-diagram that one.
+
+A step, a decision, a note and other shapes with no counterpart stay as they are. So does a shape with a figure or
+a picture of its own, and one that would lose a change of a later phase: a service that is a database from the next
+phase on becomes a container and then a C4 database, but a DynamoDB table that becomes a database would be one C4
+database in both. The result says how many shapes turned and how many stay, and names up to eight of those that
+stay and counts the rest. Its `ids` are the shapes that turned.
+
+`map` chooses the counterpart yourself, by the ids of the catalogue: `{ "schedule": "c4-container" }` turns every
+schedule into a container. The first of a pair is what the shape was before any turn. It takes up to 200 pairs, and
+none with `"to": "none"`. A drawing can go from one notation straight to another. A version of Superglass before this operation opens a turned
+drawing, but forgets what the shapes were when it saves it.
+
+```json
+{ "op": "setNotation", "to": "c4", "map": { "schedule": "c4-container" } }
+{ "op": "setNotation", "to": "threat", "diagram": "root" }
+{ "op": "setNotation", "to": "none" }
+```
+
+In the app the list of commands has "Write as a C4 model", "Write as a threat model", "Write in plain shapes" and
+"Write as it was before". Each turns every diagram and is one step of Undo.
+
 ### rename
 
 `name`. Renames the document, or the sub-diagram named by `diagram`. (The workspace id does not change.)
@@ -2182,8 +2242,9 @@ take in shapes copied in an older version of the app. In the app it is "Drawing 
 
 ### createSubDiagram
 
-`shape` (required), `name`. Gives the shape a new, empty diagram of its own and returns its id (`created: true`).
-When the shape already has one, returns that id (`created: false`). Then build inside it with `diagram`.
+`shape` (required), `name`, `id`. Gives the shape a new, empty diagram of its own and returns its id (`created: true`).
+When the shape already has one, returns that id (`created: false`); a `name` or an `id` that it does not have is then
+a warning, and changes nothing. No diagram takes the id `root`, which names the main one. Then build inside it with `diagram`.
 
 ```json
 { "op": "createSubDiagram", "shape": "Orders", "name": "Inside Orders" }
@@ -4526,10 +4587,11 @@ would be installed and installs the packs you tick. In the list of commands, Ctr
 - **A picture is a stranger's text.** It leaves the server inside JSON, with `X-Content-Type-Options: nosniff`
   and `Cross-Origin-Resource-Policy: same-origin`, never as a file a browser would open or hand to another
   site's page. Whatever shows a pack hands that text to the app's own reader of SVG
-  (`importSvgArtwork`, `src/art/importSvg.ts`), which rebuilds a picture from its numbers and colours, so a script
-  or a link in an SVG never reaches the page. The server does not say whether a picture draws. A shape's file
-  leaves the same way, as the text the server read, and so does a shape's own picture, to a request that asks
-  for it with `svg=1`: the app asks when a person picks the shape, and not before.
+  (`importSvgArtwork`, `src/art/importSvg.ts`, on the reader in `src/art/readSvg.ts`), which rebuilds a picture
+  from its numbers and colours, so a script or a link in an SVG never reaches the page. The server does not say
+  whether a picture draws. A shape's file leaves the same way, as the text the server read, and so does a
+  shape's own picture, to a request that asks for it with `svg=1`: the app asks when a person picks the shape,
+  and not before.
 
 How the app knows: a server that has these routes marks the page it serves (`<meta name="superglass-packs"
 content="1">`); without the mark the app asks nothing.
@@ -5397,7 +5459,9 @@ document at the same time. What makes that go well:
 - **Do not send `If-Match` / `ifRevision`** from agents that work side by side: it means "refuse my change if
   anything changed", and something always has (`409`). It is for a caller that must not write over a person's edit.
 - **Name shapes by id** (or by labels that are unique in the diagram being worked on): a label two agents both
-  use is ambiguous to both. Ids are unique in the whole document and are never handed out twice.
+  use is ambiguous to both. An id is used once in its own diagram, and the app
+  hands none out twice. Give what you add an `id` of your own, so that each agent knows its names
+  before the answer comes.
 - **One agent lays out a shared diagram, at the end.** `layout` moves everything on its layers.
 - A batch is all or nothing. A reference to something another agent removed in the meantime is refused with a
   message; read the outline again and resend.
@@ -5697,9 +5761,41 @@ and for an outline the 0 0 of its path. An outline turned `[90, 0, 0]` stands up
 ring written so). The figure is stood in the middle of its base and fitted by itself, so a figure of one outline
 takes the path as it is, with no centring and no scaling by hand; beside other parts, `at` says where the path's
 0 0 goes. Where two outlines face the reader one over the other, give the one in front a greater `height`: at one
-height the flat view shows only the first of them there. `colour` is `#rrggbb`; a part with none
+height the flat view shows only the first of them there. For a logo, send its SVG instead (below). `colour` is `#rrggbb`; a part with none
 takes the shape's fill. At the top, `name` names the shape where the operation gives no `label`, and `size`
 (`{ "width", "depth", "height" }`, the box the parts were written in) is taken and not kept.
+
+### A logo as a part
+
+A part may also be the text of an SVG. It stands up in its own colours, with its holes:
+
+```json
+{ "op": "addShape", "label": "Corner bakery", "parts": { "superglass": "shape/1", "parts": [
+  { "is": "svg", "svg": "<svg viewBox='0 0 24 24'><path d='M2 20V9l10-7 10 7v11z' fill='#e2572b'/><circle cx='12' cy='13' r='4' fill='#fff4e0'/></svg>" }
+] } }
+```
+
+| it has | | left out |
+| --- | --- | --- |
+| `svg` | the text of an SVG, at most 300,000 characters | on `updateShape` of a shape that has an `artSvg`: that picture; anywhere else it is needed |
+| `size` | [width, height, how thick]: the picture is fitted into the width and the height, never stretched | 240 on its longer side, and a tenth of that thick |
+| `at` | the middle of what the SVG draws | it stands on the base |
+| `turn` | degrees about x, y and z, about that middle: `[-90, 0, 0]` lays it on its back | upright, facing the reader |
+| `colour` | `#rrggbb`, one colour for all of it | the colours of the SVG |
+
+The operation turns the picture into `outline` parts, and the drawing keeps those, never the SVG. Groups, turns,
+styles and copies are read as a browser reads them. A colour that is drawn over another stands a little further out,
+so both are seen from the front, from above and in the flat view. Words become outlines in the app's own font. The
+answer counts what came of it: `"Corner bakery": 2 parts out of an SVG in 2 colours, …`.
+
+Only filled shapes stand. Strokes and photos are left out, a see-through shape stands solid, and a gradient stands in
+its middle colour; a warning says each. An SVG that makes more than 200 outlines, or an outline too long for a part,
+is refused with the numbers. Simplify it in a drawing tool, or send it as `artSvg`: it then lies flat.
+
+The flat view shows every figure from its front. A logo that is laid on its back is a bar there, and a warning says so:
+for a logo that lies flat in both views, send `artSvg`.
+
+### Bounds and answers
 
 The bounds: 200 parts; 100,000 characters as text; every number within 2,000 either way; a size at least 0.5; a
 `path` of at most 4,000 characters (the letters M L H V C S Q T A Z and numbers) and 2,000 points; 100,000

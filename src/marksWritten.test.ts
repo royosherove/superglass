@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { techForms } from './name.mjs'
+import * as name from './name.mjs'
 
 /**
  * Who writes a mark inside a file writes the word that the declaration writes, and what is read under an
@@ -10,7 +10,8 @@ import { techForms } from './name.mjs'
 /** The writers as they are with made-up technical words in the declaration's place: `notYet` names the forms that wait. */
 async function writersWith(notYet: string[]) {
   vi.resetModules()
-  vi.doMock('./name.mjs', async (original) => ({ ...(await original<typeof import('./name.mjs')>()), TECH: techForms({ word: 'kit', earlier: ['quib', 'zed'], notYet }) }))
+  // The module of this file is handed at once: seven imports that run together do not wait for one another.
+  vi.doMock('./name.mjs', () => ({ ...name, TECH: name.techForms({ word: 'kit', earlier: ['quib', 'zed'], notYet }) }))
   const [defaults, validate, fragment, format, mark, parts, words] = await Promise.all([
     import('./model/defaults'),
     import('./model/validate'),

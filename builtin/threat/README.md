@@ -16,6 +16,8 @@ Marks stand on shapes; the Legend explains them. An attack tree's goal needs all
   `superglass new <name>` makes one.
 - As an [operation](../../docs/api.md#operations) from a terminal:
   `echo '[{"op":"addShape","concept":"threat-external-entity"}]' | superglass apply <diagram> -`.
+- To turn a drawing that exists into these shapes: `{ "op": "setNotation", "to": "threat" }`; `"to": "none"` turns it back
+  ([setNotation](../../docs/api.md#setnotation)).
 - With the MCP server: `get_catalogue` with `"pack": "threat"` answers this pack and `add_shapes` adds its shapes ([mcp.md](../../docs/mcp.md)).
 - What can be set on one: `--kind`, `--label`, `--layer`, `--at`, `--zone`, `--size`, `--fill`, `--id`, `--in` (`superglass add-shape --help` says each).
 - To join two shapes or put one inside a zone, a shape that holds other shapes: [Drawing](../../docs/cli.md#drawing) for the command line,

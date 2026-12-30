@@ -6,6 +6,7 @@ import type { RunField, RunKind } from '../../../../factory/build'
 import type { FactoryGraph, Station } from '../../../../factory/engine/types'
 import { formatMoney, formatShare, formatSpan, outcomeWords } from '../../../../factory/words'
 import { conceptById, DEFAULT_NODE_SIM, resolveNodeSim } from '../../../../model/defaults'
+import { runsFrom } from '../../../../model/factory'
 import type { ArchDocument, Doer, ID, NodeFactory, NodeItem } from '../../../../model/types'
 import { FACTORY_LIMITS } from '../../../../model/validate'
 import { useDoc } from '../../../../store/docStore'
@@ -192,7 +193,7 @@ export function rowOf(reading: ShapeReading, takers: readonly ShapePart[], given
   const row: ShapeRow = { field, key, ids: takers.map((part) => part.node.id), value, own: set.includes(true), allOwn: !set.includes(false) }
   if (usuals.every((words) => words === usuals[0])) row.usual = usuals[0]
   const doers = takers.map((part) => (key !== 'by' && doerUsual(part.node) && Object.hasOwn(DOER_USUAL.person, key) ? part.node.factory?.by : undefined))
-  const concepts = takers.map((part) => part.node.concept)
+  const concepts = takers.map((part) => runsFrom(part.node).concept)
   if (doers.every((by) => by !== undefined && by === doers[0])) row.usualFor = doerWords(doers[0] as Doer)
   else if (doers.every((by) => by === undefined) && concepts.every((concept) => concept === concepts[0])) {
     const spec = conceptById(concepts[0])
@@ -414,7 +415,7 @@ export const BASIC_FLOW_LINE = 'Its data flow settings from Basic are not used h
  * dropped (`createNode` stores the concept's own): someone set it in Basic. Not for a shape as it was dropped.
  */
 export function hasBasicFlowSettings(node: NodeItem): boolean {
-  const given = { ...DEFAULT_NODE_SIM, ...conceptById(node.concept)?.sim }
+  const given = { ...DEFAULT_NODE_SIM, ...conceptById(runsFrom(node).concept)?.sim }
   const has = resolveNodeSim(node)
   return has.rate !== given.rate || has.delay !== given.delay
 }

@@ -74,15 +74,17 @@ to a bound and shown as text. A page built before this form shows these events a
 | --- | --- | --- |
 | `from`, `to` | string | The two shapes, for a hop. Both are needed. |
 | `node` | string | The shape, for an emission. Used when `from` / `to` are not both given. |
+| `diagram` | string | The diagram the shapes are in: its id or name, `root` for the main one. The event is shown while that diagram is the open one, and ignored while another is. Default: the open diagram, whichever it is. |
 | `count` | number | How many packets, 1 to 200, sent as a short train. Default 1. |
 | `color` | string | Packet colour: `#rrggbb` or `#rgb`, or a palette name (`red`, `orange`, `yellow`, `green`, `teal`, `sky`, `blue`, `violet`, `pink`, `slate`, `ink`, `white`, `smoke`). Default: the connector's own packet colour, or the colour of the shape the packet leaves where that shape colours what leaves it. |
 
 **Naming shapes.** A name is matched against shape ids first, then against the text written on the shapes.
 Capitalisation and extra spaces do not matter, and a label that spans several lines matches its words on one line
 (`"API gateway"`). When several shapes share a label, the pair that actually has a connector between them is used.
+Two diagrams of one drawing may give their shapes the same id or label: give `diagram` to say which you mean.
 
 **What is ignored.** An event is skipped, and counted as ignored, when it names a shape that does not exist, when no
-visible connector with data flow turned on joins the two shapes, or when it is not an object of one of the two
+visible connector with data flow turned on joins the two shapes, when its `diagram` is not the open one, or when it is not an object of one of the two
 forms. Shapes on hidden layers and connectors with data flow turned off do not carry packets. Nothing else in a
 message is read, and a bad event never stops the ones after it.
 

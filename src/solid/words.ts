@@ -12,19 +12,21 @@ const PART_SAYS = {
   cone: '"is", "at", "size", "turn" and "colour"',
   sphere: '"is", "at", "size", "turn" and "colour"',
   outline: '"is", "at", "path", "height", "turn" and "colour"',
+  svg: '"is", "svg", "at", "size", "turn" and "colour"',
   rod: '"is", "from", "to", "width" and "colour"',
 } as const
 
 type Kind = keyof typeof PART_SAYS
 
 const SIZE_OF: Record<Exclude<Kind, 'outline' | 'rod'>, string> = {
+  svg: "an svg's size is [width, height, how thick]",
   box: "a box's size is [width, height, depth]",
   cylinder: "a cylinder's size is [across, height]",
   cone: "a cone's size is [across, height]",
   sphere: "a sphere's size is [across] or [width, height, depth]",
 }
 
-const article = (kind: Kind): string => (kind === 'outline' ? 'an outline' : `a ${kind}`)
+const article = (kind: Kind): string => (kind === 'outline' || kind === 'svg' ? `an ${kind}` : `a ${kind}`)
 const thousands = (n: number): string => n.toLocaleString('en-US')
 
 /** The mark of parts as it is written, between its quotation marks. */
@@ -49,14 +51,54 @@ export const tooManyTriangles = (most: number): string => `These parts make more
 /** The way to a see-through figure, for whoever asks it of one part. */
 const WHOLE_FIGURE_OPACITY = 'For the whole figure: "style": { "opacity": 0.4 } beside "parts".'
 
+/** How a picture is sent as a part, for whoever has a logo or any other SVG. */
+export const SVG_LIKE = '{ "is": "svg", "svg": "<svg …>" }'
+
+/** The words by which a picture is asked for that is no part of its own. */
+const MEANS_SVG = ['logo', 'picture', 'image']
+
+const LIES_FLAT = 'or send it as "artSvg" in place of "parts": it then lies flat.'
+
+/* What is said of a part that is a picture. Each stands behind the number of its part (`about`). */
+
+export const SVG_SPENT = 'this batch reads more SVG than one batch may. Send the rest in another.'
+export const SVG_GRADIENTS = 'a gradient stands in its middle colour.'
+export const SVG_EDGE_ON = 'turned so, it is seen edge on in the flat view, which shows a figure from its front. A logo that lies flat in both views is "artSvg" in place of "parts".'
+export const SVG_SIMPLIFIED = 'its finest detail was simplified, so that it fits a figure.'
+/** `lines`: the picture draws lines, which do not stand. */
+export const svgStandsNot = (lines: boolean): string =>
+  `nothing in this SVG can stand in 3D: it needs filled shapes, and a photo inside an SVG does not count.${lines ? ` It is drawn in lines: turn its strokes into outlines in a drawing tool, ${LIES_FLAT}` : ''}`
+export const svgOutlines = (count: number, most: number): string =>
+  `this SVG makes ${thousands(count)} outlines, and a figure has at most ${thousands(most)} parts. Simplify it, ${LIES_FLAT}`
+export const svgPoints = (count: number, most: number): string =>
+  `this SVG draws ${thousands(count)} points, and at most ${thousands(most)} are read. Simplify it, ${LIES_FLAT}`
+export const svgPathTooLong = (length: number, most: number): string =>
+  `one outline of this SVG is ${thousands(length)} characters of path when simplified, and an outline has at most ${thousands(most)}. Simplify it, ${LIES_FLAT}`
+export const svgPathsTooLong = (length: number, most: number): string =>
+  `the outlines of this SVG are ${thousands(length)} characters of path when simplified, and at most ${thousands(most)} are taken. Simplify it, ${LIES_FLAT}`
+export const svgLinesLeftOut = (count: number): string =>
+  `${count === 1 ? '1 stroke was' : `${thousands(count)} strokes were`} left out: only filled shapes stand. To keep a stroke, turn it into an outline in a drawing tool.`
+export const svgCrossed = (count: number): string =>
+  `${count === 1 ? '1 outline crosses itself' : `${thousands(count)} outlines cross themselves`}, so a part of it may be missing or filled. Unite the shape in a drawing tool.`
+export const svgSeeThrough = (count: number): string =>
+  `${count === 1 ? '1 see-through shape stands' : `${thousands(count)} see-through shapes stand`} solid. ${WHOLE_FIGURE_OPACITY}`
+
 /** The sentences about one part, each beginning with its number as a person counts: `part 4: …`. */
 export function partWords(number: number) {
   const say = (rest: string): string => `part ${number}: ${rest}`
   return {
     notAPart: () => say('a part is { "is": "box" | "cylinder" | "cone" | "sphere" | "rod" | "outline", … }.'),
-    unknownKind: (given: string) => say(`"is" must be one of "box", "cylinder", "cone", "sphere", "rod" and "outline", not ${given}.`),
+    /** `svgTaken`: a picture may be sent in the place of a part. */
+    unknownKind: (given: unknown, svgTaken: boolean) => {
+      const kinds = svgTaken ? '"rod", "outline" and "svg"' : '"rod" and "outline"'
+      const logo = svgTaken && MEANS_SVG.includes(given as string) ? ` For a logo or any SVG: ${SVG_LIKE}.` : ''
+      return say(`"is" must be one of "box", "cylinder", "cone", "sphere", ${kinds}, not ${show(given)}.${logo}`)
+    },
+    /** Something said of the part as a whole. */
+    about: (sentence: string) => say(sentence),
+    svg: (most: number) => say(`"svg" is the text of an SVG, at most ${thousands(most)} characters.`),
     unknownKey: (key: string, kind: Kind) => say(`${show(key)} is not part of ${article(kind)}. ${capital(article(kind))} has ${PART_SAYS[kind]}.${key === 'opacity' ? ` ${WHOLE_FIGURE_OPACITY}` : ''}`),
-    at: (kind: Kind) => say(`"at" is [x, y, z], ${kind === 'outline' ? 'where the 0 0 of "path" stands, at the foot of the outline' : 'the middle of the part'}.`),
+    at: (kind: Kind) => say(`"at" is [x, y, z], ${kind === 'outline' ? 'where the 0 0 of "path" stands, at the foot of the outline' : kind === 'svg' ? 'the middle of what the SVG draws' : 'the middle of the part'}.`),
     size: (kind: keyof typeof SIZE_OF) => say(`${SIZE_OF[kind]}.`),
     tooSmall: (least: number) => say(`a size is at least ${least}.`),
     tooFar: (most: number) => say(`every number is within ${thousands(most)} either way.`),
@@ -80,13 +122,22 @@ function capital(text: string): string {
 /** How many parts a figure has, as a person counts them: `6 parts`. */
 export const countedParts = (parts: number): string => `${thousands(parts)} ${parts === 1 ? 'part' : 'parts'}`
 
+/** How many parts of a figure came out of a picture, and in how many colours. */
+export interface OutOfSvg {
+  parts: number
+  colours: number
+}
+
+const outOfSvg = (svg: OutOfSvg, parts: number): string =>
+  `${svg.parts < parts ? `, ${thousands(svg.parts)} of them` : ''} out of an SVG in ${thousands(svg.colours)} ${svg.colours === 1 ? 'colour' : 'colours'}`
+
 const seenStanding = (how: string): string => `To see it standing: ${how}.`
 const SEEN_BY_TOOL = seenStanding('screenshot_diagram in "3d"')
 
 /** What was built, and how to look at it: one sentence among the notes of the operation that made it. */
-export function builtWords(name: string, parts: number, triangles: number, solid: { width: number; height: number; depth: number }): string {
+export function builtWords(name: string, parts: number, triangles: number, solid: { width: number; height: number; depth: number }, svg?: OutOfSvg): string {
   const whole = (n: number): string => thousands(Math.round(n))
-  const counted = `${countedParts(parts)}, ${thousands(triangles)} triangles`
+  const counted = `${countedParts(parts)}${svg ? outOfSvg(svg, parts) : ''}, ${thousands(triangles)} triangles`
   const measured = `${whole(solid.width)} wide, ${whole(solid.height)} tall and ${whole(solid.depth)} deep`
   return `"${name}": ${counted}, ${measured}. ${SEEN_BY_TOOL}`
 }

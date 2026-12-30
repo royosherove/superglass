@@ -264,7 +264,11 @@ describe('parseDocument survives a wrong value in any place', () => {
         // then as its kind has them. And so may the word for its corners: they are then round. And so may the
         // word for the frame of a zone: the zone then has its wall, or its dashes. And so may the word for the
         // title of a zone: the title then lies in the corner.
-        '(diagrams\\.\\w+\\.)?nodes\\.\\w+\\.(id|concept|sim(\\.\\w+)?|imageSrc|locked|state|accountId|art|style\\.(dash|markColor|font|iconMode|glow|fillDrawn|markColorDrawn|opacityDrawn|strokeDrawn|textColorDrawn|labelMode|radius|corner|frame|titleAs|prompt|inks|fillOpacity|labelOpacity|strokeOpacity)|mark(\\.(glyph|form))?|startPoint|endPoint)' +
+        '(diagrams\\.\\w+\\.)?nodes\\.\\w+\\.(id|was|sim(\\.\\w+)?|imageSrc|locked|state|accountId|art|style\\.(dash|markColor|font|iconMode|glow|fillDrawn|markColorDrawn|opacityDrawn|strokeDrawn|textColorDrawn|labelMode|radius|corner|frame|titleAs|prompt|inks|fillOpacity|labelOpacity|strokeOpacity)|mark(\\.(glyph|form))?|startPoint|endPoint)' +
+        // The ready-made shape that a shape is may go, but not where the shape says what it was before the drawing
+        // was turned to a notation (the fixture's cache inside): what it was goes with it, and that is said. The
+        // word for what it was may go: the shape is then the one that it is.
+        '|(?!diagrams\\.g_inside\\.nodes\\.n_c\\.)(diagrams\\.\\w+\\.)?nodes\\.\\w+\\.concept' +
         // A link to a diagram may go where no connector says a shape of that diagram at this shape. Where one
         // does (the fixture's two "e_ab", at both their ends), the way it said goes with the link, and that is
         // said: one repair for each.

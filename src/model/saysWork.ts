@@ -1,7 +1,7 @@
 import { isCopiedShapeId } from '../packs/id'
 import { conceptById } from './defaults'
 import type { ConceptGroup, ConceptSpec } from './defaults'
-import { carriesNoData, everyContent, factoryOf, hasLoad, leadStart } from './factory'
+import { carriesNoData, everyContent, factoryOf, hasLoad, leadStart, runsFrom } from './factory'
 import { LINKED_DIAGRAM_CONCEPT } from './linkedDiagram'
 import type { ArchDocument, EdgeItem, NodeItem } from './types'
 
@@ -93,8 +93,9 @@ function walk(doc: ArchDocument): Walked {
   for (const content of everyContent(doc)) {
     for (const node of Object.values(content.nodes)) {
       if (shapeStoresRun(node)) holds.add('shape')
-      const concept = conceptById(node.concept)
-      if (node.concept !== undefined && isCopiedShapeId(node.concept)) copied.set(node.concept, concept)
+      const { concept: id } = runsFrom(node)
+      const concept = conceptById(id)
+      if (id !== undefined && isCopiedShapeId(id)) copied.set(id, concept)
       if (familyCounts(concept)) holds.add('family')
     }
     if (Object.values(content.edges).some(connectorStoresRun)) holds.add('connector')

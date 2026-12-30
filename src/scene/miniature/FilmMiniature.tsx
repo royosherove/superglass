@@ -5,7 +5,7 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { useUI } from '../../store/uiStore'
 import { shownNameBox } from '../breakpoints/nameOf'
-import { stageFrame } from '../factory/frame'
+import { onStageOf, stageFrame } from '../factory/frame'
 import { shapeCorners } from '../hereMarker/corners'
 import { cubeCorner } from '../stage/cubeShown'
 import { diagramAsDrawn } from '../stage/drawn'
@@ -17,7 +17,7 @@ import type { Model, ModelMaker } from './make'
 import { SETTLED_WITHIN } from './measures'
 import { glideAt, turnAngle } from './motion'
 import { partWay, placeGrown, placeModel, placeStanding, swollen } from './place'
-import type { DrawnAt, Placed, Room, ScreenBox, Sight } from './place'
+import type { DrawnAt, Placed, Room, Sight } from './place'
 import { roomOf } from './room'
 import { roundOf } from './round'
 import type { Round } from './round'
@@ -49,11 +49,6 @@ interface Stands {
   now: Stood | null
 }
 
-/** The readable names say their boxes in the picture; a picture of another shape than the stage has a strip beside the stage, which is taken off here. */
-function onStage(box: ScreenBox, stage: { width: number; height: number }): ScreenBox {
-  return { ...box, x: box.x - (stageFrame.width - stage.width) / 2, y: box.y - (stageFrame.height - stage.height) / 2 }
-}
-
 /**
  * The canvas as the model of a recording finds it. It keeps off the corner of the view cube, which stood there
  * while the recording was made whether or not the picture shows it, and off the name of its shape. Nothing is asked
@@ -67,7 +62,7 @@ function filmRoom(stage: { width: number; height: number }, laid: FilmModelLaid,
     height: stage.height,
     taken: cube ? [cube] : [],
     handles: laid.selected,
-    name: readable ? onStage(readable, stage) : roomOf(stage, laid.shape, scene, draws).name,
+    name: readable ? onStageOf(readable, stage) : roomOf(stage, laid.shape, scene, draws).name,
   }
 }
 

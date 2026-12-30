@@ -146,6 +146,9 @@ describe('the card: the shape that stands for the head of the file', () => {
     ['another shape of the pack', shape({ concept: 'abstract-station-intake' }), false],
     ['a shape of the app', shape({ concept: 'database' }), false],
     ['a shape with no concept', shape(), false],
+    ['the card of a drawing that was turned to a notation', shape({ concept: 'c4-container', was: CARD_SHAPE }), true],
+    ['the card, turned with a colour of its own', shape({ concept: 'c4-container', was: { concept: CARD_SHAPE, set: ['fill'] } }), true],
+    ['a plain box that was turned', shape({ concept: CARD_SHAPE, was: { kind: 'box' } }), false],
   ])('%s', (_, node, answer) => {
     expect(isCard(node)).toBe(answer)
   })

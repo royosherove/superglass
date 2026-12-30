@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- A logo stands up in 3D. An agent sends the text of its SVG as one part of a shape,
+  `{ "is": "svg", "svg": "<svg …>" }`, with `addShape` or `updateShape`. The logo keeps its colours and its
+  holes, and the answer says what was left out.
+- An agent can send an ordinary SVG, such as a logo, as the picture of a shape. The colours, places and turns
+  of its groups, styles and copies are kept, and no browser is needed. This holds for the command line, MCP
+  and HTTP. The answer says what could not be kept: a gradient, for example, becomes its middle colour.
+- Two diagrams of one drawing may give their shapes, connectors, layers and loops the same id. An agent can
+  also give a new inner diagram an id of its own. When it names a shape that is in another diagram, the
+  answer says in which one. A breakpoint and a camera mark of a movie act only in the diagram where you put them.
+- An agent can write a drawing as a C4 model, as a threat model or in plain shapes with one operation,
+  `setNotation`, and turn it back. Names, places, connectors and runs stay as they are. A shape that has no
+  counterpart stays as it is and is named in the answer. By hand: type "write as" into the list of commands.
 - A shape that you paste into another diagram brings its own diagram inside along, with every level further in
   and all its pictures.
 - One command writes one page with all your diagrams on it, each one live:

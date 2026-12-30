@@ -73,10 +73,18 @@ const FROM: Record<MovieViewpoint, string> = { iso: '', top: ' from the top', fr
 /** How many names a line lists before it counts the rest. */
 const NAMES_LISTED = 4
 
-/** The name of every shape of the document, in the main diagram and inside shapes, by its id. */
-function shapeNames(doc: ArchDocument): ReadonlyMap<ID, string> {
-  const nodes = [doc, ...Object.values(doc.diagrams ?? {})].flatMap((diagram) => Object.values(diagram.nodes))
-  return new Map(nodes.map((node) => [node.id, node.label.trim() || node.id]))
+/** The names of the shapes that each camera mark speaks of, by their ids: those of the diagram that the mark is in. */
+type NamesAt = (mark: CameraMark) => ReadonlyMap<ID, string>
+
+/** `NamesAt` of a movie. A film of a run is told on the main diagram alone, and has no path to ask. */
+function namesOfMarks(doc: ArchDocument, film: FilmPath | null): NamesAt {
+  const read = new Map<ArchDocument | null, ReadonlyMap<ID, string>>()
+  return ({ id }) => {
+    const diagram = film ? (film.diagrams.get(id) ?? null) : doc
+    const names = read.get(diagram) ?? new Map(Object.values(diagram?.nodes ?? {}).map((node) => [node.id, node.label.trim() || node.id]))
+    read.set(diagram, names)
+    return names
+  }
 }
 
 /** `"A", "B" and "C"`; past `NAMES_LISTED` names the rest are counted. */
@@ -148,7 +156,7 @@ function thenWords({ then, orbit }: CameraMark, names: ReadonlyMap<ID, string>):
 }
 
 /** One movie as data, and its lines of the text. */
-function movieTold(movie: Movie, doc: ArchDocument, names: ReadonlyMap<ID, string>): { told: MovieTold; lines: string[] } {
+function movieTold(movie: Movie, doc: ArchDocument): { told: MovieTold; lines: string[] } {
   const { plays } = movie
   const run = !('story' in plays)
   const scenario = scenariosOf(doc).find((one) => one.id === ('story' in plays ? plays.story : plays.run))
@@ -156,6 +164,7 @@ function movieTold(movie: Movie, doc: ArchDocument, names: ReadonlyMap<ID, strin
   const { story, times } = telling
   // The path is planned for the film of a story.
   const film = story ? filmPath(movie, telling, doc) : null
+  const namesAt = namesOfMarks(doc, film)
   const lost = new Set(homeless(movie, doc).marks)
   const fast = new Set(film?.hurried.map((way) => way.mark))
   const unplayed = new Set(film?.leftOut)
@@ -166,7 +175,7 @@ function movieTold(movie: Movie, doc: ArchDocument, names: ReadonlyMap<ID, strin
     const played = !unplayed.has(mark.id)
     const arrives = second === null || !played ? null : arrivalOf(mark, film, second)
     const late = arrives !== null && second !== null && arrives > toTenth(second) ? arrives : undefined
-    const says = [viewWords(mark, film, names), wayWords(mark, film, late), thenWords(mark, names)].filter((part) => part !== '').join('; ')
+    const says = [viewWords(mark, film, namesAt(mark)), wayWords(mark, film, late), thenWords(mark, namesAt(mark))].filter((part) => part !== '').join('; ')
     const flags = `${played ? '' : ` [not played: ${lost.has(mark.id) ? 'its step was removed' : 'nothing of its view is there'}]`}${fast.has(mark.id) ? ' [too fast]' : ''}`
     return {
       number: index + 1,
@@ -206,9 +215,8 @@ function movieTold(movie: Movie, doc: ArchDocument, names: ReadonlyMap<ID, strin
 
 /** The movies of a document, or those that play one `scenario`, each told whole. */
 export function moviesTold(doc: ArchDocument, scenario?: Scenario): MoviesTold {
-  const names = shapeNames(doc)
   const all = (doc.factory?.movies ?? []).filter((movie) => !scenario || ('story' in movie.plays ? movie.plays.story : movie.plays.run) === scenario.id)
-  const told = all.map((movie) => movieTold(movie, doc, names))
+  const told = all.map((movie) => movieTold(movie, doc))
   const title = scenario ? `Movies of ${quotedWhole(scenario.name)}` : 'Movies'
   const lines = told.length === 0 ? [title, `  none. ${MAKE_A_MOVIE}`] : [title, ...told.flatMap((one) => one.lines), `  ${CHANGE_ONE}`]
   return { text: `${lines.join('\n')}\n`, movies: told.map((one) => one.told) }

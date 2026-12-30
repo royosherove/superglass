@@ -151,3 +151,7 @@ look.icons.outline for look.drawing.neon
 file.embed for the row under it
 file.embed for deliver.document.save
 layer.sheetsNoGlow for layer.sheetGlow
+notation.c4 for the row under it
+notation.threat for the row under it
+notation.plain for the row under it
+notation.none for the row under it

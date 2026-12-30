@@ -1,7 +1,7 @@
 import type { Vector3 } from 'three'
 import { isLayerVisible } from '../../model/layers'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
-import { breakpointsNow } from '../../store/runDebug'
+import { breakpointsHere } from '../../store/runDebug'
 import { isNodeShown } from '../../store/selectors'
 import type { UIState } from '../../store/uiStore'
 import type { Box } from '../factory/plateLayout'
@@ -33,7 +33,7 @@ const NO_SIGNS: readonly NodeItem[] = []
 export function signsDrawn(doc: ArchDocument, ui: Pick<UIState, 'exporting' | 'diagramTransition'>): readonly NodeItem[] {
   if (ui.exporting || ui.diagramTransition !== null) return NO_SIGNS
   const signs: NodeItem[] = []
-  for (const id of breakpointsNow(doc)) {
+  for (const id of breakpointsHere(doc)) {
     const node = doc.nodes[id]
     if (node && shapeIsDrawn(doc, node)) signs.push(node)
   }

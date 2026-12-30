@@ -3,10 +3,9 @@ import { heldInAll } from '../../model/held'
 import { lineStylesInUse } from '../../model/lineStylesInUse'
 import type { ArchDocument, Color, ID } from '../../model/types'
 import { LIMITS } from '../../model/validate'
-import { openAlong } from '../../remote/glide'
-import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { currentDoc, keepShown, layerForNewShapes, layerTakingShapes, selectFromKeyboard, toast } from '../context'
+import { layDrawing } from '../layDrawing'
 import type { CommandDef } from '../meta'
 import { COLOURS_COMMAND, COLOURS_HINT, COLOURS_TITLE, LEGEND_COMMAND, LEGEND_HINT, LEGEND_REFUSED, LEGEND_TITLE, legendAdded, legendMadeAnew, NO_FILL_TO_LIST, NO_LINE_TO_LIST } from './legendOfLinesWords'
 
@@ -46,12 +45,6 @@ function refusalSaid(drawing: ArchDocument, legend: readonly ID[], rowsMost: num
   return kinds + colours > 0 ? LEGEND_REFUSED.edge : LEGEND_REFUSED.other
 }
 
-/** Lays a whole drawing over the draft of the store: every key as the drawing has it, and none that it no longer has. */
-function layOver(draft: ArchDocument, drawing: ArchDocument): void {
-  for (const key of Object.keys(draft)) if (!Object.hasOwn(drawing, key)) delete draft[key as keyof ArchDocument]
-  Object.assign(draft, drawing)
-}
-
 /** A colour and what a person says of it. */
 export interface SaidOfColour {
   colour: Color
@@ -79,11 +72,8 @@ export async function layLegend(asked: { colours?: readonly SaidOfColour[]; conn
     toast(refusalSaid(drawing, stood.shapes, LEGEND_ROWS_MOST, said), 'error')
     return false
   }
-  // The operation answers the drawing with its root open: the diagrams that the stage has open are opened again.
-  const laid = openAlong(answer.doc, (drawing.trail ?? []).map((frame) => frame.viaNodeId))
-  useDoc.getState().apply((draft) => layOver(draft, laid))
   // A drawing that is held read only, or that would hold more than its file may, took nothing and said so.
-  if (currentDoc() === drawing) return false
+  if (!layDrawing(answer.doc)) return false
   const { ids = [], removedConnectors = [], removedLoops = [] } = answer.results[0]
   keepShown(ids)
   selectFromKeyboard(ids.slice(0, 1))

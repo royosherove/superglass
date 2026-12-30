@@ -181,7 +181,7 @@ export type TakeWritten = { readonly ok: true; readonly text: string } | Refused
 export type TakeRead = ({ readonly ok: true; readonly take: Take } & TakeBeside) | Refused
 
 /** What the reader does that costs: an event looked at, a whole drawing read, a place copied by a move or by a change of diagram, a part of a whole drawing, an entry of the data flow, a row of the pointer, a row of the selection and each id of one, a row of the commands, a row of the hover, a row of the layer in hand, a row of the card, a row of the small model, a row of the strengths and each layer of one. */
-export type TakeWork = 'event' | 'drawing' | 'place' | 'part' | 'flow' | 'pointer' | 'selection' | 'commands' | 'hover' | 'layer' | 'card' | 'model' | 'strengths'
+export type TakeWork = 'event' | 'drawing' | 'place' | 'part' | 'flow' | TrackKey
 type Counted = (work: TakeWork, many: number) => void
 
 /* ------------------------------------------------------------------ the sentences */
@@ -856,21 +856,63 @@ const orNoTrack =
 
 /* ------------------------------------------------------------------ a track under a key of its own */
 
-type TrackKey = 'pointer' | 'selection' | 'commands' | 'hover' | 'layer' | 'card' | 'model' | 'strengths'
+/** The parts of a take that stand in its text under a key of their own: all but what its head, its start and its events hold. */
+type TrackKey = Exclude<keyof Take, 'head' | 'drawing' | 'pose' | 'look' | 'states' | 'poses' | 'looks' | 'flow' | 'length' | 'full'>
+type LaterKey = Exclude<TrackKey, 'pointer'>
+type EntryOf<Key extends TrackKey> = NonNullable<Take[Key]>[number]
+type TrackReader<Entry> = (rows: unknown, length: number, counted?: Counted) => Entry[]
+
+interface LaterTrack<Entry> {
+  readonly row: (entry: Entry) => unknown
+  /** The reader that refuses what is not as it is written: the writer asks it too, before it lays a row. */
+  readonly read: TrackReader<Entry>
+  /** What a track that is not as it is written does to the take of a text. */
+  readonly whenWrong: 'refuses the take' | 'is left out'
+}
+
+/**
+ * The tracks after the pointer, each by its key. Their order here is their order in the text, and the order in
+ * which they are given what room the text has left.
+ */
+const LATER: { readonly [Key in LaterKey]: LaterTrack<EntryOf<Key>> } = {
+  selection: { row: selectedWritten, read: selectionRead, whenWrong: 'refuses the take' },
+  commands: { row: commandWritten, read: commandsRead, whenWrong: 'refuses the take' },
+  hover: { row: hoverWritten, read: hoverRead, whenWrong: 'refuses the take' },
+  layer: { row: layerWritten, read: layerRead, whenWrong: 'is left out' },
+  card: { row: cardWritten, read: cardRead, whenWrong: 'is left out' },
+  model: { row: modelWritten, read: modelRead, whenWrong: 'is left out' },
+  strengths: { row: strengthsWritten, read: strengthsRead, whenWrong: 'is left out' },
+}
+const LATER_KEYS = Object.keys(LATER) as LaterKey[]
 
 /**
  * A track as it is laid after the pointer: its rows under a key of their own, read as the reader reads them
  * before they are a text. Nothing for a take that holds no entry, and nothing for a track that the reader does
  * not take: a take is never refused for such a track, it is written without it.
  */
-function trackWritten<Entry>(key: Exclude<TrackKey, 'pointer'>, track: readonly Entry[], row: (entry: Entry) => unknown, read: (rows: unknown[]) => unknown): string {
+function trackWritten<Key extends LaterKey>(key: Key, take: Take, length: number): string {
+  const { row, read } = LATER[key]
   try {
-    const rows = Array.from(track, row)
-    read(rows)
+    const rows = Array.from((take[key] ?? []) as ReadonlyArray<EntryOf<Key>>, row)
+    read(rows, length)
     return rows.length > 0 ? `,${text(key)}:${text(rows)}` : ''
   } catch {
     return ''
   }
+}
+
+/** The tracks of a text, each under its key: no key where the text does not hold it, or where its track holds no entry. */
+function tracksRead(raw: Raw, length: number, counted?: Counted): Pick<Take, TrackKey> {
+  const under = <Entry>(key: TrackKey, read: TrackReader<Entry>): { [key: string]: Entry[] } => {
+    const rows = own(raw, key)
+    const track = rows === undefined ? [] : read(rows, length, counted)
+    return track.length > 0 ? { [key]: track } : {}
+  }
+  const later = <Key extends LaterKey>(key: Key) => {
+    const { read, whenWrong } = LATER[key]
+    return under(key, whenWrong === 'is left out' ? orNoTrack(read) : read)
+  }
+  return Object.assign(under('pointer', pointerRead), ...LATER_KEYS.map(later)) as Pick<Take, TrackKey>
 }
 
 /** The time of an event: a number that is not before the event before it and not past the longest take. */
@@ -1076,16 +1118,10 @@ export function writeTake(take: Take, beside: TakeBeside): TakeWritten {
     })
     if (pointer.length > 0) out.lay(']')
     // The rows of a track after the pointer are laid in one piece where the text has room for them, and else not at all.
-    const after = [
-      trackWritten('selection', take.selection ?? [], selectedWritten, (rows) => selectionRead(rows, head.length)),
-      trackWritten('commands', take.commands ?? [], commandWritten, (rows) => commandsRead(rows, head.length)),
-      trackWritten('hover', take.hover ?? [], hoverWritten, (rows) => hoverRead(rows, head.length)),
-      trackWritten('layer', take.layer ?? [], layerWritten, (rows) => layerRead(rows, head.length)),
-      trackWritten('card', take.card ?? [], cardWritten, (rows) => cardRead(rows, head.length)),
-      trackWritten('model', take.model ?? [], modelWritten, (rows) => modelRead(rows, head.length)),
-      trackWritten('strengths', take.strengths ?? [], strengthsWritten, (rows) => strengthsRead(rows, head.length)),
-    ]
-    for (const rows of after) if (out.fits(`${rows}}`)) out.lay(rows)
+    for (const key of LATER_KEYS) {
+      const rows = trackWritten(key, take, head.length)
+      if (out.fits(`${rows}}`)) out.lay(rows)
+    }
     out.lay('}')
     return { ok: true, text: out.text() }
   }, SAYS.notKept)
@@ -1179,22 +1215,10 @@ function read(written: string, counted?: Counted): TakeRead {
       states.push({ ms, is: next })
     }
   })
-  /** A track of the text by its key: none where the text does not hold the key. */
-  const trackOf = <Entry>(key: TrackKey, rowsRead: (rows: unknown, length: number, counted?: Counted) => Entry[]): Entry[] => {
-    const rows = own(raw, key)
-    return rows === undefined ? [] : rowsRead(rows, length, counted)
-  }
-  const pointer = trackOf('pointer', pointerRead)
-  const selection = trackOf('selection', selectionRead)
-  const commands = trackOf('commands', commandsRead)
-  const hover = trackOf('hover', hoverRead)
-  const layer = trackOf('layer', orNoTrack(layerRead))
-  const card = trackOf('card', orNoTrack(cardRead))
-  const model = trackOf('model', orNoTrack(modelRead))
-  const strengths = trackOf('strengths', orNoTrack(strengthsRead))
+  const tracks = tracksRead(raw, length, counted)
   const run = flowAtPress?.run ? runOn(flowAtPress.run, drawing) : null
   const flow: TakeFlow | undefined = flowAtPress || controls.length > 0 ? { run, playing: flowAtPress?.playing ?? false, controls } : undefined
-  const take: Take = { ...(head && { head }), drawing, pose: poseAtPress, look: lookAtPress, states, poses, looks, ...(flow && { flow }), ...(pointer.length > 0 && { pointer }), ...(selection.length > 0 && { selection }), ...(commands.length > 0 && { commands }), ...(hover.length > 0 && { hover }), ...(layer.length > 0 && { layer }), ...(card.length > 0 && { card }), ...(model.length > 0 && { model }), ...(strengths.length > 0 && { strengths }), length, full }
+  const take: Take = { ...(head && { head }), drawing, pose: poseAtPress, look: lookAtPress, states, poses, looks, ...(flow && { flow }), ...tracks, length, full }
   return { ok: true, take, made, ...(stage && { stage }) }
 }
 

@@ -198,7 +198,7 @@ describe('a breakpoint in Basic’s data flow', () => {
       drawing.nodes.b.explodesTo = 'in'
       drawing.diagrams = { in: { id: 'in', name: 'Inside Route', nodes: inner.nodes, edges: {}, layers: inner.layers, groundLayerId: inner.groundLayerId, views: [] } }
     })
-    setBreakpoints({ ...doc(), nodes: inner.nodes }, ['deep'], true)
+    setBreakpoints({ ...doc(), nodes: inner.nodes, openDiagramId: 'in' }, ['deep'], true)
     sim().play()
     expect(warnings()).toEqual(['A breakpoint on Parser will not pause the data flow: it is in a diagram that is not open.'])
   })

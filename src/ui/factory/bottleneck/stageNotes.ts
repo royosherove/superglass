@@ -1,6 +1,6 @@
 import { isHoldingSelection } from '../../../commands/hold'
 import { inputHeld, isTextInput } from '../../../commands/registry'
-import { openScenario, playhead, runNamesGraph, runReader, stageScope, useRun } from '../../../factory'
+import { openScenario, playhead, runReader, useRun } from '../../../factory'
 import type { Callout, RunState } from '../../../factory'
 import { holdsExactly, PLATE_TITLES } from '../../../factory/bottleneck'
 import type { Offer } from '../../../factory/bottleneck'
@@ -13,6 +13,8 @@ import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { isImeKey } from '../../kit/chord'
 import { besideOnStage } from '../besideOnStage'
+import { standsOn } from '../simulate/model/standsOn'
+import { stageOfRun } from '../stageOfRun'
 import { handNow, onStage, wasBeside, whatIfOfPlay } from './session'
 import { useBottleneck } from './store'
 
@@ -45,34 +47,6 @@ export const OWNER = 'bottleneck'
 const MOST_PLATES = 3
 
 /* ------------------------------------------------------- the run as this view reads it */
-
-/**
- * The graph the run on the stage names its shapes in, and the diagram on the stage as that run names it ('' the
- * main one). A run of the open inner diagram alone names its shapes as if that diagram were the main one.
- */
-export function stageOfRun(): { graph: FactoryGraph; scope: StationId } {
-  const alone = useRun.getState().alone && (useDoc.getState().doc.openDiagramId ?? null) !== null
-  return { graph: runNamesGraph(), scope: alone ? '' : stageScope() }
-}
-
-function labelOf(station: Station | undefined): string {
-  return station?.label.replace(/\s+/g, ' ').trim() || 'A shape with no name'
-}
-
-/**
- * Where something about a shape of the run stands: on the shape itself when it is in the diagram on the stage,
- * else on the shape of that diagram it is inside, its doorway (`inner` then names the one that was asked for).
- * Null when nothing on the stage leads to it.
- */
-export function standsOn(graph: FactoryGraph, id: StationId, scope: StationId): { node: ID; inner: string | null } | null {
-  const asked = graph.stations.get(id)
-  let station = asked
-  for (let depth = 0; station && depth < 16; depth++) {
-    if ((station.parent ?? '') === scope) return { node: station.nodeId, inner: station === asked ? null : labelOf(asked) }
-    station = station.parent === null ? undefined : graph.stations.get(station.parent)
-  }
-  return null
-}
 
 /** The shape of the run a shape of the drawing is. */
 function stationOfNode(graph: FactoryGraph, node: ID, diagram: ID | null): Station | undefined {

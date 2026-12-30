@@ -1,5 +1,7 @@
 import { hopTarget, itemIndexer } from '../factory/engine/measures'
 import type { Beat, FactoryGraph } from '../factory/engine/types'
+import { spotOf } from '../model/diagrams'
+import type { Spot } from '../model/diagrams'
 import type { FactoryRun, ID, RunSpan, Seconds, StationId } from '../model/types'
 
 /**
@@ -12,8 +14,8 @@ import type { FactoryRun, ID, RunSpan, Seconds, StationId } from '../model/types
  * and have arrived all the same. An answer on its way back arrives nowhere. Where work ENTERS the factory (the
  * first span of a piece that no hop brought) it has arrived too.
  *
- * A station names its shape by the last part of its id (`Station.nodeId`), so a breakpoint on a shape of a
- * diagram that six shapes use is met through each of the six.
+ * A breakpoint names its shape by the diagram it is in and its id (`Spot`), as a station does (`spotAt`), so a
+ * breakpoint on a shape of a diagram that six shapes use is met through each of the six.
  */
 
 /**
@@ -54,7 +56,7 @@ interface Reading {
   /** By item and station: how many times the item has arrived there. */
   laps: Map<string, number>
   /** The shapes last asked for, and the arrivals at them so far. */
-  asked: { shapes: ReadonlySet<ID>; read: number; list: Arrival[] } | null
+  asked: { shapes: ReadonlySet<Spot>; read: number; list: Arrival[] } | null
 }
 
 const readings = new WeakMap<FactoryRun, Reading>()
@@ -117,15 +119,24 @@ function readingOf(run: FactoryRun, graph: FactoryGraph): Reading {
   return reading
 }
 
+/** The shape of the drawing that a station is, with the diagram it is in; undefined for a station that the graph has not. */
+export function spotAt(graph: FactoryGraph, station: StationId): Spot | undefined {
+  const at = graph.stations.get(station)
+  return at && spotOf(at.diagram, at.nodeId)
+}
+
 /**
  * Every arrival at one of these shapes, in the order of time. Remembered for the record and for the set of
  * shapes: asked again with the same set it costs nothing, and a record that has grown is read on.
  */
-export function arrivalsAt(run: FactoryRun, graph: FactoryGraph, shapes: ReadonlySet<ID>): readonly Arrival[] {
+export function arrivalsAt(run: FactoryRun, graph: FactoryGraph, shapes: ReadonlySet<Spot>): readonly Arrival[] {
   const reading = readingOf(run, graph)
   if (reading.asked?.shapes !== shapes) reading.asked = { shapes, read: 0, list: [] }
   const { asked, all } = reading
-  for (; asked.read < all.length; asked.read++) if (shapes.has(all[asked.read].shape)) asked.list.push(all[asked.read])
+  for (; asked.read < all.length; asked.read++) {
+    const spot = spotAt(graph, all[asked.read].station)
+    if (spot !== undefined && shapes.has(spot)) asked.list.push(all[asked.read])
+  }
   return asked.list
 }
 
@@ -166,7 +177,7 @@ export function arrivalsThatStop(list: readonly Arrival[], only: { case?: number
  * ends in one moment, and what arrives in that moment would fall into its neighbours. Where work enters is no
  * arrival of a step: the telling starts there.
  */
-export function arrivalsOfBeat(run: FactoryRun, graph: FactoryGraph, beat: Beat, shapes: ReadonlySet<ID>): readonly Arrival[] {
+export function arrivalsOfBeat(run: FactoryRun, graph: FactoryGraph, beat: Beat, shapes: ReadonlySet<Spot>): readonly Arrival[] {
   const own = new Set(beat.moves)
   return arrivalsAt(run, graph, shapes).filter((arrival) => arrival.does !== 'enters' && arrival.scope === beat.scope && own.has(arrival.span))
 }

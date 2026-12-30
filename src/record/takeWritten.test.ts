@@ -9,7 +9,6 @@ import { useDoc } from '../store/docStore'
 import { TAKE_MOST_MS } from './take'
 import type { Take } from './take'
 import { readTake, TAKE_MOST_BYTES, TAKE_MOST_EVENTS, TAKE_MOST_PARTS, TAKE_MOST_PLACES, writeTake } from './takeWritten'
-import type { TakeWork } from './takeWritten'
 import { entriesAt, filmOf, MADE, nested, placed, poseAt, PROTO, refusal, REST, RICH, richTake, seededTake, stillTake, taken, turned, wayOf, withShapes, written, yard } from './takeWrittenTestkit'
 import type { Raw } from './takeWrittenTestkit'
 
@@ -19,10 +18,10 @@ const MARK = markWritten('recording')
 const withEvents = (events: unknown[]): string => turned(stillTake(), (raw) => void (raw.events = events))
 
 /** The work of reading a text, counted, and the sentence where it is refused. */
-function workOf(text: string): Record<Exclude<TakeWork, 'flow' | 'pointer' | 'selection' | 'commands' | 'hover' | 'layer' | 'card' | 'model' | 'strengths'>, number> & { said: string } {
+function workOf(text: string): Record<'event' | 'drawing' | 'place' | 'part', number> & { said: string } {
   const work = { event: 0, drawing: 0, place: 0, part: 0 }
-  // The work of the data flow has its rows in ./takeWrittenFlow.test.ts, that of the pointer in ./takeWrittenPointer.test.ts, that of the selection in ./takeWrittenSelected.test.ts, that of the commands in ./takeWrittenCommands.test.ts, that of the hover in ./takeWrittenHover.test.ts, that of the layer in hand in ./takeWrittenLayer.test.ts, that of the card in ./takeWrittenCard.test.ts, that of the small model in ./takeWrittenModel.test.ts.
-  const answer = readTake(text, (what, many) => void (what !== 'flow' && what !== 'pointer' && what !== 'selection' && what !== 'commands' && what !== 'hover' && what !== 'layer' && what !== 'card' && what !== 'model' && what !== 'strengths' && (work[what] += many)))
+  // The work of the data flow and of each track has its rows in the file of its own, ./takeWritten<what>.test.ts.
+  const answer = readTake(text, (what, many) => void (Object.hasOwn(work, what) && (work[what as keyof typeof work] += many)))
   return { ...work, said: answer.ok ? 'read' : answer.why }
 }
 
@@ -253,6 +252,35 @@ describe('a take read back', () => {
     const source = readFileSync(new URL('./takeWritten.ts', import.meta.url), 'utf8')
     const brought = [...source.matchAll(/^import (type )?.* from '(.*)'$/gm)].filter((line) => line[1] === undefined).map((line) => line[2])
     expect(brought.sort()).toEqual(['../model/colors', '../model/diagrams', '../model/formatMarks', '../model/validate', '../name.mjs', '../persistence/wholeDocument', '../remote/glide', '../sim/topology', './take', './takeCommands', './takeHover', './takeLayer', './takeSelected', './takeStanding', './takeStrength'])
+  })
+
+  /** A take with an entry in every track; its keys stand here in another order than in a text. */
+  const everyTrack: Take = {
+    ...stillTake(),
+    length: 1000,
+    strengths: [{ ms: 0, is: [{ layer: 'loft', fade: 0.9, fadeTo: 0.4, shown: 1, shownTo: 1 }] }],
+    model: [{ ms: 90, is: { shape: 'shed', inHand: false } }],
+    card: [{ ms: 100, is: { kind: 'shape', id: 'crane', stands: 'corner', neighbour: null } }, { ms: 700, is: null }],
+    layer: [{ ms: 0, is: 'loft' }],
+    hover: [{ ms: 80, is: { nodeId: 'winch', edgeId: null, loopId: null } }],
+    commands: [{ ms: 120, is: { id: 'yard.sweep', byKey: false } }],
+    selection: [{ ms: 100, is: { nodeIds: ['crane'], edgeIds: [] } }],
+    pointer: [{ ms: 0, is: { x: 0.25, y: 0.5, down: true } }],
+  }
+  const TRACKS = ['pointer', 'selection', 'commands', 'hover', 'layer', 'card', 'model', 'strengths']
+  const START = ['format', 'version', 'head', 'start', 'events']
+  const keysOf = (text: string): string[] => Object.keys(JSON.parse(text) as Raw)
+
+  it('gives every track entry for entry, and the text holds them after the events in one order', () => {
+    const text = written(everyTrack)
+    expect(keysOf(text)).toEqual([...START, ...TRACKS])
+    expect(taken(text)).toEqual(everyTrack)
+  })
+
+  it.each(TRACKS.slice(1))('is written without its track "%s" where that is not in the order of its times, and with every other', (wrong) => {
+    const [entry] = everyTrack[wrong as 'card'] ?? []
+    const text = written({ ...everyTrack, [wrong]: [{ ...entry, ms: 700 }, { ...entry, ms: 100 }] })
+    expect(keysOf(text)).toEqual([...START, ...TRACKS.filter((key) => key !== wrong)])
   })
 })
 

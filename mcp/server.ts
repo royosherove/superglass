@@ -91,7 +91,7 @@ import { MOST_QUESTIONS } from '../src/patterns/types'
 import type { Made } from '../src/patterns/types'
 import { madeLines as saidOfMade } from '../src/patterns/words'
 import type { ModelRead } from '../src/solid/model/index'
-import { PARTS_LIKE } from '../src/solid/words'
+import { PARTS_LIKE, SVG_LIKE } from '../src/solid/words'
 import { THREAT_PARTS, threatModelCut } from '../src/threats/told'
 import { fileNameAsOf, folded } from './fileOfPhase'
 import type { Backend, Connection } from './backend'
@@ -355,11 +355,11 @@ const SCHEME = `${TECH.mcpKey.written}://`
 
 export const INSTRUCTIONS = `${NAME.display} draws software-architecture, workflow and AI-software-factory diagrams that can be walked around in 3D: shapes on layers that stack in space, connectors within and between layers.
 
-A big job (several diagrams, or diagrams inside shapes): finish ONE whole first, with one diagram inside a shape, check_diagram it and look at both in "3d" (screenshot_diagram, with "diagram": "g1" for the inside); then make the rest. Give each shape a concept (get_catalogue "search" first: a guess refuses the batch): it brings a colour, a part in a run and nearly always a picture that stands in 3D, where a shape without one is a plain box. Send one batch of operations a diagram (create_diagram "ops", or apply_ops), with ids of your own ("id": "orders-db"), each used once in the whole drawing. A batch that is refused changed nothing: mend it before you go on. One look on every level: update_where with "everywhere": true. Shapes that open the same inside: linkSubDiagram. More: the resource ${skillPageAddress(SCHEME, BIG_JOB_PAGE)}.
+A big job (several diagrams, or diagrams inside shapes): finish ONE whole first, with one diagram inside a shape, check_diagram it and look at both in "3d" (screenshot_diagram, with "diagram": "g1" for the inside); then make the rest. Give each shape a concept (get_catalogue "search" first: a guess refuses the batch): it brings a colour, a part in a run and nearly always a picture that stands in 3D, where a shape without one is a plain box. Send one batch of operations a diagram (create_diagram "ops", or apply_ops), with ids of your own ("id": "orders-db"), each used once in its diagram. A batch that is refused changed nothing: mend it before you go on. One look on every level: update_where with "everywhere": true. Shapes that open the same inside: linkSubDiagram. More: the resource ${skillPageAddress(SCHEME, BIG_JOB_PAGE)}.
 
 How to draw one:
 1. get_catalogue: see the concepts (ready-made shapes such as service, database, claude-code, orchestrator). Prefer them to bare kinds. "packs" lists the packs they come in; "pack" says when to use one pack and how its shapes go together. "search" takes any words from the request. ${AWS_BY_MCP}
-   A thing that is in no catalogue and should stand in 3D (a lego person, a bicycle, a robot arm) is a shape of your own "parts": add_shapes with "parts": ${PARTS_LIKE} and no concept. A part is { "is": "box" | "cylinder" | "cone" | "sphere" | "rod" | "outline", "at": [x, y, z], "size": [ … ], "colour": "#rrggbb" }; x is right, y is UP from the base, z is towards the reader, "at" is the part's middle. A lego person is two boxes for the legs, a box for the body, two cylinders for the arms and a cylinder for the head. A flat drawing is "artSvg".
+   A thing that is in no catalogue and should stand in 3D (a lego person, a bicycle, a robot arm) is a shape of your own "parts": add_shapes with "parts": ${PARTS_LIKE} and no concept. A part is { "is": "box" | "cylinder" | "cone" | "sphere" | "rod" | "outline", "at": [x, y, z], "size": [ … ], "colour": "#rrggbb" }; x is right, y is UP from the base, z is towards the reader, "at" is the part's middle (of an outline: where the 0 0 of its path stands, at its foot). A lego person is two boxes for the legs, a box for the body, two cylinders for the arms and a cylinder for the head. A flat drawing is "artSvg".
 2. create_diagram with a name, and "layers" from the top down when the system has tiers or concerns.
 3. add_shapes: a concept and a label each, and the layer it belongs on. A group goes in a zone: add the zone (kind "zone", or the concepts sandbox and boundary), then its shapes with "in": "<zone label>".
 4. connect_shapes: by label or id. ${PICTURE_DECIDES_THE_ARROWS}
@@ -467,7 +467,7 @@ const shapeSchema = z.looseObject({
   parts: z
     .looseObject({})
     .optional()
-    .describe(`A shape of your own that stands in 3D, in place of a concept: ${PARTS_LIKE}. The description of this tool says what a part is.`),
+    .describe(`A shape of your own that stands in 3D, in place of a concept: ${PARTS_LIKE}. The description of this tool says what a part is. A logo or any other SVG is one part, ${SVG_LIKE}: it stands up in its own colours, with its holes. Give it "size" [width, height, how thick], "at" (its middle), "turn" and "colour" only where you need them.`),
   model: z
     .strictObject({ path: z.string().min(1).max(4000) })
     .optional()
@@ -1075,7 +1075,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           .array(z.record(z.string(), z.unknown()))
           .min(1)
           .max(LIVE_MOST_EVENTS)
-          .describe(`The events in the order they happened, ${LIVE_MOST_EVENTS} at the most: each {"from":"A","to":"B"} or {"node":"A"}. "count" (1 to 200) and "color" are read in the Basic interface, where an event is packets.`),
+          .describe(`The events in the order they happened, ${LIVE_MOST_EVENTS} at the most: each {"from":"A","to":"B"} or {"node":"A"}. "count" (1 to 200) and "color" are read in the Basic interface, where an event is packets. "diagram" (an id or a name, "root" for the main one) shows the event only while that diagram is open.`),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },

@@ -1,4 +1,4 @@
-import { baselineReader, openScenario, playhead, runNamesGraph, runReader, stageScope, useRun } from '../../../factory'
+import { baselineReader, openScenario, playhead, runReader, useRun } from '../../../factory'
 import type { Callout, RunState } from '../../../factory'
 import type { Cursor, FactoryGraph, RunReader, StationNow } from '../../../factory/engine'
 import { findingsOf } from '../../../factory/findings'
@@ -7,6 +7,7 @@ import type { FactoryRun, ID, Seconds, StationId } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { besideOnStage } from '../besideOnStage'
+import { stageOfRun } from '../stageOfRun'
 import { plates } from './model/plates'
 import type { PlateInput } from './model/plates'
 import { scorecard } from './model/score'
@@ -36,16 +37,6 @@ const OWNER = 'simulate'
 const EVERY_MS = 500
 
 /* ------------------------------------------------------- the run as this view reads it */
-
-/**
- * The graph the run on the stage names its shapes in, and the diagram on the stage as that run names it ('' the
- * main one). A run of the open inner diagram alone (the core's I7) names its shapes as if that diagram were the
- * main one: its graph is the graph of that diagram, and its scope is ''.
- */
-export function stageOfRun(): { graph: FactoryGraph; scope: StationId } {
-  const alone = useRun.getState().alone && (useDoc.getState().doc.openDiagramId ?? null) !== null
-  return { graph: runNamesGraph(), scope: alone ? '' : stageScope() }
-}
 
 /**
  * A shape of a run at a moment, whichever diagram it is in: the picture of that diagram has it by its own id

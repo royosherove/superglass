@@ -279,7 +279,7 @@ describe('on the engine’s own records', () => {
     const graph = factory(spec.shapes, spec.connectors, spec.inner)
     const run = simulate(graph, scenario({ starts: [{ at: { node: 'src' }, when: 0, count: 20 }] }))
     // "Compile" is one shape of the diagram that "Build" and "Build again" both hold.
-    const arrivals = arrivalsAt(run, graph, new Set(['build']))
+    const arrivals = arrivalsAt(run, graph, new Set(['in/build']))
     expect(new Set(arrivals.map((a) => a.station))).toEqual(new Set(['first/build', 'second/build']))
     // The station is named through the shape that holds the diagram; the shape is its own id, the diagram that shape's.
     for (const a of arrivals) {

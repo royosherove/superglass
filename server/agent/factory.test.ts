@@ -1256,6 +1256,7 @@ describe('the factory tools of the chat\'s agent', () => {
     expect(describeOps([{ op: 'unwrapShape', shape: 'CI pipeline' }])).toEqual({ line: 'Unwrapped a shape', kind: 'change' })
     expect(describeOps([{ op: 'moveInto', shapes: ['Lint'], into: 'CI pipeline' }])).toEqual({ line: 'Moved shapes into the diagram inside a shape', kind: 'change' })
     expect(describeOps([{ op: 'moveInto', shapes: ['Lint'], into: 'CI pipeline' }, { op: 'moveInto', shapes: ['Unit tests'], into: 'Deploy' }]).line).toBe('Moved shapes into the diagram inside 2 shapes')
+    expect(describeOps([{ op: 'setNotation', to: 'c4' }])).toEqual({ line: 'Wrote the drawing in another notation', kind: 'change' })
     // A copy is said once, as a copy, and not a second time as another change.
     expect(describeOps([{ op: 'copyShapes', shapes: ['Lint', 'Unit tests'] }])).toEqual({ line: 'Copied shapes', kind: 'change' })
     expect(describeOps([{ op: 'copyShapes', shapes: ['Lint'] }, { op: 'copyShapes', shapes: ['Lint'] }]).line).toBe('Copied shapes')

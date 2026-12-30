@@ -101,7 +101,7 @@ describe('layout with shapes: what is written wrongly is refused, by one sentenc
     expect(refusal(doc, { shapes: ['a', 'Lok'] })).toContain('"shapes[1]" "Lok" is not the id or the label of a shape in the diagram. Did you mean "LOCK" or "lock"?')
     doc.nodes.e.label = 'A'
     expect(refusal(doc, { shapes: ['b', 'A'] })).toContain('"shapes[1]" "A" is ambiguous: 2 shapes in the diagram have that label')
-    expect(refusal(doc, { shapes: ['b', 'A'] })).toContain('Use the id.')
+    expect(refusal(doc, { shapes: ['b', 'A'] })).toContain('Use the id, or give each an "id" of its own when you add it.')
   })
 
   it('fewer than two different shapes, zones aside', () => {

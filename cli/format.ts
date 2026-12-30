@@ -166,6 +166,9 @@ export function resultLine(result: OpResult): string {
     // The settings say in a sentence what the file cannot: what is drawn now, a colour that is kept and not shown.
     case 'setSettings':
       return `changed the settings${said(result) ? `; ${said(result)}` : ''}`
+    // A turn of notation says how many shapes turned, which stay and why, and what to send next.
+    case 'setNotation':
+      return said(result) ?? `turned ${plural(result.ids?.length ?? 0, 'shape')}`
     case 'rename':
       return result.id ? `renamed sub-diagram ${result.id}` : 'renamed the document'
     case 'createSubDiagram':

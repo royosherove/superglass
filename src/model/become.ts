@@ -4,7 +4,8 @@ import { conceptById, createNode, KINDS } from './defaults'
 import type { ConceptSpec } from './defaults'
 import { cutTo } from './line'
 import { promptSwapped } from './prompt'
-import type { KindChoice, NodeItem, ShapeKind } from './types'
+import { wasChoice, wasSort } from './shapeWas'
+import type { KindChoice, NodeItem, ShapeKind, WasSort } from './types'
 import { LIMITS } from './validate'
 
 /**
@@ -28,20 +29,24 @@ function startingLook(docTheme: string, node: NodeItem, kind: ShapeKind | undefi
 /** What the shape started as, as the sort it is now. */
 const lookNow = (docTheme: string, node: NodeItem): NodeItem => startingLook(docTheme, node, node.kind === 'art' ? undefined : node.kind)
 
-/** Whatever of a shape is still as `from` made it (a dimension, a style value, the label) becomes as `to` makes it; what was changed since is kept. */
-function adopt(node: NodeItem, from: NodeItem, to: NodeItem): void {
+/**
+ * Whatever of a shape is still as `from` made it (a dimension, a style value, the label) becomes as `to` makes it;
+ * what was changed since is kept. So is what `set` names: a dimension or a style value that somebody set, though
+ * it is as `from` made it.
+ */
+function adopt(node: NodeItem, from: NodeItem, to: NodeItem, set: readonly string[] = []): void {
   const promptWas = node.style.prompt
   for (const key of ['width', 'depth', 'height'] as const) {
-    if (node.size[key] === from.size[key]) node.size[key] = to.size[key]
+    if (node.size[key] === from.size[key] && !set.includes(key)) node.size[key] = to.size[key]
   }
   const style = node.style as unknown as Record<string, unknown>
   const was = from.style as unknown as Record<string, unknown>
   for (const [key, value] of Object.entries(to.style)) {
-    if (style[key] === was[key]) style[key] = value
+    if (style[key] === was[key] && !set.includes(key)) style[key] = value
   }
   // A word that the old sort alone says (the dashes of a Trust boundary) goes with it, where it is still as that sort laid it.
   for (const key of Object.keys(was)) {
-    if (!(key in to.style) && style[key] === was[key]) delete style[key]
+    if (!(key in to.style) && style[key] === was[key] && !set.includes(key)) delete style[key]
   }
   if (node.label === from.label) node.label = to.label
   // A shape that the new sort gives a prompt gets the sign before its first line; a label at its longest gives
@@ -55,9 +60,11 @@ function adopt(node: NodeItem, from: NodeItem, to: NodeItem): void {
  * and its prompt is the sign of the file, the word is taken off its style, and the sign goes from its label as
  * it was laid (`promptSwapped`): a box that was made a Terminal and is a box again has its words again. A
  * prompt that is another sign than the one of the file stays with the shape, and its label as it is. The inks
- * of that label go the same way: a word that the file laid is taken off, another word stays.
+ * of that label go the same way: a word that the file laid is taken off, another word stays. So does what the
+ * shape was before a turn of notation (`was`), which is said of a ready-made shape alone.
  */
 export function promptLeavesWithConcept(node: NodeItem): void {
+  delete node.was
   if (node.concept === undefined) return
   const laid = createNode({ concept: node.concept, layerId: node.layerId }).style
   const { prompt, inks } = node.style
@@ -99,24 +106,11 @@ export function becomeOutline(node: NodeItem, kind: ShapeKind): void {
   changeKind('', node, kind)
 }
 
-/**
- * Turns a shape into a concept, drawn the way the document's shape theme draws it. Like `changeKind`: whatever
- * was still as the old sort made it (the shape or picture, a dimension, a colour, the label, the flow behaviour)
- * becomes as the new concept makes it, and whatever was changed since is kept. This is what keeps a shape whose
- * concept changes consistent: it does not stay a picture of what it used to be.
- */
-export function becomeConcept(docTheme: string, node: NodeItem, concept: ConceptSpec): void {
-  const from = lookNow(docTheme, node)
-  const to = createNode({ concept: concept.id, theme: docTheme, layerId: node.layerId })
-  adopt(node, from, to)
-  // The height of a figure or of a 3D model was its solid's: the ready-made shape stands as tall as its own sort does.
-  if (bodyParts(node) || namesModel(node)) node.size.height = to.size.height
-  if (JSON.stringify(node.sim ?? {}) === JSON.stringify(from.sim ?? {})) {
-    if (to.sim) node.sim = { ...to.sim }
-    else delete node.sim
-  }
+/** Makes a shape the sort that `to` is: its kind, its ready-made shape and its artwork, and no body that the shape had of its own. */
+function takeSort(node: NodeItem, to: NodeItem): void {
   node.kind = to.kind
-  node.concept = concept.id
+  if (to.concept) node.concept = to.concept
+  else delete node.concept
   if (to.art) node.art = to.art
   else delete node.art
   delete node.artSvg
@@ -127,10 +121,82 @@ export function becomeConcept(docTheme: string, node: NodeItem, concept: Concept
 }
 
 /**
+ * Lays another sort on a shape for the way it is written alone: outline, size, colours and picture follow where
+ * nobody changed them. The label stays (but for the sign of a prompt, which goes and comes with its style), and
+ * so does the data flow. `set`: what somebody set, by its names, though it reads as untouched.
+ */
+function rewrite(docTheme: string, node: NodeItem, to: NodeItem, set?: readonly string[]): void {
+  const wasOfficial = hasOfficialArt(node)
+  const { label } = node
+  adopt(node, { ...lookNow(docTheme, node), label }, { ...to, label }, set)
+  takeSort(node, to)
+  arriveUpright(node, wasOfficial)
+}
+
+/**
+ * Turns a shape back into what it was before its drawing was turned to a notation, and takes the word off.
+ * Answers whether it did: a shape that says no `was`, or one that nobody knows, stays what it is.
+ */
+export function turnBack(docTheme: string, node: NodeItem): boolean {
+  const { was, layerId } = node
+  delete node.was
+  if (was === undefined || node.concept === undefined) return false
+  const sort = wasSort(was)
+  if (typeof sort === 'string' && !conceptById(sort)) return false
+  rewrite(docTheme, node, createNode({ ...wasChoice(was), theme: docTheme, layerId }), typeof was === 'object' && 'set' in was ? was.set : [])
+  return true
+}
+
+/**
+ * Turns a shape into a concept, drawn the way the document's shape theme draws it. Like `changeKind`: whatever
+ * was still as the old sort made it (the shape or picture, a dimension, a colour, the label, the flow behaviour)
+ * becomes as the new concept makes it, and whatever was changed since is kept. This is what keeps a shape whose
+ * concept changes consistent: it does not stay a picture of what it used to be. A shape of a notation that is
+ * given another concept turns back first (`turnBack`), so that it becomes what the shape it was would have.
+ */
+export function becomeConcept(docTheme: string, node: NodeItem, concept: ConceptSpec): void {
+  if (node.concept !== concept.id) turnBack(docTheme, node)
+  const from = lookNow(docTheme, node)
+  const to = createNode({ concept: concept.id, theme: docTheme, layerId: node.layerId })
+  adopt(node, from, to)
+  // The height of a figure or of a 3D model was its solid's: the ready-made shape stands as tall as its own sort does.
+  if (bodyParts(node) || namesModel(node)) node.size.height = to.size.height
+  if (JSON.stringify(node.sim ?? {}) === JSON.stringify(from.sim ?? {})) {
+    if (to.sim) node.sim = { ...to.sim }
+    else delete node.sim
+  }
+  takeSort(node, to)
+}
+
+/**
+ * Writes a shape as a shape of a notation: it says from then on what it was. One that was turned before turns back
+ * first, so a turn from one notation to another is the turn of the shape that was drawn.
+ */
+export function writeAs(docTheme: string, node: NodeItem, concept: ConceptSpec): void {
+  if (node.concept === concept.id) return
+  turnBack(docTheme, node)
+  const was = node.concept ?? { kind: node.kind }
+  const to = createNode({ concept: concept.id, theme: docTheme, layerId: node.layerId })
+  const set = setAlike(node, lookNow(docTheme, node), to)
+  rewrite(docTheme, node, to)
+  node.was = set.length === 0 ? was : typeof was === 'string' ? { concept: was, set } : { ...was, set }
+}
+
+/** The names of what somebody set on a shape (it is not as `from` made it) to the very value that `to` starts with. */
+function setAlike(node: NodeItem, from: NodeItem, to: NodeItem): string[] {
+  const [now, was, next] = [node, from, to].map(({ size, style }) => ({ ...size, ...style }) as unknown as Record<string, unknown>)
+  return Object.keys(next).filter((name) => now[name] === next[name] && now[name] !== was[name])
+}
+
+const sameWas = (a: WasSort, b: WasSort): boolean => (typeof a === 'object' && typeof b === 'object' ? a.kind === b.kind : a === b)
+
+/**
  * Lays a ready-made shape or a basic outline on a shape, as the window does: a ready-made shape as "Change
  * shape…" lays it (`becomeConcept`, and a turned shape that has just become an official picture stands upright),
  * an outline as "Change shape to …" does (`becomeOutline`). What a shape is from a later phase on is worked out
- * by it too (`shapeAsOf`, model/phases.ts). Answers whether it laid anything. Whatever it is handed that is no
+ * by it too (`shapeAsOf`, model/phases.ts). A choice that says what the shape of a notation was makes the shape
+ * that first and then writes it so: it differs from the shape before it as the two differed in the drawing that
+ * was turned. Answers whether it laid anything. Whatever it is handed that is no
  * choice lays nothing: what is no object, what says both or neither, an outline that there is not and a
  * ready-made shape that nobody knows.
  */
@@ -145,15 +211,24 @@ export function become(docTheme: string, node: NodeItem, choice: KindChoice): bo
   }
   const concept = typeof id === 'string' ? conceptById(id) : undefined
   if (!concept) return false
+  if ('was' in choice && choice.was !== undefined) {
+    const before = wasChoice(choice.was)
+    turnBack(docTheme, node)
+    const known = isAlready(node, before) || become(docTheme, node, before)
+    writeAs(docTheme, node, concept)
+    if (!known) node.was = choice.was
+    return true
+  }
   const wasOfficial = hasOfficialArt(node)
   becomeConcept(docTheme, node, concept)
   arriveUpright(node, wasOfficial)
   return true
 }
 
-/** True where a shape is that already: made as that ready-made shape, or of that outline and made as none. */
-export function isAlready(shape: Pick<NodeItem, 'concept' | 'kind'>, choice: KindChoice): boolean {
-  return 'concept' in choice ? shape.concept === choice.concept : shape.concept === undefined && shape.kind === choice.kind
+/** True where a shape is that already: made as that ready-made shape (and what that was, where the choice says it), or of that outline and made as none. */
+export function isAlready(shape: Pick<NodeItem, 'concept' | 'was' | 'kind'>, choice: KindChoice): boolean {
+  if ('concept' in choice) return shape.concept === choice.concept && (choice.was === undefined || (shape.was !== undefined && sameWas(wasSort(shape.was), choice.was)))
+  return shape.concept === undefined && shape.kind === choice.kind
 }
 
 /**

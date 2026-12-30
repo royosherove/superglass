@@ -49,6 +49,8 @@ const CONCEPTS = ['database', 'queue', 'step', 'person', 'text-blocks-title', 'c
 const KINDS = ['box', 'zone', 'note', 'text', 'art', 'database']
 const TEXT_FIELDS = new Set(['label', 'name', 'title', 'about', 'why', 'say', 'outLabel', 'backLabel', 'follows', 'by'])
 const SHAPE_FIELDS = new Set(['shape', 'from', 'to', 'home', 'end', 'into'])
+/** The operations whose `to` or `shape` is not a shape of the drawing in hand. */
+const NAMES_NO_SHAPE = new Set(['linkSubDiagram', 'setNotation'])
 
 /** Chance from a seed: a number from 0 up to and not `below`. */
 function dealerOf(seed: number): (below: number) => number {
@@ -74,7 +76,7 @@ export function dealtBy(seed: number): (doc: ArchDocument) => Sent & { op: strin
     const names = (of: readonly string[]): string[] => [...new Set([one(of), one(of), one(of)].slice(deal(3)))]
     const said = (key: string, value: unknown): unknown => {
       if (key === 'shapes' && Array.isArray(value) && shapes.length > 0) return names(shapes)
-      if (SHAPE_FIELDS.has(key) && typeof value === 'string' && shapes.length > 0 && op !== 'linkSubDiagram') return one(shapes)
+      if (SHAPE_FIELDS.has(key) && typeof value === 'string' && shapes.length > 0 && !NAMES_NO_SHAPE.has(op)) return one(shapes)
       if (key === 'connector' && connectors.length > 0) return one(connectors)
       if (key === 'layer') return one(layers).id
       if (TEXT_FIELDS.has(key) && typeof value === 'string' && deal(2) === 0) return one(TEXTS)

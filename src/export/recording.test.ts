@@ -39,68 +39,71 @@ import * as download from './download'
 import { cardAt, someCard } from './filmCard'
 import { drawLabel, labelAt } from './filmLabel'
 import { STORY_LIMITS, storyLimit } from './filmLimits'
-import { commandSaid, filmTake, filmWasEnded, frameMs, learnMs, learnsAt, NO_COPY_FOR_LABEL, NO_COPY_FOR_POINTER, planTakeFilm, saveTakeFilm, stageInFilm, TAKE_FILM, TAKE_FILM_FIRST, TAKE_KINDS, takeRefused, takeTooLong } from './recording'
-import type { TakeFilmChoice } from './recording'
+import { cameWith, commandSaid, filmTake, filmWasEnded, frameMs, learnMs, learnsAt, NO_COPY_FOR_LABEL, NO_COPY_FOR_POINTER, planTakeFilm, saveTakeFilm, stageInFilm, TAKE_FILM, TAKE_FILM_FIRST, TAKE_KINDS, takeRefused, takeTooLong } from './recording'
+import type { Shown, TakeFilmChoice } from './recording'
 import type { CardPhotos } from './cardPhoto'
 import type { MapBeat } from './mapDots'
 import { BOXES_READ_AT_MOST, filmMeasured, headOfFilm, keptHeadAsText, keptHeadOfText, notOfSlideKind } from './testing/filmMeasured'
 import writtenFilmHead from './testing/writtenFilmHead.kept.txt?raw'
 
-/** The stand-ins of the encoder and of the capture, and what they were asked. */
-const made = vi.hoisted(() => ({
-  /** The kinds that this browser does not write. */
-  cannot: [] as string[],
-  /** How many moments of the film the sink of a GIF learns its colours from. */
-  gifLearns: 8,
-  /** The drawing on the stage, as its text, at each moment that a sink learnt its colours from. */
-  learnt: [] as string[],
-  /** What happens on the page between two frames: told the count of the frames that were kept. */
-  between: null as null | ((kept: number) => void),
-  /** What happens on the page while the capture begins, after it has set its flag. */
-  whileItBegins: null as null | (() => void),
-  /** What happens on the page while the film waits for the stage, before its first picture. */
-  whileItWaits: null as null | (() => void),
-  /** What happens on the page while the file is finished, after the last picture. */
-  whileItFinishes: null as null | (() => void),
-  /** The frame at which the encoder gives up; none where it is below nought. */
-  failsAt: -1,
-  captureFails: false,
-  sinks: [] as Array<{ width: number; height: number; fps: number; frames: number; format: string }>,
-  /** The canvas that each sink was told to read. */
-  sources: [] as unknown[],
-  captures: [] as Array<Record<string, unknown>>,
-  /** The drawing on the stage, as its text, at each frame that was kept. */
-  kept: [] as string[],
-  /** The packets of the data flow on the stage at each frame that was kept. */
-  packets: [] as FlowPacket[][],
-  renders: 0,
-  /** The seconds that the stage was told to let pass at each drawing. */
-  passed: [] as number[],
-  /** Whether the store said, at each picture that the stage drew, that the film shows the tools of the canvas, and that it shows the hover. */
-  toolsShown: [] as boolean[],
-  hoverShown: [] as boolean[],
-  /** What the store held as the selection of the film at each moment that a sink learnt from, and at each frame that was kept. */
-  learntSelected: [] as Array<Selection | null>,
-  keptSelected: [] as Array<Selection | null>,
-  /** What the store held as the hover of the film at each moment that a sink learnt from, and at each frame that was kept. */
-  learntHover: [] as Array<Hover | null>,
-  keptHover: [] as Array<Hover | null>,
-  /** What the page showed the way of at each frame that was kept, since when, and the clock of the dots. */
-  keptDots: [] as Array<{ shape: string | null; since: number | null; clock: number }>,
-  learntLayer: [] as Array<string | null>,
-  keptLayer: [] as Array<string | null>,
-  /** Whether the view cube was drawn, and the loop that the canvas drew as picked, at each frame that was kept. */
-  keptCube: [] as boolean[],
-  keptLoop: [] as Array<string | null>,
-  captureEnds: 0,
-  cancels: 0,
-  /** The drawing on the stage, as its text, and the count of the sinks that were made, each time the letters of the plates were asked for. */
-  letters: [] as Array<{ stage: string; sinks: number }>,
-  /** What the table of pictures answers when it is asked whether a picture of the stage is still on its way. */
-  onTheirWay: (): boolean => false,
-  /** The photographer of the cards that a film gets; null for a browser that makes none. */
-  photographer: null as null | CardPhotos,
-}))
+/** The stand-ins of the encoder and of the capture, and what they were asked: one object, which each row finds as `fresh` makes it. */
+const { made, fresh } = vi.hoisted(() => {
+  const fresh = () => ({
+    /** The kinds that this browser does not write. */
+    cannot: [] as string[],
+    /** How many moments of the film the sink of a GIF learns its colours from. */
+    gifLearns: 8,
+    /** The drawing on the stage, as its text, at each moment that a sink learnt its colours from. */
+    learnt: [] as string[],
+    /** What happens on the page between two frames: told the count of the frames that were kept. */
+    between: null as null | ((kept: number) => void),
+    /** What happens on the page while the capture begins, after it has set its flag. */
+    whileItBegins: null as null | (() => void),
+    /** What happens on the page while the film waits for the stage, before its first picture. */
+    whileItWaits: null as null | (() => void),
+    /** What happens on the page while the file is finished, after the last picture. */
+    whileItFinishes: null as null | (() => void),
+    /** The frame at which the encoder gives up; none where it is below nought. */
+    failsAt: -1,
+    captureFails: false,
+    sinks: [] as Array<{ width: number; height: number; fps: number; frames: number; format: string }>,
+    /** The canvas that each sink was told to read. */
+    sources: [] as unknown[],
+    captures: [] as Array<Record<string, unknown>>,
+    /** The drawing on the stage, as its text, at each frame that was kept. */
+    kept: [] as string[],
+    /** The packets of the data flow on the stage at each frame that was kept. */
+    packets: [] as FlowPacket[][],
+    renders: 0,
+    /** The seconds that the stage was told to let pass at each drawing. */
+    passed: [] as number[],
+    /** Whether the store said, at each picture that the stage drew, that the film shows the tools of the canvas, and that it shows the hover. */
+    toolsShown: [] as boolean[],
+    hoverShown: [] as boolean[],
+    /** What the store held as the selection of the film at each moment that a sink learnt from, and at each frame that was kept. */
+    learntSelected: [] as Array<Selection | null>,
+    keptSelected: [] as Array<Selection | null>,
+    /** What the store held as the hover of the film at each moment that a sink learnt from, and at each frame that was kept. */
+    learntHover: [] as Array<Hover | null>,
+    keptHover: [] as Array<Hover | null>,
+    /** What the page showed the way of at each frame that was kept, since when, and the clock of the dots. */
+    keptDots: [] as Array<{ shape: string | null; since: number | null; clock: number }>,
+    learntLayer: [] as Array<string | null>,
+    keptLayer: [] as Array<string | null>,
+    /** Whether the view cube was drawn, and the loop that the canvas drew as picked, at each frame that was kept. */
+    keptCube: [] as boolean[],
+    keptLoop: [] as Array<string | null>,
+    captureEnds: 0,
+    cancels: 0,
+    /** The drawing on the stage, as its text, and the count of the sinks that were made, each time the letters of the plates were asked for. */
+    letters: [] as Array<{ stage: string; sinks: number }>,
+    /** What the table of pictures answers when it is asked whether a picture of the stage is still on its way. */
+    onTheirWay: (): boolean => false,
+    /** The photographer of the cards that a film gets; null for a browser that makes none. */
+    photographer: null as null | CardPhotos,
+  })
+  return { made: fresh(), fresh }
+})
 
 vi.mock('./cardPhoto', () => ({ cardPhotos: async () => made.photographer }))
 
@@ -185,7 +188,7 @@ vi.mock('./capture', () => ({
 const CANVAS = { width: 1280, height: 720 }
 
 beforeEach(() => {
-  Object.assign(made, { cannot: [], gifLearns: 8, learnt: [], between: null, whileItBegins: null, whileItWaits: null, whileItFinishes: null, failsAt: -1, captureFails: false, sinks: [], sources: [], captures: [], kept: [], packets: [], renders: 0, passed: [], toolsShown: [], hoverShown: [], learntSelected: [], keptSelected: [], learntHover: [], keptHover: [], keptDots: [], learntLayer: [], keptLayer: [], keptCube: [], keptLoop: [], captureEnds: 0, cancels: 0, letters: [], onTheirWay: () => false, photographer: null })
+  Object.assign(made, fresh())
   let pose = HOME
   bridge.camera = {
     getPose: () => pose,
@@ -242,6 +245,33 @@ describe('the film of a take that notes how strong each layer was', () => {
     const plan = planTakeFilm(1000, CANVAS, { kind, size: 'recorded' })
     expect(strong.slice(-plan.frames)).toEqual(Array.from({ length: plan.frames }, (_, index) => (frameMs(plan, index) < 500 ? undefined : 0.25)))
     expect(layersLaid()).toBeNull()
+  })
+})
+
+describe('what came with a picture of a film', () => {
+  const take = stillTake()
+  const SHOWN: Shown = {
+    state: take.drawing,
+    look: take.look,
+    selected: { nodeIds: ['crane'], edgeIds: [] },
+    hover: { nodeId: 'crane', edgeId: null, loopId: null },
+    card: { item: { node: 'crane' }, came: 40, stands: 'corner', pointer: { x: 0.5, y: 0.5 }, neighbour: null, viewMayBeOut: false, arrow: null, theme: 'light', seen: false },
+    layer: 'loft',
+  }
+
+  it('is something with the first picture, and nothing with one that shows the same six things', () => {
+    expect([cameWith(SHOWN, null), cameWith({ ...SHOWN }, SHOWN)]).toEqual([true, false])
+  })
+
+  it.each<[string, Partial<Shown>]>([
+    ['the drawing', { state: { ...SHOWN.state } }],
+    ['the way of looking', { look: { ...SHOWN.look } }],
+    ['what is selected', { selected: { nodeIds: ['crane'], edgeIds: [] } }],
+    ['what is under the pointer', { hover: null }],
+    ['the card', { card: null }],
+    ['the layer in hand', { layer: 'cellar' }],
+  ])('is something where %s alone is another one', (_what, other) => {
+    expect(cameWith({ ...SHOWN, ...other }, SHOWN)).toBe(true)
   })
 })
 

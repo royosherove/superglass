@@ -1,6 +1,6 @@
 import { joinsLook } from '../../look/joins'
 import { conceptById, createEdge, createNode } from '../../model/defaults'
-import { AUTO_SOURCE, CONCEPT_DEFAULTS, connectDefaults, edgeLookForRole, outcomeTone, relookDefaults, resolveEdgeFactory } from '../../model/factory'
+import { AUTO_SOURCE, CONCEPT_DEFAULTS, connectDefaults, edgeLookForRole, outcomeTone, relookDefaults, resolveEdgeFactory, runsFrom } from '../../model/factory'
 import { shapeThemeOf } from '../../model/themes'
 import type { ArchDocument, DiagramContent, EdgeFactory, EdgeItem, EdgeRef, ID, LinkId, LinkRole, NodeFactory, NodeItem, NodeRef, ScenarioChange, StationId, Vec2 } from '../../model/types'
 import { FACTORY_LIMITS, isFactName, isOutcomeName } from '../../model/validate'
@@ -306,7 +306,7 @@ function usualNo(concept: string): string[] {
 
 /** Marks what a new shape sends back as intended to end there, where the diagram has no shape to send it back to. */
 function endsThere(node: NodeItem, outcomes: readonly string[]): void {
-  const facts: Record<string, string> = { ...(node.factory?.facts ?? CONCEPT_DEFAULTS[node.concept ?? '']?.facts ?? {}) }
+  const facts: Record<string, string> = { ...(node.factory?.facts ?? CONCEPT_DEFAULTS[runsFrom(node).concept ?? '']?.facts ?? {}) }
   for (const outcome of outcomes) facts[intendedFact(outcomeTone(outcome) === 'bad' ? 'badEndsHere' : 'softOutcomeLost')] = 'yes'
   if (outcomes.length > 0) setRun(node, { facts })
 }
@@ -412,7 +412,7 @@ export function intendedMarkOf(seed: FindingSeed, g: FactoryGraph): { key: strin
  * has the usual ones, and a mark is written beside them.
  */
 export function factsNow(node: NodeItem): Readonly<Record<string, string>> {
-  return node.factory?.facts ?? CONCEPT_DEFAULTS[node.concept ?? '']?.facts ?? {}
+  return node.factory?.facts ?? CONCEPT_DEFAULTS[runsFrom(node).concept ?? '']?.facts ?? {}
 }
 
 /** Facts with a mark beside them: the same map where the mark is there already, null where there is no room for it. */
@@ -488,7 +488,8 @@ function addTrigger(c: Ctx, target: Station, label: string): Fix {
       const to = shapeIn(draft, target.nodeId)
       if (!to) return { nodes: [], edges: [] }
       // The same trigger hands work to it already: this fix was applied before.
-      const there = Object.values(draft.edges).some((edge) => edge.target.nodeId === to.id && shapeIn(draft, edge.source.nodeId)?.concept === concept && runOf(draft, edge).role === 'flow')
+      const isTrigger = (shape: NodeItem | undefined): boolean => shape !== undefined && runsFrom(shape).concept === concept
+      const there = Object.values(draft.edges).some((edge) => edge.target.nodeId === to.id && isTrigger(shapeIn(draft, edge.source.nodeId)) && runOf(draft, edge).role === 'flow')
       if (there) return { nodes: [], edges: [] }
       const trigger = addShape(draft, concept, to.layerId, (size) => placeBeside(draft, to.id, 'w', size))
       const edge = connect(draft, trigger.id, to.id, 'flow')
@@ -1086,7 +1087,7 @@ function changeStands(draft: ArchDocument, change: ScenarioChange): boolean {
     return edges !== undefined && Object.hasOwn(edges, target.edge)
   }
   const concept = target.concept
-  const has = (nodes: Readonly<Record<ID, NodeItem>> | undefined): boolean => Object.values(nodes ?? {}).some((node) => node.concept === concept)
+  const has = (nodes: Readonly<Record<ID, NodeItem>> | undefined): boolean => Object.values(nodes ?? {}).some((node) => runsFrom(node).concept === concept)
   return has(draft.nodes) || (draft.trail ?? []).some((frame) => has(frame.nodes)) || Object.values(draft.diagrams ?? {}).some((diagram) => has(diagram.nodes))
 }
 

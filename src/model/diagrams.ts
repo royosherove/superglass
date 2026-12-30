@@ -146,6 +146,24 @@ export function diagramAsDocument(doc: ArchDocument, diagramId: ID): ArchDocumen
   return { ...asDrawn(flat), ...contentOf(sub), settings: settingsInside(flat.settings, sub), id: sub.id, name: sub.name }
 }
 
+/**
+ * A shape among all that a document holds, as one word: its id for a shape of the main diagram, and for one of a
+ * diagram inside a shape the id of that diagram, "/" and its own. Two levels may give their shapes the same id,
+ * and no id holds a "/".
+ */
+export type Spot = string
+
+export const spotOf = (diagramId: ID | null, nodeId: ID): Spot => (diagramId === null ? nodeId : `${diagramId}/${nodeId}`)
+
+/** The word that names the main diagram wherever an agent names a diagram. */
+export const ROOT_DIAGRAM = 'root'
+
+/** The diagram and the id that a spot says. */
+export function spotSaid(spot: Spot): { diagramId: ID | null; nodeId: ID } {
+  const cut = spot.indexOf('/')
+  return cut < 0 ? { diagramId: null, nodeId: spot } : { diagramId: spot.slice(0, cut), nodeId: spot.slice(cut + 1) }
+}
+
 export interface PlacedNode {
   /** The diagram the shape lives in: null for the root. */
   diagramId: ID | null

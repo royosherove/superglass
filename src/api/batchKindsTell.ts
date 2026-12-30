@@ -134,6 +134,8 @@ export const BATCH_KINDS_TELL: Readonly<Record<OpName, KindTells>> = {
   removeSankey: NOTHING_MORE,
   // A card that it brings as the picture of the canvas.
   setSettings: tells(0, 0, true),
+  // Each shape of each diagram that it asks the table about, as `RULE_THING_WORK`, and each shape that it turns (`writtenWork`).
+  setNotation: tells(0, 0, true),
   rename: NOTHING_MORE,
   createSubDiagram: NOTHING_MORE,
   linkSubDiagram: NOTHING_MORE,

@@ -3,7 +3,7 @@ import type { StoreApi, UseBoundStore } from 'zustand'
 import { nameOnOneLine } from '../api/labelSaid'
 import { shortcutLabel } from '../commands/registry'
 import { trailOf } from '../model/diagrams'
-import { BUILT_IN_SCENARIOS, DEFAULT_FACTORY_DOC, factoryOf, hasLoad, scenarioIdFromOutside, scenariosOf } from '../model/factory'
+import { BUILT_IN_SCENARIOS, DEFAULT_FACTORY_DOC, factoryOf, hasLoad, runsFrom, scenarioIdFromOutside, scenariosOf } from '../model/factory'
 import type { Tone } from '../model/factory'
 import { saysNoWork } from '../model/saysNoWork'
 import { phasesOf } from '../model/phases'
@@ -1051,7 +1051,7 @@ function contentWords(content: DiagramContent): string {
       let words = nodeWords.get(node)
       if (words === undefined) {
         const facts = node.factory?.facts
-        words = `${node.id}\u0002${node.label}\u0002${node.concept ?? ''}\u0002${node.layerId}\u0002${facts ? JSON.stringify(facts) : ''}\u0002${node.startPoint ?? ''}`
+        words = `${node.id}\u0002${node.label}\u0002${node.concept ?? ''}\u0002${runsFrom(node).concept ?? ''}\u0002${node.layerId}\u0002${facts ? JSON.stringify(facts) : ''}\u0002${node.startPoint ?? ''}`
         nodeWords.set(node, words)
       }
       said.push(words)

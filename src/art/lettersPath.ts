@@ -22,7 +22,8 @@
  *
  * The width of the words is their count times the advance of the font times the font size: nothing is measured
  * on a canvas or by a font of the machine. A letter whose outline reaches outside the frame of the picture is
- * left out and said.
+ * left out and said. Where a group moves the letters, whoever reads the groups hands their move in: a letter is
+ * held to the frame at the place where the group sets it, and its path is written as the element puts it.
  *
  * The words are walked once and no further than the first letter past the bound, so the time is in proportion
  * to the length of what was sent, whatever it is made of.
@@ -75,6 +76,9 @@ export interface LettersFrame {
   readonly width: number
   readonly depth: number
 }
+
+/** Where a point that an element draws stands in the picture once the groups around the element have moved it. */
+export type Moved = (x: number, y: number) => { x: number; y: number }
 
 /** The letters of an element as a path. */
 export interface LaidLetters {
@@ -254,8 +258,11 @@ interface PlacedSign {
   box: SignBox | null
 }
 
+/** Whether a place lies on a side of the frame, as closely as the path writes places. A place that is no number does not. */
+const within = (place: number, side: number): boolean => rounded(place) >= 0 && rounded(place) <= side
+
 /** One sign of the table moved to its place. */
-function signAt(sign: string, left: number, base: number, scale: number, frame: LettersFrame): PlacedSign {
+function signAt(sign: string, left: number, base: number, scale: number, frame: LettersFrame, moved?: Moved): PlacedSign {
   let d = ''
   let inside = true
   let box: SignBox | null = null
@@ -268,7 +275,8 @@ function signAt(sign: string, left: number, base: number, scale: number, frame: 
       box = box ? { left: Math.min(box.left, across), right: Math.max(box.right, across), low: Math.min(box.low, up), high: Math.max(box.high, up) } : { left: across, right: across, low: up, high: up }
       const x = rounded(left + across * scale)
       const y = rounded(base - up * scale)
-      if (x < 0 || x > frame.width || y < 0 || y > frame.depth) inside = false
+      const seen = moved ? moved(x, y) : { x, y }
+      if (!(within(seen.x, frame.width) && within(seen.y, frame.depth))) inside = false
       points.push(`${x} ${y}`)
     }
     d += letter + points.join(' ')
@@ -298,9 +306,10 @@ function isSide(units: number): boolean {
 
 /**
  * The letters of one `<text>` element as paths, or the one sentence that says why the element is left out.
- * `lettersBefore` is how many letters the elements before it in the picture have.
+ * `lettersBefore` is how many letters the elements before it in the picture have; `moved` is what the groups
+ * around it do to its place, where they do anything.
  */
-export function lettersPath(text: TextSaid, frame: LettersFrame, lettersBefore = 0): LaidLetters | LettersRefused {
+export function lettersPath(text: TextSaid, frame: LettersFrame, lettersBefore = 0, moved?: Moved): LaidLetters | LettersRefused {
   if (!isSide(frame.width) || !isSide(frame.depth)) return refused(LETTERS_SAY.noFrame)
   if (!(Number.isFinite(lettersBefore) && lettersBefore >= 0)) return refused(LETTERS_SAY.before)
   const words = wordsOf(text.inside)
@@ -337,7 +346,7 @@ export function lettersPath(text: TextSaid, frame: LettersFrame, lettersBefore =
     held = 0
   }
   for (let at = 0; at < words.length; at++) {
-    const sign = signAt(signs[words[at]], left + at * step, y, scale, frame)
+    const sign = signAt(signs[words[at]], left + at * step, y, scale, frame, moved)
     if (held === LETTERS_LIMITS.path || (at > 0 && wouldMerge(signs[words[at - 1]], signs[words[at]], advance, [boxBefore, sign.box]))) close()
     if (sign.inside) d += sign.d
     else leftOut = true

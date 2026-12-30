@@ -24,7 +24,10 @@ export interface Box {
   height: number
 }
 
-/** Curves are approximated so that no chord is further than this from the true curve, in artwork units. */
+/**
+ * Curves are approximated so that no chord is further than this from the true curve, in artwork units. Whoever draws
+ * an artwork larger than its own units asks for the curves `closer`, by as many times.
+ */
 const TOLERANCE = 0.35
 const MAX_SEGMENTS = 48
 
@@ -33,10 +36,10 @@ function segmentsFor(length: number): number {
   return Math.max(2, Math.min(MAX_SEGMENTS, Math.ceil(Math.sqrt(length / TOLERANCE) * 1.2)))
 }
 
-function cubic(p0: Point, p1: Point, p2: Point, p3: Point, out: Point[]): void {
+function cubic(p0: Point, p1: Point, p2: Point, p3: Point, out: Point[], closer: number): void {
   const length =
     Math.hypot(p1.x - p0.x, p1.y - p0.y) + Math.hypot(p2.x - p1.x, p2.y - p1.y) + Math.hypot(p3.x - p2.x, p3.y - p2.y)
-  const n = segmentsFor(length)
+  const n = segmentsFor(length * closer)
   for (let i = 1; i <= n; i++) {
     const t = i / n
     const u = 1 - t
@@ -47,9 +50,9 @@ function cubic(p0: Point, p1: Point, p2: Point, p3: Point, out: Point[]): void {
   }
 }
 
-function quadratic(p0: Point, p1: Point, p2: Point, out: Point[]): void {
+function quadratic(p0: Point, p1: Point, p2: Point, out: Point[], closer: number): void {
   const length = Math.hypot(p1.x - p0.x, p1.y - p0.y) + Math.hypot(p2.x - p1.x, p2.y - p1.y)
-  const n = segmentsFor(length)
+  const n = segmentsFor(length * closer)
   for (let i = 1; i <= n; i++) {
     const t = i / n
     const u = 1 - t
@@ -156,7 +159,7 @@ function pathTokens(d: string): Array<string | number> {
 }
 
 /** Flattens SVG path data into rings. Unknown or malformed data yields what could be read so far. */
-export function flattenPath(d: string): Ring[] {
+export function flattenPath(d: string, closer = 1): Ring[] {
   const rings: Ring[] = []
   let points: Point[] = []
   let cur: Point = { x: 0, y: 0 }
@@ -224,7 +227,7 @@ export function flattenPath(d: string): Ring[] {
           const c1 = { x: ox + num(), y: oy + num() }
           const c2 = { x: ox + num(), y: oy + num() }
           const end = { x: ox + num(), y: oy + num() }
-          cubic(cur, c1, c2, end, points)
+          cubic(cur, c1, c2, end, points, closer)
           lastCubic = c2
           lastQuad = null
           cur = end
@@ -234,7 +237,7 @@ export function flattenPath(d: string): Ring[] {
           const c1: Point = lastCubic ? { x: 2 * cur.x - lastCubic.x, y: 2 * cur.y - lastCubic.y } : { ...cur }
           const c2 = { x: ox + num(), y: oy + num() }
           const end = { x: ox + num(), y: oy + num() }
-          cubic(cur, c1, c2, end, points)
+          cubic(cur, c1, c2, end, points, closer)
           lastCubic = c2
           lastQuad = null
           cur = end
@@ -243,7 +246,7 @@ export function flattenPath(d: string): Ring[] {
         case 'Q': {
           const c = { x: ox + num(), y: oy + num() }
           const end = { x: ox + num(), y: oy + num() }
-          quadratic(cur, c, end, points)
+          quadratic(cur, c, end, points, closer)
           lastQuad = c
           lastCubic = null
           cur = end
@@ -252,7 +255,7 @@ export function flattenPath(d: string): Ring[] {
         case 'T': {
           const c: Point = lastQuad ? { x: 2 * cur.x - lastQuad.x, y: 2 * cur.y - lastQuad.y } : { ...cur }
           const end = { x: ox + num(), y: oy + num() }
-          quadratic(cur, c, end, points)
+          quadratic(cur, c, end, points, closer)
           lastQuad = c
           lastCubic = null
           cur = end
@@ -309,8 +312,8 @@ function dedupe(ring: Ring): Ring {
   return { points: out, closed: ring.closed }
 }
 
-function ellipseRing(cx: number, cy: number, rx: number, ry: number): Ring {
-  const n = Math.max(24, Math.min(72, Math.ceil(Math.sqrt(Math.max(rx, ry)) * 10)))
+function ellipseRing(cx: number, cy: number, rx: number, ry: number, closer: number): Ring {
+  const n = Math.max(24, Math.min(72, Math.ceil(Math.sqrt(Math.max(rx, ry) * closer) * 10)))
   const points: Point[] = []
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 - Math.PI / 2
@@ -361,10 +364,10 @@ const n = (value: string | undefined, fallback = 0): number => {
 }
 
 /** The rings of one artwork element (path, rect, circle, ellipse, polygon, polyline or line). */
-export function flattenElement(tag: string, attrs: Readonly<Record<string, string>>): Ring[] {
+export function flattenElement(tag: string, attrs: Readonly<Record<string, string>>, closer = 1): Ring[] {
   switch (tag) {
     case 'path':
-      return flattenPath(attrs.d ?? '')
+      return flattenPath(attrs.d ?? '', closer)
     case 'rect': {
       const w = n(attrs.width)
       const h = n(attrs.height)
@@ -375,12 +378,12 @@ export function flattenElement(tag: string, attrs: Readonly<Record<string, strin
     }
     case 'circle': {
       const r = n(attrs.r)
-      return r > 0 ? [ellipseRing(n(attrs.cx), n(attrs.cy), r, r)] : []
+      return r > 0 ? [ellipseRing(n(attrs.cx), n(attrs.cy), r, r, closer)] : []
     }
     case 'ellipse': {
       const rx = n(attrs.rx)
       const ry = n(attrs.ry)
-      return rx > 0 && ry > 0 ? [ellipseRing(n(attrs.cx), n(attrs.cy), rx, ry)] : []
+      return rx > 0 && ry > 0 ? [ellipseRing(n(attrs.cx), n(attrs.cy), rx, ry, closer)] : []
     }
     case 'polygon': {
       const points = pointList(attrs.points ?? '')

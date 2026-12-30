@@ -1,6 +1,6 @@
 import { conceptById, KINDS } from '../../model/defaults'
 import { flattenToRoot, subDiagramsOf } from '../../model/diagrams'
-import { AUTO_SOURCE, callKind, factoryOf, kindsOf, readyWhenUsed, resolveEdgeFactory, resolveNodeFactory, zoneOfNode } from '../../model/factory'
+import { AUTO_SOURCE, callKind, factoryOf, kindsOf, readyWhenUsed, resolveEdgeFactory, resolveNodeFactory, runsFrom, zoneOfNode } from '../../model/factory'
 import { shortLabel } from '../../model/labelCut'
 import { shapeIn } from '../../model/neighbours'
 import { labelWords } from '../../model/noteDocPlain'
@@ -28,9 +28,10 @@ function oneLine(text: string): string {
   return text.replace(/\s+/g, ' ').trim()
 }
 
-/** What a shape is called in a run: its own words on one line, else what it is. */
+/** What a shape is called in a run: its own words on one line, else what a run takes it for. */
 function labelOf(node: NodeItem): string {
-  return oneLine(labelWords(node)) || conceptById(node.concept)?.name || KINDS[node.kind]?.label || ''
+  const { concept, kind } = runsFrom(node)
+  return oneLine(labelWords(node)) || conceptById(concept)?.name || KINDS[kind]?.label || ''
 }
 
 const ROLES: readonly string[] = ['source', 'work', 'wait', 'none']
@@ -245,7 +246,8 @@ export function readFactory(doc: ArchDocument, opts?: { root?: ID | null }): Fac
     const nodes = Object.values(content.nodes)
     const hasZones = nodes.some((node) => node.kind === 'zone')
     for (const node of nodes) {
-      const concept = conceptById(node.concept)
+      const { concept: conceptId } = runsFrom(node)
+      const concept = conceptById(conceptId)
       const station: Building = {
         ...resolveNodeFactory(content, node),
         id: prefix + node.id,
@@ -258,7 +260,7 @@ export function readFactory(doc: ArchDocument, opts?: { root?: ID | null }): Fac
         uses: [],
         zone: null,
       }
-      if (node.concept) station.concept = node.concept
+      if (conceptId) station.concept = conceptId
       if (concept) station.family = concept.group
       if (readyWhenUsed(node)) station.readyWhenUsed = true
       stations.set(station.id, station)

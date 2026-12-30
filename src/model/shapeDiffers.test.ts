@@ -151,7 +151,7 @@ describe('an entry taken apart and put together', () => {
 describe('what a shape says of a later phase', () => {
   it('lets in a place, a name and a size and nothing else of what may differ', () => {
     expect(LATER_LETS_IN).toEqual(['position', 'label', 'size'])
-    expect(LATER_KEYS).toEqual(['from', 'concept', 'kind', 'position', 'label', 'size'])
+    expect(LATER_KEYS).toEqual(['from', 'concept', 'was', 'kind', 'position', 'label', 'size'])
   })
 
   it('is written by its own keys in one order and by nothing else that is held there', () => {

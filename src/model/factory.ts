@@ -6,6 +6,7 @@ import { headFieldsSaid, saidHeads } from './headsSaid'
 import type { SaidHeads } from './headsSaid'
 import { newId } from './ids'
 import { meaningOf } from './lineMeaning'
+import { wasSort } from './shapeWas'
 import { refListsTurned, STEP_REF_LISTS } from './stepFields'
 import type {
   ArchDocument,
@@ -511,8 +512,20 @@ function standing(concept: string, listed: string | undefined, runsAs: string | 
   }
 }
 
-function standingOf(node: NodeItem): Standing {
-  const id = node.concept
+/**
+ * What a run takes a shape for: what it was before its drawing was turned to a notation (`was`), else what it is.
+ * A notation is how a drawing is written and not what it does, so the runs, the stories and the loads of a turned
+ * drawing are what they were. For every reader of a run that asks a shape for its concept.
+ */
+export function runsFrom(node: Pick<NodeItem, 'concept' | 'was' | 'kind'>): Pick<NodeItem, 'concept' | 'kind'> {
+  const { was } = node
+  if (was === undefined || node.concept === undefined) return node
+  const sort = wasSort(was)
+  return typeof sort === 'string' ? { concept: sort, kind: node.kind } : sort
+}
+
+function standingOf(node: Pick<NodeItem, 'concept' | 'was' | 'kind' | 'parts' | 'file'>): Standing {
+  const { concept: id, kind: outline } = runsFrom(node)
   if (id) {
     let known = byConcept.get(id)
     if (known === undefined) {
@@ -530,7 +543,7 @@ function standingOf(node: NodeItem): Standing {
     }
     if (known) return known
   }
-  const kind = namesModel(node) || (node.kind === 'art' && isAwsIdAway(id)) ? PLAIN_KIND : node.kind
+  const kind = namesModel(node) || (node.kind === 'art' && isAwsIdAway(id)) ? PLAIN_KIND : outline
   let known = byKind.get(kind)
   if (!known) {
     // A file can hold any word for a kind, "constructor" included: only a row of the table's own counts.
@@ -610,7 +623,10 @@ interface Kept<Item extends { factory?: object }, Value> {
   value: Value
 }
 
-const printOfNode = (node: NodeItem): string => `${node.concept ?? ''}|${node.kind}`
+const printOfNode = (node: NodeItem): string => {
+  const { concept, kind } = runsFrom(node)
+  return `${concept ?? ''}|${kind}`
+}
 const printOfEdge = (edge: EdgeItem): string => `${edge.source.nodeId}|${edge.target.nodeId}|${edge.flow?.enabled === false ? 0 : 1}|${weightOf(edge) ?? ''}|${meaningOf(edge) ?? ''}`
 
 /**
@@ -1211,6 +1227,11 @@ export function nodeFactoryDefaults(content: DiagramContent, node: NodeItem): No
   return value
 }
 
+/** The part that a shape made as this concept takes in a run with nothing stored on it and no connector read. */
+export function usualRole(concept: string): NodeFactory['role'] {
+  return standingOf({ concept, kind: PLAIN_KIND }).factory.role
+}
+
 /** The kind of work a call into this shape carries when its connector does not say. */
 export function callKind(_content: DiagramContent, node: NodeItem): WorkKindId {
   return standingOf(node).call
@@ -1795,7 +1816,7 @@ export function adoptChanges(draft: ArchDocument, changes: readonly ScenarioChan
       if (edges && Object.hasOwn(edges, target.edge)) writeBag(edges[target.edge], change.set)
     } else {
       for (const content of everyContent(draft)) {
-        for (const node of Object.values(content.nodes)) if (node.concept === target.concept) writeBag(node, change.set)
+        for (const node of Object.values(content.nodes)) if (runsFrom(node).concept === target.concept) writeBag(node, change.set)
       }
     }
   }

@@ -3039,6 +3039,19 @@ const THE_LEGEND_OF_THE_LINES: FirstRows[] = [
   ...inStates(['B0', 'BASIC'], 'legend of the colours', ['insert.legendOfColours'], 'the title of the legend of the colours typed further leads to its window'),
 ]
 
+const UNDER_WHAT_LED_BEFORE_THE_NOTATIONS = 'steps aside: what led before the commands that write the drawing in another notation came leads, in Basic too'
+const THE_WAY_TO_A_NOTATION = 'the way to its title leads to the command'
+const THE_NOTATIONS: FirstRows[] = [
+  ...inStates(['B0', 'BASIC'], 'write', ['file.save', 'notation.c4', 'notation.threat', 'notation.plain', 'notation.none'], UNDER_WHAT_LED_BEFORE_THE_NOTATIONS, { greyed: ['notation.none'] }),
+  { typed: 'plain', state: 'BASIC', first: ['factory.interface.basic'], rule: UNDER_WHAT_LED_BEFORE_THE_NOTATIONS },
+  ...inStates(['B0', 'BASIC'], 'notation', ['theme.notation', 'notation.c4', 'notation.threat', 'notation.plain'], 'the icon set of that name leads, and the four stand under it in their order'),
+  ...inStates(['B0', 'BASIC'], 'write as', ['notation.c4', 'notation.threat'], THE_WAY_TO_A_NOTATION),
+  ...inStates(['B0', 'BASIC'], 'write as a c4', ['notation.c4'], THE_WAY_TO_A_NOTATION),
+  ...inStates(['B0', 'BASIC'], 'write as a t', ['notation.threat'], THE_WAY_TO_A_NOTATION),
+  ...inStates(['B0', 'BASIC'], 'write in', ['notation.plain'], THE_WAY_TO_A_NOTATION),
+  ...inStates(['B0', 'BASIC'], 'write as it', ['notation.none'], 'greyed while no shape was written in another notation: it says so', { greyed: ['notation.none'] }),
+]
+
 const EMBED_STATES = ['B0', 'BASIC', 'SIM'] as const
 const UNDER_WHAT_LED_FOR_THE_EMBED = 'steps aside for the row under it: what led before the command that opens the block of an embedded diagram came leads, in Basic too'
 const THE_EMBEDS_TITLE = 'a letter typed after “embed” is on its way to the title of the command, and leads with it'
@@ -3175,6 +3188,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...THE_WAY_BACK_TO_CLEARED_BREAKPOINTS,
   ...THE_BUNDLING_OF_CONNECTORS,
   ...THE_LEGEND_OF_THE_LINES,
+  ...THE_NOTATIONS,
   ...THE_WAY_OUT_OF_A_DIAGRAM,
   ...THE_WORDS_OF_HEARING,
   ...THE_ZONES_DASHES,

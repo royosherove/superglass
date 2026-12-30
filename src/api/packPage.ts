@@ -4,6 +4,7 @@ import { KINDS } from '../model/defaults'
 import { OWN_PICTURE } from '../model/packFacts'
 import type { GoesWithFact, PackFacts, RowsPackFacts, SetFacts, ShapeFacts } from '../model/packFacts'
 import { MAKERS_PAGE } from '../model/productFacts'
+import { NOTATION_SHAPES, NOTATIONS } from '../model/notations'
 import { asSentence } from '../model/shapeWords'
 import { wordsAreAll } from '../model/wordsAreAll'
 import { NAME, TECH } from '../name.mjs'
@@ -172,6 +173,12 @@ function howToRun(pack: PackFacts): string[] {
 /** The item that says how a shape is added by its id, with the id of one shape. */
 const addsById = (id: string): string => `To add a shape by its id: \`${NAME.command} add-shape <diagram> --concept ${id}\`. \`<diagram>\` is a diagram's id or name, or a file; \`${NAME.command} new <name>\` makes one.`
 
+/** The item of the packs that a drawing can be turned into: the operation that does it. */
+function turnsADrawing(pack: PackFacts): string[] {
+  const to = NOTATIONS.find((notation) => pack.shapes.some((shape) => shape.id === NOTATION_SHAPES.app[notation]) && notation === pack.id)
+  return to === undefined ? [] : [`To turn a drawing that exists into these shapes: \`{ "op": "setNotation", "to": "${to}" }\`; \`"to": "none"\` turns it back ([setNotation](${DOCS}api.md#setnotation)).`]
+}
+
 function bullets(pack: PackFacts): string[] {
   const first = pack.shapes[0].id
   return [
@@ -181,6 +188,7 @@ function bullets(pack: PackFacts): string[] {
     printsThisPage(pack.id),
     addsById(first),
     `As an [operation](${DOCS}api.md#operations) from a terminal: \`echo '[{"op":"addShape","concept":"${first}"}]' | ${NAME.command} apply <diagram> -\`.`,
+    ...turnsADrawing(pack),
     `With the MCP server: \`${PAGE_TOOLS.catalogue}\` with \`"pack": "${pack.id}"\` answers this pack and \`${PAGE_TOOLS.add}\` adds its shapes ([mcp.md](${DOCS}mcp.md)).`,
     `What can be set on one: ${SET_ON_A_SHAPE.map((option) => `\`--${option}\``).join(', ')} (\`${NAME.command} add-shape --help\` says each).`,
     `To join two shapes or put one inside a zone, a shape that holds other shapes: [Drawing](${DOCS}cli.md#drawing) for the command line, [connect](${DOCS}api.md#connect) and [addShape](${DOCS}api.md#addshape) for an operation.`,

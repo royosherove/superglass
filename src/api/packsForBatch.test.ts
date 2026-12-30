@@ -81,6 +81,13 @@ describe('a batch run with the shapes of installed packs laid', () => {
     expect(laid).toEqual([false, true, true])
   })
 
+  it('finds what a shape was before a turn of notation, so that the turn back lays it', () => {
+    hand([smithy()])
+    const turned = holding(TONGS)
+    for (const node of Object.values(turned.nodes)) Object.assign(node, { concept: 'c4-container', was: TONGS })
+    expect(withPackShapesLaid(YARD, turned, [{ op: 'setNotation', to: 'none' }], () => conceptById(TONGS) !== undefined)).toBe(true)
+  })
+
   it('places the shapes as a batch does where the same concepts are laid by hand: the outline, the size, the colours, the label and the data flow of the file', () => {
     hand([smithy()])
     const ops = [{ op: 'addShape', concept: BELLOWS }, { op: 'addShape', concept: ANVIL }]

@@ -835,6 +835,16 @@ describe('what the fixes write', () => {
     expect(applied(doc, fixOf(advise(doc), 'noSource', 'intended')).doc.nodes.agent.factory).toEqual(next.nodes.agent.factory)
   })
 
+  it('"Add a trigger in front of …" lays none where the drawing was turned to a notation since', () => {
+    const doc = drawn([{ id: 'baker', concept: 'agent' }], [])
+    const fix = fixOf(advise(doc), 'noSource', 'trigger')
+    const once = applied(doc, fix).doc
+    const turned = produce(once, (draft) => {
+      for (const node of Object.values(draft.nodes)) Object.assign(node, { was: node.concept, concept: 'c4-container' })
+    })
+    expect(applied(turned, fix).changed).toEqual({ nodes: [], edges: [] })
+  })
+
   it('"Add a trigger in front of …" leaves the agent its work too: the lead costs and takes what it did', () => {
     const doc = noTrigger()
     const before = leadAt(doc, 'agent')

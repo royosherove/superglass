@@ -339,7 +339,7 @@ describe('references by label', () => {
     const message = refusal([{ op: 'addShape', label: 'Service' }, { op: 'addShape', label: 'Service' }, { op: 'addShape', label: 'DB' }, { op: 'connect', from: 'Service', to: 'DB' }])
     expect(message).toMatch(/ops\[3\] \(connect\): "from" "Service" is ambiguous: 2 shapes in the diagram have that label/)
     expect(message).toMatch(/n1 on layer "Layer 1", n2 on layer "Layer 1"/)
-    expect(message).toMatch(/Use the id\./)
+    expect(message).toMatch(/Use the id, or give each an "id" of its own/)
   })
 
   it('refuses a missing shape, suggests the nearest and lists what is there', () => {
@@ -758,7 +758,7 @@ describe('error messages', () => {
 
   it('knows every op it documents', () => {
     expect([...OP_NAMES].sort()).toEqual(
-      ['addLayer', 'addLegend', 'addLoop', 'addShape', 'adoptWhatIf', 'alignShapes', 'connect', 'copyShapes', 'createSubDiagram', 'groupShapes', 'layout', 'linkSubDiagram', 'markIntended', 'mergeLayers', 'moveInto', 'moveToLayer', 'removeConnector', 'removeDecision', 'removeLayer', 'removeLoop', 'removeMovie', 'removePhase', 'removeSankey', 'removeScenario', 'removeShape', 'removeView', 'removeWorkKind', 'rename', 'saveView', 'setDecision', 'setFactory', 'setMovie', 'setPhase', 'setSankey', 'setScenario', 'setSettings', 'setWorkKind', 'splitLayer', 'ungroupShapes', 'unwrapShape', 'updateConnector', 'updateLayer', 'updateLoop', 'updateShape', 'updateWhere', 'wrapShapes'],
+      ['addLayer', 'addLegend', 'addLoop', 'addShape', 'adoptWhatIf', 'alignShapes', 'connect', 'copyShapes', 'createSubDiagram', 'groupShapes', 'layout', 'linkSubDiagram', 'markIntended', 'mergeLayers', 'moveInto', 'moveToLayer', 'removeConnector', 'removeDecision', 'removeLayer', 'removeLoop', 'removeMovie', 'removePhase', 'removeSankey', 'removeScenario', 'removeShape', 'removeView', 'removeWorkKind', 'rename', 'saveView', 'setDecision', 'setFactory', 'setMovie', 'setNotation', 'setPhase', 'setSankey', 'setScenario', 'setSettings', 'setWorkKind', 'splitLayer', 'ungroupShapes', 'unwrapShape', 'updateConnector', 'updateLayer', 'updateLoop', 'updateShape', 'updateWhere', 'wrapShapes'],
     )
   })
 })

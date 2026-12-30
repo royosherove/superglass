@@ -1,6 +1,7 @@
 import { isStickyNote } from './noteDoc'
 import { isState } from './shapeState'
-import type { ID, KindChoice, LaterShape, NodeItem, NodeRef, NodeStyle, ShapeKind, Size3, StepLook, Vec2 } from './types'
+import { wasSort } from './shapeWas'
+import type { ID, KindChoice, LaterShape, NodeItem, NodeRef, NodeStyle, ShapeKind, WasSort, Size3, StepLook, Vec2 } from './types'
 
 /** The three colours of a shape that may differ. */
 export const DIFFER_COLOURS = ['fill', 'stroke', 'textColor'] as const satisfies ReadonlyArray<keyof NodeStyle>
@@ -50,7 +51,7 @@ export const emptyName = (name: string): boolean => name.trim() === ''
 const KEY_OF: Record<DifferThing, keyof ShapeDiffers> = { position: 'position', label: 'label', state: 'state', size: 'size', fill: 'style', stroke: 'style', textColor: 'style' }
 
 /** Every key that an entry of a shape's `later` may have. */
-export const LATER_KEYS: readonly string[] = ['from', 'concept', 'kind', ...new Set(LATER_LETS_IN.map((thing) => KEY_OF[thing]))]
+export const LATER_KEYS: readonly string[] = ['from', 'concept', 'was', 'kind', ...new Set(LATER_LETS_IN.map((thing) => KEY_OF[thing]))]
 
 /** Reads one value: the value, or undefined for what is no such value. */
 type Read<Value> = (value: unknown) => Value | undefined
@@ -217,10 +218,28 @@ export function withDiffers<Shape extends Differing>(shape: Shape, said: ShapeDi
   return saysNothing(differs) ? shape : over(shape, differs)
 }
 
+/** The choice that makes a shape the sort that this one is: its ready-made shape, with what that was before a turn of notation, or its outline. */
+export function madeAs({ concept, was, kind }: Pick<NodeItem, 'concept' | 'was' | 'kind'>): KindChoice {
+  if (concept === undefined) return { kind }
+  return was === undefined ? { concept } : { concept, was: wasSort(was) }
+}
+
+/** What an entry says that the shape was before a turn of notation. Undefined where it says nothing of it. */
+function wasOf(entry: LaterShape): WasSort | undefined {
+  const was = own(entry, 'was')
+  if (typeof was === 'string') return was
+  const kind = own(was, 'kind')
+  return typeof kind === 'string' ? { kind: kind as ShapeKind } : undefined
+}
+
 /** The change of shape that an entry says: a ready-made shape or an outline. Undefined where it says none, or both. */
 export function choiceOf(entry: LaterShape): KindChoice | undefined {
   const [concept, kind] = [own(entry, 'concept'), own(entry, 'kind')]
-  if (concept !== undefined) return typeof concept === 'string' && kind === undefined ? { concept } : undefined
+  if (concept !== undefined) {
+    if (typeof concept !== 'string' || kind !== undefined) return undefined
+    const was = wasOf(entry)
+    return was === undefined ? { concept } : { concept, was }
+  }
   return typeof kind === 'string' ? { kind: kind as ShapeKind } : undefined
 }
 

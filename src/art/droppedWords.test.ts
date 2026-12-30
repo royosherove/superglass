@@ -272,17 +272,22 @@ describe('what a person is told of the words of a dropped SVG file', () => {
   it.each([
     ['a style sheet of the file hides every path', `<style>path{display:none}</style>${WORD}`],
     ['the word stands in a group that is not shown', `<g display="none">${WORD}</g>`],
-    ['a group throws the word out of the frame', `<g transform="translate(500 0)">${WORD}</g>`],
   ])('says that text was left out where %s: no letter stands in the shape', async (_what, inside) => {
     const { elements, told } = await dropped(picture(inside))
     expect(elements.map((element) => element.tag)).toEqual(['rect'])
     expect(told).toEqual([LEFT_OUT])
   })
 
+  it('says why text was left out where a group throws the word out of the frame', async () => {
+    const { elements, told } = await dropped(picture(`<g transform="translate(500 0)">${WORD}</g>`))
+    expect(elements.map((element) => element.tag)).toEqual(['rect'])
+    expect(told).toEqual([`${LEFT_OUT} ${LETTERS_SAY.frame}`])
+  })
+
   it('says that words were drawn where one word is kept and another is thrown out of the frame', async () => {
     const { elements, told } = await dropped(picture(`${WORD}<g transform="translate(500 0)">${WORD}</g>`))
     expect(elements.map((element) => element.tag)).toEqual(['rect', 'path'])
-    expect(told).toEqual([DRAWN])
+    expect(told).toEqual([`${DRAWN} ${LETTERS_SAY.frame}`])
   })
 
   it('says that words were drawn of a word that says its own raise', async () => {

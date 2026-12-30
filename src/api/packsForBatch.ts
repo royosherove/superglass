@@ -1,3 +1,4 @@
+import { serializeArtwork } from '../art/parse'
 import { forgetTilesOf } from '../art/registry'
 import { alreadyArtwork } from '../art/writtenForFormat'
 import { lookAtPackSets } from '../extend/icons/packSetsHere'
@@ -6,6 +7,7 @@ import { layCopiedConcepts } from '../model/defaults'
 import type { ConceptGroup } from '../model/defaults'
 import { everyContent, layCopiedRuns } from '../model/factory'
 import type { FactoryRow } from '../model/factory'
+import { wasSort } from '../model/shapeWas'
 import type { ArchDocument, ShapeKind } from '../model/types'
 import { conceptOfReadShape } from '../packs/concept'
 import type { CopiedConcept } from '../packs/concept'
@@ -14,7 +16,7 @@ import type { PackStands } from '../packs/packStands'
 import { keepsAShapeOf, packsNamedHere, pictureOfShapeHere } from '../packs/shapesHere'
 import type { PackHanded } from '../packs/shapesHere'
 import { OpError } from './fields'
-import { judgeSentArtwork } from './sentArtwork'
+import { ARTWORK_MAX } from './sentArtwork'
 
 /**
  * A batch of operations run with the shapes of the workspace's installed packs laid, for the length of that
@@ -84,7 +86,7 @@ function nextOf(data: Opened): unknown {
 
 /**
  * The ids of packs' shapes that a batch can meet: every text of that form that the operations hold as a value,
- * at any depth, and the concept of every shape of the drawing; `sent` holds those of the operations alone. One
+ * at any depth, and what every shape of the drawing is, and was before a turn of notation; `sent` holds those of the operations alone. One
  * walk, with no call that nests: operations come from outside, as deep as they were sent and in a ring too. A
  * value is read only when its turn comes.
  *
@@ -98,6 +100,8 @@ function idsMet(doc: ArchDocument, ops: unknown): { ids: Set<string>; sent: Read
   for (const content of everyContent(doc)) {
     for (const node of Object.values(content.nodes)) {
       if (isId(node.concept)) ids.add(node.concept)
+      const was = node.was === undefined ? undefined : wasSort(node.was)
+      if (isId(was)) ids.add(was)
     }
   }
   const sent = new Set<string>()
@@ -162,14 +166,14 @@ const NO_IDS: ReadonlySet<string> = new Set()
 
 /**
  * How many different pictures of packs one batch reads: as many as one pack brings shapes. A batch is not
- * awaited, and each picture is read and judged while nothing else is answered.
+ * awaited, and each picture is read while nothing else is answered.
  */
 export const MOST_PICTURES_READ = 200
 
 /**
- * How many letters of pictures one batch reads before it reads no further picture. Each picture is parsed by the
- * test of the page and by the judge, some 40 thousandths of a second for the longest that a pack brings: twenty
- * such pictures keep a batch near a second.
+ * How many letters of pictures one batch reads before it reads no further picture. Each picture is parsed once, by
+ * the test of the page, some 20 thousandths of a second for the longest that a pack brings: twenty such pictures
+ * keep a batch well under a second.
  */
 export const MOST_LETTERS_READ = 4 * 1024 * 1024
 
@@ -234,19 +238,21 @@ export const batchKeepsAPackShape = (): boolean => keepsAShapeOf(told.dir)
 
 /**
  * The picture of a pack as a drawing keeps it: only a picture that the test of the page reads as written in the
- * artwork format, written out by the one judge of a sent picture. Null for every other text: the judge's
- * warnings and refusals are not passed on, so no word of the file reaches an answer.
+ * artwork format, and what that test read is what is written out, so a batch and the page keep one picture. It is
+ * not handed to the judge of a sent picture, which may read a text as SVG and draw it. Null for every other text and
+ * for one that is written out longer than a drawing keeps: no word of the file reaches an answer.
  */
 function keptPictureOf(text: string): string | null {
-  if (alreadyArtwork(text)?.authored !== true) return null
-  const judged = judgeSentArtwork(text)
-  return 'refusal' in judged ? null : judged.artSvg
+  const written = alreadyArtwork(text)
+  if (written?.authored !== true) return null
+  const kept = serializeArtwork(written.artwork)
+  return kept.length > ARTWORK_MAX ? null : kept
 }
 
 /**
  * The picture of its pack for a shape that the batch that runs now places by this id, as the drawing keeps it;
- * undefined where the shape stands as its outline. The picture is read by the way that the look handed and
- * judged once a batch for each id, however often the id is placed. Undefined for an id that this batch did not
+ * undefined where the shape stands as its outline. The picture is asked of the way to read that the look handed and
+ * read once a batch for each id, however often the id is placed. Undefined for an id that this batch did not
  * lay with a picture beside its file, for a picture that cannot be read as the look listed it or that is not
  * written in the artwork format, outside a batch, and for every further id once the batch has read
  * `MOST_PICTURES_READ` pictures or `MOST_LETTERS_READ` letters of them.

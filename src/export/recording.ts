@@ -331,6 +331,27 @@ const NAMES_PATIENCE = 600
  */
 const PICTURES_PATIENCE = { step: 30, looks: 100, passes: 1e-6 } as const
 
+/** What one picture of a film shows that may have come with it. */
+export interface Shown {
+  readonly state: TakeMoment['state']
+  readonly look: TakeMoment['look']
+  /** What is selected; null in a film that shows none. */
+  readonly selected: Selection | null
+  /** What is under the pointer, and the picked loop; null in a film that shows none. */
+  readonly hover: Hover | null
+  /** The card laid on the page; null in a film whose cards are the small ones. */
+  readonly card: FilmCardLaid | null
+  /** The layer in hand; null in a film that shows none. */
+  readonly layer: ID | null
+}
+
+/**
+ * Whether something came with this picture: it is the first, or it shows another thing than the one before. The
+ * outline, the handles, the ring and the frame of what came stand a frame later, so such a picture is drawn again
+ * before it is kept.
+ */
+export const cameWith = (now: Shown, before: Shown | null): boolean => before === null || (Object.keys(now) as Array<keyof Shown>).some((what) => now[what] !== before[what])
+
 /** What a plan says of a camera that moves, in degrees; the sink of a GIF reads it to know that the first picture does not hold every colour. */
 const CAMERA_MOVES = 1
 
@@ -427,17 +448,10 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
           if (stage.width !== plan.width || stage.height !== plan.height) {
             throw new Error(`The graphics card cannot draw a picture of ${plan.width} × ${plan.height} pixels.`)
           }
-          let last: TakeMoment | null = null
-          /** What the picture before showed as selected; null in a film that shows none. */
-          let lastSelected: Selection | null = null
-          /** What the picture before showed as under the pointer and as the picked loop; null in a film that shows none. */
-          let lastHover: Hover | null = null
-          /** The card that the picture before had laid on the page; null in a film whose cards are the small ones. */
-          let lastCard: FilmCardLaid | null = null
+          /** What the picture before showed; null before the first. */
+          let last: Shown | null = null
           /** The small model of the picture before, by the millisecond at which it came. */
           let lastModel: number | null = null
-          /** The layer that the picture before showed in hand; null in a film that shows none. */
-          let lastLayer: ID | null = null
           /** Whether this film still waits for pictures: no longer once one did not come in its time. */
           let patient = true
           /** The corner beside a shape that the camera of the stage gives now (../scene/handles/crowding.ts); none on a stage with no camera. */
@@ -492,13 +506,9 @@ export async function filmTake(take: Take, { kind = TAKE_FILM_FIRST.kind, size =
             const selected = canvasTools && take.selection ? selectedAt(take, ms) : null
             const layer = canvasTools ? layerAt(take, ms) : null
             const card = useUI.getState().filmCard
-            // A selection, a hover, a card or a layer in hand that came is kept as a state that came: its outline, its handles, its ring and its frame stand a frame later.
-            const came = last === null || moment.state !== last.state || moment.look !== last.look || selected !== lastSelected || hover !== lastHover || card !== lastCard || layer !== lastLayer
-            last = moment
-            lastSelected = selected
-            lastHover = hover
-            lastCard = card
-            lastLayer = layer
+            const shown: Shown = { state: moment.state, look: moment.look, selected, hover, card, layer }
+            const came = cameWith(shown, last)
+            last = shown
             if (selected && useUI.getState().filmSelection !== selected) useUI.setState({ filmSelection: selected })
             if (useUI.getState().filmLayerId !== layer) useUI.setState({ filmLayerId: layer })
             // React commits what the state brought, and the page takes a press or a key.

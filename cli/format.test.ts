@@ -70,6 +70,11 @@ describe('resultLine', () => {
     expect(['addLoop', 'updateLoop', 'removeLoop'].map((op) => resultLine({ op, id: 'h1' } as OpResult))).toEqual(['added loop h1', 'updated loop h1', 'removed loop h1'])
   })
 
+  it('a turn of notation is said in its own sentences, or by how many shapes turned where it brings none', () => {
+    expect(resultLine({ op: 'setNotation', ids: ['n1'], say: 'Notation C4 model: 1 of 1 shape turned: 1 app.' })).toBe('Notation C4 model: 1 of 1 shape turned: 1 app')
+    expect(resultLine({ op: 'setNotation', ids: ['n1', 'n2'] })).toBe('turned 2 shapes')
+  })
+
   it('a move to a layer says its sentence after the ids, where the operation brought one', () => {
     expect(resultLine({ op: 'moveToLayer', ids: ['z1', 'n1'], id: 'l2', say: '1 shape came with zone "Dock" (z1).' })).toBe('moved z1, n1 to layer l2; 1 shape came with zone "Dock" (z1)')
     expect(resultLine({ op: 'moveToLayer', ids: ['n1'], id: 'l2' })).toBe('moved n1 to layer l2')

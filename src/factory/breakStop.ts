@@ -1,9 +1,11 @@
+import { spotSaid } from '../model/diagrams'
+import type { Spot } from '../model/diagrams'
 import type { FactoryRun, ID, Seconds } from '../model/types'
-import { arrivalsAt, arrivalsOfBeat, arrivalsThatStop, nextArrival } from '../runDebug/arrivals'
+import { arrivalsAt, arrivalsOfBeat, arrivalsThatStop, nextArrival, spotAt } from '../runDebug/arrivals'
 import type { Arrival } from '../runDebug/arrivals'
 import { pieceInHand } from '../runDebug/inHand'
 import { useDoc } from '../store/docStore'
-import { breakpointsNow, notePlayedOn, standsAtStop, useRunDebug } from '../store/runDebug'
+import { breakpointsHere, breakpointsNow, notePlayedOn, standsAtStop, useRunDebug } from '../store/runDebug'
 import type { RunStop } from '../store/runDebug'
 import { useUI } from '../store/uiStore'
 import type { Beat } from './engine'
@@ -60,7 +62,7 @@ interface BreakMade {
 let lastBreak: BreakMade | null = null
 
 /** The breakpoints that stop a run now; null for none. */
-function breakpoints(): ReadonlySet<ID> | null {
+function breakpoints(): ReadonlySet<Spot> | null {
   if (useUI.getState().exporting) return null
   const shapes = breakpointsNow(useDoc.getState().doc)
   return shapes.size > 0 ? shapes : null
@@ -100,11 +102,11 @@ function arrivalOfBeat(index: number): Arrival | undefined {
  * into, one on the shape its work begins at, one where its work never arrives. None in a run that goes in
  * time, where every arrival of the record counts.
  */
-export function breaksOutOfTelling(): ID[] {
+export function breaksOutOfTelling(): Spot[] {
   const shapes = breakpoints()
   if (!shapes || useRun.getState().motion !== 'beats') return []
-  const met = new Set(runInternals.beats().flatMap((beat) => arrivalsIn(beat).map((arrival) => arrival.shape)))
-  return [...shapes].filter((id) => !met.has(id))
+  const met = new Set(runInternals.beats().flatMap((beat) => arrivalsIn(beat).map((arrival) => spotAt(runInternals.graph(), arrival.station))))
+  return [...shapes].filter((spot) => !met.has(spot))
 }
 
 /**
@@ -112,12 +114,13 @@ export function breaksOutOfTelling(): ID[] {
  * scenario in hand sends no work to, one that only lends what a step runs on). None while the record is still
  * being worked out, where work may yet arrive, and none in a telling, which has its own (`breaksOutOfTelling`).
  */
-export function breaksOutOfRun(): ID[] {
+export function breaksOutOfRun(): Spot[] {
   const shapes = breakpoints()
   const { run, motion } = useRun.getState()
   if (!shapes || !run || motion !== 'time' || runInternals.isWorking()) return []
-  const met = new Set(arrivalsAt(run, runInternals.graph(), shapes).map((arrival) => arrival.shape))
-  return [...shapes].filter((id) => !met.has(id))
+  const graph = runInternals.graph()
+  const met = new Set(arrivalsAt(run, graph, shapes).map((arrival) => spotAt(graph, arrival.station)))
+  return [...shapes].filter((spot) => !met.has(spot))
 }
 
 /** Writes the stop: the arrival, and where the playhead stands now. */
@@ -325,7 +328,7 @@ function breakToGoBackTo(): BreakMade | NoBreakToGoBackTo {
   const { run, motion } = useRun.getState()
   const last = lastBreak
   if (!last || last.run !== run || last.motion !== motion) return 'none'
-  if (!breakpoints()?.has(last.arrival.shape)) return useUI.getState().exporting ? 'none' : 'cleared'
+  if (!breakpoints()?.has(spotAt(runInternals.graph(), last.arrival.station) ?? '')) return useUI.getState().exporting ? 'none' : 'cleared'
   const { arrival } = last
   if (motion === 'beats') {
     const shown = arrivalOfBeat(last.beat)
@@ -436,10 +439,9 @@ interface FlowAsked {
  * standing. The shapes a step reached are those whose last arrival reads the clock as it stands after it.
  */
 export function pauseFlowAtBreak(flow: FlowAsked, pause: () => void): void {
-  const shapes = breakpoints()
-  if (!shapes) return
+  if (!breakpoints()) return
   const { time } = flow.stats
-  for (const shape of shapes) {
+  for (const shape of breakpointsHere(useDoc.getState().doc)) {
     if (flow.arrivedAt(shape) !== time) continue
     pause()
     useRunDebug.setState({ flowStopped: { shape, time } })
@@ -478,9 +480,13 @@ function reachedByPackets({ sources, nodes, edges }: FlowGraphAsked): ReadonlySe
  * shape is in a diagram that is not open (the flow plays the open one). The flow's own packets are what is
  * asked: one that a script sends along a connector may still arrive at such a shape.
  */
-export function breaksOutOfFlow(graph: FlowGraphAsked): ID[] {
+export function breaksOutOfFlow(graph: FlowGraphAsked): Spot[] {
   const shapes = breakpoints()
   if (!shapes) return []
   const reached = reachedByPackets(graph)
-  return [...shapes].filter((id) => !reached.has(id))
+  const open = useDoc.getState().doc.openDiagramId ?? null
+  return [...shapes].filter((spot) => {
+    const { diagramId, nodeId } = spotSaid(spot)
+    return diagramId !== open || !reached.has(nodeId)
+  })
 }

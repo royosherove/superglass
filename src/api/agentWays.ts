@@ -379,6 +379,11 @@ const WAYS: AgentWayTable['ways'] = {
   'layer.spreadMore': { op: 'setSettings' },
   'layer.spreadLess': { op: 'setSettings' },
   // A family: one command for each icon set. The icon set is a setting of the drawing: "shapeTheme".
+  // The rows of a person run this very operation, on every diagram.
+  'notation.c4': { op: 'setNotation' },
+  'notation.threat': { op: 'setNotation' },
+  'notation.plain': { op: 'setNotation' },
+  'notation.none': { op: 'setNotation' },
   'theme.': { op: 'setSettings' },
   'theme.next': { op: 'setSettings' },
   // The data flow plays, pauses and stops by one action. Its speed and its counters are settings of the drawing: "sim".

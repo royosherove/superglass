@@ -1,5 +1,6 @@
 import { isHexColor, parseHex, toHex } from '../model/colors'
 import { LINE_COLORS, PALETTE } from '../model/defaults'
+import { ROOT_DIAGRAM } from '../model/diagrams'
 import type { ArchDocument, Color, ID } from '../model/types'
 import type { FlowTopology } from './topology'
 
@@ -22,6 +23,11 @@ export interface FlowEvent {
   to?: string
   /** Shape that emits along its own connectors, following the diagram's flow settings. Instead of from / to. */
   node?: string
+  /**
+   * The diagram that the shapes are in: its id or name, "root" for the main one. An event that names one is shown while
+   * that diagram is the open one, and on no shape of another that wears the same id or label. Default: whichever is open.
+   */
+  diagram?: string
   /** How many packets, 1 to 200. Default 1. */
   count?: number
   /** Packet colour: `#rrggbb`, `#rgb`, or the name of a palette colour such as "red". Default: the connector's. */
@@ -114,6 +120,8 @@ export function resolveFlowEvent(doc: ArchDocument, topology: FlowTopology, even
   const color = readColor(fields.color)
   const from = readName(fields.from)
   const to = readName(fields.to)
+  const elsewhere = whyNotHere(doc, readName(fields.diagram))
+  if (elsewhere !== null) return { ok: false, problem: elsewhere }
 
   if (from !== null && to !== null) {
     const starts = shapesNamed(doc, from)
@@ -139,6 +147,17 @@ export function resolveFlowEvent(doc: ArchDocument, topology: FlowTopology, even
   }
 
   return { ok: false, problem: 'An event needs "from" and "to", or "node".' }
+}
+
+/** Why an event that names its diagram is not shown on the open one; null where it is, or where it names none. */
+function whyNotHere(doc: ArchDocument, name: string | null): string | null {
+  if (name === null) return null
+  const open = doc.openDiagramId ?? null
+  if (nameKey(name) === ROOT_DIAGRAM) return open === null ? null : 'The event is for the main diagram, which is not the open one.'
+  const inside = Object.values(doc.diagrams ?? {})
+  const meant = inside.some((sub) => sub.id === name) ? inside.filter((sub) => sub.id === name) : inside.filter((sub) => nameKey(sub.name) === nameKey(name))
+  if (meant.length === 0) return `No diagram inside a shape is called ${quoted(name)}.`
+  return meant.some((sub) => sub.id === open) ? null : `The event is for the diagram ${quoted(name)}, which is not the open one.`
 }
 
 function connectorBetween(topology: FlowTopology, starts: readonly ID[], ends: readonly ID[]): ID | null {

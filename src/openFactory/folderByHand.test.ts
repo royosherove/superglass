@@ -91,6 +91,12 @@ describe('a card, a foreman and three workers become the files of a factory fold
     ])
   })
 
+  it('gives the same files for the drawing turned to a C4 model', () => {
+    const drawn = BAKERY()
+    const nodes = Object.fromEntries(Object.values(drawn.nodes).map((node) => [node.id, { ...node, concept: 'c4-container', was: node.concept }]))
+    expect(texts(filesOf({ ...drawn, nodes }))).toEqual(texts(filesOf(drawn)))
+  })
+
   it('gives files that the reader refuses nothing of and that its two checks find nothing in', () => {
     const factory = readFactory(filesOf(BAKERY())) as Factory
     expect('refused' in factory).toBe(false)

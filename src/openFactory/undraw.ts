@@ -1,4 +1,5 @@
 import { accountIdShown } from '../model/accountId'
+import { runsFrom } from '../model/factory'
 import { bytesOfKept, readFactoryFolder } from '../model/factoryFolder'
 import type { ArchDocument, NodeItem } from '../model/types'
 import { patchYaml } from '../yaml'
@@ -165,6 +166,9 @@ const FACTORY_NAME: readonly YamlStep[] = ['name']
 
 /** The kind of shape that each shape of a drawn folder is, by the id of the shape in the catalogue. */
 export const KIND_OF: ReadonlyMap<string, Drawn> = new Map((Object.keys(FIELDS) as Drawn[]).map((kind) => [FIELDS[kind].concept, kind]))
+
+/** The kind that a shape of the drawing is of, by what it was where its drawing was turned to a notation since. */
+export const kindOf = (node: NodeItem): Drawn | undefined => KIND_OF.get(runsFrom(node).concept ?? '')
 
 // A byte order mark stays in the text as its letter, so the bytes of a file that is not changed come back as they were.
 const decoder = new TextDecoder('utf-8', { ignoreBOM: true })
@@ -446,7 +450,7 @@ export function folderOfDrawing(doc: Pick<ArchDocument, 'nodes' | 'edges'> & { f
     const nth = made.get(kind) ?? 0
     made.set(kind, nth + 1)
     const node = doc.nodes[op.id]
-    if (node === undefined || node.concept !== op.concept) continue
+    if (node === undefined || runsFrom(node).concept !== op.concept) continue
     met += 1
     const file = filed[kind]?.[nth]
     // A shape whose name the folder does not give wears the name of its kind: that is no new name.
@@ -461,7 +465,7 @@ export function folderOfDrawing(doc: Pick<ArchDocument, 'nodes' | 'edges'> & { f
     asks.set(file.file, held)
   }
   now.differs.goneShapes = shapes - met
-  now.differs.newShapes = Object.values(doc.nodes).filter((node) => KIND_OF.has(node.concept ?? '')).length - met
+  now.differs.newShapes = Object.values(doc.nodes).filter((node) => kindOf(node) !== undefined).length - met
 
   const lines = new Map(redraw.flatMap((op) => (op.op === 'connect' && op.id !== undefined ? [[op.id, op] as const] : [])))
   // A line of the folder that the drawing lacks was deleted; a line of the drawing with other ends, or with an id of its own, was moved or drawn.

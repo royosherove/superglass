@@ -163,15 +163,27 @@ export interface NodeSim {
   routing: NodeRouting
 }
 
-/** What a shape is made as: a ready-made shape of the catalogue, or a basic outline. */
-export type KindChoice = { concept: string } | { kind: ShapeKind }
+/** What a shape was before its drawing was turned to a notation: the id of a ready-made shape, or the basic outline that it was made as. */
+export type WasSort = string | { kind: ShapeKind }
+
+/**
+ * What a shape is made as: a ready-made shape of the catalogue, or a basic outline. `was`: what the shape was before
+ * a turn of notation, where this is the shape of a notation that it is written as (`NodeItem.was`).
+ */
+export type KindChoice = { concept: string; was?: WasSort } | { kind: ShapeKind }
 
 /**
  * From the phase `from` on a shape differs from what it is just before: it is another shape (a ready-made one or
  * a basic outline, never both), or it differs in what `ShapeDiffers` names, or both. It says at least one thing
  * beside `from`.
  */
-export type LaterShape = { from: ID } & ShapeDiffers & (KindChoice | { concept?: undefined; kind?: undefined })
+export type LaterShape = { from: ID } & ShapeDiffers & (KindChoice | { concept?: undefined; was?: undefined; kind?: undefined })
+
+/**
+ * `WasSort` as a shape says it. `set`: the sizes and the words of its style that somebody had set to the very value
+ * that the notation starts with, by their names (`width`, `fill`): they are kept when the shape turns back.
+ */
+export type ShapeWas = WasSort | (({ concept: string } | { kind: ShapeKind }) & { set: string[] })
 
 export interface NodeItem {
   id: ID
@@ -205,6 +217,12 @@ export interface NodeItem {
   style: NodeStyle
   /** Id of the architecture concept preset this node was created from (informational). */
   concept?: string
+  /**
+   * What this ready-made shape was before its drawing was turned to a notation (C4, a threat model, plain shapes).
+   * A run reads it before `concept`, and by it the shape turns back. Only beside a `concept`, and it goes when the
+   * shape is given another one (model/become.ts). Absent: it is what it was made as.
+   */
+  was?: ShapeWas
   sim?: Partial<NodeSim>
   /** Data URL of the picture for kind 'image'. */
   imageSrc?: string

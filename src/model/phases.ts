@@ -5,7 +5,7 @@ import type { ConceptSpec } from './defaults'
 import { adoptChanges, everyContent, withoutRefs } from './factory'
 import { newId } from './ids'
 import { cutTo, insideCurlyMarks, insidePlainMarks } from './line'
-import { asOne, choiceOf, differing, isZone, laterEntry, laterWritten, laysOn, lostToFirst, saysPlace, withDiffers } from './shapeDiffers'
+import { asOne, choiceOf, differing, isZone, laterEntry, laterWritten, laysOn, lostToFirst, madeAs, saysPlace, withDiffers } from './shapeDiffers'
 import { nameKey } from './shapeFilter'
 import { shapeThemeOf } from './themes'
 import type { ArchDocument, DiagramFrame, EdgeItem, ID, KindChoice, LaterShape, NodeItem, Phase, ScenarioChange, ShapeKind, SubDiagram } from './types'
@@ -199,7 +199,7 @@ export function withSortAlone(theme: string, shape: NodeItem, choice: KindChoice
  * where the two are one sort. What `drawn` then has otherwise is what an entry of the phase says beside its sort.
  */
 export function asItsSortMakes(theme: string, drew: NodeItem, drawn: NodeItem): NodeItem {
-  return anotherSort(drawn, drew) ? withSortAlone(theme, drew, drawn.concept === undefined ? { kind: drawn.kind } : { concept: drawn.concept }) : drew
+  return anotherSort(drawn, drew) ? withSortAlone(theme, drew, madeAs(drawn)) : drew
 }
 
 /**
@@ -901,7 +901,7 @@ interface LaterWent {
  */
 export function thatChange(theme: string, shape: NodeItem, entries: readonly LaterShape[]): { kept: LaterShape[]; same: number; there: number; named: number; sized: number } {
   const kept: LaterShape[] = []
-  let [sort, drawn]: [Pick<NodeItem, 'concept' | 'kind'>, NodeItem] = [shape, shape]
+  let [sort, drawn]: [Pick<NodeItem, 'concept' | 'was' | 'kind'>, NodeItem] = [shape, shape]
   let [same, there, named, sized] = [0, 0, 0, 0]
   for (const entry of entries) {
     const choice = choiceOf(entry)
@@ -917,7 +917,7 @@ export function thatChange(theme: string, shape: NodeItem, entries: readonly Lat
     const left = laterEntry(entry.from, changes, differs)
     if (left === undefined) continue
     kept.push(choice === changes && went === 0 ? entry : left)
-    if (changes) sort = 'concept' in changes ? { concept: changes.concept, kind: sort.kind } : { kind: changes.kind }
+    if (changes) sort = 'concept' in changes ? { concept: changes.concept, was: changes.was, kind: sort.kind } : { kind: changes.kind }
     drawn = withDiffers(made, differs)
   }
   return { kept, same, there, named, sized }

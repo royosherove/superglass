@@ -9,9 +9,10 @@ import type { ID, Scenario, ScenarioChange } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { startStoreSync } from '../../../store/sync'
 import { useUI } from '../../../store/uiStore'
+import { stageOfRun } from '../stageOfRun'
 import { enter, leave } from './enter'
 import { lineWithReviewer } from './model/fixtures'
-import { stageOfRun, startStageNotes } from './stageNotes'
+import { startStageNotes } from './stageNotes'
 import { initialSimulate, useSimulate } from './store'
 
 /**

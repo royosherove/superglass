@@ -13,9 +13,13 @@ import { arriveUpright, becomeConcept, changeKind, promptLeavesWithConcept } fro
 import { brokenAddress, notRead } from '../art/imageText'
 import { hasOfficialArt, isOutsideSet, isShapeTheme, shapeThemes } from '../art/registry'
 import { lookAtPackSets } from '../extend/icons/packSetsHere'
+import { svgWorkOfBatch } from '../art/readSvg'
+import type { SvgWork } from '../art/readSvg'
 import { judgeSentArtwork, readSentArtwork } from './sentArtwork'
 import { builtParts, readSentParts, sentParts, standOnBase, takeParts } from './sentParts'
 import type { SentBeside } from './sentParts'
+import { svgParts } from './svgPart'
+import type { SvgParts } from './svgPart'
 import type { ShapeParts } from '../solid/parts'
 import { canvasPictureSent } from '../files/words'
 import { keptFile, layFiles, sentPicture, takeFile } from './files'
@@ -77,9 +81,12 @@ import type { Cover } from '../model/cover'
 import { nameIn } from '../model/decisions'
 import type { Considered, DecisionState } from '../model/decisions'
 import { followDecisions } from '../model/decisionsFollow'
-import { contentOf, flattenToRoot, newSubDiagram, subDiagramNameFor } from '../model/diagrams'
+import { contentOf, flattenToRoot, newSubDiagram, ROOT_DIAGRAM, spotOf, subDiagramNameFor } from '../model/diagrams'
+import type { Spot } from '../model/diagrams'
 import { DIM_AUTO, DIM_LEVEL } from '../model/dimSetting'
-import { adoptChanges, BUILT_IN_SCENARIOS, connectDefaults, createWhatIf, DEFAULT_FACTORY_DOC, defaultLinkRole, edgeLookForRole, edgeLookForRoleWithMeaning, headsAsMade, kindsOf, relookDefaults, resolveEdgeFactory, resolveNodeFactory, scenarioIdFromOutside, WORK_KINDS, withoutRefs } from '../model/factory'
+import { layTurn, NOTATIONS } from '../model/notations'
+import type { NotationTurn } from '../model/notations'
+import { adoptChanges, BUILT_IN_SCENARIOS, connectDefaults, createWhatIf, DEFAULT_FACTORY_DOC, defaultLinkRole, edgeLookForRole, edgeLookForRoleWithMeaning, headsAsMade, kindsOf, relookDefaults, resolveEdgeFactory, resolveNodeFactory, runsFrom, scenarioIdFromOutside, WORK_KINDS, withoutRefs } from '../model/factory'
 import { DEG2RAD, footprintBounds, footprintUnion, pointInFootprint, rectsIntersect, rotateLocal } from '../model/geometry'
 import { ACCOUNT_ID_MAX_LENGTH, accountIdOf, accountZoneConcepts, isAccountZone } from '../model/accountId'
 import { PatternWork } from '../model/labelPattern'
@@ -334,6 +341,8 @@ import type { MovieMode, MovieShape } from '../model/movie'
 import { innerDiagram, keptExtensionRefused, packSetNotHere } from './view'
 import type { LayoutDirection, LayoutOptions, LayoutOutcome, LeftToFix } from './layout'
 import type { LayoutStrategy } from './layoutStrategies'
+import { setNotationBy } from './turnNotation'
+import type { NotationDoor } from './turnNotation'
 import { DREW_A_ZONE, isDrawnAsZone } from './zoneConcepts'
 
 /**
@@ -1052,6 +1061,21 @@ export interface SetSettingsOp {
 }
 
 /**
+ * Writes the same drawing in another notation: every shape that has a counterpart there becomes that shape, and
+ * says what it was, so that `"none"` gives each its own back. Names, places, connectors, stories and the numbers
+ * of a run stay. A shape with no counterpart, and one with a figure or a picture of its own, stays and is named in
+ * the answer (`say`); the `ids` are the shapes that turned. Every diagram of the document, or the one of `diagram`
+ * (`"root"`: the main one).
+ */
+export interface SetNotationOp extends Targeted {
+  op: 'setNotation'
+  /** `"c4"`: a C4 model; `"threat"`: a threat model; `"plain"`: plain shapes; `"aws"`: what was a service of AWS is one again; `"none"`: each shape is what it was. */
+  to: 'c4' | 'threat' | 'plain' | 'aws' | 'none'
+  /** Said by hand, before the table: for a shape of the catalogue, by its id, the one that it becomes. The keys are what the shapes were before any turn. */
+  map?: Record<string, string>
+}
+
+/**
  * Changes every shape, or every connector, that matches a rule, in one step: "make every database teal",
  * "turn the agents on the Workers layer into ephemeral agents", "dash every connector into a queue".
  * Give `shapes` or `connectors` (one of the two) and `set`: for shapes what `updateShape` takes for several
@@ -1079,6 +1103,8 @@ export interface CreateSubDiagramOp extends Targeted {
   op: 'createSubDiagram'
   shape: ShapeRef
   name?: string
+  /** The id of the new diagram. Left out, it gets a free one. */
+  id?: ID
 }
 
 /** Points shapes at an existing sub-diagram (several shapes may share one), or at none with `to: null`. */
@@ -1610,6 +1636,7 @@ export type Op =
   | SetSankeyOp
   | RemoveSankeyOp
   | SetSettingsOp
+  | SetNotationOp
   | RenameOp
   | CreateSubDiagramOp
   | LinkSubDiagramOp
@@ -1728,6 +1755,8 @@ export interface OpResult {
    * it replaced, how many connectors went with that, how many shapes of the old legend were changed
    * since and stay, and how the legend is made again (`id` is the zone; `ids` the zone, then the sample and the
    * text of each row; `removedShapes` the shapes of the legend that stood, `removedConnectors` what ended at them).
+   * setNotation: always, how many shapes turned by their roles, which stay and why (`LEFT_NAMED` by name), and what to
+   * send next (src/api/turnNotation.ts; `ids` are the shapes that turned).
    * setFactory: with "cover": which parts were written or taken off, by their names and never by their words
    * (src/api/coverDoor.ts); with "picture": that it changes nothing.
    */
@@ -1786,6 +1815,7 @@ export const OP_NAMES: readonly OpName[] = [
   'setSankey',
   'removeSankey',
   'setSettings',
+  'setNotation',
   'rename',
   'createSubDiagram',
   'linkSubDiagram',
@@ -2118,35 +2148,57 @@ interface Scope {
   where: string
 }
 
-/** Hands out ids that nothing in the document uses yet. */
+/** What one diagram holds that wears an id of its own: its shapes, connectors, layers and loops. */
+function* idsWithin(content: DiagramContent): Generator<ID> {
+  for (const layer of content.layers) yield layer.id
+  yield* Object.keys(content.nodes)
+  yield* Object.keys(content.edges)
+  for (const loop of homeLoopsOf(content)) yield loop.id
+}
+
+/** Whether a shape, a connector, a layer or a loop of the diagram wears this id. */
+const wornIn = (content: DiagramContent, id: ID): boolean =>
+  Object.hasOwn(content.nodes, id) || Object.hasOwn(content.edges, id) || content.layers.some((layer) => layer.id === id) || homeLoopsOf(content).some((loop) => loop.id === id)
+
+/**
+ * Knows the ids that a batch has met, and hands out ids that nothing in the document uses yet.
+ *
+ * A shape, a connector, a layer or a loop is one by its id in its own diagram: another diagram of the document may
+ * have one of the same id. A diagram, a group, a Sankey, a view, a story, a phase and the like are one in the
+ * whole document, and nothing in it wears their id beside them.
+ */
 class Ids {
+  /** Every id of the document, whatever wears it. */
   private readonly taken = new Set<string>()
+  /** The ids of which the document has one. */
+  private readonly single = new Set<string>()
+  /** The ids met in each diagram, null for the main one. */
+  private readonly within = new Map<ID | null, Set<string>>()
+  /** The ids handed out for a thing of a diagram, whichever diagram it was. */
+  private readonly made = new Set<string>()
   private readonly next: Record<string, number> = {}
 
   constructor(doc: ArchDocument) {
-    const note = (content: DiagramContent): void => {
-      for (const layer of content.layers) this.taken.add(layer.id)
-      for (const id of Object.keys(content.nodes)) this.taken.add(id)
-      for (const id of Object.keys(content.edges)) this.taken.add(id)
-      for (const loop of homeLoopsOf(content)) this.taken.add(loop.id)
-      for (const sankey of sankeysOf(content)) this.taken.add(sankey.id)
+    const note = (content: DiagramContent, diagramId: ID | null): void => {
+      for (const id of idsWithin(content)) this.claimIn(diagramId, id)
+      for (const sankey of sankeysOf(content)) this.claim(sankey.id)
       // The word of a group too: a new group must not wear the word of one that stands.
-      for (const word of groupWordsOf(content)) this.taken.add(word)
-      for (const view of content.views) this.taken.add(view.id)
+      for (const word of groupWordsOf(content)) this.claim(word)
+      for (const view of content.views) this.claim(view.id)
     }
-    note(doc)
+    note(doc, null)
     for (const sub of Object.values(doc.diagrams ?? {})) {
-      this.taken.add(sub.id)
-      note(sub)
+      this.claim(sub.id)
+      note(sub, sub.id)
     }
-    for (const movie of doc.factory?.movies ?? []) this.taken.add(movie.id)
-    for (const id of Object.keys(doc.explanations ?? {})) this.taken.add(id)
-    for (const phase of phasesOf(doc)) this.taken.add(phase.id)
+    for (const movie of doc.factory?.movies ?? []) this.claim(movie.id)
+    for (const id of Object.keys(doc.explanations ?? {})) this.claim(id)
+    for (const phase of phasesOf(doc)) this.claim(phase.id)
     const scenarios = doc.factory?.scenarios
     if (Array.isArray(scenarios)) {
       for (const scenario of scenarios) {
-        if (typeof scenario?.id === 'string') this.taken.add(scenario.id)
-        if (Array.isArray(scenario?.whatIfs)) for (const whatIf of scenario.whatIfs) if (typeof whatIf?.id === 'string') this.taken.add(whatIf.id)
+        if (typeof scenario?.id === 'string') this.claim(scenario.id)
+        if (Array.isArray(scenario?.whatIfs)) for (const whatIf of scenario.whatIfs) if (typeof whatIf?.id === 'string') this.claim(whatIf.id)
       }
     }
     // Start after the highest number in use, so the id of something that was removed is not handed out again
@@ -2157,12 +2209,34 @@ class Ids {
     }
   }
 
+  /** Whether anything of the document wears this id: asked for a thing of which the document has one. */
   has(id: string): boolean {
     return this.taken.has(id)
   }
 
+  /**
+   * Whether a new shape, connector, layer or loop of this diagram may not wear this id: the diagram has or had one
+   * in this batch, or it is the id of a thing of which the document has one. What was handed out in this batch and
+   * stands nowhere any more was removed, from a diagram that nobody noted: it is kept from all of them.
+   */
+  hasIn({ content, diagramId }: Scope, doc: ArchDocument, id: string): boolean {
+    if (this.single.has(id) || this.within.get(diagramId)?.has(id)) return true
+    // A shape that a wrap or a move brought here in this batch was met in the diagram it came from.
+    return this.taken.has(id) && (wornIn(content, id) || (this.made.has(id) && !allScopes(doc).some((scope) => wornIn(scope.content, id))))
+  }
+
+  /** Keeps an id for a thing of which the document has one. */
   claim(id: string): void {
     this.taken.add(id)
+    this.single.add(id)
+  }
+
+  /** Keeps an id for a shape, a connector, a layer or a loop of one diagram. */
+  claimIn(diagramId: ID | null, id: string): void {
+    this.taken.add(id)
+    const met = this.within.get(diagramId)
+    if (met) met.add(id)
+    else this.within.set(diagramId, new Set([id]))
   }
 
   make(prefix: 'n' | 'e' | 'l' | 'h' | 'g' | 'v' | 's' | 'w' | 'm' | 'x' | 'p' | 'u' | 'sk'): ID {
@@ -2170,7 +2244,10 @@ class Ids {
     while (this.taken.has(`${prefix}${n}`)) n++
     this.next[prefix] = n + 1
     const id = `${prefix}${n}`
-    this.taken.add(id)
+    if (prefix === 'n' || prefix === 'e' || prefix === 'l' || prefix === 'h') {
+      this.taken.add(id)
+      this.made.add(id)
+    } else this.claim(id)
     return id
   }
 }
@@ -2182,7 +2259,7 @@ interface Context {
   start: ArchDocument
   ids: Ids
   /** Shapes this batch put in the next free spot: a diagram that holds any of them is a first draft, not an arrangement someone made. */
-  placedForYou: Set<ID>
+  placedForYou: Set<Spot>
   /** The zones that this batch said reach out of a zone that does not grow, each with that zone: a pair is said once a batch. */
   reachesOutSaid: Set<string>
   /** The diagrams whose slow turn this batch ended and has not laid again: a start view made later is told that the turn is not brought back. */
@@ -2192,7 +2269,7 @@ interface Context {
   /** Connectors this batch made, or changed in what decides how a run reads them: what such a one is in a run is said as the batch leaves the drawing (connectorRead.ts). */
   connectorsNoted: ConnectorNoted[]
   /** What each shape or connector showed when this batch first took its explanation off: words for it later in the batch replace that. */
-  unexplained: Map<ID, Explanation>
+  unexplained: Map<Spot, Explanation>
   /** How many explanations this batch has written so far: no batch writes more than a drawing holds. */
   written: { explanations: number }
   /** What the layouts, the lining up and the growing of zones around a zone of this batch have told of their work so far: a layout or an `alignShapes` begins only while it is under `BATCH_LAYOUT_WORK_AT_MOST`. */
@@ -2208,6 +2285,8 @@ interface Context {
   askTheCount: () => void
   /** How much the `markIntended` of this batch have read so far, each by `intendedWork`: one more begins only where the sum with its own is no more than `INTENDED_WORK_AT_MOST`. */
   intended: { work: number }
+  /** What is left of the steps that the pictures of this batch may draw together where they are read as SVG: past it a picture is refused by name. */
+  svgWork: SvgWork
   /** What the answers of this batch have spent so far on counting the shapes that stand in a named zone and are not taken: past `ZONE_COUNT_WORK_AT_MOST` an answer says no such count. */
   zonesCounted: { work: number }
   /** The connectors that loop over themselves, as the layouts found them since the last operation that was no layout. */
@@ -2261,7 +2340,9 @@ interface Context {
   /** The diagrams that createSubDiagram made in this batch, by id, each with the place of that operation in the batch and the id of its first layer. */
   diagramsMade: Map<ID, { index: number; first: ID }>
   /** The layers that an updateLayer of this batch named: somebody has a use for each, whatever it looks like now. */
-  layersUpdated: Set<ID>
+  layersUpdated: Set<Spot>
+  /** The layers that addLayer made in this batch, each with the place of that operation in the batch. */
+  layersAdded: Map<Spot, number>
   warn: (message: string) => void
 }
 
@@ -2364,6 +2445,15 @@ function allScopes(doc: ArchDocument): Scope[] {
   return [rootScope(doc), ...Object.values(doc.diagrams ?? {}).map(subScope)]
 }
 
+/** What a refusal adds where the name of a diagram is that of a shape: the diagrams that such shapes open, or how to make one. */
+function diagramOfAShape(c: Context, reference: string, field: string): string {
+  const called = allScopes(c.doc).flatMap(({ content }) => matchShapes(content, reference))
+  const opened = called.filter((node) => node.explodesTo && c.doc.diagrams?.[node.explodesTo])
+  const named = (node: NodeItem): string => (node.label.trim() ? quoted(node.label) : node.id)
+  if (opened.length > 0) return opened.slice(0, 3).map((node) => ` ${named(node)} opens into ${node.explodesTo}: send "${field}": "${node.explodesTo}".`).join('')
+  return called.length > 0 ? ` ${named(called[0])} has no diagram inside: make one with createSubDiagram.` : ''
+}
+
 function findSubDiagram(c: Context, reference: string, field: string): SubDiagram {
   const subs = Object.values(c.doc.diagrams ?? {})
   const byId = subs.find((s) => s.id === reference)
@@ -2374,11 +2464,11 @@ function findSubDiagram(c: Context, reference: string, field: string): SubDiagra
     return c.fail(`"${field}" ${show(reference)} matches ${named.length} sub-diagrams (${named.map((s) => s.id).join(', ')}). Use the id.`)
   }
   if (subs.length === 0) {
-    return c.fail(`"${field}" ${show(reference)}: this document has no sub-diagrams yet. Make one with { "op": "createSubDiagram", "shape": … }.`)
+    return c.fail(`"${field}" ${show(reference)}: this document has no sub-diagrams yet. Make one with { "op": "createSubDiagram", "shape": … }.${diagramOfAShape(c, reference, field)}`)
   }
   return c.fail(
     `"${field}" ${show(reference)} is not a sub-diagram of this document.` +
-      `${didYouMean(reference, subs.flatMap((s) => [s.id, s.name]))} Sub-diagrams: ${listed(subs.map((s) => `${show(s.name)} (${s.id})`))}.`,
+      `${diagramOfAShape(c, reference, field) || didYouMean(reference, subs.flatMap((s) => [s.id, s.name]))} Sub-diagrams: ${listed(subs.map((s) => `${show(s.name)} (${s.id})`))}.`,
   )
 }
 
@@ -2411,6 +2501,9 @@ function labelsAfter({ byName }: Context, name: OpName, content: DiagramContent,
   byName.clear()
 }
 
+/** What to do about a name that several things of a diagram bear, now and the next time. */
+const USE_THE_ID = 'Use the id, or give each an "id" of its own when you add it.'
+
 function resolveShape(c: Context, scope: Scope, reference: unknown, field: string): NodeItem {
   if (typeof reference !== 'string' || reference.trim() === '') {
     return c.fail(`"${field}" must be the id or the label of a shape, not ${show(reference)}.`)
@@ -2420,7 +2513,7 @@ function resolveShape(c: Context, scope: Scope, reference: unknown, field: strin
   if (found.length > 1) {
     return c.several(
       `"${field}" ${show(reference)} is ambiguous: ${found.length} shapes in ${scope.where} have that label ` +
-        `(${listed(found.map((n) => `${n.id} on layer ${show(layerName(scope.content, n.layerId))}`))}). Use the id.`,
+        `(${listed(found.map((n) => `${n.id} on layer ${show(layerName(scope.content, n.layerId))}`))}). ${USE_THE_ID}`,
     )
   }
   const nodes = Object.values(scope.content.nodes)
@@ -2434,8 +2527,11 @@ function resolveShape(c: Context, scope: Scope, reference: unknown, field: strin
   )
   if (partial.length > 0) message += ` Did you mean ${listed(partial.map(nameShape), 3).replace(/, (?=[^,]*$)/, ' or ')}?`
   else message += didYouMean(reference, nodes.flatMap((n) => (n.label.trim() ? [oneLine(n.label), n.id] : [n.id])))
-  const elsewhere = allScopes(c.doc).find((other) => other.diagramId !== scope.diagramId && matchShapes(other.content, reference).length === 1)
-  if (elsewhere && c.elsewhere) {
+  const others = allScopes(c.doc).filter((other) => other.diagramId !== scope.diagramId && matchShapes(other.content, reference).length === 1)
+  const [elsewhere] = others
+  if (others.length > 1 && !c.elsewhere) {
+    message += ` ${others.length} diagrams have a shape like that: ${listed(others.map((other) => (other.diagramId ? `${other.where} ("diagram": "${other.diagramId}")` : 'the root diagram (no "diagram")')))}. Say in the op which one you mean.`
+  } else if (elsewhere && c.elsewhere) {
     message += c.elsewhere(elsewhere)
   } else if (elsewhere) {
     message += elsewhere.diagramId
@@ -2464,7 +2560,7 @@ function resolveLayer(c: Context, scope: Scope, reference: unknown, field: strin
   const found = exact.length > 0 ? exact : layers.filter((l) => normal(l.name) === normal(reference))
   if (found.length === 1) return found[0]
   if (found.length > 1) {
-    return c.fail(`"${field}" ${show(reference)} is ambiguous: ${found.length} layers have that name (${found.map((l) => l.id).join(', ')}). Use the id.`)
+    return c.fail(`"${field}" ${show(reference)} is ambiguous: ${found.length} layers have that name (${found.map((l) => l.id).join(', ')}). ${USE_THE_ID}`)
   }
   return c.fail(
     `"${field}" ${show(reference)} is not the id or the name of a layer in ${scope.where}.` +
@@ -2473,6 +2569,9 @@ function resolveLayer(c: Context, scope: Scope, reference: unknown, field: strin
       'Add one with { "op": "addLayer", "name": … }.',
   )
 }
+
+/** A thing of a diagram of the working copy, told from what wears its id in another. */
+const spotIn = (c: Context, content: DiagramContent, id: ID): Spot => spotOf(content === c.doc ? null : (content as SubDiagram).id, id)
 
 /** The layer that a new thing stands on where an operation names none: the ground layer of the diagram. */
 function groundLayerOf(content: DiagramContent): Layer {
@@ -2487,7 +2586,7 @@ function groundLayerOf(content: DiagramContent): Layer {
 function legendLayerOf(c: Context, content: DiagramContent, ofColours: boolean): Layer {
   const ground = groundLayerOf(content)
   if (ofColours) return thingsOnLayers(content.nodes)[ground.id] ? ground : (lowestLayerInUse(content) ?? ground)
-  if (c.layersUpdated.has(ground.id) || !looksLikeFirstLayer(ground)) return ground
+  if (c.layersUpdated.has(spotIn(c, content, ground.id)) || !looksLikeFirstLayer(ground)) return ground
   return lowestLayerInUse(content) ?? ground
 }
 
@@ -2525,7 +2624,7 @@ function resolveConnector(c: Context, scope: Scope, reference: unknown, field: s
     const found = edges.filter((e) => e.source.nodeId === from.id && e.target.nodeId === to.id)
     if (found.length === 1) return found[0]
     if (found.length > 1) {
-      return c.several(`${found.length} connectors go from ${nameShape(from)} to ${nameShape(to)} (${found.map((e) => e.id).join(', ')}). Use the connector id.`)
+      return c.several(`${found.length} connectors go from ${nameShape(from)} to ${nameShape(to)} (${found.map((e) => e.id).join(', ')}). ${USE_THE_ID}`)
     }
     const back = edges.filter((e) => e.source.nodeId === to.id && e.target.nodeId === from.id)
     const leaving = edges.filter((e) => e.source.nodeId === from.id)
@@ -2545,7 +2644,7 @@ function resolveConnector(c: Context, scope: Scope, reference: unknown, field: s
   const found = exact.length > 0 ? exact : edges.filter((e) => e.label.trim() !== '' && normal(e.label) === normal(reference))
   if (found.length === 1) return found[0]
   if (found.length > 1) {
-    return c.several(`"${field}" ${show(reference)} is ambiguous: ${found.length} connectors have that label (${found.map((e) => e.id).join(', ')}). Use the id.`)
+    return c.several(`"${field}" ${show(reference)} is ambiguous: ${found.length} connectors have that label (${found.map((e) => e.id).join(', ')}). ${USE_THE_ID}`)
   }
   return c.fail(
     `"${field}" ${show(reference)} is not the id or the label of a connector in ${scope.where}.` +
@@ -2564,18 +2663,21 @@ const REMOVED_ID_STAYS =
   'If an earlier operation of this batch removed it, it stays in use until the batch has ended: to change a shape\'s picture and keep the shape, use updateShape with "artSvg"; to put another thing under the id, send a second batch.'
 
 /**
- * The id an op brought along, checked, or a fresh one.
+ * The id an op brought along, checked, or a fresh one. A shape, a connector, a layer or a loop may wear one that
+ * another diagram has; a diagram, a group and a Sankey wear one that nothing else in the document does.
  *
  * @param also a second rule that an id of the caller must pass, refused in the same sentence
  */
-function idFor(c: Context, f: Fields, prefix: 'n' | 'e' | 'l' | 'h' | 'u' | 'sk', also: (id: ID) => boolean = () => true): ID {
+function idFor(c: Context, f: Fields, scope: Scope, prefix: 'n' | 'e' | 'l' | 'h' | 'g' | 'u' | 'sk', also: (id: ID) => boolean = () => true): ID {
   const written = f.text('id')
   if (written === undefined) return c.ids.make(prefix)
   if (!isUsableId(written) || !also(written)) {
     return c.fail(`"id" ${show(written)} cannot be used: an id starts with a letter and holds only letters, digits, "_", "-", "." and ":" (64 at most).`)
   }
-  if (c.ids.has(written)) return c.fail(`"id" ${show(written)} is already in use in this document. Leave "id" out to get a fresh one. ${REMOVED_ID_STAYS}`)
-  c.ids.claim(written)
+  const single = prefix === 'g' || prefix === 'u' || prefix === 'sk'
+  if (single ? c.ids.has(written) : c.ids.hasIn(scope, c.doc, written)) return c.fail(`"id" ${show(written)} is already in use in this document. Leave "id" out to get a fresh one. ${REMOVED_ID_STAYS}`)
+  if (single) c.ids.claim(written)
+  else c.ids.claimIn(scope.diagramId, written)
   return written
 }
 
@@ -3323,7 +3425,7 @@ function growAround(c: Context, content: DiagramContent, grown: { zone: NodeItem
           : 'a zone that may not change (locked, or on a locked or hidden layer), which does not grow: make it larger or unlock it first.'
     if (stays) {
       const corners = [to.minX, to.maxX].flatMap((x) => [to.minZ, to.maxZ].map((z) => ({ x, z })))
-      const pair = `${inner.id} ${outer.id}`
+      const pair = `${spotIn(c, content, inner.id)} ${outer.id}`
       if (!corners.every((corner) => pointInFootprint(outer, corner)) && !c.reachesOutSaid.has(pair)) {
         c.reachesOutSaid.add(pair)
         wrong.push(`${nameShape(inner)} grew and now reaches out of ${nameShape(outer)}, ${stays}`)
@@ -3643,14 +3745,17 @@ function readExplained(c: Context, f: Fields, scope: Scope): ((nodes: readonly I
     /** The items that showed, before this operation, an explanation of which `test` is true: what one shows now, or what this batch took off it. */
     const showed = (test: (shown: Explanation) => boolean): Explained[] =>
       items.filter((item) => {
-        const before = item.shows ?? (asked === null ? undefined : c.unexplained.get(item.id))
+        const before = item.shows ?? (asked === null ? undefined : c.unexplained.get(spotOf(scope.diagramId, item.id)))
         return before !== undefined && test(before)
       })
     const byHand = showed(oncePerExplanation((shown) => heldByHandAlone(shown.blocks)))
     const named = (): string => listed(byHand.slice(0, EXPLAINED_BY_NAME).map((item) => item.name()), EXPLAINED_BY_NAME, byHand.length)
     if (asked === null) {
       if (byHand.length > 0) c.warn(`${field}: took off an explanation that held ${BY_HAND_ALONE}, which an operation cannot write back: ${named()}.`)
-      for (const item of items) if (item.shows !== undefined && !c.unexplained.has(item.id)) c.unexplained.set(item.id, item.shows)
+      for (const item of items) {
+        const spot = spotOf(scope.diagramId, item.id)
+        if (item.shows !== undefined && !c.unexplained.has(spot)) c.unexplained.set(spot, item.shows)
+      }
       explainItems(c.doc, scope.content, nodes, edges, null)
       return
     }
@@ -3706,7 +3811,7 @@ const addLayer: Handler = (c, f, scope) => {
   const name = written?.replace(/\s+/g, ' ').trim() ?? nextLayerName(layers)
   if (written !== undefined) uniqueLayerName(c, scope, name)
   const anchor = relativeTo === undefined ? (where === 'above' ? layers.length - 1 : 0) : layers.indexOf(resolveLayer(c, scope, relativeTo, 'relativeTo'))
-  const id = idFor(c, f, 'l')
+  const id = idFor(c, f, scope, 'l')
   f.finish()
   const layer = createLayer(name, layers.length, id)
   if (color !== undefined) layer.color = color
@@ -3714,6 +3819,7 @@ const addLayer: Handler = (c, f, scope) => {
   if (locked !== undefined) layer.locked = locked
   wearTint(c, layer, sheetTint)
   addLayerAt(layers, where === 'above' ? anchor + 1 : anchor, layer)
+  c.layersAdded.set(spotOf(scope.diagramId, id), c.index)
   return { op: 'addLayer', id }
 }
 
@@ -3758,7 +3864,7 @@ const updateLayer: Handler = (c, f, scope) => {
     moveLayerAt(layers, layers.indexOf(layer), index)
   }
   if (ground) scope.content.groundLayerId = layer.id
-  c.layersUpdated.add(layer.id)
+  c.layersUpdated.add(spotOf(scope.diagramId, layer.id))
   // A layer that is moved may be laid into the list anew: its sheet is written to the layer that the list holds.
   const inList = layers.find((one) => one.id === layer.id) ?? layer
   if (sheetShape !== undefined || sheetShapeOff) keepSheetShape(inList, sheetShape)
@@ -4121,7 +4227,8 @@ const addShape: Handler = (c, f, scope) => {
   if (overFull) c.fail(notRead('"image"', overFull))
   const file = keptFile(c, f.peek('file'), { kind, image, artSvg: f.peek('artSvg'), parts: readSentParts(f), concept: conceptName })
   const sentSvg = readSentArtwork(f)
-  const parts = keptParts(c, readSentParts(f), { kind, concept: conceptName, artSvg: sentSvg, image })
+  const pictured = svgParts(c.svgWork)
+  const parts = keptParts(c, readSentParts(f), { kind, concept: conceptName, artSvg: sentSvg, image }, pictured)
   if (sentSvg !== undefined && kind !== undefined && kind !== 'art') c.fail(notAlsoKind(kind))
   const artSvg = sentSvg === undefined ? undefined : keptArtwork(c, sentSvg)
   // A shape of an installed pack comes with the picture of its pack, as a pick in the app makes it, where the operation sends no kind and no body of its own.
@@ -4130,7 +4237,7 @@ const addShape: Handler = (c, f, scope) => {
     c.fail('a shape of kind "art" needs its picture: give "artSvg" (SVG text), or use a concept, which the shape theme draws.')
   }
   const phases = readPhases(c, f, scope)
-  const id = idFor(c, f, 'n')
+  const id = idFor(c, f, scope, 'n')
   f.finish()
 
   // A concept is drawn the way the document's shape theme draws it (a picture, or its basic shape in the classic theme).
@@ -4186,7 +4293,7 @@ const addShape: Handler = (c, f, scope) => {
     const told = spotBudget(c, TOO_MUCH_SEARCHING_FOR_ONE)
     node.position = placeMoved(freeSpot(spotsKept(c, scope.content, node.layerId, told), node, grid, told), { x: 0, z: 0 }, WORLD)
   }
-  if (position === null) c.placedForYou.add(id)
+  if (position === null) c.placedForYou.add(spotOf(scope.diagramId, id))
   // Read once for a run of addShape; each new shape joins it below. An id starts with a letter, so a new shape stands after every shape that was there.
   const labelled = c.labelled.get(scope.content) ?? firstByLabel(scope.content)
   c.labelled.set(scope.content, labelled)
@@ -4203,7 +4310,7 @@ const addShape: Handler = (c, f, scope) => {
   if (zone) warnOutsideZone(c, zone, [node])
   // As it stands now: a look or a figure on its base may have sized the shape since it was placed.
   c.spots.get(scope.content)?.get(node.layerId)?.join(footprintBounds(node))
-  const built = builtParts(node)
+  const built = builtParts(node, pictured.came())
   // A concept alone made the shape a zone: the answer says so, and the field that draws a plain shape.
   const zoneByConcept = kind === undefined && image === undefined && concept !== undefined && isDrawnAsZone(concept) && node.kind === 'zone'
   const said = zoneByConcept ? DREW_A_ZONE : built?.note
@@ -4730,17 +4837,19 @@ function ownBodyWent(c: Context, node: NodeItem, was: Pick<NodeItem, 'artSvg' | 
 
 /** A sent picture as the document keeps it: judged in one place (`sentArtwork.ts`), refused or warned of in the operation's own answer. */
 function keptArtwork(c: Context, sent: string): string {
-  const judged = judgeSentArtwork(sent)
+  const judged = judgeSentArtwork(sent, c.svgWork)
   if ('refusal' in judged) return c.fail(judged.refusal)
   for (const line of judged.warnings) c.warn(line)
   return judged.artSvg
 }
 
-/** Sent parts as the document keeps them: judged in one place (`sentParts.ts`), refused in the operation's own answer. Undefined where none came. */
-function keptParts(c: Context, sent: unknown, beside: SentBeside, shapes?: readonly NodeItem[]): ShapeParts | undefined {
+/** Sent parts as the document keeps them: judged in one place (`sentParts.ts`), refused or warned of in the operation's own answer. `svg` takes the pictures among them. Undefined where none came. */
+function keptParts(c: Context, sent: unknown, beside: SentBeside, svg: SvgParts, shapes?: readonly NodeItem[]): ShapeParts | undefined {
   if (sent === undefined) return undefined
-  const judged = sentParts(sent, beside, shapes)
-  return judged.ok ? judged.parts : c.fail(judged.refusal)
+  const judged = sentParts(sent, beside, shapes, svg)
+  if (!judged.ok) return c.fail(judged.refusal)
+  svg.said.forEach(c.warn)
+  return judged.parts
 }
 
 /**
@@ -4845,7 +4954,8 @@ const updateShape: Handler = (c, f, scope) => {
   }
   if (zone && nodes.includes(zone)) c.fail(`"in" ${show(zoneReference)} is the shape itself: a zone cannot be put inside itself.`)
   const artSvg = sentSvg === undefined ? undefined : newPictureFor(c, f, nodes, sentSvg)
-  const parts = keptParts(c, sentFigure, { kind: f.peek('kind'), concept: f.peek('concept'), artSvg: sentSvg }, nodes)
+  const pictured = svgParts(c.svgWork, nodes.length === 1 ? nodes[0].artSvg : undefined)
+  const parts = keptParts(c, sentFigure, { kind: f.peek('kind'), concept: f.peek('concept'), artSvg: sentSvg }, pictured, nodes)
 
   if (nodes.length > 1) tellWritten(c, nodes, f)
   const grid = Math.max(1, c.doc.settings.gridSize)
@@ -4887,7 +4997,7 @@ const updateShape: Handler = (c, f, scope) => {
   explain?.(nodes.map((node) => node.id), [])
   phases?.(nodes.map((node) => node.id), [])
   if (zone) warnOutsideZone(c, zone, nodes)
-  const built = nodes.length === 1 && (parts !== undefined || sized) ? builtParts(nodes[0]) : null
+  const built = nodes.length === 1 && (parts !== undefined || sized) ? builtParts(nodes[0], pictured.came()) : null
   const behind = saidBehind(madeRoomSaid(room), picture.said(), pictures)
   return nodes.length === 1 && !every
     ? { op: 'updateShape', id: nodes[0].id, ...(built && { size: built.size, say: built.note }), ...(behind && { say: built?.note ? `${built.note} ${behind}` : behind }) }
@@ -5192,7 +5302,7 @@ const splitLayer: Handler = (c, f, scope) => {
     c.fail(`"shapes" names ${nameShape(elsewhere)}, which stands on layer ${stands ? nameLayer(stands) : elsewhere.layerId} and not on ${nameLayer(layer)}, the layer to split: leave it out, or bring it there first with { "op": "moveToLayer", "shapes": [${JSON.stringify(elsewhere.id)}], "layer": ${JSON.stringify(layer.id)} }.`)
   }
   if (written !== undefined) uniqueLayerName(c, scope, written)
-  const id = idFor(c, f, 'l')
+  const id = idFor(c, f, scope, 'l')
   f.finish()
   const split = planLayerSplit(content, layer.id, named.map((node) => node.id))
   if ('refusal' in split) {
@@ -5722,7 +5832,7 @@ const connect: Handler = (c, f, scope) => {
   const back = f.boolean('back') ?? false
   if (from.id === to.id && from.kind === 'zone') c.fail(`"from" and "to" are the same zone (${nameShape(from)}). ${NO_LOOP_ON_A_ZONE}`)
   if (logic && from.id !== to.id) c.fail(logicNeedsALoop(`"from" and "to" are two shapes (${nameShape(from)} and ${nameShape(to)})`, 'Name one shape as both, or leave "logic" out.'))
-  const id = idFor(c, f, 'e')
+  const id = idFor(c, f, scope, 'e')
   const ways = readWays(c, f, { source: from, target: to })
   const phases = readPhases(c, f, scope)
   f.finish()
@@ -6054,7 +6164,7 @@ const addLoop: Handler = (c, f, scope) => {
   const said = loopLabelsSent(f, false)
   const wide = wideSent(c, f)
   const points = { outBends: bendsSent(c, f, 'out'), backBends: bendsSent(c, f, 'back') }
-  const id = idFor(c, f, 'h')
+  const id = idFor(c, f, scope, 'h')
   f.finish()
   // The model decides, and answers no loop without a reason: it is asked why only then.
   const bare = createHomeLoop(scope.content, { id, home: home.id, end: end.id, color, hidden, wide, ...said }, c.doc, c.loopCounts)
@@ -6356,7 +6466,7 @@ function makeSankey(c: Context, f: Fields, scope: Scope): OpResult {
   const links = linksSent(c, f, [])
   const layerSent = f.peek('layer')
   const layer = layerSent === undefined ? groundLayerOf(content).id : resolveLayer(c, scope, layerSent, 'layer').id
-  const said = { ...recordSent(c, f), id: idFor(c, f, 'sk') }
+  const said = { ...recordSent(c, f), id: idFor(c, f, scope, 'sk') }
   // What changes a Sankey that stands is refused of a new one by its name, with the way.
   const ofOneThatStands = { replace: f.boolean('replace') === true, columns: f.peek('columns') !== undefined, hand: f.peek('hand') !== undefined || f.isNull('hand'), order: f.peek('order') !== undefined }
   for (const field of ['replace', 'columns', 'hand', 'order'] as const) if (ofOneThatStands[field]) c.fail(onlyBesideSankey(field))
@@ -7496,6 +7606,38 @@ function setOwnBackground(c: Context, f: Fields, id: ID, where: string): OpResul
   const alone = color !== undefined && !covered && (canvasPictureId(settings) !== undefined || canvasRun(settings)) ? 'The picture and the gradient of the canvas are not drawn there.' : undefined
   return { op: 'setSettings', say: sentences(`The background of ${where} is ${says}.`, covered, alone) }
 }
+/**
+ * Lays one turn of notation on its shape. As every change of sort does, it takes the shape out of the look of the
+ * drawing first and into it again after, so that "As drawn" gives what the same turn makes with no look.
+ */
+function layInNotation(c: Context, scope: Scope, turn: NotationTurn, to: string): void {
+  const node = scope.content.nodes[turn.id]
+  const [wasZone, turned] = [node.kind === 'zone', node.rotation]
+  node.style = shapeOutOfLook(node, c.doc.settings).style
+  layTurn(shapeThemeOf(c.doc), node, turn)
+  if (!wasZone && node.kind === 'zone') noZoneRoundALoop(c, scope, node, `"to" "${to}"`)
+  if (turned !== 0 && node.rotation === 0) standsUpright(c, node, turned)
+  node.style = shapeIntoLook(node, c.doc.settings).style
+  laidIntoLook(c.hand, scope.content, node, c.doc.settings)
+}
+
+/** The drawing, or the one diagram that it names, in another notation (./turnNotation.ts). */
+const setNotation: Handler = (c, f, scope) => {
+  const scopes = new Map(allScopes(c.doc).map((each) => [each.diagramId, each]))
+  const door: NotationDoor = {
+    doc: c.doc,
+    diagram: f.peek('diagram') === undefined ? undefined : scope.diagramId,
+    fail: c.fail,
+    warn: c.warn,
+    tell: (work) => {
+      c.walking.work += work
+      c.askTheCount()
+    },
+    lay: (turn, to) => layInNotation(c, scopes.get(turn.diagram) ?? scope, turn, to),
+  }
+  return { op: 'setNotation', ...setNotationBy(f, door) }
+}
+
 /** What an operation says beside a setting of one sub-diagram. */
 const OF_ONE_DIAGRAM: readonly string[] = ['op', 'diagram', 'background']
 
@@ -7518,6 +7660,8 @@ const setSettings: Handler = (c, f, scope) => {
     // A set the shelf keeps as offered, or switched off, is no shape theme yet: it is told which, and the way to it.
     const waits = keptExtensionRefused(shapeTheme, 'icons', 'shape theme')
     if (waits !== null) c.fail(waits)
+    const notation = NOTATIONS.find((one) => one === shapeTheme)
+    if (notation) c.fail(`"shapeTheme" "${notation}" is a notation, not an icon set: { "op": "setNotation", "to": "${notation}" }.`)
     const themes = shapeThemes()
     const ofAPack = packSetNotHere(shapeTheme)
     // The name of a set from outside is a stranger's text: it stands in marks that it cannot close.
@@ -7641,14 +7785,16 @@ function roomForADiagram(c: Context, maker: string): void {
 const createSubDiagram: Handler = (c, f, scope) => {
   const node = resolveShape(c, scope, f.peek('shape'), 'shape')
   const name = f.text('name', { max: NAME_MAX, empty: false, kept: 'name' })
+  f.peek('id')
   f.finish()
   const existing = node.explodesTo ? c.doc.diagrams?.[node.explodesTo] : undefined
   if (existing) {
+    if (f.wrote('id') && f.peek('id') !== existing.id) c.warn(`${nameShape(node)} already explodes into ${show(existing.name)} (${existing.id}); the id was left as it is. Name that diagram by ${existing.id}.`)
     if (name !== undefined) c.warn(`${nameShape(node)} already explodes into ${show(existing.name)} (${existing.id}); the name was left as it is. Use { "op": "rename", "diagram": "${existing.id}", … } to change it.`)
     return { op: 'createSubDiagram', id: existing.id, created: false }
   }
   roomForADiagram(c, 'createSubDiagram')
-  const sub = newSubDiagram(name ?? subDiagramNameFor(node), c.ids.make('g'))
+  const sub = newSubDiagram(name ?? subDiagramNameFor(node), idFor(c, f, scope, 'g', (id) => id !== ROOT_DIAGRAM))
   // The factory gives the first layer a random id; ops promise predictable ones.
   const layerId = c.ids.make('l')
   sub.layers[0].id = layerId
@@ -7692,7 +7838,7 @@ const wrapShapes: Handler = (c, f, scope) => {
   const label = f.text('label', { max: LABEL_MAX, kept: 'label' })
   const layerReference = f.peek('layer')
   const layer = layerReference === undefined ? undefined : resolveLayer(c, scope, layerReference, 'layer')
-  const id = idFor(c, f, 'n')
+  const id = idFor(c, f, scope, 'n')
   f.finish()
   if (picked.length < 2) {
     return c.fail(`"shapes" names ${picked.length === 1 ? `one shape, ${nameShape(picked[0])}` : 'no shape'}: wrapping takes two or more different shapes of ${scope.where}, like ${WRAP_EXAMPLE}.`)
@@ -8155,7 +8301,7 @@ const groupShapes: Handler = (c, f, scope) => {
   if (nodes.length === 0) resolveShape(c, scope, undefined, 'shapes[0]')
   // The id of a group is written on its shapes, and the reader of a file keeps there only what its own rule
   // of an id takes: the same rule is asked here, so that every group that is made is read back from its file.
-  const id = idFor(c, f, 'u', fileKeepsId)
+  const id = idFor(c, f, scope, 'u', fileKeepsId)
   f.finish()
   const named = nodes.map((node) => node.id)
   const why = whyNoGroup(scope.content, named)
@@ -8545,7 +8691,7 @@ const layout: Handler = (c, f, scope) => {
   // hand: it is left as it is unless the op insists. Not so a first draft: shapes this very batch dropped in the
   // next free spot were never arranged by anyone, however clean the router makes their connectors look. Nor
   // where shapes are named: naming them is the asking.
-  const draft = Object.keys(scope.content.nodes).some((id) => c.placedForYou.has(id))
+  const draft = Object.keys(scope.content.nodes).some((id) => c.placedForYou.has(spotOf(scope.diagramId, id)))
   // A connector that loops over itself is not counted: arranging does not cure it, and a clause says so.
   const nothingToFix = (): boolean => {
     tellCheck(c, scope.content)
@@ -9865,7 +10011,7 @@ function namedBy(c: Context, changes: readonly ScenarioChange[]): ID[] {
     } else if ('edge' in target) {
       if (Object.hasOwn(contentOf(target.diagram)?.edges ?? {}, target.edge)) note(target.edge)
     } else {
-      for (const each of allScopes(c.doc)) for (const node of Object.values(each.content.nodes)) if (node.concept === target.concept) note(node.id)
+      for (const each of allScopes(c.doc)) for (const node of Object.values(each.content.nodes)) if (runsFrom(node).concept === target.concept) note(node.id)
     }
   }
   return ids
@@ -10058,7 +10204,14 @@ function movieDoor(c: Context, scope: Scope): MovieDoor {
     newId: () => c.ids.make('m'),
     scenario: (reference) => findScenario(c, reference)?.scenario,
     pose: (f, field, key) => readShot(c, f, field, key),
-    shape: (reference, field) => resolveShape(c, scope, reference, field).id,
+    shape: (reference, field, inside) => {
+      const level = inside === undefined ? undefined : c.doc.diagrams?.[inside]
+      const there = level && typeof reference === 'string' && shapesCalled(c, level, reference).length > 0
+      const found = resolveShape(c, there ? subScope(level) : scope, reference, field)
+      // The film looks for the id in the diagram of the mark: a shape of the main diagram is never taken for the one inside that wears its id.
+      if (level && !there && Object.hasOwn(level.nodes, found.id)) c.fail(`"${field}" ${show(reference)} is a shape of the main diagram, and the step of this camera mark is in ${subScope(level).where}: name a shape there.`)
+      return found.id
+    },
   }
 }
 
@@ -10123,6 +10276,7 @@ const HANDLERS: Record<OpName, Handler> = {
   setSankey,
   removeSankey,
   setSettings,
+  setNotation,
   rename,
   createSubDiagram,
   linkSubDiagram,
@@ -10294,14 +10448,13 @@ function firstLayerAlone(diagram: Stack | undefined): ID | undefined {
  * first one, that one goes (model/layersLeft.ts says when). It is said once a diagram, by the operation that
  * made the diagram or else by the first layer that was added.
  */
-function withoutFirstLayers({ doc, start, diagramsMade, layersUpdated }: Pick<Context, 'doc' | 'start' | 'diagramsMade' | 'layersUpdated'>, isNew: boolean, results: OpResult[]): void {
-  const addedAt = new Map(results.flatMap(({ op, id }, index) => (op === 'addLayer' && id !== undefined ? [[id, index] as const] : [])))
-  if (addedAt.size === 0) return
+function withoutFirstLayers({ doc, start, diagramsMade, layersUpdated, layersAdded }: Pick<Context, 'doc' | 'start' | 'diagramsMade' | 'layersUpdated' | 'layersAdded'>, isNew: boolean, results: OpResult[]): void {
+  if (layersAdded.size === 0) return
   for (const { diagramId, content } of allScopes(doc)) {
     const made = diagramId === null ? undefined : diagramsMade.get(diagramId)
     const first = made?.first ?? firstLayerAlone(diagramId === null ? start : start.diagrams?.[diagramId])
-    if (first === undefined || layersUpdated.has(first)) continue
-    const given = content.layers.flatMap((layer) => addedAt.get(layer.id) ?? [])
+    if (first === undefined || layersUpdated.has(spotOf(diagramId, first))) continue
+    const given = content.layers.flatMap((layer) => layersAdded.get(spotOf(diagramId, layer.id)) ?? [])
     const unneeded = given.length === 0 ? undefined : firstLayerUnneeded(content, first, made !== undefined || (isNew && diagramId === null))
     if (!unneeded) continue
     dropFirstLayer(content, unneeded)
@@ -10318,7 +10471,7 @@ const startsWithOneLayer = (id: ID, layer: Layer): string => `Created sub-diagra
 function emptyLayersTrue({ doc, diagramsMade, layersUpdated }: Pick<Context, 'doc' | 'diagramsMade' | 'layersUpdated'>, results: OpResult[]): void {
   for (const [id, { index, first }] of diagramsMade) {
     const content = doc.diagrams?.[id]
-    const stands = content?.layers.some((layer) => layer.id === first) && !layersUpdated.has(first) && !thingsOnLayers(content.nodes)[first]
+    const stands = content?.layers.some((layer) => layer.id === first) && !layersUpdated.has(spotOf(id, first)) && !thingsOnLayers(content.nodes)[first]
     if (stands) continue
     const { say: _said, ...rest } = results[index]
     results[index] = rest
@@ -10439,22 +10592,24 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
     const ids = new Ids(work)
     const warnings: string[] = []
     const results: OpResult[] = []
-    const placedForYou = new Set<ID>()
+    const placedForYou = new Set<Spot>()
     const reachesOutSaid = new Set<string>()
     const turnsEnded = new Set<DiagramContent>()
     const scenariosSet = new Set<ID>()
     const connectorsNoted: ConnectorNoted[] = []
-    const unexplained = new Map<ID, Explanation>()
+    const unexplained = new Map<Spot, Explanation>()
     const written = { explanations: 0 }
     const arranging = { work: 0 }
     const searching: Context['searching'] = { work: 0 }
     const walking: Context['walking'] = { work: 0 }
     const intended = { work: 0 }
+    const svgWork = svgWorkOfBatch()
     const zonesCounted = { work: 0 }
     const loopsFound: LoopsKept['found'] = new Map()
     const laidOnOriginals: Context['laidOnOriginals'] = new Map()
     const diagramsMade: Context['diagramsMade'] = new Map()
     const layersUpdated: Context['layersUpdated'] = new Set()
+    const layersAdded: Context['layersAdded'] = new Map()
     const hand = batchHand(start)
     let loopCounts: HomeLoopCounts | undefined
     const labelled: Context['labelled'] = new Map()
@@ -10507,7 +10662,7 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
         if (walking.work > BATCH_WORK_AT_MOST && index > 0) fail(walking.cards ? `${TOO_MUCH_WORK} ${CARD_BY_ITS_ID}` : TOO_MUCH_WORK)
       }
       const firstMarking = name === 'markIntended' && intended.work === 0
-      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, searching, walking, askTheCount, intended, zonesCounted, loopsFound, laidOnOriginals, diagramsMade, layersUpdated, hand, loopCounts, labelled, byName, spots, spotsSure, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, hasDiagram: opts.hasDiagram, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, searching, walking, askTheCount, intended, svgWork, zonesCounted, loopsFound, laidOnOriginals, diagramsMade, layersUpdated, layersAdded, hand, loopCounts, labelled, byName, spots, spotsSure, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, hasDiagram: opts.hasDiagram, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
       // Where the operation before said a bar by hand or gave one a column, the bars follow now: this operation meets
       // the drawing that one operation a batch leaves. A diagram that the batch holds no more is left.
       for (const content of barsBehind) if (diagramIdIn(work, content) !== undefined) laySankeysNow(c, content)
@@ -10539,6 +10694,8 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
       // A decision follows its shape into the diagram of a wrap and out of one that was unwrapped, as it does on the
       // page. At once: the batch's end cannot tell where a shape went that the batch itself added.
       if (before) work.decisions = followDecisions(before, work).decisions
+      // What came along stays in use on its new level until the batch has ended, also where the batch removes it there.
+      if (MOVES_BETWEEN_DIAGRAMS.includes(name)) for (const { diagramId, content } of allScopes(work)) for (const id of idsWithin(content)) c.ids.claimIn(diagramId, id)
     })
 
     for (const orphan of pruneSubDiagrams(work)) {
@@ -10549,7 +10706,7 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
       }
     }
     emptyLayersTrue({ doc: work, diagramsMade, layersUpdated }, results)
-    withoutFirstLayers({ doc: work, start, diagramsMade, layersUpdated }, isNew, results)
+    withoutFirstLayers({ doc: work, start, diagramsMade, layersUpdated, layersAdded }, isNew, results)
     // The net for what no operation counted (a diagram that was pruned): no end is left saying a shape that is not there. It says nothing.
     letGoOfWays(work)
     sayAsRead(work, results, connectorsNoted)
@@ -10584,7 +10741,8 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
     // Nor does a file keep more Sankeys than so many, in one diagram or in all: a batch may not leave more than stood before it.
     const tooManySankeys = grewPastSankeys(doc, left)
     if (tooManySankeys) throw new OpError(0, 'batch', holdsNoMore(tooManySankeys))
-    // And a decision keeps the name that each thing it is about has now, as it does after every edit on the page.
+    // And a decision keeps the name that each thing it is about has now, as it does after every edit on the page. It has
+    // followed each move already. Here an id that is gone from one diagram and new in another is no move: it is another thing.
     // A Sankey follows last, so that its places win: its bars and bands lie as its amounts say.
     // In a diagram whose Sankeys the batch laid itself, it carried what was carried until then: the last step takes a Sankey as carried from there on.
     const laidAs = new Map<ID | null, SankeyTables>()
@@ -10592,7 +10750,7 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
       const id = diagramIdIn(work, content)
       if (id !== undefined) laidAs.set(id, laid)
     }
-    const after = withSankeysSettled(start, followDecisions(start, left), false, laidAs)
+    const after = withSankeysSettled(start, followDecisions({ ...left }, left), false, laidAs)
     sayBarsCarried(start, work, after, results, barsNoted)
     // Nor is a file read that is longer than so many characters: a batch may not leave a drawing that is written longer.
     const tooLong = writtenTooLong(after)

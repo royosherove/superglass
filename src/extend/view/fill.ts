@@ -349,7 +349,7 @@ function ranked(source: ShapeSource, rows: readonly ShapeRow[], by: FieldInfo, d
 /**
  * The shape of the diagram on the stage that a shape of the run is drawn on there: itself, or the shape it is
  * inside, however deep. Undefined when nothing of that diagram leads to it. The walk is the one Simulate's and
- * Bottleneck's plates take (`standsOn` of src/ui/factory/simulate/model/plates.ts and of bottleneck/stageNotes.ts),
+ * Bottleneck's plates take (`standsOn` of src/ui/factory/simulate/model/standsOn.ts),
  * which a pure file may not import.
  */
 function standsOn(graph: FactoryGraph, id: StationId, scope: StationId): Station | undefined {

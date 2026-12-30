@@ -11,7 +11,7 @@ import { TODAY_LIMITS, TODAY_NUMBERS, type Today } from '../../model/today'
 import { isState } from '../../model/shapeState'
 import { asTextSizeField } from '../../model/textSize'
 import { flattenToRoot } from '../../model/diagrams'
-import type { ArchDocument, DiagramContent, DocSettings, EdgeFactory, EdgeItem, ExplanationBlock, FactoryDoc, HomeLoop, ID, Layer, NodeFactory, NodeItem, NodeRef, NodeStyle, RunSummary, Sankey, ScenarioStep, ShapeKind, SubDiagram } from '../../model/types'
+import type { ArchDocument, DiagramContent, DocSettings, EdgeFactory, EdgeItem, ExplanationBlock, FactoryDoc, HomeLoop, ID, Layer, NodeFactory, NodeItem, NodeRef, NodeStyle, RunSummary, Sankey, ScenarioStep, ShapeKind, ShapeWas, SubDiagram } from '../../model/types'
 import { EXPLAIN_LIMITS, pictureOf, videoIdOf, videoStartOf } from '../../model/explanationRead'
 import { DOCUMENT_FORMAT, LIMITS, parseDocument, serializeDocument } from '../../model/validate'
 import { isCopiedShapeId } from '../../packs/id'
@@ -88,15 +88,16 @@ type CompleteStep = CompleteFields<Omit<ScenarioStep, 'startsAgain' | 'looks'>> 
  * artwork, never both (`partsLook` of the validator), so these shapes, which hold artwork, hold no parts. And none
  * names a file of the document's table (`file`): the fixture has no table, as every drawing made before there was one.
  * The word of a group (`groupId`) is left to each shape: a file holds it only where two shapes of one layer wear the
- * same word, and a shape that stands alone on its layer has no shape to share one with. And none changes into
+ * same word, and a shape that stands alone on its layer has no shape to share one with. So is what a shape was before a
+ * turn of notation (`was`): only a turned shape says it. And none changes into
  * another shape from a later phase on (`later`): each comes in with the second phase and is gone from the third,
  * so no phase lies between for a change to be from. validate.later.test.ts holds that field. And none says how its
  * label reads (`labelAs`) or has pictures that its lines name (`pictures`): a sticky note alone does, and every
  * shape of the fixture says a concept. validate.notePictures.test.ts holds that list.
  */
 type CompleteShape =
-  | (CompleteFields<Omit<NodeItem, 'kind' | 'style' | 'art' | 'artSvg' | 'parts' | 'file' | 'groupId' | 'later' | 'labelAs' | 'pictures'>> & { kind: Exclude<ShapeKind, 'art'>; style: CompleteStyle; art?: never; artSvg?: never; parts?: never; file?: never; groupId?: ID; later?: never; labelAs?: never; pictures?: never })
-  | (CompleteFields<Omit<NodeItem, 'kind' | 'style' | 'parts' | 'file' | 'groupId' | 'later' | 'labelAs' | 'pictures'>> & { kind: 'art'; style: CompleteStyle; parts?: never; file?: never; groupId?: ID; later?: never; labelAs?: never; pictures?: never })
+  | (CompleteFields<Omit<NodeItem, 'kind' | 'style' | 'art' | 'artSvg' | 'parts' | 'file' | 'groupId' | 'was' | 'later' | 'labelAs' | 'pictures'>> & { kind: Exclude<ShapeKind, 'art'>; style: CompleteStyle; art?: never; artSvg?: never; parts?: never; file?: never; groupId?: ID; was?: ShapeWas; later?: never; labelAs?: never; pictures?: never })
+  | (CompleteFields<Omit<NodeItem, 'kind' | 'style' | 'parts' | 'file' | 'groupId' | 'was' | 'later' | 'labelAs' | 'pictures'>> & { kind: 'art'; style: CompleteStyle; parts?: never; file?: never; groupId?: ID; was?: ShapeWas; later?: never; labelAs?: never; pictures?: never })
 
 /**
  * The style of a shape that leaves nothing out but what a drawing look kept of it. A shape of the fixture says
@@ -703,6 +704,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
             strokeOpacity: 0.75,
           },
           concept: 'cache',
+          was: 'database',
           sim: { role: 'auto', rate: 1.5, delay: 2, routing: 'all' },
           factory: RUN_SHAPE,
           imageSrc: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
@@ -1077,6 +1079,14 @@ export function problems(doc: ArchDocument): string[] {
   const inLook = (doc.settings as { palette?: unknown } | undefined)?.palette !== undefined
   /** A concept of the catalogue, as the reader asks it: an AWS tile is one too. */
   const concept = (value: unknown) => typeof value === 'string' && conceptById(value) !== undefined
+  /** What a shape was before a turn of notation: another ready-made shape, or a plain outline that is no picture. */
+  const isWas = (was: unknown, is: unknown, w: string): boolean => {
+    if (typeof was === 'string') return was !== is && concept(was)
+    if (!plain(was, `${w} was`, [], ['concept', 'kind', 'set'])) return false
+    check(!('set' in was) || (Array.isArray(was.set) && was.set.length > 0 && was.set.every((name) => typeof name === 'string')), `${w} was: what was set`)
+    if ('concept' in was) return !('kind' in was) && 'set' in was && was.concept !== is && concept(was.concept)
+    return typeof was.kind === 'string' && Object.hasOwn(KINDS, was.kind) && was.kind !== 'art' && was.kind !== 'image'
+  }
   const label = (value: unknown) => typeof value === 'string' && value.length <= 10_000 && !CONTROL.test(value)
   const name = (value: unknown) =>
     typeof value === 'string' && value.trim() !== '' && value.length <= 200 && !/[\n\t]/.test(value) && !CONTROL.test(value)
@@ -1133,12 +1143,12 @@ export function problems(doc: ArchDocument): string[] {
   const changesLater = (node: Raw, w: string) => {
     const later: unknown[] = Array.isArray(node.later) ? node.later : []
     check(later.length >= 1 && later.length <= 12, `${w} changes shape 1 to 12 times`)
-    let before = { rank: Math.max(0, phaseOrder.indexOf(node.phase)), concept: node.concept, kind: node.kind }
+    let before = { rank: Math.max(0, phaseOrder.indexOf(node.phase)), concept: node.concept, was: JSON.stringify(node.was), kind: node.kind }
     let stands: unknown = node.position
     const gone = 'until' in node ? phaseOrder.indexOf(node.until) : phaseOrder.length
     for (const [index, change] of later.entries()) {
       const c = `${w} change of shape ${index + 1}`
-      if (!plain(change, c, ['from'], ['concept', 'kind', 'position', 'label', 'size'])) continue
+      if (!plain(change, c, ['from'], ['concept', 'was', 'kind', 'position', 'label', 'size'])) continue
       const rank = phaseOrder.indexOf(change.from)
       check(rank > before.rank && rank < gone, `${c} is from a phase after the one before it and before the shape is gone`)
       check('concept' in change || 'kind' in change || 'position' in change || 'label' in change || 'size' in change, `${c} says something`)
@@ -1146,9 +1156,10 @@ export function problems(doc: ArchDocument): string[] {
       check(!('concept' in change && 'kind' in change), `${c} says at the most one of a ready-made shape and an outline`)
       if (node.kind === 'zone') check(!('concept' in change || 'kind' in change || 'label' in change), `${c} of a zone says a place and a size alone`)
       // As on a shape, the id of a shape of a copied pack stands while its pack is away.
-      if ('concept' in change) check((concept(change.concept) || isCopiedShapeId(change.concept as string)) && conceptById(change.concept as string)?.kind !== 'zone' && change.concept !== before.concept, `${c} concept`)
+      if ('concept' in change) check((concept(change.concept) || isCopiedShapeId(change.concept as string)) && conceptById(change.concept as string)?.kind !== 'zone' && (change.concept !== before.concept || ('was' in change && JSON.stringify(change.was) !== before.was)), `${c} concept`)
+      if ('was' in change) check('concept' in change && isWas(change.was, change.concept, c), `${c} was`)
       if ('kind' in change) check(typeof change.kind === 'string' && Object.hasOwn(KINDS, change.kind) && !['art', 'image', 'zone'].includes(change.kind) && (before.concept !== undefined || change.kind !== before.kind), `${c} kind`)
-      before = { rank, concept: 'concept' in change || 'kind' in change ? change.concept : before.concept, kind: 'kind' in change ? change.kind : before.kind }
+      before = { rank, concept: 'concept' in change || 'kind' in change ? change.concept : before.concept, was: 'concept' in change || 'kind' in change ? JSON.stringify(change.was) : before.was, kind: 'kind' in change ? change.kind : before.kind }
       if ('size' in change && plain(change.size, `${c} size`, [], ['width', 'depth', 'height'])) {
         const { width, depth, height } = change.size
         check(width !== undefined || depth !== undefined || height !== undefined, `${c} size names a measure`)
@@ -1533,7 +1544,7 @@ export function problems(doc: ArchDocument): string[] {
             node,
             w,
             ['id', 'layerId', 'kind', 'label', 'position', 'lift', 'size', 'rotation', 'style'],
-            ['labelAs', 'pictures', 'groupId', 'concept', 'sim', 'factory', 'imageSrc', 'file', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'art', 'artSvg', 'parts', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'],
+            ['labelAs', 'pictures', 'groupId', 'concept', 'was', 'sim', 'factory', 'imageSrc', 'file', 'locked', 'state', 'accountId', 'explodesTo', 'linkedDiagram', 'art', 'artSvg', 'parts', 'explainedBy', 'mark', 'startPoint', 'endPoint', 'phase', 'until', 'later'],
           )
         ) {
           continue
@@ -1591,6 +1602,7 @@ export function problems(doc: ArchDocument): string[] {
           check(bool(s.bold) && bool(s.italic), `${w} style flags`)
         }
         if ('concept' in node) check(concept(node.concept), `${w} concept`)
+        if ('was' in node) check('concept' in node && isWas(node.was, node.concept, w), `${w} was`)
         if ('sim' in node && plain(node.sim, `${w} sim`, [], ['role', 'rate', 'delay', 'routing'])) {
           const s = node.sim
           if ('role' in s) check(['auto', 'source', 'process', 'sink'].includes(s.role as string), `${w} sim role`)

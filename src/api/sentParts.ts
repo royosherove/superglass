@@ -8,9 +8,10 @@
 import type { NodeItem, Size3 } from '../model/types'
 import { bodyParts } from '../solid/body'
 import { readParts } from '../solid/parts'
-import type { ShapeParts } from '../solid/parts'
+import type { ShapeParts, SvgDoor } from '../solid/parts'
 import { baseOf, fit, solidOf } from '../solid/solid'
 import { builtWords } from '../solid/words'
+import type { OutOfSvg } from '../solid/words'
 import { showBare } from './fields'
 import type { Fields } from './fields'
 
@@ -35,11 +36,12 @@ export function readSentParts(f: Fields): unknown {
  * Judges the parts an operation sent. Usable parts come back as the app keeps them; anything else is refused in
  * one answer that says EVERY thing that is wrong, each in a sentence that names its part. `shapes`: the shapes
  * an `updateShape` names, which must be one shape that is a picture or a figure of its own already, and no concept.
+ * `svg`: the door for a part that is a picture (./svgPart.ts), which an operation has and a dropped file has not.
  */
-export function sentParts(value: unknown, beside: SentBeside = {}, shapes?: readonly Pick<NodeItem, 'id' | 'kind' | 'concept'>[]): SentParts {
+export function sentParts(value: unknown, beside: SentBeside = {}, shapes?: readonly Pick<NodeItem, 'id' | 'kind' | 'concept'>[], svg?: SvgDoor): SentParts {
   const clash = (shapes && wrongShapes(shapes)) ?? clashOf(beside)
   if (clash) return { ok: false, refusal: clash }
-  const read = readParts(value)
+  const read = readParts(value, svg)
   if (!read.ok) return { ok: false, refusal: `"parts" cannot be used: ${read.problems.join(' ')} ${HOW}` }
   const built = solidOf(read.parts)
   if (!built.ok) return { ok: false, refusal: `"parts" cannot be used: ${built.problem}` }
@@ -90,9 +92,9 @@ export function standOnBase(node: NodeItem): void {
 /**
  * What was built, for the operation's answer: the size the shape keeps (its base), and one sentence that counts
  * the parts and the triangles, measures the figure as it stands and says how to look at it. Null for a shape
- * that is no figure.
+ * that is no figure. `svg`: what of the parts came out of a picture with this operation.
  */
-export function builtParts(node: Pick<NodeItem, 'kind' | 'label' | 'size' | 'parts'>): { size: Size3; note: string } | null {
+export function builtParts(node: Pick<NodeItem, 'kind' | 'label' | 'size' | 'parts'>, svg?: OutOfSvg): { size: Size3; note: string } | null {
   const parts = bodyParts(node)
   const built = parts ? solidOf(parts) : null
   if (!parts || !built?.ok) return null
@@ -100,5 +102,5 @@ export function builtParts(node: Pick<NodeItem, 'kind' | 'label' | 'size' | 'par
   const scale = fit(solid, node.size)
   const fitted = { width: solid.width * scale, height: solid.height * scale, depth: solid.depth * scale }
   // The sentence sets the name between quotation marks of its own: it is handed the label as a message says a text, without those marks.
-  return { size: { ...node.size }, note: builtWords(showBare(node.label), parts.parts.length, solid.triangles, fitted) }
+  return { size: { ...node.size }, note: builtWords(showBare(node.label), parts.parts.length, solid.triangles, fitted, svg) }
 }

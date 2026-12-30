@@ -50,7 +50,7 @@ import { bringLayerBack, bringLayersBack, hiddenByPersonNamed, letWindowGo, orbi
 import { phasesOf } from '../model/phases'
 import type { ArchDocument, ID, NodeItem, SavedView } from '../model/types'
 import { useDoc } from '../store/docStore'
-import { askedByAgent, breakpointsNow, breakpointsToPutBack, MOST_BREAKPOINTS, useRunDebug } from '../store/runDebug'
+import { askedByAgent, breakpointsNow, breakpointsToPutBack, hasBreakpoint, MOST_BREAKPOINTS, useRunDebug } from '../store/runDebug'
 import { FACTORY_LENSES, FACTORY_VIEWS, isAddedView, isBuiltInView, useUI } from '../store/uiStore'
 import type { AddedView, AppMode, FactoryLens, FactoryView, UIState, ViewMode, ViewPreset } from '../store/uiStore'
 import { BACK_TO_BREAKPOINT, BREAKPOINT, CLEAR_ALL, TO_BREAKPOINT } from '../ui/breakpoints/ids'
@@ -1205,7 +1205,7 @@ async function applyBreakpoint(a: Record<string, unknown>): Promise<boolean | st
     const why = commandUnavailable(id)
     return why === undefined ? false : refusedBecause(why)
   }
-  const standing = (): ReadonlySet<ID> => breakpointsNow(useDoc.getState().doc)
+  const howMany = (): number => breakpointsNow(useDoc.getState().doc).size
   switch (verb) {
     case 'set':
     case 'clear': {
@@ -1214,24 +1214,24 @@ async function applyBreakpoint(a: Record<string, unknown>): Promise<boolean | st
       const back = backSaid(await pickShape(shape, false))
       const selected = useUI.getState().selection.nodeIds
       if (selected.length !== 1 || selected[0] !== shape) return refusedBecause(BREAKPOINT_SAID.gone)
-      const has = standing().has(shape)
+      const has = hasBreakpoint(useDoc.getState().doc, shape)
       if (has === (verb === 'set')) return nothing(has ? BREAKPOINT_SAID.hasOne : BREAKPOINT_SAID.hasNone)
       const pressed = press(BREAKPOINT)
       if (pressed !== true) return pressed
       // The one past the most a drawing takes: the command said so on the page, and set none.
-      if (verb === 'set' && !standing().has(shape)) return refusedBecause(tooMany(MOST_BREAKPOINTS))
+      if (verb === 'set' && !hasBreakpoint(useDoc.getState().doc, shape)) return refusedBecause(tooMany(MOST_BREAKPOINTS))
       return [DID.done, ...(verb === 'clear' ? [cleared(1)] : []), ...back].join('; ')
     }
     case 'clearAll':
     case 'putBack': {
-      const count = standing().size
+      const count = howMany()
       const toPutBack = count === 0 ? breakpointsToPutBack(useDoc.getState().doc) : 0
       if (verb === 'clearAll' && toPutBack > 0) return nothing(BREAKPOINT_SAID.noneSet)
       if (verb === 'putBack' && count > 0) return nothing(BREAKPOINT_SAID.someSet)
       if (verb === 'putBack' && toPutBack === 0) return refusedBecause(BREAKPOINT_SAID.noneToPutBack)
       const pressed = press(CLEAR_ALL)
       if (pressed !== true) return pressed
-      return `${DID.done}; ${verb === 'clearAll' ? clearedAll(count, undefined) : putBack(standing().size)}`
+      return `${DID.done}; ${verb === 'clearAll' ? clearedAll(count, undefined) : putBack(howMany())}`
     }
     default: {
       // Basic's data flow keeps no record to jump in: it is played to the next breakpoint.

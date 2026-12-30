@@ -35,8 +35,11 @@ export interface MovieDoor {
   scenario: (reference: string) => Scenario | undefined
   /** The camera under `key` of `f`, read as a step's "shot" is: "whole" or a pose, by the one reader and the one refusal of a pose. `field`: how the refusal names where it stands. */
   pose: (f: Fields, field: string, key: string) => CameraPose | 'whole' | undefined
-  /** The shape of the main diagram that a name or an id means, as every operation finds one. `field`: how a refusal names it. */
-  shape: (reference: unknown, field: string) => ID
+  /**
+   * The shape that a name or an id means in the diagram that a camera mark is in, else in the main diagram, as every
+   * operation finds one. `inside`: that diagram, where it is not the main one. `field`: how a refusal names it.
+   */
+  shape: (reference: unknown, field: string, inside: ID | undefined) => ID
 }
 
 /** What an operation on a movie did: the movie, and the one sentence of the answer. */
@@ -161,7 +164,7 @@ function readAt(f: Fields, where: string, telling: Telling, door: MovieDoor): Ma
  * (read as a step's "shot" is), shapes by their names with a viewpoint, or a saved view by its name, which is
  * kept as the camera it is now.
  */
-function readView(f: Fields, where: string, door: MovieDoor): MarkView | undefined {
+function readView(f: Fields, where: string, inside: ID | undefined, door: MovieDoor): MarkView | undefined {
   const written = f.peek('view')
   if (written === undefined) return undefined
   if (written === 'step') return 'step'
@@ -171,7 +174,7 @@ function readView(f: Fields, where: string, door: MovieDoor): MarkView | undefin
     const viewpoint = view?.oneOf('viewpoint', MOVIE_VIEWPOINTS)
     view?.finish()
     if (!Array.isArray(frame) || frame.length === 0 || frame.length > MOVIE_LIMITS.frame) return door.fail(`"${where}.view.frame" must be a list of 1 to ${MOVIE_LIMITS.frame} shapes, each by its name or id, not ${show(frame)}.`)
-    const shapes = frame.map((shape, index) => door.shape(shape, `${where}.view.frame[${index}]`))
+    const shapes = frame.map((shape, index) => door.shape(shape, `${where}.view.frame[${index}]`, inside))
     return viewpoint === undefined ? { frame: shapes } : { frame: shapes, viewpoint }
   }
   if (isRecord(written) && 'saved' in written) {
@@ -193,25 +196,32 @@ function readView(f: Fields, where: string, door: MovieDoor): MarkView | undefin
 }
 
 /** What an orbit turns round and how fast, as an operation says it; undefined where it says nothing. */
-function readOrbit(f: Fields, where: string, door: MovieDoor): MarkOrbit | undefined {
+function readOrbit(f: Fields, where: string, inside: ID | undefined, door: MovieDoor): MarkOrbit | undefined {
   const orbit = f.object('orbit')
   if (!orbit) return undefined
   const about = orbit.peek('about')
   const degreesPerSecond = orbit.number('degreesPerSecond', -MOVIE_LIMITS.turn, MOVIE_LIMITS.turn)
   orbit.finish()
-  return { ...(about === undefined ? {} : { about: { node: door.shape(about, `${where}.orbit.about`) } }), ...(degreesPerSecond === undefined ? {} : { degreesPerSecond }) }
+  return { ...(about === undefined ? {} : { about: { node: door.shape(about, `${where}.orbit.about`, inside) } }), ...(degreesPerSecond === undefined ? {} : { degreesPerSecond }) }
+}
+
+/** The diagram inside a shape that a camera mark at this moment is in: its step's. None for the main diagram, and for a moment that names no step. */
+function insideAt(at: MarkAt, { story }: Telling): ID | undefined {
+  const step = typeof at === 'object' && 'step' in at ? story?.steps.find((one) => one.id === at.step) : undefined
+  return (step?.hops[0] ?? step?.at)?.diagram
 }
 
 /** A camera mark as "addMark" or "setMark" says it: what `was` there stays where the operation says nothing. */
 function readMark(f: Fields, where: string, was: CameraMark | undefined, id: ID, telling: Telling, door: MovieDoor): CameraMark {
   const at = readAt(f, where, telling, door) ?? was?.at ?? door.fail(`"${where}.at" is required: ${AT_FORMS}.`)
-  const view = readView(f, where, door) ?? was?.view ?? door.fail(`"${where}.view" is required: ${VIEW_FORMS}.`)
+  const inside = insideAt(at, telling)
+  const view = readView(f, where, inside, door) ?? was?.view ?? door.fail(`"${where}.view" is required: ${VIEW_FORMS}.`)
   // The path plays "step" on a step alone: such a camera mark would be kept and never shown.
   if (view === 'step' && (at === 'start' || at === 'end')) door.fail(`"${where}.view" "step" is the view of a step, and "${where}.at" ${show(at)} is no step: say the moment by { "step": <a step's number or id> }, or the view by "whole", a camera, shapes or a saved view.`)
   const way = f.oneOf('way', WAYS_SAID)
   const seconds = f.number('seconds', MOVIE_LIMITS.way.least, MOVIE_LIMITS.way.most)
   const then = f.oneOf('then', THENS_SAID)
-  const orbit = readOrbit(f, where, door)
+  const orbit = readOrbit(f, where, inside, door)
   f.finish()
   const mark: CameraMark = { ...was, id, at, view }
   if (way === 'cut') mark.way = way

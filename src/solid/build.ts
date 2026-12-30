@@ -136,7 +136,7 @@ function buildPart(mesh: Mesh, part: ShapePart): void {
 }
 
 /** Turns a point about x, then y, then z (degrees), about the origin. */
-function turner(turn: Triple | undefined): Place {
+export function turner(turn: Triple | undefined): Place {
   if (!turn) return (p) => p
   const [cx, cy, cz] = turn.map((degrees) => Math.cos((degrees * Math.PI) / 180))
   const [sx, sy, sz] = turn.map((degrees) => Math.sin((degrees * Math.PI) / 180))
@@ -260,10 +260,11 @@ function outline(mesh: Mesh, path: string, height: number, place: Place, turned:
 
 type Corner = [Point, Point, Point]
 
-const turnOf = (a: Point, b: Point, c: Point): number => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+/** Twice the area of the three points: above 0 where they turn the way `ringArea` counts as positive, 0 on one line. */
+export const turnOf = (a: Point, b: Point, c: Point): number => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
 
 /** True when the stretches a-b and c-d cross each other away from their ends. */
-function crosses(a: Point, b: Point, c: Point, d: Point): boolean {
+export function crosses(a: Point, b: Point, c: Point, d: Point): boolean {
   return turnOf(a, b, c) * turnOf(a, b, d) < 0 && turnOf(c, d, a) * turnOf(c, d, b) < 0
 }
 

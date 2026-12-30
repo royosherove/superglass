@@ -9,7 +9,8 @@ import { sayKind } from '../../../factory/waits'
 import type { Constraint, Wait, Waiting } from '../../../factory/waits'
 import { lineAtReviewer } from '../../../factory/waits/testkit'
 import type { ScenarioChange, WhatIf } from '../../../model/types'
-import { chainOf, platesOf, standsOn } from './stageNotes'
+import { standsOn } from '../simulate/model/standsOn'
+import { chainOf, platesOf } from './stageNotes'
 import type { NotesInput } from './stageNotes'
 
 /*

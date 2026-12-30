@@ -13,7 +13,7 @@ For more than three diagrams, or diagrams inside shapes. Do the steps in this or
    sg start --no-open --no-connect
    ```
 2. **Choose the shapes** for the whole job at once, all in one call: `sg catalogue --search "<word>" --search "<word>"`. Keep a list of the ids that you will use.
-3. **One file of operations a diagram**, named by its id in lower case: `orders.ops.json`. Give layers, shapes and connectors an `id` of your own. An `id` is used once in the whole drawing, the diagrams inside its shapes included.
+3. **One file of operations a diagram**, named by its id in lower case: `orders.ops.json`. Give layers, shapes, connectors and the diagrams inside shapes an `id` of your own. An `id` is used once in its diagram: two diagrams may each have a `db`. The id of a diagram is used once in the whole drawing.
 
    ```json
    [

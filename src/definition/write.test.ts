@@ -52,6 +52,10 @@ describe('the kept drawing', () => {
     expect(written(FIRST_DRAWING, map, 'Untitled diagram').text).toBe(kept)
   })
 
+  it('is the same file for the drawing turned to a C4 model', () => {
+    expect(written([...FIRST_DRAWING, { op: 'setNotation', to: 'c4', map: { 'abstract-slot': 'c4-container' } }], map, 'Untitled diagram')).toEqual(written(FIRST_DRAWING, map, 'Untitled diagram'))
+  })
+
   it('says its factory, how many slots and forms it holds, and that nothing is left out', () => {
     expect(written(FIRST_DRAWING, map, 'Untitled diagram')).toMatchObject({ factory: 'city-bikes', slots: 6, forms: 1, leftOut: [] })
   })

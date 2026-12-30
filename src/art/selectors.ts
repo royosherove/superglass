@@ -13,6 +13,8 @@
  * anything else in it is outside the set and is left out.
  */
 
+import type { SvgElement, SvgNode } from './svgTree'
+
 /** Letters gone through for one step of a picture's budget. */
 export const LETTERS_A_STEP = 8
 
@@ -376,9 +378,9 @@ export function readSelectors(text: string): SelectorsRead {
 /** Where an element stands under its parent. */
 export interface Standing {
   /** The element it stands in; null at the top of the document. */
-  parent: Element | null
+  parent: SvgElement | null
   /** The element before it under the same parent. */
-  before: Element | null
+  before: SvgElement | null
   /** Its place among the elements under its parent, from 1. */
   place: number
   /** It is the top element of its document. */
@@ -390,7 +392,7 @@ export interface Standing {
 /** The elements under one parent, and how far the selectors of the picture have looked back along them. */
 export interface Row {
   /** In their order. */
-  elements: Element[]
+  elements: SvgElement[]
   /** What each compound that stands on the left of a `~` has been asked of the row. Null until a question has paid for a walk along it. */
   walked: Map<Link, Walked> | null
 }
@@ -411,10 +413,10 @@ export interface Asked {
   /** Draws the steps on the budget; false where they are not there, and nothing more is then held. */
   afford(steps: number): boolean
   /** Undefined for an element that is not of the picture's document. */
-  standing(el: Element): Standing | undefined
-  classes(el: Element): ReadonlySet<string>
+  standing(el: SvgElement): Standing | undefined
+  classes(el: SvgElement): ReadonlySet<string>
   /** What the element says under the name of an attribute; null where it has none of that name. */
-  attribute(el: Element, name: string): string | null
+  attribute(el: SvgElement, name: string): string | null
 }
 
 const ELEMENT_NODE = 1
@@ -425,22 +427,22 @@ const DOCUMENT_NODE = 9
  * walk can leave the picture by its ancestors and by what stands before it. What the picture passes over stands
  * nowhere: it has no place among the children of its parent, and nothing in it is gone to.
  */
-export function standings(root: Element, passed: ReadonlySet<Element>): Map<Element, Standing> {
-  let top: Node = root
+export function standings(root: SvgElement, passed: ReadonlySet<SvgElement>): Map<SvgElement, Standing> {
+  let top: SvgNode = root
   while (top.parentNode) top = top.parentNode
-  const found = new Map<Element, Standing>()
-  const parents: Node[] = [top]
+  const found = new Map<SvgElement, Standing>()
+  const parents: SvgNode[] = [top]
   // The list grows as it is gone through: every element is a parent in its turn.
   for (let at = 0; at < parents.length; at++) {
     const above = parents[at]
     const row: Row = { elements: [], walked: null }
-    let before: Element | null = null
+    let before: SvgElement | null = null
     for (let node = above.firstChild; node; node = node.nextSibling) {
       if (node.nodeType !== ELEMENT_NODE) continue
-      const el = node as Element
+      const el = node as SvgElement
       if (passed.has(el)) continue
       row.elements.push(el)
-      found.set(el, { parent: above.nodeType === ELEMENT_NODE ? (above as Element) : null, before, place: row.elements.length, root: above.nodeType === DOCUMENT_NODE, row })
+      found.set(el, { parent: above.nodeType === ELEMENT_NODE ? (above as SvgElement) : null, before, place: row.elements.length, root: above.nodeType === DOCUMENT_NODE, row })
       parents.push(el)
       before = el
     }
@@ -466,7 +468,7 @@ function counts({ a, b }: Counted, place: number): boolean {
 }
 
 /** True where the element is what the compound says. A value is compared only where it is as long as the attribute's. */
-function holds(compound: Compound, el: Element, asked: Asked): boolean {
+function holds(compound: Compound, el: SvgElement, asked: Asked): boolean {
   if (compound.tag !== '' && el.localName !== compound.tag) return false
   for (const id of compound.ids) if (asked.attribute(el, 'id') !== id) return false
   if (compound.classes.length > 0) {
@@ -496,13 +498,13 @@ function holds(compound: Compound, el: Element, asked: Asked): boolean {
  * it would without that, and all the questions that one selector is asked hold each element of a row once at
  * the most for each of its `~`.
  */
-export function selects(selector: Selector, el: Element, asked: Asked): boolean {
+export function selects(selector: Selector, el: SvgElement, asked: Asked): boolean {
   const { links } = selector
   let spent = false
-  const parentOf = (of: Element): Element | null => asked.standing(of)?.parent ?? null
-  const beforeOf = (of: Element): Element | null => asked.standing(of)?.before ?? null
+  const parentOf = (of: SvgElement): SvgElement | null => asked.standing(of)?.parent ?? null
+  const beforeOf = (of: SvgElement): SvgElement | null => asked.standing(of)?.before ?? null
   /** True where the compounds up to the one at `at` select the element. */
-  const upTo = (at: number, held: Element): boolean => {
+  const upTo = (at: number, held: SvgElement): boolean => {
     const { compound: last, joined } = links[at]
     if (!asked.afford(last.cost)) {
       spent = true
@@ -521,7 +523,7 @@ export function selects(selector: Selector, el: Element, asked: Asked): boolean 
    * The walk goes back from the element to where the earlier walks have found nothing, and writes down what it
    * finds; a walk that the budget ends writes nothing.
    */
-  const oneBefore = (at: number, held: Element): boolean => {
+  const oneBefore = (at: number, held: SvgElement): boolean => {
     const standing = asked.standing(held)
     if (!standing) return false
     const { row, place } = standing

@@ -34,7 +34,7 @@ import {
   tooMany,
 } from '../../runDebug/words'
 import { useDoc } from '../../store/docStore'
-import { breakpointsNow, breakpointsToPutBack, clearAllBreakpoints, MOST_BREAKPOINTS, putBackBreakpoints, setBreakpoints, takesBreakpoint, useRunDebug } from '../../store/runDebug'
+import { breakpointsNow, breakpointsToPutBack, clearAllBreakpoints, hasBreakpoint, MOST_BREAKPOINTS, putBackBreakpoints, setBreakpoints, takesBreakpoint, useRunDebug } from '../../store/runDebug'
 import { useUI } from '../../store/uiStore'
 import { BACK_TO_BREAKPOINT, BREAKPOINT, CLEAR_ALL, TO_BREAKPOINT } from './ids'
 import { sayAgainWhatWillNotStop } from './onStop'
@@ -55,8 +55,7 @@ function inHand(): { selected: number; shapes: ID[]; everyOneSet: boolean } {
   const { doc } = useDoc.getState()
   const selected = useUI.getState().selection.nodeIds.filter((id) => doc.nodes[id] !== undefined)
   const shapes = selected.filter((id) => takesBreakpoint(doc.nodes[id]))
-  const set = breakpointsNow(doc)
-  return { selected: selected.length, shapes, everyOneSet: shapes.length > 0 && shapes.every((id) => set.has(id)) }
+  return { selected: selected.length, shapes, everyOneSet: shapes.length > 0 && shapes.every((id) => hasBreakpoint(doc, id)) }
 }
 
 /** Says what the jump to the next breakpoint did, where the stop does not say itself: by the answer of the clock. */

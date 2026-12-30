@@ -4,7 +4,7 @@ import { formatClock, formatCount, formatSpan, nameNow } from '../factory/words'
 import { isExtensionId } from '../extend/id'
 import { known, knownById } from '../extend/known'
 import { packOfSetId } from '../extend/packs/packIconSet'
-import { allNodes, flattenToRoot } from '../model/diagrams'
+import { allNodes, flattenToRoot, ROOT_DIAGRAM } from '../model/diagrams'
 import { hasLoad, isTour, scenarioIdFromOutside, scenariosOf } from '../model/factory'
 import { homeLoopsOf } from '../model/homeLoop'
 import { cutTo } from '../model/line'
@@ -1657,12 +1657,13 @@ function readStop(input: unknown, ofRun: boolean): StopSaid | undefined {
 }
 
 /**
- * The shapes with a breakpoint that a tab names, cleaned: ids that a drawing may have, each once,
+ * The shapes with a breakpoint that a tab names, cleaned: ids that a drawing may have, one that several diagrams wear with its
+ * diagram and "/" before it, each once,
  * `MOST_BREAKPOINTS_SAID` at the most, and how many such ids the tab named, counted here. Undefined with none.
  */
 function readBreakpoints(input: unknown): BreakpointsSaid | undefined {
   const sent = isRecord(input) && Array.isArray(input.shapes) ? input.shapes.slice(0, MAX_IDS) : []
-  const shapes = [...new Set(sent.filter((id): id is ID => typeof id === 'string' && isUsableId(id)))]
+  const shapes = [...new Set(sent.filter((id): id is ID => typeof id === 'string' && id.split('/').length <= 2 && id.split('/').every(isUsableId)))]
   return shapes.length === 0 ? undefined : { count: shapes.length, shapes: shapes.slice(0, MOST_BREAKPOINTS_SAID) }
 }
 
@@ -2021,13 +2022,19 @@ function slidesClause(slides: SlidesSaid | undefined): string {
 /**
  * The line of the breakpoints: how many shapes have one, then each by its id and its label as an answer says a
  * name (`quoted`), in whichever diagram of the drawing it is: where two diagrams have a shape of that id, the
- * one of the stage (`onStage`), else the first diagram of the drawing that has it. An id that the drawing has no
- * shape for as `idSaid`.
+ * one of the stage (`onStage`), else the first diagram of the drawing that has it; one that the tab named with its
+ * diagram is said with it. An id that the drawing has no shape for as `idSaid`.
  */
 function breakpointsLine({ count, shapes }: BreakpointsSaid, document: ArchDocument | undefined, onStage: DiagramContent | undefined): string {
   const labels = new Map<ID, string>()
   for (const node of [...Object.values(onStage?.nodes ?? {}), ...(document ? allNodes(document).map((placed) => placed.node) : [])]) if (!labels.has(node.id)) labels.set(node.id, node.label)
-  const shapeSaid = (id: ID): string => {
+  const shapeSaid = (said: ID): string => {
+    const [id, within] = said.split('/').reverse()
+    if (within !== undefined) {
+      const diagramId = within === ROOT_DIAGRAM ? null : within
+      const at = document && allNodes(document).find((placed) => placed.diagramId === diagramId && placed.node.id === id)
+      return `${at ? `${id} ${quoted(at.node.label)}` : idSaid(id)} in ${diagramId === null ? 'the main diagram' : `sub-diagram ${diagramId}`}`
+    }
     const label = labels.get(id)
     return label === undefined ? idSaid(id) : `${id} ${quoted(label)}`
   }

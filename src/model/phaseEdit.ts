@@ -1,5 +1,5 @@
 import { anotherSort, canBeLater, drawnBefore, phaseOfNew, phasesOf, ranksOf, shapeAsOf, sortLater, thatChange, withShapesAsOf } from './phases'
-import { differing, isZone, LATER_LETS_IN, laterWritten, laterWrittenOf, placesMoved, readDiffers, withDiffers } from './shapeDiffers'
+import { differing, isZone, LATER_LETS_IN, laterWritten, laterWrittenOf, madeAs, placesMoved, readDiffers, withDiffers } from './shapeDiffers'
 import type { DifferFields, DifferThing } from './shapeDiffers'
 import { shapeThemeOf } from './themes'
 import type { ArchDocument, EdgeItem, ID, KindChoice, LaterShape, NodeItem } from './types'
@@ -122,7 +122,7 @@ const sameSort = (a: NodeItem, b: NodeItem): boolean => !anotherSort(a, b)
  * that stays one: no entry says that.
  */
 function sortGiven(was: NodeItem, now: NodeItem): KindChoice | undefined {
-  if (now.concept !== was.concept) return now.concept === undefined ? { kind: now.kind } : { concept: now.concept }
+  if (now.concept !== was.concept) return madeAs(now)
   return now.concept === undefined && now.kind !== was.kind ? { kind: now.kind } : undefined
 }
 

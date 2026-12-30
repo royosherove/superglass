@@ -17,7 +17,7 @@ import { FACTORY_FILE, folderNamed, folderOfDrawing, KEPT_FOLDER, leftOutByReaso
 import type { OpenedFile } from '../../src/openFactory'
 import { folderByHand } from '../../src/openFactory/folderByHand'
 import { BY_HAND, handFilesLines, handRefusedAnswer, handRefusedLines, handRefusedSaid } from '../../src/openFactory/handSaid'
-import { KIND_OF } from '../../src/openFactory/undraw'
+import { kindOf } from '../../src/openFactory/undraw'
 import { NAME, TECH } from '../../src/name.mjs'
 import { compact, flag, keyValues, list, names, number, oneOf, text } from '../args'
 import type { Parsed } from '../args'
@@ -590,7 +590,7 @@ function folderWritten(ctx: Context, out: string, files: readonly OpenedFile[], 
 }
 
 /** The name on the card of a factory that was drawn by hand: the name of the factory. */
-const nameOnTheCard = (document: ArchDocument): string => Object.values(document.nodes).find((node) => KIND_OF.get(node.concept ?? '') === 'configuration')?.label ?? ''
+const nameOnTheCard = (document: ArchDocument): string => Object.values(document.nodes).find((node) => kindOf(node) === 'configuration')?.label ?? ''
 
 /**
  * `export <diagram> --what open-factory` for a drawing that was not made from a folder: the files that the

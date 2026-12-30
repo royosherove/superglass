@@ -5,7 +5,7 @@ import type { Filled } from '../../../extend/view/types'
 import type { ArchDocument, FactoryRun, StationId } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
-import { stageOfRun } from '../simulate/stageNotes'
+import { stageOfRun } from '../stageOfRun'
 import { entryOf, useEntry } from './entries'
 import type { AddedEntry } from './entries'
 import { choicesFor, useAdded } from './store'
@@ -14,7 +14,7 @@ import type { AddedChoices } from './store'
 /**
  * What a described view shows now: its description filled for the run on the stage (`fill`, the one pure step),
  * read from the stores a view may read and from nothing else: the run and its reader, the graph the run names
- * its shapes in and the diagram on the stage (as Simulate reads both: its `stageOfRun`), the drawing, the
+ * its shapes in and the diagram on the stage (as Simulate and Bottleneck read both: `stageOfRun`), the drawing, the
  * scenario in hand, and what a person chose in this view (how a table is sorted). Nothing here writes.
  *
  * The figures are the whole run's, so nothing is read from the playhead and a run that plays draws nothing here

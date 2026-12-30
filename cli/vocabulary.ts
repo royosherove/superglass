@@ -358,6 +358,14 @@ export const OPS: readonly OpDoc[] = [
     example: { op: 'setSettings', background: 'paper', layerSpacing: 320 },
   },
   {
+    op: 'setNotation',
+    does: 'write the drawing as a C4 model, as a threat model or in plain shapes, and turn it back; names, places, connectors and runs stay',
+    fields: ['to', 'map'],
+    signature:
+      'to! c4|threat|plain|aws|none (aws: what was a service of AWS is one again; none: every shape is what it was), map {"<concept>": "<concept>"} (what the shapes that were the first become; for one with no counterpart, which stays and is named in the answer), diagram (that one alone, "root" for the main one; default: every diagram)',
+    example: { op: 'setNotation', to: 'c4', map: { schedule: 'c4-container' } },
+  },
+  {
     op: 'rename',
     does: 'rename the document, or the sub-diagram named by "diagram"',
     fields: ['name'],
@@ -367,8 +375,8 @@ export const OPS: readonly OpDoc[] = [
   {
     op: 'createSubDiagram',
     does: 'give a shape a new, empty diagram of its own; returns its id (g1)',
-    fields: ['shape', 'name'],
-    signature: 'shape!, name',
+    fields: ['shape', 'name', 'id'],
+    signature: 'shape!, name, id',
     example: { op: 'createSubDiagram', shape: 'Orders', name: 'Inside Orders' },
   },
   {
@@ -587,7 +595,7 @@ export const OPS: readonly OpDoc[] = [
 /** The rules that hold for every operation, in the fewest words that are still exact. */
 export const OPS_RULES = [
   'A shape is named by its id (n4) or its label ("API gateway"); a layer by its id (l2) or its name; a connector by its id (e3), its label, or { "from": …, "to": … }. A reference must fit exactly one thing.',
-  'New ids come back in the results: n1, n2… shapes, e1… connectors, l1… layers, g1… sub-diagrams, v1… saved views, p1… phases, u1… groups. An id that an earlier operation of the same batch removed (a shape, a connector, a layer, an unwrapped shape) stays in use until the batch has ended, and a new thing under it is refused: to change the picture of a shape and keep the shape, updateShape with artSvg; to put another thing under the id, send a second batch.',
+  'Give a thing an id of your own ("id": "pay-eu" on addShape, addLayer, connect, createSubDiagram), used once in its diagram, and name it by that in the batch and later: a letter, then letters, digits, "_", "-", "." and ":", 64 at most. Without one it gets n1, e1, l1, g1 …, given back in the results. An id that the same batch removed stays in use until the batch has ended: to change the picture alone, updateShape with artSvg; to put another thing under the id, send a second batch.',
   'A batch is applied as a whole or not at all; a refusal names the operation by its position.',
   'Every operation except removeScenario, setMovie, removeMovie, adoptWhatIf, setWorkKind, removeWorkKind, setFactory, markIntended, removeDecision, setPhase, removePhase, which are about the whole document, takes "diagram": "<sub-diagram id or name>" to work inside the diagram a shape explodes into (setSettings: for "background" alone).',
   'Colours are #rrggbb or a name: white, smoke, slate, ink, red, orange, yellow, green, teal, sky, blue, violet, pink (fills); ink, white, slate, red, orange, yellow, green, teal, blue, violet, pink or auto (lines, outlines, text).',

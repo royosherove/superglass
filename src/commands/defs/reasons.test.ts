@@ -14,7 +14,7 @@ import { lessMotionHolds } from '../../sim/loopsPlay'
 import { lookGround, shapeOutOfLook } from '../../look/palette'
 import { decisionsOf } from '../../model/decisions'
 import { explanationOf } from '../../model/explanation'
-import { factoryOf, hasLoad, isTour } from '../../model/factory'
+import { everyContent, factoryOf, hasLoad, isTour } from '../../model/factory'
 import { shapeFillRun, withFillRun } from '../../model/fillRun'
 import { offersFor } from '../../model/goesWith'
 import { blocksOf, group, isOneGroup, matesOf } from '../../model/group'
@@ -80,6 +80,7 @@ import { ADD_A_BOUNDARY_FIRST } from './threatsWords'
 import { TOO_LARGE_FOR_WIRES } from './wireframeWords'
 import { SYSTEM_REDUCES_MOTION } from './motionHeldWords'
 import { NO_LINE_TO_LIST } from './legendOfLinesWords'
+import { NOTHING_TO_WRITE } from './writeAsWords'
 
 vi.mock('../../export', () => ({ quickExport: vi.fn(async () => {}), copyImageToClipboard: vi.fn(async () => {}) }))
 vi.mock('../../persistence', () => ({
@@ -456,6 +457,9 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   // “Stop pulsing and moving” (./motionHeldSwitch.ts) turns where lines may move on this computer.
   [new RegExp(`^${SYSTEM_REDUCES_MOTION}$`), () => lessMotionHolds()],
   // “Add a legend of the lines” (./legendOfLines.ts) lists the connectors of the open diagram that no Sankey paints: its row says which of the two is missing.
+  // The rows that write the drawing in another notation (./writeAs.ts), asked of every diagram.
+  [new RegExp(`^${NOTHING_TO_WRITE.noShapes}$`), () => everyContent(doc()).every(({ nodes }) => Object.keys(nodes).length === 0)],
+  [new RegExp(`^${NOTHING_TO_WRITE.noTurned}$`), () => everyContent(doc()).every(({ nodes }) => Object.values(nodes).every((node) => node.was === undefined))],
   [new RegExp(`^${NO_LINE_TO_LIST.none}$`), () => Object.keys(doc().edges).length === 0],
   [new RegExp(`^${NO_LINE_TO_LIST.bands}$`), () => Object.keys(doc().edges).length > 0 && Object.values(doc().edges).every((line) => sankeyOf(doc(), line.id) !== undefined)],
   [/^The data flow is at its fastest$/, () => !inFactory() && doc().settings.sim.speed >= 4],

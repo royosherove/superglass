@@ -5,7 +5,7 @@ import type { FilmTimes } from '../factory/movie/times'
 import type { FilmTold, HurriedWay } from '../factory/movie/words'
 import type { Movie } from '../model/movie'
 import type { ArchDocument, ID, Scenario } from '../model/types'
-import { planPath, seenByCameras, tooFast } from '../scene/movie/path'
+import { diagramsOfMarks, planPath, seenByCameras, tooFast } from '../scene/movie/path'
 import { pictureOf } from '../scene/movie/views'
 
 /** A way in as the path plans it: `WayIn` of src/scene/movie/path.ts, read off the function this file imports from there. */
@@ -50,6 +50,8 @@ export interface FilmPath {
   ways: ReadonlyMap<ID, WayIn>
   /** What each camera mark that is a camera has in the film's picture now: the shapes of its diagram, by id. */
   seen: ReadonlyMap<ID, readonly ID[]>
+  /** The diagram that each camera mark is in: the shapes that it names are that diagram's. Null where it is there no longer. */
+  diagrams: ReadonlyMap<ID, ArchDocument | null>
 }
 
 /** The way in that follows a way at once (the two are one curve) and is itself too fast for the eye: what hurries the first, whatever time it has. */
@@ -69,5 +71,5 @@ export function filmPath(movie: Movie, { beats, times }: Telling, doc: ArchDocum
     const by = hurriedBy(way, plan.ways, named)
     return { number: numberOf(mark), mark, seconds, wants: seconds > 0 ? secondsThatDo(seconds, fastest) : needs, ...(by ? { hurriedBy: numberOf(by.mark) } : {}), fastest }
   })
-  return { hurried, leftOut: plan.leftOut, ways: new Map(plan.ways.map((way) => [way.mark, way])), seen: seenByCameras(movie, beats, doc, facts) }
+  return { hurried, leftOut: plan.leftOut, ways: new Map(plan.ways.map((way) => [way.mark, way])), seen: seenByCameras(movie, beats, doc, facts), diagrams: diagramsOfMarks(movie, beats, doc, facts) }
 }

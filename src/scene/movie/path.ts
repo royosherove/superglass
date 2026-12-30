@@ -376,14 +376,19 @@ function viewFor(pose: CameraPose, lens: Lens): View {
   return lens.spatial ? { ...read, perspective: 1, flat: 0 } : { ...read, azimuth: 0, polar: 0, perspective: 0, flat: 1 }
 }
 
+/** The moment of a camera mark in the film and the beat it falls in. Null and none where its step is gone. */
+function markBeat({ at }: CameraMark, r: Resolver): { second: number | null; beat: Beat | undefined } {
+  const second = secondsOf(r.times, at)
+  return { second, beat: second === null ? undefined : beatOf(at, second, r) }
+}
+
 /** The camera marks that can be played, each with its moment, its diagram and its view, in the film's order; and the ids of the rest. */
 function resolve(movie: Movie, r: Resolver): { played: Resolved[]; leftOut: ID[] } {
   const played: Resolved[] = []
   const leftOut: ID[] = []
   if (r.untold) return { played, leftOut: movie.marks.map((mark) => mark.id) }
   for (const mark of movie.marks) {
-    const second = secondsOf(r.times, mark.at)
-    const beat = second === null ? undefined : beatOf(mark.at, second, r)
+    const { second, beat } = markBeat(mark, r)
     const scope = beat?.scope ?? ''
     const pose = second === null ? null : poseOf(mark, beat, scope, r)
     if (second === null || !pose) leftOut.push(mark.id)
@@ -710,6 +715,15 @@ export function seenByCameras(movie: Movie, beats: readonly Beat[], doc: ArchDoc
   const r = resolverOf(movie, beats, doc, facts)
   const cameras = resolve(movie, r).played.filter(({ mark }) => typeof mark.view === 'object' && 'position' in mark.view)
   return new Map(cameras.map((at) => [at.mark.id, shapesAt(at, r).filter(({ middle }) => shows(at.view, [middle], r)).map(({ id }) => id)]))
+}
+
+/**
+ * The diagram that each camera mark is in, whether the mark is played or not: the shapes that its view and its
+ * orbit name are that diagram's. Null where the diagram is there no longer.
+ */
+export function diagramsOfMarks(movie: Movie, beats: readonly Beat[], doc: ArchDocument, facts: PathFacts): Map<ID, ArchDocument | null> {
+  const r = resolverOf(movie, beats, doc, facts)
+  return new Map(movie.marks.map((mark) => [mark.id, diagramOf(doc, markBeat(mark, r).beat?.scope ?? '')]))
 }
 
 /** How fast a way in moves the picture where it is fastest, measured along the curve it is part of; nothing on a jump. */

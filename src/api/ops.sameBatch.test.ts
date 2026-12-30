@@ -80,8 +80,9 @@ describe('an id that a batch removed stays in use until the batch has ended', ()
     expect(refusal(upstairs, [{ op: 'removeLayer', layer: 'extra' }, { op: 'addShape', id: 'up' }])).toBe(IN_USE('addShape', 1, 'up'))
   })
 
-  it('so does what the diagram inside a removed shape holds', () => {
-    expect(refusal(wrapped(), [{ op: 'removeShape', shape: 'W' }, { op: 'addShape', id: 'a', label: 'A again' }])).toBe(IN_USE('addShape', 1, 'a'))
+  it('and is free for another diagram, which knew nothing of it', () => {
+    const { doc } = applyOps(wrapped(), [{ op: 'removeShape', shape: 'W' }, { op: 'addShape', id: 'a', label: 'A again' }])
+    expect(doc.nodes.a.label).toBe('A again')
   })
 
   it('an id that something of the document has is refused in the same words', () => {

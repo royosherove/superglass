@@ -8,7 +8,7 @@ import { setupLine } from '../../factory/words'
 import { visitHere } from '../../factory/words/watch'
 import { BUILT_IN_SCENARIOS } from '../../model/factory'
 import { shapeIn } from '../../model/neighbours'
-import { arrivalsAt, arrivalsOfBeat } from '../../runDebug/arrivals'
+import { arrivalsAt, arrivalsOfBeat, spotAt } from '../../runDebug/arrivals'
 import { loadSample } from '../../samples'
 import { aheadInLine, cardForAll, cardForWork } from '../factory/observe/card'
 import { nowWords } from '../factory/observe/panel/facts'
@@ -116,7 +116,7 @@ describe('the watch at the real stop: "AI software factory", a working day, the 
   })
 
   it('the visit it says is the arrival’s own, at every arrival of the day at every shape, the second visits and later among them', () => {
-    const everywhere = arrivalsAt(made.run, made.graph, new Set([...made.graph.stations.values()].map((station) => station.nodeId)))
+    const everywhere = arrivalsAt(made.run, made.graph, new Set([...made.graph.stations.keys()].flatMap((station) => spotAt(made.graph, station) ?? [])))
     expect(everywhere.filter((one) => one.lap > 1).length).toBeGreaterThan(50)
     const wrong = everywhere.filter((one) => watchRows({ stop: stopOf(made, one), reader: made.reader, graph: made.graph, frame: null }).rows.find((row) => row.id === 'visit')?.words !== visitHere(one.lap))
     expect(wrong).toEqual([])

@@ -10,7 +10,7 @@ import { cutIn } from '../../scene/stage/sheets/layerCut'
 import { useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
 import { withShapesOnStage } from '../../store/shapeOnStage'
-import { breakpointsNow, useRunDebug } from '../../store/runDebug'
+import { hasBreakpoint, useRunDebug } from '../../store/runDebug'
 import { useUI } from '../../store/uiStore'
 import { stopWordsNow } from '../breakpoints/onStop'
 import { restsAtEnd } from '../factory/readout'
@@ -113,7 +113,7 @@ function stageFacts(keeping: Keeping, lastNews: string | null, stopsCome: number
     running: useRun.getState().playing,
     atEnd: restsAtEnd(useRun.getState()),
     waits: ui.waits,
-    breakpoints: nodeIds.filter((id) => breakpointsNow(doc).has(id)).length,
+    breakpoints: nodeIds.filter((id) => hasBreakpoint(doc, id)).length,
     stop: stop === null ? null : { sentence: stop, nth: stopsCome },
     keeping: keepingNews(keeping, lastNews),
   }

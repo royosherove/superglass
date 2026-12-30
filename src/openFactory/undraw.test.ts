@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { drawnKeepingItsFolder, factoryDrawing } from '../api/openFactory'
+import { applyOps } from '../api/ops'
 import { accountZoneConcepts } from '../model/accountId'
 import { createNode } from '../model/defaults'
 import { keepFolder } from '../model/factoryFolder'
@@ -68,6 +69,13 @@ describe('a drawing in which nothing was changed', () => {
     const now = folderOfDrawing(drawingOf(name))
     expect({ changed: now.changed, moved: now.moved, notWritten: now.notWritten, differs: now.differs }).toEqual(NOTHING)
     expect(asOpened(now.files)).toEqual(asOpened(openedFiles(name)))
+  })
+
+  it('differs in nothing where it was turned to a C4 model since', () => {
+    const { doc } = applyOps(drawingOf('ticket-line'), [{ op: 'setNotation', to: 'c4' }])
+    const now = folderOfDrawing(doc)
+    expect({ changed: now.changed, moved: now.moved, notWritten: now.notWritten, differs: now.differs }).toEqual(NOTHING)
+    expect(asOpened(now.files)).toEqual(asOpened(openedFiles('ticket-line')))
   })
 
   it('answers the kept files as they were read where they are not read as a factory, and nothing of a drawing that keeps none', () => {

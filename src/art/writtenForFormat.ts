@@ -254,7 +254,7 @@ const KEEP_SIZE = { min: 48, max: 480 }
  * it is the size of a shape or says by its own markers that it was made for the format (`authored`).
  *
  * The test bounds no text: its caller does. The importer hands it at most 5,000,000 letters (`MAX_SOURCE` of
- * importSvg.ts); a pack's picture is at most 200,000 bytes (`svgBytes` of src/extend/packs/manifest.ts).
+ * readSvg.ts); a pack's picture is at most 200,000 bytes (`svgBytes` of src/extend/packs/manifest.ts).
  */
 export function alreadyArtwork(text: string): { artwork: Artwork; authored: boolean } | null {
   const { artwork, problems } = parseArtwork(text)

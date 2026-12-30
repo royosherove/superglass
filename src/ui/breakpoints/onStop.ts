@@ -5,13 +5,15 @@ import { factoryGraph, runReader, stageScope, useRun } from '../../factory'
 import { breakNumber, breaksOutOfFlow, breaksOutOfRun, breaksOutOfTelling, notePlayBegins, runStandsAtStop } from '../../factory/breakStop'
 import { shapeWords } from '../../factory/observe/say'
 import { showDiagram } from '../../factory/runStore'
-import { allNodes } from '../../model/diagrams'
+import { allNodes, ROOT_DIAGRAM, spotOf, spotSaid } from '../../model/diagrams'
+import type { Spot } from '../../model/diagrams'
 import type { FactoryRun, ID } from '../../model/types'
 import { keepWindow } from '../../remote/viewReach'
+import { spotAt } from '../../runDebug/arrivals'
 import { flowStopSentence, flowWillNotPause, shapeInSentence, stopCount, stopSentence, willNotStop, workInSentence } from '../../runDebug/words'
 import { flowEngine, useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
-import { breakpointsNow, useRunDebug } from '../../store/runDebug'
+import { breakpointsNow, hasBreakpoint, useRunDebug } from '../../store/runDebug'
 import type { FlowStop, RunStop } from '../../store/runDebug'
 import { shapeOnStage } from '../../store/shapeOnStage'
 import { messageLife, useUI } from '../../store/uiStore'
@@ -67,8 +69,11 @@ function takeDown(): void {
 /** True while the shape of the stop that the interface in use stands at has its breakpoint still: the sentence of a stop goes with its sign. */
 function breakpointStands(): boolean {
   const { stopped, flowStopped } = useRunDebug.getState()
-  const shape = inFactory() ? stopped?.shape : flowStopped?.shape
-  return shape !== undefined && breakpointsNow(useDoc.getState().doc).has(shape)
+  const { doc } = useDoc.getState()
+  // The data flow plays the open diagram; a run stops in whichever diagram the work is in.
+  if (!inFactory()) return flowStopped !== null && hasBreakpoint(doc, flowStopped.shape)
+  const spot = stopped === null ? undefined : spotAt(factoryGraph(), stopped.station)
+  return spot !== undefined && breakpointsNow(doc).has(spot)
 }
 
 /** True while what the interface in use plays stands at its stop (AI factory's run, Basic's data flow) and the stop's shape has its breakpoint still. */
@@ -204,12 +209,18 @@ export function stopSaidNow(): StopSaid | null {
 
 /**
  * What an agent that reads the view is told of the breakpoints, now: which shapes of the drawing have one
- * (`breakpointsNow`) and, unless the run on the stage is a recorded one, the stop that stands (`stopSaidNow`)
+ * (`breakpointsNow`), by its id alone where one shape of the drawing wears it, and with its diagram before it where
+ * several do (`g1/n1`, `root/n1`), and, unless the run on the stage is a recorded one, the stop that stands (`stopSaidNow`)
  * with the id of its shape and, where the clock counts the stop (`breakNumber`), which one it is of how many:
  * the numbers that its words end with. Each is absent where there is none.
  */
 export function breakpointsSaidNow(recorded: boolean): { breakpoints?: BreakpointsSaid; stop?: StopSaid } {
-  const shapes = [...breakpointsNow(useDoc.getState().doc)]
+  const { doc } = useDoc.getState()
+  const shapes = [...breakpointsNow(doc)].map((spot) => {
+    const { diagramId, nodeId } = spotSaid(spot)
+    const worn = allNodes(doc).filter((placed) => placed.node.id === nodeId).length
+    return worn === 1 ? nodeId : `${diagramId ?? ROOT_DIAGRAM}/${nodeId}`
+  })
   const stop = recorded ? null : stopSaidNow()
   const { stopped, flowStopped } = useRunDebug.getState()
   const shape = (inFactory() ? stopped : flowStopped)?.shape
@@ -290,7 +301,7 @@ const NAMED = 2
  * was said last for the same telling or drawing. Said once, so that nobody waits for a stop that cannot come
  * and nobody is told twice.
  */
-function toWarnOf(of: FactoryRun | ID, out: readonly ID[]): readonly ID[] {
+function toWarnOf(of: FactoryRun | ID, out: readonly Spot[]): readonly Spot[] {
   const shapes = out.join(' ')
   if (out.length === 0 || (warned?.of === of && warned.shapes === shapes)) return []
   warned = { of, shapes }
@@ -306,8 +317,8 @@ function sayWhatWillNotStop(): void {
   if (!run || !inFactory()) return
   const graph = graphAsDrawn(factoryGraph())
   const plays = motion === 'time' ? 'run' : 'story'
-  for (const id of toWarnOf(run, plays === 'run' ? breaksOutOfRun() : breaksOutOfTelling())) {
-    const station = [...graph.stations.values()].find((one) => one.nodeId === id)
+  for (const spot of toWarnOf(run, plays === 'run' ? breaksOutOfRun() : breaksOutOfTelling())) {
+    const station = [...graph.stations.values()].find((one) => spotOf(one.diagram, one.nodeId) === spot)
     if (!station) continue
     const inside = station.parent === null ? null : shapeWords(run, graph, station.parent)
     useUI.getState().toast(willNotStop(shapeInSentence(station.label), inside, plays))
@@ -330,10 +341,11 @@ function sayWhatWillNotPause(): void {
   const out = toWarnOf(doc.id, breaksOutOfFlow(flowEngine.topology))
   if (out.length === 0) return
   const everywhere = allNodes(doc)
-  for (const id of out) {
-    const shape = doc.nodes[id] ?? everywhere.find((placed) => placed.node.id === id)?.node
+  const open = doc.openDiagramId ?? null
+  for (const spot of out) {
+    const shape = everywhere.find((placed) => spotOf(placed.diagramId, placed.node.id) === spot)?.node
     const label = shape ? shapeOnStage(doc, shape).label : ''
-    useUI.getState().toast(flowWillNotPause(shapeInSentence(label), doc.nodes[id] !== undefined))
+    useUI.getState().toast(flowWillNotPause(shapeInSentence(label), spotSaid(spot).diagramId === open))
   }
 }
 

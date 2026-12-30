@@ -6,6 +6,7 @@ import type { RunFinding } from '../../../../factory/findings'
 import type { Plate as Callout } from '../../../../factory/simulate/types'
 import { formatClock, formatCount } from '../../../../factory/words'
 import type { EdgeFactory, FactoryRun, ID, NodeFactory, Seconds, StationId, WorkKindId } from '../../../../model/types'
+import { labelOf, standsOn } from './standsOn'
 import type { RunFacts } from './verdict'
 import { edgeRefOf, nodeRefOf, stationsOf } from './whatIf'
 import type { WhatIf } from './whatIf'
@@ -61,27 +62,6 @@ export interface PlateInput {
    * then. Where nobody says, and with the signs off, the plate stands as it did.
    */
   signs?: boolean
-}
-
-/* ------------------------------------------------------------ where a plate stands */
-
-function labelOf(station: Station | undefined): string {
-  return station?.label.replace(/\s+/g, ' ').trim() || 'A shape with no name'
-}
-
-/**
- * Where a plate about a shape of the run stands: on the shape itself when it is in the diagram on the stage, else
- * on the shape of that diagram it is inside (`inner` then names the one that was asked for). Null when nothing on
- * the stage leads to it.
- */
-function standsOn(graph: FactoryGraph, id: StationId, scope: StationId): { node: ID; inner: string | null } | null {
-  const asked = graph.stations.get(id)
-  let station = asked
-  for (let depth = 0; station && depth < 16; depth++) {
-    if ((station.parent ?? '') === scope) return { node: station.nodeId, inner: station === asked ? null : labelOf(asked) }
-    station = station.parent === null ? undefined : graph.stations.get(station.parent)
-  }
-  return null
 }
 
 /* ------------------------------------------------------------------- waits most */

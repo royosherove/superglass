@@ -5110,6 +5110,10 @@ the list of commands alone, in Basic as in AI factory; `src/commands/defs/legend
 · `insert.legendOfColours` ("Add a legend of the colours…": a window with a row for each fill in use and an empty
 field for what it means; the legend that is laid is the same one, each command keeps the rows of the other; no key;
 `src/ui/legendColours`)
+· `notation.c4`, `notation.threat`, `notation.plain` and `notation.none` ("Write as a C4 model", "Write as a threat
+model", "Write in plain shapes", "Write as it was before": each runs the operation `setNotation` on every diagram of
+the drawing, in one undo step, by the table of `src/model/notations.ts`; greyed with its reason where there is no
+shape to turn, or none to turn back; no key: rows of the list of commands alone; `src/commands/defs/writeAs.ts`)
 Insert a block… (`insert.block`, no chord; Insert, Connected shape, the last row): a part of a factory lands at the
 selection, wired, with its steps in the stories, in one undo step. `planInsert` and `applyInsert`
 (src/model/block.ts) lay the block's diagram under a holder shape and bring it out by the unwrap's own plan; between

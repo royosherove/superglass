@@ -63,8 +63,8 @@ describe('a breakpoint on a shape', () => {
   it('names a shape of any diagram of the drawing', () => {
     // The shape inside "a" is set while its diagram is the open one, and is read from the main diagram too.
     const inside: ArchDocument = { ...doc(), nodes: doc().diagrams!.in.nodes }
-    setBreakpoints(inside, ['deep'], true)
-    expect(now()).toEqual(['deep'])
+    setBreakpoints({ ...inside, openDiagramId: 'in' }, ['deep'], true)
+    expect(now()).toEqual(['in/deep'])
   })
 
   it(`is refused past ${MOST_BREAKPOINTS}, counted over the shapes that are there`, () => {
