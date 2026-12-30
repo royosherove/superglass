@@ -61,14 +61,18 @@ export type StaysWhy =
   /** A connector or a loop between shapes of which one is not here. */
   | 'noShape'
 
-export interface Stays {
-  why: StaysWhy
+/** One thing of a copy, as a sentence names it. */
+export interface Thing {
   /** The diagram of this document that the thing is in. */
   diagram: ID
   sort: PrintSort
   id: ID
   /** The words of the thing, as they are here, or there where it is not here. */
   name: string
+}
+
+export interface Stays extends Thing {
+  why: StaysWhy
 }
 
 export interface Followed {
@@ -78,10 +82,8 @@ export interface Followed {
   taken: ChangedHere
   /** How many things that stay what they are took the place or the look of the original (`looks`). */
   looked: number
-  /** Things of the drawing's own that went because a shape that they joined did. */
-  wentAlong: number
-  /** The same of the loops of the drawing's own. */
-  loopsAlong: number
+  /** The connectors and loops of the drawing's own that went because a shape that they joined did. */
+  wentAlong: Thing[]
   /** Changed here alone, and left so. */
   changedHere: ChangedHere
   /** Changed in both, or not to be told: named one by one. */
@@ -191,6 +193,10 @@ function actOn(was: string | undefined, here: string | undefined, there: string 
 }
 
 /** One diagram of the copy as it is here and as it is there now, with the prints of its things. */
+const onOneLine = (name: string): string => name.replace(/\s+/g, ' ').trim()
+const ofConnector = ({ label }: EdgeItem): string => label
+const ofLoop = ({ outLabel, backLabel }: HomeLoop): string => outLabel ?? backLabel ?? ''
+
 interface Pair {
   word: string
   here: SubDiagram
@@ -231,8 +237,7 @@ class Following {
   readonly onAnother: Followed['onAnother'] = []
   readonly touched = new Map<SubDiagram, NodeItem[]>()
   looked = 0
-  wentAlong = 0
-  loopsAlong = 0
+  readonly wentAlong: Thing[] = []
 
   private readonly doc: ArchDocument
   private readonly ways: FollowWays
@@ -337,7 +342,7 @@ class Following {
   }
 
   private stay(why: StaysWhy, { here }: Pair, sort: PrintSort, id: ID, name: string): void {
-    this.stays.push({ why, diagram: here.id, sort, id, name: name.replace(/\s+/g, ' ').trim() })
+    this.stays.push({ why, diagram: here.id, sort, id, name: onOneLine(name) })
   }
 
   private actOn({ was, is, now, known }: Pair, key: string): Act {
@@ -390,9 +395,8 @@ class Following {
   }
 
   /** A thing goes because a shape that it joined did: it is told as gone, and not among what stays. */
-  private goesAlong(here: SubDiagram, sort: 'connector' | 'loop', id: ID): void {
-    if (sort === 'loop') this.loopsAlong += 1
-    else this.wentAlong += 1
+  private goesAlong(here: SubDiagram, sort: 'connector' | 'loop', id: ID, name: string): void {
+    this.wentAlong.push({ diagram: here.id, sort, id, name: onOneLine(name) })
     const left = this.left.lastIndexOf(printKey(sort, id))
     if (left >= 0) this.left.splice(left, 1)
     const said = this.stays.findIndex((one) => one.diagram === here.id && one.sort === sort && one.id === id)
@@ -425,28 +429,30 @@ class Following {
       sort: 'connector',
       here: here.edges,
       there: there.edges,
-      words: (connector) => connector.label,
+      words: ofConnector,
       made: connectorOf,
       fits: ({ source, target }) => join(source.nodeId, target.nodeId),
     })
-    for (const { id, source, target } of Object.values(here.edges)) {
+    for (const connector of Object.values(here.edges)) {
+      const { id, source, target } = connector
       if (Object.hasOwn(here.nodes, source.nodeId) && Object.hasOwn(here.nodes, target.nodeId)) continue
       delete here.edges[id]
-      this.goesAlong(here, 'connector', id)
+      this.goesAlong(here, 'connector', id, ofConnector(connector))
     }
     const loops = this.merged<HomeLoop>(pair, {
       sort: 'loop',
       here: loopsHere,
       there: byId(homeLoopsOf(there)),
-      words: (loop) => loop.outLabel ?? loop.backLabel ?? '',
+      words: ofLoop,
       made: (of, looks) => structuredClone(withKeys(looks, of, LOOP_IS)),
       fits: (loop) => join(loop.home, loop.end, ...(loop.out ?? []), ...(loop.back ?? [])),
     })
     // A loop goes with a shape that it joined, as a connector does.
-    for (const { id, home, end } of Object.values(loops)) {
+    for (const loop of Object.values(loops)) {
+      const { id, home, end } = loop
       if (Object.hasOwn(here.nodes, home) && Object.hasOwn(here.nodes, end)) continue
       delete loops[id]
-      this.goesAlong(here, 'loop', id)
+      this.goesAlong(here, 'loop', id, ofLoop(loop))
     }
     const sankeys = this.merged<Sankey>(pair, { sort: 'sankey', here: byId(sankeysOf(here)), there: byId(sankeysOf(there)), words: () => '', made: (of, looks) => structuredClone(withKeys(looks, of, SANKEY_IS)) })
     here.views = Object.values(this.merged<SavedView>(pair, { sort: 'view', here: byId(here.views), there: byId(there.views), words: (view) => view.name, made: (of, looks) => structuredClone(withKeys(looks, of, ['name'])) }))
@@ -591,7 +597,7 @@ export function followOriginal(doc: ArchDocument, outermost: SubDiagram, origina
 
   const still = openedDiagrams(doc)
   const freed = [...opened].filter((one) => !still.has(one))
-  const { came, went, taken, looked, wentAlong, loopsAlong, left, stays, diagrams, onAnother, touched } = following
+  const { came, went, taken, looked, wentAlong, left, stays, diagrams, onAnother, touched } = following
   const freedChanged = freed.filter((one) => following.changedWithin(one))
   const past = came.length > 0 ? tooMuch(doc, freed, levels.values()) : undefined
   if (past !== undefined) return { ok: false, why: 'tooMany', say: past }
@@ -602,7 +608,6 @@ export function followOriginal(doc: ArchDocument, outermost: SubDiagram, origina
     taken: countByKind(taken),
     looked,
     wentAlong,
-    loopsAlong,
     changedHere: countByKind(left),
     stays,
     diagrams,

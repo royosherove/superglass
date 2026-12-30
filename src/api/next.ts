@@ -171,13 +171,18 @@ function sameRuleTwice(ops: readonly unknown[]): boolean {
   return false
 }
 
-/** The next step that an answer from elsewhere carries, where it is one that this build knows: a server may be of another version, and what answers may be none. */
+/** The rows that a batch is answered with. */
+const OF_A_BATCH: readonly NextId[] = ['layout-fix', 'nested-first', 'same-rule']
+
+/** Whether a value counts things: a whole number above nought. */
+export const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0
+
+/** The next step that the answer to a batch carries from elsewhere, where it is one that this build knows for a batch: a server may be of another version, and what answers may be none. */
 export function readNext(answered: unknown): NextFacts | undefined {
   if (typeof answered !== 'object' || answered === null) return undefined
   const { id, diagram, everywhere, count, atLeast, of } = answered as Record<string, unknown>
-  const known = NEXT_IDS.find((one) => one === id)
+  const known = OF_A_BATCH.find((one) => one === id)
   if (known === undefined) return undefined
-  const whole = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0
-  if ([count, of].some((value) => value !== undefined && !whole(value)) || (diagram !== undefined && (typeof diagram !== 'string' || diagram.length > 64))) return undefined
-  return { id: known, ...(typeof diagram === 'string' && { diagram }), ...(everywhere === true && { everywhere }), ...(whole(count) && { count }), ...(atLeast === true && { atLeast }), ...(whole(of) && { of }) }
+  if ([count, of].some((value) => value !== undefined && !isCount(value)) || (diagram !== undefined && (typeof diagram !== 'string' || diagram.length > 64))) return undefined
+  return { id: known, ...(typeof diagram === 'string' && { diagram }), ...(everywhere === true && { everywhere }), ...(isCount(count) && { count }), ...(atLeast === true && { atLeast }), ...(isCount(of) && { of }) }
 }

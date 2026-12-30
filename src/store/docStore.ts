@@ -91,7 +91,7 @@ import type {
   WorkKind,
   WorkKindId,
 } from '../model/types'
-import { drawnApart } from './apartOnStage'
+import { drawnApart, editOnStage, goesWhenLetGo, handHolds } from './apartOnStage'
 import { LAYERS_APART_SAYS } from './layersApartSays'
 import { writesPlaces } from './placesWritten'
 import { useUI } from './uiStore'
@@ -112,8 +112,11 @@ import { useUI } from './uiStore'
  * Outside a bracket such a step that leaves the drawing saying what it said records nothing, and with `history`
  * off one that brings the drawing back to what the last step of the history holds takes that step back.
  * While the flat view draws the layers apart (./apartOnStage.ts) a change that writes a place is not kept, and
- * says so; a bracket in which one was not kept ends as a cancelled one. With `placesOfFile` the step takes its
- * places from the document and not from the stage, and is kept there too.
+ * says so; a bracket in which one was not kept ends as a cancelled one. Two words let it be kept: with
+ * `placesOfFile` the step takes its places from the document and not from the stage; with `placesOfStage` the
+ * recipe runs on the drawing as the stage draws it, and each place that it changes is written at the place that
+ * belongs to it in the file (model/apartEdit.ts). In a bracket each layer is drawn where it was at `begin()`, and
+ * where it belongs once the bracket is closed.
  * For continuous gestures (dragging, sliders) wrap the changes in `begin()` … `commit()` so the
  * whole gesture becomes a single undo step; `cancel()` restores the state from before `begin()`, the
  * "unsaved changes" mark included. A gesture that ends with the document saying what it said at `begin()`
@@ -152,7 +155,7 @@ export interface DocState {
   dirty: boolean
 
   /* history */
-  apply: (recipe: (draft: ArchDocument) => void, opts?: { history?: boolean; fromPhaseOn?: boolean; laysLook?: boolean; byHand?: boolean; placesOfFile?: boolean }) => void
+  apply: (recipe: (draft: ArchDocument) => void, opts?: { history?: boolean; fromPhaseOn?: boolean; laysLook?: boolean; byHand?: boolean; placesOfFile?: boolean; placesOfStage?: boolean }) => void
   begin: () => void
   commit: () => void
   cancel: () => void
@@ -300,11 +303,12 @@ export interface DocState {
    * `offset` shifts positions; `layerId` forces every node onto one layer (otherwise nodes keep their layer when
    * it still exists, else fall back to `fallbackLayerId`). A copy is a new thing: it comes in with the phase in
    * hand. Copied bars with the bands between them are a Sankey of their own: by the records that the fragment
-   * brings, and where it brings none by those of this drawing, whose shapes they then are.
+   * brings, and where it brings none by those of this drawing, whose shapes they then are. `placesOf` says whose
+   * places the fragment has, where the flat view draws the layers apart (`apply`).
    */
   insertFragment: (
     fragment: Fragment,
-    opts: { offset?: { x: number; z: number }; layerId?: ID; fallbackLayerId: ID },
+    opts: { offset?: { x: number; z: number }; layerId?: ID; fallbackLayerId: ID; placesOf?: 'file' | 'stage' },
   ) => CopiesLaid
 
   /* saved views */
@@ -825,6 +829,7 @@ let placeRefused = false
 /** The bracket is closed, however it ended: what was said of it is said no longer. */
 function bracketClosed(): void {
   gestureBase = null
+  handHolds(null)
   previewOf = null
   movedByHand = null
   startWithCopies = null
@@ -969,8 +974,9 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
 
   apply: (recipe, opts) => {
     const prev = get().doc
-    const made = opts?.fromPhaseOn ? freeze(editFromPhase(prev, get().phaseForNew, (drawn) => produce(drawn, recipe)).doc, true) : produce(prev, recipe)
-    if (made !== prev && !opts?.placesOfFile && drawnApart(prev) && writesPlaces(prev, made, opts?.byHand === true)) {
+    const edit = (from: ArchDocument): ArchDocument => (opts?.fromPhaseOn ? freeze(editFromPhase(from, get().phaseForNew, (drawn) => produce(drawn, recipe)).doc, true) : produce(from, recipe))
+    const made = opts?.placesOfStage ? editOnStage(prev, edit) : edit(prev)
+    if (made !== prev && !opts?.placesOfFile && !opts?.placesOfStage && drawnApart(prev) && writesPlaces(prev, made, opts?.byHand === true)) {
       if (!placeRefused) useUI.getState().toast(LAYERS_APART_SAYS)
       placeRefused = gestureBase !== null
       return
@@ -1011,6 +1017,7 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
   begin: () => {
     if (gestureBase) return
     gestureBase = get().doc
+    handHolds(gestureBase)
     gestureDirty = get().dirty
   },
 
@@ -1023,11 +1030,13 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
     // A gesture that ends with the document saying what it said at `begin()` ends as a cancelled one: no undo
     // step, the steps to redo wait, and the "unsaved changes" mark is what it was.
     if (base && sameInEveryValue(base, doc)) return get().cancel()
+    // Whoever draws by the document hears that a layer goes elsewhere now by another object that says the same.
+    const on = base && goesWhenLetGo(doc) ? Object.freeze({ ...doc }) : doc
     bracketClosed()
     if (!base || base === doc) return
     const left = withoutLayersLeftEmpty(base, doc)
     set((s) => ({
-      ...((left || doc !== held) && { doc: left ?? doc, revision: s.revision + 1 }),
+      ...((left || on !== held) && { doc: left ?? on, revision: s.revision + 1 }),
       past: [...s.past, asKept(base), ...(left ? [asKept(doc)] : [])].slice(-HISTORY_LIMIT),
       future: [],
     }))
@@ -1294,7 +1303,7 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
     const node = joinsLook(createNode({ ...input, theme: input.theme ?? shapeThemeOf(get().doc), drawing: get().doc.settings, phase: phaseOfNew(get().doc, input.phase, get().phaseForNew) }), get().doc.settings)
     get().apply((d) => {
       d.nodes[node.id] = node
-    })
+    }, { placesOfStage: true })
     return node.id
   },
 
@@ -1424,7 +1433,7 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
       get().apply((d) => {
         d.nodes[node.id] = node
         putHomeLoop(d, loop)
-      })
+      }, { placesOfStage: true })
     }
     return loop && ownEntry(get().doc.nodes, node.id) ? loop.id : null
   },
@@ -1466,7 +1475,7 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
         Object.assign(d, laid)
         for (const [id, style] of styles) d.nodes[id].style = style
       },
-      { laysLook: doc.settings.palette !== undefined && styles.size > 0 },
+      { laysLook: doc.settings.palette !== undefined && styles.size > 0, placesOfFile: true },
     )
     return own
   },
@@ -1479,11 +1488,11 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
     const laid = sankeysCarried(withSankey(doc, sankey))
     get().apply((d) => {
       Object.assign(d, laid)
-    })
+    }, { placesOfFile: true })
     return true
   },
 
-  insertFragment: (fragment, opts) => {
+  insertFragment: (fragment, { placesOf, ...opts }) => {
     const none: CopiesLaid = { nodeIds: [], edgeIds: [], sankeyIds: [] }
     let created = none
     const before = get().doc
@@ -1493,7 +1502,7 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
     const homeLoops = fragment.homeLoops ?? homeLoopsCopied(before, fragment.nodes)
     get().apply((d) => {
       created = layCopies(d as ArchDocument, d, { ...fragment, sankeyRecords, homeLoops }, { ...opts, inHand: get().phaseForNew, id: newId })
-    })
+    }, { placesOfFile: placesOf === 'file', placesOfStage: placesOf === 'stage' })
     if (get().doc === before) return none
     if (gestureBase && created.sankeyIds.length > 0) startWithCopies = get().doc
     return created
@@ -1742,7 +1751,7 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
     const planned = planInsert(doc, doc, block, at, phase ? { ...hints, phase } : hints)
     if (isRefusal(planned)) return null
     const plan = blockTurned(planned, block.doc.settings.palette, doc.settings)
-    get().apply((d) => applyInsert(d as ArchDocument, d as ArchDocument, d.openDiagramId ?? null, plan))
+    get().apply((d) => applyInsert(d as ArchDocument, d as ArchDocument, d.openDiagramId ?? null, plan), { placesOfFile: true })
     return get().doc === doc ? null : landedBy(plan)
   },
 

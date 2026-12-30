@@ -62,10 +62,10 @@ export interface HeadPlacement {
   width: number
   thickness: number
   /**
-   * A bar only: the connector it ends and which of its ends. The layout knows the route and no shape, so a bar
-   * is laid square to its line at the end here; whoever knows the shapes lays it against the shape it touches,
-   * along its outline or across a dent of it where it would not show otherwise (`barSeat`,
-   * src/ui/connectors/look/barFacing.ts).
+   * The connector it ends and which of its ends. The layout knows the route and no shape: whoever knows the
+   * shapes stands the head back on its line where the shape hides it (headPlaced.ts), and lays a bar, which is laid
+   * square to its line here, against the shape it touches, along its outline or across a dent of it where it
+   * would not show otherwise (`barSeat`, src/ui/connectors/look/barFacing.ts).
    */
   of?: { edge: ID; end: 'source' | 'target' }
   /**
@@ -233,19 +233,20 @@ export function liesLevel(direction: Vec3): boolean {
 
 /**
  * `paired`: the other end of the path wears a line end too (`wearsBoth`).
- * `edge` is the connector whose end this is, for a bar that lies against the shape there; null where no shape stands at the head.
+ * `edge` is the connector whose end this is; null where no shape stands at the head.
  * `open`: an arrowhead that lies level is the two strokes of a hand, and the line runs to its tip.
  */
 function placeHead(path: MeasuredPath, kind: ArrowHead, lineWidth: number, atStart: boolean, paired: boolean, dotted: boolean, edge: ID | null, open = false): End {
   if (kind === 'none' || !(path.length > 0)) return { head: null, trim: 0 }
   const { fromEnd, tip, facing } = endOf(path, atStart)
+  const of = edge === null ? {} : { of: { edge, end: atStart ? ('source' as const) : ('target' as const) } }
 
   if (kind === 'dot') {
     const across = dotRadius(lineWidth) * 2
     const radius = headFit(kind, { length: across, width: across }, lineWidth, path.length, paired).length / 2
     const centre = pointAtDistance(path, fromEnd(radius))
     return {
-      head: { kind, at: centre, direction: facing, length: radius * 2, width: radius * 2, thickness: radius * 2 },
+      head: { kind, at: centre, direction: facing, length: radius * 2, width: radius * 2, thickness: radius * 2, ...of },
       trim: dotted ? radius * 2 + lineWidth * DOTS_SHORT_OF_HEAD : radius,
     }
   }
@@ -264,7 +265,7 @@ function placeHead(path: MeasuredPath, kind: ArrowHead, lineWidth: number, atSta
         length: along,
         width,
         thickness: barThickness(lineWidth, width, Math.abs(direction.y)),
-        ...(edge === null ? {} : { of: { edge, end: atStart ? 'source' : 'target' } }),
+        ...of,
       },
       trim: dotted ? along + lineWidth * DOTS_SHORT_OF_HEAD : along / 2,
     }
@@ -272,9 +273,9 @@ function placeHead(path: MeasuredPath, kind: ArrowHead, lineWidth: number, atSta
 
   const { direction, length, width } = arrowPlace(path, lineWidth, atStart, paired)
   const thickness = headThickness(width, Math.abs(direction.y))
-  if (open && liesLevel(direction)) return { head: { kind, at: tip, direction, length, width, thickness, byHand: true }, trim: 0 }
+  if (open && liesLevel(direction)) return { head: { kind, at: tip, direction, length, width, thickness, byHand: true, ...of }, trim: 0 }
   return {
-    head: { kind, at: tip, direction, length, width, thickness },
+    head: { kind, at: tip, direction, length, width, thickness, ...of },
     trim: dotted ? length + lineWidth * DOTS_SHORT_OF_HEAD : length * (1 - LINE_INTO_ARROW),
   }
 }

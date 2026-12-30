@@ -40,7 +40,7 @@ import { edgeTextColors, INK_DARK, INK_LIGHT, inkFor, isDark, mix, parseHex, res
 import { KINDS } from '../model/defaults'
 import { openDiagramName } from '../model/diagrams'
 import { nodeRotationY } from '../model/geometry'
-import { labelFloats } from '../model/labelFloats'
+import { captionFloats, labelFloats } from '../model/labelFloats'
 import { layerElevation, visibleEdges } from '../model/layers'
 import { sheetShapeOf } from '../model/layerSheet'
 import { nodeStandingHeight } from '../model/nodeStanding'
@@ -986,7 +986,7 @@ function buildLabel(
     return inks ? { inks } : null
   }
 
-  if (placement === 'below') {
+  if (placement === 'below' && !captionFloats(node)) {
     const label = labelMesh(kit, { ...text, ...inksOn(kit.background), fontSize, maxWidth: captionWidth(size), align }, labelName)
     if (!label) return []
     at(label.mesh, 0, LIFT, depth / 2 + CAPTION_GAP - label.padY + label.depth / 2)

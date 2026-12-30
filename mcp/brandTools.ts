@@ -1,10 +1,8 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
+import { askBrand, askBrands, askToKeep, askToRemove } from '../cli/brandsAsked'
 import type { ArchClient } from '../cli/client'
-import { ServerOlder } from '../cli/client'
-import type { BrandRemoved, BrandSaved, BrandShown, BrandsListed } from '../server/brandDoor'
-import { isRecord } from '../src/api/fields'
 import { BRAND_FORMAT, BRAND_LIMITS, BRAND_VERSION } from '../src/look/brandRead'
 import type { Backend } from './backend'
 
@@ -13,21 +11,9 @@ import type { Backend } from './backend'
  * `save_brand` keeps one or removes it. Each asks the server's routes under `/api/brands` and answers their words.
  */
 
-/** One question to the routes of the brands: its answer, or its refusal in the words of the server. */
-async function asked<T>(client: ArchClient, method: string, address: string, body?: unknown): Promise<T> {
-  const { status, body: answer } = await client.request(method, address, body)
-  if (status >= 200 && status < 300) return answer as T
-  const said = isRecord(answer) && typeof answer.error === 'string' ? answer.error : `The server answered with ${status}.`
-  // A server that knows no brands says that there is no such address.
-  if (status === 404 && !/^There is no (brand|diagram) /.test(said)) throw new ServerOlder(client.url, '"brand"')
-  throw new Error(said)
-}
-
-const at = (id: string): string => `/api/brands/${encodeURIComponent(id)}`
-
 /** Every brand of the workspace, a line each; with an id that brand, as JSON. */
 export async function brandsText(client: ArchClient, id?: string): Promise<string> {
-  return (await (id === undefined ? asked<BrandsListed>(client, 'GET', '/api/brands') : asked<BrandShown>(client, 'GET', at(id)))).text
+  return (await (id === undefined ? askBrands(client) : askBrand(client, id))).text
 }
 
 /** What the keys of `get_catalogue` and `create_diagram` say of brands. */
@@ -68,12 +54,12 @@ export function registerBrandTools(server: McpServer, backend: Backend, onDiagra
       if (name !== undefined && from === undefined) throw new Error('"name" goes with "from": a brand that is sent says its own name.')
       if (logo !== undefined && from === undefined) throw new Error('"logo" goes with "from": a brand that is sent has it in "pictures".')
       const keep = async (client: ArchClient, body: unknown): Promise<string> => {
-        const { text, warnings } = await asked<BrandSaved>(client, 'PUT', `${at(id)}${replace ? '?replace=true' : ''}`, body)
+        const { text, warnings } = await askToKeep(client, id, body, replace === true)
         return [text, ...(warnings.length > 0 ? ['', 'Warnings:', ...warnings.map((warning) => `- ${warning}`)] : [])].join('\n')
       }
       const said =
         from === undefined
-          ? await backend.call(async (client) => (remove ? (await asked<BrandRemoved>(client, 'DELETE', at(id))).text : keep(client, brand)))
+          ? await backend.call(async (client) => (remove ? (await askToRemove(client, id)).text : keep(client, brand)))
           : await onDiagram(from, async (client, diagram) => {
               // Asked first, so that a name that is no diagram's is said as every tool says it.
               await client.get(diagram)

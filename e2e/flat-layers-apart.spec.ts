@@ -1,59 +1,20 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { LAYERS_APART_SAYS } from '../src/store/layersApartSays.ts'
-import { drag, drawnAt, edgeCount, nodeCount, openApp, ui, viewAtRest, wholeOnStage } from './helpers.ts'
+import { drag, drawnAt, edgeCount, nodeCount, ui, viewAtRest, wholeOnStage } from './helpers.ts'
+import { nameAtRest, names } from './layerNameOnStage.ts'
+import { LAYERS, seenAt, SHAPES, stacked } from './stackedLayers.ts'
 
 /**
  * A drawing whose layers stand one over another, with the setting `layersApart` in its file: the flat view draws
- * each layer below the one above it, the 3D view and the file have the layers as they are, and in the flat view
- * no hand moves a shape. The setting is written into the drawing here.
+ * each layer below the one above it, and the 3D view and the file have the layers as they are. A hand that moves or
+ * drops a shape there is held by flat-layers-hands.spec.ts. The setting is written into the drawing here.
  */
 test.use({ viewport: { width: 1280, height: 720 } })
-
-const LAYERS = ['Shop', 'Kitchen', 'Stores'] as const
-const SHAPES = LAYERS.flatMap((layer) => [`${layer}1`, `${layer}2`])
-
-/** The app with three layers of two shapes each, every shape right over its partner, joined to it. */
-async function stacked(page: Page, layersApart: boolean): Promise<string[]> {
-  const errors = await openApp(page, 'sample=tiny&mode=2d')
-  await page.evaluate(
-    ([names, apart]) => {
-      const { useDoc } = window.__app
-      const doc = structuredClone(useDoc.getState().doc)
-      const [layer] = doc.layers
-      const shape = Object.values(doc.nodes as Record<string, { id: string }>)[0]
-      const connector = Object.values(doc.edges as Record<string, { id: string }>)[0]
-      Object.assign(doc, { id: 'bakery', name: 'Bakery', groundLayerId: 'Stores', nodes: {}, edges: {} })
-      doc.layers = [...names].reverse().map((name) => ({ ...layer, id: name, name }))
-      names.forEach((name, at) => {
-        for (const nth of [1, 2]) {
-          const id = `${name}${nth}`
-          doc.nodes[id] = { ...shape, id, layerId: name, kind: 'box', label: `${name} ${nth}`, position: { x: nth * 300, z: 0 }, size: { width: 160, depth: 120, height: 24 } }
-          if (at === 0) continue
-          const above = `${names[at - 1]}${nth}`
-          doc.edges[`${above}-${id}`] = { ...connector, id: `${above}-${id}`, label: '', source: { nodeId: above, side: 'auto' }, target: { nodeId: id, side: 'auto' }, waypoints: undefined }
-        }
-      })
-      doc.settings = { ...doc.settings, ...(apart && { layersApart: true }) }
-      useDoc.getState().setDocument(doc)
-    },
-    [LAYERS, layersApart] as const,
-  )
-  await viewAtRest(page)
-  return errors
-}
 
 const drawing = (page: Page): Promise<string> => page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc.nodes))
 const downThePage = (page: Page): Promise<(number | undefined)[]> => Promise.all(LAYERS.map(async (layer) => (await drawnAt(page, `${layer}1`))?.z))
 
-/** The middle of a shape on the page, where the stage draws it. */
-const seenAt = (page: Page, id: string): Promise<{ x: number; y: number }> =>
-  page.evaluate((shape) => {
-    const { camera, scene, gl } = window.__app.bridge.root!
-    const at = (scene.getObjectByName(`node:${shape}`) as unknown as { position: typeof camera.position }).position.clone().project(camera)
-    const stage = gl.domElement.getBoundingClientRect()
-    return { x: stage.left + ((at.x + 1) / 2) * stage.width, y: stage.top + ((1 - at.y) / 2) * stage.height }
-  }, id)
 const picked = async (page: Page): Promise<string[]> => (await ui<{ nodeIds: string[] }>(page, 'selection')).nodeIds
 const sentences = (page: Page) => page.locator('.chrome-toast', { hasText: LAYERS_APART_SAYS })
 
@@ -77,6 +38,45 @@ test('with the setting the flat view draws each layer below the one above it, al
   expect(errors).toEqual([])
 })
 
+test('the page names each layer left of its row, seen whole and seen from far off; a shape in the hand has the bar name the layer that it is over; without the setting it names none', async ({ page }) => {
+  const errors = await stacked(page, true)
+  const besideItsRow = async (): Promise<void> => {
+    for (const layer of LAYERS) {
+      const name = await nameAtRest(page, layer)
+      const shape = await seenAt(page, `${layer}1`)
+      expect(name.x).toBeLessThan(shape.x)
+      expect(Math.abs(name.y - shape.y)).toBeLessThan(2)
+      expect(name.x).toBeGreaterThan(0)
+    }
+  }
+  await besideItsRow()
+  const bar = page.locator('.lean-foot__layer-name, .chrome-status__layer-name').first()
+  await page.keyboard.press('b')
+  for (const layer of LAYERS) {
+    const at = await seenAt(page, `${layer}1`)
+    await page.mouse.move(at.x - 60, at.y)
+    await expect(bar).toHaveText(layer)
+  }
+  await page.keyboard.press('Escape')
+
+  const { x, y } = await seenAt(page, 'Kitchen2')
+  await page.mouse.move(x, y)
+  await page.keyboard.down('Control')
+  for (let turn = 0; turn < 6; turn++) await page.mouse.wheel(0, 200)
+  await page.keyboard.up('Control')
+  await viewAtRest(page)
+  await besideItsRow()
+
+  await page.evaluate(() => {
+    const { useDoc } = window.__app
+    const doc = structuredClone(useDoc.getState().doc)
+    delete doc.settings.layersApart
+    useDoc.getState().setDocument(doc)
+  })
+  await expect.poll(async () => Object.keys(await names(page))).toEqual([])
+  expect(errors).toEqual([])
+})
+
 test('without the setting the flat view draws the layers over one another, and a pull moves a shape', async ({ page }) => {
   await stacked(page, false)
   expect(await downThePage(page)).toEqual([0, 0, 0])
@@ -87,35 +87,30 @@ test('without the setting the flat view draws the layers over one another, and a
   await expect(sentences(page)).toHaveCount(0)
 })
 
-test('a press picks the shape that is drawn there; a pull, an arrow key, a copy and a new text leave the drawing as it was and say once where a shape is moved', async ({ page }) => {
+test('a press picks the shape that is drawn there; its copy stands on its layer, and a new text on the layer that it was clicked on', async ({ page }) => {
   const errors = await stacked(page, true)
-  const file = await drawing(page)
   const at = await seenAt(page, 'Kitchen1')
   await page.mouse.click(at.x, at.y)
   expect(await picked(page)).toEqual(['Kitchen1'])
+  const layerInFile = (id: string): Promise<string> => page.evaluate((shape) => window.__app.useDoc.getState().doc.nodes[shape].layerId as string, id)
 
-  /** One act of a hand: nothing of the drawing changes, no step for Undo is made, and the sentence is said once. */
-  const writesNothing = async (act: () => Promise<void>, stays: string[]) => {
-    await page.evaluate(() => {
-      const { toasts, dismissToast } = window.__app.useUI.getState() as { toasts: { id: string }[]; dismissToast: (id: string) => void }
-      for (const { id } of toasts) dismissToast(id)
-    })
-    await expect(sentences(page)).toHaveCount(0)
-    await act()
-    await expect(sentences(page)).toHaveCount(1)
-    expect(await drawing(page)).toBe(file)
-    expect(await page.evaluate(() => window.__app.useDoc.getState().past.length)).toBe(0)
-    expect(await picked(page)).toEqual(stays)
-  }
-  await writesNothing(() => drag(page, at, { x: at.x - 90, y: at.y + 60 }), ['Kitchen1'])
-  expect(await seenAt(page, 'Kitchen1')).toEqual(at)
-  await writesNothing(() => page.keyboard.press('ArrowRight'), ['Kitchen1'])
-  await writesNothing(() => page.keyboard.press('ControlOrMeta+d'), ['Kitchen1'])
-  await writesNothing(async () => {
-    await page.keyboard.press('Escape')
-    await page.keyboard.press('t')
-    await page.mouse.click(at.x - 200, at.y)
-  }, [])
+  await page.keyboard.press('ControlOrMeta+d')
+  await viewAtRest(page)
+  const [copy] = await picked(page)
+  expect(copy).not.toBe('Kitchen1')
+  expect(await layerInFile(copy)).toBe('Kitchen')
+
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('t')
+  const stores = await seenAt(page, 'Stores1')
+  await page.mouse.click(stores.x - 150, stores.y)
+  await page.keyboard.type('By the back door')
+  await page.keyboard.press('Escape')
+  await viewAtRest(page)
+  const [text] = await picked(page)
+  expect(await layerInFile(text)).toBe('Stores')
+  expect(await nodeCount(page)).toBe(8)
+  await expect(sentences(page)).toHaveCount(0)
   expect(errors).toEqual([])
 })
 

@@ -18,7 +18,7 @@ import { variableValue } from '../src/api/variables.mjs'
 import { loadMap } from '../src/definition/map'
 import type { DefinitionMap } from '../src/definition/map'
 import { DEFINITION_FILE_END } from '../src/definition/write'
-import { NO_LOAD_IN_PICTURE, partWhileMarked } from '../src/factory/whileQuiet'
+import { noLoadInPicture, partWhileMarked } from '../src/factory/whileQuiet'
 import { OFFICIAL_ART_FAILED, officialArtOf } from '../src/art'
 import { documentFileName, exportFileName, nameAsOf } from '../src/export/download'
 import { lookAtPackSets } from '../src/extend/icons/packSetsHere'
@@ -35,6 +35,7 @@ import { diagramAsDocument, flattenToRoot } from '../src/model/diagrams'
 import { fileEndWritten } from '../src/model/fileEnds'
 import { hasLoad, isTour } from '../src/model/factory'
 import { laidApart } from '../src/model/layersApart'
+import type { LaidCopy } from '../src/model/layersApart'
 import { cutTo } from '../src/model/line'
 import { documentAsDrawn } from '../src/model/linkedDiagram'
 import { docAsOf, thereIn } from '../src/model/phases'
@@ -643,7 +644,7 @@ async function runAsked(doc: ArchDocument, what: ExportWhat, format: ExportForma
   // All of it is checked here, before a browser is asked: a part, a what-if, a lens or a piece of work that is not one.
   const part = partOf(doc, options.part)
   // No picture shows a load where nothing in the drawing says how work runs (src/factory/whileQuiet.ts): refused here, before a browser is asked.
-  if (part === 'load' && partWhileMarked(doc, part)) throw new ExportError(NO_LOAD_IN_PICTURE)
+  if (part === 'load' && partWhileMarked(doc, part)) throw new ExportError(noLoadInPicture(doc))
   const whatIf = whatIfOf(scenario, options.whatIf)
   const lens = lensOf(options.lens)
   const work = workOf(options.work)
@@ -1378,6 +1379,13 @@ function placedForTheFile(root: ArchDocument, format: ExportFormat, options: Exp
   return isFlatView(viewAsked(root, options)) ? laidApart(root) : root
 }
 
+/** The copy that `placedForTheFile` laid apart without its word that a page may name its layers, where the names were asked out of the file. A page that lays the layers apart itself is told by its job. */
+function withLayerNames(placed: ArchDocument, asked: unknown): ArchDocument {
+  if (asked !== false || placed.settings.layersApart) return placed
+  const { laidApart: _named, ...bare }: ArchDocument & LaidCopy = placed
+  return bare
+}
+
 /** The view and the camera that an export asks for, with the saved views of the diagram that it is of. */
 function viewAsked(root: ArchDocument, options: ExportRequestOptions): Parameters<typeof isFlatView>[0] {
   const views = (typeof options.diagram === 'string' ? innerDiagram(root, options.diagram) : root)?.views ?? []
@@ -1883,7 +1891,7 @@ export class Exporter {
     // An exporter reads a picture where it builds, without waiting: a stored picture is put in its hand here.
     const asDrawn = apartAsAsked(flattenToRoot(source), format, options)
     const began = asDrawn.settings.layersApart ? this.worked() : 0
-    const root = placedForTheFile(asDrawn, format, options)
+    const root = withLayerNames(placedForTheFile(asDrawn, format, options), options.layerNames)
     const apartTook = asDrawn.settings.layersApart ? this.worked() - began : 0
     const phase = phaseAsked(root, format, options)
     const inHand = await withStoredPictures(root, this.files, format)
@@ -2228,7 +2236,7 @@ export class Exporter {
         settle: settleOfJob(settle),
         ...namesForPage(options.labelMode, { mode, camera: view, views: doc.views }, doc),
         ...(run && options.runNumbers === false ? { runNumbers: false } : {}),
-        ...layerNamesForPage(options.layerNames, { mode, camera: view, views: doc.views }),
+        ...layerNamesForPage(options.layerNames, { mode, camera: view, views: doc.views }, doc),
         ...projectionForPage(options.projection, { mode, camera: view, views: doc.views }),
       }
       let timer: ReturnType<typeof setTimeout> | undefined

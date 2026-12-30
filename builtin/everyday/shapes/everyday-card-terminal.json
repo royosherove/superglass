@@ -1,0 +1,11 @@
+{
+  "name": "Card terminal",
+  "hint": "Takes a payment by card",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#4a6fa5" },
+  "words": "reader payment contactless pos",
+  "run": { "by": "system", "takes": 5 },
+  "order": 5610
+}

@@ -65,6 +65,18 @@ const OVEN = [
 ]
 const LOOK = 'Next: look at one level inside before you make more:'
 
+describe('a check', () => {
+  it('offers the fix where the reader has the tool that sends it', async () => {
+    await typed(['new', 'Counter', '--dir', dir], '[]')
+    await called(whole, 'apply_ops', { id: 'counter', ops: [{ op: 'addShape', id: 'till', kind: 'box', label: 'Till', position: { x: 0, z: 0 } }, { op: 'addShape', id: 'scale', kind: 'box', label: 'Scale', position: { x: 600, z: 0 } }, { op: 'addShape', id: 'bin', kind: 'box', label: 'Bin', position: { x: 300, z: 0 } }, { op: 'connect', from: 'till', to: 'scale', routing: 'straight' }] })
+    const offered = await called(whole, 'check_diagram', { id: 'counter' })
+    expect(offered).toMatch(/can be fixed with no shape moved: apply_ops \[/)
+    const looks = await connected({ chat: ['check_diagram', 'get_diagram'] })
+    expect(offered.startsWith(await called(looks, 'check_diagram', { id: 'counter' }))).toBe(true)
+    expect(await called(looks, 'check_diagram', { id: 'counter' })).not.toContain('apply_ops')
+  })
+})
+
 describe('every row', () => {
   it('names a command with its options, a tool with its fields and an operation with its fields that are there', async () => {
     const { tools } = await whole.listTools()

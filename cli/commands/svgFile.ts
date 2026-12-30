@@ -101,6 +101,9 @@ async function svgText(ctx: Context, typed: string, photo: string): Promise<stri
 /** An `<image>` of a picture, under whatever prefix the file has for SVG. */
 const IMAGE = /<(?:[\w.-]+:)?image[\s/>]/i
 
+/** What the judge says of tags that draw nothing here, and of how many more sentences it has: no reason why a drawing did not come. */
+const NO_DRAWING = /<[^<>]{1,30}> is not part of the artwork format and was ignored\.\s*|\d+ more problems? (?:is|are) not listed\.\s*/g
+
 /** The size of the picture as the judge of a sent one keeps it. @throws CliError where it makes no shape */
 function judged(typed: string, svg: string): { kept: string; width: number; depth: number } {
   const named = pathInMarks(typed)
@@ -109,6 +112,8 @@ function judged(typed: string, svg: string): { kept: string; width: number; dept
   if (!('refusal' in answer) && artwork) return { kept: answer.artSvg, width: artwork.width, depth: artwork.depth }
   const why = 'refusal' in answer ? answer.refusal : NOTHING_DRAWN
   if (!why.includes(NOTHING_DRAWN)) throw new CliError(why, EXIT.refused)
+  const dropped = why.slice(0, why.indexOf(NOTHING_DRAWN)).slice(`${named} cannot be used as artwork: `.length).replace(NO_DRAWING, '').trim()
+  if (dropped !== '') throw refused(typed, `makes no shape: ${dropped} Change it in a drawing tool and save it again.`)
   if (IMAGE.test(svg)) throw refused(typed, 'holds only a photo, and a photo makes no shape. An SVG with filled or outlined shapes passes: trace the photo in a drawing tool.')
   throw refused(typed, 'draws nothing. An SVG with filled or outlined shapes passes.')
 }
@@ -123,6 +128,26 @@ function heldStanding(typed: string, kept: string): void {
   if (!('problems' in stood)) return
   const why = stood.problems.map((problem) => problem.replace(/^part 1: /, '').replace(FLAT_SENT, FLAT_TYPED)).join(' ')
   throw refused(typed, `cannot be used with --standing: ${why}`)
+}
+
+/** Adds a figure of the file; a refusal of the parts that the look before did not meet is said of the file too. */
+export async function standingUp<T>(typed: string, adding: Promise<T>): Promise<T> {
+  try {
+    return await adding
+  } catch (error) {
+    const [, why] = (error instanceof CliError && /^"parts" cannot be used: (.*?)(?: A part is \{.*)?$/s.exec(error.message)) || []
+    if (why === undefined) throw error
+    const said = [...new Set(why.split(/(?:^| )part \d+: /).filter((one) => one !== ''))].join(' ').replaceAll('"path" draws no closed outline.', 'an outline in it is too fine to stand.')
+    throw refused(typed, `cannot be used with --standing: ${said} Simplify it in a drawing tool, or ${FLAT_TYPED}: it then lies flat.`)
+  }
+}
+
+/** The warnings of an added picture that say that something it draws is not in the diagram. */
+const LEFT_OUT = /^ops\[0\] \(addShape\): (?:"artSvg"|part 1): (?:Only the .* were kept\.|.*only the first part of it was read\.|Photos and other embedded images were left out\.|<image> is not part .*|A <\w+> element (?:was|had geometry that could not be read and was) dropped.*)$/
+
+/** The answer of an added picture, which says itself where only a part of the file came: "Added" alone reads as the whole. */
+export function withWhatCame<Said extends { text: string; warnings?: readonly string[] }>(typed: string, laid: Said): Said {
+  return laid.warnings?.some((warning) => LEFT_OUT.test(warning)) ? { ...laid, text: `${laid.text}\nOnly a part of ${pathInMarks(typed)} is in the shape: the warnings say what was left out.` } : laid
 }
 
 export interface SvgAsked {

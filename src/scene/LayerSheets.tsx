@@ -28,6 +28,7 @@ import { GroundPicture } from './stage/sheets/GroundPicture'
 import { rimOfGrid } from './stage/sheets/gridRim'
 import { followCut } from './stage/sheets/layerCut'
 import { LayerSheet } from './stage/sheets/LayerSheet'
+import { LayerRowNames } from './stage/sheets/LayerRowNames'
 import { nameColumns } from './stage/sheets/namePlate'
 import { followActiveLayer, onLayerInHand } from './stage/sheets/pulse'
 import { sheetTone } from './stage/sheets/palette'
@@ -269,6 +270,7 @@ export function LayerSheets() {
       {showGrid && lowest && ground && !inHandOnGround && !film && (
         <GridPlane ground layerId={lowest.id} rect={ground} rim={rimOfGrid(ground, rects[layers.indexOf(lowest)], rims[layers.indexOf(lowest)])} step={gridSize} background={background} gridColor={gridColor} gridStyle={gridStyle} elevation={groundHeight} floor={groundHeight} hasSheet={showSheets} />
       )}
+      <LayerRowNames />
       <TravelMarks />
     </group>
   )

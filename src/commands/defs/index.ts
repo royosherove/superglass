@@ -64,6 +64,7 @@ import { groupCommands } from '../../ui/groups/commands'
 import { wrapCommands } from '../../ui/wrap/commands'
 import { blockCommands } from '../../ui/blocks/commands'
 import { outsideCommands } from '../../ui/inside/outsideCommand'
+import { insideCopyCommands } from '../../ui/insideCopy/insideCopyCommands'
 import { moveIntoCommands } from '../../ui/moveInto/commands'
 import { visitedCommands } from '../../ui/visited/commands'
 import { phaseCommands } from '../../ui/phases/commands'
@@ -187,6 +188,7 @@ export function commandDefs(): CommandDef[] {
     ...wrapCommands(),
     // The keyboard's way to what a drag onto a shape does: the selection goes into the diagram inside another shape.
     ...moveIntoCommands(),
+    ...insideCopyCommands(),
     // An explanation of a person's own on any shape or connector, and for the shapes that are the same.
     ...explainCommands(),
     // A sticky note as Markdown, with how it reads beside it.

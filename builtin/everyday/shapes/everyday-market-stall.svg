@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 124" data-height="26">
+  <path d="M14 36L21 36L21 124L14 124ZM119 36L126 36L126 124L119 124Z" fill="#6d7785" data-raise="0"/>
+  <path d="M10 84L130 84A4 4 0 0 1 134 88L134 114A4 4 0 0 1 130 118L10 118A4 4 0 0 1 6 114L6 88A4 4 0 0 1 10 84Z" fill="#e2574c" data-role="body" data-raise="1"/>
+  <path d="M21 76A11 11 0 1 1 43 76A11 11 0 1 1 21 76ZM43 76A11 11 0 1 1 65 76A11 11 0 1 1 43 76Z" fill="#e8a33a" data-raise="2"/>
+  <path d="M75 76A11 11 0 1 1 97 76A11 11 0 1 1 75 76ZM97 76A11 11 0 1 1 119 76A11 11 0 1 1 97 76Z" fill="#6aa84f" data-raise="2"/>
+  <path d="M16.5 92L123.5 92A2.5 2.5 0 0 1 126 94.5L126 94.5A2.5 2.5 0 0 1 123.5 97L16.5 97A2.5 2.5 0 0 1 14 94.5L14 94.5A2.5 2.5 0 0 1 16.5 92Z" fill="#fbf6ea" data-raise="2"/>
+  <path d="M0 6L20 6L20 42A10 10 0 0 1 0 42ZM40 6L60 6L60 42A10 10 0 0 1 40 42ZM80 6L100 6L100 42A10 10 0 0 1 80 42ZM120 6L140 6L140 42A10 10 0 0 1 120 42Z" fill="#e2574c" data-role="body" data-raise="4"/>
+  <path d="M20 6L40 6L40 42A10 10 0 0 1 20 42ZM60 6L80 6L80 42A10 10 0 0 1 60 42ZM100 6L120 6L120 42A10 10 0 0 1 100 42Z" fill="#fbf6ea" data-raise="4"/>
+  <path d="M5 0L135 0A5 5 0 0 1 140 5L140 5A5 5 0 0 1 135 10L5 10A5 5 0 0 1 0 5L0 5A5 5 0 0 1 5 0Z" fill="#566173" data-raise="5"/>
+</svg>

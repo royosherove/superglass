@@ -2,8 +2,11 @@ import { useId, useMemo } from 'react'
 import { getCommand } from '../../commands/registry'
 import { canEnter, countLinks } from '../../model/diagrams'
 import type { ArchDocument, ID, NodeItem, SubDiagram } from '../../model/types'
+import { useRemote } from '../../remote/status'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { PUT_COPY, PUT_TITLE } from '../insideCopy/insideCopyWords'
+import { InsideCopyPlace } from '../insideCopy/InsideCopyPlace'
 import { WaysList } from '../inside/WaysList'
 import { Button, Field, Select, Tooltip } from '../kit'
 import type { SelectOption } from '../kit'
@@ -38,6 +41,7 @@ function Nothing({ doc, nodeId }: { doc: ArchDocument; nodeId: ID }) {
       linkableDiagrams(doc).map((diagram) => ({ value: diagram.id, label: diagram.name, icon: <DiagramGlyph /> })),
     [doc],
   )
+  const workspace = useRemote((s) => s.connected)
   return (
     <>
       <p className="insp-note">Give this shape a diagram of its own: explode it to show what is inside.</p>
@@ -59,6 +63,11 @@ function Nothing({ doc, nodeId }: { doc: ArchDocument; nodeId: ID }) {
           />
         </Field>
       )}
+      {workspace && getCommand(PUT_COPY) && (
+        <Button disabled={!commandAllows(PUT_COPY)} onClick={() => runOr(PUT_COPY, () => {})}>
+          {PUT_TITLE}
+        </Button>
+      )}
     </>
   )
 }
@@ -78,6 +87,7 @@ function Inside({ doc, node, diagram }: { doc: ArchDocument; node: NodeItem; dia
       <Field label="Name" hint={usageText(links)}>
         <NameField key={diagram.id} value={diagram.name} onCommit={(name) => renameDiagram(diagram.id, name)} />
       </Field>
+      <InsideCopyPlace node={node} />
       <Button
         icon={<DiagramGlyph />}
         shortcut={chordOf('diagram.open')}

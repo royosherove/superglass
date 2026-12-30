@@ -1,3 +1,4 @@
+import { liesApart } from '../../../model/layersApart'
 import type { ArchDocument } from '../../../model/types'
 
 /**
@@ -19,4 +20,13 @@ export function keepLayerNames(stay: boolean): void {
  */
 export function nameTabsOnStage(doc: ArchDocument): boolean {
   return doc.settings.showLayerPlanes || namesStay
+}
+
+/**
+ * Whether the page names the layers of a drawing that it lays apart in the flat view (./rowNames.ts): the setting of
+ * the drawing, or the copy that is laid already. The flat view draws no sheet, so the person's choice for hidden
+ * sheets is the choice here. For the stage in the flat view, its fit and pictures, and for the flat files.
+ */
+export function rowNamesOnPage(doc: ArchDocument): boolean {
+  return namesStay && liesApart(doc)
 }

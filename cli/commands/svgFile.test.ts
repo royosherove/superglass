@@ -170,6 +170,53 @@ const REFUSED: ReadonlyArray<readonly [file: string, code: number, said: string]
   ['empty.svg', EXIT.refused, '"empty.svg" draws nothing. An SVG with filled or outlined shapes passes.'],
 ]
 
+/** A path of so many small teeth that its text is long, or its teeth close to nothing. */
+const teeth = (count: number, deep: number): string =>
+  `<path fill="#c8553d" d="M${Array.from({ length: count * 2 }, (_, i) => {
+    const turn = (i * Math.PI) / count
+    const from = i % 2 === 0 ? 8 : 8 - deep
+    return `${(12 + from * Math.cos(turn)).toFixed(4)} ${(8 + from * Math.sin(turn)).toFixed(4)}`
+  }).join('L')}Z"/>`
+
+describe('an SVG file that draws more than is read', () => {
+  const crusts = (count: number): string => framed(Array.from({ length: count }, (_, i) => `<rect x="${i % 20}" y="${Math.floor(i / 20)}" width=".5" height=".5" fill="#c8553d"/>`).join(''))
+
+  it('is refused with what is too much of it, not as one that draws nothing', async () => {
+    await writeFile(path.join(root, 'long-path.svg'), framed(teeth(2000, 1)))
+    for (const standing of [[], ['--standing']]) {
+      const { code, err } = await inFolder('add-shape', id, '--svg', 'long-path.svg', ...standing)
+      expect(code).toBe(EXIT.refused)
+      expect(err).toContain('"long-path.svg" makes no shape: A <path> element was dropped: its "d" has more than 20000 characters. Change it in a drawing tool and save it again.')
+    }
+    expect(await shapes()).toEqual([])
+  })
+
+  it('and a photo beside it is not called the only thing that it holds', async () => {
+    await writeFile(path.join(root, 'photo-path.svg'), framed(PHOTO + teeth(2000, 1)))
+    const { err } = await inFolder('add-shape', id, '--svg', 'photo-path.svg')
+    expect(err).toContain('"photo-path.svg" makes no shape: A <path> element was dropped')
+    expect(err).not.toContain('only a photo')
+  })
+
+  it.each([
+    ['add-shape', ['add-shape', '--svg', 'crusts.svg']],
+    ['add-shape --standing', ['add-shape', '--svg', 'crusts.svg', '--standing']],
+    ['files add', ['files', 'add', 'crusts.svg', '--diagram']],
+  ])('of which a part came is not told as the whole by %s', async (_, args) => {
+    await writeFile(path.join(root, 'crusts.svg'), crusts(90))
+    const typed = args[0] === 'files' ? [...args, id] : [args[0], id, ...args.slice(1)]
+    const { code, out, err } = await inFolder(...typed)
+    expect([code, err]).toEqual([EXIT.ok, expect.stringContaining('Only the first 60 elements were kept.')])
+    expect(out).toContain('Only a part of "crusts.svg" is in the shape: the warnings say what was left out.')
+    await writeFile(path.join(root, 'crusts.svg'), crusts(20))
+    expect((await inFolder(...typed)).out).not.toContain('Only a part')
+  })
+
+  it('says so of a drawing with a photo in it too', async () => {
+    for (const standing of [[], ['--standing']]) expect((await inFolder('add-shape', id, '--svg', 'mixed.svg', ...standing)).out).toContain('Only a part of "mixed.svg" is in the shape')
+  })
+})
+
 describe('a file that add-shape --svg does not take', () => {
   it.each(REFUSED)('%s is refused with what would pass, lying and standing, and nothing is added', async (file, code, said) => {
     for (const standing of [[], ['--standing']]) {
@@ -240,6 +287,21 @@ describe('a file that add-shape --svg does not take', () => {
     expect(err).toContain('or leave --standing out: it then lies flat.')
     expect(err).not.toMatch(/artSvg|"parts"|part 1/)
     expect((await inFolder('add-shape', id, '--svg', 'crumbs.svg')).code).toBe(EXIT.ok)
+  })
+
+  it('a drawing with an outline too fine to stand is refused by its name, with a size and without one, and lies flat without --standing', async () => {
+    let seed = 7
+    const near = (): number => 100 + ((seed = (seed * 48271) % 2147483647) % 5) - 2
+    const knot = Array.from({ length: 1000 }, () => `${near()} ${near()}`).join(' ')
+    await writeFile(path.join(root, 'knot.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 2000"><path fill="#f2e8cf" d="M0 0H2000V2000H0Z"/><path fill="#c8553d" d="M${knot}Z"/></svg>`)
+    for (const size of [[], ['--size', '2000x20x2000']]) {
+      const { code, err } = await inFolder('add-shape', id, '--svg', 'knot.svg', '--standing', ...size)
+      expect(code).toBe(EXIT.refused)
+      expect(err).toContain('"knot.svg" cannot be used with --standing: an outline in it is too fine to stand. Simplify it in a drawing tool, or leave --standing out: it then lies flat.')
+      expect(err).not.toMatch(/artSvg|"parts"|part 1|ops\[/)
+    }
+    expect(await shapes()).toEqual([])
+    expect((await inFolder('add-shape', id, '--svg', 'knot.svg')).code).toBe(EXIT.ok)
   })
 
   it('a file is refused before the diagram is asked for', async () => {

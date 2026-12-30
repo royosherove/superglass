@@ -1,0 +1,15 @@
+{
+  "format": "superglass-pack",
+  "version": 1,
+  "name": "Everyday things",
+  "about": "Shops, goods, vehicles and money as shapes: a shop, a parcel, a van, a letter, a till and what stands beside them.",
+  "use": "To draw a business that people know from the street: who sells, what is sent, who brings it and how it is paid. For software, see Architecture.",
+  "together": "A Shop or a Market stall sells, a Workshop makes, a Warehouse keeps. A Van, a Truck or a Bicycle courier brings a Parcel or a Letter to a Home. A Till or a Card terminal takes the money and gives a Receipt.",
+  "bar": false,
+  "release": "1.0.0",
+  "brings": {
+    "shapes": {
+      "contract": 1
+    }
+  }
+}

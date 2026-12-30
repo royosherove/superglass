@@ -7,10 +7,10 @@ import type { Layer } from '../../model/types'
 import { bringLayerBack } from '../../remote/viewReach'
 import { cutIn, nameOf } from '../../scene/stage/sheets/layerCut'
 import { useDoc } from '../../store/docStore'
-import { useActiveLayer } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { useCommand } from '../chrome/useCommand'
 import { Button, Popover, Tooltip } from '../kit'
+import { useLandingLayer } from '../layers/landingLayer'
 import { soloedLayerId } from '../layers/layerMath'
 import { activateLayer, toggleLayerLocked } from '../layers/layerOps'
 import { eyeLabel, toggleFromTag } from '../layers/tagMenu'
@@ -169,7 +169,7 @@ function Rows({ close }: { close: () => void }) {
 }
 
 export function LayerList() {
-  const layer = useActiveLayer()
+  const layer = useLandingLayer()
   if (!layer) return null
   const { head, rest, state } = labelInParts(layer)
   const label = `${LAYER} ${head}${rest}${state}`

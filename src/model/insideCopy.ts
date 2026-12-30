@@ -18,8 +18,10 @@ import { copyMarks, copyShape, docAsOf, noSuchPhase, phaseNamed, phasesOf } from
 import { shapePictureLanded } from './pictureFill'
 import { sankeysMadeTrue } from './sankey'
 import { nameKey } from './shapeFilter'
+import { kindsOfScenarios, layDecisions, layStories } from './storiesAlong'
+import type { CopyPlaced, DecisionsCame, StoriesCame } from './storiesAlong'
 import { restyleNode, shapeThemeOf } from './themes'
-import type { ArchDocument, DiagramContent, EdgeItem, Explanation, ID, NodeItem, Phase, SubDiagram, WorkKind, WorkKindId } from './types'
+import type { ArchDocument, DiagramContent, EdgeItem, Explanation, ID, NodeItem, Phase, Scenario, SubDiagram, WorkKind, WorkKindId } from './types'
 import { LIMITS } from './validate'
 
 /**
@@ -40,9 +42,11 @@ import { LIMITS } from './validate'
  * come their explanations, their files and pictures, and the document's own kinds of work that they name. They wear
  * the look and the shape theme of the drawing they land in.
  *
- * WHAT DOES NOT: stories, decisions, movies, kept runs, the cover, today's numbers, the files of a factory folder and
- * the numbers that a phase changes are counted in `leftOut`. The canvas, the grid, the office hours and the other
- * settings are those of the drawing it lands in.
+ * WHAT COMES WHERE IT IS ASKED FOR (`with`): stories and decisions, turned to the copy (storiesAlong.ts).
+ *
+ * WHAT DOES NOT: the stories and the decisions that nobody asked for or that find no room, movies, kept runs, the
+ * cover, today's numbers, the files of a factory folder and the numbers that a phase changes are counted in
+ * `leftOut`. The canvas, the grid, the office hours and the other settings are those of the drawing it lands in.
  */
 
 /** The shape that gets the copy: its id, and the diagram that it is in (null: the main one). */
@@ -58,11 +62,17 @@ export interface InsideWays {
   phase?: string
   /** Puts the copy in the place of a diagram that holds something. An empty one is replaced without it. */
   replace?: boolean
-  /** Makes the id of a new diagram ('g') or explanation ('x'): one that nothing in the document has, a new one each time. */
-  id?: (prefix: 'g' | 'x') => ID
+  /** What comes along beside what is drawn. Absent: none of it. */
+  with?: readonly Along[]
+  /** Makes the id of a new diagram ('g'), explanation ('x'), story ('s') or what-if ('w'): one that nothing in the document has, a new one each time. */
+  id?: (prefix: 'g' | 'x' | 's' | 'w') => ID
 }
 
-/** What of an original never comes with a copy of it. */
+/** What comes with a copy only where it is asked for. */
+export const ALONG = ['stories', 'decisions'] as const
+export type Along = (typeof ALONG)[number]
+
+/** What of an original does not come with a copy of it. */
 export type LeftOut = 'stories' | 'decisions' | 'movies' | 'runs' | 'cover' | 'today' | 'folderFiles' | 'phaseChanges'
 
 export interface InsideCopied {
@@ -77,6 +87,9 @@ export interface InsideCopied {
   phase?: Pick<Phase, 'id' | 'name'>
   /** How many there were of each thing that does not come: no entry where there was none. */
   leftOut: Partial<Record<LeftOut, number>>
+  /** What came of the stories and of the decisions, each where it was asked for. */
+  stories?: StoriesCame
+  decisions?: DecisionsCame
   /** How many files found no room in the document. A shape that stood by the 3D model of one stands as a plain shape. */
   filesLeft?: number
   /** How many pictures of explanations and of sticky notes found no room among those of the document. */
@@ -152,18 +165,18 @@ function phasesTaken(doc: ArchDocument, original: ArchDocument, levels: readonly
 
 /** The original as of a phase, held to what a file holds: nothing in it names a shape that is not there then. */
 function settledAsOf(flat: ArchDocument, phase: ID): ArchDocument {
-  // Its stories stay behind, so they are not cleaned.
+  // Its stories stay behind, or are cleaned as they are laid.
   const { factory: _factory, ...drawn } = flat
   const asOf = docAsOf(drawn, phase)
   return settleGroups(drawn, withoutLostHomeLoops(drawn, withoutLostInsides(drawn, asOf)))
 }
 
 /** What of the original does not come, counted. */
-function leftOutOf(original: ArchDocument, taken: PhasesTaken): InsideCopied['leftOut'] {
+function leftOutOf(original: ArchDocument, taken: PhasesTaken, { stories, decisions }: Pick<InsideCopied, 'stories' | 'decisions'>): InsideCopied['leftOut'] {
   const { scenarios, movies, kept, today } = factoryOf(original)
   const counts: Record<LeftOut, number> = {
-    stories: scenarios.length,
-    decisions: decisionsOf(original).length,
+    stories: scenarios.length - (stories?.stories.length ?? 0),
+    decisions: decisionsOf(original).length - (decisions?.numbers.length ?? 0),
     movies: movies?.length ?? 0,
     runs: kept.length,
     cover: original.cover ? 1 : 0,
@@ -199,13 +212,13 @@ function explanationsArriving(doc: ArchDocument, original: ArchDocument, items: 
 }
 
 /**
- * The original's own kinds of work that these items name and the document does not have, and the id that each one
+ * The original's own kinds of work that these items and stories name and the document does not have, and the id that each one
  * named has in the document. Kinds of one name are the same. One whose id is taken comes under a new id, and so does
  * one with the id of a built-in kind: it would stand in for that kind in the whole document.
  */
-function kindsArriving(doc: ArchDocument, original: ArchDocument, shapes: readonly NodeItem[], connectors: readonly EdgeItem[]): { added: WorkKind[]; idOf: Map<WorkKindId, WorkKindId> } {
+function kindsArriving(doc: ArchDocument, original: ArchDocument, shapes: readonly NodeItem[], connectors: readonly EdgeItem[], stories: readonly Scenario[]): { added: WorkKind[]; idOf: Map<WorkKindId, WorkKindId> } {
   const own = new Map(factoryOf(original).kinds.map((kind) => [kind.id, kind]))
-  const named = new Set([...shapes.map((shape) => shape.factory?.makes), ...connectors.flatMap((connector) => [connector.factory?.carries, connector.factory?.only])])
+  const named = new Set([...shapes.map((shape) => shape.factory?.makes), ...connectors.flatMap((connector) => [connector.factory?.carries, connector.factory?.only]), ...kindsOfScenarios(stories)])
   const here = new Map(kindsOf(doc).map((kind) => [nameKey(kind.name), kind.id]))
   const standing = new Set([...factoryOf(doc).kinds, ...WORK_KINDS].map((kind) => kind.id))
   const taken = new Set([...standing, ...own.keys()])
@@ -282,8 +295,9 @@ const nameFor = (wanted: string): string => cutTo(nameTyped(wanted), LIMITS.name
  */
 export function layInsideCopy(doc: ArchDocument, at: InsideAt, original: ArchDocument, ways: InsideWays = {}): InsideCopied | InsideRefused {
   const diagrams = new Map(liveDiagrams(doc).map((one) => [one.id, one.content]))
-  const holder = ownEntry(diagrams.get(at.diagram)?.nodes, at.shape)
-  if (!holder) return { ok: false, why: 'noShape' }
+  const around = diagrams.get(at.diagram)
+  const holder = ownEntry(around?.nodes, at.shape)
+  if (!around || !holder) return { ok: false, why: 'noShape' }
   const opened = diagramIn(subDiagramsOf(doc), holder.explodesTo)
   const held = opened && Object.keys((diagrams.get(opened.id) ?? opened).nodes).length
   if (opened && held && !ways.replace) return { ok: false, why: 'holds', diagram: opened.id, name: opened.name, shapes: held }
@@ -297,7 +311,8 @@ export function layInsideCopy(doc: ArchDocument, at: InsideAt, original: ArchDoc
   const connectors = connectorsOf(levels)
   const id = ways.id ?? newId
   const explanations = explanationsArriving(doc, flat, [...shapes, ...connectors], () => id('x'))
-  const kinds = kindsArriving(doc, flat, shapes, connectors)
+  const asked = new Set(ways.with)
+  const kinds = kindsArriving(doc, flat, shapes, connectors, asked.has('stories') ? factoryOf(flat).scenarios : [])
 
   const freed = opened ? freedBy(doc, at) : new Set<ID>()
   const staying = [...diagrams].flatMap(([diagram, content]) => (diagram !== null && freed.has(diagram) ? [] : [content]))
@@ -380,6 +395,17 @@ export function layInsideCopy(doc: ArchDocument, at: InsideAt, original: ArchDoc
   if (kinds.added.length > 0) doc.factory = { ...structuredClone(DEFAULT_FACTORY_DOC), ...doc.factory, kinds: [...factoryOf(doc).kinds, ...kinds.added] }
   doc.diagrams = { ...doc.diagrams, ...looked }
   holder.explodesTo = copies[0].id
+  const placed: CopyPlaced = {
+    diagrams: new Map(levels.map(({ from, content }) => [from, { id: newIds.get(from) as ID, content }])),
+    kinds: kinds.idOf,
+    holder: { node: holder.id, ...(at.diagram !== null && { diagram: at.diagram }) },
+    around,
+    name: copies[0].name,
+  }
+  const along: Pick<InsideCopied, 'stories' | 'decisions'> = {
+    ...(asked.has('stories') && { stories: layStories(doc, factoryOf(flat), placed, id) }),
+    ...(asked.has('decisions') && { decisions: layDecisions(doc, flat, placed) }),
+  }
   const filesLeft = landed.tableFull + landed.insideFull
   return {
     ok: true,
@@ -388,7 +414,8 @@ export function layInsideCopy(doc: ArchDocument, at: InsideAt, original: ArchDoc
     shapes: shapes.length,
     connectors: connectors.length,
     ...('asOf' in taken && { phase: { id: taken.asOf.id, name: taken.asOf.name } }),
-    leftOut: leftOutOf(flat, taken),
+    leftOut: leftOutOf(flat, taken, along),
+    ...along,
     ...(filesLeft > 0 && { filesLeft }),
     ...(picturesLeft > 0 && { picturesLeft }),
     ...(freed.size > 0 && { freed: [...freed] }),

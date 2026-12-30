@@ -306,7 +306,7 @@ export function createHomeLoopGesture(press: PressInfo, source: { nodeId: ID; si
       aside = null
       try {
         finish()
-        const home = getDoc().nodes[source.nodeId]
+        const home = apartOnStage(getDoc()).nodes[source.nodeId]
         const onEnd = dragging && draft?.over?.why === null
         // A release that makes no loop: every shape is back before anything else.
         if (!home || dead || !onEnd) standing?.back()

@@ -8,12 +8,13 @@ import { SCRIPT_LINE } from '../../embed/block/makeBlock'
 import { MOST_OF_MANY, pageOfMany, TITLE_OF_MANY } from '../../embed/block/pageOfMany'
 import type { DiagramOnPage } from '../../embed/block/pageOfMany'
 import { bytesOfPayload } from '../../files/base64'
-import { typeOfBytes } from '../../files/kinds'
-import { cutTo } from '../../model/line'
+import { isWholePng } from '../../files/wholePng'
+import { cutTo, jsonOf } from '../../model/line'
 import type { ArchDocument } from '../../model/types'
 import { parseDocument } from '../../model/validate'
+import { bodyUpTo, bytesUpTo } from '../../remote/boundedBody'
 import { SEVERAL_SAYS } from './exportSeveralWords'
-import { nameSaid } from './severalListed'
+import { folderOfNow, nameSaid } from './severalListed'
 import type { DiagramListed } from './severalListed'
 
 /**
@@ -32,6 +33,8 @@ export interface SeveralAsked {
   mode: '3d' | '2d'
   /** Pictures of twice the width and twice the height. */
   large: boolean
+  /** The folder of the workspace that the rows were listed from, where one was named. */
+  folder?: string
 }
 
 /** How far a run is: so many of so many are done, and which is made now. */
@@ -62,6 +65,16 @@ const AT_ONCE = 2
 /** The most small pictures on one sheet, as the server takes them. */
 export const ON_ONE_SHEET = 20
 
+const MB = 1024 * 1024
+/**
+ * The most bytes of an answer that are read. A drawing: more than a server takes of one unless it is told to. A
+ * picture of the largest size that is asked for is a few MB, and a sheet is one in letters. A refusal is a sentence.
+ */
+const MOST_BYTES = { drawing: 100 * MB, picture: 64 * MB, sheet: 64 * MB, refusal: 64 * 1024 }
+
+/** The longest side of a picture, in pixels: no browser draws a longer one. */
+const LONGEST_SIDE = 16_384
+
 /** The most of a reason that is said, in characters. */
 const LONGEST_REASON = 300
 
@@ -71,6 +84,15 @@ class EndsAll extends Error {}
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
 const reasonOf = (error: unknown): string => cutTo(nameSaid(error instanceof Error ? error.message : String(error)), LONGEST_REASON)
+
+/** A text as JSON; undefined where it is none. */
+function jsonIn(text: string): unknown {
+  try {
+    return jsonOf(text)
+  } catch {
+    return undefined
+  }
+}
 
 /** Asks the server. A stop goes on as the browser throws it; a server that does not answer ends the run. */
 async function asked(address: string, signal: AbortSignal, body?: object): Promise<Response> {
@@ -82,7 +104,7 @@ async function asked(address: string, signal: AbortSignal, body?: object): Promi
     throw new EndsAll(SEVERAL_SAYS.serverGone)
   }
   if (response.ok) return response
-  const said: unknown = await response.json().catch(() => null)
+  const said = jsonIn((await bodyUpTo(response, MOST_BYTES.refusal).catch(() => null)) ?? '')
   const why = isRecord(said) && typeof said.error === 'string' ? said.error : SEVERAL_SAYS.answered(response.status)
   // Nothing can be drawn at all: no browser for it, or no built app.
   throw response.status === 503 ? new EndsAll(reasonOf(why)) : new Error(why)
@@ -90,17 +112,35 @@ async function asked(address: string, signal: AbortSignal, body?: object): Promi
 
 const addressOf = (id: string): string => `/api/diagrams/${encodeURIComponent(id)}`
 
+/** What was read of an answer. @throws where it is longer than its bound */
+function whole<T>(read: T | null, most: number): T {
+  if (read === null) throw new Error(SEVERAL_SAYS.tooLong(most))
+  return read
+}
+
+/** An answer as JSON, read to its bound; undefined for a text that is none. */
+const jsonUpTo = async (response: Response, most: number): Promise<unknown> => jsonIn(whole(await bodyUpTo(response, most), most))
+
 /** The drawing of a row, as the validator takes it. */
 async function drawingOf(row: DiagramListed, signal: AbortSignal): Promise<ArchDocument> {
   if (row.open !== undefined) return row.open
-  const body: unknown = await (await asked(addressOf(row.id), signal)).json()
+  const body = await jsonUpTo(await asked(addressOf(row.id), signal), MOST_BYTES.drawing)
   return parseDocument(isRecord(body) ? body.document : undefined).doc
 }
 
-/** A PNG of an answer. @throws where the bytes are none */
+/** A PNG of an answer. @throws where the bytes are no whole one, or it says a size that no picture has */
 function pngOf(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
-  if (typeOfBytes(bytes) !== 'image/png') throw new Error(SEVERAL_SAYS.noPicture)
+  if (!isWholePng(bytes, LONGEST_SIDE)) throw new Error(SEVERAL_SAYS.noPicture)
   return bytes as Uint8Array<ArrayBuffer>
+}
+
+/** The bytes of a picture that came as letters. @throws where they are none */
+function bytesOfLetters(png: string): Uint8Array {
+  try {
+    return bytesOfPayload(png)
+  } catch {
+    throw new Error(SEVERAL_SAYS.noPicture)
+  }
 }
 
 /** What a run has in hand, and how it says how far it is. */
@@ -236,7 +276,7 @@ async function makePictures(ask: SeveralAsked, run: Run, hand: Hand): Promise<vo
   const options = { mode: ask.mode, ...size, ...(ask.mode === '3d' ? { labelMode: 'billboard' } : {}) }
   await each(levels, run, { atOnce: AT_ONCE }, levelSaid, async (level, at) => {
     const answer = await asked(`${addressOf(level.row.id)}/export`, run.signal, { format: 'png', options: { ...options, ...(level.inside === null ? {} : { diagram: level.inside.id }) } })
-    files[at] = { name: names[at], bytes: pngOf(new Uint8Array(await answer.arrayBuffer())) }
+    files[at] = { name: names[at], bytes: pngOf(whole(await bytesUpTo(answer, MOST_BYTES.picture), MOST_BYTES.picture)) }
     hand.made += 1
   })
 }
@@ -255,9 +295,9 @@ async function makeSheets(ask: SeveralAsked, run: Run, hand: Hand): Promise<void
     try {
       run.signal.throwIfAborted()
       const of = cells.map(({ row, inside }) => ({ id: row.id, ...(inside === null ? {} : { diagram: inside.id }) }))
-      const body: unknown = await (await asked('/api/sheet', run.signal, { of, options: { mode: ask.mode } })).json()
+      const body = await jsonUpTo(await asked('/api/sheet', run.signal, { of, options: { mode: ask.mode } }), MOST_BYTES.sheet)
       if (!isRecord(body) || typeof body.png !== 'string' || !Array.isArray(body.cells)) throw new Error(SEVERAL_SAYS.noPicture)
-      files.push({ name: at === 0 ? 'sheet.png' : `sheet-${at + 1}.png`, bytes: pngOf(bytesOfPayload(body.png)) })
+      files.push({ name: at === 0 ? 'sheet.png' : `sheet-${at + 1}.png`, bytes: pngOf(bytesOfLetters(body.png)) })
       for (const [nth, level] of cells.entries()) {
         const cell: unknown = body.cells[nth]
         if (isRecord(cell) && cell.ok === true) hand.made += 1
@@ -276,12 +316,20 @@ const MAKERS: Record<Make, (ask: SeveralAsked, run: Run, hand: Hand) => Promise<
 export const countAsked = ({ make, rows, everyLevel }: Pick<SeveralAsked, 'make' | 'rows' | 'everyLevel'>): number =>
   rows.length + (everyLevel && make !== 'page' ? rows.reduce((count, { inside }) => count + inside, 0) : 0)
 
+/** Holds a run to the workspace that its rows were ticked in: another may be opened behind the same address. A server that names no folder is not held to one. */
+async function holdToWorkspace({ folder }: SeveralAsked): Promise<void> {
+  if (folder === undefined) return
+  const now = await folderOfNow()
+  if (now !== undefined && now !== folder) throw new EndsAll(SEVERAL_SAYS.otherWorkspace)
+}
+
 /** Makes what is asked for. It never throws: what went wrong is in the answer. `signal` stops it. */
 export async function makeSeveral(ask: SeveralAsked, signal: AbortSignal, say: Run['say']): Promise<SeveralMade> {
   const run: Run = { signal, say, missing: [] }
   const hand: Hand = { made: 0, of: countAsked(ask), notes: () => [], file: async () => null }
   let ended: string | undefined
   try {
+    await holdToWorkspace(ask)
     await MAKERS[ask.make](ask, run, hand)
   } catch (error) {
     if (!signal.aborted) ended = reasonOf(error)
@@ -290,7 +338,10 @@ export async function makeSeveral(ask: SeveralAsked, signal: AbortSignal, say: R
   const whole = ended === undefined || ask.make !== 'page'
   let file: SeveralMade['file'] = null
   try {
-    if (hand.made > 0 && whole) file = await hand.file()
+    if (hand.made > 0 && whole) {
+      await holdToWorkspace(ask)
+      file = await hand.file()
+    }
   } catch (error) {
     ended = reasonOf(error)
   }

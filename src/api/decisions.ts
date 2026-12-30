@@ -1,4 +1,4 @@
-import { DECISION_LIMITS, DECISION_STATES, HIGHEST_NUMBER, aboutReader, addDecision, changeDecision, decisionsOf, removeDecision, sameItem, tagOf, takesNoneSays } from '../model/decisions'
+import { DECISION_LIMITS, DECISION_STATES, HIGHEST_NUMBER, aboutReader, addDecision, changeDecision, decisionsOf, idOfNewDecision, removeDecision, sameItem, tagOf, takesNoneSays } from '../model/decisions'
 import type { Considered, Decision, DecisionAbout, DecisionFields } from '../model/decisions'
 import { isDay, readDecisionFields } from '../model/decisionsRead'
 import type { ArchDocument, ID } from '../model/types'
@@ -145,14 +145,6 @@ function namedBy(f: Fields, door: DecisionDoor, key: string): Decision | undefin
   return decisionMeant(door, f.path(key), reference) ?? door.fail(noSuchDecision(door.doc, f.path(key), reference))
 }
 
-/** The id of a new record: of its number, which is given once, so that a tag and an id never name two records. */
-function idFor(doc: ArchDocument, number: number): ID {
-  const taken = new Set(decisionsOf(doc).map((record) => record.id))
-  let id = `dec${number}`
-  for (let n = 2; taken.has(id); n += 1) id = `dec${number}_${n}`
-  return id
-}
-
 /** Records a decision, or changes the one that "decision" names: a part that is left out of a change stays, and "" takes a part off. */
 export function setDecision(f: Fields, door: DecisionDoor): DecisionDone {
   const { doc, fail } = door
@@ -194,7 +186,7 @@ export function setDecision(f: Fields, door: DecisionDoor): DecisionDone {
     return { id: changed.id, created: false, say: `${named(changed)} is changed.` }
   }
   // The model's own maker holds both bounds of a drawing (its last number, a full table) and says which it met.
-  const made = addDecision(doc, idFor(doc, (doc.decisions?.given ?? 0) + 1), read.fields)
+  const made = addDecision(doc, idOfNewDecision(doc), read.fields)
   if (!made) return fail(takesNoneSays(doc))
   return { id: made.id, created: true, say: `${named(made)} is recorded.` }
 }

@@ -1,0 +1,11 @@
+{
+  "name": "Door key",
+  "hint": "Opens a door or a lock",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#d6a419" },
+  "words": "house lock unlock",
+  "run": { "role": "none" },
+  "order": 5660
+}

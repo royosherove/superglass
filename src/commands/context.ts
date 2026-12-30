@@ -248,10 +248,10 @@ const DROP_RINGS = 8
  * The shapes on a layer that pass `counts`, as a drop or a copy sees them: in the 2D view all layers lie in one
  * plane on the screen, so shapes on the other visible layers are there as well; and in the AI factory interface
  * in 3D too, so that the same keys make the same drawing in both views and the flat view shows every shape.
- * Shapes that "show only" has taken off the stage are not.
+ * Shapes that "show only" has taken off the stage are not. Each stands where the stage draws it.
  */
 export function shapesThere(layerId: ID, counts: (node: NodeItem) => boolean): NodeItem[] {
-  const doc = currentDoc()
+  const doc = apartOnStage(currentDoc())
   const { viewMode, appMode } = useUI.getState()
   const everyShownLayer = viewMode === '2d' || appMode === 'factory'
   const shownLayers = new Set(doc.layers.filter((l) => l.visible).map((l) => l.id))

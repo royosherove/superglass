@@ -24,7 +24,7 @@ import { sayVersion } from './version'
 import { CliError, EXIT, UsageError } from '../errors'
 import { sameFolder } from '../files'
 import { jsonSaid } from '../format'
-import { noteStarted, serverLookedAt } from '../host/found'
+import { noteEnded, noteStarted, serverLookedAt } from '../host/found'
 import type { AgentList } from '../host/checks'
 import type { Found } from '../host/found'
 import { commandName, installedAs, webAppWords } from '../host/installed'
@@ -514,6 +514,7 @@ Examples
     const pid = await stopFound(ctx.globals, ctx.io, found)
     const { url } = found.client
     const { workspace } = found.health
+    noteEnded(workspace, url)
     return { json: { stopped: true, url, pid, workspace }, text: `Stopped the ${NAME.display} server at ${url} (process ${pid}). Its diagrams are in ${workspace}.` }
   },
 }

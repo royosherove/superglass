@@ -41,6 +41,19 @@ describe('the brand that a drawing keeps, in a file', () => {
     expect(serializeDocument(again.doc)).toBe(file)
   })
 
+  it('holds what its font file was read to, and a style may say a font that this copy does not know', () => {
+    const file = JSON.parse(serializeDocument(branded()))
+    const cut = { hash: 'a1'.repeat(32), widths: [[0x41, [600, 610]]] }
+    file.settings.brand.font.cuts = { regular: cut }
+    // A property of its own: a word of `font` that is not known would be left out, and this one passes through.
+    const [shape] = Object.values(file.nodes) as Raw[]
+    const [line] = Object.values(file.edges) as Raw[]
+    for (const item of [shape, line]) (item.style as Raw).brandFont = 'brand-a1a1a1a1a1a1a1a1'
+    const { doc, warnings } = expectSound(file)
+    expect([warnings, doc.settings.brand?.font?.cuts]).toEqual([[], { regular: cut }])
+    expect(JSON.parse(serializeDocument(doc))).toEqual(file)
+  })
+
   it('no brand is no key', () => {
     expect(Object.keys(JSON.parse(serializeDocument(plain())).settings)).not.toContain('brand')
   })

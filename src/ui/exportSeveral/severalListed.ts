@@ -5,6 +5,7 @@ import { UNNAMED } from '../../embed/block/blockPage'
 import { jsonOf, oneLine } from '../../model/line'
 import type { ArchDocument } from '../../model/types'
 import { bodyUpTo } from '../../remote/boundedBody'
+import { pageHealth } from '../../remote/health'
 import { LONGEST_LIST_BYTES } from '../../remote/newest'
 import { useDocTabs } from '../docTabs/store'
 import { documentOf } from '../docTabs/room'
@@ -32,6 +33,8 @@ export interface SeveralListed {
   from: 'workspace' | 'tabs'
   /** Why the list is of the tabs. */
   because?: 'no server' | 'empty workspace'
+  /** The folder of the workspace, as the server named it when the list was asked for. */
+  folder?: string
   rows: DiagramListed[]
 }
 
@@ -78,9 +81,16 @@ function openRows(): DiagramListed[] {
   })
 }
 
-/** Reads the list anew. It never throws: where no server answers with one, the list is of what is open. */
+/** The folder of the workspace that the server behind the page has now; undefined where none is named. */
+export const folderOfNow = async (): Promise<string | undefined> => (await pageHealth(true)).folder ?? undefined
+
+/**
+ * Reads the list anew. It never throws: where no server answers with one, the list is of what is open. The folder is
+ * asked for first, so a list of another workspace never stands under it unseen.
+ */
 export async function listSeveral(): Promise<SeveralListed> {
+  const folder = await folderOfNow()
   const rows = await workspaceRows()
-  if (rows !== null && rows.length > 0) return { from: 'workspace', rows }
+  if (rows !== null && rows.length > 0) return { from: 'workspace', rows, ...(folder === undefined ? {} : { folder }) }
   return { from: 'tabs', because: rows === null ? 'no server' : 'empty workspace', rows: openRows() }
 }

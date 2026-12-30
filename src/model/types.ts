@@ -523,6 +523,11 @@ export interface DocSettings {
    * view (./layersApart.ts). Absent: every layer lies where its shapes stand. Never stored false.
    */
   layersApart?: true
+  /**
+   * The drawing explains something and nobody runs it: what is about running it rests, whatever its shapes are
+   * (./saysNoWork.ts). Absent: what the drawing holds decides. Never stored false.
+   */
+  explains?: true
   sim: SimSettings
   /** The picture of the canvas: the id of a picture of the document's table of files (./pictureFill.ts). Absent: the background alone. The background stays under it. */
   backgroundPicture?: ID

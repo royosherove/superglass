@@ -1,0 +1,11 @@
+{
+  "name": "Workshop",
+  "hint": "Where people make or mend things by hand",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#d9822b" },
+  "words": "atelier studio repair craft",
+  "run": { "by": "person", "takes": 3600 },
+  "order": 5530
+}

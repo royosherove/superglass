@@ -140,9 +140,20 @@ describe('insertDiagram on a shape that has a diagram inside', () => {
     expect(JSON.stringify(doc.factory?.scenarios)).toContain('"diagram":"g1"')
     const { doc: after, results } = put([{ ...INTO_BREAD, replace: true }], doc)
     expect(after.edges.e1.source.inside).toBeUndefined()
+    expect(results[0].say).toContain(' which is gone with its 2 shapes. 1 thing that the stories said of it went too. ')
     expect(results[0].say).toMatch(/ 1 connector no longer says where it comes out\.$/)
     expect(JSON.stringify(after.factory?.scenarios)).not.toContain('"diagram":"g1"')
     expect(parseDocument(serializeDocument(after)).warnings).toEqual([])
+  })
+
+  it('counts what the stories lose and the explanations that nothing else shows, and counts nothing that stays', () => {
+    const explained = [{ op: 'updateShape', diagram: 'g1', shape: 'Basket', explanation: 'Woven by hand.' }, { op: 'updateShape', shape: 'Milk', explanation: 'From the farm.' }]
+    const said = (more: unknown[], replace = { ...INTO_BREAD, replace: true }): string => put([replace], street([...FULL, ...more])).results[0].say ?? ''
+    expect(said(explained)).toContain(' which is gone with its 1 shape. 1 explanation that only its shapes showed went too.')
+    const told = { op: 'setScenario', scenario: 'Morning', steps: [{ say: 'A basket', shows: [{ node: 'Basket', diagram: 'g1' }] }, { say: 'Another', shows: [{ node: 'Basket', diagram: 'g1' }] }] }
+    expect(said([...explained, told])).toContain(' 2 things that the stories said of it and 1 explanation that only its shapes showed went too.')
+    expect(said([{ op: 'updateShape', shape: 'Milk', explanation: 'From the farm.' }])).not.toContain(' went too')
+    expect(said([...explained, told, { op: 'linkSubDiagram', shape: 'Milk', to: 'g1' }])).not.toContain(' went too')
   })
 })
 
@@ -177,6 +188,85 @@ describe('what an answer of insertDiagram says of the original', () => {
     const { doc } = put([{ ...INTO_BREAD, name: `${escape}[2JOvens${String.fromCharCode(7)}`, phase: `Af${escape}ter` }], street(), withThem({ bakery: original }))
     expect(doc.diagrams?.g1.name).toBe('[2JOvens')
     expect(parseDocument(serializeDocument(doc)).warnings).toEqual([])
+  })
+})
+
+describe('insertDiagram with the stories and the decisions of the original', () => {
+  /** The bakery with two stories, three decisions and a movie. */
+  const told = (): ArchDocument =>
+    bakery([
+      { op: 'setScenario', scenario: 'Morning', steps: [{ say: 'An order comes in.', hop: { from: 'Counter', to: 'Oven' } }] },
+      { op: 'setScenario', scenario: 'Evening', steps: [{ say: 'The door closes.' }] },
+      { op: 'setDecision', title: 'One oven', shapes: ['Oven'] },
+      { op: 'setDecision', title: 'Rye on Fridays' },
+      { op: 'setDecision', title: 'No tins', state: 'proposed' },
+      { op: 'setMovie', movie: 'The bakery', story: 'Morning', make: 'auto' },
+    ])
+  const originals = withThem({ bakery: told() })
+  const HOW = 'To take the stories and decisions along: "with": ["stories", "decisions"].'
+
+  it('leaves them in the original where nobody asks, and says once in a batch how they come along', () => {
+    const { doc, results } = put([INTO_BREAD, { ...INTO_BREAD, shape: 'Milk' }], street(), originals)
+    expect(results[0].say).toContain(` Not copied: 2 stories, 3 decisions and 1 movie. They stay in the original. ${HOW}`)
+    expect(results[1].say).toMatch(/ Not copied: 2 stories, 3 decisions and 1 movie\. They stay in the original\.$/)
+    expect([doc.factory?.scenarios ?? [], doc.decisions]).toEqual([[], undefined])
+  })
+
+  it('brings them, names each story and the numbers of the decisions, and counts what cannot come', () => {
+    const { doc, results, warnings } = put([{ ...INTO_BREAD, with: ['stories', 'decisions'] }], street(), originals)
+    expect(results[0].say).toMatch(/ 2 stories came along, told inside "Bread" \(n1\): "Our bakery: Morning" \(s1\), "Our bakery: Evening" \(s2\)\. 3 decisions came along as D1 to D3\. Not copied: 1 movie\. It stays in the original\.$/)
+    expect(warnings).toEqual([])
+    expect(doc.decisions?.records.map(({ title, about }) => [title, about])).toEqual([
+      ['One oven', [{ node: 'n2', diagram: 'g1', name: 'Oven' }]],
+      ['Rye on Fridays', [{ node: 'n1', name: 'Bread' }]],
+      ['No tins', [{ node: 'n1', name: 'Bread' }]],
+    ])
+    const read = parseDocument(serializeDocument(doc))
+    expect([read.warnings, serializeDocument(read.doc)]).toEqual([[], serializeDocument(doc)])
+  })
+
+  it('brings one of the two, and says how the other comes', () => {
+    const said = put([{ ...INTO_BREAD, with: ['stories'] }], street(), originals).results[0].say
+    expect(said).toContain(' Not copied: 3 decisions and 1 movie. They stay in the original. To take the decisions along: "with": ["decisions"].')
+    expect(put([{ ...INTO_BREAD, with: [] }], street(), originals).results[0].say).toContain(HOW)
+  })
+
+  it('says nothing of them where the original has none', () => {
+    expect(put([{ ...INTO_BREAD, with: ['stories', 'decisions'] }]).results[0].say).toMatch(/"diagram": "g1"\.$/)
+  })
+
+  it('brings those of a drawing that is sent whole', () => {
+    const { doc } = put([{ op: 'insertDiagram', document: JSON.parse(serializeDocument(told())), shape: 'Bread', with: ['stories'] }], street(), null)
+    expect(doc.factory?.scenarios.map(({ name }) => name)).toEqual(['Our bakery: Morning', 'Our bakery: Evening'])
+  })
+
+  it('gives ids that later operations of the batch can name, and that nothing made after them wears', () => {
+    const { doc, results } = put([{ ...INTO_BREAD, with: ['stories'] }, { op: 'setScenario', scenario: 'Our bakery: Morning', addStep: { say: 'And out it goes.' } }, { op: 'setScenario', scenario: 'New', steps: [{ say: 'Hello.' }] }], street(), originals)
+    expect([results[1].id, results[2].id]).toEqual(['s1', 's3'])
+    expect(doc.factory?.scenarios[0].steps.at(-1)?.say).toBe('And out it goes.')
+  })
+
+  it('says why some stayed though they were asked for, and not how they come along', () => {
+    const full = street(Array.from({ length: 99 }, (_, at) => ({ op: 'setScenario', scenario: `S${at}`, steps: [{ say: 'Hello.' }] })))
+    const said = put([{ ...INTO_BREAD, with: ['stories', 'decisions'] }], full, originals).results[0].say
+    expect(said).toContain(' 1 story came along, told inside "Bread" (n1): "Our bakery: Morning" (s100). ')
+    expect(said).toMatch(/ Not copied: 1 story and 1 movie\. They stay in the original\. A drawing holds 100 stories at the most\.$/)
+  })
+
+  it('counts the steps that start the work again, which none does inside a shape', () => {
+    const again = bakery([{ op: 'setScenario', scenario: 'Twice', steps: [{ say: 'One.', hop: 'Counter -> Oven' }, { say: 'Two.', hop: 'Counter -> Oven', startsAgain: true }] }])
+    expect(put([{ ...INTO_BREAD, with: ['stories'] }], street(), withThem({ bakery: again })).results[0].say).toContain(' 1 step no longer starts the work again: that is for connectors of the main diagram alone.')
+  })
+
+  it('warns of a story that has more steps which cannot happen than it had in the original, and of no other', () => {
+    const work = (steps: unknown[]): ArchDocument =>
+      drawn('Our bakery', [{ op: 'addShape', concept: 'user', label: 'Till' }, { op: 'addShape', concept: 'code-step', label: 'Oven' }, { op: 'addShape', concept: 'code-step', label: 'Shelf' }, { op: 'connect', from: 'Till', to: 'Oven' }, { op: 'connect', from: 'Oven', to: 'Shelf' }, { op: 'setScenario', scenario: 'Twice', steps }])
+    const warned = (steps: unknown[]): string[] => put([{ ...INTO_BREAD, with: ['stories'] }], street(), withThem({ bakery: work(steps) })).warnings
+    const once = [{ say: 'One.', hop: 'Till -> Oven' }, { say: 'Baked.', hop: 'Oven -> Shelf' }]
+    expect(warned(once)).toEqual([])
+    expect(warned([...once, { say: 'Two.', hop: 'Till -> Oven', startsAgain: true }])).toEqual(['Scenario "Our bakery: Twice": 1 of its steps cannot happen now.'])
+    expect(warned([...once, { say: 'Two.', hop: 'Till -> Oven' }]), 'a source sends new work in the main diagram alone').toEqual(['Scenario "Our bakery: Twice": 1 of its steps cannot happen now.'])
+    expect(warned([...once, { say: 'Again.', hop: 'Oven -> Shelf' }]), 'it could not happen in the original').toEqual([])
   })
 })
 
@@ -222,8 +312,11 @@ describe('what insertDiagram refuses', () => {
     expect(refusal([INTO_BREAD], street(), null)).toBe('ops[0] (insertDiagram): "from" needs a workspace, and this drawing is in none here. Send the original as "document".')
   })
 
-  it('"with": it says what stays behind and who counts it', () => {
-    expect(said({ from: 'bakery', with: ['stories'] })).toMatch(/^unknown field "with"\. A copy brings no stories and no decisions: they stay in the original, and the answer counts them\. Leave "with" out\. Fields here: "shape", "from", "document", "name", "id", "replace", "phase"\.$/)
+  it('a "with" that is no list of the two words: it names both, and what was sent', () => {
+    const takes = '"with" is a list of what comes along beside the drawing: "stories", "decisions" or both, as in "with": ["stories", "decisions"], not '
+    expect(said({ from: 'bakery', with: ['stories', 'movies'] })).toBe(`${takes}"movies".`)
+    expect(said({ from: 'bakery', with: 'stories' })).toBe(`${takes}"stories".`)
+    expect(said({ from: 'bakery', with: {} })).toContain(takes)
   })
 
   it('an id that the drawing uses, as createSubDiagram does', () => {

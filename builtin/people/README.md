@@ -33,9 +33,9 @@ Every shape here but User has the same outline: person.
 - **Product person** (`product-person`): Someone who decides what gets built and why.
   - Label: Product. Starts work when a diagram runs. Also found by: pm manager owner.
 - **Person** (`person`): A person involved in a step.
-  - Also found by: human someone.
+  - Also found by: human someone seller.
 - **User** (`user`): Someone using the system.
-  - Outline: standing figure. Starts work when a diagram runs. Also found by: actor customer role.
+  - Outline: standing figure. Starts work when a diagram runs. Also found by: actor customer role shopper buyer.
 - **Reviewer** (`reviewer`): Someone who reviews and approves changes.
   - Ends as approved or changed when a diagram runs. Also found by: approver.
 - **On-call engineer** (`on-call`): Whoever is paged when production breaks.

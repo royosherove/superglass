@@ -14,7 +14,7 @@ import type { Mapping, Slide } from './flat/pptxSlide'
 import { backPage, MIN_NAME_POINTS, planSection } from './flat/pages'
 import type { PagePlan } from './flat/pages'
 import { collectPictures } from './flat/pictures'
-import { addBand, addBarWords } from './flat/pptxBands'
+import { addBand, addBarWords, addLine } from './flat/pptxBands'
 import { addConnector, addConnectorLabel, addHomeLoop, addLoopSign } from './flat/pptxConnectors'
 import { picturesInOneColour } from './flat/runsOff'
 import { bandsInOneColour, tellOfBandsOnPages } from './flat/sankey'
@@ -184,6 +184,7 @@ function drawLayer(slide: Slide, layer: FlatLayer, m: Mapping, deck: Deck): void
   for (const words of layer.barWords ?? []) addBarWords(slide, words, m)
   for (const connector of layer.connectors) if (connector.sign) addLoopSign(slide, connector, connector.sign, m)
   for (const connector of layer.connectors) if (connector.label) addConnectorLabel(slide, connector.label, m)
+  if (layer.rowName) addLine(slide, layer.rowName, `Layer: ${singleLine(layer.rowName.text)}`, m)
 }
 
 function addDiagramSlide(deck: Deck, plan: PagePlan): Slide {

@@ -6,6 +6,7 @@ import { isRecord, OpError, show, showId } from '../src/api/fields'
 import type { LivePassed } from '../src/api/liveMessage'
 import { otherNamedSent, otherNameSaid } from '../src/api/otherName'
 import type { OtherNamed } from '../src/api/otherName'
+import { isCount } from '../src/api/next'
 import { endedWith, NONE_CHANGED, NONE_MADE, NONE_REPLACED } from '../src/api/refusedEnds'
 import type { CameOfIt } from '../src/api/refusedEnds'
 import { GIVE_ANOTHER_ID, takenSaid } from '../src/api/takenId'
@@ -20,6 +21,7 @@ import { EXPORT_FORMATS, isExportFormat } from '../server'
 import type { DiagramInfo, ExportedFile, ExportRequestOptions, Sheet, SheetCell, SheetOptions } from '../server'
 import type { ListedCopy } from '../server/linkedCopies'
 import { commandName } from './host/installed'
+import { commandOver } from './toCopy'
 import { idAsPart } from './idCanBe'
 
 /**
@@ -168,12 +170,15 @@ function ended(error: unknown, came: CameOfIt, end: string): unknown {
 /**
  * A server did not say that it took an option of the request: it runs a build from before that option, and what
  * it answered is not handed on. `word` is the option as the door that was asked names it; `did` is what the
- * server did instead, where it did something.
+ * server did instead, where it did something, and `wrote` whether a drawing was written so.
  */
 export class ServerOlder extends Error {
-  constructor(url: string, word: string, did = '') {
+  readonly wrote: boolean
+
+  constructor(url: string, word: string, did = '', wrote = false) {
     super(`The ${NAME.display} server at ${url} runs an older build than this command and does not know ${word}: stop it and start it again (${commandName()} stop --server ${url}, then ${commandName()} serve --background with the port and the folder it was started with).${did && ` ${did}`}`)
     this.name = 'ServerOlder'
+    this.wrote = wrote
   }
 }
 
@@ -195,14 +200,20 @@ export class AnswerTooLong extends Error {
  */
 export const MOST_HEALTH = 1_048_576
 
+/** What the system says of a call that came to no server. */
+const NOT_REACHED: ReadonlySet<string | undefined> = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH'])
+
 /** Nothing answered at the address, or what answered is not Superglass. */
 export class ServerUnreachable extends Error {
   readonly url: string
+  /** False where the call never came to a server, so that nothing can have been done. */
+  readonly reached: boolean
 
-  constructor(url: string, reason: string) {
+  constructor(url: string, reason: string, reached = true) {
     super(`No ${NAME.display} server is answering at ${url} (${reason}). Start one with "${commandName()} serve --background".`)
     this.name = 'ServerUnreachable'
     this.url = url
+    this.reached = reached
   }
 }
 
@@ -237,6 +248,8 @@ export interface CreatedDiagram {
   strict?: true
   /** The step that the answer offers next, read with `readNext`. A server of an earlier version offers none. */
   next?: unknown
+  /** As `AppliedOps.copies`. */
+  copies?: unknown
   /** With `replace` alone: false where a diagram had the id. A server of an earlier version does not say. */
   created?: boolean
   /** With `replace` alone: false where the diagram was this drawing already, and nothing was written. */
@@ -273,10 +286,16 @@ export interface AppliedOps {
   summary: DocumentSummary
   /** True when the operations were only tried: nothing was saved and the revision is the one before them. */
   dryRun?: true
+  /** Whether anything in the diagram is another than before, or would be. A server of an earlier version does not say it. */
+  changed?: boolean
   /** As `CreatedDiagram.strict`. */
   strict?: true
+  /** Said by a server that kept to the copies which the workspace noted, as it was asked to. */
+  notedCopies?: true
   /** As `CreatedDiagram.next`. */
   next?: unknown
+  /** The diagrams that hold a copy of this one and are behind it since this change, read with `readCopies`. A server of an earlier version does not say it. */
+  copies?: unknown
 }
 
 export interface CheckedDiagram extends CheckAnswer {
@@ -478,7 +497,7 @@ export class ArchClient {
           return
         }
         const reason = error.code === 'ECONNREFUSED' ? 'nothing is listening there' : error.message || String(error.code ?? 'the connection failed')
-        reject(new ServerUnreachable(this.url, reason))
+        reject(new ServerUnreachable(this.url, reason, !NOT_REACHED.has(error.code)))
       })
       // A connection may close with neither an answer nor an error (a server that changes its protocol, which
       // no call asks for): the call ends there. After an answer nothing is made here, since the error asks the
@@ -533,6 +552,11 @@ export class ArchClient {
    */
   async request(method: string, pathname: string, body?: unknown, within?: number, most?: number): Promise<{ status: number; body: unknown }> {
     return ArchClient.said(await this.send(method, pathname, { body, most, ...(within !== undefined && { signal: AbortSignal.timeout(within) }) }))
+  }
+
+  /** The same with bytes as they are for the body. */
+  async requestBytes(method: string, pathname: string, bytes: Uint8Array): Promise<{ status: number; body: unknown }> {
+    return ArchClient.said(await this.send(method, pathname, { bytes }))
   }
 
   /**
@@ -657,10 +681,17 @@ export class ArchClient {
       throw input.replace && error instanceof ServerError && error.message.endsWith('or replace it with PUT.') ? new ServerOlder(this.url, door.replace, NONE_CHANGED) : end(error)
     })
     if (!isRecord(created) || (created.taken !== undefined && typeof created.taken !== 'string') || (created.before !== undefined && !isSummary(created.before))) throw new ServerUnreachable(this.url, `what answered there is not ${NAME.withArticle} server`)
-    if (input.replace && created.created === undefined) throw new ServerOlder(this.url, door.replace, `It made a new diagram instead: ${showId(created.id)}.`)
-    if (input.dryRun && created.dryRun === undefined) throw new ServerOlder(this.url, 'a dry run of a new diagram', `It made the diagram: ${showId(created.id)}.`)
-    if (input.strict && created.strict === undefined) throw new ServerOlder(this.url, '"strict"', `It made the diagram whatever the warnings: ${showId(created.id)}.`)
+    if (input.replace && created.created === undefined) throw new ServerOlder(this.url, door.replace, `It made a new diagram instead: ${showId(created.id)}.`, true)
+    if (input.dryRun && created.dryRun === undefined) throw this.wroteAllTheSame('a dry run of a new diagram', created)
+    if (input.strict && created.strict === undefined) throw this.wroteAllTheSame('"strict"', created, ' whatever the warnings')
     return created
+  }
+
+  /** The refusal of an answer to `create` that passed `word` over: with what became of the diagram, and what takes it back where another drawing stood there. */
+  private wroteAllTheSame(word: string, { id, created, changed }: CreatedDiagram, how = ''): ServerOlder {
+    if (changed === false) return new ServerOlder(this.url, word, `Nothing was written: ${showId(id)} is this drawing already.`)
+    const did = created === false ? `It replaced the diagram ${showId(id)}${how}. ${commandOver('undo', id)} --server ${this.url} takes it back.` : `It made the diagram${how}: ${showId(id)}.`
+    return new ServerOlder(this.url, word, did, true)
   }
 
   async get(id: string): Promise<FetchedDiagram> {
@@ -671,13 +702,25 @@ export class ArchClient {
     return this.json<DiagramOutline>('GET', `${ArchClient.at(id)}/outline?format=json`)
   }
 
-  async applyOps(id: string, ops: readonly unknown[], ifRevision?: number, dryRun = false, strict = false): Promise<AppliedOps> {
+  /** Whether the server keeps to the noted copies: asked once, with a batch of no operations, which changes nothing in any version. */
+  private keepsToNoted = false
+
+  private async askNotedCopies(id: string): Promise<void> {
+    if (this.keepsToNoted) return
+    const answer = await this.json<AppliedOps>('POST', `${ArchClient.at(id)}/ops`, { body: { ops: [], dryRun: true, notedCopies: true } })
+    if (!isRecord(answer) || answer.notedCopies !== true) throw new ServerOlder(this.url, 'a batch for the copies of every diagram', NONE_CHANGED)
+    this.keepsToNoted = true
+  }
+
+  /** @throws ServerOlder where `strict` was sent and the server does not say that it took it, and where `notedCopies` is asked for and the server does not know it: then before anything is sent */
+  async applyOps(id: string, ops: readonly unknown[], ifRevision?: number, dryRun = false, strict = false, notedCopies = false): Promise<AppliedOps> {
     const refused = numberTooLarge(ops)
     const end = (error: unknown): never => {
       throw ended(error, { changed: false }, NONE_CHANGED)
     }
     if (refused) return end(refused)
-    const body = { ops, ...(dryRun && { dryRun }), ...(strict && { strict }) }
+    if (notedCopies) await this.askNotedCopies(id).catch((error: unknown) => (error instanceof ServerOlder ? Promise.reject(error) : end(error)))
+    const body = { ops, ...(dryRun && { dryRun }), ...(strict && { strict }), ...(notedCopies && { notedCopies }) }
     const applied = await this.json<AppliedOps>('POST', `${ArchClient.at(id)}/ops`, { body, headers: ArchClient.ifMatch(ifRevision) }).catch(end)
     if (strict && isRecord(applied) && applied.strict === undefined) throw new ServerOlder(this.url, '"strict"', dryRun ? '' : 'It applied the operations whatever the warnings; an undo takes them back.')
     return applied
@@ -687,7 +730,9 @@ export class ArchClient {
   async check(id: string, asked: CheckAsked = {}): Promise<CheckedDiagram> {
     const query = new URLSearchParams({ ...(asked.diagram === undefined ? {} : { diagram: asked.diagram }), ...(asked.cures === undefined ? {} : { cures: String(asked.cures) }) }).toString()
     try {
-      return await this.json<CheckedDiagram>('GET', `${ArchClient.at(id)}/check${query === '' ? '' : `?${query}`}`)
+      const checked = await this.json<CheckedDiagram>('GET', `${ArchClient.at(id)}/check${query === '' ? '' : `?${query}`}`)
+      // It goes into the line that offers the fix: what is no count is left out, as where a server knows no cures.
+      return !isRecord(checked) || [undefined, 0].includes(checked.fixable) || isCount(checked.fixable) ? checked : { ...checked, fixable: undefined }
     } catch (error) {
       // A server of an earlier version refuses the word "cures", and answers the findings alone without it.
       if (asked.cures === false && error instanceof ServerError && error.status === 400) return this.check(id, { diagram: asked.diagram })

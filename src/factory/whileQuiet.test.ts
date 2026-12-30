@@ -6,7 +6,7 @@ import { madeToSayWork } from '../model/testing/madeToSayWork'
 import type { ArchDocument } from '../model/types'
 import { sourcesOf } from '../testing/imports'
 import { withoutComments } from '../testing/quotedTexts'
-import { aboutRunning, NO_LOAD_BY_ACTION, NO_LOAD_IN_PICTURE, partWhileMarked, saysNumbersUnderName, setsNumberOfLine } from './whileQuiet'
+import { aboutRunning, explainsOffer, noLoadByAction, noLoadInPicture, notReadAsFactory, partWhileMarked, quietLine, quietMeans, quietOpening, saysNumbersUnderName, setsNumberOfLine, whileQuiet } from './whileQuiet'
 
 /** One plain box: nothing in it says how work runs. The same with a kind of work of its own says it. */
 function plainBox(): ArchDocument {
@@ -66,19 +66,43 @@ describe('which part of a scenario is worked out where nothing in the drawing sa
   })
 
   it('no sentence of a part names a kind of drawing or an operation that would turn one', () => {
-    const said = [partWhileMarked(QUIET, undefined)!.says, partWhileMarked(QUIET, 'load')!.says, NO_LOAD_BY_ACTION, NO_LOAD_IN_PICTURE]
+    const said = [partWhileMarked(QUIET, undefined)!.says, partWhileMarked(QUIET, 'load')!.says, noLoadByAction(QUIET), noLoadInPicture(QUIET)]
     for (const sentence of said) expect(sentence, sentence).not.toMatch(NAMES_A_KIND)
     for (const sentence of said) expect(sentence.startsWith('Nothing in this drawing says how work runs'), sentence).toBe(true)
   })
 
   it('a door that refuses a load says what that door does, and neither says what the stage of a person shows', () => {
-    expect(NO_LOAD_BY_ACTION).toBe(
+    expect(noLoadByAction(QUIET)).toBe(
       'Nothing in this drawing says how work runs, so an action sets no "part": "load" on its stage: leave "part" out (the views Simulate and Bottleneck work the load out as they open), or ask a run for "part": "load", which works it out.',
     )
-    expect(NO_LOAD_IN_PICTURE).toBe(
+    expect(noLoadInPicture(QUIET)).toBe(
       'Nothing in this drawing says how work runs, so a picture of it shows no load: leave "part" out for the scenario\'s first piece of work, or ask a run for "part": "load", which works it out.',
     )
-    for (const sentence of [NO_LOAD_BY_ACTION, NO_LOAD_IN_PICTURE]) expect(sentence, sentence).not.toContain('no load is shown on its stage')
+    for (const sentence of [noLoadByAction(QUIET), noLoadInPicture(QUIET)]) expect(sentence, sentence).not.toContain('no load is shown on its stage')
+  })
+})
+
+describe('a drawing that says that it only explains', () => {
+  const EXPLAINS = { ...SAYS_WORK, settings: { ...SAYS_WORK.settings, explains: true as const } }
+
+  it('is quiet whatever its shapes are, and every sentence about it begins with what it says of itself', () => {
+    expect(whileQuiet(EXPLAINS, [{ code: 'noSource', at: { node: 'a' } }, { code: 'stepCannotHappen', at: { node: 'a' } }]).said.map(({ code }) => code)).toEqual(['stepCannotHappen'])
+    const said = [quietMeans(EXPLAINS), quietLine(EXPLAINS), quietOpening(EXPLAINS, 13), partWhileMarked(EXPLAINS, undefined)!.says, partWhileMarked(EXPLAINS, 'load')!.says, noLoadByAction(EXPLAINS), noLoadInPicture(EXPLAINS)]
+    for (const sentence of said) {
+      expect(sentence.startsWith('This drawing explains and does not run'), sentence).toBe(true)
+      expect(sentence, sentence).not.toContain('says how work runs')
+      expect(sentence, sentence).not.toContain('addShape')
+    }
+    expect(quietLine(EXPLAINS)).toContain('{ "op": "setSettings", "explains": false }')
+    expect(notReadAsFactory(quietLine(EXPLAINS), 'superglass factory loaves')).toBe('Not read as a factory: it explains and does not run (superglass factory loaves).')
+    expect(notReadAsFactory(quietLine(QUIET), 'superglass factory loaves')).toBe('Not read as a factory: nothing in it says how work runs (superglass factory loaves).')
+  })
+
+  it('is offered once where three or more findings are about running the drawing, and one about a scenario or a story is none of them', () => {
+    const about = (count: number) => Array.from({ length: count }, (_, index) => ({ code: 'unreached' as const, at: { node: `n${index}` } }))
+    const others = [{ code: 'stepCannotHappen' as const, at: { node: 'a' } }, { code: 'unreached' as const, at: { scenario: 's', step: 'st1' } }]
+    expect(explainsOffer([...about(2), ...others])).toBeNull()
+    expect(explainsOffer([...about(3), ...others])).toBe('3 of these are about running the drawing. If it only explains and nobody runs it, say so once: { "op": "setSettings", "explains": true }. A story still plays.')
   })
 })
 

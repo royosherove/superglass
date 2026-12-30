@@ -5,7 +5,7 @@
   "kind": "actor",
   "style": { "fill": "#ff9a3d" },
   "sim": { "role": "source" },
-  "words": "actor customer role",
+  "words": "actor customer role shopper buyer",
   "run": { "role": "source", "every": 3600, "makes": "request" },
   "order": 280
 }

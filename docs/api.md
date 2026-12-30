@@ -143,6 +143,7 @@ All bodies are JSON (`Content-Type: application/json` is welcome, not required).
 | `GET` | `/api/brands/:id` | one brand |
 | `PUT` | `/api/brands/:id` | keep a brand, or take it out of a diagram that looks right (`?replace=true`: in the place of one that has the id) |
 | `DELETE` | `/api/brands/:id` | remove a brand |
+| `PUT` | `/api/brands/:id/font` | give a brand the file of its font |
 | `GET` | `/api/patterns` | the patterns: each draws a factory that runs, from the answers to a few questions |
 | `POST` | `/api/patterns/:id/make` | make the factory of a pattern and keep it as a diagram |
 | `GET` | `/api/diagrams/:id` | the document and its revision |
@@ -639,13 +640,34 @@ curl -X PUT localhost:4317/api/brands/crumb -d '{ "from": "orders", "name": "Cru
 - An id has lower-case letters, digits, `-` and `_`. Where a brand has the id the answer is `409`, and that brand
   stays. With `?replace=true` yours takes its place, with no undo, and `wornAsItWas` names the diagrams that wear the earlier
   one: lay it on each again.
+- No brand is kept as `none`: that word takes the brand off a diagram. Where the disk does not take a brand the answer
+  is `500` with the reason, and the brand that stood under the id stands as it was.
 - `logo` beside `from` is the logo of the brand, as SVG. A drawing has no pictures of a brand, so with
-  `?replace=true` those of the earlier brand stay.
+  `?replace=true` those of the earlier brand stay. If its file cannot be read they are lost, and `warnings` says so.
+- The pictures of a brand are judged together, the logo first, with a bound on the work. A picture past it is left out,
+  and the answer names it.
 - `GET /api/brands` answers `{ "brands": [{ "id", "name", "colours", "rules", "font"?, "logo"? }], "more", "text" }`.
   `"logo": true` stands where the brand has one. A file that is no brand has `error` in the place of the rest.
 - `GET /api/brands/:id` answers `{ "id", "brand", "text" }`, with the brand as its file has it.
 - `DELETE` removes the file, with no undo. A diagram that wears the brand keeps its look and its rules.
 - A workspace keeps 200 brands at the most. A link in the folder, or in its place, is not followed.
+
+A brand can hold its font. Send the file as the body; you need the right to use it:
+
+```bash
+curl -X PUT --data-binary @KettleSans.ttf localhost:4317/api/brands/crumb/font
+curl -X PUT --data-binary @KettleSans-Bold.ttf "localhost:4317/api/brands/crumb/font?cut=bold"
+```
+
+- The answer is `{ "id", "font", "cut", "file", "letters", "changed", "wornAsItWas", "warnings", "text" }`: what the
+  font is called, where its file lies, how many letters were measured, and the diagrams to lay the brand on again.
+  `?name=` gives the font another name than its own.
+- The app reads the file before it keeps it, and draws nothing in it yet. It takes a `.ttf` or a `.woff` of 512 KB at
+  the most, with TrueType outlines and all letters from A to Z. A `.woff2`, an `.otf` and a font that says it may not
+  be put into files are refused, and the answer says what would pass.
+- Where the brand has another file for this cut the answer is `409`. `?replace=true` puts yours in its place, with no undo.
+- A diagram that wears the brand keeps the widths of the letters and not the file. When the brand is removed, the font file stays in
+  the folder.
 
 Lay it with `{ "op": "setSettings", "brand": "crumb" }`, last in the operations of a new diagram or alone on one
 that stands. The command is [`superglass brand`](cli.md#brands-the-same-look-on-several-diagrams), the tool
@@ -749,7 +771,7 @@ curl -X POST http://127.0.0.1:4317/api/diagrams/agent-flow/ops -H 'Content-Type:
 ```json
 { "id": "agent-flow", "revision": 2, "modified": "…",
   "results": [{ "op": "addShape", "id": "n3", "position": { "x": 500, "z": 40 } }, { "op": "connect", "id": "e2" }],
-  "warnings": [], "keptProperties": [], "keptPropertiesCount": 0,
+  "changed": true, "warnings": [], "keptProperties": [], "keptPropertiesCount": 0,
   "summary": { "name": "Agent flow", "layers": 1, "shapes": 3, "connectors": 2, "views": 0, "subDiagrams": 0, "totalShapes": 3, "totalConnectors": 2 } }
 ```
 
@@ -763,10 +785,12 @@ Where an `addShape` lays its `file` in a drawing that has no room for it (2,000 
 inside the drawing), they say how many files that no shape names any more left the drawing to make room for it:
 their count and nothing else of them; undo brings them back.
 
-With `?dryRun=1` (or `"dryRun": true` in the body) the operations are tried and answered the same way, with
+With `?dryRun=1` (or `"dryRun": true` in the body, there and in [POST /api/diagrams](#post-apidiagrams)) the
+operations are tried and answered the same way, with
 `"dryRun": true`, and nothing is changed: the revision in the answer is the one the diagram still has, and the
-files that a warning says left the drawing are still in it. A batch
-that changes nothing (a `layout` that left a tidy diagram alone) is not a new revision either, but for a `null`
+files that a warning says left the drawing are still in it. In the address `1` and `true` ask for it, `0` and `false`
+do not, and any other word is answered with `400`, as it is of `strict`. A batch
+that changes nothing (a `layout` that left a tidy diagram alone) says `"changed": false` and is not a new revision either, but for a `null`
 for `bow` of `updateConnector` that clears a bend from the file. A batch that would
 leave the drawing longer than a drawing file may be (104,857,600 characters as it is written) is refused whole and
 changes nothing: the message says how long the drawing would be and what to do. A batch whose answers together
@@ -892,6 +916,7 @@ whoever needs the findings alone.
 | `sankey-crowded` | a column of a Sankey holds more bars than its frame has room to name: the sentence says the column, how many bars it holds and how many names have room, and how many bands are thinner than 1 and drawn as a line |
 | `empty-layer` | the layer that a diagram started with (`Layer 1`) is shown and holds nothing, while something is drawn in the diagram: it stands as a blank sheet in 3D. The sentence ends in the operation that removes it, such as `{ "op": "removeLayer", "diagram": "g1", "layer": "l3" }`, and the finding carries `layers`, the id of that layer. Not reported: a hidden layer, a diagram with nothing drawn in it yet, a layer that a later phase fills |
 | `name-unread` | a name stands in a colour that somebody set for it (`textColor`) and that cannot be told from what it stands on: a contrast under 3. A name on its shape is read against the fill, the label of a connector against its plate, and a name beside its shape, a text and the title of a zone against the canvas and the zones that lie there. A gradient counts by both ends and its middle. On a middling colour, where the automatic ink stays under 3 too, a colour that does as well is not reported. The sentence ends in the operation that lets the app choose, such as `{ "op": "updateShape", "shape": "n1", "style": { "textColor": "auto" } }`. Not judged: a name on artwork's own face, over another shape, on a picture, a see-through fill or a tab, on a layer with a solid sheet, a name beside a bar of a Sankey, and a label with no plate. A batch that gives a name such a colour, or lays such a canvas under it, says the same once in its `warnings`, with how many more there are |
+| `copy-behind` | a copy that [`insertDiagram`](#insertdiagram) put inside a shape is behind its original, a diagram of the workspace that was changed since. The sentence names the original and the shape, and has the operation that brings the copy up to date; several copies of one original are one finding. `cures` has that operation with `"sure": false`, and `fix` leaves it. A change of places and looks alone puts no copy behind |
 | `too-large` | the drawing is too large to check whole: the check counts its work and stops at a bound. This finding is the first of `findings`; after it comes what the check found until it stopped, 100,000 findings of shapes and connectors at the most, and where a loop has no room or a Sankey is crowded in the diagram where it stopped. A diagram that it did not reach is in `notChecked`: `diagram` checks it alone |
 
 **Notes.** `notes` (left out where there is none) is what is worth a look and is nothing to fix, each with
@@ -903,9 +928,20 @@ bring them: send the label again and the sign is laid, or take the prompt off;
 ids in `layers`; `empty-diagram`, a diagram inside a shape with nothing in it: draw in it, or take it off with the
 operation in the sentence; `crossings`, how many pairs of connectors of a diagram cross in the flat view;
 `hidden-in-3d`, a name that nobody reads in the 3D view, since another shape stands before it: `shapes` holds the
-shape whose name it is and the one before it; `words-on-head`, words of a connector that lie on an arrowhead in 3D,
-with the connector in `connectors`. Both are reckoned from the view that the diagram opens with, else from the usual
-one, and more than five of a kind are one note with their count.
+shape whose name it is and the one before it; `words-on-head`, words of a connector that lie on an arrowhead in 3D
+that no shape hides, with the connector in `connectors`; `name-crossed`, a name under its shape with the line of
+another connector through its letters in 3D: `shapes` holds the shape and `connectors` the line; `copy-original`, a
+copy whose original is no longer in the workspace or cannot be read; `part-unseen`, parts of figures whose `opacity` is
+under 0.05, so that nobody sees them. Those of 3D are reckoned from the view that the diagram opens with, else from
+the usual one. More than five hidden names, or words on arrowheads, are one note with their count.
+`labels-crowded`, the labels of two connectors that stand so close that they read as one, in the flat view or in
+3D (the sentence then begins with `In 3D`), with both in `connectors`. Of these and of `name-crossed` a diagram is
+told five at the most. The sentence ends in an operation, such as
+`{ "op": "updateConnector", "connector": "c1", "labelAlong": 0.35 }`. That place was tried: the two are then apart,
+no other two labels read as one in either view, and no label comes to lie on a shape. Where no place along either
+line does it, and in a diagram of more than 400 connectors, the sentence says to make room. Send the operations of
+one diagram together: each was tried with those before it. Two connectors that share a shape and say the same word
+are not reported.
 The text says them under `Noted, nothing to fix:`.
 
 A finding in a sub-diagram carries `"diagram": "g1"`. Hidden layers are left out. An empty `findings` means the
@@ -1307,7 +1343,9 @@ or `0` takes it off;
 kind of shape keeps the word, and the answer says so:
 `{ "op": "updateShape", "shape": "n1", "style": { "radius": 24, "corner": "cut" } }`;
 `labelMode`, `"flat"` or `"billboard"`: how the name of this one shape is shown, whatever the `labelMode` of the
-diagram says for the others: flat lies on the shape, billboard floats above it and faces the reader; `null`
+diagram says for the others: flat lies on the shape, billboard floats above it and faces the reader, in every
+size, also for a name that belongs under its shape, as under a picture or a figure of parts. `billboard` for the
+whole diagram leaves such a name under its shape: say it of the shape. `null`
 takes the word off and the shape follows the diagram again:
 `{ "op": "updateShape", "shape": "n1", "style": { "labelMode": "billboard" } }`;
 `prompt`, the sign that the first line of the label of this one shape begins with once the label is typed or
@@ -2122,6 +2160,8 @@ something while the ground layer is the empty first one; a legend of colours sta
 holds something whenever the ground layer is empty) and `at` (`{ "x", "z" }`: the top left corner of the
 zone; left out: under everything the diagram holds, at its left edge).
 
+`layout` moves the rows of a legend as one thing: its words stay beside their samples, inside its zone.
+
 The legend follows no restyle and no change of look. Send `addLegend` again and the legend that it laid
 before is replaced, in the same step: its zone and the samples and texts that the operation laid in it are
 removed, and the new legend stands where the zone stood, on its layer, unless `at` or `layer` says another
@@ -2338,7 +2378,7 @@ or loses its last band, what the Sankey said of it goes too: its column and its 
 Document settings: `background` (a colour, or `blueprint`, `paper`, `graphite`, `white`,
 `black`), `layerSpacing` (0 to 2000; 0 flattens the stack), `showLayerPlanes`, `showGrid`, `showShadows`,
 `gridSize` (1 to 200), `snapToGrid`, `gridColor` (`#` and three or six hex digits; `null` goes back to the usual colour),
-`gridStyle` (`"lines"`, `"dots"`, `"scanlines"`; `null` goes back to lines), `bundles` (`true`, `false`), `layersApart` (`true`, `false`), `labelMode` (`flat`, `billboard`), `shapeTheme`, `brand` (your own colours: the id of a brand of the workspace, the brand as an object, or `"none"`), `palette` (`"dark"`, `"neon"`, `"none"`), `dimLevel` (`"auto"`, or
+`gridStyle` (`"lines"`, `"dots"`, `"scanlines"`; `null` goes back to lines), `bundles` (`true`, `false`), `layersApart` (`true`, `false`), `explains` (`true`, `false`), `labelMode` (`flat`, `billboard`), `shapeTheme`, `brand` (your own colours: the id of a brand of the workspace, the brand as an object, or `"none"`), `palette` (`"dark"`, `"neon"`, `"none"`), `dimLevel` (`"auto"`, or
 0.1 to 0.9), `connectorFontSize` (the size of the label of every connector that says none of its own, 1 to 1000; `null` goes back to 13),
 `shapeFontSize` (the size of the text on the shapes of the drawing, 6 to 200, as the size of the name on a plain box;
 every text on every shape gets larger or smaller by the same share; `null` goes back to 15),
@@ -2383,14 +2423,23 @@ operation before it. For example:
 `layersApart` is for layers that lie over one another when the drawing is seen from above. With `true`, the flat
 view, flat pictures, SVG, PDF and slides draw each layer below the one above it, the top one first. Nothing is
 moved: the positions and the 3D view stay as they are. `false` draws each layer where its shapes stand and leaves
-no key in the file. While it is on, a shape is moved in the 3D view or by an operation, not by hand in the flat
-view. A connector between two layers is drawn there without its bend points. The answer says so where nothing looks
+no key in the file. While it is on, the name of each layer stands left of its row, in the flat view and in those
+files; a first layer that is still called "Layer 1" has no name there, and `layerNames` of [an export](#exports)
+leaves the names out. A shape that is dragged in the flat view stays on its layer. A connector between two layers
+is drawn there without its bend points. The answer says so where nothing looks
 different: no two layers lie over one another, or a layer would pass the bounds of what a file may hold. While it
 is on, `layout` stands each shape over its partner on the layer below, so the stack in 3D is a true one. A batch
 that puts shapes of different layers over one another while it is off says so once in its `warnings`, with how many
 pairs and this operation. For one
 picture alone, with nothing saved, there is the option `layersApart` of [an export](#exports). For example:
 `{ "op": "setSettings", "layersApart": true }`.
+
+`explains` is for a drawing that explains something and that nobody runs, though it holds agents, queues or steps.
+With `true`, no finding about running it is listed and no load is worked out unasked, at every door: the check, the
+factory's text, the outline and the app. What a story cannot do and what is broken in the drawing are still said, a
+story plays, and a run that is asked for is answered. `false` goes back to what the drawing holds, as in a drawing
+that never said it. Where a check lists three or more findings about running, it names this operation once:
+`{ "op": "setSettings", "explains": true }`.
 
 `bundles` draws curved connectors that belong together as a bundle. With `true`, three or more curved
 connectors of one colour, width and dash between the same two zones, or the same two shapes, draw together, run
@@ -2453,7 +2502,8 @@ wears the set keeps it as written.
 - `pictures` is `{ "logo": "<svg …>" }`, up to eight pictures by their names, each judged as every
   [`artSvg`](#addshape). A shape takes one by its name: `{ "op": "addShape", "artSvg": "brand:logo" }`.
 - `font` is `{ "name": "Kettle Sans" }`. Slides are set in it, and whoever opens them needs the font. Nothing else is
-  drawn in it yet.
+  drawn in it yet. A brand of the workspace
+  can hold [the file of its font](#get-apibrands-get-put-and-delete-apibrandsid) too: `regular` and `bold` name files beside the brand.
 
 A colour, a line or a size that somebody chose for a shape stays, and so does an official icon. The answer
 counts what took the brand, names what kept its own look, and lists the colours that cannot be read on their
@@ -2564,10 +2614,13 @@ Puts a copy of a diagram that exists already inside a shape, with every diagram 
 - `name`: of the diagram inside. Left out, it has the name of the original.
 - `id`: an id of your own for the diagram inside, as for `createSubDiagram`.
 - `replace`: `true` where the shape has a diagram with shapes inside already and the copy takes its place. An empty
-  diagram gives way without it. Where other shapes open the old diagram too, they keep it.
+  diagram gives way without it. Where other shapes open the old diagram too, they keep it; else it is gone, and `say`
+  counts what the stories said of it and the explanations that went with it.
 - `phase`: which [phase](phases.md) of the original is copied, by its name. Left out, the phases come along where the
   drawing that takes the copy has phases of the same names in the same order. Everywhere else the copy shows the
   first phase, and `say` names it.
+- `with`: what comes along beside the drawing, a list of `"stories"`, `"decisions"` or both. Left out, they stay in
+  the original. [Below](#stories-and-decisions-of-a-copy) is what becomes of them.
 
 ```json
 { "op": "addShape", "id": "bread", "concept": "service", "label": "Bread" }
@@ -2580,8 +2633,8 @@ connectors of the copy keep the ids they have in the original, so that later ope
 `diagram`. `say` tells it in words:
 `Put a copy of "Our bakery" (bakery) inside "Bread" (bread) as g1: 4 shapes, 1 connector and 2 diagrams further in (g2, g3). Its shapes keep the ids they have in bakery: operations on them take "diagram": "g1".`
 
-The layers, the pictures, the explanations and the facts come along. The stories, the decisions, the movies and the
-kept runs stay in the original, and `say` counts them. The copy is a diagram of its own, to change as you like. It
+The layers, the pictures, the explanations and the facts come along. The movies and the kept runs stay in the
+original, and without `with` the stories and the decisions too; `say` counts them. The copy is a diagram of its own, to change as you like. It
 remembers its original: the outline says `a copy of bakery` behind its name, and `changed here (2 shapes)` where
 things in it are not what was copied. [`updateFromOriginal`](#updatefromoriginal) brings in what the original has
 since.
@@ -2589,6 +2642,31 @@ since.
 A diagram cannot be put inside itself. The copy counts against what one drawing may hold; one that does not fit is
 refused before anything is laid. To let several shapes open one diagram that is drawn once, use
 [`linkSubDiagram`](#linksubdiagram); to copy single shapes inside a drawing, [`copyShapes`](#copyshapes).
+
+#### Stories and decisions of a copy
+
+```json
+{ "op": "insertDiagram", "from": "bakery", "shape": "bread", "with": ["stories", "decisions"] }
+```
+
+Each story and each decision gets an id of its own here, and `say` names it. The ones in the original are not touched.
+
+A story:
+
+- is told of the copy: its steps go over the connectors inside the shape. Its name begins with the name of the copy,
+  `Our bakery: Morning`.
+- starts at the shape and goes in, where it says no start of its own. Where work starts at that shape (a user, or a
+  plain shape that only sends), it begins inside. A start that the story says stays at the same shape, now inside.
+- opens with its captions pointed at the shape.
+- can send new work once: inside a shape a user sends nothing twice, and no step starts the work again. A warning
+  counts the steps that cannot happen now.
+- changes a concept for the whole drawing where a step changes one, so your other shapes of that concept change too.
+
+A decision keeps its state and its words, and is about the shapes of the copy. One about the whole drawing is now
+about the shape that opens the copy.
+
+What cannot come is counted in `say`: a step that names a shape which is not in the copied phase, or stories past the
+100 that one drawing holds.
 
 ### updateFromOriginal
 
@@ -2615,16 +2693,36 @@ Brings copies that `insertDiagram` made up to date from their originals, as thos
 
 Changed means the words, the concept, the ends, the layer, the facts or the picture. Moving, colouring, `layout`,
 `fix` and a look of the drawing change nothing in this sense, so a copy that you laid out by hand still takes what is
-new. What you added to a copy always stays.
-A new shape that comes to lie on one that you moved there is named in a warning: move it, or send `layout`.
+new. What you added to a copy stays, with two exceptions, and a warning names each: where shapes go, your own
+connectors and loops that go with them, and a diagram that no shape opens any more. Stories and decisions are never
+touched, neither those that came along with the copy nor your own: a new story of the original does not come, and one that changed there
+stays as it is here. A new shape that comes to lie on one that you moved there is named in a warning: move it, or
+send `layout`.
 
 `say` counts what came, and `ids` are the copies that something came to:
 `Brought the copy of "Our bakery" (bakery) in g1 up to date: 2 shapes and 1 connector new, 1 shape gone.`
-Where the original is not in the workspace, or cannot be read, `say` tells it and the copy stays as it is. One undo
-takes the whole operation back.
+`updated` has the original of each of those copies: `[{ "diagram": "g1", "from": "bakery" }]`. `lost` is there where
+something of your own work went, a sentence for each kind, the greater loss first; the same sentences stand in
+`warnings`, and a `dryRun` has them too. Where the original is not in the workspace, or cannot be read, `say` tells it
+and the copy stays as it is. One undo takes the whole operation back.
 
 A copy that was made before copies remembered their original is not known as one. Put it in again with
 `insertDiagram` and `"replace": true`.
+
+**When copies are behind.** The [check](#get-apidiagramsidcheck) of a diagram says which of its copies are behind
+(`copy-behind`). The answer to a change of an original names the diagrams that hold a copy of it, in `copies`, with
+what to send:
+
+```json
+{ "copies": { "behind": ["street"], "say": "A copy of this diagram is in street, and it is behind now. To bring it up to date: POST /api/diagrams/street/ops {\"ops\": [{ \"op\": \"updateFromOriginal\" }]}" } }
+```
+
+Both go by what the workspace noted when it put a copy in or brought one up to date, in the file `.copies.json` of
+the folder. A drawing that came there in another way, such as a file that you copied in, is told of its copies once
+it was brought up to date. With `"notedCopies": true` beside `ops`, `updateFromOriginal` leaves the copies that are
+not noted as they are, and a warning names them, and the answer says `"notedCopies": true` too: a server that does
+not know the word leaves it out. `superglass apply --all` and `apply_ops` with `"ids": "all"` send it. An undo of a
+change does not name the copies.
 
 ### linkSubDiagram
 
@@ -3284,7 +3382,10 @@ what-if by name ([`whatIf` of a run](#post-apidiagramsidruns)); the drawing stay
   `superglass check` give the same fixes as operations, in one line:
   `As operations, each in { "op": "setScenario", "scenario": "s3", … }: "setStep": { "step": 3, "hops": [], "at": "n5" } · "setStep": { "step": 2, "hops": ["e5", "e6"] } then "removeSteps": [3] · "removeSteps": [3]. Joined, the story goes on; the call itself is not drawn.`
 - A step that **could not happen on the drawing is accepted** and comes back among the `warnings`, in words:
-  `Scenario "Jump": Step 2 cannot happen: it starts at Reviewer, which the work has not reached at that point of the story. Move the step, add the step that brings the work there, or start the work again there. (for an agent: "startsAgain": true on that step)`
+  `Scenario "Jump": Step 2 cannot happen: it starts at Reviewer, which the work has not reached at that point of the story. Move the step, add the step that brings the work there, or start the work again there. To start the work again there: { "op": "setScenario", "scenario": "s1", "setStep": { "step": "st2", "startsAgain": true } }.`
+  A step along a connector of a shape that takes no part in a run, and a story that starts at one, name the shape
+  and the operation that lets it take part:
+  `To let "Oven" take part in a run: { "op": "updateShape", "shape": "n1", "factory": { "role": "work" } }. In place of "factory", "concept": "…", "parts": "keep" also says what it is.`
   Where the work stayed at an agent, behind a connector to a person or a channel that is a call, the warning
   goes on with that connector and the operation that makes it a hand-off, and the same line stands under the
   step's finding in `GET …/factory` (`ops`) and in the scenario's text:
@@ -4535,6 +4636,7 @@ The settings on the line `Settings:`, and what to send to `setSettings` for each
 | `brand "Crumb & Kettle"` | `"brand": { "format": "superglass-brand", "version": 1, "name": "Crumb & Kettle" }` |
 | `curved connectors bundled` | `"bundles": true` |
 | `flat view: each layer below the one above it` | `"layersApart": true` |
+| `explains and does not run` | `"explains": true` |
 | `data flow speed 1.5` | `"sim": { "speed": 1.5 }` |
 | `packets at most 800` | `"sim": { "maxPackets": 800 }` |
 | `seed 7` | `"sim": { "seed": 7 }` |
@@ -4686,7 +4788,7 @@ How it went: done in 1.2 h, $1.80, one person, once.
 | `theme` | `"dark"` | `"light"` |
 | `settle` | until the page has come to rest | By default the picture is taken once everything on the stage has arrived: the label font is read, every text is laid out, the shapes have their pictures and the readable names stand. That is waited for up to 8 seconds, longer on a busy computer. A number: wait that many milliseconds instead, 10,000 at the most. |
 | `timeout` | 2 minutes (15 for video) | milliseconds before giving up (`504`), 15 minutes at the most |
-| `layerNames` | `true` | `false`: a 3D picture of a diagram whose layer sheets are hidden has no layer names and closes in on the shapes |
+| `layerNames` | `true` | `false`: a 3D picture of a diagram whose layer sheets are hidden, and a flat picture, SVG, PDF or deck with the layers laid apart, has no layer names and closes in on the shapes |
 | `runNumbers` | `true` | `false`: a picture (with `beat`), a film, slides or the Markdown of a story says only what the drawing says. The times, the waits, the costs, how it went and the usual name of the work are left out: the app works them out or chooses them by itself. The captions, the shapes, the path and the names that were given stay. A load, results, a trace and a bottleneck are the numbers of a run, so they are refused with it (`400`). |
 | `layersApart` | as the diagram is set | A flat picture or clip (`mode` `"2d"`), `svg`, `pdf` or `pptx` of the diagram. `true`: each layer is drawn below the one above it. `false`: each where its shapes stand. It is of this one file, and nothing of the diagram changes. One layer alone is drawn where it stands. Any other file is refused with it. |
 | `only` | every shape | A picture (`png`, `jpeg`, `webp`) of the diagram: the id or the label of a shape, or a list of them. The picture shows those shapes alone, with the connectors between them, each where it stands in the picture of the whole diagram: the same frame, the same camera, the same layer sheets and layer names. Pictures taken this way with the same size and camera line up shape for shape, so a diagram can be built up step by step. Nothing of the diagram changes. With `framing` `"view"` the picture is the view as the camera has it, with those shapes alone. It does not go with `shapes`, `layer`, a scenario or a movie. The answer says in the header `X-Superglass-Only` how many shapes the picture shows; an answer without that header did not take `only`. |
@@ -4892,8 +4994,8 @@ It is data, never a program: nothing of a pack is run. The server reads packs, a
 `POST /api/pack-install` ([below](#what-an-install-from-github-would-do)). An install writes each picture
 as Superglass writes pictures out, or leaves it out ([cli.md](cli.md), `superglass pack install`). The folder
 is looked at again at every question, so a pack is there at the next one after the copy, with no restart.
-`examples/packs/hello/` is a pack to copy, and the copy is all there is to do: the server makes the empty
-folder `packs/` when it starts, where nothing stands under that name.
+`examples/packs/hello/` is a pack to copy, and the copy is all there is to do. A new workspace has no folder
+`packs/`: make it for the first copy. Until then `left` of the list says so.
 In the app, "My shapes" in the Insert menu shows the pictures of each pack.
 **Settings**, Ctrl+Comma (Cmd+Comma on a Mac), under **Packs**, lists what is installed: the icon sets and packs that come with
 Superglass, your packs (one that was installed from an address says under its name the repository, the
@@ -5173,7 +5275,7 @@ with `superglass new --from-open-factory`; these two routes are for the page.
 | `POST /api/open-factory/:name/open` | `{ "name", "file", "shapes", "lines", "layers", "kept", "said": [sentence] }`: the drawing of that folder, as `superglass new --from-open-factory` makes it. `file` is the text of a diagram file; the page opens it in a tab. The request has no body and names a folder of the list, never a path | `403` a request that does not name the app's page as where it comes from; `404` no such folder in the list; `422` a folder that is not drawn (a file that could not be read whole, a file that looks like it holds a secret, a drawing that would be too large), with the reason; `503` as above |
 
 Both routes only read: nothing is written to the workspace or to the folder, no link is followed, and a
-folder is read anew at every request. The server makes the empty folder `open-factory` when it starts.
+folder is read anew at every request. A new workspace has no folder `open-factory`: `said` says to make it.
 [SECURITY.md](../SECURITY.md) says what is read and what is passed over.
 
 ## Events
@@ -6246,7 +6348,8 @@ triangles when built. Nothing else is part of the form: a key that is not named 
 key can name a file, a picture or an address. For one see-through part, say `"opacity"` in the part; for the whole
 figure, `"style": { "opacity": 0.4 }` beside `"parts"`. Every view and every export shows what is seen through, and it
 throws no shadow. The drawing keeps `opacity` and `bevel` beside the parts, as
-`"partsLook": [{ "part": 2, "opacity": 0.4, "bevel": 2 }]`, the first part being 1: send them in the part. A refusal says EVERY thing that is wrong, one sentence each, naming
+`"partsLook": [{ "part": 2, "opacity": 0.4, "bevel": 2 }]`, the first part being 1: send them in the part. Two entries for one part count together, and a word that
+cannot be used is left out with a warning. A refusal says EVERY thing that is wrong, one sentence each, naming
 the part by its number: `part 4: a cylinder's size is [across, height].` Nothing is added by a refused batch. The
 figures and pictures of one batch share one budget of work, and one past it is refused with what to send in another
 batch: outlines with hundreds of points or holes take the most.
@@ -6282,5 +6385,5 @@ In the flat view, and in SVG, PDF and slides, the shape is THE PICTURE OF ITS FR
 side, painted by the app with no graphics card, the same in the page and on the server) lying on its base under
 its name; in 3D, in pictures and films of the stage, it is the solid; the 3D model (GLB) holds the real solid as
 one object named as the shape; JSON holds the parts as the app writes them. The outline says `[art, own parts]`,
-never the parts' text. A build of Superglass from before this field drops it and shows the shape as a plain block
+or `[art, own parts, part 2 seen through]`, never the parts' text. A build of Superglass from before this field drops it and shows the shape as a plain block
 with its name; a document with no shape of parts is written without the field.

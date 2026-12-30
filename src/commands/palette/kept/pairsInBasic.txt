@@ -110,6 +110,8 @@ insert.concept.identity-parts-token for insert.artwork
 insert.concept.identity-parts-group for arrange.group
 insert.concept.identity-parts-group for view.bundles
 insert.concept.identity-parts-token for insert.concept.aws-res-identity-access-management-temporary-security-credential
+insert.concept.everyday-home for view.fit
+insert.concept.everyday-letter for help.singleKeys
 insert.concept.text-blocks-title for layer.rename
 insert.concept.text-blocks-terminal for agent.connect
 insert.concept.text-blocks-code-block for insert.concept.text-blocks-title

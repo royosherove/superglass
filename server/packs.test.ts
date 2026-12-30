@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { chmod, cp, lstat, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, symlink, utimes, writeFile } from 'node:fs/promises'
+import { chmod, cp, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, symlink, utimes, writeFile } from 'node:fs/promises'
 import { request } from 'node:http'
 import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -24,7 +24,7 @@ import { startInstall, writePack } from './packInstall/write'
 import type { CameFrom } from './packInstall/write'
 import { asWritten, withoutPage } from './packInstall/testing/trees'
 import { itByTheClock, quickestOf } from '../src/testing/time'
-import { bytesOf, makePacksFolder, pageOf, picturesNotDrawn, readPack } from './packs'
+import { bytesOf, pageOf, picturesNotDrawn, readPack } from './packs'
 
 /**
  * Packs, end to end: a server on a free port against a throwaway workspace, a folder copied into `packs/` as a
@@ -159,55 +159,34 @@ async function shapes(id: string, ...names: string[]): Promise<PackShapes['shape
 }
 
 describe('the folder "packs" of a workspace', () => {
-  it('is there, empty, once a server serves a new workspace: a pack is one copy from the first minute', async () => {
+  it('is not made by a server that serves a new workspace: the list says so until the first pack is copied there', async () => {
     const fresh = path.join(root, 'fresh')
     const server = await startServer({ dir: fresh, port: 0, appDir: path.join(root, 'app') })
+    const asked = async (): Promise<PackListing> => (await (await fetch(`${server.url}/api/packs`)).json()) as PackListing
     try {
-      expect((await lstat(path.join(fresh, 'packs'))).isDirectory()).toBe(true)
-      expect(await readdir(path.join(fresh, 'packs'))).toEqual([])
+      expect(await readdir(fresh)).toEqual([])
+      const none = await asked()
+      expect([none.packs, none.unread, none.left]).toEqual([[], null, ['There is no folder "packs" in this workspace yet: make it and copy a pack into it. An install makes it by itself.']])
+      expect(await readdir(fresh)).toEqual([])
       await cp(HELLO, path.join(fresh, 'packs', 'hello'), { recursive: true })
-      const answer = (await (await fetch(`${server.url}/api/packs`)).json()) as PackListing
-      expect(answer.packs.map((row) => row.id)).toEqual(['hello'])
+      const one = await asked()
+      expect([one.packs.map((row) => row.id), one.left]).toEqual([['hello'], []])
     } finally {
       await server.close()
     }
   })
 
-  it('is left as it stands where a folder, a link or a file has the name: nothing is made through a link', async () => {
-    await lay('mine/router.svg')
-    makePacksFolder(dir)
-    expect(await readdir(packs)).toEqual(['mine'])
-
+  it('is no pack where a file has the name: the sentence says what to do', async () => {
     await rm(packs, { recursive: true, force: true })
-    const outside = path.join(root, 'outside')
-    await mkdir(outside, { recursive: true })
-    await symlink(outside, packs)
-    makePacksFolder(dir)
-    expect((await lstat(packs)).isSymbolicLink()).toBe(true)
-    expect(await readdir(outside)).toEqual([])
-
-    await rm(packs, { force: true })
-    await symlink(path.join(root, 'not-there'), packs)
-    makePacksFolder(dir)
-    expect((await lstat(packs)).isSymbolicLink()).toBe(true)
-    await expect(stat(path.join(root, 'not-there'))).rejects.toThrow()
-
-    await rm(packs, { force: true })
     await writeFile(packs, 'a file of that name')
-    makePacksFolder(dir)
     expect(await readFile(packs, 'utf8')).toBe('a file of that name')
-    expect(await listing()).toEqual({ folder: packs, shipped: BUILTIN, extensions, packs: [], left: [], unread: '"packs" of this workspace is a file, not a folder of its own: no pack is read. Give it another name or take it away, then start Superglass again: it makes the folder.' })
-  })
-
-  it('is not made where the workspace itself is not there', async () => {
-    makePacksFolder(path.join(root, 'no-workspace'))
-    await expect(stat(path.join(root, 'no-workspace'))).rejects.toThrow()
+    expect(await listing()).toEqual({ folder: packs, shipped: BUILTIN, extensions, packs: [], left: [], unread: '"packs" of this workspace is a file, not a folder of its own: no pack is read. Give it another name or take it away, then make a folder "packs" there.' })
   })
 })
 
 describe('GET /api/packs', () => {
   it('names the folder to copy a pack into, and no pack while it is not there', async () => {
-    expect(await listing()).toEqual({ folder: packs, shipped: BUILTIN, extensions, packs: [], left: [], unread: null })
+    expect(await listing()).toEqual({ folder: packs, shipped: BUILTIN, extensions, packs: [], left: ['There is no folder "packs" in this workspace yet: make it and copy a pack into it. An install makes it by itself.'], unread: null })
   })
 
   it('says where the packs and icon sets that come with the app lie: the whole path of the folder "builtin" of the installation, and null where no folder of its own stands there under that name', async () => {
@@ -518,7 +497,7 @@ describe('GET /api/packs', () => {
     await mkdir(path.join(root, 'shared', 'theirs'), { recursive: true })
     await writeFile(path.join(root, 'shared', 'theirs', 'router.svg'), SVG)
     await symlink(path.join(root, 'shared'), packs)
-    expect(await listing()).toEqual({ folder: packs, shipped: BUILTIN, extensions, packs: [], left: [], unread: '"packs" of this workspace is a link, not a folder of its own: no pack is read. Give it another name or take it away, then start Superglass again: it makes the folder.' })
+    expect(await listing()).toEqual({ folder: packs, shipped: BUILTIN, extensions, packs: [], left: [], unread: '"packs" of this workspace is a link, not a folder of its own: no pack is read. Give it another name or take it away, then make a folder "packs" there.' })
     expect((await fetch(iconsAddress('theirs', ['router']))).status).toBe(404)
   })
 

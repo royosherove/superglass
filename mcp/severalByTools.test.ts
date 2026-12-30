@@ -137,7 +137,7 @@ describe('apply_ops of several', () => {
     const before = await revisionOf('pond')
     const { isError, text } = await town.call('apply_ops', { ids: ['pond', 'station'], ops: [lamp('n90'), { ...lamp('n91'), diagram: 'g1' }] })
     expect(isError).toBeFalsy()
-    expect(text.split('\n')).toEqual(['Applied the batch to 1 of 2 diagrams: each takes all of it or none.', expect.stringMatching(/^pond: not changed: /)])
+    expect(text.split('\n')).toEqual(['Applied the batch to 1 of 2 diagrams: each takes all of it or none.', 'Changed: station.', expect.stringMatching(/^pond: not changed: /)])
     expect(await revisionOf('pond')).toBe(before)
     expect((await town.call('get_diagram', { id: 'pond' })).text).not.toContain('n90')
     expect((await town.call('get_diagram', { id: 'station' })).text).toContain('n90')
@@ -146,14 +146,14 @@ describe('apply_ops of several', () => {
   it('changes a diagram that two of the names find once', async () => {
     const before = await revisionOf('tram')
     const { text } = await town.call('apply_ops', { ids: ['tram', 'Tram'], ops: [{ op: 'setSettings', background: '#102030' }] })
-    expect(text).toBe('Applied the batch to 1 of 1 diagram: each takes all of it or none.')
+    expect(text).toBe('Applied the batch to 1 of 1 diagram: each takes all of it or none.\nChanged: tram.')
     expect(await revisionOf('tram')).toBe(before + 1)
   })
 
   it('tries the batch on each and changes none with "dryRun"', async () => {
     const before = await Promise.all(CLEAN.map(revisionOf))
     const { text } = await town.call('apply_ops', { ids: CLEAN, ops: [lamp('n95')], dryRun: true })
-    expect(text).toBe('Dry run: nothing was changed. The batch would be applied to 7 of 7 diagrams.')
+    expect(text).toBe(`Dry run: nothing was changed. The batch would be applied to 7 of 7 diagrams.\nWould change: ${CLEAN.join(', ')}.`)
     expect(await Promise.all(CLEAN.map(revisionOf))).toEqual(before)
   })
 

@@ -1,9 +1,11 @@
 import { create } from 'zustand'
 import { snap } from '../../model/geometry'
 import { layerById, layerElevation } from '../../model/layers'
-import type { Vec2 } from '../../model/types'
+import type { ID, Vec2 } from '../../model/types'
 import { MODEL_LIMITS } from '../../solid/model/limits'
+import { drawnApart } from '../../store/apartOnStage'
 import { useDoc } from '../../store/docStore'
+import { layerOfPlace } from '../../store/partOfPage'
 import { useUI } from '../../store/uiStore'
 import { screenToPlane } from '../bridge'
 import { mayStand } from './dropFiles'
@@ -44,16 +46,29 @@ export function dropSpotAt(clientX: number, clientY: number): Vec2 | null {
   return { x: snap(hit.x, grid), z: snap(hit.z, grid) }
 }
 
+/** The place that is shown for files of these types that are held at a point of the window; null where none is. */
+function placeShownAt(clientX: number, clientY: number, types: readonly string[]): Vec2 | null {
+  if (!showsAPlace(types)) return null
+  const at = dropSpotAt(clientX, clientY)
+  // Where the flat view lays the layers apart the files land on the layer of the place, whichever is in hand.
+  return at && takesShapes(layerOfPlace(at)) ? at : null
+}
+
+/** Whether a layer takes new shapes: asked quietly, a hover says nothing. */
+function takesShapes(id: ID): boolean {
+  const layer = layerById(useDoc.getState().doc, id)
+  return layer !== undefined && layer.visible && !layer.locked
+}
+
 /**
  * Whether held files of these types are shown a place. Not while the stage takes no drop or is drawn for others
- * (presenting, an export, one diagram swapped for another), not where the active layer takes no shapes (asked
- * quietly: a hover says nothing), and not where no held file may stand as a shape.
+ * (presenting, an export, one diagram swapped for another), not where the active layer takes no shapes and is the
+ * only one they could land on, and not where no held file may stand as a shape.
  */
 export function showsAPlace(types: readonly string[]): boolean {
   const ui = useUI.getState()
   if (ui.presenting || ui.exporting || ui.diagramTransition !== null) return false
-  const layer = layerById(useDoc.getState().doc, ui.activeLayerId)
-  return layer !== undefined && layer.visible && !layer.locked && mayStand(types, ui.appMode === 'factory')
+  return (takesShapes(ui.activeLayerId) || drawnApart(useDoc.getState().doc)) && mayStand(types, ui.appMode === 'factory')
 }
 
 /**
@@ -72,7 +87,7 @@ let keeper: object | null = null
  * not. The place goes by itself after `KEPT_AT_MOST_MS`.
  */
 export function keepDropSpot(clientX: number, clientY: number, types: readonly string[]): () => void {
-  const at = showsAPlace(types) ? dropSpotAt(clientX, clientY) : null
+  const at = placeShownAt(clientX, clientY, types)
   showDropSpot(at)
   if (!at) return () => {}
   const mine = {}
@@ -105,7 +120,7 @@ export function followHeldFiles(): HeldFilesFollower {
   let frame = 0
   const show = (): void => {
     frame = 0
-    if (last) showDropSpot(showsAPlace(last.types) ? dropSpotAt(last.x, last.y) : null)
+    if (last) showDropSpot(placeShownAt(last.x, last.y, last.types))
   }
   return {
     at(x, y, types) {

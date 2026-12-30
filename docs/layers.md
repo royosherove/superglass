@@ -46,12 +46,13 @@ every view. You can also pick the layer by its name:
 
 ## Layers that hide one another in the "2D view"
 
-Shapes that stand one over the other in 3D hide each other from above. A drawing can show its layers one below
-the other in the "2D view", in flat pictures, SVG, PDF and slides, the top layer first. The "3D view" stays as
-it is. Choose "Lay the layers apart in the flat view" in the list of commands or the settings of the
-diagram, or type
+Shapes that stand one over the other in 3D hide each other from above. A drawing can show its layers one
+below the other in the "2D view", in flat pictures, SVG, PDF and slides, the top layer first, each with its
+name on the left. "Layer 1" has none until you rename it. The "3D view" stays as it is. Choose "Lay the
+layers apart in the flat view" in the list of commands or the settings of the diagram, or type
 `echo '[{"op":"setSettings","layersApart":true}]' | superglass apply <diagram> -`. `false` takes it back.
-While it is on, a shape is moved in the "3D view": the "2D view" says so where you try. For one picture alone:
+While it is on you can go on drawing: a shape stays on its own layer wherever you drag it, and a new one
+lands on the layer you point at, which the status bar names. The layers make room. For one picture alone:
 `superglass screenshot <diagram> --view 2d --layers-apart --out flat.png`.
 
 ## Where a drag leaves the layer as it is

@@ -108,7 +108,7 @@ import type { Ids, OverSeveral } from './many'
 import { opSchema } from './opAsSent'
 import { appliedWithPictures, askedPictures, keptInStore, PASTED, refusePictures, whyNotShown } from './pastedPictureLaid'
 import { BIG_JOB_PAGE, registerSkillPages, skillPageAddress } from './skillPages'
-import { appliedText, triedText, catalogueText, checkedText, colourText, diagramListText, outlineDescription, packsText, packText, patternsText, pictureOfText, themeText, withKept, workOfPictureText } from './text'
+import { appliedText, triedText, catalogueText, checkedText, colourText, copiesLines, diagramListText, outlineDescription, packsText, packText, patternsText, pictureOfText, themeText, withKept, workOfPictureText } from './text'
 import { readEveryScheme, sayUnknownKeysShort, sayUnknownNamesShort } from './unknownNames'
 import { registerShowScenario, registerViewTools, seenBy } from './viewTools'
 
@@ -826,6 +826,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           : [
               `Replaced "${created.id}" (${show(created.name)}): ${counts(created.summary)} (before: ${show(before.name)}, ${counts(before)}). What was changed in it by hand is in the earlier state: undo_change brings it back.`,
               options.chat ? `The user can watch it at ${created.url}` : `A page that has it open shows this one. Its address: ${created.url}`,
+              ...copiesLines(created.copies),
             ]
       /** Keeps a whole document as the new diagram, and says after the two lines what it started from: no word from inside it. */
       const startedFrom = async (client: ArchClient, document: ArchDocument, started: string) => {
@@ -1016,7 +1017,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       const several = severalAsked({ id, ids })
       if (several === undefined) return onDiagram(oneOf(id), async (client, name) => say(appliedSaid(await appliedWithPictures(client, ownChat, name, ops, ifRevision, dryRun === true, strict === true))))
       refuseOfOne({ ifRevision })
-      return onSeveral(several, signal, async (over) => say(await appliedSeveral(over, (one) => appliedWithPictures(over.client, ownChat, one, ops, undefined, dryRun === true, strict === true), dryRun === true)))
+      return onSeveral(several, signal, async (over) => say(await appliedSeveral(over, ops, (one, notedCopies) => appliedWithPictures(over.client, ownChat, one, ops, undefined, dryRun === true, strict === true, notedCopies), dryRun === true)))
     },
   )
 
@@ -1432,7 +1433,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       }
       return onDiagram(oneOf(id), async (client, name) => {
         const checked = await client.check(name, diagram === undefined ? {} : { diagram })
-        return say(withKept(checkedText(checked, diagram !== undefined), checked))
+        return say(withKept(checkedText(checked, diagram !== undefined, offers), checked))
       })
     },
   )

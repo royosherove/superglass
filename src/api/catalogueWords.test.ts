@@ -17,6 +17,9 @@ const LED_TO_BY: Record<string, readonly string[]> = {
   gauge: ['meter'],
   metric: ['kpi'],
   counter: ['tally'],
+  user: ['shopper', 'buyer'],
+  person: ['seller'],
+  'everyday-van': ['delivery'],
 }
 
 /** A search, and a shape that an everyday word finds for it behind shapes that a word of the search names. */
@@ -53,10 +56,10 @@ const AWS_LEADS: Record<string, string> = {
   cryptography: 'aws-payment-cryptography',
   dashboards: 'aws-quick',
   deadline: 'aws-deadline-cloud',
-  delivery: 'aws-elemental-mediapackage',
   development: 'aws-cloud-development-kit',
   digital: 'aws-iot-twinmaker',
   disaster: 'aws-elastic-disaster-recovery',
+  distribution: 'aws-eks-distro',
   ecr: 'aws-elastic-container-registry',
   entities: 'aws-comprehend',
   experiments: 'aws-fault-injection-service',
@@ -99,6 +102,7 @@ const AWS_LEADS: Record<string, string> = {
   profiling: 'aws-codeguru',
   provision: 'aws-proton',
   publish: 'aws-serverless-application-repository',
+  reader: 'aws-kinesis-data-streams',
   recovery: 'aws-application-recovery-controller',
   replica: 'aws-application-migration-service',
   replication: 'aws-elastic-disaster-recovery',
@@ -114,6 +118,7 @@ const AWS_LEADS: Record<string, string> = {
   shift: 'aws-application-recovery-controller',
   speech: 'aws-nova-sonic',
   sqs: 'aws-simple-queue-service',
+  studio: 'aws-sagemaker-studio-lab',
   third: 'aws-data-exchange',
   tracking: 'aws-location-service',
   train: 'aws-sagemaker-ai-training-job',

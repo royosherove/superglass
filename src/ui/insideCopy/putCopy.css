@@ -1,0 +1,26 @@
+/*
+ * "Put a copy of a diagram here…". The field, the list and the line of keys are those of "Connect this shape to…"
+ * (../connectTo/connectTo.css). A row has no picture: every one of them is a diagram.
+ */
+.put-copy .pick {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'name'
+    'hint';
+}
+
+.put-copy .pick__icon {
+  display: none;
+}
+
+.put-copy .pick__hint {
+  overflow-wrap: anywhere;
+}
+
+.put-copy__asks {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-md);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}

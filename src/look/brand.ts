@@ -1,5 +1,7 @@
 import { showWhole } from '../api/fields'
 import { defaultShapeTheme, hasOfficialArt, isFormerFill } from '../art/registry'
+import { FONT_CUTS } from '../files/fontCut'
+import type { FontCut, FontCutName } from '../files/fontCut'
 import { settingsInside } from '../model/backgroundOf'
 import { conceptById, conceptLook, createLayer, createNode, DEFAULT_EDGE_STYLE, DEFAULT_SETTINGS, LAYER_COLORS, newShapeFill } from '../model/defaults'
 import { shapeFillRun, withCanvasRun, withFillRun } from '../model/fillRun'
@@ -15,6 +17,7 @@ import { FONT_NAME_HOLDS, fontName } from '../model/deckFont'
 import { boundMetBy, newShapeTextSize, scaledFontSize, SHAPE_TEXT_SIZE, shapeTextSize, withShapeTextSize } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
 import type { ArchDocument, Color, DiagramContent, DocSettings, EdgeItem, EdgeStyle, ID, Layer, NodeItem, NodeStyle } from '../model/types'
+import { NAME } from '../name.mjs'
 import { takesIconMode } from './fields'
 import { keptOf, withKept } from './kept'
 import { applyLook, READS } from './palette'
@@ -65,10 +68,10 @@ export interface BrandRule {
 }
 
 /** The font of a brand: its name, and its files beside the brand. Slides are set in it by its name (../model/deckFont.ts); nothing else is drawn in it yet. */
-export interface BrandFont {
+export interface BrandFont extends Partial<Record<FontCutName, string>> {
   name: string
-  regular?: string
-  bold?: string
+  /** What the files were read to, where the brand was read with them at hand. A brand's file does not say it, a drawing keeps it. */
+  cuts?: Partial<Record<FontCutName, FontCut>>
 }
 
 export interface Brand {
@@ -114,16 +117,25 @@ export interface BrandTurn {
   kept?: BrandKept
   /** The start view that the brand asks for, where the main diagram has none. */
   start?: { look: MovieViewpoint }
-  /** The name of the brand's font, which is kept and which slides alone are set in (`fontKeptSays`). */
-  font?: string
+  /** The brand's font, which is kept and which slides alone are set in (`fontKeptSays`). */
+  font?: BrandFont
   count: BrandCount
 }
 
+/** The font as the brand's own file says it: its name and its files. */
+export const fontAsWritten = ({ cuts: _cuts, ...written }: BrandFont): BrandFont => written
+
 /** What an answer says of the font of a brand that was laid. */
-export const fontKeptSays = (name: string): string =>
-  fontName(name) === null
-    ? `The font ${showWhole(name)} is kept as a name: nothing is drawn in it yet, and slides cannot be set in it: the name of a font there holds ${FONT_NAME_HOLDS}.`
-    : `The font ${showWhole(name)} is kept as a name. Slides (export --format pptx) are set in it, and whoever opens them needs the font; nothing else is drawn in it yet.`
+export function fontKeptSays(font: BrandFont): string {
+  const kept = `The font ${showWhole(font.name)} is kept ${font.cuts?.regular ? 'with the widths of its letters' : 'as a name'}`
+  const unread = FONT_CUTS.flatMap((cut) => (font[cut] !== undefined && font.cuts?.[cut] === undefined ? [font[cut]] : []))
+  return [
+    fontName(font.name) === null
+      ? `${kept}: nothing is drawn in it yet, and slides cannot be set in it: the name of a font there holds ${FONT_NAME_HOLDS}.`
+      : `${kept}. Slides (export --format pptx) are set in it, and whoever opens them needs the font; nothing else is drawn in it yet.`,
+    unread.length === 0 ? '' : `Its ${unread.length === 1 ? 'file' : 'files'} ${unread.join(' and ')} could not be read: ${NAME.command} brand font <id> <file.ttf> gives a brand of the workspace its font.`,
+  ].filter(Boolean).join(' ')
+}
 
 /** What a drawing keeps of a brand. */
 export function keptOfBrand(brand: Brand, id?: string): BrandKept {
@@ -545,7 +557,7 @@ export function applyBrand(doc: ArchDocument, brand: Brand | 'none', kept?: Bran
   if (!laying) return out
   out.kept = keptOfBrand(laying, id)
   if (laying.start && startViewOf(mainViews(doc)) === undefined) out.start = laying.start
-  if (laying.font) out.font = laying.font.name
+  if (laying.font) out.font = laying.font
   return out
 }
 

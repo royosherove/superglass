@@ -72,9 +72,11 @@ export function willMake(make: Make, diagrams: number, onOneSheet: number): stri
 
 /** What the run says of itself and of what failed. */
 export const SEVERAL_SAYS = {
+  otherWorkspace: 'Another workspace was opened at this address, and the ticks are of the one before. Close this window and open it again for the diagrams that are there now.',
   serverGone: `The ${NAME.display} server does not answer any more.`,
   answered: (status: number): string => `The server answered with the error ${status}.`,
   noPicture: 'The server sent no picture.',
+  tooLong: (most: number): string => `The server sent more than ${sizeWords(most)}, so it was not read to its end.`,
   insideOf: (inside: string, drawing: string): string => `${inside} (inside ${drawing})`,
   sheet: (at: number, of: number): string => (of === 1 ? 'all in one picture' : `picture ${at} of ${of}`),
   tooMany: (pictures: number): string => `That is ${pictures.toLocaleString('en-US')} diagrams, and one export takes ${MOST_FILES} at the most. Untick some.`,
@@ -86,8 +88,20 @@ export const SEVERAL_SAYS = {
 /** How far a run is. */
 export const stepSaid = ({ done, of, now }: { done: number; of: number; now: string }): string => `${Math.min(done + 1, of)} of ${of}: ${now}`
 
+/** How a run came out, as far as a sentence says it. */
+interface RunEnded {
+  file: { name: string } | null
+  made: number
+  of: number
+  stopped: boolean
+  ended?: string
+}
+
+/** Said by the app where the window was taken away under a run. */
+export const takenAwaySaid = (run: RunEnded): string => (run.stopped ? `The export stopped, because its window closed. ${madeSaid({ ...run, stopped: false })}` : madeSaid(run))
+
 /** What was saved, at the end. */
-export function madeSaid({ file, made, of, stopped, ended }: { file: { name: string } | null; made: number; of: number; stopped: boolean; ended?: string }): string {
+export function madeSaid({ file, made, of, stopped, ended }: RunEnded): string {
   const how = ended !== undefined ? `${/[.!?]$/.test(ended) ? ended : `${ended}.`} ` : stopped ? 'Stopped. ' : ''
   if (file === null) return `${how}Nothing was saved.`
   return `${how}Saved ${file.name} with ${made === of ? count(made, 'diagram') : `${made} of ${count(of, 'diagram')}`}.`

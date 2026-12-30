@@ -18,6 +18,17 @@ Select the shape and press Ctrl+Enter (Cmd+Enter on a Mac), the key of "Open the
 right-click it and choose "Open the linked diagram", or press "Open it in a tab" in its options. A diagram
 from your workspace opens in a tab.
 
+## A copy instead of a link
+
+A copy lies in your drawing, and so in every picture and file of it. Right-click a shape, choose "Put a copy
+of a diagram here…" and pick a diagram of your workspace. A shape that has a diagram is asked about first.
+
+A copy remembers its original. With the shape selected, "Diagram inside" in the panel says what it is a copy
+of and how much you changed in it. "Bring up to date…" shows what is new in the original and changes nothing
+until you press "Bring up to date". Your own changes stay, unless you choose "Take the original".
+An agent does both with [`insertDiagram`](api.md#insertdiagram) and
+[`updateFromOriginal`](api.md#updatefromoriginal).
+
 ## A diagram on the web
 
 The first time you open one, the app asks "Download a linked diagram?" and shows the host and the address.

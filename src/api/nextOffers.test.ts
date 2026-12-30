@@ -88,7 +88,7 @@ describe('a next step that another process answered', () => {
     expect(readNext({ id: 'layout-fix', count: 3, atLeast: true, everywhere: true })).toEqual({ id: 'layout-fix', count: 3, atLeast: true, everywhere: true })
   })
 
-  it('is none where the row is unknown or a fact is of another kind', () => {
-    for (const other of [undefined, null, 'nested-first', {}, { id: 'toString' }, { id: 'later-row', say: 'x' }, { id: 'nested-first', diagram: 7 }, { id: 'nested-first', diagram: 'g'.repeat(65) }, { id: 'layout-fix', count: '3' }, { id: 'layout-fix', count: -1 }]) expect(readNext(other), JSON.stringify(other)).toBeUndefined()
+  it('is none where the row is unknown, or not one of a batch, or a fact is of another kind', () => {
+    for (const other of [undefined, null, 'nested-first', {}, { id: 'toString' }, { id: 'later-row', say: 'x' }, { id: 'nested-first', diagram: 7 }, { id: 'nested-first', diagram: 'g'.repeat(65) }, { id: 'layout-fix', count: '3' }, { id: 'layout-fix', count: -1 }, { id: 'check-fix', count: 3, of: 5, diagram: 'send it all' }, { id: 'check-all' }]) expect(readNext(other), JSON.stringify(other)).toBeUndefined()
   })
 })

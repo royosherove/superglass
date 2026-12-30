@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createFromOps } from '../api/ops'
 import { parseDocument, serializeDocument } from '../model/validate'
+import { drawnIn } from './bevel'
 import { bodyParts } from './body'
 import { buildSolid } from './build'
 import type { SolidArrays } from './build'
@@ -163,12 +164,30 @@ describe('a rounded edge that a file asks for', () => {
 })
 
 describe('the work that rounded edges take', () => {
+  const steps = (part: object): number => {
+    const read = readParts(figure(part))
+    return read.ok ? buildSolid(read.parts).steps : 0
+  }
+
   it('is paid for by the batch that sends them', () => {
-    const steps = (part: object): number => {
-      const read = readParts(figure(part))
-      return read.ok ? buildSolid(read.parts).steps : 0
-    }
     expect(steps({ ...SIGN, bevel: 2 })).toBeGreaterThan(steps(SIGN) * 1.5)
+  })
+
+  it('is little beside the outline itself, for one with many holes as well', () => {
+    const holes = Array.from({ length: 150 }, (_, i) => `M${2 + (i % 15) * 6} ${2 + Math.floor(i / 15) * 6}h3v3h-3z`).join('')
+    const plate = { ...SIGN, path: `M0 0H92V62H0Z${holes}` }
+    expect(steps({ ...plate, bevel: 0.5 })).toBeLessThan(steps(plate) * 1.25)
+  })
+
+  it('counts the faces that are cut in vain, and tries no more once it is spent', () => {
+    const square = { outer: [{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 40 }, { x: 0, y: 40 }], holes: [] }
+    let left = 2500
+    let faces = 0
+    const drawn = drawnIn(square, 2, (points) => (left -= points) > 0, () => {
+      faces++
+      return { triangles: [], took: 1000 }
+    })
+    expect([drawn, faces]).toEqual([null, 3])
   })
 
   it('says to leave some out where they make too many triangles', () => {

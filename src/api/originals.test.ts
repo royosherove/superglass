@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
+import { applyOps } from './ops'
 import { MOST_ORIGINALS, MOST_THINGS_OF_ORIGINALS, namesOriginals, noSuchOriginal, originalId, readOriginals } from './originals'
 import type { OriginalsReader } from './originals'
 
@@ -34,9 +35,21 @@ describe('the originals of a batch', () => {
     expect(originals!.there).toEqual([])
   })
 
+  it('are read by a number too, which means the diagram with that id', async () => {
+    const here = workspace('2026')
+    const originals = await readOriginals([into(2026), into(7)], 'street', here)
+    expect(here.asked).toEqual(['2026', '7', 'the list'])
+    const put = (from: unknown): ReturnType<typeof applyOps> => applyOps(createDocument('Street'), [{ op: 'addShape', kind: 'box', label: 'Bread' }, into(from)], { originals })
+    expect(put(2026).results[1].say).toContain('Put a copy of "2026" (2026) inside "Bread" (n1) as g1')
+    expect(() => put(7)).toThrow('"from" "7": the workspace has no diagram of that id. Its diagrams: "2026".')
+    const update = workspace('2026')
+    await readOriginals([{ op: 'updateFromOriginal', from: 2026 }], 'street', update)
+    expect(update.asked).toEqual(['2026'])
+  })
+
   it('ask nothing of the workspace where no operation names one', async () => {
     const here = workspace('bakery')
-    for (const ops of [[], [{ op: 'addShape', from: 'bakery' }], [{ op: 'insertDiagram', document: {}, shape: 'Bread' }], 'none', [null, 3], [into('../bakery')], [into(7)]]) expect(await readOriginals(ops, null, here), JSON.stringify(ops)).toBeUndefined()
+    for (const ops of [[], [{ op: 'addShape', from: 'bakery' }], [{ op: 'insertDiagram', document: {}, shape: 'Bread' }], 'none', [null, 3], [into('../bakery')], [into({ id: 7 })]]) expect(await readOriginals(ops, null, here), JSON.stringify(ops)).toBeUndefined()
     expect(here.asked).toEqual([])
     expect(namesOriginals([{ op: 'addShape' }])).toBe(false)
     expect(namesOriginals([{ op: 'addShape' }, into('bakery')])).toBe(true)

@@ -70,7 +70,7 @@ let latest = 0
 async function layBrandOf({ id, name }: BrandHere): Promise<void> {
   const mine = ++latest
   const drawing = currentDoc().id
-  const found = await brandById(id)
+  const found = await brandById(id, 'no pictures')
   if (mine !== latest || currentDoc().id !== drawing) return
   if ('brand' in found) await wearBrand({ brand: found.brand, id })
   else {
@@ -124,7 +124,7 @@ export function brandCommands(): CommandDef[] {
 /** Adds the logo of a brand as a shape, as the workspace has it now. It is judged on the way in as every picture is. */
 async function addLogoOf({ id, name }: BrandHere): Promise<void> {
   const drawing = currentDoc().id
-  const found = await brandById(id)
+  const found = await brandById(id, 'with pictures')
   if (currentDoc().id !== drawing) return
   const logo = 'brand' in found && found.brand.pictures && Object.hasOwn(found.brand.pictures, 'logo') ? found.brand.pictures.logo : undefined
   if (logo !== undefined) addArtworkShape(logo)

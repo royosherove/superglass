@@ -59,7 +59,7 @@ describe('embed_diagram of several', () => {
     const lines = text.split('\n')
     expect(lines[0]).toMatch(/^Wrote .*exports.gallery\.html \([\d.]+ kB\): 2 diagrams, live: bakery, pond\.$/)
     expect(lines[1]).toBe('It opens from the file with no internet: keep viewer.min.js and viewer.notices.txt beside it, one of each for every page of that folder.')
-    expect(lines[2]).toBe('It holds the whole of each diagram, also notes and hidden layers: whoever has the page can read them.')
+    expect(lines[2]).toBe('It holds the whole of each diagram, also notes, decisions, kept runs, hidden layers and the files of a factory folder it was made from: whoever has the page can read them.')
     expect(lines).toHaveLength(3)
     expect((await readdir(exports())).sort()).toEqual(['gallery.html', VIEWER_FILE, NOTICES_FILE].sort())
     expect(await inExports(VIEWER_FILE)).toBe(`the text of ${VIEWER_FILE}`)

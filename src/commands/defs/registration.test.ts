@@ -292,6 +292,7 @@ describe('the command set', () => {
       'diagram.wrap',
       'diagram.unwrap',
       'diagram.moveInto',
+      'diagram.putCopy', 'diagram.updateCopy',
     ])
     for (const command of diagram) expect(command.group, command.id).toBe('View')
   })

@@ -261,6 +261,15 @@ export function addDecision(doc: ArchDocument, id: ID, fields: DecisionFields): 
   return record
 }
 
+/** The id of a new record: of its number, which is given once, so that a tag and an id never name two records. */
+export function idOfNewDecision(doc: ArchDocument): ID {
+  const number = (decisionTable(doc)?.given ?? 0) + 1
+  const taken = new Set(decisionsOf(doc).map((record) => record.id))
+  let id = `dec${number}`
+  for (let n = 2; taken.has(id); n += 1) id = `dec${number}_${n}`
+  return id
+}
+
 /** Changes the record of this id, in place: its number stays. Undefined where the document has no such record. */
 export function changeDecision(doc: ArchDocument, id: ID, fields: DecisionFields): Decision | undefined {
   const table = decisionTable(doc)

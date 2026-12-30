@@ -1,4 +1,5 @@
-import { bodyOf, checkContent, checkWork, hasCaption, labelBox, legsOf, segmentHits, SHARED_MIN, sharedLength, shrink, SIDE_STEP_WORK, SLACK } from './check'
+import { bodyOf, checkContent, checkWork, hasCaption, labelBox, legsOf, SHARED_MIN, sharedLength, shrink, SIDE_STEP_WORK, SLACK } from './check'
+import { segmentHits } from './segmentHits'
 import type { Leg } from './check'
 import { searchSteps } from '../geometry/path'
 import { loopPlaces } from '../geometry/loops'

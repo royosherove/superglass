@@ -1,5 +1,6 @@
+import { sha256 } from '../files/sha256'
 import { cutToBytes } from '../model/line'
-import { pathPart } from './scaffold/pathPart'
+import { LONGEST_PATH_PART, pathPart } from './scaffold/pathPart'
 import { isPath } from './shellWord'
 import { withoutUnseen } from './unseen'
 
@@ -21,8 +22,14 @@ export function isReadWhole(name: string): boolean {
 /** The longest id and the longest name of a diagram inside that stand in a file name, in letters. */
 const LONGEST_PART = 40
 
-/** The longest name of a drawing in a file name, in bytes: a disk takes 255 for the whole. */
+/** The longest name of a drawing in a file name, in bytes. */
 const LONGEST_DRAWING = 120
+
+/** The longest name of a file, in bytes and with its extension: a disk takes 255, and some folders are kept by programs that take less. */
+export const LONGEST_FILE_NAME = 200
+
+/** What is kept free of a name for what may still stand behind it: a word, a number and the longest extension. */
+const BEHIND = 28
 
 /** What a disk of some system takes in no file name. */
 const NEVER_IN_A_NAME = /[<>:"/\\|?*]/
@@ -30,10 +37,13 @@ const NEVER_IN_A_NAME = /[<>:"/\\|?*]/
 /** What Windows keeps for its devices, whatever follows a dot after it. */
 const DEVICE = /^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[0-9¹²³])\s*(\.|$)/i
 
-/** The name of a drawing as the name of a file begins: as it is where every disk takes it, else as `pathPart` writes it. */
-function drawingPart(id: string): string {
+/** The name of a drawing as the name of a file begins: as it is where every disk takes it, else as `pathPart` writes it. `cut`: letters are missing at its end. */
+function drawingPart(id: string): { part: string; cut: boolean } {
   const plain = id !== '' && isReadWhole(id) && !NEVER_IN_A_NAME.test(id) && !/^[.\s-]/.test(id) && !DEVICE.test(id)
-  return plain && cutToBytes(id, LONGEST_DRAWING) === id ? id : cutToBytes(pathPart(id, 'diagram'), LONGEST_DRAWING)
+  if (plain && cutToBytes(id, LONGEST_DRAWING) === id) return { part: id, cut: false }
+  const written = pathPart(id, 'diagram')
+  const part = cutToBytes(written, LONGEST_DRAWING)
+  return { part, cut: part !== written || [...id].length > LONGEST_PATH_PART }
 }
 
 /** A diagram inside a shape, by its id and its name. */
@@ -44,11 +54,22 @@ export interface Inside {
 
 const insidePart = (text: string): string => [...pathPart(text, '')].slice(0, LONGEST_PART).join('').replace(/-+$/, '')
 
-/** The name of the file of a drawing, or of a diagram inside it, without its extension. */
+/** Eight digits that stand for a text: another text has others. */
+const markOf = (text: string): string => sha256(new TextEncoder().encode(text)).slice(0, 8)
+
+/**
+ * The name of the file of a drawing, or of a diagram inside it, without its extension. One that is cut ends in a mark
+ * made of all that it stands for: two that begin alike stay apart, and the next export gives the same names.
+ */
 export function stemOf(drawing: string, inside: Inside | null): string {
   const level = inside === null ? '' : `--${[insidePart(inside.id), insidePart(inside.name)].filter((part) => part !== '').join('-')}`
-  const name = `${drawingPart(drawing)}${level}`
-  return DEVICE.test(name) ? `${name}-diagram` : name
+  const { part, cut } = drawingPart(drawing)
+  const name = `${part}${level}`
+  if (DEVICE.test(name)) return `${name}-diagram`
+  const most = LONGEST_FILE_NAME - BEHIND
+  if (!cut && cutToBytes(name, most) === name) return name
+  const mark = `-${markOf(JSON.stringify([drawing, inside?.id, inside?.name]))}`
+  return `${cutToBytes(name, most - mark.length).replace(/-+$/, '')}${mark}`
 }
 
 /** A name as a disk may compare it: capitals and the way an accent is written make no difference on every one. */

@@ -1,9 +1,12 @@
 import JSZip from 'jszip'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MOST_FILES } from '../../api/namesOfMany'
+import { PNG_ADDRESS } from '../../art/testing/madePictures'
+import { bytesOfPayload, payloadOf } from '../../files/base64'
 import { createFromOps } from '../../api/ops'
 import { SCRIPT_LINE } from '../../embed/block/makeBlock'
 import type { ArchDocument } from '../../model/types'
+import { TECH } from '../../name.mjs'
 import { SEVERAL_SAYS } from './exportSeveralWords'
 import type { DiagramListed } from './severalListed'
 import { countAsked, makeSeveral } from './severalMade'
@@ -11,7 +14,7 @@ import type { SeveralAsked, SeveralMade, SeveralStep } from './severalMade'
 
 /** What the window makes, against a server of these rows: what is asked for, what comes of it, a failure, a stop. */
 
-const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1])
+const PNG = bytesOfPayload(payloadOf(PNG_ADDRESS)!) as Uint8Array<ArrayBuffer>
 
 interface Asked {
   address: string
@@ -72,8 +75,21 @@ describe('a picture of each', () => {
   })
 
   it('takes no answer for a picture that is none', async () => {
-    answers = () => new Response('<!doctype html>')
+    const page = '<!doctype html>'
+    answers = ({ address }) => (address.includes('bakery') ? new Response(page) : new Response(new Blob([PNG.slice(0, 8), page])))
     expect(await make({})).toMatchObject({ file: null, made: 0, missing: [{ why: SEVERAL_SAYS.noPicture }, { why: SEVERAL_SAYS.noPicture }] })
+  })
+
+  it('reads an answer no further than to its bound, and goes on to the next', async () => {
+    const well = answers
+    let handed = 0
+    let closed = false
+    const piece = new Uint8Array(8 * 1024 * 1024)
+    const endless = (): ReadableStream => new ReadableStream({ pull: (to) => void (handed += 1, to.enqueue(piece)), cancel: () => void (closed = true) })
+    answers = (one) => (one.address.includes('bakery') ? new Response(endless()) : well(one))
+    const made = await make({})
+    expect(made).toMatchObject({ made: 1, missing: [{ name: 'The bakery', why: SEVERAL_SAYS.tooLong(64 * 1024 * 1024) }], file: { name: 'mill.png' } })
+    expect([closed, handed < 12]).toEqual([true, true])
   })
 
   it('ends at once where nothing can be drawn at all, in the words of the server', async () => {
@@ -155,12 +171,42 @@ describe('one picture of all', () => {
     expect([await inZip(made), made.file?.name, made.made]).toEqual([['sheet.png', 'sheet-2.png'], 'sheets.zip', 23])
   })
 
+  it.each([['no letters of a picture', '###'], ['the head of one alone', btoa(String.fromCharCode(...PNG.slice(0, 33)))]])('is not made of %s', async (_, png) => {
+    answers = ({ body }) => json({ png, cells: (body!.of as unknown[]).map(() => ({ ok: true })) })
+    expect(await make({ make: 'sheet' })).toMatchObject({ file: null, made: 0, missing: [{ why: SEVERAL_SAYS.noPicture }, { why: SEVERAL_SAYS.noPicture }] })
+  })
+
   it('names the diagrams inside, and says which cell was not drawn', async () => {
     const well = answers
     answers = (one) => (one.address === '/api/sheet' ? json({ png: btoa(String.fromCharCode(...PNG)), cells: [{ ok: true }, { ok: false, error: 'It took too long.' }, { ok: true }] }) : well(one))
     const made = await make({ make: 'sheet', rows: [row('bakery', { inside: 2 })], everyLevel: true })
     expect(asked.at(-1)?.body?.of).toEqual([{ id: 'bakery' }, { id: 'bakery', diagram: 'g1' }, { id: 'bakery', diagram: 'g2' }])
     expect(made).toMatchObject({ made: 2, of: 3, missing: [{ name: 'Inside the oven (inside The bakery)', why: 'It took too long.' }], file: { name: 'sheet.png' } })
+  })
+})
+
+describe('the workspace that the rows were ticked in', () => {
+  const TOWN = '/srv/town'
+  /** A server that names each of these folders once, and the last of them from then on. */
+  const naming = (...folders: string[]): void => {
+    const well = answers
+    answers = (one) => (one.address === '/api/health' ? json({ name: TECH.healthName.written, workspace: folders.length > 1 ? folders.shift() : folders[0] }) : well(one))
+  }
+
+  it('is asked for again at Export, and the export goes on where it is the same', async () => {
+    naming(TOWN)
+    expect(await make({ folder: TOWN })).toMatchObject({ made: 2, of: 2, file: { name: 'pictures.zip' } })
+  })
+
+  it('is another one behind the same address: nothing of it is asked for or saved', async () => {
+    naming('/srv/village')
+    expect(await make({ folder: TOWN })).toMatchObject({ file: null, made: 0, ended: SEVERAL_SAYS.otherWorkspace })
+    expect(asked.map(({ address }) => address)).toEqual(['/api/health'])
+  })
+
+  it.each(['page', 'pictures', 'sheet'] as const)('is another one by the end of the run: nothing is saved as %s', async (kind) => {
+    naming(TOWN, '/srv/village')
+    expect(await make({ make: kind, folder: TOWN })).toMatchObject({ file: null, made: 0, ended: SEVERAL_SAYS.otherWorkspace })
   })
 })
 

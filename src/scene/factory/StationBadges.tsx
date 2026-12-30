@@ -8,6 +8,7 @@ import { backgroundOf } from '../../model/backgroundOf'
 import { outcomeTone, TONE_COLORS } from '../../model/factory'
 import type { Tone } from '../../model/factory'
 import { nodeBaseY, nodeStandingTopY, rotateLocal } from '../../model/geometry'
+import { captionFloats } from '../../model/labelFloats'
 import { isLayerVisible, isNodeEditable } from '../../model/layers'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { isNodeShown } from '../../store/selectors'
@@ -431,8 +432,7 @@ export function StationBadges() {
     const overlay = ui.lens[ui.factoryView]
     const background = backgroundOf(doc)
     const resolution = Math.max(1, Math.min(4, Math.ceil(stageFrame.pixelRatio.value)))
-    // The rule of `NodeLabel`: a name under its shape lies there unless the view is low, whatever `labelMode` says.
-    const nameLies = !(ui.viewMode === '3d' && lowView.current)
+    const in3d = ui.viewMode === '3d'
     const { followCase } = useRun.getState()
     const chosen = ui.selection.nodeIds
     // The shapes that show their connection dots (`ConnectionDots.tsx`): the one the pointer is on or near and
@@ -480,6 +480,8 @@ export function StationBadges() {
         }
         worn.set(id, wearing)
       }
+      // The rule of `NodeLabel`: a name under its shape lies there unless the view is low or the shape says otherwise.
+      const nameLies = !(in3d && (lowView.current || captionFloats(node)))
       if (wearing.spotsOf !== node || wearing.nameLay !== nameLies) {
         wearing.spotsOf = node
         wearing.nameLay = nameLies

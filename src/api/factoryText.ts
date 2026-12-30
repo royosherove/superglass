@@ -2,8 +2,8 @@ import { adviseFactory, findingsAtRest, fixesFor, GROUP_WORDS, intendedWords, re
 import { callAloneOps } from '../factory/advice/callAlone'
 import { START_AGAIN_FIX } from '../factory/advice/startAgain'
 import { behindSays } from './connectorRead'
-import { stepOnRelationSays } from './relationSaid'
-import { quietOpening, saysNumbersUnderName, setsNumberOfLine, whileQuiet } from '../factory/whileQuiet'
+import { startOutSays, stepOnRelationSays } from './relationSaid'
+import { explainsOffer, quietOpening, saysNumbersUnderName, setsNumberOfLine, whileQuiet } from '../factory/whileQuiet'
 import { saysNoWork } from '../model/saysNoWork'
 import type { FactoryAsked } from './asked'
 import type { Finding, Fix } from '../factory/advice'
@@ -54,7 +54,7 @@ import { statesOfLooks } from './lookStates'
 import { lookWritten } from '../model/shapeDiffers'
 import { logicNoted } from './loopSaid'
 import { timesNotRead } from './timeInLabel'
-import { LIGHTS_BESIDE, SHOWS_ADDS, STARTS_AGAIN_FOR_AGENT } from './stepWords'
+import { LIGHTS_BESIDE, SHOWS_ADDS, startsAgainBy } from './stepWords'
 import { workToFollow } from './view'
 import { callWaitsWords } from '../factory/words/callWaits'
 
@@ -266,14 +266,18 @@ function fixesLine(fixes: readonly Fix[]): string {
 /**
  * Under a finding, for an agent: its fixes as operations, where they say them (a call alone's: callAlone.ts), or
  * the connector that a step which cannot happen waits behind (connectorRead.ts), or what lets work travel along
- * the relation that a step names (relationSaid.ts). Empty for every other finding.
+ * the relation that a step names, or what lets the shape where the story starts take part (relationSaid.ts), or
+ * what starts the work again at a step. Empty for every other finding.
  */
 export function fixOps(finding: Pick<Finding, 'at' | 'code' | 'fixes'>, doc: ArchDocument, graph: FactoryGraph): string {
   if (!('scenario' in finding.at)) return ''
   const { scenario: told, step } = finding.at
-  const scenario = finding.code === 'stepWithoutConnector' ? doc.factory?.scenarios.find(({ id }) => id === told) : undefined
-  if (scenario) return stepOnRelationSays(doc, graph, scenario, step)
-  return callAloneOps(finding.fixes, told) || (finding.code === 'stepCannotHappen' ? behindSays(doc, graph, told, step) : '')
+  const scenario = finding.code === 'stepWithoutConnector' || finding.code === 'noSource' ? doc.factory?.scenarios.find(({ id }) => id === told) : undefined
+  if (scenario) return finding.code === 'noSource' ? startOutSays(doc, scenario) : stepOnRelationSays(doc, graph, scenario, step)
+  const alone = callAloneOps(finding.fixes, told)
+  if (alone || finding.code !== 'stepCannotHappen' || step === undefined) return alone
+  const again = finding.fixes.some((fix) => fix.id === START_AGAIN_FIX) ? startsAgainBy(told, step) : ''
+  return [again, behindSays(doc, graph, told, step)].filter(Boolean).join(' ')
 }
 
 /** The lines under a finding: its fixes by name, then the same as operations where they say them. */
@@ -384,6 +388,8 @@ function toFixLines(doc: ArchDocument, graph: FactoryGraph, findings: readonly F
   const lines = toFix.length === 0 ? [NOTHING_TO_FIX] : [`To fix (${counted.join(', ')}):`, ...numbered(toFix, 0, true)]
   if (ideas.length > 0) lines.push('', `${GROUP_WORDS.hint} (${formatCount(ideas.length)}):`, ...numbered(ideas, toFix.length, false))
   if (findings.some((finding) => finding.intendedAt !== null)) lines.push('  To leave one as it is, mark it as intended: set the fact "intended.<its code>" to "yes" on its shape. "facts" replaces the shape\'s whole map: send its other facts with it.')
+  const offer = explainsOffer(findings)
+  if (offer !== null) lines.push(`  ${offer}`)
   return lines
 }
 
@@ -568,7 +574,7 @@ export function describeFactory(document: ArchDocument, told: FactoryTold = {}, 
   // A drawing in which nothing says how work runs says so first, in the whole answer and before its findings, and
   // nothing after it reads the drawing as a factory: not how it runs, and no scenario with a load that nobody set.
   const picture = saysNoWork(doc)
-  const marked = picture ? [quietOpening(restingFindings(doc, graph)), ''] : []
+  const marked = picture ? [quietOpening(doc, restingFindings(doc, graph)), ''] : []
   const findings = findingsPart(doc, graph, told.scenario)
   const scenarios = told.scenario ? toldWhole(doc, graph, told.scenario) : ['Scenarios', ...scenarioNames(doc, picture)]
   if (told.only === 'findings') return textSaid(`${[...marked, ...findings].join('\n')}\n`)
@@ -826,17 +832,12 @@ export function describeScenario(document: ArchDocument, scenario: Scenario, rea
 }
 
 /** The lines of a scenario told whole (`describeScenario`), on a document that is flat already. */
-/** After the sentence of a step that cannot happen, for an agent: the field that starts the work again there, where that cures it. */
-function fieldThatCures(finding: Pick<Finding, 'fixes'>): string {
-  return finding.fixes.some((fix) => fix.id === START_AGAIN_FIX) ? ` ${STARTS_AGAIN_FOR_AGENT}` : ''
-}
-
 function toldWhole(doc: ArchDocument, graph: FactoryGraph, scenario: Scenario): string[] {
   const lines = scenarioLines(doc, scenario, isBuiltIn(scenario), graph)
   const findings = scenarioFindings(doc, graph, scenario)
   if (findings.length > 0) {
     lines.push('  Cannot happen on the drawing as it is:')
-    for (const finding of findings) lines.push(`    - ${oneLine(finding.say)}${fieldThatCures(finding)}`, ...fixLines(finding, doc, graph).map((line) => `      ${line}`))
+    for (const finding of findings) lines.push(`    - ${oneLine(finding.say)}`, ...fixLines(finding, doc, graph).map((line) => `      ${line}`))
   }
   return lines
 }

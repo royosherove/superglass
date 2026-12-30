@@ -35,10 +35,13 @@ describe('a near word leads to the name of the field', () => {
   it.each([
     ['style.color', { op: 'updateShape', shape: 'oven', style: { color: '#d01c1f' } }],
     ['set.style.color', { op: 'updateWhere', shapes: {}, set: { style: { color: '#d01c1f' } } }],
-    ['color', { op: 'connect', from: 'oven', to: 'shelf', color: 'red' }],
     ['shapes.color', { op: 'updateWhere', shapes: { color: 'red' }, set: SET }],
   ])('%s: the names of the two colours', (path, op) => {
     expect(refusal(bakery(), op)).toContain(`unknown field "${path}". ${COLOUR} Fields here: `)
+  })
+
+  it('color beside the ends of a connector: the places that take one', () => {
+    expect(refusal(bakery(), { op: 'connect', from: 'oven', to: 'shelf', color: 'red' })).toContain('unknown field "color". Did you mean "style.color" or "flow.color"? Write "style": { "color": … }.')
   })
 
   it('"color" in a part, a new figure and one that stands: "colour"', () => {

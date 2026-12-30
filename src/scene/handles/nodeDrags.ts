@@ -19,7 +19,7 @@ import { copiesOnOriginals } from './copiesOnOriginals'
 import { beginHandleDrag } from './drag'
 import type { DragInput, DragOutcome } from './drag'
 import { FRAME, useHandleState } from './handleStore'
-import { apartRefusedAtHandle, moveStartsIn, movesFromPhaseOn, placeRefusedAtHandle, ridersOf, settleDragged, settleSized, sizedApart, sizesFromPhaseOn } from './laterShape'
+import { moveStartsIn, movesFromPhaseOn, placeRefusedAtHandle, ridersOf, settleDragged, settleSized, sizedApart, sizesFromPhaseOn } from './laterShape'
 import type { SizedPart } from './laterShape'
 import { layResizedTogether } from './layResized'
 import { planePoint, rayAt, snapStep } from './pointer'
@@ -67,7 +67,6 @@ function releaseSized(parts: readonly SizedPart[]): DragOutcome {
  * as the stage draws it and counts from that phase on (`sizesFromPhaseOn`): earlier phases keep the shape as it was.
  */
 export function startResize(e: ThreeEvent<PointerEvent>, nodeId: ID, handle: ResizeHandle, cursor: string): void {
-  if (apartRefusedAtHandle(e, `resize:${handle.id}`, 'resize', cursor)) return
   const fromPhaseOn = sizesFromPhaseOn([nodeId])
   const doc = moveStartsIn(fromPhaseOn)
   const start = doc.nodes[nodeId]
@@ -105,7 +104,7 @@ export function startResize(e: ThreeEvent<PointerEvent>, nodeId: ID, handle: Res
           Object.assign(node.position, next.position)
           Object.assign(node.size, size)
         },
-        { fromPhaseOn },
+        { fromPhaseOn, placesOfStage: true },
       )
     },
     release: () => releaseSized([{ ids: [nodeId], fromPhaseOn }]),
@@ -209,7 +208,6 @@ export function startHeight(e: ThreeEvent<PointerEvent>, nodeIds: readonly ID[],
  * file: it then writes nothing where one of them stands elsewhere than the file has it, and says why.
  */
 export function startGroupResize(e: ThreeEvent<PointerEvent>, nodeIds: readonly ID[], corner: ResizeHandle, cursor: string): void {
-  if (apartRefusedAtHandle(e, `${FRAME}:${corner.id}`, 'resize', cursor)) return
   const fromPhaseOn = sizesFromPhaseOn(nodeIds)
   const doc = moveStartsIn(fromPhaseOn)
   const starts = shapesAtPress(nodeIds, doc)
@@ -237,7 +235,7 @@ export function startGroupResize(e: ThreeEvent<PointerEvent>, nodeIds: readonly 
       if (!next) return
       // Held at a larger factor than the pointer asks for: the first shape has reached its least size.
       useHandleState.setState({ atLeast: next.factor > factor })
-      useDoc.getState().apply((d) => layResizedTogether(d, starts, next, doc.files), { fromPhaseOn })
+      useDoc.getState().apply((d) => layResizedTogether(d, starts, next, doc.files), { fromPhaseOn, placesOfStage: true })
     },
     release: () => releaseSized([{ ids: starts.map((n) => n.id), fromPhaseOn }]),
     done: () => useHandleState.setState({ atLeast: false }),
@@ -343,7 +341,7 @@ function optionOnGizmo(nodeIds: readonly ID[]) {
         const taken = new Set(all)
         const edges = drawnInHand(doc, Object.values(doc.edges).filter((e) => taken.has(e.source.nodeId) && taken.has(e.target.nodeId)), useDoc.getState().phaseForNew)
         const ui = useUI.getState()
-        const made = store.insertFragment({ nodes: all.map((id) => doc.nodes[id]), edges }, { fallbackLayerId: ui.activeLayerId })
+        const made = store.insertFragment({ nodes: all.map((id) => doc.nodes[id]), edges }, { fallbackLayerId: ui.activeLayerId, placesOf: 'file' })
         copy = { ids: made.nodeIds, restore: { nodeIds: [...ui.selection.nodeIds], edgeIds: [...ui.selection.edgeIds] } }
         // The copies of the shapes that were selected take the selection; what rode along in a zone does not.
         ui.select({ nodeIds: made.nodeIds.slice(0, ids.length), edgeIds: [] })
@@ -439,7 +437,6 @@ export function startAxisMove(
   axis: 'x' | 'z',
   cursor: string,
 ): void {
-  if (apartRefusedAtHandle(e, `axis:${axis}`, 'move', cursor)) return
   const option = optionOnGizmo(nodeIds)
   const direction: Vec3 = axis === 'x' ? { x: 1, y: 0, z: 0 } : { x: 0, y: 0, z: 1 }
   const downRay = rayAt(e.clientX, e.clientY)
@@ -468,7 +465,6 @@ export function startAxisMove(
 
 /** Moves the shapes freely on their layer plane (the square between the X and Z arrows). */
 export function startPlaneMove(e: ThreeEvent<PointerEvent>, nodeIds: readonly ID[], origin: Vec3): void {
-  if (apartRefusedAtHandle(e, 'axis:plane', 'move', 'move')) return
   const option = optionOnGizmo(nodeIds)
   const down = planePoint(e.clientX, e.clientY, origin.y)
   if (!option.ready || (!option.fromPhaseOn && placeRefusedAtHandle(e, nodeIds, 'move', 'axis:plane', 'move', 'move')) || !down) return

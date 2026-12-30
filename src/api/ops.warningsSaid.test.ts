@@ -46,7 +46,7 @@ const SENTENCES: Record<string, { shape: string; batch: object; says: (name: str
     shape: 'far',
     batch: { op: 'setScenario', scenario: 'Jump', steps: [{ hop: 'e1' }, { hop: 'e3' }] },
     says: (name) =>
-      `Scenario "Jump": Step 2 cannot happen: it starts at ${name}, which the work has not reached at that point of the story. Move the step, add the step that brings the work there, or start the work again there. (for an agent: "startsAgain": true on that step)`,
+      `Scenario "Jump": Step 2 cannot happen: it starts at ${name}, which the work has not reached at that point of the story. Move the step, add the step that brings the work there, or start the work again there. To start the work again there: { "op": "setScenario", "scenario": "s2", "setStep": { "step": "st2", "startsAgain": true } }.`,
   },
   'a step that is a call and nothing else': {
     shape: 'wrapped',
@@ -56,7 +56,7 @@ const SENTENCES: Record<string, { shape: string; batch: object; says: (name: str
   'a start that takes no part in a run': {
     shape: 'memo',
     batch: { op: 'setScenario', scenario: 'Memo first', starts: [{ at: 'memo' }], steps: [{ hop: 'e1' }] },
-    says: (name) => `Scenario "Memo first": This scenario starts work at ${name}, which takes no part in a run: choose a shape that does.`,
+    says: (name) => `Scenario "Memo first": This scenario starts work at ${name}, which takes no part in a run: choose a shape that does. To let "${name}" take part in a run: { "op": "updateShape", "shape": "memo", "factory": { "role": "work" } }. In place of "factory", "concept": "…" also says what it is.`,
   },
 }
 
@@ -95,7 +95,7 @@ describe('a shape in the warnings of a batch that set a scenario', () => {
     const [said] = warnings(labelled('owner', 'L'.repeat(LIMITS.label)), { op: 'setScenario', scenario: 'Each way', steps: [{ hop: 'e1' }, { hop: 'e2' }] })
     const cut = `${'L'.repeat(48)}…`
     expect(said).toBe(
-      `Scenario "Each way": Step 2 cannot happen: it starts at ${cut}, which the work has not reached at that point of the story. Move the step, add the step that brings the work there, or start the work again there. (for an agent: "startsAgain": true on that step) e1 ("Front desk" to "${cut}") is a call in a run, so the work stays at "Front desk": { "op": "updateConnector", "connector": "e1", "factory": { "role": "flow" } } makes it a hand-off.`,
+      `Scenario "Each way": Step 2 cannot happen: it starts at ${cut}, which the work has not reached at that point of the story. Move the step, add the step that brings the work there, or start the work again there. To start the work again there: { "op": "setScenario", "scenario": "s2", "setStep": { "step": "st2", "startsAgain": true } }. e1 ("Front desk" to "${cut}") is a call in a run, so the work stays at "Front desk": { "op": "updateConnector", "connector": "e1", "factory": { "role": "flow" } } makes it a hand-off.`,
     )
   })
 })

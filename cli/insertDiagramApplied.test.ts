@@ -55,6 +55,17 @@ describe('insertDiagram by superglass new and superglass apply', () => {
     expect(LARGE['north-shop'].filter((op) => (op as { op: string }).op === 'insertDiagram')).toHaveLength(COPIES)
   }, 120_000)
 
+  it('says what was copied where a new drawing is made with copies in it, and where it would be', async () => {
+    const ops = JSON.stringify([{ op: 'addShape', kind: 'box', label: 'Bread' }, { op: 'insertDiagram', from: 'oven', shape: 'Bread' }])
+    for (const at of [['--dir', folder], ['--server', server.url]]) {
+      const tried = await arch3d(root, ['new', 'Booth', '--from-ops', '-', '--dry-run', ...at], { stdin: ops })
+      expect(tried.out).toMatch(/^Dry run: nothing was made\. .*\nPut a copy of "oven" \(oven\) inside "Bread" \(n1\) as g1: /)
+      const made = await arch3d(root, ['new', 'Booth', '--from-ops', '-', ...at], { stdin: ops })
+      expect(made.out).toMatch(/^Created "booth" .*\nPut a copy of "oven" \(oven\) inside "Bread" \(n1\) as g1: /)
+      expect(made.out.match(/Put a copy/g)).toHaveLength(1)
+    }
+  })
+
   it('says in the answer what was put where, and in a refusal which diagrams there are', async () => {
     expect((await arch3d(root, ['new', 'Stall', '--dir', folder])).code).toBe(EXIT.ok)
     const ops = [{ op: 'addShape', kind: 'box', label: 'Bread' }, { op: 'insertDiagram', from: 'oven', shape: 'Bread' }]

@@ -101,6 +101,8 @@ export interface FlatLayer {
   bands?: FlatBand[]
   /** The words beside the bars of this layer, for a writer that draws bands. They lie over the layer's shapes. */
   barWords?: FlatBarWords[]
+  /** The name of the layer at the left of its row, on a page that lays the layers apart (scene/stage/sheets/rowNames.ts). */
+  rowName?: FlatLabel
 }
 
 /**

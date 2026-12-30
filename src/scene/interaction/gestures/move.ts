@@ -10,7 +10,7 @@ import { useUI } from '../../../store/uiStore'
 import { closestOnAxis } from '../../handles/axisMath'
 import { giveBackBesideMoved, movedShapeSays } from '../../handles/bendRemoval'
 import { copiesOnOriginals } from '../../handles/copiesOnOriginals'
-import { apartRefused, comesInLater, moveStartsIn, movesFromPhaseOn, placeRefused, ridesUnseen, settleDragged, staysBehind } from '../../handles/laterShape'
+import { comesInLater, moveStartsIn, movesFromPhaseOn, placeRefused, ridesUnseen, settleDragged, staysBehind } from '../../handles/laterShape'
 import { activeGrid, sayEdgeOnMove } from '../create'
 import { standingHeight } from '../footprint'
 import type { Gesture } from '../gesture'
@@ -194,10 +194,6 @@ export function createMoveGesture(
       marquee = createMarqueeGesture(press)
       return
     }
-    if (apartRefused()) {
-      dead = true
-      return
-    }
 
     const selection = useUI.getState().selection
     // Alt means two things in the pointer map (ARCHITECTURE.md 4.4), told apart the way the status bar tells
@@ -245,7 +241,7 @@ export function createMoveGesture(
       const edges = drawnInHand(before, edgesWithin(before, ids), store.phaseForNew)
       const copies = store.insertFragment(
         { nodes: ids.map((id) => before.nodes[id]), edges },
-        { fallbackLayerId: useUI.getState().activeLayerId },
+        { fallbackLayerId: useUI.getState().activeLayerId, placesOf: 'file' },
       )
       const nodeCopy = new Map(ids.map((id, i) => [id, copies.nodeIds[i]]))
       const edgeCopy = new Map(edges.map((e, i) => [e.id, copies.edgeIds[i]]))

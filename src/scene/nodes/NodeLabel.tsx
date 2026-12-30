@@ -12,6 +12,7 @@ import type { ZoneTab } from '../../geometry/zoneTab'
 import { zoneTabStrength } from '../../geometry/zoneWall'
 import { asColorRanges, labelInks } from '../../look/labelInks'
 import type { LabelPlacement } from '../../model/defaults'
+import { captionFloats } from '../../model/labelFloats'
 import { cornerDrawn, radiusDrawn } from '../../model/radiusWord'
 import type { Color, ID, NodeItem, NodeStyle, ShapeKind, Size3 } from '../../model/types'
 import { titleOnTab, zoneFrame } from '../../model/zoneWords'
@@ -956,7 +957,8 @@ function DocumentLabel(props: NodeLabelProps & { upright: boolean }) {
  * side; and when the camera is near level or below the sheets, where nothing flat can be read, every name
  * stands up and faces the camera. With the diagram's labels set to face the camera, names on faces, free text
  * and titles stand up at any angle; a name under its shape stays under it while it can be read there, since
- * floating over its shape it would cover the picture it names.
+ * floating over its shape it would cover the picture it names. A shape that says for itself that its name faces
+ * the camera (`style.labelMode`) has it over the picture at any angle and in any size.
  */
 export const NodeLabel = memo(function NodeLabel(props: NodeLabelProps) {
   const { kind, placement, in3d, billboard, nodeId } = props
@@ -972,6 +974,6 @@ export const NodeLabel = memo(function NodeLabel(props: NodeLabelProps) {
   // Free text is its label, and a zone's title belongs to its corner: neither has a body to float above.
   if (kind === 'text') return upright ? <StandingText {...shown} /> : <FaceLabel {...shown} />
   if (placement === 'corner') return upright ? <StandingText {...shown} /> : <CornerTitle {...shown} />
-  if (placement === 'below') return low ? <FloatingLabel {...shown} /> : <Caption {...shown} />
+  if (placement === 'below') return low || (in3d && captionFloats(props)) ? <FloatingLabel {...shown} /> : <Caption {...shown} />
   return upright ? <FloatingLabel {...shown} /> : <FaceLabel {...shown} />
 })

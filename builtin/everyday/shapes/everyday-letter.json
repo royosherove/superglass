@@ -1,0 +1,11 @@
+{
+  "name": "Letter",
+  "hint": "A sheet of paper in an envelope, sent by post",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#4f86c6" },
+  "words": "post envelope stamp postal",
+  "run": { "by": "system", "takes": 0 },
+  "order": 5560
+}

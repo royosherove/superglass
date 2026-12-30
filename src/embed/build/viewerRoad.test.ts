@@ -45,8 +45,8 @@ function askedLateBy(file: string): string[] {
 /** The files that work out a run and read its record: a still drawing has no run. */
 const OF_A_RUN = ['src/factory/engine/simulate.ts', 'src/factory/engine/reader.ts', 'src/factory/waits/chain.ts']
 
-/** The files that a still drawing never calls: the talk with a server and with an agent, and the reading of a run. Each has a stand-in whose functions say so. */
-const NEVER_CALLED = ['src/remote/sync.ts', 'src/remote/viewReach.ts', 'src/ui/agent/asking.ts', ...OF_A_RUN]
+/** The files that a still drawing never calls: the talk with a server and with an agent, the reading of a run, and what a hand writes in the flat view. Each has a stand-in whose functions say so. */
+const NEVER_CALLED = ['src/remote/sync.ts', 'src/remote/viewReach.ts', 'src/ui/agent/asking.ts', 'src/model/apartEdit.ts', ...OF_A_RUN]
 
 /** The files among them that nothing on the road asks for: their stand-ins wait for the day when something does. */
 const ASKED_BY_NOBODY = ['src/ui/agent/asking.ts']

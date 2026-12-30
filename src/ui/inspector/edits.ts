@@ -186,7 +186,7 @@ export function movableIds(ids: readonly ID[]): ID[] {
 /**
  * Puts every movable shape at the same X (`x`) or Y (`z`: a 2D diagram's "down the page") on its layer, in one
  * step of Undo. With a later phase in hand the shapes stand there from that phase on and earlier phases keep
- * them where they were: that axis alone is set, of the place that the stage draws, and each shape is then held to
+ * them where they were: that axis alone is set, of the place that the stage draws (its layers apart too), and each shape is then held to
  * what a file is held to. A zone set by this field carries nothing along. The row is a hand (the store's
  * word `byHand`): a bar of a Sankey stays where it is put, as after a drag.
  */
@@ -196,7 +196,7 @@ export function setPosition(ids: readonly ID[], axis: 'x' | 'z', value: number):
   const to = clampTo(value, -POSITION_LIMIT, POSITION_LIMIT)
   transact(() => {
     const store = useDoc.getState()
-    store.apply((draft) => void targets.forEach((id) => (draft.nodes[id].position[axis] = to)), { fromPhaseOn: true, byHand: true })
+    store.apply((draft) => void targets.forEach((id) => (draft.nodes[id].position[axis] = to)), { fromPhaseOn: true, byHand: true, placesOfStage: true })
     store.apply(movedSettled(targets))
   })
 }

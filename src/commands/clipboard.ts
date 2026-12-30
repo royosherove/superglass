@@ -24,8 +24,10 @@ import { openFromFile, openFromText } from '../persistence'
 import { keepCarriedFiles } from '../remote/files'
 import { bridge, stagePoint } from '../scene/bridge'
 import { ridersTaken } from '../scene/handles/ridersInZone'
+import { downOnStage } from '../store/apartOnStage'
 import { useDoc } from '../store/docStore'
 import type { Fragment } from '../store/docStore'
+import { takeLayerOfPlace } from '../store/partOfPage'
 import { isNodeShown } from '../store/selectors'
 import { stands } from '../store/stands'
 import { useUI } from '../store/uiStore'
@@ -36,6 +38,7 @@ import { staysBeforeSays, undoPutsBack } from '../ui/phases/words'
 import { isSvgFile, isSvgText, svgFileFromText } from './artwork'
 import {
   currentDoc,
+  dropPoint,
   freeDropPoint,
   keepShown,
   keyHint,
@@ -164,7 +167,9 @@ export function cutSelection(): string | null {
 function placeOfPaste(fragment: Fragment, layerId: ID, sourceText: string): { offset: Vec2; beside: ID[] } {
   const doc = currentDoc()
   const bounds = fragmentBounds(fragment)
-  const hit = pointerOnStage() ? stagePoint(layerElevation(doc, layerId)) : null
+  const seen = pointerOnStage() ? stagePoint(layerElevation(doc, layerId)) : null
+  // The copied shapes stand where the file has them: so does the place that they are asked for.
+  const hit = seen && { x: seen.x, z: seen.z - (downOnStage(doc)?.get(layerId) ?? 0) }
   if (laid.text !== sourceText) laid = { text: sourceText, ids: new Set() }
   return pasteOffset(fragment.nodes, bounds && hit ? shiftOnto(bounds, hit, doc.settings) : null, laid.ids)
 }
@@ -266,6 +271,8 @@ function addLayers(below: ReadonlyArray<LayerLook | null>, above: ReadonlyArray<
  * since none of it shows in the flat view, and how many explanations did not come along whole.
  */
 export function pasteFragment(copied: ClipboardFragment, sourceText: string): boolean {
+  // With the pointer off the stage the copies stand beside their originals, on the layer in hand.
+  if (pointerOnStage()) takeLayerOfPlace(dropPoint(useUI.getState().activeLayerId))
   const layer = layerForNewShapes()
   if (!layer) return false
   // The copy comes in the look of this drawing before anything of it is planned or laid.
@@ -292,7 +299,7 @@ export function pasteFragment(copied: ClipboardFragment, sourceText: string): bo
     }
     const placed = retargetFragment(fragment, currentDoc(), layer.id)
     const { offset, beside } = placeOfPaste(placed, layer.id, sourceText)
-    const created = useDoc.getState().insertFragment({ ...placed, sankeyRecords: copied.sankeyRecords ?? {}, homeLoops: copied.homeLoops ?? {} }, { offset, fallbackLayerId: layer.id })
+    const created = useDoc.getState().insertFragment({ ...placed, sankeyRecords: copied.sankeyRecords ?? {}, homeLoops: copied.homeLoops ?? {} }, { offset, fallbackLayerId: layer.id, placesOf: 'file' })
     if (created.nodeIds.length > 0) sayPlainBands(created, copied.bandsUnread)
     if (unplaced.explanations > 0) toast(picturesLeftOutOfCopies(unplaced.explanations, LIMITS.explanationPictures, 'explanations'))
     sayPicturesPast(created, unplaced.notes)
@@ -354,6 +361,7 @@ function addTextShape(raw: string, letters?: number): boolean {
   const whole = asLabel(raw)
   const label = cutTo(whole, MAX_PASTED_TEXT)
   if (!label) return false
+  takeLayerOfPlace(dropPoint(useUI.getState().activeLayerId))
   const layer = layerForNewShapes()
   if (!layer) return false
   const fontSize = KINDS.text.style.fontSize ?? 20
@@ -414,6 +422,7 @@ function asNewOf(drawing: ArchDocument, made: SankeyParts): Pick<SankeyParts, 'b
  * in. It says no sentence: whoever asked says what was made.
  */
 export function laySankey(rows: readonly SankeyTableRow[], unit?: string): SankeyLaid {
+  takeLayerOfPlace(dropPoint(useUI.getState().activeLayerId))
   const layer = layerForNewShapes()
   if (!layer) return 'layer'
   const drawing = currentDoc()
@@ -424,11 +433,13 @@ export function laySankey(rows: readonly SankeyTableRow[], unit?: string): Sanke
   if (!room.ok) return room.why === 'full' ? 'full' : 'rows'
   const { along, across } = room.sankey
   const middle = freeDropPoint(layer.id, { width: along, depth: across })
-  const made = sankeyMade(drawing, { ...ask, at: { x: middle.x - along / 2, z: middle.z - across / 2 } })
+  // The free spot is one of the page, and a Sankey is laid in the file.
+  const down = downOnStage(drawing)?.get(layer.id) ?? 0
+  const made = sankeyMade(drawing, { ...ask, at: { x: middle.x - along / 2, z: middle.z - across / 2 - down } })
   if (!made.ok) return 'rows'
   const { bars, bands } = asNewOf(drawing, made)
   const laid = withSankeyParts(drawing, { ...made, bars, bands })
-  useDoc.getState().apply((draft) => void Object.assign(draft, laid))
+  useDoc.getState().apply((draft) => void Object.assign(draft, laid), { placesOfFile: true })
   // A drawing that holds no more shapes took none and said so.
   if (currentDoc() === drawing) return 'drawing'
   const created = { nodeIds: bars.map((bar) => bar.id), edgeIds: bands.map((band) => band.id) }
@@ -555,7 +566,7 @@ function addTableOnto(text: string, tagged: string): boolean {
   const changes = made.changed.length + made.bands.length > 0
   if (changes) {
     const laid = withSankeyParts(drawing, { ...made, ...asNewOf(drawing, made) })
-    useDoc.getState().apply((draft) => void Object.assign(draft, laid))
+    useDoc.getState().apply((draft) => void Object.assign(draft, laid), { placesOfFile: true })
     // A drawing that holds no more shapes took none and said so.
     if (currentDoc() === drawing) return true
     // The drawing no longer stands as a paste left it: what the message of that paste offers cannot be taken.
@@ -821,7 +832,7 @@ export function duplicateSelection(): boolean {
     delete copy.locked
     return copy
   })
-  const created = transact(() => useDoc.getState().insertFragment({ nodes, edges: fragment.edges, sankeyRecords: fragment.sankeyRecords ?? {}, homeLoops: fragment.homeLoops ?? {} }, { offset: copyOffset(nodes), fallbackLayerId: ui.activeLayerId }))
+  const created = transact(() => useDoc.getState().insertFragment({ nodes, edges: fragment.edges, sankeyRecords: fragment.sankeyRecords ?? {}, homeLoops: fragment.homeLoops ?? {} }, { offset: copyOffset(nodes), fallbackLayerId: ui.activeLayerId, placesOf: 'file' }))
   sayPlainBands(created)
   sayPicturesPast(created)
   sayHomeLoopsPast(created)

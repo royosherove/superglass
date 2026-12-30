@@ -36,7 +36,7 @@ import { readModelInThread } from '../modelThread'
 import { describeWhere, expandHome, openDiagram, resolveWhere } from '../where'
 import type { DiagramHandle, Where } from '../where'
 import { change } from './drawing'
-import { svgShape, svgTyped } from './svgFile'
+import { svgShape, svgTyped, withWhatCame } from './svgFile'
 
 /**
  * `superglass files`: the files of the workspace's store, which a diagram names from its table of files
@@ -160,7 +160,7 @@ async function addToDiagram(ctx: Context, bytes: Buffer, name: string, diagram: 
  */
 async function addSvgToDiagram(ctx: Context, typed: string, name: string | undefined, diagram: string, label: string | undefined) {
   const drawn = await svgShape(ctx, typed, { diagram, name })
-  const laid = await change(ctx, diagram, [{ op: 'addShape', ...drawn, label: label ?? drawn.label }])
+  const laid = withWhatCame(typed, await change(ctx, diagram, [{ op: 'addShape', ...drawn, label: label ?? drawn.label }]))
   return { ...laid, text: `${laid.text}\nIt lies flat. To add one that stands up in 3D: ${svgTyped(ctx, typed, { diagram, standing: true })}` }
 }
 

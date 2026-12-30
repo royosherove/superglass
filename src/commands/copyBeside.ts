@@ -1,6 +1,7 @@
 import { copyOffsetAmong, liesOn } from '../geometry/copyBeside'
 import { shapeIn } from '../model/neighbours'
 import type { ID, NodeItem, Vec2 } from '../model/types'
+import { apartOnStage, downOnStage } from '../store/apartOnStage'
 import { currentDoc, shapesThere } from './context'
 
 export { COPY_GAP, placeBeside, placeBeyond } from '../geometry/copyBeside'
@@ -20,11 +21,11 @@ function seenFrom(nodes: readonly NodeItem[], counts: (other: NodeItem) => boole
  * is the rule of ../geometry/copyBeside.ts.
  */
 export function copyOffset(nodes: readonly NodeItem[]): Vec2 {
-  const doc = currentDoc()
+  const doc = apartOnStage(currentDoc())
   const copied = new Set(nodes.map((node) => node.id))
   return copyOffsetAmong(
     doc,
-    nodes,
+    nodes.map((node) => shapeIn(doc.nodes, node.id) ?? node),
     seenFrom(nodes, (other) => !copied.has(other.id)),
   )
 }
@@ -45,10 +46,12 @@ export function copyOffset(nodes: readonly NodeItem[]): Vec2 {
  */
 export function pasteOffset(nodes: readonly NodeItem[], pointed: Vec2 | null, laid: ReadonlySet<ID>): { offset: Vec2; beside: ID[] } {
   const doc = currentDoc()
+  const down = downOnStage(doc)
   const there = seenFrom(nodes, () => true)
-  const at = (by: Vec2): NodeItem[] => nodes.map((node) => ({ ...node, position: { x: node.position.x + by.x, z: node.position.z + by.z } }))
+  /** The copies where the stage would draw them. */
+  const at = (by: Vec2): NodeItem[] => nodes.map((node) => ({ ...node, position: { x: node.position.x + by.x, z: node.position.z + by.z + (down?.get(node.layerId) ?? 0) } }))
   const from = (by: Vec2, turns?: (other: NodeItem) => boolean): Vec2 => {
-    const further = copyOffsetAmong(doc, at(by), there, { turns })
+    const further = copyOffsetAmong(apartOnStage(doc), at(by), there, { turns })
     return { x: by.x + further.x, z: by.z + further.z }
   }
   const copied = new Set(nodes.map((node) => node.id))

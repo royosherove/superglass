@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -102,6 +102,8 @@ describe('stop, while the app starts again', () => {
     }
     expect((await stop(...more())).code).toBe(EXIT.ok)
     expect(sent).toEqual([[BEFORE, 'SIGTERM']])
+    // The app has ended: its folder holds no note of it any more.
+    expect(await readdir(dir)).toEqual([])
   })
 
   it('says that there is nothing to stop where the noted process ends and nobody answers, and never sends a signal to a number of the note', async () => {

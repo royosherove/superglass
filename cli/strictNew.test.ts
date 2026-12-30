@@ -114,6 +114,22 @@ describe('a folder of operations', () => {
     expect(await typed(['new', '--from-ops', '.', '--strict', '--dir', shelf])).toMatchObject({ exit: EXIT.ok, err: `Next: ${commandName()} check --all --dir "${shelf}"` })
     expect(await diagrams()).toHaveLength(3)
   })
+
+  it('counts an inner diagram that is empty and called as another of the workspace, or of the folder, as one file alone does', async () => {
+    const inner = [step('shelf', 'Shelf'), { op: 'createSubDiagram', shape: 'shelf', name: 'Bakery' }]
+    await mkdir(path.join(root, 'more'))
+    await writeFile(path.join(root, 'more', 'street.ops.json'), JSON.stringify(inner))
+    await typed(['new', 'Bakery', '--dir', shelf])
+    const alone = await typed(['new', 'Street', '--from-ops', 'more/street.ops.json', '--strict', '--dir', shelf])
+    const refused = await typed(['new', '--from-ops', 'more', '--strict', '--dir', shelf])
+    expect([alone.exit, refused.exit]).toEqual([EXIT.refused, EXIT.refused])
+    expect(refused.out).toMatch(/^street: not done: .*The workspace has a diagram "bakery" already/)
+    expect(await diagrams()).toHaveLength(1)
+    // Of the folder itself: the one that is called so comes after it.
+    await writeFile(path.join(root, 'more', 'town.ops.json'), JSON.stringify([]))
+    await writeFile(path.join(root, 'more', 'street.ops.json'), JSON.stringify([inner[0], { ...inner[1], name: 'Town' }]))
+    expect((await typed(['new', '--from-ops', 'more', '--strict', '--dir', shelf])).out).toMatch(/^street: not done: .*The workspace has a diagram "town" already/)
+  })
 })
 
 describe('a file of its own', () => {

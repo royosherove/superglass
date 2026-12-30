@@ -133,7 +133,7 @@ on standard error, with the folder: an agent whose shell moves between calls sho
 | `superglass list --linked` | the copies of linked diagrams that the workspace keeps, one on a line: the host, the time of the download and the size. An agent can read this list and cannot forget a copy: forgetting removes files for good, so it stays with a person, who is asked first in the app. |
 | `superglass new <name> [--from-ops <file\|->] [--id <id>] [--dry-run] [--strict]` | create a diagram, empty or built from a batch of operations; the id is made from the name. `--dry-run` tries it, makes nothing and says what the diagram would hold: `Dry run: nothing was made. It would hold 3 layers, 7 shapes, 8 connectors.` With `--strict` operations that would leave a warning are refused ([`strict`](api.md#no-warning-accepted-strict)) and no diagram is made |
 | `superglass new <name> --replace [--from-ops <file\|->] [--id <id>] [--if-revision <n>]` | make a diagram anew: where a diagram has the id, given or made from the name, the new drawing goes in its place. Without `--id` a diagram of another name is not replaced, and the answer gives the line with its `--id`. `superglass undo` brings the earlier one back, a page that has it open stays open, and a batch that is refused leaves the earlier one as it was. Where the earlier one cannot be kept for `undo`, nothing is replaced and the answer says why. Of a file with several pages every page is asked first, and where one is refused none is written. The same drawing again writes nothing. With `--json` the answer says `created`, `changed` and, of what stood there, `before` |
-| `superglass new --from-ops <folder> [--replace] [--skip-refused] [--dry-run] [--strict]` | make a diagram of each file in the folder whose name ends in `.ops.json`, in the order of the names: `orders.ops.json` makes `orders`, called "Orders" unless a `rename` in the file says otherwise. All files are read and tried before the first diagram is made. Where one is refused nothing is made, and the answer says what is wrong with each file: no JSON, the first operation that is refused, a name that is no id (with one that is), an id that is taken, two files of one id. `--skip-refused` makes the others all the same. `--dry-run` stops after the trial and says of each file what its diagram would hold. With `--strict` a file whose operations would leave a warning is refused. `--replace` is as in the row above, for each diagram, and what it refuses of one that stands is said with the rest, before any is made. A line for each file, then a line that counts them: `Made 4 of 6. Not made: door, flour.` The check of them all is the next step, on standard error. Exit: the code of the first file that was refused, else 0. Links, hidden names, folders inside and other files are left out and counted. One command makes 500 diagrams at the most, from files of 64 MB together. With `--json`: `{ of, done, failed, results, leftOut }`, and where nothing was made also `made: false` and `wouldMake`, the ids of the good files |
+| `superglass new --from-ops <folder> [--replace] [--skip-refused] [--dry-run] [--strict]` | make a diagram of each file in the folder whose name ends in `.ops.json`, in the order of the names: `orders.ops.json` makes `orders`, called "Orders" unless a `rename` in the file says otherwise. All files are read and tried before the first diagram is made. Where one is refused nothing is made, and the answer says what is wrong with each file: no JSON, the first operation that is refused, a name that is no id (with one that is), an id that is taken, two files of one id. `--skip-refused` makes the others all the same. `--dry-run` stops after the trial and says of each file what its diagram would hold. With `--strict` a file whose operations would leave a warning is refused. `--replace` is as in the row above, for each diagram, and what it refuses of one that stands is said with the rest, before any is made. A line for each file, then a line that counts them: `Made 4 of 6. Not made: door, flour.` Where no answer came for one, the line says `Not known` of it, and the answer has the command that shows what stands there. The check of them all is the next step, on standard error. Exit: the code of the first file that was refused, else 0. Links, hidden names, folders inside and other files are left out and counted. One command makes 500 diagrams at the most, from files of 64 MB together. With `--json`: `{ of, done, failed, results, leftOut }`, and where nothing was made also `made: false` and `wouldMake`, the ids of the good files |
 | `superglass new <name> --file <path> [--replace\|--force]` | create it as a file of its own. `superglass new flow.superglass.json` does the same, naming it after the file. Over a file that is there `--replace` keeps the earlier drawing for `superglass undo` (where it cannot, nothing is replaced), and `--force` keeps nothing of it. A path that would give a diagram a second file in its folder is refused |
 | `superglass new [<name>] --from-open-factory <folder> [--dry-run] [--leave-out <path>]` | draw a factory folder written in the Open Factory Spec: its stages, workers, automations, runners and scorers become shapes on layers, joined by lines ([open-factory.md](open-factory.md)). Nothing in the folder is run and no link is followed. The drawing keeps the files that were read, so a folder in which a file looks like it holds a secret is not read. The diagram is named after the factory unless you give a name. With `--dry-run` nothing is made: the command says what the folder holds, what of it is not read, what version 0.1 of the spec refuses in the keys of its files, and what the spec asks for that the folder does not meet, such as a worker, a runner or a task that a file names |
 | `superglass new [<name>] --from-drawio <file> [--page <number\|name>] [--as-shapes\|--as-sankey] [--dry-run]` | convert a draw.io file into a new diagram: its shapes stand where they stood, in their own shape and colours, with the connectors between them and their labels. A page that is drawn as a Sankey with wide connectors opens as a Sankey instead, its shapes laid out anew as bars, and the answer says so; with `--as-shapes` every page opens as shapes and connectors. A page whose wide connectors lead round in a circle, do not balance at a shape or flow through no shape opens as shapes and connectors; where it is nearly a Sankey (a circle of even shapes, or every shape gives out within 24 percent of what it takes in) the answer says why and ends with how to ask for the Sankey. With `--as-sankey` such a page opens as a Sankey, and a page without such connectors says that it is none. The two flags do not go together. The answer says what was left out. The draw.io file is not changed, nothing in it is run and no address that it names is asked. A file with one page makes one diagram, named after the file unless you give a name. A file with several pages makes a diagram for each page, named after the page; `--page` makes the one page that you name by its number or its name. With `--dry-run` nothing is made: the command says what each page holds, which pages would open as a Sankey and what would be left out |
@@ -143,6 +143,7 @@ on standard error, with the folder: an agent whose shell moves between calls sho
 | `superglass brand from <diagram> --as <id> [--name <text>] [--logo <file.svg>] [--replace]` | take the brand out of a diagram that looks right |
 | `superglass brand add <file.json> [--as <id>] [--logo <file.svg>] [--replace]` | keep a brand that you wrote; `--replace` puts it in the place of one that has the id, with no undo |
 | `superglass brand show <id>` | print a brand as JSON |
+| `superglass brand font <id> <file.ttf> [--bold <file.ttf>] [--name <text>] [--replace]` | give a brand its font, from files of this computer |
 | `superglass brand remove <id>` | remove a brand, with no undo; diagrams that wear it keep their look |
 | `superglass example list \| show <name> \| copy <name>` | start from an example that comes with the app. `list`: every example with its id, its name, its kind and a short description; `show`: one example, with what it holds; `copy`: puts a copy into the workspace as a new diagram and says where it is. A copy gets a new name when a diagram of that name is already there |
 | `superglass draw-from <path> [--send-anyway] [--name <name>]` | print what an agent would be told to draw a first diagram from a file a company already has (a CI workflow, a CloudFormation template or a Terraform file; any text an agent can tell), and ask nobody: the question, the guide, the operations the batch ends with, the file's text between two marked lines as a stranger's data, and on the last line how to answer by one call (`superglass new … --id … --from-ops -`). The file is stored as `superglass files add` stores one. A file that seems to hold a secret is refused before anything is stored or printed, and the line is named, never the value; `--send-anyway` prints it all the same, THE SECRET WITH IT, to whoever reads the output; a Terraform state and a private key's file are never printed. A calling agent that reads this output is held by nothing but words: the app holds an agent to two tools only on a turn of the server's own, and no such turn takes a file |
@@ -194,11 +195,12 @@ there as typed. `superglass apply` adds pictures with `addPictures` of [`updateS
 | `superglass add-shape <diagram> --concept <id> \| --kind <kind> \| --svg <file> [--standing] [--label <text>] [--layer <layer>] [--at <x,z\|auto>] [--size <WxD[xH]>] [--zone <zone>] [--fill <c>] [--id <id>]` | add a shape; without `--at` it takes the next free spot; `--zone` puts it inside a zone; `--svg` draws [a logo from its file](#a-logo-from-its-file) |
 | `superglass rename-layer <diagram> <layer> <new name>` | rename a layer (a new diagram's first layer is "Layer 1") |
 | `superglass update-connector <diagram> <connector \| from to> [--label] [--label-along <0..1 \| auto>] [--from-side] [--to-side] [--from-inside <shape>] [--to-inside <shape>] [--waypoints "x,z x,z"] [--clear-waypoints] [--dashed \| --dotted \| --solid] [--routing] [--color] [--means <word \| none>] [--logic <kind \| none>] [--reverse] [--remove]` | change, re-route or remove a connector; `--from-inside` and `--to-inside` as for `connect` (to take one off again: `superglass apply` with `"toInside": null`); `--label-along` as for `connect`, and `auto` gives the text's place back to the app; `--reverse` turns the connector round on the line it stands on and, in AI factory, says what the turn did to a run; `--means trusts` says that the shape at the connector's start trusts the shape at its end, and the connector is drawn as a double line; `--means none` takes the word off; `--logic` as for `connect`, on a connector from a shape to itself, and `none` takes it off |
-| `superglass explode <diagram> <shape> [--name <text>]` | give a shape a diagram of its own (`g1`); build in it with `--in g1` |
+| `superglass explode <diagram> <shape> [--name <text>] [--from <diagram \| file>] [--replace]` | give a shape a diagram of its own (`g1`); build in it with `--in g1`. With `--from` it is a copy of a diagram that you already have, by its id or by the path of its file, with every diagram inside it; `--replace` puts it in the place of one that the shape has |
 | `superglass connect <diagram> <from> <to> [--label <text>] [--label-along <0..1>] [--dashed \| --dotted] [--routing orthogonal\|straight\|curved] [--color <c>] [--both-ways] [--no-arrows] [--from-side <side>] [--to-side <side>] [--from-inside <shape>] [--to-inside <shape>] [--waypoints "x,z x,z"] [--means <word>] [--logic <kind>] [--id <id>]` | connect two shapes, each by id (`n4`) or label (`"API gateway"`); sides are `n` (top of the page), `s`, `e`, `w`, `up`, `down`, `auto`; where a shape has a diagram inside, `--from-inside` and `--to-inside` name the shape inside it (id or label) that the connector comes out of or goes in at; `--label-along` says where the text stands along the line (0 its start, 1 its end; left out, the app places it), and the answer says the place; `--means trusts` says that `<from>` trusts `<to>`, and the connector is drawn as a double line; where `<from>` and `<to>` are one shape the connector joins the shape to itself, and `--logic` says what it stands for and which icon it wears: `while` ("While … is true") or `recursive` ("Calls itself"); in AI factory `while` also makes a run go round it, and the answer says what was laid |
 | `superglass layout <diagram> [--layer <layer> \| --shapes <a,b,…>] [--direction right\|down] [--rank-gap <n>] [--node-gap <n>] [--force] [--dry-run]` | arrange: a flow on the grid that follows the connectors, a band per layer, zones around their shapes; then says in words what is left to fix. With `--shapes` only those shapes are arranged, among themselves, and nothing else moves. Leaves a diagram with nothing wrong as it is unless `--force` |
 | `superglass sankey <diagram> <table \| -> [--into <sankey>] [--replace] [--unit <text>] [--at <x,z>] [--size <WxD>] [--layer <layer>]` | make a Sankey from a table of from, to and amount, given as a file or on standard input (`-`): a bar for each name, a band for each row. It reads what a paste into the app reads: cells between commas, tabs or semicolons, a Markdown table or one drawn with lines, a JSON list of rows, lines like `Salary -> Budget: 80`. A text is a table where enough of its rows read: two, or three where they are lines with an arrow; a row between commas, tabs or semicolons that fails makes the text no table, and so does a line with an arrow that fails. A first line that says `sankey` is for rows between commas, tabs or semicolons: under it one row is enough and a row that fails is left out. The answer says how many rows were read, that the text outside the table was left out where the table stood inside a longer text, and which lines were left out, with why: of many, the first ten and how many more there are (`--json` holds every line). Without `--into` a new Sankey is made; with it the rows are laid onto that one and nothing is removed, unless `--replace` leaves it with those rows alone; a name of the table that is the id of one of its bars is that bar. A table holds 2,000 rows and 100,000 characters at the most and no more is read, and a pipe with a name is read for 30 seconds at the most; a text that is no table is refused in one sentence (exit 1) and nothing is changed |
 | `superglass apply <diagram> <ops.json\|-> [--if-revision <n>] [--dry-run] [--strict]` | apply any [operations](api.md#operations), from a file or standard input: a JSON list, or `{ "ops": [ … ] }`. With `--strict` a batch that would leave a warning is refused whole and changes nothing: the answer lists the warnings, and the exit code is that of any batch that is refused ([`strict`](api.md#no-warning-accepted-strict)). What has no flag of its own goes this way, like the `prompt` in the `style` of a shape: the sign that its first line always begins with |
+| `superglass apply --all <ops.json\|->`<br>`superglass apply --to <a,b> <ops.json\|->` | the same batch for every diagram of the workspace, or for those that are named |
 | `superglass apply --help` | the rules of a batch and every operation in one line |
 | `superglass apply --help <operation>` | the help of one operation: what it does, its fields, an example and its rules |
 | `superglass apply --help all` | every operation whole, about 10,000 words |
@@ -212,13 +214,35 @@ A diagram that exists already goes inside a shape with one operation, [`insertDi
 
 ```bash
 echo '[{ "op": "insertDiagram", "from": "bakery", "shape": "Orders" }]' | superglass apply street -
+superglass explode street Orders --from bakery   # the same, for one shape
 ```
 
-When the original has changed, [`updateFromOriginal`](api.md#updatefromoriginal) brings its copies up to date:
+For a diagram that is in no workspace, give the path of its file: `superglass explode street Orders --from ./bakery.superglass.json`,
+or `"fromFile"` in place of `"from"`. The command reads the file, from the folder that the file of operations lies in,
+and sends the drawing; a line on standard error names the file that was read. A pipe that nobody wrote to for 30 seconds
+is given up. A server takes no `"fromFile"`.
+
+When an original has changed, [`updateFromOriginal`](api.md#updatefromoriginal) brings its copies up to date, in one
+diagram or in all of them:
 
 ```bash
 echo '[{ "op": "updateFromOriginal" }]' | superglass apply street -
+echo '[{ "op": "updateFromOriginal" }]' | superglass apply --all -
 ```
+
+You need not look for them: a command that changes an original names the diagrams that hold a copy of it and prints the
+line that brings every copy up to date, and `superglass check` says of each copy whether it is behind. Both go by what the
+workspace noted when it put the copy in. A drawing that you copied into the folder is not told; `--all` leaves its copies
+as they are and says so, and `superglass apply <that diagram> -` with the same operation brings them up to date.
+
+**One batch for several diagrams.** With `--all`, or `--to town,harbour`, each diagram takes the whole batch or none of
+it, and one that refuses it does not stop the others. The answer is a line that counts them, a line that names those that
+changed (20 at the most, then how many more) with the original that each copy was brought up to date from, then a line for
+each that needs a look: first what went of a diagram's own work, then what was refused, then the other warnings. With
+`--dry-run` it says what would change. `--json` has the answer of each. Stopped by hand, it ends after the diagram that
+it is at, and the answer says how many are left as they were. The exit code is that of the first refusal. A diagram in which nothing
+changes gets no revision. Copies are brought up to date in their order: an original before the diagrams that hold its
+copy. Diagrams that hold copies of one another in a ring are named and left as they are.
 
 Everything the commands above do not have a flag for goes through `superglass apply`, including the things an agent
 is asked for most once a diagram exists:
@@ -1273,7 +1297,7 @@ below, their box has said this instead.
   is never given a second server.
 - Started on another port than the usual one (`--port`), it prints the line that stops the app with the address
   in it (`npx superglass stop --server http://127.0.0.1:5000`) and notes the address in the workspace (the file
-  `.superglass-started.json`, written at every start): every command that is given no address finds that app where
+  `.superglass-started.json`, written at every start and taken away by `stop`): every command that is given no address finds that app where
   nothing answers on the usual port, by the note in `./diagrams` of the folder it is typed in (or `--dir`, or
   `SUPERGLASS_DIR`), then by the one in the workspace `start` uses. The line of a folder with diagrams of its own
   names the port too (`… then npx superglass start --dir ./diagrams --port 5000`). A workspace folder
@@ -1466,6 +1490,7 @@ $ superglass apply checkout ops.json --json
 | `brand` | `{ brands: [{ id, name, colours, rules, font?, logo? }], more, where }`; a file that is no brand has `error` |
 | `brand show` | `{ id, brand, where }` |
 | `brand add`, `brand from` | `{ id, name, colours, rules, replaced, changed, wornAsItWas, warnings, where }`; with `from` also `took` and `left` |
+| `brand font` | `{ id, font, files: [{ cut, file, letters, changed }], wornAsItWas, warnings, where }` |
 | `brand remove` | `{ id, deleted, where }` |
 | `list --linked` | `{ server \| workspace, copies: [{ hash, host, fetched, bytes, fetchedHere }], more }`: the kept copies of linked diagrams, and `more` where the folder holds more than was looked at |
 | `outline` | `{ id \| file, revision, outline, summary, warnings, keptProperties, keptPropertiesCount }` |
@@ -1651,6 +1676,16 @@ take one from the open drawing, find "Make a brand of this drawing" in the list 
 
 The parts of a brand: [`setSettings`](api.md#setsettings).
 
+A brand can hold its font too:
+
+```bash
+superglass brand font crumb KettleSans.ttf --bold KettleSans-Bold.ttf
+```
+
+The app reads the files, keeps them beside the brand and measures their letters. It draws nothing in them yet. You need
+the right to use the font. A font that says it may not be put into files is refused, and so are `.woff2` and `.otf`: give
+the `.ttf`, of 512 KB at the most. The refusal says what would pass, and nothing is kept then.
+
 ## A logo from its file
 
 ```bash
@@ -1659,12 +1694,14 @@ superglass add-shape checkout --svg logo.svg --standing
 
 makes one shape of an SVG file, in its own colours and with its holes, and names it after the file. With `--standing`
 it stands up in 3D and faces the reader; only its filled shapes stand. Without it the drawing lies flat, 120 on its
-longer side unless `--size` says otherwise. What is left out, such as a photo inside the SVG, is said as a warning. The
-diagram keeps the shape and not the file.
+longer side unless `--size` says otherwise. What is left out, such as a photo inside the SVG or
+each drawn element after the first 60, is said as a warning, and the answer says that only a part of the file is in the
+shape. The diagram keeps the shape and not the file.
 
 The command reads the file itself: at most 300,000 characters, and no link to a file. A folder, a pipe or a device ends
-with 3. A link, a file that is too large, one that is not an SVG and one that holds only a photo end with 4, and the
-sentence says what would pass. For a photo, use [`files add`](#files-a-photo-a-diagram-shows). To change the picture of
+with 3. A link, a file that is too large, one that is not an SVG, one that holds only a photo and one of which nothing
+is left, such as a single path of more than 20,000 characters, end with 4, and the sentence says why.
+For a photo, use [`files add`](#files-a-photo-a-diagram-shows). To change the picture of
 a shape that is there, send [`updateShape`](api.md#updateshape) with `artSvg` or `parts` through `superglass apply`.
 
 A search of the catalogue for `logo`, `svg` or `brand` ends with this command.

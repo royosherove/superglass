@@ -62,6 +62,32 @@ describe('a new diagram that is only tried', () => {
   })
 })
 
+describe('"dryRun" and "strict" in the address', () => {
+  it('?dryRun=1 tries a new diagram as "dryRun" in the body does', async () => {
+    const { body } = await post({ name: 'Bakery', ops: TWICE, dryRun: true })
+    expect(await post({ name: 'Bakery', ops: TWICE }, '/api/diagrams?dryRun=1')).toMatchObject({ status: 200, body: { dryRun: true, warnings: body.warnings, results: body.results, summary: body.summary } })
+    expect(await files()).toEqual([])
+  })
+
+  it('a value that is neither yes nor no is refused at both doors, and nothing is written', async () => {
+    await post({ name: 'Till' })
+    for (const [body, where, end] of [
+      [{ name: 'Bakery' }, '/api/diagrams?dryRun=yes', NONE_MADE],
+      [{ name: 'Bakery', ops: [], strict: 1 }, '/api/diagrams', NONE_MADE],
+      [{ ops: BAKERY }, '/api/diagrams/till/ops?dryRun=', NONE_CHANGED],
+      [{ ops: BAKERY, strict: 'true' }, '/api/diagrams/till/ops', NONE_CHANGED],
+      [{ ops: BAKERY, dryRun: 1 }, '/api/diagrams/till/ops', NONE_CHANGED],
+    ] as const) {
+      const refused = await post(body, where)
+      expect(refused.status, where).toBe(400)
+      expect(refused.body.error.endsWith(end), refused.body.error).toBe(true)
+    }
+    expect(await files()).toHaveLength(1)
+    expect((await running.workspace.get('till')).revision).toBe(1)
+    expect((await post({ ops: BAKERY }, '/api/diagrams/till/ops?dryRun=0')).body.revision).toBe(2)
+  })
+})
+
 describe('"strict"', () => {
   it('refuses a new diagram that would have a warning, and makes it without one', async () => {
     const refused = await post({ name: 'Bakery', ops: TWICE, strict: true })
@@ -79,6 +105,12 @@ describe('"strict"', () => {
     expect(refused.body.error.endsWith(NONE_CHANGED)).toBe(true)
     expect((await running.workspace.get('bakery')).revision).toBe(1)
     expect(await post({ ops: [step('till', 'Till')], ...asked }, `/api/diagrams/bakery/ops${query}`)).toMatchObject({ status: 200, body: { strict: true, revision: 2 } })
+  })
+
+  it('refuses a new diagram that would have a warning where the address asks for it', async () => {
+    expect(await post({ name: 'Bakery', ops: TWICE }, '/api/diagrams?strict=1')).toMatchObject({ status: 400, body: { opIndex: 3, made: false } })
+    expect(await files()).toEqual([])
+    expect(await post({ name: 'Bakery', ops: BAKERY }, '/api/diagrams?strict=true')).toMatchObject({ status: 201, body: { strict: true } })
   })
 
   it('goes with operations, and is true or false', async () => {

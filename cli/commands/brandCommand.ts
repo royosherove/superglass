@@ -1,16 +1,19 @@
 import path from 'node:path'
-import { listBrands, putBrand, removeBrand, showBrand } from '../../server/brandDoor'
-import type { BrandRemoved, BrandSaved, BrandShown, BrandsListed } from '../../server/brandDoor'
+import { listBrands, putBrand, removeBrand, saveFont, showBrand } from '../../server/brandDoor'
+import type { BrandFontSaved } from '../../server/brandDoor'
+import { fontOf } from '../../server/brands'
 import { isRecord, show } from '../../src/api/fields'
+import type { FontCutName } from '../../src/files/fontCut'
+import { FONT_LIMITS } from '../../src/files/fontRead'
 import { BRAND_FORMAT, BRAND_LIMITS } from '../../src/look/brandRead'
 import { NAME } from '../../src/name.mjs'
 import { flag, text } from '../args'
 import type { Parsed } from '../args'
-import { ServerError, ServerOlder } from '../client'
+import { askBrand, askBrands, askToKeep, askToKeepFont, askToRemove } from '../brandsAsked'
 import { GLOBAL_HELP } from '../command'
 import type { Command, Context, Outcome } from '../command'
 import { CliError, EXIT, UsageError } from '../errors'
-import { PIPE_WITHIN, textOf } from '../files'
+import { bytesOf, PIPE_WITHIN, textOf } from '../files'
 import { commandName } from '../host/installed'
 import { pathSaid } from '../pathSaid'
 import { describeWhere, expandHome, openDiagram, resolveWhere } from '../where'
@@ -22,38 +25,60 @@ import type { Where } from '../where'
  * the same words.
  */
 
-const LONGEST_ERROR = 2_000
-
-/** One request to the server's routes of the brands: its answer, or its refusal as the command says one. */
-async function asked<T>(where: Where & { kind: 'server' }, method: string, address: string, body?: unknown): Promise<T> {
-  const { status, body: answer } = await where.client.request(method, address, body)
-  if (status >= 200 && status < 300) return answer as T
-  const said = isRecord(answer) && typeof answer.error === 'string' ? answer.error.slice(0, LONGEST_ERROR) : ''
-  // A server that knows no brands says that there is no such address.
-  if (status === 404 && !said.startsWith('There is no brand') && !said.startsWith('There is no diagram')) throw new ServerOlder(where.client.url, '"brand"')
-  throw new ServerError(status, said || `The server answered with ${status}.`)
-}
-
-const at = (id: string): string => `/api/brands/${encodeURIComponent(id)}`
-
 async function listed(where: Where): Promise<Outcome> {
-  const { brands, more, text: said } = where.kind === 'server' ? await asked<BrandsListed>(where, 'GET', '/api/brands') : listBrands(where.workspace.dir)
+  const { brands, more, text: said } = where.kind === 'server' ? await askBrands(where.client) : listBrands(where.workspace.dir)
   return { json: { brands, more, where: describeWhere(where) }, text: said }
 }
 
 async function shown(where: Where, id: string): Promise<Outcome> {
-  const { brand, text: said } = where.kind === 'server' ? await asked<BrandShown>(where, 'GET', at(id)) : showBrand(where.workspace.dir, id)
+  const { brand, text: said } = where.kind === 'server' ? await askBrand(where.client, id) : showBrand(where.workspace.dir, id)
   return { json: { id, brand, where: describeWhere(where) }, text: said }
 }
 
 async function kept(where: Where, id: string, body: unknown, replace: boolean): Promise<Outcome> {
-  const { text: said, ...saved } = where.kind === 'server' ? await asked<BrandSaved>(where, 'PUT', `${at(id)}${replace ? '?replace=true' : ''}`, body) : await putBrand(where.workspace, id, body, replace)
+  const { text: said, ...saved } = where.kind === 'server' ? await askToKeep(where.client, id, body, replace) : await putBrand(where.workspace, id, body, replace)
   return { json: { ...saved, where: describeWhere(where) }, text: `${said}\nA new diagram in it: ${commandName()} new "<name>" --brand ${id}`, warnings: saved.warnings }
 }
 
 async function removed(where: Where, id: string): Promise<Outcome> {
-  const { text: said, ...answer } = where.kind === 'server' ? await asked<BrandRemoved>(where, 'DELETE', at(id)) : removeBrand(where.workspace.dir, id)
+  const { text: said, ...answer } = where.kind === 'server' ? await askToRemove(where.client, id) : removeBrand(where.workspace.dir, id)
   return { json: { ...answer, where: describeWhere(where) }, text: said }
+}
+
+type FontFile = readonly [cut: FontCutName, bytes: Uint8Array]
+
+/** The font files that a line names, each read and judged here, so that nothing is sent where one of them is no font for a brand. */
+async function fontsIn(ctx: Context, written: ReadonlyArray<readonly [cut: FontCutName, file: string | undefined]>): Promise<FontFile[]> {
+  const fonts: FontFile[] = []
+  const refused: string[] = []
+  for (const [cut, typed] of written) {
+    if (typed === undefined) continue
+    const file = path.resolve(ctx.io.cwd, expandHome(typed, ctx.io.home))
+    const most = FONT_LIMITS.bytes
+    const tooLarge = (): string => `${show(path.basename(file))} holds more than a font of a brand may: ${most / 1024} KB. Give one with fewer letters, such as its Latin part.`
+    const bytes = await bytesOf(file, { most, what: 'a font', tooLargeFor: 'to be a font of a brand', tooLarge, pipeWithin: ctx.io.pipeWithin ?? PIPE_WITHIN })
+    const font = fontOf(bytes)
+    if ('refusal' in font) refused.push(`${show(path.basename(file))}: ${font.refusal}`)
+    fonts.push([cut, bytes])
+  }
+  if (refused.length > 0) throw new CliError(`The font was not taken, and the brand is as it was. ${refused.join(' ')}`, EXIT.refused)
+  return fonts
+}
+
+async function fontGiven(where: Where, id: string, fonts: readonly FontFile[], name: string | undefined, replace: boolean): Promise<Outcome> {
+  const saved: BrandFontSaved[] = []
+  for (const [cut, bytes] of fonts) {
+    const query = new URLSearchParams({ cut, ...(name !== undefined && { name }), ...(replace && { replace: 'true' }) })
+    saved.push(where.kind === 'server' ? await askToKeepFont(where.client, id, query, bytes) : await saveFont(where.workspace, id, cut, bytes, name, replace))
+  }
+  const last = saved[saved.length - 1]
+  const warnings = [...new Set(saved.flatMap((one) => one.warnings))]
+  const firstLines = saved.slice(0, -1).map(({ text: said }) => said.split('\n')[0])
+  return {
+    json: { id, font: last.font, files: saved.map(({ cut, file, letters, changed }) => ({ cut, file, letters, changed })), wornAsItWas: last.wornAsItWas, warnings, where: describeWhere(where) },
+    text: [...firstLines, last.text].join('\n'),
+    warnings,
+  }
 }
 
 /** The brand in a file of this computer, as JSON: what is wrong with it is said by the reader of brands. */
@@ -89,7 +114,7 @@ async function diagramOf(ctx: Context, written: string): Promise<string> {
 /** The id that a file's name says: the name without the ending of a brand's file, or without ".json". */
 const idOfFile = (file: string): string => path.basename(file).replace(new RegExp(`(\\.${BRAND_FORMAT})?\\.json$`, 'i'), '')
 
-const VERBS = ['show', 'add', 'from', 'remove'] as const
+const VERBS = ['show', 'add', 'from', 'font', 'remove'] as const
 type Verb = (typeof VERBS)[number]
 
 /** What each word takes behind it, for the refusal of a line that lacks it. */
@@ -97,11 +122,12 @@ const LINES: Record<Verb, string> = {
   show: 'show <id>',
   add: 'add <file.json> [--as <id>] [--logo <file.svg>] [--replace]',
   from: 'from <diagram> --as <id> [--name <text>] [--logo <file.svg>] [--replace]',
+  font: 'font <id> <file.ttf> [--bold <file.ttf>] [--name <text>] [--replace]',
   remove: 'remove <id>',
 }
 
 /** The options that belong to some of the words alone. */
-const OPTION_OF: Record<string, readonly Verb[]> = { as: ['add', 'from'], name: ['from'], logo: ['add', 'from'], replace: ['add', 'from'] }
+const OPTION_OF: Record<string, readonly Verb[]> = { as: ['add', 'from'], name: ['from', 'font'], bold: ['font'], logo: ['add', 'from'], replace: ['add', 'from', 'font'] }
 
 function refuseStrayOptions(args: Parsed, verb: Verb | undefined): void {
   for (const [option, verbs] of Object.entries(OPTION_OF)) {
@@ -125,6 +151,10 @@ of the others with one word.
   ${NAME.command} brand from <diagram> --as <id>     take the brand out of a diagram that looks right. It says what it
                                                 took and what it left
   ${NAME.command} brand add <file.json> [--as <id>]  keep a brand that you wrote. Every fault is said in one answer
+  ${NAME.command} brand font <id> <file.ttf>         give a brand its font: a .ttf or a .woff of this computer, 512 KB at
+                                                the most. The app keeps it and draws nothing in it yet. A font
+                                                that says it may not be put into files is refused. You need
+                                                the right to use it
   ${NAME.command} brand remove <id>                  remove a brand. There is no undo. Diagrams that wear it keep
                                                 their look
 
@@ -136,30 +166,37 @@ What somebody coloured by hand in a diagram stays as it is. Sent again after a c
 Options
   --as <id>              the id to keep it under: lower-case letters, digits, "-" and "_"
                          (with add, default: the name of the file)
-  --name <text>          with from: what the brand is called (default: the name of the diagram)
+  --name <text>          with from: what the brand is called (default: the name of the diagram); with font: what
+                         the font is called (default: the name that it gives itself)
+  --bold <file.ttf>      with font: the bold cut of the same font
   --logo <file.svg>      the logo of the brand. On a diagram that wears it:
                          { "op": "addShape", "artSvg": "brand:logo" }
-  --replace              put it in the place of a brand that has this id. There is no undo. The answer names
-                         the diagrams that wear the earlier one
+  --replace              put it in the place of a brand that has this id, or of the font of one. There is no undo.
+                         The answer names the diagrams that wear the earlier one
 
 Examples
   ${NAME.command} brand from orders --as crumb --name "Crumb & Kettle"
   ${NAME.command} brand show crumb > crumb.json
   ${NAME.command} brand add crumb.json --replace
+  ${NAME.command} brand font crumb KettleSans.ttf --bold KettleSans-Bold.ttf
 
 ${GLOBAL_HELP}`,
-  options: { as: { type: 'string' }, name: { type: 'string' }, logo: { type: 'string' }, replace: { type: 'boolean' } },
-  positionals: [0, 2],
+  options: { as: { type: 'string' }, name: { type: 'string' }, bold: { type: 'string' }, logo: { type: 'string' }, replace: { type: 'boolean' } },
+  positionals: [0, 3],
   verbs: { at: 0, names: VERBS },
   run: async (ctx, args) => {
-    const [word, what] = args.positionals
+    const [word, what, file] = args.positionals
     const verb = VERBS.find((one) => one === word)
     if (word !== undefined && verb === undefined) throw new UsageError(`"brand" does not know ${show(word)}. To print a brand: ${commandName()} brand show <id>.`, 'brand')
     refuseStrayOptions(args, verb)
     if (verb === undefined) return listed(await resolveWhere(ctx.globals, ctx.io))
-    if (what === undefined) throw new UsageError(`Give it so: ${commandName()} brand ${LINES[verb]}`, 'brand')
+    if (what === undefined || (file !== undefined && verb !== 'font') || (verb === 'font' && file === undefined && text(args, 'bold') === undefined)) throw new UsageError(`Give it so: ${commandName()} brand ${LINES[verb]}`, 'brand')
     const id = text(args, 'as')
     if (verb === 'from' && id === undefined) throw new UsageError(`Say the id to keep it under: ${commandName()} brand ${LINES.from}`, 'brand')
+    if (verb === 'font') {
+      const fonts = await fontsIn(ctx, [['regular', file], ['bold', text(args, 'bold')]])
+      return fontGiven(await resolveWhere(ctx.globals, ctx.io), what, fonts, text(args, 'name'), flag(args, 'replace') === true)
+    }
     const written = text(args, 'logo')
     const logo = written === undefined ? undefined : await logoIn(ctx, written)
     const sent = verb === 'add' ? await brandIn(ctx, what) : undefined

@@ -133,7 +133,7 @@ function pageSaid(at: string, size: number, shown: readonly Laid[], { of, failed
   return `Wrote ${pathSaid(at)} (${bytes(size)}): ${count}, live: ${showSome(shown.map(({ label }) => label), showBare, NAMED_ON_THE_PAGE)}.${not}`
 }
 
-export const WHOLE = 'It holds the whole of each diagram, also notes and hidden layers: whoever has the page can read them.'
+export const WHOLE = 'It holds the whole of each diagram, also notes, decisions, kept runs, hidden layers and the files of a factory folder it was made from: whoever has the page can read them.'
 const OPENS_ALONE = 'The page opens from the file with no internet: keep the two files beside it.'
 const LOADS_THE_VIEWER = 'The page needs the internet when it opens: it loads the viewer. With --offline the viewer stands beside it.'
 

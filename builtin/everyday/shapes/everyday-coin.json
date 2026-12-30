@@ -1,0 +1,11 @@
+{
+  "name": "Coin",
+  "hint": "A piece of money",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#e8b130" },
+  "words": "cash penny",
+  "run": { "role": "none" },
+  "order": 5630
+}

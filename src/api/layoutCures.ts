@@ -34,7 +34,7 @@ export interface CuresOfLayout {
 const OF_CONNECTORS = CURED_KINDS.filter((kind) => kind !== 'empty-layer')
 
 /** What a plan finds beside what a layout counts: no place of a shape or of a connector cures it. */
-const NOT_COUNTED: ReadonlySet<FindingKind> = new Set(['crowded-loop', 'sankey-crowded', 'empty-layer', 'name-unread'])
+const NOT_COUNTED: ReadonlySet<FindingKind> = new Set(['crowded-loop', 'sankey-crowded', 'empty-layer', 'name-unread', 'copy-behind'])
 
 const isOfConnectors = ({ kind }: Finding): boolean => OF_CONNECTORS.some((one) => one === kind)
 

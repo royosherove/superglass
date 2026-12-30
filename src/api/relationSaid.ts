@@ -27,6 +27,14 @@ function takesPartBy(shape: NodeItem): string {
   return shape.artSvg === undefined ? 'a "concept"' : 'a "concept" with "artSvg": "keep"'
 }
 
+/** The operation that lets a shape take part in a run, whole, so that it can be sent as it is; for a shape with no concept, also how to say what it is. `diagram`: the one it stands in, null for the main one. */
+function letsTakePart(shape: NodeItem, diagram: ID | null): string {
+  const way = takesPartBy(shape)
+  const kept = way.includes('"parts"') ? ', "parts": "keep"' : way.includes('"artSvg"') ? ', "artSvg": "keep"' : ''
+  const orSay = way === AS_WORK ? '' : ` In place of "factory", "concept": "…"${kept} also says what it is.`
+  return `To let ${sayShape(shape)} take part in a run: { "op": "updateShape", "shape": ${showWhole(shape.id)}${diagram === null ? '' : `, "diagram": ${showWhole(diagram)}`}, ${AS_WORK} }.${orSay}`
+}
+
 /** True for a shape of which nobody said what it is: no concept, and no role that keeps it out of a run. */
 const meansNothing = (shape: NodeItem): boolean => shape.concept === undefined && shape.factory?.role === undefined && !POINTED_AT.includes(shape.kind)
 
@@ -94,13 +102,18 @@ export function stepOnRelationSays(doc: ArchDocument, graph: FactoryGraph, scena
     const where = link.diagram === null ? '' : `, "diagram": ${showWhole(link.diagram)}`
     const out = endsOut(content, edge)
     if (out.length === 0) return `To let work travel along ${idSaid(hop.edge)}: { "op": "updateConnector", "connector": ${showWhole(hop.edge)}${where}, ${MAKES_A_HAND_OFF} }, or "call" for a question that is answered.`
-    return out
-      .map((shape) => {
-        const way = takesPartBy(shape)
-        const body = way === AS_WORK ? AS_WORK : `"concept": "…"${way.includes('"parts"') ? ', "parts": "keep"' : way.includes('"artSvg"') ? ', "artSvg": "keep"' : ''}`
-        return `To let ${sayShape(shape)} take part in a run${way === AS_WORK ? '' : ', say what it is'}: { "op": "updateShape", "shape": ${showWhole(shape.id)}${where}, ${body} }.`
-      })
-      .join(' ')
+    return out.map((shape) => letsTakePart(shape, link.diagram)).join(' ')
   }
   return ''
+}
+
+/** The line for an agent about a story that starts at shapes which take no part in a run: the operation that lets each. '' where there is none. */
+export function startOutSays(doc: ArchDocument, scenario: Scenario): string {
+  const said = new Set<string>()
+  for (const { at } of scenario.starts ?? []) {
+    const content = !at ? undefined : at.diagram === undefined ? doc : doc.diagrams?.[at.diagram]
+    const shape = at && content && Object.hasOwn(content.nodes, at.node) ? content.nodes[at.node] : undefined
+    if (at && shape && staysOut(shape)) said.add(letsTakePart(shape, at.diagram ?? null))
+  }
+  return [...said].join(' ')
 }

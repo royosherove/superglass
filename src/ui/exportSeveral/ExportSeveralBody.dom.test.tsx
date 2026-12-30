@@ -117,6 +117,41 @@ describe('the window "Export several diagrams"', () => {
     end(ALL_MADE)
   })
 
+  /** A run that goes on until it is stopped, and has made one of two by then. */
+  const untilStopped = (more: Partial<SeveralMade> = {}): AbortSignal[] => {
+    const signals: AbortSignal[] = []
+    vi.mocked(makeSeveral).mockImplementation((_, signal) => {
+      signals.push(signal)
+      return new Promise((resolve) => signal.addEventListener('abort', () => resolve({ ...ALL_MADE, made: 1, stopped: true, ...more })))
+    })
+    return signals
+  }
+
+  it('goes on where Export is pressed again: the button rests in its place, behind Stop', async () => {
+    const signals = untilStopped()
+    await open()
+    const pressed = button('Export')
+    await press(pressed)
+    await press(pressed)
+    expect([signals.map(({ aborted }) => aborted), button('Export') === pressed, pressed.disabled]).toEqual([[false], true, true])
+    expect([...pressed.parentElement!.querySelectorAll('button')].map((one) => one.textContent?.replace(/Esc.*/, ''))).toEqual(['Stop', 'Export'])
+    await press(button('Stop'))
+    expect([signals[0].aborted, pressed.disabled]).toEqual([true, false])
+  })
+
+  it.each([
+    [{}, 'Saved pictures.zip with 1 of 2 diagrams.', 1],
+    [{ file: null, made: 0 }, 'Nothing was saved.', 0],
+  ])('a run whose window is taken away stops, saves what is made and says so in the app: %j', async (more, said, saved) => {
+    const signals = untilStopped(more)
+    await open()
+    await press(button('Export'))
+    await act(async () => root.render(null))
+    expect(signals[0].aborted).toBe(true)
+    expect(useUI.getState().toasts.map(({ message }) => message)).toEqual([`The export stopped, because its window closed. ${said}`])
+    expect(downloadBlob).toHaveBeenCalledTimes(saved)
+  })
+
   it('offers what is open where there is no server: the page works, and it says why the pictures do not', async () => {
     await open({ from: 'tabs', because: 'no server', rows: [row('mill')] })
     expect([radio('One page').disabled, radio('A picture of each').disabled, radio('One picture of all').disabled]).toEqual([false, true, true])

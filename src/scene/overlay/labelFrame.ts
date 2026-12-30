@@ -3,7 +3,7 @@ import type { Artwork } from '../../art'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { nodeLabelPlacement } from '../../model/defaults'
 import { nodeBaseY, nodeStandingHeight } from '../../model/geometry'
-import { labelFloats } from '../../model/labelFloats'
+import { captionFloats, labelFloats } from '../../model/labelFloats'
 import { radiusDrawn } from '../../model/radiusWord'
 import type { ArchDocument, NodeItem, Vec3 } from '../../model/types'
 import { signSide } from '../cornerMarks/zoneSignRules'
@@ -132,8 +132,8 @@ export interface NodeLabelOptions {
  * The text block of a node's label, where the scene draws it (`NodeLabel` in scene/nodes, whose rule this
  * follows). Lying flat: on the face, under the shape as a caption, or in a zone's corner. In the 3D view names
  * stand up and face the camera when the view is low, and with "labels face the camera" on at any angle, except
- * that a name under its shape stays a caption until the view is low. Standing up, a shape's name floats above
- * it on a tag; free text and a zone's title, which have no body to float above, stand on their own spot.
+ * that a name under its shape stays a caption until the view is low or the shape says for itself that its name
+ * faces the camera. Standing up, a shape's name floats above it on a tag; free text and a zone's title, which have no body to float above, stand on their own spot.
  */
 export function nodeLabelFrame(doc: ArchDocument, node: NodeItem, options: NodeLabelOptions = {}): LabelFrame {
   const { kind, style } = node
@@ -199,7 +199,7 @@ export function nodeLabelFrame(doc: ArchDocument, node: NodeItem, options: NodeL
     }
   }
 
-  if (caption && !low) {
+  if (caption && !low && !(in3d && captionFloats(node))) {
     return {
       anchor: onPlane(node, 0, nameTop(node), base + LABEL_LIFT),
       right,

@@ -1,4 +1,3 @@
-import { mkdirSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
@@ -33,7 +32,7 @@ import { JSON_AND_NOTHING_ELSE } from './packs'
  *   `open-factory` is held open for a whole question and every folder is named beneath it (`inFolderHeld`), so
  *   what comes to stand under its name meanwhile is not looked at.
  * - A QUESTION WRITES NOTHING: no drawing is made in the workspace, nothing is laid into a folder, no folder is
- *   made. The one thing that is made is the empty `open-factory`, when the server starts (`makeOpenFactoryFolder`).
+ *   made: where there is no `open-factory` yet, the list says to make it.
  * - ONE READER: what lies inside a folder is listed and opened by the reader of the command line
  *   (cli/factoryFolder.ts), and a folder is drawn by the steps of `new --from-open-factory`, in their order.
  * - THE READER STEPS THE PROCESS INTO THE FOLDER THAT IT LISTS and puts it back. A server may look this way
@@ -55,20 +54,6 @@ import { JSON_AND_NOTHING_ELSE } from './packs'
 
 /** The folder of a workspace that factory folders are copied into. */
 export const OPEN_FACTORY_FOLDER = 'open-factory'
-
-/**
- * Makes the folder `open-factory` of a workspace where nothing stands under that name, as the folder of packs
- * is made. One name is made, inside the workspace's own folder and nowhere else: the workspace is not made for
- * it, and what stands under the name already (a folder, a file, a link wherever it points) is left as it is,
- * so nothing is ever made through a link.
- */
-export function makeOpenFactoryFolder(dir: string): void {
-  try {
-    mkdirSync(path.join(dir, OPEN_FACTORY_FOLDER))
-  } catch {
-    // The name is taken, or the workspace cannot be written: the list says where a factory folder goes either way.
-  }
-}
 
 /** The address that draws a folder, after its name. */
 const OPEN = 'open'

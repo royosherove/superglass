@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFromOps } from '../../api/ops'
-import { CRUMB } from '../../look/testing/brandsMadeUp'
+import { CRUMB, HEAVY_PICTURE } from '../../look/testing/brandsMadeUp'
 import { createDocument } from '../../model/defaults'
 import type { ArchDocument } from '../../model/types'
 import { brandShelf, noShelf } from '../../remote/brandShelfTestkit'
@@ -94,12 +94,69 @@ describe('the window "Make a brand of this drawing"', () => {
     type('crumb & kettle')
     await press()
     await vi.waitFor(() => expect(button(REPLACE)).toBeDefined(), SOON)
-    expect(text()).toContain(standsSaid('crumb & kettle'))
+    expect(text()).toContain(standsSaid('crumb & kettle', { id: 'crumb', named: 1 }))
     expect(files.crumb.name).toBe('Crumb & Kettle')
     await press()
     await vi.waitFor(() => expect(useUI.getState().dialog).toBeNull(), SOON)
     expect(Object.keys(files)).toEqual(['crumb'])
     expect(files.crumb).toMatchObject({ name: 'crumb & kettle', pictures: { logo: expect.stringContaining('#4a1d3f') } })
+  })
+
+  it('names the pictures that are lost with the brand, and asks anew where more would be lost than it named', async () => {
+    const heavy = { p1: HEAVY_PICTURE, p2: HEAVY_PICTURE, p3: HEAVY_PICTURE }
+    const { files } = brandShelf({ crumb: { ...CRUMB, start: undefined, pictures: { logo: LOGO, awning: LOGO } } })
+    open(bakery())
+    type('Crumb & Kettle')
+    await press()
+    await vi.waitFor(() => expect(button(REPLACE)).toBeDefined(), SOON)
+    expect(text()).not.toContain('lost')
+    const pictures = { logo: LOGO, ...heavy, awning: LOGO }
+    files.crumb = { ...files.crumb, pictures }
+    await press()
+    await vi.waitFor(() => expect(text()).toContain('“awning”'), SOON)
+    expect(text()).toMatch(/If you replace it, \d pictures in it are lost: .*“awning”\. A brand that is replaced/)
+    expect(files.crumb.pictures).toEqual(pictures)
+    await press()
+    await vi.waitFor(() => expect(useUI.getState().dialog).toBeNull(), SOON)
+    expect(Object.keys(files.crumb.pictures as object)).toContain('logo')
+  })
+
+  it('says by its id which of two brands of the name it replaces, and leaves the other', async () => {
+    const { files } = brandShelf({ 'crumb-2': { ...CRUMB, start: undefined, note: 'the second' }, crumb: { ...CRUMB, start: undefined } })
+    open(bakery())
+    type('Crumb & Kettle')
+    await press()
+    await vi.waitFor(() => expect(button(REPLACE)).toBeDefined(), SOON)
+    expect(text()).toContain('There are 2 brands “Crumb & Kettle” already. “Replace it” takes the one with the id “crumb”.')
+    await press()
+    await vi.waitFor(() => expect(useUI.getState().dialog).toBeNull(), SOON)
+    expect([files['crumb-2'].note, files.crumb.settings]).toEqual(['the second', { background: '#fdf6ec' }])
+  })
+
+  it('says of a brand that cannot be read what is wrong and what is lost, and then takes its place', async () => {
+    const { files } = brandShelf({ orders: { torn: 'brands/orders cannot be read as a brand: "settings.background" is no colour.' } })
+    open(bakery())
+    await press()
+    await vi.waitFor(() => expect(button(REPLACE)).toBeDefined(), SOON)
+    expect(text()).toContain('There is a brand with the id “orders” already, and it cannot be read. Another name keeps its file. If you replace it, a logo in it is lost')
+    expect(text()).toContain('"settings.background" is no colour.')
+    expect(files.orders).toHaveProperty('torn')
+    await press()
+    await vi.waitFor(() => expect(useUI.getState().dialog).toBeNull(), SOON)
+    expect(files.orders).toMatchObject({ name: 'Orders' })
+  })
+
+  it('asks anew where another brand than the one that was said would be replaced', async () => {
+    const { files } = brandShelf({ crumb: { ...CRUMB, start: undefined } })
+    open(bakery())
+    type('Crumb & Kettle')
+    await press()
+    await vi.waitFor(() => expect(button(REPLACE)).toBeDefined(), SOON)
+    files.bakery = files.crumb
+    delete files.crumb
+    await press()
+    await vi.waitFor(() => expect(button(REPLACE)!.disabled).toBe(false), SOON)
+    expect([useUI.getState().dialog, files.bakery.name, Object.keys(files)]).toEqual(['brandMake', 'Crumb & Kettle', ['bakery']])
   })
 
   it('takes the selected picture as the logo only where the person says so', async () => {

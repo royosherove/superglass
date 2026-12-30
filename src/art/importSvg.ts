@@ -9,6 +9,7 @@ import { stagePoint } from '../scene/bridge'
 import { offerAsPicture } from '../scene/overlay/asPicture'
 import { landingSpot } from '../scene/overlay/landing'
 import { useDoc } from '../store/docStore'
+import { takeLayerOfPlace } from '../store/partOfPage'
 import { stands } from '../store/stands'
 import { useUI } from '../store/uiStore'
 import { notRead, notReadBecause } from './imageText'
@@ -142,7 +143,8 @@ function keyHint(commandId: string): string {
 export function addArtworkShape(artSvg: string, options: { label?: string; at?: { x: number; z: number } } = {}): string | null {
   const { doc } = useDoc.getState()
   const ui = useUI.getState()
-  const layer = layerById(doc, ui.activeLayerId)
+  const asked = options.at ?? stagePoint(layerElevation(doc, ui.activeLayerId)) ?? { x: 0, z: 0 }
+  const layer = layerById(doc, takeLayerOfPlace(asked))
   if (!layer) return null
   // A hidden or locked layer would swallow the shape without a trace. Same words as the insert commands use.
   const name = layer.name.trim() || 'This layer'
@@ -154,7 +156,6 @@ export function addArtworkShape(artSvg: string, options: { label?: string; at?: 
     say(`${name} is locked. Unlock it${keyHint('layer.toggleLock')} to add shapes to it.`, 'error')
     return null
   }
-  const asked = options.at ?? stagePoint(layerElevation(doc, layer.id)) ?? { x: 0, z: 0 }
   const grid = doc.settings.snapToGrid ? doc.settings.gridSize : 0
   const input: NewNodeInput = { layerId: layer.id, artSvg, label: options.label ?? '' }
   const spot = landingSpot(input, { x: snap(asked.x, grid), z: snap(asked.z, grid) })

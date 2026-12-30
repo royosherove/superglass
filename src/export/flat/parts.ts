@@ -3,7 +3,7 @@ import { radiusDrawn } from '../../model/radiusWord'
 import type { ID } from '../../model/types'
 import { BRACKETS } from '../../model/zoneWords'
 import { blockWidth, wrapText } from '../text'
-import { barWordsBox, connectorBox, DEFAULT_PADDING, shapeExtent } from './build'
+import { barWordsBox, connectorBox, DEFAULT_PADDING, labelBlock, rowLabelBeside, shapeExtent } from './build'
 import { distance, distanceToPolyline, pointAlong, polylineLength } from './connectors'
 import { homeLoopBox, homeLoopHeadPath } from './homeLoops'
 import { ownKeyUnder } from './key'
@@ -73,6 +73,12 @@ function scaleOf(bounds: FlatBounds, room: PageRoom): number {
 interface Item {
   shape: FlatShape
   extent: Box
+}
+
+/** The name of a row on the page of a part: left of the part and level with what the part shows of that row; undefined where it shows no shape of it. */
+function rowNameInPart(name: FlatLabel | undefined, shapes: readonly FlatShape[], frame: Box): FlatLabel | undefined {
+  const row = name && shapes.filter((shape) => shape.kind !== 'zone').reduce<Box | null>((box, shape) => unionBox(box, shapeExtent(shape)), null)
+  return row ? rowLabelBeside(name, { ...row, minX: frame.minX }) : undefined
 }
 
 function toBounds(box: Box): FlatBounds {
@@ -409,8 +415,10 @@ function partOf(flat: FlatDiagram, items: readonly Item[], ownZones: ReadonlySet
     homeLoops: layer.homeLoops.flatMap((loop) => (loops.held.has(loop.id) ? [loop] : homeLoopInPart(loop, frame))),
     ...(layer.bands && { bands: layer.bands.flatMap((band) => (bands.held.has(band.id) ? [band] : drawn.has(band.sourceId) ? bandInPart(band, frame) : [])) }),
     ...(layer.barWords && { barWords: layer.barWords.filter((beside) => words.held.has(beside.barId)) }),
+    ...(layer.rowName && { rowName: rowNameInPart(layer.rowName, shapes[index], frame) }),
   }))
-  return ownKeyUnder({ ...flat, bounds: toBounds(frame), layers })
+  const whole = layers.reduce<Box>((box, { rowName }) => (rowName ? (unionBox(box, labelBlock(rowName)) as Box) : box), frame)
+  return ownKeyUnder({ ...flat, bounds: toBounds(whole), layers })
 }
 
 /**

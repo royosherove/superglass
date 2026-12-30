@@ -10,7 +10,7 @@ const withLegend = (): ArchDocument => applyOps(yard(), [{ op: 'addLegend' }]).d
 
 describe('the legends that stand in a diagram', () => {
   it('are none in a drawing that holds no legend', () => {
-    expect(legendsStanding(yard())).toEqual({ zones: [], shapes: [], changed: 0, highest: 0 })
+    expect(legendsStanding(yard())).toEqual({ rows: [], zones: [], shapes: [], changed: 0, highest: 0 })
   })
 
   it('are the one that the operation laid: its zone, then every sample and text, none of them changed', () => {
@@ -19,13 +19,14 @@ describe('the legends that stand in a diagram', () => {
     expect(found.zones.map((zone) => zone.id)).toEqual(['legend-1'])
     expect(found.zones[0]).toBe(laid.nodes['legend-1'])
     expect([...found.shapes].sort()).toEqual(['legend-1', 'legend-1-sample-1', 'legend-1-sample-2', 'legend-1-text-1', 'legend-1-text-2'])
+    expect(found.rows).toEqual([found.shapes.filter((id) => id !== 'legend-1')])
     expect(found).toMatchObject({ changed: 0, highest: 1 })
   })
 
   it('are none where a person deleted the zone: what stood in it is part of no legend', () => {
     const { doc: left } = applyOps(withLegend(), [{ op: 'removeShape', shape: 'legend-1' }])
     const rows = Object.keys(left.nodes).filter((id) => id.startsWith('legend-1-'))
-    expect(legendsStanding(left)).toEqual({ zones: [], shapes: [], changed: 0, highest: 0 })
+    expect(legendsStanding(left)).toEqual({ rows: [], zones: [], shapes: [], changed: 0, highest: 0 })
     // The row holds only where the samples and the texts outlived their zone.
     expect(rows.length).toBe(4)
   })

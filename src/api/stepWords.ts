@@ -1,3 +1,6 @@
+import type { ID } from '../model/types'
+import { showWhole } from './fields'
+
 /**
  * What an agent is told of four things a step of a story can say, each said once and read by the operation, the
  * text of a scenario, the command line and the MCP server.
@@ -6,8 +9,9 @@
 /** What `startsAgain: true` on a step does. */
 export const STARTS_AGAIN_MEANS = 'on a step of one hop: the work starts again at the shape the step leaves, and nothing travels to it'
 
-/** Beside a step that cannot happen because the work is elsewhere: the field that cures it. */
-export const STARTS_AGAIN_FOR_AGENT = '(for an agent: "startsAgain": true on that step)'
+/** Beside a step that cannot happen because the work is elsewhere: the operation that cures it. */
+export const startsAgainBy = (scenario: ID, step: ID): string =>
+  `To start the work again there: { "op": "setScenario", "scenario": ${showWhole(scenario)}, "setStep": { "step": ${showWhole(step)}, "startsAgain": true } }.`
 
 /** What "shows" does: it adds shapes to the stage and takes none off. */
 export const SHOWS_ADDS =

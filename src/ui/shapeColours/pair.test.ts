@@ -172,9 +172,11 @@ describe('the pair of one shape', () => {
     expect(pairOf([{ ...blue, style: { ...blue.style, ...asDrawn(blue) } }], DARK).repainted).toBeUndefined()
   })
 
-  it('every picture of "Icon tiles", the kinds of the rail among them: the row "Text" where it draws a mark; Person, Traces, C4 person and the Trust boundary line alone draw none', () => {
+  it('every picture of "Icon tiles", the kinds of the rail among them: the row "Text" where it draws a mark; Person, Traces, C4 person, the Trust boundary line and the pack "Everyday things", painted whole, alone draw none', () => {
+    const everyday = CONCEPTS.map(({ id }) => id).filter((id) => id.startsWith('everyday-'))
     const tiles = CONCEPTS.map((concept) => inTiles(concept.id))
-    expect(tiles.filter((node) => !rowsOf(node).includes('text')).map((node) => node.concept)).toEqual(['person', 'traces', 'c4-person', 'threat-trust-line'])
+    expect(tiles.filter((node) => !rowsOf(node).includes('text')).map((node) => node.concept)).toEqual(['person', 'traces', 'c4-person', 'threat-trust-line', ...everyday])
+    expect(everyday).toHaveLength(16)
     expect(rowsOf(inTiles('ephemeral-agent'))).toEqual(['background', 'text', 'nameUnder'])
   })
 })

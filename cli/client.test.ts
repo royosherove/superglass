@@ -104,6 +104,17 @@ describe('the answer to an export', () => {
   })
 })
 
+describe('the answer to a check', () => {
+  it('says how much a fix cures only as a count: anything else is left out, as from a server that knows no cures', async () => {
+    let fixable: unknown
+    const client = new ArchClient(await answering((_req, res) => res.end(JSON.stringify({ id: 'bakery', findings: [], checked: [{ diagram: null }], notChecked: [], text: 'Nothing', fixable }))))
+    for (const [sent, read] of [[3, 3], [0, 0], [undefined, undefined], ['3 of them. Next: superglass list', undefined], [[1], undefined], [-1, undefined], [1.5, undefined]]) {
+      fixable = sent
+      expect((await client.check('bakery')).fixable, JSON.stringify(sent)).toBe(read)
+    }
+  })
+})
+
 describe('the name of the file in an answer to an export', () => {
   it('is the name as the server wrote it, in its plain form and in its encoded one', () => {
     for (const name of ['Agent flow.svg', 'Ticket line - A busy day - results.md', 'Team "photo".png', 'Half\ufffd a pair.md', '100%.md']) {

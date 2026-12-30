@@ -1,0 +1,11 @@
+{
+  "name": "Truck",
+  "hint": "Carries many goods over a long way",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#e0682f" },
+  "words": "lorry freight haulage cargo",
+  "run": { "by": "person", "takes": 14400 },
+  "order": 5590
+}

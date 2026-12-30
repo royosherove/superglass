@@ -4,6 +4,7 @@ import type { CheckAsked } from './asked'
 import { checkAnswered } from './check'
 import type { CheckReport, Finding } from './check'
 import { checkSteps } from './checkBound'
+import type { CopyOperation } from './copiesCheck'
 import type { CheckSteps } from './checkBound'
 import { findingKey, planCures } from './cures'
 import type { Cure, CureOperation, CurePlan, WhyLeft } from './cures'
@@ -25,7 +26,7 @@ export interface FindingCure {
   say: string
   /** True for one that the plan tried and kept, which `fix` sends. False for one that whoever draws decides on: it takes something off the picture, gives a name another colour than was chosen, or turns a setting of the drawing. */
   sure: boolean
-  operations: Array<CureOperation | CardOperation | InkOperation | typeof LAY_APART>
+  operations: Array<CureOperation | CardOperation | InkOperation | CopyOperation | typeof LAY_APART>
 }
 
 export interface CuredFinding extends Finding {

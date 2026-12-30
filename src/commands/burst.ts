@@ -24,15 +24,16 @@ let last: { key: string; doc: ArchDocument; at: number } | null = null
  * @param key identifies what is being stepped and on what (same key = same burst)
  * @param fromPhaseOn the store's word for an edit that counts from the phase in hand on, handed on as it is
  * @param byHand the store's word for an edit in which a hand moves shapes, handed on as it is
+ * @param placesOfStage the store's word for an edit whose places are those of the stage, handed on as it is
  * @returns true when the document changed
  */
-export function applyBurst(key: string, recipe: (draft: ArchDocument) => void, fromPhaseOn = false, byHand = false): boolean {
+export function applyBurst(key: string, recipe: (draft: ArchDocument) => void, fromPhaseOn = false, byHand = false, placesOfStage = false): boolean {
   const store = useDoc.getState()
   const before = store.doc
   const now = performance.now()
   const continues =
     last !== null && last.key === key && last.doc === before && now - last.at <= BURST_PAUSE_MS && store.past.length > 0
-  store.apply(recipe, { fromPhaseOn, byHand, ...(continues ? { history: false } : {}) })
+  store.apply(recipe, { fromPhaseOn, byHand, placesOfStage, ...(continues ? { history: false } : {}) })
   const { doc: after, past } = useDoc.getState()
   if (after === before) return false
   // Presses that came back to where the burst began left no step (the store took it back): the next press starts one.

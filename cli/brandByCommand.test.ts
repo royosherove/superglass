@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { startServer } from '../server'
 import type { RunningServer } from '../server'
 import { brandFile } from '../server/brands'
+import { FONT_LIMITS } from '../src/files/fontRead'
+import { madeTtf } from '../src/files/testing/fontMade'
 import { CRUMB, SPOKE } from '../src/look/testing/brandsMadeUp'
 import { EXIT } from './errors'
 import { commandName } from './host/installed'
@@ -98,6 +100,22 @@ describe('superglass brand', () => {
     }
   })
 
+  it('gives a brand its font from files of this computer, and sends nothing where one of them is refused', async () => {
+    const files = { 'kettle.ttf': madeTtf(), 'bold.ttf': madeTtf({ width: () => 610 }), 'closed.ttf': madeTtf({ allows: 2 }), 'photo.ttf': Uint8Array.of(0x89, 0x50, 0x4e, 0x47), 'large.ttf': new Uint8Array(FONT_LIMITS.bytes + 1) }
+    for (const [name, bytes] of Object.entries(files)) await writeFile(path.join(root, name), bytes)
+    await both('brand', 'add', 'spoke.json')
+    const refused = await both('brand', 'font', 'spoke', 'closed.ttf', '--bold', 'photo.ttf')
+    expect([refused.exit, refused.err]).toEqual([EXIT.refused, expect.stringContaining('"closed.ttf": This font says that it may not be put into files (fsType 2). Use one that may, or ask its maker for such a licence. "photo.ttf": This is no .ttf or .woff font.')])
+    expect((await both('brand', 'font', 'spoke', 'large.ttf')).err).toContain('"large.ttf" holds more than a font of a brand may: 512 KB.')
+    expect(JSON.parse((await both('brand', 'show', 'spoke')).out)).toEqual(SPOKE)
+    const given = await both('brand', 'font', 'spoke', 'kettle.ttf', '--bold', 'bold.ttf')
+    expect([given.exit, given.out.split('\n').slice(0, 2)]).toEqual([EXIT.ok, ['The brand "spoke" has the font "Kettle Sans", regular: brands/spoke.regular.ttf, 95 letters measured.', 'The brand "spoke" has the font "Kettle Sans", bold: brands/spoke.bold.ttf, 95 letters measured.']])
+    expect(JSON.parse((await both('brand', 'show', 'spoke')).out).font).toEqual({ name: 'Kettle Sans', regular: 'spoke.regular.ttf', bold: 'spoke.bold.ttf' })
+    expect((await both('brand', 'font', 'spoke', 'bold.ttf')).err).toContain('with no undo: --replace')
+    expect((await both('brand', 'font', 'spoke', 'bold.ttf', '--name', 'Spoke Sans', '--replace')).out).toContain('has the font "Spoke Sans", regular')
+    for (const line of [['font', 'spoke'], ['show', 'spoke', 'kettle.ttf']]) expect((await typed(['brand', ...line, '--dir', shelf])).exit).toBe(EXIT.usage)
+  })
+
   it('lays a brand by its name through apply', async () => {
     await both('brand', 'add', 'crumb.json')
     await writeFile(path.join(root, 'ops.json'), JSON.stringify([{ op: 'addShape', id: 'oven', kind: 'box' }, { op: 'setSettings', brand: 'crumb' }]))
@@ -153,6 +171,29 @@ describe('superglass brand', () => {
     await typed(['new', 'late.json', '--from', 'night.mmd', '--brand', 'crumb'])
     await wears('./late.json')
   }, 30_000)
+
+  it('asks a server nothing about an id that no brand can have, and says which one can', async () => {
+    for (const id of ['.', '..', 'Crumb Two']) {
+      for (const line of [['show', id], ['remove', id], ['add', 'crumb.json', '--as', id]]) {
+        const { exit, err } = await both('brand', ...line)
+        expect([exit, err], `${line.join(' ')}`).toEqual([EXIT.refused, expect.stringContaining('The id of a brand has 1 to 80 lower-case letters')])
+      }
+    }
+  })
+
+  it('says of an answer that is none of a brand that no server of the app is there', async () => {
+    const odd = createServer((req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify(req.url?.startsWith('/api/health') ? { ok: true, name: 'superglass', workspace: served } : { ok: true }))
+    })
+    await new Promise<void>((done) => odd.listen(0, '127.0.0.1', done))
+    const { port } = odd.address() as { port: number }
+    for (const line of [[], ['show', 'crumb'], ['add', 'crumb.json'], ['remove', 'crumb']]) {
+      const ran = await typed(['brand', ...line, '--server', `http://127.0.0.1:${port}`])
+      expect([ran.exit, ran.out, ran.err], line.join(' ')).toEqual([EXIT.unavailable, '', expect.stringContaining('what answered there is not a Superglass server')])
+    }
+    await new Promise((done) => odd.close(done))
+  })
 
   it('says of a server that knows no brands that it is of an older build', async () => {
     const older = createServer((req, res) => {

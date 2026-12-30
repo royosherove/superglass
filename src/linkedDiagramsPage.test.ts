@@ -10,6 +10,8 @@ import { fileOfDiagram, LINKED_DIAGRAM_CONCEPT, OPEN_LINKED } from './model/link
 import { NAME } from './name.mjs'
 import { deadLinksOf, isThere, onOneLine, partUnder, read, tableRowsOf } from './testing/pages'
 import { PART_TITLE } from './ui/inspector/partNames'
+import { PUT_TITLE } from './ui/insideCopy/insideCopyWords'
+import { BRING, TAKE_ORIGINAL } from './ui/insideCopy/updateCopySaid'
 import { DAY_MS } from './ui/linked/checkDue'
 import { COPY_COMMANDS, COPY_ROWS, findingSays, FORGET, KEPT_LIST, QUESTION } from './ui/linked/words'
 import { OPTIONS_TITLE } from './ui/shapeOptions/words'
@@ -22,7 +24,7 @@ const FROM_DOCS = PAGE.replace('docs/', '')
 const PAGE_BEFORE = 'sankey.md'
 
 /** The most lines the page has, and the most letters of one line. */
-const MOST_LINES = 80
+const MOST_LINES = 91
 const MOST_LETTERS = 110
 /** The most lines of README.md. */
 const README_MOST_LINES = 130
@@ -88,6 +90,14 @@ describe('the page on linked diagrams', () => {
     const button = /onClick=\{quick\.openDiagram\}>\s*([^<]+?)\s*<\/Button>/.exec(OPTIONS_PART)?.[1]
     expect(button).toBeDefined()
     expect(page).toContain(`press "${button}" in its options`)
+  })
+
+  it('names the ways to a copy of a diagram as the app names them', () => {
+    const page = onOneLine(read(PAGE))
+    expect(page).toContain(`Right-click a shape, choose "${PUT_TITLE}" and pick`)
+    expect(page).toContain(`"${PART_TITLE.inside}" in the panel says what it is a copy of`)
+    expect(page).toContain(`"${BRING}…" shows what is new in the original and changes nothing until you press "${BRING}"`)
+    expect(page).toContain(`unless you choose "${TAKE_ORIGINAL}"`)
   })
 
   it('names the question before a download and its buttons as the app names them', () => {

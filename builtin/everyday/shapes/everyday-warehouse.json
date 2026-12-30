@@ -1,0 +1,11 @@
+{
+  "name": "Warehouse",
+  "hint": "Where goods stand until they are sent on",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#5b7db8" },
+  "words": "depot stockroom distribution fulfilment",
+  "run": { "by": "person", "takes": 900 },
+  "order": 5540
+}

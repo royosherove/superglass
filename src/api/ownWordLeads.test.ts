@@ -42,13 +42,20 @@ const OWN_WORD_LEADS: readonly (readonly [typed: string, ...answers: string[]])[
   ['bloc', CODE_BLOCK, 'human-in-the-loop', TITLE],
   ['block', CODE_BLOCK, 'human-in-the-loop', TITLE],
   ['blocks', 'human-in-the-loop', TITLE, CODE_BLOCK],
-  ['lock', CODE_BLOCK, 'human-in-the-loop', 'gcp-hyperdisk'],
+  ['lock', CODE_BLOCK, 'human-in-the-loop', 'everyday-door-key'],
   ['locks', 'human-in-the-loop', TITLE, CODE_BLOCK],
   ['ocks', 'human-in-the-loop', TITLE, CODE_BLOCK],
   ['-bl', CODE_BLOCK, 'azure-blob-storage', TITLE],
   ['-blo', CODE_BLOCK, 'azure-blob-storage', TITLE],
   ['-bloc', CODE_BLOCK, TITLE, TERMINAL],
   ['-block', CODE_BLOCK, TITLE, TERMINAL],
+]
+
+/** The same for the shapes of the pack “Everyday things”: letters that they hold in the id of their pack alone, which older shapes hold in a hint. */
+const EVERYDAY_STANDS_UNDER: readonly (readonly [typed: string, ...answers: string[]])[] = [
+  ['ever', 'agent-session', 'on-call', 'inbox'],
+  ['every', 'agent-session', 'inbox', 'agent-console'],
+  ['very', 'agent-session', 'inbox', 'agent-console'],
 ]
 
 /** Typings that Title answers by a word of its own, by the id of its pack typed whole or not at all: their first answer stays, and the two shapes that came into the pack after it stand under it for the name and the id of the pack. */
@@ -66,6 +73,10 @@ const STAYS: readonly (readonly [typed: string, ...answers: string[]])[] = [
 
 describe('who answers a search for a word that a shape holds only in the letters of the id of its pack', () => {
   it.each(OWN_WORD_LEADS)('lists for “%s” the shapes that bear the word themselves first and Title under them', (typed, ...answers) => {
+    expect(firstThree(typed)).toEqual(answers)
+  })
+
+  it.each(EVERYDAY_STANDS_UNDER)('lists for “%s” the older shapes before those of the pack “Everyday things”', (typed, ...answers) => {
     expect(firstThree(typed)).toEqual(answers)
   })
 
@@ -138,7 +149,7 @@ describe('what the rule moves in the whole catalogue', () => {
       return Math.floor((state / 2 ** 32) * below)
     }
   }
-  const MOVED = OWN_WORD_LEADS.map(([typed]) => typed)
+  const MOVED = [...OWN_WORD_LEADS, ...EVERYDAY_STANDS_UNDER].map(([typed]) => typed)
   /** Typings that were asked when Title came, each with every beginning of it, and the words that every object answers to. */
   const ASKED = ['titles', 'heading', 'headline', 'header', 'banner', 'caption', 'text blocks', 'monospace', 'note', 'label', 'name', 'words', 'one', 'large', 'line', 'the', 'font', 'of', 'drawing', 'or', 'part', 'it', 'far', 'reads']
   const WHOLE = ['Title', 'TITLE', 'text blocks title', 'title text', 'big text', 'large text', 'heading text', 'code', 'code block', 'terminal', '__proto__', 'constructor', 'toString', '-', '--']

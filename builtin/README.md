@@ -68,6 +68,8 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   an approval.
 - [Environments](environments/README.md) (`environments`, 8 shapes): Where software and agents run: the environments from dev to production, and the computers
   that agents work on.
+- [Everyday things](everyday/README.md) (`everyday`, 16 shapes): Shops, goods, vehicles and money as shapes: a shop, a parcel, a van, a letter, a till and what
+  stands beside them.
 - [Extensions](extensions/README.md) (`extensions`, 9 shapes): What an agent is given so it can do more: skills, plugins, tools, hooks, standing rules, commands
   and custom agents.
 - [Flow](flow/README.md) (`flow`, 8 shapes): Shapes for any process: steps by people, systems, automation or an AI agent, a decision, a result and a linked

@@ -9,6 +9,7 @@ import type { Catalogue, ConceptInfo } from '../src/api'
 import type { DiagramChecked } from '../src/api/check'
 import { yourPacksSaid } from '../src/api/copiedPackPage'
 import { idToCopy, isPlainId, show, showId } from '../src/api/fields'
+import { copiesBehindSaid, readCopies } from '../src/api/copiesCheck'
 import { NEXT_ROWS, nextOfCheck, nextSaid, readNext } from '../src/api/next'
 import type { NextFacts } from '../src/api/next'
 import { packForTools, setForTools } from '../src/api/packPage'
@@ -76,10 +77,15 @@ export function withKept(text: string, answer: Parameters<typeof keptSaid>[0]): 
   return kept === undefined ? text : `${text}\n\n${kept}`
 }
 
-/** What the check says, and last how much of it can be cured, with what to send for that. `alone`: one diagram was asked for. */
-export function checkedText(checked: CheckedDiagram, alone: boolean): string {
-  const next = nextOfCheck(checked, fixFor(checked, alone))
-  return `${checked.text.trimEnd()}${next === undefined ? '' : `\n${nextSaid(next, 'mcp', { diagram: checked.id }).say}`}`
+/** What the check says, and last how much of it can be cured, with what to send for that where the reader has the tool. `alone`: one diagram was asked for. */
+export function checkedText(checked: CheckedDiagram, alone: boolean, offers: Offers = ALL_TOOLS): string {
+  return [checked.text.trimEnd(), ...nextLine(nextOfCheck(checked, fixFor(checked, alone)), checked.id, offers)].join('\n')
+}
+
+/** The line about the diagrams that hold a copy of the one that was changed and are behind it now; none where there is none. */
+export function copiesLines(answered: unknown): string[] {
+  const copies = readCopies(answered)
+  return copies === undefined ? [] : [copiesBehindSaid(copies, { door: 'mcp' })]
 }
 
 /**
@@ -87,12 +93,14 @@ export function checkedText(checked: CheckedDiagram, alone: boolean): string {
  * `labels[i]` names what operation i was about ("Orders"), for the tools that know.
  * A dry run says so first and last: its lines are what the operations would do, and nothing was changed.
  */
-export function appliedText(applied: Pick<AppliedOps, 'id' | 'revision' | 'results' | 'warnings' | 'keptProperties' | 'keptPropertiesCount' | 'summary' | 'dryRun' | 'next'>, labels: ReadonlyArray<string | undefined> = [], offers: Offers = ALL_TOOLS): string {
+export function appliedText(applied: Pick<AppliedOps, 'id' | 'revision' | 'results' | 'warnings' | 'keptProperties' | 'keptPropertiesCount' | 'summary' | 'dryRun' | 'next' | 'copies'>, labels: ReadonlyArray<string | undefined> = [], offers: Offers = ALL_TOOLS): string {
   const lines = applied.results.map((result, index) => `${index + 1}. ${resultLine(result)}${labels[index] ? ` (${show(labels[index])})` : ''}`)
   const out = applied.dryRun
     ? ['Dry run: nothing was changed. This is what would happen:', ...lines, `${showId(applied.id)} is still at revision ${applied.revision}. Afterwards it would have: ${counts(applied.summary)}.`]
     : [...lines, `${showId(applied.id)} is now at revision ${applied.revision}: ${counts(applied.summary)}.`]
   if (applied.warnings.length > 0) out.push('', 'Warnings:', ...applied.warnings.map((warning) => `- ${warning}`))
+  const copies = copiesLines(applied.copies)
+  if (copies.length > 0) out.push('', ...copies)
   // The properties the drawing keeps without knowing them, by name: no warning, and said last.
   const kept = keptSaid(applied)
   if (kept !== undefined) out.push('', kept)

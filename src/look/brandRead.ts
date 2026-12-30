@@ -1,8 +1,10 @@
+import type { SvgWork } from '../art/readSvg'
 import { isShapeTheme, shapeThemes } from '../art/registry'
 import { didYouMean, Fields, isRecord, LONGEST_ID, show } from '../api/fields'
 import type { Fail, Roads } from '../api/fields'
 import { conceptOf } from '../api/conceptNamed'
 import { readShapeFilter } from '../api/filterRead'
+import { FONT_CUTS, readCut } from '../files/fontCut'
 import { DASHES, GRID_STYLES, LABEL_MODES } from '../model/choices'
 import { BACKGROUNDS, LINE_COLORS, PALETTE } from '../model/defaults'
 import type { Swatch } from '../model/defaults'
@@ -36,8 +38,11 @@ import { readsOn } from './reads'
  * null; read once more it is the same.
  */
 
-/** The most that a brand holds. The bytes are those of the whole text, its pictures too. */
-export const BRAND_LIMITS = { bytes: 64 * 1024, colours: 60, rules: 100, values: 20, pictures: 8, name: 80, faults: 20 } as const
+/**
+ * The most that a brand holds. The bytes are those of the whole text, its pictures too. `work`: the steps that its
+ * pictures may draw together while they are judged, as many as one picture alone; one begins while some are left.
+ */
+export const BRAND_LIMITS = { bytes: 64 * 1024, colours: 60, rules: 100, values: 20, pictures: 8, name: 80, faults: 20, work: 1_000_000 } as const
 
 /** The mark by which a file says that it is a brand. */
 export const BRAND_FORMAT = `${TECH.fileMark.written}-brand`
@@ -46,8 +51,8 @@ export const BRAND_VERSION = 1
 /** Every mark that is read, today's word first. */
 const FORMATS_READ: readonly string[] = TECH.fileMark.read.map((word: string) => `${word}-brand`)
 
-/** Who judges a picture of a brand: `judgeSentArtwork` of ../api/sentArtwork.ts, handed in by a door that takes brands. */
-export type JudgePicture = (svg: string) => { artSvg: string; warnings: string[] } | { refusal: string }
+/** Who judges a picture of a brand: `judgeSentArtwork` of ../api/sentArtwork.ts, handed in by a door that takes brands. `work`: what is left for the pictures of this brand. */
+export type JudgePicture = (svg: string, work: SvgWork) => { artSvg: string; warnings: string[] } | { refusal: string }
 
 export interface BrandRead {
   /** What could be read; absent where it is no brand at all, or where so much is wrong that the reading ended. */
@@ -58,6 +63,8 @@ export interface BrandRead {
   warnings: string[]
   /** The rules that ask for a shape that this copy of the app does not have, where such a rule is left out and is no fault (`readBrandKept`). */
   left?: RuleLeft[]
+  /** The names of the pictures that were left out, where the ones before them drew all that the pictures of a brand may. */
+  picturesLeft?: string[]
 }
 
 /** A rule that was left out, by its place among the rules, the first being 1, and the concept that the catalogue here lacks. */
@@ -77,12 +84,19 @@ export function rulesLeftSays(left: readonly RuleLeft[] = []): string {
   return `${left.length === 1 ? '1 rule of the brand is' : `${left.length} rules of the brand are`} left out, for this copy has no such shape: ${named.join(', ')}${more > 0 ? ` and ${more} more` : ''}. What wears the brand keeps its colours.`
 }
 
+/** What is said of pictures that were left out; nothing where none was. */
+export function picturesLeftSay(left: readonly string[] = []): string {
+  if (left.length === 0) return ''
+  return `${left.length === 1 ? '1 picture of the brand is' : `${left.length} pictures of the brand are`} left out: ${left.map((name) => show(name)).join(', ')}. Together its pictures ask for more work than a brand may: simplify them in a drawing tool.`
+}
+
 class Fault extends Error {}
 class TooManyFaults extends Error {}
 
 /** What is wrong with a brand, told together. */
 class Faults {
   readonly said: string[] = []
+  readonly picturesLeft: string[] = []
   readonly left: RuleLeft[] = []
   /** The rule that is being read, the first being 1. */
   rule = 0
@@ -361,13 +375,32 @@ const FONT_FILE = /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,119}\.(?:ttf|woff)$/i
 
 function readBrandFont(f: Fields, faults: Faults): BrandFont | undefined {
   const name = faults.attempt(() => f.requiredText('name', 'the name of the font', { max: BRAND_LIMITS.name, kept: 'name' }).trim())
-  const files: Pick<BrandFont, 'regular' | 'bold'> = {}
-  for (const cut of ['regular', 'bold'] as const) {
+  const files: Omit<BrandFont, 'name' | 'cuts'> = {}
+  for (const cut of FONT_CUTS) {
     const file = faults.attempt(() => f.taken(cut, (sent) => (typeof sent === 'string' && FONT_FILE.test(sent) ? sent : undefined), `"${f.path(cut)}" must be the bare name of a .ttf or .woff file that lies beside the brand.`))
     if (file) files[cut] = file
   }
   faults.attempt(() => f.finish())
   return name === undefined ? undefined : { name, ...files }
+}
+
+/** The font with what a drawing says that its files were read to, for the cuts that have a file. */
+function withCuts(font: BrandFont, written: unknown, faults: Faults): BrandFont {
+  const cuts: NonNullable<BrandFont['cuts']> = {}
+  for (const cut of FONT_CUTS) {
+    if (font[cut] === undefined || !isRecord(written) || !Object.hasOwn(written, cut)) continue
+    const read = readCut(written[cut])
+    if (read) cuts[cut] = read
+    else faults.tell(`"font.cuts.${cut}" does not say how wide the letters of a font are.`)
+  }
+  return Object.keys(cuts).length > 0 ? { ...font, cuts } : font
+}
+
+/** The copy that a drawing keeps without what its font files were read to: that is no part of the brand's bytes, and is held to counts of its own (`readCut`). */
+function cutsApart(value: unknown): { rules: unknown; cuts?: unknown } {
+  if (!isRecord(value) || !Object.hasOwn(value, 'font') || !isRecord(value.font) || !Object.hasOwn(value.font, 'cuts')) return { rules: value }
+  const { cuts, ...font } = value.font
+  return { rules: { ...value, font }, cuts }
 }
 
 /** The name of a colour or of a picture of the brand: found whatever its letters' case, so it is kept in small ones. */
@@ -403,20 +436,30 @@ function readColours(f: Fields, faults: Faults): Swatch[] {
   })
 }
 
+/**
+ * The pictures of a brand, judged on one bound of work for all of them: the logo first, so that no other picture
+ * takes its place, and the rest as they stand. One that comes past the bound is left out.
+ */
 function readPictures(f: Fields, judge: JudgePicture, faults: Faults, warnings: string[]): Record<string, string> {
-  const pictures: Array<[string, string]> = []
-  for (const [name, key, inside] of named(f, 'pictures', BRAND_LIMITS.pictures, faults)) {
+  const written = named(f, 'pictures', BRAND_LIMITS.pictures, faults)
+  const work: SvgWork = { left: BRAND_LIMITS.work }
+  const kept = new Map<string, string>()
+  for (const [name, key, inside] of written.toSorted(([a], [b]) => Number(b === 'logo') - Number(a === 'logo'))) {
     const svg = faults.attempt(() => inside.requiredText(key, 'the picture as SVG', { max: BRAND_LIMITS.bytes }))
     if (svg === undefined) continue
-    const judged = judge(svg)
+    if (work.left <= 0) {
+      faults.picturesLeft.push(name)
+      continue
+    }
+    const judged = judge(svg, work)
     if ('refusal' in judged) {
       faults.tell(`"${inside.path(key)}" cannot be used: ${judged.refusal}`)
       continue
     }
-    pictures.push([name, judged.artSvg])
+    kept.set(name, judged.artSvg)
     warnings.push(...judged.warnings.map((warning) => `"${inside.path(key)}": ${warning}`))
   }
-  return Object.fromEntries(pictures)
+  return Object.fromEntries(written.flatMap(([name]) => (kept.has(name) ? [[name, kept.get(name)!]] : [])))
 }
 
 /** Whether a brand's text is within its bytes. A text is never shorter in bytes than in letters, so a long one is not written out to be counted. */
@@ -442,7 +485,7 @@ function readHeld(value: unknown, leavesOut: boolean, read: (f: Fields, faults: 
   const warnings: string[] = []
   try {
     const brand = read(new Fields(value, faults.fail), faults, warnings)
-    return { ...(brand && { brand }), faults: faults.said, warnings, ...(faults.left.length > 0 && { left: faults.left }) }
+    return { ...(brand && { brand }), faults: faults.said, warnings, ...(faults.left.length > 0 && { left: faults.left }), ...(faults.picturesLeft.length > 0 && { picturesLeft: faults.picturesLeft }) }
   } catch (error) {
     if (!(error instanceof TooManyFaults)) throw error
     return { faults: faults.said, warnings: [] }
@@ -497,12 +540,13 @@ export function readBrandText(text: string, judge: JudgePicture, stands = false)
 
 /** The copy of a brand that a drawing keeps in its settings (`keptOfBrand`): it holds no picture, so nobody is asked to judge one, and a rule for a shape that is not here is left out. */
 export function readBrandKept(value: unknown): Omit<BrandRead, 'brand'> & { brand?: BrandKept } {
-  return readHeld(value, true, (f, faults) => {
+  const { rules, cuts } = cutsApart(value)
+  return readHeld(rules, true, (f, faults) => {
     const id = faults.attempt(() => f.text('id', { max: BRAND_LIMITS.name, empty: false, asWritten: true, kept: 'name' }))
     const name = readName(f, faults)
     const parts = readParts(f, [], faults)
     faults.attempt(() => f.finish())
-    return name === undefined ? undefined : { ...(id !== undefined && { id }), name, ...parts }
+    return name === undefined ? undefined : { ...(id !== undefined && { id }), name, ...parts, ...(parts.font && { font: withCuts(parts.font, cuts, faults) }) }
   })
 }
 

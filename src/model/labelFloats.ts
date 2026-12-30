@@ -9,3 +9,12 @@ import type { ArchDocument, NodeStyle } from './types'
 export function labelFloats(doc: Pick<ArchDocument, 'settings'>, node: { style: Pick<NodeStyle, 'labelMode'> }): boolean {
   return (node.style.labelMode ?? doc.settings.labelMode) === 'billboard'
 }
+
+/**
+ * True where a name that belongs under its shape, as under a picture or a figure of parts, floats over it instead:
+ * where the shape itself says so. The setting of the drawing leaves such a name under its shape, since floating it
+ * covers what stands behind.
+ */
+export function captionFloats(node: { style: Pick<NodeStyle, 'labelMode'> }): boolean {
+  return node.style.labelMode === 'billboard'
+}

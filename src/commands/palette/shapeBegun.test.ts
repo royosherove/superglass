@@ -115,6 +115,8 @@ const FACTORY = 'factory: factory.interface.factory' // Factory engineer, Factor
 const LEARN = 'learn: help.tutorials' // Learn station
 const TRACE = 'trace: edit.mark' // Traces and evals. Greyed with nothing selected: a greyed row stays where its name puts it.
 // A WORD THAT THE TABLES OF ./alsoSaid.ts GIVE IT.
+const CARD = 'card: whatIs.open' // Card terminal
+const CARD_STAYS = 'card: settings.cardStay' // Card terminal. The simple UI leads with the command that lets the card stay.
 const CHANGE = 'change: shape.turnInto' // Change stream
 const CHAT = 'chat: agent.chat' // Chat message, ChatGPT Desktop
 const LINE = 'line: tool.connect' // Linear
@@ -131,23 +133,21 @@ const CHECK = 'check: arrange.checkPicture' // Check point
 const HAND = 'hand: tool.hand' // Handoff, Handoff from an agent
 const HOLD = 'hold: run.follow' // Holdout scenarios
 const LINE_COLOUR = 'line: style.line.ink' // Linear. The classic Basic list leads with the colour of a line where the others lead with the tool that draws one.
+const LET = 'let: layer.letDown' // Letter
+const MARK = 'mark: edit.mark' // Market stall
 const OPEN = 'open: file.open' // OpenCode, OpenRouter, OpenAI in AWS Bedrock, Open 3D Engine
 const RUN = 'run: run.toggle' // Run log
 const STOP = 'stop: agent.stop' // Stop and ask
 const STOP_AND = 'stop and: flow.stop' // Stop and ask. Its first two words: the lists of Basic offer the command.
 const TOP = 'top: view.top' // Topic
 const WHAT = 'what: whatIs.open' // WhatsApp
-// A BEGINNING THAT THE SAMPLE MEETS, of a shape that leads only where it is named (`onlyNamed` of ./stepsAside.ts): the command that led before it came leads.
-const FAS = 'fas: run.faster' // Fast read copy
-const FAS_IN_BASIC = 'fas: flow.faster' // Fast read copy. The lists of Basic play the data flow faster where the other two play the scenario.
-const UNT = 'unt: layer.tickNone' // Untrusted-input filter
 
 /** Which of them each list holds, in the order of the letters. */
 const STAYS_A_COMMAND: Record<string, readonly string[]> = {
-  'full B0': [BACK, STEP_BACKWARD, CHANGE, CHAT, CHECK, FACTORY, FAS, HAND, HOLD, LEARN, LINE, LIVE, NEW, OPEN, PACK, RUN, SEARCH, SHARE, STOP, TOP, TRACE, UNT, WHAT],
-  'full BASIC': [AGENT, BACK, BACKWARD, CHANGE, CHECK, FACTORY, FAS_IN_BASIC, HAND, LEARN, LINE_COLOUR, LIVE, OPEN, PACK, STOP_AND, STOP, TOP, TRACE, UNT, WHAT],
-  'lean B0': [BACK, STEP_BACKWARD, CHANGE, CHAT, CHECK, FACTORY, FAS, HAND, HOLD, LEARN, LINE, LIVE, NEW, OPEN, PACK, RUN, SEARCH, SHARE, STOP, TOP, TRACE, UNT, WHAT],
-  'lean BASIC': [BACK, BACKWARD, CHANGE, CHAT, CHECK, FACTORY, FAS_IN_BASIC, HAND, LEARN, LINE, LIVE, NEW, OPEN, PACK, SEARCH, SHARE, STOP_AND, STOP, TOP, TRACE, UNT, WHAT],
+  'full B0': [BACK, STEP_BACKWARD, CARD, CHANGE, CHAT, CHECK, FACTORY, HAND, HOLD, LEARN, LET, LINE, LIVE, MARK, NEW, OPEN, PACK, RUN, SEARCH, SHARE, STOP, TOP, TRACE, WHAT],
+  'full BASIC': [AGENT, BACK, BACKWARD, CARD, CHANGE, CHECK, FACTORY, HAND, LEARN, LET, LINE_COLOUR, LIVE, MARK, OPEN, PACK, STOP_AND, STOP, TOP, TRACE, WHAT],
+  'lean B0': [BACK, STEP_BACKWARD, CARD_STAYS, CHANGE, CHAT, CHECK, FACTORY, HAND, HOLD, LEARN, LET, LINE, LIVE, MARK, NEW, OPEN, PACK, RUN, SEARCH, SHARE, STOP, TOP, TRACE, WHAT],
+  'lean BASIC': [BACK, BACKWARD, CARD_STAYS, CHANGE, CHAT, CHECK, FACTORY, HAND, LEARN, LET, LINE, LIVE, MARK, NEW, OPEN, PACK, SEARCH, SHARE, STOP_AND, STOP, TOP, TRACE, WHAT],
 }
 
 describe('the list as “/” opens it, the key that adds a shape by its name', () => {

@@ -1,14 +1,18 @@
 import * as THREE from 'three'
 import { layoutHomeLoops, ringPoint, ringRun } from '../../geometry/homeLoopLayout'
 import type { LaidHomeLoop } from '../../geometry/homeLoopLayout'
+import { labelBox } from '../../geometry/connectorText'
 import { getRoutes } from '../../geometry/routing'
 import { boxAround, contentBounds, nodeBaseY, unrotateLocal } from '../../model/geometry'
 import type { Box3, Rect2 } from '../../model/geometry'
 import { layerElevation, visibleEdges, visibleNodes } from '../../model/layers'
+import { connectorTextSize } from '../../model/textSize'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { nameOnStage } from '../nodes/labelLayout'
 import { wordsBox } from '../sankey/labelPlace'
-import { nameTabsOnStage } from './sheets/nameTabs'
+import { nameTabsOnStage, rowNamesOnPage } from './sheets/nameTabs'
+import { rowNames, rowNamesBox } from './sheets/rowNames'
+import type { RowName } from './sheets/rowNames'
 import { layerSheet, stackSheet } from './sheets/sheetBox'
 
 /**
@@ -242,6 +246,51 @@ function withLines(box: Box3, doc: ArchDocument, shown: ReadonlySet<ID> | null =
   return lines.length > 0 ? boxAround([box, ...lines]) : box
 }
 
+/** Everything visible as it is drawn, without the sheets of the layers and without their names. */
+function drawnBox(doc: ArchDocument, spatial: boolean): Box3 {
+  const parts = [contentBounds(doc), captionsLieFlat(doc, spatial) ? visibleCaptionsBox(doc) : null, wordsBox(doc)].filter((one) => one !== null)
+  return withLines(boxAround(parts), doc)
+}
+
+/** The names of the layers on the page of a flat view that lays them apart (./sheets/rowNames.ts), and where the drawing begins that they stand left of. */
+export interface NamesOfRows {
+  names: readonly RowName[]
+  left: number
+}
+
+const rowNamesCache = new WeakMap<ArchDocument, NamesOfRows | null>()
+let lastNames: NamesOfRows | null = null
+
+const sameNames = (a: NamesOfRows, b: NamesOfRows): boolean =>
+  a.left === b.left && a.names.length === b.names.length && a.names.every(({ layer, text, middle }, at) => layer === b.names[at].layer && text === b.names[at].text && middle === b.names[at].middle)
+
+/**
+ * The names of the layers of a drawing as the flat view draws it, or null where the page names none. The same object
+ * for as long as they say the same at the same places, however the drawing changes beside that. A connector's words
+ * count for where the drawing begins: a name stands on nothing.
+ */
+export function namesOfRows(drawn: ArchDocument): NamesOfRows | null {
+  if (!rowNamesOnPage(drawn)) return null
+  let found = rowNamesCache.get(drawn)
+  if (found !== undefined) return found
+  const names = rowNames(drawn)
+  found = null
+  if (names.length > 0) {
+    let left = drawnBox(drawn, false).min.x
+    const routes = getRoutes(drawn)
+    for (const edge of visibleEdges(drawn)) {
+      const route = edge.label ? routes.get(edge.id) : undefined
+      const words = route && labelBox(edge.label, route.labelAt, connectorTextSize(edge, drawn.settings))
+      if (words) left = Math.min(left, words.minX)
+    }
+    found = { names, left }
+    if (lastNames && sameNames(lastNames, found)) found = lastNames
+    lastNames = found
+  }
+  rowNamesCache.set(drawn, found)
+  return found
+}
+
 /**
  * What "fit" should frame: the given nodes, or everything visible (shapes with the names under them, the words
  * beside the bars of a Sankey, connectors and loops). `withSheets` says it is the 3D view: it adds the layer sheets with the reach of their
@@ -252,6 +301,8 @@ function withLines(box: Box3, doc: ArchDocument, shown: ReadonlySet<ID> | null =
  * `shown` is the "show only" set (docs/ARCHITECTURE.md §4.17), or null when everything is on the stage. While it
  * is set, "everything" is the shapes that are shown with the connectors and the loops between them: what is out
  * of sight does not count, and neither do the sheets, which are as large as the whole diagram.
+ *
+ * In the flat view with the layers laid apart their names are part of everything, `namesGrown` times their usual size.
  */
 export function fitBox(
   doc: ArchDocument,
@@ -259,6 +310,7 @@ export function fitBox(
   withSheets: boolean,
   shown: ReadonlySet<ID> | null = null,
   fromNorth = false,
+  namesGrown = 1,
 ): Box3 {
   if (ids && ids.length > 0) return shapesBox(doc, ids, withSheets)
   if (shown) {
@@ -272,13 +324,13 @@ export function fitBox(
       return withLines(box, doc, shown)
     }
   }
-  let box = contentBounds(doc)
-  const captions = captionsLieFlat(doc, withSheets) ? visibleCaptionsBox(doc) : null
-  if (captions) box = boxAround([box, captions])
-  const words = wordsBox(doc)
-  if (words) box = boxAround([box, words])
-  box = withLines(box, doc)
-  const sheets = withSheets && nameTabsOnStage(doc) ? sheetsBox(doc, fromNorth) : null
+  const box = drawnBox(doc, withSheets)
+  if (!withSheets) {
+    const rows = namesOfRows(doc)
+    const names = rows && rowNamesBox(rows.names, rows.left, namesGrown)
+    return names ? boxAround([box, { min: { x: names.minX, y: box.min.y, z: names.minZ }, max: { x: names.maxX, y: box.min.y, z: names.maxZ } }]) : box
+  }
+  const sheets = nameTabsOnStage(doc) ? sheetsBox(doc, fromNorth) : null
   return sheets ? boxAround([box, sheets]) : box
 }
 

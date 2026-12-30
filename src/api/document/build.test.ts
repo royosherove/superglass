@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { QUIET_MEANS } from '../../factory/whileQuiet'
+import { quietMeans } from '../../factory/whileQuiet'
 import { setCover } from '../../model/cover'
 import { addDecision } from '../../model/decisions'
 import { WITH_A_MARK, marksReadWhereQuoted } from '../../model/decisions.testkit'
@@ -301,7 +301,7 @@ describe('a drawing that is not a factory, or has nothing to say', () => {
   it('of a drawing in which nothing says how work runs says so in a reader\'s words, in place of the scenarios and the check', () => {
     const made = designDocument(boxes(true), { made: MADE })
     expect(sectionsOf(made)).toEqual(['title', 'short', 'glance', 'layers', 'made'])
-    expect(blocksOf(made)).toContainEqual({ block: 'words', words: QUIET_MEANS })
+    expect(blocksOf(made)).toContainEqual({ block: 'words', words: quietMeans(boxes(true)) })
     // A client opens this file: an operation is an agent's to send, and none is written for them.
     expect(documentMarkdown(made)).not.toMatch(/"op"|setFactory/)
     expect(made.scenariosRun).toBe(0)

@@ -5,6 +5,7 @@ import { isRefusal, planInsert } from '../../model/block'
 import type { Block, InsertAt, InsertHints } from '../../model/block'
 import type { ArchDocument, ID, Selection } from '../../model/types'
 import { historyStep, useDoc } from '../../store/docStore'
+import { placeInFile } from '../../store/partOfPage'
 import { useUI } from '../../store/uiStore'
 import { insertHints, namedAsDrawn, pointedAt, toFix } from './hints'
 import { placeAsked } from './offered'
@@ -19,8 +20,8 @@ import { didSay, INSERT_A_BLOCK } from './words'
 export function placeInHand(): InsertAt | string {
   const place = placeAsked(currentDoc(), useUI.getState().selection)
   if (typeof place === 'string' || place.on !== undefined || place.after !== undefined) return place
-  const layer = useUI.getState().activeLayerId
-  return { around: pointedAt(layer), layer }
+  const { layer, at } = placeInFile(pointedAt(useUI.getState().activeLayerId))
+  return { around: at, layer }
 }
 
 /** Opens the dialog, or says in a toast what to select first. */

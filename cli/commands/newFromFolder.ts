@@ -8,22 +8,26 @@ import { createFromOps } from '../../src/api'
 import type { DocumentSummary } from '../../src/api'
 import { withEqualJoined } from '../../src/api/equalWarnings'
 import { isPlainId, LONGEST_ID, show, showBare, showSome } from '../../src/api/fields'
+import { originalId } from '../../src/api/originals'
 import { withoutEnd } from '../../src/api/refusedEnds'
 import { takenSaid } from '../../src/api/takenId'
 import { byCodeUnit } from '../../src/openFactory'
 import { flag, readOps } from '../args'
 import type { Parsed } from '../args'
 import type { Context, Outcome } from '../command'
+import { ServerOlder, ServerUnreachable } from '../client'
 import { CliError, EXIT, toCliError, UsageError } from '../errors'
 import { counts, plural } from '../format'
 import { commandName } from '../host/installed'
 import { bytesUpTo } from '../io'
 import { failsForAll, labelsSaid, oneByOne, placeTyped } from '../many'
-import type { Item } from '../many'
+import type { Item, Ran } from '../many'
 import { nextTyped } from '../nextTyped'
 import { pathSaid } from '../pathSaid'
+import { commandOver } from '../toCopy'
 import { expandHome, resolveWhere } from '../where'
 import type { Where } from '../where'
+import { withFilesRead } from './fromFile'
 
 /**
  * `new --from-ops <folder>`: every `<id>.ops.json` of the folder makes the diagram `<id>`, in the order of the
@@ -146,14 +150,18 @@ async function standingIn(where: Where): Promise<{ taken: ReadonlySet<string>; d
  * workspace stands on another computer its packs are not known here, so the operations are not tried and the
  * server refuses them in their turn. `last`: operations that follow those of every file.
  */
-async function tried(folder: string, names: readonly string[], { taken, dir }: { taken: ReadonlySet<string>; dir?: string }, { replace, strict, last }: { replace: boolean; strict: boolean; last: readonly unknown[] }): Promise<Tried[]> {
+async function tried(folder: string, names: readonly string[], { taken, dir }: { taken: ReadonlySet<string>; dir?: string }, { replace, strict, last, io }: { replace: boolean; strict: boolean; last: readonly unknown[]; io: Context['io'] }): Promise<Tried[]> {
   const files = names.map((from) => {
     const stem = from.slice(0, -ENDING.length)
     return { from, stem, id: isPlainId(stem) ? stem : undefined, near: isPlainId(stem) ? stem : idNear(stem) }
   }).sort((a, b) => byCodeUnit(a.stem, b.stem) || byCodeUnit(a.from, b.from))
   /** The ids that this run makes. */
   const coming = new Set(files.flatMap(({ id }) => id ?? []))
-  const built = (id: string, ops: readonly unknown[]): string[] => (dir === undefined ? [] : withEqualJoined(createFromOps(id, ops, { packsOf: dir, brands: brandsOf(dir), hasDiagram: (asked) => coming.has(asked) || taken.has(asked), strict })).warnings)
+  const hasDiagram = (asked: string): boolean => coming.has(asked) || taken.has(asked)
+  /** The other diagram that a text is the id of, or the name that such an id is made from: as the workspace tells a batch, with those of the folder in sight. */
+  const otherCalled = (text: string, itself: string): string | undefined => [originalId(text), /[a-z0-9]/i.test(text) ? slugify(text) : null].find((asked): asked is string => asked !== null && asked !== itself && hasDiagram(asked))
+  const built = (id: string, ops: readonly unknown[]): string[] =>
+    dir === undefined ? [] : withEqualJoined(createFromOps(id, ops, { packsOf: dir, brands: brandsOf(dir), hasDiagram, diagramCalled: (text) => otherCalled(text, id), strict })).warnings
 
   const all: Tried[] = []
   for (const { from, stem, id, near } of files) {
@@ -165,7 +173,7 @@ async function tried(folder: string, names: readonly string[], { taken, dir }: {
     let ops: unknown[] = []
     let warnings: string[] = []
     try {
-      ops = [...readOps(await textIn(folder, from), showBare(from)), ...last]
+      ops = [...(await withFilesRead(readOps(await textIn(folder, from), showBare(from)), folder, io)), ...last]
       warnings = built(id ?? stem, ops)
     } catch (error) {
       // Whatever is wrong with it, it is a refusal of that file: the command line is right, and the others go on.
@@ -259,6 +267,68 @@ function nothingMade({ io, json }: Context, all: readonly Tried[], left: LeftOut
   }
 }
 
+/** Said where `strict` refused a file and the workspace is on another computer: no file is tried here with the others in sight. */
+const linksThereSaid = (dryRun: boolean, replace: boolean): string =>
+  `The workspace is on another computer: there a link to a diagram of this folder is a warning until that diagram is made.${dryRun ? '' : ` Where that was all, run the same command again${replace ? '' : ' with --replace'}.`}`
+
+/**
+ * What became of the diagram of a file that has no answer: `none`, a refusal or a server that was never reached;
+ * `written`, by a server of an earlier version, though it was only to be tried, or only without a warning; `unknown`,
+ * where the failure may have come after the writing, as where the connection ended or the disk failed.
+ */
+type Became = 'none' | 'written' | 'unknown'
+
+function becameOf(error: unknown): Became {
+  if (error instanceof ServerOlder) return error.wrote ? 'written' : 'none'
+  if (error instanceof ServerUnreachable) return error.reached ? 'unknown' : 'none'
+  const { exit } = toCliError(error)
+  return exit === EXIT.failed || exit === EXIT.unavailable ? 'unknown' : 'none'
+}
+
+/** How a run over the folder is told at its end. */
+interface FolderRun {
+  left: LeftOut
+  dryRun: boolean
+  replace: boolean
+  /** True where `strict` was asked of a workspace on another computer. */
+  strictFar: boolean
+  /** The ids whose drawing was replaced. */
+  replaced: readonly string[]
+  /** How many of the drawings stood there already, so that nothing was written. */
+  alike: number
+  /** The files of which no diagram stood before the run, and none was seen made. */
+  missing: ReadonlySet<string>
+  /** Of each file that has no answer, what became of it. */
+  became: ReadonlyMap<string, Became>
+  /** The place as it was typed. */
+  place: string
+}
+
+/** The last lines of a run: what was left out, what to know of a link or an undo, and how many were made. */
+function endSaid({ of, done, failed, notTried }: Ran, { left, dryRun, replace, strictFar, replaced, alike, missing, became, place }: FolderRun): string {
+  const those = (one: Became): string[] => failed.filter((label) => (became.get(label) ?? 'none') === one)
+  const [none, written, unknown] = [those('none'), those('written'), those('unknown')]
+  const about = [...leftSaid(left), ...(strictFar && none.length > 0 ? [linksThereSaid(dryRun, replace)] : [])]
+  const rest = notTried > 0 ? ` ${notTried} not tried.` : ''
+  if (dryRun) {
+    const said = written.length > 0 ? `This was no dry run: the server wrote ${labelsSaid(written)}.` : `Dry run: nothing was made. ${done} of ${plural(of, 'file')} can be made.`
+    return [...about, `${said}${none.length > 0 ? ` Refused: ${labelsSaid(none)}.` : ''}${unknown.length > 0 ? ` No answer for: ${labelsSaid(unknown)}.` : ''}${rest}`].join('\n')
+  }
+  const gone = none.filter((label) => missing.has(label))
+  const finds = gone.length === 0 ? '' : ` A command on ${gone.length < none.length ? labelsSaid(gone) : gone.length === 1 ? 'it' : 'one of them'} finds no diagram.`
+  return [
+    ...about,
+    ...(replaced.length > 0 ? [`What was changed by hand in a diagram that was replaced is in its earlier state: ${commandName()} undo ${replaced[0]}${place}`] : []),
+    ...(unknown.length > 0 ? [`Not known whether it was written: ${labelsSaid(unknown)}. To see what stands there: ${commandOver('outline', unknown[0])}${place}`] : []),
+    [
+      `Made ${done - alike} of ${of}${alike > 0 ? `, ${alike} already there` : ''}.`,
+      ...(written.length > 0 ? [`Written, but not held to --strict: ${labelsSaid(written)}.`] : []),
+      ...(unknown.length > 0 ? [`Not known: ${labelsSaid(unknown)}.`] : []),
+      ...(none.length > 0 ? [`Not made: ${labelsSaid(none)}.${finds}`] : []),
+    ].join(' ') + rest,
+  ].join('\n')
+}
+
 /** Makes a diagram of each file of operations in the folder. `last`: operations that follow those of every file. */
 export async function newFromFolder(ctx: Context, args: Parsed, folder: string, last: readonly unknown[], make: MakeOne): Promise<Outcome> {
   refuseOfOne(args)
@@ -274,15 +344,14 @@ export async function newFromFolder(ctx: Context, args: Parsed, folder: string, 
   const standing = await standingIn(where)
   // All go to the place that was asked what stands there, also where its server ends meanwhile.
   const there: Context = { ...ctx, globals: where.kind === 'server' ? { server: where.client.url } : { dir: where.workspace.dir } }
-  const read = await tried(folder, names, standing, { replace, strict, last })
+  const read = await tried(folder, names, standing, { replace, strict, last, io: ctx.io })
   const all = replace ? await askedInPlace(read, standing.taken, (id, ops) => make(there, { id, replace, ops, asking: true })) : read
   if (!flag(args, 'skip-refused') && all.some(({ refusals }) => refusals.length > 0)) return nothingMade(ctx, all, left, replace)
 
   const replaced: string[] = []
-  /** How many of the drawings stood there already, so that nothing was written. */
   let alike = 0
-  /** The files of which no diagram stands when the run ends. */
   const missing = new Set(all.filter(({ id }) => id === undefined || !standing.taken.has(id)).map(({ label }) => label))
+  const became = new Map<string, Became>()
   const items = all.map(({ id, from, label, ops, warnings, refusals }): Item => ({
     label,
     named: { ...(id === undefined ? {} : { id }), from },
@@ -290,6 +359,7 @@ export async function newFromFolder(ctx: Context, args: Parsed, folder: string, 
       if (id === undefined || refusals.length > 0) throw asOne(refusals)
       // Where the operations were tried here, their warnings were judged with every diagram of the folder in sight.
       const { json } = await make(there, { id, replace, ops, asking: dryRun, strict: strict && standing.dir === undefined }).catch((error: unknown) => {
+        became.set(label, becameOf(error))
         throw asOne([toCliError(error)])
       })
       const answer = json as Parameters<typeof madeSaid>[0] & { warnings?: readonly string[] }
@@ -303,15 +373,6 @@ export async function newFromFolder(ctx: Context, args: Parsed, folder: string, 
     },
   }))
   const place = placeTyped(ctx.globals)
-  const ran = await oneByOne(ctx, items, ({ of, done, failed, notTried }) => {
-    if (dryRun) return [...leftSaid(left), `Dry run: nothing was made. ${done} of ${plural(of, 'file')} can be made.${failed.length > 0 ? ` Refused: ${labelsSaid(failed)}.` : ''}${notTried > 0 ? ` ${notTried} not tried.` : ''}`].join('\n')
-    const gone = failed.filter((label) => missing.has(label))
-    const none = gone.length === 0 ? '' : ` A command on ${gone.length < failed.length ? labelsSaid(gone) : gone.length === 1 ? 'it' : 'one of them'} finds no diagram.`
-    return [
-      ...leftSaid(left),
-      ...(replaced.length > 0 ? [`What was changed by hand in a diagram that was replaced is in its earlier state: ${commandName()} undo ${replaced[0]}${place}`] : []),
-      `Made ${done - alike} of ${of}${alike > 0 ? `, ${alike} already there` : ''}.${failed.length > 0 ? ` Not made: ${labelsSaid(failed)}.${none}` : ''}${notTried > 0 ? ` ${notTried} not tried.` : ''}`,
-    ].join('\n')
-  })
-  return { ...ran, ...(!dryRun && (ran.json as { done: number }).done > 0 && { next: nextTyped({ id: 'check-all' }, '', place) }), json: { ...(ran.json as Record<string, unknown>), leftOut: left, ...(dryRun && { dryRun, made: false }) } }
+  const ran = await oneByOne(ctx, items, (counted) => endSaid(counted, { left, dryRun, replace, strictFar: strict && standing.dir === undefined, replaced, alike, missing, became, place }))
+  return { ...ran, ...(!dryRun && (ran.json as { done: number }).done > 0 && { next: nextTyped({ id: 'check-all' }, '', place) }), json: { ...(ran.json as Record<string, unknown>), leftOut: left, ...(dryRun && { dryRun, made: [...became.values()].includes('written') }) } }
 }

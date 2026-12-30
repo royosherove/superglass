@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { FACTORY_VIEW_IDS, FACTORY_VIEW_NAMES } from '../../../api/view'
-import { NO_LOAD_BY_ACTION } from '../../../factory/whileQuiet'
+import { noLoadByAction } from '../../../factory/whileQuiet'
+import { createDocument } from '../../../model/defaults'
 import { factoryViewParts } from '../slots'
 
 /*
@@ -12,6 +13,6 @@ describe('what an action is told where it asks for a load of such a drawing', ()
     await Promise.all(FACTORY_VIEW_IDS.map((view) => import(`../${view}/index.ts`)))
     const playLoad = FACTORY_VIEW_IDS.filter((view) => factoryViewParts(view).part === 'load').map((view) => FACTORY_VIEW_NAMES[view])
     expect(playLoad.length).toBeGreaterThan(0)
-    expect(NO_LOAD_BY_ACTION).toContain(`(the views ${playLoad.join(' and ')} work the load out as they open)`)
+    expect(noLoadByAction(createDocument('Bakery'))).toContain(`(the views ${playLoad.join(' and ')} work the load out as they open)`)
   })
 })

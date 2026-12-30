@@ -1,6 +1,7 @@
 import { createNode } from '../../model/defaults'
 import type { NewNodeInput } from '../../model/defaults'
 import { isLayerVisible } from '../../model/layers'
+import { apartOnStage } from '../../store/apartOnStage'
 import { useDoc } from '../../store/docStore'
 import { isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
@@ -22,7 +23,7 @@ const LANDING_STEP = 10
  * stage for as long as it is (docs/ARCHITECTURE.md §4.17).
  */
 export function landingSpot(input: NewNodeInput, at: Spot): Spot {
-  const { doc } = useDoc.getState()
+  const doc = apartOnStage(useDoc.getState().doc)
   const flat = useUI.getState().viewMode === '2d'
   const taken = Object.values(doc.nodes)
     .filter((n) => n.kind !== 'zone' && isNodeShown(n.id) && (n.layerId === input.layerId || (flat && isLayerVisible(doc, n.layerId))))

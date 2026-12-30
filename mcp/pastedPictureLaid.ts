@@ -249,9 +249,9 @@ async function picturesKept(client: ArchClient, pictures: readonly PastedPicture
  *
  * @throws Error `PASTED.tooMany`, `PASTED.tooLargeForNote`, `PASTED.pastRoom`, as `askedPictures`, `whyNotShown`, `pictureHeld` and `keptInStore`, and what the operations refuse
  */
-export async function appliedWithPictures(client: ArchClient, chat: string | undefined, id: string, ops: readonly unknown[], ifRevision?: number, dryRun = false, strict = false): Promise<AppliedOps> {
+export async function appliedWithPictures(client: ArchClient, chat: string | undefined, id: string, ops: readonly unknown[], ifRevision?: number, dryRun = false, strict = false, notedCopies = false): Promise<AppliedOps> {
   const named = chat === undefined ? [] : placesNamed(ops)
-  if (chat === undefined || named.length === 0) return client.applyOps(id, ops, ifRevision, dryRun, strict)
+  if (chat === undefined || named.length === 0) return client.applyOps(id, ops, ifRevision, dryRun, strict, notedCopies)
   const asked = different(named)
   if (asked.length > PICTURES_A_CALL) throw new Error(PASTED.tooMany)
   // Asked before a picture is: a diagram that is not there is refused as ever, and its name is tried as an id with no picture asked twice.
@@ -260,8 +260,8 @@ export async function appliedWithPictures(client: ArchClient, chat: string | und
   for (const at of asked) pictures.push(await pastedPicture(client, chat, at))
   heldForNotes(named, pictures)
   const laid = ops.map((op) => withCards(op, pictures))
-  const tried = await client.applyOps(id, laid, ifRevision, true, strict)
+  const tried = await client.applyOps(id, laid, ifRevision, true, strict, notedCopies)
   if (dryRun) return tried
   await picturesKept(client, pictures.filter((one) => named.some(({ at, inNote }) => !inNote && samePlace(one, at))))
-  return client.applyOps(id, laid, ifRevision, false, strict)
+  return client.applyOps(id, laid, ifRevision, false, strict, notedCopies)
 }

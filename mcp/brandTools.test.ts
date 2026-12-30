@@ -60,6 +60,10 @@ describe('brands by the tools', () => {
     expect(await call('get_catalogue', { brands: true, packs: true })).toContain('leave "brands" out')
   })
 
+  it('an id that no brand can have is refused before the server is asked', async () => {
+    for (const said of [await call('save_brand', { id: '..', remove: true }), await call('save_brand', { id: '.', brand: CRUMB }), await call('get_catalogue', { brand: '..' })]) expect(said).toContain('The id of a brand has 1 to 80 lower-case letters')
+  })
+
   it('one is taken out of a diagram that looks right, and lays the same look on another', async () => {
     await call('create_diagram', { name: 'Orders', ops: [{ op: 'addShape', id: 'oven', kind: 'box', style: { fill: '#4a1d3f' } }] })
     expect(await call('save_brand', { id: 'crumb', from: 'Orders', name: 'Crumb & Kettle' })).toContain('Kept the brand "crumb": "Crumb & Kettle", 1 colour, 1 rule.\nTaken from the diagram:\n- "box": fill #4a1d3f')

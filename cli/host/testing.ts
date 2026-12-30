@@ -30,8 +30,8 @@ interface Ran {
 /** The streams of the command that `arch3d` runs now: the wizard of a test writes its questions there. */
 let running: Io | undefined
 
-/** Runs one command line with a home of its own under `root`, in a pipe unless `terminal` says that a person reads both streams and types at the keyboard. `stdin` is what the command reads from standard input. Nothing listens on port 1, so no test finds a server it was not pointed at. */
-export async function arch3d(root: string, args: string[], options: { cwd?: string; env?: NodeJS.ProcessEnv; terminal?: boolean; stdin?: string } = {}): Promise<Ran> {
+/** Runs one command line with a home of its own under `root`, in a pipe unless `terminal` says that a person reads both streams and types at the keyboard. `stdin` is what the command reads from standard input, `pipeWithin` how long it reads a pipe with a name for. Nothing listens on port 1, so no test finds a server it was not pointed at. */
+export async function arch3d(root: string, args: string[], options: { cwd?: string; env?: NodeJS.ProcessEnv; terminal?: boolean; stdin?: string; pipeWithin?: number } = {}): Promise<Ran> {
   const out: string[] = []
   const err: string[] = []
   const all: string[] = []
@@ -43,6 +43,7 @@ export async function arch3d(root: string, args: string[], options: { cwd?: stri
     env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1', ...options.env },
     cwd: options.cwd ?? root,
     home: homeOf(root),
+    pipeWithin: options.pipeWithin,
     terminal: options.terminal === true,
     inIsTerminal: options.terminal === true,
     errIsTerminal: options.terminal === true,

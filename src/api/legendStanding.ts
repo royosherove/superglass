@@ -2,7 +2,7 @@ import { artworkFor } from '../art/registry'
 import type { LookOf } from '../look/palette'
 import { isHexColor, parseHex, toHex } from '../model/colors'
 import type { Color, DiagramContent, ID, NodeItem } from '../model/types'
-import { legendOfId, legendTextOfColour } from './legendLaid'
+import { legendOfId, legendTextOfColour } from './legendIds'
 
 /**
  * The legends that the operation laid in a diagram and that stand: the zones, the ids of every shape of them and
@@ -10,9 +10,9 @@ import { legendOfId, legendTextOfColour } from './legendLaid'
  * and holds nothing of its own: a sample of the kind art, a text of the kind text, neither with a diagram inside.
  * A zone counts only where such a row of its id stands. What does not count is part of no legend, as a sample or a
  * text is whose zone is gone or is no zone any more; `changed` counts those that wear the id of a row of a legend
- * that stands.
+ * that stands. `rows` are the samples and the texts of each zone, without it.
  */
-export function legendsStanding(content: DiagramContent): { zones: NodeItem[]; shapes: ID[]; changed: number; highest: number } {
+export function legendsStanding(content: DiagramContent): { rows: ID[][]; zones: NodeItem[]; shapes: ID[]; changed: number; highest: number } {
   const byZone = new Map<ID, ID[]>()
   const zonesOfChanged: ID[] = []
   let highest = 0
@@ -28,6 +28,7 @@ export function legendsStanding(content: DiagramContent): { zones: NodeItem[]; s
   }
   const standing = new Map([...byZone].filter(([, rows]) => rows.length > 0))
   return {
+    rows: [...standing.values()],
     zones: [...standing.keys()].map((zone) => content.nodes[zone]),
     shapes: [...standing].flatMap(([zone, rows]) => [zone, ...rows]),
     changed: zonesOfChanged.filter((zone) => standing.has(zone)).length,

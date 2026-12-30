@@ -120,7 +120,8 @@ A batch is applied as a whole or not at all; a refusal says which operation, whi
 - **About 15 shapes per diagram reads at a glance; 25 to 30 is the limit.** Past that, give a shape a diagram of its
   own: `{ "op": "createSubDiagram", "shape": "Orders" }` (`superglass explode`), then `"diagram": "g1"` on each op.
 - **A diagram that you already made goes inside a shape in one operation**: `{ "op": "insertDiagram", "from": "bakery", "shape": "Orders" }`.
-  It copies `bakery` with every level inside it: never write them again. `updateFromOriginal` brings copies up to date.
+  It copies `bakery` with every level inside it: never write them again. `updateFromOriginal` brings copies up to date:
+  the answer to a change of `bakery` names the diagrams that hold one, and `check` says which copy is behind.
 - **Zones** (`kind: "zone"`, and the concepts that the catalogue marks `zone`, such as `boundary` and `sandbox`) hold the shapes whose centre is inside them; `"kind": "roundedBox"` beside such a concept draws it as a plain shape. Put shapes
   in with `"in"`; `layout` keeps a zone and its shapes together and fits it. An empty zone is reported.
 

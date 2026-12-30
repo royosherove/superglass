@@ -160,7 +160,7 @@ with 4. The same where another port or host is asked for while the app of this v
 runs, on the usual port or where an earlier "start" put it: one folder is never given a second server.
 
 Every time it starts a server, "start" notes the address in the workspace (the file ${TECH.startNote.written},
-one line; it stays after a stop, an old one harms nothing, and it is safe to delete). On another port than
+one line; "stop" takes it away, an old one harms nothing, and it is safe to delete). On another port than
 the usual one (--port), the lines it prints name the address or the port, and the note is how every other
 command that is given no address finds the app when nothing answers on the usual port: "${NAME.command} stop",
 "${NAME.command} doctor", "${NAME.command} status", "${NAME.command} open", "${NAME.command} list" and the rest read it in ./diagrams of the

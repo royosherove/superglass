@@ -3,7 +3,7 @@ import type { PathCommand } from './path'
 import { freeformPoints } from './pptxShapes'
 import { addText, FIXED_LINES_SPARE, FREEFORM, hex, percent, round, singleLine, textStyle, tightBox } from './pptxSlide'
 import type { Mapping, Slide } from './pptxSlide'
-import type { FlatBand, FlatBarWords } from './types'
+import type { FlatBand, FlatBarWords, FlatLabel } from './types'
 
 /** The bands of a Sankey and the words beside its bars on a diagram slide. */
 
@@ -42,17 +42,20 @@ export function addBarWords(slide: Slide, words: FlatBarWords, m: Mapping): void
     const { x, y, width, height, color } = words.plate
     slide.addShape('rect', { x: round(m.x(x)), y: round(m.y(y)), w: round(width * m.scale), h: round(height * m.scale), objectName: `${name} (plate)`, fill: { color: hex(color) } })
   }
-  for (const line of words.lines) {
-    addText(slide, line.text, {
-      x: round(m.x(line.x)),
-      y: round(m.y(line.y - line.height / 2)),
-      w: round(line.width * FIXED_LINES_SPARE * m.scale),
-      h: round(line.height * m.scale),
-      ...textStyle(line, m),
-      wrap: false,
-      margin: 0,
-      isTextBox: true,
-      objectName: name,
-    })
-  }
+  for (const line of words.lines) addLine(slide, line, name, m)
+}
+
+/** One line of words that begins where the drawing begins it, as a text box of its own at the size of the drawing. */
+export function addLine(slide: Slide, line: FlatLabel, name: string, m: Mapping): void {
+  addText(slide, line.text, {
+    x: round(m.x(line.x)),
+    y: round(m.y(line.y - line.height / 2)),
+    w: round(line.width * FIXED_LINES_SPARE * m.scale),
+    h: round(line.height * m.scale),
+    ...textStyle(line, m),
+    wrap: false,
+    margin: 0,
+    isTextBox: true,
+    objectName: name,
+  })
 }

@@ -129,7 +129,8 @@ test('Stop keeps what is made, and the window says so', async ({ page }) => {
   await openWindow(page)
   await windowOf(page).getByRole('radio', { name: 'A picture of each' }).click()
   const arrives = page.waitForEvent('download', { timeout: 180_000 })
-  await windowOf(page).getByRole('button', { name: 'Export' }).click()
+  // Pressed twice: the second press stops nothing.
+  await windowOf(page).getByRole('button', { name: 'Export' }).dblclick()
   await asked
   await expect(windowOf(page)).toContainText('3 of 3: Mill', { timeout: 60_000 })
   await expect.poll(() => windowOf(page).getByRole('progressbar').getAttribute('aria-valuenow'), { timeout: 60_000 }).not.toBe('0')

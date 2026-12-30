@@ -2,13 +2,15 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { newSubDiagram, contentOf } from '../../model/diagrams'
 import { BAKERY_LAYERS, bakeryMovedApart, bakeryStack } from '../../model/testing/bakeryStack'
 import type { ArchDocument, ID } from '../../model/types'
+import { keepLayerNames } from '../../scene/stage/sheets/nameTabs'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { exportDiagram } from '../index'
 import { buildPptx } from '../pptx'
 import { renderSvg } from '../svg'
 import { buildFlatDiagram } from './build'
-import type { FlatDiagram } from './types'
+import { readableParts } from './parts'
+import type { FlatDiagram, FlatLabel } from './types'
 
 /** From where to where down the page the shapes of each layer reach, the top layer first. */
 function reaches(flat: FlatDiagram): Array<readonly [layer: ID, from: number, to: number]> {
@@ -24,6 +26,7 @@ const height = (svg: string): number => Number(/viewBox="\S+ \S+ \S+ (\S+)"/.exe
 const svgOf = async (options: Record<string, unknown> = {}): Promise<string> => (await exportDiagram('svg', { embedFont: false, ...options })).blob.text()
 
 beforeEach(() => {
+  keepLayerNames(true)
   useUI.setState({ phaseHolds: null })
 })
 
@@ -59,7 +62,8 @@ describe('a flat file of a drawing whose layers lie apart in the flat view', () 
     expect(renderSvg({ ...doc, settings }).svg).toBe(renderSvg({ ...bakeryStack(false), id: 'bakery' }).svg)
   })
 
-  it('is the SVG and the slide of a drawing whose layers were moved by hand', async () => {
+  it('is, but for the names of its layers, the SVG and the slide of a drawing whose layers were moved by hand', async () => {
+    keepLayerNames(false)
     const moved = bakeryMovedApart()
     expect(renderSvg({ ...bakeryStack(), id: 'bakery' }).svg).toBe(renderSvg({ ...moved, id: 'bakery' }).svg)
     const slide = async (doc: ArchDocument): Promise<string> => {
@@ -74,6 +78,7 @@ describe('a flat file of a drawing whose layers lie apart in the flat view', () 
 
 describe('a flat file that the app saves', () => {
   it('has the layers apart, and the drawing that is open stays as it is', async () => {
+    keepLayerNames(false)
     useDoc.getState().setDocument(bakeryStack())
     const open = useDoc.getState().doc
     const apart = await svgOf()
@@ -101,5 +106,62 @@ describe('a flat file that the app saves', () => {
     doc.diagrams = { inside: { ...newSubDiagram('Oven', 'inside'), ...contentOf(bakeryStack(false)) } }
     const inside: ArchDocument = { ...doc, ...contentOf(doc.diagrams.inside), openDiagramId: 'inside', trail: [{ ...contentOf(doc), diagramId: null, viaNodeId: 'Shop1' }] }
     expect(reaches(buildFlatDiagram(inside))).toEqual(APART)
+  })
+})
+
+describe('the names of the layers in a flat file that lays them apart', () => {
+  /** The names of the rows from the top, each with where it begins and ends across the page. */
+  const names = (flat: FlatDiagram): FlatLabel[] => [...flat.layers].reverse().flatMap(({ rowName }) => rowName ?? [])
+  const leftOfAll = (flat: FlatDiagram): number => Math.min(...flat.layers.flatMap(({ shapes, connectors }) => [...shapes.map((shape) => shape.cx - shape.width / 2), ...connectors.flatMap(({ points }) => points.map(({ x }) => x))]))
+
+  it('stand left of all that is drawn, inside the page, each level with its row', () => {
+    const flat = buildFlatDiagram(bakeryStack())
+    expect(names(flat).map(({ text, y }) => [text, y])).toEqual([['Shop', 100], ['Kitchen', 540], ['Stores', 980]])
+    for (const name of names(flat)) {
+      expect(name.x + name.width).toBeLessThan(leftOfAll(flat))
+      expect(name.x).toBeGreaterThanOrEqual(flat.bounds.x)
+    }
+  })
+
+  it('are written in the SVG and on the slide as they are, whatever they hold', async () => {
+    const doc = bakeryStack()
+    doc.layers[1].name = 'Kitchen <&> "oven"'
+    const { svg } = renderSvg(doc)
+    expect(svg.match(/data-row-name="[^"]*"/g)).toHaveLength(3)
+    expect(svg).toContain('Kitchen &lt;&amp;&gt;')
+    const { default: JSZip } = await import('jszip')
+    const slide = await (await JSZip.loadAsync(await (await buildPptx(doc)).arrayBuffer())).file('ppt/slides/slide2.xml')!.async('string')
+    expect(slide).toContain('Layer: Kitchen &lt;&amp;&gt;')
+  })
+
+  it('are left out where the layers lie as their shapes stand, on a page of one layer, and by the choice of the person', () => {
+    expect(names(buildFlatDiagram(bakeryStack(false)))).toEqual([])
+    expect(names(buildFlatDiagram(bakeryStack(), { layerIds: ['Shop'] }))).toEqual([])
+    keepLayerNames(false)
+    expect(names(buildFlatDiagram(bakeryStack()))).toEqual([])
+  })
+
+  it('stand beside what a part of a large diagram shows of their row, inside the page of the part', () => {
+    const doc = bakeryStack()
+    for (const [id, shape] of Object.entries(doc.nodes)) for (let copy = 1; copy < 12; copy++) doc.nodes[`${id}-${copy}`] = { ...structuredClone(shape), id: `${id}-${copy}`, position: { x: shape.position.x + copy * 600, z: shape.position.z } }
+    const parts = readableParts(buildFlatDiagram(doc), { width: 720, height: 400 }, 0.5)
+    expect(parts.length).toBeGreaterThan(2)
+    for (const part of parts) {
+      for (const layer of part.layers) {
+        const [left, right] = [Math.min(...layer.shapes.map((s) => s.cx - s.width / 2)), part.bounds.x]
+        expect(layer.rowName === undefined).toBe(layer.shapes.length === 0)
+        if (!layer.rowName) continue
+        expect(layer.rowName.x).toBeGreaterThanOrEqual(right)
+        expect(layer.rowName.x + layer.rowName.width).toBeLessThan(left)
+      }
+    }
+  })
+
+  it('are as large as they are read where a large drawing is looked at whole', () => {
+    const doc = bakeryStack()
+    doc.nodes.Shop2.position.x = 6000
+    const [small, large] = [bakeryStack(), doc].map((one) => names(buildFlatDiagram(one))[0].fontSize)
+    expect(small).toBeLessThan(18)
+    expect(large).toBeGreaterThan(60)
   })
 })

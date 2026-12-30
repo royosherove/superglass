@@ -99,7 +99,8 @@ const STILL_LEADS: Readonly<Record<string, string>> = {
   store: 'file.save',
   open: 'file.open',
   external: c('external'),
-  warehouse: c('aws-redshift'),
+  // The whole name of the shape Warehouse of the pack "Everyday things", which came later.
+  warehouse: c('everyday-warehouse'),
   workspace: c('sandbox'),
   platform: c('tenant'),
   engine: c('on-call'),

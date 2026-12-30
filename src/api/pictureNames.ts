@@ -3,7 +3,7 @@ import { exactRoutes } from '../geometry/routing'
 import { nodeLabelPlacement } from '../model/defaults'
 import { contentOf, diagramAsDocument, flattenToRoot } from '../model/diagrams'
 import { footprintBounds, leastAndMost, nodeBaseY } from '../model/geometry'
-import { labelFloats } from '../model/labelFloats'
+import { captionFloats, labelFloats } from '../model/labelFloats'
 import { visibleEdges, visibleNodes } from '../model/layers'
 import { documentAsDrawn } from '../model/linkedDiagram'
 import type { ArchDocument, ID, NodeItem, Vec2, Vec3 } from '../model/types'
@@ -30,6 +30,9 @@ export function opened(doc: ArchDocument, diagramId: ID | null): ArchDocument | 
   const view = diagramId === null ? flat : diagramAsDocument(flat, diagramId)
   return view ? { ...view, ...structuredClone(contentOf(view)), diagrams: undefined } : null
 }
+
+/** How wide a line of a connector's label is drawn at a size of text. */
+export const labelLineWidth = (line: string, size: number): number => lineWidth(line, size, fontVariant(false, false))
 
 /** The size of the picture `screenshot_diagram` and `superglass screenshot` take unless one is given. */
 export const PICTURE_SIZE = { width: 1600, height: 1000 }
@@ -200,9 +203,11 @@ export function pictureNames(doc: ArchDocument, picture: Pictured): string | nul
   const standing = faces.filter((node) => labelFloats(drawn, node))
   if (standing.length === 0) return null
   const tall = standing.filter(tallOnPlate)
+  const view = opened(flat, picture.diagram)
+  const lifted = view !== null && visibleNodes(view).some((node) => nodeLabelPlacement(node) === 'below' && captionFloats(node))
   const more = tall.length === 0 ? '' : `; ${tall.length === 1 ? '1 has' : `${tall.length} have`} more than one line and may lie over what stands behind: ${namesSaid(tall)}`
   const givesWay = showsTextOrNote(flat, picture.diagram) ? ` ${PLATES_GIVE_WAY}` : ''
-  return `${standWords(standing.length, faces.length)} in this picture${more}; ${lieWords(faces.length - standing.length)}a name under a picture shape lies on its layer.${givesWay} For names on the faces: "labels": "flat" or "view": "2d".`
+  return `${standWords(standing.length, faces.length)} in this picture${more}; ${lieWords(faces.length - standing.length)}a name under a picture shape lies on its layer${lifted ? ' unless the shape says "labelMode": "billboard" for itself' : ''}.${givesWay} For names on the faces: "labels": "flat" or "view": "2d".`
 }
 
 /** A name as it lies in the 3D view: flat, on the top of its shape or on the sheet under it. */
@@ -226,6 +231,7 @@ export function lyingNames(view: ArchDocument, baseOf: (node: NodeItem) => numbe
     const variant = fontVariant(bold, italic)
     const lines = (width: number, size: number): string[] => wrapLines(displayText(node.label, font), width, (text) => lineWidth(text, size, variant))
     if (nodeLabelPlacement(node) === 'below') {
+      if (captionFloats(node)) return []
       const name = nameOnStage(node)
       return name ? [{ node, lies: 'under', corners: name.corners, y: baseOf(node), drawnAt: fontSize, lines: lines(captionWidth(standingSize(node)), fontSize) }] : []
     }

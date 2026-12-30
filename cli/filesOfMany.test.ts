@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { LONGEST_FILE_NAME } from '../src/api/namesOfMany'
 import { EXIT } from './errors'
 import { fileNameOf, inFolderOf, isReadWhole, MOST_FILES, namesTaken, refuseTooMany } from './filesOfMany'
 import { isReadAsInstructions } from './readAsInstructions'
@@ -39,13 +40,14 @@ describe('the name of a file', () => {
     ['a:b*c?d"e<f>g|h'],
     [`line${mark(10)}break`],
     ['é'.repeat(119)],
+    [mark(0x20000).repeat(200)],
     [''],
   ])('keeps no path, no mark that nobody sees and no more than a disk takes of %j, as a drawing, as an id and as a name', (text) => {
     for (const name of [fileNameOf(text, null, 'png'), fileNameOf(text, { id: 'g1', name: text }, 'png'), fileNameOf('shop', { id: text, name: text }, 'png')]) {
       expect(path.basename(name), name).toBe(name)
       expect(isReadWhole(name), name).toBe(true)
       expect(name).not.toMatch(/^[.\s-]|[<>:"/\\|?*]|\.\./)
-      expect(Buffer.byteLength(name)).toBeLessThanOrEqual(255)
+      expect(Buffer.byteLength(name)).toBeLessThanOrEqual(LONGEST_FILE_NAME)
       expect(path.dirname(inFolderOf('/srv/pics', name))).toBe('/srv/pics')
     }
   })

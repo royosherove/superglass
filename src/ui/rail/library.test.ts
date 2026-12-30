@@ -1078,7 +1078,9 @@ describe('the parts of an AI factory (the core, section 6)', () => {
     const identityParts = packGroups().find((pack) => pack.pack === 'identity-parts')?.concepts.map((shape) => shape.id) ?? []
     // And the shapes of the pack "Text blocks": "snippet" begins with the letters that begin "snapshot", an everyday word of a Checkpoint.
     const textBlocks = packGroups().find((pack) => pack.pack === 'text-blocks')?.concepts.map((shape) => shape.id) ?? []
-    const added = new Set([...Object.values(NEW).flat(), ...cloud, ...products, ...dataPlatforms, ...incidentResponse, ...dataParts, ...identityParts, ...textBlocks, ...CONCEPTS.filter((c) => c.id.startsWith('abstract-') || c.id.startsWith('open-factory-')).map((c) => c.id)])
+    // And the shapes of the pack "Everyday things": "proof", an everyday word of a Receipt, is one of a Verifier agent too.
+    const everydayThings = packGroups().find((pack) => pack.pack === 'everyday')?.concepts.map((shape) => shape.id) ?? []
+    const added = new Set([...Object.values(NEW).flat(), ...everydayThings, ...cloud, ...products, ...dataPlatforms, ...incidentResponse, ...dataParts, ...identityParts, ...textBlocks, ...CONCEPTS.filter((c) => c.id.startsWith('abstract-') || c.id.startsWith('open-factory-')).map((c) => c.id)])
     const conceptOf = (id: string) => {
       const concept = CONCEPTS.find((c) => c.id === id)
       if (!concept) throw new Error(`no concept ${id}`)
@@ -1223,7 +1225,7 @@ describe('a shape of a pack that came later, in the real catalogue', () => {
 
   it.each([
     ['catalog', 'data-catalog'],
-    ['warehouse', 'data-warehouse'],
+    ['data warehouse', 'data-warehouse'],
     ['job', 'ingestion-job'],
     ['topic', 'topic'],
     ['hive', 'data-catalog'],
@@ -1303,7 +1305,10 @@ describe('the library by pack', () => {
       for (const word of said.split(/[^a-z0-9]+/).filter(Boolean)) for (let end = 1; end <= word.length; end++) beginnings.add(word.slice(0, end))
     }
     expect(beginnings.size).toBeGreaterThan(3000)
-    expect([...beginnings].filter((typed) => lit(byPack, typed) !== lit(byCategory, typed))).toEqual([])
+    // “everyday” is a word of a pack's name alone: the list by category finds nothing for it, and the list by pack the shapes of that pack.
+    const ofAPacksNameAlone = ['everyd', 'everyda', 'everyday']
+    expect(ofAPacksNameAlone.map((typed) => [lit(byCategory, typed), lit(byPack, typed)])).toEqual(ofAPacksNameAlone.map(() => [null, 'everyday-shop']))
+    expect([...beginnings].filter((typed) => lit(byPack, typed) !== lit(byCategory, typed))).toEqual(ofAPacksNameAlone)
   })
 
   it('finds by the name of a category what the list by category finds: “harnesses” its 24', () => {

@@ -2377,9 +2377,10 @@ function buildSettings(report: Report, top: Reader, files: FileTable | undefined
   const paletteOver = r.optional('paletteOver', color)
   if (paletteOver !== undefined && palette === undefined) r.warn('"paletteOver" is kept only beside "palette"; ignored.')
   const brand = readBrandOfDrawing(r)
-  // A file can only turn these two on: whatever else stands there is ignored and not written back.
+  // A file can only turn these three on: whatever else stands there is ignored and not written back.
   const bundles = r.optional('bundles', onlyTrue)
   const layersApart = r.optional('layersApart', onlyTrue)
+  const explains = r.optional('explains', onlyTrue)
   const canvas = readPictureFill(r, PICTURE_WORDS.canvas, files)
   const canvasRun = readFillRun(r, CANVAS_RUN_WORDS)
   const s = r.child('sim', 'the data flow settings')
@@ -2401,6 +2402,7 @@ function buildSettings(report: Report, top: Reader, files: FileTable | undefined
   put(settings, 'brand', brand)
   put(settings, 'bundles', bundles)
   put(settings, 'layersApart', layersApart)
+  put(settings, 'explains', explains)
   put(settings, 'backgroundPicture', canvas.picture)
   put(settings, 'backgroundPictureTile', canvas.tile)
   Object.assign(settings, canvasRun)
@@ -5093,7 +5095,7 @@ type SavedDocument = Omit<ArchDocument, 'openDiagramId' | 'trail'>
 // of the main diagram; then the diagrams inside its shapes, each in the same order.
 const DOCUMENT_KEYS = keysOf<SavedDocument>()(['format', 'version', 'id', 'name', 'settings', 'factory', 'explanations', 'decisions', 'cover', 'phases', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys', 'diagrams', 'files', 'factoryFolder'])
 const DIAGRAM_KEYS = keysOf<SubDiagram>()(['id', 'name', 'background', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys', 'copyOf', 'copyPhase', 'copyLevel', 'copyPrint'])
-const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'gridColor', 'gridStyle', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'brand', 'bundles', 'layersApart', 'sim', 'backgroundPicture', 'backgroundPictureTile', 'backgroundDirection', 'backgroundFrom', 'backgroundTo'])
+const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'gridColor', 'gridStyle', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'brand', 'bundles', 'layersApart', 'explains', 'sim', 'backgroundPicture', 'backgroundPictureTile', 'backgroundDirection', 'backgroundFrom', 'backgroundTo'])
 const BRAND_KEYS = keysOf<BrandKept>()(['id', 'name', 'settings', 'shapes', 'connectors', 'layers', 'start', 'font'])
 const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 'showCounters'])
 // The box of its sheet, in the order in which a build that does not know the four writes them back (by name), then

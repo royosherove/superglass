@@ -1,6 +1,8 @@
-import { lstatSync, readFileSync, writeFileSync } from 'node:fs'
+import { lstatSync, readFileSync, realpathSync, unlinkSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import path from 'node:path'
+import { inFolderHeld, layFile, seenAt } from '../../server/keptFolder'
+import { isRecord } from '../../src/api/fields'
 import { variableValue } from '../../src/api/variables.mjs'
 import { TECH } from '../../src/name.mjs'
 import type { TechForm } from '../../src/name.mjs'
@@ -18,7 +20,7 @@ import { ownFolder, startWorkspace } from './place'
  * `resolveWhere` of cli/where.ts, and a second `start` for its own workspace.
  * A note is looked for under every word of its name, today's first, and the app is the first noted one that
  * still answers and still shows that workspace. A note is written under the name that is written today and
- * under each earlier one, never under a newer one.
+ * under each earlier one, never under a newer one. `stop` takes the notes of the app that it ended away.
  * While the app starts again (server/handOver.ts) nobody answers at its address for a moment. The note then names
  * the process that hands the port over, and `stop` waits for as long as that process lives (./stopping.ts).
  */
@@ -37,11 +39,14 @@ export interface Found {
   health: Health
 }
 
-/** Notes where the app of `workspace` answers, under each name that is written, each by itself, and the process that is `restarting` it where one is. A folder that cannot be written keeps no note: the lines `start` prints name the address all the same. */
+/** Notes where the app of `workspace` answers, under each name that is written, each by itself, and the process that is `restarting` it where one is. A note is laid where nothing stands or an earlier one, a plain file: whatever else has its name, a link too, is left. A folder that cannot be written keeps no note: the lines `start` prints name the address all the same. */
 export function noteStarted(workspace: string, url: string, restarting?: number): void {
   for (const name of noteNames().written) {
     try {
-      writeFileSync(path.join(workspace, name), `${JSON.stringify({ url, restarting })}\n`)
+      inFolderHeld(realpathSync(workspace), (at) => {
+        const stands = seenAt(path.join(at, name))
+        if (stands === undefined || (stands !== 'unseen' && stands.isFile())) layFile(at, name, `${JSON.stringify({ url, restarting })}\n`)
+      })
     } catch {
       // The note is a help, never a condition of starting.
     }
@@ -73,6 +78,41 @@ export function onThisComputer(address: string, own?: readonly string[]): boolea
 /** The most bytes of a note that is read. A note is one address in a line of JSON, about 40 bytes, and an address is at most about 2,000 letters. */
 export const NOTE_MOST = 4096
 
+/** Whether two addresses are one port of this computer, whichever of its names each has. */
+function samePort(one: string, other: string): boolean {
+  const portOf = (url: string): string => new URL(url).port
+  return onThisComputer(one) && onThisComputer(other) && portOf(one) === portOf(other)
+}
+
+/** What the note under a file's name says; null where no file of its own stands there, or one that is larger than a note. Fails where it is no JSON. */
+function noteAt(file: string): Record<string, unknown> | null {
+  const looked = lstatSync(file)
+  if (!looked.isFile() || looked.size > NOTE_MOST) return null
+  const note: unknown = JSON.parse(readFileSync(file, 'utf8'))
+  return isRecord(note) ? note : null
+}
+
+/**
+ * Takes the notes of the app that was at `url` out of its workspace, once that app has ended. A file goes only
+ * where it is a note as `noteStarted` writes one and names that very port of this computer: what else stands under
+ * a note's name stays, a link too, and so does the note of another app of the same folder.
+ */
+export function noteEnded(workspace: string, url: string): void {
+  if (!path.isAbsolute(workspace)) return
+  for (const name of noteNames().read) {
+    try {
+      inFolderHeld(realpathSync(workspace), (at) => {
+        const file = path.join(at, name)
+        const note = noteAt(file)
+        const isOurs = note !== null && Object.keys(note).every((key) => key === 'url' || key === 'restarting')
+        if (isOurs && typeof note.url === 'string' && samePort(note.url, url) && !lives(note.restarting)) unlinkSync(file)
+      })
+    } catch {
+      // No note under this name, or a folder that cannot be written: the note harms nothing where it stays.
+    }
+  }
+}
+
 interface Noted {
   client: ArchClient
   /** The process that hands the port of this address over, as the note names it. */
@@ -89,10 +129,8 @@ function notesOf(workspace: string, label?: string): Noted[] {
   const notes: Noted[] = []
   for (const name of noteNames().read) {
     try {
-      const file = path.join(workspace, name)
-      const looked = lstatSync(file)
-      if (!looked.isFile() || looked.size > NOTE_MOST) continue
-      const note = JSON.parse(readFileSync(file, 'utf8')) as { url?: unknown; restarting?: unknown }
+      const note = noteAt(path.join(workspace, name))
+      if (note === null) continue
       const client = typeof note.url === 'string' ? new ArchClient(note.url, label) : null
       if (client && onThisComputer(client.url) && !notes.some((noted) => noted.client.url === client.url)) notes.push({ client, restarting: note.restarting })
     } catch {
@@ -152,8 +190,7 @@ function lives(pid: unknown): boolean {
  * never sent a signal: a note is a file of a folder, and a folder may come from somebody else.
  */
 export function restartingInHand(globals: Globals, io: Io, named?: string): ArchClient | null {
-  const portOf = (url: string): string => new URL(url).port
-  const isMeant = (url: string): boolean => named === undefined || (onThisComputer(named) && portOf(url) === portOf(named))
+  const isMeant = (url: string): boolean => named === undefined || samePort(url, named)
   return foldersInHand(globals, io).flatMap((folder) => notesOf(folder)).find(({ client, restarting }) => isMeant(client.url) && lives(restarting))?.client ?? null
 }
 

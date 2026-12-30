@@ -40,6 +40,7 @@ import { takeIsShown, useTake } from '../../record/takeSession'
 import { reachShownBy } from '../../scene/reach/shownReach'
 import { workCanBeShown } from '../../ui/agentSign/tail'
 import { memoryId, placesFor } from '../../ui/lanes/memory'
+import { NEEDS_WORKSPACE } from '../../ui/insideCopy/insideCopyWords'
 import { copyInFront } from '../../ui/linked/opened'
 import { flagsOf } from '../../store/flags'
 import { breakpointsNow, useRunDebug } from '../../store/runDebug'
@@ -166,6 +167,8 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   // "Play all the work from the start" is offered from the first paint, and says why it cannot run.
   [new RegExp(`^${NO_LOAD_TO_PLAY}$`), () => !hasLoad(openScenario())],
   [/^There is nothing to redo$/, () => useDoc.getState().future.length === 0],
+  // The commands about a copy inside a shape: their diagrams are in the workspace of the local server.
+  [new RegExp(`^${NEEDS_WORKSPACE}$`), () => !useRemote.getState().connected],
   // "Only this diagram" and what waits for it: the main diagram is open; a look colours the drawing; the diagram has a colour of its own.
   [/^Go into the diagram inside a shape first$/, () => !isInsideSubDiagram(useDoc.getState().doc)],
   [/^The look (Dark|Neon) colours every diagram: choose As drawn first$/, () => useDoc.getState().doc.settings.palette !== undefined],

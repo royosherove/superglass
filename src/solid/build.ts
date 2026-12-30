@@ -8,11 +8,11 @@
  */
 import { flattenPath, ringArea, toRegions } from '../art/flatten'
 import type { Point, Region } from '../art/flatten'
-import { opened } from '../art/unite'
+import { APART, asPainted, opened, united } from '../art/unite'
 import { bevelledBox, bevelledCylinder, drawnIn } from './bevel'
-import type { DrawnIn, Laying, Place } from './bevel'
-import { crosses, turnOf } from './crossing'
+import type { DrawnIn, FaceCut, Laying, Place } from './bevel'
 import type { ShapePart, ShapeParts, Triple } from './parts'
+import { triangulate } from './triangulate'
 import { NOTHING_STANDS, tooManyTriangles } from './words'
 
 /** A solid is refused beyond this many triangles, whatever it came from. */
@@ -64,10 +64,20 @@ const HELD_A_STEP = 100
 /** Steps of work for the rounded edges of all the outlines of one figure: those after that have none. */
 const BEVEL_STEPS = 30_000
 
+/** Steps of work for taking apart the outlines of one figure that cross themselves: those after that stay as they are drawn. */
+const UNTANGLING_STEPS = 50_000
+
+/** An outline is taken apart where that makes at most twice its points, and these more: one that crosses itself everywhere stays as it is drawn. */
+const MORE_POINTS = 16
+
 /** Collects triangles. Each is turned to face the way its normals point, so no part minds its own winding. */
 class Mesh implements Laying {
-  /** What drawing outlines in for their rounded edges may still take. */
+  /** What drawing outlines in for their rounded edges may still take, and what the faces took that were cut for it in vain. */
   readonly bevelling = { left: BEVEL_STEPS * HELD_A_STEP }
+  /** What taking outlines apart may still take. */
+  readonly untangling = { left: UNTANGLING_STEPS }
+  /** Triangles that stand only since an outline was taken apart: no figure is refused for them. */
+  added = 0
   /** The part that is built has less of a rounded edge than it asks for. */
   thin = false
   readonly positions: number[] = []
@@ -149,7 +159,7 @@ export function buildSolid(parts: ShapeParts, left = Infinity): BuiltSolid | nul
     if (!part.colour && mesh.corners > from) unpainted.push([from, mesh.corners])
     if (part.opacity !== undefined && mesh.corners > from) seeThrough.push({ from, to: mesh.corners, opacity: part.opacity })
     if (!mesh.hold(0)) return null
-    if (mesh.corners / 3 > MAX_TRIANGLES) return { ok: false, problem: tooManyTriangles(MAX_TRIANGLES, parts.parts.some((one) => 'bevel' in one)), steps: mesh.steps }
+    if (mesh.corners / 3 - mesh.added > MAX_TRIANGLES) return { ok: false, problem: tooManyTriangles(MAX_TRIANGLES, parts.parts.some((one) => 'bevel' in one)), steps: mesh.steps }
   }
   // Outlines that cancel each other leave no triangle, and so no size.
   if (mesh.corners === 0) return { ok: false, problem: NOTHING_STANDS, steps: mesh.steps }
@@ -306,31 +316,54 @@ const OPENING_STEPS = 50_000
 /**
  * An outline drawn as seen from above (the path's x is x, down the page is towards the reader), raised by
  * `height` from where the part is. A sub-path that lies inside another is a hole. With a `bevel` its two faces are
- * drawn in by that, and a band runs from each to the wall.
+ * drawn in by that, and a band runs from each to the wall. A region that crosses itself, as one does whose numbers were
+ * rounded, is taken apart into what it paints, and those stand in its place.
  */
 function outline(mesh: Mesh, { path, height, bevel = 0 }: Outline, place: Place, turned: Place): void {
   const up = turned([0, 1, 0])
   const down = turned([0, -1, 0])
   const at = (p: Point, level: number): Triple => place([p.x, level, p.y])
-  const opening = { left: OPENING_STEPS }
-  const regions = opened(toRegions(flattenPath(path)), opening)
-  mesh.hold((OPENING_STEPS - opening.left) * HELD_A_STEP)
+  /** What work on regions answers; the steps that it drew are counted. */
+  const counted = <Answer>(work: { left: number }, answer: (work: { left: number }) => Answer): Answer => {
+    const before = work.left
+    const answered = answer(work)
+    mesh.hold((before - work.left) * HELD_A_STEP)
+    return answered
+  }
+  const regions = counted({ left: OPENING_STEPS }, (work) => opened(toRegions(flattenPath(path)), work))
   const bevelling = (points: number): boolean => {
     mesh.bevelling.left -= points
     return mesh.hold(points) && mesh.bevelling.left > 0
   }
-  for (const region of regions) {
-    const cut = ({ outer, holes }: Region): Corner[] => triangulate(outer, holes, (points) => mesh.hold(points))
-    const drawn = bevel > 0 ? drawnIn(region, bevel, bevelling, cut) : null
+  const hold = (points: number): boolean => mesh.hold(points)
+  const cutFace = (face: Region): FaceCut => {
+    let took = 0
+    const { triangles } = triangulate(face, (points) => {
+      took += points
+      return hold(points)
+    })
+    return { triangles, took }
+  }
+  const lay = (region: Region, whole = true): void => {
+    const drawn = bevel > 0 ? drawnIn(region, bevel, bevelling, cutFace) : null
+    let face = drawn?.face
+    if (!face) {
+      const cut = triangulate(region, hold)
+      const parts = cut.sound || !whole ? null : counted(mesh.untangling, (work) => untangled(region, work))
+      if (parts?.length) {
+        const [before, asDrawn] = [mesh.corners / 3, 2 * (cut.triangles.length + pointsOf(region))]
+        parts.forEach((part) => lay(part, false))
+        mesh.added += Math.max(0, mesh.corners / 3 - before - asDrawn)
+        return
+      }
+      face = cut.triangles
+    }
     if (bevel > 0 && (drawn?.bevel ?? 0) < bevel) mesh.thin = true
-    for (const [a, b, c] of drawn?.face ?? cut(region)) {
+    for (const [a, b, c] of face) {
       mesh.flat(at(a, height), at(b, height), at(c, height), up)
       mesh.flat(at(a, 0), at(b, 0), at(c, 0), down)
     }
-    if (drawn) {
-      bevelledWalls(mesh, drawn, height, at, turned)
-      continue
-    }
+    if (drawn) return bevelledWalls(mesh, drawn, height, at, turned)
     // Walls: along the outer ring they face out of it, along a hole into the hole.
     for (const [ring, outwards] of [[region.outer, 1], ...region.holes.map((hole) => [hole, -1])] as Array<[Point[], number]>) {
       const way = Math.sign(ringArea(ring)) * outwards
@@ -342,6 +375,29 @@ function outline(mesh: Mesh, { path, height, bevel = 0 }: Outline, place: Place,
       })
     }
   }
+  regions.forEach((region) => lay(region))
+}
+
+const pointsOf = ({ outer, holes }: Region): number => holes.reduce((sum, hole) => sum + hole.length, outer.length)
+
+/**
+ * What a region that crosses itself paints, as regions that do not. Null for one that does not cross itself, for one
+ * that crosses itself everywhere, and where that takes more than `work` has.
+ */
+function untangled({ outer, holes }: Region, work: { left: number }): Region[] | null {
+  const least: Point = { x: Infinity, y: Infinity }
+  const most: Point = { x: -Infinity, y: -Infinity }
+  for (const { x, y } of outer) {
+    ;[least.x, least.y] = [Math.min(least.x, x), Math.min(least.y, y)]
+    ;[most.x, most.y] = [Math.max(most.x, x), Math.max(most.y, y)]
+  }
+  // With nothing left it would still go through the points once.
+  if (work.left <= 0) return null
+  const rings = united([outer, ...holes], asPainted('evenodd', Math.max(most.x - least.x, most.y - least.y)), work)
+  if (rings === null || rings === APART) return null
+  const points = rings.reduce((sum, ring) => sum + ring.length, 0)
+  if (points > 2 * pointsOf({ outer, holes }) + MORE_POINTS) return null
+  return toRegions(rings.map((ring) => ({ points: ring, closed: true })))
 }
 
 /** The walls of an outline whose faces are drawn in, with the band to each face. */
@@ -359,77 +415,4 @@ function bevelledWalls(mesh: Mesh, { rings, bevel }: DrawnIn, height: number, at
       }
     })
   }
-}
-
-/* ------------------------------------------------------------ a ring with holes, cut into triangles */
-
-type Corner = [Point, Point, Point]
-
-/** Counts points that are gone through; false once the steps are drawn. */
-type Hold = (points: number) => boolean
-/** What sorting a point by how far it lies costs, holding a stretch against a cut, and asking a wall, beside holding a point against a corner. */
-const SORTED = 20
-const CROSSING = 2
-const WALL_ASKED = 4
-
-/** A ring running the given way round (positive: the way `ringArea` counts as positive). */
-function running(ring: readonly Point[], positive: boolean): Point[] {
-  return ringArea(ring) > 0 === positive ? [...ring] : [...ring].reverse()
-}
-
-/**
- * The outer ring with every hole joined to it by a cut there and back, so that what is left is one ring with no
- * hole: a hole is joined at its corner furthest right to the nearest corner of the ring that it can see. No further
- * hole is joined once `hold` says that the steps are drawn.
- */
-function joined(outer: readonly Point[], holes: ReadonlyArray<readonly Point[]>, hold: Hold): Point[] {
-  let ring = running(outer, true)
-  const rightmost = (hole: readonly Point[]): number => hole.reduce((best, p, i) => (p.x > hole[best].x ? i : best), 0)
-  const byReach = [...holes].sort((a, b) => b[rightmost(b)].x - a[rightmost(a)].x)
-  for (const hole of byReach) {
-    const cut = running(hole, false)
-    const start = rightmost(cut)
-    const from = cut[start]
-    const walls = [ring, ...holes]
-    const sees = (to: Point): boolean =>
-      !walls.some((wall) => !hold(WALL_ASKED + wall.length * CROSSING) || wall.some((p, i) => crosses(from, to, p, wall[(i + 1) % wall.length])))
-    if (!hold(ring.length * SORTED)) return ring
-    const nearest = ring
-      .map((p, i) => ({ i, far: Math.hypot(p.x - from.x, p.y - from.y) }))
-      .sort((a, b) => a.far - b.far)
-    const to = (nearest.find((candidate) => sees(ring[candidate.i])) ?? nearest[0]).i
-    ring = [...ring.slice(0, to + 1), ...cut.slice(start), ...cut.slice(0, start + 1), ...ring.slice(to)]
-  }
-  return ring
-}
-
-/** How near a corner lies to the cut of an ear to be on it, as a share of the ear. */
-const ON_THE_CUT = 1e-6
-
-/** Cuts a ring with holes into triangles by clipping ears: corners that stick out and hold no other corner. Stops where `hold` says that the steps are drawn. */
-function triangulate(outer: readonly Point[], holes: ReadonlyArray<readonly Point[]>, hold: Hold): Corner[] {
-  const ring = joined(outer, holes, hold)
-  const triangles: Corner[] = []
-  while (ring.length > 3) {
-    let ear = -1
-    // An ear with a corner on its cut would pinch the ring there: it is taken only where there is no other.
-    for (const near of [ON_THE_CUT, 0]) {
-      for (let i = 0; i < ring.length && ear < 0; i++) {
-        const [a, b, c] = [ring[(i + ring.length - 1) % ring.length], ring[i], ring[(i + 1) % ring.length]]
-        const whole = turnOf(a, b, c)
-        if (whole <= 0) continue
-        const within = ring.findIndex((p) => p !== a && p !== b && p !== c && turnOf(a, b, p) > 0 && turnOf(b, c, p) > 0 && turnOf(c, a, p) > -near * whole)
-        if (!hold(within < 0 ? ring.length : within)) return triangles
-        if (within < 0) ear = i
-      }
-    }
-    // The corners that were asked for their turn, and the ring that closes up behind the one that is cut.
-    if (!hold(ring.length)) return triangles
-    // A ring that folds on itself has no clean ear: the first corner is cut anyway, so the walk always ends.
-    if (ear < 0) ear = 0
-    triangles.push([ring[(ear + ring.length - 1) % ring.length], ring[ear], ring[(ear + 1) % ring.length]])
-    ring.splice(ear, 1)
-  }
-  if (ring.length === 3) triangles.push([ring[0], ring[1], ring[2]])
-  return triangles
 }

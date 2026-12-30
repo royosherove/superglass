@@ -88,6 +88,8 @@ const shortInStraightMarks = (name: string): string => inStraightMarks(cutName(p
 const KIND: Partial<Record<FileType, string>> = {
   'application/pdf': 'PDF',
   'application/zip': 'zip',
+  'font/ttf': 'font',
+  'font/woff': 'font',
   'text/plain': 'text',
   'model/gltf-binary': '3D model',
 }

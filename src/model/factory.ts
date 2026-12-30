@@ -14,12 +14,14 @@ import type {
   DiagramContent,
   EdgeFactory,
   EdgeItem,
+  EdgeRef,
   EdgeStyle,
   FactoryDoc,
   ID,
   LinkRole,
   NodeFactory,
   NodeItem,
+  NodeRef,
   Scenario,
   ScenarioChange,
   ScenarioStart,
@@ -1513,8 +1515,13 @@ const NO_WHAT_IFS: readonly WhatIf[] = []
  */
 export function withoutRefs(factory: FactoryDoc, gone: { nodes: Set<ID>; edges: Set<ID>; diagram: ID | null }): FactoryDoc {
   const here = (diagram: ID | undefined): boolean => (diagram ?? null) === gone.diagram
-  const nodeGone = (ref: { node: ID; diagram?: ID } | undefined): boolean => !!ref && here(ref.diagram) && gone.nodes.has(ref.node)
-  const edgeGone = (ref: { edge: ID; diagram?: ID }): boolean => here(ref.diagram) && gone.edges.has(ref.edge)
+  return withoutRefsWhere(factory, { shape: (ref) => here(ref.diagram) && gone.nodes.has(ref.node), link: (ref) => here(ref.diagram) && gone.edges.has(ref.edge) })
+}
+
+/** `withoutRefs` for things that are gone from any number of diagrams: asked of each shape and each connector that is named. */
+export function withoutRefsWhere(factory: FactoryDoc, gone: { shape: (ref: NodeRef) => boolean; link: (ref: EdgeRef) => boolean }): FactoryDoc {
+  const nodeGone = (ref: NodeRef | undefined): boolean => !!ref && gone.shape(ref)
+  const edgeGone = gone.link
   const stays = (change: ScenarioChange): boolean => {
     const target = change.target
     if ('node' in target) return !nodeGone(target)

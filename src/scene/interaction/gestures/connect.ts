@@ -218,7 +218,7 @@ export function createConnectGesture(press: PressInfo, source: ConnectSource): G
     release(p) {
       track(p)
       down = false
-      const src = getDoc().nodes[source.nodeId]
+      const src = apartOnStage(getDoc()).nodes[source.nodeId]
       if (!src) return finish()
 
       if (side) {

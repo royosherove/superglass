@@ -30,6 +30,7 @@ const NAMES = [
   'Data platforms',
   'Decisions',
   'Environments',
+  'Everyday things',
   'Extensions',
   'Files and programs',
   'Flow',
@@ -66,7 +67,7 @@ describe('the packs as the Library groups them', () => {
   it('say the folder of each pack and its own sentence', () => {
     expect(packs.map((pack) => pack.pack)).toEqual([
       'abstract', 'access-and-safety', 'agent-processes', 'agents', 'architecture', 'azure', 'c4', 'channels', 'ci-cd', 'cloud', 'cloudflare', 'context', 'data-parts', 'data-platforms', 'decisions',
-      'environments', 'extensions', 'programs', 'flow', 'gcp', 'harnesses', 'identity-parts', 'incident', 'kiro', 'models', 'network', 'open-factory', 'people', 'strands', 'tests', 'text-blocks', 'threat', 'tools', 'triggers', 'work-and-code',
+      'environments', 'everyday', 'extensions', 'programs', 'flow', 'gcp', 'harnesses', 'identity-parts', 'incident', 'kiro', 'models', 'network', 'open-factory', 'people', 'strands', 'tests', 'text-blocks', 'threat', 'tools', 'triggers', 'work-and-code',
       'workflows',
     ])
     for (const pack of packs) expect(pack.about.trim(), pack.group).not.toBe('')

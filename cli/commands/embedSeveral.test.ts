@@ -102,7 +102,7 @@ describe('one page of several diagrams', () => {
     const lines = out.split('\n')
     expect(lines[0]).toMatch(/gallery\.html \(.* kB\): 3 diagrams, live: repairs, sales, stock\.$/)
     expect(lines[1]).toMatch(/viewer\.min\.js \(7 bytes\): one for every page of this folder$/)
-    expect(lines.slice(3)).toEqual(['The page opens from the file with no internet: keep the two files beside it.', 'It holds the whole of each diagram, also notes and hidden layers: whoever has the page can read them.'])
+    expect(lines.slice(3)).toEqual(['The page opens from the file with no internet: keep the two files beside it.', 'It holds the whole of each diagram, also notes, decisions, kept runs, hidden layers and the files of a factory folder it was made from: whoever has the page can read them.'])
   })
 
   it('named diagrams stand in the order they were named, under the title that is given; with no --offline the page says that it needs the internet', async () => {

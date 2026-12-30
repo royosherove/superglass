@@ -11,6 +11,7 @@ the background, the app in your browser.
 - [Update it, remove it](#update-it-remove-it)
 - [What is kept where](#what-is-kept-where)
 - [Move a workspace](#move-a-workspace)
+- [A folder in git, or from somebody else](#a-folder-in-git-or-from-somebody-else)
 - [The agent](#the-agent)
 - [Pictures](#pictures)
 - [Who can reach it](#who-can-reach-it)
@@ -333,10 +334,11 @@ up the app.
 | --- | --- |
 | `W/<id>.superglass.json` | one diagram a file, with its scenarios and the runs you kept. This is your work. |
 | `W/.history/` | the last 50 states of each diagram, for undo; a state that was too long to undo lies there as `too-long-to-undo-<number>.json.aside` (how to get it back: [api.md](api.md), "POST /api/diagrams/:id/undo") |
-| `W/.superglass-started.json` | 32 bytes: the address of the app `start` last started for this folder, by which the other commands find an app on another port. Written at every start, and again under the file's earlier name so that an older copy of the app finds it; both stay after a stop, and an old one harms nothing. Safe to delete. |
+| `W/.copies.json` | which diagram holds a copy of which, by the names (ids) of the diagrams. By it the app says that a copy is behind its original, and `superglass apply --all` knows which copies to bring up to date. Safe to delete: both start again for a copy once it is brought up to date by itself. Delete one that came with somebody else's folder ([below](#a-folder-in-git-or-from-somebody-else)). |
+| `W/.superglass-started.json` | 32 bytes: the address of the app `start` last started for this folder, by which the other commands find an app on another port. Written at every start, and again under the file's earlier name so that an older copy of the app finds it. `superglass stop` takes both away; one that is left behind when the app ends another way harms nothing. Safe to delete. |
 | `W/extensions/` | views and icon sets you added (File, Extensions) |
-| `W/packs/` | the packs you copy in or install, each a folder of its own ([api.md](api.md), "Packs"). Superglass makes the empty folder when it starts. Only `superglass pack install`, `superglass pack remove` and a request of the app's own page that installs packs from GitHub (`POST /api/pack-install`) write there. A pack that you replace or remove is moved to `W/packs/.removed/`, not deleted. |
-| `W/open-factory/` | the factory folders (Open Factory Spec) that you copy in to open them in the app (File, Open a factory folder). Superglass makes the empty folder when it starts and writes nothing into it ([open-factory.md](open-factory.md)). |
+| `W/packs/` | the packs you copy in or install, each a folder of its own ([api.md](api.md), "Packs"). The folder is made with the first pack: by you when you copy one in, by the install otherwise. Only `superglass pack install`, `superglass pack remove` and a request of the app's own page that installs packs from GitHub (`POST /api/pack-install`) write there. A pack that you replace or remove is moved to `W/packs/.removed/`, not deleted. |
+| `W/open-factory/` | the factory folders (Open Factory Spec) that you copy in to open them in the app (File, Open a factory folder). You make the folder when you copy the first one in; Superglass writes nothing into it ([open-factory.md](open-factory.md)). |
 | `W/.chats/` | what was said in each chat with the agent, as it was typed. Do not share this folder: a key pasted into a chat is in its file until the chat is deleted. |
 | `W/.linked/` | the copies of the linked diagrams you downloaded, each under the SHA-256 of its address, with a small file that says its host, when it came, what it weighed, two SHA-256 hashes and what the host said of the file's version (its entity tag and its date of change), and nothing else of the address. After a check found a change: the changed file too (`<hash>.next.json`), and after an update the copy from before it (`<hash>.previous.json`). While a file here is written or moved it has a temporary name, `.<name>.<12 hex>.tmp`. If the app says that the files of a linked diagram could not be put back, or the server was stopped in the middle of an update, nothing was removed: the copy lies there whole as `<hash>.json`, as `<hash>.previous.json` or as `.<hash>.json.<12 hex>.tmp`. It is the file whose SHA-256 the small file `<hash>.meta.json` names in its first `written`; rename that file to `<hash>.json` and the diagram opens again. If another file lies at `<hash>.json` by then, it is the changed file or the earlier copy (the small file names their SHA-256 under `next` and `previous`): give it its own name first, `<hash>.next.json` or `<hash>.previous.json`. Where the copy itself lies at `<hash>.previous.json`, move the copy to a spare name before that, so that no rename writes over a file. The earlier copy may lie as `.<hash>.previous.json.<12 hex>.tmp`. Bring the copy back before you download the address anew: a new download is written over what lies at `<hash>.json`. At an update Superglass removes the file at `<hash>.previous.json` only where it is the copy that the small file names under `previous`; any other file there is moved to `.<hash>.previous.json.<12 hex>.tmp` and stays. 200 addresses and 500 MB at the most. Where Superglass made the folder it is your user's alone and out of git; one that came with the workspace is made so the first time a copy is kept in it, and what git already tracks of it stays tracked. Safe to delete, and “Forget the copy of the linked diagram” in the app removes the files of one address: a linked diagram is then asked for again. |
 | `W/agent.json` | only if you write it: more agents for the chat ([agent.md](agent.md)). Never put a key in it. |
@@ -360,6 +362,19 @@ into `superglass-diagrams` in your home while the app is stopped, or simply run 
 `superglass start --dir ./diagrams` in that folder.
 
 One app works on a folder at a time: do not point two running apps at the same folder.
+
+## A folder in git, or from somebody else
+
+A workspace can be a folder in git, or one that you give to somebody. `.copies.json` goes with it unless you leave it
+out, and it holds the names of your diagrams, also of some that are not in the folder any more. To leave it out of git,
+with the chats, type this in the folder:
+
+```bash
+printf '%s\n' .copies.json .chats/ >> .gitignore
+```
+
+Delete the `.copies.json` that came with a folder of somebody else before you start the app on it: it says which
+diagrams take changes from which, and that is yours to say.
 
 ## The agent
 

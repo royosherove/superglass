@@ -8,6 +8,8 @@ import { holdPackSetsOf } from '../server/packs'
 import type { ExportedFile, ExportRequestOptions } from '../server'
 import { applyOps, checkAnswer, factoryReport, runScenario, scenarioList, summarize, withKeptRun, withKeptRunsOf, withLucks } from '../src/api'
 import type { CheckAnswer, CheckAsked, DocumentSummary, FactoryAsked, FactoryPart, OpResult, RunReport, RunRequest, ScenarioInfo } from '../src/api'
+import { readCopies, withCopies } from '../src/api/copiesCheck'
+import type { CopiesBehind } from '../src/api/copiesCheck'
 import { withEqualJoined } from '../src/api/equalWarnings'
 import { showId } from '../src/api/fields'
 import { inPlaceOf } from '../src/api/inPlaceOf'
@@ -155,9 +157,13 @@ export interface AppliedDiagram {
   /** As `ReadDiagram.kept`. */
   kept: KeptNamed
   revision: number | null
+  /** Whether anything in the diagram is another than before, or would be after a dry run. Absent where a server of an earlier version does not say it. */
+  changed?: boolean
   summary: DocumentSummary
   /** The step that the answer offers next; none after a dry run. */
   next?: NextFacts
+  /** The diagrams of the workspace that hold a copy of this one and are behind it since this change. */
+  copies?: CopiesBehind
 }
 
 export interface ApplyOptions {
@@ -166,6 +172,8 @@ export interface ApplyOptions {
   dryRun?: boolean
   /** Refuse the operations where they would leave a warning. */
   strict?: boolean
+  /** Bring up to date only the copies that the workspace noted. Of a diagram of a workspace alone. */
+  notedCopies?: boolean
 }
 
 /** One diagram, wherever it lives, with the things the commands do to diagrams. */
@@ -222,6 +230,16 @@ function withTheWay(error: unknown, near: string | undefined, way: string | unde
 }
 
 /**
+ * The ids that a text is tried as, in their order. Something that already has the shape of an id is an id, and
+ * nothing else is tried. Neither is a name with no letter or digit in it: there is nothing to make an id from
+ * ("???" must not find a diagram called "diagram").
+ */
+const idsTried = (written: string): string[] => (/^[a-z0-9][a-z0-9_-]*$/.test(written) || !/[a-z0-9]/i.test(written) ? [written] : [slugify(written), written])
+
+/** The id that a text finds among those of a workspace, as `forgivingId` tries it; undefined where it finds none. */
+export const idFound = (written: string, there: ReadonlySet<string>): string | undefined => idsTried(written).find((id) => there.has(id))
+
+/**
  * Lets a diagram be named by its name as well as by its id: "Checkout flow" finds `checkout-flow`.
  *
  * What was written is tried as the id a diagram of that name is given (ids are lower case, with dashes), and
@@ -235,9 +253,7 @@ function withTheWay(error: unknown, near: string | undefined, way: string | unde
  */
 export function forgivingId(written: string, way?: string): { current: () => string; run: <T>(action: (id: string) => Promise<T>) => Promise<T> } {
   refuseNoId(written)
-  // Something that already has the shape of an id is an id, and nothing else is tried. Neither is a name with
-  // no letter or digit in it: there is nothing to make an id from ("???" must not find a diagram called "diagram").
-  const candidates = /^[a-z0-9][a-z0-9_-]*$/.test(written) || !/[a-z0-9]/i.test(written) ? [written] : [slugify(written), written]
+  const candidates = idsTried(written)
   let resolved: string | null = null
   return {
     current: () => resolved ?? candidates[0],
@@ -313,9 +329,9 @@ function serverHandle(client: ArchClient, id: IdInHand, workspace: string): Diag
       return { document: fetched.document, revision: fetched.revision, warnings: fetched.warnings, kept: keptAnswered(fetched) }
     }),
     apply: (ops, options = {}) => id.run(async (name) => {
-      const applied = await client.applyOps(name, ops, options.ifRevision, options.dryRun, options.strict)
+      const applied = await client.applyOps(name, ops, options.ifRevision, options.dryRun, options.strict, options.notedCopies)
       if (!answersOperations(applied, ops.length)) throw new CliError(noAnswerSaid(client.url), EXIT.unavailable)
-      return { results: applied.results, warnings: applied.warnings, kept: keptAnswered(applied), revision: applied.revision, summary: applied.summary, next: readNext(applied.next) }
+      return { results: applied.results, warnings: applied.warnings, kept: keptAnswered(applied), revision: applied.revision, changed: applied.changed, summary: applied.summary, next: readNext(applied.next), copies: readCopies(applied.copies) }
     }),
     check: (asked) => id.run(async (name) => {
       const answer = await client.check(name, asked)
@@ -378,8 +394,8 @@ function folderHandle(workspace: Workspace, id: IdInHand, cwd: string): DiagramH
     apply: async (ops, options = {}) => {
       noRevisions(options.ifRevision)
       return id.run(async (name) => {
-        const applied = await workspace.applyOps(name, ops, { by: 'cli', dryRun: options.dryRun, strict: options.strict })
-        return { results: applied.results, warnings: applied.warnings, kept: keptAnswered(applied), revision: null, summary: summarize(applied.document), next: applied.next }
+        const applied = await workspace.applyOps(name, ops, { by: 'cli', dryRun: options.dryRun, strict: options.strict, notedCopies: options.notedCopies })
+        return { results: applied.results, warnings: applied.warnings, kept: keptAnswered(applied), revision: null, changed: applied.changed, summary: summarize(applied.document), next: applied.next, copies: applied.copies }
       })
     },
     check: (asked) => id.run(async (name) => {
@@ -499,7 +515,8 @@ async function appliedToFile(file: string, ops: readonly unknown[], options: App
   noRevisions(options.ifRevision)
   const stood = await standingOf(file)
   const { document, warnings, asRead, kept } = await readFile(file)
-  const applied = withEqualJoined(applyOps(document, ops, { originals: await originalsBeside(file, ops, document), brands: brandsOf(path.dirname(file)), strict: options.strict }))
+  const originals = await originalsBeside(file, ops, document)
+  const applied = withEqualJoined(applyOps(document, ops, { originals, brands: brandsOf(path.dirname(file)), strict: options.strict }))
   // Operations that changed nothing (a layout that left a tidy diagram alone) are not written, and not a step to undo.
   const changed = serializeDocument(applied.doc) !== serializeDocument(document)
   const bend = changed ? undefined : unreadBendAnswer(ops, applied.results, asRead, options)
@@ -524,7 +541,8 @@ async function appliedToFile(file: string, ops: readonly unknown[], options: App
       await writeDiagramText(file, diagramFileText(document))
     }
   }
-  return { results: bend?.results ?? applied.results, warnings: [...warnings, ...applied.warnings], kept, revision: null, summary: summarize(applied.doc), next: options.dryRun ? undefined : applied.next }
+  const { copies } = options.dryRun ? {} : await new Workspace(path.dirname(file)).copiesAfter(fileStem(file), { before: document, after: applied.doc, originals })
+  return { results: bend?.results ?? applied.results, warnings: [...warnings, ...applied.warnings], kept, revision: null, changed: changed || bend?.cleared === true, summary: summarize(applied.doc), next: options.dryRun ? undefined : applied.next, copies }
 }
 
 /** A batch that was refused for a diagram file, as a workspace refuses one: it ends with what came of it. */
@@ -548,7 +566,9 @@ function fileHandle(file: string, cwd: string): DiagramHandle {
     }),
     check: async (asked) => {
       const { document, kept } = await readFile(file)
-      return { ...checkAnswer(document, asked), kept }
+      const answer = checkAnswer(document, asked)
+      const copies = await new Workspace(path.dirname(file)).copiesTold(fileStem(file), document)
+      return { ...(copies === undefined ? answer : withCopies(answer, document, copies, asked)), kept }
     },
     factory: async (asked = {}) => factoryReport((await readFile(file)).document, asked),
     scenarios: async () => scenarioList((await readFile(file)).document),

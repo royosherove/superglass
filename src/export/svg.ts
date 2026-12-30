@@ -181,6 +181,7 @@ export function usedFontCuts(flat: FlatDiagram, byPen: ReadonlySet<FlatLabel> = 
     for (const { label } of layer.shapes) if (printed(label)) cuts.add(cutOf(label.bold, label.italic))
     for (const { label } of layer.connectors) if (printed(label)) cuts.add(cutOf(label.bold, label.italic))
     for (const words of layer.barWords ?? []) for (const line of words.lines) if (printed(line)) cuts.add(cutOf(line.bold, line.italic))
+    if (printed(layer.rowName)) cuts.add(cutOf(layer.rowName.bold, layer.rowName.italic))
   }
   if (flat.states) for (const label of keyLabels(flat.states)) cuts.add(cutOf(label.bold, label.italic))
   return cuts
@@ -282,7 +283,7 @@ export function renderFlatSvg(flat: FlatDiagram, options: FlatSvgOptions = {}): 
   for (const artwork of signs.keys()) ctx.signs.set(artwork, ctx.id('picture', artwork, 'picture'))
   const hasPictures =
     (ctx.artPictures?.size ?? 0) > 0 ||
-    flat.layers.some((l) => l.shapes.some((s) => s.image || s.label?.raster) || l.connectors.some((c) => c.label?.raster)) ||
+    flat.layers.some((l) => l.shapes.some((s) => s.image || s.label?.raster) || l.connectors.some((c) => c.label?.raster) || l.rowName?.raster) ||
     (flat.states !== undefined && keyLabels(flat.states).some((label) => label.raster))
 
   const out: string[] = []
@@ -453,6 +454,7 @@ function layerSvg(layer: FlatLayer, ctx: Context): string[] {
   // A sign is drawn over every line and shape of its layer and under the words that lie on a line.
   write(layer.connectors, (connector) => (connector.sign ? signSvg(connector, connector.sign, ctx) : []))
   write(layer.connectors, (connector) => (connector.label ? connectorLabelSvg(connector, connector.label, ctx) : []))
+  if (layer.rowName) out.push(`  <g${attrs({ 'data-row-name': layer.id })}>`, ...indent(labelSvg(layer.rowName, ctx), 2), '  </g>')
   out.push('</g>')
   return out
 }

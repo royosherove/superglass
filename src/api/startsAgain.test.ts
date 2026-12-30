@@ -5,7 +5,7 @@ import { describeDocument } from './outline'
 import { describeScenario } from './factoryText'
 import { applyOps, createFromOps } from './ops'
 import { startsAgainRefused } from './steps'
-import { SHOWS_ADDS, STARTS_AGAIN_FOR_AGENT, STARTS_AGAIN_MEANS } from './stepWords'
+import { SHOWS_ADDS, STARTS_AGAIN_MEANS, startsAgainBy } from './stepWords'
 
 /** Two parts that no connector joins: a ticket goes to a reviewer, and a task board feeds a second agent. */
 const drawing = (): ArchDocument =>
@@ -42,10 +42,14 @@ const text = (doc: ArchDocument): string => describeScenario(doc, doc.factory!.s
 const CANNOT = 'Scenario "Walk": Step 3 cannot happen: it starts at Task board, which the work has not reached at that point of the story. Move the step, add the step that brings the work there, or start the work again there.'
 
 describe('setScenario: a step that says the work starts again at the shape it leaves', () => {
-  it('without the field the step cannot happen, and the warning names the way and, for an agent, the field', () => {
-    const { warnings } = set(drawing(), { steps: [...part1, ...part2()] })
-    expect(warnings.filter((warning) => warning.includes('Step 3'))).toEqual([`${CANNOT} ${STARTS_AGAIN_FOR_AGENT}`])
-    expect(STARTS_AGAIN_FOR_AGENT).toBe('(for an agent: "startsAgain": true on that step)')
+  it('without the field the step cannot happen, and the warning names the way and, for an agent, the operation', () => {
+    const { doc, warnings } = set(drawing(), { steps: [...part1, ...part2()] })
+    const story = doc.factory!.scenarios.find((scenario) => scenario.name === NAME)!
+    expect(warnings.filter((warning) => warning.includes('Step 3'))).toEqual([`${CANNOT} ${startsAgainBy(story.id, story.steps[2].id)}`])
+    expect(startsAgainBy('s2', 'st3')).toBe('To start the work again there: { "op": "setScenario", "scenario": "s2", "setStep": { "step": "st3", "startsAgain": true } }.')
+    // Sent as it is printed, it lets the step happen.
+    const sent = JSON.parse(startsAgainBy(story.id, story.steps[2].id).replace('To start the work again there: ', '').slice(0, -1)) as { op: string }
+    expect(applyOps(doc, [sent]).warnings).toEqual([])
   })
 
   it('with the field the story has no step that cannot happen, the step keeps the field and the answer says where the work starts again', () => {
@@ -208,9 +212,10 @@ describe('the text of a scenario and the outline', () => {
     expect(text(doc)).not.toContain('Cannot happen')
   })
 
-  it('under a step that cannot happen because the work is elsewhere, an agent reads the field', () => {
+  it('under a step that cannot happen because the work is elsewhere, an agent reads the operation', () => {
     const doc = set(drawing(), { steps: [...part1, ...part2()] }).doc
-    expect(text(doc)).toContain(`    - Step 3 starts at Task board, but the work is at Coding agent then. ${STARTS_AGAIN_FOR_AGENT}\n`)
+    expect(text(doc)).toContain(`    - Step 3 starts at Task board, but the work is at Coding agent then.\n`)
+    expect(text(doc)).toContain('To start the work again there: { "op": "setScenario"')
   })
 
   it('say once what "shows" does, under a scenario that has a step with "shows", and nowhere else', () => {

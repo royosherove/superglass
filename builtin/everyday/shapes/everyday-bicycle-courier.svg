@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 140" data-height="9">
+  <path d="M2 108A30 30 0 1 1 62 108A30 30 0 1 1 2 108ZM9 108A23 23 0 1 1 55 108A23 23 0 1 1 9 108Z" fill="#8791a0" fill-rule="evenodd" data-raise="0"/>
+  <path d="M88 108A30 30 0 1 1 148 108A30 30 0 1 1 88 108ZM95 108A23 23 0 1 1 141 108A23 23 0 1 1 95 108Z" fill="#8791a0" fill-rule="evenodd" data-raise="0"/>
+  <path d="M34.33 109.89A3 3 0 0 1 29.67 106.11L55.67 74.11A3 3 0 0 1 60.33 77.89Z" fill="#566173" data-raise="1"/>
+  <path d="M58.14 79A3 3 0 0 1 57.86 73L99.86 71A3 3 0 0 1 100.14 77Z" fill="#566173" data-raise="1"/>
+  <path d="M97.75 72.02A3 3 0 0 1 102.25 75.98L72.25 109.98A3 3 0 0 1 67.75 106.02Z" fill="#566173" data-raise="1"/>
+  <path d="M32 111A3 3 0 0 1 32 105L70 105A3 3 0 0 1 70 111Z" fill="#566173" data-raise="1"/>
+  <path d="M94.25 61.2A3 3 0 0 1 99.75 58.8L120.75 106.8A3 3 0 0 1 115.25 109.2Z" fill="#566173" data-raise="1"/>
+  <path d="M97.88 62.87A3 3 0 0 1 96.12 57.13L109.12 53.13A3 3 0 0 1 110.88 58.87Z" fill="#566173" data-raise="1"/>
+  <path d="M54.72 75.61A6.5 6.5 0 0 1 61.28 64.39L85.28 78.39A6.5 6.5 0 0 1 78.72 89.61Z" fill="#3d5a80" data-raise="2"/>
+  <path d="M76.82 82.15A5.5 5.5 0 0 1 87.18 85.85L77.18 113.85A5.5 5.5 0 0 1 66.82 110.15Z" fill="#3d5a80" data-raise="2"/>
+  <path d="M72 118A4 4 0 0 1 72 110L84 110A4 4 0 0 1 84 118Z" fill="#3d5a80" data-raise="2"/>
+  <path d="M80 20A12 12 0 1 1 104 20A12 12 0 1 1 80 20Z" fill="#f0c39a" data-raise="2"/>
+  <path d="M75.9 48.54A5 5 0 0 1 80.1 39.46L106.1 51.46A5 5 0 0 1 101.9 60.54Z" fill="#f0c39a" data-raise="3"/>
+  <path d="M66.72 74.71A11 11 0 0 1 49.28 61.29L69.28 35.29A11 11 0 0 1 86.72 48.71Z" fill="#1f9e9a" data-role="body" data-raise="3"/>
+  <path d="M78 19A14.5 14.5 0 0 1 107 17L107 19Z" fill="#1f9e9a" data-role="body" data-raise="4"/>
+  <path d="M9 22L47 22A5 5 0 0 1 52 27L52 63A5 5 0 0 1 47 68L9 68A5 5 0 0 1 4 63L4 27A5 5 0 0 1 9 22Z" fill="#1f9e9a" data-role="body" data-raise="3"/>
+  <path d="M4 34L52 34L52 40L4 40Z" fill="#fbf6ea" data-raise="4"/>
+</svg>

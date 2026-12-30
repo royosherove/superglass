@@ -11,7 +11,7 @@ import { FACTORY_FOLDER_LIMITS } from '../src/openFactory'
 import { FACTORY_FIXTURES } from '../src/testing/factoryFolders'
 import { startServer } from './app'
 import type { RunningServer } from './app'
-import { FACTORY_DOOR_LIMITS, makeOpenFactoryFolder, OPEN_FACTORY_FOLDER } from './factoryDoor'
+import { FACTORY_DOOR_LIMITS, OPEN_FACTORY_FOLDER } from './factoryDoor'
 import type { FactoryFolderDrawn, FactoryFolders } from './factoryDoor'
 
 /**
@@ -136,39 +136,17 @@ const NOT_FOR_OTHER_PAGES = 'The factory folders of a workspace are told to prog
 const IS_NO_FOLDER_OF_ITS_OWN = (what: string): string => `"open-factory" in this workspace is ${what}, not a folder of its own. Nothing in it was read.`
 
 describe('the folder open-factory of a workspace', () => {
-  it('is made empty when a server starts, so that a person finds where a factory folder goes', async () => {
+  it('is not made by a server that serves a new workspace: the list says to make it', async () => {
     const fresh = path.join(root, 'fresh')
     const server = await startServer({ dir: fresh, port: 0, appDir: path.join(root, 'app') })
     try {
-      expect(await readdir(path.join(fresh, OPEN_FACTORY_FOLDER))).toEqual([])
+      const said = ((await (await fetch(`${server.url}/api/open-factory`)).json()) as FactoryFolders).said
+      expect(said).toHaveLength(1)
+      expect(said[0]).toContain('yet. Make it and copy a factory folder there')
+      expect(await readdir(fresh)).toEqual([])
     } finally {
       await server.close()
     }
-  })
-
-  it('is left as it stands where a folder, a link or a file has the name: nothing is made through a link', async () => {
-    await copied('tiny')
-    makeOpenFactoryFolder(dir)
-    expect(await readdir(openFactory)).toEqual(['tiny'])
-
-    await rm(openFactory, { recursive: true, force: true })
-    const outside = path.join(root, 'outside-the-workspace')
-    await mkdir(outside, { recursive: true })
-    await symlink(outside, openFactory)
-    makeOpenFactoryFolder(dir)
-    expect((await lstat(openFactory)).isSymbolicLink()).toBe(true)
-    expect(await readdir(outside)).toEqual([])
-
-    await rm(openFactory, { force: true })
-    await symlink(path.join(root, 'not-there'), openFactory)
-    makeOpenFactoryFolder(dir)
-    expect((await lstat(openFactory)).isSymbolicLink()).toBe(true)
-    await expect(lstat(path.join(root, 'not-there'))).rejects.toThrow()
-
-    await rm(openFactory, { force: true })
-    await writeFile(openFactory, 'a file of that name')
-    makeOpenFactoryFolder(dir)
-    expect(await readFile(openFactory, 'utf8')).toBe('a file of that name')
   })
 })
 

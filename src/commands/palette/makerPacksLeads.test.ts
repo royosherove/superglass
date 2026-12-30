@@ -62,7 +62,8 @@ const STILL_LEADS_IN_THE_LIBRARY: Record<string, string> = {
   api: 'api-call',
   kubernetes: 'c4-deployment-node',
   front: 'client',
-  door: 'llm-gateway',
+  // “door” is the first word of the shape Door key of the pack "Everyday things", which came later: no service of a maker leads for it.
+  door: 'everyday-door-key',
   azure: 'azure-devops',
   google: 'gemini-cli',
   compute: 'computer',

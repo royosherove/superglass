@@ -1,7 +1,7 @@
 import { canBeMarked, factsNow, intendedFact, intendedForAll, intendedMarkOf, nodeOf, refOf } from '../factory/advice'
 import type { Finding } from '../factory/advice'
 import type { FactoryGraph } from '../factory/engine'
-import { QUIET_MEANS, quietWithShapes } from '../factory/whileQuiet'
+import { quietMeans, quietWithShapes } from '../factory/whileQuiet'
 import { markedByOperationSaid, NOTHING_LISTED } from '../factory/words/allIntended'
 import type { StayToFix } from '../factory/words/allIntended'
 import type { ArchDocument, ID } from '../model/types'
@@ -46,7 +46,7 @@ export interface MarkedIntended {
 }
 
 /** Why nothing is listed in a drawing in which nothing says how work runs: what is said of such a drawing, up to its first comma. */
-const QUIET_NOT_LISTED = QUIET_MEANS.slice(0, QUIET_MEANS.indexOf(','))
+const quietNotListed = (doc: ArchDocument): string => quietMeans(doc).slice(0, quietMeans(doc).indexOf(','))
 
 /** True where a shape that a finding is at holds as many facts as a file keeps and its mark is not among them: the mark has no room there. */
 function noRoomAt(doc: ArchDocument, finding: Finding): boolean {
@@ -94,6 +94,6 @@ export function markEveryIntended({ doc, graph }: MarkIntendedDoor): MarkedInten
     ids: writes.map((write) => write.at.node),
     marked: all,
     left: staying.slice(0, MOST_IDS_SHOWN).map((finding) => ({ code: showBare(finding.code), at: finding.at })),
-    say: markedByOperationSaid(all, writes.length, stay, FACTORY_LIMITS.facts, quietWithShapes(doc) ? QUIET_NOT_LISTED : NOTHING_LISTED),
+    say: markedByOperationSaid(all, writes.length, stay, FACTORY_LIMITS.facts, quietWithShapes(doc) ? quietNotListed(doc) : NOTHING_LISTED),
   }
 }

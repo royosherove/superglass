@@ -41,7 +41,9 @@ describe('a guessed concept is offered the shapes that its words mean', () => {
     ['alert', ['alarm']],
     ['bastion', ['gateway', 'computer']],
     ['dlq', ['queue']],
-    ['dead-letter-queue', ['queue']],
+    ['dead-letter-queue', ['queue', 'everyday-letter']],
+    ['lock', ['everyday-door-key']],
+    ['bicycle', ['everyday-bicycle-courier']],
     ['message-bus', ['event-stream', 'queue']],
     ['event-bus', ['event-stream', 'queue']],
     ['frontend', ['client']],
@@ -103,7 +105,7 @@ describe('a kind that is sent as a concept is told to be a kind', () => {
 })
 
 describe('where nothing fits, nothing is offered', () => {
-  it.each(['state', 'lock', 'baker', 'bicycle', 'note7', 'sourdough-starter', '', 'aws', 'constructor'])('"%s"', (written) => {
+  it.each(['state', 'baker', 'note7', 'sourdough-starter', '', 'aws', 'constructor'])('"%s"', (written) => {
     expect(offered(written)).toEqual([])
   })
 

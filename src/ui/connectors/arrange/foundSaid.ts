@@ -71,6 +71,7 @@ const SAYS: Record<FindingKind, (doc: ArchDocument, finding: Finding) => string>
     return `${name === '' ? 'a layer with no name' : `the layer ${nameInRoom(name, ROOM)}`} is empty.`
   },
   'name-unread': (doc, { shapes, connectors }) => `${connectors.length > 0 ? connectorNamed(doc, connectors[0]) : shapesNamed(doc, shapes)} cannot be read in its colour.`,
+  'copy-behind': (doc, { shapes }) => `the diagram inside ${shapes.length === 0 ? 'a shape' : shapesNamed(doc, shapes)} is behind its original.`,
   'too-large': () => 'this diagram is too large to check whole. The rest of this list was found before the check stopped.',
 }
 

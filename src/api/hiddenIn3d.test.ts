@@ -98,18 +98,19 @@ describe('the note of a name that is hidden in 3D', () => {
 })
 
 describe('the note of words that lie on an arrowhead', () => {
+  /** A line whose head stands at the east side of the till, where the usual view, from the south-east, sees it. */
   const line = (label: string, gap: number): ArchDocument =>
     shop((put, doc) => {
       put('a', 'Till', 0, 0)
       put('b', 'Bench', 160 + gap, 0)
-      doc.edges.e3 = createEdge({ id: 'e3', source: 'a', target: 'b', label })
+      doc.edges.e3 = createEdge({ id: 'e3', source: 'b', target: 'a', label })
     })
 
   it('names the connector and what moves its words', () => {
     const notes = in3d(line('sends the order', 50))
     expect(notes).toHaveLength(1)
     expect(notes[0]).toMatchObject({ kind: 'words-on-head', shapes: [], connectors: ['e3'] })
-    expect(notes[0].message).toBe('In 3D the words of e3 "sends the order" ("Till" (a) to "Bench" (b)) lie on the head of its own arrow. "labelAlong" moves words along their line.')
+    expect(notes[0].message).toBe('In 3D the words of e3 "sends the order" ("Bench" (b) to "Till" (a)) lie on the head of its own arrow. "labelAlong" moves words along their line.')
   })
 
   it('says nothing where the line has room for its words, or no head', () => {
@@ -117,5 +118,23 @@ describe('the note of words that lie on an arrowhead', () => {
     const plain = line('sends the order', 50)
     plain.edges.e3.style.arrowEnd = 'none'
     expect(in3d(plain)).toEqual([])
+  })
+
+  it('reckons a head at the far side of its shape where it is drawn: on its line, where the shape leaves it in sight', () => {
+    const away = line('sends the order', 50)
+    away.edges.e3 = createEdge({ id: 'e3', source: 'a', target: 'b', label: 'sends the order' })
+    expect(in3d(away).map((note) => note.kind)).toEqual(['words-on-head'])
+    away.nodes.b.style.opacity = 0.5
+    expect(in3d(away).map((note) => note.kind)).toEqual(['words-on-head'])
+  })
+
+  it('says nothing of a head that another shape before it hides', () => {
+    const doc = line('sends the order', 50)
+    const wall = createNode({ id: 'w', kind: 'box', label: 'Oven', layerId: doc.layers[0].id, x: 60, z: 90 })
+    wall.size = { width: 300, depth: 40, height: 6 }
+    doc.nodes.w = wall
+    expect(in3d(doc).map((note) => note.kind)).toEqual(['words-on-head'])
+    wall.size = { ...wall.size, height: 400 }
+    expect(in3d(doc).filter((note) => note.kind === 'words-on-head')).toEqual([])
   })
 })

@@ -24,6 +24,7 @@ import type { DrawioEnded, InsideRefused } from '../../persistence/files'
 import type { ImportEnded } from '../../persistence/files'
 import { bodyModel } from '../../solid/body'
 import { useDoc } from '../../store/docStore'
+import { takeLayerOfPlace } from '../../store/partOfPage'
 import { useUI } from '../../store/uiStore'
 import { inNewTab } from '../../ui/docTabs/openTabs'
 import { Button } from '../../ui/kit'
@@ -443,6 +444,8 @@ async function receive(dropped: File[], client: { x: number; y: number } | undef
     // there, and there is nothing to add about the other files.
     if (useDoc.getState().doc === before) return
   } else if (plan.pictures.length > 0) {
+    const under = client && dropSpotAt(client.x, client.y)
+    if (under) takeLayerOfPlace(under)
     // A layer that takes no shapes takes nothing of the drop: it says why itself, once, and that is all that is said.
     if (!layerForNewShapes()) return
     const drop = dropUnderWay(plan.pictures.length)

@@ -5,6 +5,7 @@ import { onLayerInHand } from '../../scene/stage/sheets/pulse'
 import { getDoc, useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { Boundary } from '../Boundary'
+import { useLandingLayer } from '../layers/landingLayer'
 import { flatStageSpeaks, flatStageSpeaksNow, signIsOfThePage } from './speaks'
 import { useSignPlace } from './usePlace'
 import { layerSignStays, layerSignWords } from './words'
@@ -40,8 +41,9 @@ function useLayerWasSaid(): boolean {
  * and no sheet lights up, so nothing on the stage said where the next shape would go. Now the layer's name
  * stands at the top middle of the free part of the stage, on a plate of the layer's colour, with what will
  * happen there: for a moment each time another layer becomes the one in hand (told once, by
- * scene/stage/sheets/pulse.ts), and for as long as a shape is armed in a drawing of more than one layer. Where a
- * message of the app, a bar of the stage or the selection stands on that place it stands under them (./place.ts).
+ * scene/stage/sheets/pulse.ts), and for as long as a shape is armed in a drawing of more than one layer, then of
+ * the layer that the shape would land on (../layers/landingLayer.ts). Where a message of the app, a bar of the
+ * stage or the selection stands on that place it stands under them (./place.ts).
  *
  * AI factory's and the flat view's alone. It is part of the page, so it is fixed in pixels, grows with the
  * interface and is in no picture and no clip; it is never there while presenting. It takes no keyboard and no
@@ -53,8 +55,7 @@ function Sign() {
   const ofThePage = useUI(signIsOfThePage)
   const speaks = useUI(flatStageSpeaks)
   const armed = useUI((s) => s.placing !== null)
-  const layerId = useUI((s) => s.activeLayerId)
-  const layer = useDoc((s) => s.doc.layers.find((l) => l.id === layerId))
+  const layer = useLandingLayer()
   const severalLayers = useDoc((s) => s.doc.layers.length > 1)
   const said = useLayerWasSaid()
 

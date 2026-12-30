@@ -45,7 +45,7 @@ export const MOST_ORIGINALS = LIMITS.diagrams
 export const MOST_THINGS_OF_ORIGINALS = 250_000
 
 /** The shapes and the connectors of a drawing, with those of the diagrams inside it. */
-const thingsOf = (doc: ArchDocument): number => [doc, ...Object.values(doc.diagrams ?? {})].reduce((sum, { nodes, edges }) => sum + Object.keys(nodes).length + Object.keys(edges).length, 0)
+export const thingsOf = (doc: ArchDocument): number => [doc, ...Object.values(doc.diagrams ?? {})].reduce((sum, { nodes, edges }) => sum + Object.keys(nodes).length + Object.keys(edges).length, 0)
 
 /** The id that "from" means, as a link of a Diagram shape is read: an id, or the name of a file in the folder. Null for an address and for a path. */
 export function originalId(from: string): string | null {
@@ -80,9 +80,11 @@ function originalsNamed(ops: readonly unknown[], drawing: ArchDocument | undefin
   }
   ops.forEach((op, index) => {
     if (!isRecord(op)) return
-    if (op.op === 'insertDiagram' && typeof op.from === 'string') want(originalId(op.from), index, op.op)
+    // Read as the operation reads it: a number is the text that it is written with.
+    const from = typeof op.from === 'number' || typeof op.from === 'boolean' ? String(op.from) : op.from
+    if (op.op === 'insertDiagram' && typeof from === 'string') want(originalId(from), index, op.op)
     if (op.op !== 'updateFromOriginal') return
-    if (typeof op.from === 'string') want(originalId(op.from), index, op.op)
+    if (typeof from === 'string') want(originalId(from), index, op.op)
     else for (const { copyOf } of Object.values(drawing ? subDiagramsOf(drawing) : {})) want(copyOf ?? null, index, op.op)
   })
   return named

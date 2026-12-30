@@ -1,0 +1,64 @@
+/* "Bring the copy up to date…": what comes, goes and changes, a line each, then what was changed in both. */
+.update-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  color: var(--text);
+  font-size: var(--text-md);
+  line-height: 1.45;
+}
+
+.update-copy p,
+.update-copy dl,
+.update-copy dd,
+.update-copy ul {
+  margin: 0;
+}
+
+/* A long name is read whole. */
+.update-copy,
+.update-copy__title {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.update-copy__lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.update-copy__lines > div {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+}
+
+.update-copy__lines dt,
+.update-copy__names,
+.update-copy__stays {
+  color: var(--text-muted);
+}
+
+.update-copy__names {
+  display: block;
+  font-size: var(--text-sm);
+}
+
+.update-copy__both {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.update-copy__head {
+  font-weight: 600;
+}
+
+.update-copy__both ul {
+  max-height: min(30vh, 200px);
+  padding-left: var(--sp-4);
+  overflow-y: auto;
+}

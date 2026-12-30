@@ -34,7 +34,7 @@ import { shapeThemeOf } from '../model/themes'
 import type { ArchDocument, CameraPose, DiagramContent, DocSettings, EdgeItem, EdgeStyle, HomeLoop, ID, Layer, NodeItem, NodeSim, NodeStyle, Projection, SavedView, SimSettings, SubDiagram } from '../model/types'
 import { namesModel } from '../solid/body'
 import { markSaid } from '../workMark/words'
-import { QUIET_LINE, quietWithShapes } from '../factory/whileQuiet'
+import { quietLine, quietWithShapes } from '../factory/whileQuiet'
 import { readsAsMarkdown } from '../model/noteDoc'
 import { decisionOutline } from './decisions'
 import { canvasGradientSaid, CONNECTOR_STYLE_WORDS, movementSaid, SHAPE_FILE_WORDS, SHAPE_STYLE_WORDS, textPlateSaid, ZONE_STRENGTHS_SAID } from './diff'
@@ -310,7 +310,7 @@ function connectorLooks(content: DiagramContent, edge: EdgeItem): string[] {
 }
 
 /** The settings that the line "Settings:" says after its first four: those of the drawing, and those of its data flow by `sim.` and their name. */
-type OtherSettings = Pick<DocSettings, 'showLayerPlanes' | 'showGrid' | 'showShadows' | 'snapToGrid' | 'gridColor' | 'gridStyle' | 'labelMode' | 'dimLevel' | 'connectorFontSize' | 'shapeFontSize' | 'palette' | 'brand' | 'bundles' | 'layersApart'> & {
+type OtherSettings = Pick<DocSettings, 'showLayerPlanes' | 'showGrid' | 'showShadows' | 'snapToGrid' | 'gridColor' | 'gridStyle' | 'labelMode' | 'dimLevel' | 'connectorFontSize' | 'shapeFontSize' | 'palette' | 'brand' | 'bundles' | 'layersApart' | 'explains'> & {
   [Key in keyof SimSettings as `sim.${Key}`]: SimSettings[Key]
 }
 
@@ -330,6 +330,7 @@ export const SETTING_WORDS: Array<[keyof OtherSettings, string]> = [
   ['brand', 'brand'],
   ['bundles', 'curved connectors bundled'],
   ['layersApart', 'flat view: each layer below the one above it'],
+  ['explains', 'explains and does not run'],
   ['sim.speed', 'data flow speed'],
   ['sim.maxPackets', 'packets at most'],
   ['sim.seed', 'seed'],
@@ -373,6 +374,7 @@ function otherSettings(settings: DocSettings): string[] {
     brand: settings.brand === undefined || settings.brand === null ? null : show(typeof settings.brand === 'object' ? settings.brand.name : settings.brand),
     bundles: settings.bundles === true ? true : null,
     layersApart: settings.layersApart === true ? true : null,
+    explains: settings.explains === true ? true : null,
     'sim.speed': ownDigits(sim.speed, usual.sim.speed),
     'sim.maxPackets': ownDigits(sim.maxPackets, usual.sim.maxPackets),
     'sim.seed': ownDigits(sim.seed, usual.sim.seed),
@@ -437,9 +439,16 @@ function shapeHead(node: NodeItem): string {
   return readsAsMarkdown(node) ? `${node.id} ${showWhole(node.label)}` : shapeName(node)
 }
 
+/** The parts of a figure that are seen through, behind the words that it has parts; '' where none is. */
+function seenThroughSaid(look: NodeItem['partsLook'] = []): string {
+  const through = look.filter((one) => one.opacity !== undefined)
+  if (through.length === 0) return ''
+  return through.length === 1 ? `, part ${through[0].part} seen through` : `, ${through.length} parts seen through`
+}
+
 function shapeLine(doc: ArchDocument, content: DiagramContent, node: NodeItem, inGroup: ID | undefined, bar: string | undefined): string {
   // Never the text of a body of the shape's own: only that it has one, and which.
-  const own = node.parts ? 'own parts' : namesModel(node) ? 'own 3D model' : node.artSvg ? 'own picture' : null
+  const own = node.parts ? `own parts${seenThroughSaid(node.partsLook)}` : namesModel(node) ? 'own 3D model' : node.artSvg ? 'own picture' : null
   const sort = own ? sortSaid(node).replace(/\bart\]$/, `art, ${own}]`) : sortSaid(node)
   const parts = [`${shapeHead(node)} ${sort} ${placeSaid(node.position)}`]
   // How the label reads, by the field and the value that an operation takes for it.
@@ -698,7 +707,7 @@ export function describeDocument(doc: ArchDocument): string {
     // The files that the drawing keeps from a factory folder are somebody else's words: counted, never shown.
     ...(keptFilesOf(flat).length > 0 ? [`Keeps a factory folder: ${plural(keptFilesOf(flat).length, 'file')}, not shown here.`] : []),
     // Whoever comes later learns here that the findings about running the drawing are not listed (src/factory/whileQuiet.ts).
-    ...(quietWithShapes(flat) ? [QUIET_LINE] : []),
+    ...(quietWithShapes(flat) ? [quietLine(flat)] : []),
     '',
     ...describeContent(flat, flat, ''),
   ]

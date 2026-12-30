@@ -798,8 +798,8 @@ const INTO_THE_DIAGRAM_INSIDE: FirstRows[] = [
   // “put in” is a row of `PUT_IN_A_ZONE` where that command is: in Basic, which has it not, the shape “Cloud computer” leads as it did.
   { typed: 'put in', state: 'BASIC', first: [c('computer')], listed: ['diagram.moveInto'], rule: BEHIND_WHILE_GREYED },
   ...inStates(['B0', 'BASIC'], 'move inside', ['diagram.remove', 'diagram.moveInto'], BEHIND_WHILE_GREYED, { greyed: ['diagram.remove', 'diagram.moveInto'], whole: true }),
-  // Where nothing else is found it is the one row, greyed, and says why.
-  ...inStates(['B0', 'BASIC'], 'put inside', ['diagram.moveInto'], A_GREYED_ROW_STAYS, { greyed: ['diagram.moveInto'], whole: true }),
+  // Nothing else is found but the command that puts a copy of a diagram inside: both greyed, each with its reason.
+  ...inStates(['B0', 'BASIC'], 'put inside', ['diagram.putCopy', 'diagram.moveInto'], A_GREYED_ROW_STAYS, { greyed: ['diagram.putCopy', 'diagram.moveInto'], whole: true }),
 ]
 
 /**
@@ -2953,6 +2953,15 @@ const TEXT_BLOCKS_UNDER_A_COMMAND: readonly FirstRows[] = [
 ]
 
 /**
+ * Home and Letter of the pack "Everyday things": each whole name is a word that a command was found by and led for. The command keeps its row,
+ * in Basic too, and the shape stands right under it: it leads among the shapes.
+ */
+const EVERYDAY_THINGS_UNDER_A_COMMAND: readonly FirstRows[] = [
+  ...inStates(['B0', 'BASIC'], 'home', ['view.fit', c('everyday-home')], MEASURE_STEPS_ASIDE),
+  ...inStates(['B0', 'BASIC'], 'letter', ['help.singleKeys', c('everyday-letter')], MEASURE_STEPS_ASIDE),
+]
+
+/**
  * Shapes of the pack "Data platforms": letters that begin a name or a word of a hint of theirs, and for which an older shape led. The older shape
  * keeps its row, in Basic too, and the new shape stands right under it. And two whole names and one whole word for which the shape leads, with the
  * service or the table that such a typing also finds right under it.
@@ -3129,7 +3138,7 @@ export const FIRST_ROWS: readonly FirstRows[] = [
   ...A_QUESTIONS_OPENING_WORDS,
   ...A_SANKEY,
   ...A_SHAPE_CONNECTED_TO_ITSELF,
-  ...A_TABLE_AMONG_THE_SHAPES, ...MEASURES_UNDER_A_COMMAND, ...PROGRAMS_UNDER_A_COMMAND, ...DATA_PARTS_UNDER_A_COMMAND, ...IDENTITY_PARTS_UNDER_A_COMMAND, ...TEXT_BLOCKS_UNDER_A_COMMAND, ...DATA_PLATFORMS_UNDER_AN_OLDER_SHAPE,
+  ...A_TABLE_AMONG_THE_SHAPES, ...MEASURES_UNDER_A_COMMAND, ...PROGRAMS_UNDER_A_COMMAND, ...DATA_PARTS_UNDER_A_COMMAND, ...IDENTITY_PARTS_UNDER_A_COMMAND, ...TEXT_BLOCKS_UNDER_A_COMMAND, ...EVERYDAY_THINGS_UNDER_A_COMMAND, ...DATA_PLATFORMS_UNDER_AN_OLDER_SHAPE,
   ...THE_NODES_OF_AN_ATTACK_TREE,
   ...BASIC,
   ...EVERYDAY_WORDS,

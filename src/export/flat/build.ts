@@ -44,7 +44,7 @@ import { lineHeightOf } from '../../scene/nodes/textFit'
 import type { BarWords } from '../../scene/sankey/labelPlace'
 import { lineInMono, measureMono, monoNameWords } from '../monoWords'
 import { inksOf } from '../savedInks'
-import { blockWidth, fitText, keepsWordsWhole, measureText, tidyLabel, wrapText } from '../text'
+import { blockWidth, fitText, keepsWordsWhole, LINE_HEIGHT, measureText, tidyLabel, wrapText } from '../text'
 import {
   barFacings,
   distanceToPolyline,
@@ -77,6 +77,9 @@ import { insideMark, labelBox, marksWritten, seatedMark, seatedSign, symbolParts
 import type { LabelBox, Tone } from './symbols'
 import type { FlatBarWords, FlatBounds, FlatConnector, FlatDiagram, FlatImage, FlatInside, FlatLabel, FlatLayer, FlatPart, FlatShape, FlatZoneSign } from './types'
 import { xmlSafe } from './xml'
+import { rowNamesOnPage } from '../../scene/stage/sheets/nameTabs'
+import { ROW_NAME, rowNameGrowth, rowNameInk, rowNames } from '../../scene/stage/sheets/rowNames'
+import type { RowName } from '../../scene/stage/sheets/rowNames'
 
 export interface FlatOptions {
   /**
@@ -193,7 +196,7 @@ const shapeName = (node: NodeItem): string => displayName(labelWords(node), KIND
 /** The room that the lines beside a bar of a Sankey take. */
 export const barWordsBox = (words: FlatBarWords): Box | null => words.lines.reduce<Box | null>((box, line) => unionBox(box, labelBlock(line)), null)
 
-function labelBlock(label: FlatLabel): Box {
+export function labelBlock(label: FlatLabel): Box {
   const left = label.align === 'middle' ? label.x - label.width / 2 : label.x
   const top = label.valign === 'middle' ? label.y - label.height / 2 : label.y
   const padX = label.plate?.padX ?? 0
@@ -702,6 +705,25 @@ function buildConnector(edge: EdgeItem, source: NodeItem, target: NodeItem, rout
   return { ...look, points, ...pen, ...barFacings(edge.style, source, target, points), label, ...(sign && { sign }) }
 }
 
+/** A page is most often looked at whole, about so many pixels wide or high: the names of its rows are as large as they are read at that size. */
+const WHOLE_PAGE_PIXELS = 1000
+
+/** The name of a row of a page that lays the layers apart: it ends beside `left`, where what is drawn begins, that many times its usual size. */
+function rowLabel({ text: name, middle }: RowName, left: number, growth: number, inkBackground: Color): FlatLabel {
+  const text = xmlSafe(name)
+  const fontSize = ROW_NAME.fontSize * growth
+  const lineHeight = fontSize * LINE_HEIGHT
+  const width = measureText(text, fontSize)
+  return { text, lines: [text], x: left - ROW_NAME.gap - width, y: middle, align: 'start', valign: 'middle', maxWidth: 0, fontSize, lineHeight, bold: false, italic: false, color: rowNameInk(inkBackground), width, height: lineHeight }
+}
+
+/** The same name beside another part of the drawing, at its usual size: for a page that shows a part of a large diagram. */
+export function rowLabelBeside(label: FlatLabel, part: Box): FlatLabel {
+  const share = ROW_NAME.fontSize / label.fontSize
+  const width = label.width * share
+  return { ...label, fontSize: ROW_NAME.fontSize, lineHeight: label.lineHeight * share, height: label.height * share, width, x: part.minX - ROW_NAME.gap - width, y: (part.minY + part.maxY) / 2 }
+}
+
 /** The name of a layer on a page: what the title of the page of that layer says. */
 export function nameOfLayer(layer: Pick<FlatLayer, 'name'>): string {
   return layer.name || 'Layer'
@@ -933,6 +955,18 @@ export function buildFlatDiagram(asHanded: ArchDocument, options: FlatOptions = 
   for (const { layerId, loop } of flatHomeLoops(doc, nodes, inkBackground, shapeName, loopLabel)) {
     byId.get(layerId)?.homeLoops.push(loop)
     box = unionBox(box, homeLoopBox(loop))
+  }
+
+  // The names of the rows stand left of all of that. A layer asked for alone is on a page that says its name.
+  const drawn = box as Box | null
+  if (drawn && options.layerIds?.length !== 1 && rowNamesOnPage(doc)) {
+    const named = rowNames(doc, (shape) => nodes.has(shape.id))
+    const growth = rowNameGrowth(named, Math.min(1, WHOLE_PAGE_PIXELS / Math.max(drawn.maxX - drawn.minX, drawn.maxY - drawn.minY)))
+    for (const row of named) {
+      const label = rowLabel(row, drawn.minX, growth, inkBackground)
+      byId.get(row.layer)!.rowName = label
+      box = unionBox(box, labelBlock(label))
+    }
   }
 
   const page: FlatDiagram = {

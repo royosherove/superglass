@@ -1,0 +1,11 @@
+{
+  "name": "Van",
+  "hint": "Brings a delivery to people in a town",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#3f7fd0" },
+  "words": "car vehicle transporter delivery",
+  "run": { "by": "person", "takes": 3600 },
+  "order": 5580
+}

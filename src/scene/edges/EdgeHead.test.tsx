@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import type { WebGLRenderer } from 'three'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nodeFootprint, pointInOutline } from '../../geometry/outline'
+import type { MeasuredPath } from '../../geometry/path'
 import { getRoutes } from '../../geometry/routing'
 import { createDocument, createEdge, createNode } from '../../model/defaults'
 import type { ArchDocument } from '../../model/types'
@@ -60,7 +61,7 @@ const DOT: HeadPlacement = { kind: 'dot', at: { x: 196, y: 12, z: 0 }, direction
 
 const PLAIN: EdgeFade = { layers: { source: 'l', target: 'l' }, opacity: 1 }
 
-function mount(head: HeadPlacement, leastSeenPx?: number, fade: EdgeFade = PLAIN): void {
+function mount(head: HeadPlacement, leastSeenPx?: number, fade: EdgeFade = PLAIN, path?: MeasuredPath): void {
   act(() => {
     store = root.render(
       <EdgeHead
@@ -72,6 +73,7 @@ function mount(head: HeadPlacement, leastSeenPx?: number, fade: EdgeFade = PLAIN
         glowColor={null}
         tint={() => null}
         leastSeenPx={leastSeenPx}
+        path={path}
       />,
     )
   })
@@ -467,5 +469,83 @@ describe('a bar whose end stands in a dent of its shape', () => {
       expect(drawn().position.toArray()).toEqual([head.at.x, head.at.y, head.at.z])
       expect(under(doc, nodeId)).toBeGreaterThan(20)
     }
+  })
+})
+
+describe('an arrowhead behind its own shape', () => {
+  /** A till with a line from the north and one from the south, looked at from the south at 35 degrees. */
+  function heads(): Array<{ head: HeadPlacement; path: MeasuredPath }> {
+    const doc = createDocument('Bakery')
+    const layerId = doc.layers[0].id
+    const put = (id: string, z: number): void => void (doc.nodes[id] = createNode({ id, kind: 'box', layerId, x: 0, z, size: { width: 160, depth: 90, height: 60 } }))
+    put('north', -400)
+    put('till', 0)
+    put('south', 400)
+    for (const from of ['north', 'south']) doc.edges[from] = createEdge({ id: from, source: from, target: 'till', routing: 'straight' })
+    act(() => useDoc.getState().setDocument(doc))
+    return ['north', 'south'].map((id) => {
+      const { heads: laid, path } = layoutEdge(getRoutes(doc).get(id)!, doc.edges[id].style, { sheets: [], label: null })
+      return { head: laid[0], path }
+    })
+  }
+
+  function lookFromSouth(): void {
+    const { camera } = state()
+    camera.position.set(0, 1000 * Math.tan((35 * Math.PI) / 180), 1000)
+    camera.lookAt(0, 0, 0)
+    camera.updateMatrixWorld(true)
+    frame()
+  }
+
+  it('stands back on its line where the shape does not hide it, and one in sight stays at its end', () => {
+    const [north, south] = heads()
+    mount(north.head, undefined, PLAIN, north.path)
+    lookFromSouth()
+    const back = north.head.at.z - drawn().position.z
+    expect(back).toBeGreaterThan(50)
+    expect(back).toBeLessThan(75)
+    expect([drawn().position.x, drawn().position.y]).toEqual([expect.closeTo(north.head.at.x, 6), expect.closeTo(north.head.at.y, 6)])
+    expect(new THREE.Vector3(0, 1, 0).applyQuaternion(drawn().quaternion).z).toBeCloseTo(1, 6)
+    mount(south.head, undefined, PLAIN, south.path)
+    lookFromSouth()
+    expect(drawn().position.toArray()).toEqual([south.head.at.x, south.head.at.y, south.head.at.z])
+  })
+
+  it('goes back to its end once the eye is on that side, and stays there where no line is handed, as in the flat view', () => {
+    const [north] = heads()
+    mount(north.head, undefined, PLAIN, north.path)
+    lookFromSouth()
+    state().camera.position.z = -1000
+    state().camera.lookAt(0, 0, 0)
+    state().camera.updateMatrixWorld(true)
+    frame()
+    expect(drawn().position.z).toBeCloseTo(north.head.at.z, 6)
+    mount(north.head)
+    lookFromSouth()
+    expect(drawn().position.z).toBeCloseTo(north.head.at.z, 6)
+  })
+
+  it('stays at its end where the shape hides the whole of its line', () => {
+    const doc = createDocument('Bakery')
+    const layerId = doc.layers[0].id
+    doc.nodes.till = createNode({ id: 'till', kind: 'box', layerId, x: 0, z: 0, size: { width: 160, depth: 90, height: 160 } })
+    doc.nodes.oven = createNode({ id: 'oven', kind: 'box', layerId, x: 0, z: -140, size: { width: 60, depth: 60, height: 20 } })
+    doc.edges.bread = createEdge({ id: 'bread', source: 'oven', target: 'till', routing: 'straight' })
+    act(() => useDoc.getState().setDocument(doc))
+    const { heads: laid, path } = layoutEdge(getRoutes(doc).get('bread')!, doc.edges.bread.style, { sheets: [], label: null })
+    mount(laid[0], undefined, PLAIN, path)
+    lookFromSouth()
+    expect(drawn().position.toArray()).toEqual([laid[0].at.x, laid[0].at.y, laid[0].at.z])
+  })
+
+  it('is the solid head where the strokes of a hand lie behind the shape', () => {
+    const [north] = heads()
+    mount({ ...north.head, byHand: true }, undefined, PLAIN, north.path)
+    zoomTo(4)
+    lookFromSouth()
+    expect(drawn().visible).toBe(true)
+    mount({ ...north.head, byHand: true })
+    lookFromSouth()
+    expect(drawn().visible).toBe(false)
   })
 })

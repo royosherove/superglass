@@ -441,6 +441,7 @@ function settingsLines(before: ArchDocument, after: ArchDocument, lookWas: unkno
   if (a.showLayerPlanes !== b.showLayerPlanes) lines.push(`layer sheets are now ${b.showLayerPlanes ? 'shown' : 'hidden'}`)
   if ((a.bundles === true) !== (b.bundles === true)) lines.push(`curved connectors are ${b.bundles === true ? 'now' : 'no longer'} bundled`)
   if ((a.layersApart === true) !== (b.layersApart === true)) lines.push(`in the flat view each layer ${b.layersApart === true ? 'now lies below the one above it' : 'lies where its shapes stand again'}`)
+  if ((a.explains === true) !== (b.explains === true)) lines.push(`the drawing ${b.explains === true ? 'now only explains and does not run' : 'no longer says that it only explains'}`)
   if (a.snapToGrid !== b.snapToGrid) lines.push(`snapping to the grid is now ${onOff(b.snapToGrid)}`)
   if (!same(a.sim, b.sim)) lines.push('changed the data flow settings of the document')
   return lines

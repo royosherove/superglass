@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { createDocument } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
 import { levelsDrawing } from '../testing/idsOnLevels'
 import { applyOps } from './ops'
@@ -30,6 +31,30 @@ describe('a decision about a shape that a batch removes', () => {
     const moved = [{ op: 'moveInto', shapes: ['pantry'], into: 'Workshop' }, { ...REMOVED, diagram: 'g1' }]
     expect(about(after(pantry(), ...moved))).toEqual([['g1', 'Pantry']])
     expect(() => after(pantry(), ...moved, NEW_INSIDE)).toThrow('"id" "pantry" is a')
+  })
+})
+
+describe('the id of a thing that is gone and that a decision is about', () => {
+  const GONE = [{ op: 'connect', from: 'Lamp', to: 'Table' }, { op: 'createSubDiagram', shape: 'Table', name: 'Drawer' }]
+  const lamp = (): ArchDocument => {
+    const drawn = after(createDocument('Room'), { op: 'addShape', label: 'Table' }, { op: 'addShape', label: 'Lamp' }, ...GONE)
+    const decided = after(drawn, { op: 'addShape', label: 'Key', diagram: 'g1' }, { op: 'setDecision', title: 'Buy one', shapes: ['Lamp'], connectors: ['e1'] }, { op: 'setDecision', title: 'Lock it', shapes: ['Key'], diagram: 'g1' })
+    return after(decided, { op: 'removeShape', shape: 'Lamp' }, { op: 'linkSubDiagram', shape: 'Table', to: null })
+  }
+  const abouts = (doc: ArchDocument) => about(doc)?.map((entry) => entry[1])
+
+  it('is given to no other thing by a later batch', () => {
+    const gone = lamp()
+    expect([Object.keys(gone.nodes), Object.keys(gone.diagrams ?? {})]).toEqual([['n1'], []])
+    const later = after(gone, { op: 'addShape', label: 'Chair' }, { op: 'connect', from: 'Chair', to: 'Table' }, { op: 'createSubDiagram', shape: 'Chair', name: 'Legs' })
+    expect(Object.keys(later.nodes)).not.toContain('n2')
+    expect(Object.keys(later.edges)).toEqual(['e2'])
+    expect(Object.keys(later.diagrams ?? {})).toEqual(['g2'])
+    expect(abouts(later)).toEqual(abouts(gone))
+  })
+
+  it('is given where an operation asks for it by its own id', () => {
+    expect(Object.keys(after(lamp(), { op: 'addShape', id: 'n2', label: 'Lamp' }).nodes)).toEqual(['n1', 'n2'])
   })
 })
 

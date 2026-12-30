@@ -12,6 +12,7 @@ import {
   applyBrand,
   CONNECTOR_GROUPS,
   diagramsOf,
+  fontAsWritten,
   isBand,
   isUsualLayer,
   laidByKept,
@@ -325,7 +326,7 @@ export function brandFrom(given: ArchDocument, name: string): BrandFrom | null {
     connectors,
     layers,
     ...(from && { start: { look: from } }),
-    ...(kept?.font && { font: kept.font }),
+    ...(kept?.font && { font: fontAsWritten(kept.font) }),
   }
   let turn = applyBrand(doc, brand, kept)
   for (let trial = 1; turn.doc !== doc && trial < MOST_TRIALS; trial++) {
@@ -345,6 +346,7 @@ export function brandFrom(given: ArchDocument, name: string): BrandFrom | null {
     ...(result.connectors ? [`connectors: ${phrase(result.connectors)}`] : []),
     ...(result.layers ? [`layers: ${phrase(result.layers)}`] : []),
     ...(from ? [`the start view "${from}"`] : []),
+    ...(result.font ? [`the font ${showWhole(result.font.name)}`] : []),
   ]
   left.push(...alsoLeft(given, turn.doc === doc ? undefined : turn.count.shapes + turn.count.connectors + turn.count.layers, turn.count.left, lines))
   return { file: file(result), brand: result, took, left }

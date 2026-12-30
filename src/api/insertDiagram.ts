@@ -2,18 +2,22 @@ import { conceptById } from '../model/defaults'
 import { subDiagramsOf } from '../model/diagrams'
 import { noteCopy, OUTERMOST } from '../model/copyNote'
 import { isOriginalId } from '../model/copyPrint'
-import { withoutRefs } from '../model/factory'
-import { layInsideCopy } from '../model/insideCopy'
-import type { InsideCopied, InsideRefused, LeftOut } from '../model/insideCopy'
+import { unshownExplanations } from '../model/explanation'
+import { factoryOf, withoutRefs } from '../model/factory'
+import { ALONG, layInsideCopy } from '../model/insideCopy'
+import type { Along, InsideCopied, InsideRefused, LeftOut } from '../model/insideCopy'
 import { liveDiagrams } from '../model/insideEnds'
 import { isLinkedDiagramShape } from '../model/linkedDiagram'
+import { decisionsOf, tagOf } from '../model/decisions'
+import { refsOfScenarios } from '../model/storiesAlong'
+import type { StoriesCame } from '../model/storiesAlong'
 import { phasesOf } from '../model/phases'
 import type { ArchDocument, ID, NodeItem, SubDiagram } from '../model/types'
 import { DocumentError, LIMITS, parseDocument } from '../model/validate'
 import { isCopiedShapeId } from '../packs/id'
 import { INSERT_THING_WORK } from './batchKindsTell'
 import { didYouMean, idToCopy, show, showLines, showSome } from './fields'
-import type { Fail, Fields, Roads } from './fields'
+import type { Fail, Fields } from './fields'
 import { noSuchOriginal, originalId } from './originals'
 import type { Originals } from './originals'
 
@@ -39,18 +43,17 @@ export interface InsertDoor {
   /** The id that the operation gives the diagram inside, held to the rule of such an id; undefined where it gives none. */
   ownId: () => ID | undefined
   /** An id that nothing in the document has. */
-  newId: (prefix: 'g' | 'x') => ID
+  newId: (prefix: 'g' | 'x' | 's' | 'w') => ID
+  /** Whether no answer of this batch has said yet how stories and decisions come along; asked where one is about to. */
+  firstToSayWith: () => boolean
   /** Tells the count of the batch's work so many units, and refuses the operation where that is past what one batch may do. */
   tell: (units: number) => void
   /** Takes the new diagrams in: their ids are in use from here on, and they stand as they were laid into the look. */
   laid: (diagrams: readonly SubDiagram[]) => void
+  /** Is told of the stories that came along, and of the drawing that they were made in. */
+  told: (original: ArchDocument, stories: StoriesCame['stories']) => void
   /** Lets go of the ends of connectors that say a shape which is not inside any more, and says of how many. */
   letGo: () => { say?: string }
-}
-
-/** Fields that are asked for here and are not taken, each with what is so instead. */
-export const INSERT_ROADS: Roads = {
-  with: 'A copy brings no stories and no decisions: they stay in the original, and the answer counts them. Leave "with" out.',
 }
 
 const NO_WORKSPACE = '"from" needs a workspace, and this drawing is in none here. Send the original as "document".'
@@ -108,6 +111,9 @@ export function thingsIn(doc: ArchDocument): number {
   return liveDiagrams(doc).reduce((sum, { content }) => sum + 1 + Object.keys(content.nodes).length + Object.keys(content.edges).length, 0)
 }
 
+/** How many steps the stories of a drawing have, and how many shapes and connectors they name. */
+const thingsToldIn = (doc: ArchDocument): number => factoryOf(doc).scenarios.reduce((sum, { steps }) => sum + 1 + steps.length, 0) + refsOfScenarios(factoryOf(doc).scenarios)
+
 const openersOf = (doc: ArchDocument, diagram: ID): number => liveDiagrams(doc).reduce((sum, { content }) => sum + Object.values(content.nodes).filter((shape) => shape.explodesTo === diagram).length, 0)
 
 /** Why the copy was not laid, as the operation says it. */
@@ -147,11 +153,52 @@ const LEFT_OUT: ReadonlyArray<[LeftOut, (amount: number) => string]> = [
   ['phaseChanges', (amount) => count(amount, 'change') + ' that its phases make'],
 ]
 
-/** What of the original did not come along, in one sentence; undefined where all of it came. */
-function leftOutSaid(leftOut: InsideCopied['leftOut']): string | undefined {
+/** The words of "with", as an operation sends them. */
+const withSaid = (along: readonly Along[]): string => `"with": [${along.map((word) => `"${word}"`).join(', ')}]`
+
+/** What of the original did not come along, in one sentence, with why where it was asked for; undefined where all of it came. */
+export function leftOutSaid({ leftOut, stories, decisions }: InsideCopied): string | undefined {
   const parts = LEFT_OUT.flatMap(([thing, words]) => (leftOut[thing] === undefined ? [] : [words(leftOut[thing])]))
   const one = Object.values(leftOut).reduce((sum, amount) => sum + amount, 0) === 1
-  return parts.length === 0 ? undefined : `Not copied: ${inWords(parts)}. ${one ? 'It stays' : 'They stay'} in the original.`
+  if (parts.length === 0) return undefined
+  return [`Not copied: ${inWords(parts)}. ${one ? 'It stays' : 'They stay'} in the original.`, stories?.noRoom, decisions?.noRoom].filter(Boolean).join(' ')
+}
+
+/** How the stories and the decisions that stayed come along: said once a batch, and only of what stayed because nobody asked for it. */
+function howTheyCome({ leftOut }: InsideCopied, asked: readonly Along[], first: () => boolean): string | undefined {
+  const stayed = ALONG.filter((word) => leftOut[word] !== undefined && !asked.includes(word))
+  return stayed.length > 0 && first() ? `To take the ${inWords(stayed)} along: ${withSaid(stayed)}.` : undefined
+}
+
+/** The most stories that one answer names. */
+const MOST_STORIES_NAMED = 8
+
+/** What came along of the stories: how many, where they are told, by which names, and what of them has no place in the copy. */
+function storiesSaid({ stories: came }: InsideCopied, shape: string): string[] {
+  if (!came || came.stories.length === 0) return []
+  const { stories, lost, again } = came
+  return [
+    `${stories.length === 1 ? '1 story' : `${stories.length} stories`} came along, told inside ${shape}: ${showSome(stories, ({ id, name }) => `${show(name)} (${id})`, MOST_STORIES_NAMED)}.`,
+    ...(lost > 0 ? [`${count(lost, 'thing')} that ${stories.length === 1 ? 'it' : 'they'} said of shapes or connectors that the copy has not ${lost === 1 ? 'was' : 'were'} left out.`] : []),
+    ...(again > 0 ? [`${count(again, 'step')} no longer ${again === 1 ? 'starts' : 'start'} the work again: that is for connectors of the main diagram alone.`] : []),
+  ]
+}
+
+/** What came along of the decisions: how many, and the numbers they have here, which follow one another. */
+function decisionsSaid({ decisions: came }: InsideCopied): string | undefined {
+  if (!came || came.numbers.length === 0) return undefined
+  const [first, last] = [came.numbers[0], came.numbers.at(-1) as number].map((number) => tagOf({ number }))
+  return `${count(came.numbers.length, 'decision')} came along as ${first === last ? first : `${first} to ${last}`}.`
+}
+
+/** What of a drawing comes along: each word of "with" once. */
+function alongOf(f: Fields, fail: Fail): Along[] {
+  const written = f.peek('with')
+  if (written === undefined) return []
+  const words: readonly unknown[] = Array.isArray(written) ? written : [written]
+  const strange = words.find((word) => !ALONG.some((one) => one === word))
+  if (strange !== undefined || !Array.isArray(written)) return fail(`"with" is a list of what comes along beside the drawing: "stories", "decisions" or both, as in ${withSaid(ALONG)}, not ${show(strange ?? written)}.`)
+  return ALONG.filter((word) => words.includes(word))
 }
 
 /** The phase that the copy shows, where nobody asked for one, with how another is taken. */
@@ -167,6 +214,12 @@ function placeSaid(doc: ArchDocument, stood: SubDiagram, freed: readonly ID[], g
   if (freed.includes(stood.id)) return `It took the place of ${diagram}, which is gone${gone > 0 ? ` with its ${count(gone, 'shape')}` : ''}.`
   const others = openersOf(doc, stood.id)
   return others === 0 ? undefined : `${count(others, 'other shape')} still ${others === 1 ? 'opens' : 'open'} ${diagram}.`
+}
+
+/** What went with the diagrams that are gone, beside their shapes: what the stories said of them, and the explanations that nothing else showed. */
+function wentTooSaid(things: number, explanations: number): string | undefined {
+  const parts = [...(things > 0 ? [`${count(things, 'thing')} that the stories said of it`] : []), ...(explanations > 0 ? [`${count(explanations, 'explanation')} that only its shapes showed`] : [])]
+  return parts.length === 0 ? undefined : `${inWords(parts)} went too.`
 }
 
 /** How many shapes of these diagrams are of a copied pack that is not here. */
@@ -194,28 +247,33 @@ export function insertDiagramBy(f: Fields, door: InsertDoor): { id: ID; ids: ID[
   const ownId = door.ownId()
   const replace = f.boolean('replace')
   const phase = f.text('phase', { max: LIMITS.name, empty: false, kept: 'name' })
+  const along = alongOf(f, fail)
   f.finish()
   if (from !== undefined && document !== undefined) return fail('give "from" or "document", not both.')
   if (from === undefined && document === undefined) return fail(noOriginal(at.node))
   const original = from === undefined ? originalSent(document, door) : originalFrom(from, door)
-  door.tell(INSERT_THING_WORK * thingsIn(original.doc))
+  door.tell(INSERT_THING_WORK * (thingsIn(original.doc) + (along.includes('stories') ? thingsToldIn(original.doc) : 0) + (along.includes('decisions') ? decisionsOf(original.doc).length : 0)))
 
   const stood = at.node.explodesTo === undefined ? undefined : subDiagramsOf(doc)[at.node.explodesTo]
   // The first id of a diagram that is asked for is that of the diagram that the shape opens.
   let given = ownId
-  const newId = (prefix: 'g' | 'x'): ID => {
+  const newId: InsertDoor['newId'] = (prefix) => {
     if (prefix !== 'g' || given === undefined) return door.newId(prefix)
     const id = given
     given = undefined
     return id
   }
-  const answer = layInsideCopy(doc, { diagram: at.diagram, shape: at.node.id }, original.doc, { name, phase, replace, id: newId })
+  const answer = layInsideCopy(doc, { diagram: at.diagram, shape: at.node.id }, original.doc, { name, phase, replace, with: along, id: newId })
   if (!answer.ok) return refused(answer, original, phase, at.node, door)
 
   const freed = answer.freed ?? []
+  const held = (): number[] => (freed.length === 0 ? [0, 0] : [refsOfScenarios(factoryOf(doc).scenarios), unshownExplanations(doc).length])
+  const [told, unshown] = held()
   const gone = takeOut(doc, freed)
+  const [toldNow, unshownNow] = held()
   const diagrams = [answer.id, ...answer.inside.map(({ id }) => id)].map((id) => subDiagramsOf(doc)[id])
   door.laid(diagrams)
+  if (answer.stories) door.told(original.doc, answer.stories.stories)
   // What came from the workspace remembers from where. Nothing is known of a drawing that was sent.
   if (isOriginalId(original.id)) noteCopy(doc, new Map(diagrams.map((diagram, at) => [at === 0 ? OUTERMOST : answer.inside[at - 1].from, diagram])), { of: original.id, phase: phase === undefined ? undefined : answer.phase?.name, named: name !== undefined })
   const { say: letGo } = door.letGo()
@@ -226,7 +284,11 @@ export function insertDiagramBy(f: Fields, door: InsertDoor): { id: ID; ids: ID[
       laidSaid(answer, original, diagrams[0], named(at.node)),
       phaseSaid(answer, original, phase),
       stood && placeSaid(doc, stood, freed, gone),
-      leftOutSaid(answer.leftOut),
+      wentTooSaid(told - toldNow, unshownNow - unshown),
+      ...storiesSaid(answer, named(at.node)),
+      decisionsSaid(answer),
+      leftOutSaid(answer),
+      howTheyCome(answer, along, door.firstToSayWith),
       strangeSaid(diagrams),
       answer.filesLeft === undefined ? undefined : `${count(answer.filesLeft, 'file')} did not come along: the drawing has no room for more.`,
       answer.picturesLeft === undefined ? undefined : `${count(answer.picturesLeft, 'picture')} did not come along: the drawing has no room for more.`,

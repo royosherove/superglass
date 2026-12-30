@@ -6,6 +6,7 @@ import { judgeSentArtwork } from '../api/sentArtwork'
 import type { ArchDocument } from '../model/types'
 import { parseDocument } from '../model/validate'
 import { applyBrand } from './brand'
+import type { BrandKept } from './brand'
 import { brandFrom } from './brandFrom'
 import type { BrandFrom } from './brandFrom'
 import { readBrand } from './brandRead'
@@ -34,6 +35,8 @@ const STYLED: Op[] = [
   { op: 'updateWhere', connectors: {}, set: { style: { color: RUST, width: 3 } } },
   { op: 'setSettings', background: OAT },
 ]
+/** What a drawing keeps of a brand that was laid with its font file at hand. */
+const FONT = { name: 'Kettle Sans', regular: 'crumb.regular.ttf', cuts: { regular: { hash: 'a1'.repeat(32), widths: [[0x41, [600]]] } } }
 const taken = (doc: ArchDocument, name = 'Crumb'): BrandFrom => {
   const from = brandFrom(doc, name)
   if (!from) throw new Error('There was nothing to take.')
@@ -164,4 +167,11 @@ it('a brand that was made by hand and laid is taken again as it was', () => {
   const doc = applyOps(drawn(BAKERY), [{ op: 'setSettings', brand: file({ settings: { background: OAT }, shapes: [{ where: { kind: 'box' }, style: { fill: PLUM } }] }) }]).doc
   const { brand } = taken(doc)
   expect(brand.shapes).toEqual([{ where: { kind: ['box'] }, style: { fill: PLUM } }])
+})
+
+it('takes the font of the brand that a drawing wears along, says so, and leaves the widths to its file', () => {
+  const doc = drawn([...BAKERY, { op: 'setSettings', brand: CRUMB }])
+  const { took, file: written } = taken({ ...doc, settings: { ...doc.settings, brand: { ...doc.settings.brand!, font: FONT as BrandKept['font'] } } })
+  expect(took.at(-1)).toBe('the font "Kettle Sans"')
+  expect(written.font).toEqual({ name: 'Kettle Sans', regular: 'crumb.regular.ttf' })
 })

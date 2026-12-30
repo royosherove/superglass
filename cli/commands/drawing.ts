@@ -1,11 +1,12 @@
 import { NAME, TECH } from '../../src/name.mjs'
 import { compact, flag, names, number, oneOf, point, readOps, size, text } from '../args'
 import type { Parsed } from '../args'
-import { DIAGRAM_ARGUMENT, GLOBAL_HELP, identity } from '../command'
+import { DIAGRAM_ARGUMENT, GLOBAL_HELP } from '../command'
 import type { Command, Context, Outcome } from '../command'
 import { CliError, toCliError, UsageError } from '../errors'
 import { readSource } from '../files'
 import { listKinds } from '../../src/api'
+import { copiesBehindSaid } from '../../src/api/copiesCheck'
 import { isPlainId, show } from '../../src/api/fields'
 import { LINE_MEANINGS, meaningReads } from '../../src/model/lineMeaning'
 import { LOOP_LOGIC_KINDS, LOOP_LOGICS } from '../../src/model/loopLogic'
@@ -13,14 +14,16 @@ import type { LoopLogic } from '../../src/model/loopLogic'
 import { builtWordsTyped } from '../../src/solid/words'
 import { counts, resultLine, sentence, wrapped } from '../format'
 import { commandName } from '../host/installed'
-import { placeTyped } from '../many'
+import { folderTyped, MOST_NAMED, placeTyped } from '../many'
 import { nextTyped } from '../nextTyped'
 import { LONGEST_PATH } from '../pathSaid'
 import { commandOver, toCopy } from '../toCopy'
 import { OPS_RULES, opsAsked, opsInBrief, opsReference } from '../vocabulary'
-import { openDiagram } from '../where'
+import { openDiagram, parseDiagramRef } from '../where'
 import type { ApplyOptions } from '../where'
-import { svgShape } from './svgFile'
+import { APPLY_SEVERAL_OPTIONS, appliedJson, applySeveral, appliesSeveral } from './applySeveral'
+import { folderBeside, withFilesRead } from './fromFile'
+import { standingUp, svgShape, withWhatCame } from './svgFile'
 import { isNone } from './view'
 
 /**
@@ -51,8 +54,10 @@ export async function change(ctx: Context, diagram: string, ops: readonly unknow
   if (lines.length === 0) lines.push('Nothing to do: the list of operations is empty.')
   if (dryRun) lines.push(`Dry run: nothing was changed. ${where} would be: ${counts(applied.summary)}`)
   else lines.push(`${where}: ${counts(applied.summary)}${applied.revision === null ? '' : ` (revision ${applied.revision})`}`)
+  const copies = applied.copies && { ...applied.copies, say: copiesBehindSaid(applied.copies, { door: 'cli', command: commandName(), place: handle.kind === 'file' ? folderTyped(handle.workspace()) : placeTyped(ctx.globals) }) }
+  if (copies) lines.push(copies.say)
   return {
-    json: { ...identity(handle), revision: applied.revision, results, warnings: applied.warnings, ...applied.kept, summary: applied.summary, ...(dryRun ? { dryRun: true } : {}) },
+    json: { ...appliedJson(handle, applied, results, dryRun), ...(copies && { copies }) },
     text: lines.join('\n'),
     warnings: applied.warnings,
     kept: applied.kept,
@@ -278,7 +283,9 @@ Examples
       style: fill === undefined ? undefined : { fill },
       id: text(args, 'id'),
     })
-    return change(ctx, args.positionals[0], [op])
+    const added = change(ctx, args.positionals[0], [op])
+    if (svg === undefined) return added
+    return withWhatCame(svg, await (standing ? standingUp(svg, added) : added))
   },
 }
 
@@ -495,30 +502,50 @@ const explodeCommand: Command = {
   name: 'explode',
   group: 'Drawing',
   summary: 'give a shape a diagram of its own to open into',
-  usage: `${NAME.command} explode <diagram> <shape> [--name <text>] [options]`,
+  usage: `${NAME.command} explode <diagram> <shape> [--from <diagram or file>] [--name <text>] [options]`,
   help: `Gives a shape a diagram of its own (a sub-diagram), for the detail that would crowd the main diagram. Prints
 its id (g1): build inside it by adding --in g1 to add-layer, add-shape, connect and layout. In the app, the shape
 shows a badge and opens into its diagram. A shape that already has one keeps it, and its id is printed.
 The new diagram has one empty layer, "Layer 1": use it, or rename it. A batch that adds layers of its own to
 the empty diagram (${NAME.command} apply) takes that one out by itself.
+With --from it is a copy of a diagram that you already have, with every diagram inside it. A copy of a diagram
+of the workspace remembers its original: "${NAME.command} check" says when it is behind.
 
 Arguments
 ${DIAGRAM_ARGUMENT}
   <shape>                the shape, by id (n4) or label
 
 Options
-  --name <text>          the sub-diagram's name (default: "Inside <the shape's label>")
+  --from <diagram|file>  put a copy of this diagram inside: its id in the workspace, or the path of its file
+  --replace              with --from: take the place of a diagram that the shape has
+  --name <text>          the sub-diagram's name (default: "Inside <the shape's label>", or the original's name)
 ${INSIDE}
 
 ${GLOBAL_HELP}
 
 Examples
   ${NAME.command} explode checkout Orders --name "Inside the order service"
+  ${NAME.command} explode town Bread --from bakery
   ${NAME.command} add-shape checkout --concept queue --label Outbox --in g1`,
-  options: { name: { type: 'string' }, in: { type: 'string' } },
+  options: { from: { type: 'string' }, replace: { type: 'boolean' }, name: { type: 'string' }, in: { type: 'string' } },
   positionals: [2, 2],
-  run: (ctx, args) => change(ctx, args.positionals[0], [compact({ op: 'createSubDiagram', diagram: text(args, 'in'), shape: args.positionals[1], name: text(args, 'name') })]),
+  run: async (ctx, args) => {
+    const from = text(args, 'from')
+    const replace = flag(args, 'replace') === true
+    if (from === undefined && replace) throw new UsageError('--replace goes with --from: it puts the copy in the place of the diagram that the shape has.', 'explode')
+    const where = { diagram: text(args, 'in'), shape: args.positionals[1], name: text(args, 'name') }
+    if (from === undefined) return change(ctx, args.positionals[0], [compact({ op: 'createSubDiagram', ...where })])
+    const named = parseDiagramRef(from, ctx.io.cwd, ctx.io.home).kind === 'file' ? { fromFile: from } : { from }
+    const ops = await withFilesRead([compact({ op: 'insertDiagram', ...named, ...where, replace: replace || undefined })], ctx.io.cwd, ctx.io)
+    return change(ctx, args.positionals[0], ops).catch((error: unknown) => {
+      const { message, exit, details } = toCliError(error)
+      throw new CliError(asOptions(message), exit, details)
+    })
+  },
 }
+
+/** A refusal of insertDiagram as it reads beside the options of `explode`. */
+const asOptions = (said: string): string => said.replace(/^"from" /, '--from ').replace('"replace": true', '--replace')
 
 const layoutCommand: Command = {
   name: 'layout',
@@ -612,11 +639,20 @@ function applyHelp(asked: keyof typeof LISTED): string {
 many things at once. The batch is a JSON list, [{ "op": "addShape", … }, …], or { "ops": [ … ] }.
 ${LISTED[asked].help}
 
+With --to or --all each diagram takes the whole batch or none of it, and one that refuses it does not stop the
+others. The answer counts them and has a line for each that needs a look. This brings every copy up to date:
+  echo '[{"op":"updateFromOriginal"}]' | ${NAME.command} apply --all -
+
+"fromFile" of insertDiagram is the path of a diagram file, read from the folder of <ops.json>:
+  { "op": "insertDiagram", "fromFile": "bakery${TECH.drawing.written}", "shape": "Bread" }
+
 Arguments
 ${DIAGRAM_ARGUMENT}
   <ops.json|->           a JSON file with the operations, or - to read them from standard input
 
 Options
+  --to <a,b>             several diagrams of the workspace by their ids, in place of <diagram>
+  --all                  every diagram of the workspace, in place of <diagram>
   --if-revision <n>      only when the diagram is still at this revision (needs a running server); exits
                          with 4 and changes nothing when it has moved on
   --dry-run              try the operations and say what they would do; change nothing
@@ -654,14 +690,25 @@ const applyCommand: Command = {
   name: 'apply',
   group: 'Drawing',
   summary: 'apply any operations, from a JSON file or standard input',
-  usage: `${NAME.command} apply <diagram> <ops.json|-> [--strict] [--dry-run] [--if-revision <n>] [options]\n       ${NAME.command} apply --help <operation>`,
+  usage: `${NAME.command} apply <diagram> | --to <a,b> | --all <ops.json|-> [--strict] [--dry-run] [--if-revision <n>] [options]\n       ${NAME.command} apply --help <operation>`,
   help: applyHelp('brief'),
   helpOn: operationHelp,
-  options: { 'if-revision': { type: 'string' }, 'dry-run': { type: 'boolean' }, strict: { type: 'boolean' } },
-  positionals: [2, 2],
+  options: { ...APPLY_SEVERAL_OPTIONS, 'if-revision': { type: 'string' }, 'dry-run': { type: 'boolean' }, strict: { type: 'boolean' } },
+  // More than two are refused with the way that names several diagrams.
+  positionals: [2, MOST_NAMED],
+  fewerWith: Object.keys(APPLY_SEVERAL_OPTIONS),
   run: async (ctx, args) => {
-    const source = await readSource(ctx.io, args.positionals[1])
-    return change(ctx, args.positionals[0], readOps(source.text, source.label), { ifRevision: revision(args), own: false, dryRun: flag(args, 'dry-run') === true, strict: flag(args, 'strict') === true })
+    const several = appliesSeveral(args)
+    const [from, ...more] = several ? args.positionals : args.positionals.slice(1)
+    if (several && (more.length > 0 || (flag(args, 'all') === true && text(args, 'to') !== undefined))) throw new UsageError('Give one diagram, --to or --all, and then the operations.', 'apply')
+    if (more.length > 0) throw new UsageError(`apply takes one diagram and then the operations. For several: ${commandName()} apply --to town,harbour <ops.json|->`, 'apply')
+    if (from === undefined) throw new UsageError('Say where the operations are: a JSON file, or - for standard input.', 'apply')
+    const ifRevision = revision(args)
+    if (several && ifRevision !== undefined) throw new UsageError('--if-revision goes with one diagram: each has a revision of its own.', 'apply')
+    const source = await readSource(ctx.io, from)
+    const ops = await withFilesRead(readOps(source.text, source.label), folderBeside(ctx.io, from), ctx.io)
+    const options = { dryRun: flag(args, 'dry-run') === true, strict: flag(args, 'strict') === true }
+    return several ? applySeveral(ctx, args, ops, options) : change(ctx, args.positionals[0], ops, { ...options, ifRevision, own: false })
   },
 }
 

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nodeOf } from '../factory/advice'
 import { NONE_CAN_BE_LEFT } from '../factory/words/allIntended'
-import { QUIET_MEANS } from '../factory/whileQuiet'
+import { quietMeans } from '../factory/whileQuiet'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import { CONCEPT_DEFAULTS } from '../model/factory'
 import type { ArchDocument, ID, SubDiagram } from '../model/types'
@@ -226,7 +226,7 @@ describe('markIntended where nothing can be marked', () => {
       say: 'Nothing in this drawing says how work runs: the findings about running it are not listed, so nothing was marked.',
     })
     // The words are the head of what the factory says of such a drawing.
-    expect(QUIET_MEANS.startsWith('Nothing in this drawing says how work runs: the findings about running it are not listed, ')).toBe(true)
+    expect(quietMeans(plain).startsWith('Nothing in this drawing says how work runs: the findings about running it are not listed, ')).toBe(true)
     expect(after).toEqual(applyOps(plain, []).doc)
   })
 

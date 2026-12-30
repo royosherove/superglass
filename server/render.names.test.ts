@@ -156,7 +156,7 @@ describe('a 3D picture asked with "layerNames": false has no name of a layer whe
 
   it.each<[string, ExportRequestOptions]>([
     ['"layerNames": true', { layerNames: true }],
-    ['"layerNames": false in the flat view, which has no name of a layer', { mode: '2d', layerNames: false }],
+    ['"layerNames": false in the flat view of a drawing whose layers lie over one another, which has no name of a layer', { mode: '2d', layerNames: false }],
     ['"layerNames": false in the flat view with a saved view that looks straight down without perspective', { mode: '2d', view: 'Plan', layerNames: false }],
     ['the flat view with a preset camera and no word on the names of the layers', { mode: '2d', view: 'iso' }],
   ])('%s: the plain job, and the page is told nothing of the names of the layers', async (_asked, options) => {

@@ -29,8 +29,8 @@ export interface EndAt {
  * the ones above it, and the ones that are closed. The entries of `diagrams` for the open diagram and the ones
  * above it are out of date until they are closed, and are passed over.
  */
-export function liveDiagrams(doc: ArchDocument): Array<{ id: ID | null; content: Content }> {
-  const out: Array<{ id: ID | null; content: Content }> = [{ id: doc.openDiagramId ?? null, content: doc }]
+export function liveDiagrams(doc: ArchDocument): Array<{ id: ID | null; content: DiagramContent }> {
+  const out: Array<{ id: ID | null; content: DiagramContent }> = [{ id: doc.openDiagramId ?? null, content: doc }]
   const live = new Set<ID | null>([doc.openDiagramId ?? null])
   for (const frame of trailOf(doc)) {
     out.push({ id: frame.diagramId, content: frame })

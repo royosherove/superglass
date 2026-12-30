@@ -323,6 +323,7 @@ export const OPS: readonly OpDoc[] = [
       'gridStyle',
       'bundles',
       'layersApart',
+      'explains',
       'labelMode',
       'shapeTheme',
       'brand',
@@ -350,6 +351,7 @@ export const OPS: readonly OpDoc[] = [
       'gridStyle: lines|dots|scanlines (null: lines)',
       'bundles (true: three or more curved connectors of one colour, width and dash between the same two zones or shapes run side by side; false: each is drawn alone)',
       'layersApart (true: the flat view draws each layer below the one above it, so shapes placed one above another for 3D no longer hide each other there; nothing is moved; false: each layer lies where its shapes stand)',
+      'explains (true: the drawing explains and nobody runs it, so no finding about running it is listed, whatever its shapes are; a story still plays; false: what it holds decides)',
       'labelMode: flat|billboard',
       'shapeTheme: tiles|notation|schematic|slate|pictograms|silhouettes|factory-floor|hand-drawn|classic (the pictures concept shapes are drawn with; switching restyles them all)',
       `brand: {format: "${BRAND_FORMAT}", version: 1, name, colours, settings, shapes: [{where, style}], connectors, layers, start, font, pictures: {logo}} | the id of a brand of the workspace | none (your own colours, lines, canvas and corners on the whole drawing, in every diagram, and on what later operations add; what was chosen for a shape stays and is counted; "artSvg": "brand:logo" on a shape is its logo; none takes it off)`,
@@ -387,9 +389,9 @@ export const OPS: readonly OpDoc[] = [
   },
   {
     op: 'insertDiagram',
-    does: 'put a copy of a diagram that exists already inside a shape, with every diagram inside it, its pictures and its explanations: one operation in place of writing its shapes again; the shapes of the copy keep the ids they have in the original, the diagrams get new ones, and the result says which, and what stayed in the original (its stories, decisions and movies)',
-    fields: ['shape', 'from', 'document', 'name', 'id', 'replace', 'phase'],
-    signature: 'shape! (add it first), from (the id or the file name of a diagram of the workspace, as it stands now) or document (a whole drawing), name (default: the name of the original), id (of the diagram inside), replace (true: takes the place of a diagram with shapes that the shape has; an empty one gives way without it), phase (the phase of the original to copy, by its name)',
+    does: 'put a copy of a diagram that exists already inside a shape, with every diagram inside it, its pictures and its explanations: one operation in place of writing its shapes again; the shapes of the copy keep the ids they have in the original, the diagrams get new ones, and the result says which, and what stayed in the original (its stories and decisions come with "with")',
+    fields: ['shape', 'from', 'document', 'name', 'id', 'replace', 'phase', 'with'],
+    signature: 'shape! (add it first), from (the id or the file name of a diagram of the workspace, as it stands now) or document (a whole drawing), name (default: the name of the original), id (of the diagram inside), replace (true: takes the place of a diagram with shapes that the shape has; an empty one gives way without it), phase (the phase of the original to copy, by its name), with (["stories", "decisions"]: they come along, told of the copy)',
     example: { op: 'insertDiagram', from: 'bakery', shape: 'Orders' },
   },
   {

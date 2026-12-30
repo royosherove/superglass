@@ -13,7 +13,7 @@ import { diagramIn } from '../model/ownEntry'
 import { phasesOf } from '../model/phases'
 import { PROJECTIONS } from '../model/choices'
 import type { ArchDocument, CameraPose, DiagramContent, ID, NodeItem, Projection, Scenario, Seconds, SubDiagram } from '../model/types'
-import { NO_LOAD_BY_ACTION, partWhileMarked } from '../factory/whileQuiet'
+import { noLoadByAction, partWhileMarked } from '../factory/whileQuiet'
 import { SIGNS_FOR_WAITING } from '../factory/words/shellNames'
 import { AT_THIS_STOP } from '../factory/words/watch'
 import { NAME } from '../name.mjs'
@@ -1436,7 +1436,7 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
             )
           }
           // Where nothing in the drawing says how work runs (src/factory/whileQuiet.ts) a load is a view's to ask for as it opens: an action sets none by its part.
-          if (partWhileMarked(doc, raw.part)?.part === 'load') return fail(NO_LOAD_BY_ACTION)
+          if (partWhileMarked(doc, raw.part)?.part === 'load') return fail(noLoadByAction(doc))
           action.part = raw.part
         }
         if (raw.whatIf !== undefined) {

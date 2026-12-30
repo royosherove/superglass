@@ -1,5 +1,5 @@
 import { idToCopy, LONGEST_FOUND_ID, LONGEST_SHOWN, showBare, showSome } from '../src/api/fields'
-import { cutTo } from '../src/model/line'
+import { cutTo, oneLine } from '../src/model/line'
 import { NAME } from '../src/name.mjs'
 import { flag } from './args'
 import type { Parsed } from './args'
@@ -53,11 +53,11 @@ export function oneAsked(args: Parsed): string {
   return one
 }
 
-/** The diagrams that a command line asks for, each once: those of `--all` in the order of `list`, else as they were named. */
-export async function diagramsAsked(ctx: Context, args: Parsed): Promise<DiagramAsked[]> {
-  if (flag(args, 'all') !== true) return namedOnes(ctx, args.positionals)
+/** The diagrams that a command line asks for, each once: those of `--all` in the order of `list`, else as they were named. `known`: the workspace, where the command has found it already. */
+export async function diagramsAsked(ctx: Context, args: Parsed, known?: Where): Promise<DiagramAsked[]> {
+  if (flag(args, 'all') !== true) return namedOnes(ctx, args.positionals, known)
   if (args.positionals.length > 0) throw new UsageError('Give diagrams or --all, not both.')
-  const where = await resolveWhere(ctx.globals, ctx.io)
+  const where = known ?? (await resolveWhere(ctx.globals, ctx.io))
   const listed = where.kind === 'server' ? await where.client.list() : await where.workspace.list()
   if (listed.length === 0) throw new CliError(`There are no diagrams ${where.kind === 'server' ? 'on' : 'in'} ${describeWhere(where)}.`, EXIT.notFound)
   return listed.map(({ id }) => ({ label: idToCopy(id), named: { id }, open: async () => inWorkspace(where, exactId(id), ctx.io.cwd) }))
@@ -66,9 +66,9 @@ export async function diagramsAsked(ctx: Context, args: Parsed): Promise<Diagram
 /** An id as it was typed, whole for a script to match; of a text longer than any id no more than a refusal says. */
 const idAsked = (typed: string): string => (typed.length <= LONGEST_FOUND_ID ? typed : showBare(typed))
 
-function namedOnes({ globals, io }: Context, written: readonly string[]): DiagramAsked[] {
+function namedOnes({ globals, io }: Context, written: readonly string[], known?: Where): DiagramAsked[] {
   // The workspace is looked for when the first id is opened, and once: files alone ask no server.
-  let found: Promise<Where> | undefined
+  let found: Promise<Where> | undefined = known && Promise.resolve(known)
   const refs = new Map(written.map((one) => {
     const ref = parseDiagramRef(one, io.cwd, io.home)
     return [ref.kind === 'file' ? ref.path : `id ${ref.id}`, { one, ref }]
@@ -105,6 +105,29 @@ export const setIn = (text: string): string => text.replace(/\r\n?|\n/g, '\n  ')
 
 /** Labels for the last line: the first of them, each short, since the line of each has named it whole. */
 export const labelsSaid = (labels: readonly string[]): string => showSome(labels, (label) => (label.length > LONGEST_SHOWN ? `${cutTo(label, LONGEST_SHOWN)}…` : label))
+
+/** What is said of one item that needs a look, in an answer that passes the others by. */
+export interface ToLookAt {
+  label: string
+  said: string
+}
+
+/** The most lines of such an answer, and the longest text of one: `--json` has all of it. */
+const MOST_LINES = 40
+const LONGEST_SAID = 400
+
+/** One line for each that needs a look: those of which the same is said share one, and past `MOST_LINES` they are counted. */
+export function linesToLookAt(all: readonly ToLookAt[]): string[] {
+  const same = new Map<string, string[]>()
+  for (const { label, said } of all) {
+    const line = oneLine(said)
+    const short = line.length > LONGEST_SAID ? `${cutTo(line, LONGEST_SAID).trimEnd()}…` : line
+    same.set(short, [...(same.get(short) ?? []), label])
+  }
+  const lines = [...same]
+  const rest = lines.slice(MOST_LINES).flatMap(([, labels]) => labels)
+  return [...lines.slice(0, MOST_LINES).map(([said, labels]) => `${labelsSaid(labels)}: ${said}`), ...(rest.length > 0 ? [`${rest.length} more need a look: ${labelsSaid(rest)}.`] : [])]
+}
 
 /** A refusal that the next would meet too: nothing answers, something the command needs is not there, or the command line is wrong. */
 export const failsForAll = ({ exit }: CliError): boolean => exit === EXIT.unavailable || exit === EXIT.usage
@@ -217,5 +240,8 @@ function sayOne(io: Context['io'], label: string, { text, warnings, kept }: Outc
 /** The place as it was typed, for a line to copy that is to reach the same diagram: nothing where none was. */
 export function placeTyped({ server, dir }: Context['globals']): string {
   if (server !== undefined) return ` --server ${toCopy(server, '<the address>', LONGEST_PATH)}`
-  return dir === undefined ? '' : ` --dir ${toCopy(dir, '<the folder>', LONGEST_PATH)}`
+  return dir === undefined ? '' : folderTyped(dir)
 }
+
+/** A folder as the place of a line to copy. */
+export const folderTyped = (folder: string): string => ` --dir ${toCopy(folder, '<the folder>', LONGEST_PATH)}`

@@ -75,7 +75,7 @@ export const FIELD_EXAMPLES: Record<OpName, Example[]> = {
   setNotation: [{ to: 'c4', map: { 'cloud-account': 'c4-boundary' } }, { to: 'threat' }, { to: 'none' }],
   rename: [{ name: 'Renamed' }],
   createSubDiagram: [{ shape: 'a', name: 'Inside A' }],
-  insertDiagram: [{ shape: 'b', document: SENT_DRAWING, name: 'Inside B', id: 'g8', replace: true, phase: 'Summer' }],
+  insertDiagram: [{ shape: 'b', document: SENT_DRAWING, name: 'Inside B', id: 'g8', replace: true, phase: 'Summer', with: ['stories', 'decisions'] }],
   updateFromOriginal: [{ overwrite: true, looks: 'original' }],
   linkSubDiagram: [{ shape: 'b', to: 'Inside C' }],
   wrapShapes: [{ shapes: ['a', 'b'], label: 'Both' }],

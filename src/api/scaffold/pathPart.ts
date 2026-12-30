@@ -7,7 +7,7 @@ import { withoutUnseen } from '../unseen'
  */
 
 /** The longest part, in code points. */
-const LONGEST = 60
+export const LONGEST_PATH_PART = 60
 
 /** What is no letter, mark or digit of any script. The marks stay: without them a name in Devanagari or Thai is cut at every vowel sign. */
 const BETWEEN_WORDS = /[^\p{L}\p{M}\p{N}]+/gu
@@ -31,7 +31,7 @@ const trimmed = (part: string): string => part.replace(/^-+|-+$/g, '')
  */
 export function pathPart(text: string, fallback: string): string {
   const words = trimmed(withoutUnseen(text).replace(SELECTORS, '').toLowerCase().normalize('NFC').replace(BETWEEN_WORDS, '-'))
-  const cut = trimmed([...words].slice(0, LONGEST).join(''))
+  const cut = trimmed([...words].slice(0, LONGEST_PATH_PART).join(''))
   const part = LETTER_OR_DIGIT.test(cut) ? cut : fallback
   return DEVICE.test(part) ? `${part}-shape` : part
 }

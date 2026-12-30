@@ -268,12 +268,55 @@ export class Fields {
   /** Said of a field that is refused here, for this object and every object inside it. */
   private readonly roads: Roads
   private readonly known: string[] = []
+  /** The object that this one stands in; none for the outermost. */
+  private readonly outer: Fields | undefined
+  /** How the objects that this one takes are read, by their fields: asked where a field is refused, for the object that takes it. */
+  private readonly inner = new Map<string, (inside: Fields) => unknown>()
+  /** Of the outermost object: whether the refusal of a field inside it waits until every field was read, and the one that waits. */
+  private waits = false
+  private waiting: (() => string) | undefined
 
-  constructor(raw: Record<string, unknown>, fail: Fail, prefix = '', roads: Roads = {}) {
+  constructor(raw: Record<string, unknown>, fail: Fail, prefix = '', roads: Roads = {}, outer?: Fields) {
     this.raw = raw
     this.fail = fail
     this.prefix = prefix
     this.roads = roads
+    this.outer = outer
+  }
+
+  /**
+   * The fields of a whole operation. A field that an object inside it does not take is refused when all of the
+   * operation was read, or by the next refusal of any kind, in its place: only then is it known which other
+   * object takes the field. Whoever carries the operation out calls `settle` at its end, and lets `refusal` say
+   * every refusal.
+   */
+  static ofOperation(raw: Record<string, unknown>, fail: Fail, roads: Roads): Fields {
+    const whole = new Fields(raw, fail, '', roads)
+    whole.waits = true
+    return whole
+  }
+
+  /** What a refusal of this operation says: the field that waits to be refused, where there is one, for it came first. */
+  refusal(message: string): string {
+    const waits = this.waited()
+    return waits?.() ?? message
+  }
+
+  /** Refuses the field that waits to be refused, where there is one. */
+  settle(): void {
+    const waits = this.waited()
+    if (waits) this.fail(waits())
+  }
+
+  /** The refusal that waits, which waits no more: to say it this object is read again, and what that reading refuses is not to ask for it anew. */
+  private waited(): (() => string) | undefined {
+    const waits = this.waiting
+    this.waiting = undefined
+    return waits
+  }
+
+  private outermost(): Fields {
+    return this.outer?.outermost() ?? this
   }
 
   private name(key: string): string {
@@ -423,21 +466,78 @@ export class Fields {
     const value = this.peek(key)
     if (value === undefined) return undefined
     if (!isRecord(value)) return this.fail(`${this.name(key)} ${takes}, not ${show(value)}.`)
-    return new Fields(value, this.fail, `${this.prefix}${key}.`, this.roads)
+    return new Fields(value, this.fail, `${this.prefix}${key}.`, this.roads, this)
+  }
+
+  /** Says how the object under `key` is read, for a field that `inside` does not read: a refusal asks `read` which fields it takes, with an object that holds nothing. */
+  holds(key: string, read: (inside: Fields) => unknown): void {
+    this.inner.set(key, read)
+  }
+
+  /** What `read` makes of the object under `key`, or undefined when the field is absent. `takes` as `object` has it. */
+  inside<T>(key: string, read: (inside: Fields) => T, takes?: string): T | undefined {
+    this.holds(key, read)
+    const inside = this.object(key, takes)
+    return inside && read(inside)
+  }
+
+  /** The object under `name` as `read` leaves it where it holds `sent`, and whether `read` refused it. */
+  private tried(name: string, sent: Record<string, unknown>, read: (inside: Fields) => unknown): { inside: Fields; refused: boolean } {
+    const refuse: Fail = (message) => {
+      throw new Error(message)
+    }
+    const inside = new Fields(sent, refuse, `${this.prefix}${name}.`)
+    try {
+      read(inside)
+      return { inside, refused: false }
+    } catch {
+      return { inside, refused: true }
+    }
+  }
+
+  /** The places of a field `key` in the objects inside this one, in the order that they are read, each with whether it takes `value` there. */
+  private takenInside(key: string, value: unknown): Array<{ path: string; fits: () => boolean }> {
+    return [...this.inner].flatMap(([name, read]) => {
+      const { inside } = this.tried(name, {}, read)
+      const here = inside.known.includes(key) ? [{ path: inside.path(key), fits: () => !this.tried(name, { [key]: value }, read).refused }] : []
+      return [...here, ...inside.takenInside(key, value)]
+    })
+  }
+
+  /** The place of a refused field in another object of the operation, a blank before it; '' where no other object takes it. */
+  private placed(key: string): string {
+    const top = this.outermost()
+    if (top !== this && key !== 'op' && top.known.includes(key)) {
+      const beside = this.prefix.slice(top.prefix.length).split('.')[0]
+      return ` Did you mean ${show(top.path(key))} beside ${show(top.path(beside))}${top.prefix === '' ? ', at the top of the operation' : ''}?`
+    }
+    const places = top.takenInside(key, this.raw[key])
+    if (places.length === 0) return ''
+    // A field that several objects have is meant where its value is taken: a "role" is another thing in "flow" than in "factory".
+    const fitting = places.length > 1 ? places.filter(({ fits }) => fits()) : []
+    const paths = (fitting.length > 0 ? fitting : places).map(({ path }) => path)
+    const written = paths[0].split('.').reduceRight((inside, name) => `${show(name)}: ${inside === '' ? '…' : `{ ${inside} }`}`, '')
+    return ` Did you mean ${paths.map((path) => show(path)).join(' or ')}? Write ${written}.`
+  }
+
+  /** What is said of a field that this object does not take. */
+  private unknownSaid(key: string): string {
+    const allowed = this.known.filter((each) => this.prefix !== '' || (each !== 'op' && each !== 'diagram'))
+    // A word that has a road means a known thing: a guess by its spelling ("info": did you mean "in"?) would lead away from it.
+    // So does a field that another object of the operation takes. A key longer than a message says back is no
+    // misspelling of a field: it is measured against none.
+    const meant = this.road(key) || (key.length > LONGEST_SHOWN ? '' : this.placed(key) || didYouMean(key, allowed))
+    return `unknown field ${this.name(key)}.${meant} Fields here: ${allowed.map((each) => `"${each}"`).join(', ') || 'none'}.`
   }
 
   /** Refuses fields that were written but never read. Call when everything has been read. */
   finish(): void {
-    const unknown = Object.keys(this.raw).filter((key) => !this.known.includes(key))
-    if (unknown.length === 0) return
-    const allowed = this.known.filter((key) => this.prefix !== '' || (key !== 'op' && key !== 'diagram'))
-    const first = unknown[0]
-    // A word that has a road means a known thing: a guess by its spelling ("info": did you mean "in"?) would lead away from it.
-    // A key longer than a message says back is no misspelling of a field: it is measured against none.
-    const road = this.road(first) || (first.length > LONGEST_SHOWN ? '' : didYouMean(first, allowed))
-    this.fail(
-      `unknown field ${this.name(first)}.${road} ` +
-        `Fields here: ${allowed.map((key) => `"${key}"`).join(', ') || 'none'}.`,
-    )
+    const whole = this.outermost()
+    const unknown = Object.keys(this.raw).find((key) => !this.known.includes(key))
+    if (unknown !== undefined) {
+      if (whole.waits && whole !== this) whole.waiting ??= () => this.unknownSaid(unknown)
+      else this.fail(whole.refusal(this.unknownSaid(unknown)))
+    }
+    if (whole === this) this.settle()
   }
 }

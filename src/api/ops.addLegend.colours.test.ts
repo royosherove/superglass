@@ -249,3 +249,28 @@ describe('addLegend with "everywhere"', () => {
     expect(refusal(nested(), { ...EVERYWHERE, ...more })).toMatch(says)
   })
 })
+
+describe('a legend in a drawing that is laid out', () => {
+  /** Where each row of the legend stands, measured from its first one. */
+  const standing = (doc: ArchDocument): Record<string, readonly number[]> => {
+    const [rows] = legendsStanding(doc).rows
+    const first = doc.nodes[rows[0]].position
+    return Object.fromEntries(rows.map((id) => [id, [doc.nodes[id].position.x - first.x, doc.nodes[id].position.z - first.z].map(Math.round)]))
+  }
+  const legend = applyOps(bakery(), [LEGEND]).doc
+
+  it.each([[{}], [{ direction: 'down' }], [{ strategy: 'grid' }], [{ layer: 'shop' }]])('keeps its words beside their samples, and its rows in its zone: layout %j', (asked) => {
+    const laid = applyOps(legend, [{ op: 'layout', force: true, ...asked }]).doc
+    expect(laid.nodes['legend-1'].position).not.toEqual(legend.nodes['legend-1'].position)
+    expect(standing(laid)).toEqual(standing(legend))
+    const zone = footprintBounds(laid.nodes['legend-1'])
+    for (const id of legendsStanding(laid).rows.flat()) expect(rectsIntersect(zone, footprintBounds(laid.nodes[id])), id).toBe(true)
+  })
+
+  it('is clear of the shapes, and laid out again nothing moves', () => {
+    const once = applyOps(legend, [{ op: 'layout', force: true }]).doc
+    const zone = footprintBounds(once.nodes['legend-1'])
+    for (const id of ['bread', 'cake', 'milk']) expect(rectsIntersect(zone, footprintBounds(once.nodes[id])), id).toBe(false)
+    expect(applyOps(once, [{ op: 'layout', force: true }]).doc.nodes).toEqual(once.nodes)
+  })
+})

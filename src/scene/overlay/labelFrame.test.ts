@@ -233,6 +233,14 @@ describe('label frame of a shape made of artwork', () => {
     expect([frame.alignX, frame.alignY, frame.textAlign, frame.hug]).toEqual([0.5, 0, 'center', true])
     // Captions stay captions when labels float…
     doc.settings.labelMode = 'billboard'
+    // …unless the shape says it of its own name: that one floats over the picture, in any size.
+    for (const fontSize of [15, 18, 22]) {
+      const own = { ...node, style: { ...node.style, fontSize, labelMode: 'billboard' as const } }
+      const floating = nodeLabelFrame(doc, own, { in3d: true })
+      expect([floating.right, floating.backed]).toEqual([null, true])
+      expect(floating.anchor.y).toBeGreaterThan(node.size.height)
+      expect(nodeLabelFrame(doc, own).right).not.toBeNull()
+    }
     expect(nodeLabelFrame(doc, node, { in3d: true }).right).not.toBeNull()
     // …until the view is so low that they could not be read: then the name floats above the whole picture,
     // which stands taller than its base.

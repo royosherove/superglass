@@ -5,14 +5,14 @@ import { CRUMB, SPOKE } from '../../look/testing/brandsMadeUp'
 import { createDocument } from '../../model/defaults'
 import type { ArchDocument } from '../../model/types'
 import { brandShelf, noShelf } from '../../remote/brandShelfTestkit'
-import { askBrands } from '../../remote/brandsKept'
+import { askBrands, useBrands } from '../../remote/brandsKept'
 import { useRemote } from '../../remote/status'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { commandUnavailable } from '../meta'
 import { allCommands, getCommand, isEnabled, runCommand } from '../registry'
 import { followBrands } from './brandCommands'
-import { BRAND_LOGO_COMMAND, BRAND_OFF_COMMAND, brandRows, LAYS_BRAND, layBrandCommand, NO_BRAND_ON, NONE_ROW, OWN_BRAND } from './brandWords'
+import { BRAND_LOGO_COMMAND, BRAND_OFF_COMMAND, brandLaidSaid, brandNotRead, brandOffSaid, brandRows, brandStandsSaid, brandTitle, LAYS_BRAND, layBrandCommand, logoHint, logoNotRead, NO_BRAND_ON, NONE_ROW, OWN_BRAND } from './brandWords'
 import { registerAllCommands } from './index'
 import { doc, resetApp, toasts } from './testkit'
 
@@ -126,6 +126,14 @@ describe('a brand that is chosen by hand', () => {
     expect(toasts()).toEqual([expect.stringMatching(/^The brand Spoke & Wheel is off\. .* have the usual look again\. Undo \(Ctrl\+Z\) brings it back\.$/)])
   })
 
+  it('lays a brand without looking at its pictures: the drawing keeps none', async () => {
+    const { files } = await beside()
+    files.crumb = { ...files.crumb, pictures: { logo: 'no picture' } }
+    await press(layBrandCommand('crumb'))
+    expect(doc().settings.brand).toMatchObject({ id: 'crumb' })
+    expect(doc().settings.brand).not.toHaveProperty('pictures')
+  })
+
   it('of two that are asked in a row the later one is laid', async () => {
     await beside()
     runCommand(layBrandCommand('crumb'))
@@ -217,6 +225,19 @@ describe('the rows of the setting', () => {
   const here = [{ id: 'crumb', name: 'Crumb', logo: false }, { id: 'crumb-2', name: 'Crumb', logo: false }]
 
   it('are none without a brand', () => expect(brandRows(undefined, [])).toBeNull())
+
+  it('and the sentences say a name without the marks that turn a line round, and one of such marks alone by its id', async () => {
+    const [turn, isolate] = [0x202e, 0x2067].map((code) => String.fromCodePoint(code))
+    brandShelf({ crumb: { ...CRUMB, name: `${turn}Crumb${isolate}` }, blank: { ...CRUMB, name: turn } })
+    await askBrands()
+    const { brands } = useBrands.getState()
+    expect(brands.map(({ name }) => name)).toEqual(['blank', 'Crumb'])
+    const none = { background: false, shapes: 0, connectors: 0, layers: 0, left: { shapes: 0, connectors: 0, layers: 0, background: false } }
+    const name = `Crumb${turn}`
+    const said = [brandTitle(name), logoHint(name), logoNotRead(name, null), brandLaidSaid(name, none, ''), brandStandsSaid(name), brandOffSaid(name, none, ''), brandNotRead(name, null), ...brandRows({ name }, [])!.rows.map(({ label }) => label)]
+    for (const one of said) expect(one).not.toContain(turn)
+    expect(said.filter((one) => one.includes('Crumb'))).toHaveLength(said.length - 1)
+  })
 
   it('tell two brands of one name apart by their ids', () => {
     expect(brandRows(undefined, here)).toEqual({ value: NONE_ROW, rows: [{ value: NONE_ROW, label: 'None' }, { value: 'crumb', label: 'Crumb (crumb)' }, { value: 'crumb-2', label: 'Crumb (crumb-2)' }] })

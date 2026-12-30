@@ -1,4 +1,4 @@
-import { copyFile, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -61,6 +61,28 @@ describe('a diagram file that cannot be read as one', () => {
     expect(said).toContain('\\u001b')
     expect(said).not.toContain(ESCAPE)
     expect(said.split('\n')).toHaveLength(1)
+  })
+})
+
+describe('a diagram file that is a link', () => {
+  const linked = async (name: string, text: string, folder: string): Promise<string> => {
+    await writeFile(path.join(folder, `${name}.txt`), text)
+    await symlink(path.join(folder, `${name}.txt`), path.join(dir, `${name}.superglass.json`))
+    return refusal(workspace.get(name))
+  }
+
+  it('is said by the place of the mistake alone where it leads out of the workspace', async () => {
+    const outside = await mkdtemp(path.join(tmpdir(), 'arch3d-workspace-outside-'))
+    try {
+      const why = 'cannot be opened: This is not a Superglass diagram: it is not valid JSON'
+      const leads = 'The file is a link that leads out of the workspace.'
+      expect(await linked('recipe', 'flour:water:salt', outside)).toBe(`recipe.superglass.json ${why}. ${leads}`)
+      expect(await linked('list', '{\n  "flour": 1 "water": 2 }', outside)).toBe(`list.superglass.json ${why}: the mistake is at line 2, column 14. ${leads}`)
+      expect(await refusal(workspace.get('list')), 'asked again').toContain(leads)
+      expect(await linked('oven', 'stone oven', dir), 'one that stays in it').toContain('stone')
+    } finally {
+      await rm(outside, { recursive: true, force: true })
+    }
   })
 })
 

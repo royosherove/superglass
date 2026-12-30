@@ -29,6 +29,9 @@ export const SPOKE = file({
   connectors: { color: '#9fe3c4', width: 4 },
 })
 
+/** A picture of a few KB that draws about as many steps as one picture may: a thick outline, copied many times under a clip. */
+export const HEAVY_PICTURE = `<svg viewBox="0 0 99 60"><clipPath id="c"><circle cx="50" cy="30" r="25"/></clipPath><defs><g id="a">${`<path d="M0 0${'C9 9 1 2 90 50'.repeat(60)}Z"/>`.repeat(4)}</g></defs>${'<g clip-path="url(#c)"><use href="#a"/></g>'.repeat(60)}</svg>`
+
 export const read = (value: unknown): ReturnType<typeof readBrand> => readBrand(value, judgeSentArtwork)
 
 /** The brand of a file in which nothing is wrong. */

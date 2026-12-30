@@ -107,6 +107,28 @@ describe('what a file says of the parts of a figure', () => {
     expect(warnings.join(' ')).toContain('"partsLook"')
   })
 
+  it('lays two entries for one part together, the later word over the earlier', () => {
+    const { node, warnings } = read([{ part: 1, opacity: 0.4 }, { part: 1, bevel: 2 }, { part: 2, bevel: 1, opacity: 0.3 }, { part: 2, opacity: 0.6 }])
+    expect(node.partsLook).toEqual([{ part: 1, opacity: 0.4, bevel: 2 }, { part: 2, opacity: 0.6, bevel: 1 }])
+    expect(warnings).toEqual([])
+  })
+
+  it('takes the opacity off again where a later entry says 1', () => {
+    expect(read([{ part: 2, opacity: 0.4, bevel: 1 }, { part: 2, opacity: 1 }]).node.partsLook).toEqual([{ part: 2, bevel: 1 }])
+  })
+
+  it('leaves out the word that is wrong alone, and names it with its part', () => {
+    const { node, warnings } = read([{ part: 1, opacity: 0.4, bevel: 900 }, { part: 2, opacity: 7, bevel: 1 }])
+    expect(node.partsLook).toEqual([{ part: 1, opacity: 0.4 }, { part: 2, bevel: 1 }])
+    expect(warnings.join(' ')).toContain('"partsLook": the "bevel" of part 1 and 1 more cannot be used; left out.')
+  })
+
+  it('goes through two entries for each part of the figure and counts the rest', () => {
+    const { node, warnings } = read(Array.from({ length: 50 }, (_, at) => ({ part: 2, opacity: (at + 1) / 100 })))
+    expect(node.partsLook).toEqual([{ part: 2, opacity: 0.04 }])
+    expect(warnings.join(' ')).toContain('"partsLook": 46 entries do not say')
+  })
+
   it('keeps the good entries beside a bad one', () => {
     expect(read([{ part: 9, opacity: 0.4 }, { part: 1, opacity: 0.5 }]).node.partsLook).toEqual([{ part: 1, opacity: 0.5 }])
   })

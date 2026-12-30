@@ -1,6 +1,7 @@
-import type { Brand, BrandKept } from '../look/brand'
+import type { BrandKept } from '../look/brand'
+import { picturesLeftSay } from '../look/brandRead'
 import { NAME } from '../name.mjs'
-import type { BrandsDoor } from './brandsForBatch'
+import type { BrandHere, BrandsDoor } from './brandsForBatch'
 import { show, showId, showSome, showWhole } from './fields'
 
 /**
@@ -15,7 +16,7 @@ export interface BrandWorn {
   /** What the drawing keeps of its brand; undefined where it wears none. */
   kept?: BrandKept
   /** The brand that this batch laid, with its pictures. */
-  laid?: Brand
+  laid?: BrandHere
   /** The brands of the workspace. */
   door?: BrandsDoor
 }
@@ -32,18 +33,20 @@ export function brandPicture(sent: string, worn: () => BrandWorn): { svg: string
   const name = word.toLowerCase()
   const { kept, laid, door } = worn()
   if (!kept) return { refusal: `${show(sent.trim())} is a picture of the brand that the drawing wears, and it wears none. Lay the brand first: ${LAY}.` }
-  const brand = laid ?? (kept.id === undefined ? undefined : fromWorkspace(kept.id, door))
-  if (brand === undefined) {
+  const here = laid ?? (kept.id === undefined ? undefined : fromWorkspace(kept.id, door))
+  if (here === undefined) {
     const why = kept.id === undefined ? 'was sent as an object, and a drawing keeps no pictures of a brand' : `(${showId(kept.id)}) is not in this workspace, and a drawing keeps no pictures of a brand`
     return { refusal: `The brand ${showWhole(kept.name)} ${why}: send the picture itself as SVG, or keep the brand here with "${NAME.command} brand add <file.json> --as <id>" and lay it by that id.` }
   }
+  const { brand, picturesLeft = [] } = here
   const pictures = brand.pictures ?? {}
   if (Object.hasOwn(pictures, name)) return { svg: pictures[name] }
+  if (picturesLeft.includes(name)) return { refusal: `${show(name)} cannot be used. ${picturesLeftSay(picturesLeft)}` }
   const there = Object.keys(pictures)
   return { refusal: `The brand ${showWhole(brand.name)} has no picture ${show(name)}.${there.length > 0 ? ` It has: ${showSome(there, show, 8)}.` : ''} To give it one: "pictures": { "${name === 'logo' ? 'logo' : 'name'}": "<svg …>" } in the brand.` }
 }
 
-function fromWorkspace(id: string, door: BrandsDoor | undefined): Brand | undefined {
+function fromWorkspace(id: string, door: BrandsDoor | undefined): BrandHere | undefined {
   const found = door?.named(id)
-  return found && 'brand' in found ? found.brand : undefined
+  return found && 'brand' in found ? found : undefined
 }

@@ -1324,6 +1324,22 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     why: '"temporary cr" to "temporary credential" begin the name of the part Temporary Security Credential of AWS, which led for them before the shape Token came, in Basic too, and they begin two everyday words of the shape. The older shape keeps its row: the new one steps aside for it and stands right under it, and leads for "temporary credentials", which found nothing.',
   },
   {
+    aside: 'insert.concept.everyday-home',
+    for: 'view.fit',
+    when: 'whether or not the other can run',
+    upTo: ['home'],
+    inBasicToo: true,
+    why: '"home" is a word that the command that fits the drawing to the view is found by, which led for it before the shape Home came, in Basic too, and it is the whole name of the shape. The command keeps its row: the shape steps aside for it and stands right under it, the first of the shapes. After "/" the shape leads.',
+  },
+  {
+    aside: 'insert.concept.everyday-letter',
+    for: 'help.singleKeys',
+    when: 'whether or not the other can run',
+    upTo: ['letter'],
+    inBasicToo: true,
+    why: '"letter" is a word that the command that switches the keys of one letter is found by, which led for it before the shape Letter came, in Basic too, and it is the whole name of the shape. The command keeps its row: the shape steps aside for it and stands right under it, the first of the shapes. After "/" the shape leads.',
+  },
+  {
     aside: 'insert.concept.text-blocks-title',
     for: 'layer.rename',
     when: 'whether or not the other can run',
@@ -1929,6 +1945,30 @@ const TEXT_BLOCKS: ReadonlyArray<readonly [shape: string, ownWords: readonly str
 ]
 
 /**
+ * The sixteen shapes of the pack "Everyday things" (builtin/everyday), each with the words that are its own: the word of its name that says
+ * the thing. Other rows led for what begins a name, for words of a hint and for the everyday words that software uses too, such as "store",
+ * "package" and "delivery": they lead where they led. IN THE PACK'S OWN ORDER, as the shapes of the pack "Text blocks".
+ */
+const EVERYDAY_THINGS: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]]> = [
+  ['shop', ['shop']],
+  ['market-stall', ['stall']],
+  ['workshop', ['workshop']],
+  ['warehouse', ['warehouse']],
+  ['parcel', ['parcel']],
+  ['letter', ['letter']],
+  ['shopping-basket', ['basket']],
+  ['van', ['van']],
+  ['truck', ['truck']],
+  ['bicycle-courier', ['bicycle', 'courier']],
+  ['card-terminal', ['card terminal']],
+  ['till', ['till']],
+  ['coin', ['coin']],
+  ['receipt', ['receipt']],
+  ['home', ['home']],
+  ['door-key', ['door key']],
+]
+
+/**
  * The seven zones of the pack "Cloud" (builtin/cloud), each with the words that are its own. A word of its name, where its whole name finds other rows
  * too and must lead with the zone: "cloud account", "region", "virtual network". And "vnet", which finds nothing else. The other four have none: their
  * whole names find nothing else.
@@ -2296,6 +2336,14 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
       why: 'The names and the hints of the three shapes of the pack "Text blocks" begin with letters and hold words that led with other rows before the pack came: "t" with the row that adds a Text, "ti" with a command or a Timer, "tit" with the sizes of the text of a drawing, "titl" with the command that renames a layer, "cod" and "code" with a Code push, "term" to "termina" with a Terminal agent, "large", "line", "font", "name", "drawing", "part", "space", "dark" and "first" with commands, "shell" and "console" with older shapes. Each shape stands behind while its name is being typed and for the words of its hint, and leads among the shapes for its name typed whole: "title", "code block", "terminal".',
     }),
   ),
+  ...EVERYDAY_THINGS.map(
+    ([shape, words]): StandsBehind => ({
+      commands: [`insert.concept.everyday-${shape}`],
+      words,
+      onlyNamed: true,
+      why: 'The names, the hints and the everyday words of the sixteen shapes of the pack "Everyday things" begin with letters and hold words that led with other rows before the pack came: "home" and "key" with commands, "store", "package", "delivery", "post" and "payment" with shapes of software. Each shape stands behind for these, and leads among the shapes once the word that says the thing is typed whole.',
+    }),
+  ),
   {
     commands: ['sankey.add'],
     words: ['sankey', 'sankeys'],
@@ -2392,5 +2440,10 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     commands: ['file.exportSeveral'],
     words: ['export'],
     why: 'The command that exports several diagrams says "diagrams" in its title and is found by "gallery" and "many": it led for the recent diagrams, for the browser of examples and for the tick of a layer. It stands behind until "export" is typed whole.',
+  },
+  {
+    commands: ['diagram.putCopy', 'diagram.updateCopy'],
+    words: [],
+    why: 'The command that brings such a copy up to date is found by "up to", "date" and "original", and leads for them only where nothing else is found. The command that puts a copy of a diagram of the workspace inside the selected shape says "put", "here", "diagram" and "inside": greyed on a page with no workspace it led "put in" in Basic, where a shape led, and "reuse", and stood among the first rows of "here" and "pad". It stands behind whatever is typed and leads where it is the one row found, as from "put a c" on.',
   },
 ]

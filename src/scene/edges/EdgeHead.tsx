@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import { BoxGeometry, ConeGeometry, Matrix4, Quaternion, SphereGeometry, Vector3 } from 'three'
 import type { BufferGeometry, Camera, Mesh, MeshBasicMaterial } from 'three'
+import type { MeasuredPath } from '../../geometry/path'
 import type { Color, Vec3 } from '../../model/types'
 import { usePartOnStage } from '../../store/shapeOnStage'
 import { barSeat } from '../../ui/connectors/look/barFacing'
@@ -9,6 +10,8 @@ import type { BarSeat } from '../../ui/connectors/look/barFacing'
 import { FADED_ORDER, fadedOut, fadeMaterial, fadeNow, laidOrder, layOnce, laysOnce, STEPPED_BACK_BIAS, steppedBack } from './fade'
 import type { EdgeFade } from './fade'
 import { glowPaint, paintGlow } from './glow'
+import { headOnLine, headPlaced, headsMaySlide, slideHead } from './headPlaced'
+import type { HeadKept } from './headPlaced'
 import type { HeadPlacement } from './layout'
 import { MIN_HEAD_PX, MIN_LINE_PX, OPEN_HEAD_PX } from './look'
 import { worldPerPixel } from './screen'
@@ -146,27 +149,42 @@ export interface EdgeHeadProps {
    * measured across the line of sight.
    */
   leastSeenPx?: number
+  /** In the 3D view, the line that the head ends: an arrowhead that its own shape hides stands back on it (headPlaced.ts). */
+  path?: MeasuredPath
 }
 
 /**
  * The end of a connector: a filled arrowhead whose tip touches the shape, a dot that sits against it, or a bar,
  * a short line across the end that lies against it.
  */
-export function EdgeHead({ head, color, depthBias, fade, glow, glowColor, tint, leastSeenPx }: EdgeHeadProps) {
+export function EdgeHead({ head, color, depthBias, fade, glow, glowColor, tint, leastSeenPx, path }: EdgeHeadProps) {
   const mesh = useRef<Mesh<BufferGeometry, MeshBasicMaterial>>(null)
   const paint = useMemo(() => glowPaint(color, glowColor), [color, glowColor])
   const seat = useSeat(head)
   const { x, y, z } = seat.facing
   const quaternion = useMemo(() => orientation({ x, y, z }), [x, y, z])
+  const kept = useRef<HeadKept>(null)
+  /** How far from its end the head was drawn in the last frame. */
+  const drawnBack = useRef(0)
 
   // Heads keep a minimum size on screen, growing back from the tip, so direction still reads when zoomed out.
-  useFrame(({ camera, size }) => {
+  useFrame(({ camera, size, frameloop, invalidate }, delta) => {
     const target = mesh.current
     if (!target) return
     const alpha = fadeNow(fade)
     const pixel = worldPerPixel(camera, size.height, head.at)
-    // On a layer that is yet to be revealed there is no head, and none where the strokes of a hand say it (layout.ts).
-    target.visible = !fadedOut(alpha) && !(head.byHand && head.length >= OPEN_HEAD_PX * pixel)
+    const leastPx = leastSeenPx ?? MIN_HEAD_PX
+    const long = Math.max(head.length, leastPx * pixel)
+    const was = kept.current
+    const now = path && head.kind === 'arrow' && head.of ? headPlaced(head, path, long, camera, was) : null
+    kept.current = now
+    // It slides only while the view turns: a line that is laid anew takes its head along, and a picture has it in place.
+    const slides = now !== null && now.back !== drawnBack.current && was?.by === now.by && frameloop !== 'never' && headsMaySlide()
+    drawnBack.current = now === null ? 0 : slides ? slideHead(drawnBack.current, now.back, long, delta) : now.back
+    if (now !== null && drawnBack.current !== now.back) invalidate()
+    const back = path && drawnBack.current > 0 ? headOnLine(head, path, long, drawnBack.current) : null
+    // On a layer that is yet to be revealed there is no head, and none where the strokes of a hand say it (layout.ts) and are in sight.
+    target.visible = !fadedOut(alpha) && (back !== null || !(head.byHand && head.length >= OPEN_HEAD_PX * pixel))
     if (!target.visible) return
     // A see-through head keeps writing depth and is drawn before its line, which runs a little way into it:
     // under the head the line then fails the depth test instead of showing through as a darker core.
@@ -181,7 +199,6 @@ export function EdgeHead({ head, color, depthBias, fade, glow, glowColor, tint, 
     layOnce(target.material, once)
     // The head takes the colour of its line, in a lens and as work lights it up, and keeps its size.
     if (!paintTint(target.material, paint.base, tint())) paintGlow(target.material, paint, glow())
-    const leastPx = leastSeenPx ?? MIN_HEAD_PX
     if (head.kind === 'bar') {
       // A bar is measured across the line: it never spans fewer pixels than another end is long. Along the
       // line and up it is never thinner than a line is drawn, so that it does not fade away before its line.
@@ -193,6 +210,13 @@ export function EdgeHead({ head, color, depthBias, fade, glow, glowColor, tint, 
     const least = leastSeenPx !== undefined && head.kind === 'arrow' ? leastLengthSeen(seat.at, seat.facing, leastSeenPx, pixel, camera, size) : leastPx * pixel
     const grow = Math.max(1, least / Math.max(head.length, 1e-6))
     target.scale.set(head.width * grow, head.length * grow, head.thickness * grow)
+    if (back) {
+      target.position.copy(back.at)
+      target.quaternion.copy(orientation(back.direction))
+    } else {
+      target.position.copy(seat.at)
+      target.quaternion.copy(quaternion)
+    }
   })
 
   return (

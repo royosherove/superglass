@@ -109,8 +109,8 @@ not said to be missing. The spec asks for more across files than this.
 You can open a factory folder without the command line, while Superglass serves the app
 (`superglass start` or `superglass serve`):
 
-1. Copy the folder into `open-factory` in your workspace. Superglass makes that empty folder when it
-   starts. The folder that you copy has `factory.yaml` at its top.
+1. Copy the folder into `open-factory` in your workspace, and make `open-factory` where it is not there.
+   The folder that you copy has `factory.yaml` at its top.
 2. In the classic interface, open File, Open a factory folder (Open Factory Spec)….
 3. Choose a folder with the arrow keys and press Enter, or click it.
 

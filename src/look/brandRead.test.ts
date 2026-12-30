@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { judgeSentArtwork } from '../api/sentArtwork'
+import { MEASURED } from '../files/fontCut'
 import { fontKeptSays, keptOfBrand } from './brand'
-import { BRAND_FORMAT, BRAND_LIMITS, readBrandKept, readBrandText } from './brandRead'
-import { brandOf, CRUMB, file, read } from './testing/brandsMadeUp'
+import { BRAND_FORMAT, BRAND_LIMITS, picturesLeftSay, readBrand, readBrandKept, readBrandText } from './brandRead'
+import { brandOf, CRUMB, file, HEAVY_PICTURE, read } from './testing/brandsMadeUp'
 
 const faultsOf = (parts: object): string[] => read(file(parts)).faults
 const rule = (style: object, where: object = {}): object => ({ shapes: [{ where, style }] })
@@ -85,6 +86,28 @@ describe('what is wrong with a brand', () => {
     expect(faultsOf({ font: { regular: 'Kettle.ttf' } })[0]).toContain('"font.name" is required')
   })
 
+  it('what a font file was read to is kept by a drawing alone, for the cuts that have a file', () => {
+    const cut = { hash: 'a1'.repeat(32), widths: [[0x41, [600, 610]]] }
+    const font = { name: 'Kettle Sans', regular: 'KettleSans.ttf', cuts: { regular: cut } }
+    expect(readBrandKept({ name: 'Crumb', font })).toEqual({ brand: { name: 'Crumb', font }, faults: [], warnings: [] })
+    expect(readBrandKept({ name: 'Crumb', font: { ...font, cuts: { regular: cut, bold: cut } } }).brand?.font).toEqual(font)
+    const wrong = readBrandKept({ name: 'Crumb', font: { ...font, cuts: { regular: { ...cut, widths: [[0x41, [9_000]]] } } } })
+    expect(wrong).toEqual({ brand: { name: 'Crumb', font: { name: 'Kettle Sans', regular: 'KettleSans.ttf' } }, faults: ['"font.cuts.regular" does not say how wide the letters of a font are.'], warnings: [] })
+    expect(faultsOf({ font })[0]).toContain('cuts')
+  })
+
+  it('a brand as large as one may be is kept whole beside the widths of its font', () => {
+    const cut = { hash: 'a1'.repeat(32), widths: MEASURED.flatMap(([first, last]) => Array.from({ length: Math.ceil((last - first + 1) / 2) }, (_, n) => [first + n * 2, [4_000]])) }
+    const font = { name: 'Kettle Sans', regular: 'KettleSans.ttf', bold: 'KettleSans-Bold.ttf', cuts: { regular: cut, bold: cut } }
+    const { cuts: _cuts, ...written } = font
+    const ofLength = (extra: number, said: object): object => {
+      const brand = { name: 'Crumb', font: said, shapes: '' }
+      return { ...brand, shapes: 'x'.repeat(BRAND_LIMITS.bytes + extra - JSON.stringify({ ...brand, font: written }).length) }
+    }
+    expect(readBrandKept(ofLength(0, font)).brand?.font).toEqual(font)
+    for (const large of [ofLength(1, font), ofLength(1, written)]) expect(readBrandKept(large).brand).toBeUndefined()
+  })
+
   it('a picture is judged as a sent picture is, and the one that is kept is the judged one', () => {
     const active = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" onload="x()"><script>x()</script><rect width="40" height="40" fill="#4a1d3f"/></svg>`
     const logo = brandOf(file({ pictures: { logo: active } })).pictures?.logo
@@ -94,14 +117,44 @@ describe('what is wrong with a brand', () => {
   })
 })
 
+describe('the pictures of a brand', () => {
+  /** A judge that takes each picture as it is and draws so many steps for it. */
+  const judgeOf = (steps: number, asked: string[]) => (svg: string, work: { left: number }) => {
+    asked.push(svg)
+    work.left -= steps
+    return { artSvg: svg, warnings: [] }
+  }
+
+  it('share one bound of work: the logo is judged first wherever it stands, and what comes past the bound is left out by its name', () => {
+    const asked: string[] = []
+    const { brand, faults, picturesLeft } = readBrand(file({ pictures: { seal: 'the seal', Sign: 'the sign', awning: 'the awning', logo: 'the logo' } }), judgeOf(BRAND_LIMITS.work / 2, asked))
+    expect(asked).toEqual(['the logo', 'the seal'])
+    expect([faults, picturesLeft]).toEqual([[], ['sign', 'awning']])
+    // They stand in the order in which they were written.
+    expect(Object.entries(brand?.pictures ?? {})).toEqual([['seal', 'the seal'], ['logo', 'the logo']])
+    expect(picturesLeftSay(picturesLeft)).toBe('2 pictures of the brand are left out: "sign", "awning". Together its pictures ask for more work than a brand may: simplify them in a drawing tool.')
+  })
+
+  it('are all judged where they are as light as a logo is, and nothing is said', () => {
+    const { brand, picturesLeft } = read(file({ pictures: Object.fromEntries(Array.from({ length: BRAND_LIMITS.pictures }, (_, at) => [`p${at}`, LOGO])) }))
+    expect([Object.keys(brand?.pictures ?? {}).length, picturesLeft, picturesLeftSay()]).toEqual([BRAND_LIMITS.pictures, undefined, ''])
+  })
+
+  it('of which each draws what one picture may are two at the most, and the logo is one of them', () => {
+    const { brand, picturesLeft } = read(file({ pictures: Object.fromEntries(['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'logo'].map((name) => [name, HEAVY_PICTURE])) }))
+    expect(brand?.pictures).toHaveProperty('logo')
+    expect(picturesLeft?.length).toBeGreaterThanOrEqual(BRAND_LIMITS.pictures - 2)
+  })
+})
+
 describe('a brand of a stranger', () => {
   it('its name is one line of plain text', () => {
     const [esc, bell, turn, end] = [0x1b, 0x07, 0x202e, 0x2028].map((code) => String.fromCodePoint(code))
     const { name } = brandOf(file({ name: `${turn}Crumb${esc}[2J\n& ${bell}Kettle${end}` }))
     for (const mark of [esc, bell, end, '\n']) expect(name).not.toContain(mark)
     // A mark that turns the order of a line is kept in a name, as in every name, and written out where a sentence says it.
-    expect(fontKeptSays(name)).not.toContain(turn)
-    expect(fontKeptSays(name)).toContain('\\u202eCrumb')
+    expect(fontKeptSays({ name })).not.toContain(turn)
+    expect(fontKeptSays({ name })).toContain('\\u202eCrumb')
   })
 
   it('its keys are asked as its own alone', () => {

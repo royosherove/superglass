@@ -296,6 +296,7 @@ insertDiagram op: refused
 insertDiagram phase: refused
 insertDiagram replace: refused
 insertDiagram shape: refused
+insertDiagram with[]: refused
 layout connectors: refused
 layout connectorsOnly: refused
 layout connectors[]: refused
@@ -826,6 +827,7 @@ setSettings bundles: refused
 setSettings connectorFontSize: refused
 setSettings diagram: refused
 setSettings dimLevel: refused
+setSettings explains: refused
 setSettings gridColor: refused
 setSettings gridSize: refused
 setSettings gridStyle: refused

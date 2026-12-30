@@ -1,10 +1,13 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { deflateSync } from 'node:zlib'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { sha256 } from '../src/files/sha256'
+import { madeTtf, madeWoff } from '../src/files/testing/fontMade'
 import { BRAND_LIMITS } from '../src/look/brandRead'
-import { CRUMB, file, SPOKE } from '../src/look/testing/brandsMadeUp'
-import { brandAt, brandFile, brandIds, brandsOf, folderStands, layBrand, MOST_BRANDS, removeBrandFile } from './brands'
+import { CRUMB, file, HEAVY_PICTURE, SPOKE } from '../src/look/testing/brandsMadeUp'
+import { brandAt, brandFile, brandIds, brandsOf, folderStands, layBrand, layFont, MOST_BRANDS, removeBrandFile } from './brands'
 
 let root: string
 let dir: string
@@ -104,5 +107,65 @@ describe('the brands of a workspace', () => {
     removeBrandFile(dir, 'crumb')
     expect(door.named('crumb')).toBe(first)
     expect(brandsOf(dir).named('crumb')).toBeNull()
+  })
+})
+
+describe('the font of a brand', () => {
+  const file = (name: string): string => path.join(dir, 'brands', name)
+  const give = (bytes: Uint8Array, cut: 'regular' | 'bold' = 'regular', replace = false) => layFont(dir, 'spoke', cut, bytes, undefined, replace)
+  beforeEach(() => void layBrand(dir, 'spoke', SPOKE, false))
+
+  it('lies beside it under a name made of its id, and the brand names it', () => {
+    const [plain, bold] = [madeTtf(), madeTtf({ width: () => 610 })]
+    expect(give(plain)).toMatchObject({ file: 'brands/spoke.regular.ttf', changed: true, brand: { font: { name: 'Kettle Sans', regular: 'spoke.regular.ttf', cuts: { regular: { hash: sha256(plain) } } } } })
+    expect(give(bold, 'bold')).toMatchObject({ file: 'brands/spoke.bold.ttf', changed: true })
+    expect(new Uint8Array(readFileSync(file('spoke.regular.ttf')))).toEqual(plain)
+    expect(JSON.parse(readFileSync(at('spoke'), 'utf8'))).toEqual({ ...SPOKE, font: { name: 'Kettle Sans', regular: 'spoke.regular.ttf', bold: 'spoke.bold.ttf' } })
+    const found = brandsOf(dir).named('spoke')
+    expect(found && 'brand' in found && found.brand.font?.cuts?.bold?.widths).toEqual([[0x20, Array.from({ length: 95 }, () => 610)]])
+  })
+
+  it('gives way to another only where that is said, and the same one twice is no change', () => {
+    give(madeTtf())
+    expect(give(madeTtf())).toMatchObject({ changed: false })
+    for (const other of [madeTtf({ width: () => 610 }), madeWoff(deflateSync)]) expect(give(other)).toEqual({ refused: 'stands' })
+    expect(new Uint8Array(readFileSync(file('spoke.regular.ttf')))).toEqual(madeTtf())
+    expect(give(madeWoff(deflateSync, { family: 'Spoke Sans' }), 'regular', true)).toMatchObject({ changed: true, brand: { font: { name: 'Spoke Sans', regular: 'spoke.regular.woff' } } })
+  })
+
+  it('given to a brand with more pictures than are judged in one go takes none of them away', () => {
+    const pictures = { p1: HEAVY_PICTURE, p2: HEAVY_PICTURE, p3: HEAVY_PICTURE, logo: HEAVY_PICTURE }
+    writeFileSync(at('spoke'), JSON.stringify({ ...SPOKE, pictures }))
+    expect(give(madeTtf())).toMatchObject({ changed: true })
+    expect(JSON.parse(readFileSync(at('spoke'), 'utf8')).pictures).toEqual(pictures)
+  })
+
+  it('that is refused leaves the folder as it was', () => {
+    const before = readdirSync(path.join(dir, 'brands'))
+    expect(give(madeTtf({ allows: 2 }))).toEqual({ faults: [expect.stringContaining('fsType 2')] })
+    expect(give(madeTtf(), 'bold')).toEqual({ refused: 'regular' })
+    expect(give(madeTtf({ family: ' ' }))).toEqual({ refused: 'name' })
+    expect(layFont(dir, 'crumb', 'regular', madeTtf(), undefined, true)).toEqual({ refused: 'none' })
+    expect(readdirSync(path.join(dir, 'brands'))).toEqual(before)
+    expect(JSON.parse(readFileSync(at('spoke'), 'utf8'))).toEqual(SPOKE)
+  })
+
+  it('is read where it lies by its brand: one that is not there is said, and one that is no font keeps the brand out', () => {
+    const named = { ...SPOKE, font: { name: 'Kettle Sans', regular: 'KettleSans.ttf' } }
+    expect(layBrand(dir, 'spoke', named, true)).toMatchObject({ absent: [expect.stringContaining('KettleSans.ttf does not lie in the folder "brands"')] })
+    writeFileSync(file('KettleSans.ttf'), madeTtf({ allows: 2 }))
+    expect(layBrand(dir, 'spoke', named, true)).toEqual({ faults: [expect.stringContaining('may not be put into files')] })
+    writeFileSync(file('KettleSans.ttf'), madeTtf())
+    expect(layBrand(dir, 'spoke', named, true)).toMatchObject({ absent: [], brand: { font: { cuts: { regular: { hash: sha256(madeTtf()) } } } } })
+  })
+
+  it('is not read through a link, nor written through one', () => {
+    const outside = path.join(root, 'outside.ttf')
+    writeFileSync(outside, madeTtf())
+    symlinkSync(outside, file('spoke.regular.ttf'))
+    expect(layBrand(dir, 'spoke', { ...SPOKE, font: { name: 'Kettle Sans', regular: 'spoke.regular.ttf' } }, true)).toMatchObject({ absent: [expect.stringContaining('spoke.regular.ttf')] })
+    expect(give(madeTtf({ width: () => 610 }))).toEqual({ refused: 'stands' })
+    expect(give(madeTtf({ width: () => 610 }), 'regular', true)).toMatchObject({ changed: true })
+    expect(new Uint8Array(readFileSync(outside))).toEqual(madeTtf())
   })
 })

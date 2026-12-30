@@ -11,7 +11,9 @@ import { layerElevation } from '../../model/layers'
 import { shapeThemeOf } from '../../model/themes'
 import type { ArchDocument, DiagramContent, EdgeEnd, EdgeItem, ID, NodeItem, Vec2 } from '../../model/types'
 import { knownNodeStyle } from '../../model/validate'
+import { apartOnStage, drawnApart } from '../../store/apartOnStage'
 import { getDoc, useDoc } from '../../store/docStore'
+import { layerOfPlace, takeLayerOfPlace } from '../../store/partOfPage'
 import { shapesShownIn } from '../../store/selectors'
 import { stands } from '../../store/stands'
 import { hiddenByPerson, useUI } from '../../store/uiStore'
@@ -133,7 +135,7 @@ export function previewNode(spec: PlacingSpec, theme: string = shapeThemeOf(getD
  */
 export function placeShape(spec: PlacingSpec, at: Vec2, keepArmed: boolean): ID | null {
   const ui = useUI.getState()
-  const layerId = ui.activeLayerId
+  const layerId = takeLayerOfPlace(at)
   if (refuse(layerId)) return null
   const id = useDoc.getState().addNode({ ...inputFor(spec), ...newTextLook(spec, layerId, at), layerId, x: at.x, z: at.z })
   // A drawing that holds no more shapes took none, and said so: nothing is there to select.
@@ -149,7 +151,7 @@ export function placeShape(spec: PlacingSpec, at: Vec2, keepArmed: boolean): ID 
 /** Double-click on empty space: a rounded box on the active layer, selected and open for typing. */
 export function addBoxAt(at: Vec2): ID | null {
   const ui = useUI.getState()
-  const layerId = ui.activeLayerId
+  const layerId = takeLayerOfPlace(at)
   if (refuse(layerId)) return null
   const id = useDoc.getState().addNode({ kind: 'roundedBox', layerId, x: at.x, z: at.z })
   if (!stands(id)) return null
@@ -323,12 +325,12 @@ export function connectToItself(shapeId: ID): ID | null {
  * the same built-in artwork (with its concept, a later change of shape theme re-skins both alike) or the
  * source's own.
  */
-function shapeLike(source: NodeItem, at: Vec2): NodeItem {
-  if (source.kind === 'image') return joinsLook(createNode({ layerId: source.layerId, x: at.x, z: at.z, drawing: getDoc().settings }), getDoc().settings)
+function shapeLike(source: NodeItem, at: Vec2, layerId: ID = source.layerId): NodeItem {
+  if (source.kind === 'image') return joinsLook(createNode({ layerId, x: at.x, z: at.z, drawing: getDoc().settings }), getDoc().settings)
   const concept = conceptById(source.concept)
   const node = createNode({
     kind: source.kind,
-    layerId: source.layerId,
+    layerId,
     x: at.x,
     z: at.z,
     lift: source.lift,
@@ -353,10 +355,11 @@ function connectorToContinue(doc: ArchDocument, sourceId: ID): EdgeItem | undefi
 
 /**
  * Where a shape like `source` goes when it is added beside it on the given side: one gap out, level with the
- * source, stepping aside when that spot is taken. The very spot Mod+arrow would choose.
+ * source, stepping aside when that spot is taken. The very spot Mod+arrow would choose. The source and the answer
+ * are where the stage draws them.
  */
 export function spotBeside(source: NodeItem, side: DotSide, grid: number): Vec2 {
-  const doc = getDoc()
+  const doc = apartOnStage(getDoc())
   const template = shapeLike(source, source.position)
   return connectedPosition({
     doc,
@@ -388,21 +391,28 @@ export function copyADropAdds(source: NodeItem, side: DotSide, drop: Vec2): Node
 }
 
 /**
- * Adds a shape like `source` at a point on the same layer, joined to it from the given side (`addConnected`).
+ * Adds a shape like `source` at a point of the page, joined to it from the given side (`addConnected`): on the
+ * layer of the source, or on `layerId`, where the connector was let go in the part of another layer.
  * @returns the new shape's id, or null when nothing was added
  */
-export function addConnectedCopy(sourceId: ID, side: DotSide, at: Vec2): ID | null {
-  return addConnected(sourceId, side, (source) => shapeLike(source, at))
+export function addConnectedCopy(sourceId: ID, side: DotSide, at: Vec2, layerId?: ID): ID | null {
+  return addConnected(sourceId, side, (source) => shapeLike(source, at, layerId))
+}
+
+/** The layer that a connector pulled out of a shape and let go at that place of the page leads to: the shape's own, but where the flat view lays the layers apart the one whose part the place lies in. */
+export function layerLetGoOn(sourceId: ID, at: Vec2): ID | undefined {
+  const doc = getDoc()
+  return drawnApart(doc) ? layerOfPlace(at) : doc.nodes[sourceId]?.layerId
 }
 
 /**
- * Adds the shape that was picked in a list at a point on the layer of its source, joined to it as a copy would
+ * Adds the shape that was picked in a list where a connector was let go, joined to it as a copy would
  * be (`addConnected`). It is what was picked, drawn as the diagram's shape theme draws it, never a copy.
  * @returns the new shape's id, or null when nothing was added
  */
 export function addConnectedPick(sourceId: ID, side: DotSide, at: Vec2, spec: PlacingSpec): ID | null {
   return addConnected(sourceId, side, (source) =>
-    joinsLook(createNode({ ...inputFor(spec), layerId: source.layerId, x: at.x, z: at.z, theme: shapeThemeOf(getDoc()), drawing: getDoc().settings }), getDoc().settings),
+    joinsLook(createNode({ ...inputFor(spec), layerId: layerLetGoOn(sourceId, at) ?? source.layerId, x: at.x, z: at.z, theme: shapeThemeOf(getDoc()), drawing: getDoc().settings }), getDoc().settings),
   )
 }
 
@@ -416,7 +426,7 @@ export function addConnectedPick(sourceId: ID, side: DotSide, at: Vec2, spec: Pl
  * @returns the new shape's id, or null when nothing was added
  */
 export function addCopyWithLoop(sourceId: ID, side: DotSide, drop: Vec2): ID | null {
-  const doc = getDoc()
+  const doc = apartOnStage(getDoc())
   const source = doc.nodes[sourceId]
   if (!source || refuse(source.layerId)) return null
   const node = copyADropAdds(source, side, drop)
@@ -439,7 +449,7 @@ export function addCopyWithLoop(sourceId: ID, side: DotSide, drop: Vec2): ID | n
 function takeInHand(nodeId: ID, source: NodeItem): void {
   const ui = useUI.getState()
   ui.select({ nodeIds: [nodeId] })
-  ui.setActiveLayer(source.layerId)
+  ui.setActiveLayer(getDoc().nodes[nodeId].layerId)
   // A shape added beside one near the edge of the stage can land out of sight or under a panel: bring it in
   // before the text field opens on it, as the keyboard's "add a connected shape" does: by the commands' one door.
   revealNodes([nodeId], source.id)
@@ -447,8 +457,8 @@ function takeInHand(nodeId: ID, source: NodeItem): void {
 }
 
 /**
- * Adds a new shape on the layer of `source` (`shapeFor` makes it: a copy, or what was picked), connects the
- * source to it from the given side and takes it in hand (`takeInHand`). One undo step. Both
+ * Adds a new shape beside `source` (`shapeFor` makes it: a copy, or what was picked; both stand where the stage
+ * draws them), connects the source to it from the given side and takes it in hand (`takeInHand`). One undo step. Both
  * come in with the phase a person has in hand, as a shape and a connector drawn by themselves do.
  *
  * In the Basic interface its connector continues the whole look of one already at the source. In the AI factory
@@ -465,9 +475,10 @@ function takeInHand(nodeId: ID, source: NodeItem): void {
  */
 function addConnected(sourceId: ID, side: DotSide, shapeFor: (source: NodeItem) => NodeItem): ID | null {
   const doc = getDoc()
-  const source = doc.nodes[sourceId]
-  if (!source || refuse(source.layerId)) return null
+  const source = apartOnStage(doc).nodes[sourceId]
+  if (!source) return null
   const node = shapeFor(source)
+  if (refuse(node.layerId)) return null
   const phase = phaseForNew()
   if (phase) node.phase = phase
   const like = connectorToContinue(doc, sourceId)
@@ -493,7 +504,7 @@ function addConnected(sourceId: ID, side: DotSide, shapeFor: (source: NodeItem) 
     draft.nodes[node.id] = node
     draft.edges[edge.id] = edge
     for (const [other, look] of follow) Object.assign(draft.edges[other], look)
-  })
+  }, { placesOfStage: true })
   if (!stands(node.id)) return null
   takeInHand(node.id, source)
   return node.id

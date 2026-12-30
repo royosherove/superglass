@@ -37,6 +37,8 @@ import type { UiAction, UiFactoryView, UiFollow, ViewState } from '../src/api'
 import { LONGEST_FOUND_ID, wellFormed } from '../src/api/fields'
 import { OPEN_NAMES_NO_OTHER_DIAGRAM, SWITCH_NAMES_NO_OTHER_DIAGRAM, UI_ACTION_TYPES, addedViewPlays, addedViewRefused, asksSwitch, didSomething, goesToOnePage, innerDiagram, isAddedViewId, personNowSees, readDid } from '../src/api/view'
 import { show, showBare } from '../src/api/fields'
+import { copiesBehindSaid } from '../src/api/copiesCheck'
+import type { CopiesBehind } from '../src/api/copiesCheck'
 import { endedWith, NONE_CHANGED, NONE_MADE } from '../src/api/refusedEnds'
 import { nextSaid } from '../src/api/next'
 import type { Next, NextFacts } from '../src/api/next'
@@ -67,7 +69,7 @@ import { NO_PAGE_SAID, createViewAnswers, keptOfSaid, keptReportStays, nowShowsS
 import { connectRoutes } from './connect'
 import { extensionRoutes, openExtensionShelf } from './extensions'
 import type { ExtensionRoutes, ExtensionShelf } from './extensions'
-import { factoryDoorRoute, makeOpenFactoryFolder, OPEN_FACTORY_FOLDER } from './factoryDoor'
+import { factoryDoorRoute, OPEN_FACTORY_FOLDER } from './factoryDoor'
 import { fileRoute } from './files'
 import { linkedRoute } from './linked'
 import { passLiveMessage } from './live'
@@ -75,7 +77,7 @@ import { browserSaysOwnPage, fromOwnPage, pageThatLoads } from './ownPage'
 import { packInstallRoute } from './packInstall/planRoute'
 import { logWithinSpan } from './logSpan'
 import { failureFromWorkspaceOn, wholeForLog } from './pathFromWorkspace'
-import { holdPackSetsOf, makePacksFolder, packRoute } from './packs'
+import { holdPackSetsOf, packRoute } from './packs'
 import { brandRoute } from './brandDoor'
 import { patternRoutes } from './patternRoutes'
 import { NEEDS, recordingsRoute } from './recordingsRoute'
@@ -213,6 +215,22 @@ class HttpError extends Error {
   }
 }
 
+/** The words by which an address asks for something, or says that it does not. */
+const YES = ['1', 'true']
+const NO = ['0', 'false']
+
+/**
+ * Whether a call that makes or changes a diagram asks for `word`, in its address or in its body.
+ * @throws HttpError for any other value: passed over, a call that was only to be tried would be done
+ */
+function askedFor(word: 'dryRun' | 'strict' | 'notedCopies', query: URLSearchParams, body: unknown): boolean {
+  const inBody = isRecord(body) ? body[word] : undefined
+  if (inBody !== undefined && typeof inBody !== 'boolean') throw new HttpError(400, `"${word}" must be true or false.`)
+  const inAddress = query.get(word)
+  if (inAddress !== null && ![...YES, ...NO].includes(inAddress)) throw new HttpError(400, `"${word}" in the address must be 1 or 0: ?${word}=1.`)
+  return inBody === true || YES.includes(inAddress ?? '')
+}
+
 /** A refusal by the route itself of a new diagram or of a batch, as the workspace ends its own: with what came of it. */
 function endedByRoute(error: unknown, method: string | undefined, [first, id, action, more]: readonly string[]): unknown {
   if (!(error instanceof HttpError) || error.status >= 500 || method !== 'POST' || more !== undefined) return error
@@ -225,6 +243,9 @@ const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i
 
 /** The key `next` of an answer, where one step may be offered after it. */
 const nextAnswered = (id: string, next: NextFacts | undefined): { next?: Next } => (next === undefined ? {} : { next: nextSaid(next, 'http', { diagram: encodeURIComponent(id) }) })
+
+/** The key `copies` of an answer, where diagrams hold a copy of the one that was changed and are behind it now: which, and what is to be sent. */
+const copiesAnswered = (copies: CopiesBehind | undefined): { copies?: CopiesBehind & { say: string } } => (copies === undefined ? {} : { copies: { ...copies, say: copiesBehindSaid(copies, { door: 'http' }) } })
 
 function send(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}): void {
   const text = `${JSON.stringify(body)}\n`
@@ -282,16 +303,16 @@ function readUnkept(req: IncomingMessage): Promise<void> {
 }
 
 /**
- * The JSON body of a request, or undefined when there is none. A body of more than `limit` bytes is refused by the
- * length that it declares, else as its bytes arrive, before any of it is parsed; `says` is what it is told. One
- * that declares no more than `most` bytes is read to its end, unkept, before it is refused.
+ * The body of a request as it came. A body of more than `limit` bytes is refused by the length that it declares,
+ * else as its bytes arrive; `says` is what it is told. One that declares no more than `most` bytes is read to its
+ * end, unkept, before it is refused.
  */
-async function readJson(
+async function readBytes(
   req: IncomingMessage,
   limit: number,
   says = `The request body is larger than this server accepts (${Math.round(limit / 1024 / 1024)} MB). Start the server with a higher --max-body to raise the limit.`,
   most = limit,
-): Promise<unknown> {
+): Promise<Buffer> {
   const tooLarge = (): HttpError => new HttpError(413, says)
   const declared = Number(req.headers['content-length'] ?? 0)
   if (declared > limit) {
@@ -307,8 +328,14 @@ async function readJson(
     if (size > limit) throw tooLarge()
     chunks.push(chunk as Buffer)
   }
-  if (size === 0) return undefined
-  const text = Buffer.concat(chunks).toString('utf8')
+  return Buffer.concat(chunks)
+}
+
+/** The JSON body of a request, or undefined when there is none, held to its bytes as `readBytes` holds it and before any of it is parsed. */
+async function readJson(...asked: Parameters<typeof readBytes>): Promise<unknown> {
+  const bytes = await readBytes(...asked)
+  if (bytes.length === 0) return undefined
+  const text = bytes.toString('utf8')
   try {
     return JSON.parse(text)
   } catch (error) {
@@ -761,7 +788,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if (first === 'recordings') return recordingsRoute({ req, res, parts: parts.slice(1), query, thisComputerOnly: LOCAL_HOST.test(boundName), dir: workspace.dir, send })
     if (first === 'pack-install') return packInstallRoute({ req, res, parts: parts.slice(1), label: clientOf(req), extensions: shelfTold, thisComputerOnly: LOCAL_HOST.test(boundName), dir: workspace.dir, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
     if (first === 'files') return fileRoute({ req, res, parts: parts.slice(1), query, by: clientOf(req), dir: workspace.dir, limit: options.maxFiles, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
-    if (first === 'brands') return brandRoute({ req, res, parts: parts.slice(1), query, workspace, readBody: (most, says) => readJson(req, most, says), allow, send, fail })
+    if (first === 'brands') return brandRoute({ req, res, parts: parts.slice(1), query, workspace, readBody: (most, says) => readJson(req, most, says), readBytes: (most, says) => readBytes(req, most, says), allow, send, fail })
     if (first === 'patterns') return patternRoutes({ req, res, parts: parts.slice(1), query, by: clientOf(req), workspace, address: () => url, tabsTold, allow, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
     if (first === 'connect' || first === 'skill') return connectRoutes(req, res, parts, query, { address: url, host, workspace, followers, tabsOn, send, live: true, byItself: foundByItself(url, options.startedBy) })
 
@@ -814,24 +841,23 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       const body = (await readJson(req, maxBody)) ?? {}
       if (!isRecord(body)) throw new HttpError(400, 'Send an object: { "name", "id", "document", "ops", "replace", "dryRun", "strict" }, all optional.')
       // A bare document is accepted in place of { document }.
-      const input = isMark('drawing', body.format) ? { document: body } : body
+      const input: Record<string, unknown> = isMark('drawing', body.format) ? { document: body } : body
       if (input.ops !== undefined && !Array.isArray(input.ops)) throw new HttpError(400, '"ops" must be a list of operations.')
       if (input.replace !== undefined && typeof input.replace !== 'boolean') throw new HttpError(400, '"replace" must be true or false.')
-      if (input.dryRun !== undefined && typeof input.dryRun !== 'boolean') throw new HttpError(400, '"dryRun" must be true or false.')
-      if (input.strict !== undefined && typeof input.strict !== 'boolean') throw new HttpError(400, '"strict" must be true or false.')
-      if (input.strict && input.ops === undefined) throw new HttpError(400, STRICT_NEEDS_OPS)
+      const [dryRun, strict] = [askedFor('dryRun', query, input), askedFor('strict', query, input)]
+      if (strict && input.ops === undefined) throw new HttpError(400, STRICT_NEEDS_OPS)
       const by = clientOf(req)
       const created = await workspace
         .create(
-          { id: input.id as string | undefined, name: input.name as string | undefined, document: input.document, ops: input.ops as unknown[] | undefined, replace: input.replace, dryRun: input.dryRun, strict: input.strict },
+          { id: input.id as string | undefined, name: input.name as string | undefined, document: input.document, ops: input.ops as unknown[] | undefined, replace: input.replace, dryRun, strict },
           by,
           input.replace ? ifMatch(req) : undefined,
         )
         .catch((error: unknown) => {
           throw error instanceof WorkspaceError && error.taken !== undefined ? new WorkspaceError('exists', takenSaid(error.taken, wayToReplace(error.taken)), { taken: error.taken, came: error.came }) : error
         })
-      const { document, next, ...made } = created
-      const rest = { ...made, ...(input.strict && { strict: true }), ...nextAnswered(created.id, next) }
+      const { document, next, copies, ...made } = created
+      const rest = { ...made, ...copiesAnswered(copies), ...(strict && { strict }), ...nextAnswered(created.id, next) }
       if (created.dryRun) return send(res, 200, { ...rest, name: document.name, summary: summarize(document) })
       // A drawing that went in the place of another is no new diagram: no tab is told of one.
       const isNew = created.created !== false
@@ -884,10 +910,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       const body = await readJson(req, maxBody)
       const ops = Array.isArray(body) ? body : isRecord(body) ? body.ops : undefined
       if (!Array.isArray(ops)) throw new HttpError(400, 'Send { "ops": [ { "op": "addShape", … }, … ] }.')
-      const asks = (word: string): boolean => ['1', 'true'].includes(query.get(word) ?? '') || (isRecord(body) && body[word] === true)
-      const strict = asks('strict')
-      const { document, next, ...rest } = await workspace.applyOps(id, ops, { ifRevision: ifMatch(req), by: clientOf(req), dryRun: asks('dryRun'), strict, interface: interfaceOf(id) })
-      return send(res, 200, { ...rest, ...(strict && { strict }), ...nextAnswered(id, next), summary: summarize(document) }, { ETag: `"${rest.revision}"` })
+      const [dryRun, strict, notedCopies] = [askedFor('dryRun', query, body), askedFor('strict', query, body), askedFor('notedCopies', query, body)]
+      const { document, next, copies, ...rest } = await workspace.applyOps(id, ops, { ifRevision: ifMatch(req), by: clientOf(req), dryRun, strict, notedCopies, interface: interfaceOf(id) })
+      return send(res, 200, { ...rest, ...copiesAnswered(copies), ...(strict && { strict }), ...(notedCopies && { notedCopies }), ...nextAnswered(id, next), summary: summarize(document) }, { ETag: `"${rest.revision}"` })
     }
 
     if (action === 'check') {
@@ -1261,13 +1286,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   })
   const { port } = server.address() as AddressInfo
   url = `http://${anyHost ? '127.0.0.1' : boundName}:${port}`
-  if (options.watch !== false) {
-    await workspace.watch()
-    // The workspace's folder stands now: the folder a person copies a pack into is made in it.
-    makePacksFolder(workspace.dir)
-    // And the folder a person copies a factory folder into.
-    makeOpenFactoryFolder(workspace.dir)
-  }
+  if (options.watch !== false) await workspace.watch()
   // The server stands: the wait for its first question is begun, and nothing waits for the answer.
   newer.start()
 

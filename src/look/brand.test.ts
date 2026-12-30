@@ -59,7 +59,11 @@ describe('a brand laid on a drawing', () => {
     expect(turn.count).toMatchObject({ shapes: 5, connectors: 2, layers: 2, diagrams: 2, left: { shapes: 0, connectors: 0, layers: 0, ids: [], settings: [] }, official: 0 })
     expect(turn.kept).toEqual(keptOfBrand(crumb))
     expect(turn.start).toEqual({ look: 'iso' })
-    expect(fontKeptSays(turn.font ?? '')).toBe('The font "Kettle Sans" is kept as a name. Slides (export --format pptx) are set in it, and whoever opens them needs the font; nothing else is drawn in it yet.')
+    expect(turn.font).toEqual({ name: 'Kettle Sans', regular: 'KettleSans.ttf' })
+    const drawnIn = 'Slides (export --format pptx) are set in it, and whoever opens them needs the font; nothing else is drawn in it yet.'
+    expect(fontKeptSays({ name: 'Kettle Sans' })).toBe(`The font "Kettle Sans" is kept as a name. ${drawnIn}`)
+    expect(fontKeptSays({ name: 'Kettle Sans', regular: 'KettleSans.ttf' })).toContain('Its file KettleSans.ttf could not be read: superglass brand font <id> <file.ttf> gives')
+    expect(fontKeptSays({ name: 'Kettle Sans', regular: 'KettleSans.ttf', cuts: { regular: { hash: '0'.repeat(64), widths: [[0x41, [600]]] } } })).toBe(`The font "Kettle Sans" is kept with the widths of its letters. ${drawnIn}`)
   })
 
   it('leaves the given drawing as it was, and a start view where the main diagram has one', () => {

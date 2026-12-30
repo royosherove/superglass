@@ -1,8 +1,9 @@
 import type { BrandHere } from '../../remote/brandsKept'
 import type { BrandKept } from '../../look/brand'
+import { brandCalled } from '../../look/brandCalled'
 import { listWords } from '../../model/listWords'
 
-/** The words of a brand by hand: the row of the diagram's settings, the commands, and what is said after a choice. */
+/** The words of a brand by hand: the row of the diagram's settings, the commands, and what is said after a choice. A name out of a file or a drawing is said by `brandCalled`. */
 
 /** The row, and the first word of each command. */
 export const BRAND = 'Brand'
@@ -22,14 +23,14 @@ export const MAKE_BRAND_COMMAND = 'brand.make'
 /** There only while the brand that the drawing wears has a logo in the workspace. */
 export const BRAND_LOGO_COMMAND = 'insert.brandLogo'
 export const BRAND_LOGO = 'Brand: logo'
-export const logoHint = (name: string): string => `The logo of ${name}, as a shape`
-export const logoNotRead = (name: string, why: string | null): string => `The logo of ${name} was not added: ${why ?? 'the workspace does not answer.'}`
+export const logoHint = (name: string): string => `The logo of ${brandCalled(name)}, as a shape`
+export const logoNotRead = (name: string, why: string | null): string => `The logo of ${brandCalled(name)} was not added: ${why ?? 'the workspace does not answer.'}`
 export const LOGO_GONE = 'the brand has none any more.'
 /** How the id of the command of each brand begins. */
 export const LAYS_BRAND = 'brand.lay.'
 export const layBrandCommand = (id: string): string => `${LAYS_BRAND}${id}`
 
-export const brandTitle = (name: string): string => `${BRAND}: ${name}`
+export const brandTitle = (name: string): string => `${BRAND}: ${brandCalled(name)}`
 
 /** What a brand is called in a list: with its id where another has the same name. */
 export const brandNamed = ({ id, name }: BrandHere, all: readonly BrandHere[]): string => (all.some((one) => one.id !== id && one.name === name) ? `${name} (${id})` : name)
@@ -45,7 +46,7 @@ export function brandRows(kept: BrandKept | undefined, brands: readonly BrandHer
   const listed = kept?.id !== undefined && brands.some(({ id }) => id === kept.id)
   return {
     value: kept === undefined ? NONE_ROW : listed ? kept.id! : OWN_BRAND,
-    rows: [{ value: NONE_ROW, label: NO_BRAND }, ...(kept && !listed ? [{ value: OWN_BRAND, label: kept.name }] : []), ...brands.map((one) => ({ value: one.id, label: brandNamed(one, brands) }))],
+    rows: [{ value: NONE_ROW, label: NO_BRAND }, ...(kept && !listed ? [{ value: OWN_BRAND, label: brandCalled(kept.name, kept.id) }] : []), ...brands.map((one) => ({ value: one.id, label: brandNamed(one, brands) }))],
   }
 }
 
@@ -82,8 +83,8 @@ export const brandStandsSaid = (name: string): string => `${brandTitle(name)}. T
 
 export function brandOffSaid(name: string, changed: BrandChanged, undo: string): string {
   const what = changedIn(changed)
-  return `The brand ${name} is off.${what.length > 0 ? ` ${capital(listWords(what))} ${what.length === 1 && (changed.background || changed.shapes + changed.connectors + changed.layers === 1) ? 'has' : 'have'} the usual look again.` : ''} Undo${undo} brings it back.`
+  return `The brand ${brandCalled(name)} is off.${what.length > 0 ? ` ${capital(listWords(what))} ${what.length === 1 && (changed.background || changed.shapes + changed.connectors + changed.layers === 1) ? 'has' : 'have'} the usual look again.` : ''} Undo${undo} brings it back.`
 }
 
 /** Said where a brand did not come. */
-export const brandNotRead = (name: string, why: string | null): string => `The brand ${name} was not laid: ${why ?? 'the workspace does not answer.'}`
+export const brandNotRead = (name: string, why: string | null): string => `The brand ${brandCalled(name)} was not laid: ${why ?? 'the workspace does not answer.'}`

@@ -130,14 +130,23 @@ describe('a step of a story along a relation', () => {
     const { doc, warnings } = applyOps(bakery({ counter: 'service', van: 'service' }), [STORY])
     expect(warnings[0]).toBe(
       'Scenario "One loaf": Step 1 goes along a connector of Oven, which takes no part in a run, so nothing travels along it: let Oven take part, or choose another connector. ' +
-        'To let "Oven" take part in a run, say what it is: { "op": "updateShape", "shape": "oven", "concept": "…", "parts": "keep" }.',
+        'To let "Oven" take part in a run: { "op": "updateShape", "shape": "oven", "factory": { "role": "work" } }. In place of "factory", "concept": "…", "parts": "keep" also says what it is.',
     )
-    expect(describeFactory(doc)).toContain('{ "op": "updateShape", "shape": "oven", "concept": "…", "parts": "keep" }')
+    expect(describeFactory(doc)).toContain('{ "op": "updateShape", "shape": "oven", "factory": { "role": "work" } }')
   })
 
   it('says the operation on the connector where both its shapes take part', () => {
     const { warnings } = applyOps(bakery({ oven: 'service', counter: 'service', van: 'service' }), [{ op: 'updateConnector', connector: 'serve', factory: { role: 'link' } }, STORY])
     expect(warnings[0]).toContain('To let work travel along serve: { "op": "updateConnector", "connector": "serve", "factory": { "role": "flow" } }, or "call" for a question that is answered.')
+  })
+
+  it('that starts at a shape which takes no part names the shape and the operation, and with it sent the story goes on', () => {
+    const from = { op: 'setScenario', scenario: 'One loaf', starts: [{ at: 'oven' }] }
+    const { doc, warnings } = applyOps(bakery({ counter: 'service', van: 'service' }), [from])
+    const LETS = '{ "op": "updateShape", "shape": "oven", "factory": { "role": "work" } }'
+    expect(warnings).toEqual([expect.stringContaining(`starts work at Oven, which takes no part in a run: choose a shape that does. To let "Oven" take part in a run: ${LETS}.`)])
+    expect(describeFactory(doc)).toContain(LETS)
+    expect(applyOps(doc, [JSON.parse(LETS) as { op: string }, { ...STORY, steps: [{ hop: 'serve' }, { hop: 'carry' }] }]).warnings).toEqual([])
   })
 
   it('names operations that do what they say', () => {

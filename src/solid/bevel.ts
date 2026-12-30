@@ -98,6 +98,11 @@ export interface DrawnIn {
 }
 
 type Corner = readonly [Point, Point, Point]
+/** A face as its triangles, and the points that were gone through to cut it. */
+export interface FaceCut {
+  triangles: readonly Corner[]
+  took: number
+}
 /** How far the triangles of a face may miss its area, as a share of it, and be the face. */
 const MISSED = 0.001
 /** Twice the area that a triangle of a band may be folded by: a rounded number's. */
@@ -108,9 +113,10 @@ const TRIED = [1, 0.7, 0.45, 0.25, 0.12]
 
 /**
  * A region drawn in by a bevel, or by as much of it as the region is wide enough for. Null where it is too thin for
- * any, or where `hold` says that no more points are gone through. `cut` cuts a face into triangles.
+ * any, or where `hold` says that no more points are gone through. `cut` cuts a face into triangles: what that takes is
+ * counted where the face is not used, since one that is used stands in the place of the whole outline's.
  */
-export function drawnIn({ outer, holes }: Region, bevel: number, hold: (points: number) => boolean, cut: (region: Region) => readonly Corner[]): DrawnIn | null {
+export function drawnIn({ outer, holes }: Region, bevel: number, hold: (points: number) => boolean, cut: (region: Region) => FaceCut): DrawnIn | null {
   // Each runs so that the material lies to its left as x runs to the right and y down: the outer ring one way, a hole the other.
   const rings = [running(outer, true), ...holes.map((hole) => running(hole, false))].map(apart)
   if (rings.some((ring) => ring.length < 3)) return null
@@ -135,10 +141,13 @@ export function drawnIn({ outer, holes }: Region, bevel: number, hold: (points: 
     const crossing = cross([...shrunk, ...rings], hold)
     if (crossing === null) return null
     if (crossing) continue
-    const triangles = cut({ outer: face, holes: open })
+    const { triangles, took } = cut({ outer: face, holes: open })
     const area = shrunk.reduce((sum, ring, i) => sum + Math.abs(ringArea(ring)) * (i === 0 ? 1 : -1), 0)
     const filled = triangles.reduce((sum, triangle) => sum + Math.abs(ringArea([...triangle])), 0)
-    if (Math.abs(filled - area) > area * MISSED) continue
+    if (Math.abs(filled - area) > area * MISSED) {
+      if (!hold(took)) return null
+      continue
+    }
     return { bevel: bevel * share, rings: rings.map((was, i) => ({ was, now: moved[i] })), face: triangles }
   }
   return null

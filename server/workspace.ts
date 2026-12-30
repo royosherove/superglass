@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { createReadStream, existsSync, watch } from 'node:fs'
 import type { FSWatcher, Stats } from 'node:fs'
-import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { PastBound, textUpTo } from '../cli/io'
 import { applyOps, checkAnswer, createFromOps, summarize, withKeptRun, withKeptRunsOf } from '../src/api'
@@ -9,9 +9,11 @@ import type { CheckAnswer, CheckAsked, OpResult } from '../src/api'
 import type { ApplyOptions } from '../src/api/ops'
 import type { DocumentSummary } from '../src/api'
 import { withEqualJoined } from '../src/api/equalWarnings'
+import { copiesByOriginal, withCopies } from '../src/api/copiesCheck'
+import type { CopiesBehind, CopiesRead } from '../src/api/copiesCheck'
 import { namesOriginals, originalId, readOriginals, updatesCopies } from '../src/api/originals'
 import type { Originals } from '../src/api/originals'
-import { isFoundId, isPlainId, LONGEST_FOUND_ID, LONGEST_ID, show, showId, showLines } from '../src/api/fields'
+import { isFoundId, isPlainId, LONGEST_FOUND_ID, LONGEST_ID, show, showId, showLines, showSome } from '../src/api/fields'
 import { inPlaceOf } from '../src/api/inPlaceOf'
 import { aLetterAway, noDiagramSaid } from '../src/api/missingDiagram'
 import type { NextFacts } from '../src/api/next'
@@ -31,6 +33,8 @@ import { DocumentError, keptNamed, LIMITS, parseDocument, serializeDocument } fr
 import type { KeptNamed, ParsedDocument } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
 import { brandsOf } from './brands'
+import type { CopiesFolder } from './copies'
+import { copiesBehind, forgetCopies, noteCopies, notNoted, originalsTold } from './copies'
 import { DIAGRAM_FILE_BYTES } from './diagramBytes'
 import { askToKeepReplaced, depth, forget, keepReplaced, remember, saidOfAStep, stepBack, stepBackFromShut, withWayOut } from './history'
 import { failureFromWorkspaceOn } from './pathFromWorkspace'
@@ -164,7 +168,29 @@ export interface WriteOptions {
    * that interface would (ai-factory-spec.md, 12.1). Absent: AI factory, the app's default.
    */
   interface?: 'factory' | 'basic'
+  /**
+   * Operations: bring up to date only the copies that this workspace noted (./copies.ts). A batch that goes to
+   * every diagram says so: which diagrams a drawing of somebody else takes in is not for that drawing to say.
+   */
+  notedCopies?: boolean
 }
+
+/** What a batch came to. */
+interface Applied {
+  results: OpResult[]
+  changed: boolean
+  dryRun?: true
+  next?: NextFacts
+  /** The diagrams that hold a copy of this one and are behind it now. */
+  copies?: CopiesBehind
+}
+
+/** Said in place of an original that is not read. */
+const NOT_NOTED = 'this workspace did not put that copy there.'
+
+/** A line for each copy that stays as it is because this workspace did not note it. */
+const notNotedSaid = (drawing: ArchDocument, skipped: readonly string[]): string[] =>
+  [...copiesByOriginal(drawing)].flatMap(([of, copies]) => (skipped.includes(of) ? [`${showSome(copies, ({ id }) => id)} ${copies.length === 1 ? 'says that it is a copy' : 'say that they are copies'} of ${show(of)}, and this workspace did not put ${copies.length === 1 ? 'it there: it stays as it is' : 'them there: they stay as they are'}. Taking it would put what ${show(of)} holds into this drawing: ask the person first.`] : []))
 
 export interface NewDiagram {
   /** The id to give it. Default: made from the name, with a number added when taken. */
@@ -283,6 +309,27 @@ const cannotBeOpened = (id: string, file: string, why: string, cause?: unknown):
 const whyOf = (error: unknown, dir?: string): string => {
   const said = dir === undefined ? (error instanceof Error ? error.message : String(error)) : failureFromWorkspaceOn(error, dir)
   return showLines(said.split('\n')[0])
+}
+
+/**
+ * Why a file of the workspace that is a link to one outside it is no diagram: the sentence of the reader without the
+ * letters of the file that the parser quotes. Where the parser knows the place of the mistake, that is said.
+ */
+function whyLinkedOf(error: DocumentError): string {
+  if (error.kind !== 'not-json' && error.kind !== 'damaged') return whyOf(error)
+  const place = /\(line (\d{1,9}) column (\d{1,9})\)\)\.$/.exec(error.message)
+  return `This is not ${NAME.withArticle} diagram: it is not valid JSON${place ? `: the mistake is at line ${place[1]}, column ${place[2]}` : ''}. The file is a link that leads out of the workspace.`
+}
+
+/** Whether a file of this folder is, once its links are followed, one that lies outside it. */
+async function leadsOut(dir: string, file: string): Promise<boolean> {
+  try {
+    const way = path.relative(await realpath(dir), await realpath(file))
+    return way === '..' || way.startsWith(`..${path.sep}`) || path.isAbsolute(way)
+  } catch {
+    // Nobody can tell where it leads: it is held for one that leads out.
+    return true
+  }
 }
 
 /**
@@ -475,7 +522,8 @@ export class Workspace {
     try {
       parsed = parseDocument(text)
     } catch (error) {
-      throw await refuse(whyOf(error), error instanceof DocumentError && error.kind === 'too-large')
+      const why = error instanceof DocumentError && (await leadsOut(this.dir, file)) ? whyLinkedOf(error) : whyOf(error)
+      throw await refuse(why, error instanceof DocumentError && error.kind === 'too-large')
     }
     this.refusals.delete(id)
     const entry: Entry = {
@@ -680,24 +728,54 @@ export class Workspace {
    * shapes, and the originals of the copies in `drawing`, the diagram as it stands, where the batch brings copies up to
    * date: each read once and in its own turn. Asked before that diagram takes its turn, never within it: two
    * batches that put each other's diagram in would wait for each other.
+   * `skip`: those that are not read.
    * @throws WorkspaceError `invalid` for operations that name more of them than one batch may
    */
-  async originalsFor(ops: unknown, itself: string | null, drawing?: ArchDocument): Promise<Originals | undefined> {
+  async originalsFor(ops: unknown, itself: string | null, drawing?: ArchDocument, skip: readonly string[] = []): Promise<Originals | undefined> {
     try {
       return await readOriginals(ops, itself, {
-        read: async (id) => {
-          try {
-            return { doc: (await this.get(id)).document }
-          } catch (error) {
-            if (!(error instanceof WorkspaceError)) throw error
-            return error.code === 'not-found' ? null : { unreadable: error.message }
-          }
-        },
+        read: async (id) => (skip.includes(id) ? { unreadable: NOT_NOTED } : await this.readOne(id)),
         list: () => this.list(),
       }, drawing)
     } catch (error) {
       throw Workspace.refused(error)
     }
+  }
+
+  /** One diagram for whoever asks in the turn of none: null where there is none of that id. */
+  private async readOne(id: string): Promise<{ doc: ArchDocument } | { unreadable: string } | null> {
+    try {
+      return { doc: (await this.get(id)).document }
+    } catch (error) {
+      if (!(error instanceof WorkspaceError)) throw error
+      return error.code === 'not-found' ? null : { unreadable: error.message }
+    }
+  }
+
+  /** The folder as a look at the copies in it reads it. */
+  private copiesFolder(): CopiesFolder {
+    return {
+      list: async () => diagramsAmong(await readdir(this.dir).catch(() => [])),
+      read: (id) => this.readOne(id),
+      // A file that is too large to be a diagram is not opened.
+      bytes: (id) => stat(diagramFile(this.dir, id)).then(({ size }) => (size > DIAGRAM_FILE_BYTES ? 0 : size), () => 0),
+    }
+  }
+
+  /** The originals of the copies in a drawing that its check tells of; undefined where it tells of none. */
+  copiesTold(id: string, drawing: ArchDocument): Promise<CopiesRead | undefined> {
+    return originalsTold(this.dir, id, drawing, this.copiesFolder())
+  }
+
+  /**
+   * After a diagram was written: notes the copies that it took of `originals`, and answers the diagrams whose copies
+   * of it are behind since then. The change is written: what cannot be found out is not said, and fails nothing.
+   * `anew`: the drawing is no change of the one that had this id.
+   */
+  async copiesAfter(id: string, { before, after, originals, anew }: { before?: ArchDocument; after: ArchDocument; originals?: Originals; anew?: boolean }): Promise<{ copies?: CopiesBehind }> {
+    noteCopies(this.dir, id, after, originals, anew)
+    const copies = await copiesBehind(this.dir, id, before, after, this.copiesFolder()).catch(() => undefined)
+    return copies === undefined ? {} : { copies }
   }
 
   /** The document a create or replace request describes, with what the validator and the ops had to say. */
@@ -749,21 +827,25 @@ export class Workspace {
    *   id is that of a diagram of another name); with `replace` also those of `replace`, and `not-kept` where the
    *   drawing that stands cannot be kept for an undo
    */
-  async create(input: NewDiagram = {}, by = 'api', ifRevision?: number): Promise<StoredDiagram & { results?: OpResult[]; taken?: string; next?: NextFacts } & Partial<PutInPlace>> {
+  async create(input: NewDiagram = {}, by = 'api', ifRevision?: number): Promise<StoredDiagram & { results?: OpResult[]; taken?: string; next?: NextFacts; copies?: CopiesBehind } & Partial<PutInPlace>> {
     return this.made(input, by, ifRevision).catch((error: unknown) => {
       throw error instanceof WorkspaceError ? error.ended({ made: false }, input.replace ? NONE_REPLACED : NONE_MADE) : error
     })
   }
 
-  private async made(input: NewDiagram, by: string, ifRevision?: number): Promise<StoredDiagram & { results?: OpResult[]; taken?: string; next?: NextFacts } & Partial<PutInPlace>> {
+  private async made(input: NewDiagram, by: string, ifRevision?: number): Promise<StoredDiagram & { results?: OpResult[]; taken?: string; next?: NextFacts; copies?: CopiesBehind } & Partial<PutInPlace>> {
     if (input.id !== undefined && (typeof input.id !== 'string' || !isPlainId(input.id))) {
       throw new WorkspaceError('invalid', this.notAnIdSaid(input.id, input.replace))
     }
-    const built = this.build(input, namesOriginals(input.ops) ? await this.originalsFor(input.ops, input.id ?? null, updatesCopies(input.ops) ? Workspace.sent(input.document) : undefined) : undefined)
+    const originals = namesOriginals(input.ops) ? await this.originalsFor(input.ops, input.id ?? null, updatesCopies(input.ops) ? Workspace.sent(input.document) : undefined) : undefined
+    const built = this.build(input, originals)
+    let stood: ArchDocument | undefined
     // One at a time, so two creations cannot settle on the same id.
-    return this.turns.take('\u0000create', async () => {
+    const answer = await this.turns.take('\u0000create', async () => {
       if (input.replace) {
-        const put = await this.putInPlace(input.id, built, { by, ifRevision, dryRun: input.dryRun })
+        const put = await this.putInPlace(input.id, built, { by, ifRevision, dryRun: input.dryRun }, (current) => {
+          stood = current
+        })
         // A dry run offers no next step, and neither does a drawing that stood there already.
         return { ...put, results: built.results, next: input.dryRun || put.changed === false ? undefined : built.next }
       }
@@ -774,11 +856,13 @@ export class Workspace {
         id = this.freeId(slugify(built.doc.name))
       }
       const given = id
-      if (input.dryRun) return { ...Workspace.stored(given, Workspace.unwritten(built)), results: built.results, dryRun: true, ...this.takenBy(input, built, given) }
+      if (input.dryRun) return { ...Workspace.stored(given, Workspace.unwritten(built)), results: built.results, dryRun: true as const, ...this.takenBy(input, built, given) }
       const entry = await this.turns.take(given, () => this.store(given, built.doc, 1, built.warnings))
       this.emit({ id: given, kind: 'created', revision: entry.revision, by, modified: Workspace.stamp(entry) })
       return { ...Workspace.stored(given, entry), results: built.results, next: built.next, ...this.takenBy(input, built, given) }
     })
+    if ('dryRun' in answer || ('changed' in answer && !answer.changed)) return answer
+    return { ...answer, ...(await this.copiesAfter(answer.id, { before: stood, after: answer.document, originals, anew: true })) }
   }
 
   /** The id made from the name of a new diagram, where another diagram has it and this one got the next. */
@@ -808,13 +892,14 @@ export class Workspace {
 
   /**
    * A new drawing in the place of the one that has the id (`inPlaceOf`), and a new diagram where none has. With no
-   * id given it is the one made from the name, and only a diagram of that name gives way.
+   * id given it is the one made from the name, and only a diagram of that name gives way. `stood`: is handed the drawing that has the id.
    */
-  private async putInPlace(given: string | undefined, built: Built, options: WriteOptions): Promise<StoredDiagram & PutInPlace> {
+  private async putInPlace(given: string | undefined, built: Built, options: WriteOptions, stood: (current: ArchDocument) => void): Promise<StoredDiagram & PutInPlace> {
     const id = given ?? slugify(built.doc.name)
     let before: DocumentSummary | undefined
     const put = await this.put(id, built, options, (current) => {
       before = summarize(current)
+      stood(current)
       // As the reader of its file will make it, so that a drawing that is sent again is known as the one that stands.
       const read = Workspace.readAsWritten(serializeDocument(flattenToRoot(inPlaceOf(built.doc, current))))
       if (given === undefined && !sameName(read.doc.name, current.name)) {
@@ -850,6 +935,8 @@ export class Workspace {
         return { ...Workspace.stored(id, at), document: doc, warnings, created: !current, changed: true, ...tried }
       }
       const entry = await this.store(id, doc, current ? current.revision + 1 : 1, warnings, { from: current, undoable: true, whole: placed !== undefined })
+      // What was noted of an earlier diagram of this id is not of this one.
+      if (!current) forgetCopies(this.dir, id)
       this.emit({ id, kind: current ? 'updated' : 'created', revision: entry.revision, by: options.by ?? 'api', modified: Workspace.stamp(entry) })
       return { ...Workspace.stored(id, entry), created: !current, changed: true }
     })
@@ -859,7 +946,7 @@ export class Workspace {
    * Applies a batch of operations (all or nothing).
    * @throws WorkspaceError `invalid` (carries `opIndex`), `conflict` or `not-found`
    */
-  async applyOps(id: string, ops: readonly unknown[], options: WriteOptions = {}): Promise<StoredDiagram & { results: OpResult[]; dryRun?: true; next?: NextFacts }> {
+  async applyOps(id: string, ops: readonly unknown[], options: WriteOptions = {}): Promise<StoredDiagram & Applied> {
     return this.applied(id, ops, options).catch((error: unknown) => {
       if (!(error instanceof WorkspaceError)) throw error
       // Where there is no such diagram, there is nothing to say of what stands in it.
@@ -867,17 +954,24 @@ export class Workspace {
     })
   }
 
-  private applied(id: string, ops: readonly unknown[], options: WriteOptions): Promise<StoredDiagram & { results: OpResult[]; dryRun?: true; next?: NextFacts }> {
-    if (!namesOriginals(ops)) return this.applyWith(undefined, id, ops, options)
+  private async applied(id: string, ops: readonly unknown[], options: WriteOptions): Promise<StoredDiagram & Applied> {
     // Which originals the copies have is said by the diagram itself, read before its turn: a turn within another would wait for itself.
-    const standing = updatesCopies(ops) ? this.get(id).then(({ document }) => document) : Promise.resolve(undefined)
-    return standing.then((drawing) => this.originalsFor(ops, id, drawing)).then((originals) => this.applyWith(originals, id, ops, options))
+    const drawing = updatesCopies(ops) ? (await this.get(id)).document : undefined
+    const skip = drawing && options.notedCopies ? notNoted(this.dir, id, drawing) : []
+    const originals = namesOriginals(ops) ? await this.originalsFor(ops, id, drawing, skip) : undefined
+    let before: ArchDocument | undefined
+    const applied = await this.applyWith(originals, id, ops, options, (current) => {
+      before = current
+    })
+    const kept = drawing && skip.length > 0 ? { ...applied, warnings: [...applied.warnings, ...notNotedSaid(drawing, skip)] } : applied
+    return applied.dryRun ? kept : { ...kept, ...(await this.copiesAfter(id, { before, after: applied.document, originals })) }
   }
 
-  /** Applies a batch in the turn of its diagram, with the diagrams that it puts inside shapes read before. */
-  private applyWith(originals: Originals | undefined, id: string, ops: readonly unknown[], options: WriteOptions): Promise<StoredDiagram & { results: OpResult[]; dryRun?: true; next?: NextFacts }> {
+  /** Applies a batch in the turn of its diagram, with the diagrams that it puts inside shapes read before. `stood`: is handed the drawing as it is before the batch. */
+  private applyWith(originals: Originals | undefined, id: string, ops: readonly unknown[], options: WriteOptions, stood: (current: ArchDocument) => void): Promise<StoredDiagram & Applied> {
     return this.turns.take(id, async () => {
       const current = await this.load(id)
+      stood(current.doc)
       Workspace.check(id, current, options)
       let applied
       try {
@@ -887,7 +981,7 @@ export class Workspace {
       }
       // A dry run says that it is one, also where it would change nothing.
       const tried = options.dryRun ? { dryRun: true as const } : {}
-      if (applied.results.length === 0) return { ...Workspace.stored(id, current), warnings: applied.warnings, results: [], ...tried }
+      if (applied.results.length === 0) return { ...Workspace.stored(id, current), warnings: applied.warnings, results: [], changed: false, ...tried }
       // Operations that changed nothing (a layout that left a tidy diagram alone) are not a new revision, and
       // not a step to undo.
       const text = serializeDocument(flattenToRoot(applied.doc))
@@ -898,19 +992,19 @@ export class Workspace {
         if (bend?.cleared && !options.dryRun) {
           const entry = await this.store(id, current.doc, current.revision + 1, applied.warnings, { from: current })
           this.emit({ id, kind: 'updated', revision: entry.revision, by: options.by ?? 'api', modified: Workspace.stamp(entry) })
-          return { ...Workspace.stored(id, entry), results: bend.results }
+          return { ...Workspace.stored(id, entry), results: bend.results, changed: true }
         }
-        return { ...Workspace.stored(id, current), warnings: applied.warnings, results: bend?.results ?? applied.results, ...tried, next: options.dryRun ? undefined : applied.next }
+        return { ...Workspace.stored(id, current), warnings: applied.warnings, results: bend?.results ?? applied.results, changed: bend?.cleared === true, ...tried, next: options.dryRun ? undefined : applied.next }
       }
       // A dry run answers with the document as it would be, and leaves the file and the revision alone. It is
       // refused where the call in earnest would be: the reader of a file is asked of the text here too.
       if (options.dryRun) {
         Workspace.readAsWritten(text)
-        return { ...Workspace.stored(id, current), document: applied.doc, warnings: applied.warnings, results: applied.results, ...tried }
+        return { ...Workspace.stored(id, current), document: applied.doc, warnings: applied.warnings, results: applied.results, changed: true, ...tried }
       }
       const entry = await this.store(id, applied.doc, current.revision + 1, applied.warnings, { from: current, undoable: true })
       this.emit({ id, kind: 'updated', revision: entry.revision, by: options.by ?? 'api', modified: Workspace.stamp(entry) })
-      return { ...Workspace.stored(id, entry), results: applied.results, next: applied.next }
+      return { ...Workspace.stored(id, entry), results: applied.results, changed: true, next: applied.next }
     })
   }
 
@@ -997,14 +1091,18 @@ export class Workspace {
    * What the check finds in a diagram, which of its diagrams it looked at and how each finding can be cured (see
    * src/api/checkCures.ts), and the
    * names of the properties that the drawing keeps without knowing them, as `StoredDiagram` has them: who asks
-   * whether a drawing is sound is told what in it this build does not know.
+   * whether a drawing is sound is told what in it this build does not know. Of the copies that this workspace noted it
+   * says which are behind their originals (src/api/copiesCheck.ts).
    * @throws WorkspaceError `not-found` or `unreadable`; AskedError for a "diagram" that names none
    */
-  check(id: string, asked: CheckAsked = {}): Promise<{ id: string; revision: number } & CheckAnswer & KeptNamed> {
-    return this.turns.take(id, async () => {
+  async check(id: string, asked: CheckAsked = {}): Promise<{ id: string; revision: number } & CheckAnswer & KeptNamed> {
+    const { doc, answer } = await this.turns.take(id, async () => {
       const entry = await this.load(id)
-      return { id, revision: entry.revision, ...checkAnswer(entry.doc, asked), ...keptNamed(entry.kept) }
+      return { doc: entry.doc, answer: { id, revision: entry.revision, ...checkAnswer(entry.doc, asked), ...keptNamed(entry.kept) } }
     })
+    // The originals of its copies are read after its turn: two diagrams that hold copies of each other would wait for each other.
+    const copies = await this.copiesTold(id, doc)
+    return copies === undefined ? answer : { ...answer, ...withCopies(answer, doc, copies, asked) }
   }
 
   /** @throws WorkspaceError `not-found` or `conflict` */
@@ -1014,6 +1112,7 @@ export class Workspace {
       Workspace.check(id, current, options)
       await rm(this.fileOf(id), { force: true })
       await forget(this.dir, id)
+      forgetCopies(this.dir, id)
       this.entries.delete(id)
       this.emit({ id, kind: 'deleted', revision: current.revision, by: options.by ?? 'api', modified: new Date().toISOString() })
       return { id, revision: current.revision }

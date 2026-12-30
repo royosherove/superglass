@@ -1,0 +1,11 @@
+{
+  "name": "Parcel",
+  "hint": "A box of goods on its way to someone",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#c9925a" },
+  "words": "package box shipment delivery",
+  "run": { "by": "system", "takes": 0 },
+  "order": 5550
+}

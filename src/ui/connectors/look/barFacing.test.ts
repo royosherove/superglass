@@ -243,7 +243,7 @@ describe('a bar on a connector as the router lays it', () => {
       { edge: 'ab', end: 'target' },
     ])
     const arrows = layoutEdge(getRoutes(doc).get('ab')!, { ...doc.edges.ab.style, arrowStart: 'arrow', arrowEnd: 'dot' }, { sheets: [], label: null })
-    expect(arrows.heads.map((head) => head.of)).toEqual([undefined, undefined])
+    expect(arrows.heads.map((head) => head.of)).toEqual(heads.map((head) => head.of))
   })
 
   const cases: Array<[string, ShapeKind, 'straight' | 'orthogonal', { x: number; z: number }]> = [

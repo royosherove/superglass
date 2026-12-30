@@ -1,0 +1,11 @@
+{
+  "name": "Receipt",
+  "hint": "Says what was bought and what was paid",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#a9c4d8" },
+  "words": "bill proof purchase",
+  "run": { "role": "none" },
+  "order": 5640
+}

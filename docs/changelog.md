@@ -1,5 +1,45 @@
 # Changelog
 
+## Unreleased
+
+- An export of several diagrams goes on when you press Export twice, and says what it saved when its
+  window closes. It takes only whole pictures, and only from the workspace that you chose them in. "Make a
+  brand" names the brand that "Replace it" replaces and the pictures that go with it. A brand with heavy
+  pictures opens faster.
+- With the layers laid apart in the 2D view, the name of each layer stands left of its row: on the page,
+  in pictures, SVG, PDF and slides, and in a saved page. While you hold a new shape there, the status bar
+  names the layer that it lands on. An agent leaves the names out of a file with `"layerNames": false`.
+- The check says when a part of a figure is so see-through that nobody sees it, and the outline says which
+  part is seen through.
+- Pictures with holes stand right in 3D: 117 outlines in the packs had a face missing or one too many.
+- A new pack, Everyday things, has sixteen shapes for a business that people know from the street: a shop,
+  a parcel, a van, a till and more. The rows of a legend stay together when a diagram is laid out.
+- In 3D an arrowhead that its own shape hid now shows at the edge of that shape. A name under a picture
+  faces you at every size when its shape says `"labelMode": "billboard"`. The check names two connector
+  labels that read as one, and in 3D a line through a name, and says what to do about each.
+- With "Lay the layers apart in the flat view" on, you can draw and edit in the 2D view: drag, nudge, size
+  and bend. New shapes land on the layer you point at.
+- A brand can keep its own font: `superglass brand font <id> <file.ttf>`, with `--bold` for the bold one.
+  The app reads the file, says what is wrong where it cannot take it, and refuses a font that may not be
+  put into files. Nothing is drawn in the font yet.
+- Answers on the command line and over MCP say more exactly what happened. Two brands saved at once no
+  longer replace each other, and a full disk is named. An SVG file says when only a part of it is in the
+  shape, and why when nothing is.
+- Put a copy of a diagram inside a shape by hand: right-click the shape, choose "Put a copy of a diagram
+  here…" and pick one from the list. "Bring the copy up to date…" first shows what is new in the original.
+  What you changed in the copy stays, unless you take the original. Each is one Undo step.
+- `superglass start` writes the file that tells other commands its address only over a file that it wrote
+  before, and never through a link.
+- A field at the wrong place is named with its right one, such as `factory.facts`. `superglass start`
+  makes no empty folders beside your diagrams, and `superglass stop` takes its note away. A story that
+  cannot go on at a shape prints the operation that lets it. `setSettings` with `"explains": true` says
+  that a drawing explains and is not run: nothing about running it is listed, and its stories still play.
+- One command gives the same change to many diagrams: `superglass apply --all`, or `--to` with some ids.
+  When you change a diagram that others hold a copy of, the answer names them and gives the line that
+  brings the copies up to date, and `superglass check` says which copy is behind. `superglass explode town
+  bread --from bakery` puts a diagram, or a file, inside a shape.
+- `insertDiagram` can take the stories and decisions of a diagram along: `"with": ["stories",
+  "decisions"]`. Each story is told inside the shape, and each decision is about the shapes of the copy.
 ## 0.14.0
 
 - A part of a figure that you build can be see-through and can have rounded edges: `"opacity": 0.4` and

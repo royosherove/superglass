@@ -192,6 +192,17 @@ const CONCEPT_ROWS: Array<[ids: string, differs: Differs, more?: { call?: string
   ['open-factory-automation', { makes: 'task' }, { as: 'Triggers' }],
   ['open-factory-webhook', { makes: 'event' }, { as: 'Triggers' }],
   ['open-factory-runner', { workers: 10, takes: 10, costPerHour: 0.5 }, { as: 'Environments' }],
+  // The pack "Everyday things" (builtin/everyday): a place, a vehicle and the till take a person's time, a thing on its way lets work pass, a coin, a receipt and a key take no part.
+  ['everyday-shop', { by: 'person', takes: min(5) }],
+  ['everyday-market-stall', { by: 'person', takes: min(2) }],
+  ['everyday-workshop everyday-van', { by: 'person', takes: hours(1) }],
+  ['everyday-warehouse', { by: 'person', takes: min(15) }],
+  ['everyday-truck', { by: 'person', takes: hours(4) }],
+  ['everyday-bicycle-courier', { by: 'person', takes: min(30) }],
+  ['everyday-till everyday-home', { by: 'person', takes: min(1) }],
+  ['everyday-card-terminal', { by: 'system', takes: 5 }],
+  ['everyday-parcel everyday-letter everyday-shopping-basket', { by: 'system', takes: 0 }],
+  ['everyday-coin everyday-receipt everyday-door-key', { role: 'none' }],
 ]
 const NAMED = CONCEPT_ROWS.flatMap(([ids, differs, more]) => ids.split(' ').map((id) => ({ id, differs, more })))
 

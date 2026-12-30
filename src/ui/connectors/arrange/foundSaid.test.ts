@@ -23,6 +23,8 @@ describe('what the check finds, said to a person', () => {
     ['empty-layer', { layers: ['floor'] }, 'The layer “Shop floor” is empty.'],
     ['name-unread', { shapes: ['till'] }, '“Till” cannot be read in its colour.'],
     ['name-unread', { connectors: ['bill'] }, '“bill” cannot be read in its colour.'],
+    ['copy-behind', { shapes: ['till'] }, 'The diagram inside “Till” is behind its original.'],
+    ['copy-behind', {}, 'The diagram inside a shape is behind its original.'],
     ['too-large', {}, 'This diagram is too large to check whole. The rest of this list was found before the check stopped.'],
   ])('says %s about %o', (kind, about, sentence) => {
     expect(said(kind, about)).toBe(sentence)

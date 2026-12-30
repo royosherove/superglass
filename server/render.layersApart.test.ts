@@ -130,6 +130,42 @@ describe('one file asked with its layers apart, or not', () => {
   })
 })
 
+describe('the names of the layers in a file with its layers apart', () => {
+  const svg = async (options: ExportRequestOptions = {}, doc = bakeryStack()): Promise<string> => new TextDecoder().decode(await exported(doc, 'svg', { embedFont: false, ...options }))
+  const namesIn = (file: string): number => file.split('data-row-name=').length - 1
+
+  it('an SVG has the name of each layer, of a phase too; asked without them it has none, and nor has one with the layers over one another', async () => {
+    expect(namesIn(await svg())).toBe(3)
+    expect(namesIn(await svg({ layerNames: true }))).toBe(3)
+    expect(namesIn(await svg({ layerNames: false }))).toBe(0)
+    expect(namesIn(await svg({}, bakeryStack(false)))).toBe(0)
+    const phased = bakeryStack()
+    phased.phases = [{ id: 'now', name: 'Now' }]
+    expect(namesIn(await svg({ phase: 'now' }, phased))).toBe(3)
+    expect(namesIn(await svg({ phase: 'now', layerNames: false }, phased))).toBe(0)
+  })
+
+  it('a picture that the page takes: the page is told when they are left out, and only then', async () => {
+    const told = async (options: ExportRequestOptions, doc = bakeryStack()): Promise<unknown> => {
+      page.jobs = []
+      await exported(doc, 'png', options)
+      return (page.jobs[0] as { layerNames?: unknown }).layerNames
+    }
+    expect(await told({ mode: '2d', layerNames: false })).toBe(false)
+    expect(await told({ mode: '2d', layerNames: true })).toBeUndefined()
+    expect(await told({ mode: '2d' })).toBeUndefined()
+    expect(await told({ mode: '2d', layerNames: false }, bakeryStack(false))).toBeUndefined()
+  })
+
+  it('a picture of a phase, which is laid apart before the page has it: the drawing that the page is handed says so, unless they are left out', async () => {
+    const phased = bakeryStack()
+    phased.phases = [{ id: 'now', name: 'Now' }]
+    expect(await handed('png', { mode: '2d', phase: 'now' }, phased)).toHaveProperty('laidApart', true)
+    page.jobs = []
+    expect(await handed('png', { mode: '2d', phase: 'now', layerNames: false }, phased)).not.toHaveProperty('laidApart')
+  })
+})
+
 describe('the files that are made without a page', () => {
   it('an SVG has the layers apart, as of a phase too, and the JSON file is the drawing with its setting', async () => {
     const height = (bytes: Uint8Array): number => Number(/viewBox="\S+ \S+ \S+ (\S+)"/.exec(new TextDecoder().decode(bytes))?.[1])

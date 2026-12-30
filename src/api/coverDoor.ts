@@ -55,6 +55,7 @@ function saysOf(fields: readonly CoverField[], before: Cover, after: Cover): str
 
 /** Writes the parts of the cover that the operation sends, and answers the clause that says so; undefined where it sends none. */
 export function writeCover(f: Fields, { doc, fail }: CoverDoor): string | undefined {
+  f.holds('cover', partsSent)
   const part = f.object('cover')
   if (part === undefined) return undefined
   const sent = partsSent(part)

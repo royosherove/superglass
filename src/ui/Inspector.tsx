@@ -8,6 +8,7 @@ import { useUI } from '../store/uiStore'
 import { ExplainSection } from './explain/ExplainSection'
 import { useGroupHeld } from './groups/heldNow'
 import { WaysList } from './inside/WaysList'
+import { InsideCopyPlace } from './insideCopy/InsideCopyPlace'
 import { bandsTitle, useAllBands } from './inspector/bands'
 import { ConnectorSections } from './inspector/ConnectorSections'
 import { DiagramSections, WholeDocumentNote } from './inspector/DiagramSections'
@@ -88,6 +89,7 @@ export function Inspector() {
         <div className="insp__body">
           <ExplainSection nodes={nodes} edges={edges} />
           <NeedsSection nodes={nodes} factory={factory} together={both} />
+          {nothing && <InsideCopyPlace />}
           {nothing && <WaysList through />}
           <DecisionsFold nodeIds={nodeIds} edgeIds={edgeIds}>{factory && <RunSections nodeIds={nodeIds} edgeIds={edgeIds} />}</DecisionsFold>
           <DiagramSections shown={nothing} factory={factory} />

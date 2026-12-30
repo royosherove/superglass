@@ -174,6 +174,8 @@ const systemSays: MayBeWritten = (file) =>
 
 /** A writer of a pipe with a name, as a second opening of the pipe awaits it. */
 interface AwaitedWriter {
+  /** Whether a writer is awaited by an opening: not for a pipe that this user may not write. */
+  waits: boolean
   /** Whether a writer has opened the pipe since the wait began, also one that closed it at once with no byte. */
   came: () => boolean
   /** Ends the wait, where no writer came by opening the pipe to write, with no byte, and closes the opening, then its own writer. */
@@ -185,32 +187,64 @@ interface AwaitedWriter {
  * pipe: it tells a pipe whose writer wrote nothing and has gone from one that no writer has come to, which
  * read alike. The wait is in the system and is never awaited here: `ended` ends it. The opening is held until
  * then and never read: what a writer wrote and left stays in the pipe for the reader that opens it after.
+ * No other opening of this process may be there to read before it has answered: that one would let a waiting writer
+ * in, and a writer that comes and goes before this opening reaches the system is not seen.
  * The system answers an opening to read while a writer holds the pipe, whenever the opening reaches it, so
- * `ended` holds its own writer until the opening has answered.
+ * `ended` holds its own writer until the opening has answered. The system lets no writer in before the opening
+ * has reached it: `ended` then asks again.
  *
  * Whether this user may write the pipe is asked first, once. A pipe that may not be written gets no such
  * opening, since `ended` ends the wait by a writer of its own: no writer is seen to come to it, what a writer
  * writes is read all the same, and with nothing written the pipe is given up at its bound.
  */
 export async function awaitedWriter(file: string, opens: PipeOpens = open, mayBeWritten: MayBeWritten = systemSays): Promise<AwaitedWriter> {
-  if (!(await mayBeWritten(file))) return { came: () => false, ended: async () => undefined }
+  if (!(await mayBeWritten(file))) return { waits: false, came: () => false, ended: async () => undefined }
   let came = false
-  const waited = opens(file, constants.O_RDONLY).then(
-    (opened) => {
-      came = true
-      return opened
-    },
-    () => undefined,
-  )
-  const ownWriter = () => opens(file, constants.O_WRONLY | constants.O_NONBLOCK).catch(() => undefined)
+  let answered = false
+  const waited = opens(file, constants.O_RDONLY)
+    .then(
+      (opened) => {
+        came = true
+        return opened
+      },
+      () => undefined,
+    )
+    .finally(() => (answered = true))
+  const ownWriter = async (): Promise<Pick<FileHandle, 'close'> | undefined> => {
+    while (!answered) {
+      try {
+        return await opens(file, constants.O_WRONLY | constants.O_NONBLOCK)
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENXIO') return undefined
+        await later(PIPE_ASKED_EVERY)
+      }
+    }
+    return undefined
+  }
   return {
+    waits: true,
     came: () => came,
     ended: async () => {
-      const own = came ? undefined : await ownWriter()
+      const own = await ownWriter()
       await (await waited)?.close()
       await own?.close()
     },
   }
+}
+
+/** A handle that names what stands at a path and opens nothing of it (O_PATH of Linux). */
+const NAMES_ALONE = 0o10000000
+
+/**
+ * A name of what stands at a path that stays its own when the path comes to hold another thing: each opening
+ * by it opens the same pipe, so the writer of `awaitedWriter` always meets the opening that waits. Where the
+ * system has no such name, the path itself.
+ */
+export async function nameThatStays(file: string): Promise<{ name: string; close: () => Promise<void> }> {
+  const held = process.platform === 'linux' ? await open(file, NAMES_ALONE).catch(() => undefined) : undefined
+  const name = `/proc/self/fd/${held?.fd}`
+  const stands = held !== undefined && (await access(name).then(() => true, () => false))
+  return { name: stands ? name : file, close: async () => held?.close() }
 }
 
 /** The time that a pipe is read by. A test hands one that it steps itself. */
@@ -247,33 +281,39 @@ export async function* whatComes(ask: () => Promise<Buffer | null>, met: () => b
 /**
  * What comes through a pipe with a name within the bound that its reader names. The pipe is opened and asked
  * without waiting in the system: a read that waits there for a writer cannot be given up, and the command
- * would not end while it waits. A pipe that was made with its writer has met it, and so has one whose writer
- * came while it was awaited (`awaitedWriter`: the wait begins before the pipe is opened to read, which lets a
- * waiting writer in). One that is given up is refused in the sentence that a device gets.
+ * would not end while it waits. So a writer is awaited first (`awaitedWriter`), and the pipe is opened to read once
+ * one has come: what that one wrote is still in it. A pipe that was made with its writer has met it. One that is
+ * given up is refused in the sentence that a device gets.
  */
 async function* throughPipe(file: string, what: string, bound: PipeBound): AsyncGenerator<Buffer> {
-  const writer = await awaitedWriter(file)
-  const pipe = await open(file, constants.O_RDONLY | constants.O_NONBLOCK).catch(async (failure: unknown) => {
-    await writer.ended()
-    throw failure
-  })
+  const stays = await nameThatStays(file)
+  const writer = await awaitedWriter(stays.name)
+  let pipe: FileHandle | undefined
+  let withItsWriter = false
   try {
     // While a writer holds the pipe and nothing has come, the system says "try again"; with no writer it hands no bytes.
-    const ask = (): Promise<Buffer | null> =>
-      pipe.read(Buffer.alloc(PIPE_CHUNK), 0, PIPE_CHUNK, null).then(
+    const ask = async (): Promise<Buffer | null> => {
+      if (writer.waits && !writer.came()) return Buffer.alloc(0)
+      if (pipe === undefined) {
+        pipe = await open(stays.name, constants.O_RDONLY | constants.O_NONBLOCK)
+        withItsWriter = await madeWithItsWriter(pipe)
+      }
+      return pipe.read(Buffer.alloc(PIPE_CHUNK), 0, PIPE_CHUNK, null).then(
         ({ bytesRead, buffer }) => cameOf(buffer, bytesRead),
         (error: NodeJS.ErrnoException) => {
           if (error.code !== 'EAGAIN') throw error
           return null
         },
       )
+    }
+    // A writer that came after an asking which did not open the pipe has not been read.
+    const met = (): boolean => pipe !== undefined && (withItsWriter || writer.came())
     const nobody = bound.silence ? 'wrote to for' : 'finished writing to within'
-    const withItsWriter = await madeWithItsWriter(pipe)
-    yield* whatComes(ask, () => withItsWriter || writer.came(), bound, () => new CliError(`${pathSaid(file)} is a pipe that nobody ${nobody} ${bound.most / 1000} seconds, not ${what}.`, EXIT.notFound))
+    yield* whatComes(ask, met, bound, () => new CliError(`${pathSaid(file)} is a pipe that nobody ${nobody} ${bound.most / 1000} seconds, not ${what}.`, EXIT.notFound))
   } finally {
-    // The pipe is still open to read here: the system lets a writer of our own in without waiting.
     await writer.ended()
-    await pipe.close()
+    await pipe?.close()
+    await stays.close()
   }
 }
 
@@ -367,9 +407,9 @@ export async function bytesStillOpen(file: string, taken: Taken): Promise<BytesS
 /** The refusal of a file that the reader of a drawing refuses as too large: an undo steps back from it all the same. */
 export class TooLargeToOpen extends CliError {}
 
-/** @throws CliError (exit 3) when there is no such file, (exit 4) when it is too large (`TooLargeToOpen` where the reader of a drawing says so) or not a Superglass diagram */
-export async function readDiagramFile(file: string): Promise<{ document: ArchDocument; warnings: string[]; asRead: FileAsRead; kept: KeptNamed; written: () => unknown }> {
-  const text = await textOf(file, DIAGRAM_FILE)
+/** @throws CliError (exit 3) when there is no such file, (exit 4) when it is too large (`TooLargeToOpen` where the reader of a drawing says so) or not a Superglass diagram. `pipeWithin`: as `Taken.pipeWithin`. */
+export async function readDiagramFile(file: string, pipeWithin?: number): Promise<{ document: ArchDocument; warnings: string[]; asRead: FileAsRead; kept: KeptNamed; written: () => unknown }> {
+  const text = await textOf(file, { ...DIAGRAM_FILE, pipeWithin })
   try {
     const parsed = parseDocument(text)
     // The text was read as JSON a moment ago, without the byte-order mark that an editor may lead it with.

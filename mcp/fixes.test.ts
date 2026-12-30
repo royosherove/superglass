@@ -5,7 +5,8 @@ import { commandName } from '../cli/host/installed'
 import type { Io } from '../cli/io'
 import { run } from '../cli/run'
 import { OPS } from '../cli/vocabulary'
-import { NO_LOAD_BY_ACTION, NO_LOAD_IN_PICTURE, QUIET_LINE } from '../src/factory/whileQuiet'
+import { noLoadByAction, noLoadInPicture, QUIET_LINE } from '../src/factory/whileQuiet'
+import { createDocument } from '../src/model/defaults'
 import { CAPTION_LIMIT, CAPTION_RULE } from '../src/factory/story/captionFit'
 import { byApi, byMcp, closeThreeDoors, DIAGRAM, exportAsked, freshWorkspace, runAsked, SCENARIO, threeDoors, toolsOfMcp } from './threeDoors'
 import type { Asked } from './threeDoors'
@@ -405,7 +406,7 @@ describe('a drawing in which nothing says how work runs, and the key of an older
     expect(exported.mcp.text).toContain(LOAD_SAID)
     const shown = await byMcp(await freshWorkspace(QUIET), { tool: 'show_scenario', args: { scenario: DAY, part: 'load' } })
     expect(shown.ok).toBe(false)
-    expect(shown.text).toContain(NO_LOAD_BY_ACTION)
+    expect(shown.text).toContain(noLoadByAction(createDocument('Quiet')))
     expect(shown.text).not.toMatch(/marked|picture/)
     // Of a scenario that has no load the action says that first, as on every drawing, with the key of an older script too.
     const none = { tool: 'show_scenario', args: { scenario: SCENARIO, part: 'load' } }
@@ -413,7 +414,7 @@ describe('a drawing in which nothing says how work runs, and the key of an older
     // A picture of a run is drawn by a page of the app, which shows no load of this drawing either: refused before a browser is asked.
     const pictured = await byApi(await freshWorkspace(QUIET), { method: 'POST', route: '/export', body: { format: 'png', options: { scenario: DAY, part: 'load' } } })
     expect(pictured.ok).toBe(false)
-    expect(pictured.text).toContain(NO_LOAD_IN_PICTURE)
+    expect(pictured.text).toContain(noLoadInPicture(createDocument('Quiet')))
   })
 
   it('where "part" is left out of such a drawing the lead is taken and one sentence says so: export_diagram and show_scenario', async () => {

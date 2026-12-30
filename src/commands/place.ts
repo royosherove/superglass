@@ -3,6 +3,7 @@ import type { ID, NodeItem } from '../model/types'
 import { staysArmed } from '../scene/interaction/armed'
 import { newTextLook } from '../scene/interaction/newText'
 import { useDoc } from '../store/docStore'
+import { takeLayerOfPlace } from '../store/partOfPage'
 import { stands } from '../store/stands'
 import { useUI } from '../store/uiStore'
 import type { PlacingSpec } from '../store/uiStore'
@@ -159,9 +160,11 @@ async function dropPicture(spec: PlacingSpec, layerId: ID, at: { x: number; z: n
 export function dropArmedShape(): boolean {
   const spec = useUI.getState().placing
   if (!isArmed() || !spec) return false
+  const joins = shapeToJoin() !== null
+  if (!joins) takeLayerOfPlace(dropPoint(useUI.getState().activeLayerId))
   const layer = layerForNewShapes()
   if (!layer) return false
-  if (shapeToJoin()) return addPickedShape(spec, layer.id) !== null
+  if (joins) return addPickedShape(spec, layer.id) !== null
   const keepArmed = staysArmed(spec)
   const picked = shapeAsPicked(spec, layer.id)
   const like = shapeToFindRoomFor(spec, picked)
@@ -184,7 +187,7 @@ export function dropArmedShape(): boolean {
   if (phase) shape.phase = phase
   useDoc.getState().apply((draft) => {
     draft.nodes[shape.id] = shape
-  })
+  }, { placesOfStage: true })
   // The store took none and said why: the press is answered, and what is selected stays.
   if (!stands(shape.id)) return true
   finish(shape.id, !keepArmed || shape.kind === 'text' || shape.kind === 'note', keepArmed)

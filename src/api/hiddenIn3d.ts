@@ -1,14 +1,19 @@
 import { labelBox } from '../geometry/connectorText'
-import { pointInOutline, standingOutline } from '../geometry/outline'
+import { fromPathEnd, headInSight, standing, standsBefore } from '../geometry/lineOfSight'
+import type { Standing } from '../geometry/lineOfSight'
+import { standingOutline } from '../geometry/outline'
+import { measurePath } from '../geometry/path'
 import type { RoutedEdge } from '../geometry/routeTypes'
+import { SOLID_FROM, standingBody } from '../geometry/standingBody'
 import { basesOf, footprintBounds, leastAndMost, sheetRect } from '../model/geometry'
 import { layerHeights } from '../model/layerRoom'
 import { visibleEdges, visibleNodes } from '../model/layers'
 import { startViewOf } from '../model/startView'
 import { connectorTextSize } from '../model/textSize'
-import type { ArchDocument, EdgeItem, ID, NodeItem, Vec2, Vec3 } from '../model/types'
+import type { ArchDocument, EdgeItem, ID, NodeItem, Vec3 } from '../model/types'
 import { lyingNames, namesWithoutPlate } from './pictureNames'
 import type { LyingName, SeenName } from './pictureNames'
+import { segmentHits } from './segmentHits'
 
 /**
  * WHAT A READER OF THE 3D VIEW CANNOT READ, by reckoning alone: names that a shape in front of them hides, and
@@ -20,6 +25,9 @@ import type { LyingName, SeenName } from './pictureNames'
  * - at least half of it has the body of another shape between itself and the eye;
  * - no plate shows it. The app draws a name that is too small to read again on a plate that lies over every
  *   body. A name that is large enough has no plate, and one that finds no free place beside its shape has none.
+ *
+ * A name that lies under its shape without a plate can also have the line of another connector through its letters,
+ * on its own layer or on one above.
  *
  * What cannot be told for certain is left out: a view near level, where the names stand up; bodies that are
  * see-through; a name that floats over its shape.
@@ -39,8 +47,6 @@ const HIDDEN = 0.5
 /** A name is looked at in this many places along its line and across it. */
 const ALONG = 7
 const ACROSS = 3
-/** A shape is a body for the eye from this much of its opacity on. */
-const SOLID = 0.9
 /** How much of its height a shape fills for certain: a picture that stands has a top that narrows, a plain body a round edge. */
 const FILLS_ART = 0.6
 const FILLS = 0.95
@@ -60,11 +66,14 @@ export interface OnHead {
   head: EdgeItem
 }
 
-interface Body {
+/** A name under its shape, and the connector whose line runs through it. */
+export interface Crossed {
+  name: NodeItem
+  line: EdgeItem
+}
+
+interface Body extends Standing {
   node: NodeItem
-  outline: Vec2[]
-  base: number
-  top: number
 }
 
 const degrees = (angle: number): number => (angle * Math.PI) / 180
@@ -144,34 +153,6 @@ export function eyeOf(view: ArchDocument, places: readonly Vec3[], frame: Frame)
   }
 }
 
-/** The part of a way from `at`, from 0 to 1, that lies between two heights; null for none. */
-function partBetween(at: Vec3, way: Vec3, base: number, top: number): [from: number, to: number] | null {
-  if (way.y <= 0) return null
-  const from = Math.max(0, (base - at.y) / way.y)
-  const to = Math.min(1, (top - at.y) / way.y)
-  return to > from ? [from, to] : null
-}
-
-/** Whether a straight way over the ground meets an outline. */
-function meets(outline: readonly Vec2[], a: Vec2, b: Vec2): boolean {
-  if (pointInOutline(outline, a) || pointInOutline(outline, b)) return true
-  const side = (p: Vec2, q: Vec2, r: Vec2): number => (q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x)
-  for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
-    const c = outline[i]
-    const d = outline[j]
-    if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return true
-  }
-  return false
-}
-
-/** Whether a body stands between a place and the eye. */
-function standsBefore(body: Body, at: Vec3, way: Vec3): boolean {
-  const part = partBetween(at, way, body.base, body.top)
-  if (!part) return false
-  const [from, to] = part
-  return meets(body.outline, { x: at.x + way.x * from, z: at.z + way.z * from }, { x: at.x + way.x * to, z: at.z + way.z * to })
-}
-
 /** What stands on the ground near a way, by squares: every body is asked at the most once for one way. */
 function bodiesNear(bodies: readonly Body[]): (at: Vec3, way: Vec3) => Iterable<Body> {
   const squares = new Map<string, Body[]>()
@@ -215,8 +196,16 @@ function* placesOf({ corners: [nw, ne, , sw], y }: LyingName): Iterable<Vec3> {
   }
 }
 
-/** Which names of the open diagram are hidden in 3D, and which words lie on an arrowhead. */
-export function hiddenIn3d(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdge>, frame: Frame): { hidden: Hidden[]; onHeads: OnHead[] } {
+/** What a reader of the 3D view of a diagram cannot read, and the eye that it was looked at with; null where it looks from too low or from straight above. */
+export interface SeenIn3d {
+  hidden: Hidden[]
+  onHeads: OnHead[]
+  crossed: Crossed[]
+  eye: Eye | null
+}
+
+/** Which names of the open diagram are hidden in 3D or have a line through them, and which words lie on an arrowhead. */
+export function hiddenIn3d(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdge>, frame: Frame): SeenIn3d {
   const baseOf = basesOf(view)
   const shown = visibleNodes(view)
   const names = lyingNames(view, baseOf)
@@ -240,13 +229,13 @@ export function hiddenIn3d(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdg
     }
   }
   const eye = eyeOf(view, places, frame)
-  if (!eye) return { hidden: [], onHeads: [] }
+  if (!eye) return { hidden: [], onHeads: [], crossed: [], eye }
 
   const bodies: Body[] = shown
-    .filter((node) => node.kind !== 'zone' && node.kind !== 'text' && !node.parts && node.size.height > 2 && node.style.opacity >= SOLID)
+    .filter((node) => node.kind !== 'zone' && node.kind !== 'text' && !node.parts && node.size.height > 2 && node.style.opacity >= SOLID_FROM)
     .map((node) => {
       const base = baseOf(node)
-      return { node, outline: standingOutline(node).map((p) => ({ x: p.x + node.position.x, z: p.z + node.position.z })), base, top: base + node.size.height * (node.kind === 'art' ? FILLS_ART : FILLS) }
+      return { node, ...standing(standingOutline(node).map((p) => ({ x: p.x + node.position.x, z: p.z + node.position.z })), base, base + node.size.height * (node.kind === 'art' ? FILLS_ART : FILLS)) }
     })
   const near = bodiesNear(bodies)
   const behind = new Map<ID, NodeItem>()
@@ -265,8 +254,13 @@ export function hiddenIn3d(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdg
     }
     if (covered >= ALONG * ACROSS * HIDDEN) behind.set(lying.node.id, [...by].reduce((most, one) => (one[1] > most[1] ? one : most))[0])
   }
-  const onHeads = wordsOnHeads(view, edges, routes, eye, frame)
-  if (behind.size === 0) return { hidden: [], onHeads }
+  const hides = (at: Vec3): boolean => {
+    const way = eye.toward(at)
+    return [...near(at, way)].some((body) => standsBefore(body, at, way))
+  }
+  const onHeads = wordsOnHeads(view, edges, routes, baseOf, eye, frame, hides)
+  const through = linesThroughNames(names, edges, routes, eye)
+  if (behind.size === 0 && through.length === 0) return { hidden: [], onHeads, crossed: [], eye }
 
   const degree = new Map<ID, number>()
   for (const edge of edges) for (const id of [edge.source.nodeId, edge.target.nodeId]) degree.set(id, (degree.get(id) ?? 0) + 1)
@@ -289,30 +283,80 @@ export function hiddenIn3d(view: ArchDocument, routes: ReadonlyMap<ID, RoutedEdg
     return [{ id: node.id, box: { x: xs.least, y: ys.least, width: xs.most - xs.least, height: ys.most - ys.least } }]
   })
   const bare = namesWithoutPlate(seen, boxes, frame)
-  return { hidden: seen.flatMap(({ lying: { node } }) => (bare.has(node.id) && behind.has(node.id) ? [{ name: node, by: behind.get(node.id)! }] : [])), onHeads }
+  return { hidden: seen.flatMap(({ lying: { node } }) => (bare.has(node.id) && behind.has(node.id) ? [{ name: node, by: behind.get(node.id)! }] : [])), onHeads, crossed: through.filter(({ name }) => bare.has(name.id) && !behind.has(name.id)), eye }
 }
 
-/** The middle of each arrowhead of a connector: half its length back from the end of the line. */
-function headsOf(edge: EdgeItem, { points }: RoutedEdge): Vec3[] {
+/** The part of a name, from its top and from its foot, that a line may touch: the room over and under its letters. */
+const AIR = 0.2
+
+/**
+ * The names that lie under their shape and have the line of a connector through their letters, as the eye sees both.
+ * A connector of the shape itself starts beside its name and is left out: it leads the reader to that name.
+ */
+function linesThroughNames(names: readonly LyingName[], edges: readonly EdgeItem[], routes: ReadonlyMap<ID, RoutedEdge>, eye: Eye): Crossed[] {
+  const under = names.flatMap(({ node, lies, corners: [nw, ne, , sw], y }) => {
+    if (lies !== 'under') return []
+    const [a, b, c] = [nw, ne, sw].map((corner) => eye.seen({ x: corner.x, y, z: corner.z }))
+    return a && b && c ? [{ node, at: a, along: { x: b.x - a.x, y: b.y - a.y }, down: { x: c.x - a.x, y: c.y - a.y } }] : []
+  })
+  if (under.length === 0) return []
+  const lines = edges.flatMap((edge) => {
+    const path = (routes.get(edge.id)?.samples ?? []).map(eye.seen)
+    if (path.length < 2 || path.some((at) => at === null)) return []
+    const seen = path as Array<{ x: number; y: number }>
+    return [{ edge, seen, x: leastAndMost(seen.map((at) => at.x)), y: leastAndMost(seen.map((at) => at.y)) }]
+  })
+  return under.flatMap(({ node, at, along, down }): Crossed[] => {
+    const area = along.x * down.y - along.y * down.x
+    if (Math.abs(area) < 1) return []
+    const xs = leastAndMost([at.x, at.x + along.x, at.x + down.x, at.x + along.x + down.x])
+    const ys = leastAndMost([at.y, at.y + along.y, at.y + down.y, at.y + along.y + down.y])
+    // A place in the name's own measure: from 0 to 1 along its line, and from its top to its foot.
+    const own = (p: { x: number; y: number }): Vec3 => ({ x: ((p.x - at.x) * down.y - (p.y - at.y) * down.x) / area, y: 0, z: ((p.y - at.y) * along.x - (p.x - at.x) * along.y) / area })
+    const letters = { minX: 0, maxX: 1, minZ: AIR, maxZ: 1 - AIR }
+    const by = lines.find(({ edge, seen, x, y }) => {
+      if (edge.source.nodeId === node.id || edge.target.nodeId === node.id || x.most < xs.least || x.least > xs.most || y.most < ys.least || y.least > ys.most) return false
+      const path = seen.map(own)
+      return path.some((p, i) => i > 0 && segmentHits(path[i - 1], p, letters))
+    })
+    return by ? [{ name: node, line: by.edge }] : []
+  })
+}
+
+/**
+ * The middle of each arrowhead of a connector, as the 3D view draws it: half its length back from the end of the
+ * line, and further back where its own shape would hide it there.
+ */
+function headsOf(view: ArchDocument, edge: EdgeItem, route: RoutedEdge, baseOf: (node: NodeItem) => number, eye: Eye): Vec3[] {
+  const { points } = route
   if (points.length < 2) return []
-  const half = Math.max(11, 7 + 3.2 * edge.style.width) / 2
-  const back = (tip: Vec3, from: Vec3): Vec3 => {
+  const length = Math.max(11, 7 + 3.2 * edge.style.width)
+  const place = (tip: Vec3, from: Vec3, end: 'start' | 'end', { nodeId }: EdgeItem['source']): Vec3 => {
     const way = unit(less(from, tip))
-    return { x: tip.x + way.x * half, y: tip.y + way.y * half, z: tip.z + way.z * half }
+    const at = { x: tip.x + (way.x * length) / 2, y: tip.y + (way.y * length) / 2, z: tip.z + (way.z * length) / 2 }
+    const shape = view.nodes[nodeId]
+    const body = shape && standingBody(shape, baseOf(shape), view.files)
+    if (!body || !standsBefore(body, at, eye.toward(at))) return at
+    const path = measurePath(route.samples)
+    const back = headInSight(path, end, length, body, eye.toward)
+    return back === 0 ? at : fromPathEnd(path, end, back + length / 2)
   }
   return [
-    ...(edge.style.arrowEnd === 'arrow' ? [back(points[points.length - 1], points[points.length - 2])] : []),
-    ...(edge.style.arrowStart === 'arrow' ? [back(points[0], points[1])] : []),
+    ...(edge.style.arrowEnd === 'arrow' ? [place(points[points.length - 1], points[points.length - 2], 'end', edge.target)] : []),
+    ...(edge.style.arrowStart === 'arrow' ? [place(points[0], points[1], 'start', edge.source)] : []),
   ]
 }
 
-/** The words that lie on the middle of an arrowhead, as the eye sees both: the words of a connector face it. */
-function wordsOnHeads(view: ArchDocument, edges: readonly EdgeItem[], routes: ReadonlyMap<ID, RoutedEdge>, eye: Eye, frame: Frame): OnHead[] {
+/**
+ * The words that lie on the middle of an arrowhead, as the eye sees both: the words of a connector face it.
+ * `hides` says of a place that a shape stands before it: words cover no head that is not seen.
+ */
+function wordsOnHeads(view: ArchDocument, edges: readonly EdgeItem[], routes: ReadonlyMap<ID, RoutedEdge>, baseOf: (node: NodeItem) => number, eye: Eye, frame: Frame, hides: (at: Vec3) => boolean): OnHead[] {
   const heads = edges.flatMap((edge) => {
     const route = routes.get(edge.id)
-    return route ? headsOf(edge, route).flatMap((place) => {
+    return route ? headsOf(view, edge, route, baseOf, eye).flatMap((place) => {
       const at = eye.seen(place)
-      return at ? [{ edge, at }] : []
+      return at ? [{ edge, at, place }] : []
     }) : []
   })
   return edges.flatMap((words) => {
@@ -322,7 +366,7 @@ function wordsOnHeads(view: ArchDocument, edges: readonly EdgeItem[], routes: Re
     if (!at || at.x < 0 || at.y < 0 || at.x > frame.width || at.y > frame.height) return []
     const wide = ((block.maxX - block.minX) / 2) * at.scale
     const high = ((block.maxZ - block.minZ) / 2) * at.scale
-    const head = heads.find((one) => Math.abs(one.at.x - at.x) < wide && Math.abs(one.at.y - at.y) < high)
+    const head = heads.find((one) => Math.abs(one.at.x - at.x) < wide && Math.abs(one.at.y - at.y) < high && !hides(one.place))
     return head ? [{ words, head: head.edge }] : []
   })
 }

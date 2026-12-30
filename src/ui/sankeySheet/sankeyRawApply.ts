@@ -119,6 +119,6 @@ export function applyRaw(sankey: ID, was: RawTable, now: RawTable): RawApplied {
   if (lockedBarsOf(before, sankey).length > 0) return 'locked'
   const laid = rawLaid(before, sankey, now, plan)
   if (typeof laid === 'string') return laid
-  useDoc.getState().apply((draft) => void Object.assign(draft, laid))
+  useDoc.getState().apply((draft) => void Object.assign(draft, laid), { placesOfFile: true })
   return useDoc.getState().doc === before ? 'room' : 'laid'
 }

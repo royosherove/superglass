@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { constants, existsSync } from 'node:fs'
-import { access, appendFile, chmod, mkdir, mkdtemp, open, readdir, readFile, truncate, writeFile } from 'node:fs/promises'
+import { access, appendFile, chmod, link, mkdir, mkdtemp, open, readdir, readFile, rename, truncate, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -387,6 +387,14 @@ describe('the wait for a writer of a pipe', () => {
     expect(pipe.said).toEqual(['the own writer opens', 'the awaited opening answers', 'the awaited opening closes', 'the own writer closes', 'the wait has ended'])
   })
 
+  it('asks again with its own writer where the awaited opening has not reached the system yet', async () => {
+    const pipe = pipeReachedLate()
+    let refused = 0
+    const opens: typeof pipe.opens = (file, flags) => (flags & constants.O_WRONLY && refused < 2 ? ((refused += 1), Promise.reject(Object.assign(new Error('no reader'), { code: 'ENXIO' }))) : pipe.opens(file, flags))
+    await (await awaitedWriter('/srv/lists/later', opens, async () => true)).ended()
+    expect([refused, pipe.said]).toEqual([2, ['the own writer opens', 'the awaited opening answers', 'the awaited opening closes', 'the own writer closes']])
+  })
+
   /** What a wait does with a pipe, step by step: the asking whether the pipe may be written, then each opening as it is begun. */
   function stepsOf(pipeMayBeWritten: boolean) {
     const pipe = pipeReachedLate()
@@ -414,6 +422,25 @@ describe('the wait for a writer of a pipe', () => {
     const writer = await awaitedWriter('/srv/lists/written', pipe.opens, pipe.asks)
     await writer.ended()
     expect(pipe.steps).toEqual(['asks whether /srv/lists/written may be written', 'opens to read', 'opens to write'])
+  })
+})
+
+describe.skipIf(process.platform !== 'linux')('a pipe whose name comes to hold another file while it is awaited', () => {
+  it('is given up at its bound as every pipe that nobody writes to', async () => {
+    const file = pipe('swapped')
+    // The pipe under a second name: where the wait would not end, a writer that comes by it ends it.
+    const kept = `${file}-kept`
+    await link(file, kept)
+    onTestFinished(async () => {
+      const end = await open(kept, constants.O_WRONLY | constants.O_NONBLOCK).catch(() => undefined)
+      await end?.close()
+    })
+    await writeFile(`${file}-next`, 'rye')
+    const refused = refusalOf(textOf(file, { ...TEN_BYTES, pipeWithin: 400 }))
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    await rename(`${file}-next`, file)
+    expect((await refused).message).toBe(`${file} is a pipe that nobody finished writing to within 0.4 seconds, not a file.`)
+    expect(await readFile(file, 'utf8')).toBe('rye')
   })
 })
 

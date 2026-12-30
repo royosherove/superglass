@@ -3,7 +3,6 @@ import { asideSaid } from '../api/view'
 import { LET_LAYER_DOWN } from '../commands/defs/layerRaise'
 import { LiveFact } from '../sim/bar/LiveFact'
 import { AwsChip } from './aws/bar/AwsChip'
-import { useActiveLayer } from '../store/selectors'
 import { useUI } from '../store/uiStore'
 import { useFitted, WORDINGS } from './chrome/cornerFit'
 import { fitPair } from './chrome/pairFit'
@@ -14,6 +13,7 @@ import { useCommand } from './chrome/useCommand'
 import { openListFromButton, usePaletteChord } from './chrome/usePaletteChord'
 import { asideByPerson, useAsideNames, useCounts, useFocusCount, usePlayhead, useRaised, useStatusHint } from './chrome/useStatus'
 import { Button, Kbd, Tooltip } from './kit'
+import { useLandingLayer } from './layers/landingLayer'
 import { useListStands } from './layersHidden/stands'
 import { ModeStatus } from './modes/ModeStatus'
 import './chrome/chrome.css'
@@ -38,7 +38,7 @@ import './chrome/chrome.css'
 export function StatusBar() {
   const hint = useStatusHint()
   const counts = useCounts()
-  const layer = useActiveLayer()
+  const layer = useLandingLayer()
   const focused = useFocusCount()
   const aside = useAsideNames()
   const asidePerson = useUI(asideByPerson)

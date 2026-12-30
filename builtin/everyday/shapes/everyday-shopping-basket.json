@@ -1,0 +1,11 @@
+{
+  "name": "Shopping basket",
+  "hint": "What a customer means to buy, before they pay",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#c2417f" },
+  "words": "cart trolley bag",
+  "run": { "by": "system", "takes": 0 },
+  "order": 5570
+}

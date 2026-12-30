@@ -23,23 +23,23 @@ const BEHIND = 'e1 ("Front desk" to "Owner") is a call in a run, so the work sta
 
 const STEP_CANNOT = 'Step 2 cannot happen: it starts at Owner, which the work has not reached at that point of the story. Move the step, add the step that brings the work there, or start the work again there.'
 
-/** After the sentence of a step that the field would cure, for an agent: the field that starts the work again at the shape the step leaves. */
-const AGAIN = '(for an agent: "startsAgain": true on that step)'
+/** After the sentence of a step that it would cure: the operation that starts the work again at the shape the step leaves. */
+const again = (step: string): string => `To start the work again there: { "op": "setScenario", "scenario": "s1", "setStep": { "step": "${step}", "startsAgain": true } }.`
 
 describe('a step that starts behind a connector read as a call from an agent to a person', () => {
   const told = createFromOps('Rows', [...DRAWING, STORY])
   const scenario = told.doc.factory!.scenarios!.find((one) => one.name === 'Each way')!
 
   it('names the connector and the operation after the sentence of the step, in the warnings of the batch', () => {
-    expect(told.warnings).toEqual([`Scenario "Each way": ${STEP_CANNOT} ${AGAIN} ${BEHIND}`])
+    expect(told.warnings).toEqual([`Scenario "Each way": ${STEP_CANNOT} ${again('st2')} ${BEHIND}`])
   })
 
   it('says the same line under the finding of the step: in the text of the scenario, in the list of what is to fix and in "ops" of the problem', () => {
-    const finding = [`    - Step 2 starts at Owner, but the work is at Front desk then. ${AGAIN}`, '      Fixes: "Open the step in Story" · "Start the work again at Owner" · "Remove the step"', `      ${BEHIND}`].join('\n')
+    const finding = [`    - Step 2 starts at Owner, but the work is at Front desk then.`, '      Fixes: "Open the step in Story" · "Start the work again at Owner" · "Remove the step"', `      ${again('st2')} ${BEHIND}`].join('\n')
     expect(describeScenario(told.doc, scenario)).toContain(finding)
     expect(describeFactory(told.doc)).toContain(BEHIND)
     const problem = factoryReport(told.doc).problems.find((one) => one.code === 'stepCannotHappen')
-    expect(problem).toMatchObject({ say: 'Step 2 starts at Owner, but the work is at Front desk then.', fixes: ['Open the step in Story', 'Start the work again at Owner', 'Remove the step'], ops: BEHIND })
+    expect(problem).toMatchObject({ say: 'Step 2 starts at Owner, but the work is at Front desk then.', fixes: ['Open the step in Story', 'Start the work again at Owner', 'Remove the step'], ops: `${again('st2')} ${BEHIND}` })
   })
 
   it('names an operation that does what it says: after it the step can happen', () => {
@@ -52,13 +52,13 @@ describe('a step that starts behind a connector read as a call from an agent to 
 describe('a step that cannot happen for another reason reads as it did', () => {
   it('where no connector leads to its start from where the work stands', () => {
     const told = createFromOps('Rows', [...DRAWING, { op: 'addShape', id: 'far', concept: 'agent', label: 'Far desk' }, { op: 'connect', id: 'e3', from: 'far', to: 'owner' }, { op: 'removeConnector', connector: 'e1' }, { op: 'setScenario', scenario: 'Jump', steps: [{ hop: 'e3' }, { hop: 'e2' }, { hop: 'e3' }] }])
-    expect(told.warnings).toEqual([`Scenario "Jump": Step 3 cannot happen: it starts at Far desk, which the work has not reached at that point of the story. Move the step, add the step that brings the work there, or start the work again there. ${AGAIN}`])
-    expect(factoryReport(told.doc).problems.find((one) => one.code === 'stepCannotHappen')).not.toHaveProperty('ops')
+    expect(told.warnings).toEqual([`Scenario "Jump": Step 3 cannot happen: it starts at Far desk, which the work has not reached at that point of the story. Move the step, add the step that brings the work there, or start the work again there. ${again('st3')}`])
+    expect(factoryReport(told.doc).problems.find((one) => one.code === 'stepCannotHappen')?.ops).toBe(again('st3'))
   })
 
   it('where the connector behind it stores its role', () => {
     const told = createFromOps('Rows', [...DRAWING.slice(0, 2), { ...DRAWING[2], factory: { role: 'call' } }, DRAWING[3], STORY])
-    expect(told.warnings).toEqual([`Scenario "Each way": ${STEP_CANNOT} ${AGAIN}`])
+    expect(told.warnings).toEqual([`Scenario "Each way": ${STEP_CANNOT} ${again('st2')}`])
   })
 
   it('where the connector behind it is a call into a model', () => {

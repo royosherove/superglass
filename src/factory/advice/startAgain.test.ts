@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { describeScenario } from '../../api/factoryText'
 import { applyOps, createFromOps } from '../../api/ops'
-import { STARTS_AGAIN_FOR_AGENT } from '../../api/stepWords'
+import { startsAgainBy } from '../../api/stepWords'
 import type { ArchDocument, Scenario } from '../../model/types'
 import { readFactory } from '../engine'
 import { adviseFactory } from './advice'
@@ -55,20 +55,20 @@ describe('the fix "Start the work again at …" of a step that cannot happen bec
     expect(draft).toEqual(doc)
   })
 
-  it('an agent reads the name of the fix under the step, beside the clause that names the field', () => {
+  it('an agent reads the name of the fix under the step, and the operation that does it', () => {
     const doc = drawing(WALK)
     const text = describeScenario(doc, story(doc))
-    expect(text).toMatch(/\n {4}- Step 3 starts at Task board, but the work is at .+ then\. \(for an agent: "startsAgain": true on that step\)\n {6}Fixes: "Open the step in Story" · "Start the work again at Task board" · "Remove the step"\n/)
-    expect(text).toContain(STARTS_AGAIN_FOR_AGENT)
+    expect(text).toMatch(/\n {4}- Step 3 starts at Task board, but the work is at .+ then\.\n {6}Fixes: "Open the step in Story" · "Start the work again at Task board" · "Remove the step"\n {6}To start the work again there: /)
+    expect(text).toContain(startsAgainBy(story(doc).id, story(doc).steps[2].id))
   })
 
   it('is offered for a step of one hop alone: a step of several hops has no such fix, and an agent reads no field under it', () => {
     const both = { hops: ['Task board -> Second agent', 'Second agent -> Merged'], say: 'Both at once.' }
     const doc = applyOps(createFromOps('Two parts', PARTS).doc, [{ op: 'setScenario', scenario: NAME, steps: [{ hop: WALK[0], say: 'Step 1.' }, both] }])
     expect(doc.warnings.filter((warning) => warning.includes('Step 2 cannot happen'))).toHaveLength(1)
-    expect(doc.warnings.join('\n')).not.toContain(STARTS_AGAIN_FOR_AGENT)
+    expect(doc.warnings.join('\n')).not.toContain('To start the work again there')
     expect(labels(doc.doc)).toEqual([['Open the step in Story', 'Remove the step']])
-    expect(describeScenario(doc.doc, story(doc.doc))).not.toContain(STARTS_AGAIN_FOR_AGENT)
+    expect(describeScenario(doc.doc, story(doc.doc))).not.toContain('To start the work again there')
     const graph = readFactory(doc.doc)
     expect(startsAgainAt(graph, story(doc.doc).steps[1])).toBeUndefined()
     expect(startsAgainAt(graph, { ...story(doc.doc).steps[1], hops: story(doc.doc).steps[1].hops.slice(0, 1) })?.label).toBe('Task board')

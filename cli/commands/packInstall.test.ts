@@ -384,7 +384,7 @@ describe('superglass pack install', () => {
       const far = await install([copyOfHello(), '--server', server.url, '--yes'])
       expect([far.code, far.out]).toEqual([EXIT.refused, ''])
       expect(far.err).toContain(`The app at ${server.url} keeps its workspace on another computer. Run the command there, or give a workspace folder with --dir.`)
-      expect(lies(path.join(dir, 'packs'))).toEqual([])
+      expect(fs.existsSync(path.join(dir, 'packs'))).toBe(false)
 
       const near = await install([copyOfHello(), '--server', server.url, '--yes'])
       expect(near.code).toBe(EXIT.ok)

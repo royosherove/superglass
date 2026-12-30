@@ -140,14 +140,14 @@ function writeInEveryPhase(doc: ArchDocument, moves: ReadonlyMap<ID, Vec2>): str
   useDoc.getState().apply((draft) => {
     applyMoves(draft, moves)
     given.write(draft)
-  })
+  }, { placesOfStage: true })
   return given.says
 }
 
 /** Writes the moves from the phase in hand on. Answers what to say of the bend points that went, null where none did. */
 function writeFromPhaseOn(doc: ArchDocument, moves: ReadonlyMap<ID, Vec2>): string | null {
   const starts = new Map([...moves.keys()].map((id) => [id, doc.nodes[id].position]))
-  const gone = placedFromPhaseOn([...moves.keys()], (draft) => applyMoves(draft, moves), () => giveBackBesideMoved(starts))
+  const gone = placedFromPhaseOn([...moves.keys()], (draft) => applyMoves(draft, moves), () => giveBackBesideMoved(starts), true)
   return gone > 0 ? movedShapeSays(gone) : null
 }
 
@@ -204,7 +204,7 @@ function matchSize(): void {
           for (const id of ids) Object.assign(draft.nodes[id].size, sizes[id])
           for (const { shapes, next } of groups) layResizedTogether(draft, shapes, next, doc.files)
         },
-        { fromPhaseOn },
+        { fromPhaseOn, placesOfStage: true },
       )
       settleSized([{ ids: [...ids, ...groups.flatMap(({ shapes }) => shapes.map((shape) => shape.id))], fromPhaseOn }])
     })

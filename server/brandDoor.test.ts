@@ -3,11 +3,14 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { applyOps, createFromOps } from '../src/api/ops'
+import { FONT_LIMITS } from '../src/files/fontRead'
+import { sha256 } from '../src/files/sha256'
+import { madeTtf } from '../src/files/testing/fontMade'
 import { BRAND_LIMITS } from '../src/look/brandRead'
-import { CRUMB, file, SPOKE } from '../src/look/testing/brandsMadeUp'
+import { CRUMB, file, HEAVY_PICTURE, SPOKE } from '../src/look/testing/brandsMadeUp'
 import { startServer } from './app'
 import type { RunningServer } from './app'
-import { listBrands, putBrand, removeBrand, saveBrand, showBrand } from './brandDoor'
+import { listBrands, putBrand, removeBrand, saveBrand, saveFont, showBrand } from './brandDoor'
 import { brandFile, brandsOf } from './brands'
 import { Workspace, WorkspaceError } from './workspace'
 
@@ -149,6 +152,17 @@ describe('a brand out of a diagram', () => {
     await ask('DELETE', '/api/diagrams/orders')
   })
 
+  it('says so where the brand whose place it takes cannot be read, and what is lost with it', async () => {
+    await ask('POST', '/api/diagrams', { name: 'Orders', id: 'orders', ops: STYLED })
+    mkdirSync(path.join(dir, 'brands'))
+    writeFileSync(path.join(dir, brandFile('crumb')), JSON.stringify({ ...CRUMB, settings: { background: 'oats' }, pictures: { logo: '<svg viewBox="0 0 9 9"><rect width="9" height="9" fill="#4a1d3f"/></svg>' } }))
+    const { status, body } = await ask('PUT', '/api/brands/crumb?replace=true', { from: 'orders' })
+    expect([status, body.replaced, body.warnings]).toEqual([200, true, [expect.stringMatching(/^The brand that stood here could not be read, so a logo or another picture in it did not come along: .*background/)]])
+    expect(Object.keys(body)).not.toContain('lost')
+    expect((await ask('PUT', '/api/brands/crumb?replace=true', { from: 'orders' })).body.warnings).toEqual([])
+    await ask('DELETE', '/api/diagrams/orders')
+  })
+
   it('is refused where the diagram wears the usual look, is not there, or more is sent beside it', async () => {
     await ask('POST', '/api/diagrams', { name: 'Plain', id: 'plain', ops: [{ op: 'addShape', id: 'oven', kind: 'box' }] })
     expect((await ask('PUT', '/api/brands/crumb', { from: 'plain' })).body.error).toBe('There is no brand to take from "Plain". It wears the usual look, so there is nothing to take. Style it until it looks right, then ask again.')
@@ -156,6 +170,54 @@ describe('a brand out of a diagram', () => {
     for (const body of [{ from: 'plain', shapes: [] }, { from: 7 }, { from: 'plain', name: 7 }]) expect((await ask('PUT', '/api/brands/crumb', body)).status).toBe(400)
     expect((await ask('GET', '/api/brands')).body.brands).toEqual([])
     await ask('DELETE', '/api/diagrams/plain')
+  })
+})
+
+describe('the font of a brand', () => {
+  const put = async (address: string, bytes: Uint8Array): Promise<Answer> => {
+    const response = await fetch(`${running.url}/api/brands/${address}`, { method: 'PUT', body: Buffer.from(bytes) })
+    return { status: response.status, body: JSON.parse(await response.text()) }
+  }
+
+  it('is sent as its bytes, and a drawing that takes the brand keeps the widths of its letters', async () => {
+    await ask('PUT', '/api/brands/spoke', SPOKE)
+    const given = await put('spoke/font', madeTtf())
+    expect(given).toMatchObject({ status: 200, body: { id: 'spoke', font: 'Kettle Sans', cut: 'regular', file: 'brands/spoke.regular.ttf', letters: 95, changed: true, wornAsItWas: [], warnings: [] } })
+    expect(given.body.text.split('\n')).toEqual([
+      'The brand "spoke" has the font "Kettle Sans", regular: brands/spoke.regular.ttf, 95 letters measured.',
+      'You need the right to use this font: its licence says what you may do with it.',
+      'The font "Kettle Sans" is kept with the widths of its letters. Slides (export --format pptx) are set in it, and whoever opens them needs the font; nothing else is drawn in it yet.',
+      'On a whole drawing: { "op": "setSettings", "brand": "spoke" }',
+    ])
+    await ask('POST', '/api/diagrams', wearing('noon', 'spoke'))
+    const { font } = (await ask('GET', '/api/diagrams/noon')).body.document.settings.brand
+    expect(font).toMatchObject({ name: 'Kettle Sans', regular: 'spoke.regular.ttf', cuts: { regular: { hash: sha256(madeTtf()) } } })
+    expect((await put('spoke/font?cut=bold&name=Spoke%20Sans', madeTtf({ allows: 4 }))).body).toMatchObject({ font: 'Spoke Sans', wornAsItWas: ['noon'], warnings: [expect.stringContaining('fsType 4')] })
+    expect((await ask('DELETE', '/api/brands/spoke')).body.text).toContain('Files of its font are left where they are, in the folder "brands": spoke.regular.ttf, spoke.bold.ttf.')
+    await ask('DELETE', '/api/diagrams/noon')
+  })
+
+  it('is refused with what would pass, on the server and in a folder in the same words', async () => {
+    const own = folder()
+    await saveBrand(own, 'spoke', SPOKE, false)
+    await ask('PUT', '/api/brands/spoke', SPOKE)
+    const same = async (cut: 'regular' | 'bold', bytes: Uint8Array, id = 'spoke'): Promise<string> => {
+      const { status, body } = await put(`${id}/font?cut=${cut}`, bytes)
+      const code = { 400: 'invalid', 404: 'not-found', 409: 'exists' }[status]
+      expect(await refusal(() => saveFont(own, id, cut, bytes, undefined, false))).toBe(`${code}: ${body.error}`)
+      return body.error
+    }
+    expect(await same('regular', madeTtf({ allows: 2 }))).toBe('The font was not taken, and the brand is as it was. This font says that it may not be put into files (fsType 2). Use one that may, or ask its maker for such a licence.')
+    expect(await same('regular', new Uint8Array())).toContain('The file is empty.')
+    expect(await same('bold', madeTtf())).toContain('has no regular font yet')
+    expect(await same('regular', madeTtf({ family: ' ' }))).toContain('Say what it is called')
+    expect(await same('regular', madeTtf(), 'crumb')).toContain('There is no brand "crumb".')
+    await saveFont(own, 'spoke', 'regular', madeTtf(), undefined, false)
+    await put('spoke/font', madeTtf())
+    expect(await same('regular', madeTtf({ width: () => 610 }))).toContain('has a regular font file already, and it was left as it is. To put this one in its place, with no undo: --replace')
+    expect((await put('spoke/font', new Uint8Array(FONT_LIMITS.bytes + 1))).status).toBe(413)
+    expect((await put('spoke/font?cut=slanted', madeTtf())).status).toBe(400)
+    expect((await ask('GET', '/api/brands/spoke/font')).status).toBe(405)
   })
 })
 
@@ -225,6 +287,20 @@ describe('a folder without a server', () => {
     expect(await refusal(() => showBrand(workspace.dir, 'crumb'))).toMatch(/^unreadable: .*logo/)
   })
 
+  it('a brand of pictures that are too much together is kept, shown and laid without some, and each answer names them', async () => {
+    const workspace = folder()
+    const heavy = { ...CRUMB, pictures: { p1: HEAVY_PICTURE, p2: HEAVY_PICTURE, p3: HEAVY_PICTURE, logo: HEAVY_PICTURE } }
+    const said = expect.stringMatching(/pictures? of the brand (is|are) left out: .*"p3"\. Together its pictures ask for more work/)
+    expect((await saveBrand(workspace, 'kept', heavy, false)).warnings).toEqual(expect.arrayContaining([said]))
+    writeFileSync(path.join(workspace.dir, brandFile('crumb')), JSON.stringify(heavy))
+    expect(showBrand(workspace.dir, 'crumb').text).toEqual(said)
+    const wears = createFromOps('Orders', [{ op: 'setSettings', brand: 'crumb' }], { brands: brandsOf(workspace.dir) })
+    expect(wears.results[0].say).toEqual(said)
+    expect(() => applyOps(wears.doc, [{ op: 'addShape', artSvg: 'brand:p3' }], { brands: brandsOf(workspace.dir) })).toThrow('"p3" cannot be used. ')
+    // What was kept is light: the next reading leaves nothing out.
+    expect(showBrand(workspace.dir, 'kept').text).not.toEqual(said)
+  })
+
   it('no brand has the id "none", which takes a brand off a drawing: a file of that name is passed by', async () => {
     const workspace = folder()
     mkdirSync(path.join(workspace.dir, 'brands'))
@@ -242,5 +318,17 @@ describe('a folder without a server', () => {
     writeFileSync(path.join(own.dir, brandFile('crumb')), JSON.stringify(file({ name: `Crumb${marks.map((mark) => String.fromCodePoint(mark)).join('')}Now` })))
     const texts = [listBrands(own.dir).text.split('\n')[0], showBrand(own.dir, 'crumb').text]
     for (const mark of [0x202e, 0x2028]) for (const said of texts) expect(said).not.toContain(String.fromCodePoint(mark))
+  })
+})
+
+describe('the line under the list of brands', () => {
+  it('names a brand that can be laid: none that cannot be read, and not what lies there as "none"', async () => {
+    const workspace = folder()
+    mkdirSync(path.join(workspace.dir, 'brands'))
+    writeFileSync(path.join(workspace.dir, brandFile('none')), JSON.stringify(CRUMB))
+    writeFileSync(path.join(workspace.dir, brandFile('a-torn')), '{')
+    expect(listBrands(workspace.dir).text).not.toContain('On a whole drawing')
+    await putBrand(workspace, 'spoke', SPOKE, false)
+    expect(listBrands(workspace.dir).text).toContain('"brand": "spoke"')
   })
 })

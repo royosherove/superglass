@@ -1,7 +1,7 @@
 import type { ID, Vec2 } from '../../model/types'
 import { useUI } from '../../store/uiStore'
 import type { PlacingSpec } from '../../store/uiStore'
-import { addConnectedCopy, addConnectedPick } from './create'
+import { addConnectedCopy, addConnectedPick, layerLetGoOn } from './create'
 import type { DotSide } from './dots'
 import { useVisuals } from './visuals'
 
@@ -18,7 +18,7 @@ export interface WaitingPull {
   sourceId: ID
   /** The side whose dot was pulled. */
   side: DotSide
-  /** Where the new shape goes, on the source's layer. */
+  /** Where the new shape goes, on the page: on the source's layer, or on the one in whose part of the page it lies (`layerLetGoOn`). */
   at: Vec2
   /** Where the pointer let go, on the page: the list opens beside it. */
   page: { x: number; y: number }
@@ -48,7 +48,7 @@ useUI.subscribe((ui) => {
 
 /** The list's first row: a shape like the source where the pull was let go, as letting go alone once made it. */
 export function landSameAgain(pull: WaitingPull): ID | null {
-  return addConnectedCopy(pull.sourceId, pull.side, pull.at)
+  return addConnectedCopy(pull.sourceId, pull.side, pull.at, layerLetGoOn(pull.sourceId, pull.at))
 }
 
 /** Any other row: the shape that was picked, where the pull was let go, joined by the pulled connector. */

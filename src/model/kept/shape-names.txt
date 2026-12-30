@@ -996,3 +996,19 @@ Cited web research	abstract-cited-web-research
 Release record	abstract-release-dossier
 Provider watch	abstract-provider-watch
 Landing zone	abstract-landing-zone
+Shop	everyday-shop
+Market stall	everyday-market-stall
+Workshop	everyday-workshop
+Warehouse	everyday-warehouse
+Parcel	everyday-parcel
+Letter	everyday-letter
+Shopping basket	everyday-shopping-basket
+Van	everyday-van
+Truck	everyday-truck
+Bicycle courier	everyday-bicycle-courier
+Card terminal	everyday-card-terminal
+Till	everyday-till
+Coin	everyday-coin
+Receipt	everyday-receipt
+Home	everyday-home
+Door key	everyday-door-key

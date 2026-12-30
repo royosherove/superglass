@@ -16,6 +16,8 @@ export const FILE_TYPES = [
   'model/gltf-binary',
   'application/pdf',
   'application/zip',
+  'font/ttf',
+  'font/woff',
   'text/plain',
   UNKNOWN_TYPE,
 ] as const
@@ -49,6 +51,9 @@ const MARKS: readonly { type: FileType; runs: readonly { at: number; bytes: read
   { type: 'application/pdf', runs: [{ at: 0, bytes: ascii('%PDF-') }] },
   { type: 'application/zip', runs: [{ at: 0, bytes: [0x50, 0x4b, 0x03, 0x04] }] },
   { type: 'application/zip', runs: [{ at: 0, bytes: [0x50, 0x4b, 0x05, 0x06] }] },
+  // A font has fewer than 256 tables: with the byte that says so, no other file that begins alike is taken for one.
+  { type: 'font/ttf', runs: [{ at: 0, bytes: [0x00, 0x01, 0x00, 0x00, 0x00] }] },
+  { type: 'font/woff', runs: [{ at: 0, bytes: ascii('wOFF') }] },
 ]
 
 const TAB = 0x09

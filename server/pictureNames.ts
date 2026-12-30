@@ -1,6 +1,7 @@
 import { PROJECTIONS } from '../src/model/choices'
 import { labelFloats } from '../src/model/labelFloats'
 import { visibleNodes } from '../src/model/layers'
+import { liesApart } from '../src/model/layersApart'
 import type { ArchDocument, ID, NodeItem, Projection, SavedView } from '../src/model/types'
 
 /**
@@ -72,9 +73,9 @@ export function namesForPage(asked: LabelsAsked | undefined, picture: Pictured, 
   return namesLie(asked, picture, doc) ? { names: 'document' } : {}
 }
 
-/** What the job handed to the page says of the names of the layers: that they are left out of a picture of the 3D view, or nothing, and they stay. The flat view has none. */
-export function layerNamesForPage(asked: boolean | undefined, picture: Pictured): { layerNames?: false } {
-  return asked === false && !isFlatView(picture) ? { layerNames: false } : {}
+/** What the job handed to the page says of the names of the layers: that they are left out, or nothing, and they stay. A flat view has none, unless it lays the layers of that drawing apart. */
+export function layerNamesForPage(asked: boolean | undefined, picture: Pictured, doc: ArchDocument): { layerNames?: false } {
+  return asked === false && (!isFlatView(picture) || liesApart(doc)) ? { layerNames: false } : {}
 }
 
 /** Whether a caller asked for one of the two projections of a 3D picture. */
@@ -159,7 +160,7 @@ export const LABELS_WAYS =
   '"document" is as the diagram is set: flat, or facing the camera, and a shape that sets its own label mode keeps it.'
 
 /** What "layerNames" does to a picture: said by both doors. */
-export const LAYER_NAMES_WAY = '3D pictures of a diagram whose layer sheets are hidden: false leaves the names of the layers out, and the picture closes in on the shapes. Default true: the names stay.'
+export const LAYER_NAMES_WAY = '3D pictures of a diagram whose layer sheets are hidden, and flat pictures, svg, pdf and pptx with the layers laid apart: false leaves the names of the layers out, and the picture closes in on the shapes. Default true: the names stay.'
 
 /** What "runNumbers" does to a picture or a file of a story: said by every door. */
 export const RUN_NUMBERS_WAY =

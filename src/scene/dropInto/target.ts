@@ -2,6 +2,7 @@ import { footprintBounds } from '../../model/geometry'
 import type { Rect2 } from '../../model/geometry'
 import type { MoveIntoPlan } from '../../model/moveInto'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
+import { apartOnStage } from '../../store/apartOnStage'
 import { getDoc } from '../../store/docStore'
 import { isLayerInert, isShapeAtHand } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
@@ -81,7 +82,7 @@ export function answerOf(target: NodeItem, moving: readonly ID[], px: number | n
 export function candidateAt(at: Point, moving: readonly ID[], inHandId: ID): NodeItem | null {
   const ray = rayAt(at.x, at.y)
   if (!ray) return null
-  return candidateFor(getDoc(), { ray, flat: useUI.getState().viewMode === '2d', shown: isShapeAtHand, inert: isLayerInert }, moving, inHandId)
+  return candidateFor(apartOnStage(getDoc()), { ray, flat: useUI.getState().viewMode === '2d', shown: isShapeAtHand, inert: isLayerInert }, moving, inHandId)
 }
 
 /** What the shape under the pointer answers to the shapes in hand, on the stage as it stands; null where nothing is to be said. */

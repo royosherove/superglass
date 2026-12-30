@@ -96,7 +96,7 @@ function duplicateSelection(): void {
   const edges = drawnInHand(doc, Object.values(doc.edges).filter((e) => inside.has(e.source.nodeId) && inside.has(e.target.nodeId)), useDoc.getState().phaseForNew)
   const created = useDoc.getState().insertFragment(
     { nodes, edges },
-    { offset: copyOffset(nodes), fallbackLayerId: ui.activeLayerId },
+    { offset: copyOffset(nodes), fallbackLayerId: ui.activeLayerId, placesOf: 'file' },
   )
   if (created.nodeIds.length > 0) ui.select(created)
 }

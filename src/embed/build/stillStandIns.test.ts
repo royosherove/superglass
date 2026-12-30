@@ -6,6 +6,7 @@ import { NOW_IN_BROWSER } from '../../remote/sync'
 import * as figureWords from '../../solid/words'
 import { CHAT_COULD_NOT_START } from '../../ui/agent/words'
 import * as noAgentQuestion from './noAgentQuestion.ts'
+import * as noApartEdit from './noApartEdit.ts'
 import * as noBrandRead from './noBrandRead.ts'
 import * as noFigureWords from './noFigureWords.ts'
 import * as noRunEngine from './noRunEngine.ts'
@@ -23,6 +24,7 @@ describe('a function of a stand-in of a part that a still drawing never calls', 
     ['the engine of the runs', noRunEngine],
     ['the reader of a run', noRunReader],
     ['the waits of a run', noWaitChain],
+    ['the way back of an edit into the file', noApartEdit],
   ])('says in a sentence what a still drawing cannot do, to its caller and to the console, where it is called: %s', (_part, standIn) => {
     const told = vi.spyOn(console, 'error').mockImplementation(() => {})
     const calls = Object.values(standIn).filter((door) => typeof door === 'function') as (() => unknown)[]

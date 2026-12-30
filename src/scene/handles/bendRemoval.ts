@@ -1,6 +1,7 @@
 import { pointInFootprint } from '../../model/geometry'
 import type { BentLine } from '../../geometry/loops'
 import type { ArchDocument, EdgeItem, ID, Vec2 } from '../../model/types'
+import { apartOnStage } from '../../store/apartOnStage'
 import { useDoc } from '../../store/docStore'
 import { withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
@@ -22,15 +23,18 @@ export function sameWaypoints(a: readonly Vec2[] | undefined, b: readonly Vec2[]
   return p.length === q.length && p.every((w, i) => w.x === q[i].x && w.z === q[i].z)
 }
 
-/** Writes a connector's bend points (none: the field goes). Inside a drag this is part of its one undo step. */
+/** The drawing that a hand bends connectors in: the file, with its layers where the flat view lays them apart. A connector between two parts of that page has no bend points in it. */
+export const bentDrawing = (): ArchDocument => apartOnStage(useDoc.getState().doc)
+
+/** Writes a connector's bend points (none: the field goes), as they are in `bentDrawing`. Inside a drag this is part of its one undo step. */
 export function writeBends(edgeId: ID, waypoints: readonly Vec2[]): void {
-  if (sameWaypoints(useDoc.getState().doc.edges[edgeId]?.waypoints, waypoints)) return
+  if (sameWaypoints(bentDrawing().edges[edgeId]?.waypoints, waypoints)) return
   useDoc.getState().apply((d) => {
     const edge = d.edges[edgeId]
     if (!edge) return
     if (waypoints.length > 0) edge.waypoints = waypoints.map((w) => ({ x: w.x, z: w.z }))
     else delete edge.waypoints
-  })
+  }, { placesOfStage: true })
 }
 
 /**
@@ -40,7 +44,7 @@ export function writeBends(edgeId: ID, waypoints: readonly Vec2[]): void {
  * before keeps what it had. Answers the bend points that are left, or null when there was nothing to remove.
  */
 export function removeBend(edgeId: ID, index: number): Vec2[] | null {
-  const doc = useDoc.getState().doc
+  const doc = bentDrawing()
   const edge = doc.edges[edgeId]
   if (!edge?.waypoints || index < 0 || index >= edge.waypoints.length) return null
   const allowed = loopsOf(doc, edgeId)
@@ -72,7 +76,7 @@ export function wentWithItSays(count: number): string {
 export function removeBendInHand(): boolean {
   const inHand = useHandleState.getState().inHand
   if (!inHand) return false
-  const had = useDoc.getState().doc.edges[inHand.edgeId]?.waypoints
+  const had = bentDrawing().edges[inHand.edgeId]?.waypoints
   const gone = had?.[inHand.index]
   const left = gone ? removeBend(inHand.edgeId, inHand.index) : null
   if (!gone || !left || left.length === 0) {
@@ -103,7 +107,7 @@ export function movedEndSays(count: number): string {
  * first, in the document as it stands: inside the drag's own undo step. Answers how many went.
  */
 export function giveBackBesideEnd(edgeId: ID, end: 'source' | 'target', was: BentLine): number {
-  const doc = useDoc.getState().doc
+  const doc = bentDrawing()
   const had = doc.edges[edgeId]?.waypoints ?? []
   if (had.length === 0) return 0
   const left = withoutLoopsBesideEnd(doc, edgeId, was, end)
@@ -136,7 +140,7 @@ export function movedShapeSays(count: number): string {
  */
 export function giveBackBesideMoved(
   starts: ReadonlyMap<ID, Vec2>,
-  write: (recipe: (draft: ArchDocument) => void) => void = (recipe) => useDoc.getState().apply(recipe),
+  write: (recipe: (draft: ArchDocument) => void) => void = (recipe) => useDoc.getState().apply(recipe, { placesOfStage: true }),
 ): number {
   const { left, gone } = bendsBesideMoved(withShapesOnStage(useDoc.getState().doc), starts)
   if (gone === 0) return 0

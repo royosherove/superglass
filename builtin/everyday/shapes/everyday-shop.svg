@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 116" data-height="30">
+  <path d="M10 40L130 40L130 116L10 116Z" fill="#2f9e6e" data-role="body" data-raise="0"/>
+  <path d="M20 58L82 58L82 98L20 98Z" fill="#2f3742" data-raise="1"/>
+  <path d="M25 63L77 63L77 93L25 93Z" fill="#cfe6f2" data-raise="2"/>
+  <path d="M92 58L120 58L120 116L92 116Z" fill="#2f3742" data-raise="1"/>
+  <path d="M97 63L115 63L115 93L97 93Z" fill="#cfe6f2" data-raise="2"/>
+  <path d="M15 0L125 0A5 5 0 0 1 130 5L130 15A5 5 0 0 1 125 20L15 20A5 5 0 0 1 10 15L10 5A5 5 0 0 1 15 0Z" fill="#2f9e6e" data-role="body" data-raise="3"/>
+  <path d="M2 16L21.43 16L21.43 42.29A9.71 9.71 0 0 1 2 42.29ZM40.86 16L60.29 16L60.29 42.29A9.71 9.71 0 0 1 40.86 42.29ZM79.71 16L99.14 16L99.14 42.29A9.71 9.71 0 0 1 79.71 42.29ZM118.57 16L138 16L138 42.29A9.71 9.71 0 0 1 118.57 42.29Z" fill="#2f9e6e" data-role="body" data-raise="4"/>
+  <path d="M21.43 16L40.86 16L40.86 42.29A9.71 9.71 0 0 1 21.43 42.29ZM60.29 16L79.71 16L79.71 42.29A9.71 9.71 0 0 1 60.29 42.29ZM99.14 16L118.57 16L118.57 42.29A9.71 9.71 0 0 1 99.14 42.29Z" fill="#fbf6ea" data-raise="4"/>
+</svg>

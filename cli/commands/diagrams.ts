@@ -1,13 +1,15 @@
 import path from 'node:path'
-import { diagramFile, refuseSecondFile, WorkspaceError } from '../../server'
+import { diagramFile, refuseSecondFile, Workspace, WorkspaceError } from '../../server'
 import type { DiagramInfo } from '../../server'
 import { listCopies } from '../../server/linkedCopies'
 import { copiesSaid } from '../../server/linkedList'
 import { brandsOf } from '../../server/brands'
 import { applyOps, createFromOps, describeCheck, describeDocument, describeFindings, readCheckAsked, summarize } from '../../src/api'
 import type { CheckReport, DocumentSummary, FactoryProblemInfo, OpResult } from '../../src/api'
-import { notReadAsFactory } from '../../src/factory/whileQuiet'
+import { explainsOffer, notReadAsFactory } from '../../src/factory/whileQuiet'
 import { idToCopy, isPlainId, LONGEST_FOUND_ID, show, showBare, showId } from '../../src/api/fields'
+import { copiesBehindSaid, readCopies } from '../../src/api/copiesCheck'
+import type { CopiesBehind } from '../../src/api/copiesCheck'
 import { withEqualJoined } from '../../src/api/equalWarnings'
 import { readNext } from '../../src/api/next'
 import type { NextFacts } from '../../src/api/next'
@@ -37,11 +39,11 @@ import type { Command, Context, Outcome } from '../command'
 import { CliError, EXIT, toCliError, UsageError } from '../errors'
 import { readFactoryFolder } from '../factoryFolder'
 import { fileExists, readSource, sameFolder, writeDiagramFile } from '../files'
-import { counts, jsonPrinted, plural, table } from '../format'
+import { counts, jsonPrinted, plural, resultLine, sentence, table } from '../format'
 import { serverLookedAt, startedApp } from '../host/found'
 import { commandName, webAppWords } from '../host/installed'
 import { stopLine } from '../host/words'
-import { asksSeveral, diagramsAsked, labelsSaid, MOST_NAMED, oneAsked, oneByOne, placeTyped, SEVERAL_OPTIONS } from '../many'
+import { asksSeveral, diagramsAsked, folderTyped, labelsSaid, MOST_NAMED, oneAsked, oneByOne, placeTyped, SEVERAL_OPTIONS } from '../many'
 import { afterMaking } from '../newDiagram'
 import { openOnce } from '../openOnce'
 import { LONGEST_PATH, pathSaid } from '../pathSaid'
@@ -51,6 +53,7 @@ import { describeWhere, expandHome, fileStem, noRevisions, openDiagram, original
 import type { DiagramHandle, Where } from '../where'
 import { asTyped, fixAnswer, fixFound, fixLine, fixSaid, foundAgain, severalFixedSaid, triedSaid, typedAgain, typedOf } from './checkFix'
 import type { FixedOne, Fixing } from './checkFix'
+import { folderBeside, withFilesRead } from './fromFile'
 import { AS_SANKEY, AS_SHAPES, askEachPage, drawnOf, lookedAt, madeOf, makeEachPage, NAMES_A_FILE, readDrawioFileOf, readingFlag, refuseOneNameForSeveral, refuseReplacingItself, refuseWhatMakes } from './newFromDrawio'
 import type { DrawioPageRead, PageAnswer } from './newFromDrawio'
 import { FROM_READS, readFileOf } from './newFromFile'
@@ -145,14 +148,18 @@ interface Replaced {
   changed: boolean
   /** The diagram as "undo" takes it. */
   undo: string
+  /** The diagrams that hold a copy of the one that stood and are behind it now, with the line that says so. */
+  copies?: CopiesBehind & { say: string }
 }
+
+const copiesTyped = (copies: CopiesBehind | undefined, place: string): Replaced['copies'] => copies && { ...copies, say: copiesBehindSaid(copies, { door: 'cli', command: commandName(), place }) }
 
 /** What --replace says of an id that is taken, and how a refusal names the option. */
 const REPLACES: ReplacingDoor = { replace: '--replace', taken: '--replace puts this one in its place, and undo brings the earlier one back. Or give another --id.' }
 
 /** What an answer to --replace says under --json: the same three words from a server, a folder and a file. */
 const replacedAnswer = (replace: boolean, replaced: Replaced | undefined): Record<string, unknown> =>
-  replace ? { created: replaced === undefined, changed: replaced?.changed ?? true, ...(replaced && { before: replaced.before }) } : {}
+  replace ? { created: replaced === undefined, changed: replaced?.changed ?? true, ...(replaced && { before: replaced.before }), ...(replaced?.copies && { copies: replaced.copies }) } : {}
 
 /** The key of an answer under --json that says which id was taken, where it was. */
 const takenKey = ({ taken }: { taken?: string }): { taken?: string } => (taken === undefined ? {} : { taken })
@@ -161,8 +168,11 @@ const takenKey = ({ taken }: { taken?: string }): { taken?: string } => (taken =
 function doneSaid({ where, summary, otherId = [], replaced }: Made): string[] {
   if (replaced === undefined) return [`Created ${where} (${counts(summary)})`, ...otherId]
   if (!replaced.changed) return [`${where} is this drawing already: nothing was written.`]
-  return [`Replaced ${where}: ${counts(summary)} (before: ${show(replaced.before.name)}, ${counts(replaced.before)}).`, `What was changed in it by hand is in the earlier state: ${commandName()} undo ${replaced.undo}`]
+  return [`Replaced ${where}: ${counts(summary)} (before: ${show(replaced.before.name)}, ${counts(replaced.before)}).`, `What was changed in it by hand is in the earlier state: ${commandName()} undo ${replaced.undo}`, ...(replaced.copies ? [replaced.copies.say] : [])]
 }
+
+/** What was put inside which shape, a line for each copy that the operations of a new drawing took: which diagram it is now, and what stayed in the original. */
+const copiedSaid = ({ results = [], replaced }: Made): string[] => (replaced?.changed === false ? [] : results.filter(({ op }) => op === 'insertDiagram').map((result) => sentence(resultLine(result))))
 
 /** What a dry run says of a diagram: what would be made, or stand in the place of another. */
 function wouldSay({ where, summary, otherId = [], replaced }: Made): string {
@@ -306,7 +316,7 @@ async function newDiagram(ctx: Context, args: Parsed, page?: DrawioPageRead, { a
   const id = text(args, 'id')
   const source = text(args, 'from-ops')
   const strict = flag(args, 'strict') === true
-  const drawn = drawing?.ops ?? opsRead ?? (source === undefined ? undefined : await readSource(ctx.io, source).then((read) => readOps(read.text, read.label)))
+  const drawn = drawing?.ops ?? opsRead ?? (source === undefined ? undefined : await readSource(ctx.io, source).then((read) => withFilesRead(readOps(read.text, read.label), folderBeside(ctx.io, source), ctx.io)))
   const worn = wearing(args)
   const ops = worn.length === 0 ? drawn : [...(drawn ?? []), ...worn]
   // The name is held as a workspace holds one, cleaned and cut as a file's reader would: the file keeps what is read from it.
@@ -329,16 +339,18 @@ async function newDiagram(ctx: Context, args: Parsed, page?: DrawioPageRead, { a
     refuseSecondFile(path.dirname(target), target, 'new')
     // Even with no operations, so that the first layer has the id operations promise (l1).
     const brands = brandsOf(path.dirname(target))
-    const built = kept === undefined ? withEqualJoined(createFromOps(nameHeld, ops ?? [], { originals: await originalsBeside(target, ops ?? []), brands, strict })) : worn.length === 0 ? kept : { ...withEqualJoined(applyOps(kept.doc, worn, { brands })) }
+    const originals = await originalsBeside(target, ops ?? [])
+    const built = kept === undefined ? withEqualJoined(createFromOps(nameHeld, ops ?? [], { originals, brands, strict })) : worn.length === 0 ? kept : { ...withEqualJoined(applyOps(kept.doc, worn, { brands })) }
     // What the reading of a file had to say comes before what the brand says.
     const inKept = kept !== undefined && worn.length > 0 ? kept : { results: [], warnings: [] }
     const placed = stands && replace ? await replaceFile(target, built.doc, ctx.io.cwd, asking) : undefined
     if (placed === undefined && !asking) await writeDiagramFile(target, built.doc)
+    const { copies } = asking || placed?.changed === false ? {} : await new Workspace(path.dirname(target)).copiesAfter(fileStem(target), { after: placed?.doc ?? built.doc, originals, anew: true })
     const said = shown(target, ctx.io.cwd)
     made = {
       json: { file: target, name: built.doc.name },
       where: said,
-      replaced: placed && { ...placed, undo: toCopy(said, '<the file>', LONGEST_PATH) },
+      replaced: placed && { ...placed, undo: toCopy(said, '<the file>', LONGEST_PATH), copies: copiesTyped(copies, folderTyped(path.dirname(target))) },
       summary: summarize(placed?.doc ?? built.doc),
       results: ops === undefined ? undefined : [...inKept.results, ...built.results],
       warnings: [...inKept.warnings, ...built.warnings],
@@ -360,7 +372,7 @@ async function newDiagram(ctx: Context, args: Parsed, page?: DrawioPageRead, { a
         hint: created.before === undefined ? afterMaking(created) : `A page that has it open shows this one. Address: ${created.url}`,
         drawing: idInALine(created.id),
         next: readNext(created.next),
-        replaced: created.before && { before: created.before, changed: created.changed !== false, undo: undoInPlace(created.id, ctx.globals) },
+        replaced: created.before && { before: created.before, changed: created.changed !== false, undo: undoInPlace(created.id, ctx.globals), copies: copiesTyped(readCopies(created.copies), placeTyped(ctx.globals)) },
       }
     } else {
       noRevisions(ifRevision)
@@ -379,14 +391,14 @@ async function newDiagram(ctx: Context, args: Parsed, page?: DrawioPageRead, { a
         hint: `No server is running: start one with "${commandName()} serve --background" to open it in the app.`,
         drawing: idInALine(created.id),
         next: created.next,
-        replaced: created.before && { before: created.before, changed: created.changed !== false, undo: undoInPlace(created.id, ctx.globals) },
+        replaced: created.before && { before: created.before, changed: created.changed !== false, undo: undoInPlace(created.id, ctx.globals), copies: copiesTyped(readCopies(created.copies), placeTyped(ctx.globals)) },
       }
     }
   }
-  if (asking) return { json: { ...wouldBe(made.json), ...replacedAnswer(replace, made.replaced), results: made.results ?? [], warnings: made.warnings, summary: made.summary }, text: wouldSay(made), warnings: made.warnings, done: [] }
+  if (asking) return { json: { ...wouldBe(made.json), ...replacedAnswer(replace, made.replaced), results: made.results ?? [], warnings: made.warnings, summary: made.summary }, text: [wouldSay(made), ...copiedSaid(made)].join('\n'), warnings: made.warnings, done: [] }
   const done = doneSaid(made)
   const brandSaid = worn.length === 0 || made.replaced?.changed === false ? undefined : made.results?.at(-1)?.say
-  const said = made.replaced?.changed === false ? done : [...done, ...(brandSaid === undefined ? [] : [brandSaid]), made.hint]
+  const said = made.replaced?.changed === false ? done : [...done, ...copiedSaid(made), ...(brandSaid === undefined ? [] : [brandSaid]), made.hint]
   const next = made.replaced?.changed === false || made.next === undefined ? undefined : nextTyped(made.next, made.drawing, file === undefined ? placeTyped(ctx.globals) : '')
   const json = { ...made.json, ...replacedAnswer(replace, made.replaced), results: made.results ?? [], warnings: made.warnings, summary: made.summary }
   if (folder === undefined || drawing === undefined) return { json, text: said.join('\n'), warnings: made.warnings, next, done }
@@ -754,7 +766,7 @@ Examples
  * (the Build view's, `superglass factory`'s and get_factory's), each numbered, by its group, with its sentence and
  * under it its fixes by name. Empty when there is nothing to fix.
  */
-export function toFixText(problems: ReadonlyArray<Pick<FactoryProblemInfo, 'level' | 'group' | 'code' | 'say' | 'fixes' | 'ops'>>): string {
+export function toFixText(problems: ReadonlyArray<Pick<FactoryProblemInfo, 'level' | 'group' | 'code' | 'say' | 'fixes' | 'ops'> & { at?: FactoryProblemInfo['at'] }>): string {
   if (problems.length === 0) return ''
   const count = (level: string): number => problems.filter((problem) => problem.level === level).length
   const counted = [count('error') > 0 ? `${count('error')} will not run` : '', count('warning') > 0 ? `${count('warning')} worth fixing` : '', count('hint') > 0 ? plural(count('hint'), 'idea') : ''].filter(Boolean)
@@ -764,7 +776,8 @@ export function toFixText(problems: ReadonlyArray<Pick<FactoryProblemInfo, 'leve
     const under = [...(problem.fixes.length > 0 ? [`Fixes: ${problem.fixes.map((fix) => JSON.stringify(fix)).join(' · ')}`] : []), ...(problem.ops === undefined ? [] : [problem.ops])]
     return [line, ...under.map((one) => `  ${' '.repeat(number.length)}${one}`)]
   })
-  return `\n\nAs a factory, to fix (${counted.join(', ')}):\n${lines.join('\n')}`
+  const offer = explainsOffer(problems)
+  return `\n\nAs a factory, to fix (${counted.join(', ')}):\n${[...lines, ...(offer === null ? [] : [`  ${offer}`])].join('\n')}`
 }
 
 /** The command that lists the factory's findings of a diagram, for a person to copy: it names the diagram as it was typed, only where a shell hands it on as it is. */
@@ -930,7 +943,7 @@ Examples
     if (one !== undefined) return { json: answer, text: `${said}\n\nThe factory's findings are of the whole drawing: ${factoryOfIt(written)}.${last}`, ...ending }
     // Of the factory, the findings alone; a drawing marked as not meant to run says so where the list stands.
     const { problems, marked } = await handle.factory({ only: 'findings' })
-    return { json: { ...answer, factory: problems }, text: `${said}${marked === undefined ? '' : `\n\n${notReadAsFactory(factoryOfIt(written))}`}${toFixText(problems)}${last}`, ...ending }
+    return { json: { ...answer, factory: problems }, text: `${said}${marked === undefined ? '' : `\n\n${notReadAsFactory(marked, factoryOfIt(written))}`}${toFixText(problems)}${last}`, ...ending }
   },
 }
 

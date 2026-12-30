@@ -1,16 +1,19 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { isDeepStrictEqual } from 'node:util'
 import { closest, isPlainId, isRecord, LONGEST_ID, show, showBare, showId, showLines, showSome, showWhole } from '../src/api/fields'
-import { keptOfBrand } from '../src/look/brand'
+import { FONT_CUTS, lettersOf } from '../src/files/fontCut'
+import type { FontCutName } from '../src/files/fontCut'
+import { FONT_LIMITS } from '../src/files/fontRead'
+import { fontKeptSays, keptOfBrand } from '../src/look/brand'
 import type { Brand } from '../src/look/brand'
 import { brandFrom, NOTHING_TO_TAKE } from '../src/look/brandFrom'
-import { BRAND_FORMAT, BRAND_LIMITS, BRAND_VERSION, rulesLeftSays } from '../src/look/brandRead'
+import { BRAND_FORMAT, BRAND_LIMITS, BRAND_VERSION, picturesLeftSay, rulesLeftSays } from '../src/look/brandRead'
 import { cutTo } from '../src/model/line'
 import type { ArchDocument } from '../src/model/types'
 import { count as counted } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
 import { noRouteSaid } from './addressWritten'
-import { brandAt, brandFile, brandIds, folderStands, isBrandId, layBrand, MOST_BRANDS, NOT_JUDGED, removeBrandFile } from './brands'
+import { brandAt, brandFile, brandIds, folderStands, fontFilesOf, isBrandId, layBrand, layFont, MOST_BRANDS, NOT_JUDGED, removeBrandFile } from './brands'
 import { slugify, WorkspaceError } from './workspace'
 import type { Workspace } from './workspace'
 
@@ -21,6 +24,7 @@ import type { Workspace } from './workspace'
  * - `GET /api/brands/<id>`: one, as its file says it.
  * - `PUT /api/brands/<id>`: keeps the brand that is the body, or takes it out of a diagram: `{ "from": "<diagram>", "name"?, "logo"? }`. Where one stands it is refused with 409, but with `?replace=true`.
  * - `DELETE /api/brands/<id>`: removes its file.
+ * - `PUT /api/brands/<id>/font`: gives it a font: the body is the bytes of a .ttf or a .woff. `?cut=bold` is the bold cut, `?name=` what the font is called, and `?replace=true` puts it in the place of one that the brand has.
  */
 
 /** A brand in the list: what it holds, or why it is not read. */
@@ -55,6 +59,22 @@ export interface BrandSaved {
   /** Of a brand that was taken from a diagram: what was taken and what was left, a phrase or a sentence each. */
   took?: string[]
   left?: string[]
+  text: string
+}
+
+export interface BrandFontSaved {
+  id: string
+  /** What the font is called. */
+  font: string
+  cut: FontCutName
+  /** The file, with its folder. */
+  file: string
+  /** How many letters, digits and marks were measured. */
+  letters: number
+  /** False where the brand had this very file already: nothing was written. */
+  changed: boolean
+  wornAsItWas: string[]
+  warnings: string[]
   text: string
 }
 
@@ -94,12 +114,28 @@ const laidBy = (id: string): string => `{ "op": "setSettings", "brand": "${id}" 
 const NO_BRANDS = `This workspace has no brand yet. ${NAME.command} brand from <diagram> --as <id> takes it from a diagram that looks right (tool: save_brand), and ${NAME.command} brand add <file.json> --as <id> keeps one that you wrote.`
 
 /** The refusal of an id that no brand can have, with one that it can. */
-function refuseNoId(id: string): void {
+export function refuseNoId(id: string): void {
   if (isBrandId(id)) return
   if (isPlainId(id)) throw new WorkspaceError('invalid', `No brand can have the id "${id}": ${laidBy(id)} takes the brand off a drawing. Use another, such as "plain".`)
   const near = /[a-z0-9]/i.test(id) ? slugify(id) : undefined
   throw new WorkspaceError('invalid', `The id of a brand has 1 to ${LONGEST_ID} lower-case letters, digits, "-" or "_", and starts with a letter or a digit; got ${showId(id)}.${near === undefined ? '' : ` Use "${near}".`}`)
 }
+
+/** The disk did not let a brand be written or taken away. */
+class BrandNotWritten extends Error {}
+
+/** What the disk said, for the failures that a person can do something about. */
+const DISK_SAID: Readonly<Record<string, string>> = {
+  ENOSPC: 'the disk is full',
+  EDQUOT: 'your room on the disk is used up',
+  EROFS: 'the disk can only be read',
+  EACCES: 'the folder "brands" may not be written to',
+  EPERM: 'the folder "brands" may not be written to',
+}
+
+/** What came of a file that the disk did not let be written or taken away, with its reason. */
+const diskSaid = (id: string, did: string, code: string, then: string): BrandNotWritten => new BrandNotWritten(`${brandFile(id)} could not be ${did}: ${DISK_SAID[code] ?? code}. ${then}`)
+const standsStill = (id: string): string => `The brand "${id}" stands as it was.`
 
 /** Refuses to go on where something else stands under the name of the folder. */
 function refuseOtherFolder(dir: string): void {
@@ -125,7 +161,8 @@ export function listBrands(dir: string): BrandsListed {
   if (brands.length === 0) return { brands, more, text: NO_BRANDS }
   const width = Math.max(...brands.map(({ id }) => id.length))
   const lines = brands.map((one) => `${one.id.padEnd(width)}  ${'error' in one ? `cannot be read: ${showBare(one.error)}` : `${showWhole(one.name)}, ${figured(one)}${one.font === undefined ? '' : `, font ${showWhole(one.font)}`}${one.logo ? ', a logo' : ''}`}`)
-  return { brands, more, text: [...lines, ...(more ? ['More files lie in the folder "brands" than are listed here.'] : []), '', `On a whole drawing: ${laidBy(brands[0].id)}`].join('\n') }
+  const laid = brands.find((one) => !('error' in one))
+  return { brands, more, text: [...lines, ...(more ? ['More files lie in the folder "brands" than are listed here.'] : []), ...(laid === undefined ? [] : ['', `On a whole drawing: ${laidBy(laid.id)}`])].join('\n') }
 }
 
 export function showBrand(dir: string, id: string): BrandShown {
@@ -134,7 +171,7 @@ export function showBrand(dir: string, id: string): BrandShown {
   const found = brandAt(dir, id)
   if (!found) throw noBrand(dir, id)
   if ('unreadable' in found) throw new WorkspaceError('unreadable', `${brandFile(id)} cannot be read as a brand: ${found.unreadable}`)
-  return { id, brand: found.written, text: [showLines(JSON.stringify(found.written, null, 2)), rulesLeftSays(found.left)].filter(Boolean).join('\n') }
+  return { id, brand: found.written, text: [showLines(JSON.stringify(found.written, null, 2)), rulesLeftSays(found.left), picturesLeftSay(found.picturesLeft)].filter(Boolean).join('\n') }
 }
 
 /** The diagrams of the workspace that wear the brand of this id, but not as it is now. */
@@ -149,8 +186,22 @@ async function wornAsItWas(workspace: Workspace, id: string, brand: Brand): Prom
   return worn
 }
 
-/** Keeps a brand under an id. `replace`: one that stands there gives way. `taken`: what is said of a brand that was taken from a diagram. */
-export async function saveBrand(workspace: Workspace, id: string, sent: unknown, replace: boolean, taken?: { took: string[]; left: string[] }): Promise<BrandSaved> {
+/** What is said of the diagrams that wear an earlier state of a brand; nothing where none does. */
+const wornSays = (worn: readonly string[]): string =>
+  worn.length === 0 ? '' : `${worn.length === 1 ? '1 diagram wears it as it was' : `${worn.length} diagrams wear it as it was`}: ${showSome(worn, showWhole, 20)}. Lay it anew on each with the line below.`
+
+/** The command that gives a brand its font. */
+const fontLine = (id: string): string => `${NAME.command} brand font ${id} <file.ttf> [--bold <file.ttf>]`
+
+/** What is said of a brand that was taken from a diagram; `lost`: what of the brand that stood there did not come along, a sentence each. */
+interface Taken {
+  took: string[]
+  left: string[]
+  lost: string[]
+}
+
+/** Keeps a brand under an id. `replace`: one that stands there gives way. */
+export async function saveBrand(workspace: Workspace, id: string, sent: unknown, replace: boolean, taken?: Taken): Promise<BrandSaved> {
   refuseNoId(id)
   refuseOtherFolder(workspace.dir)
   const written = layBrand(workspace.dir, id, sent, replace)
@@ -158,28 +209,33 @@ export async function saveBrand(workspace: Workspace, id: string, sent: unknown,
     const { faults } = written
     throw new WorkspaceError('invalid', `${faults.length === 1 ? 'The brand cannot be kept' : `The brand has ${faults.length} faults, and nothing was kept`}: ${faults.join(' ')}`)
   }
+  if ('failed' in written) throw diskSaid(id, 'written', written.failed, written.stood ? standsStill(id) : 'Nothing was kept.')
   if ('refused' in written) {
     if (written.refused === 'stands') throw new WorkspaceError('exists', `There is a brand "${id}" already, and it was left as it is. To put this one in its place, with no undo: --replace, or "replace": true (?replace=true over HTTP).`)
     if (written.refused === 'full') throw new WorkspaceError('invalid', `A workspace keeps ${MOST_BRANDS} brands at most.`)
     throw new WorkspaceError('unreadable', `${brandFile(id)} is a folder: nothing was written.`)
   }
-  const { brand, warnings, replaced, changed } = written
+  const { brand, absent, replaced, changed } = written
+  const warnings = [...(taken?.lost ?? []), ...written.warnings, ...absent.map((one) => `${one} Give the brand its font: ${fontLine(id)}`), picturesLeftSay(written.picturesLeft)].filter(Boolean)
   const worn = replaced ? await wornAsItWas(workspace, id, brand) : []
   const name = showWhole(brand.name)
   const lines = [
     `${!changed ? `The brand "${id}" is this already: ${name}` : `${replaced ? 'Replaced' : 'Kept'} the brand "${id}": ${name}`}, ${figured(figures(brand))}.`,
-    worn.length === 0 ? '' : `${worn.length === 1 ? '1 diagram wears it as it was' : `${worn.length} diagrams wear it as it was`}: ${showSome(worn, showWhole, 20)}. Lay it anew on each with the line below.`,
+    wornSays(worn),
     ...linesOf('Taken from the diagram:', taken?.took ?? []),
     ...linesOf('Left:', taken?.left ?? []),
     `On a whole drawing: ${laidBy(id)}`,
   ]
-  return { id, ...figures(brand), replaced, changed, wornAsItWas: worn, warnings, ...taken, text: lines.filter(Boolean).join('\n') }
+  return { id, ...figures(brand), replaced, changed, wornAsItWas: worn, warnings, ...(taken && { took: taken.took, left: taken.left }), text: lines.filter(Boolean).join('\n') }
 }
 
-/** The pictures of the brand that stands under an id. */
-function picturesAt(dir: string, id: string): Record<string, string> {
+/** The pictures of the brand that stands under an id, and what is said of those that cannot be had. */
+function picturesAt(dir: string, id: string): { pictures: Record<string, string>; lost: string[] } {
   const stands = brandAt(dir, id)
-  return (stands && 'brand' in stands && stands.brand.pictures) || {}
+  if (!stands) return { pictures: {}, lost: [] }
+  if ('unreadable' in stands) return { pictures: {}, lost: [`The brand that stood here could not be read, so a logo or another picture in it did not come along: ${showBare(stands.unreadable)}`] }
+  const { brand, picturesLeft } = stands
+  return { pictures: brand.pictures ?? {}, lost: picturesLeft ? [`Of the brand that stood here: ${picturesLeftSay(picturesLeft)}`] : [] }
 }
 
 /** What else is said of a brand that is taken from a drawing: what it is called (absent, as the drawing is), and its logo as SVG. */
@@ -191,13 +247,13 @@ export interface BrandToTake {
 /** Keeps the brand of a drawing under an id: its colours, its lines and the rules that its shapes show. A drawing has no pictures of a brand, so those of one that it takes the place of stay. */
 export function saveBrandOf(workspace: Workspace, id: string, document: ArchDocument, { name, logo }: BrandToTake, replace: boolean): Promise<BrandSaved> {
   refuseNoId(id)
-  const kept = replace ? picturesAt(workspace.dir, id) : {}
+  const { pictures: kept, lost } = replace ? picturesAt(workspace.dir, id) : { pictures: {}, lost: [] }
   const pictures = { ...kept, ...(logo !== undefined && { logo }) }
   const from = brandFrom(document, name ?? cutTo(document.name, BRAND_LIMITS.name))
   if (!from) throw new WorkspaceError('invalid', `There is no brand to take from ${showWhole(document.name)}. ${NOTHING_TO_TAKE}`)
   const stay = Object.keys(kept).filter((one) => logo === undefined || one !== 'logo')
   const took = [...from.took, ...(logo === undefined ? [] : ['the logo that was sent']), ...(stay.length > 0 ? [`of the brand that stood here its pictures: ${showSome(stay, show, 8)}`] : [])]
-  return saveBrand(workspace, id, Object.keys(pictures).length === 0 ? from.file : { ...from.file, pictures }, replace, { took, left: from.left })
+  return saveBrand(workspace, id, Object.keys(pictures).length === 0 ? from.file : { ...from.file, pictures }, replace, { took, left: from.left, lost })
 }
 
 /** Keeps what is sent under an id: a brand, or `{ "from": "<diagram>", "name"?, "logo"? }`, which takes it out of a diagram of the workspace. */
@@ -213,13 +269,43 @@ export async function putBrand(workspace: Workspace, id: string, sent: unknown, 
   return saveBrandOf(workspace, id, (await workspace.get(from)).document, { name, logo }, replace)
 }
 
+/** Gives a brand of the workspace the file of one cut of its font. */
+export async function saveFont(workspace: Workspace, id: string, cut: FontCutName, bytes: Uint8Array, name: string | undefined, replace: boolean): Promise<BrandFontSaved> {
+  refuseNoId(id)
+  refuseOtherFolder(workspace.dir)
+  const written = layFont(workspace.dir, id, cut, bytes, name, replace)
+  if ('faults' in written) throw new WorkspaceError('invalid', `The font was not taken, and the brand is as it was. ${written.faults.join(' ')}`)
+  if ('failed' in written) throw diskSaid(id, 'given its font', written.failed, standsStill(id))
+  if ('refused' in written) {
+    if (written.refused === 'none') throw noBrand(workspace.dir, id)
+    if (written.refused === 'stands') throw new WorkspaceError('exists', `The brand "${id}" has a ${cut} font file already, and it was left as it is. To put this one in its place, with no undo: --replace (?replace=true over HTTP).`)
+    if (written.refused === 'regular') throw new WorkspaceError('invalid', `The brand "${id}" has no regular font yet, and a bold one goes with it. Give both: ${fontLine(id)}`)
+    throw new WorkspaceError('invalid', 'The font does not say its name. Say what it is called: --name "<name>" (?name= over HTTP).')
+  }
+  const { brand, file, font, changed } = written
+  const kept = brand.font ?? { name: '' }
+  const letters = lettersOf(font)
+  const worn = changed ? await wornAsItWas(workspace, id, brand) : []
+  const lines = [
+    `The brand "${id}" ${changed ? 'has' : 'had'} the font ${showWhole(kept.name)}${changed ? '' : ' already'}, ${cut}: ${file}, ${counted(letters)} letters measured.`,
+    'You need the right to use this font: its licence says what you may do with it.',
+    fontKeptSays(kept),
+    wornSays(worn),
+    `On a whole drawing: ${laidBy(id)}`,
+  ]
+  const warnings = font.viewOnly ? ['This font says that it may be put into files to be seen and printed, and not to be edited (fsType 4).'] : []
+  return { id, font: kept.name, cut, file, letters, changed, wornAsItWas: worn, warnings, text: lines.filter(Boolean).join('\n') }
+}
+
 export function removeBrand(dir: string, id: string): BrandRemoved {
   refuseNoId(id)
   refuseOtherFolder(dir)
+  const files = fontFilesOf(dir, id)
   const removed = removeBrandFile(dir, id)
+  if (typeof removed === 'object') throw diskSaid(id, 'removed', removed.failed, standsStill(id))
   if (removed === 'other') throw new WorkspaceError('unreadable', `${brandFile(id)} is no plain file, such as a link: it was left.`)
   if (!removed) throw noBrand(dir, id)
-  return { id, deleted: true, text: `Removed the brand "${id}". A drawing that wears it keeps its colours and its rules.` }
+  return { id, deleted: true, text: `Removed the brand "${id}". A drawing that wears it keeps its colours and its rules.${files.length === 0 ? '' : ` Files of its font are left where they are, in the folder "brands": ${files.join(', ')}.`}` }
 }
 
 export interface BrandRequest {
@@ -231,6 +317,8 @@ export interface BrandRequest {
   workspace: Workspace
   /** The body as JSON, held to so many bytes. */
   readBody: (most: number, says: string) => Promise<unknown>
+  /** The body as it came, held to so many bytes. */
+  readBytes: (most: number, says: string) => Promise<Uint8Array>
   allow: (...methods: string[]) => void
   send: (res: ServerResponse, status: number, body: unknown, headers?: Record<string, string>) => void
   fail: (status: number, message: string) => never
@@ -239,8 +327,27 @@ export interface BrandRequest {
 /** The most bytes of the body of a PUT: a brand of the size that is read, and the blanks of one that was written for a person. */
 const MOST_BODY_BYTES = 256 * 1024
 
-export async function brandRoute({ req, res, parts, query, workspace, readBody, allow, send, fail }: BrandRequest): Promise<void> {
-  const [id] = parts
+/** Answers a request for a brand; where the disk did not take what was to be written, with its reason. */
+export async function brandRoute(request: BrandRequest): Promise<void> {
+  try {
+    await brandAnswered(request)
+  } catch (error) {
+    if (error instanceof BrandNotWritten) return request.fail(500, error.message)
+    throw error
+  }
+}
+
+async function brandAnswered({ req, res, parts, query, workspace, readBody, readBytes, allow, send, fail }: BrandRequest): Promise<void> {
+  const [id, more] = parts
+  const replace = ['1', 'true'].includes(query.get('replace') ?? '')
+  if (parts.length === 2 && more === 'font') {
+    allow('PUT')
+    const cut = query.get('cut') ?? 'regular'
+    const known = FONT_CUTS.find((one) => one === cut)
+    if (!known) return fail(400, `"cut" is ${FONT_CUTS.map((one) => `"${one}"`).join(' or ')}, not ${show(cut)}.`)
+    const bytes = await readBytes(FONT_LIMITS.bytes, `A font file is ${FONT_LIMITS.bytes / 1024} KB at the most. Give one with fewer letters, such as its Latin part.`)
+    return send(res, 200, await saveFont(workspace, id, known, bytes, query.get('name') ?? undefined, replace))
+  }
   if (parts.length > 1) return fail(404, noRouteSaid(req.method ?? 'GET', `/api/brands/${parts.join('/')}`))
   if (id === undefined) {
     allow('GET')
@@ -250,6 +357,6 @@ export async function brandRoute({ req, res, parts, query, workspace, readBody, 
   if (req.method === 'GET') return send(res, 200, showBrand(workspace.dir, id))
   if (req.method === 'DELETE') return send(res, 200, removeBrand(workspace.dir, id))
   const body = await readBody(MOST_BODY_BYTES, `The body of a brand is ${MOST_BODY_BYTES / 1024} KB at the most.`)
-  const saved = await putBrand(workspace, id, body, ['1', 'true'].includes(query.get('replace') ?? ''))
+  const saved = await putBrand(workspace, id, body, replace)
   return send(res, saved.replaced ? 200 : 201, saved)
 }

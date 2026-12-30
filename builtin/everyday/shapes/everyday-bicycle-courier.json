@@ -1,0 +1,11 @@
+{
+  "name": "Bicycle courier",
+  "hint": "Rides a bike to bring small things fast",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#1f9e9a" },
+  "words": "bike cyclist messenger rider delivery",
+  "run": { "by": "person", "takes": 1800 },
+  "order": 5600
+}

@@ -98,7 +98,7 @@ export function tidyConnectors(): void {
   }
   useDoc.getState().apply((draft) => {
     for (const planned of changed) writeRoute(draft.edges[planned.id], planned)
-  })
+  }, { placesOfFile: true })
   // The store kept none of it and said why.
   if (currentDoc() === doc) return
   toast(tidiedToast(changed.length, plan.handMadeGone, shortcutLabel('edit.undo')), 'success')
@@ -152,7 +152,7 @@ interface Arranging {
 
 function arranging(): Arranging {
   const fromPhaseOn = laterPhaseInHand()
-  return { fromPhaseOn, doc: moveStartsIn(fromPhaseOn) }
+  return { fromPhaseOn, doc: fromPhaseOn ? moveStartsIn(true) : currentDoc() }
 }
 
 export function arrangeShapes(direction: LayoutDirection): void {
@@ -241,7 +241,7 @@ function writeInEveryPhase(plan: ArrangePlan): RouteFacts {
   useDoc.getState().apply((draft) => {
     writePlaces(draft, plan)
     for (const planned of Object.values(plan.edges)) writeRoute(draft.edges[planned.id], planned)
-  })
+  }, { placesOfFile: true })
   return plan
 }
 
@@ -275,7 +275,7 @@ function writeFromPhaseOn(plan: ArrangePlan, was: ArchDocument): RouteFacts {
     if (routes.length > 0) {
       useDoc.getState().apply((draft) => {
         for (const planned of routes) writeRoute(draft.edges[planned.id], planned)
-      })
+      }, { placesOfFile: true })
     }
     const ranThrough = connectorsThrough(was)
     const reach = new Set(reachableEdges().map((edge) => edge.id))
@@ -285,7 +285,7 @@ function writeFromPhaseOn(plan: ArrangePlan, was: ArchDocument): RouteFacts {
       through: through.length,
       throughOffStage: through.filter((id) => !reach.has(id)).length,
     }
-  })
+  }, true)
 }
 
 /**

@@ -10,7 +10,7 @@ import { withRim } from '../../inside/rimBox'
 import { fadeDistances, withoutCut } from '../../layerDive'
 import { handedToTheStage } from '../../readersStage'
 import * as THREE from 'three'
-import { boxCorners, fitBox, groundLevel, visibleElevations } from '../bounds'
+import { boxCorners, fitBox, groundLevel, namesOfRows, visibleElevations } from '../bounds'
 import { BAR_CORNER, BAR_ROOM, FIT_PADDING, FULL_TAN, MAX_FIT_SCALE, MAX_SCALE, MIN_SCALE } from '../constants'
 import { cubeCorner } from '../cubeShown'
 import { shapesFramedAlone, shapesInSight } from '../fitNow'
@@ -18,6 +18,7 @@ import { MOST_GIVEN } from '../freePart'
 import { clamp, frameCorners, partFrame, scaleForDistance, targetAtScale, viewBasis, viewHolds, viewProjector } from '../math'
 import type { Framing, Placement, StagePart, Viewport } from '../math'
 import { nameTabsOnStage } from '../sheets/nameTabs'
+import { rowNameGrowth } from '../sheets/rowNames'
 import { nameColumns, namePlate, NAMES_BACK_OFF, plateCorners, platesOf } from '../sheets/namePlate'
 import { layerSheet, nameRim } from '../sheets/sheetBox'
 import { roughTabWidth, tabLabel } from '../sheets/tabSlide'
@@ -443,11 +444,15 @@ function framedPart(doc: ArchDocument, subject: Subject, azimuth: number, polar:
   const { ids, everything, shown, names, named, padding, reserve } = subject
   const ui = useUI.getState()
   // The reach of the sheets' names is toward the reader: past the north edges when the view looks from the north.
-  const corners = boxCorners(withRim(fitBox(doc, ids, opts.spatial, shown, Math.cos(azimuth) < 0), everything && !shown, opts.into ?? part ?? viewport))
+  const cornersWith = (namesGrown: number) => boxCorners(withRim(fitBox(doc, ids, opts.spatial, shown, Math.cos(azimuth) < 0, namesGrown), everything && !shown, opts.into ?? part ?? viewport))
   // What floats over the stage is there with the interface, as the bars are, or before a room, where a slide's
   // title stands (`standsBeforeARoom` of ../freeNow.ts); a part that is named counts always.
   const free = opts.into ?? (reserve > 0 || ui.presenting ? (part ?? null) : null)
-  const framing = frameCorners(corners, azimuth, polar, viewport, padding, opts.lens ? FULL_TAN : null, reserve, free)
+  const framedWith = (namesGrown: number) => frameCorners(cornersWith(namesGrown), azimuth, polar, viewport, padding, opts.lens ? FULL_TAN : null, reserve, free)
+  const framing = framedWith(1)
+  // The names beside the rows of a flat view keep a size to read, so the room that they need is that of the scale they are framed at.
+  const rows = everything && !shown && !opts.spatial ? namesOfRows(doc) : null
+  for (let round = 0; rows && round < CLOSE_ROUNDS; round++) Object.assign(framing, framedWith(rowNameGrowth(rows.names, framing.scale)))
   // A framing into a part of the stage is about that part's middle, and its target moves with its scale.
   const into = partFrame(viewport, free, reserve)
   const fitted: Framing = { target: framing.target, scale: framing.scale }

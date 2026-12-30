@@ -2,6 +2,7 @@ import { phaseForNew } from '../../commands/context'
 import { comesAfter, comesAfterFirst, goneBy } from '../../model/goneByPhase'
 import { movableIds } from '../../model/lineUp'
 import type { ArchDocument, ID } from '../../model/types'
+import { apartOnStage } from '../../store/apartOnStage'
 import { useDoc } from '../../store/docStore'
 import { withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
@@ -36,11 +37,11 @@ export function laterPhaseInHand(): boolean {
 /**
  * The drawing that a move or a size made by hand takes its starts from: as the stage draws it where the act
  * counts from the phase in hand on, so that what is moved, sized, lined up and routed is what is seen; the file
- * where the act is of every phase.
+ * where the act is of every phase, with its layers where the view shows them (`apartOnStage`).
  */
 export function moveStartsIn(fromPhaseOn: boolean): ArchDocument {
   const { doc } = useDoc.getState()
-  return fromPhaseOn ? withShapesOnStage(doc) : doc
+  return fromPhaseOn ? withShapesOnStage(doc) : apartOnStage(doc)
 }
 
 

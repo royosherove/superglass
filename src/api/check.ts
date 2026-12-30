@@ -10,6 +10,7 @@ import { linesPass } from '../model/crossed'
 import { flattenToRoot } from '../model/diagrams'
 import type { PlacedNode } from '../model/diagrams'
 import { homeLoopsOf } from '../model/homeLoop'
+import { visibleNodes } from '../model/layers'
 import { openLaidApart } from '../model/layersApart'
 import { ownCopy } from '../model/ownCopy'
 import { withPrompt } from '../model/prompt'
@@ -21,12 +22,15 @@ import { CONNECTOR_TEXT_SIZE, connectorTextSize } from '../model/textSize'
 import type { AnchorSide, ArchDocument, DiagramContent, EdgeItem, ID, NodeItem, Vec3 } from '../model/types'
 import { wordsAreAll } from '../model/wordsAreAll'
 import { monoCovers, monoText } from '../look/mono'
+import { LEAST_SEEN_OPACITY } from '../solid/look'
 import { FACE_INSET, faceLabelBox } from '../scene/nodes/labelLayout'
 import { fitScale, fontVariant, layoutText, MIN_FIT } from '../scene/nodes/textFit'
 import { diagramAsked, insideNamed, MAIN_DIAGRAM } from './asked'
 import type { CheckAsked } from './asked'
 import { bandSteps, checkSteps, CheckStopped, findingSteps, labelSteps, layingSteps, ROUTES_OF_A_LOOP, routeSteps, STEPS_OF_A_BEND_POINT, STEPS_OF_A_LEG_AT_A_SHAPE, STEPS_OF_A_SEARCH_STEP, STEPS_OF_A_LOOP, STEPS_OF_A_SANKEY_AT_A_SHAPE, STEPS_OF_A_ZONE, STEPS_OF_A_ZONE_EDGE, STEPS_OF_TWO_BEND_POINTS, STEPS_OF_TWO_CONNECTORS, STEPS_OF_TWO_LEGS, TOO_LARGE } from './checkBound'
 import type { CheckSteps } from './checkBound'
+import { crowdedWords } from './crowdedWords'
+import type { Sight } from './crowdedWords'
 import { cutsBetween, drawnConnectors, planLegs } from './connectorCrossings'
 import { emptyDiagramSaid, emptyLayersOf, namedLayersSaid, unusedLayerSaid } from './emptySaid'
 import { LONGEST_SHOWN, show, showSome, showWhole } from './fields'
@@ -40,6 +44,7 @@ import { levelsOf, openersOf } from './levels'
 import type { Level } from './levels'
 import { unreadFound, unreadNames } from './namesRead'
 import { opened, PICTURE_SIZE, smallNamesIn, smallWords } from './pictureNames'
+import { segmentHits } from './segmentHits'
 import { barsNotFollowed, fullestColumn, namesRoom, sankeyCrowded, sankeyNotFollowed, sankeysSaid, sankeyUneven, thinBands, unevenBars } from './sankeyRead'
 
 /**
@@ -82,6 +87,8 @@ export type FindingKind =
   | 'empty-layer'
   /** A name whose colour somebody set cannot be told from what it stands on (./namesRead.ts). */
   | 'name-unread'
+  /** A copy inside a shape is behind its original (./copiesCheck.ts): only who has the workspace finds it. */
+  | 'copy-behind'
   /** The check stopped at its bound (./checkBound.ts): the drawing is too large to check whole. */
   | 'too-large'
 
@@ -101,12 +108,12 @@ export interface Finding {
 
 /** What the check says beside its findings: nothing to fix, and worth a look. */
 export interface CheckNote {
-  /** A Sankey has bars that take in and send on unequal amounts; a Sankey says a place by hand for bars and does not follow it; shapes say a prompt that their first line does not begin with; layers that somebody named hold nothing; a diagram inside a shape holds nothing; connectors cross; in 3D a shape hides a name, or words lie on an arrowhead. */
-  kind: 'sankey-uneven' | 'sankey-not-followed' | 'prompt-missing' | 'empty-layer' | 'empty-diagram' | 'crossings' | 'hidden-in-3d' | 'words-on-head'
+  /** A Sankey has bars that take in and send on unequal amounts; a Sankey says a place by hand for bars and does not follow it; shapes say a prompt that their first line does not begin with; layers that somebody named hold nothing; a diagram inside a shape holds nothing; connectors cross; the labels of two connectors read as one, in the flat view or in 3D; in 3D a shape hides a name, a line runs through one, or words lie on an arrowhead; the original of a copy cannot be read; a part of a figure is so see-through that nobody sees it. */
+  kind: 'sankey-uneven' | 'sankey-not-followed' | 'prompt-missing' | 'empty-layer' | 'empty-diagram' | 'crossings' | 'hidden-in-3d' | 'words-on-head' | 'name-crossed' | 'labels-crowded' | 'copy-original' | 'part-unseen'
   /** One sentence, naming the Sankey by its id and its bars by label and id, the shapes by label and id, the layers by name and id, or the diagram by the shape that opens it. */
   message: string
   shapes: ID[]
-  /** Of words on an arrowhead alone: the connectors whose words they are. */
+  /** Of words on an arrowhead and of crowded labels the connectors whose words they are; of a name with a line through it, the connector of that line. */
   connectors?: ID[]
   /** Of empty layers alone: those layers. */
   layers?: ID[]
@@ -163,27 +170,6 @@ function reachOf(path: readonly Vec3[]): Rect2 {
 /** True when two rectangles have a point in common, their edges counted: a path can pass through a rectangle only where its own `reachOf` meets it so. */
 function meets(a: Rect2, b: Rect2): boolean {
   return a.minX <= b.maxX && a.maxX >= b.minX && a.minZ <= b.maxZ && a.maxZ >= b.minZ
-}
-
-/** True when the segment from p to q passes through the rectangle (Liang-Barsky). */
-export function segmentHits(p: Vec3, q: Vec3, r: Rect2): boolean {
-  let t0 = 0
-  let t1 = 1
-  const dx = q.x - p.x
-  const dz = q.z - p.z
-  const clip = (denominator: number, numerator: number): boolean => {
-    if (denominator === 0) return numerator >= 0
-    const t = numerator / denominator
-    if (denominator < 0) {
-      if (t > t1) return false
-      if (t > t0) t0 = t
-    } else {
-      if (t < t0) return false
-      if (t < t1) t1 = t
-    }
-    return true
-  }
-  return clip(-dx, p.x - r.minX) && clip(dx, r.maxX - p.x) && clip(-dz, p.z - r.minZ) && clip(dz, r.maxZ - p.z) && t1 - t0 > 1e-6
 }
 
 function name(node: NodeItem): string {
@@ -698,11 +684,11 @@ function emptyNotes(content: DiagramContent, diagram: ID | undefined, openers: r
 /**
  * The notes of what one diagram draws: of each Sankey with bars that take in and send on unequal amounts, one, and one of
  * each that says a place by hand for bars and does not follow it; and one of the shapes whose style says a
- * prompt and whose first line does not begin with it. Nothing is measured for a note, so the diagram is read as
+ * prompt and whose first line does not begin with it; and one of the parts that nobody sees. Nothing is measured for a note, so the diagram is read as
  * it stands.
  */
 function notesOf(content: DiagramContent, diagram: ID | undefined): CheckNote[] {
-  return [...sankeyNotes(content, diagram), ...promptNotes(content, diagram)]
+  return [...sankeyNotes(content, diagram), ...promptNotes(content, diagram), ...unseenPartNotes(content, diagram)]
 }
 
 /**
@@ -719,23 +705,24 @@ function crossingsNote(view: ArchDocument, diagram: ID | undefined, steps: Check
   return [inDiagram({ kind: 'crossings' as const, message: pairs === 1 ? '1 pair of connectors crosses.' : `${pairs} pairs of connectors cross.`, shapes: [] }, diagram)]
 }
 
-/** How many hidden names, and how many words on arrowheads, are said one by one: more are one line with their count. */
+/** How many hidden names, and how many words on arrowheads, are said one by one: more are one line with their count. Of crossed names and crowded labels so many are said. */
 const IN_3D_NAMED = 5
 /** What a line of sight, or a name beside the shapes near it, is reckoned at in the steps of a check. */
 const STEPS_OF_A_NAME_IN_3D = 100
 
 /**
- * What a reader of the 3D view cannot read (./hiddenIn3d.ts), as notes. In 3D the layers stand over one another
+ * What a reader cannot read, as notes: in the flat view and in 3D two labels that read as one (./crowdedWords.ts),
+ * and in 3D alone what ./hiddenIn3d.ts finds. In 3D the layers stand over one another
  * wherever the flat view draws them, so a drawing whose layers are laid apart is read here as the file has it.
  * A check that has not the steps left for it says nothing of 3D: it is never stopped by a note.
  */
-function notesIn3d(flat: ArchDocument, diagram: ID | null, judged: ArchDocument, steps: CheckSteps): CheckNote[] {
+function notesOfReading(flat: ArchDocument, diagram: ID | null, judged: ArchDocument, steps: CheckSteps): CheckNote[] {
   const apart = flat.settings.layersApart === true
   const edges = Object.keys(judged.edges).length
   if (steps.left < STEPS_OF_A_NAME_IN_3D * Object.keys(judged.nodes).length + (apart ? STEPS_OF_TWO_CONNECTORS * edges ** 2 : 0)) return []
   const view = apart ? opened(flat, diagram) : judged
   if (!view) return []
-  const { hidden, onHeads } = hiddenIn3d(view, exactRoutes(view), PICTURE_SIZE)
+  const { hidden, onHeads, crossed, eye } = hiddenIn3d(view, exactRoutes(view), PICTURE_SIZE)
   const of = diagram ?? undefined
   const names = hidden.map((one) => one.name)
   const hides: CheckNote[] =
@@ -747,8 +734,21 @@ function notesIn3d(flat: ArchDocument, diagram: ID | null, judged: ArchDocument,
     onHeads.length > IN_3D_NAMED
       ? [inDiagram({ kind: 'words-on-head' as const, message: `In 3D the words of ${onHeads.length} connectors lie on the head of an arrow: ${onHeads.slice(0, 3).map((one) => one.words.id).join(', ')} and ${onHeads.length - 3} more. ${WORDS_IN_3D}`, shapes: [], connectors: onHeads.map((one) => one.words.id) }, of)]
       : onHeads.map(along)
-  return [...hides, ...words]
+  const through: CheckNote[] = crossed.slice(0, IN_3D_NAMED).map(({ name: node, line }) => inDiagram({ kind: 'name-crossed' as const, message: `In 3D the line of ${nameConnector(view, line)} runs through the name of ${name(node)}. ${sent({ op: 'updateShape', ...within(of), shape: node.id, style: { labelMode: 'billboard' } })} stands the name over its shape.`, shapes: [node.id], connectors: [line.id] }, of))
+  // Both views of the diagram are looked at, so that what takes two labels apart in one crowds none in the other.
+  const above: Sight = { view: judged, routes: exactRoutes(judged), eye: null }
+  const from: Sight | null = eye && { view, routes: exactRoutes(view), eye }
+  const bodies = visibleNodes(judged).filter((node) => node.kind !== 'zone' && node.kind !== 'text').map((node) => shrink(bodyOf(node), SLACK))
+  const crowded = crowdedWords(above, from, bodies, IN_3D_NAMED).map(({ one, other, in3d, cure }): CheckNote => {
+    const way = cure ? `${sent({ op: 'updateConnector', ...within(of), ...cure })} takes them apart.` : 'More room between their shapes, or fewer words.'
+    return inDiagram({ kind: 'labels-crowded' as const, message: `${in3d ? 'In 3D the' : 'The'} labels of ${nameConnector(judged, one)} and ${nameConnector(judged, other)} stand so close that they read as one. ${way}`, shapes: [], connectors: [one.id, other.id] }, of)
+  })
+  return [...hides, ...through, ...words, ...crowded]
 }
+
+const within = (diagram: ID | undefined): { diagram?: ID } => (diagram === undefined ? {} : { diagram })
+/** An operation as it is to be sent. */
+const sent = (operation: object): string => `Send ${JSON.stringify(operation)}: it`
 
 const ROOM_IN_3D = 'More room between the rows, or a steeper saved view.'
 const WORDS_IN_3D = '"labelAlong" moves words along their line.'
@@ -769,6 +769,19 @@ function promptNotes(content: DiagramContent, diagram: ID | undefined): CheckNot
   const more = lost.length > PROMPTS_NAMED ? ` and ${lost.length - PROMPTS_NAMED} more` : ''
   const message = `The first line of ${lost.slice(0, PROMPTS_NAMED).map(name).join(', ')}${more} does not begin with the prompt that the style of the shape says (style.prompt). Send its label again and the prompt is laid before it, or send "prompt": null in its style to take the prompt off.`
   return [inDiagram({ kind: 'prompt-missing' as const, message, shapes: lost.map((node) => node.id) }, diagram)]
+}
+
+/** How many parts the note of parts that nobody sees names; the rest are counted. */
+const UNSEEN_NAMED = 3
+
+/** The parts of figures whose opacity is so low that nobody sees them, as ONE note. */
+function unseenPartNotes(content: DiagramContent, diagram: ID | undefined): CheckNote[] {
+  const unseen = Object.values(content.nodes).flatMap((node) => (node.partsLook ?? []).filter(({ opacity = 1 }) => opacity < LEAST_SEEN_OPACITY).map(({ part }) => ({ node, part })))
+  if (unseen.length === 0) return []
+  const parts = unseen.slice(0, UNSEEN_NAMED).map(({ node, part }) => `part ${part} of ${name(node)}`).join(', ')
+  const more = unseen.length > UNSEEN_NAMED ? ` and ${unseen.length - UNSEEN_NAMED} more` : ''
+  const message = `Nobody sees ${parts}${more}: send the "parts" of the shape again with an "opacity" of ${LEAST_SEEN_OPACITY} or more there, or without that part.`
+  return [inDiagram({ kind: 'part-unseen' as const, message, shapes: [...new Set(unseen.map(({ node }) => node.id))] }, diagram)]
 }
 
 function sankeyNotes(content: DiagramContent, diagram: ID | undefined): CheckNote[] {
@@ -877,18 +890,19 @@ const TITLES: Record<FindingKind, [one: string, many: string]> = {
   'sankey-crowded': ['Sankey is crowded', 'Sankeys are crowded'],
   'empty-layer': ['layer is empty', 'layers are empty'],
   'name-unread': ['name cannot be read', 'names cannot be read'],
+  'copy-behind': ['original has changed since it was copied', 'originals have changed since they were copied'],
   'too-large': ['drawing is too large to check whole', 'drawings are too large to check whole'],
 }
 
 /**
  * True for a finding that arranging the shapes can cure. A connector that loops over itself is not one (its
  * held side or its bend points make the loop, wherever its shapes stand), and neither is a crowded Sankey (its
- * frame and its amounts place its bars), an empty layer or the colour of a name, so `layout` neither counts it among
+ * frame and its amounts place its bars), an empty layer, the colour of a name or a copy that is behind its original, so `layout` neither counts it among
  * what there is to fix nor among what the arrangement leaves: an agent told of a loop that reaches for `layout`
  * does not have its drawing moved for it.
  */
 export function arrangingCures(finding: Finding): boolean {
-  return finding.kind !== 'loop' && finding.kind !== 'sankey-crowded' && finding.kind !== 'empty-layer' && finding.kind !== 'name-unread'
+  return finding.kind !== 'loop' && finding.kind !== 'sankey-crowded' && finding.kind !== 'empty-layer' && finding.kind !== 'name-unread' && finding.kind !== 'copy-behind'
 }
 
 /** What `loopsLeft` found in one diagram: its connectors that loop over themselves, and the steps that looking through it took. */
@@ -1023,7 +1037,7 @@ export function checkReport(doc: ArchDocument, asked: CheckAsked = {}, steps: Ch
     }
     const content = row.diagram === null ? flat : flat.diagrams?.[row.diagram]
     if (content) notes.push(...notesOf(content, row.diagram ?? undefined), ...emptyNotes(content, row.diagram ?? undefined, openers.get(row.diagram ?? '') ?? [], flat.settings.showLayerPlanes), ...crossing)
-    if (view) notes.push(...notesIn3d(flat, row.diagram, view, steps))
+    if (view) notes.push(...notesOfReading(flat, row.diagram, view, steps))
     const small = view ? smallNamesIn(view, PICTURE_SIZE).length : 0
     checked.push({ ...row, findings: found.length, ...(small > 0 ? { smallNames: small } : {}) })
   }

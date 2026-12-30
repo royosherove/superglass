@@ -1,0 +1,11 @@
+{
+  "name": "Market stall",
+  "hint": "A stand in the street or on a market that sells goods",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#e2574c" },
+  "words": "kiosk booth stand vendor",
+  "run": { "by": "person", "takes": 120 },
+  "order": 5520
+}

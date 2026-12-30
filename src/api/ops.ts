@@ -25,7 +25,7 @@ import type { ShapeParts } from '../solid/parts'
 import { canvasPictureSent } from '../files/words'
 import { keptFile, layFiles, sentPicture, takeFile } from './files'
 import type { SentFile } from './files'
-import { INSERT_ROADS, insertDiagramBy } from './insertDiagram'
+import { insertDiagramBy } from './insertDiagram'
 import { updateFromOriginalBy } from './updateFromOriginal'
 import type { InsertDoor } from './insertDiagram'
 import { layLink, readSentLink, warnAddressesGone } from './linkSentForShape'
@@ -51,6 +51,7 @@ import { planTurn, shapeOfTurn, turnedSays, whileLaidSays, whileLays, whileLeft,
 import type { LoopStep } from '../factory/build'
 import { makesNoneIn, movedWords, worksInside } from '../factory/build/movedInside'
 import { adoptPatches, expand, expandPreset, FACTORY_PRESETS, inForce, offerOf, offersFor } from '../factory/simulate'
+import { explainsSaid } from '../factory/whileQuiet'
 import { nameNow } from '../factory/words/callWaits'
 import { LINES_ANSWERED, linesTurned } from '../freehand/words'
 import { copyOffsetAmong } from '../geometry/copyBeside'
@@ -74,7 +75,6 @@ import { GLOW_BOUNDS, HALO_GONE } from '../look/glow'
 import { batchHand, began, beginsAgain, handWins, laidIntoLook } from '../look/hand'
 import type { BatchHand } from '../look/hand'
 import { brandWork, layerIntoBrand } from '../look/brand'
-import type { Brand } from '../look/brand'
 import { connectorJoins, joinsLook } from '../look/joins'
 import { keptOf, LOOKS_ASKED, withKept } from '../look/kept'
 import { fillNamed, fillsInUse } from '../look/fillsInUse'
@@ -87,7 +87,7 @@ import { documentBackground, layOwn, settingsInside } from '../model/backgroundO
 import { GRID_STYLES, MARK_FORMS, SHAPE_FONTS } from '../model/choices'
 import { isHexColor, NO_TEXT_PLATE } from '../model/colors'
 import type { Cover } from '../model/cover'
-import { nameIn } from '../model/decisions'
+import { decisionsOf, nameIn } from '../model/decisions'
 import type { Considered, DecisionState } from '../model/decisions'
 import { followDecisions } from '../model/decisionsFollow'
 import { contentOf, flattenToRoot, newSubDiagram, ROOT_DIAGRAM, spotOf, subDiagramNameFor } from '../model/diagrams'
@@ -134,6 +134,7 @@ import { blocksOf, group, groupsOf, groupWordByShape, groupWordsOf, settleGroups
 import { grewPastInAll, grewPastSankeys, heldInAll, holdsNoMore } from '../model/held'
 import { countHomeLoops, createHomeLoop, dropHomeLoops, HOME_LOOP_BEND_BY_MOST, homeLoopBends, homeLoopBendsKey, homeLoopsOf, isHomeLoopWide, patchedHomeLoop, putHomeLoop, trueHomeLoopBends, whyNoHomeLoop, whyNoMember, withMember, withoutLostHomeLoops, withoutMember } from '../model/homeLoop'
 import type { HomeLoopCounts, HomeLoopTrip, LeftMember, LostBend } from '../model/homeLoop'
+import type { Along } from '../model/insideCopy'
 import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { listWords } from '../model/listWords'
 import { reversedInPlace } from '../model/reverse'
@@ -221,7 +222,7 @@ import type {
 import { arrangedLeaves, leftToFixIn, ordersIn } from './arrangedLeaves'
 import { brandAsked, brandLaid, COLOURS_ARE_A_BRAND, FONT_IS_OF_A_BRAND, withRoad } from './brandLaid'
 import type { BrandAsked } from './brandLaid'
-import type { BrandsDoor } from './brandsForBatch'
+import type { BrandHere, BrandsDoor } from './brandsForBatch'
 import { brandPicture } from './brandPicture'
 import type { BrandWorn } from './brandPicture'
 import { BATCH_KINDS_TELL, LAYING_PLACE_WORK, LEAVES_LABELS, LEGEND_THING_WORK, listedWork, MARKING_THING_WORK, RULE_THING_WORK, ruleLettersWork, toldBeforehand, toldOfDocument, writtenWork } from './batchKindsTell'
@@ -243,7 +244,7 @@ import { didYouMean, distance, Fields, insideCurlyMarks, isRecord, isUsableId, L
 import { bendByAboveMost, bendSaysMore, bendsBesideAnotherEnd, HIDDEN_WORDS, homeLoopAdded, homeLoopBendRefused, homeLoopListed, homeLoopPassesNoMore, homeLoopPassRefused, homeLoopRefused, homeLoopRemoved, homeLoopUpdated, moreLeftHomeLoops, MOST_LEFT_SAID, noBendsList, noHomeLoopBetween, noLoopWide, noHomeLoopCalled, noHiddenTrip, noHomeLoopRef, noPassedList, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE, REVERSE_BESIDE_AN_END, stillPassed, tooManyPassed } from './homeLoopSaid'
 import type { LoopShapesSaid, NoPassed, ShapeSaid } from './homeLoopSaid'
 import { behindSays, readBy, sayAsRead, usualFlowIsNoneSays } from './connectorRead'
-import { meaningGainedSays, relationsSay, stepOnRelationSays } from './relationSaid'
+import { meaningGainedSays, relationsSay, startOutSays, stepOnRelationSays } from './relationSaid'
 import type { ConnectorNoted } from './connectorRead'
 import { oneLine, quoted, saidApart, sayShape, textSaid, withShapesSaid } from './labelSaid'
 import { elsewhereFrom, liesOutsideFrom } from './zoneByPhase'
@@ -258,7 +259,8 @@ import { barsLeftSaid, layoutDiagram, pastAFile, sankeysStanding, ZONE_PADDING, 
 import { noRoom, placeShapes, ROOM_WORK_AT_MOST, tooLong, zoneFinder } from './layoutShapes'
 import { colourSaid, colourSample, readColourMeanings } from './colourLegendRows'
 import type { ColourMeaning } from './colourLegendRows'
-import { LEGEND_TEXT_SIZE, legendPlaces, legendRowIds, legendTextRoom, legendWordsRoom, legendZoneId } from './legendLaid'
+import { legendRowIds, legendZoneId } from './legendIds'
+import { LEGEND_TEXT_SIZE, legendPlaces, legendTextRoom, legendWordsRoom } from './legendLaid'
 import { coloursStanding, legendsStanding } from './legendStanding'
 import { LEGEND_SAMPLE, lineLegendRows } from './lineLegendRows'
 import type { Count } from './layoutShapes'
@@ -355,7 +357,7 @@ import { nextOfBatch } from './next'
 import type { NextFacts } from './next'
 import { countedByStrict, letPass, strictRefusal } from './strictBatch'
 import { layOneAtATime, looksOf, looksWentSaid, readOneAtATime, startsAgainOf, startsAgainRefused, startsAgainSaid, statesOfStepsSaid, withNamesToSay } from './steps'
-import { STARTS_AGAIN_FOR_AGENT, STARTS_AGAIN_MEANS } from './stepWords'
+import { STARTS_AGAIN_MEANS, startsAgainBy } from './stepWords'
 import type { StepRef } from './steps'
 import { batchTooLong } from './tooLongSaid'
 import { marksOnGoneSteps, moviesOfGoneScenario, removeMovie as removeMovieBy, setMovie as setMovieBy } from './movies'
@@ -1053,6 +1055,8 @@ export interface SetSettingsOp {
   bundles?: boolean
   /** True: the flat view, and every flat picture and file, draws each layer below the one above it, so that shapes that stand one above another in 3D no longer hide each other; false: each layer lies where its shapes stand. Nothing is moved: the positions and the 3D view stay. */
   layersApart?: boolean
+  /** The drawing explains and nobody runs it: no finding about running it is listed, and a story still plays. False goes back to what the drawing holds; false is never written into the document. */
+  explains?: boolean
   labelMode?: LabelMode
   /**
    * The shape theme: which set of pictures concept shapes are drawn with (`tiles`, `notation`, `schematic`,
@@ -1163,6 +1167,8 @@ export interface InsertDiagramOp extends Targeted {
   replace?: boolean
   /** The phase of the original, by its name or its id, as of which it is copied. */
   phase?: string
+  /** What comes along beside the drawing itself: its stories, told inside the shape, and its decisions. Left out, they stay in the original. */
+  with?: Along[]
 }
 
 /**
@@ -1778,6 +1784,10 @@ export interface OpResult {
   removedConnectors?: ID[]
   /** removeShape / removeLayer: loops that went with the shapes; absent where none went. */
   removedLoops?: ID[]
+  /** updateFromOriginal: the copies that something came to or went from, each by its diagram with the original that it was brought up to date from. */
+  updated?: Array<{ diagram: ID; from: string }>
+  /** updateFromOriginal: what of this drawing's own work went, a sentence each; each is a warning too. Absent where nothing did. */
+  lost?: string[]
   /** removeLayer: shapes that were on it. removePhase with "into": the shapes that were in no other phase and were deleted. */
   removedShapes?: ID[]
   /** layout: the layers that were arranged. */
@@ -2304,8 +2314,11 @@ class Ids {
   /** The ids handed out for a thing of a diagram, whichever diagram it was. */
   private readonly made = new Set<string>()
   private readonly next: Record<string, number> = {}
+  /** The ids that decisions name: one that is gone is not made again, or the decision would be about the new thing. */
+  private readonly decidedOn: ReadonlySet<string>
 
   constructor(doc: ArchDocument) {
+    this.decidedOn = new Set(decisionsOf(doc).flatMap(({ about }) => about.flatMap((one) => ['node' in one ? one.node : one.edge, ...(one.diagram === undefined ? [] : [one.diagram])])))
     this.meet(doc, null)
     for (const sub of Object.values(doc.diagrams ?? {})) {
       this.claim(sub.id)
@@ -2370,7 +2383,7 @@ class Ids {
 
   make(prefix: 'n' | 'e' | 'l' | 'h' | 'g' | 'v' | 's' | 'w' | 'm' | 'x' | 'p' | 'u' | 'sk'): ID {
     let n = this.next[prefix] ?? 1
-    while (this.taken.has(`${prefix}${n}`)) n++
+    while (this.taken.has(`${prefix}${n}`) || this.decidedOn.has(`${prefix}${n}`)) n++
     this.next[prefix] = n + 1
     const id = `${prefix}${n}`
     if (prefix === 'n' || prefix === 'e' || prefix === 'l' || prefix === 'h') {
@@ -2459,9 +2472,13 @@ interface Context {
   /** The brands of the workspace (`ApplyOptions`). */
   brands?: BrandsDoor
   /** The brand that this batch laid last, with its pictures, which a drawing does not keep. */
-  brandHere: { brand?: Brand }
+  brandHere: { laid?: BrandHere }
   /** The diagrams of the workspace under whose names createSubDiagram made an empty one in this batch. */
   madeEmpty: Set<ID>
+  /** Whether an insertDiagram of this batch has said how stories and decisions come along. */
+  copyWithSaid: { done: boolean }
+  /** The stories that came along with a copy in this batch, each with the story that it is a copy of. */
+  storiesCopied: Map<ID, StoryCopied>
   /** The interface the batch draws for: what `connect` gives a new connector, and what `reverse` lays and says of a run (12.1). */
   interface: 'factory' | 'basic'
   warnings: string[]
@@ -2853,8 +2870,7 @@ function factoryAsItStands(doc: ArchDocument): FactoryGraph {
 /** The fields that the font of a shape is read from: a font that is none of the app's is refused with the way to one of somebody's own. */
 const fontRoad = (f: Fields, fail: Fail): Fields => withRoad(f, 'font', [...SHAPE_FONTS, 'none'], FONT_IS_OF_A_BRAND, fail)
 
-function readShapeStyle(f: Fields | undefined, fail: Fail, picture: PictureOnShapes): Partial<NodeStyle> | undefined {
-  if (!f) return undefined
+function readShapeStyle(f: Fields, fail: Fail, picture: PictureOnShapes): Partial<NodeStyle> {
   const style: Partial<NodeStyle> = {}
   const fill = f.color('fill', { names: PALETTE, gradient: gradientOfShapeForm(f.path('fill')) })
   if (fill !== undefined) style.fill = fill
@@ -2926,8 +2942,7 @@ function strengthsOnAZoneAlone(c: Context, node: NodeItem, style: Partial<NodeSt
   }
 }
 
-function readSize(f: Fields | undefined): Partial<Size3> | undefined {
-  if (!f) return undefined
+function readSize(f: Fields): Partial<Size3> {
   const size: Partial<Size3> = {}
   const width = f.number('width', 1, EXTENT)
   if (width !== undefined) size.width = width
@@ -2939,9 +2954,9 @@ function readSize(f: Fields | undefined): Partial<Size3> | undefined {
   return size
 }
 
-function readShapeFlow(of: Fields): Partial<NodeSim> | undefined {
-  const f = of.object('flow', 'of a shape is an object such as { "role": "source" }')
-  if (!f) return undefined
+const readShapeFlow = (of: Fields): Partial<NodeSim> | undefined => of.inside('flow', shapeFlowRead, 'of a shape is an object such as { "role": "source" }')
+
+function shapeFlowRead(f: Fields): Partial<NodeSim> {
   const sim: Partial<NodeSim> = {}
   const role = f.oneOf('role', NODE_ROLES)
   if (role !== undefined) sim.role = role
@@ -3004,9 +3019,14 @@ function readConnectorStyle(f: Fields | undefined): Partial<EdgeStyle> | undefin
  */
 function readConnectorFlow(of: Fields): Partial<EdgeFlow> | undefined {
   const sent = of.peek('flow')
-  if (typeof sent === 'boolean') return { enabled: sent }
-  const f = of.object('flow', 'of a connector is true, false or an object such as { "speed": 240 }')
-  if (!f) return undefined
+  if (typeof sent === 'boolean') {
+    of.holds('flow', connectorFlowRead)
+    return { enabled: sent }
+  }
+  return of.inside('flow', connectorFlowRead, 'of a connector is true, false or an object such as { "speed": 240 }')
+}
+
+function connectorFlowRead(f: Fields): Partial<EdgeFlow> {
   const flow: Partial<EdgeFlow> = {}
   const enabled = f.boolean('enabled')
   if (enabled !== undefined) flow.enabled = enabled
@@ -3132,8 +3152,7 @@ function readHours(f: Fields): NodeFactory['hours'] | undefined {
 }
 
 /** The run properties of a shape as an op wrote them (`factory`), checked field by field. `on`: the shapes they are written on (`readFacts`). */
-function readNodeFactory(c: Context, f: Fields | undefined, nulls = true, on?: () => readonly NodeItem[]): FactoryPatch | undefined {
-  if (!f) return undefined
+function readNodeFactory(c: Context, f: Fields, nulls = true, on?: () => readonly NodeItem[]): FactoryPatch {
   return factoryFields(c, f, nulls, {
     role: () => f.oneOf('role', STATION_ROLES),
     by: () => f.oneOf('by', DOERS),
@@ -3232,12 +3251,23 @@ function mergeFactory(item: { factory?: object }, patch: FactoryPatch): void {
 /** `also`: what the field takes beside a point, for the refusal: ` or "auto"`. */
 function readPoint(c: Context, value: unknown, name: string, farthest = WORLD, also = ''): Vec2 {
   if (!isRecord(value)) return c.fail(`"${name}" must be { "x": number, "z": number }${also}, not ${show(value)}.`)
-  const f = new Fields(value, c.fail, `${name}.`)
+  const { x, z } = pointRead(new Fields(value, c.fail, `${name}.`), farthest)
+  if (x === undefined || z === undefined) return c.fail(`"${name}" needs both "x" and "z" (z runs down the page in the 2D view).`)
+  return { x, z }
+}
+
+/** The two numbers of a point, either of which may be left out. */
+function pointRead(f: Fields, farthest = WORLD): Partial<Vec2> {
   const x = f.number('x', -farthest, farthest)
   const z = f.number('z', -farthest, farthest)
   f.finish()
-  if (x === undefined || z === undefined) return c.fail(`"${name}" needs both "x" and "z" (z runs down the page in the 2D view).`)
   return { x, z }
+}
+
+/** The value of a field that takes a point: it is read by `readPoint`, and a refusal knows it as the place of "x" and "z". */
+function pointSent(f: Fields, key: string): unknown {
+  f.holds(key, (point) => pointRead(point))
+  return f.peek(key)
 }
 
 function readWaypoints(c: Context, f: Fields): Vec2[] | undefined {
@@ -3826,6 +3856,8 @@ const WORDS_FOR_AN_EXPLANATION = ['explanation', 'explainedBy', 'explain', 'desc
 const COLOUR_BY_ITS_NAME = 'The colour of a shape is "fill", that of a connector "color".'
 /** And "phases" is no field of any operation: the phases of a drawing are made one by one, by an operation of their own. Nor is "pictures". */
 const ROADS: Roads = { ...Object.fromEntries(WORDS_FOR_AN_EXPLANATION.map((word) => [word, EXPLANATION_IS_A_FIELD])), phases: PHASES_BY_SET_PHASE, pictures: PICTURES_BY_ADDING, color: COLOUR_BY_ITS_NAME, 'parts.color': 'In a part it is "colour".' }
+/** A connector has its "color", in its style: the refusal says that place. */
+const { color: _ofAShape, ...LINE_ROADS } = ROADS
 /** The font of a whole drawing is a word of a brand. */
 const SETTINGS_ROADS: Roads = { ...ROADS, font: FONT_IS_OF_A_BRAND }
 /** At the top of setScenario "notes" means a step's, which that operation takes one level down: the road is to the step, not to a shape's card. */
@@ -3995,13 +4027,11 @@ const updateLayer: Handler = (c, f, scope) => {
   const ground = f.boolean('ground')
   const solid = f.number('solid', 0, 1)
   const outlineOnly = f.boolean('outlineOnly')
-  const moveBy = f.object('moveBy')
-  const by = moveBy && { x: moveBy.number('x', -LAYER_STEP_AT_MOST, LAYER_STEP_AT_MOST), z: moveBy.number('z', -LAYER_STEP_AT_MOST, LAYER_STEP_AT_MOST) }
-  moveBy?.finish()
+  const by = f.inside('moveBy', (step) => pointRead(step, LAYER_STEP_AT_MOST))
   const sheetShapeOff = f.isNull('sheetShape')
   const sheetShape = f.oneOf('sheetShape', SHEET_SHAPES)
   const sheetOff = f.isNull('sheet')
-  const sheet = sheetAsked(c, f.object('sheet'))
+  const sheet = f.inside('sheet', (box) => sheetAsked(c, box))
   const sheetGlow = f.isNull('sheetGlow') ? 0 : f.number('sheetGlow', GLOW_BOUNDS.least, GLOW_BOUNDS.most)
   const sheetTint = sheetTintAsked(f)
   f.finish()
@@ -4047,8 +4077,7 @@ const MOVE_BY_EXAMPLE = '{ "x": 40, "z": -20 }'
 const SHEETS_FIT_OWN_SHAPES = true
 
 /** "sheet" as it is written: the four numbers of a box, each within what a file can say. Undefined where the field is absent. */
-function sheetAsked(c: Context, sheet: Fields | undefined): SheetBox | undefined {
-  if (!sheet) return undefined
+function sheetAsked(c: Context, sheet: Fields): SheetBox {
   const [x, z] = [sheet.number('x', -WORLD, WORLD), sheet.number('z', -WORLD, WORLD)]
   const [width, depth] = [sheet.number('width', 1, EXTENT), sheet.number('depth', 1, EXTENT)]
   sheet.finish()
@@ -4361,21 +4390,21 @@ const addShape: Handler = (c, f, scope) => {
   const addPictures = readAddPictures(c, f)
   const layerReference = f.peek('layer')
   const layer = layerReference === undefined ? groundLayerOf(scope.content) : resolveLayer(c, scope, layerReference, 'layer')
-  const placing = f.peek('position')
+  const placing = pointSent(f, 'position')
   const position = placing === undefined || placing === 'auto' ? null : readPoint(c, placing, 'position', WORLD, ' or "auto"')
   const zoneReference = f.peek('in')
   const zone = zoneReference === undefined ? undefined : resolveZone(c, scope, zoneReference, 'in')
   if (zone && layerReference !== undefined && layer.id !== zone.layerId) {
     c.fail(`"in" ${show(zoneReference)} is on layer ${show(layerName(scope.content, zone.layerId))}, not on ${show(layer.name)}: a shape is inside a zone of its own layer. Leave "layer" out, or name that layer.`)
   }
-  const size = readSize(f.object('size'))
+  const size = f.inside('size', readSize)
   const picture = pictureOnShapes(c, true)
-  const style = readShapeStyle(f.object('style'), c.fail, picture)
+  const style = f.inside('style', (look) => readShapeStyle(look, c.fail, picture))
   const lift = f.number('lift', -EXTENT, EXTENT)
   const rotation = f.number('rotation', -WORLD, WORLD)
   const sim = readShapeFlow(f)
-  const factory = readNodeFactory(c, f.object('factory'))
-  const mark = readMark(c, f.object('mark'))
+  const factory = f.inside('factory', (run) => readNodeFactory(c, run))
+  const mark = f.inside('mark', (sign) => readMark(c, sign))
   const locked = f.boolean('locked')
   const state = readState(c, f, 'leave "state" out')
   const accountId = readAccountId(c, f, 'leave "accountId" out')
@@ -4614,7 +4643,7 @@ const addLegend: Handler = (c, f, scope) => {
   for (const field of ['layer', 'at'] as const) if (everywhere && f.peek(field) !== undefined) c.fail(`"${field}" names a place in one diagram, so it cannot be used with "everywhere": leave it out, or name the diagram with "diagram" instead.`)
   const layerReference = f.peek('layer')
   const layer = layerReference === undefined ? undefined : resolveLayer(c, scope, layerReference, 'layer')
-  const placing = f.peek('at')
+  const placing = pointSent(f, 'at')
   const at = placing === undefined ? null : readPoint(c, placing, 'at')
   const colours = readColourMeanings(f, c.fail)
   const connectors = f.boolean('connectors')
@@ -4698,8 +4727,7 @@ function knownGlyph(c: Context, path: string, glyph: string | undefined): void {
 }
 
 /** Reads what an op says of a shape's mark: the parts to set; null for its glyph or its form takes that part off again. */
-function readMark(c: Context, f: Fields | undefined): MarkChange | undefined {
-  if (!f) return undefined
+function readMark(c: Context, f: Fields): MarkChange {
   const change: MarkChange = {}
   // Said, and not passed over: a patch that takes nothing off must not be answered as done.
   if (f.isNull('color')) c.fail(`"${f.path('color')}" is null: a mark always has a colour. To take the mark away, give null for "mark".`)
@@ -4868,15 +4896,15 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
   const clearConcept = f.isNull('concept')
   const conceptName = f.text('concept')
   const concept = conceptName === undefined ? undefined : findConcept(c.fail, conceptName)
-  const size = readSize(f.object('size'))
-  const style = readShapeStyle(f.object('style'), c.fail, picture)
+  const size = f.inside('size', readSize)
+  const style = f.inside('style', (look) => readShapeStyle(look, c.fail, picture))
   const lift = f.number('lift', -EXTENT, EXTENT)
   const rotation = f.number('rotation', -WORLD, WORLD)
   const sim = readShapeFlow(f)
   const clearFactory = f.isNull('factory')
-  const factory = readNodeFactory(c, f.object('factory'), true, on)
+  const factory = f.inside('factory', (run) => readNodeFactory(c, run, true, on))
   const clearMark = f.isNull('mark')
-  const mark = readMark(c, f.object('mark'))
+  const mark = f.inside('mark', (sign) => readMark(c, sign))
   const locked = f.boolean('locked')
   const clearState = f.isNull('state')
   const state = readState(c, f, 'null to take the state off')
@@ -5061,7 +5089,7 @@ function ownBodyWent(c: Context, node: NodeItem, was: Pick<NodeItem, 'artSvg' | 
 }
 
 /** The brand that the drawing wears, and where its pictures are: for a picture that an operation asks of it. */
-const brandWorn = (c: Context) => (): BrandWorn => ({ kept: c.doc.settings.brand, laid: c.brandHere.brand, door: c.brands })
+const brandWorn = (c: Context) => (): BrandWorn => ({ kept: c.doc.settings.brand, laid: c.brandHere.laid, door: c.brands })
 
 /** A sent picture, or one that is asked of the brand of the drawing ("brand:logo"), as the document keeps it: judged in one place (`sentArtwork.ts`), refused or warned of in the operation's own answer. */
 function keptArtwork(c: Context, sent: string): string {
@@ -5136,11 +5164,7 @@ const readLabel = (f: Fields): string | undefined => f.text('label', { max: LABE
 
 /** The place that an `updateShape` sends: either of its two numbers, or both. */
 function readPlace(f: Fields): Partial<Vec2> {
-  const position = f.object('position', 'must be { "x": number, "z": number } (either or both)')
-  const x = position?.number('x', -WORLD, WORLD)
-  const z = position?.number('z', -WORLD, WORLD)
-  position?.finish()
-  return { x, z }
+  return f.inside('position', (point) => pointRead(point), 'must be { "x": number, "z": number } (either or both)') ?? {}
 }
 
 /** A name and a place are of one shape: several that are sent one are refused. */
@@ -5307,6 +5331,14 @@ const updateWhere: Handler = (c, f, scope) => {
   const connectors = f.object('connectors')
   const set = f.object('set')
   const everywhere = f.boolean('everywhere') === true
+  // A field of the rule or of the change that stands beside them is told its place, by what each of the two reads.
+  if (connectors) {
+    f.holds('connectors', (rule) => readConnectorFilter(rule, c.fail, 'connectors.'))
+    f.holds('set', (change) => (readPhaseMarks(change, phaseDoor(c)), readConnectorChange(c, change)))
+  } else {
+    f.holds('shapes', (rule) => readShapeFilter(rule, c.fail, 'shapes.'))
+    f.holds('set', (change) => (readPhaseMarks(change, phaseDoor(c)), readShapeChange(c, change, scope, () => [], pictureOnShapes(c, false), readKeeps(c, change))))
+  }
   f.finish()
   if ((shapes === undefined) === (connectors === undefined)) {
     c.fail(`give either "shapes" (a rule for shapes) or "connectors" (a rule for connectors), like ${UPDATE_WHERE_EXAMPLE}. An empty rule, {}, matches all of them.`)
@@ -5725,12 +5757,14 @@ function readConnectorChange(c: Context, f: Fields): ConnectorChange | null {
   const sourceOffset = f.number('fromOffset', -1, 1)
   const clearTargetOffset = f.isNull('toOffset')
   const targetOffset = f.number('toOffset', -1, 1)
+  f.holds('style', readConnectorStyle)
   const styleFields = f.object('style')
   // null for an arrowhead gives it back to the app: whoever lays the change does so after its fields (`giveHeadsBack`).
   const headsBack = HEAD_FIELDS.filter((field) => styleFields?.isNull(field) === true)
   const style = readConnectorStyle(styleFields)
   const flow = readConnectorFlow(f)
   const clearFactory = f.isNull('factory')
+  f.holds('factory', (run) => readEdgeFactory(c, run))
   const factoryFields = f.object('factory')
   const factory = readEdgeFactory(c, factoryFields)
   const given = [label, means, routing, sourceSide, targetSide, sourceOffset, targetOffset, style, flow, factory].some((value) => value !== undefined) || clearSourceOffset || clearTargetOffset || clearFactory
@@ -6058,6 +6092,7 @@ const connect: Handler = (c, f, scope) => {
   const targetOffset = f.number('toOffset', -1, 1)
   if (sourceOffset !== undefined && !isCompass(sourceSide)) c.fail(offsetNeedsSide('fromOffset', 'fromSide', sourceSide ?? 'auto'))
   if (targetOffset !== undefined && !isCompass(targetSide)) c.fail(offsetNeedsSide('toOffset', 'toSide', targetSide ?? 'auto'))
+  f.holds('style', readConnectorStyle)
   const styleFields = f.object('style')
   const written = readConnectorStyle(styleFields)
   // A font that the operation says by a word: null says nothing on a new connector.
@@ -6067,6 +6102,7 @@ const connect: Handler = (c, f, scope) => {
   // On a new connector true is the usual flow: it is made as one of which no flow is said.
   const usualFlow = f.peek('flow') === true
   const flow = usualFlow ? undefined : readConnectorFlow(f)
+  f.holds('factory', (run) => readEdgeFactory(c, run))
   const factoryFields = f.object('factory')
   const factory = readEdgeFactory(c, factoryFields)
   const role = factory?.role as LinkRole | undefined
@@ -6575,13 +6611,14 @@ function recordSent(c: Context, f: Fields): Partial<Pick<Sankey, 'unit' | 'style
   const style = f.oneOf('style', [...SANKEY_STYLES.keys()])
   const theme = f.oneOf('theme', [...SANKEY_THEMES.keys()])
   const fall = f.number('fall', 0, SANKEY_LIMITS.fall)
-  const placed = f.peek('at')
+  const placed = pointSent(f, 'at')
   const at = placed === undefined ? undefined : readPoint(c, placed, 'at', SANKEY_LIMITS.at)
-  const size = f.object('size')
-  const [along, across] = (['width', 'depth'] as const).map((length) => size?.number(length, SANKEY_LIMITS.frameLeast, SANKEY_LIMITS.frameMost))
-  size?.finish()
-  if (size && (along === undefined || across === undefined)) return c.fail(SIZE_NEEDS_BOTH)
-  return present({ unit, style, theme, fall, at, along, across }) ?? {}
+  const size = f.inside('size', (frame) => {
+    const [along, across] = (['width', 'depth'] as const).map((length) => frame.number(length, SANKEY_LIMITS.frameLeast, SANKEY_LIMITS.frameMost))
+    frame.finish()
+    return along === undefined || across === undefined ? c.fail(SIZE_NEEDS_BOTH) : { along, across }
+  })
+  return present({ unit, style, theme, fall, at, ...size }) ?? {}
 }
 
 /** Where a new Sankey stands that is told no place: under everything that the diagram holds, at its left edge, and never past where a frame may stand; in an empty diagram at the middle of the page. */
@@ -7533,7 +7570,7 @@ const updateShapeFromPhase: Handler = (c, f, scope) => {
   if (from.first) return sayingToo(updateShapeOrBar(c, f, scope), [firstPhaseSaid(from.phase)])
   const { every, nodes } = shapesToUpdate(c, f, scope)
   const concept = f.text('concept')
-  const sent: SentFromPhase = { label: readLabel(f), ...readPlace(f), size: readSize(f.object('size')), concept: concept === undefined ? undefined : findConcept(c.fail, concept).id, kind: f.oneOf('kind', SHAPE_KINDS) }
+  const sent: SentFromPhase = { label: readLabel(f), ...readPlace(f), size: f.inside('size', readSize), concept: concept === undefined ? undefined : findConcept(c.fail, concept).id, kind: f.oneOf('kind', SHAPE_KINDS) }
   ofOneShape(c, nodes, sent.label, sent)
   const door: ShapeDoor = {
     ...phaseDoor(c),
@@ -7919,7 +7956,7 @@ function layBrand(c: Context, f: Fields, scope: Scope, asked: BrandAsked): strin
   c.askTheCount()
   // As a look is laid: what the batch wrote up to here is a hand's, and the hand begins again on what the brand leaves.
   const { doc, say, start } = brandLaid(handWins(began(c.hand, c.doc), c.doc), asked, Object.keys(f.source()))
-  c.brandHere.brand = asked.brand === 'none' ? undefined : asked.brand
+  c.brandHere.laid = asked.brand === 'none' ? undefined : { brand: asked.brand, picturesLeft: asked.picturesLeft }
   c.doc.settings = doc.settings
   c.doc.nodes = doc.nodes
   c.doc.edges = doc.edges
@@ -7948,6 +7985,17 @@ const drawnWith = (c: Context, scope: Scope): DocSettings => settingsInside(c.do
 /** What an operation says beside a setting of one sub-diagram. */
 const OF_ONE_DIAGRAM: readonly string[] = ['op', 'diagram', 'background']
 
+function simRead(f: Fields): Partial<ArchDocument['settings']['sim']> {
+  const sim = {
+    speed: f.number('speed', 0.01, 100),
+    maxPackets: f.integer('maxPackets', 0, 100_000),
+    seed: f.integer('seed', -Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER),
+    showCounters: f.boolean('showCounters'),
+  }
+  f.finish()
+  return sim
+}
+
 const setSettings: Handler = (c, f, scope) => {
   if (scope.diagramId !== null) return setOwnBackground(c, f, scope.diagramId, scope.where)
   const drawnIn = { shapeTheme: c.doc.settings.shapeTheme }
@@ -7962,6 +8010,7 @@ const setSettings: Handler = (c, f, scope) => {
   const gridStyle = f.isNull('gridStyle') ? null : f.oneOf('gridStyle', GRID_STYLES)
   const bundles = f.boolean('bundles')
   const layersApart = f.boolean('layersApart')
+  const explains = f.boolean('explains')
   const labelMode = f.oneOf('labelMode', LABEL_MODES)
   const shapeTheme = f.text('shapeTheme')
   if (shapeTheme !== undefined && !isShapeTheme(shapeTheme)) {
@@ -7982,12 +8031,7 @@ const setSettings: Handler = (c, f, scope) => {
   const shapeFontSize = shapeFontSizeAsked(f)
   const layCanvasPicture = canvasPictureAsked(c, f)
   const canvasGradient = canvasGradientAsked(c, f, background)
-  const sim = f.object('sim')
-  const speed = sim?.number('speed', 0.01, 100)
-  const maxPackets = sim?.integer('maxPackets', 0, 100_000)
-  const seed = sim?.integer('seed', -Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER)
-  const showCounters = sim?.boolean('showCounters')
-  sim?.finish()
+  const { speed, maxPackets, seed, showCounters } = f.inside('sim', simRead) ?? {}
   f.finish()
 
   // Laid first: the writers of the canvas picture and of the canvas gradient answer the settings anew, and every line below writes the ones that then stand.
@@ -8013,6 +8057,8 @@ const setSettings: Handler = (c, f, scope) => {
   const wasApart = settings.layersApart === true
   if (layersApart) settings.layersApart = true
   else if (layersApart === false) delete settings.layersApart
+  if (explains) settings.explains = true
+  else if (explains === false) delete settings.explains
   if (labelMode !== undefined) settings.labelMode = labelMode
   if (shapeTheme !== undefined) {
     // The app's own theme switch: every concept shape of the document, in every diagram, is restyled.
@@ -8062,7 +8108,7 @@ const setSettings: Handler = (c, f, scope) => {
   // Asked last, of the drawing as the operation leaves it. Where the operation turns bundling on, this is the one
   // time it routes the drawing, as a turn of a connector does: to say why no bundle is drawn where none is.
   const drawn = (): string | undefined =>
-    sentences(lines ? LINES_ANSWERED[lines] : undefined, bundlesSaid(f, bundles, wasBundled, () => whyNoCable(drawnAsItStands(c, scope))), layersApartSaid(c, layersApart, wasApart))
+    sentences(lines ? LINES_ANSWERED[lines] : undefined, bundlesSaid(f, bundles, wasBundled, () => whyNoCable(drawnAsItStands(c, scope))), layersApartSaid(c, layersApart, wasApart), explains === undefined ? undefined : explainsSaid(explains))
   if (palette === undefined) {
     const say = sentences(brandSaid, drawn(), gradientSaid, pictureSaid, gridColourSaid(settings, gridColor))
     return { op: 'setSettings', ...(say && { say }) }
@@ -8132,6 +8178,14 @@ const insertDiagram: Handler = (c, f, scope) => {
     named: nameShape,
     ownId: () => (f.peek('id') === undefined ? undefined : idFor(c, f, scope, 'g', (id) => id !== ROOT_DIAGRAM)),
     newId: (prefix) => c.ids.make(prefix),
+    firstToSayWith: () => {
+      const first = !c.copyWithSaid.done
+      c.copyWithSaid.done = true
+      return first
+    },
+    told: (original, stories) => {
+      for (const { id, from } of stories) c.storiesCopied.set(id, { original, id: from })
+    },
     tell: (units) => {
       c.walking.work += units
       c.askTheCount()
@@ -8572,7 +8626,7 @@ const copyShapes: Handler = (c, f, scope) => {
   const elsewhere = target.diagramId !== scope.diagramId
   const layerReference = f.peek('layer')
   const onto = layerReference === undefined ? undefined : resolveLayer(c, target, layerReference, 'layer')
-  const placing = f.peek('position')
+  const placing = pointSent(f, 'position')
   const position = placing === undefined ? undefined : readPoint(c, placing, 'position')
   const contents = f.boolean('contents') === true
   f.finish()
@@ -9023,16 +9077,19 @@ function connectorsTidiedAlone(c: Context, scope: Scope, named?: readonly ID[]):
   return { op: 'layout', ids: [], rerouted: changed, say }
 }
 
+function spacingRead(f: Fields): { rankGap?: number; nodeGap?: number } {
+  const [rankGap, nodeGap] = [f.number('rank', 0, 10_000), f.number('node', 0, 10_000)]
+  f.finish()
+  return { rankGap, nodeGap }
+}
+
 const layout: Handler = (c, f, scope) => {
   if (c.arranging.work >= BATCH_LAYOUT_WORK_AT_MOST) c.fail(TOO_MUCH_ARRANGING)
   const reference = f.peek('layer')
   const written = f.peek('shapes')
   const strategy = f.oneOf('strategy', LAYOUT_STRATEGY_NAMES)
   const direction = f.oneOf('direction', LAYOUT_STRATEGIES[strategy ?? DEFAULT_LAYOUT_STRATEGY].directions)
-  const spacing = f.object('spacing')
-  const rankGap = spacing?.number('rank', 0, 10_000)
-  const nodeGap = spacing?.number('node', 0, 10_000)
-  spacing?.finish()
+  const { rankGap, nodeGap } = f.inside('spacing', spacingRead) ?? {}
   const force = f.boolean('force')
   // A null is as left out for every field: here that would arrange the shapes, so it is refused as every value that is not true or false.
   if (f.isNull('connectorsOnly')) c.fail('"connectorsOnly" must be true or false, not null.')
@@ -10270,6 +10327,17 @@ function addWhatIf(c: Context, scenario: Scenario, one: { name: string; about?: 
   scenario.whatIfs = [...list, whatIf]
 }
 
+function clockRead(f: Fields): Partial<Scenario['clock']> {
+  const clock = {
+    day: f.integer('day', 0, 6),
+    hour: f.number('hour', 0, 24),
+    lasts: f.number('lasts', 0, YEAR),
+    seed: f.integer('seed', -Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER),
+  }
+  f.finish()
+  return clock
+}
+
 const setScenario: Handler = (c, f, scope) => {
   const reference = f.requiredText('scenario', 'the id or the name of the scenario to make or to change', { max: NAME_MAX, kept: 'name' })
   const name = f.text('name', { max: NAME_MAX, empty: false, kept: 'name' })?.replace(/\s+/g, ' ').trim()
@@ -10313,12 +10381,8 @@ const setScenario: Handler = (c, f, scope) => {
   const adding = written === undefined ? undefined : readAddWhatIf(c, written, { scope, inside, asLeft, moot })
   if (adding && whatIfs) c.fail('"addWhatIf" adds one what-if and leaves the others as they are, and "whatIfs" gives the whole list anew: send one of the two.')
   // ("addStep", "setStep", "removeSteps" and "removeWhatIf" are refused beside their whole lists in the same words, where they are carried out.)
-  const clock = f.object('clock')
-  const day = clock?.integer('day', 0, 6)
-  const hour = clock?.number('hour', 0, 24)
-  const lasts = clock?.number('lasts', 0, YEAR)
-  const seed = clock?.integer('seed', -Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER)
-  clock?.finish()
+  const clock = f.inside('clock', clockRead)
+  const { day, hour, lasts, seed } = clock ?? {}
   const index = f.integer('index', 0, MAX_SCENARIOS - 1)
   f.finish()
 
@@ -10552,13 +10616,16 @@ const removeWorkKind: Handler = (c, f, scope) => {
   return { op: 'removeWorkKind', id, ids }
 }
 
+function officeRead(f: Fields): { from?: number; to?: number; weekends?: boolean } {
+  const hours = { from: f.number('from', 0, 24), to: f.number('to', 0, 24), weekends: f.boolean('weekends') }
+  f.finish()
+  return hours
+}
+
 const setFactory: Handler = (c, f, scope) => {
   wholeDocument(c, scope, 'office hours and the first page of the design document')
-  const office = f.object('office')
-  const from = office?.number('from', 0, 24)
-  const to = office?.number('to', 0, 24)
-  const weekends = office?.boolean('weekends')
-  office?.finish()
+  const office = f.inside('office', officeRead)
+  const { from, to, weekends } = office ?? {}
   const firstPage = writeCover(f, c)
   const picture = f.boolean('picture')
   f.finish()
@@ -10740,8 +10807,9 @@ const ROADS_OF: Partial<Record<OpName, Roads>> = {
   setScenario: SCENARIO_ROADS,
   updateWhere: UPDATE_WHERE_ROADS,
   setSettings: SETTINGS_ROADS,
+  connect: LINE_ROADS,
+  updateConnector: LINE_ROADS,
   createSubDiagram: { ...ROADS, from: FIELD_OF_INSERT('from'), document: FIELD_OF_INSERT('document') },
-  insertDiagram: { ...ROADS, ...INSERT_ROADS },
 }
 
 /** What is said after "there is no operation called …": the road of that name, or the nearest names of operations; nothing for a text that is no slip of a name. */
@@ -10788,31 +10856,43 @@ function scenarioWarnings(doc: ArchDocument, ids: ReadonlySet<ID>): Map<string, 
   const worded = (scenario: Scenario): Scenario =>
     scenario.whatIfs ? { ...scenario, whatIfs: scenario.whatIfs.map((whatIf) => (typeof whatIf?.name === 'string' ? { ...whatIf, name: plainly(whatIf.name) } : whatIf)) } : scenario
   // A call alone that cannot happen is said as the advice says it (its cause), at every door alike; every other problem in the engine's words,
-  // with the field that starts the work again where that would cure the step, or the operation that lets work travel
-  // along the relation that the step names.
+  // with the operation that starts the work again where that would cure the step, that lets work travel along the
+  // relation that the step names, or that lets the shape where the story starts take part.
   const said = (scenario: Scenario, problem: ReturnType<typeof checkScenario>[number]): string => {
     const step = problem.code === 'stepCannotHappen' && 'scenario' in problem.at ? problem.at.step : undefined
     const along = problem.code === 'stepWithoutConnector' && 'scenario' in problem.at ? stepOnRelationSays(doc, graph, scenario, problem.at.step) : ''
     const place = step === undefined ? -1 : scenario.steps.findIndex((one) => one.id === step)
-    const again = place >= 0 && startsAgainAt(graph, scenario.steps[place]) ? STARTS_AGAIN_FOR_AGENT : ''
-    return (step === undefined ? null : callAloneWords(named, scenario, place)) ?? [problem.say, again, behindSays(doc, graph, scenario.id, step), along].filter(Boolean).join(' ')
+    const again = place >= 0 && startsAgainAt(graph, scenario.steps[place]) ? startsAgainBy(scenario.id, scenario.steps[place].id) : ''
+    return (step === undefined ? null : callAloneWords(named, scenario, place)) ?? [problem.say, again, behindSays(doc, graph, scenario.id, step), along, problem.code === 'noSource' ? startOutSays(doc, scenario) : ''].filter(Boolean).join(' ')
   }
   return new Map(scenarios.flatMap((scenario) => checkScenario(named, worded(scenario)).map((problem) => [`Scenario ${quoted(scenario.name)}: ${said(scenario, problem)}`, scenario.id] as const)))
 }
 
+/** The story that a story which came along with a copy was made from. */
+interface StoryCopied {
+  original: ArchDocument
+  id: ID
+}
+
 /**
  * The scenarios a batch did not set and left with more steps that cannot happen than they had, each by its name
- * with its count now. Removing or pointing elsewhere what a step takes answers "done" with no word of the story,
+ * with its count now; one that came along with a copy is held against the story that it was made from. Removing or pointing elsewhere what a step takes answers "done" with no word of the story,
  * and an agent that reads nothing back learns of it here alone. What a scenario the batch set cannot do is said
  * by `scenarioWarnings`, step by step.
  */
-function scenariosLeftBroken(given: ArchDocument, left: ArchDocument, set: ReadonlySet<ID>): string[] {
+function scenariosLeftBroken(given: ArchDocument, left: ArchDocument, set: ReadonlySet<ID>, copied: ReadonlyMap<ID, StoryCopied>): string[] {
   const now = stepsThatCannot(left)
   if (![...now.values()].some((steps) => steps > 0)) return []
-  const had = stepsThatCannot(flattenToRoot(given))
+  const read = new Map<ArchDocument, ReturnType<typeof stepsThatCannot>>()
+  const hadBefore = (id: ID): number => {
+    const { original, id: before } = copied.get(id) ?? { original: given, id }
+    const had = read.get(original) ?? stepsThatCannot(flattenToRoot(original))
+    read.set(original, had)
+    return had.get(before) ?? 0
+  }
   return (left.factory?.scenarios ?? []).flatMap((scenario) => {
     const steps = now.get(scenario?.id) ?? 0
-    return set.has(scenario?.id) || steps <= (had.get(scenario?.id) ?? 0) ? [] : [`Scenario ${quoted(scenario.name)}: ${steps} of its steps cannot happen now.`]
+    return set.has(scenario?.id) || steps === 0 || steps <= hadBefore(scenario.id) ? [] : [`Scenario ${quoted(scenario.name)}: ${steps} of its steps cannot happen now.`]
   })
 }
 
@@ -11049,6 +11129,8 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
     const diagramsMade: Context['diagramsMade'] = new Map()
     const madeEmpty: Context['madeEmpty'] = new Set()
     const brandHere: Context['brandHere'] = {}
+    const copyWithSaid: Context['copyWithSaid'] = { done: false }
+    const storiesCopied: Context['storiesCopied'] = new Map()
     const layersUpdated: Context['layersUpdated'] = new Set()
     const layersAdded: Context['layersAdded'] = new Map()
     const hand = batchHand(start)
@@ -11070,8 +11152,9 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
 
     ops.forEach((raw, index) => {
       const name = opName(raw)
+      let whole: Fields | undefined
       const fail: Fail = (message) => {
-        throw new OpError(index, name || 'unknown', withOtherConcepts(message, ops, index))
+        throw new OpError(index, name || 'unknown', withOtherConcepts(whole?.refusal(message) ?? message, ops, index))
       }
       if (!isRecord(raw)) fail(`an operation is an object like { "op": "addShape", … }, not ${show(raw)}.`)
       if (!Object.hasOwn(HANDLERS, name)) {
@@ -11108,14 +11191,15 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
         warnings.push(line)
         if (name === 'layout' || name === 'fix') letPass(warnings, [line])
       }
-      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, fixing, leftByLayout, searching, walking, askTheCount, intended, svgWork, zonesCounted, loopsFound, laidOnOriginals, diagramsMade, layersUpdated, layersAdded, hand, loopCounts, labelled, byName, spots, spotsSure, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, hasDiagram: opts.hasDiagram, diagramCalled: opts.diagramCalled, originals: opts.originals, brands: opts.brands, brandHere, madeEmpty, warnings, index, fail, several: fail, warn }
+      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, fixing, leftByLayout, searching, walking, askTheCount, intended, svgWork, zonesCounted, loopsFound, laidOnOriginals, diagramsMade, layersUpdated, layersAdded, hand, loopCounts, labelled, byName, spots, spotsSure, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, hasDiagram: opts.hasDiagram, diagramCalled: opts.diagramCalled, originals: opts.originals, brands: opts.brands, brandHere, madeEmpty, copyWithSaid, storiesCopied, warnings, index, fail, several: fail, warn }
       // Where the operation before said a bar by hand or gave one a column, the bars follow now: this operation meets
       // the drawing that one operation a batch leaves. A diagram that the batch holds no more is left.
       for (const content of barsBehind) if (diagramIdIn(work, content) !== undefined) laySankeysNow(c, content)
       barsBehind.clear()
       // The bars lie as their records say only while one updateShape follows another: any other operation may change a record.
       if (name !== 'updateShape') barsTrue.clear()
-      const f = new Fields(raw as Record<string, unknown>, fail, '', ROADS_OF[name as OpName] ?? ROADS)
+      const f = Fields.ofOperation(raw as Record<string, unknown>, fail, ROADS_OF[name as OpName] ?? ROADS)
+      whole = f
       f.peek('op')
       const stood = takesNothingOffALayer(name, f.source()) ? undefined : thingsStanding(work)
       // Each shape that is counted on its layer here is counted once more after the operation.
@@ -11127,6 +11211,7 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
       // A later marking of its batch is asked at its own door, behind the bound of marking.
       if (name !== 'markIntended' || firstMarking) askTheCount()
       const answer = HANDLERS[name as OpName](c, f, scope)
+      f.settle()
       const said = stood ? withoutLayersLeft(c, stood, answer) : answer
       results.push(said)
       labelsAfter(c, name as OpName, scope.content, said)
@@ -11175,7 +11260,7 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
     }
     const ofScenarios = scenarioWarnings(work, scenariosSet)
     warnings.push(...ofScenarios.keys())
-    warnings.push(...scenariosLeftBroken(doc, work, scenariosSet))
+    warnings.push(...scenariosLeftBroken(doc, work, scenariosSet, storiesCopied))
     warnings.push(...outlinesSaid(doc, work))
     // A loop goes with its shape, as on the page: no shape that a later batch adds under that id wears it. A loop
     // that stays without a shape that it passed is said, the first few one by one and the rest by their count: no

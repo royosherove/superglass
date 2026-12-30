@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ASCII_ADVANCES } from '../scene/nodes/fontMetrics'
-import { LEGEND_ADVANCES, LEGEND_NAME_ROOM, legendOfId, legendPlaces, legendRowIds, legendTextRoom, legendZoneId } from './legendLaid'
+import { legendOfId, legendRowIds, legendZoneId } from './legendIds'
+import { LEGEND_ADVANCES, LEGEND_NAME_ROOM, legendPlaces, legendTextRoom } from './legendLaid'
 import type { Footprint } from './legendLaid'
 
 const SAMPLE: Footprint = { width: 64, depth: 16 }

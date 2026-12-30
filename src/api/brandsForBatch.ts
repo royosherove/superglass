@@ -1,5 +1,5 @@
 import type { Brand } from '../look/brand'
-import type { RuleLeft } from '../look/brandRead'
+import type { BrandRead } from '../look/brandRead'
 import { NAME } from '../name.mjs'
 import { didYouMean, show, showId, showSome } from './fields'
 import type { Fail } from './fields'
@@ -11,7 +11,12 @@ import type { Fail } from './fields'
  */
 
 /** What the workspace has under a name: the brand as its reader read it, or why it could not be read. */
-export type BrandNamed = { brand: Brand; left?: readonly RuleLeft[] } | { unreadable: string }
+export type BrandNamed = BrandHere | { unreadable: string }
+
+/** A brand that was read, and what of it was left out. */
+export interface BrandHere extends Pick<BrandRead, 'left' | 'picturesLeft'> {
+  brand: Brand
+}
 
 export interface BrandsDoor {
   /** The brand of this id; null where the workspace has none. */
@@ -33,7 +38,7 @@ function noSuchBrand(written: string, ids: readonly string[]): string {
 }
 
 /** The brand that an operation names. Refused, with what to send instead, where the workspace has none of that name or cannot read it. */
-export function brandNamed(written: string, door: BrandsDoor, fail: Fail): { brand: Brand; left?: readonly RuleLeft[] } {
+export function brandNamed(written: string, door: BrandsDoor, fail: Fail): BrandHere {
   const found = door.named(written)
   if (!found) return fail(noSuchBrand(written, door.ids()))
   if ('unreadable' in found) return fail(`"brand" ${showId(written)} cannot be laid: ${found.unreadable}`)

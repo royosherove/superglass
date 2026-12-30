@@ -3,6 +3,7 @@ import type { CameraControlsImpl } from '@react-three/drei'
 import { useFrame, useStore, useThree } from '@react-three/fiber'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type * as THREE from 'three'
+import { viewGoesAlong } from '../viewGoesAlong'
 import { FOV_DEG } from './constants'
 import { registerRig, Rig } from './Rig'
 import { StageControls } from './StageControls'
@@ -54,6 +55,8 @@ function RigDriver({ lens, parallel }: { lens: THREE.PerspectiveCamera; parallel
       rig.dispose()
     }
   }, [store, lens, parallel])
+
+  useLayoutEffect(viewGoesAlong, [])
 
   useLayoutEffect(() => {
     rigRef.current?.resize()

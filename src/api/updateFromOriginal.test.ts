@@ -214,14 +214,15 @@ describe('updateFromOriginal', () => {
     const mine = applyOps(town, [{ op: 'connect', id: 'stairs', from: 'cellar', to: 'oven', diagram: COPY }, { op: 'connect', id: 'door', from: 'counter', to: 'oven', diagram: COPY }]).doc
     const done = apply(mine, [UPDATE], grown)
     expect(Object.keys(copyIn(done.doc).edges).sort()).toEqual(['door', 'filled', 'loaves'])
-    expect(said(done)).toContain('1 connector of this drawing went with a shape that it joined.')
+    expect(warned(done)).toEqual([`${COPY}: 1 connector of this drawing went with a shape that it joined: stairs. Undo brings it back.`])
+    expect(done.results[0].lost).toEqual(warned(done))
   })
 
   it('says that a loop of this drawing went with a shape that it joined, and does not count it as left', () => {
     const mine = applyOps(town, [{ op: 'addLoop', id: 'mine', home: 'oven', end: 'cellar', diagram: COPY }]).doc
     const done = apply(mine, [UPDATE], later([{ op: 'removeShape', shape: 'cellar' }]))
     expect(homeLoopsOf(copyIn(done.doc))).toEqual([])
-    expect(said(done)).toContain('1 loop of this drawing went with a shape that it joined.')
+    expect(warned(done)).toEqual([`${COPY}: 1 loop of this drawing went with a shape that it joined: mine. Undo brings it back.`])
     expect(said(done)).not.toContain('left so')
   })
 
@@ -231,8 +232,19 @@ describe('updateFromOriginal', () => {
     const mine = applyOps(with_, [{ op: 'updateConnector', connector: 'stairs', label: 'steep stairs', diagram: copyIn(with_).id }]).doc
     const done = apply(mine, [UPDATE], later([{ op: 'removeShape', shape: 'cellar' }]))
     expect(Object.keys(copyIn(done.doc).edges)).toEqual(['loaves'])
-    expect(said(done)).toContain('1 connector of this drawing went with a shape that it joined.')
-    expect(warned(done)).toEqual([])
+    expect(warned(done)).toEqual([`${copyIn(with_).id}: 1 connector of this drawing went with a shape that it joined: stairs "steep stairs". Undo brings it back.`])
+  })
+
+  it('names a diagram that goes before a connector that goes, and both before what stays', () => {
+    const mine = applyOps(town, [
+      { op: 'createSubDiagram', shape: 'counter', name: 'Mine inside', diagram: COPY },
+      { op: 'connect', id: 'stairs', from: 'cellar', to: 'oven', label: 'By hand', diagram: COPY },
+      { op: 'updateShape', shape: 'counter', diagram: COPY, position: { x: 20, z: 300 } },
+    ]).doc
+    const done = apply(mine, [{ ...UPDATE, overwrite: true }], grown)
+    expect(warned(done)).toEqual([expect.stringContaining('"Mine inside"'), `${COPY}: 1 connector of this drawing went with a shape that it joined: stairs "By hand". Undo brings it back.`, expect.stringContaining('new and lying on a shape that stands here')])
+    expect(done.results[0].lost).toEqual(warned(done).slice(0, 2))
+    expect(apply(town, [UPDATE], grown).results[0]).not.toHaveProperty('lost')
   })
 
   it('names a diagram that was put inside here and goes where the original is taken over it', () => {

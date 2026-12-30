@@ -8,6 +8,7 @@ import { HEAD_BYTES } from '../art/photoSize'
 import type { ID } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { saidName, shapeNameOf } from '../drop/words'
+import { takeLayerOfPlace } from '../store/partOfPage'
 import { stands } from '../store/stands'
 import { useUI } from '../store/uiStore'
 import { dropPoint, keepShown, layerForNewShapes, snapPoint, toast } from './context'
@@ -250,9 +251,10 @@ export async function addImageFromFile(file: Blob, at?: { x: number; z: number }
     return null
   }
   // Decoding takes a moment: look at the document only now, so the picture lands where things stand at this point.
+  const position = at ? snapPoint(at) : dropPoint(useUI.getState().activeLayerId)
+  takeLayerOfPlace(position)
   const layer = layerForNewShapes()
   if (!layer) return null
-  const position = at ? snapPoint(at) : dropPoint(layer.id)
   const id = useDoc.getState().addNode({
     kind: 'image',
     layerId: layer.id,

@@ -9,6 +9,7 @@ import { EXTENT, WORLD } from '../model/validate'
 import { fewestCrossings, FOUND_ORDER, swapped } from './layoutOrders'
 import type { Lines, Ordering, OrdersAsked } from './layoutOrders'
 import { DEFAULT_LAYOUT_STRATEGY } from './layoutStrategies'
+import { legendsStanding } from './legendStanding'
 import type { LayoutDirection, LayoutStrategy } from './layoutStrategies'
 
 /**
@@ -57,7 +58,7 @@ import type { LayoutDirection, LayoutStrategy } from './layoutStrategies'
  * (a shape whose centre is within the zone's outline), the same rule the app uses when a zone is dragged.
  *
  * A group of shapes is one thing too: it takes one place and each of its shapes stays where it stood to the
- * others. A group with a locked shape stays where it is, whole.
+ * others. A group with a locked shape stays where it is, whole. The rows of a legend are such a group in their zone.
  *
  * A grid reads no connector: the shapes of a layer, and those inside a zone, stand in equal cells in the order
  * of the drawing. Bands, zones as one thing and the layers that stay are those of a flow.
@@ -1065,11 +1066,17 @@ function keepOffItsFloor(plan: Plan, others: readonly Rect2[], between: number, 
   for (const block of plan.blocks) ax.move(block, 0, past)
 }
 
-/** The group of each shape that is in one; the bars of Sankeys and the shapes of a group with a locked shape or a bar are `stay` instead. */
+/**
+ * The group of each shape that is in one, and the rows of a legend as one group: its words stay beside their samples. The bars of Sankeys and the shapes of a group with a locked shape or a bar are `stay` instead.
+ */
 function groupsByShape(content: DiagramContent, sankeys: SankeysStanding): Pick<Settings, 'mates' | 'stay'> {
   const mates = new Map<ID, readonly ID[]>()
   const stay = new Set<ID>(Object.keys(content.nodes).filter(sankeys.isBar))
-  for (const ids of groupsOf(content)) {
+  const groups = groupsOf(content)
+  const grouped = new Set(groups.flat())
+  // Rows that a person grouped with other shapes go with that group.
+  const legends = legendsStanding(content).rows.filter((rows) => !rows.some((id) => grouped.has(id)))
+  for (const ids of [...groups, ...legends]) {
     const held = ids.some((id) => content.nodes[id].locked || sankeys.isBar(id))
     for (const id of ids) {
       if (held) stay.add(id)

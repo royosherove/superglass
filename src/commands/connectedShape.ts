@@ -9,6 +9,7 @@ import type { AnchorSide, ArchDocument, EdgeItem, ID, NodeItem, Vec2 } from '../
 import { knownEdgeStyle, knownNodeStyle } from '../model/validate'
 import { captionBlock, nameBox, nameOnStage } from '../scene/nodes/labelLayout'
 import { namesModel } from '../solid/body'
+import { drawnApart } from '../store/apartOnStage'
 import { useDoc } from '../store/docStore'
 import { stands } from '../store/stands'
 import { useUI } from '../store/uiStore'
@@ -221,11 +222,12 @@ function neighbourLayerFor(layerId: ID, where: 'above' | 'below'): ID | null {
 /**
  * In the flat view of AI factory every layer lies in one plane on the screen: a shape of any layer that is shown
  * is in the way of a new one, and a shape for the layer above or below stands beside its source, where a shape
- * directly over it would hide it. Basic places a connected shape as it always did.
+ * directly over it would hide it. Where that view lays the layers apart (../store/apartOnStage.ts) each lies by
+ * itself, as in 3D. Basic places a connected shape as it always did.
  */
 function layersLieInOnePlane(): boolean {
   const { appMode, viewMode } = useUI.getState()
-  return appMode === 'factory' && viewMode === '2d'
+  return appMode === 'factory' && viewMode === '2d' && !drawnApart(currentDoc())
 }
 
 /** A shape to add beside the selected one, joined to it: where it goes, and what it is. */
@@ -304,7 +306,7 @@ export function addJoinedShape(joined: JoinedShape): ID | null {
       draft.nodes[node.id] = node
       draft.edges[edge.id] = edge
       layOver(draft, follow)
-    })
+    }, { placesOfFile: true })
     if (!stands(node.id)) return null
 
     const ui = useUI.getState()

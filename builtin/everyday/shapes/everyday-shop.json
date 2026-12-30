@@ -1,0 +1,11 @@
+{
+  "name": "Shop",
+  "hint": "Where people come in to buy something",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#2f9e6e" },
+  "words": "store shopfront boutique retail",
+  "run": { "by": "person", "takes": 300 },
+  "order": 5510
+}

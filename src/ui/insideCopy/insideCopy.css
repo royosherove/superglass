@@ -1,0 +1,12 @@
+/* Of which diagram the one inside is a copy, in the panel. */
+.inside-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-2);
+}
+
+/* With the copy itself on the stage it stands among the sections of the panel, with their space at the sides. */
+.inside-copy--stage {
+  padding: var(--sp-2) var(--sp-3);
+}

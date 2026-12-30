@@ -31,6 +31,7 @@ const NEVER_FIXED: Record<Exclude<FindingKind, CuredKind>, string> = {
   'crowded-loop': 'a shape would have to move. Use updateShape "position", or take it out with removeLoop.',
   'sankey-crowded': 'the frame of the Sankey or its bars would have to change. Use setSankey.',
   'name-unread': 'a colour is yours to choose. Use updateShape "style": { "textColor": "auto" }: the check says it for each name.',
+  'copy-behind': 'the original is another diagram of the workspace. Use updateFromOriginal: the check says it for each copy.',
   'too-large': 'it says that the check stopped before its end. Use "diagram" to work on one diagram at a time.',
 }
 

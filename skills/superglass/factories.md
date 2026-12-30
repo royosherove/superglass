@@ -380,7 +380,8 @@ that takes part in work, such as an agent, a workflow or a step of a flow, or a 
 One operation that does it: { "op": "addShape", "concept": "agent" }." What a story cannot do is still said, and a
 run is still answered: its first piece of work, or with `"part": "load"` the load on the usual numbers. Send that
 operation only where the person wants the drawing to run as a factory: an architecture drawing is right as it is.
-Do not set `intended.<code>` facts one by one for such a drawing.
+Where a drawing that only explains holds agents, queues or steps, say so once: `{ "op": "setSettings", "explains": true }`.
+Then nothing about running it is listed, and a story still plays. Do not set `intended.<code>` facts one by one for it.
 Do not reverse a connector to quiet a finding when the person drew it that way, in a picture they gave you or in
 their own drawing: leave it and tell them what the finding says.
 

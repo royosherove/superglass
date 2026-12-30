@@ -18,9 +18,10 @@ import { layNamesAsForEverything } from '../scene/names'
 import { picturesLeftBare } from '../scene/noteDoc/picturesLeftBare'
 import { nameOnStage } from '../scene/nodes/labelLayout'
 import { wordsComingSince } from '../scene/nodes/wordsComing'
-import { boxCorners, loopsBox } from '../scene/stage/bounds'
+import { boxCorners, loopsBox, namesOfRows } from '../scene/stage/bounds'
 import { groundPictureOnItsWay, hideGroundPicture } from '../scene/stage/sheets/groundPictureShown'
 import { nameTabsOnStage } from '../scene/stage/sheets/nameTabs'
+import { ROW_NAMES, rowNameGrowth, rowNamesBox } from '../scene/stage/sheets/rowNames'
 import { layerSheet, nameRim } from '../scene/stage/sheets/sheetBox'
 import { MORE_NAMES, nameColumns, namePlate, plateCorners, platesOf } from '../scene/stage/sheets/namePlate'
 import { roughTabWidth, tabLabel } from '../scene/stage/sheets/tabSlide'
@@ -520,6 +521,7 @@ export function stagePoints(
     })
   }
   const points = framedPoints(doc, withSheets, absent, shownIds ? new Set(shownIds) : null)
+  if (tabsSeenBy && shownIds === null) points.push(...rowNamePoints(rowsNamed(), pixelsAt(tabsSeenBy.camera, tabsSeenBy.stage, 0, 0, 0)))
   if (!withSheets || !tabsSeenBy) return points
   points.push(...namePoints(doc, absent, tabsSeenBy))
   return points
@@ -589,10 +591,34 @@ export function sizeAlone(only: readonly ID[], scale: number, maxSide?: number):
  * A still backs off for the names as far as they need, so that every name is whole in it. It does not ask the
  * bound of the stage's fit (`NAMES_BACK_OFF` of scene/stage/sheets/namePlate.ts): a stage can be panned to a
  * name, a picture cannot.
+ *
+ * The names beside the rows of a flat view lie on the page as its shapes do, and are as large as a picture `width`
+ * pixels wide needs to have them read: how large that is, and how far the picture backs off for them, go by each other.
  */
-export function stillFit(camera: THREE.Camera, stage: PixelSize, band = 0, shown: readonly THREE.Vector3[] = stagePoints(), whole = false): { zoom: number; x: number; y: number } | null {
-  const box = projectedBox([...shown, ...namesOfStill(camera, stage, whole)], camera)
-  return box ? fitFrame(box, FIT_MARGIN, band) : null
+export function stillFit(camera: THREE.Camera, stage: PixelSize, band = 0, shown: readonly THREE.Vector3[] = stagePoints(), whole = false, width = stage.width): { zoom: number; x: number; y: number } | null {
+  const points = [...shown, ...namesOfStill(camera, stage, whole)]
+  const rows = whole || useUI.getState().shownNodeIds === null ? rowsNamed() : null
+  let fit: ReturnType<typeof fitFrame> = null
+  for (let round = 0; round < (rows ? NAME_ROUNDS : 1); round++) {
+    const box = projectedBox([...points, ...rowNamePoints(rows, pixelsAcross(camera, width) * (fit?.zoom ?? 1))], camera)
+    fit = box && fitFrame(box, FIT_MARGIN, band)
+    if (!fit) return null
+  }
+  return fit
+}
+
+/** How often a still of the flat view is fitted again with the names of the layers as large as the fit before has them. */
+const NAME_ROUNDS = 5
+
+/** How many pixels of a picture so wide a world unit covers, across the page that a camera without a lens looks straight down at. */
+const pixelsAcross = (camera: THREE.Camera, width: number): number => (camera.projectionMatrix.elements[0] * width) / 2
+
+/** Draws the names beside the rows that many times their usual size, for the picture that is being made: the stage lays them as it needs them in its next frame. */
+function growRowNames(scene: THREE.Object3D, growth: (onStage: number) => number): void {
+  const names = scene.getObjectByName(ROW_NAMES)
+  if (!names) return
+  for (const name of names.children) name.scale.setScalar(growth(name.scale.x))
+  names.updateMatrixWorld()
 }
 
 /**
@@ -607,6 +633,16 @@ export function withNothingTakenOut(whole: boolean, step: () => void): void {
   } finally {
     if (whole) useUI.setState({ shownNodeIds })
   }
+}
+
+/** The names beside the rows of a flat view that lays the layers apart; null in another view. */
+const rowsNamed = (): ReturnType<typeof namesOfRows> => (useUI.getState().viewMode === '2d' ? namesOfRows(apartOnStage(useDoc.getState().doc)) : null)
+
+/** The corners of those names where a world unit covers so many pixels. */
+function rowNamePoints(rows: ReturnType<typeof namesOfRows>, pixels: number): THREE.Vector3[] {
+  if (!rows) return []
+  const box = rowNamesBox(rows.names, rows.left, rowNameGrowth(rows.names, pixels))!
+  return [box.minX, box.maxX].flatMap((x) => [box.minZ, box.maxZ].map((z) => new THREE.Vector3(x, 0, z)))
 }
 
 /** The plates of the layers' names in a still of the stage: where the stack is the picture (as `stagePoints` has it), for the camera of the still. */
@@ -1149,7 +1185,7 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
       scaleClipSpace(camera.projectionMatrix, squeeze.x * wider, squeeze.y * wider)
       // The names of the layers are counted where the camera of this render sees them; a picture of chosen shapes has none.
       const box = fitted && only ? projectedBox(fitted, camera) : null
-      const fit = !fitted ? null : only ? (box ? fitFrame(box, margin, band) : null) : stillFit(camera, stage, band, fitted, whole)
+      const fit = !fitted ? null : only ? (box ? fitFrame(box, margin, band) : null) : stillFit(camera, stage, band, fitted, whole, size.width)
       if (fit) {
         scaleClipSpace(camera.projectionMatrix, fit.zoom, fit.zoom)
         shiftClipSpace(camera.projectionMatrix, fit.x, fit.y)
@@ -1209,6 +1245,12 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
       if (!frame(camera, now.size).changed) return
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
       squeezed = camera
+      // The names beside the rows are read in the picture, not on the stage. One that is not fitted keeps the room that they have there.
+      const rows = rowsNamed()
+      if (rows) {
+        const inPicture = rowNameGrowth(rows.names, pixelsAcross(camera, size.width))
+        growRowNames(scene, (onStage) => (fitted ? inPicture : Math.min(onStage, inPicture)))
+      }
       // A fitted picture draws no name of a layer in part; they come back when the drawing is made.
       if (fitted && !only) cutNames = hideCutNames(scene, camera)
     }

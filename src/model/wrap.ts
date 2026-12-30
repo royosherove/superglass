@@ -24,6 +24,7 @@ import type {
   LinkRole,
   NodeItem,
   NodeRef,
+  Scenario,
   ScenarioChange,
   ShapeKind,
   StationRole,
@@ -468,26 +469,13 @@ export function leadAbove(doc: ArchDocument, content: DiagramContent, diagramId:
 }
 
 /**
- * Rule 5, in the seven places in which a scenario names a shape or a connector (`withoutRefs` knows the same
- * ones): what a scenario says of a shape of `diagramId` that went inside (`going`), or of a connector that went
- * with it (`went`), it says of it in the diagram `inner`. `after`: the ids they went in under, where another
- * than their own (the wrap hands none: under their own).
+ * Every shape and connector that a scenario names, handed on by what it is, in the seven places in which it names
+ * one (`withoutRefs` knows the same ones). A list that a file wrote as no list names nothing.
  */
-export function followInScenarios(doc: ArchDocument, diagramId: ID | null, going: ReadonlySet<ID>, went: ReadonlySet<ID>, inner: ID, after?: { shapes: ReadonlyMap<ID, ID>; edges: ReadonlyMap<ID, ID> }): void {
-  const scenarios = doc.factory?.scenarios
-  if (!Array.isArray(scenarios)) return
-  const here = (diagram: ID | undefined): boolean => (diagram ?? null) === diagramId
-  const shapeWent = (ref: NodeRef | undefined): ref is NodeRef => !!ref && here(ref.diagram) && going.has(ref.node)
-  const linkWent = (ref: EdgeRef | undefined): ref is EdgeRef => !!ref && here(ref.diagram) && went.has(ref.edge)
-  const shape = (ref: NodeRef | undefined): void => {
-    if (!shapeWent(ref)) return
-    ref.diagram = inner
-    if (after) ref.node = after.shapes.get(ref.node) ?? ref.node
-  }
-  const link = (ref: EdgeRef | undefined): void => {
-    if (!linkWent(ref)) return
-    ref.diagram = inner
-    if (after) ref.edge = after.edges.get(ref.edge) ?? ref.edge
+export function eachRefOfScenario(scenario: Scenario, { shape, link }: { shape: (ref: NodeRef) => void; link: (ref: EdgeRef) => void }): void {
+  const list = <T>(value: T[] | undefined): T[] => (Array.isArray(value) ? value : [])
+  const at = (ref: NodeRef | undefined): void => {
+    if (ref) shape(ref)
   }
   const change = (entry: ScenarioChange): void => {
     const target = entry?.target
@@ -495,22 +483,55 @@ export function followInScenarios(doc: ArchDocument, diagramId: ID | null, going
     if ('node' in target) shape(target)
     else if ('edge' in target) link(target)
   }
-  const list = <T>(value: T[] | undefined): T[] => (Array.isArray(value) ? value : [])
+  for (const start of list(scenario.starts)) at(start.at)
+  for (const step of list(scenario.steps)) {
+    for (const hop of list(step.hops)) if (hop) link(hop)
+    at(step.at)
+    eachListedRef(step, { shape, link })
+  }
+  for (const entry of list(scenario.changes)) change(entry)
+  for (const check of list(scenario.expects)) at(check.at)
+  for (const whatIf of list(scenario.whatIfs)) for (const entry of list(whatIf?.changes)) change(entry)
+}
 
+/**
+ * The work starts again only at a shape of the main diagram: a step with a connector of a diagram inside a shape no
+ * longer says so. Answers how many steps that were.
+ */
+export function startsAgainOutsideAlone(scenario: Scenario): number {
+  let turned = 0
+  for (const step of Array.isArray(scenario.steps) ? scenario.steps : []) {
+    if (!step.startsAgain || !Array.isArray(step.hops) || !step.hops.some((hop) => hop.diagram !== undefined)) continue
+    delete step.startsAgain
+    turned += 1
+  }
+  return turned
+}
+
+/**
+ * Rule 5: what a scenario says of a shape of `diagramId` that went inside (`going`), or of a connector that went
+ * with it (`went`), it says of it in the diagram `inner`. `after`: the ids they went in under, where another
+ * than their own (the wrap hands none: under their own).
+ */
+export function followInScenarios(doc: ArchDocument, diagramId: ID | null, going: ReadonlySet<ID>, went: ReadonlySet<ID>, inner: ID, after?: { shapes: ReadonlyMap<ID, ID>; edges: ReadonlyMap<ID, ID> }): void {
+  const scenarios = doc.factory?.scenarios
+  if (!Array.isArray(scenarios)) return
+  const here = (diagram: ID | undefined): boolean => (diagram ?? null) === diagramId
+  const shape = (ref: NodeRef): void => {
+    if (!here(ref.diagram) || !going.has(ref.node)) return
+    ref.diagram = inner
+    if (after) ref.node = after.shapes.get(ref.node) ?? ref.node
+  }
+  const link = (ref: EdgeRef): void => {
+    if (!here(ref.diagram) || !went.has(ref.edge)) return
+    ref.diagram = inner
+    if (after) ref.edge = after.edges.get(ref.edge) ?? ref.edge
+  }
+  // Rule 5: a start at a shape that went inside stays at that shape, and a story that begins inside needs none.
   for (const scenario of scenarios) {
     if (!scenario) continue
-    // Rule 5: a start at a shape that went inside stays at that shape, and a story that begins inside needs none.
-    for (const start of list(scenario.starts)) shape(start.at)
-    for (const step of list(scenario.steps)) {
-      for (const hop of list(step.hops)) link(hop)
-      // The work starts again only at a shape of the main diagram: a step whose connector went inside no longer says so.
-      if (step.startsAgain && list(step.hops).some((hop) => hop.diagram !== undefined)) delete step.startsAgain
-      shape(step.at)
-      eachListedRef(step, { shape, link })
-    }
-    for (const entry of list(scenario.changes)) change(entry)
-    for (const check of list(scenario.expects)) shape(check.at)
-    for (const whatIf of list(scenario.whatIfs)) for (const entry of list(whatIf?.changes)) change(entry)
+    eachRefOfScenario(scenario, { shape, link })
+    startsAgainOutsideAlone(scenario)
   }
 }
 

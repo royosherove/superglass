@@ -19,6 +19,12 @@ export interface PartLook {
 /** The figures that were joined, by the look that they wear: a figure is one object for as long as its shape says the same. */
 const joined = new WeakMap<readonly PartLook[], { parts: ShapeParts; figure: ShapeParts }>()
 
+/** A part whose opacity is less than this is seen by nobody. */
+export const LEAST_SEEN_OPACITY = 0.05
+
+/** The words of a look that a part may wear: "opacity" and "bevel". */
+const LOOK_WORDS = 2
+
 type Worn = ShapePart & Omit<PartLook, 'part'>
 
 /** What of a look is said, in the order in which a part says it. */
@@ -54,8 +60,9 @@ export function putTogether(parts: ShapeParts, look: readonly PartLook[] | undef
 }
 
 /**
- * The figure of parts that were read and of a look that came from outside with them. An entry that cannot be used is
- * left out and told, and the figure stands without it.
+ * The figure of parts that were read and of a look that came from outside with them. What two entries say of one part is
+ * laid together, the later word over the earlier. A word that cannot be used is left out and told, and so is an entry
+ * that names no part or says nothing of it.
  */
 export function wearing(parts: ShapeParts, look: unknown, tell: (note: string) => void): ShapeParts {
   if (look === undefined) return parts
@@ -65,21 +72,26 @@ export function wearing(parts: ShapeParts, look: unknown, tell: (note: string) =
   }
   const figure = [...parts.parts]
   let unused = 0
-  // A figure has no more parts to say something of; what a longer list says is not gone through.
-  for (const entry of look.slice(0, figure.length)) {
+  const wrong: string[] = []
+  // One entry for each word of each part is all that a figure can wear; what a longer list says is not gone through.
+  const most = figure.length * LOOK_WORDS
+  for (const entry of look.slice(0, most)) {
     const said = (typeof entry === 'object' && entry !== null ? entry : {}) as Record<string, unknown>
     const at = typeof said.part === 'number' ? said.part - 1 : -1
     const part = figure[at]
     const opacity = said.opacity === undefined ? undefined : keptOpacity(said.opacity)
     const bevel = said.bevel === undefined || !part ? undefined : keptBevel(said.bevel, mostBevel(part) ?? 0)
-    if (!part || opacity === null || bevel === null || (opacity === undefined && bevel === undefined)) {
+    if (!part || (opacity === undefined && bevel === undefined)) {
       unused++
       continue
     }
-    const { opacity: _, bevel: __, ...rest } = part as Worn
-    figure[at] = { ...rest, ...worn(opacity === 1 ? undefined : opacity, bevel) } as ShapePart
+    if (opacity === null) wrong.push(`the "opacity" of part ${at + 1}`)
+    if (bevel === null) wrong.push(`the "bevel" of part ${at + 1}`)
+    const { opacity: opacityBefore, bevel: bevelBefore, ...rest } = part as Worn
+    figure[at] = { ...rest, ...worn(opacity === 1 ? undefined : (opacity ?? opacityBefore), bevel ?? bevelBefore) } as ShapePart
   }
-  unused += Math.max(0, look.length - figure.length)
+  unused += Math.max(0, look.length - most)
+  if (wrong.length > 0) tell(`"partsLook": ${wrong[0]}${wrong.length > 1 ? ` and ${wrong.length - 1} more` : ''} cannot be used; left out.`)
   if (unused > 0) tell(`"partsLook": ${unused === 1 ? '1 entry does' : `${unused} entries do`} not say a part of the figure and how it looks; ignored.`)
   return { ...parts, parts: figure }
 }

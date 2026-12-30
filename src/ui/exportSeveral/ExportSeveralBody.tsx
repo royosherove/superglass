@@ -6,7 +6,7 @@ import { useUI } from '../../store/uiStore'
 import { Button, Checkbox, Dialog, Field, Progress, Segmented, Spinner } from '../kit'
 import { Fold } from '../settings/Fold'
 import { DiagramTicks } from './DiagramTicks'
-import { madeSaid, MAKE_SAYS, MAKES, PICTURES_REST, SEVERAL_TITLE, SEVERAL_WORDS, stepSaid, TABS_SAID, willMake } from './exportSeveralWords'
+import { madeSaid, MAKE_SAYS, MAKES, PICTURES_REST, SEVERAL_TITLE, SEVERAL_WORDS, stepSaid, TABS_SAID, takenAwaySaid, willMake } from './exportSeveralWords'
 import { listSeveral } from './severalListed'
 import type { SeveralListed } from './severalListed'
 import { countAsked, makeSeveral, ON_ONE_SHEET } from './severalMade'
@@ -27,7 +27,8 @@ const canMake = ({ make, rows, everyLevel }: Pick<SeveralAsked, 'make' | 'rows' 
 /**
  * The window of "Export several diagrams…": the diagrams with a tick each, what to make of them, and one button.
  * All are ticked as it opens. While it works it says how far it is, and Stop or Esc keeps what is made by then.
- * Where all went well it closes and says so; where something is missing it stays and names it.
+ * Where all went well it closes and says so; where something is missing it stays and names it. A run whose window
+ * is taken away, by another window, ends as at Stop, and a line of the app says what was saved.
  */
 export default function ExportSeveralBody() {
   const [listed, setListed] = useState<SeveralListed | null>(null)
@@ -40,6 +41,7 @@ export default function ExportSeveralBody() {
   const [made, setMade] = useState<SeveralMade | null>(null)
   const [stopping, setStopping] = useState(false)
   const running = useRef<AbortController | null>(null)
+  const takenAway = useRef(false)
   const outcome = useRef<HTMLDivElement>(null)
   // The answer stands under everything else, and a low window scrolls.
   useEffect(() => {
@@ -48,6 +50,7 @@ export default function ExportSeveralBody() {
 
   useEffect(() => {
     let here = true
+    takenAway.current = false
     void listSeveral().then((read) => {
       if (!here) return
       setListed(read)
@@ -55,9 +58,9 @@ export default function ExportSeveralBody() {
     })
     return () => {
       here = false
-      // The window was taken away under a run: nobody waits for its file.
+      // The window was taken away under a run: it stops as at Stop, and says at its end what was made.
+      takenAway.current = true
       running.current?.abort()
-      running.current = null
     }
   }, [])
 
@@ -65,7 +68,7 @@ export default function ExportSeveralBody() {
   const readable = listed?.rows.filter(({ unreadable }) => unreadable === undefined) ?? []
   const rows = readable.filter(({ id }) => ticked.has(id))
   const inside = rows.reduce((count, row) => count + row.inside, 0)
-  const ask: SeveralAsked = { make, rows, everyLevel, mode, large }
+  const ask: SeveralAsked = { make, rows, everyLevel, mode, large, ...(listed?.folder === undefined ? {} : { folder: listed.folder }) }
 
   const start = async (): Promise<void> => {
     if (running.current !== null || !canMake(ask)) return
@@ -75,10 +78,12 @@ export default function ExportSeveralBody() {
     setStopping(false)
     setStep({ done: 0, of: countAsked(ask), now: rows[0].name })
     const answer = await makeSeveral(ask, stop.signal, setStep)
-    // Only where this window still stands: one that was taken away let go of its run.
-    if (running.current !== stop) return
     running.current = null
     if (answer.file !== null) downloadBlob(answer.file.blob, answer.file.name)
+    if (takenAway.current) {
+      useUI.getState().toast(takenAwaySaid(answer), answer.stopped ? 'info' : 'success')
+      return
+    }
     setStep(null)
     if (answer.file !== null && answer.made === answer.of && answer.notes.length === 0) {
       useUI.getState().toast(madeSaid(answer), 'success')
@@ -90,18 +95,24 @@ export default function ExportSeveralBody() {
     running.current?.abort()
   }
 
-  const footer = working ? (
+  // While it works Export stays in its place and rests, so a second press on it stops nothing; Stop stands where Cancel stood.
+  const footer = (
     <>
-      <Progress className="xs__progress" value={step.of > 1 ? step.done / step.of : null} label={stopping ? SEVERAL_WORDS.stopping : stepSaid(step)} />
-      <Button shortcut="Escape" disabled={stopping} onClick={stop} title={SEVERAL_WORDS.stopKeeps}>
-        {SEVERAL_WORDS.stop}
-      </Button>
-    </>
-  ) : (
-    <>
-      <span className="xs__will">{listed !== null && willMake(make, countAsked(ask), ON_ONE_SHEET)}</span>
-      <Button onClick={close}>{made === null ? SEVERAL_WORDS.cancel : SEVERAL_WORDS.close}</Button>
-      <Button variant="primary" icon={<Download />} disabled={!canMake(ask)} onClick={() => void start()}>
+      {working ? (
+        <Progress className="xs__progress" value={step.of > 1 ? step.done / step.of : null} label={stopping ? SEVERAL_WORDS.stopping : stepSaid(step)} />
+      ) : (
+        <span className="xs__will">{listed !== null && willMake(make, countAsked(ask), ON_ONE_SHEET)}</span>
+      )}
+      {working ? (
+        <Button key="stop" shortcut="Escape" disabled={stopping} onClick={stop} title={SEVERAL_WORDS.stopKeeps}>
+          {SEVERAL_WORDS.stop}
+        </Button>
+      ) : (
+        <Button key="close" onClick={close}>
+          {made === null ? SEVERAL_WORDS.cancel : SEVERAL_WORDS.close}
+        </Button>
+      )}
+      <Button key="export" variant="primary" icon={<Download />} disabled={working || !canMake(ask)} onClick={() => void start()}>
         {SEVERAL_WORDS.export}
       </Button>
     </>

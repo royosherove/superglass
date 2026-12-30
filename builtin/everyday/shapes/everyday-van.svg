@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 168 100" data-height="24">
+  <path d="M4 14A10 10 0 0 1 14 4L118 4A14 14 0 0 1 130 10L152 40L160 46A8 8 0 0 1 164 53L164 78A6 6 0 0 1 158 84L10 84A6 6 0 0 1 4 78Z" fill="#3f7fd0" data-role="body" data-raise="0"/>
+  <path d="M106 14L118 14A6 6 0 0 1 123 16.5L141 42L106 42Z" fill="#2f3742" data-raise="1"/>
+  <path d="M111 19L117.5 19L131.5 37L111 37Z" fill="#cfe6f2" data-raise="2"/>
+  <path d="M96 10L100 10L100 78L96 78Z" fill="#2f3742" data-raise="1"/>
+  <path d="M4 58L96 58L96 67L4 67Z" fill="#fbf6ea" data-raise="1"/>
+  <path d="M157 54L161 54A3 3 0 0 1 164 57L164 61A3 3 0 0 1 161 64L157 64A3 3 0 0 1 154 61L154 57A3 3 0 0 1 157 54Z" fill="#ffd76a" data-raise="1"/>
+  <path d="M22 82A18 18 0 1 1 58 82A18 18 0 1 1 22 82Z" fill="#2f3742" data-raise="2"/>
+  <path d="M28.84 82A11.16 11.16 0 1 1 51.16 82A11.16 11.16 0 1 1 28.84 82Z" fill="#aab4c0" data-raise="3"/>
+  <path d="M112 82A18 18 0 1 1 148 82A18 18 0 1 1 112 82Z" fill="#2f3742" data-raise="2"/>
+  <path d="M118.84 82A11.16 11.16 0 1 1 141.16 82A11.16 11.16 0 1 1 118.84 82Z" fill="#aab4c0" data-raise="3"/>
+</svg>

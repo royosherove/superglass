@@ -9,6 +9,7 @@ import type { ModelFile } from '../../solid/body'
 import { baseOf, boxOfModel } from '../../solid/solid'
 import { landingSpot } from '../../scene/overlay/landing'
 import { useDoc } from '../../store/docStore'
+import { takeLayerOfPlace } from '../../store/partOfPage'
 import { stands } from '../../store/stands'
 import { useUI } from '../../store/uiStore'
 import { modelOf } from './bodies'
@@ -20,10 +21,12 @@ import type { HeldBody, OwnShape } from './bodies'
  * takes no shapes or the drawing no more of them (each is said where it is found).
  */
 export function placeNew(shape: Omit<NewNodeInput, 'layerId' | 'x' | 'z'>, at?: Vec2): ID | null {
+  const asked = at ?? dropPoint(useUI.getState().activeLayerId)
+  takeLayerOfPlace(asked)
   const layer = layerForNewShapes()
   if (!layer) return null
   const input: NewNodeInput = { ...shape, layerId: layer.id }
-  const spot = landingSpot(input, at ?? dropPoint(layer.id))
+  const spot = landingSpot(input, asked)
   const id = useDoc.getState().addNode({ ...input, x: spot.x, z: spot.z })
   if (!stands(id)) return null
   const ui = useUI.getState()

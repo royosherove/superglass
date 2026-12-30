@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { LABEL_MODES } from './choices'
 import { createDocument, createNode } from './defaults'
-import { labelFloats } from './labelFloats'
+import { captionFloats, labelFloats } from './labelFloats'
 import type { ArchDocument, LabelMode, NodeItem } from './types'
 
 /** A drawing whose names are shown this way, and a shape of it that says this of its own name, or nothing. */
@@ -32,5 +32,13 @@ describe('whether the name of a shape floats', () => {
 
   it('a new shape says nothing of its name, so every drawing shows it as it shows the others', () => {
     expect(Object.hasOwn(drawn('flat').node.style, 'labelMode')).toBe(false)
+  })
+})
+
+describe('whether a name that belongs under its shape floats', () => {
+  it('floats by the word of its own shape alone', () => {
+    const says = (drawing: LabelMode, own?: LabelMode): boolean => captionFloats(drawn(drawing, own).node)
+    expect([says('billboard'), says('flat')]).toEqual([false, false])
+    expect([says('flat', 'billboard'), says('billboard', 'flat')]).toEqual([true, false])
   })
 })

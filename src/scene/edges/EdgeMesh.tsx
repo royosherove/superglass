@@ -424,6 +424,7 @@ function ShownEdge({
           glowColor={rest.lit}
           tint={lineTint}
           leastSeenPx={head.inFlight ? HEAD_IN_FLIGHT_PX : undefined}
+          path={flat ? undefined : layout.path}
         />
       ))}
       {labelShown && (

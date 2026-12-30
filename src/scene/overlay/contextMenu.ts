@@ -26,14 +26,17 @@ import { snap } from '../../model/geometry'
 import { isOneGroup } from '../../model/group'
 import { isNodeEditable, layerById, layerElevation } from '../../model/layers'
 import { addressLinkedBy, OPEN_LINKED, opensItsLink } from '../../model/linkedDiagram'
-import type { Doer, ID, NodeItem, ShapeKind } from '../../model/types'
+import type { Doer, ID, NodeItem, ShapeKind, SubDiagram } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { takeLayerOfPlace } from '../../store/partOfPage'
 import { stands } from '../../store/stands'
 import { useUI } from '../../store/uiStore'
 import { explainRows } from '../../ui/explain/menuRows'
 import { NOTE_EDIT } from '../../ui/noteDoc/noteDocCommands'
 import { GROUP, UNGROUP } from '../../ui/groups/commands'
 import { insideRows } from '../../ui/inside/insideMenu'
+import { hasWorkspace } from '../../ui/insideCopy/insideCopyCommands'
+import { PUT_COPY, UPDATE_COPY } from '../../ui/insideCopy/insideCopyWords'
 import { moveToLayer } from '../../ui/inspector/edits'
 import { isChecking } from '../../ui/linked/asking'
 import { inPlace, useMetCopies } from '../../ui/linked/opened'
@@ -165,6 +168,11 @@ function copyRows(node: NodeItem, at: Point): MenuItem[] {
   ]
 }
 
+const diagramIn = (node: NodeItem): SubDiagram | undefined => (node.explodesTo ? subDiagramsOf(useDoc.getState().doc)[node.explodesTo] : undefined)
+
+/** The row that puts a copy of a diagram of the workspace inside the shape. A page with no workspace has none to copy: the row is not there, and the list of commands says why. */
+const putCopyRow = (at: Point): MenuItem[] => (hasWorkspace() ? present([ofRegistry(PUT_COPY, at)]) : [])
+
 /**
  * The entries about the diagram inside a shape (the one it explodes into). A shape without one is offered one;
  * a shape with one can open it, share it with the shapes that are like it, or give it up. The first is the one
@@ -172,7 +180,7 @@ function copyRows(node: NodeItem, at: Point): MenuItem[] {
  */
 function diagramItems(node: NodeItem, at: Point): MenuItem[] {
   const { doc } = useDoc.getState()
-  const inside = node.explodesTo ? subDiagramsOf(doc)[node.explodesTo] : undefined
+  const inside = diagramIn(node)
   // Opening makes the diagram the first time, so one command serves both and both entries say "Open"; the
   // words after it say whether there is a diagram to go into yet. Not "Create a diagram inside": in the
   // properties panel, the selection toolbar and the View menu those words run `diagram.create`, which adds an
@@ -192,7 +200,10 @@ function diagramItems(node: NodeItem, at: Point): MenuItem[] {
     { ...open, onSelect: (click) => goInsideByClick(click, node.id, () => open.onSelect?.()) },
     // The same diagram with a tab of its own on the strip: greyed with its reason where no tab can be laid.
     ...present([ofRegistry('diagram.openInTab', at)]),
+    // There on a copy alone, and on a page with a workspace to read its original from.
+    ...(inside.copyOf !== undefined && hasWorkspace() ? present([ofRegistry(UPDATE_COPY, at)]) : []),
     submenu('similar', 'Use this diagram for', similar),
+    ...putCopyRow(at),
     command('diagram.remove', 'Remove the diagram inside', at, { danger: true }),
     // Its diagram can come back onto this one (ui/wrap): there with its command, greyed with its reason.
     ...present([ofRegistry('diagram.unwrap', at, { label: 'Unwrap' })]),
@@ -355,7 +366,8 @@ function shapeMenu(at: Point): MenuItem[] {
     [
       titled('edit.text', at),
       titled(EDIT_OPTIONS, at),
-      ...(openDiagram ? [openDiagram] : groupOrUngroup),
+      // A shape with nothing inside can have a new diagram or a copy of one that is there already.
+      ...(openDiagram ? [openDiagram, ...(diagramIn(nodes[0]) ? [] : putCopyRow(at))] : groupOrUngroup),
       ...(loop.length > 0
         ? loop
         : [
@@ -431,7 +443,9 @@ function connectorMenu(at: Point): MenuItem[] {
 export function addShapeAt(kind: ShapeKind, at: Point): ID | null {
   const ui = useUI.getState()
   const { doc } = useDoc.getState()
-  const layer = layerById(doc, ui.activeLayerId)
+  // The flat view is looked at from straight above: every layer has the same place under the click.
+  const clicked = screenToPlane(at.x, at.y, layerElevation(doc, ui.activeLayerId))
+  const layer = layerById(doc, clicked ? takeLayerOfPlace(clicked) : ui.activeLayerId)
   if (!layer) return null
   // A hidden or locked layer would swallow the shape without a trace. Same words as the insert commands use.
   const name = layer.name.trim() || 'This layer'

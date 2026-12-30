@@ -1,7 +1,6 @@
 import { applyBrand, fontKeptSays, keptOfBrand } from '../look/brand'
 import type { Brand, BrandCount, BrandKept } from '../look/brand'
-import { BRAND_FORMAT, BRAND_VERSION, readBrand, rulesLeftSays } from '../look/brandRead'
-import type { RuleLeft } from '../look/brandRead'
+import { BRAND_FORMAT, BRAND_VERSION, picturesLeftSay, readBrand, rulesLeftSays } from '../look/brandRead'
 import { READS } from '../look/palette'
 import { groundsOfCanvas, groundsOfName, readsOn } from '../look/reads'
 import { settingsInside } from '../model/backgroundOf'
@@ -12,7 +11,7 @@ import { shapeTest } from '../model/shapeFilter'
 import type { ArchDocument, Color, DiagramContent, DocSettings } from '../model/types'
 import { count as counted } from '../model/validate'
 import { brandNamed } from './brandsForBatch'
-import type { BrandsDoor } from './brandsForBatch'
+import type { BrandHere, BrandsDoor } from './brandsForBatch'
 import { didYouMean, Fields, show, showWhole } from './fields'
 import type { Fail } from './fields'
 import { judgeSentArtwork } from './sentArtwork'
@@ -44,12 +43,10 @@ const sendTheBrand = (name: string): string =>
   `"brand" ${show(name)} is a name, and no brand is kept by its name here. Send the brand itself as an object: { "format": "${BRAND_FORMAT}", "version": ${BRAND_VERSION}, "name": "...", "shapes": [{ "where": {}, "style": { "fill": "..." } }] }. "${NONE}" takes a brand off.`
 
 /** A brand that an operation asks for. `none`: the one that is on the drawing goes. */
-export interface BrandAsked {
+export interface BrandAsked extends Pick<BrandHere, 'left' | 'picturesLeft'> {
   brand: Brand | typeof NONE
   /** Its id, where it is one of the workspace. */
   id?: string
-  /** The rules of it that are left out. */
-  left?: readonly RuleLeft[]
 }
 
 /** The brand that an operation asks for, by its name in the workspace (`door`) or as the brand itself, or undefined where it says none. Whatever is wrong in it is refused in one answer. */
@@ -58,9 +55,9 @@ export function brandAsked(f: Fields, door: BrandsDoor | undefined, fail: Fail):
   if (f.isNull('brand') || sent === NONE) return { brand: NONE }
   if (sent === undefined) return undefined
   if (typeof sent === 'string') return door ? { ...brandNamed(sent, door, fail), id: sent } : fail(sendTheBrand(sent))
-  const { brand, faults } = readBrand(sent, judgeSentArtwork)
+  const { brand, faults, picturesLeft } = readBrand(sent, judgeSentArtwork)
   if (faults.length > 1) return fail(`"brand" has ${faults.length} faults, and nothing was changed: ${faults.join(' ')}`)
-  return faults.length === 0 && brand ? { brand } : fail(`"brand": ${faults[0]}`)
+  return faults.length === 0 && brand ? { brand, ...(picturesLeft && { picturesLeft }) } : fail(`"brand": ${faults[0]}`)
 }
 
 /** The words of a canvas: one of them, sent, is the whole canvas. */
@@ -86,7 +83,7 @@ export interface BrandLaid {
 }
 
 /** Lays a brand on a whole drawing, or takes the one that is on it off. Pure. `sent`: the fields of the operation, already laid. */
-export function brandLaid(doc: ArchDocument, { brand, id, left }: BrandAsked, sent: readonly string[]): BrandLaid {
+export function brandLaid(doc: ArchDocument, { brand, id, left, picturesLeft }: BrandAsked, sent: readonly string[]): BrandLaid {
   const fields = new Set(sent)
   const was = doc.settings.brand
   const turn = applyBrand(doc, brand === NONE ? NONE : withoutSent(brand, fields), was && withoutSent(was, fields))
@@ -95,7 +92,7 @@ export function brandLaid(doc: ArchDocument, { brand, id, left }: BrandAsked, se
   const kept = keptOfBrand(brand, id)
   const laid = { ...turn.doc, settings: { ...settings, brand: kept } }
   const same = turn.doc === doc && !turn.start && JSON.stringify(was) === JSON.stringify(kept)
-  return { doc: laid, say: [laidSays(brand, id, was, doc, laid, turn.count, same, fields), rulesLeftSays(left)].filter(Boolean).join(' '), ...(turn.start && { start: turn.start.look }) }
+  return { doc: laid, say: [laidSays(brand, id, was, doc, laid, turn.count, same, fields), rulesLeftSays(left), picturesLeftSay(picturesLeft)].filter(Boolean).join(' '), ...(turn.start && { start: turn.start.look }) }
 }
 
 /* ------------------------------------------------------------ the answer */
@@ -138,7 +135,7 @@ function laidSays(brand: Brand, id: string | undefined, was: BrandKept | undefin
     ...keptSays(count, sent),
     count.official > 0 ? `${plural(count.official, 'official icon')} ${count.official === 1 ? 'keeps its' : 'keep their'} own colours.` : '',
     unreadSays(brand, after, count),
-    brand.font ? fontKeptSays(brand.font.name) : '',
+    brand.font ? fontKeptSays(brand.font) : '',
     picturesSay(brand, id),
   ]
     .filter(Boolean)

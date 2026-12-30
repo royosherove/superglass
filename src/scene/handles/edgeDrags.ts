@@ -3,8 +3,9 @@ import { isCompassSide } from '../../geometry/outline'
 import { getRoutes, ROUTE_METRICS } from '../../geometry/routing'
 import { endAttachY, snap } from '../../model/geometry'
 import type { ArchDocument, EdgeEnd, ID, Vec2, Vec3 } from '../../model/types'
-import { apartOnStage } from '../../store/apartOnStage'
+import { endsLaidApart } from '../../store/apartOnStage'
 import { useDoc } from '../../store/docStore'
+import { LAYERS_APART_SAYS } from '../../store/layersApartSays'
 import { useUI } from '../../store/uiStore'
 import { routeWith } from '../../ui/connectors/handling/loops'
 import { bridge } from '../bridge'
@@ -16,7 +17,7 @@ import { hiddenOnStage } from '../stage/sheets/floorView'
 import { attachmentPoint, endFor, sameEnd, sameRise } from './attach'
 import { nearestOnRay } from './axisMath'
 import type { Ray3 } from './axisMath'
-import { giveBackBesideEnd, movedEndSays, sameWaypoints, writeBends } from './bendRemoval'
+import { bentDrawing, giveBackBesideEnd, movedEndSays, sameWaypoints, writeBends } from './bendRemoval'
 import { beginHandleDrag } from './drag'
 import type { DragInput } from './drag'
 import { findSlide, pickAimedHit } from './dropTarget'
@@ -63,6 +64,7 @@ export const HANDLING_SAYS = {
   rise: "This part rises between two layers. A connector bends on a layer's sheet.",
   edgeOn: 'This layer is seen edge-on. Tilt the view to bend its connectors.',
   full: `A connector holds ${MAX_BEND_POINTS} bend points at most.`,
+  apart: LAYERS_APART_SAYS,
   givenBack: 'Let go to remove it',
   inHand: 'Delete removes it',
 } as const
@@ -74,7 +76,7 @@ const SAME_SPOT = 0.5
 
 /** Where one end of a connector's line is right now, as it is routed in the document as it stands. */
 function lineEnd(edgeId: ID, end: 'source' | 'target'): Vec3 | null {
-  const points = getRoutes(apartOnStage(useDoc.getState().doc)).get(edgeId)?.points
+  const points = getRoutes(bentDrawing()).get(edgeId)?.points
   if (!points || points.length < 2) return null
   return end === 'source' ? points[0] : points[points.length - 1]
 }
@@ -117,9 +119,9 @@ function nearSpot(landing: Landing, point: Vec2, scale: number): boolean {
  * connector that is not selected yet: the drag does not need the connector's handles to be on screen.
  */
 export function startEndDrag(e: ThreeEvent<PointerEvent>, edgeId: ID, end: 'source' | 'target'): boolean {
-  const doc = useDoc.getState().doc
+  const doc = bentDrawing()
   const edge = doc.edges[edgeId]
-  const route = getRoutes(apartOnStage(doc)).get(edgeId)
+  const route = getRoutes(doc).get(edgeId)
   if (!edge || !route || route.points.length < 2) return false
   // The end it started from, whole: an end is changed field by field (its shape, its side, its place along the
   // side, its height) and whatever else an end holds stays, so one that passes over another shape and comes back
@@ -194,7 +196,7 @@ export function startEndDrag(e: ThreeEvent<PointerEvent>, edgeId: ID, end: 'sour
       const { x, y, back } = put(input)
       const ray = rayAt(x, y)
       if (!ray) return
-      const now = apartOnStage(useDoc.getState().doc)
+      const now = bentDrawing()
       const accept = takesEndFrom(now, otherId)
       let found: Landing | null = null
       if (back) {
@@ -323,8 +325,8 @@ interface BendDrag {
  * began, the document is as it was and there is nothing to undo.
  */
 function dragBend(e: ThreeEvent<PointerEvent>, edgeId: ID, handleAt: Vec3, drag: BendDrag): boolean {
-  const original = useDoc.getState().doc.edges[edgeId]?.waypoints
-  const squared = useDoc.getState().doc.edges[edgeId]?.routing === 'orthogonal'
+  const original = bentDrawing().edges[edgeId]?.waypoints
+  const squared = bentDrawing().edges[edgeId]?.routing === 'orthogonal'
   const down = planePoint(e.clientX, e.clientY, handleAt.y)
   const grab = down ? { x: handleAt.x - down.x, z: handleAt.z - down.z } : { x: 0, z: 0 }
   /**
@@ -349,7 +351,7 @@ function dragBend(e: ThreeEvent<PointerEvent>, edgeId: ID, handleAt: Vec3, drag:
     if (!p) return null
     const raw = { x: p.x + grab.x, z: p.z + grab.z }
     if (!bare) {
-      const route = routeWith(useDoc.getState().doc, edgeId, drag.rest)
+      const route = routeWith(bentDrawing(), edgeId, drag.rest)
       bare = route ? (route.samples.length >= 2 ? route.samples : route.points) : []
       bareCorners = route ? route.points : []
     }
@@ -378,7 +380,7 @@ function dragBend(e: ThreeEvent<PointerEvent>, edgeId: ID, handleAt: Vec3, drag:
     if (!placed) return null
     mine = placed.mine
     writeBends(edgeId, placed.waypoints)
-    const route = getRoutes(useDoc.getState().doc).get(edgeId)
+    const route = getRoutes(bentDrawing()).get(edgeId)
     // Beyond the magnet's reach the grid step may still put it on the line: what leaves every corner of the
     // route where it is would go at letting go (the tidy end), so it is given back now, and says so.
     if (route && bareCorners.length >= 2 && sameCorners(route.points, bareCorners)) return giveBack()
@@ -402,7 +404,7 @@ function dragBend(e: ThreeEvent<PointerEvent>, edgeId: ID, handleAt: Vec3, drag:
       else put(input, level)
     },
     release: () => {
-      const doc = useDoc.getState().doc
+      const doc = bentDrawing()
       let now = copyOf(doc.edges[edgeId]?.waypoints ?? [])
       const route = getRoutes(doc).get(edgeId)
       if (route && mine.length > 0) {
@@ -429,7 +431,7 @@ function dragBend(e: ThreeEvent<PointerEvent>, edgeId: ID, handleAt: Vec3, drag:
       return sameWaypoints(original, now) ? 'cancel' : 'commit'
     },
     done: () => {
-      const edge = useDoc.getState().doc.edges[edgeId]
+      const edge = bentDrawing().edges[edgeId]
       const there = after && edge?.waypoints && after.index < edge.waypoints.length ? after : null
       useHandleState.setState({ givenBack: null, inHand: there })
     },
@@ -457,10 +459,11 @@ export interface PullAt {
   /**
    * 'slide': the leg under the pointer slides square to itself (a right-angled connector). 'bend': one bend
    * point where it is grabbed. 'none': nothing can be pulled there, and `why` says what stands in the way
-   * ('aside': the stage draws the connector without its bend points, laterShape.ts).
+   * ('aside': the stage draws the connector without its bend points, laterShape.ts; 'apart': its two shapes are on
+   * layers that the flat view lays apart, and it is bent where they stand over one another).
    */
   kind: 'slide' | 'bend' | 'none'
-  why?: 'rise' | 'edgeOn' | 'short' | 'full' | 'aside'
+  why?: 'rise' | 'edgeOn' | 'short' | 'full' | 'aside' | 'apart'
   /** For a slide: the axis the leg runs along on the plan ('x': a level leg, 'z': an upright one). */
   axis?: 'x' | 'z'
   /** The place on the line under the pointer, in space: its height is the sheet the drag runs on. */
@@ -487,6 +490,7 @@ export function pullAt(doc: ArchDocument, edgeId: ID, ray: Ray3, route = getRout
   const at = approach.point
   // Wherever on the line: the route handed may be the file's, which is then not the one that is drawn.
   if (bendsAsideOf(edgeId)) return { kind: 'none', why: 'aside', at, leg: 0, station: 0 }
+  if (endsLaidApart(useDoc.getState().doc, edge)) return { kind: 'none', why: 'apart', at, leg: 0, station: 0 }
   // What a solid sheet hides takes no press.
   if (hiddenOnStage(at, doc)) return null
   const count = edge.waypoints?.length ?? 0
@@ -538,7 +542,7 @@ export function startLinePull(e: ThreeEvent<PointerEvent>, edgeId: ID): boolean 
   // Option + drag is the camera's in the 3D view, wherever it starts: also on the faint dot of a leg.
   if (e.altKey && useUI.getState().viewMode === '3d') return false
   const ray = rayAt(e.clientX, e.clientY)
-  const doc = apartOnStage(useDoc.getState().doc)
+  const doc = bentDrawing()
   const pull = ray ? pullAt(doc, edgeId, ray) : null
   if (!pull) return false
   if (pull.kind === 'none') {
@@ -575,7 +579,7 @@ export function startLinePull(e: ThreeEvent<PointerEvent>, edgeId: ID): boolean 
 
 /** Dragging an existing bend point moves it; a click on it takes it in hand. None is moved or taken in hand while the stage sets them aside. */
 export function startBendMove(e: ThreeEvent<PointerEvent>, edgeId: ID, index: number, handleAt: Vec3): void {
-  const edge = useDoc.getState().doc.edges[edgeId]
+  const edge = bentDrawing().edges[edgeId]
   if (!edge?.waypoints || index >= edge.waypoints.length || bendsAsideOf(edgeId)) return
   const before = edge.waypoints
   dragBend(e, edgeId, handleAt, {
@@ -583,7 +587,7 @@ export function startBendMove(e: ThreeEvent<PointerEvent>, edgeId: ID, index: nu
     rest: withWaypointRemoved(before, index),
     place: (point) => ({ waypoints: withWaypointMoved(before, index, point), mine: [index] }),
     tap: () => {
-      const now = useDoc.getState().doc.edges[edgeId]?.waypoints
+      const now = bentDrawing().edges[edgeId]?.waypoints
       if (now && index < now.length) useHandleState.setState({ inHand: { edgeId, index } })
     },
   })

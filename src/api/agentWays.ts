@@ -94,6 +94,8 @@ const WAYS: AgentWayTable['ways'] = {
   'diagram.wrap': { op: 'wrapShapes' },
   'diagram.unwrap': { op: 'unwrapShape' },
   'diagram.moveInto': { op: 'moveInto' },
+  'diagram.putCopy': { op: 'insertDiagram' },
+  'diagram.updateCopy': { op: 'updateFromOriginal' },
   'insert.roundedBox': { op: 'addShape' },
   'insert.box': { op: 'addShape' },
   'insert.diamond': { op: 'addShape' },

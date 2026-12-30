@@ -1,0 +1,11 @@
+{
+  "name": "Home",
+  "hint": "Where a person lives and goods are brought",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#e39a5b" },
+  "words": "house household doorstep",
+  "run": { "by": "person", "takes": 60 },
+  "order": 5650
+}

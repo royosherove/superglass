@@ -214,6 +214,7 @@ function fitLabelsToFont(flat: FlatDiagram, font: PdfFont): FlatDiagram {
       connectors: layer.connectors.map((connector) => (connector.label ? { ...connector, label: fit(connector.label) } : connector)),
       homeLoops: layer.homeLoops.map((loop) => (loop.labels ? { ...loop, labels: loop.labels.flatMap((label) => fit(label) ?? []) } : loop)),
       ...(layer.barWords && { barWords: layer.barWords.map((words) => ({ ...words, lines: words.lines.map((line) => fitLabel(line, font)) })) }),
+      ...(layer.rowName && { rowName: fitLabel(layer.rowName, font) }),
     })),
   }
 }
@@ -804,7 +805,7 @@ async function pdfOf(doc: ArchDocument, opts: PdfOptions, allAsPixels: boolean, 
   const texts = sections.flatMap((section) => [
     section.title,
     section.name,
-    ...section.flat.layers.flatMap((l) => [l.name, ...l.shapes.flatMap((s) => [s.label?.text ?? '', ...(s.marks ?? []).map((mark) => mark.word)]), ...l.connectors.map((c) => c.label?.text ?? ''), ...l.homeLoops.flatMap((h) => (h.labels ?? []).map((label) => label.text)), ...(l.barWords ?? []).flatMap((words) => words.lines.map((line) => line.text))]),
+    ...section.flat.layers.flatMap((l) => [l.name, l.rowName?.text ?? '', ...l.shapes.flatMap((s) => [s.label?.text ?? '', ...(s.marks ?? []).map((mark) => mark.word)]), ...l.connectors.map((c) => c.label?.text ?? ''), ...l.homeLoops.flatMap((h) => (h.labels ?? []).map((label) => label.text)), ...(l.barWords ?? []).flatMap((words) => words.lines.map((line) => line.text))]),
   ])
   const mono = sections.some((section) => section.flat.layers.some((layer) => [...layer.shapes, ...layer.connectors].some(({ label }) => label?.font === 'mono')))
   if (mono || texts.some((text) => !font.covers(text))) await loadCanvasFonts(mono)

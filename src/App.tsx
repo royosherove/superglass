@@ -57,6 +57,8 @@ import { TeamMenu } from './ui/teams/TeamMenu'
 import { MoveIntoDialog } from './ui/moveInto/MoveIntoDialog'
 import { CheckPictureDialog } from './ui/connectors/arrange/CheckPictureDialog'
 import { BrandMakeDialog } from './ui/brandMake/BrandMakeDialog'
+import { PutCopyDialog } from './ui/insideCopy/PutCopyDialog'
+import { UpdateCopyDialog } from './ui/insideCopy/UpdateCopyDialog'
 import { LegendColoursDialog } from './ui/legendColours/LegendColoursDialog'
 import { ExportSeveralDialog } from './ui/exportSeveral/ExportSeveralDialog'
 import { FactoryFoldersDialog } from './ui/openFactory/FactoryFoldersDialog'
@@ -433,6 +435,8 @@ export default function App() {
         <WrapDialog />
         <BlockDialog />
         <MoveIntoDialog />
+        <PutCopyDialog />
+        <UpdateCopyDialog />
         <AllRecentDialog />
         <FactoryFoldersDialog />
         <LegendColoursDialog />

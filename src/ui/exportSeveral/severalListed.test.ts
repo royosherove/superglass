@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { TECH } from '../../name.mjs'
 import { useDoc } from '../../store/docStore'
 import { freshTabs, useDocTabs } from '../docTabs/store'
 import { listSeveral, rowsOf } from './severalListed'
@@ -38,6 +39,15 @@ describe('what the window lists', () => {
   it('is the workspace where the server lists one', async () => {
     listed({ diagrams: [row('bakery')] })
     expect(await listSeveral()).toMatchObject({ from: 'workspace', rows: [{ id: 'bakery' }] })
+  })
+
+  it('comes with the folder of the workspace, asked for before the list', async () => {
+    const asked: string[] = []
+    vi.stubGlobal('fetch', async (address: string) => {
+      asked.push(address)
+      return new Response(JSON.stringify(address === '/api/health' ? { name: TECH.healthName.written, workspace: '/srv/town' } : { diagrams: [row('bakery')] }))
+    })
+    expect([(await listSeveral()).folder, asked]).toEqual(['/srv/town', ['/api/health', '/api/diagrams']])
   })
 
   it.each([

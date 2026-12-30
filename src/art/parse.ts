@@ -621,12 +621,14 @@ export function readArtwork(text: string): ParsedArtwork {
     const artTag = tag as ArtTag
     const geometry: Record<string, string> = {}
     let sound = true
+    let long = ''
     for (const name of GEOMETRY[artTag]) {
       const value = attrs[name]
       if (value === undefined) continue
       const allowed = name === 'd' ? PATH_DATA : NUMBERS_ONLY
       if (!allowed.test(value) || value.length > ART_LIMITS.pathData) {
         sound = false
+        if (value.length > ART_LIMITS.pathData) long = name
         break
       }
       // One plain space wherever there was whitespace: it only ever separates numbers, and a line break or a
@@ -634,7 +636,7 @@ export function readArtwork(text: string): ParsedArtwork {
       geometry[name] = value.trim().replace(/\s+/g, ' ')
     }
     if (!sound) {
-      problems.push(`A <${tag}> element had geometry that could not be read and was dropped.`)
+      problems.push(long ? `A <${tag}> element was dropped: its "${long}" has more than ${ART_LIMITS.pathData} characters.` : `A <${tag}> element had geometry that could not be read and was dropped.`)
       continue
     }
     problems.push(...notOfTheFormat(tag, attrs, (name) => GEOMETRY[artTag].includes(name) || PRESENTATION.has(name)))

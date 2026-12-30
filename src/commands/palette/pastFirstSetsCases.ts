@@ -28,6 +28,8 @@ import { listed } from './testkit'
 const c = (shape: string): string => `insert.concept.${shape}`
 const WALKS = walksPastFirstSets()
 const PAST = new Set(WALKS.map((walked) => c(walked.shape)))
+/** The shapes of the pack "Everyday things", which came after them and stand behind until one is named too: ./everydayLeads.test.ts holds them. */
+const cameAfterThem = (id: string): boolean => id.startsWith(c('everyday-'))
 const isPast = (command: Command | undefined): boolean => command !== undefined && PAST.has(command.id)
 const DOORS: readonly [door: string, toAddAShape: boolean][] = [
   ['for anything', false],
@@ -61,7 +63,7 @@ export function pastFirstSetsStandBehind(shell: Shell, state: ListState): void {
         chooseShell(shell)
         enter(state)
         const now = offered()
-        const before = now.filter((command) => !isPast(command))
+        const before = now.filter((command) => !isPast(command) && !cameAfterThem(command.id))
         expect(WALKS.filter((walked) => walked.typings.length <= 10).map((walked) => walked.shape)).toEqual([])
         const taken = askedIn(shell, state).flatMap((typed) => {
           const leads = leadsTo(now, typed, toAddAShape).to
@@ -126,7 +128,7 @@ export function pastFirstSetsInEveryList(): void {
 
     it('has a family of its own that stands behind until the word of its pack is typed, made from the shapes of the pack', () => {
       expect(WALKS.length).toBeGreaterThan(0)
-      const families = STANDS_BEHIND.filter((family) => family.onlyNamed)
+      const families = STANDS_BEHIND.filter((family) => family.onlyNamed && !family.commands.some(cameAfterThem))
       expect(families.map((family) => [family.commands, family.words])).toEqual(WALKS.map((walked) => [[c(walked.shape)], [walked.pack]]))
     })
 

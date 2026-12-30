@@ -1,0 +1,11 @@
+{
+  "name": "Till",
+  "hint": "Where a sale is rung up and the money is kept",
+  "group": "Architecture",
+  "kind": "box",
+  "plain": true,
+  "style": { "fill": "#7a5bb0" },
+  "words": "register cashier checkout pos",
+  "run": { "by": "person", "takes": 60 },
+  "order": 5620
+}

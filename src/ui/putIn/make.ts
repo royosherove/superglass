@@ -19,7 +19,7 @@ import { saysBudget, saysPut } from './words'
 
 /** Writes a plan into the drawing as one undo step. */
 function carryOut(plan: PutInPlan, made: NodeItem | null): void {
-  transact(() => useDoc.getState().apply((draft) => applyPutIn(draft, plan, made)))
+  transact(() => useDoc.getState().apply((draft) => applyPutIn(draft, plan, made), { placesOfFile: true }))
 }
 
 /**

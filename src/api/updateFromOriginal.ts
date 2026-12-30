@@ -2,11 +2,11 @@ import { subDiagramsOf } from '../model/diagrams'
 import { levelsOfCopy } from '../model/copyNote'
 import type { ChangedHere } from '../model/copyNote'
 import { followOriginal } from '../model/followCopy'
-import type { Followed, Stays, StaysWhy } from '../model/followCopy'
+import type { Followed, Stays, StaysWhy, Thing } from '../model/followCopy'
 import type { ArchDocument, DiagramContent, ID, NodeItem, SubDiagram } from '../model/types'
 import { INSERT_THING_WORK } from './batchKindsTell'
 import { changedInWords } from './copySaid'
-import { idToCopy, show, showLines, showSome } from './fields'
+import { idToCopy, isRecord, show, showLines, showSome } from './fields'
 import type { Fail, Fields } from './fields'
 import { count, inWords, takeOut, thingsIn } from './insertDiagram'
 import { originalId } from './originals'
@@ -106,7 +106,7 @@ const WHY: Record<StaysWhy, (of: string) => string> = {
   noShape: () => 'left out because a shape that it joins is not here',
 }
 
-const thing = (copy: Copy, { diagram, sort, id, name }: Stays): string =>
+const thing = (copy: Copy, { diagram, sort, id, name }: Thing): string =>
   `${sort === 'layer' ? 'layer ' : ''}${sort === 'diagram' ? 'the name of the diagram' : idToCopy(id)}${name === '' ? '' : ` ${show(name)}`}${diagram === copy.id ? '' : ` in ${diagram}`}`
 
 /** One line for each reason that something of a copy stays as it is here. */
@@ -132,13 +132,26 @@ function insideGoneSaid(doc: ArchDocument, copy: Copy, gone: readonly ID[]): str
   return [`${copy.id}: gone, though made or changed here, because no shape opens ${gone.length === 1 ? 'it' : 'them'} any more: ${showSome(gone, (id) => `${show(all[id].name)} (${id})`, MOST_NAMED)}, with ${count(shapes, 'shape')}. Undo brings ${gone.length === 1 ? 'it' : 'them'} back.`]
 }
 
+/** The connectors and loops of this drawing's own that went because the original has a shape that they joined no more. */
+function wentAlongSaid(copy: Copy, went: readonly Thing[]): string[] {
+  if (went.length === 0) return []
+  const loops = went.filter(({ sort }) => sort === 'loop').length
+  const which = [...(went.length > loops ? [count(went.length - loops, 'connector')] : []), ...(loops > 0 ? [count(loops, 'loop')] : [])].join(' and ')
+  const one = went.length === 1
+  return [`${copy.id}: ${which} of this drawing went with a shape that ${one ? 'it' : 'they'} joined: ${showSome(went, (each) => thing(copy, each), MOST_NAMED)}. Undo brings ${one ? 'it' : 'them'} back.`]
+}
+
+/** As many lines as one operation says of a kind, then how many more there are. */
+const someOf = (lines: readonly string[]): string[] =>
+  lines.length <= MOST_LINES ? [...lines] : [...lines.slice(0, MOST_LINES), `${count(lines.length - MOST_LINES, 'more line')} of this kind. Name one copy, with "diagram", to read those of it.`]
+
 /** A copy that was held against its original, and what came of it. */
 interface Done {
   copy: Copy
   did: Followed
 }
 
-const moved = ({ did }: Done): boolean => [did.came, did.went, did.taken].some((one) => changedInWords(one) !== undefined) || did.looked + did.wentAlong + did.loopsAlong > 0
+const moved = ({ did }: Done): boolean => [did.came, did.went, did.taken].some((one) => changedInWords(one) !== undefined) || did.looked + did.wentAlong.length > 0
 
 /** What came to the copies of one original. */
 function broughtSaid(name: string, done: readonly Done[]): string {
@@ -158,7 +171,7 @@ function broughtSaid(name: string, done: readonly Done[]): string {
 }
 
 /** Carries out "updateFromOriginal": the copies hold what their originals have now. */
-export function updateFromOriginalBy(f: Fields, door: UpdateDoor): { ids: ID[]; say: string } {
+export function updateFromOriginalBy(f: Fields, door: UpdateDoor): { ids: ID[]; say: string; updated?: Array<{ diagram: ID; from: string }>; lost?: string[] } {
   const { doc, fail, warn, originals } = door
   const from = f.text('from', { empty: false })
   const overwrite = f.boolean('overwrite')
@@ -171,6 +184,8 @@ export function updateFromOriginalBy(f: Fields, door: UpdateDoor): { ids: ID[]; 
 
   const lines: string[] = []
   const stay: string[] = []
+  const lostDiagrams: string[] = []
+  const lostAlong: string[] = []
   const done: Done[] = []
   let anyStayed = false
   for (const of of new Set(copies.map((copy) => copy.copyOf))) {
@@ -198,7 +213,8 @@ export function updateFromOriginalBy(f: Fields, door: UpdateDoor): { ids: ID[]; 
           lines.push(`${copy.id} shows ${show(read.doc.name)} as of its phase ${show(copy.copyPhase)}, which that has no more. The copy stays as it is: ${PUTS_ANEW}`)
           continue
         }
-        stay.push(...insideGoneSaid(doc, copy, did.freedChanged))
+        lostDiagrams.push(...insideGoneSaid(doc, copy, did.freedChanged))
+        lostAlong.push(...wentAlongSaid(copy, did.wentAlong))
         takeOut(doc, did.freed)
         for (const [diagram, shapes] of did.touched) door.laid(diagram.id, diagram, shapes)
         ofThis.push({ copy, did })
@@ -217,10 +233,6 @@ export function updateFromOriginalBy(f: Fields, door: UpdateDoor): { ids: ID[]; 
   if (looks === undefined && all.some(({ taken }) => changedInWords(taken) !== undefined)) lines.push('The places and the looks given here stay.')
   const changedHere = changedInWords(sum(all.map((did) => did.changedHere)))
   if (changedHere !== undefined) lines.push(`Changed here and left so: ${changedHere}.`)
-  const along = all.reduce((into, { wentAlong }) => into + wentAlong, 0)
-  const loops = all.reduce((into, { loopsAlong }) => into + loopsAlong, 0)
-  const both = [...(along > 0 ? [count(along, 'connector')] : []), ...(loops > 0 ? [count(loops, 'loop')] : [])]
-  if (both.length > 0) lines.push(`${both.join(' and ')} of this drawing went with a shape that ${along + loops === 1 ? 'it' : 'they'} joined.`)
   if (asBefore.length > 0) {
     if (brought.length === 0 && !anyStayed && asBefore.length === done.length) lines.unshift(done.length === 1 ? `The copy in ${done[0].copy.id} is as its original${changedHere === undefined ? '' : ' was: nothing new came'}.` : `Every copy is as its original${changedHere === undefined ? '' : ' was: nothing new came'}.`)
     else lines.push(`${inIds(asBefore.map(({ copy }) => copy))}: nothing new in the original.`)
@@ -231,7 +243,20 @@ export function updateFromOriginalBy(f: Fields, door: UpdateDoor): { ids: ID[]; 
     if (left > 0) lines.push(`${count(left, what)} did not come along: the drawing has no room for more.`)
   }
   if (letGo) lines.push(letGo)
-  for (const line of stay.slice(0, MOST_LINES)) warn(line)
-  if (stay.length > MOST_LINES) warn(`${count(stay.length - MOST_LINES, 'more line')} of this kind. Name one copy, with "diagram", to read those of it.`)
-  return { ids: brought.map(({ copy }) => copy.id), say: lines.join(' ') }
+  // What was drawn here and is gone comes before what stays, and a whole diagram before a connector.
+  const lost = someOf([...lostDiagrams, ...lostAlong])
+  for (const line of [...lost, ...someOf(stay)]) warn(line)
+  const updated = brought.map(({ copy }) => ({ diagram: copy.id, from: copy.copyOf }))
+  return { ids: updated.map(({ diagram }) => diagram), say: lines.join(' '), ...(updated.length > 0 && { updated }), ...(lost.length > 0 && { lost }) }
+}
+
+/** What of the drawings' own work went with the operations of a batch, a sentence each: read from an answer of any version. */
+export const lossesOf = (results: ReadonlyArray<{ lost?: unknown }>): string[] =>
+  results.flatMap(({ lost }) => (Array.isArray(lost) ? lost.filter((one): one is string => typeof one === 'string') : []))
+
+/** Which copies the operations of a batch brought up to date, each once, by its original: read from an answer of any version. */
+export function updatedBy(results: ReadonlyArray<{ updated?: unknown }>): Array<{ diagram: ID; from: string }> {
+  const all = results.flatMap(({ updated }) => (Array.isArray(updated) ? (updated as unknown[]) : [])).filter(isRecord)
+  const said = all.flatMap(({ diagram, from }): Array<[string, string]> => (typeof diagram === 'string' && typeof from === 'string' ? [[diagram, from]] : []))
+  return [...new Map(said)].map(([diagram, from]) => ({ diagram, from }))
 }

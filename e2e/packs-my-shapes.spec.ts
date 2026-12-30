@@ -50,7 +50,7 @@ const BROKEN = pack('broken', '<b>Broken</b>', [], ['“superglass-pack.json” 
 const SOUNDS_LEFT = 'This pack brings "sounds", which this Superglass does not know: it was left. Update Superglass to take it.'
 const SOUNDS = pack('sounds', 'Sounds', [], [], [SOUNDS_LEFT])
 /** What the server says where "packs" is no folder of its own: why no pack is read, and what to do. */
-const NO_FOLDER = '"packs" of this workspace is a link, not a folder of its own: no pack is read. Give it another name or take it away, then start Superglass again: it makes the folder.'
+const NO_FOLDER = '"packs" of this workspace is a link, not a folder of its own: no pack is read. Give it another name or take it away, then make a folder "packs" there.'
 /** What the server says of pictures laid straight into the folder, with no folder of their own. */
 const LOOSE = '2 pictures lie loose in "packs". Put them in a folder of their own: the folder\'s name is the pack\'s name.'
 const READ_FROM = `Packs are read from ${FOLDER}: copy a folder of SVG pictures there and open this list again.`

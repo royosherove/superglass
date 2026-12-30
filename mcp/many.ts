@@ -2,6 +2,7 @@ import path from 'node:path'
 import { z } from 'zod'
 import type { AppliedOps, ArchClient, CheckedDiagram } from '../cli/client'
 import type { Context } from '../cli/command'
+import { firstOf, toldOfSeveral, wayOver } from '../cli/commands/applySeveral'
 import { diagramsOfRun, OF_THE_MAIN_DIAGRAM, PICTURES } from '../cli/commands/outputOfMany'
 import type { DiagramOfRun } from '../cli/commands/outputOfMany'
 import { CliError, EXIT } from '../cli/errors'
@@ -10,13 +11,15 @@ import { bytes as sizeOf, plural } from '../cli/format'
 import { labelsSaid, MOST_NAMED, oneByOne } from '../cli/many'
 import type { Item, Pace } from '../cli/many'
 import { pathInMarks, pathSaid } from '../cli/pathSaid'
-import { exactId, forgivingId, inWorkspace } from '../cli/where'
+import { exactId, forgivingId, idFound, inWorkspace } from '../cli/where'
 import type { Where } from '../cli/where'
 import { EXPORT_FORMATS, readSheetOptions, SHEET_CELLS_AT_MOST, SHEET_OPTIONS } from '../server'
 import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
 import { PAGES_AT_MOST } from '../server/pagesAtOnce'
 import { fixableSaid, operationWritten } from '../src/api'
+import { copiesLeftSaid, readCopies } from '../src/api/copiesCheck'
 import { idToCopy, show, showBare, showSome } from '../src/api/fields'
+import { updatesCopies } from '../src/api/originals'
 import { cutTo, oneLine } from '../src/model/line'
 
 /**
@@ -63,6 +66,8 @@ export function refuseOfOne(fields: Readonly<Record<string, unknown>>): void {
 export interface OverSeveral {
   client: ArchClient
   ids: Ids
+  /** The ids are those of the workspace, as they lie there: none is tried as a name. */
+  exact?: boolean
   /** Said under the refusal of a name that is no diagram's: where the names are listed. */
   way: string
   /** Ends the run where the caller has gone: no diagram is begun after it. */
@@ -94,13 +99,16 @@ const SILENT: Context = {
 }
 
 /** The diagrams that are asked for, each once, with the way that finds each. */
-async function named({ client, ids, way }: OverSeveral) {
+async function named({ client, ids, exact, way }: OverSeveral) {
   // Asked for a list of names too: a server that has gone is met here, before anything is done, and another is found.
   const listed = await client.list()
-  if (ids !== 'all') return [...new Set(ids)].map((written) => ({ label: idToCopy(written), written, id: forgivingId(written, way) }))
+  if (ids !== 'all') return [...new Set(ids)].map((written) => ({ label: idToCopy(written), written, id: exact ? exactId(written) : forgivingId(written, way) }))
   if (listed.length === 0) throw new Error('There are no diagrams in the workspace.')
   return listed.map(({ id }) => ({ label: idToCopy(id), written: id, id: exactId(id) }))
 }
+
+/** The server as the command's readers take it: of its health they take the folder alone. */
+const whereOf = (client: ArchClient, workspace = ''): Where => ({ kind: 'server', client, health: { workspace } as Extract<Where, { kind: 'server' }>['health'] })
 
 /** Works on each item by the command's runner. Answers a line for each that was refused, and how many were not begun. */
 async function ran(items: ReadonlyArray<{ label: string; run: () => Promise<void> }>, pace: Pace): Promise<Omit<Went<never>, 'done'>> {
@@ -147,9 +155,6 @@ export function answerOf(head: string, done: number, lines: readonly string[]): 
 
 export const notTriedSaid = (count: number): string => (count > 0 ? ` ${count} not tried.` : '')
 
-/** The one sentence about a diagram, or the first of several. `count`: how many there are, in words. */
-const firstOf = (count: string, sentences: readonly string[]): string => `${count}${sentences.length === 1 ? '' : '. The first'}: ${sentences[0]}`
-
 /** What the check of one of several found, or undefined where there is nothing to look at. */
 function checkSaid({ findings, checked, notChecked }: CheckedDiagram): string | undefined {
   const all = checked.length + notChecked.length
@@ -184,13 +189,21 @@ export async function checkedSeveral(over: OverSeveral): Promise<string> {
   ])
 }
 
-/** `apply_ops` over several: the same batch on each, and each takes all of it or none. `apply` sends it to one. */
-export async function appliedSeveral(over: OverSeveral, apply: (id: string) => Promise<AppliedOps>, dryRun: boolean): Promise<string> {
-  const { done, refused, notTried } = await severally(over, apply)
-  const count = `${done.length} of ${plural(done.length + refused.length, 'diagram')}`
-  const head = dryRun ? `Dry run: nothing was changed. The batch would be applied to ${count}.` : `Applied the batch to ${count}: each takes all of it or none.`
-  const warned = done.flatMap(({ id, answer: { warnings } }) => (warnings.length === 0 ? [] : [{ label: idToCopy(id), said: firstOf(plural(warnings.length, 'warning'), warnings) }]))
-  return answerOf(`${head}${notTriedSaid(notTried)}`, done.length, linesOf([...refused.map(({ label, said }) => ({ label, said: `not changed: ${said}` })), ...warned]))
+/**
+ * `apply_ops` over several: the same batch on each, and each takes all of it or none. `apply` sends it to one.
+ * `notedCopies`: the batch is for every diagram, so it follows only the copies that the workspace put in.
+ */
+export async function appliedSeveral(over: OverSeveral, ops: readonly unknown[], apply: (id: string, notedCopies: boolean) => Promise<AppliedOps>, dryRun: boolean): Promise<string> {
+  const updates = updatesCopies(ops)
+  const there = new Set(updates ? (await over.client.list()).map(({ id }) => id) : [])
+  const { order, originals, refuseRing } = await wayOver(whereOf(over.client), ops, !updates ? [] : over.ids === 'all' ? [...there] : over.ids.map((one) => idFound(one, there) ?? one), there, SILENT.io.cwd)
+  const { done, refused, notTried } = await severally(updates && order.length > 0 ? { ...over, ids: order, exact: over.ids === 'all' } : over, async (id) => {
+    refuseRing(id)
+    return apply(id, updates && over.ids === 'all')
+  })
+  const took = done.map(({ id, answer: { copies, ...applied } }) => ({ id, label: idToCopy(id), applied: { ...applied, copies: readCopies(copies) } }))
+  const { head, lines, left } = toldOfSeveral(took, refused.map((one) => ({ ...one, id: one.label })), { ops, originals, dryRun, notTried })
+  return answerOf(head, done.length, [...lines, ...(left.length > 0 ? [copiesLeftSaid(left, { door: 'mcp' })] : [])])
 }
 
 /** The field that names these diagrams in a call to copy. */
@@ -206,8 +219,7 @@ export interface OverLevels extends OverSeveral {
 
 /** Every diagram that the call is about, read by the reader of the command. One that cannot be read is among them, with why. */
 async function levelsOfAll(over: OverLevels): Promise<DiagramOfRun[]> {
-  // Of the server's health the reader takes the folder alone.
-  const where: Where = { kind: 'server', client: over.client, health: { workspace: over.workspace } as Extract<Where, { kind: 'server' }>['health'] }
+  const where = whereOf(over.client, over.workspace)
   const asked = (await named(over)).map(({ label, written, id }) => ({ label, named: { id: written }, open: async () => inWorkspace(where, id, SILENT.io.cwd) }))
   refuseTooMany(asked.length, 'diagrams')
   const diagrams = await diagramsOfRun(asked, over.everyLevel)

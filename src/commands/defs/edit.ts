@@ -4,10 +4,12 @@ import { readsAsMarkdown } from '../../model/noteDoc'
 import { readSankeys } from '../../model/sankey'
 import { leftEmptyTold } from '../../model/layersLeft'
 import { inSeveralPhases, phasesOf } from '../../model/phases'
-import type { ArchDocument, ID } from '../../model/types'
+import type { LayersDown } from '../../model/layersApart'
+import type { ArchDocument, ID, Vec2 } from '../../model/types'
 import { canReopenPrevious } from '../../persistence'
 import { giveBackBesideMoved, movedShapeSays } from '../../scene/handles/bendRemoval'
 import { movedSettled, moveStartsIn, movesFromPhaseOn, placeRefused, staysBehind } from '../../scene/handles/laterShape'
+import { downOnStage } from '../../store/apartOnStage'
 import { useDoc } from '../../store/docStore'
 import { withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
@@ -78,13 +80,27 @@ function nudge(direction: ScreenDirection, factor: number): void {
   const axis = directionVector(direction)
   const moves = planMoves(doc, shiftedPositions(movable, { x: axis.x * step, z: axis.z * step }), undefined, staysBehind())
   const key = `nudge:${movable.map((n) => n.id).join(',')}`
-  const starts = new Map([...moves.keys()].map((id) => [id, doc.nodes[id].position]))
-  if (!applyBurst(key, (draft) => applyMoves(draft, moves), fromPhaseOn, true)) return
+  const down = downOnStage(useDoc.getState().doc)
+  if (!applyBurst(key, (draft) => applyMoves(draft, moves), fromPhaseOn, true, true)) return
   // As at the release of a drag, in this step of Undo: a bend point beside a shape that moved alone goes where
   // the line would loop back on itself, and a move from the phase in hand on leaves the file as a file is read.
-  const gone = giveBackBesideMoved(starts, (recipe) => applyBurst(key, recipe))
+  const gone = giveBackBesideMoved(stoodOnPage(doc, moves.keys(), down), (recipe) => applyBurst(key, recipe, false, false, true))
   if (fromPhaseOn) applyBurst(key, movedSettled([...moves.keys()]))
   if (gone > 0) toast(movedShapeSays(gone))
+}
+
+/**
+ * Where the shapes of a move stood in the drawing `doc` that it was planned on, whose layers went `down` that far, on
+ * the page as it is now: a step up or down the page may lay the layers of the flat view anew, and what is asked of
+ * the page after it is asked with every shape as far down as its layer goes now.
+ */
+function stoodOnPage(doc: ArchDocument, ids: Iterable<ID>, down: LayersDown | null): Map<ID, Vec2> {
+  const now = downOnStage(useDoc.getState().doc)
+  return new Map([...ids].map((id) => {
+    const { layerId, position } = doc.nodes[id]
+    const further = (now?.get(layerId) ?? 0) - (down?.get(layerId) ?? 0)
+    return [id, further === 0 ? position : { x: position.x, z: position.z + further }]
+  }))
 }
 
 function nudgeCommand(direction: ScreenDirection, key: string, big: boolean): CommandDef {

@@ -64,7 +64,7 @@ import { loadSample } from '../samples'
 import { factoryReport, FactoryRequestError, readRunRequest, runScenario, scenarioBeats, scenarioList, scenarioNamed, withKeptRun, withKeptRunsOf } from './factory'
 import { describeFactory, describeRun, describeScenario, factoryProblems, stripWords, workAsked } from './factoryText'
 import type { DescribeRunOptions } from './factoryText'
-import { STARTS_AGAIN_FOR_AGENT } from './stepWords'
+import { startsAgainBy } from './stepWords'
 import { applyOps, createFromOps } from './ops'
 import { describeDocument } from './outline'
 import { workToFollow } from './view'
@@ -566,8 +566,8 @@ describe('describeScenario (12.2, second row)', () => {
     expect(problems.length).toBeGreaterThan(0)
     const cannot = adviseFactory(doc, readFactory(doc), busy).filter((finding) => 'scenario' in finding.at)
     expect(problems).toEqual(cannot.map((finding) => finding.say))
-    // The step starts where the work is not, at a shape that can start work: an agent reads the field that starts it again there.
-    expect(text).toContain(`  Cannot happen on the drawing as it is:\n    - ${cannot[0].say} ${STARTS_AGAIN_FOR_AGENT}\n      Fixes: ${fixNames(cannot[0].fixes)}\n`)
+    // The step starts where the work is not, at a shape that can start work: an agent reads the operation that starts it again there.
+    expect(text).toContain(`  Cannot happen on the drawing as it is:\n    - ${cannot[0].say}\n      Fixes: ${fixNames(cannot[0].fixes)}\n      ${startsAgainBy(busy.id, busy.steps[2].id)}\n`)
     // Its own change in words, as the card says a change (`describeChange`), with the sentence it was given.
     expect(busy.changes).toHaveLength(1)
     expect(text).toContain(`  Changes (what is different from the drawing):\n    - ${describeChange(busy.changes[0], readFactory(doc))} (Six reviewers)\n`)

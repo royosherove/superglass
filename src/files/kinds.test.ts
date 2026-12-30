@@ -14,6 +14,8 @@ describe('typeOfBytes: a file is told by its first bytes', () => {
     ['model/gltf-binary', text('glTF\u0002\u0000\u0000\u0000')],
     ['application/pdf', text('%PDF-1.7\n')],
     ['application/zip', bytes(0x50, 0x4b, 0x03, 0x04, 20, 0)],
+    ['font/ttf', bytes(0, 1, 0, 0, 0, 12, 0, 128)],
+    ['font/woff', text('wOFF\u0000\u0001\u0000\u0000')],
     ['text/plain', text('Notes of the meeting\n\tone, two\r\n')],
     ['text/plain', bytes(0xef, 0xbb, 0xbf, 0x68, 0x69)],
   ])('%s', (type, head) => {
@@ -26,6 +28,8 @@ describe('typeOfBytes: a file is told by its first bytes', () => {
     ['an HTML page', text('<!doctype html><script>alert(1)</script>')],
     ['bytes of no known mark', bytes(0, 1, 2, 3, 4)],
     ['a RIFF file that is no WebP', bytes(0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x41, 0x56, 0x45)],
+    ['a database that begins as a font does', bytes(0, 1, 0, 0, 0x53, 0x74, 0x61, 0x6e)],
+    ['a font packed as .woff2', text('wOF2\u0000\u0001\u0000\u0000')],
     ['nothing at all', bytes()],
   ])('%s is of no known type', (_what, head) => {
     expect(typeOfBytes(head)).toBe(UNKNOWN_TYPE)

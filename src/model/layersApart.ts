@@ -30,7 +30,18 @@ import { WORLD } from './validate'
 const ROOM_BETWEEN = 120
 
 /** How far down the page each layer goes, by its id. A layer that stays is not in it. */
-type Offsets = ReadonlyMap<ID, number>
+export type LayersDown = ReadonlyMap<ID, number>
+type Offsets = LayersDown
+
+const NONE_DOWN: LayersDown = new Map()
+
+/** What a copy with its layers laid apart says of itself beside the drawing. No drawing says it and no file holds it. */
+export interface LaidCopy {
+  laidApart?: true
+}
+
+/** Whether a flat view of that drawing lays its layers apart: the setting, or the copy in which that is done. */
+export const liesApart = (doc: ArchDocument & LaidCopy): boolean => doc.settings.layersApart === true || doc.laidApart === true
 
 /** The layers of each floor of a diagram, the top floor first: those that the flat view keeps in one picture when it lays the layers apart. */
 export function floorsOf(content: DiagramContent, read: SankeysRead = readSankeys(content)): ID[][] {
@@ -146,30 +157,79 @@ function layerDown(layer: Layer, down: number): Layer {
   return moved
 }
 
-/** A diagram of `doc` with its layers laid apart: the very diagram where none moves. */
-function contentApart<Content extends DiagramContent>(doc: ArchDocument, content: Content): Content {
+/** A drawing that was laid apart, with its copy and how far down each layer went in it. */
+export interface LaidBefore {
+  file: DiagramContent
+  drawn: DiagramContent
+  down: LayersDown
+}
+
+/** The table with each item laid by `lay`, but for one that is as it was in the drawing laid before: that copy again. */
+function laidTable<Item>(now: Record<ID, Item>, lay: (item: Item) => Item, before?: { file: Record<ID, Item>; drawn: Record<ID, Item>; goesAsBefore: (item: Item) => boolean }): Record<ID, Item> {
+  const out: Record<ID, Item> = {}
+  for (const id of Object.keys(now)) out[id] = before && before.file[id] === now[id] && before.goesAsBefore(now[id]) ? before.drawn[id] : lay(now[id])
+  return out
+}
+
+/** A diagram of `doc` with its layers laid apart, each as far down as it must go or as `down` says: the very diagram where none moves. */
+function contentApart<Content extends DiagramContent>(doc: ArchDocument, content: Content, down?: LayersDown, asked?: LaidBefore): Content {
   const read = readSankeys(content)
-  const offsets = offsetsOf(doc, content, read)
-  if (typeof offsets === 'string') return content
+  const offsets = down ?? offsetsOf(doc, content, read)
+  if (typeof offsets === 'string' || offsets.size === 0) return content
   const goes = (layer: ID | undefined): number => (layer === undefined ? 0 : (offsets.get(layer) ?? 0))
   const endGoes = (shape: ID): number => goes(content.nodes[shape]?.layerId)
-  const down: Content = {
+  const before = asked?.down === offsets ? asked : undefined
+  const onItsLayer = (shape: ID): boolean => before?.file.nodes[shape]?.layerId === content.nodes[shape]?.layerId
+  const laid: Content = {
     ...content,
     layers: content.layers.map((layer) => layerDown(layer, goes(layer.id))),
-    nodes: Object.fromEntries(Object.entries(content.nodes).map(([id, shape]) => [id, goes(shape.layerId) > 0 ? shapeDown(shape, goes(shape.layerId)) : shape])),
-    edges: Object.fromEntries(Object.entries(content.edges).map(([id, edge]) => [id, connectorDown(edge, endGoes(edge.source.nodeId), endGoes(edge.target.nodeId))])),
+    nodes: laidTable(content.nodes, (shape) => (goes(shape.layerId) > 0 ? shapeDown(shape, goes(shape.layerId)) : shape), before && { file: before.file.nodes, drawn: before.drawn.nodes, goesAsBefore: () => true }),
+    edges: laidTable(content.edges, (edge) => connectorDown(edge, endGoes(edge.source.nodeId), endGoes(edge.target.nodeId)), before && { file: before.file.edges, drawn: before.drawn.edges, goesAsBefore: (edge) => onItsLayer(edge.source.nodeId) && onItsLayer(edge.target.nodeId) }),
   }
-  return sankeysOf(content).reduce((diagram, sankey) => withSankey(diagram, { ...sankey, at: { x: sankey.at.x, z: sankey.at.z + sankeyGoes(read, offsets, sankey.id) } }), down)
+  return sankeysOf(content).reduce((diagram, sankey) => withSankey(diagram, { ...sankey, at: { x: sankey.at.x, z: sankey.at.z + sankeyGoes(read, offsets, sankey.id) } }), laid)
+}
+
+/** How far down each layer of the open diagram goes in a flat view that lays the layers apart: empty where none does. The setting itself is not read. */
+export function layersDown(doc: ArchDocument): LayersDown {
+  const offsets = offsetsOf(doc, doc, readSankeys(doc))
+  return typeof offsets === 'string' ? NONE_DOWN : offsets
+}
+
+/** A part of the page: a floor that has shapes. */
+export interface PartOfPage {
+  /** The layers that lie in it, one or more. */
+  layers: readonly ID[]
+  /** Those of them that are shown and have shapes. */
+  shown: readonly ID[]
+  /** How far down the page they go. */
+  down: number
+  /** Where it begins and where it ends on the page. */
+  from: number
+  to: number
+}
+
+/** The parts of the page that the open diagram lies in, from the top, where its layers go down as `down` says. */
+export function partsOfPage(doc: ArchDocument, down: LayersDown): PartOfPage[] {
+  const floors = floorsOf(doc)
+  const holds = new Set(Object.values(doc.nodes).map((shape) => shape.layerId))
+  const hidden = new Set(doc.layers.filter((layer) => !layer.visible).map((layer) => layer.id))
+  return boxesOf(doc, doc, floors).flatMap((box, at) => {
+    const layers = floors[at]
+    const way = down.get(layers[0]) ?? 0
+    return box ? [{ layers, shown: layers.filter((id) => holds.has(id) && !hidden.has(id)), down: way, from: box.minZ + way, to: box.maxZ + way }] : []
+  })
 }
 
 /**
  * The diagram that is open as a flat view shows it: with the setting, a copy in which its layers are laid apart;
- * without it, the drawing itself. The copy does not say the setting, so whoever is handed it lays nothing a second
- * time. For whoever draws one diagram: the others of the drawing are not read.
+ * without it, the drawing itself. The copy says that it is laid and not the setting, so whoever is handed it lays nothing a second
+ * time. For whoever draws one diagram: the others of the drawing are not read. With `down` the layers go as far as
+ * that says and nothing is reckoned: those of a drawing that a hand began to change (./apartEdit.ts is the way back).
+ * What stands in `before` as it stands now is laid as it was there: its very copy.
  */
-export function openLaidApart(doc: ArchDocument): ArchDocument {
+export function openLaidApart(doc: ArchDocument, down?: LayersDown, before?: LaidBefore): ArchDocument & LaidCopy {
   const { layersApart, ...settings } = doc.settings
-  return layersApart ? { ...contentApart(doc, doc), settings } : doc
+  return layersApart ? { ...contentApart(doc, doc, down, before), settings, laidApart: true } : doc
 }
 
 /**

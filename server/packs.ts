@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, opendirSync, openSync, readSync } from 'node:fs'
+import { closeSync, constants, existsSync, fstatSync, lstatSync, opendirSync, openSync, readSync } from 'node:fs'
 import { isUtf8 } from 'node:buffer'
 import type { Dirent, Stats } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -53,8 +53,8 @@ import { EXTENSIONS_FOLDER, shelfHoldsAs } from './shelfFiles'
  * - A REQUEST NEVER NAMES A PATH. A pack's id and a picture's name are looked up among the names this server
  *   listed, and the file that is opened is the one the listing found.
  * - NOTHING IS WRITTEN AND NO PROGRAM IS STARTED: the routes only read (`agent.json` in the workspace starts
- *   programs; nothing of a pack goes near it). The one thing made is the empty folder `packs` itself, when the
- *   server starts (`makePacksFolder`), so that a pack is one copy from the first minute.
+ *   programs; nothing of a pack goes near it). No folder is made either: `packs` comes with the first pack,
+ *   by the person who copies it or by the install, and until then the list says that it is not there.
  * - A PICTURE LEAVES AS TEXT INSIDE JSON, with `nosniff`: never as a file a browser opens or draws. Whether it
  *   draws is the page's to find, which rebuilds a picture from its numbers and colours (src/art/importSvg.ts).
  * - A SHAPE'S FILE IS READ BY THE APP'S OWN READER BEFORE IT COUNTS (`readCopiedShape`, with the model's closed
@@ -93,19 +93,6 @@ export const PACKS_FOLDER = 'packs'
 const SHIPPED_FOLDER = 'builtin'
 const SVG = /\.svg$/i
 const SHAPE_FILE = /\.json$/i
-
-/**
- * Makes the folder `packs` of a workspace where nothing stands under that name. One name is made, inside the
- * workspace's own folder and nowhere else: the workspace is not made for it, and what stands under the name
- * already (a folder, a file, a link wherever it points) is left as it is, so nothing is ever made through a link.
- */
-export function makePacksFolder(dir: string): void {
-  try {
-    mkdirSync(path.join(dir, PACKS_FOLDER))
-  } catch {
-    // The name is taken, or the workspace cannot be written: the list says where a pack goes either way.
-  }
-}
 
 /** What a pack's reader keeps of one picture: the file as the folder listed it. */
 interface PictureFile {
@@ -1028,7 +1015,7 @@ export function standingIn(packsFolder: string): Stands {
   const there = standingAt(packsFolder)
   if (!there) return noPacks(null)
   if (!there.isDirectory()) {
-    return unreadBecause(`is ${there.isSymbolicLink() ? 'a link' : 'a file'}, not a folder of its own`, `Give it another name or take it away, then start ${NAME.display} again: it makes the folder.`)
+    return unreadBecause(`is ${there.isSymbolicLink() ? 'a link' : 'a file'}, not a folder of its own`, `Give it another name or take it away, then make a folder "${PACKS_FOLDER}" there.`)
   }
   const { entries, cut, unlisted } = entriesOf(packsFolder)
   if (unlisted) return unreadBecause('cannot be listed', 'Give yourself the right to read that folder, then open this list again.')
@@ -1202,12 +1189,15 @@ function shippedFolder(): string | null {
   return standingAt(folder)?.isDirectory() ? folder : null
 }
 
+/** Said of a workspace that no pack was laid in: the folder is made with the first one. */
+const NOT_THERE_YET = `There is no folder "${PACKS_FOLDER}" in this workspace yet: make it and copy a pack into it. An install makes it by itself.`
+
 /** Every pack of a workspace, read anew, with the two other folders that the app's page names: the app's own, and the workspace's extensions. */
 export function listPacks(dir: string): PackListing {
   const folder = path.join(dir, PACKS_FOLDER)
   const { packs, left, unread } = standingIn(folder)
   keepSumsOf(folder, packs)
-  return { folder, shipped: shippedFolder(), extensions: path.join(dir, EXTENSIONS_FOLDER), packs: packs.map((standing) => readListed(folder, standing).row), left, unread }
+  return { folder, shipped: shippedFolder(), extensions: path.join(dir, EXTENSIONS_FOLDER), packs: packs.map((standing) => readListed(folder, standing).row), left: standingAt(folder) ? left : [NOT_THERE_YET], unread }
 }
 
 /** The pack of this id, read anew; null where the workspace has no such pack. The id is looked up among the names this server listed. */
