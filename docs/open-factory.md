@@ -116,7 +116,7 @@ You can open a factory folder without the command line, while Superglass serves 
 
 The drawing opens in a new tab with every file of the folder kept in it, and the diagram that was in
 front stays in its own tab. When the tab in front is empty and unchanged, the drawing takes that tab.
-With 8 tabs open, the most there can be, it takes the tab in front and says so: the diagram that was
+With 100 tabs open, the most there can be, it takes the tab in front and says so: the diagram that was
 there is kept under File, Reopen previous. It is the drawing that `superglass new --from-open-factory`
 makes. The folder is not changed.
 

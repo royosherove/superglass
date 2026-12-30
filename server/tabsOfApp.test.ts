@@ -218,11 +218,26 @@ describe('the diagrams that a page of the app says it holds in tabs behind the o
     await closed(page)
   })
 
+  it('takes the longest list that a page can say, every tab with the longest id that an id may have, and refuses one tab more and one byte more', async () => {
+    const page = await stream(ONE, OWN_PAGE)
+    // A letter of three bytes: no letter of an id takes more for each of its UTF-16 units.
+    const longestId = (at: number): string => `${at}`.padStart(LONGEST_FOUND_ID, '\u4e00')
+    const longest = Array.from({ length: MAX_TABS }, (_, at) => longestId(at))
+    expect((await says(ONE, longest)).status).toBe(200)
+    const refused = { status: 400, body: expect.objectContaining({ error: NO_SUCH_LIST }) }
+    expect(await says(ONE, [...longest, longestId(MAX_TABS)])).toEqual(refused)
+    const all = '\u4e00'.repeat(LONGEST_FOUND_ID)
+    const most = JSON.stringify(Array.from({ length: MAX_TABS }, () => all))
+    expect((await says(ONE, most)).status).toBe(200)
+    expect(await says(ONE, `${most} `)).toEqual(refused)
+    await closed(page)
+  })
+
   it('refuses a list that is longer than the tabs of a page, an id that no diagram of the workspace can have and a body that is no list: what the page said before stands', async () => {
     const page = await stream(ONE, OWN_PAGE)
     await says(ONE, ['plan'])
-    const ninth = Array.from({ length: MAX_TABS + 1 }, (_, at) => `d${at}`)
-    const refused = [ninth, ['x'.repeat(LONGEST_FOUND_ID + 1)], ['a/b'], ['../notes'], ['.hidden'], [7], [''], { ids: ['notes'] }, 'notes', '[', ['y'.repeat(20_000)]]
+    const oneMore = Array.from({ length: MAX_TABS + 1 }, (_, at) => `d${at}`)
+    const refused = [oneMore, ['x'.repeat(LONGEST_FOUND_ID + 1)], ['a/b'], ['../notes'], ['.hidden'], [7], [''], { ids: ['notes'] }, 'notes', '[', ['y'.repeat(50_000)]]
     for (const body of refused) {
       expect(await says(ONE, body === '[' ? body : JSON.stringify(body))).toEqual({ status: 400, body: expect.objectContaining({ error: NO_SUCH_LIST }) })
     }

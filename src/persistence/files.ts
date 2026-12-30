@@ -334,11 +334,24 @@ async function toldOf(file: File, lists: Lists): Promise<Told> {
   return tell(new Uint8Array(await file.slice(0, TELL_BYTES).arrayBuffer()), file.size, file.name, lists)
 }
 
+/** Who has a file opened, as the door that opens it asks them and tells them. */
+export interface Opener {
+  /** Asked the moment before the diagram with this id is put on the stage. Where it answers false the diagram is not put there, and nothing is said of it. */
+  lands: (diagram: ID) => boolean
+  /** Is told each sentence of the opening. */
+  says: typeof notify
+  /** Is told of a plain-text file that its reader does not open, before its refusal is said: the sentence about "it" where it is kept as a file instead, where there is one. */
+  keepsAs?: (sentence: string | undefined) => void
+}
+
+/** A file that is opened by itself: its diagram lands by the rule of the tabs, and the app says each sentence as a message. */
+const BY_ITSELF: Opener = { lands: () => true, says: notify }
+
 /** Whether a file is being read into a diagram, so that nothing else is opened: one sentence says which file. */
-function refusedWhileReading(): boolean {
+function refusedWhileReading({ says }: Opener): boolean {
   const reading = useConverting.getState().busy
   if (reading === null) return false
-  notify(whileConverting(reading))
+  says(whileConverting(reading))
   return true
 }
 
@@ -373,9 +386,9 @@ export type DrawioEnded = boolean | 'busy' | InsideRefused | null
  *   `file`; and with `adds`, after a drop, how the sentence of the opened file says that the picture itself is added
  * @returns how the opening ended
  */
-async function showDrawio(file: File, picture?: { name: string; adds?: PictureAdds }): Promise<DrawioEnded> {
+async function showDrawio(file: File, picture?: { name: string; adds?: PictureAdds }, opener = BY_ITSELF): Promise<DrawioEnded> {
   // Two files that came in one moment: the second is told what any file is told that comes while one is read.
-  if (refusedWhileReading()) return 'busy'
+  if (refusedWhileReading(opener)) return 'busy'
   const name = picture?.name ?? file.name
   const bar = convert(name, convertingBegins(name))
   let opened = false
@@ -385,14 +398,14 @@ async function showDrawio(file: File, picture?: { name: string; adds?: PictureAd
       return null
     })
     if (!reader) {
-      notify(readerNotLoaded(name), 'error')
+      opener.says(readerNotLoaded(name), 'error')
       return false
     }
     const { carriedSays, convertingSays, insideRefusedSays, leftOutInAll, openedSays, readDrawio, refusedSays, sankeysAmong, tooLargeFor } = reader
     // A dropped picture is still added as the picture it is: nothing is said here, and the sentence of its shape says why the drawing inside was not opened.
     const refuses = (refused: DrawioRefused): false | InsideRefused => {
       if (picture?.adds) return { it: insideRefusedSays(refused), named: insideRefusedSays(refused, name) }
-      notify(refusedSays(name, refused, 'opened'), 'error')
+      opener.says(refusedSays(name, refused, 'opened'), 'error')
       return false
     }
     // Asked before the file is read: of a larger one no byte more is read, and the bar goes with no report.
@@ -413,14 +426,16 @@ async function showDrawio(file: File, picture?: { name: string; adds?: PictureAd
         pages,
         docs.map(({ id }) => id),
       )
-      showMade(docs, (opened) => {
+      if (!opener.lands(docs[0].id)) return false
+      const said = (opened: number): ReturnType<Parameters<typeof showMade>[1]> => {
         const shown = pages.slice(0, opened)
         const leftOut = leftOutInAll(shown)
         const ofFile = openedSays(name, { inFile, opened, notOpened, asSankey: sankeysAmong(shown) }, leftOut)
         const message = picture ? `${ofFile} ${carriedSays(picture.adds)}` : ofFile
         const action = keepOthers(others, docs.slice(0, opened).map(({ id }) => id))
         return { message, tone: leftOut.length === 0 && opened === inFile ? 'success' : 'info', ...(action !== undefined && { action }) }
-      })
+      }
+      showMade(docs, said, opener.says)
       opened = true
       return true
     }
@@ -438,9 +453,9 @@ async function showDrawio(file: File, picture?: { name: string; adds?: PictureAd
  * @param adds after a drop: how the picture itself is added, which the sentence of the opened drawing then says
  * @returns how the opening of a draw.io file ended; null also where nothing was taken out
  */
-export async function showCarriedDrawing(picture: File, lists: Lists = LISTS, adds?: PictureAdds): Promise<DrawioEnded> {
+export async function showCarriedDrawing(picture: File, lists: Lists = LISTS, adds?: PictureAdds, opener?: Opener): Promise<DrawioEnded> {
   const drawing = await drawingFileOf(picture, lists)
-  return drawing ? showDrawio(drawing, { name: picture.name, adds }) : null
+  return drawing ? showDrawio(drawing, { name: picture.name, adds }, opener) : null
 }
 
 /**
@@ -489,12 +504,14 @@ async function readBy(importer: Importer, format: ImportFormat, bytes: Uint8Arra
  * the file it is where it is not opened: its sentence is handed back and nothing is said here, but that the
  * reader could not be loaded.
  */
-export async function showImported(file: File, format: ImportFormat & Required<Pick<ImportFormat, 'load'>>, keeps = false): Promise<ImportEnded> {
-  if (refusedWhileReading()) return 'busy'
+export async function showImported(file: File, format: ImportFormat & Required<Pick<ImportFormat, 'load'>>, keeps = false, opener = BY_ITSELF): Promise<ImportEnded> {
+  if (refusedWhileReading(opener)) return 'busy'
   const notOpened = (refused: Refused, importer?: Importer): ImportEnded => {
     const unkept = refusedSays(format, { name: file.name, bytes: file.size }, refused, 'opened', importer)
-    if (keeps) return format.quietWhenKept ? { kept: undefined } : { kept: keptSays(format, file.size, refused, importer), unkept }
-    notify(unkept, 'error')
+    const kept = format.quietWhenKept ? undefined : keptSays(format, file.size, refused, importer)
+    if (keeps) return format.quietWhenKept ? { kept } : { kept, unkept }
+    if (format.plainText) opener.keepsAs?.(kept)
+    opener.says(unkept, 'error')
     return 'refused'
   }
   if (file.size > format.fileBytes) return notOpened({ kind: 'tooLarge' })
@@ -506,7 +523,7 @@ export async function showImported(file: File, format: ImportFormat & Required<P
       return null
     })
     if (!part) {
-      notify(readerNotLoaded(file.name, format.name), 'error')
+      opener.says(readerNotLoaded(file.name, format.name), 'error')
       return keeps ? { kept: undefined } : 'refused'
     }
     const { importer } = part
@@ -515,11 +532,12 @@ export async function showImported(file: File, format: ImportFormat & Required<P
       bar.tell(read < of ? { label: convertingSays(format, file.name, counts), value: share(read, of) } : { label: convertingSays(format, file.name, 'drawing'), value: null })
     const read = await bar.read(file.arrayBuffer().then((bytes) => readBy(importer, format, new Uint8Array(bytes), file.name, progress)))
     if (!read) {
-      notify(tookTooLongSays(file.name, 'opened'), 'error')
+      opener.says(tookTooLongSays(file.name, 'opened'), 'error')
       return 'tooLong'
     }
     if ('refused' in read) return notOpened(read.refused, importer)
-    showMade([read.doc], () => read.says)
+    if (!opener.lands(read.doc.id)) return 'refused'
+    showMade([read.doc], () => read.says, opener.says)
     // The layer that the reader names is in hand from the first moment, where the diagram holds it.
     if (read.doc.layers.some((layer) => layer.id === read.layerInHand)) useUI.setState({ activeLayerId: read.layerInHand })
     opened = true
@@ -537,11 +555,12 @@ export async function showImported(file: File, format: ImportFormat & Required<P
  * Never rejects. A file that cannot be opened is reported in a toast and the open diagram stays as it is.
  *
  * @param lists the formats of other diagram tools and the files that are never read
+ * @param opener who has it opened, where it is one of several files that are opened together
  * @returns true when a diagram was opened
  */
-export async function showPicked(picked: PickedFile, lists: Lists = LISTS): Promise<boolean> {
+export async function showPicked(picked: PickedFile, lists: Lists = LISTS, opener = BY_ITSELF): Promise<boolean> {
   const { name } = picked.file
-  if (refusedWhileReading()) return false
+  if (refusedWhileReading(opener)) return false
   barGoes()
   // The first characters of the file's text: what tells the toast of a file that is no diagram that it is a trace.
   let head = ''
@@ -550,16 +569,16 @@ export async function showPicked(picked: PickedFile, lists: Lists = LISTS): Prom
     const format = lists.formats.find((row) => row.word === told)
     const { load } = format ?? {}
     // A file that its reader does not open is said so by the reader's door: it is never handed on to the parser of diagrams.
-    if (format && load) return (await showImported(picked.file, { ...format, load })) === 'opened'
+    if (format && load) return (await showImported(picked.file, { ...format, load }, false, opener)) === 'opened'
     const never = lists.neverRead.find((row) => row.word === told)
     if (never) {
-      notify(neverReadSays(name, never, 'opened'), 'error')
+      opener.says(neverReadSays(name, never, 'opened'), 'error')
       return false
     }
     // A name that ends as such a file ends opens nothing, whatever the file holds: it is said as a file that is no diagram, and no byte past its head is read.
     if (told !== 'empty' && endsNeverRead(name, lists.neverRead)) throw new DocumentError('A file whose name ends so is not opened.', 'not-a-diagram')
     // An SVG picture that carries a draw.io drawing opens as that drawing; where none is taken out, it is the file that it is.
-    const drawn = format ? await showDrawio(picked.file) : told === 'svg-drawio' ? await showCarriedDrawing(picked.file, lists) : null
+    const drawn = format ? await showDrawio(picked.file, undefined, opener) : told === 'svg-drawio' ? await showCarriedDrawing(picked.file, lists, undefined, opener) : null
     if (drawn !== null) return drawn === true
     // Asked before the file is read. A drawing is held to its characters, and Save writes three bytes a character at the
     // most: every file that Save wrote is read, and one of more bytes holds more characters than a drawing may.
@@ -567,7 +586,8 @@ export async function showPicked(picked: PickedFile, lists: Lists = LISTS): Prom
     const text = await picked.file.text()
     head = text.slice(0, HEAD)
     const parsed = parseDocument(text)
-    showParsed(parsed, saidAlone(name, 'the file'))
+    if (!opener.lands(parsed.doc.id)) return false
+    showParsed(parsed, saidAlone(name, 'the file'), opener.says)
     // A diagram that needed repairs is no longer what the file holds: Save must not write the repaired version
     // straight over the original, so the link to the file is not made and the first Save asks where to write.
     if (picked.handle && parsed.repairs === 0) rememberFile(picked.handle, parsed.doc.id)
@@ -576,7 +596,7 @@ export async function showPicked(picked: PickedFile, lists: Lists = LISTS): Prom
   } catch (error) {
     // The toast says what the file is and what to do instead; the parser's own reason is kept for the console.
     if (isNotADiagram(error)) logRefusal(name, error)
-    notify(notOpened(picked.file, error, head), 'error')
+    opener.says(notOpened(picked.file, error, head), 'error')
     return false
   }
 }

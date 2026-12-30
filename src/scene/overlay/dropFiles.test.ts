@@ -4,7 +4,7 @@ import type { Told } from '../../drop/tell'
 import { TECH } from '../../name.mjs'
 import { FILE_EXTENSION } from '../../persistence/fileName'
 import { HISTORY_LIMIT } from '../../store/docStore'
-import { addingWords, cascade, classifyFile, describeDrag, dragHint, DROP_DIAGRAM_OR_RUN, firstOfDrop, flatFallbackMessage, leftOutMessage, mayStand, noDiagramsOf, planDrop, skippedMessage, stoppedMessage, withFileShapes, withRest } from './dropFiles'
+import { addingWords, cascade, classifyFile, describeDrag, dragHint, firstOfDrop, flatFallbackMessage, leftOutMessage, mayStand, noDiagramsOf, planDrop, skippedMessage, stoppedMessage, withFileShapes, withRest } from './dropFiles'
 import type { FileLike } from './dropFiles'
 
 const png = { name: 'logo.png', type: 'image/png' }
@@ -74,7 +74,7 @@ describe('planDrop', () => {
     expect(plan.skipped).toEqual([png, svg])
   })
 
-  it('opens only the first of several diagrams', () => {
+  it('plans the first of several diagrams, for a drop whose diagrams are not opened each in its turn', () => {
     const other = { name: 'second.json', type: 'application/json' }
     const plan = planDrop([doc, other])
     expect(plan.document).toBe(doc)
@@ -154,7 +154,7 @@ describe('drag hint', () => {
     expect(dragHint(describeDrag(untyped), 1, false, false, [''])).toBe('Drop to add this 3D model or file, or to open a diagram')
     // In AI factory such a file is asked as a recorded run first.
     expect(dragHint(describeDrag(untyped, true), 1, false, true, [''])).toBe('Drop to add this 3D model or file, or to open a diagram or a recorded run')
-    expect(dragHint(describeDrag([...untyped, ...untyped], true), 2, false, true, ['', ''])).toBe('Drop to add these 3D models or files, or to open a diagram or a recorded run')
+    expect(dragHint(describeDrag([...untyped, ...untyped], true), 2, false, true, ['', ''])).toBe('Drop to add these 3D models or files, or to open diagrams or a recorded run')
     // Beside a JSON file the hint is the JSON file's, as before.
     const beside = [...untyped, { kind: 'file', type: 'application/json' }]
     expect(dragHint(describeDrag(beside, true), 2, false, true, ['', 'application/json'])).toBe('Drop to open this diagram, or a recorded run, or to add a shape written as parts, or any other JSON as a file')
@@ -165,6 +165,14 @@ describe('drag hint', () => {
     expect(dragHint('files', 1, false, false, ['model/stl'])).toBe('Drop to add this 3D model')
     expect(dragHint('files', 1, false, true, ['application/pdf'])).toBe('Drop to add this file as a shape that holds it')
     expect(dragHint('files', 2, false, false, ['image/png', 'application/pdf'])).toBe('Drop to add as shapes (pictures, SVG drawings, 3D models, shapes written as parts; any other file as a file)')
+  })
+
+  it('says of several held files that say they are JSON that diagrams open, and of one beside a picture that this one does', () => {
+    const JSON_TYPE = 'application/json'
+    const held = (types: string[], traces = false): string => dragHint(describeDrag(types.map((type) => ({ kind: 'file', type })), traces), types.length, false, traces, types)
+    expect(held([JSON_TYPE, JSON_TYPE, JSON_TYPE])).toBe('Drop to open diagrams, or to add a shape written as parts, or any other JSON as a file')
+    expect(held([JSON_TYPE, JSON_TYPE], true)).toBe('Drop to open diagrams, or a recorded run, or to add a shape written as parts, or any other JSON as a file')
+    expect(held([JSON_TYPE, 'image/png'])).toBe('Drop to open this diagram, or to add a shape written as parts, or any other JSON as a file')
   })
 
   it('says that an SVG becomes a shape, and what Alt does about it', () => {
@@ -281,8 +289,7 @@ describe('a trace file, in the AI factory interface (docs/traces.md)', () => {
   })
 
   it('says of a held JSON file that it may be a diagram or a recorded run', () => {
-    expect(dragHint('document', 1, false, true)).toBe(`${DROP_DIAGRAM_OR_RUN}, or to add a shape written as parts, or any other JSON as a file`)
-    expect(DROP_DIAGRAM_OR_RUN).toBe('Drop to open this diagram, or a recorded run')
+    expect(dragHint('document', 1, false, true)).toBe('Drop to open this diagram, or a recorded run, or to add a shape written as parts, or any other JSON as a file')
     // Every other hint is the same in both interfaces, where no type is given for the files.
     for (const content of ['images', 'artwork', 'pictures', 'files'] as const) {
       expect(dragHint(content, 2, false, true)).toBe(dragHint(content, 2))

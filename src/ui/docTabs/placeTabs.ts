@@ -12,6 +12,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { diagramAt, openWay } from '../../visited/standing'
 import { goToDiagramAt } from '../visited/go'
+import { aliveNow, documentOf } from './room'
 import { useDocTabs } from './store'
 import { bringToFront, stageIsHeld, whyStageIsHeld } from './swap'
 
@@ -29,20 +30,6 @@ import { bringToFront, stageIsHeld, whyStageIsHeld } from './swap'
 const stage = (): ArchDocument => useDoc.getState().doc
 
 const placeOf = (key: string): PlaceTab | undefined => useDocTabs.getState().places.find((place) => place.key === key)
-
-/** The document of a drawing that has a tab: the stage's own for the tab in front, else as its tab keeps it. */
-function documentOf(drawing: ID): ArchDocument | undefined {
-  const doc = stage()
-  if (doc.id === drawing) return doc
-  const { strip, kept } = useDocTabs.getState()
-  const tab = tabOf(strip, drawing)
-  return tab && kept[tab.key]?.doc
-}
-
-function aliveNow(place: PlaceTab): boolean {
-  const doc = documentOf(place.drawing)
-  return doc !== undefined && isAlive(place, doc)
-}
 
 /**
  * The shapes to go through to a place's diagram in `doc`: the way the person took while that still leads
@@ -207,7 +194,8 @@ function openHere(): Asking {
 function planned(asking: Asking): Planned {
   if (asking.why !== undefined) return asking
   if (inPractice()) return { why: WHY_NOT.practice }
-  const asked = withPlace(useDocTabs.getState().places, { drawing: stage().id, diagram: asking.diagram, way: asking.way }, aliveNow)
+  const { strip, places } = useDocTabs.getState()
+  const asked = withPlace(strip, places, { drawing: stage().id, diagram: asking.diagram, way: asking.way }, aliveNow)
   return asked.key === null ? { why: WHY_NO_PLACE.full } : { key: asked.key, places: asked.places }
 }
 
@@ -257,9 +245,10 @@ export function placesOnStrip(places: readonly PlaceTab[], doc: ArchDocument, on
     .map((place) => ({ place, name: subDiagramsOf(doc)[place.diagram]?.name ?? '', lit: place.key === litKey }))
 }
 
-// The places go with the tab of their drawing: a tab that closes or takes another drawing takes them along.
+// The places go with the tab of their drawing: a tab that closes or takes another drawing takes them along. And one
+// that is out of sight goes where a new tab took its room.
 useDocTabs.subscribe((now, before) => {
   if (now.strip === before.strip) return
-  const places = pruned(now.strip, now.places)
+  const places = pruned(now.strip, now.places, aliveNow)
   if (places !== now.places) useDocTabs.setState({ places })
 })

@@ -1,5 +1,4 @@
 import { firstFewSaid, saidName } from '../drop/words'
-import { MAX_PLACE_TABS } from './places'
 import { MAX_MADE_TABS, MAX_TABS } from './tabs'
 
 /**
@@ -26,6 +25,19 @@ export const TITLE = {
 
 /** The menu of one tab: its name for speech, and its row that closes the tab it was opened on. */
 export const TAB_MENU = { name: 'Tab options', close: 'Close' } as const
+
+/** The list of the open tabs that a field finds by name: its button at the end of the strip, its field, its rows. */
+export const LIST = {
+  button: 'Find an open tab',
+  field: 'Name of a tab',
+  rows: 'Open tabs',
+  none: 'No open tab has that name.',
+  lit: 'in front',
+  within: (drawing: string): string => `in ${saidName(drawing, 'its drawing')}`,
+} as const
+
+/** How many of the open tabs the list shows. */
+export const tabsCounted = (shown: number, open: number): string => (shown === open ? `${open} tabs` : `${shown} of ${open} tabs`)
 
 /** What "Duplicate tab" makes, said with it in the list of commands. */
 export const DUPLICATE_HINT = 'A copy of this diagram in a new tab, as a diagram of its own'
@@ -61,7 +73,7 @@ export function landingRule(mod: string): string {
 /** Where an opening lands over a tutorial's practice drawing, which is nobody's work and has no tabs: said in the rule's places. */
 export const LANDING_IN_PRACTICE = 'A diagram you open takes the place of this practice drawing, which is not kept.'
 
-/** How many tabs there can be, said wherever one more cannot be made. */
+/** How many tabs there can be, of drawings and of diagrams inside shapes together: said wherever one more cannot be made. */
 const MOST_ARE_OPEN = `${MAX_TABS} tabs are open, the most there can be`
 
 /** Why a command of the tabs cannot run, without a full stop: a greyed row says it. */
@@ -78,7 +90,7 @@ export const WHY_NOT = {
 
 /** Why a diagram inside a shape gets no tab of its own, without a full stop: a greyed row says it. */
 export const WHY_NO_PLACE = {
-  full: `${MAX_PLACE_TABS} diagrams inside shapes have a tab, the most there can be: close one first`,
+  full: WHY_NOT.full,
   noDiagram: 'This shape has no diagram inside',
   linked: 'This shape opens a linked diagram, which is not inside it',
   atTop: 'Select one shape: the diagram inside it gets the tab',

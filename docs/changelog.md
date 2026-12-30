@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Up to 100 tabs can be open at once, tabs of diagrams inside shapes counted with the others. Before, it was
+  8, and 4 for those inside shapes. When the tabs no longer fit, the row rolls sideways, and a new button
+  beside "+" lists the open tabs and finds one by its name.
+- A tab whose changes your browser had no room to keep now wears the warning mark and says to save the
+  diagram to a file.
+- Drop several diagram files on the drawing and each opens in a tab of its own, one after another. One
+  message says how many were opened, and which were not and why. When every tab is taken, the rest is not
+  opened and nothing that is open is replaced.
 - A video that you save from a recording now shows what you pointed at. The shape or connector is
   highlighted, dots move along the connectors of the shape, a loop that lit up is lit, and the card comes up
   as in the app, with its notes, links and small map, in the light or dark look you recorded in. The card

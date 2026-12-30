@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DID, refusedBecause } from '../../api/view'
-import { MAX_PLACE_TABS } from '../../docTabs/places'
 import { WHY_NO_PLACE, WHY_NOT } from '../../docTabs/words'
 import { FREE_HAND } from '../../remote/hand'
 import { applyAndTell, INNER_TAB_SAID, innerTabsBy } from '../../remote/uiActions'
@@ -9,7 +8,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { tabForAgent } from './agentTab'
 import { useDocTabs } from './store'
-import { freshPage, shapeWithDiagram } from './testkit'
+import { fillTheStrip, freshPage, shapeWithDiagram } from './testkit'
 
 /*
  * An agent's view action that opens the diagram inside a shape and asks a tab for it, on a page as the start
@@ -50,9 +49,10 @@ describe('the door that gives a diagram inside a shape its tab for an agent', ()
   })
 
   it('says why there is none in the sentence of the greyed row of the command, with its full stop', async () => {
-    const shapes = Array.from({ length: MAX_PLACE_TABS + 1 }, (_, n) => shapeWithDiagram(`Loaf ${n + 1}`))
-    for (const shape of shapes.slice(0, MAX_PLACE_TABS)) tabForAgent(shape)
-    expect(tabForAgent(shapes[MAX_PLACE_TABS])).toEqual({ why: `${WHY_NO_PLACE.full}.` })
+    const shapes = [1, 2].map((n) => shapeWithDiagram(`Loaf ${n}`))
+    fillTheStrip(1)
+    tabForAgent(shapes[0])
+    expect(tabForAgent(shapes[1])).toEqual({ why: `${WHY_NO_PLACE.full}.` })
     const practice = await import('../../persistence/practice')
     vi.spyOn(practice, 'inPractice').mockReturnValue(true)
     expect(tabForAgent(shapes[0])).toEqual({ why: `${WHY_NOT.practice}.` })
@@ -75,11 +75,12 @@ describe('an action that opens the diagram inside a shape in a tab, on a page', 
     expect(store().doc.openDiagramId).toBe(places()[0].diagram)
   })
 
-  it('is refused at a fifth by the sentence of the full strip, and the stage stays outside', async () => {
-    const shapes = Array.from({ length: MAX_PLACE_TABS + 1 }, (_, n) => shapeWithDiagram(`Loaf ${n + 1}`))
-    for (const shape of shapes.slice(0, MAX_PLACE_TABS)) tabForAgent(shape)
-    expect(await did(inTab(shapes[MAX_PLACE_TABS]))).toEqual([refusedBecause(`${WHY_NO_PLACE.full}.`)])
-    expect(places()).toHaveLength(MAX_PLACE_TABS)
+  it('is refused where every tab is taken by the sentence of the full strip, and the stage stays outside', async () => {
+    const shapes = [1, 2].map((n) => shapeWithDiagram(`Loaf ${n}`))
+    fillTheStrip(1)
+    tabForAgent(shapes[0])
+    expect(await did(inTab(shapes[1]))).toEqual([refusedBecause(`${WHY_NO_PLACE.full}.`)])
+    expect(places()).toHaveLength(1)
     expect(store().doc.openDiagramId ?? null).toBeNull()
   })
 
@@ -103,9 +104,10 @@ describe('an action that opens the diagram inside a shape in a tab, on a page', 
   })
 
   it('leaves the actions after a refused opening to a stage that stayed outside: a shape of the diagram inside is not found there', async () => {
-    const shapes = Array.from({ length: MAX_PLACE_TABS + 1 }, (_, n) => shapeWithDiagram(`Loaf ${n + 1}`))
-    for (const shape of shapes.slice(0, MAX_PLACE_TABS)) tabForAgent(shape)
-    const last = shapes[MAX_PLACE_TABS]
+    const shapes = [1, 2].map((n) => shapeWithDiagram(`Loaf ${n}`))
+    fillTheStrip(1)
+    tabForAgent(shapes[0])
+    const last = shapes[1]
     const inner = Object.keys(store().doc.diagrams![store().doc.nodes[last].explodesTo!].nodes)[0]
     const said = await did(inTab(last), { type: 'select', shapes: [inner] })
     expect(said[0]).toBe(refusedBecause(`${WHY_NO_PLACE.full}.`))

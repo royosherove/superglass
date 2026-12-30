@@ -6,6 +6,7 @@ import { readWorkspaceDiagrams, tellOfMade } from '../../remote/sync'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { keptAsRead, tabsAwaited } from './remembered'
+import { placesStanding } from './room'
 import { useDocTabs } from './store'
 import type { Kept } from './store'
 import { linkedAs } from './taken'
@@ -76,8 +77,8 @@ function laysTabs(): boolean {
   return !inPractice() && !tabsAwaited() && new URLSearchParams(window.location.search).get('ui') !== '0'
 }
 
-/** How many places of the strip are taken, with those of the diagrams that are asked for. */
-const placesTaken = (): number => useDocTabs.getState().strip.tabs.length + asking.size
+/** How many tabs are taken, of drawings and of diagrams inside shapes, with those of the diagrams that are asked for. */
+const placesTaken = (): number => useDocTabs.getState().strip.tabs.length + placesStanding() + asking.size
 
 /** Whether one more news gets a tab: by both bounds, with the diagrams that are asked for counted as laid. */
 function hasRoom(): boolean {

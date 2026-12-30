@@ -42,9 +42,10 @@ function ownedElsewhere(target: EventTarget | null): boolean {
  * for. A drop of many files says the key in a line of its own (`addingWords`), which goes with the drop: nothing
  * of it is always shown. Of the files that the drawing refused, because its table is full or because it keeps no
  * more inside itself, the first few are said by their names as they come, and `ends` says once how many more
- * there were; of the files past the server's bound of a minute `ends` says once how many.
+ * there were; of the files past the server's bound of a minute `ends` says once how many. The diagrams of a drop
+ * are opened in the same way, with a line of their own (`openingWords`).
  */
-export function dropUnderWay(files: number): UnderWay & { ends(): void } {
+export function dropUnderWay(files: number, line = addingWords(files)): UnderWay & { ends(): void } {
   let stopped = false
   /** The sentence of each file that the drawing refused, by why; and how many files the server refused at its bound. */
   const notAdded: Record<NamedRefusal, string[]> = { 'table-full': [], 'inside-full': [] }
@@ -52,7 +53,6 @@ export function dropUnderWay(files: number): UnderWay & { ends(): void } {
   const onKey = (event: KeyboardEvent): void => {
     if (event.key === 'Escape' && !ownedElsewhere(event.target)) stopped = true
   }
-  const line = addingWords(files)
   if (files > 1) window.addEventListener('keydown', onKey, true)
   return {
     says: () => {

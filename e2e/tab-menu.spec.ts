@@ -268,7 +268,7 @@ for (const [ui, query] of UIS) {
     // Eight tabs of which three are pinned, in a window 1,024 px wide: every tab and “+” stand whole.
     await page.setViewportSize({ width: 1024, height: 720 })
     const plus = page.locator('.doc-tabs__new')
-    while ((await plus.getAttribute('aria-disabled')) !== 'true') await page.keyboard.press('ControlOrMeta+Alt+t')
+    for (let open = await page.locator(TAB).count(); open < 8; open++) await page.keyboard.press('ControlOrMeta+Alt+t')
     await expect(page.locator(TAB)).toHaveCount(8)
     await chooseOn(page, 'Costs', 'tabs.pin')
     await chooseOn(page, 'Untitled diagram', 'tabs.pin')

@@ -66,12 +66,12 @@ const markAllOffered = (parsed: ParsedDocument, listed: string, message: string)
  * Puts the diagrams that were made of a file of another kind before the person: the first on the stage, and each
  * other in a tab of its own beside it for as long as a tab is free. `said` makes the words and their tone of how
  * many were opened, and names the one command that the message offers, where it offers one. Such a diagram lives
- * in no file, so it starts out with unsaved changes.
+ * in no file, so it starts out with unsaved changes. `says`: who says the message.
  */
-export function showMade(docs: readonly ArchDocument[], said: (opened: number) => { message: string; tone: 'success' | 'info'; action?: string }): void {
+export function showMade(docs: readonly ArchDocument[], said: (opened: number) => { message: string; tone: 'success' | 'info'; action?: string }, says = notify): void {
   const kept = keptSaid(replaceDocument(docs[0], { unsaved: true }))
   const { message, tone, action } = said(1 + inTabs(docs.slice(1)))
-  notify(`${message}${kept && ` ${kept}`}`, tone, action)
+  says(`${message}${kept && ` ${kept}`}`, tone, action)
 }
 
 /**
@@ -79,8 +79,9 @@ export function showMade(docs: readonly ArchDocument[], said: (opened: number) =
  * A diagram that needed repairs no longer matches where it came from, so it starts out with unsaved changes.
  *
  * @param label how the message names it: a file name, or the diagram's name in quotes
+ * @param says who says the message
  */
-export function showParsed(parsed: ParsedDocument, label: string): Outgoing {
+export function showParsed(parsed: ParsedDocument, label: string, says = notify): Outgoing {
   const outgoing = replaceDocument(parsed.doc, { unsaved: parsed.repairs > 0 })
   reportRepairs(parsed, label)
   const kept = keptSaid(outgoing)
@@ -91,7 +92,7 @@ export function showParsed(parsed: ParsedDocument, label: string): Outgoing {
   const notDrawn = notDrawnSays(boundsBrokenIn(parsed.doc, MOST_PIXELS_OF_A_SHAPE), 'in it', MOST_PIXELS_OF_A_SHAPE)
   const listed = listedAgainNote(parsed)
   const message = `Opened ${label}.${repairNote(parsed.repairs, parsed.warnings)}${listed}${pictures}${notDrawn && ` ${notDrawn}`}${kept && ` ${kept}`}`
-  notify(message, parsed.repairs > 0 || listed !== '' || bare > 0 || notDrawn !== '' ? 'info' : 'success', markAllOffered(parsed, listed, message))
+  says(message, parsed.repairs > 0 || listed !== '' || bare > 0 || notDrawn !== '' ? 'info' : 'success', markAllOffered(parsed, listed, message))
   return outgoing
 }
 

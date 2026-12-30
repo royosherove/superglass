@@ -1,12 +1,13 @@
-import { Pin, Plus, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Pin, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent } from 'react'
 import { commandUnavailable } from '../../commands/meta'
 import { formatChord, getCommand, isEnabled, liveChord, runCommand } from '../../commands/registry'
 import { hasOtherTabs, namesOnStrip, TABS_WITH_A_KEY } from '../../docTabs/tabs'
 import type { Tab } from '../../docTabs/tabs'
-import { closeLabel, goesToIt, KEPT, landingRule, PINNED, RENAME_BY_DOUBLE_CLICK, STRIP_KEYS, STRIP_NAME, TAB_MENU, TITLE } from '../../docTabs/words'
+import { closeLabel, goesToIt, KEPT, landingRule, LIST, PINNED, RENAME_BY_DOUBLE_CLICK, STRIP_KEYS, STRIP_NAME, TAB_MENU, TITLE } from '../../docTabs/words'
 import { tabSaid } from '../../flags/words'
+import type { ID } from '../../model/types'
 import { useKeeping } from '../../persistence/status'
 import { useRemote } from '../../remote/status'
 import { useDoc } from '../../store/docStore'
@@ -14,17 +15,21 @@ import { flagCount, useFlags } from '../../store/flags'
 import { useUI } from '../../store/uiStore'
 import { DiagramNameField, useDiagramName } from '../chrome/DocumentTitle'
 import { DiagramGlyph } from '../inspector/glyphs'
-import { ContextMenu, Tooltip } from '../kit'
+import { ContextMenu, IconButton, Popover, Tooltip } from '../kit'
 import type { Box } from '../kit/placement'
 import { boxOf } from '../kit/useFloating'
 import { goToId, MOD_KEY, TABS } from './commands'
 import './docTabs.css'
 import { FlagPlate } from './FlagPlate'
 import { keepNextDeleteOut } from './lastDelete'
+import { OpenTabsList } from './OpenTabsList'
+import type { ListedTab } from './OpenTabsList'
 import { closeTab, keptOnPageOnly } from './openTabs'
 import { closePlace, goToPlace, goToTop, placesOnStrip, tabWalkIsUnderWay } from './placeTabs'
 import type { PlaceOnStrip } from './placeTabs'
 import { notePlaying } from './playing'
+import { drawingsKept } from './remembered'
+import { useRolling } from './rolling'
 import { useDocTabs } from './store'
 import type { Kept } from './store'
 import { bringToFront } from './swap'
@@ -41,12 +46,15 @@ import { hasChangesToLose } from './taken'
  * colour where they are in the page's memory alone), its name, on a tab that is not in front the number of
  * changes by others that are still flagged in its diagram (./FlagPlate.tsx; in front the count on the stage says
  * it), and beside it a cross, which the only tab does not have (the last tab never closes); after the last tab, "+".
+ * Where the tabs do not all fit, their row rolls sideways (./rolling.ts) and fades into a small arrow at an end
+ * where more of them lie, "+" stays in sight after it, and after "+" stands the one button that is there only then: it opens the
+ * list of the open tabs, where one is found by its name (./OpenTabsList.tsx).
  * A pinned tab is as wide as a tab at its narrowest, shows the sign of a pin before its name and has no cross.
  * The dot and the number are drawn; a screen reader is given the tooltip's sentences of where the diagram is
  * kept and of how many changes are flagged.
  *
  * A press by the pointer never takes the keyboard: Delete and the arrows stay the selected shape's. Reached by
- * the keyboard the strip is one Tab stop: Left and Right go to the next tab (and to "+"), Delete closes: one press, one tab,
+ * the keyboard the strip is one Tab stop: Left and Right go to the next tab (and to "+" and the list's button), Delete closes: one press, one tab,
  * and where that leaves the one tab that never closes, the keyboard is the stage's again and the same hand's
  * next Delete deletes no shape (./lastDelete.ts).
  *
@@ -74,13 +82,13 @@ interface Shown {
   flags: number
 }
 
-export function ofKept(kept: Kept): Pick<Shown, 'mark' | 'kept'> {
+export function ofKept(kept: Kept, here: ReadonlySet<ID> = drawingsKept()): Pick<Shown, 'mark' | 'kept'> {
   if (kept.workspace !== null) return { mark: 'none', kept: KEPT.workspace }
   if (!hasChangesToLose(kept)) return { mark: 'none', kept: KEPT.noChanges }
-  return keptOnPageOnly(kept) ? { mark: 'pageOnly', kept: KEPT.pageOnly } : { mark: 'changes', kept: KEPT.onList }
+  return keptOnPageOnly(kept, here) ? { mark: 'pageOnly', kept: KEPT.pageOnly } : { mark: 'changes', kept: KEPT.onList }
 }
 
-/** Where a key moves the keyboard on the strip, from the stop `at` of `last + 1` stops ("+" is the last); null for any other key. */
+/** Where a key moves the keyboard on the strip, from the stop `at` of `last + 1` stops; null for any other key. */
 function stopAfter(key: string, at: number, last: number): number | null {
   if (key === 'ArrowRight') return Math.min(at + 1, last)
   if (key === 'ArrowLeft') return Math.max(at - 1, 0)
@@ -161,8 +169,10 @@ export function DocTabs() {
   const [menu, setMenu] = useState<{ key: string; x: number; y: number; tab: Box | null } | null>(null)
 
   const names = namesOnStrip(strip.tabs.map((tab) => (tab.key === strip.front ? frontName : (kept[tab.key]?.doc.name ?? ''))))
+  // Read once for every tab, at each drawing of the strip.
+  const here = drawingsKept()
   const shown: Shown[] = strip.tabs.map((tab, i) => {
-    if (tab.key !== strip.front && kept[tab.key]) return { tab, name: names[i], ...ofKept(kept[tab.key]), flags: flagCount(runs, kept[tab.key].doc.id) }
+    if (tab.key !== strip.front && kept[tab.key]) return { tab, name: names[i], ...ofKept(kept[tab.key], here), flags: flagCount(runs, kept[tab.key].doc.id) }
     if (linked) return { tab, name: names[i], mark: 'none', kept: KEPT.workspace, flags: 0 }
     return { tab, name: names[i], mark: frontHasChanges ? 'changes' : 'none', kept: frontHasChanges ? KEPT.inFront : KEPT.noChanges, flags: 0 }
   })
@@ -190,14 +200,46 @@ export function DocTabs() {
     return doc ? placesOnStrip(places, doc, inFront) : []
   }
 
+  /** Each drawing's tab with the tabs of the diagrams inside its shapes, and whether it is the lit one: the one whose diagram the stage shows. */
+  const cards = shown.map((one) => {
+    const beside = placesBeside(one.tab)
+    return { ...one, beside, isLit: one.tab.key === strip.front && !beside.some((place) => place.lit) }
+  })
+
+  /** Every tab in the strip's order, as the list of the open tabs shows it. */
+  const listed = (): ListedTab[] =>
+    cards.flatMap(({ tab, name, mark, beside, isLit }) => [
+      { key: tab.key, name, mark, lit: isLit, go: () => showDrawing(tab.key, tab.key === strip.front && !isLit) },
+      ...beside.map(({ place, name: inside, lit }): ListedTab => ({ key: place.key, name: inside, within: name, mark: 'none', lit, go: () => void goToPlace(place.key) })),
+    ])
+
+  const newStop = shown.length
+  const listStop = newStop + 1
+  const listButton = useRef<HTMLButtonElement | null>(null)
+  // What is lit, by its place and its drawing: a diagram that takes the tab in front is brought into sight too.
+  const order = cards.flatMap(({ tab, beside, isLit }) => [{ key: `${tab.key} ${tab.drawing}`, lit: isLit }, ...beside.map(({ place, lit }) => ({ key: place.key, lit }))])
+  const litAt = order.findIndex((one) => one.lit)
+  const { row, rolled, onScroll, onWheel } = useRolling(`${litAt} ${order[litAt]?.key}`, listButton)
+
+  /**
+   * A press on the tab of a drawing shows it: its tab comes to the front, and `toTop`, on the tab in front while
+   * a diagram inside a shape is the lit tab, the stage goes to the top of its drawing.
+   *
+   * @returns whether the tab came to the front
+   */
+  const showDrawing = (key: string, toTop: boolean): Promise<boolean> => {
+    const came = bringToFront(key)
+    if (toTop || (key === strip.front && tabWalkIsUnderWay())) void goToTop()
+    return came
+  }
+
   /**
    * A click on a tab's name goes to the tab at once, and `toTop`, on the tab in front while a diagram inside a
    * shape is the lit tab, to the top of its drawing. The second click of a pair may be refused while the first
    * still brings the tab: the first one's answer counts.
    */
   const goTo = (key: string, event: MouseEvent, toTop: boolean): void => {
-    const came = bringToFront(key)
-    if (toTop || (key === strip.front && tabWalkIsUnderWay())) void goToTop()
+    const came = showDrawing(key, toTop)
     if (event.detail < 2) firstClick.current = { key, came }
   }
 
@@ -210,17 +252,16 @@ export function DocTabs() {
     useUI.getState().setRenamingDocument('tab')
   }
 
-  /** Left and Right walk the tabs and "+", which is the last stop; a tab that is walked to is shown. */
+  /** Left and Right walk the tabs, then "+" and the list's button where it stands; a tab that is walked to is shown. */
   const onKeyDown = (event: KeyboardEvent, at: number): void => {
-    const last = shown.length
-    const to = stopAfter(event.key, at, last)
+    const to = stopAfter(event.key, at, rolled.overflows ? listStop : newStop)
     if (to !== null) {
       event.preventDefault()
       stops.current[to]?.focus()
-      if (to < last) void bringToFront(shown[to].tab.key)
+      if (to < newStop) void bringToFront(shown[to].tab.key)
       return
     }
-    if ((event.key === 'Delete' || event.key === 'Backspace') && at < last) {
+    if ((event.key === 'Delete' || event.key === 'Backspace') && at < newStop) {
       event.preventDefault()
       // One press closes one tab: what the keyboard repeats of a key that is held closes no second.
       if (event.repeat) return
@@ -232,92 +273,95 @@ export function DocTabs() {
   }
 
   return (
-    <div className="doc-tabs" role="tablist" aria-label={STRIP_NAME}>
-      {shown.flatMap(({ tab, name, mark, kept: keptWhere, flags }, i) => {
-        const inFront = tab.key === strip.front
-        const beside = placesBeside(tab)
-        // The lit tab is the one whose diagram the stage shows: this one, unless the stage is inside a diagram that has a tab.
-        const isLit = inFront && !beside.some((place) => place.lit)
-        const pinned = tab.pinned === true
-        const where = pinned ? `${keptWhere} ${PINNED}` : keptWhere
-        const flagged = flags > 0 ? tabSaid(flags) : ''
-        const key = i < TABS_WITH_A_KEY ? liveChord(goToId(i + 1)) : undefined
-        const signs = (
-          <>
-            {pinned && <Pin className="doc-tabs__pin" size={12} aria-hidden="true" />}
-            {mark !== 'none' && <span className="doc-tabs__dot" data-mark={mark} aria-hidden="true" />}
-          </>
-        )
-        return [
-          <div
-            key={tab.key}
-            className="doc-tabs__tab"
-            data-front={isLit || undefined}
-            data-pinned={pinned || undefined}
-            onContextMenu={(event) => {
-              event.preventDefault()
-              setMenu({ key: tab.key, x: event.clientX, y: event.clientY, tab: boxOf(event.currentTarget) })
-            }}
-          >
-            {typed && inFront ? (
-              <span className="doc-tabs__name" data-typed>
-                {signs}
-                <NameTyped held={name} />
-              </span>
-            ) : (
-              <Tooltip
-                side="bottom"
-                content={
-                  <span className="doc-tabs__tip">
-                    <strong>{name}</strong>
-                    <span>{where}</span>
-                    {flagged && <span>{flagged}</span>}
-                    <span>{RENAME_BY_DOUBLE_CLICK}</span>
-                    <span>{[key && !inFront ? goesToIt(formatChord(key)) : '', STRIP_KEYS].filter(Boolean).join(' ')}</span>
+    <div className="doc-tabs" role="tablist" aria-label={STRIP_NAME} onWheel={onWheel}>
+      <div className="doc-tabs__sight">
+        <div ref={row} className="doc-tabs__row" data-before={rolled.before || undefined} data-after={rolled.after || undefined} onScroll={onScroll}>
+          {cards.flatMap(({ tab, name, mark, kept: keptWhere, flags, beside, isLit }, i) => {
+            const inFront = tab.key === strip.front
+            const pinned = tab.pinned === true
+            const where = pinned ? `${keptWhere} ${PINNED}` : keptWhere
+            const flagged = flags > 0 ? tabSaid(flags) : ''
+            const key = i < TABS_WITH_A_KEY ? liveChord(goToId(i + 1)) : undefined
+            const signs = (
+              <>
+                {pinned && <Pin className="doc-tabs__pin" size={12} aria-hidden="true" />}
+                {mark !== 'none' && <span className="doc-tabs__dot" data-mark={mark} aria-hidden="true" />}
+              </>
+            )
+            return [
+              <div
+                key={tab.key}
+                className="doc-tabs__tab"
+                data-front={isLit || undefined}
+                data-pinned={pinned || undefined}
+                onContextMenu={(event) => {
+                  event.preventDefault()
+                  setMenu({ key: tab.key, x: event.clientX, y: event.clientY, tab: boxOf(event.currentTarget) })
+                }}
+              >
+                {typed && inFront ? (
+                  <span className="doc-tabs__name" data-typed>
+                    {signs}
+                    <NameTyped held={name} />
                   </span>
-                }
-              >
-                <button
-                  ref={(el) => {
-                    stops.current[i] = el
-                  }}
-                  type="button"
-                  role="tab"
-                  className="doc-tabs__name"
-                  aria-selected={isLit}
-                  aria-description={flagged ? `${where} ${flagged}` : where}
-                  tabIndex={inFront ? 0 : -1}
-                  onMouseDown={keepFocus}
-                  onClick={(event) => goTo(tab.key, event, inFront && !isLit)}
-                  onDoubleClick={(event) => void renameIn(tab.key, event)}
-                  onAuxClick={(event) => {
-                    if (event.button === 1) void closeTab(tab.key)
-                  }}
-                  onKeyDown={(event) => onKeyDown(event, i)}
-                >
-                  {signs}
-                  <span className="doc-tabs__label">{name}</span>
-                  {flags > 0 && <FlagPlate count={flags} />}
-                </button>
-              </Tooltip>
-            )}
-            {closes && !pinned && (
-              <button
-                type="button"
-                className="doc-tabs__close"
-                aria-label={closeLabel(name)}
-                title={closeLabel(name)}
-                tabIndex={-1}
-                onMouseDown={keepFocus}
-                onClick={() => void closeTab(tab.key)}
-              >
-                <X size={12} aria-hidden="true" />
-              </button>
-            )}
-          </div>,
-          ...beside.map((place) => <PlaceTabOnStrip key={place.place.key} shown={place} />),
-        ]
-      })}
+                ) : (
+                  <Tooltip
+                    side="bottom"
+                    content={
+                      <span className="doc-tabs__tip">
+                        <strong>{name}</strong>
+                        <span>{where}</span>
+                        {flagged && <span>{flagged}</span>}
+                        <span>{RENAME_BY_DOUBLE_CLICK}</span>
+                        <span>{[key && !inFront ? goesToIt(formatChord(key)) : '', STRIP_KEYS].filter(Boolean).join(' ')}</span>
+                      </span>
+                    }
+                  >
+                    <button
+                      ref={(el) => {
+                        stops.current[i] = el
+                      }}
+                      type="button"
+                      role="tab"
+                      className="doc-tabs__name"
+                      aria-selected={isLit}
+                      aria-description={flagged ? `${where} ${flagged}` : where}
+                      tabIndex={inFront ? 0 : -1}
+                      onMouseDown={keepFocus}
+                      onClick={(event) => goTo(tab.key, event, inFront && !isLit)}
+                      onDoubleClick={(event) => void renameIn(tab.key, event)}
+                      onAuxClick={(event) => {
+                        if (event.button === 1) void closeTab(tab.key)
+                      }}
+                      onKeyDown={(event) => onKeyDown(event, i)}
+                    >
+                      {signs}
+                      <span className="doc-tabs__label">{name}</span>
+                      {flags > 0 && <FlagPlate count={flags} />}
+                    </button>
+                  </Tooltip>
+                )}
+                {closes && !pinned && (
+                  <button
+                    type="button"
+                    className="doc-tabs__close"
+                    aria-label={closeLabel(name)}
+                    title={closeLabel(name)}
+                    tabIndex={-1}
+                    onMouseDown={keepFocus}
+                    onClick={() => void closeTab(tab.key)}
+                  >
+                    <X size={12} aria-hidden="true" />
+                  </button>
+                )}
+              </div>,
+              ...beside.map((place) => <PlaceTabOnStrip key={place.place.key} shown={place} />),
+            ]
+          })}
+        </div>
+        {rolled.before && <ChevronLeft className="doc-tabs__more" data-end="before" size={12} aria-hidden="true" />}
+        {rolled.after && <ChevronRight className="doc-tabs__more" data-end="after" size={12} aria-hidden="true" />}
+      </div>
       <Tooltip
         side="bottom"
         shortcut={liveChord(TABS.new)}
@@ -330,7 +374,7 @@ export function DocTabs() {
       >
         <button
           ref={(el) => {
-            stops.current[shown.length] = el
+            stops.current[newStop] = el
           }}
           type="button"
           className="doc-tabs__new"
@@ -339,11 +383,34 @@ export function DocTabs() {
           tabIndex={-1}
           onMouseDown={keepFocus}
           onClick={pressNew}
-          onKeyDown={(event) => onKeyDown(event, shown.length)}
+          onKeyDown={(event) => onKeyDown(event, newStop)}
         >
           <Plus size={14} aria-hidden="true" />
         </button>
       </Tooltip>
+      {rolled.overflows && (
+        <Popover
+          align="end"
+          label={LIST.rows}
+          className="doc-tabs-list"
+          trigger={
+            <IconButton
+              ref={(el) => {
+                stops.current[listStop] = el
+                listButton.current = el
+              }}
+              icon={<ChevronDown />}
+              label={LIST.button}
+              className="doc-tabs__list"
+              tabIndex={-1}
+              onMouseDown={keepFocus}
+              onKeyDown={(event) => onKeyDown(event, listStop)}
+            />
+          }
+        >
+          {({ close }) => <OpenTabsList tabs={listed()} close={close} />}
+        </Popover>
+      )}
       <ContextMenu items={menu ? tabMenuItems(menu.key) : []} position={menu} onClose={() => setMenu(null)} label={TAB_MENU.name} clearOf={menu?.tab} />
     </div>
   )

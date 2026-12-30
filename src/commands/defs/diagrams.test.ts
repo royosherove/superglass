@@ -10,7 +10,8 @@ import { cutNow, pinCut } from '../../scene/stage/sheets/layerCut'
 import { useDoc } from '../../store/docStore'
 import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
-import { useDocTabs } from '../../ui/docTabs/store'
+import { freshTabs, useDocTabs } from '../../ui/docTabs/store'
+import { fillTheStrip } from '../../ui/docTabs/testkit'
 import { layEscDoor } from '../../ui/chrome/leanPlace'
 import type { LetGo } from '../../ui/chrome/leanPlace'
 import { asWhereNoFolderCame, folderHasCome } from '../../ui/chrome/leanStands'
@@ -481,7 +482,7 @@ describe('a tab for the diagram inside a shape', () => {
   const placeTabs = () => useDocTabs.getState().places.map((place) => ({ diagram: place.diagram, way: place.way }))
   const whyNot = () => (enabled(IN_TAB) ? undefined : commandUnavailable(IN_TAB))
 
-  beforeEach(() => useDocTabs.setState({ places: [] }))
+  beforeEach(() => useDocTabs.setState(freshTabs()))
 
   it('gives the diagram inside the one selected shape a tab and goes inside as a press does, with no step of Undo and no key of its own', async () => {
     await explode('a')
@@ -517,18 +518,19 @@ describe('a tab for the diagram inside a shape', () => {
     expect([placeTabs(), Object.keys(diagrams())]).toEqual([[], []])
   })
 
-  it('is greyed with as many such tabs as the strip holds, and says to close one first', async () => {
-    const shapes = ['p1', 'p2', 'p3', 'p4', 'p5'].map((id) => addShape(id))
+  it('is greyed where every tab is taken, and says to close one first', async () => {
+    const shapes = ['p1', 'p2', 'p3'].map((id) => addShape(id))
     for (const id of shapes) useDoc.getState().createSubDiagram(id)
-    for (const id of shapes.slice(0, 4)) {
+    fillTheStrip(2)
+    for (const id of shapes.slice(0, 2)) {
       select([id])
       runCommand(IN_TAB)
       await settled()
       press('Shift+Mod+Enter')
       await settled()
     }
-    expect(placeTabs()).toHaveLength(4)
-    select(['p5'])
+    expect(placeTabs()).toHaveLength(2)
+    select(['p3'])
     expect(whyNot()).toBe(WHY_NO_PLACE.full)
   })
 })

@@ -90,7 +90,7 @@ export const formatTold = (told: Told | undefined, { formats }: Lists = LISTS): 
  * it is kept as the file it is, as a model is; and so is one of a format that opens only where it came alone,
  * among other files. A file that is told and never read is kept as a file. `alone`: the drop is this one file.
  */
-function kindIn<F extends FileLike>(file: F, options: DropOptions<F>, alone: boolean): DropKind {
+export function kindIn<F extends FileLike>(file: F, options: DropOptions<F>, alone: boolean): DropKind {
   const told = options.told?.get(file)
   const lists = options.lists ?? LISTS
   const format = formatTold(told, lists)
@@ -102,6 +102,7 @@ function kindIn<F extends FileLike>(file: F, options: DropOptions<F>, alone: boo
 const cameAlone = <F extends FileLike>(files: readonly F[], options: DropOptions<F>): boolean => (options.beside ?? files).length === 1
 
 /**
+ * The plan of a drop with one diagram at the most: several are taken before a drop is planned (dropDiagrams.ts).
  * Opening a diagram replaces the whole document, so when one is among the dropped files it wins and the rest are
  * skipped: adding pictures to a document that is about to be replaced would only lose them.
  */
@@ -136,20 +137,27 @@ export function storable(file: FileLike): boolean {
 }
 
 /**
- * The files of a drop that only their type or their name call a diagram and that are none by their whole text
- * (`isNoDiagram`: src/drop/noDiagram.ts), asked before one of them is opened. They are asked in the order of the
- * drop, up to the file that is opened as before: a diagram by its bytes, a file of another diagram tool, a diagram by the ending of its name (`namedAsDiagram`), one whose
- * text is not told to be none, or one past the bound of a kept file: no file past it could be kept, and a
- * diagram may be larger than a kept file is. Told `no-diagram`, such a file is kept as a file, and what came
+ * Whether a file that is planned as a diagram is the opener's to open or to refuse: a diagram by its bytes, a file
+ * of another diagram tool, a diagram by the ending of its name (`namedAsDiagram`), one whose text is not told to be
+ * none (`isNoDiagram`: src/drop/noDiagram.ts), or one past the bound of a kept file: no file past it could be
+ * kept, and a diagram may be larger than a kept file is.
+ */
+export async function isTheOpeners<F extends FileLike>(file: F, options: DropOptions<F>, isNoDiagram: (file: F) => Promise<boolean>): Promise<boolean> {
+  const told = options.told?.get(file)
+  return told === 'diagram' || formatTold(told, options.lists) !== undefined || namedAsDiagram(file.name) || !storable(file) || !(await isNoDiagram(file))
+}
+
+/**
+ * The files of a drop that only their type or their name call a diagram and that are none by their whole text,
+ * asked before one of them is opened: in the order of the drop, up to the file that is opened (`isTheOpeners`). Told `no-diagram`, such a file is kept as a file, and what came
  * with it is added.
  */
 export async function noDiagramsOf<F extends FileLike>(files: readonly F[], options: DropOptions<F>, isNoDiagram: (file: F) => Promise<boolean>): Promise<F[]> {
   const none: F[] = []
   const alone = cameAlone(files, options)
   for (const file of files) {
-    const told = options.told?.get(file)
     if (kindIn(file, options, alone) !== 'document') continue
-    if (told === 'diagram' || formatTold(told, options.lists) || namedAsDiagram(file.name) || !storable(file) || !(await isNoDiagram(file))) break
+    if (await isTheOpeners(file, options, isNoDiagram)) break
     none.push(file)
   }
   return none
@@ -236,8 +244,12 @@ export function describeDrag(items: readonly DragItemLike[], traces = false): Dr
   return vectors === files.length ? 'artwork' : vectors === 0 ? 'images' : 'pictures'
 }
 
-/** What a held JSON file says in the AI factory interface: it may be a diagram or a trace file, which is known only once it is let go. */
-export const DROP_DIAGRAM_OR_RUN = 'Drop to open this diagram, or a recorded run'
+/** What held files that say they are JSON may open, of one and of several. */
+const DROP_DIAGRAM = 'Drop to open this diagram'
+const DROP_DIAGRAMS = 'Drop to open diagrams'
+
+/** What is said after it in the AI factory interface: such a file may be a trace file, which is known only once it is let go. */
+const OR_RUN = ', or a recorded run'
 
 /** What a held JSON file may be as well, in both interfaces: a shape written as parts, or a JSON of another kind, which is kept as a file. Which, is known only once it is let go. */
 const OR_ADDED = ', or to add a shape written as parts, or any other JSON as a file'
@@ -246,10 +258,14 @@ const OR_ADDED = ', or to add a shape written as parts, or any other JSON as a f
  * One line for the hint shown while files are held over the stage.
  * `flat` is true while Alt is held: letting go then adds SVG files as flat pictures instead of shapes.
  * `traces`: the AI factory interface, where a JSON file, and a file of no type, may be a recorded run.
- * `types`: the types of the held files, read where they are not all pictures, SVG or JSON (src/drop/held.ts).
+ * `types`: the types of the held files: several that say JSON may be several diagrams, and files that are not all
+ * pictures, SVG or JSON are said by their types (src/drop/held.ts).
  */
 export function dragHint(content: DragContent, count: number, flat = false, traces = false, types: readonly string[] = []): string {
-  if (content === 'document') return `${traces ? DROP_DIAGRAM_OR_RUN : 'Drop to open this diagram'}${OR_ADDED}`
+  if (content === 'document') {
+    const several = types.filter((type) => saysJson(type, traces)).length > 1
+    return `${several ? DROP_DIAGRAMS : DROP_DIAGRAM}${traces ? OR_RUN : ''}${OR_ADDED}`
+  }
   if (content === 'images') return count > 1 ? `Drop to add ${count} images here` : 'Drop to add the image here'
   if (content === 'artwork') {
     if (flat) return count > 1 ? `Drop to add ${count} SVGs here as flat pictures` : 'Drop to add the SVG here as a flat picture'
@@ -324,6 +340,11 @@ export const stoppedMessage = (added: number, of: number): string => `Stopped: $
 
 /** A drop of so many files, or fewer, is over before a line could say how to end it. */
 const SOON_OVER = 10
+
+/** The line that stands while the diagrams of a drop are opened: null where they stand before it could be read. `reads`: one of them is a file of another diagram tool, which takes a while to read. */
+export function openingWords(diagrams: number, reads: boolean): string | null {
+  return reads || diagrams > SOON_OVER ? `Opening ${diagrams} diagram files. Esc stops.` : null
+}
 
 /** The line that stands while the files of a drop of many are added: what is under way, and the key that ends it. Null for a drop that is soon over. */
 export function addingWords(files: number): string | null {

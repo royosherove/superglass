@@ -34,7 +34,7 @@ import {
 import { REQUEST_SECONDS } from '../src/api/inTurn'
 import type { Place } from '../src/api/inTurn'
 import type { UiAction, UiFactoryView, UiFollow, ViewState } from '../src/api'
-import { wellFormed } from '../src/api/fields'
+import { LONGEST_FOUND_ID, wellFormed } from '../src/api/fields'
 import { OPEN_NAMES_NO_OTHER_DIAGRAM, SWITCH_NAMES_NO_OTHER_DIAGRAM, UI_ACTION_TYPES, addedViewPlays, addedViewRefused, asksSwitch, didSomething, goesToOnePage, innerDiagram, isAddedViewId, personNowSees, readDid } from '../src/api/view'
 import { show, showBare } from '../src/api/fields'
 import type { UiView } from '../src/api/view'
@@ -305,8 +305,15 @@ const LINE_ASK_AGAIN_SECONDS = 5
  */
 const KEPT_CONNECTION_SILENT_MS = 6 * REQUEST_SECONDS * 1000
 
-/** The most that a page sends to say which diagrams stand in its tabs behind the one in front, in bytes: a few ids. */
-const TABS_BEHIND_BODY = 8 * 1024
+/** The most bytes that a body of JSON takes for one UTF-16 unit of an id. */
+const ID_UNIT_BYTES = 3
+
+/**
+ * The most that a page sends to say which diagrams stand in its tabs behind the one in front, in bytes: a list
+ * with the longest id for every tab, each in its quotes and with the comma or the bracket after it, and the
+ * bracket before them all.
+ */
+const TABS_BEHIND_BODY = 1 + MAX_TABS * (LONGEST_FOUND_ID * ID_UNIT_BYTES + 3)
 
 /**
  * The diagrams that a page says it holds in tabs behind the one in front: a list of at most as many ids as a

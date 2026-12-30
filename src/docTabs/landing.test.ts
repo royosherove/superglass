@@ -5,7 +5,7 @@ import { isFull, MAX_TABS, oneTab, withDrawingInFront, withFront, withNewTab, wi
 import type { Strip } from './tabs'
 import { dice, frontTab } from './testing'
 
-const plain = (drawing: string, over: Partial<Opening> = {}): Opening => ({ drawing, word: null, frontHasChanges: false, frontIsPractice: false, wasClosed: false, ...over })
+const plain = (drawing: string, over: Partial<Opening> = {}): Opening => ({ drawing, word: null, frontHasChanges: false, frontIsPractice: false, wasClosed: false, places: 0, ...over })
 
 const two = withNewTab(oneTab('a'), 'b')
 const full = Array.from({ length: MAX_TABS - 1 }, (_, i) => `more${i}`).reduce(withNewTab, oneTab('a'))
@@ -39,7 +39,7 @@ describe('where an opening lands', () => {
   })
 
   it('lands in front, as before there were tabs, where every tab is taken', () => {
-    expect(isFull(full)).toBe(true)
+    expect(isFull(full, 0)).toBe(true)
     expect(landingOf(full, plain('x', { frontHasChanges: true, word: 'tab' }))).toEqual({ at: 'front' })
   })
 })
@@ -59,6 +59,15 @@ describe('an opening that finds every tab taken', () => {
   it('is not told of over a practice drawing, which has no tabs, nor of a diagram that is open already', () => {
     expect(findsEveryTabTaken(full, plain('x', { word: 'tab', frontIsPractice: true }))).toBe(false)
     expect(findsEveryTabTaken(full, plain(full.tabs[0].drawing, { word: 'tab' }))).toBe(false)
+  })
+})
+
+describe('the tabs of diagrams inside shapes', () => {
+  it('are counted with the others: an opening lands in front where the two together are as many as there can be', () => {
+    const asked = plain('x', { word: 'tab', places: MAX_TABS - 2 })
+    expect([landingOf(two, asked), findsEveryTabTaken(two, asked)]).toEqual([{ at: 'front' }, true])
+    const oneLess = { ...asked, places: MAX_TABS - 3 }
+    expect([landingOf(two, oneLess), findsEveryTabTaken(two, oneLess)]).toEqual([{ at: 'new' }, false])
   })
 })
 
@@ -96,7 +105,7 @@ describe('any walk of openings, switches and closings', () => {
   it('never lets an opening take the tab of a changed diagram, nor a closed one land in front, while a place beside is free', () => {
     for (const seed of [1, 2, 3, 4, 5]) {
       const roll = dice(seed)
-      let strip: Strip = oneTab('d0')
+      let strip: Strip = Array.from({ length: MAX_TABS - 3 }, (_, i) => `first${i}`).reduce(withNewTab, oneTab('d0'))
       const changed = new Set<string>()
       const closed = new Set<string>()
       for (let step = 1; step <= 500; step++) {
@@ -123,7 +132,7 @@ describe('any walk of openings, switches and closings', () => {
             strip = withNewTab(strip, drawing)
           } else {
             expect(landing.at).toBe('front')
-            if (!isFull(strip)) {
+            if (!isFull(strip, 0)) {
               expect(changed.has(front), `step ${step}: over changes`).toBe(false)
               expect(closed.has(drawing), `step ${step}: a closed one in front`).toBe(false)
               expect(opening.word).toBeNull()

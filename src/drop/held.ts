@@ -61,6 +61,9 @@ const NAMED: Record<Exclude<Named, 'other'>, { one: string; several: string }> =
   file: { one: 'Drop to add this file as a shape that holds it', several: 'Drop to add these files as shapes that hold them' },
 }
 
+/** What is said of held files of which more than one is a diagram by its type: each of them opens. */
+const SEVERAL_DIAGRAMS = 'Drop to open diagrams, or to add any other files as files'
+
 /** What a shape is drawn from. */
 const DRAWN = ['pictures', 'SVG drawings', '3D models', 'shapes written as parts'] as const
 
@@ -73,7 +76,7 @@ const ADD_AS_SHAPES = `Drop to add as shapes (${DRAWN.join(', ')}; any other fil
  * no type may be a recorded run.
  */
 function untypedHint(count: number, traces: boolean): string {
-  return `Drop to add ${count === 1 ? 'this 3D model or file' : 'these 3D models or files'}, or to open a diagram${traces ? ' or a recorded run' : ''}`
+  return `Drop to add ${count === 1 ? 'this 3D model or file, or to open a diagram' : 'these 3D models or files, or to open diagrams'}${traces ? ' or a recorded run' : ''}`
 }
 
 /**
@@ -85,6 +88,7 @@ export function heldHint(types: readonly string[], traces = false, formats: read
   const files = types.flatMap((type) => namedBy(type, formats) ?? [])
   if (files.length === 0 || files.length < types.length) return ADD_AS_SHAPES
   // Where one of them may open as a diagram, that is said. Else files of one kind are said by their kind; a model beside a PDF is two files.
+  if (files.filter((as) => as === 'diagram').length > 1) return SEVERAL_DIAGRAMS
   const kind = files.includes('diagram') ? 'diagram' : files.every((as) => as === files[0]) ? files[0] : 'file'
   // One file of another 3D program is said by its form; several are said by none.
   if (kind === 'other') return heldNotRead(files.length === 1 ? OTHER_PROGRAM_TYPES.get(types[0]) : undefined)

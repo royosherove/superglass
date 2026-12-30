@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_TABS } from '../../docTabs/tabs'
 import { declarations, sheet } from '../../styles/testing/sheet'
 
 /**
@@ -35,7 +34,7 @@ describe('a tab of the strip', () => {
 
   it('gives way down to 90px and no further: under that the row rolls', () => {
     expect(declarations(own, '.doc-tabs__tab').get('min-width')).toBe('90px')
-    expect(declarations(own, '.doc-tabs').get('overflow-x')).toBe('auto')
+    expect(declarations(own, '.doc-tabs__row').get('overflow-x')).toBe('auto')
   })
 
   it('is as wide as a tab at its narrowest where it is pinned, whatever room the strip has: it takes and gives no room, and no width of its own is declared', () => {
@@ -44,9 +43,9 @@ describe('a tab of the strip', () => {
     expect([pinned.has('width'), pinned.has('min-width'), pinned.has('max-width')]).toEqual([false, false, false])
   })
 
-  it('leaves room for every tab at its narrowest and “+” in a window 1,024px wide', () => {
+  it('leaves room for eight tabs at their narrowest and “+” in a window 1,024px wide: with more the row rolls', () => {
     const px = (selector: string, property: string): number => Number.parseFloat(declarations(own, selector).get(property) ?? '')
-    const row = MAX_TABS * px('.doc-tabs__tab', 'min-width') + px('.doc-tabs__new', 'width') + MAX_TABS * px('.doc-tabs', 'gap')
+    const row = 8 * px('.doc-tabs__tab', 'min-width') + px('.doc-tabs__new', 'width') + 7 * px('.doc-tabs__row', 'gap') + px('.doc-tabs', 'gap')
     // The row's own padding is a token of 12px a side.
     expect(row + 2 * 12).toBeLessThanOrEqual(1024)
   })

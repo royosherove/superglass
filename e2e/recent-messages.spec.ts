@@ -263,13 +263,15 @@ test('twelve changed diagrams: no row of the menu is grey for want of a command,
 
 // The app's own two numbers, said again here: a browser case can import neither module.
 /** The most tabs the strip holds (`MAX_TABS` of src/docTabs/tabs.ts). */
-const TABS = 8
+const TABS = 100
 /** The places of File, Recent diagrams for diagrams that are open in no tab (`RECENT_LIMIT` of src/persistence/recent.ts). */
 const PLACES = 5
 /** As many changed diagrams as the tabs and the list's places hold together: none of the places is left for a diagram that can be had again. */
 const TABS_AND_PLACES = TABS + PLACES
 
 test('as many changed diagrams as the tabs and the list’s places hold together: the example that can be had again makes way, every changed diagram stays, and nothing is said of the list', async ({ page }) => {
+  // A long road: more than a hundred diagrams, each made and changed.
+  test.slow()
   await openApp(page, 'mode=2d')
   await sixChangedDiagrams(page)
   const changeAnother = async (n: number): Promise<void> => {

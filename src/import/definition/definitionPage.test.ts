@@ -31,12 +31,12 @@ describe('what docs/import.md says of a definition file', () => {
     expect([READ_BOUNDS.shapes, READ_BOUNDS.connectors]).toEqual([IMPORT_LIMITS.ofEach, IMPORT_LIMITS.ofEach])
   })
 
-  it('stands last, and says how to try it from end to end by the four ways, that a drop opens it alone and that Alt keeps it as a file', () => {
+  it('stands last, and says how to try it from end to end by the four ways, that a drop opens it alone and with other diagrams, and that Alt keeps it as a file', () => {
     expect(listed.split('\n### ').at(-1)?.startsWith(`${definition.name}\n`)).toBe(true)
     expect(section).toContain(`To try it, open a drawing of a factory and run "${SAVE_TITLE}".`)
     expect(section).toContain('choose it in "Open diagram", drop it on the drawing by itself, run `superglass new --from` with it, or let your agent call `create_diagram` with `fromFile`.')
     expect(section).toContain(`An agent's tool takes a file whose name ends in \`${ENDING}\`.`)
-    expect(section).toContain('A file that you drop together with other files is kept as a file. So is a file that you drop while you hold Alt.')
+    expect(section).toContain('A file that you drop together with pictures or other files is kept as a file; together with diagrams it opens too. A file that you drop while you hold Alt is kept as a file.')
     expect(section.match(/`\.[a-z.]+`/g)).toEqual([`\`${ENDING}\``, `\`${ENDING}\``])
   })
 

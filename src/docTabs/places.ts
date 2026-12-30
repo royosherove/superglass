@@ -1,6 +1,6 @@
 import { openedDiagrams, trailOf } from '../model/diagrams'
 import type { ArchDocument, ID } from '../model/types'
-import { tabOf } from './tabs'
+import { isFull, MAX_TABS, tabOf } from './tabs'
 import type { Strip, Tab } from './tabs'
 
 /**
@@ -23,9 +23,6 @@ export interface PlaceTab {
   way: readonly ID[]
 }
 
-/** How many place tabs the strip can hold, over all its drawings: with the most tabs of drawings they still stand in a window 1,024 px wide. */
-export const MAX_PLACE_TABS = 4
-
 /** One a diagram of a drawing, so the two name the tab; as a list, since an id may hold any letter a separator could be. */
 const keyOf = (drawing: ID, diagram: ID): string => JSON.stringify([drawing, diagram])
 
@@ -37,15 +34,15 @@ export interface Asked {
 
 /**
  * The places with a tab for a diagram of a drawing. A diagram that has its tab keeps it, with the way taken
- * now. Where the strip holds the most, the places that are not `alive` give their room first; with none of
- * those, nothing changes.
+ * now. Where every tab is taken, the places that are not `alive` give their room first; with none of those,
+ * nothing changes.
  */
-export function withPlace(places: readonly PlaceTab[], asked: Omit<PlaceTab, 'key'>, alive: (place: PlaceTab) => boolean): Asked {
+export function withPlace(strip: Strip, places: readonly PlaceTab[], asked: Omit<PlaceTab, 'key'>, alive: (place: PlaceTab) => boolean): Asked {
   const key = keyOf(asked.drawing, asked.diagram)
   const place: PlaceTab = { key, drawing: asked.drawing, diagram: asked.diagram, way: [...asked.way] }
   if (places.some((other) => other.key === key)) return { places: places.map((other) => (other.key === key ? place : other)), key }
-  const room = places.length < MAX_PLACE_TABS ? places : places.filter(alive)
-  if (room.length >= MAX_PLACE_TABS) return { places, key: null }
+  const room = isFull(strip, places.length) ? places.filter(alive) : places
+  if (isFull(strip, room.length)) return { places, key: null }
   return { places: [...room, place], key }
 }
 
@@ -96,10 +93,14 @@ export function shownOrder(strip: Strip, places: readonly PlaceTab[]): Shown[] {
 }
 
 /**
- * The places whose drawing has a tab: a tab can close or take another drawing, and its places go with it.
- * The very list it was given where none goes, so that who keeps the list can tell.
+ * The places whose drawing has a tab: a tab can close or take another drawing, and its places go with it. Where
+ * a new tab of a drawing took the room of a place that is not `alive`, that one goes too: a step back would
+ * bring it into sight as one tab too many. The very list it was given where none goes, so that who keeps the
+ * list can tell.
  */
-export function pruned(strip: Strip, places: readonly PlaceTab[]): readonly PlaceTab[] {
-  const staying = places.filter((place) => tabOf(strip, place.drawing) !== undefined)
+export function pruned(strip: Strip, places: readonly PlaceTab[], alive: (place: PlaceTab) => boolean): readonly PlaceTab[] {
+  const withTheirDrawing = places.filter((place) => tabOf(strip, place.drawing) !== undefined)
+  const tooMany = strip.tabs.length + withTheirDrawing.length > MAX_TABS
+  const staying = tooMany ? withTheirDrawing.filter(alive) : withTheirDrawing
   return staying.length === places.length ? places : staying
 }

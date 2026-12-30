@@ -17,8 +17,8 @@ test.use({ viewport: { width: 1280, height: 720 } })
 const TAB = '.doc-tabs [role="tab"]'
 
 /** How many tabs can be open at once, and what "New tab" says then, as src/docTabs/words.ts words it. */
-const MAX_TABS = 8
-const EVERY_TAB_IS_OPEN = '8 tabs are open, the most there can be: close one first.'
+const MAX_TABS = 100
+const EVERY_TAB_IS_OPEN = '100 tabs are open, the most there can be: close one first.'
 
 /** Where a person reads a message: a pop-up in the classic UI, the right of the line at the top in the simple UI. */
 const SAID = { full: '.chrome-toast', lean: '[data-testid="lean-place"] [data-testid="lean-said"] .lean-said__words' }

@@ -36,7 +36,7 @@ The command line and the MCP tool do not open such a picture.
 - In the app, the diagram opens in a tab of its own. When you save it, Superglass writes a new file.
 - A file with several pages opens each page in a tab of its own, named like the page, with the first page in
   front. A page without a name of its own is named like the file, with its number. Superglass reads the first
-  12 pages and opens them while there is room for another tab (8 tabs at most). A message says how many pages
+  12 pages and opens them while there is room for another tab (100 tabs at most). A message says how many pages
   opened and which did not.
 - The command line makes a diagram for each page and saves them with your other diagrams. Add
   `--page 2`, or the name of a page, to make that page alone. The agent's tool does the same, with `page`.

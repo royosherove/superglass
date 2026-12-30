@@ -23,10 +23,65 @@
   padding: 0 var(--sp-3);
   border-top: 1px solid var(--line);
   background: var(--bg-inset);
-  /* Every tab at its narrowest and "+" need about 790px: in a narrower window the row rolls sideways rather than cutting a tab off. */
+}
+
+/*
+ * The tabs. "+" stands after the last of them; with more than fit at their narrowest the row takes the room that is
+ * there and rolls sideways rather than cutting a tab off, and what stands after it stays in sight.
+ */
+.doc-tabs__sight {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 100%;
+}
+
+.doc-tabs__row {
+  --fade: 32px;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 100%;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
+  /* A tab that is brought into sight stands clear of the fade. */
+  scroll-padding-inline: var(--fade);
+}
+
+/* The row fades out at an end where more tabs lie, and a small arrow stands there. */
+.doc-tabs__row[data-before] {
+  --before: var(--fade);
+}
+
+.doc-tabs__row[data-after] {
+  --after: var(--fade);
+}
+
+.doc-tabs__row:is([data-before], [data-after]) {
+  mask-image: linear-gradient(
+    to right,
+    transparent calc(var(--before, 0px) / 2),
+    black var(--before, 0px),
+    black calc(100% - var(--after, 0px)),
+    transparent calc(100% - var(--after, 0px) / 2)
+  );
+}
+
+.doc-tabs__more {
+  position: absolute;
+  bottom: 7px;
+  color: var(--text-muted);
+  /* It says a state: a press there is the tab's under it. */
+  pointer-events: none;
+}
+
+.doc-tabs__more[data-end='before'] {
+  left: 0;
+}
+
+.doc-tabs__more[data-end='after'] {
+  right: 0;
 }
 
 /* A card: filled, round at the top, standing on the row's lower edge. */
@@ -66,7 +121,7 @@
 /*
  * The tab of a diagram inside a shape, right of the tab of its drawing: the mark that such a shape wears on the
  * stage, the diagram's name and a cross. It gives way further than a drawing's tab, down to its mark, a few
- * letters and its cross: the most tabs of both kinds still stand side by side in a window 1,024px wide.
+ * letters and its cross: eight of the others and four of these still stand side by side in a window 1,024px wide.
  */
 .doc-tabs__tab[data-place] {
   min-width: 56px;
@@ -260,6 +315,63 @@
   display: grid;
   gap: 2px;
   max-width: 320px;
+}
+
+/* The list of the open tabs: a field, how many it shows, and the rows. */
+.doc-tabs__list {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.doc-tabs-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: 320px;
+}
+
+.doc-tabs-list__count {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.doc-tabs-list__rows {
+  max-height: min(360px, 50vh);
+  margin: 0 calc(-1 * var(--sp-2));
+  overflow-y: auto;
+}
+
+.doc-tabs-list__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 2px var(--sp-2);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.doc-tabs-list__row.is-active {
+  background: var(--bg-active);
+}
+
+.doc-tabs-list__name {
+  flex: 0 1 auto;
+  min-width: 60px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.doc-tabs-list__more {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
 }
 
 /* The rule of where an opening lands, at the foot of a dialog that opens diagrams. */

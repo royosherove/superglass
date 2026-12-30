@@ -17,9 +17,8 @@ const IN_TAB = 'diagram.openInTab'
 const TAB = '.doc-tabs [role="tab"]'
 const PLACE = '.doc-tabs__tab[data-place]'
 const ROW = '[role="option"]'
-/** The most tabs of drawings and of diagrams inside shapes that the strip holds (src/docTabs/tabs.ts, places.ts). */
-const MAX_TABS = 8
-const MAX_PLACE_TABS = 4
+/** The most tabs that the strip holds, of drawings and of diagrams inside shapes together (src/docTabs/tabs.ts). */
+const MAX_TABS = 100
 /** Words of the two reasons that a greyed row gives here (src/docTabs/words.ts has the sentences). */
 const NO_DIAGRAM = /no diagram inside/
 const CLOSE_ONE = /close one first/
@@ -126,10 +125,12 @@ test('“explode” finds the command in the list of commands; on a shape with n
   expect(await tabs(page)).toHaveLength(1)
 })
 
-test('with the most tabs of drawings and of diagrams inside shapes, every tab and “+” stand in a window 1,024 px wide, and one more such tab is refused with its reason', async ({ page }) => {
+test('eight tabs of drawings and four of diagrams inside shapes stand with “+” in a window 1,024 px wide; with every tab taken one more such tab is refused with its reason', async ({ page }) => {
+  const PLACES = 4
+  const DRAWINGS = 8
   await page.setViewportSize({ width: 1024, height: 720 })
   await openApp(page)
-  for (let part = 1; part <= MAX_PLACE_TABS; part++) {
+  for (let part = 1; part <= PLACES; part++) {
     await shapeWithDiagram(page, `Part ${part}`)
     await page.evaluate((id) => window.__app.runCommand(id), IN_TAB)
     await expect.poll(() => tabs(page)).toHaveLength(1 + part)
@@ -138,22 +139,31 @@ test('with the most tabs of drawings and of diagrams inside shapes, every tab an
     await expect.poll(() => isInside(page)).toBe(false)
     await viewAtRest(page)
   }
-  await shapeWithDiagram(page, 'One too many')
+  const one = await shapeWithDiagram(page, 'One too many')
+  const newTabs = async (upTo: number): Promise<void> => {
+    const open = (await tabs(page)).length
+    await page.evaluate((more) => {
+      for (let made = 0; made < more; made++) window.__app.runCommand('tabs.new')
+    }, upTo - open)
+    await expect.poll(() => tabs(page)).toHaveLength(upTo)
+  }
+  await newTabs(PLACES + DRAWINGS)
+  const edges = await page.locator('.doc-tabs__tab, .doc-tabs__new').evaluateAll((all) => all.map((one) => [one.getBoundingClientRect().left, one.getBoundingClientRect().right]))
+  expect(edges).toHaveLength(DRAWINGS + PLACES + 1)
+  expect(edges.filter(([left, right]) => left < 0 || right > 1024)).toEqual([])
+  // A tab of a diagram inside a shape gives way down to its mark and its cross: the mark stays whole.
+  const marks = await page.locator(`${PLACE} .doc-tabs__mark`).evaluateAll((all) => all.map((mark) => Math.round(mark.getBoundingClientRect().width)))
+  expect(marks).toEqual(Array.from({ length: PLACES }, () => 13))
+
+  await newTabs(MAX_TABS)
+  await page.locator(TAB).first().click()
+  await expect.poll(async () => (await tabs(page))[0]).toContain('*')
+  await viewAtRest(page)
+  await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [id], edgeIds: [] }), one)
   await typeInList(page, await titleOf(page, IN_TAB))
   const row = page.locator(ROW, { hasText: await titleOf(page, IN_TAB) })
   await expect(row).toHaveAttribute('aria-disabled', 'true')
   await expect(row).toContainText(CLOSE_ONE)
-  await page.keyboard.press('Escape')
-  for (let more = 2; more <= MAX_TABS; more++) {
-    await page.evaluate(() => window.__app.runCommand('tabs.new'))
-    await expect.poll(() => tabs(page)).toHaveLength(MAX_PLACE_TABS + more)
-  }
-  const edges = await page.locator('.doc-tabs__tab, .doc-tabs__new').evaluateAll((all) => all.map((one) => [one.getBoundingClientRect().left, one.getBoundingClientRect().right]))
-  expect(edges).toHaveLength(MAX_TABS + MAX_PLACE_TABS + 1)
-  expect(edges.filter(([left, right]) => left < 0 || right > 1024)).toEqual([])
-  // A tab of a diagram inside a shape gives way down to its mark and its cross: the mark stays whole.
-  const marks = await page.locator(`${PLACE} .doc-tabs__mark`).evaluateAll((all) => all.map((mark) => Math.round(mark.getBoundingClientRect().width)))
-  expect(marks).toEqual(Array.from({ length: MAX_PLACE_TABS }, () => 13))
 })
 
 test('a paste pressed while the stage rests at the top, on its way from one such tab to another, writes nothing there; once the stage has arrived the same paste lands inside', async ({ page }) => {

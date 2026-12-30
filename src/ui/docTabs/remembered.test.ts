@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MAX_TABS, withPin } from '../../docTabs/tabs'
+import { MAX_TABS, withPin, withTabAt } from '../../docTabs/tabs'
 import { notOpenAgain } from '../../docTabs/words'
 import { createDocument } from '../../model/defaults'
 import type { ArchDocument } from '../../model/types'
@@ -8,12 +8,14 @@ import { serializeDocument } from '../../model/validate'
 import { forgetRecent, initPersistence, recentDiagrams, shutdownPersistence, startNewDocument } from '../../persistence'
 import { noteWorkspaceDiagram, noteWorkspaceLeft } from '../../persistence/opened'
 import { keepRecent } from '../../persistence/recent'
-import { diagram, edit, labels, leavePage, recordToasts, storedRecent, visit } from '../../persistence/testing/app'
+import { diagram, edit, fillStorage, labels, leavePage, recordToasts, storageContents, storedRecent, visit } from '../../persistence/testing/app'
 import { useRemote } from '../../remote/status'
 import { connectToWorkspace, disconnectFromWorkspace, openWorkspaceDiagram } from '../../remote/sync'
 import { useDoc } from '../../store/docStore'
 import { landNext } from './openTabs'
+import { keptAsRead } from './remembered'
 import { freshTabs, useDocTabs } from './store'
+import { ofKept } from './Strip'
 import { bringToFront } from './swap'
 import { freshPage, keyOf, open, openChanged, settled, tabNames } from './testkit'
 
@@ -478,5 +480,81 @@ describe('the tabs of workspace diagrams after a reload', () => {
     await workspace.through('tabs', 'map')
     await workspace.through('tabs', 'plan')
     expect(toasts.messages()).toEqual(['“Plan”, “Map” are not open again: the workspace no longer has them.'])
+  })
+
+  it('are asked for a few at a time where a hundred tabs are open: none waits for its turn on the time that its request has, and all of them stand again', async () => {
+    const names = Array.from({ length: MAX_TABS - 1 }, (_, at) => `Sheet-${at + 1}`)
+    workspace.stop()
+    workspace = workspaceOf(...names)
+    openChanged('Mine')
+    let { strip, kept } = useDocTabs.getState()
+    for (const name of names) {
+      const doc = workspace.holds.get(name.toLowerCase())!
+      strip = withTabAt(strip, doc.id, strip.tabs.length)
+      kept = { ...kept, [strip.tabs.at(-1)!.key]: keptAsRead(doc, { dirty: false, workspace: name.toLowerCase(), picturesUnder: null }) }
+    }
+    useDocTabs.setState({ strip, kept })
+    workspace.holdBack()
+    await reload()
+    await arrived()
+    const askedFor = (): number => workspace.asked.filter((path) => path.startsWith('/api/diagrams/sheet-')).length
+    let waitingAtOnce = askedFor()
+    expect(waitingAtOnce).toBeGreaterThan(1)
+    for (const [answered, name] of names.entries()) {
+      waitingAtOnce = Math.max(waitingAtOnce, askedFor() - answered)
+      await workspace.through('tabs', name.toLowerCase())
+    }
+    // A browser sends six requests to one server at a time, and the streams of the page are two of them.
+    expect(waitingAtOnce).toBeLessThanOrEqual(4)
+    expect(tabNames()).toEqual(['Mine*', ...names])
+    expect(toasts.messages()).toEqual([])
+  })
+})
+
+describe('a hundred tabs', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  /** What the browser's storage holds, in letters, besides what lies under `but`. */
+  const taken = (but?: string): number => Object.entries(storageContents()).reduce((sum, [key, value]) => (key === but ? sum : sum + key.length + value.length), 0)
+
+  /** Diagrams of the person's own, "Plan 1" and on, each changed and in a tab: those numbered `from` to `to`. */
+  function changed(to: number, from = 1): string[] {
+    const names = Array.from({ length: to - from + 1 }, (_, at) => `Plan ${from + at}`)
+    for (const name of names) openChanged(name)
+    return names
+  }
+
+  const onPageOnly = (names: string[]): string[] => names.filter((name) => keptOf(name) && ofKept(keptOf(name)).mark === 'pageOnly')
+
+  it('that were changed stand again after a reload, each with its change', async () => {
+    const names = changed(MAX_TABS)
+    expect(useDocTabs.getState().strip.tabs).toHaveLength(MAX_TABS)
+    expect(onPageOnly(names)).toEqual([])
+    await reload()
+    expect(tabNames()).toEqual([...names.slice(0, -1), `Plan ${MAX_TABS}*`])
+    for (const name of names.slice(0, -1)) expect(Object.values(keptOf(name).doc.nodes).map((node) => node.label)).toContain(`${name}'s own`)
+    expect(toasts.messages()).toEqual([])
+  })
+
+  it('that the browser has no room for: each that is kept by the page alone wears the warning and is named in the message, none loses its change while the page is open, and after a reload every tab that is not there is counted', async () => {
+    changed(1)
+    await settled()
+    const room = taken() * 12
+    // The row of the tabs lies in the store of the page’s own browser tab as well, which has room of its own.
+    fillStorage((key, value) => key !== ROW && taken(key) + key.length + value.length > room)
+    const names = ['Plan 1', ...changed(MAX_TABS, 2)]
+    const alone = onPageOnly(names)
+    expect(alone.length).toBeGreaterThan(MAX_TABS / 2)
+    expect(alone.length).toBeLessThan(MAX_TABS)
+    for (const name of names.slice(0, -1)) expect(Object.values(keptOf(name).doc.nodes).map((node) => node.label)).toContain(`${name}'s own`)
+    // One message, said anew with each: the newest three by name, and how many more.
+    const last = alone.slice(-3).reverse().map((name) => `"${name}"`).join(', ')
+    expect(toasts.messages().at(-1)).toContain(`has no room left to keep ${last} and ${alone.length - 3} more once this window is closed: to keep them, open each`)
+    await reload()
+    // Those that had room stand again; every other is counted. The one that was in front is the browser's own question before the page goes.
+    expect(tabNames().slice(0, -1)).toEqual(names.slice(0, -1).filter((name) => !alone.includes(name)))
+    const [first, second, third] = alone
+    expect(toasts.messages()).toEqual([notOpenAgain(alone.map(() => 'browser'), alone)])
+    expect(toasts.messages()[0]).toContain(`“${first}”, “${second}”, “${third}” and ${alone.length - 3} more are not open again`)
   })
 })

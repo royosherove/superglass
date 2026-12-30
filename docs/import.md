@@ -9,11 +9,28 @@ such a file.
 
 - **File menu**: choose "Open diagram", or press Ctrl+O (Cmd+O on a Mac), and pick the file. If you do not see
   a File menu, look under "Menu".
-- **Drop**: drop the file on the drawing.
+- **Drop**: drop the file on the drawing. If you drop several, each opens in a tab of its own
+  ([Drop several diagrams at once](#drop-several-diagrams-at-once)).
 - **Command line**: `superglass new --from plan.drawio` makes a new diagram from the file
   ([the command line](cli.md)).
 - **Your agent**: over MCP, `create_diagram` with `fromFile` and the path of the file
   ([the MCP server](mcp.md)).
+
+## Drop several diagrams at once
+
+Drop several diagram files together, saved from Superglass or from another tool. They open one after
+another, each in a tab of its own, and the last one is in front. If the tab in front is empty and unchanged,
+the first file takes it. One message says how many were opened, and which files were not and why.
+
+- A file that cannot be opened does not stop the ones after it.
+- If a diagram is open in a tab already, that tab comes to the front as it is.
+- When every tab is taken, the other files are not opened: close a tab and drop them again. No diagram that is
+  open is replaced.
+- Pictures, 3D models and other files that you drop together with diagrams are left out, and so is a recorded
+  run. Drop them by themselves.
+- Press Esc to stop before the next file.
+
+"Any file…" in the Insert menu takes several files in the same way.
 
 ## Formats that open
 
@@ -185,7 +202,8 @@ first of them that opens becomes the diagram, and it is read as a file of its ow
 several such blocks, the message after opening says which one opened.
 
 Choose the file in "Open diagram", or drop it on the drawing by itself. A Markdown file that you drop with no
-diagram that opens, or one that you drop together with other files, is kept as a file. If you choose a file
+diagram that opens, or one that you drop together with pictures or other files, is kept as a file. Together
+with diagrams it opens too, if it holds one. If you choose a file
 with no diagram that opens in "Open diagram", nothing is opened.
 
 The command line and an agent's tool do not look for fenced blocks. The command line reads a file that ends
@@ -201,8 +219,8 @@ gates, the forms, the platform, the product and the standing checks.
 To try it, open a drawing of a factory and run "Save the definition as a file". Then open the saved file:
 choose it in "Open diagram", drop it on the drawing by itself, run `superglass new --from` with it, or let
 your agent call `create_diagram` with `fromFile`. An agent's tool takes a file whose name ends in
-`.definition.yaml`. A file that you drop together with other files is kept as a file. So is a file that you
-drop while you hold Alt.
+`.definition.yaml`. A file that you drop together with pictures or other files is kept as a file; together
+with diagrams it opens too. A file that you drop while you hold Alt is kept as a file.
 
 Saving the opened drawing again writes the file as it was, where Superglass wrote the file and nothing was
 left out. The drawing is named as the `name` line of the file says, and the answer of

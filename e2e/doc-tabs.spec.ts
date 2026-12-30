@@ -20,6 +20,8 @@ import { openApp, stageCentre, viewAtRest } from './helpers.ts'
 test.use({ viewport: { width: 1280, height: 720 } })
 
 const TAB = '.doc-tabs [role="tab"]'
+/** How many tabs can be open at once (`MAX_TABS` of src/docTabs/tabs.ts). */
+const MAX_TABS = 100
 const FILE = 'src/persistence/testing/old/dev-workflow.arch3d.json'
 
 interface Shape {
@@ -362,9 +364,9 @@ async function pressRecentRow(page: Page, simple: boolean, name: string): Promis
 }
 
 /** “New tab” by its key until the “+” is grey: every tab is taken, however many the app allows. */
-async function takeEveryTab(page: Page): Promise<void> {
-  const plus = page.locator('.doc-tabs__new')
-  while ((await plus.getAttribute('aria-disabled')) !== 'true') await page.keyboard.press('ControlOrMeta+Alt+t')
+async function takeEveryTab(page: Page, but = 0): Promise<void> {
+  for (let open = await page.locator(TAB).count(); open < MAX_TABS - but; open++) await page.keyboard.press('ControlOrMeta+Alt+t')
+  await expect(page.locator(TAB)).toHaveCount(MAX_TABS - but)
 }
 
 /**
@@ -441,23 +443,21 @@ for (const [ui, query] of [
     await openApp(page, query)
     const { name } = await own(page)
     await takeEveryTab(page)
-    const most = await page.locator(TAB).count()
     await goTo(page, name)
     await noteMessages(page)
     await openFileByKey(page, fileNamed('From a file'))
     await expect.poll(() => tabs(page)).toContain('From a file*')
-    await expect(page.locator(TAB)).toHaveCount(most)
+    await expect(page.locator(TAB)).toHaveCount(MAX_TABS)
     await expect
       .poll(async () => (await said(page)).filter((message) => !message.startsWith('Opened ')))
       .toEqual([expect.stringMatching(/^\d+ tabs are open, the most there can be, so this diagram took the tab in front\. The one that was there is kept: File, Reopen previous\.$/)])
   })
 
-  test(`${ui}: eight diagrams are open at once in a window 1,024 px wide: every tab and “+” stand whole, a name with no room is cut and said whole under the pointer, and the grey “+” says why`, async ({ page }) => {
+  test(`${ui}: eight diagrams are open at once in a window 1,024 px wide: every tab and “+” stand whole, a name with no room is cut and said whole under the pointer; with every tab taken the grey “+” is still in sight and says why`, async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 720 })
     await openApp(page, query)
     const { name } = await own(page)
-    await takeEveryTab(page)
-    await expect(page.locator(TAB)).toHaveCount(8)
+    await takeEveryTab(page, MAX_TABS - 8)
     const row = await page.locator('.doc-tabs__tab, .doc-tabs__new').evaluateAll((all) => all.map((part) => part.getBoundingClientRect()).map(({ left, right, width }) => ({ left, right, width })))
     expect(Math.min(...row.map((part) => part.left))).toBeGreaterThanOrEqual(0)
     expect(Math.max(...row.map((part) => part.right))).toBeLessThanOrEqual(1024)
@@ -468,11 +468,12 @@ for (const [ui, query] of [
     await first.hover()
     await expect(page.locator('.doc-tabs__tip strong')).toHaveText(name)
     // The grey “+” under a real pointer: a press makes no tab and says why.
+    await takeEveryTab(page)
     await noteMessages(page)
     const plus = (await page.locator('.doc-tabs__new').boundingBox())!
     await page.mouse.click(plus.x + plus.width / 2, plus.y + plus.height / 2)
-    await expect.poll(() => said(page)).toEqual(['8 tabs are open, the most there can be: close one first.'])
-    await expect(page.locator(TAB)).toHaveCount(8)
+    await expect.poll(() => said(page)).toEqual([`${MAX_TABS} tabs are open, the most there can be: close one first.`])
+    await expect(page.locator(TAB)).toHaveCount(MAX_TABS)
   })
 }
 

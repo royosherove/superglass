@@ -10,7 +10,7 @@ import { goInsideByPress } from '../linked/goInside'
 import { openPlaceOf } from './placeTabs'
 import { useDocTabs } from './store'
 import { insideByClick, openInTabOf } from './tabByClick'
-import { freshPage, shapeWithDiagram } from './testkit'
+import { fillTheStrip, freshPage, shapeWithDiagram } from './testkit'
 
 // Going inside as it is, watched: the rows read what it was handed.
 vi.mock('../linked/goInside', async (original) => {
@@ -82,11 +82,10 @@ describe('a click that goes inside a shape', () => {
     expect(went.mock.calls).toEqual([[kiln, { create: false }]])
   })
 
-  it('says why and stays where the strip holds as many such tabs as it can', () => {
-    const more = ['Rack one', 'Rack two', 'Rack three', 'Rack four'].map(shapeWithDiagram)
-    for (const id of more) openPlaceOf(id)
+  it('says why and stays where every tab is taken', () => {
+    fillTheStrip()
     insideByClick(withKey(), kiln, plain)
-    expect([toasts.messages(), went.mock.calls, plain.mock.calls, ways().length, insideNow()]).toEqual([[WHY_NO_PLACE.full], [], [], 4, null])
+    expect([toasts.messages(), went.mock.calls, plain.mock.calls, ways().length, insideNow()]).toEqual([[WHY_NO_PLACE.full], [], [], 0, null])
   })
 
   it('says why and stays on a Diagram shape that links to another drawing, and in a practice drawing', async () => {

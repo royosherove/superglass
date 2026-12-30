@@ -1,7 +1,7 @@
 import { forgetPhotoHeads } from '../../art/photoSize'
 import { findsEveryTabTaken, landingOf, landsBeside, wordForOwnDiagram } from '../../docTabs/landing'
 import type { Word } from '../../docTabs/landing'
-import { afterClosing, hasOtherTabs, isFull, tabOf, withDrawingInFront, withFront, withNewTab, withoutTab } from '../../docTabs/tabs'
+import { afterClosing, hasOtherTabs, tabOf, withDrawingInFront, withFront, withNewTab, withoutTab } from '../../docTabs/tabs'
 import { closedSeveral, closedWithChanges, EVERY_TAB_TAKEN } from '../../docTabs/words'
 import type { ArchDocument, ID } from '../../model/types'
 import { opensInTabs } from '../../persistence/documents'
@@ -13,7 +13,8 @@ import { whenStarted } from '../../persistence/startup'
 import { sayNothingOf, tellOfSaved } from '../../remote/sync'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { browserKeeps, inFrontAtItsPlace, standAgain } from './remembered'
+import { browserKeeps, drawingsKept, inFrontAtItsPlace, standAgain } from './remembered'
+import { everyTabIsTaken, placesStanding } from './room'
 import { useDocTabs } from './store'
 import type { Kept } from './store'
 import { arriveAt, bringToFront, handIsBusy, isSwapping } from './swap'
@@ -66,7 +67,7 @@ function keepsItsTab(left: ArchDocument): boolean {
   const { strip, next } = useDocTabs.getState()
   const stage = useDoc.getState()
   if (stage.doc === left) {
-    return landsBeside(strip, { word: next, frontHasChanges: hasChangesToLose(stage), frontIsPractice: leftPractice(), wasClosed: false })
+    return landsBeside(strip, { word: next, frontHasChanges: hasChangesToLose(stage), frontIsPractice: leftPractice(), wasClosed: false, places: placesStanding() })
   }
   const tab = tabOf(strip, left.id)
   return tab !== undefined && tab.key !== strip.front
@@ -114,6 +115,57 @@ export async function inNewTab(open: () => Promise<void> | void): Promise<void> 
   }
 }
 
+/** Where one of several diagrams lands: in a tab as asked, nowhere because its diagram has a tab already, or nowhere because every tab is taken. */
+export type LandsAs = 'tab' | 'open' | 'full'
+
+/** The tabs of the diagrams of one drop, as whoever opens them one after another asks for them. */
+export interface TabsForSeveral {
+  /** Asked the moment before the diagram `drawing` is put on the stage: where it lands. Only for `'tab'` may it be put there. */
+  lands: (drawing: ID) => LandsAs
+  /** Told once a file was opened: answers how many diagrams stand in tabs since the first. */
+  stood: () => number
+  /** Brings the tab that the diagram `drawing` has to the front. */
+  comesToFront: (drawing: ID) => Promise<void>
+}
+
+/**
+ * SEVERAL FILES THAT ARE OPENED TOGETHER, each diagram in a tab of its own right of the one before it. The first
+ * that opens takes the tab in front where that is blank, as any diagram of the person's own does; every other gets
+ * a new tab. None takes the place of a diagram that is open: with every tab taken none is opened, where a file
+ * that is opened by itself lands in front, and one that has a tab is not put over it.
+ */
+export function tabsForSeveral(): TabsForSeveral {
+  const before = new Set(useDocTabs.getState().strip.tabs.map((tab) => tab.drawing))
+  const ours = new Set<ID>()
+  /** The tab of the last further page of the file before, where it had some: its first page is in front. */
+  let lastPage: string | null = null
+  return {
+    lands: (drawing) => {
+      const { strip, closed } = useDocTabs.getState()
+      if (tabOf(strip, drawing)) return 'open'
+      const stage = useDoc.getState()
+      const word = ours.size === 0 ? wordForOwnDiagram(isBlank(stage)) : 'tab'
+      const opening = { drawing, word, frontHasChanges: hasChangesToLose(stage), frontIsPractice: leftPractice(), wasClosed: closed.includes(drawing), places: placesStanding() }
+      if (findsEveryTabTaken(strip, opening)) return 'full'
+      if (lastPage !== null) void bringToFront(lastPage)
+      landNext(word)
+      return 'tab'
+    },
+    stood: () => {
+      const { strip } = useDocTabs.getState()
+      const fresh = strip.tabs.filter((tab) => !before.has(tab.drawing) && !ours.has(tab.drawing))
+      for (const tab of fresh) ours.add(tab.drawing)
+      lastPage = fresh.length > 1 ? fresh[fresh.length - 1].key : null
+      return ours.size
+    },
+    comesToFront: async (drawing) => {
+      const tab = tabOf(useDocTabs.getState().strip, drawing)
+      if (tab) await bringToFront(tab.key)
+      lastPage = null
+    },
+  }
+}
+
 /**
  * SEVERAL DIAGRAMS THAT CAME AS ONE (the further pages of a file): each opens as any diagram of the person's own
  * does, with changes that are not saved, in a tab of its own right of the one before it, for as long as the strip
@@ -126,7 +178,7 @@ function openInTabs(docs: readonly ArchDocument[]): number {
   const front = useDocTabs.getState().strip.front
   let opened = 0
   for (const doc of docs) {
-    if (isFull(useDocTabs.getState().strip)) break
+    if (everyTabIsTaken()) break
     landNext('tab')
     replaceDocument(doc, { unsaved: true })
     opened += 1
@@ -160,6 +212,7 @@ function hearOpening(left: Stood): void {
     frontHasChanges: hasChangesToLose(left),
     frontIsPractice: leftPractice(),
     wasClosed: closed.includes(drawing),
+    places: placesStanding(left.doc),
   }
   const landing = landingOf(strip, opening)
   const heard = { next: null, closed: closed.filter((id) => id !== drawing) }
@@ -189,9 +242,9 @@ function hearOpening(left: Stood): void {
   }
 }
 
-/** Whether a kept tab's changes are in the page's memory alone: not saved, and nowhere this browser keeps a drawing. */
-export function keptOnPageOnly(kept: Kept): boolean {
-  return hasChangesToLose(kept) && !browserKeeps(kept.doc.id)
+/** Whether a kept tab's changes last only as long as the page: not saved, and not among the drawings that this browser keeps beyond it (`drawingsKept`). */
+export function keptOnPageOnly(kept: Kept, here: ReadonlySet<ID> = drawingsKept()): boolean {
+  return hasChangesToLose(kept) && !here.has(kept.doc.id)
 }
 
 /**
@@ -218,14 +271,14 @@ interface Closed {
 /**
  * The one road by which a tab leaves the strip. Nothing is asked and nothing is lost: a tab that is not in front
  * has its diagram on the list of recent diagrams already; the tab in front closes by a switch to its neighbour,
- * which puts its diagram there as any replacement does; and a tab whose changes are in the page's memory alone is
+ * which puts its diagram there as any replacement does; and a tab whose changes no row of that list holds is
  * brought to the front first and closed from there. The last tab does not close. Null where the tab stays open.
  */
 async function closeOne(key: string): Promise<Closed | null> {
   const before = useDocTabs.getState()
   if (!hasOtherTabs(before.strip) || handIsBusy()) return null
   const waiting = before.kept[key]
-  if (waiting && keptOnPageOnly(waiting) && !(await bringToFront(key))) return null
+  if (waiting && hasChangesToLose(waiting) && !browserKeeps(waiting.doc.id) && !(await bringToFront(key))) return null
   const { strip, kept } = useDocTabs.getState()
   const closing: Stood & { workspace?: string | null } = key === strip.front ? useDoc.getState() : kept[key]
   if (!closing) return null

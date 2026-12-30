@@ -34,6 +34,8 @@ export interface Opening {
   frontIsPractice: boolean
   /** The drawing's tab was closed by a person earlier: it comes back in a tab of its own. */
   wasClosed: boolean
+  /** How many diagrams inside shapes have a tab: they are counted with the tabs of drawings. */
+  places: number
 }
 
 export type Landing =
@@ -52,7 +54,7 @@ export function landsBeside(strip: Strip, opening: Omit<Opening, 'drawing'>): bo
   if (opening.frontIsPractice) return false
   const besideIt = opening.word === 'tab' || opening.frontHasChanges || opening.wasClosed
   // With every tab taken there is no place beside: the opening lands in front, as it did before there were tabs.
-  return besideIt && !isFull(strip)
+  return besideIt && !isFull(strip, opening.places)
 }
 
 /**
@@ -60,7 +62,7 @@ export function landsBeside(strip: Strip, opening: Omit<Opening, 'drawing'>): bo
  * The one landing a person is told of: it is not the one their word asked for.
  */
 export function findsEveryTabTaken(strip: Strip, opening: Opening): boolean {
-  return opening.word === 'tab' && !opening.frontIsPractice && isFull(strip) && tabOf(strip, opening.drawing) === undefined
+  return opening.word === 'tab' && !opening.frontIsPractice && isFull(strip, opening.places) && tabOf(strip, opening.drawing) === undefined
 }
 
 export function landingOf(strip: Strip, opening: Opening): Landing {

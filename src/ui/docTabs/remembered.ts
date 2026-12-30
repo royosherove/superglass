@@ -12,6 +12,7 @@ import { hasRecent, listRecent, readRecent, recentPicturesId, usesRecentStorage 
 import { takeView } from '../../persistence/view'
 import { readWorkspaceDiagrams } from '../../remote/sync'
 import type { WorkspaceAnswer } from '../../remote/sync'
+import type { RecentDiagram } from '../../persistence/status'
 import { browserKey, savedFields, savedTabJson, saveJson, saveTabJson } from '../../store/browserMemory'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -87,8 +88,7 @@ export function keptAsRead(doc: ArchDocument, from: Pick<Kept, 'dirty' | 'worksp
 }
 
 /** The copy the list of recent diagrams keeps of `drawing`, as what its tab keeps of it; null where it is gone or cannot be read. */
-function readBack(drawing: ID): Kept | null {
-  const about = listRecent().find((entry) => entry.id === drawing)
+function readBack(drawing: ID, about: RecentDiagram | undefined): Kept | null {
   const text = about ? readRecent(drawing) : null
   if (!about || text === null) return null
   try {
@@ -102,10 +102,25 @@ function readBack(drawing: ID): Kept | null {
   }
 }
 
+/** The drawings of these rows of the list, and the browser's one kept drawing while a workspace diagram has the stage. */
+function withSlot(rows: readonly RecentDiagram[]): ReadonlySet<ID> {
+  const slot = slotElsewhere()
+  return new Set([...rows.map((row) => row.id), ...(slot ? [slot.id] : [])])
+}
+
 /**
- * Whether this browser keeps the drawing beyond the page: on the list of recent diagrams, or as its one kept
- * drawing while a workspace diagram has the stage (that one is a row of File, Recent diagrams too, and what a
- * page that is loaded anew begins on).
+ * The drawings that this browser keeps beyond the page: a row of the list that storage had no room for is held
+ * by the page alone (`here`), and is none of them. Each asking reads the list from the browser's storage: who
+ * asks of many tabs asks once for them all.
+ */
+export function drawingsKept(): ReadonlySet<ID> {
+  return withSlot(listRecent().filter((row) => row.where === 'stored'))
+}
+
+/**
+ * Whether File, Recent diagrams has a row that opens the drawing, for as long as this page is open: it is on the
+ * list of recent diagrams, or it is the browser's one kept drawing while a workspace diagram has the stage (what
+ * a page that is loaded anew begins on).
  */
 export function browserKeeps(drawing: ID): boolean {
   return hasRecent(drawing) || slotElsewhere()?.id === drawing
@@ -123,7 +138,9 @@ function remember(): void {
   const { strip, kept } = useDocTabs.getState()
   const stage = useDoc.getState()
   const placeOf = (tab: Tab): string | null => (tab.key === strip.front ? linkedAs(stage) : (kept[tab.key]?.workspace ?? null))
-  const remembered = rememberedOf(strip, (tab) => browserKeeps(tab.drawing), placeOf)
+  // A row that the page alone holds too: the next page finds it gone, and says so by its name.
+  const listed = withSlot(listRecent())
+  const remembered = rememberedOf(strip, (tab) => listed.has(tab.drawing), placeOf)
   const nameOf = (tab: Tab): string | undefined => (tab.key === strip.front ? stage.doc.name : kept[tab.key]?.doc.name)
   const names = Object.fromEntries(strip.tabs.filter((tab) => remembered.drawings.includes(tab.drawing)).map((tab) => [tab.drawing, nameOf(tab)]))
   const row = { ...remembered, names }
@@ -182,13 +199,24 @@ function hearAnswer(begun: Waiting, { drawing, at, place }: Asked, answer: Works
 }
 
 /**
- * Asks the workspace for the tabs that show its diagrams, each once. When every answer has come, what did not
- * come back is said in one message, and the row is written as the strip stands then.
+ * How many diagrams the workspace is asked for at once. A request has a bound of time from the moment it is
+ * asked for, and a browser sends only a few to one server at a time: of a hundred asked for together the last
+ * would spend that time waiting for their turn.
+ */
+const ASKED_AT_ONCE = 4
+
+/**
+ * Asks the workspace for the tabs that show its diagrams, each once and a few at a time, left to right. When
+ * every answer has come, what did not come back is said in one message, and the row is written as the strip
+ * stands then.
  */
 function askWorkspace(asked: readonly Asked[], begun: Waiting): void {
   waiting = begun
-  const heard = readWorkspaceDiagrams(asked.map((tab) => tab.place)).map(async (answer, n) => hearAnswer(begun, asked[n], await answer))
-  void Promise.all(heard).then(() => {
+  const toAsk = [...asked]
+  const askInTurn = async (): Promise<void> => {
+    for (let tab = toAsk.shift(); tab !== undefined && waiting === begun; tab = toAsk.shift()) hearAnswer(begun, tab, await readWorkspaceDiagrams([tab.place])[0])
+  }
+  void Promise.all(Array.from({ length: ASKED_AT_ONCE }, askInTurn)).then(() => {
     // A page that has begun again since has its own to wait for.
     if (waiting !== begun) return
     waiting = null
@@ -224,9 +252,10 @@ export function standAgain(): void {
   const { remembered, names } = row
   const stage = useDoc.getState().doc.id
   const read = new Map<ID, Kept>()
+  const listed = new Map(listRecent().map((entry) => [entry.id, entry]))
   for (const drawing of remembered.drawings) {
     // A diagram of the workspace comes from the workspace alone: a copy this browser may hold of it never stands for it.
-    const kept = drawing === stage || placeInWorkspace(remembered, drawing) !== null ? null : readBack(drawing)
+    const kept = drawing === stage || placeInWorkspace(remembered, drawing) !== null ? null : readBack(drawing, listed.get(drawing))
     if (kept) read.set(drawing, kept)
   }
   const { strip, leftOut, asked, standing } = standingAgain(remembered, stage, (drawing) => read.has(drawing))

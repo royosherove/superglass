@@ -3,6 +3,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MAX_TABS } from '../../docTabs/tabs'
 import { openFromText } from '../../persistence'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -86,7 +87,7 @@ describe('the window "Open a factory folder"', () => {
   it('says under its title which tab a drawing takes: a new one, or the one in front where that is empty and unchanged or every tab is taken', async () => {
     await opened(TWO)
     expect(document.querySelector('[role="dialog"]')!.textContent).toContain(
-      'A factory folder is a folder with a factory.yaml at its top. Opening one changes nothing in the folder. Its drawing opens in a new tab, unless the tab in front is empty and unchanged or 8 tabs are open: then it takes the tab in front.',
+      `A factory folder is a folder with a factory.yaml at its top. Opening one changes nothing in the folder. Its drawing opens in a new tab, unless the tab in front is empty and unchanged or ${MAX_TABS} tabs are open: then it takes the tab in front.`,
     )
   })
 

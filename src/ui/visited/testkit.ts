@@ -8,6 +8,7 @@ import { whenDiagramSteady } from '../../scene/diagramTransition'
 import { useUI } from '../../store/uiStore'
 import { NO_TUTORIAL, useTutorial } from '../../tutorials/store'
 import { NOWHERE } from '../../visited/history'
+import { freshTabs, useDocTabs } from '../docTabs/store'
 import { useVisited } from './store'
 
 /**
@@ -33,6 +34,8 @@ export function freshPage(): FakeCamera {
   window.matchMedia = ((query: string) => ({ matches: true, media: query })) as unknown as typeof window.matchMedia
   useTutorial.setState({ ...NO_TUTORIAL })
   const camera = resetApp(drawingWithADiagramInside())
+  // One tab again: a drawing that an earlier test changed keeps its tab, and would come back from there.
+  useDocTabs.setState(freshTabs())
   // A stage for the camera's rule to stand on: it asks for nothing but a frame.
   bridge.store = { getState: () => ({ invalidate: () => {} }) } as unknown as typeof bridge.store
   useVisited.setState({ visited: NOWHERE, going: false, recent: new Set() })

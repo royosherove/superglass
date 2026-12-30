@@ -1,6 +1,6 @@
 import type { CommandDef } from '../../commands/meta'
 import { keyWord } from '../../commands/registry'
-import { closedWith, hasOtherTabs, isFull, isPinned, tabBeside, TABS_WITH_A_KEY, withPin } from '../../docTabs/tabs'
+import { closedWith, hasOtherTabs, isPinned, tabBeside, TABS_WITH_A_KEY, withPin } from '../../docTabs/tabs'
 import { duplicateOf } from '../../docTabs/duplicate'
 import type { Several } from '../../docTabs/tabs'
 import { copyNotSaved, DUPLICATE_HINT, FAMILY_TITLE, goToTitle, KEYWORDS, LANDING_IN_PRACTICE, landingRule, TITLE, WHY_NOT } from '../../docTabs/words'
@@ -14,6 +14,7 @@ import { useUI } from '../../store/uiStore'
 import { savedToWorkspace } from '../agent/words'
 import { SavedNotOpened, saveToWorkspace } from '../agent/workspace'
 import { closeTab, closeTabs, inNewTab, landNext } from './openTabs'
+import { everyTabIsTaken } from './room'
 import { useDocTabs } from './store'
 import { bringToFront, handIsBusy } from './swap'
 import { linkedAs } from './taken'
@@ -62,7 +63,7 @@ const count = (): number => useDocTabs.getState().strip.tabs.length
 /** Why no tab can be made now; undefined where one can. */
 export function noNewTab(): string | undefined {
   if (inPractice()) return WHY_NOT.practice
-  return isFull(useDocTabs.getState().strip) ? WHY_NOT.full : undefined
+  return everyTabIsTaken() ? WHY_NOT.full : undefined
 }
 
 /** Why there is no other tab to go to or to close; undefined where there is. */

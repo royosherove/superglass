@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { LONGEST_FOUND_ID } from '../src/api/fields'
+import { WHY_NOT } from '../src/docTabs/words'
 import { startServer } from './app'
 import type { RunningServer } from './app'
 import { answeringPage, PAGE_SHOWS } from './testing/answeringPage'
@@ -68,10 +69,10 @@ describe('a list of view actions that opens another diagram of the workspace', (
     const first = await answeringPage(running.url, 'orders', { client: 'browser-open01' })
     const second = await answeringPage(running.url, 'orders', { client: 'browser-open02' })
     const asking = post({ actions: [SHOW_ALL, open('checkout')], report: true })
-    const taken = await second.takes(() => ['done', 'refused: Up to 8 diagrams are open: close one first.'])
+    const taken = await second.takes(() => ['done', `refused: ${WHY_NOT.full}.`])
     const { status, body } = await asking
     expect(taken.actions).toEqual([SHOW_ALL, open('checkout')])
-    expect([status, body.tabs, body.did, body.shows]).toEqual([200, 1, ['done', 'refused: Up to 8 diagrams are open: close one first.'], undefined])
+    expect([status, body.tabs, body.did, body.shows]).toEqual([200, 1, ['done', `refused: ${WHY_NOT.full}.`], undefined])
     // The page stayed: what it shows is said of the diagram that was asked, and why the list went to it alone.
     expect(body.sees.endsWith(onePageSaid(2, 'another diagram is opened on one page'))).toBe(true)
     expect(onePageSaid(2, 'another diagram is opened on one page')).toBe(' 2 pages have it open; another diagram is opened on one page, so this list went to this one alone.')

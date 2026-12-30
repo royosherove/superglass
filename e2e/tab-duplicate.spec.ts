@@ -16,8 +16,8 @@ test.use({ viewport: { width: 1280, height: 720 } })
 const TAB = '.doc-tabs [role="tab"]'
 const FILE = 'src/persistence/testing/old/dev-workflow.arch3d.json'
 /** How many tabs can be open at once, and what a row that would make one more says then. */
-const MAX_TABS = 8
-const EVERY_TAB_IS_OPEN = '8 tabs are open, the most there can be: close one first'
+const MAX_TABS = 100
+const EVERY_TAB_IS_OPEN = '100 tabs are open, the most there can be: close one first'
 const HINT = 'A copy of this diagram in a new tab, as a diagram of its own'
 const UIS = [
   ['the advanced UI', ''],
@@ -134,7 +134,7 @@ for (const [ui, query] of UIS) {
     await expect.poll(async () => (await tabs(page)).map((name) => name.replace(/\*$/, ''))).toEqual(['Agent platform 2027', 'Plan', 'Plan copy 2', 'Plan copy', 'Costs', 'Costs copy'])
   })
 
-  test(`${ui}: with eight tabs open Duplicate tab is grey and says why, as New tab does; the list of commands finds Duplicate tab once tab is typed and copies the tab in front; Duplicate of a selected shape still leads for duplicate`, async ({ page }) => {
+  test(`${ui}: with every tab taken Duplicate tab is grey and says why, as New tab does; the list of commands finds Duplicate tab once tab is typed and copies the tab in front; Duplicate of a selected shape still leads for duplicate`, async ({ page }) => {
     await openApp(page, query)
     await openFile(page, 'Plan')
     expect(await firstRowFor(page, 'duplicate tab')).toBe('tabs.duplicate')
@@ -148,12 +148,16 @@ for (const [ui, query] of UIS) {
     await page.keyboard.press('Escape')
     await expect(page.locator('.palette__field input')).toHaveCount(0)
 
-    for (let open = 3; open < MAX_TABS; open++) {
-      await viewAtRest(page)
-      await pressChord(page, 'Alt+Mod+T', 'windows')
-      await expect(page.locator(TAB)).toHaveCount(open + 1)
-    }
     await viewAtRest(page)
+    await pressChord(page, 'Alt+Mod+T', 'windows')
+    await expect(page.locator(TAB)).toHaveCount(4)
+    await page.evaluate((more) => {
+      for (let made = 0; made < more; made++) window.__app.runCommand('tabs.new')
+    }, MAX_TABS - 4)
+    await expect(page.locator(TAB)).toHaveCount(MAX_TABS)
+    await viewAtRest(page)
+    // The row has rolled to the last tab: this one is brought into sight for the pointer.
+    await tabNamed(page, 'Plan').scrollIntoViewIfNeeded()
     await rightClick(page, tabNamed(page, 'Plan'))
     await expect(row(page, 'tabs.duplicate')).toHaveAttribute('aria-disabled', 'true')
     await expect(row(page, 'tabs.duplicate')).toContainText(EVERY_TAB_IS_OPEN)

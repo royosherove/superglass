@@ -30,11 +30,11 @@ export interface Strip {
 }
 
 /**
- * How many tabs can be open at once. Each costs its diagram and its Undo steps in the page's memory and a copy
- * in the browser's storage, which the list of recent diagrams keeps beyond its own places; and each needs room
- * on the strip for a name that can be read: eight at their narrowest stand with "+" in a window 1,024 px wide.
+ * How many tabs can be open at once, those of drawings and those of diagrams inside shapes (./places.ts)
+ * counted together. Each tab of a drawing costs its diagram and its Undo steps in the page's memory and a copy in the
+ * browser's storage, which the list of recent diagrams keeps beyond its own places.
  */
-export const MAX_TABS = 8
+export const MAX_TABS = 100
 
 /**
  * How many tabs that came by themselves, for diagrams that an agent made, can stand at once before a person has
@@ -71,8 +71,9 @@ export function tabOf(strip: Strip, drawing: ID): Tab | undefined {
   return strip.tabs.find((tab) => tab.drawing === drawing)
 }
 
-export function isFull(strip: Strip): boolean {
-  return strip.tabs.length >= MAX_TABS
+/** Whether every tab is taken, with `places` tabs of diagrams inside shapes beside those of the strip. */
+export function isFull(strip: Strip, places: number): boolean {
+  return strip.tabs.length + places >= MAX_TABS
 }
 
 /** Whether a tab is open beside the one in front: with one tab there is none to go to, and the last tab never closes. */

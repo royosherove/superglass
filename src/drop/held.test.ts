@@ -23,12 +23,12 @@ describe('the hint while files are held that are not all pictures, SVG or a diag
 
   it('says of a held file of no type all it may be, a 3D model first: few systems have a type for one', () => {
     expect(heldHint([''])).toBe('Drop to add this 3D model or file, or to open a diagram')
-    expect(heldHint(['', ''])).toBe('Drop to add these 3D models or files, or to open a diagram')
+    expect(heldHint(['', ''])).toBe('Drop to add these 3D models or files, or to open diagrams')
   })
 
   it('names a recorded run too in the AI factory interface, where a file of no type may be one', () => {
     expect(heldHint([''], true)).toBe('Drop to add this 3D model or file, or to open a diagram or a recorded run')
-    expect(heldHint(['', ''], true)).toBe('Drop to add these 3D models or files, or to open a diagram or a recorded run')
+    expect(heldHint(['', ''], true)).toBe('Drop to add these 3D models or files, or to open diagrams or a recorded run')
     // A type that names the file reads the same in both interfaces.
     for (const types of [['model/stl'], ['application/pdf'], ['', 'model/stl'], []]) expect(heldHint(types, true)).toBe(heldHint(types))
   })
@@ -58,7 +58,7 @@ describe('the hint while files are held that are not all pictures, SVG or a diag
     const held = (...types: string[]): string => heldHint(types, false, graphs)
     expect(held('text/vnd.graph')).toBe('Drop to open this diagram, or to add any other file as a file')
     expect(held('text/vnd.graph', 'application/pdf')).toBe('Drop to open a diagram, or to add any other files as files')
-    expect(held('text/vnd.graph', 'text/vnd.graph')).toBe('Drop to open a diagram, or to add any other files as files')
+    expect(held('text/vnd.graph', 'text/vnd.graph')).toBe('Drop to open diagrams, or to add any other files as files')
     expect(heldHint(['text/vnd.graph'], true, graphs)).toBe(held('text/vnd.graph'))
   })
 

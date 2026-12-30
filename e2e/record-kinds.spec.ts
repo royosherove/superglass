@@ -1959,10 +1959,11 @@ test('Hover shows a small card with the name of what the pointer rested on where
     [shape, pictures(shape.id)],
     [connector, pictures(connector.id)],
   ] as const) {
-    expect(gone).toBeGreaterThan(came + 2)
+    expect(gone).toBeGreaterThan(came + 4)
     const bare = await paper(without.bytes, came, thing)
-    for (const index of [0, came - 1, gone, film.pictures - 1]) expect(await paper(shown.bytes, index, thing)).toBeLessThan(bare + 40)
-    for (const index of [came, gone - 1]) expect(await paper(shown.bytes, index, thing)).toBeGreaterThan(bare + 400)
+    // A GIF counts its time in hundredths of a second: the picture at which a card comes or goes is known to one picture.
+    for (const index of [0, came - 2, gone + 1, film.pictures - 1]) expect(await paper(shown.bytes, index, thing)).toBeLessThan(bare + 40)
+    for (const index of [came + 1, gone - 2]) expect(await paper(shown.bytes, index, thing)).toBeGreaterThan(bare + 400)
   }
   expect(errors).toEqual([])
 })

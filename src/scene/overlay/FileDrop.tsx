@@ -5,7 +5,7 @@ import { layerForNewShapes } from '../../commands/context'
 import { footprintOfPicture } from '../../commands/images'
 import { keyWord } from '../../commands/registry'
 import { carriesFiles, droppedFiles } from '../../drop/carried'
-import { isNoDiagram } from '../../drop/noDiagram'
+import { WHILE_OPENING } from '../../drop/diagramsSaid'
 import { becomes, besideLast, FILE_SHAPE, typeTold } from '../../drop/plan'
 import { isCad, isOtherProgram, LISTS, pictureType, tell, TELL_BYTES } from '../../drop/tell'
 import type { Lists, Told } from '../../drop/tell'
@@ -30,6 +30,8 @@ import { Button } from '../../ui/kit'
 import { placeOwnShape } from '../../ui/myShapes/place'
 import { addAsPictureInstead, standingOffer, useOfferedShape, useOfferPlace } from './asPicture'
 import { ConvertingBar } from './ConvertingBar'
+import { asksOfFile, diagramsAmong, isOpeningDiagrams, openDiagrams, textIsNoDiagram } from './dropDiagrams'
+import type { KeptInstead } from './dropDiagrams'
 import { cascade, describeDrag, dragHint, firstOfDrop, flatFallbackMessage, formatTold, formsSaidOnce, leftOutMessage, noDiagramsOf, planDrop, skippedMessage, stoppedMessage, withFileShapes, withRest } from './dropFiles'
 import type { DragContent, DropPlan, DroppedPicture } from './dropFiles'
 import { takeImports } from './dropImports'
@@ -47,7 +49,7 @@ import { sayTaken } from './takenSaid'
  * Dropping files on the stage: an SVG becomes a shape made of that picture where it was dropped (a flat picture
  * with Alt held), other pictures become image shapes, a file of parts becomes a figure that stands, a 3D model
  * that is read becomes a shape that stands (modelDrop.ts), a Superglass
- * file is opened, and any other file becomes a file shape that holds it. Where the Superglass server is, a picture
+ * file is opened, several of them each in a tab of its own (dropDiagrams.ts), and any other file becomes a file shape that holds it. Where the Superglass server is, a picture
  * and such a file are uploaded to it (storedDrop.ts). What a file is, is told by its first bytes
  * (src/drop/tell.ts), not by its name. What was taken is said in one sentence. One drop adds its first files, up
  * to the most of one drop, and says how many it left out; Esc ends it at its next file (dropUnderWay.ts).
@@ -331,15 +333,6 @@ async function asRecordedRun(plan: DropPlan<File>, told: ReadonlyMap<File, Told>
   return plan
 }
 
-/** Whether the whole text of a file is no diagram at all. One that cannot be read is left to the opener, which says why. */
-async function textIsNoDiagram(file: File): Promise<boolean> {
-  try {
-    return isNoDiagram(await file.text())
-  } catch {
-    return false
-  }
-}
-
 /**
  * Reads a file of another diagram tool that a drop brought, by the reader of its format, into a tab of its own.
  * One that cannot be read at all is said so, as a diagram that cannot be opened is.
@@ -380,7 +373,8 @@ async function carriedDrawing(picture: File, lists: Lists): Promise<DrawioEnded>
  * files than one drop adds the first are taken (`firstOfDrop`), and the last sentence says how many were left
  * out. A file of another diagram tool is read by the rule of dropImports.ts. One SVG picture that carries a
  * draw.io drawing, let go alone with Alt not held, opens as that drawing; in every other case it is the picture
- * that any SVG is. `client`: where they were let go.
+ * that any SVG is. Several diagrams are opened each in a tab of its own (dropDiagrams.ts), and nothing is added
+ * beside them. `client`: where they were let go.
  * `stands`: told when the first of them stands as a shape or was told why it does not. `lists`: the formats of
  * other diagram tools and the files that are never read.
  */
@@ -401,6 +395,19 @@ async function receive(dropped: File[], client: { x: number; y: number } | undef
   const factory = useUI.getState().appMode === 'factory'
   // A model among the first files may read a file past them as a part of itself: it is handed the whole drop.
   const options = { flat, traces: factory, told, beside: [...files, ...rest], lists }
+  const among = await diagramsAmong(files, options, asksOfFile(lists))
+  // Asked here, with nothing waited for between it and the first opening: two drops of one moment are told apart too.
+  if (isOpeningDiagrams()) return notify(WHILE_OPENING)
+  const isAmong = (file: File): boolean => among.diagrams.includes(file) || among.runs.includes(file)
+  let kept: KeptInstead | null = null
+  if (among.diagrams.length > 1) {
+    kept = await openDiagrams(among, options.beside.filter((file) => !isAmong(file)).map(({ name }) => name), options)
+    if (kept === null) return
+    // None of them was opened and each is kept as a file: the drop goes on, and no reader is asked a second time.
+    for (const file of among.diagrams) told.set(file, 'import-kept')
+  }
+  // Beside a recorded run the one diagram is the first that is planned: it opens, whichever of the two came first.
+  const inTurn = among.diagrams.length === 1 && among.runs.length > 0 ? [...among.diagrams, ...files.filter((file) => file !== among.diagrams[0])] : files
   const plans = async (left: readonly File[]): Promise<DropPlan<File> | 'done'> => {
     const plan = planDrop(left, options)
     const next = factory ? await asRecordedRun(plan, told, lists) : plan
@@ -411,10 +418,11 @@ async function receive(dropped: File[], client: { x: number; y: number } | undef
     for (const file of none) told.set(file, 'no-diagram')
     return none.length > 0 ? planDrop(left, options) : next
   }
-  const imports = await takeImports(files, options, plans, readImport)
+  const taken = await takeImports(inTurn, options, plans, readImport)
+  const imports = kept ? { ...taken, said: new Map([...taken.said, ...kept.said]), unkept: new Map([...taken.unkept, ...kept.unkept]) } : taken
   // A recorded run took the drop; or a file that is no plain text was not opened: it has said why, and nothing is kept or added.
   if (imports.plan === 'done' || imports.ended === 'refused') return
-  const plan = withRest(withFileShapes(imports.plan, files), rest)
+  const plan = withRest(withFileShapes(imports.plan, inTurn), rest)
   // One file of another 3D program is larger than the store takes: what to export is said once for all of them, at
   // the head of that error, so no file of the drop says it for itself: each goes on as a file that nothing told.
   const once = formsSaidOnce(plan, (file) => (imports.never.has(file) ? undefined : told.get(file)))

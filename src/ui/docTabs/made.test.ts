@@ -221,7 +221,7 @@ describe('many diagrams that an agent made at once', () => {
     expect(tabNames()).toEqual(['Plan*', 'Made 1', 'Made 2', 'Made 3'])
   })
 
-  it('never take the last free place of the strip: at seven tabs a news lays none, "New tab" still makes one, and the sentence of every tab taken is not said', async () => {
+  it('never take the last free place of the strip: with one tab still to be had a news lays none, "New tab" still makes one, and the sentence of every tab taken is not said', async () => {
     await onThePlan()
     for (let n = 2; n < MAX_TABS; n += 1) {
       landNext('tab')

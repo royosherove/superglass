@@ -7,8 +7,8 @@ import { WHY_NO_PLACE } from '../../docTabs/words'
 import { LINKED_DIAGRAM_CONCEPT } from '../../model/linkedDiagram'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { openPlaceOf } from '../../ui/docTabs/placeTabs'
-import { useDocTabs } from '../../ui/docTabs/store'
+import { freshTabs, useDocTabs } from '../../ui/docTabs/store'
+import { fillTheStrip } from '../../ui/docTabs/testkit'
 import type { MenuActionItem, MenuItem } from '../../ui/kit'
 import { buildContextMenu } from './contextMenu'
 import { actions, everyRow, idOutline, rowsUnder } from './menuTestkit'
@@ -56,7 +56,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   resetApp()
-  useDocTabs.setState({ places: [] })
+  useDocTabs.setState(freshTabs())
 })
 
 describe('the row that gives the diagram inside a shape its tab', () => {
@@ -98,11 +98,10 @@ describe('the row that gives the diagram inside a shape its tab', () => {
     expect(tabRow(menuOf(...make()))).toBeUndefined()
   })
 
-  it('is greyed with the reason of the command under its words where the strip holds as many such tabs as it can', () => {
-    const shapes = ['rack one', 'rack two', 'rack three', 'rack four', 'rack five'].map((label, index) => shape(`rack${index}`, label, true))
-    for (const id of shapes.slice(0, 4)) openPlaceOf(id)
-    expect(tabbedWays()).toHaveLength(4)
-    expect(tabRow(menuOf(shapes[4]))).toMatchObject({ disabled: true, description: WHY_NO_PLACE.full })
+  it('is greyed with the reason of the command under its words where every tab is taken', () => {
+    const rack = shape('rack', 'rack', true)
+    fillTheStrip()
+    expect(tabRow(menuOf(rack))).toMatchObject({ disabled: true, description: WHY_NO_PLACE.full })
   })
 })
 

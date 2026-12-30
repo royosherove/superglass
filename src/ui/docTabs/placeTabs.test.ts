@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MAX_PLACE_TABS } from '../../docTabs/places'
-import { oneTab } from '../../docTabs/tabs'
+import { MAX_TABS, oneTab } from '../../docTabs/tabs'
 import { noShapeOpens, VIEW_STAYS, WHY_NO_PLACE, WHY_NOT } from '../../docTabs/words'
 import { useRun } from '../../factory'
 import { createNode } from '../../model/defaults'
@@ -16,10 +15,11 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { UIState } from '../../store/uiStore'
 import { openWay } from '../../visited/standing'
+import { noNewTab } from './commands'
 import { landNext } from './openTabs'
 import { closePlace, goToPlace, goToTop, openPlaceHere, openPlaceOf, placesOnStrip, whyNoPlaceHere, whyNoPlaceOf } from './placeTabs'
 import { useDocTabs } from './store'
-import { freshPage, keyOf, open, openChanged, placeKey as tabOf, settled, shapeWithDiagram, tabNames } from './testkit'
+import { fillTheStrip, freshPage, keyOf, open, openChanged, placeKey as tabOf, settled, shapeWithDiagram, tabNames } from './testkit'
 
 // The workspace's own opener, as it is: one row has it answer with a drawing that changed behind its tab.
 vi.mock('../../remote/sync', async (original) => {
@@ -136,13 +136,28 @@ describe('asking for a tab of the diagram inside a shape', () => {
   })
 
   it('refuses one more than the strip can hold, until a shape that had a tab is deleted', () => {
-    const shapes = Array.from({ length: MAX_PLACE_TABS + 1 }, (_, n) => shapeWithDiagram(`Shape ${n + 1}`))
-    const keys = shapes.slice(0, MAX_PLACE_TABS).map((shape) => tabOf(openPlaceOf(shape)))
-    expect(openPlaceOf(shapes[MAX_PLACE_TABS])).toEqual({ why: WHY_NO_PLACE.full })
+    const shapes = [1, 2, 3, 4, 5].map((n) => shapeWithDiagram(`Shape ${n}`))
+    fillTheStrip(4)
+    const keys = shapes.slice(0, 4).map((shape) => tabOf(openPlaceOf(shape)))
+    expect(openPlaceOf(shapes[4])).toEqual({ why: WHY_NO_PLACE.full })
     expect(places().map((place) => place.key)).toEqual(keys)
     store().removeNodes([shapes[1]])
-    const fifth = tabOf(openPlaceOf(shapes[MAX_PLACE_TABS]))
+    const fifth = tabOf(openPlaceOf(shapes[4]))
     expect(places().map((place) => place.key)).toEqual([keys[0], keys[2], keys[3], fifth])
+  })
+
+  it('leaves no room for a tab of a drawing once every tab is taken; a new tab takes the room of one whose shape is deleted', () => {
+    const shapes = [1, 2].map((n) => shapeWithDiagram(`Shape ${n}`))
+    fillTheStrip(2)
+    const keys = shapes.map((shape) => tabOf(openPlaceOf(shape)))
+    expect(noNewTab()).toBe(WHY_NOT.full)
+    store().removeNodes([shapes[0]])
+    expect(noNewTab()).toBeUndefined()
+    landNext('tab')
+    open(diagram('One more'))
+    expect(places().map((place) => place.key)).toEqual([keys[1]])
+    expect(useDocTabs.getState().strip.tabs.length + places().length).toBe(MAX_TABS)
+    expect(noNewTab()).toBe(WHY_NOT.full)
   })
 })
 

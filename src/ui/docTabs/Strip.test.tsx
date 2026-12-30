@@ -7,11 +7,12 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { splitDefs } from '../../commands/meta'
 import { registerCommands, runCommand, unregisterCommands } from '../../commands/registry'
 import { MAX_TABS } from '../../docTabs/tabs'
-import { closeLabel, KEPT, PINNED, STRIP_NAME, TAB_MENU, TITLE, WHY_NOT } from '../../docTabs/words'
+import { closeLabel, KEPT, LIST, PINNED, STRIP_NAME, TAB_MENU, tabsCounted, TITLE, WHY_NOT } from '../../docTabs/words'
 import { useRun } from '../../factory'
 import { tabSaid } from '../../flags/words'
 import { shutdownPersistence } from '../../persistence'
 import { removeRecent } from '../../persistence/recent'
+import { RECENT_KEY } from '../../persistence/storage'
 import { diagram, edit, recordToasts } from '../../persistence/testing/app'
 import { useDoc } from '../../store/docStore'
 import { clearFlag, clearFlags, flagsOf, noteOutsideChange } from '../../store/flags'
@@ -23,7 +24,8 @@ import { landNext } from './openTabs'
 import { goToPlace, openPlaceOf } from './placeTabs'
 import { useDocTabs } from './store'
 import { DocTabs, ofKept } from './Strip'
-import { freshPage, keyOf, open, openChanged, placeKey, settled, shapeWithDiagram, tabNames, walksEnded } from './testkit'
+import { bringToFront } from './swap'
+import { fillTheStrip, freshPage, keyOf, open, openChanged, placeKey, settled, shapeWithDiagram, tabNames, walksEnded } from './testkit'
 
 vi.mock('../../samples', async () => (await import('../../persistence/testing/app')).fakeSamplesModule())
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -275,6 +277,189 @@ describe('the strip of open diagrams', () => {
       open(diagram('Example'))
     })
     expect(crosses().map((cross) => cross.getAttribute('aria-label'))).toEqual(['Close “Mine”', 'Close “Example”'])
+  })
+})
+
+/** A tab at its narrowest, and the room of the row, as the row's stand-in for a layout has them. */
+const TAB_WIDTH = 92
+const ROW_WIDTH = 920
+
+/** The row of tabs measures as a browser lays it: every tab at its narrowest, in a row `ROW_WIDTH` wide without the list's button. */
+function laidOut(): void {
+  const isRow = (el: Element): boolean => el.classList.contains('doc-tabs__row')
+  const listStands = (): boolean => host.querySelector('.doc-tabs__list') !== null
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('doc-tabs__list') ? 28 : 0
+  })
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) {
+    return isRow(this) ? ROW_WIDTH - (listStands() ? 28 : 0) : 0
+  })
+  vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(function (this: Element) {
+    return isRow(this) ? Math.max(this.clientWidth, this.children.length * TAB_WIDTH) : 0
+  })
+}
+
+describe('a strip with more tabs than its row shows', () => {
+  const row = () => host.querySelector<HTMLElement>('.doc-tabs__row')!
+  const listButton = () => host.querySelector<HTMLButtonElement>('.doc-tabs__list')
+  const field = () => document.querySelector<HTMLInputElement>('.doc-tabs-list input')!
+  const rows = () => [...document.querySelectorAll<HTMLElement>('.doc-tabs-list [role="option"]')]
+  const inHand = () => rows().find((one) => one.getAttribute('aria-selected') === 'true')?.querySelector('.doc-tabs-list__name')?.textContent
+  const count = () => document.querySelector('.doc-tabs-list [role="status"]')?.textContent
+  const type = (text: string) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field(), text)
+      field().dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  let shownToo: string[]
+
+  beforeEach(() => {
+    laidOut()
+    shownToo = []
+    Element.prototype.scrollIntoView = function (this: Element) {
+      if (this.classList.contains('doc-tabs__tab')) shownToo.push(this.querySelector('.doc-tabs__label')?.textContent ?? '')
+    }
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+  })
+
+  /** The strip with every tab taken: "Harbour" and "Mine", with changes, among tabs of untouched diagrams. */
+  const everyTab = () =>
+    doing(() => {
+      openChanged('Harbour')
+      openChanged('Mine')
+      fillTheStrip()
+    })
+
+  it('has no button for a list while the tabs fit, and has it after “+” once they do not', async () => {
+    await doing(() => {
+      open(diagram('Plan'))
+      fillTheStrip(MAX_TABS - 10)
+    })
+    expect(tabs()).toHaveLength(10)
+    expect(listButton()).toBeNull()
+    await doing(() => void pressOn(plus()!))
+    expect([listButton()?.getAttribute('aria-label'), listButton()?.getAttribute('aria-expanded'), listButton()?.previousElementSibling]).toEqual([LIST.button, 'false', plus()])
+    // One tab fewer: they fit once the room of the button is theirs again, and it goes.
+    await doing(() => void pressOn(crosses()[0]))
+    expect(tabs()).toHaveLength(10)
+    expect(listButton()).toBeNull()
+  })
+
+  it('keeps “+” and that button out of the row that rolls', async () => {
+    await everyTab()
+    expect([plus()?.parentElement, listButton()?.parentElement].map((parent) => parent === strip())).toEqual([true, true])
+    expect(row().querySelectorAll('[role="tab"]')).toHaveLength(MAX_TABS)
+  })
+
+  it('says at which ends more tabs lie, as it is rolled', async () => {
+    await everyTab()
+    const ends = () => [row().hasAttribute('data-before'), row().hasAttribute('data-after')]
+    const rollTo = (left: number) => act(() => void ((row().scrollLeft = left), row().dispatchEvent(new Event('scroll', { bubbles: true }))))
+    expect(ends()).toEqual([false, true])
+    rollTo(400)
+    expect(ends()).toEqual([true, true])
+    rollTo(row().scrollWidth - row().clientWidth)
+    expect(ends()).toEqual([true, false])
+  })
+
+  it('is rolled by the wheel, and not by one held with Ctrl or turned sideways', async () => {
+    await everyTab()
+    const wheel = (turned: WheelEventInit) => act(() => void tabs()[3].dispatchEvent(new WheelEvent('wheel', { bubbles: true, ...turned })))
+    wheel({ deltaY: 120 })
+    expect(row().scrollLeft).toBe(120)
+    wheel({ deltaY: 3, deltaMode: WheelEvent.DOM_DELTA_LINE })
+    expect(row().scrollLeft).toBe(120 + 96)
+    wheel({ deltaY: 120, ctrlKey: true })
+    wheel({ deltaX: 50, deltaY: 4 })
+    expect(row().scrollLeft).toBe(120 + 96)
+  })
+
+  it('brings the tab in front into sight whichever way it came to the front: a key, an opening, a tab that closed', async () => {
+    await everyTab()
+    const last = `Filler ${MAX_TABS}`
+    shownToo = []
+    await doing(() => void bringToFront(keyOf(last)))
+    expect(shownToo.at(-1)).toBe(last)
+    await doing(() => void pressOn(crosses().at(-1)!))
+    expect(shownToo.at(-1)).toBe(`Filler ${MAX_TABS - 1}`)
+    await doing(() => void open(diagram('From the examples')))
+    expect(shownToo.at(-1)).toBe('From the examples')
+  })
+
+  it('stays rolled where it is while the tab in front stays: a tab that comes behind moves nothing', async () => {
+    await doing(() => {
+      open(diagram('Plan'))
+      fillTheStrip(1)
+    })
+    shownToo = []
+    await doing(() => fillTheStrip())
+    expect(tabs()).toHaveLength(MAX_TABS)
+    expect(shownToo).toEqual([])
+  })
+
+  it('is walked by the keys to “+” and then to the button of the list, and back', async () => {
+    await everyTab()
+    act(() => tabs()[MAX_TABS - 1].focus())
+    act(() => void key(document.activeElement!, 'ArrowRight'))
+    expect(document.activeElement).toBe(plus())
+    act(() => void key(document.activeElement!, 'ArrowRight'))
+    expect(document.activeElement).toBe(listButton())
+    act(() => void key(document.activeElement!, 'ArrowRight'))
+    expect(document.activeElement).toBe(listButton())
+    act(() => void key(document.activeElement!, 'ArrowLeft'))
+    expect(document.activeElement).toBe(plus())
+  })
+
+  it('opens the list with the keyboard in its field, on the tab in front, and finds a tab by a part of its name: Enter goes there and the list closes', async () => {
+    await everyTab()
+    act(() => void pressOn(listButton()!))
+    expect(document.activeElement).toBe(field())
+    expect([rows().length, inHand(), count(), listButton()?.getAttribute('aria-expanded')]).toEqual([MAX_TABS, 'Mine', tabsCounted(MAX_TABS, MAX_TABS), 'true'])
+    type('harb')
+    expect([rows().length, inHand(), count()]).toEqual([1, 'Harbour', tabsCounted(1, MAX_TABS)])
+    expect(field().getAttribute('aria-activedescendant')).toBe(rows()[0].id)
+    await doing(() => void key(field(), 'Enter'))
+    expect(tabNames()[0]).toBe('Harbour*')
+    expect(field()).toBeNull()
+  })
+
+  it('walks its rows with Up and Down, stops at the ends, and says where no tab has the name', async () => {
+    await everyTab()
+    act(() => void pressOn(listButton()!))
+    type('filler 1')
+    const named = rows().map((one) => one.querySelector('.doc-tabs-list__name')?.textContent)
+    // The names that begin so, in the strip's order, before any that only hold the words.
+    expect(named.slice(0, 3)).toEqual(['Filler 10', 'Filler 11', 'Filler 12'])
+    act(() => void key(field(), 'ArrowUp'))
+    expect(inHand()).toBe('Filler 10')
+    act(() => void key(field(), 'ArrowDown'))
+    expect(inHand()).toBe('Filler 11')
+    for (const _ of named) act(() => void key(field(), 'ArrowDown'))
+    expect(inHand()).toBe(named.at(-1))
+    type('no such name')
+    expect([rows().length, count(), field().hasAttribute('aria-activedescendant')]).toEqual([0, LIST.none, false])
+    await doing(() => void key(field(), 'Enter'))
+    expect(field()).not.toBeNull()
+  })
+
+  it('lists the tab of a diagram inside a shape after its drawing’s, with the drawing’s name, and goes into it', async () => {
+    await doing(() => {
+      open(diagram('Plan'))
+      const shape = shapeWithDiagram('Billing')
+      placeKey(openPlaceOf(shape))
+      fillTheStrip()
+    })
+    act(() => void pressOn(listButton()!))
+    expect(rows().slice(0, 2).map((one) => one.textContent)).toEqual([`Plan${LIST.lit}`, `Inside Billing${LIST.within('Plan')}`])
+    await doing(() => rows()[1].click())
+    expect(useDoc.getState().doc.openDiagramId ?? null).not.toBeNull()
+    act(() => void pressOn(listButton()!))
+    await doing(() => rows()[0].click())
+    expect(useDoc.getState().doc.openDiagramId ?? null).toBeNull()
   })
 })
 
@@ -634,5 +819,25 @@ describe('a pinned tab', () => {
     await doing(() => void runCommand(TABS.pin))
     await doing(() => void tabs()[0].dispatchEvent(new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 })))
     expect(names()).toEqual(['First*'])
+  })
+})
+
+describe('what a drawing of the strip reads of the browser’s storage', () => {
+  it('is the list of recent diagrams once for all its tabs, however many there are', async () => {
+    /** How often the list is read as the strip with `count` changed diagrams behind the one in front is drawn. */
+    const readsWith = async (count: number): Promise<number> => {
+      await doing(() => {
+        for (let at = tabs().length; at <= count; at++) openChanged(`Plan ${at}`)
+      })
+      expect(marks().filter((mark) => mark === 'changes').length).toBeGreaterThanOrEqual(count - 1)
+      const read = vi.spyOn(Storage.prototype, 'getItem')
+      act(() => root.render(<DocTabs key={count} />))
+      const reads = read.mock.calls.filter(([key]) => key === RECENT_KEY).length
+      read.mockRestore()
+      return reads
+    }
+    const few = await readsWith(3)
+    expect(few).toBeGreaterThan(0)
+    expect(await readsWith(40)).toBe(few)
   })
 })

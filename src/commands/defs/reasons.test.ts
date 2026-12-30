@@ -196,7 +196,7 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [/^This tab is pinned already$/, () => isPinned(useDocTabs.getState().strip, useDocTabs.getState().strip.front)],
   [/^This tab is not pinned$/, () => !isPinned(useDocTabs.getState().strip, useDocTabs.getState().strip.front)],
   [/^There is no tab \d$/, () => useDocTabs.getState().strip.tabs.length < TABS_WITH_A_KEY],
-  [/^\d+ tabs are open, the most there can be: close one first$/, () => isFull(useDocTabs.getState().strip)],
+  [/^\d+ tabs are open, the most there can be: close one first$/, () => isFull(useDocTabs.getState().strip, useDocTabs.getState().places.length)],
   [/^A practice drawing has no tabs$/, () => inPractice()],
   // An explanation's rows (src/ui/explain/commands.ts): taking one off, and using one shape's for the shapes like it.
   // A sticky note as Markdown (src/ui/noteDoc/noteDocCommands.ts): one sticky note and nothing else.

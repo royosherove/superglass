@@ -27,7 +27,7 @@ const FILE = 'Drop to add this file as a shape that holds it'
 const FILES = 'Drop to add these files as shapes that hold them'
 const ADD = 'Drop to add as shapes (pictures, SVG drawings, 3D models, shapes written as parts; any other file as a file)'
 const UNTYPED = 'Drop to add this 3D model or file, or to open a diagram'
-const UNTYPEDS = 'Drop to add these 3D models or files, or to open a diagram'
+const UNTYPEDS = 'Drop to add these 3D models or files, or to open diagrams'
 
 /** The longest hint over the stage has so many letters: a new one has no more. */
 const MOST_LETTERS = 109

@@ -9,6 +9,7 @@ import { answeringPage } from '../server/testing/answeringPage'
 import { Backend } from './backend'
 import { DID, HELD_FOR_TALK_SAID, HELD_PRESENTING, SHOW_ONLY_FIELDS } from '../src/api/view'
 import { createMcpServer } from './server'
+import { WHY_NOT } from '../src/docTabs/words'
 
 /**
  * The tools an agent steers and reads the VIEW with, and the tool that changes things by rule: driven by the
@@ -314,9 +315,9 @@ describe('set_view with "drawing": another diagram of the workspace', () => {
   it('says where the page stayed and why: the sentence of the page is the error', async () => {
     const page = await answeringPage(base, 'factory', { client: 'browser-open02' })
     const asking = call('set_view', { id: 'factory', drawing: 'checkout' })
-    await page.takes(() => ['refused: Up to 8 diagrams are open: close one first.'])
+    await page.takes(() => [`refused: ${WHY_NOT.full}.`])
     const answer = await asking
-    expect([answer.isError, answer.text.includes('Up to 8 diagrams are open: close one first.'), answer.text.includes('Asked for')]).toEqual([true, true, false])
+    expect([answer.isError, answer.text.includes(`${WHY_NOT.full}.`), answer.text.includes('Asked for')]).toEqual([true, true, false])
     page.close()
   })
 

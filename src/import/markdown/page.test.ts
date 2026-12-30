@@ -35,7 +35,7 @@ describe('what the pages say of a Markdown file', () => {
     expect(section).toContain('Superglass tries the first eight such blocks in their order. The first of them that opens becomes the diagram')
     expect(MARKDOWN_LIMITS.blocksTried).toBe(8)
     expect(section).toContain('Choose the file in "Open diagram", or drop it on the drawing by itself.')
-    expect(section).toContain('A Markdown file that you drop with no diagram that opens, or one that you drop together with other files, is kept as a file.')
+    expect(section).toContain('A Markdown file that you drop with no diagram that opens, or one that you drop together with pictures or other files, is kept as a file. Together with diagrams it opens too, if it holds one.')
     expect(section).toContain('If you choose a file with no diagram that opens in "Open diagram", nothing is opened.')
     expect(section).toContain("The command line and an agent's tool do not look for fenced blocks.")
     expect(section).toContain("The agent's tool takes no path that ends so.")

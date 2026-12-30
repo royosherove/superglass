@@ -8,6 +8,7 @@ import type { CommandEntry, MenuSpec } from '../chrome/menuSpec'
 import { DOCUMENT_OPEN } from '../deliver/commands'
 import { goToId, TABS } from '../docTabs/commands'
 import { useDocTabs } from '../docTabs/store'
+import { drawingsKept } from '../docTabs/remembered'
 import { ofKept } from '../docTabs/Strip'
 import type { MenuItem } from '../kit'
 import { inSimpleWords } from './simpleWords'
@@ -77,10 +78,11 @@ const bySimpleRoad = (kept: Kept): Kept => ({ ...kept, kept: inSimpleWords(kept.
 /** Every open drawing, in the strip's order. */
 export function openDrawings(): OpenDrawing[] {
   const { strip, kept } = useDocTabs.getState()
+  const here = drawingsKept()
   const names = namesOnStrip(strip.tabs.map((tab) => (tab.key === strip.front ? useDoc.getState().doc.name : (kept[tab.key]?.doc.name ?? ''))))
   return strip.tabs.map((tab, at) => {
     const behind = tab.key === strip.front ? undefined : kept[tab.key]
-    return { n: at + 1, name: names[at], front: tab.key === strip.front, ...(behind ? bySimpleRoad(ofKept(behind)) : IN_FRONT) }
+    return { n: at + 1, name: names[at], front: tab.key === strip.front, ...(behind ? bySimpleRoad(ofKept(behind, here)) : IN_FRONT) }
   })
 }
 

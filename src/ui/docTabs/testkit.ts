@@ -7,8 +7,11 @@ import { keepRecent } from '../../persistence/recent'
 import { diagram, edit, visit } from '../../persistence/testing/app'
 import { useDoc } from '../../store/docStore'
 import { useFlags } from '../../store/flags'
+import { MAX_TABS, withTabAt } from '../../docTabs/tabs'
 import { tabWalkIsUnderWay } from './placeTabs'
 import type { Opening } from './placeTabs'
+import { keptAsRead } from './remembered'
+import { placesStanding } from './room'
 import { freshTabs, useDocTabs } from './store'
 
 /**
@@ -51,6 +54,17 @@ export function fillTheList(count: number): string[] {
     keepRecent(diagram(name), true)
     return name
   })
+}
+
+/** Lays tabs of untouched diagrams at the end of the strip, behind the one in front, until `free` are still to be had. */
+export function fillTheStrip(free = 0): void {
+  let { strip, kept } = useDocTabs.getState()
+  while (strip.tabs.length + placesStanding() < MAX_TABS - free) {
+    const doc = diagram(`Filler ${strip.tabs.length + 1}`)
+    strip = withTabAt(strip, doc.id, strip.tabs.length)
+    kept = { ...kept, [strip.tabs[strip.tabs.length - 1].key]: keptAsRead(doc, { dirty: false, workspace: null, picturesUnder: null }) }
+  }
+  useDocTabs.setState({ strip, kept })
 }
 
 /** What the strip holds: each tab's drawing by its name, the one in front marked with a star. */

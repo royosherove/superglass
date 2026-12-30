@@ -81,24 +81,25 @@ describe('the tabs of the open diagrams', () => {
     expect(tabBeside(three, -1)).toBe(three.tabs[1].key)
   })
 
-  it('are full at eight, and not before', () => {
-    expect(MAX_TABS).toBe(8)
-    const seven = stripOf(...'abcdefg')
-    expect(isFull(seven)).toBe(false)
-    expect(isFull(withNewTab(seven, 'h'))).toBe(true)
+  it('are full at a hundred, and not before, with those of diagrams inside shapes counted', () => {
+    expect(MAX_TABS).toBe(100)
+    const oneFree = stripOf(...Array.from({ length: 99 }, (_, at) => `d${at}`))
+    expect([isFull(oneFree, 0), isFull(oneFree, 1), isFull(withNewTab(oneFree, 'last'), 0)]).toEqual([false, true, true])
+    expect([isFull(stripOf('a'), 98), isFull(stripOf('a'), 99)]).toEqual([false, true])
   })
 
   it('stay one strip with one tab in front, every pinned tab left of every tab that is not, through any walk of new tabs, closings, switches and pins', () => {
     const roll = dice(7)
     // The dice's last digits come round quickly: each draw is read from the digits before them.
     const draw = (n: number): number => Math.floor(roll(n * 1000) / 1000)
-    let strip = oneTab('d0')
+    // It begins a few tabs below the most, so that it meets a full strip.
+    let strip = stripWith(Array.from({ length: MAX_TABS - 4 }, (_, at) => `first${at}`), 'first0')
     let pins = 0
     let most = 1
     for (let step = 1; step <= 600; step++) {
       const at = strip.tabs[draw(strip.tabs.length)].key
       const act = draw(6)
-      if (act === 0 && !isFull(strip)) strip = withNewTab(strip, `d${step}`)
+      if (act === 0 && !isFull(strip, 0)) strip = withNewTab(strip, `d${step}`)
       else if (act === 1) strip = withoutTab(strip, at)
       else if (act === 2) strip = withFront(strip, at)
       else if (act === 3) strip = withDrawingInFront(strip, `d${step}`)

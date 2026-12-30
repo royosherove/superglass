@@ -689,7 +689,8 @@ describe('nothing of the browser\'s is written while it lasts, and how it ends (
     startNewDocument()
     expect(recentDiagrams().map((entry) => [entry.name, entry.unsaved])).toEqual([['Untitled diagram', true]])
     expect(recentlyKept('Untitled diagram')).toEqual(work)
-    expect(toasts.messages()).toEqual(['Started a new diagram.', 'Started a new diagram. The previous one is kept: File, Reopen previous.'])
+    // It has changes, so it keeps its tab beside the new one: where it is kept is not said.
+    expect(toasts.messages()).toEqual(['Started a new diagram.', 'Started a new diagram.'])
   })
 })
 
