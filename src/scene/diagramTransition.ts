@@ -5,6 +5,7 @@ import { contentBounds } from '../model/geometry'
 import { opensItsLink } from '../model/linkedDiagram'
 import { startViewOf } from '../model/startView'
 import type { ArchDocument, CameraPose, DiagramContent, ID, Projection } from '../model/types'
+import { apartOnStage } from '../store/apartOnStage'
 import { historyStep, useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import type { ViewMode } from '../store/uiStore'
@@ -202,7 +203,7 @@ let scaling = 0
 /** Animates the stage content's scale from `from` to `to` about the middle of the open diagram. */
 function animateScale(from: number, to: number, ms: number): Promise<void> {
   const mine = ++scaling
-  const box = contentBounds(useDoc.getState().doc)
+  const box = contentBounds(apartOnStage(useDoc.getState().doc))
   stageContent.centre = {
     x: (box.min.x + box.max.x) / 2,
     y: (box.min.y + box.max.y) / 2,

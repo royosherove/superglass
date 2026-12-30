@@ -7,7 +7,7 @@ import { sankeyColours } from '../../model/sankeyColours'
 import { SANKEY_PICTURE } from '../../model/sankeyStyle'
 import type { Color, ID, NodeStyle } from '../../model/types'
 import { selectionDrawn } from '../../store/canvasToolsHidden'
-import { useDoc } from '../../store/docStore'
+import { useDocApart } from '../../store/shapeOnStage'
 import { isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { registerSmallName } from '../names'
@@ -67,7 +67,7 @@ function BarWordsHandedOver({ id, byPen, children }: { id: ID; byPen: boolean; c
  * lay. The words of a bar are written by the pen where ./barPen.ts says so.
  */
 export function SankeyLabels({ id }: { id: ID }) {
-  const doc = useDoc((s) => s.doc)
+  const doc = useDocApart()
   const in3d = useUI((s) => s.viewMode === '3d')
   const picked = useUI((s) => selectionDrawn(s).nodeIds)
   useUI((s) => s.shownNodeIds)

@@ -108,7 +108,7 @@ describe('"diagram": one diagram alone', () => {
   })
 
   it('a query that gives "diagram" twice is refused: the first is not dropped in silence', () => {
-    expect(() => readCheckAsked(new URLSearchParams('diagram=g2&diagram=g1'))).toThrow('The check takes "diagram" once: "diagram" is given more than once.')
+    expect(() => readCheckAsked(new URLSearchParams('diagram=g2&diagram=g1'))).toThrow('The check takes "diagram", "cures" once: "diagram" is given more than once.')
     expect(readCheckAsked(new URLSearchParams('diagram=g2'))).toEqual({ diagram: 'g2' })
     expect(() => readCheckAsked(new URLSearchParams('diagrm=g2'))).toThrow(AskedError)
   })
@@ -116,7 +116,7 @@ describe('"diagram": one diagram alone', () => {
   it('the one reader refuses a word it does not know, and a "diagram" that says nothing', () => {
     expect(readCheckAsked({})).toEqual({})
     expect(readCheckAsked({ diagram: ' g2 ' })).toEqual({ diagram: 'g2' })
-    expect(() => readCheckAsked({ diagrm: 'g2' })).toThrow('The check takes "diagram" and nothing else: "diagrm" is not known.')
+    expect(() => readCheckAsked({ diagrm: 'g2' })).toThrow('The check takes "diagram", "cures" and nothing else: "diagrm" is not known.')
     expect(() => readCheckAsked({ diagram: '' })).toThrow(AskedError)
     expect(() => readCheckAsked({ diagram: 3 })).toThrow(AskedError)
   })

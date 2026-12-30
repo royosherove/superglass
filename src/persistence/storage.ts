@@ -12,6 +12,7 @@ export {
   browserKey,
   canStoreAnything,
   declaredKey,
+  keysDeclared,
   readItem,
   readStoredItem,
   readTabItem,

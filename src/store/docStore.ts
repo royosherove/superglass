@@ -89,6 +89,9 @@ import type {
   WorkKind,
   WorkKindId,
 } from '../model/types'
+import { drawnApart } from './apartOnStage'
+import { LAYERS_APART_SAYS } from './layersApartSays'
+import { writesPlaces } from './placesWritten'
 import { useUI } from './uiStore'
 
 /**
@@ -106,6 +109,9 @@ import { useUI } from './uiStore'
  * again, also by a step of the same bracket: the word is of the step.
  * Outside a bracket such a step that leaves the drawing saying what it said records nothing, and with `history`
  * off one that brings the drawing back to what the last step of the history holds takes that step back.
+ * While the flat view draws the layers apart (./apartOnStage.ts) a change that writes a place is not kept, and
+ * says so; a bracket in which one was not kept ends as a cancelled one. With `placesOfFile` the step takes its
+ * places from the document and not from the stage, and is kept there too.
  * For continuous gestures (dragging, sliders) wrap the changes in `begin()` … `commit()` so the
  * whole gesture becomes a single undo step; `cancel()` restores the state from before `begin()`, the
  * "unsaved changes" mark included. A gesture that ends with the document saying what it said at `begin()`
@@ -144,7 +150,7 @@ export interface DocState {
   dirty: boolean
 
   /* history */
-  apply: (recipe: (draft: ArchDocument) => void, opts?: { history?: boolean; fromPhaseOn?: boolean; laysLook?: boolean; byHand?: boolean }) => void
+  apply: (recipe: (draft: ArchDocument) => void, opts?: { history?: boolean; fromPhaseOn?: boolean; laysLook?: boolean; byHand?: boolean; placesOfFile?: boolean }) => void
   begin: () => void
   commit: () => void
   cancel: () => void
@@ -794,12 +800,16 @@ let startWithCopies: ArchDocument | null = null
 /** The drawing that the steps of a hand in the open bracket are read against: `base`, or the one with the copies of the bracket. */
 const handStart = (base: ArchDocument): ArchDocument => startWithCopies ?? base
 
+/** A step of the open bracket wrote a place that the file does not take from the stage now: nothing of the bracket stays. */
+let placeRefused = false
+
 /** The bracket is closed, however it ended: what was said of it is said no longer. */
 function bracketClosed(): void {
   gestureBase = null
   previewOf = null
   movedByHand = null
   startWithCopies = null
+  placeRefused = false
 }
 
 /**
@@ -941,6 +951,11 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
   apply: (recipe, opts) => {
     const prev = get().doc
     const made = opts?.fromPhaseOn ? freeze(editFromPhase(prev, get().phaseForNew, (drawn) => produce(drawn, recipe)).doc, true) : produce(prev, recipe)
+    if (made !== prev && !opts?.placesOfFile && drawnApart(prev) && writesPlaces(prev, made, opts?.byHand === true)) {
+      if (!placeRefused) useUI.getState().toast(LAYERS_APART_SAYS)
+      placeRefused = gestureBase !== null
+      return
+    }
     const stepped = followDecisions(prev, handWins(prev, withoutUnshown(settleGroups(prev, withoutLostHomeLoops(prev, withoutLostInsides(prev, withoutStrayChanges(withoutRemoved(prev, made)))))), opts?.laysLook ? [{ before: prev, after: made }] : undefined))
     // A Sankey follows last, so that its places win. Not while a drag is held: it follows once when the drag is
     // let go (`commit`). Until then the record alone says where the bars stand that a hand moves, from the
@@ -981,6 +996,7 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
   },
 
   commit: () => {
+    if (placeRefused) return get().cancel()
     const base = gestureBase
     const held = get().doc
     // The drag is let go: the Sankeys follow what it left, once, from the drawing as it stood when the drag began.
@@ -1245,7 +1261,7 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
       }
       // The loops between the shapes of the layer come between their copies, by the one rule of copied loops.
       loopsPast = loopsOfCopies(d as ArchDocument, d, { nodes: shapes, homeLoops }, map, newId).homeLoopsPast ?? 0
-    })
+    }, { placesOfFile: true })
     if (layerIndex(get().doc, newLayerId) < 0) return null
     // Said here, once, so that every caller says it: only where the layer was laid, and after it.
     if (loopsPast > 0) useUI.getState().toast(homeLoopsNotCopiedSentence(loopsPast))
@@ -1375,7 +1391,7 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
         putHomeLoop(d, loop)
       })
     }
-    return loop?.id ?? null
+    return loop && ownEntry(get().doc.nodes, node.id) ? loop.id : null
   },
 
   updateHomeLoop: (id, patch) => {
@@ -1681,7 +1697,7 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
       applyWrap(d as ArchDocument, d as ArchDocument, d.openDiagramId ?? null, plan, wrap.ids, sankeysLeft)
       // The shape that holds them comes in with the earliest of them, so that none of them leaves a phase it was in.
       if (comesIn) d.nodes[wrap.plan.shape.id].phase = comesIn
-    })
+    }, { placesOfFile: true })
     return ownEntry(get().doc.nodes, wrap.plan.shape.id) ? wrap.plan.shape.id : null
   },
 
@@ -1705,7 +1721,7 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
 
   removePhase: (id, into) => {
     const plan = planRemovePhase(get().doc, id, into)
-    if (plan.ok) get().apply((d) => layRemoval(d as ArchDocument, plan))
+    if (plan.ok) get().apply((d) => layRemoval(d as ArchDocument, plan), { placesOfFile: true })
     return plan
   },
 

@@ -10,6 +10,8 @@ import { linesPass } from '../model/crossed'
 import { flattenToRoot } from '../model/diagrams'
 import type { PlacedNode } from '../model/diagrams'
 import { homeLoopsOf } from '../model/homeLoop'
+import { openLaidApart } from '../model/layersApart'
+import { ownCopy } from '../model/ownCopy'
 import { withPrompt } from '../model/prompt'
 import { sankeysCarried, sankeysHeld } from '../model/sankey'
 import { footprintBounds, pointInFootprint } from '../model/geometry'
@@ -22,12 +24,14 @@ import { FACE_INSET, faceLabelBox } from '../scene/nodes/labelLayout'
 import { fitScale, fontVariant, layoutText, MIN_FIT } from '../scene/nodes/textFit'
 import { diagramAsked, insideNamed, MAIN_DIAGRAM } from './asked'
 import type { CheckAsked } from './asked'
-import { bandSteps, checkSteps, CheckStopped, findingSteps, labelSteps, ROUTES_OF_A_LOOP, routeSteps, STEPS_OF_A_BEND_POINT, STEPS_OF_A_LEG_AT_A_SHAPE, STEPS_OF_A_SEARCH_STEP, STEPS_OF_A_LOOP, STEPS_OF_A_SANKEY_AT_A_SHAPE, STEPS_OF_A_ZONE, STEPS_OF_A_ZONE_EDGE, STEPS_OF_TWO_BEND_POINTS, STEPS_OF_TWO_CONNECTORS, STEPS_OF_TWO_LEGS, TOO_LARGE } from './checkBound'
+import { bandSteps, checkSteps, CheckStopped, findingSteps, labelSteps, layingSteps, ROUTES_OF_A_LOOP, routeSteps, STEPS_OF_A_BEND_POINT, STEPS_OF_A_LEG_AT_A_SHAPE, STEPS_OF_A_SEARCH_STEP, STEPS_OF_A_LOOP, STEPS_OF_A_SANKEY_AT_A_SHAPE, STEPS_OF_A_ZONE, STEPS_OF_A_ZONE_EDGE, STEPS_OF_TWO_BEND_POINTS, STEPS_OF_TWO_CONNECTORS, STEPS_OF_TWO_LEGS, TOO_LARGE } from './checkBound'
 import type { CheckSteps } from './checkBound'
 import { emptyDiagramSaid, emptyLayersOf, namedLayersSaid, unusedLayerSaid } from './emptySaid'
-import { LONGEST_SHOWN, show, showSome } from './fields'
+import { LONGEST_SHOWN, show, showSome, showWhole } from './fields'
 import { homeLoopCrowded, homeLoopUnseen } from './homeLoopSaid'
 import type { LoopFound } from './homeLoopSaid'
+import { layersOver, layersOverSaid, turnedToLayers, withCure } from './layersOver'
+import type { LayersOver } from './layersOver'
 import { levelsOf, openersOf } from './levels'
 import type { Level } from './levels'
 import { opened, PICTURE_SIZE, smallNamesIn, smallWords } from './pictureNames'
@@ -44,7 +48,8 @@ import { barsNotFollowed, fullestColumn, namesRoom, sankeyCrowded, sankeyNotFoll
  * somebody named and an empty diagram inside a shape are noted and are no findings: they may be meant.
  *
  * It measures the routes the app itself draws (`geometry/routing.ts`), so what it reports is what the 2D view,
- * the exports and the 3D view show. Pure: nothing is changed.
+ * the exports and the 3D view show. A drawing that asks for its layers apart in the flat view is judged so. Pure:
+ * nothing is changed.
  */
 
 export type FindingKind =
@@ -181,7 +186,7 @@ function nameConnector(content: DiagramContent, edge: EdgeItem): string {
   const from = content.nodes[edge.source.nodeId]
   const to = content.nodes[edge.target.nodeId]
   const label = edge.label.replace(/\s+/g, ' ').trim()
-  return `${edge.id}${label ? ` "${label}"` : ''} (${from ? name(from) : edge.source.nodeId} to ${to ? name(to) : edge.target.nodeId})`
+  return `${edge.id}${label ? ` ${showWhole(label)}` : ''} (${from ? name(from) : edge.source.nodeId} to ${to ? name(to) : edge.target.nodeId})`
 }
 
 export interface Leg {
@@ -443,10 +448,14 @@ function checkOpen(doc: ArchDocument, diagram: ID | undefined, steps: CheckSteps
 
 /** Walks one diagram for `checkOpen` and lays what it finds in `findings`; `steps` end the walk by throwing. */
 function lookOpen(doc: ArchDocument, diagram: ID | undefined, steps: CheckSteps, findings: Finding[]): void {
-  const add = (kind: FindingKind, message: string, shapes: ID[], connectors: ID[] = []): void => {
-    steps.take(findingSteps(message))
-    findings.push(inDiagram({ kind, message, shapes, connectors }, diagram))
+  const keep = (finding: Finding): void => {
+    steps.take(findingSteps(finding.message))
+    findings.push(finding)
   }
+  const where = diagram === undefined ? {} : { diagram }
+  const add = (kind: FindingKind, message: string, shapes: ID[], connectors: ID[] = []): void => keep({ kind, message, shapes, connectors, ...where })
+  /** `add` for a sentence that ends with a cure, which may be another one (./layersOver.ts). */
+  const addCured = (kind: FindingKind, fact: string, cure: string, shapes: ID[], connectors: ID[]): void => keep(withCure({ kind, shapes, connectors, ...where }, fact, cure))
   const hidden = hiddenLayers(doc)
   const nodes = Object.values(doc.nodes).filter((node) => !hidden.has(node.layerId))
   const solid = nodes.filter((node) => node.kind !== 'zone' && node.kind !== 'text')
@@ -543,10 +552,11 @@ function lookOpen(doc: ArchDocument, diagram: ID | undefined, steps: CheckSteps,
     })
     if (crossed.length > 0) {
       const sameLayer = crossed.filter((node) => node.layerId === from.layerId || node.layerId === to.layerId)
-      const where = sameLayer.length === crossed.length ? '' : ' (in the 2D view and the flat exports, where the layers are overlaid)'
-      add(
+      const overlaid = sameLayer.length === crossed.length ? '' : ' (in the 2D view and the flat exports, where the layers are overlaid)'
+      addCured(
         'through',
-        `Connector ${nameConnector(doc, edge)} runs through ${crossed.map(name).join(', ')}${where}. Move a shape, or route it round with "fromSide" / "toSide" or "waypoints".`,
+        `Connector ${nameConnector(doc, edge)} runs through ${crossed.map(name).join(', ')}${overlaid}.`,
+        'Move a shape, or route it round with "fromSide" / "toSide" or "waypoints".',
         crossed.map((node) => node.id),
         [edge.id],
       )
@@ -573,7 +583,7 @@ function lookOpen(doc: ArchDocument, diagram: ID | undefined, steps: CheckSteps,
           named.push(node.id)
           return name(node)
         })
-        add('label', `The label ${show(label)} of connector ${edge.id} lies on ${names}: the connector is too short or hidden there. ${labelCure(edge, doc)}`, named, [edge.id])
+        addCured('label', `The label ${show(label)} of connector ${edge.id} lies on ${names}: the connector is too short or hidden there.`, labelCure(edge, doc), named, [edge.id])
       }
     }
   }
@@ -591,9 +601,10 @@ function lookOpen(doc: ArchDocument, diagram: ID | undefined, steps: CheckSteps,
       if (b.source.nodeId === a.source.nodeId || b.source.nodeId === a.target.nodeId || b.target.nodeId === a.source.nodeId || b.target.nodeId === a.target.nodeId) continue
       const shared = sharedLength(legsOfA, legs.get(b.id) ?? [])
       if (shared < SHARED_MIN) continue
-      add(
+      addCured(
         'shared',
-        `Connectors ${nameConnector(doc, a)} and ${nameConnector(doc, b)} run along the same line for ${Math.round(shared)} units, so they read as one connector. Give one of them other sides ("fromSide" / "toSide") or "waypoints".`,
+        `Connectors ${nameConnector(doc, a)} and ${nameConnector(doc, b)} run along the same line for ${Math.round(shared)} units, so they read as one connector.`,
+        'Give one of them other sides ("fromSide" / "toSide") or "waypoints".',
         [],
         [a.id, b.id],
       )
@@ -700,8 +711,9 @@ function sankeyNotes(content: DiagramContent, diagram: ID | undefined): CheckNot
  * The findings of a diagram that is being worked on: `content` is the root of `doc` or one of its sub-diagrams,
  * as it stands (the operations change shapes in place, and routes are remembered per object, so it is measured
  * on a copy). They are of its shapes and its connectors: whoever arranges asks here, and no loop is laid for it.
+ * `asIs` leaves the copy out: for whoever changes nothing in place and asks of hundreds of drawings, as a tidy does.
  */
-export function checkContent(doc: ArchDocument, content: DiagramContent, diagramId: ID | null): Finding[] {
+export function checkContent(doc: ArchDocument, content: DiagramContent, diagramId: ID | null, asIs = false): Finding[] {
   const view: ArchDocument = {
     ...doc,
     layers: content.layers,
@@ -715,7 +727,7 @@ export function checkContent(doc: ArchDocument, content: DiagramContent, diagram
     trail: [],
   }
   const steps = checkSteps()
-  return stopSaid(checkOpen(structuredClone(view), diagramId ?? undefined, steps), steps, diagramId)
+  return stopSaid(checkOpen(drawnFlat(asIs ? view : ownCopy(view), steps), diagramId ?? undefined, steps), steps, diagramId)
 }
 
 /** What is looked for in one diagram, which is the open (top-level) content of the document that is handed; `steps` are those of the whole check. */
@@ -733,9 +745,20 @@ const checkWhole: Looked = (open, diagram, steps) => {
   return [...found, ...loopsWithNoRoom(open, diagram), ...sankeysCrowded(open, diagram), ...layersUnused(open, diagram)]
 }
 
+/** A diagram on its own as the flat view draws it: where the drawing says so, with its layers laid apart. */
+function drawnFlat(view: ArchDocument, steps: CheckSteps): ArchDocument {
+  return view.settings.layersApart && steps.count(layingSteps(view.nodes)) ? openLaidApart(view) : view
+}
+
+/** One diagram of a document, the main one (`null`) or a sub-diagram by id, as the flat view draws it. */
+function openedFlat(doc: ArchDocument, diagramId: ID | null, steps: CheckSteps): ArchDocument | null {
+  const view = opened(doc, diagramId)
+  return view && drawnFlat(view, steps)
+}
+
 /** What is found in one diagram of a document: the main one (`null`) or a sub-diagram by id. */
 function foundIn(doc: ArchDocument, diagramId: ID | null, look: Looked, steps: CheckSteps): Finding[] {
-  const view = opened(doc, diagramId)
+  const view = openedFlat(doc, diagramId, steps)
   return view ? look(view, diagramId ?? undefined, steps) : []
 }
 
@@ -862,10 +885,10 @@ const nothingToFix = (filled: boolean): string =>
 /** The line above the notes of a check. */
 const NOTED = 'Noted, nothing to fix:'
 
-/** The findings as text: a line that counts them, then one line each; with none the clean answer (`nothingToFix`). */
-export function describeFindings(findings: readonly Finding[], limit = 40, filled = true): string {
+/** The findings as text: a line that counts them, where it is known (`over`) a line on those that come from layers over one another, then one line each; with none the clean answer (`nothingToFix`). */
+export function describeFindings(findings: readonly Finding[], limit = 40, filled = true, over?: LayersOver): string {
   if (findings.length === 0) return `${nothingToFix(filled)}\n`
-  const lines = [`${findings.length} ${findings.length === 1 ? 'thing' : 'things'} to look at: ${summarizeFindings(findings)}.`]
+  const lines = [`${findings.length} ${findings.length === 1 ? 'thing' : 'things'} to look at: ${summarizeFindings(findings)}.`, ...(over ? [layersOverSaid(over, findings.length)] : [])]
   for (const finding of findings.slice(0, limit)) lines.push(`- ${finding.diagram ? `[${finding.diagram}] ` : ''}${finding.message}`)
   if (findings.length > limit) lines.push(`- and ${findings.length - limit} more.`)
   return `${lines.join('\n')}\n`
@@ -888,6 +911,8 @@ export interface CheckReport {
   checked: DiagramChecked[]
   /** The diagrams that were not checked: with `diagram` asked the others, and those after the one where the check stopped at its bound. */
   notChecked: DiagramChecked[]
+  /** Of a check that a door answers (`checkAnswered`), where findings come from layers that lie over one another: how many, and the operation. */
+  layersOver?: LayersOver
 }
 
 /**
@@ -910,7 +935,7 @@ export function checkReport(doc: ArchDocument, asked: CheckAsked = {}, steps: Ch
       continue
     }
     // One view of the diagram for the whole row: the names of its picture are told from the routes that the check worked out.
-    const view = opened(flat, row.diagram)
+    const view = openedFlat(flat, row.diagram, steps)
     const found = view ? checkWhole(view, row.diagram ?? undefined, steps) : []
     // One by one, so that the list may be of any length.
     for (const finding of found) findings.push(finding)
@@ -927,6 +952,19 @@ export function checkReport(doc: ArchDocument, asked: CheckAsked = {}, steps: Ch
   return { findings, ...(notes.length > 0 ? { notes } : {}), checked, notChecked }
 }
 
+/**
+ * The check of a document as a door answers it: `checkReport`, and where findings come from layers that lie over
+ * one another in the flat view how many they are, told by a second check of those diagrams with their layers laid
+ * apart, within what the bound of the first leaves. The sentence of each of them then names that cure.
+ * @throws AskedError for a `diagram` that names none
+ */
+export function checkAnswered(doc: ArchDocument, asked: CheckAsked = {}, steps: CheckSteps = checkSteps()): CheckReport {
+  const report = checkReport(doc, asked, steps)
+  const over = steps.spent || doc.settings.layersApart ? null : layersOver(doc, report.findings, checkWhole, steps)
+  if (!over) return report
+  return { ...report, findings: report.findings.map((finding) => (over.gone.has(finding) ? turnedToLayers(finding) : finding)), layersOver: over.said }
+}
+
 const counted = (count: number, one: string): string => `${count} ${one}${count === 1 ? '' : 's'}`
 
 /** `g2 "Inside Back"`, or `main`. */
@@ -938,7 +976,7 @@ export function describeCheck(report: CheckReport, limit?: number): string {
   const noted = (report.notes ?? []).map((note) => `- ${note.diagram ? `[${note.diagram}] ` : ''}${note.message}`)
   // A layer that a note names is empty, and so is every layer of a diagram with no shape.
   const filled = !(report.notes ?? []).some((note) => note.kind === 'empty-layer') && report.checked.every((row) => row.shapes > 0)
-  const lines = [describeFindings(report.findings, limit, filled).trimEnd(), ...(noted.length > 0 ? [NOTED, ...noted] : []), `Checked ${counted(report.checked.length, 'diagram')}${report.notChecked.length > 0 ? ` of ${all}` : ''}:`]
+  const lines = [describeFindings(report.findings, limit, filled, report.layersOver).trimEnd(), ...(noted.length > 0 ? [NOTED, ...noted] : []), `Checked ${counted(report.checked.length, 'diagram')}${report.notChecked.length > 0 ? ` of ${all}` : ''}:`]
   for (const row of report.checked) {
     const inside = row.inside ? ` (inside ${show(row.inside)})` : ''
     // What a picture does to names is said with the diagram and is no finding: the check is of the drawing as the document draws it.

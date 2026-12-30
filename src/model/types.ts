@@ -510,6 +510,11 @@ export interface DocSettings {
    * side by side (src/geometry/bundles.ts). Absent: each connector is drawn alone. Never stored false.
    */
   bundles?: true
+  /**
+   * In the flat view and the flat files each layer lies below the one above it, wherever its shapes stand in the 3D
+   * view (./layersApart.ts). Absent: every layer lies where its shapes stand. Never stored false.
+   */
+  layersApart?: true
   sim: SimSettings
   /** The picture of the canvas: the id of a picture of the document's table of files (./pictureFill.ts). Absent: the background alone. The background stays under it. */
   backgroundPicture?: ID

@@ -2,7 +2,7 @@ import { realpathSync } from 'node:fs'
 import path from 'node:path'
 import { EXPORT_FORMATS, EXPORT_WHATS, isExportFormat, notExportedAs, refuseSecondFile } from '../../server'
 import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../../server'
-import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, ONLY_WAY, PHASE_WAY, isFlatView } from '../../server/pictureNames'
+import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYERS_APART_WAY, ONLY_WAY, PHASE_WAY, isFlatView } from '../../server/pictureNames'
 import { FACTORY_LENS_IDS, PICTURE_SIZE } from '../../src/api'
 import { show } from '../../src/api/fields'
 import { fileOfPhaseSaid } from '../../src/api/roadmapText'
@@ -115,6 +115,7 @@ export function exportOptions(args: Parsed, command: string): ExportRequestOptio
       phase: text(args, 'phase'),
       layer: text(args, 'layer'),
       only: names(args, 'only'),
+      layersApart: flag(args, 'layers-apart'),
       includeSubDiagrams: flag(args, 'include-inside'),
       includeView: flag(args, 'include-view'),
       perLayer: flag(args, 'per-layer'),
@@ -167,11 +168,11 @@ const byKeyAlone = (field: string, command: string): boolean =>
   field === 'slideTitles' || field === 'take' || Object.hasOwn(CHANGE_THE_FILM, field) || ((field === 'shapes' || field === 'labelMode') && command !== 'screenshot') || (FLAGS_OF_EXPORT_ALONE.includes(field) && command !== 'export')
 
 /** The keys of an export that a refusal names and the command line has a way to type: a flag, or --option. */
-const KEYS_SAID = 'scenario|part|whatIf|lens|work|beat|time|what|movie|second|layer|shapes|only|phase|slideTitles|includeView|take|script|hover|pointer|canvasTools|labels|labelMode|view|mode|width|height|scale|background|theme|diagram|includeSubDiagrams|perLayer|duration|fps'
+const KEYS_SAID = 'scenario|part|whatIf|lens|work|beat|time|what|movie|second|layersApart|layer|shapes|only|phase|slideTitles|includeView|take|script|hover|pointer|canvasTools|labels|labelMode|view|mode|width|height|scale|background|theme|diagram|includeSubDiagrams|perLayer|duration|fps'
 const SAID_BY_KEY = new RegExp(`"options\\.(${KEYS_SAID})"`, 'g')
 
 /** The flag of a key where the two are not one word. Two cross: the key view is --camera and the key mode is --view. */
-const FLAG_OF_KEY: Readonly<Record<string, string>> = { whatIf: 'what-if', includeView: 'include-view', labelMode: 'labels', view: 'camera', mode: 'view', diagram: 'in', includeSubDiagrams: 'include-inside', perLayer: 'per-layer' }
+const FLAG_OF_KEY: Readonly<Record<string, string>> = { whatIf: 'what-if', includeView: 'include-view', labelMode: 'labels', view: 'camera', mode: 'view', diagram: 'in', includeSubDiagrams: 'include-inside', perLayer: 'per-layer', layersApart: 'layers-apart' }
 
 export function optionsInFlags(message: string, command: string): string {
   return message.replace(SAID_BY_KEY, (_all, field: string) => (byKeyAlone(field, command) ? `--option ${field}` : `--${FLAG_OF_KEY[field] ?? field}`))
@@ -336,11 +337,15 @@ const SHARED_OPTIONS = {
   phase: { type: 'string' },
   layer: { type: 'string' },
   only: { type: 'string' },
+  'layers-apart': { type: 'boolean' },
   option: { type: 'string', multiple: true },
 } as const
 
 /** The row of --only in the help of both commands. */
 const ONLY_ROW = optionRow('--only <a,b,…>', ONLY_WAY)
+
+/** The row of --layers-apart in the help of both commands. */
+const LAYERS_APART_ROW = optionRow('--layers-apart', LAYERS_APART_WAY.replace('true draws', 'draws').replace('false draws', '--no-layers-apart draws'))
 
 /** The row of --phase in the help of both commands. */
 const PHASE_ROW = optionRow('--phase <name>', PHASE_WAY)
@@ -432,6 +437,7 @@ ${CAMERA_IS_OF_THE_3D_VIEW}
 ${PHASE_ROW}
   --layer <layer>        export one layer alone, by name or id
 ${ONLY_ROW}
+${LAYERS_APART_ROW}
 ${SCRIPT_ROW}
   --option <key=value>   any other export option of docs/api.md, repeatable: --option quality=0.9
                          --option pageSize=a4 --option embedFont=false --option viewport.width=1200
@@ -658,6 +664,7 @@ ${PHASE_ROW}
   --layer <layer>        show this layer alone, filling the picture (a name or id)
 ${optionRow('--shapes <a,b,…>', `close in on these shapes (ids or labels, separated by commas). ${inFlags(CLOSE_IN_ON_STEP)}`)}
 ${ONLY_ROW}
+${LAYERS_APART_ROW}
 ${RUN_HELP}
 ${optionRow('--labels <how>', `3D, how shape names and zone titles are drawn. ${LABELS_WAYS} ${LABELS_NEVER_REACH}`)}
   --option <key=value>   any other export option of docs/api.md, repeatable

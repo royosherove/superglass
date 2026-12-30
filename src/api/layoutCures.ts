@@ -1,0 +1,101 @@
+import { contentOf, newSubDiagram, subDiagramsOf } from '../model/diagrams'
+import type { ArchDocument, ID } from '../model/types'
+import { summarizeFindings } from './check'
+import type { Finding, FindingKind } from './check'
+import type { CheckSteps } from './checkBound'
+import { CURED_KINDS, planCures } from './cures'
+import type { CureOperation, CurePlan, WhyLeft } from './cures'
+import { layoutsPart, STEPS_OF_A_FIX } from './fixOperation'
+
+/**
+ * The cures at the end of a layout: what the check finds about the connectors of the shapes that were arranged is
+ * cured as the operation `fix` cures it, by the same plan (./cures.ts) and out of the same count of the batch. No
+ * shape moves. A connector with bend points of its own stays: its shapes did not move, or the layout had taken
+ * them off. Where nothing is found about a connector of those shapes no plan is made.
+ */
+
+type Left = CurePlan['left']
+
+export interface CuresOfLayout {
+  /** To be carried out in this order. */
+  operations: CureOperation[]
+  /** The connectors that were given other sides, and those that were given bend points. */
+  sided: ID[]
+  bent: ID[]
+  /** Everything that the check finds afterwards, and why it stands. */
+  left: Left
+  /** How many of those a `fix` in a batch of its own may cure. */
+  fixable: number
+}
+
+/** The kinds of a finding about connectors. An empty layer is no matter of an arrangement. */
+const OF_CONNECTORS = CURED_KINDS.filter((kind) => kind !== 'empty-layer')
+
+/** What a plan finds beside what a layout counts: no place of a shape or of a connector cures it. */
+const NOT_COUNTED: ReadonlySet<FindingKind> = new Set(['crowded-loop', 'sankey-crowded', 'empty-layer'])
+
+const isOfConnectors = ({ kind }: Finding): boolean => OF_CONNECTORS.some((one) => one === kind)
+
+/** The document with one diagram of it alone, where it stands: a plan copies every diagram that it is handed. */
+function aloneIn(doc: ArchDocument, diagram: ID | null): ArchDocument {
+  if (diagram === null) return { ...doc, diagrams: undefined }
+  return { ...doc, ...contentOf(newSubDiagram('')), diagrams: { [diagram]: subDiagramsOf(doc)[diagram] } }
+}
+
+/**
+ * The cures for one diagram of `doc` as a layout leaves it. `found`: all that the check finds in it. `arranged`: the
+ * shapes that the layout arranged. `steps`: the count that the batch has for `fix`.
+ */
+export function curesOfLayout(doc: ArchDocument, diagram: ID | null, found: readonly Finding[], arranged: ReadonlySet<ID>, steps: CheckSteps): CuresOfLayout {
+  const { edges } = diagram === null ? doc : subDiagramsOf(doc)[diagram]
+  const connectors = new Set(
+    Object.values(edges).flatMap(({ id, source, target, waypoints = [] }) => (waypoints.length === 0 && (arranged.has(source.nodeId) || arranged.has(target.nodeId)) ? [id] : [])),
+  )
+  const mayGo = (finding: Finding): boolean => isOfConnectors(finding) && finding.connectors.some((id) => connectors.has(id))
+  if (!found.some(mayGo)) return standing(found, () => 'not-asked')
+  const part = layoutsPart(steps)
+  const plan = part.count(STEPS_OF_A_FIX) ? planCures(aloneIn(doc, diagram), { diagram, kinds: OF_CONNECTORS, connectors, steps: part }) : null
+  // The count ended before the plan had looked at the diagram once.
+  if (!plan || (plan.ended && plan.before === 0)) return standing(found, (finding) => (mayGo(finding) ? 'bound' : 'not-asked'))
+  const turned = (way: 'sides' | 'bends'): ID[] => [...new Set(plan.cures.flatMap((cure) => (cure.way === way ? [cure.connector] : [])))]
+  const left = plan.left.filter(({ finding }) => !NOT_COUNTED.has(finding.kind))
+  return { operations: plan.operations, sided: turned('sides'), bent: turned('bends'), left, fixable: fixableOf(left) }
+}
+
+/** A layout with no cure: everything stands, a finding about connectors for the reason that `why` gives. */
+function standing(found: readonly Finding[], why: (finding: Finding) => WhyLeft): CuresOfLayout {
+  const left: Left = found.map((finding) => ({ finding, why: isOfConnectors(finding) ? why(finding) : 'shape' }))
+  return { operations: [], sided: [], bent: [], left, fixable: fixableOf(left) }
+}
+
+const fixableOf = (left: Left): number => left.filter(({ finding, why }) => isOfConnectors(finding) && (why === 'bound' || why === 'not-asked')).length
+
+/** What each reason says of one thing and of several, behind "1 thing that" and behind a count alone. */
+const REASONS: Record<Exclude<WhyLeft, 'shape' | 'no-way'> | 'move' | 'words' | 'own', [one: string, many: string]> = {
+  move: ['needs a shape moved', 'need a shape moved'],
+  words: ['needs words or a size changed', 'need words or a size changed'],
+  own: ['needs what its line says', 'need what their lines say'],
+  layers: ['comes from layers that lie over one another in the flat view', 'come from layers that lie over one another in the flat view'],
+  locked: ['has an end on a locked layer', 'have an end on a locked layer'],
+  later: ['is not there in the first phase', 'are not there in the first phase'],
+  'not-asked': ['is of a connector that this layout left as it was', 'are of connectors that this layout left as they were'],
+  bound: ['was not tried to the end', 'were not tried to the end'],
+}
+
+function reasonOf({ finding: { kind }, why }: Left[number]): keyof typeof REASONS {
+  if (why === 'no-way') return 'move'
+  if (why !== 'shape') return why
+  if (kind === 'tight-label') return 'words'
+  return kind === 'empty-zone' || kind === 'too-large' ? 'own' : 'move'
+}
+
+/** What a layout leaves, in one line above the findings: how many things, of which kinds, and what they need. */
+export function layoutLeavesSays(left: Left): string {
+  const counts = new Map<keyof typeof REASONS, number>()
+  for (const one of left) counts.set(reasonOf(one), (counts.get(reasonOf(one)) ?? 0) + 1)
+  const things = `the arrangement leaves ${left.length} ${left.length === 1 ? 'thing' : 'things'}`
+  const kinds = `(${summarizeFindings(left.map(({ finding }) => finding))})`
+  const reasons = [...counts].map(([reason, count]) => ({ count, words: REASONS[reason][count === 1 ? 0 : 1] }))
+  if (reasons.length === 1) return `${things} that ${reasons[0].words} ${kinds}:`
+  return `${things} ${kinds}: ${reasons.map(({ count, words }) => `${count} ${words}`).join(', ')}.`
+}

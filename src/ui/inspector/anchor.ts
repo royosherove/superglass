@@ -3,6 +3,7 @@ import { footprintCorners, nodeBaseY, nodeStandingTopY } from '../../model/geome
 import { isLayerVisible } from '../../model/layers'
 import type { ArchDocument, ID, NodeItem, Vec3 } from '../../model/types'
 import { nameOnStage } from '../../scene/nodes/labelLayout'
+import { apartOnStage } from '../../store/apartOnStage'
 
 /**
  * Where the selection is, for the floating toolbar: a handful of world points whose projection
@@ -32,14 +33,15 @@ export type Projector = (point: Vec3) => { x: number; y: number; behind: boolean
  * The corners of every selected shape's box (top face and base), of the name lying under it when it has one
  * there (a picture's caption is part of what is selected: a bar that has to go below goes below the name too,
  * not across it), and sampled points of every selected connector's route. Items that are not drawn (hidden
- * layer, missing route) contribute nothing.
+ * layer, missing route) contribute nothing. Each stands where the view has it (`apartOnStage`).
  */
 export function selectionWorldPoints(
-  doc: ArchDocument,
+  asked: ArchDocument,
   nodeIds: readonly ID[],
   edgeIds: readonly ID[],
   routes: ReadonlyMap<ID, RoutedEdge>,
 ): Vec3[] {
+  const doc = apartOnStage(asked)
   const out: Vec3[] = []
   for (const id of nodeIds) {
     const node = doc.nodes[id]

@@ -15,6 +15,7 @@ import type { UnwrapHints } from '../../model/unwrap'
 import { waysInto } from '../../model/wrap'
 import type { WrapAs } from '../../model/wrap'
 import { bridge, worldToScreen } from '../../scene/bridge'
+import { apartOnStage } from '../../store/apartOnStage'
 import { historyStep, useDoc } from '../../store/docStore'
 import { withShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
@@ -265,7 +266,7 @@ export function stepsThatCannot(doc: ArchDocument): Map<ID, number> {
 function allInView(ids: readonly ID[]): boolean {
   const root = bridge.root
   if (!root) return true
-  const doc = currentDoc()
+  const doc = apartOnStage(currentDoc())
   const stage = root.gl.domElement.getBoundingClientRect()
   for (const id of ids) {
     const node = doc.nodes[id]

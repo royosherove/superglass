@@ -2,6 +2,7 @@ import { getRoutes } from '../../geometry/routing'
 import type { ID } from '../../model/types'
 import { stageOnPage, worldToScreen } from '../../scene/bridge'
 import { nameBoxUnder } from '../../scene/names'
+import { apartOnStage } from '../../store/apartOnStage'
 import { getDoc } from '../../store/docStore'
 import { screenBounds, selectionWorldPoints } from '../inspector/anchor'
 import type { ScreenRect } from '../inspector/anchor'
@@ -71,7 +72,7 @@ const NONE: readonly ID[] = []
  * whole way; null where none is drawn.
  */
 export function subjectOnScreen({ of, ids }: Subject): ScreenRect | null {
-  const doc = getDoc()
+  const doc = apartOnStage(getDoc())
   const [shapes, connectors] = of === 'shapes' ? [ids, NONE] : [NONE, ids]
   const drawn = screenBounds(selectionWorldPoints(doc, shapes, connectors, getRoutes(doc)), worldToScreen)
   return shapes.reduce((all, id) => joined(all, readableName(id)), drawn)

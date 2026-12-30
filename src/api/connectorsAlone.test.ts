@@ -44,7 +44,7 @@ function tidyOf(doc: ArchDocument, extra: Record<string, unknown> = {}): { doc: 
   return { doc: applied.doc, result: applied.results[0], warnings: applied.warnings }
 }
 
-const NO_COUNTS: TidyCounts = { asked: 0, changed: 0, handMadeGone: 0, crossingsBefore: 0, crossings: 0, through: 0, hidden: 0, nothingToChoose: false, endedEarly: false, due: 0 }
+const NO_COUNTS: TidyCounts = { asked: 0, changed: 0, handMadeGone: 0, crossingsBefore: 0, crossings: 0, through: 0, straightThrough: 0, curvedThrough: 0, round: 0, hidden: 0, nothingToChoose: false, endedEarly: false, due: 0 }
 
 describe('layout with connectorsOnly moves no shape', () => {
   it.each([
@@ -123,7 +123,7 @@ describe('what a tidy answers', () => {
     const connectors = LIMITS.edges
     // Two connectors cross at the most once for each pair of their legs: a connector has a leg more than it has bend points, and two more to its shapes.
     const crossings = ((connectors * (connectors - 1)) / 2) * (LIMITS.waypoints + 3) ** 2
-    const most: TidyCounts = { asked: connectors, changed: connectors, handMadeGone: connectors, crossingsBefore: crossings, crossings: crossings - 1, through: connectors, hidden: connectors, nothingToChoose: false, endedEarly: true, due: connectors }
+    const most: TidyCounts = { asked: connectors, changed: connectors, handMadeGone: connectors, crossingsBefore: crossings, crossings: crossings - 1, through: connectors, straightThrough: 1, curvedThrough: connectors - 2, round: connectors, inside: true, hidden: connectors, nothingToChoose: false, endedEarly: true, due: connectors }
     for (const counts of [most, { ...most, changed: 0 }, { ...most, due: 0 }]) {
       const say = tidiedAloneSays(counts)
       expect(say.length).toBeLessThanOrEqual(400)
@@ -192,7 +192,7 @@ describe('a tidy at a small bound of work', () => {
   const whole = tidyConnectorsAlone(drawing, Infinity)
   let heardWhole = 0
   tidyConnectorsAlone(drawing, Infinity, (units) => (heardWhole += units))
-  const bound = heardWhole / 6
+  const bound = heardWhole / 3
   const bounded = tidyConnectorsAlone(drawing, bound)
 
   it('hears the same work with a bound that is never met, and tells it to whoever listens', () => {
@@ -234,6 +234,16 @@ describe('a tidy at a small bound of work', () => {
 
   it('the sentence of counts with nothing to say is the sentence of a tidy drawing', () => {
     expect(tidiedAloneSays({ ...NO_COUNTS, asked: 4 })).toBe('The connectors are tidy already: nothing changed.')
+  })
+
+  it.each([
+    ['one that is straight', { through: 1, straightThrough: 1 }, '1 is straight and runs through a shape: { "op": "fix" } can bend it.'],
+    ['two that are curved, inside a shape', { through: 2, curvedThrough: 2, inside: true }, '2 are curved and run through a shape: { "op": "fix" } with the same "diagram" can bend them.'],
+    ['one of each and a right-angled one', { through: 3, straightThrough: 1, curvedThrough: 1 }, '1 still runs through a shape. 2 are straight or curved and run through a shape: { "op": "fix" } can bend them.'],
+    ['a right-angled one', { through: 1 }, '1 still runs through a shape. { "op": "fix" } tries more ways.'],
+    ['one that loops over itself', { round: 1 }, '1 still runs round on itself. { "op": "fix" } tries more ways.'],
+  ] as const)('what stays is counted with the operation that goes further: %s', (_name, counts, say) => {
+    expect(tidiedAloneSays({ ...NO_COUNTS, asked: 4, ...counts })).toBe(`Nothing better was found: nothing changed. ${say}`)
   })
 
   it('one connector that lost its bend points made by hand is said as one, and two as two', () => {

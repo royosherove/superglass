@@ -9,7 +9,7 @@ import { bandStrengthOn } from '../../model/sankeyColours'
 import { sankeyStyleOf } from '../../model/sankeyStyle'
 import type { ID } from '../../model/types'
 import { bandHoveredDrawn } from '../../store/canvasToolsHidden'
-import { useDoc } from '../../store/docStore'
+import { useDocApart } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { invalidate } from '../bridge'
 import { FADED_ORDER } from '../edges/fade'
@@ -50,7 +50,7 @@ const AT_ITS_MESH = new Sphere()
  * by the bar or the band that the recording holds, at once: a picture has no moment before it to ease from.
  */
 export function SankeyBandsView({ id }: { id: ID }) {
-  const doc = useDoc((s) => s.doc)
+  const doc = useDocApart()
   const off = useBandsOffStage(doc)
   const gaps = gapsDrawn(doc, id, off)
   const thin = thinBands(doc, id, off)

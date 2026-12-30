@@ -155,10 +155,10 @@ function seeded(seed: number): Op[] {
 
 describe('a layout of a drawing that holds no Sankey', () => {
   const DRAWINGS = 500
-  /** The places and the answers of 500 seeded drawings, each arranged by force in one of the ways, as one hash: taken before a layout knew of a Sankey. */
-  const AS_IT_WAS = '071b6b5a5aefd33c97dc8c1ad112e237cd81349d1a53c8ea20e4888531992392'
+  /** The places of 500 seeded drawings, each arranged by force in one of the ways, what moved and what was left where it stood, as one hash: that of the layout before it cured connectors. */
+  const AS_IT_WAS = '2ce9bedebb8467f92215c8cd14febfba5cd33cf7a439f5e3256b2d7f08d8216e'
 
-  it('answers what it answered before a layout knew of a Sankey, to the byte: 500 seeded drawings, every strategy and direction in turn', () => {
+  it('sets the shapes where it set them before a layout knew of a Sankey, to the byte: 500 seeded drawings, every strategy and direction in turn', () => {
     const hash = createHash('sha256')
     const ways = WAYS.filter(({ force }) => force)
     for (let seed = 1; seed <= DRAWINGS; seed++) {
@@ -166,7 +166,9 @@ describe('a layout of a drawing that holds no Sankey', () => {
       const { doc, results, warnings } = applyOps(applyOps(blank(), seeded(seed)).doc, [{ op: 'layout', strategy, direction, force: true }])
       // The ids of shapes are dealt in order and so are the same at every run; the id of a layer is not, and is left out.
       const moved = (results[0] as { ids: ID[] }).ids
-      hash.update(JSON.stringify([seed, Object.values(doc.nodes).map((node) => [node.label, node.position.x, node.position.z, node.size.width, node.size.depth]), moved, warnings]))
+      // What is said of connectors is not held here: a layout cures them once the shapes stand (./layoutCures.test.ts).
+      const said = warnings.filter((line) => line.startsWith('ops[0] (layout): left '))
+      hash.update(JSON.stringify([seed, Object.values(doc.nodes).map((node) => [node.label, node.position.x, node.position.z, node.size.width, node.size.depth]), moved, said]))
     }
     expect(hash.digest('hex')).toBe(AS_IT_WAS)
   })

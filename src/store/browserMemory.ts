@@ -95,9 +95,16 @@ export function storedKey(key: string): string {
  * alone: a practice session asks it from inside the storage's own functions.
  */
 export function declaredKey(stored: string | null): string | null {
-  if (stored === null) return null
+  return stored === null ? null : keysDeclared()(stored)
+}
+
+/**
+ * `declaredKey` for many stored keys at once: the word in use is asked here, once, and what is handed back
+ * answers for each key by it. For one reading of a list, never to be kept: the next reading asks again.
+ */
+export function keysDeclared(): (stored: string) => string | null {
   const prefix = prefixInUse()
-  return stored.startsWith(prefix) ? `${APP_PREFIX}${stored.slice(prefix.length)}` : null
+  return (stored) => (stored.startsWith(prefix) ? `${APP_PREFIX}${stored.slice(prefix.length)}` : null)
 }
 
 /**

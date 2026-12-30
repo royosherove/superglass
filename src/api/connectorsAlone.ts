@@ -26,8 +26,14 @@ export interface TidyCounts {
   handMadeGone: number
   crossingsBefore: number
   crossings: number
-  /** Those that run through a shape afterwards. */
+  /** Those that run through a shape afterwards, and how many of them are straight and curved. */
   through: number
+  straightThrough: number
+  curvedThrough: number
+  /** Those that loop over themselves afterwards. */
+  round: number
+  /** True for a diagram inside a shape: its "diagram" then goes with `fix` too. */
+  inside?: boolean
   /** Those left out because a layer of theirs is hidden: of the named ones, where some were named. */
   hidden: number
   /** True where every connector asked goes from a shape to itself or is the band of a Sankey: a plan passes over them. */
@@ -53,6 +59,20 @@ const of = (count: number, one: string, many: string): string => `${count} ${cou
 /** The one connector that always has a way: said where a tidy ended at its bound. */
 const ONE_BY_ONE = 'For one connector use updateConnector fromSide / toSide / waypoints.'
 
+/** What a tidy leaves for the check to find in the connectors that it asked, and the operation that goes further. One that ended early says its own way out. */
+function stillToFix({ through, straightThrough, curvedThrough, round, inside, endedEarly }: TidyCounts): string[] {
+  const unbent = endedEarly ? 0 : straightThrough + curvedThrough
+  const said: string[] = []
+  if (round > 0 && !endedEarly) said.push(`${round} still ${round === 1 ? 'runs' : 'run'} round on ${round === 1 ? 'itself' : 'themselves'}.`)
+  if (through > unbent) said.push(`${through - unbent} still ${through - unbent === 1 ? 'runs' : 'run'} through a shape.`)
+  const fix = `{ "op": "fix" }${inside ? ' with the same "diagram"' : ''}`
+  if (unbent > 0) {
+    const kind = curvedThrough === 0 ? 'straight' : straightThrough === 0 ? 'curved' : 'straight or curved'
+    said.push(`${unbent} ${unbent === 1 ? 'is' : 'are'} ${kind} and ${unbent === 1 ? 'runs' : 'run'} through a shape: ${fix} can bend ${unbent === 1 ? 'it' : 'them'}.`)
+  } else if (said.length > 0 && !endedEarly) said.push(`${fix} tries more ways.`)
+  return said
+}
+
 /** The sentence of a tidy: at most 400 letters at any counts, and never beginning with the word of an arrangement. */
 export function tidiedAloneSays(counts: TidyCounts): string {
   const said: string[] = []
@@ -64,8 +84,8 @@ export function tidiedAloneSays(counts: TidyCounts): string {
   else if (counts.asked === 0 && counts.named) said.push('None of the connectors named is drawn: nothing changed.')
   else if (counts.asked === 0) said.push('No connector is drawn here: nothing changed.')
   else if (counts.nothingToChoose) said.push('A connector from a shape to itself or the band of a Sankey stays as it is: nothing changed.')
-  else said.push('The connectors are tidy already: nothing changed.')
-  if (counts.through > 0) said.push(`${counts.through} still ${counts.through === 1 ? 'runs' : 'run'} through a shape.`)
+  else said.push(counts.through + counts.round > 0 ? 'Nothing better was found: nothing changed.' : 'The connectors are tidy already: nothing changed.')
+  said.push(...stillToFix(counts))
   if (counts.hidden > 0) said.push(`${counts.hidden} on a hidden layer ${counts.hidden === 1 ? 'was' : 'were'} left out.`)
   if (counts.endedEarly) {
     const rest = counts.due > 0 ? ` with ${of(counts.due, 'connector', 'connectors')} still due: the same operation again is not sure to reach ${counts.due === 1 ? 'it' : 'them'}` : ': the same operation again is not sure to go further'
@@ -94,8 +114,10 @@ function leastWorkOf(connectors: number): number {
  * that of all the drawn connectors, for a plan reads the whole drawing whatever it is asked for; and twice that
  * where one of them has something to give up, for the drawing is then read again without it before the first
  * connector is asked: a connector never loses its bend points where no new way could be asked for.
+ *
+ * `inside`: `doc` is a diagram inside a shape, opened.
  */
-export function tidyConnectorsAlone(doc: ArchDocument, workAtMost: number, told?: Count, named?: readonly ID[]): TidiedAlone {
+export function tidyConnectorsAlone(doc: ArchDocument, workAtMost: number, told?: Count, named?: readonly ID[], inside = false): TidiedAlone {
   const drawn = drawnConnectors(doc)
   const among = named && new Set(named)
   const asked = among ? drawn.filter((edge) => among.has(edge.id)) : drawn
@@ -135,6 +157,10 @@ export function tidyConnectorsAlone(doc: ArchDocument, workAtMost: number, told?
     crossingsBefore: plan?.before.crossings ?? 0,
     crossings: plan?.after.crossings ?? 0,
     through: plan?.through ?? 0,
+    straightThrough: plan?.straightThrough ?? 0,
+    curvedThrough: plan?.curvedThrough ?? 0,
+    round: plan?.round ?? 0,
+    ...(inside && { inside }),
     hidden: (among ? among.size : Object.keys(doc.edges).length) - asked.length,
     nothingToChoose: asked.length > 0 && choosable.length === 0,
     endedEarly: heard >= workAtMost,

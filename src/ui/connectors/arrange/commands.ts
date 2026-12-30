@@ -98,6 +98,8 @@ export function tidyConnectors(): void {
   useDoc.getState().apply((draft) => {
     for (const planned of changed) writeRoute(draft.edges[planned.id], planned)
   })
+  // The store kept none of it and said why.
+  if (currentDoc() === doc) return
   toast(tidiedToast(changed.length, plan.handMadeGone, shortcutLabel('edit.undo')), 'success')
   const facts = tidiedFacts({ kept: plan.handMadeKept, crossings: plan.after.crossings, crossingsBefore: plan.before.crossings, through: plan.through, freedOnly: plan.freedOnly, left })
   if (facts) toast(facts)
@@ -304,7 +306,10 @@ function carryOut(plan: ArrangePlan, at: Arranging, done: (shapes: number) => st
     if (stayed) toast(stayed)
     return false
   }
+  const before = currentDoc()
   const routes = at.fromPhaseOn ? writeFromPhaseOn(plan, at.doc) : writeInEveryPhase(plan)
+  // The store kept none of it and said why.
+  if (currentDoc() === before) return false
   toast(done(moved.length), 'success')
   const facts = arrangedFacts({ handMade: routes.handMade, through: routes.through, throughOffStage: routes.throughOffStage, stayed: plan.stayed, held: plan.held })
   if (facts) toast(facts)

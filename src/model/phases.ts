@@ -152,7 +152,7 @@ function kept<Item extends { id: ID }>(items: Record<ID, Item>, ids: readonly ID
  * file holds it (`laterWritten`), with the object of memory that it was read from. Whatever memory holds under
  * `later`: what is no entry is passed over.
  */
-function heldUpTo(shape: NodeItem, at: number, ranks: ReadonlyMap<ID, number>): Array<{ entry: LaterShape; held: object }> {
+function heldUpTo(shape: NodeItem, at: number, ranks: ReadonlyMap<ID, number>): Array<{ rank: number; entry: LaterShape; held: object }> {
   const later: unknown = shape.later
   if (!Array.isArray(later)) return []
   const found: Array<{ rank: number; entry: LaterShape; held: object }> = []
@@ -210,8 +210,41 @@ export function asItsSortMakes(theme: string, drew: NodeItem, drawn: NodeItem): 
  * no entry lays anything.
  */
 function laidWhole(theme: string, shape: NodeItem, entries: readonly LaterShape[]): NodeItem {
-  const sortOf = isZone(shape) ? () => undefined : choiceOf
-  return entries.reduce((now, entry) => withDiffers(withSortAlone(theme, now, sortOf(entry)), laysOn(shape, entry)), shape)
+  return entries.reduce((now, entry) => laidOn(theme, shape, now, entry), shape)
+}
+
+/** One entry of `shape` laid whole on what the entries before it made of the shape (`laidWhole`). */
+function laidOn(theme: string, shape: NodeItem, now: NodeItem, entry: LaterShape): NodeItem {
+  return withDiffers(withSortAlone(theme, now, isZone(shape) ? undefined : choiceOf(entry)), laysOn(shape, entry))
+}
+
+/**
+ * Everything that a shape is in some phase: the shape itself, then what `shapeAsOf` answers for each phase that
+ * it says something of, in the order of the phases. Its entries are laid once each, in one walk, however many
+ * phases there are.
+ */
+export function shapeInEveryPhase(doc: ArchDocument, shape: NodeItem): NodeItem[] {
+  if (shape.later === undefined) return [shape]
+  const theme = shapeThemeOf(doc)
+  const held = heldUpTo(shape, Infinity, ranksOf(phasesOf(doc)))
+  const all = [shape]
+  let now = shape
+  held.forEach(({ rank, entry }, at) => {
+    now = laidOn(theme, shape, now, entry)
+    // Two entries of one phase are one state of the shape: what stands between them is in no phase.
+    if (held[at + 1]?.rank !== rank) all.push(now)
+  })
+  return all
+}
+
+/**
+ * What `shapeInEveryPhase` is worked out from beside the shape: the phases, the shape theme, the pictures there
+ * are, and each ready-made shape that it becomes, as the catalogue hands it now. While all of these are the
+ * same and the shape is, so is the answer.
+ */
+export function phasesReadFrom(doc: ArchDocument, shape: NodeItem): readonly unknown[] {
+  const later: readonly LaterShape[] = Array.isArray(shape.later) ? shape.later : []
+  return [doc.phases, shapeThemeOf(doc), shapeThemesVersion(), officialArtVersion(), ...later.map((entry) => conceptOf(choiceOf(entry)))]
 }
 
 /** An answer of `laterAsOf` and what it was worked out from: the pictures there were, and each ready-made shape as the catalogue handed it. */

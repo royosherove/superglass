@@ -86,11 +86,10 @@ describe('the skill that ships', () => {
       const ops = JSON.parse(await readFile(path.join(skillDir(), file), 'utf8')) as unknown[]
       const made = createFromOps('Example', ops)
       expect(Object.keys(made.doc.nodes).length, file).toBeGreaterThan(3)
-      // Nothing is repaired or doubtful in an example. The one thing a large example may leave is what its
-      // text is about: a couple of things the layout says are still to fix by hand.
+      // Nothing is repaired or doubtful in an example, and its layouts leave nothing.
       const left = made.results.reduce((sum, result) => sum + (result.op === 'layout' ? (result.findings ?? 0) : 0), 0)
-      expect(made.warnings.filter((warning) => !/\(layout\): /.test(warning)), file).toEqual([])
-      expect(left, file).toBeLessThanOrEqual(file.includes('ai-software-factory') ? 2 : 0)
+      expect(made.warnings.filter((warning) => !warning.includes('(layout): ')), file).toEqual([])
+      expect(left, file).toBe(0)
     }
   })
 })

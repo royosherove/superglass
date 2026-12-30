@@ -24,6 +24,7 @@ import type { RunInSeat } from '../../model/fillRun'
 import { floorOpacity } from '../../model/floorOpacity'
 import { zoneStrengths } from '../../model/zoneStrengths'
 import { halfShownEdges } from '../../model/halfShown'
+import { openLaidApart } from '../../model/layersApart'
 import { ownWidth, strokeWidth, twoLines } from '../../model/lineAtRest'
 import type { TwoLines } from '../../model/lineAtRest'
 import { hasLineUnderName } from '../../model/linkedDiagram'
@@ -801,7 +802,8 @@ function toBounds(box: Box | null, padding: number): FlatBounds {
  * the bounds take it in whole. With `states` the bounds take in the marks of the states and the key under the drawing.
  */
 export function buildFlatDiagram(asHanded: ArchDocument, options: FlatOptions = {}): FlatDiagram {
-  const doc = shapesHeldStill(asHanded)
+  // One layer alone has nothing to lie clear of: it is drawn where its shapes stand.
+  const doc = shapesHeldStill(options.layerIds?.length === 1 ? asHanded : openLaidApart(asHanded))
   const background = resolvePageBackground(doc, options.background)
   const inkBackground = background ?? '#ffffff'
   const padding = typeof options.padding === 'number' && Number.isFinite(options.padding) ? Math.max(0, options.padding) : DEFAULT_PADDING

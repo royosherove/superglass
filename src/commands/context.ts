@@ -7,6 +7,7 @@ import { bridge, screenToPlane, stagePoint, worldToScreen } from '../scene/bridg
 import { slideToReveal } from '../scene/interaction/reveal'
 import { edgeResponds } from '../scene/interaction/rules'
 import { edgeUnderFloor, underFloorOf } from '../scene/stage/sheets/floorView'
+import { apartOnStage } from '../store/apartOnStage'
 import { useDoc } from '../store/docStore'
 import { isEdgeShown, isLayerInert, isLayerOutOfFocus, isNodeShown, selectedEdges, selectedNodes } from '../store/selectors'
 import { useUI } from '../store/uiStore'
@@ -374,7 +375,7 @@ export function revealNodes(nodeIds: readonly ID[], beside?: ID): void {
     slideOverGround(nodeIds, beside)
     return
   }
-  const doc = currentDoc()
+  const doc = apartOnStage(currentDoc())
   let left = Infinity
   let right = -Infinity
   let top = Infinity

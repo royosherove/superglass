@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import type { ID } from '../../model/types'
-import { useDoc } from '../../store/docStore'
+import { useDocApart } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { BAND_BOW, acrossFlowCursor, bandBowByDoubleClick, bandDotInSight, bandDotLook, bandDotStageNow, bandPlateSays, bandWithDot, noteBandDotInSight, startBandBowDrag, useBandBowInHand, useBandDotInSight, watchBandDotInHand } from './bandBow'
 import { Grip } from './Grip'
@@ -24,7 +24,7 @@ export interface BandHandlesProps {
  * the status line.
  */
 export function BandHandles({ edgeId }: BandHandlesProps) {
-  const doc = useDoc((s) => s.doc)
+  const doc = useDocApart()
   const free = useHandleState((s) => [null, BAND_BOW].includes(draggedHandle(s)))
   const restsOn = useHandleState((s) => s.pressed === null && s.hovered === BAND_BOW)
   const inHand = useBandBowInHand((s) => (s.said?.edgeId === edgeId ? s.said : null))

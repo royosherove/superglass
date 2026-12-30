@@ -37,6 +37,7 @@ import type { NewNodeInput } from '../../../model/defaults'
 import { homeLoopsOf, nextHomeLoopColor, putHomeLoop } from '../../../model/homeLoop'
 import type { ArchDocument, ID, NodeItem } from '../../../model/types'
 import { LIMITS } from '../../../model/validate'
+import { apartOnStage } from '../../../store/apartOnStage'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { homeLoopRefusalSays } from '../../../ui/chrome/hints'
@@ -856,5 +857,25 @@ describe('a loop drawn from anywhere on a shape, which has no side: the Connect 
     dragFromTheShape([200, 0], [300, 10]).cancel()
     expect(draft()).toBeNull()
     expect(kept()).toEqual(before)
+  })
+})
+
+describe('a loop drawn where the flat view draws the layers apart', () => {
+  it('starts at the shape as it is drawn, ends at the shape that is drawn under the pointer, and is laid; no shape steps aside', () => {
+    load([...ROW, { id: 'over', layerId: 'upper', x: 0, z: 0, label: 'Desk' }])
+    useDoc.getState().updateSettings({ layersApart: true })
+    const { a, b } = apartOnStage(doc()).nodes
+    const places = Object.values(doc().nodes).map((shape) => shape.position)
+    expect(a.position.z).toBeGreaterThan(0)
+    const gesture = createHomeLoopGesture(press(DOT[0], a.position.z), { nodeId: 'a', side: 'e' })
+    gesture.move(at(200, a.position.z))
+    expect(draft()?.drawn?.segments.every((point) => point.z > a.position.z - 100)).toBe(true)
+    gesture.move(at(b.position.x, b.position.z))
+    vi.runAllTimers()
+    expect(draft()?.over).toEqual({ endId: 'b', why: null })
+    gesture.release(at(b.position.x, b.position.z))
+    expect(loops()).toEqual(['a>b'])
+    expect(Object.values(doc().nodes).map((shape) => shape.position)).toEqual(places)
+    expect(toasts()).toEqual([])
   })
 })

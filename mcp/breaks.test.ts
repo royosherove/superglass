@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { ArchClient } from '../cli/client'
-import { A_CAMERA_IS_OF_THE_3D_VIEW, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, LYING_NAMES_ARE_SMALL, ONLY_WAY, PROJECTION_WAY } from '../server/pictureNames'
+import { A_CAMERA_IS_OF_THE_3D_VIEW, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, LAYERS_APART_WAY, LYING_NAMES_ARE_SMALL, ONLY_WAY, PROJECTION_WAY } from '../server/pictureNames'
 import type { ArchDocument } from '../src/model/types'
 import { checkReport } from '../src/api/check'
 import { applyOps } from '../src/api/ops'
@@ -177,6 +177,17 @@ describe('the words an agent and a person read', () => {
     expect(fieldsOf('export_diagram').options?.properties?.layerNames?.description).toBe(LAYER_NAMES_WAY)
   })
 
+  it('screenshot_diagram and "options" of export_diagram say what "layersApart" does in the same sentence, and a 3D picture is refused with it by the names of the tool', async () => {
+    const dir = await freshWorkspace()
+    const tools = await toolsOfMcp(dir)
+    const fieldsOf = (tool: string): Record<string, { description?: string; properties?: Record<string, { description?: string }> }> => tools.find((one) => one.name === tool)?.inputSchema.properties ?? {}
+    expect(fieldsOf('screenshot_diagram').layersApart?.description).toBe(LAYERS_APART_WAY)
+    expect(fieldsOf('export_diagram').options?.properties?.layersApart?.description).toBe(LAYERS_APART_WAY)
+    const refused = await byMcp(dir, { tool: 'screenshot_diagram', args: { layersApart: true } })
+    expect(refused.ok).toBe(false)
+    expect(refused.text).toContain('a picture or a clip with "view" "2d", or svg, pdf or pptx')
+  })
+
   it('screenshot_diagram refuses "layerNames" beside a picture of a film, in the sentence of the other fields', async () => {
     const film = await byMcp(await freshWorkspace(), { tool: 'screenshot_diagram', args: { movie: 'Film', second: 1, layerNames: false } })
     expect(film.ok).toBe(false)
@@ -245,6 +256,7 @@ describe('the words an agent and a person read', () => {
     only: ['n2'],
     labels: 'flat',
     layerNames: false,
+    layersApart: true,
     projection: 'orthographic',
     diagram: 'g1',
     phase: 'Now',
@@ -580,6 +592,12 @@ describe('the words under a picture and what a picture asks the server for (held
     expect(pictureOptions({ layerNames: false }, SIZE, false)).toStrictEqual({ ...SIZE, mode: '3d', labelMode: 'billboard', layerNames: false })
     expect(pictureOptions({ layerNames: true, camera: 'top' }, SIZE, false)).toStrictEqual({ ...SIZE, mode: '3d', view: 'top', labelMode: 'billboard', layerNames: true })
     expect(pictureOptions({}, SIZE, false)).not.toHaveProperty('layerNames')
+  })
+
+  it('asks for the layers apart, or not, only where the tool was given a word on them', () => {
+    expect(pictureOptions({ view: '2d', layersApart: true }, SIZE, false)).toStrictEqual({ ...SIZE, mode: '2d', layersApart: true })
+    expect(pictureOptions({ view: '2d', layersApart: false }, SIZE, false)).toStrictEqual({ ...SIZE, mode: '2d', layersApart: false })
+    expect(pictureOptions({ view: '2d' }, SIZE, false)).not.toHaveProperty('layersApart')
   })
 
   it('asks for a projection only where the tool was given one', () => {

@@ -33,7 +33,8 @@ import type { TidyPlan } from './connectorTidy'
  * The reference's figures and `all` of ai-software-factory are of 18 December: a connector between two layers
  * goes round the shapes of both since, so a pair of sides whose line would cross a shape of the other layer is
  * one that the pass can take. As drawn nothing differs. With nothing selected the first settling leaves the
- * reference 16 pairs on one line and 63 crossings, the mend none and 70, and the settling after it 58.
+ * reference 16 pairs on one line and 63 crossings, the mend none and 70, and the settling after it 59: the way
+ * with one crossing fewer led a connector round its own end, which the pass does not take.
  */
 const EXAMPLES: Array<{ id: string; build: () => ArchDocument; drawn: number; all: [number, number, number]; none: [number, number]; sides: [number, number] }> = [
   { id: 'tiny', build: tiny, drawn: 0, all: [0, 0, 0], none: [0, 0], sides: [0, 0] },
@@ -41,7 +42,7 @@ const EXAMPLES: Array<{ id: string; build: () => ArchDocument; drawn: number; al
   // A selection of everything: in the order of the ids 59 crossings, 1 pair on one line and 1 label on a shape; tried
   // once more in the opposite order, 56 crossings and 1 pair on one line; with that pair mended, 60 crossings and
   // nothing for the check (`chooseSides` leaves 137 crossings and no pair).
-  { id: 'agent-platform-2027', build: agentPlatform, drawn: 82, all: [0, 0, 60], none: [0, 58], sides: [0, 0] },
+  { id: 'agent-platform-2027', build: agentPlatform, drawn: 82, all: [0, 0, 60], none: [0, 59], sides: [0, 0] },
   { id: 'dev-workflow', build: workflowFlat, drawn: 8, all: [0, 0, 3], none: [0, 2], sides: [0, 0] },
   { id: 'ai-software-factory', build: aiSoftwareFactory, drawn: 18, all: [0, 0, 7], none: [0, 11], sides: [0, 0] },
 ]
@@ -171,12 +172,12 @@ it('the reference counts its hand-made routes: 35 for a selection of everything'
   expect(careful.handMadeKept).toBeGreaterThan(0)
 })
 
-it('nothing selected, the connectors whose shapes stand closest are asked first: the reference is left with no pair on one line of its 50, and 58 crossings', () => {
+it('nothing selected, the connectors whose shapes stand closest are asked first: the reference is left with no pair on one line of its 50, no connector that loops over itself, and 59 crossings', () => {
   const doc = agentPlatform()
   expect(kinds(doc).shared).toBe(50)
   const careful = planTidy(doc, ids(doc), false)
   // The order of the ids leaves the same.
-  expect([careful.after.through, careful.after.shared, careful.after.label, careful.after.crossings]).toEqual([0, 0, 0, 58])
+  expect([careful.after.through, careful.after.shared, careful.after.label, careful.after.round, careful.after.crossings]).toEqual([0, 0, 0, 0, 59])
   expect([Object.keys(careful.edges).length, careful.handMadeGone, careful.handMadeKept]).toEqual([54, 33, 2])
   const found = kinds(tidied(doc, careful))
   expect([found.through ?? 0, found.shared ?? 0, found.label ?? 0]).toEqual([0, 0, 0])

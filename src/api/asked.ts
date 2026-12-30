@@ -23,6 +23,8 @@ export class AskedError extends Error {
 export interface CheckAsked {
   /** Which diagram alone: "main", or a diagram inside a shape by its id ("g1") or its name. Absent: every diagram. */
   diagram?: string
+  /** False: no plan of cures is made, for an answer that says the findings alone. Absent: a check that finds something says how each can be cured. */
+  cures?: boolean
 }
 
 /** The parts of the factory's answer that can be asked alone. */
@@ -46,7 +48,7 @@ interface Read {
   without: string
 }
 
-const CHECK: Read = { name: 'The check', words: ['diagram'], without: 'Leave it out to check every diagram.' }
+const CHECK: Read = { name: 'The check', words: ['diagram', 'cures'], without: 'Leave it out to check every diagram.' }
 const FACTORY: Read = { name: "The factory's answer", words: ['only', 'scenario'], without: 'Leave it out for the whole answer.' }
 
 const quoted = (words: readonly string[]): string => words.map((word) => `"${word}"`).join(', ')
@@ -68,14 +70,16 @@ function wordsOf(read: Read, asked: Readonly<Record<string, unknown>> | URLSearc
 }
 
 /**
- * The words the check was asked with, read: `{ diagram: "g2" }`.
+ * The words the check was asked with, read: `{ diagram: "g2" }`. In a query "cures" is a word, "true" or "false".
  * @throws AskedError for a word that is not one of them, one that says nothing, or a query word given twice
  */
 export function readCheckAsked(asked: Readonly<Record<string, unknown>> | URLSearchParams): CheckAsked {
-  const diagram = wordsOf(CHECK, asked).diagram
-  if (diagram === undefined) return {}
+  const { diagram, cures } = wordsOf(CHECK, asked)
+  if (cures !== undefined && ![true, false, 'true', 'false'].some((word) => word === cures)) throw new AskedError(`The check's "cures" must be true or false, not ${show(cures)}.`)
+  const read: CheckAsked = cures === undefined ? {} : { cures: cures === true || cures === 'true' }
+  if (diagram === undefined) return read
   if (typeof diagram !== 'string' || diagram.trim() === '') throw new AskedError(`The check's "diagram" must be "${MAIN_DIAGRAM}", or the id or the name of a diagram inside a shape, not ${JSON.stringify(diagram) ?? 'nothing'}.`)
-  return { diagram: diagram.trim() }
+  return { ...read, diagram: diagram.trim() }
 }
 
 /**

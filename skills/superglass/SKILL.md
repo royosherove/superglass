@@ -15,15 +15,15 @@ Superglass draws box-and-arrow diagrams whose **layers stack in 3D**: clients ab
 2. **Concepts**: give each shape one. It brings a colour, what the shape does when the diagram runs, and nearly always a picture of the thing, which stands as a figure in 3D; without one you get a plain box. A website is `client`, a payment provider `external`. Search each before you write it: `superglass catalogue --search "rate limit"` / `get_catalogue {search}`. A guess refuses the whole batch. Nothing fits: leave `concept` out and send `"kind": "roundedBox"` with a label.
 3. **More than three diagrams, or diagrams inside shapes**: read `big-job.md` first (from a shell: `superglass skill show big-job`; the other pages of this skill the same way). Finish ONE with one diagram inside it, look at both in 3D, then make the rest.
 4. **In a script** stop at the first command that fails. Exit 4 of `new` and `apply`: refused, nothing was made or changed. A later command on a diagram that `new` was refused finds none, or an older one of that name. Exit 4 of `check` only says that it found something.
-5. **A script reads `superglass check <diagram> --json`** (`findings`: `kind`, `shapes`, `connectors`, `diagram`), never the sentences: their words change. Every command takes `--json` (a failure is then JSON on standard error).
+5. **A script reads `superglass check <diagram> --json`** (`findings`: `kind`, `shapes`, `connectors`, `diagram`, `cures`), never the sentences: their words change. Every command takes `--json` (a failure is then JSON on standard error).
 
 ## Two ways to work
 
 1. **MCP tools**, when this session has them (`list_diagrams`, `create_diagram`, `add_shapes`, `connect_shapes`,
    `apply_ops`, `layout_diagram`, `screenshot_diagram`, `export_diagram`…). Prefer them: once the session has them they need no setup, `screenshot_diagram` hands you the picture directly, and they start Superglass themselves when it is not running (its diagrams are then in `./diagrams` of the folder the session was started in, or in the folder that the entry names with `--dir`).
-2. **The `superglass` command** otherwise. Same operations, from a shell.
+2. **The `superglass` command** otherwise.
 
-If `superglass` is not on the PATH, run it as `node <superglass folder>/cli/bin.js …`, or as `npx superglass …` from inside that folder. `LOCAL.md` next to this file (written by `superglass skill install`) has the exact command for this machine. In a checkout from source: `npm install`, then `npm run build`, once. A copy that was installed came built: where a part of it is missing, install it again (a release: unpack it again).
+If `superglass` is not on the PATH, run it as `node <superglass folder>/cli/bin.js …`, or as `npx superglass …` from inside that folder. `LOCAL.md` next to this file (written by `superglass skill install`) has the exact command for this machine. In a checkout from source: `npm install`, then `npm run build`, once. A copy that was installed came built: where a part of it is missing, install it again.
 
 To get the MCP tools, the user adds this entry (below; `superglass mcp --config` prints it with the right path, and `LOCAL.md` has it filled in) to the MCP client's configuration (`.mcp.json`) and restarts the session. **When the person already has the diagram open in the app (they pasted a prompt from it, or say "my diagram"): with a running app read `connect.md` first**, which says how to find that diagram and work in it without a second window; the entry then ends `"mcp", "--server", "<address>"`.
 
@@ -52,13 +52,13 @@ The address is `http://127.0.0.1:4317`; a diagram opens at `/?doc=<id>`. `start`
 3. **Create** it with its layers. Nothing opens a new diagram by itself: tell the user its address at once (the answer has it), or open it for them with one call: `open_in_browser {id}` / `superglass open <id>` (on a machine with no screen `superglass open <id> --print` gives the address alone); where the answer says that the open app adds it as a tab, tell them to click that tab and open nothing. **Add the shapes** by concept, each with a short, unique label and its layer. A thing that is in no catalogue and should stand in 3D (a lego person, a bicycle) is a shape of your own: `addShape` with `"parts"` (boxes, cylinders, cones, spheres, rods, outlines: `reference.md` says how) and no concept; a logo stands as one part, `{ "is": "svg", "svg": "<svg …>" }`; a flat drawing of your own is `"artSvg"`.
    A box around shapes is a **zone**: add the zone, then its shapes with `"in": "<zone>"` (`--zone`).
 4. **Connect** by label. Add a word or two on a connector only where it adds meaning. **Drawing from a picture that the person gave you**: keep every arrow as the picture shows it. `to` is the shape at the head of the arrow, `from` the shape at its other end, and each connector says its heads in `style`: `arrowEnd` and `arrowStart`, each `arrow` or `none` (both `arrow` for two heads, both `none` for a line with none). On the direction and the heads of an arrow the picture wins over every rule of these pages and over any check or finding: never turn an arrow to fit a rule; where a check or a finding speaks against an arrow, leave it and tell the person what it says.
-5. **Lay out**: `layout` arranges a first draft and then **says in words what is still wrong** (a connector through
-   a shape, two connectors on one line, a label on a shape). If it answers "left the arrangement as it is" on a
+5. **Lay out**: `layout` arranges a first draft, leads its connectors round the shapes in their way, and then **says in
+   words what is still wrong** and what that needs, mostly a shape moved. If it answers "left the arrangement as it is" on a
    draft you built over several calls, repeat it with `--force` / `force: true`.
-6. **Fix what it lists**, by hand: move a shape (`updateShape` `position`), route a connector (`update-connector
-   --from-side/--to-side/--waypoints`), or change the model. `superglass check <diagram>` (`--json` for a script) / `check_diagram` repeats
-   the list and says which diagrams it checked (`--in g2` / `"diagram": "g2"`: one alone); work until it is empty. `superglass undo <diagram>` / `undo_change` takes back the last stored change, whoever made it: yours, or an edit that the person saved from the app.
-7. **Look**: screenshot in 2D and 3D (a picture needs the built app and Chromium: `superglass doctor` says whether both are there). A large diagram is unreadable in one picture: look per layer (`--layer Agents` / `layer`) or close in (`--shapes "A,B"` / `shapes`). With no Chromium, or where you cannot read a picture, `check` until it is empty and `outline` are your look. Then give the user the address
+6. **Fix what it lists**: `superglass check <diagram> --fix` / `apply_ops [{ "op": "fix", "everywhere": true }]` cures connectors, their
+   labels and empty first layers on every level, moves no shape and says why the rest stays. What is left needs you: move a shape
+   (`updateShape` `position`) or change the model. `superglass check <diagram>` / `check_diagram` repeats the list (`--in g2` / `"diagram": "g2"`: one level alone); work until it is empty. `superglass undo <diagram>` / `undo_change` takes back the last stored change, whoever made it: yours, or an edit that the person saved from the app.
+7. **Look**: screenshot in 2D and 3D. A large diagram is unreadable in one picture: look per layer (`--layer Agents` / `layer`) or close in (`--shapes "A,B"` / `shapes`). With no Chromium, or where you cannot read a picture, `check` until it is empty and `outline` are your look. Then give the user the address
    (`superglass open <id> --print` / `open_in_browser {id, launch: false}`) and export what they asked for. Several diagrams: open ONE and give the addresses of the others in your answer, or open none where the answers say that the open app adds them as tabs. Where the user has another diagram open, say there what you made: `say {id, message}` with that diagram's id / `superglass view <id> say "<message>"` (`superglass connect-agent` lists what is open).
 
 One batch of operations is the fastest route (`examples/software-factory.md`, 13 shapes; and
@@ -66,7 +66,7 @@ One batch of operations is the fastest route (`examples/software-factory.md`, 13
 
 ```bash
 superglass new "Checkout" --from-ops checkout.ops.json      # create + build; a batch that ends with layout is arranged and lists what is left to fix
-superglass check checkout                                   # exit 0 when the picture is clean, 4 when not
+superglass check checkout --fix                             # cures what needs no shape moved; exit 0 when nothing is left, 4 when something is
 superglass screenshot checkout --out checkout-2d.png --view 2d   # then READ the png (1600 x 1000, as the MCP tool)
 superglass export checkout --out checkout.pptx
 ```
@@ -75,8 +75,7 @@ By single commands, the same thing: `reference.md`, "The command line".
 
 With MCP tools: `create_diagram {name, layers: ["Clients", "Services", "Data"]}` → `add_shapes {id, shapes: [{concept, label,
 layer, in}…]}` → `connect_shapes {id, connections: [{from, to, label}…]}` → `layout_diagram {id}` → fix what it lists with
-`apply_ops` → `check_diagram {id}` → `screenshot_diagram {id, view: "2d"}` → `open_in_browser {id}`. The tools refuse
-arguments they do not have.
+`apply_ops` → `check_diagram {id}` → `screenshot_diagram {id, view: "2d"}` → `open_in_browser {id}`.
 
 ## Operations
 
@@ -112,7 +111,8 @@ A batch is applied as a whole or not at all; a refusal says which operation, whi
 ## Modelling rules that make a diagram lay out well
 
 - **Layers are tiers or concerns** (People / Agents / Platform), not steps: a left-to-right flow belongs on one
-  layer. Each layer becomes a band down the page in 2D and a sheet in 3D.
+  layer. Each layer is a sheet in 3D, and `layout` gives each a band down the page in 2D. Shapes that you place one above
+  another for 3D hide each other in 2D: send `{ "op": "setSettings", "layersApart": true }` with the first batch.
 - **Shapes that feed the same shape go on one layer**: `layout` sets them side by side with one bracket of connectors into it.
 - **Connect neighbouring layers.** `layout` then puts a shape over the shape it connects to on the next layer (five reviewers on a layer People, each over the step it checks on the layer below), and a connector picks its own sides: set no `position`, `fromSide` or `toSide` for that. A connector that skips a layer runs across the layer in between.
 - **A long chain** (over seven steps) is folded into rows by `layout`. A chain of up to twelve steps stays one row when shapes of another layer connect to its steps. A zone or sub-diagram keeps a stretch whole.

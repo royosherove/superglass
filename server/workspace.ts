@@ -4,8 +4,8 @@ import type { FSWatcher, Stats } from 'node:fs'
 import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { PastBound, textUpTo } from '../cli/io'
-import { applyOps, checkReport, createFromOps, summarize, withKeptRun, withKeptRunsOf } from '../src/api'
-import type { CheckAsked, CheckReport, OpResult } from '../src/api'
+import { applyOps, checkAnswer, createFromOps, summarize, withKeptRun, withKeptRunsOf } from '../src/api'
+import type { CheckAnswer, CheckAsked, OpResult } from '../src/api'
 import type { ApplyOptions } from '../src/api/ops'
 import { isFoundId, isPlainId, LONGEST_ID, show, showId, showLines } from '../src/api/fields'
 import { drawingTooLong, notWritten } from '../src/api/tooLongSaid'
@@ -232,6 +232,10 @@ const asItWas = (kept: { mtimeMs: number; size: number; ino?: number; ctimeMs?: 
   (kept.ino === undefined || kept.ino === found.ino) &&
   (kept.ctimeMs === undefined || kept.ctimeMs === found.ctimeMs)
 
+/** What is said where the file of a diagram changed between its reading and the write. `drawing`: how the sentence names it. */
+export const changedMeanwhile = (drawing: string): string =>
+  `${drawing} was changed by another program while this was worked out, so nothing was written. Send it again: it then works on the drawing as it is now.`
+
 /** What is said of an id whose file lies under more than one ending: its files, and the way on. */
 const liesTwice = (id: string, names: readonly string[]): string =>
   `${showId(id)} has ${names.length} files in the workspace, ${names.map((name) => fileSaid(id, name)).join(' and ')}: rename all but one, and each is then a diagram of its own.`
@@ -431,19 +435,21 @@ export class Workspace {
 
   /**
    * Writes the document and returns what the file now holds. Call inside the diagram's turn.
-   * `replacing` is the document the file held until now: it is kept, so the change can be undone.
+   * `from` is the diagram as it was read when the document was made from it: where its file is no longer that one,
+   * nothing is written. `undoable`: what it held is kept, so the change can be taken back.
    */
-  private async store(id: string, doc: ArchDocument, revision: number, warnings: string[], replacing?: ArchDocument): Promise<Entry> {
+  private async store(id: string, doc: ArchDocument, revision: number, warnings: string[], { from, undoable = false }: { from?: Entry | null; undoable?: boolean } = {}): Promise<Entry> {
     await mkdir(this.dir, { recursive: true })
     // Asked before anything is kept: an id that lies twice is refused with its earlier states as they were.
     const file = this.fileOf(id)
     const text = serializeDocument(flattenToRoot(doc))
     // Read before anything is kept or written: what the reader of a file refuses is not laid where only that reader could open it.
     const reread = Workspace.readAsWritten(text)
-    if (replacing) await remember(this.dir, id, serializeDocument(flattenToRoot(replacing)))
     const temporary = path.join(this.dir, `.${id}.${randomBytes(6).toString('hex')}.tmp`)
     try {
       await writeFile(temporary, text, 'utf8')
+      if (from) await this.refuseChanged(id, file, from)
+      if (from && undoable) await remember(this.dir, id, serializeDocument(flattenToRoot(from.doc)))
       await rename(temporary, file)
     } catch (error) {
       await rm(temporary, { force: true }).catch(() => undefined)
@@ -455,6 +461,12 @@ export class Workspace {
     this.entries.set(id, entry)
     this.refusals.delete(id)
     return entry
+  }
+
+  /** Refuses a write over a file that another program wrote, or took away, after it was read. Asked last before the write. */
+  private async refuseChanged(id: string, file: string, from: Entry): Promise<void> {
+    const found = await stat(file).catch(() => null)
+    if (found === null || !asItWas(from, found)) throw new WorkspaceError('conflict', changedMeanwhile(showId(id)), found === null ? {} : { revision: from.revision + 1 })
   }
 
   /**
@@ -629,7 +641,7 @@ export class Workspace {
           return { ...Workspace.stored(id, current), warnings: built.warnings, created: false, changed: false }
         }
       }
-      const entry = await this.store(id, built.doc, current ? current.revision + 1 : 1, built.warnings, current?.doc)
+      const entry = await this.store(id, built.doc, current ? current.revision + 1 : 1, built.warnings, { from: current, undoable: true })
       this.emit({ id, kind: current ? 'updated' : 'created', revision: entry.revision, by: options.by ?? 'api', modified: Workspace.stamp(entry) })
       return { ...Workspace.stored(id, entry), created: !current, changed: true }
     })
@@ -660,7 +672,7 @@ export class Workspace {
         // as it was read, once; the state before would be the same drawing, so no step to undo is kept.
         const bend = unreadBendAnswer(ops, applied.results, current.asRead, options)
         if (bend?.cleared && !options.dryRun) {
-          const entry = await this.store(id, current.doc, current.revision + 1, applied.warnings)
+          const entry = await this.store(id, current.doc, current.revision + 1, applied.warnings, { from: current })
           this.emit({ id, kind: 'updated', revision: entry.revision, by: options.by ?? 'api', modified: Workspace.stamp(entry) })
           return { ...Workspace.stored(id, entry), results: bend.results }
         }
@@ -672,7 +684,7 @@ export class Workspace {
         Workspace.readAsWritten(text)
         return { ...Workspace.stored(id, current), document: applied.doc, warnings: applied.warnings, results: applied.results, ...tried }
       }
-      const entry = await this.store(id, applied.doc, current.revision + 1, applied.warnings, current.doc)
+      const entry = await this.store(id, applied.doc, current.revision + 1, applied.warnings, { from: current, undoable: true })
       this.emit({ id, kind: 'updated', revision: entry.revision, by: options.by ?? 'api', modified: Workspace.stamp(entry) })
       return { ...Workspace.stored(id, entry), results: applied.results }
     })
@@ -706,7 +718,7 @@ export class Workspace {
         const back = withKeptRunsOf(earlier, current.doc)
         // A diagram that already is as that state (one that could not be removed after its undo) is not stored again.
         if (serializeDocument(flattenToRoot(back)) === serializeDocument(flattenToRoot(current.doc))) return null
-        return this.store(id, back, current.revision + 1, [])
+        return this.store(id, back, current.revision + 1, [], { from: current })
       }).catch((error: unknown) => {
         throw Workspace.refused(error)
       })
@@ -751,22 +763,23 @@ export class Workspace {
     return this.turns.take(id, async () => {
       const current = await this.load(id)
       Workspace.check(id, current, options)
-      const entry = await this.store(id, withKeptRun(current.doc, summary), current.revision + 1, [])
+      const entry = await this.store(id, withKeptRun(current.doc, summary), current.revision + 1, [], { from: current })
       this.emit({ id, kind: 'updated', revision: entry.revision, by: options.by ?? 'api', modified: Workspace.stamp(entry) })
       return Workspace.stored(id, entry)
     })
   }
 
   /**
-   * What the check finds in a diagram and which of its diagrams it looked at (see src/api/check.ts), and the
+   * What the check finds in a diagram, which of its diagrams it looked at and how each finding can be cured (see
+   * src/api/checkCures.ts), and the
    * names of the properties that the drawing keeps without knowing them, as `StoredDiagram` has them: who asks
    * whether a drawing is sound is told what in it this build does not know.
    * @throws WorkspaceError `not-found` or `unreadable`; AskedError for a "diagram" that names none
    */
-  check(id: string, asked: CheckAsked = {}): Promise<{ id: string; revision: number } & CheckReport & KeptNamed> {
+  check(id: string, asked: CheckAsked = {}): Promise<{ id: string; revision: number } & CheckAnswer & KeptNamed> {
     return this.turns.take(id, async () => {
       const entry = await this.load(id)
-      return { id, revision: entry.revision, ...checkReport(entry.doc, asked), ...keptNamed(entry.kept) }
+      return { id, revision: entry.revision, ...checkAnswer(entry.doc, asked), ...keptNamed(entry.kept) }
     })
   }
 

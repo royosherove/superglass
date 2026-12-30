@@ -161,6 +161,29 @@ export const LABELS_WAYS =
 /** What "layerNames" does to a picture: said by both doors. */
 export const LAYER_NAMES_WAY = '3D pictures of a diagram whose layer sheets are hidden: false leaves the names of the layers out, and the picture closes in on the shapes. Default true: the names stay.'
 
+/** What "layersApart" does to a picture or a file: said by both doors. */
+export const LAYERS_APART_WAY =
+  'The flat view, svg, pdf and pptx: true draws each layer below the one above it, so shapes that stand one above another in 3D do not hide each other; false draws each where its shapes stand. ' +
+  'It is of this one file: nothing of the diagram changes. Default: as the diagram is set (setSettings "layersApart"). One layer alone is drawn where it stands.'
+
+/** Said where a file that is not flat is asked with its layers apart or not: it would look the same either way. */
+export const LAYERS_APART_IS_FLAT =
+  'Only a flat file of the diagram itself has its layers laid apart: a picture or a clip with "options.mode" "2d", or svg, pdf or pptx. Ask for one of those, or leave this option out.'
+
+/** The files of the diagram that are flat, or have flat pages, whatever view is asked. */
+const FLAT_FILES = ['svg', 'pdf', 'pptx']
+
+/** Whether this file of a drawing shows the layers from above: a flat picture or clip of the diagram itself, or a file that is flat. */
+export function drawnFlat(what: unknown, format: string, picture: Pictured): boolean {
+  return FLAT_FILES.includes(format) ? what === 'diagram' : cameraDrawsFile(what, format, undefined) && isFlatView(picture)
+}
+
+/** The drawing as one file of it is asked: its layers apart in what is flat, or not, whatever it says itself. The drawing handed in is never written. */
+export function withLayersApart(doc: ArchDocument, asked: boolean): ArchDocument {
+  const { layersApart: _own, ...settings } = doc.settings
+  return { ...doc, settings: asked ? { ...settings, layersApart: true } : settings }
+}
+
 /** What "only" does to a picture: said by both doors. */
 export const ONLY_WAY =
   'Show these shapes alone (ids or labels), with the connectors between them, each where it stands in the picture of the whole diagram. ' +

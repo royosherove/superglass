@@ -241,12 +241,18 @@ export interface ColorChoice {
   auto?: boolean
   /** Named colours accepted next to hex values (`"blue"`). */
   names: readonly Swatch[]
+  /** Said in the refusal of what asks for a gradient: the form in which this field's owner takes one, or that it takes none. */
+  gradient?: string
 }
+
+/** What was sent where one colour stands and asks for several: an object or a list of them, or the gradient of a style sheet. */
+const asksForAGradient = (sent: unknown): boolean => (typeof sent === 'string' ? /gradient/i.test(sent) : typeof sent === 'object')
 
 /**
  * What to say of a field that an object does not take, although it is asked for by that name: the road that
  * does what was meant. A refusal says it before its list of fields, which alone leaves whoever wrote the field
- * to guess another from the list.
+ * to guess another from the list. A key is a field's name, wherever it stands, or its path inside the operation
+ * (`parts.color`), which wins over the name alone.
  */
 export type Roads = Readonly<Record<string, string>>
 
@@ -277,6 +283,12 @@ export class Fields {
   /** A field of this object as messages name it, with its path inside the op: `factory.takes`. */
   path(key: string): string {
     return `${this.prefix}${key}`
+  }
+
+  /** The road of a field that is refused, a blank before it, or '' where the field has none. For whoever reads a field with no `Fields` of its own, by its path. */
+  road(key: string): string {
+    const known = [this.path(key), key].find((name) => Object.hasOwn(this.roads, name))
+    return known === undefined ? '' : ` ${this.roads[known]}`
   }
 
   /** The object as it was written, for reading it again (once per diagram, by an op that works on several). */
@@ -371,7 +383,7 @@ export class Fields {
     }
     const names = choice.names.map((s) => `"${s.id}"`).join(', ')
     return this.fail(
-      `${this.name(key)} must be a colour like "#3d6dff"${choice.auto ? ', "auto"' : ''} or one of ${names}; got ${show(value)}.`,
+      `${this.name(key)} must be a colour like "#3d6dff"${choice.auto ? ', "auto"' : ''} or one of ${names}; got ${show(value)}.${choice.gradient !== undefined && asksForAGradient(value) ? ` ${choice.gradient}` : ''}`,
     )
   }
 
@@ -406,11 +418,11 @@ export class Fields {
     return read(value) ?? this.fail(refusal)
   }
 
-  /** A nested object, or undefined when the field is absent. */
-  object(key: string): Fields | undefined {
+  /** A nested object, or undefined when the field is absent. `takes` says in the refusal which forms the field has, where an object is not the only one or its form is worth showing. */
+  object(key: string, takes = 'must be an object'): Fields | undefined {
     const value = this.peek(key)
     if (value === undefined) return undefined
-    if (!isRecord(value)) return this.fail(`${this.name(key)} must be an object, not ${show(value)}.`)
+    if (!isRecord(value)) return this.fail(`${this.name(key)} ${takes}, not ${show(value)}.`)
     return new Fields(value, this.fail, `${this.prefix}${key}.`, this.roads)
   }
 
@@ -422,7 +434,7 @@ export class Fields {
     const first = unknown[0]
     // A word that has a road means a known thing: a guess by its spelling ("info": did you mean "in"?) would lead away from it.
     // A key longer than a message says back is no misspelling of a field: it is measured against none.
-    const road = Object.hasOwn(this.roads, first) ? ` ${this.roads[first]}` : first.length > LONGEST_SHOWN ? '' : didYouMean(first, allowed)
+    const road = this.road(first) || (first.length > LONGEST_SHOWN ? '' : didYouMean(first, allowed))
     this.fail(
       `unknown field ${this.name(first)}.${road} ` +
         `Fields here: ${allowed.map((key) => `"${key}"`).join(', ') || 'none'}.`,

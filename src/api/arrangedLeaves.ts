@@ -7,7 +7,7 @@ import { chooseSides } from './reroute'
 
 /**
  * What an arrangement leaves once the connectors of the shapes that moved have their sides again: the
- * connectors that were given sides, what there is still to fix by hand, the connectors whose sides started
+ * connectors that were given sides, what there is still to fix, all that the check finds, the connectors whose sides started
  * again from automatic, and how many connectors the choosing did not look at. The sides are set in `content`.
  * `told` hears the work of choosing them, which ends at `sidesWorkAtMost` where one is handed (`chooseSides`).
  */
@@ -18,7 +18,7 @@ export function arrangedLeaves(
   movedIds: readonly ID[],
   told?: Count,
   sidesWorkAtMost?: number,
-): { rerouted: ID[]; findings: ReturnType<typeof checkContent>; reset: ID[]; notLookedAt: number } {
+): { rerouted: ID[]; findings: ReturnType<typeof checkContent>; found: ReturnType<typeof checkContent>; reset: ID[]; notLookedAt: number } {
   // The sides of a connector describe the arrangement it was drawn in, as its bend points do: where a shape
   // moved they start again from automatic, and the ones whose automatic route crosses a shape or shares a
   // line with an unrelated connector are given the sides that keep them clear.
@@ -38,12 +38,13 @@ export function arrangedLeaves(
   // Nothing in a file says who set a side: every connector of which a side stood and is automatic now is named.
   const reset = [...sidedEnds].filter(([, ends]) => ends.some((end) => end.side === 'auto')).map(([id]) => id)
   // What the picture cannot be trusted to show, in words: the layout places shapes, it does not route around them.
-  return { rerouted, findings: checkContent(doc, content, diagramId).filter(arrangingCures), reset, notLookedAt }
+  const found = checkContent(doc, content, diagramId)
+  return { rerouted, findings: found.filter(arrangingCures), found, reset, notLookedAt }
 }
 
 /**
  * The count a layout is handed to choose between two arrangements of a following layer (`layoutDiagram`): how
- * much each leaves to fix by hand in a diagram of `doc`. `diagramId` names the diagram in a finding, `told`
+ * much each leaves to fix in a diagram of `doc`. `diagramId` names the diagram in a finding, `told`
  * hears the work of each count as `arrangedLeaves` tells it, and each count is handed `sidesWorkAtMost` whole.
  */
 export function leftToFixIn(doc: ArchDocument, diagramId: ID | null, told?: Count, sidesWorkAtMost?: number): LeftToFix {

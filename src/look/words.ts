@@ -161,8 +161,17 @@ export function fillBesideGradientSays(fill: string): string {
   return besideGradient(fill, FILL_RUN_WORDS, FILL_OF_A_GRADIENT)
 }
 
+/** The end of what is said of a colour that a gradient takes the place of. */
+const leftOut = (colour: string): string => `Leave "${colour}" out.`
+
+/** The form of a gradient as it is sent, for whoever asked for one in the field of the one colour; `colour` as the operation names it. */
+const gradientForm = (colour: string, words: GradientWords): string => `A gradient: "${words.from}": "#12355b", "${words.to}": "#f4a261". ${leftOut(colour)}`
+
+/** Said where the fill of a shape was asked to be a gradient; `fill` as the operation names it. */
+export const gradientOfShapeForm = (fill: string): string => gradientForm(fill, FILL_RUN_WORDS)
+
 /** Refuses the one colour of a seat beside a word of its gradient; `is` says who writes that colour. */
-const besideGradient = (colour: string, words: GradientWords, is: string): string => `"${colour}" is not sent beside "${words.from}", "${words.to}" or "${words.direction}": ${is}.`
+const besideGradient = (colour: string, words: GradientWords, is: string): string => `"${colour}" is not sent beside "${words.from}", "${words.to}" or "${words.direction}": ${is}. ${leftOut(colour)}`
 
 /** Refuses null at the start or at the direction of a gradient; `to` names the end that takes null. */
 const takesNoNull = (word: string, to: string, words: GradientWords): string => `"${word}" takes no null: "${to}": null takes the gradient off, and "${words.from}" and "${words.direction}" go with it.`
@@ -210,6 +219,10 @@ export const canvasGradientSays = {
   noDirection: `"${CANVAS_RUN_WORDS.direction}" takes one of ${quoted(FILL_DIRECTIONS)}.`,
   /** One colour alone, and a direction alone where the canvas shows no gradient. */
   together: `"${CANVAS_RUN_WORDS.from}" and "${CANVAS_RUN_WORDS.to}" are sent together: the two colours lay a gradient on the canvas, and "${CANVAS_RUN_WORDS.direction}" alone turns a gradient that the canvas shows.`,
+  /** The background was asked to be a gradient. */
+  form: gradientForm(CANVAS_COLOUR_FIELD, CANVAS_RUN_WORDS),
+  /** And so was that of one sub-diagram, which has none. */
+  noneInside: 'A gradient is of the whole drawing: a sub-diagram has one colour.',
   besideBackground: besideGradient(CANVAS_COLOUR_FIELD, CANVAS_RUN_WORDS, CANVAS_OF_A_GRADIENT),
   noNull: (word: string): string => takesNoNull(word, CANVAS_RUN_WORDS.to, CANVAS_RUN_WORDS),
   offAlone: offAlone(CANVAS_RUN_WORDS.to, CANVAS_RUN_WORDS),

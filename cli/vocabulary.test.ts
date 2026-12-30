@@ -42,8 +42,16 @@ function fixture() {
   ]).doc
 }
 
-/** What stands in the drawing only for the example of one operation: a Sankey for the operation that removes one (a layout of the whole drawing would move its bars). */
-const STANDS_FIRST: Partial<Record<OpName, object[]>> = { removeSankey: [{ op: 'setSankey', links: [{ from: 'Income', to: 'Spent', value: 5 }] }], setNotation: [{ op: 'addShape', concept: 'schedule' }] }
+/**
+ * What is done to the drawing only for the example of one operation: a Sankey for the operation that removes one (a
+ * layout of the whole drawing would move its bars), and the note clear of the shape under it for the one that says
+ * what it leaves.
+ */
+const STANDS_FIRST: Partial<Record<OpName, object[]>> = {
+  removeSankey: [{ op: 'setSankey', links: [{ from: 'Income', to: 'Spent', value: 5 }] }],
+  setNotation: [{ op: 'addShape', concept: 'schedule' }],
+  fix: [{ op: 'updateShape', shape: 'Extra', position: { x: 4000, z: 0 } }],
+}
 
 /** The drawing that the example of an operation is applied to. */
 const drawingFor = (op: OpName) => applyOps(fixture(), STANDS_FIRST[op] ?? []).doc

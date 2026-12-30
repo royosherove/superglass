@@ -33,6 +33,12 @@ const tellsTheDocument = (document: number): KindTells => ({ ...NOTHING_MORE, do
  */
 export const LEGEND_THING_WORK = 8
 
+/** The copy that a fix makes its plan on: so many units for each thing of the document. */
+export const FIX_THING_WORK = 2
+
+/** Laying the layers of a diagram apart reads where each shape stands and once more for each later place that it has: so many units for each. By measure 2 to 4 microseconds for a place. */
+export const LAYING_PLACE_WORK = 15
+
 /** A rule over many reads each thing that it is held against and writes each that it finds: so many units a thing. */
 export const RULE_THING_WORK = 2
 
@@ -75,7 +81,7 @@ export const RULE_LETTERS_A_UNIT = 20
 export const ruleLettersWork = (letters: number): number => Math.floor(letters / RULE_LETTERS_A_UNIT)
 
 /** The operations that bring no shape, take none and write the label of none. */
-export const LEAVES_LABELS: ReadonlySet<OpName> = new Set<OpName>(['addLayer', 'updateLayer', 'moveToLayer', 'connect', 'updateConnector', 'removeConnector', 'addLoop', 'updateLoop', 'removeLoop', 'alignShapes'])
+export const LEAVES_LABELS: ReadonlySet<OpName> = new Set<OpName>(['addLayer', 'updateLayer', 'moveToLayer', 'connect', 'updateConnector', 'removeConnector', 'addLoop', 'updateLoop', 'removeLoop', 'alignShapes', 'fix'])
 
 /**
  * A marking reads the factory and the list of findings of the whole document: by measure each shape and connector
@@ -132,7 +138,7 @@ export const BATCH_KINDS_TELL: Readonly<Record<OpName, KindTells>> = {
   // Its diagram is read for the Sankeys that stand in it, their bars and their bands, whatever the operation sends.
   setSankey: tells(5, 5),
   removeSankey: NOTHING_MORE,
-  // A card that it brings as the picture of the canvas.
+  // A card that it brings as the picture of the canvas, and the places of the shapes of every diagram where it lays the layers apart, as `LAYING_PLACE_WORK`.
   setSettings: tells(0, 0, true),
   // Each shape of each diagram that it asks the table about, as `RULE_THING_WORK`, and each shape that it turns (`writtenWork`).
   setNotation: tells(0, 0, true),
@@ -152,6 +158,8 @@ export const BATCH_KINDS_TELL: Readonly<Record<OpName, KindTells>> = {
   saveView: NOTHING_MORE,
   removeView: NOTHING_MORE,
   layout: NOTHING_MORE,
+  // Each diagram is copied for the plan; what the plan walks is counted in steps of the check, with a bound of its own (./fixOperation).
+  fix: tellsTheDocument(FIX_THING_WORK),
   // The shapes of its diagram are held against the ones that move, beside its budget of arranging.
   alignShapes: tells(1, 0),
   setScenario: NOTHING_MORE,

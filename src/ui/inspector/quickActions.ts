@@ -98,7 +98,7 @@ function duplicateSelection(): void {
     { nodes, edges },
     { offset: copyOffset(nodes), fallbackLayerId: ui.activeLayerId },
   )
-  ui.select(created)
+  if (created.nodeIds.length > 0) ui.select(created)
 }
 
 function deleteSelection(): void {

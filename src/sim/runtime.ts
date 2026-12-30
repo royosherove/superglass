@@ -4,6 +4,7 @@ import { invalidate } from '../scene/bridge'
 import { tiedTo } from '../scene/inside/rimLayout'
 import { drawnRim } from '../scene/inside/rimSource'
 import { edgeArrival, liveChangesActive } from '../scene/liveChanges'
+import { apartOnStage } from '../store/apartOnStage'
 import { useDoc } from '../store/docStore'
 import { isEdgeShown } from '../store/selectors'
 import { useUI } from '../store/uiStore'
@@ -97,7 +98,7 @@ function topologyOf(doc: ArchDocument): FlowTopology {
  * the set of shapes on the stage changed, or a connector finished (or started) drawing itself.
  */
 export function syncFlowTopology(): FlowTopology {
-  const { doc } = useDoc.getState()
+  const doc = apartOnStage(useDoc.getState().doc)
   const shown = useUI.getState().shownNodeIds
   const arriving = arrivingNow(doc)
   const sameStage = shown === syncedShown && arriving === syncedArriving
@@ -136,7 +137,7 @@ export function switchFlowDiagram(left: ID | null, arrived: ID | null): FlowTopo
 
 /** Builds the flow graph of what is on the stage right now, and notes that the engine is being brought up to it. */
 function stageTopology(): FlowTopology {
-  const { doc } = useDoc.getState()
+  const doc = apartOnStage(useDoc.getState().doc)
   synced = doc
   syncedShown = useUI.getState().shownNodeIds
   syncedArriving = arrivingNow(doc)

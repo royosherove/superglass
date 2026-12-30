@@ -1,0 +1,198 @@
+import { footprintBounds, rectsIntersect, rectUnion } from './geometry'
+import type { Rect2 } from './geometry'
+import { keepSheetBox, sheetBoxKept } from './layerSheet'
+import { phasesReadFrom, shapeInEveryPhase } from './phases'
+import { readSankeys, SANKEY_LIMITS, sankeysOf, withSankey } from './sankey'
+import type { SankeysRead } from './sankey'
+import { placeMoved, placesMoved } from './shapeDiffers'
+import { storeyRuns } from './storey'
+import type { ArchDocument, DiagramContent, EdgeItem, ID, Layer, NodeItem, Vec2 } from './types'
+import { WORLD } from './validate'
+
+/**
+ * The layers of a drawing laid apart for the flat view (`DocSettings.layersApart`). Shapes that stand one above
+ * another in the 3D view lie on one another when they are seen from above; with the setting each layer lies down
+ * the page, below the one above it. Nothing of this is stored: the file keeps the places of the 3D view, and
+ * whoever draws flat asks here for a copy to draw.
+ *
+ * The rule, for the main diagram and for every diagram inside:
+ * - The FLOORS are taken from the top of the stack. A floor is one storey (./storey); storeys that hold bars of one
+ *   Sankey are one floor, because a Sankey is one picture.
+ * - A floor goes down only as far as it must to begin `ROOM_BETWEEN` below everything before it, by whole steps of
+ *   the grid. Nothing ever moves sideways. Where no two floors lie over one another none moves.
+ * - Every shape counts, shown or hidden, at every place that a phase gives it: a layer has one place, whatever is shown.
+ * - Where a place would pass what a file may hold, no layer of that diagram moves.
+ *
+ * Pure.
+ */
+
+/** The clear space between two floors: what `layout` leaves between two layers. */
+const ROOM_BETWEEN = 120
+
+/** How far down the page each layer goes, by its id. A layer that stays is not in it. */
+type Offsets = ReadonlyMap<ID, number>
+
+/** The layers of each floor of a diagram, the top floor first. */
+function floorsOf(content: DiagramContent, read: SankeysRead): ID[][] {
+  const floors = storeyRuns(content.layers).reverse().map((storey) => storey.map((layer) => layer.id))
+  for (const { id } of sankeysOf(content)) {
+    const holding = new Set(read.barsOf(id).map((bar) => bar.layerId))
+    const [first, ...others] = floors.filter((floor) => floor.some((layer) => holding.has(layer)))
+    for (const other of others) {
+      first.push(...other)
+      floors.splice(floors.indexOf(other), 1)
+    }
+  }
+  return floors
+}
+
+/** The boxes of `everyPlace` that were worked out, each with what it was worked out from. */
+const boxed = new WeakMap<NodeItem, { from: readonly unknown[]; box: Rect2 }>()
+
+/**
+ * The box around a shape at every place that the drawing gives it: its own, and the one as of each phase that it
+ * says something of. The box of a shape that nobody can write into any more (each one of the app's own drawing)
+ * is kept, so that a change of one shape walks the phases of that shape alone.
+ */
+function everyPlace(doc: ArchDocument, shape: NodeItem): Rect2 {
+  if (!Array.isArray(shape.later)) return footprintBounds(shape)
+  const from = phasesReadFrom(doc, shape)
+  const had = boxed.get(shape)
+  if (had && had.from.length === from.length && had.from.every((one, at) => one === from[at])) return had.box
+  const box = shapeInEveryPhase(doc, shape).map(footprintBounds).reduce((all, one) => rectUnion(all, one))
+  if (Object.isFrozen(shape)) boxed.set(shape, { from, box })
+  return box
+}
+
+/** The box around some points. */
+const around = (points: readonly Vec2[]): Rect2 | null => points.reduce<Rect2 | null>((box, { x, z }) => rectUnion(box, { minX: x, maxX: x, minZ: z, maxZ: z }), null)
+
+/** The box around what each floor holds: its shapes, and the bends of the connectors that stay on it. Null for a floor with no shape. */
+function boxesOf(doc: ArchDocument, content: DiagramContent, floors: readonly ID[][]): (Rect2 | null)[] {
+  const floorOf = new Map(floors.flatMap((layers, floor) => layers.map((layer) => [layer, floor] as const)))
+  const boxes: (Rect2 | null)[] = floors.map(() => null)
+  const takeIn = (floor: number | undefined, box: Rect2 | null): void => {
+    if (floor !== undefined && box) boxes[floor] = rectUnion(boxes[floor], box)
+  }
+  for (const shape of Object.values(content.nodes)) takeIn(floorOf.get(shape.layerId), everyPlace(doc, shape))
+  for (const { source, target, waypoints } of Object.values(content.edges)) {
+    if (!waypoints) continue
+    const [from, to] = [source, target].map((end) => floorOf.get(content.nodes[end.nodeId]?.layerId))
+    if (from === to) takeIn(from, around(waypoints))
+  }
+  return boxes
+}
+
+/** How many places the shapes have between them, one and each that a phase gives: what laying their layers apart reads. */
+export const placesRead = (shapes: readonly NodeItem[]): number => shapes.reduce((sum, { later }) => sum + 1 + (Array.isArray(later) ? later.length : 0), 0)
+
+/** How far a Sankey goes down: as far as its bars, which are all on one floor. */
+const sankeyGoes = (read: SankeysRead, offsets: Offsets, sankey: ID): number => offsets.get(read.barsOf(sankey)[0]?.layerId) ?? 0
+
+/** Whether what goes down with the layers would stand past the bounds of a file: what the boxes hold, a kept sheet or the corner of a Sankey. */
+function passesTheFile(content: DiagramContent, read: SankeysRead, offsets: Offsets, lowest: number): boolean {
+  return (
+    lowest > WORLD ||
+    content.layers.some((layer) => (sheetBoxKept(layer)?.z ?? 0) + (offsets.get(layer.id) ?? 0) > WORLD) ||
+    sankeysOf(content).some((sankey) => sankey.at.z + sankeyGoes(read, offsets, sankey.id) > SANKEY_LIMITS.at)
+  )
+}
+
+/** Why no layer of a diagram goes down: no two of its layers lie over one another, or one of them would pass what a file may hold. */
+type Stays = 'clear' | 'no-room'
+
+/** How far down the page each layer of a diagram of `doc` goes, or why none does. */
+function offsetsOf(doc: ArchDocument, content: DiagramContent, read: SankeysRead): Offsets | Stays {
+  const floors = floorsOf(content, read)
+  const boxes = boxesOf(doc, content, floors)
+  const held = boxes.filter((box) => box !== null)
+  if (!held.some((box, at) => held.slice(at + 1).some((other) => rectsIntersect(box, other)))) return 'clear'
+  const grid = Math.max(1, doc.settings.gridSize)
+  const offsets = new Map<ID, number>()
+  let lowest = -Infinity
+  floors.forEach((layers, floor) => {
+    const box = boxes[floor]
+    if (!box) return
+    const down = Math.max(0, Math.ceil((lowest + ROOM_BETWEEN - box.minZ) / grid) * grid)
+    if (down > 0) for (const layer of layers) offsets.set(layer, down)
+    lowest = Math.max(lowest, box.maxZ + down)
+  })
+  return passesTheFile(content, read, offsets, lowest) ? 'no-room' : offsets
+}
+
+/** A shape that far down the page, at its own place and at every later one. */
+function shapeDown(shape: NodeItem, down: number): NodeItem {
+  const { position, later } = shape
+  return { ...shape, position: { x: position.x, z: position.z + down }, ...(Array.isArray(later) && { later: placesMoved(later, { x: 0, z: down }, WORLD) }) }
+}
+
+/**
+ * A connector whose ends went down that far: with its bends where both went alike, each held to what a file may hold. Else the bends are left out,
+ * as a phase that moves one end leaves them out: they were made for the places that the two shapes had.
+ */
+function connectorDown(connector: EdgeItem, from: number, to: number): EdgeItem {
+  if (!connector.waypoints || (from === 0 && to === 0)) return connector
+  if (from === to) return { ...connector, waypoints: connector.waypoints.map((bend) => placeMoved(bend, { x: 0, z: from }, WORLD)) }
+  const { waypoints: _bends, ...straight } = connector
+  return straight
+}
+
+/** A layer whose kept sheet lies that far down the page. */
+function layerDown(layer: Layer, down: number): Layer {
+  const box = sheetBoxKept(layer)
+  if (!box) return layer
+  const moved = { ...layer }
+  keepSheetBox(moved, { ...box, z: box.z + down })
+  return moved
+}
+
+/** A diagram of `doc` with its layers laid apart: the very diagram where none moves. */
+function contentApart<Content extends DiagramContent>(doc: ArchDocument, content: Content): Content {
+  const read = readSankeys(content)
+  const offsets = offsetsOf(doc, content, read)
+  if (typeof offsets === 'string') return content
+  const goes = (layer: ID | undefined): number => (layer === undefined ? 0 : (offsets.get(layer) ?? 0))
+  const endGoes = (shape: ID): number => goes(content.nodes[shape]?.layerId)
+  const down: Content = {
+    ...content,
+    layers: content.layers.map((layer) => layerDown(layer, goes(layer.id))),
+    nodes: Object.fromEntries(Object.entries(content.nodes).map(([id, shape]) => [id, goes(shape.layerId) > 0 ? shapeDown(shape, goes(shape.layerId)) : shape])),
+    edges: Object.fromEntries(Object.entries(content.edges).map(([id, edge]) => [id, connectorDown(edge, endGoes(edge.source.nodeId), endGoes(edge.target.nodeId))])),
+  }
+  return sankeysOf(content).reduce((diagram, sankey) => withSankey(diagram, { ...sankey, at: { x: sankey.at.x, z: sankey.at.z + sankeyGoes(read, offsets, sankey.id) } }), down)
+}
+
+/**
+ * The diagram that is open as a flat view shows it: with the setting, a copy in which its layers are laid apart;
+ * without it, the drawing itself. The copy does not say the setting, so whoever is handed it lays nothing a second
+ * time. For whoever draws one diagram: the others of the drawing are not read.
+ */
+export function openLaidApart(doc: ArchDocument): ArchDocument {
+  const { layersApart, ...settings } = doc.settings
+  return layersApart ? { ...contentApart(doc, doc), settings } : doc
+}
+
+/**
+ * The whole drawing so: the open diagram and every other. Asked before a phase, a level or some layers are picked
+ * out of the drawing, so that a layer has the same place in each of them.
+ */
+export function laidApart(doc: ArchDocument): ArchDocument {
+  if (!doc.settings.layersApart) return doc
+  return {
+    ...openLaidApart(doc),
+    ...(doc.trail && { trail: doc.trail.map((frame) => contentApart(doc, frame)) }),
+    ...(doc.diagrams && { diagrams: Object.fromEntries(Object.entries(doc.diagrams).map(([id, inside]) => [id, contentApart(doc, inside)])) }),
+  }
+}
+
+/**
+ * What a flat view of the whole drawing does with its layers once they are laid apart: `apart` where a layer of any
+ * diagram goes down, else why none does. The setting itself is not read.
+ */
+export function layersGo(doc: ArchDocument): 'apart' | Stays {
+  const stays = [doc, ...(doc.trail ?? []), ...Object.values(doc.diagrams ?? {})].map((content) => {
+    const offsets = offsetsOf(doc, content, readSankeys(content))
+    return typeof offsets === 'string' ? offsets : 'apart'
+  })
+  return stays.includes('apart') ? 'apart' : stays.includes('no-room') ? 'no-room' : 'clear'
+}

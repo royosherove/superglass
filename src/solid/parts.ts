@@ -99,6 +99,9 @@ const KEYS: Record<PartKind, readonly string[]> = {
 /** How many numbers the size of a part has. */
 const SIZE_COUNTS = { box: [3], cylinder: [2], cone: [2], sphere: [1, 3] } as const
 
+/** What to say of a field that is not one, a blank before it: the name that was most likely meant; '' where nothing is known of it. */
+export type RoadOfAField = (field: string) => string
+
 const isRaw = (value: unknown): value is Raw => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 const numbers = (value: unknown, count: number): value is number[] => Array.isArray(value) && value.length === count && value.every(isNumber)
@@ -110,8 +113,9 @@ const keptTriple = (value: number[]): Triple => [kept(value[0]), kept(value[1]),
  * Reads parts that came from outside: as an object, or as the JSON text of one. Either all of it can be used,
  * and the answer is the parts as the app writes them, or none of it is, and the answer says everything that is
  * wrong, one sentence each. `svg`: the door for a part that is a picture, where an operation is judged.
+ * `road` is asked of a field that a part does not have.
  */
-export function readParts(value: unknown, svg?: SvgDoor): ReadParts {
+export function readParts(value: unknown, svg?: SvgDoor, road: RoadOfAField = () => ''): ReadParts {
   const refused = (...problems: string[]): ReadParts => ({ ok: false, problems })
   let raw = value
   if (typeof value === 'string') {
@@ -136,7 +140,7 @@ export function readParts(value: unknown, svg?: SvgDoor): ReadParts {
       continue
     }
     for (const one of sent) {
-      const read = readPart(one, index + 1, svg !== undefined)
+      const read = readPart(one, index + 1, svg !== undefined, road)
       if (!Array.isArray(read)) {
         parts.push(read)
         continue
@@ -180,14 +184,14 @@ function topProblems(raw: Raw): string[] {
 }
 
 /** One part as the app keeps it, or every sentence about what is wrong with it. */
-function readPart(value: unknown, number: number, svgTaken: boolean): ShapePart | string[] {
+function readPart(value: unknown, number: number, svgTaken: boolean, road: RoadOfAField): ShapePart | string[] {
   const say = words.partWords(number)
   if (!isRaw(value)) return [say.notAPart()]
   const kind = PART_KINDS.find((known) => known === value.is)
   if (!kind) return [say.unknownKind(value.is, svgTaken)]
 
   const problems: string[] = []
-  for (const key of Object.keys(value)) if (!KEYS[kind].includes(key)) problems.push(say.unknownKey(key, kind))
+  for (const key of Object.keys(value)) if (!KEYS[kind].includes(key)) problems.push(`${say.unknownKey(key, kind)}${road(key)}`)
   const sizes: number[] = []
   const places: number[] = []
   const painted: Painted = {}

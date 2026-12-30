@@ -44,11 +44,15 @@ const same = (one: Rolled, other: Rolled): boolean => one.overflows === other.ov
 export function useRolling(lit: string, besideIt: RefObject<HTMLElement | null>) {
   const row = useRef<HTMLDivElement>(null)
   const [rolled, setRolled] = useState(ALL_IN_SIGHT)
+  /** What was said last: React runs the strip's body once more to find that a state it is given is the one it has. */
+  const said = useRef(ALL_IN_SIGHT)
 
   const look = useCallback((): void => {
     if (!row.current) return
     const now = rolledOf(row.current, besideIt.current)
-    setRolled((was) => (same(was, now) ? was : now))
+    if (same(said.current, now)) return
+    said.current = now
+    setRolled(now)
   }, [besideIt])
 
   const intoSight = useCallback((): void => {

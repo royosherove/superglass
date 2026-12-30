@@ -246,6 +246,11 @@ createSubDiagram id: refused
 createSubDiagram name: kept
 createSubDiagram op: refused
 createSubDiagram shape: refused
+fix diagram: refused
+fix everywhere: refused
+fix kinds: refused
+fix kinds[]: refused
+fix op: refused
 groupShapes diagram: refused
 groupShapes id: refused
 groupShapes op: refused
@@ -785,6 +790,7 @@ setSettings gridSize: refused
 setSettings gridStyle: refused
 setSettings labelMode: refused
 setSettings layerSpacing: refused
+setSettings layersApart: refused
 setSettings op: refused
 setSettings palette: refused
 setSettings shapeFontSize: refused

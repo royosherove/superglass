@@ -1,3 +1,6 @@
+import { placesRead } from '../model/layersApart'
+import type { NodeItem } from '../model/types'
+
 /**
  * The bound of one check of a drawing. The check counts its steps as it walks, each about five nanoseconds of
  * work: one for every two things that it holds against each other by their numbers, and more for what costs
@@ -105,6 +108,14 @@ export const bandSteps = (shapes: number, connectors: number): number => Math.ce
  */
 export const STEPS_OF_A_SANKEY_AT_A_SHAPE = 100
 
+/**
+ * Laying the layers of a diagram apart, as the flat view may draw them, reads where each shape stands and once
+ * more for each later place that it has: so many steps for each. By measure 1.0 to 2.2
+ * microseconds for a place.
+ */
+const STEPS_OF_A_PLACE = 500
+export const layingSteps = (nodes: Readonly<Record<string, NodeItem>>): number => STEPS_OF_A_PLACE * placesRead(Object.values(nodes))
+
 /** Laying one loop, the line from a shape out to another and back, counts as so many steps. */
 export const STEPS_OF_A_LOOP = 15_000
 
@@ -135,6 +146,8 @@ export interface CheckSteps {
   readonly taken: number
   /** True once the bound was passed: nothing more is looked at. */
   readonly spent: boolean
+  /** How many may still be taken. */
+  readonly left: number
   /** Counts so many more, before they are taken; past the bound it throws `CheckStopped`. */
   take(count: number): void
   /** `take` for a walk that is made all the same: false where that passes the bound. */
@@ -153,6 +166,9 @@ export function checkSteps(bound: number = CHECK_STEPS_AT_MOST): CheckSteps {
     },
     get spent() {
       return taken > bound
+    },
+    get left() {
+      return Math.max(0, bound - taken)
     },
     take(more) {
       if (!count(more)) throw new CheckStopped()

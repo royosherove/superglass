@@ -3,6 +3,7 @@ import { layoutHomeLoops } from '../../geometry/homeLoopLayout'
 import { homeLoopLabel, HOME_LOOP_TRIPS } from '../../model/homeLoop'
 import type { HomeLoopTrip } from '../../model/homeLoop'
 import type { ArchDocument, Color, HomeLoop, ID, Vec3 } from '../../model/types'
+import { apartOnStage } from '../../store/apartOnStage'
 import { shapesShownIn } from '../../store/selectors'
 import { EDGE_LABEL, estimateLabel } from '../edges/look'
 import { archedTrip } from './arched'
@@ -89,7 +90,8 @@ let asked: { doc: ArchDocument; shown: readonly ID[] | null; arched: boolean; st
  * shown (`shown`: those that "Show only" left, or null for all) and in the view that is told (`arched`: the 3D
  * view); null where the loop is not drawn. The field that types the text asks, with the plate of what is typed.
  */
-export function homeLoopLabelSpot(doc: ArchDocument, shown: readonly ID[] | null, arched: boolean, id: ID, trip: HomeLoopTrip, plate: LabelPlate): Vec3 | null {
+export function homeLoopLabelSpot(diagram: ArchDocument, shown: readonly ID[] | null, arched: boolean, id: ID, trip: HomeLoopTrip, plate: LabelPlate): Vec3 | null {
+  const doc = apartOnStage(diagram)
   const stands = archedTrip()
   if (!asked || asked.doc !== doc || asked.shown !== shown || asked.arched !== arched || asked.stands !== stands) {
     // A place asks no depth slot: the loops are asked as one slot draws them.

@@ -122,7 +122,7 @@ describe.each(['an agent outside', 'the chat'] as const)('the description of a t
     expect(namedBy.startsWith('A shape is named by its id (n4) or its label')).toBe(true)
     expect(wholeOrNot.startsWith('A batch is applied as a whole or not at all')).toBe(true)
     expect(inside).toContain('takes "diagram": "<sub-diagram id or name>" to work inside the diagram a shape explodes into')
-    expect(description).toContain('When an operation is refused the answer says which one, which field and what would have been accepted, and nothing is changed')
+    expect(description).toContain('A refusal says which operation, which field and what would have been accepted, and changes nothing')
     expect(description.endsWith('"dryRun": true tries a batch and changes nothing.')).toBe(true)
   })
 

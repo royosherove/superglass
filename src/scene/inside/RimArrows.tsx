@@ -11,7 +11,7 @@ import { trailOf } from '../../model/diagrams'
 import { EDGE_ATTACH_HEIGHT, nodeTopY, rotateLocal } from '../../model/geometry'
 import { isLayerVisible, layerElevation } from '../../model/layers'
 import type { ArchDocument, Color, EdgeItem, ID, NodeItem, Vec3 } from '../../model/types'
-import { useDoc } from '../../store/docStore'
+import { useDocApart } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { goOutside } from '../../ui/inside/goOutside'
 import { openRimMenu } from '../../ui/inside/rimMenu'
@@ -192,7 +192,7 @@ const RISES = ['pointerup', 'pointercancel'] as const
 const COMES_OVER = ['pointerover', 'pointerenter'] as const
 
 export function RimArrows() {
-  const doc = useDoc((s) => s.doc)
+  const doc = useDocApart()
   const factory = useUI((s) => s.appMode === 'factory')
   const activeLayerId = useUI((s) => s.activeLayerId)
   const live = useUI((s) => s.tool === 'select')

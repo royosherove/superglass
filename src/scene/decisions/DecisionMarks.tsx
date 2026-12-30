@@ -6,7 +6,7 @@ import { Vector3 } from 'three'
 import { nodeStandingTopY } from '../../model/geometry'
 import { headLine } from '../../model/decisionsText'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
-import { useDoc } from '../../store/docStore'
+import { useDocApart } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { openDecisions } from '../../ui/decisions/store'
 import { tagSays } from '../../ui/decisions/words'
@@ -78,7 +78,7 @@ function same(a: ReadonlyMap<ID, TagStands>, b: ReadonlyMap<ID, TagStands>): boo
  */
 export function DecisionMarks() {
   const group = useRef<Group>(null)
-  const doc = useDoc((s) => s.doc)
+  const doc = useDocApart()
   const drawn = useUI((s) => s.appMode === 'factory' && s.factoryView === 'build' && !s.exporting && s.diagramTransition === null)
   const presenting = useUI((s) => s.presenting)
   const host = useEyeHost()

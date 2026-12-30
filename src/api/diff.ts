@@ -431,6 +431,7 @@ function settingsLines(before: ArchDocument, after: ArchDocument, lookWas: unkno
   if (gridStyleOf(a.gridStyle) !== gridStyleOf(b.gridStyle)) lines.push(`the grid is now drawn as ${gridStyleOf(b.gridStyle)}`)
   if (a.showLayerPlanes !== b.showLayerPlanes) lines.push(`layer sheets are now ${b.showLayerPlanes ? 'shown' : 'hidden'}`)
   if ((a.bundles === true) !== (b.bundles === true)) lines.push(`curved connectors are ${b.bundles === true ? 'now' : 'no longer'} bundled`)
+  if ((a.layersApart === true) !== (b.layersApart === true)) lines.push(`in the flat view each layer ${b.layersApart === true ? 'now lies below the one above it' : 'lies where its shapes stand again'}`)
   if (a.snapToGrid !== b.snapToGrid) lines.push(`snapping to the grid is now ${onOff(b.snapToGrid)}`)
   if (!same(a.sim, b.sim)) lines.push('changed the data flow settings of the document')
   return lines

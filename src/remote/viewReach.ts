@@ -11,6 +11,7 @@ import { bridge, worldToScreen } from '../scene/bridge'
 import { layersAboveCut } from '../scene/layerDive'
 import { ISO_AZIMUTH, ISO_POLAR, MAX_POLAR } from '../scene/stage/constants'
 import { cutLayerOf, pinCut } from '../scene/stage/sheets/layerCut'
+import { apartOnStage } from '../store/apartOnStage'
 import { useDoc } from '../store/docStore'
 import { hiddenByPerson, useUI } from '../store/uiStore'
 import { handNow } from './hand'
@@ -328,8 +329,9 @@ function inWindow(doc: ArchDocument): ViewState['inWindow'] {
   const canvas = bridge.root?.gl?.domElement?.getBoundingClientRect()
   if (!canvas) return undefined
   const onStage = shapesOnStage(doc)
+  const drawn = apartOnStage(doc)
   const seen = onStage.filter((id) => {
-    const at = worldToScreen(nodeCenter(doc, doc.nodes[id]))
+    const at = worldToScreen(nodeCenter(drawn, drawn.nodes[id]))
     return at !== null && !at.behind && at.x >= canvas.left && at.x <= canvas.right && at.y >= canvas.top && at.y <= canvas.bottom
   })
   return { shapes: seen.length, of: onStage.length, ...(seen.length <= NAMED_IN_WINDOW ? { ids: seen } : {}) }

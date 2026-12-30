@@ -44,6 +44,15 @@ every view. You can also pick the layer by its name:
 - Select the shapes, right-click the name of a layer in the "3D view" and choose "Move selection here".
   In the advanced UI the menu of a layer's row in the Layers panel has it too.
 
+## Layers that hide one another in the "2D view"
+
+Shapes that stand one over the other in 3D hide each other from above. A drawing can show its layers one below
+the other in the "2D view", in flat pictures, SVG, PDF and slides, the top layer first. The "3D view" stays as
+it is. Ask your agent to lay the layers apart in the flat view, or type
+`echo '[{"op":"setSettings","layersApart":true}]' | superglass apply <diagram> -`. `false` takes it back.
+While it is on, a shape is moved in the "3D view": the "2D view" says so where you try. For one picture alone:
+`superglass screenshot <diagram> --view 2d --layers-apart --out flat.png`.
+
 ## Where a drag leaves the layer as it is
 
 - Over a layer beside that is hidden or locked, the thing stays on its layer. Of a locked layer the

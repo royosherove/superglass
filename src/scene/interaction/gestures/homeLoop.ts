@@ -7,6 +7,7 @@ import { backgroundOf } from '../../../model/backgroundOf'
 import { nextHomeLoopColor } from '../../../model/homeLoop'
 import { layerElevation } from '../../../model/layers'
 import type { ArchDocument, Color, ID, NodeItem, Vec2 } from '../../../model/types'
+import { apartOnStage, drawnApart } from '../../../store/apartOnStage'
 import { getDoc, useDoc } from '../../../store/docStore'
 import { shapesShownIn } from '../../../store/selectors'
 import { useUI } from '../../../store/uiStore'
@@ -173,7 +174,7 @@ export function createHomeLoopGesture(press: PressInfo, source: { nodeId: ID; si
     try {
       rest = null
       // A drag that has ended meanwhile, or a drawing that is another by now, is asked nothing.
-      if (dead || useUI.getState().gesture !== 'homeLoop' || !read || read.doc !== getDoc()) return
+      if (dead || useUI.getState().gesture !== 'homeLoop' || !read || read.doc !== apartOnStage(getDoc())) return
       room = { endId, answer: roomAsked(read.doc, source.nodeId, endId, read.shown, crowdedBefore) }
       makeRoom()
       show({ endId, why: null }, aside?.drawn ?? asked?.drawn ?? null)
@@ -183,9 +184,9 @@ export function createHomeLoopGesture(press: PressInfo, source: { nodeId: ID; si
     }
   }
 
-  /** The pointer is on a shape that can be the end: a wait begins where it came onto it, in the 2D view alone. */
+  /** The pointer is on a shape that can be the end: a wait begins where it came onto it, in the 2D view alone, and not while that view draws the layers apart: no shape steps aside there. */
   const restOn = (endId: ID): void => {
-    if (rest?.endId === endId || room?.endId === endId || useUI.getState().viewMode !== '2d') return
+    if (rest?.endId === endId || room?.endId === endId || useUI.getState().viewMode !== '2d' || drawnApart(getDoc())) return
     rest = { endId, end: afterRest(() => rested(endId)) }
   }
 
@@ -201,7 +202,7 @@ export function createHomeLoopGesture(press: PressInfo, source: { nodeId: ID; si
     alt = p.mods.alt
     if (alt) back()
     // While shapes stand aside the pointer is asked against the drawing as it stood: none of them becomes the end.
-    const doc = aside?.base ?? getDoc()
+    const doc = aside?.base ?? apartOnStage(getDoc())
     const home = doc.nodes[source.nodeId]
     // Not dragged yet, or the shape is gone meanwhile: nothing is drawn.
     if (!home || !getDoc().nodes[source.nodeId] || !dragging) {
@@ -274,7 +275,8 @@ export function createHomeLoopGesture(press: PressInfo, source: { nodeId: ID; si
 
   const pressedOn = getDoc().nodes[source.nodeId]
   if (pressedOn) {
-    read = readOf(getDoc(), pressedOn, null)
+    const drawn = apartOnStage(getDoc())
+    read = readOf(drawn, drawn.nodes[pressedOn.id], null)
     crowdedBefore = crowdedHomeLoops(layoutHomeLoops(read.doc, { shown: read.shown }))
   }
   useUI.getState().setGesture('homeLoop')

@@ -54,6 +54,7 @@ const DRAWINGS: Record<string, unknown[]> = {
     box('Coins', 0, { diagram: 'Inside Till' }),
     box('Notes', 40, { diagram: 'Inside Till' }),
   ],
+  stack: [{ op: 'addLayer', name: 'Kitchen' }, { op: 'addLayer', name: 'Shop' }, box('Oven', 0, { layer: 'Kitchen' }), box('Window', 0, { layer: 'Shop' })],
   orders: [{ op: 'addShape', concept: 'new-ticket', label: 'Order' }, { op: 'addShape', concept: 'claude-code', label: 'Baker' }, { op: 'addShape', concept: 'claude-code', label: 'Taster' }, { op: 'connect', from: 'Order', to: 'Baker' }, { op: 'layout' }],
 }
 
@@ -94,6 +95,12 @@ describe('several diagrams in one check', () => {
     ])
     expect(err).toBe('')
     expect(code).toBe(EXIT.refused)
+  })
+
+  it('says under the count of a diagram how many come from layers over one another, and the operation', async () => {
+    const stacked = await workspace('stacked', ['stack'])
+    const { out } = await typed(['check', '--all', '--dir', stacked])
+    expect(out.split('\n').slice(0, 2)).toEqual(['stack: 1 thing to look at (1 diagram)', 'This one comes from layers that lie over one another in the flat view ("Shop", "Kitchen"). One operation cures it and moves nothing: { "op": "setSettings", "layersApart": true }.'])
   })
 
   it('goes on past one that is not there, says so in its place and in the last line, and ends with the code of that refusal', async () => {

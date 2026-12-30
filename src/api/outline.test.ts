@@ -855,6 +855,7 @@ describe('the line "Settings:" of the outline', () => {
     shapeFontSize: [18, ' 18'],
     palette: ['dark', ' dark'],
     bundles: [true, ''],
+    layersApart: [true, ''],
     'sim.speed': [1.5, ' 1.5'],
     'sim.maxPackets': [800, ' 800'],
     'sim.seed': [7, ' 7'],
@@ -881,7 +882,7 @@ describe('the line "Settings:" of the outline', () => {
 
   it('says the four settings of every drawing and no other of a new drawing', () => {
     expect(USUAL).toBe('Settings: shape theme tiles, background #0f2440, grid size 20, layer spacing 240')
-    expect(FIELDS).toHaveLength(16)
+    expect(FIELDS).toHaveLength(17)
     expect(Object.keys(SET)).toEqual(FIELDS.map(([field]) => field))
   })
 
@@ -898,7 +899,7 @@ describe('the line "Settings:" of the outline', () => {
   it('says them in the order of the settings, those of the data flow last, on one line', () => {
     const line = settingsLine(drawingWith(everySetting((field) => SET[field][0])))
     expect(line).toBe(`${USUAL}, ${SETTING_WORDS.map(([field, word]) => `${word}${SET[field][1]}`).join(', ')}`)
-    expect(line).toHaveLength(415)
+    expect(line).toHaveLength(461)
   })
 
   it.each(WRONG.filter(([, value]) => typeof value !== 'number'))('says %s as the background short and written out, with the settings after it where they stand', (_sort, value) => {

@@ -1,11 +1,12 @@
-import { rm } from 'node:fs/promises'
+import { rm, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { diagramFile, refuseLyingTwice, slugify, Workspace } from '../server'
+import { changedMeanwhile } from '../server/workspace'
 import { remember, saidOfAStep, stepBack, stepBackFromShut, withWayOut } from '../server/history'
 import { holdPackSetsOf } from '../server/packs'
 import type { ExportedFile, ExportRequestOptions } from '../server'
-import { applyOps, checkReport, factoryReport, runScenario, scenarioList, summarize, withKeptRun, withKeptRunsOf, withLucks } from '../src/api'
-import type { CheckAsked, CheckReport, DocumentSummary, FactoryAsked, FactoryPart, OpResult, RunReport, RunRequest, ScenarioInfo } from '../src/api'
+import { applyOps, checkAnswer, factoryReport, runScenario, scenarioList, summarize, withKeptRun, withKeptRunsOf, withLucks } from '../src/api'
+import type { CheckAnswer, CheckAsked, DocumentSummary, FactoryAsked, FactoryPart, OpResult, RunReport, RunRequest, ScenarioInfo } from '../src/api'
 import { showId } from '../src/api/fields'
 import { unreadBendAnswer } from '../src/api/unreadBend'
 import { variableSet, variableValue, variableWritten } from '../src/api/variables.mjs'
@@ -169,7 +170,7 @@ export interface DiagramHandle {
   read: () => Promise<ReadDiagram>
   apply: (ops: readonly unknown[], options?: ApplyOptions) => Promise<AppliedDiagram>
   /** What the check finds, and which diagrams it looked at: every one, or the one asked for. With it `kept`, as `ReadDiagram.kept`: the check is asked of a drawing that may have been written by hand. */
-  check: (asked?: CheckAsked) => Promise<CheckReport & { kept: KeptNamed }>
+  check: (asked?: CheckAsked) => Promise<CheckAnswer & { kept: KeptNamed }>
   /** How the diagram will run as a factory: shapes with their numbers, connectors with their roles, what is left to fix with its fixes by name; or the part of it that was asked for. */
   factory: (asked?: FactoryAsked) => Promise<FactoryPart>
   /** Its scenarios: its own first, then the built-in ones. */
@@ -253,6 +254,21 @@ function hasThePartsOfADrawing(answer: unknown): boolean {
   return isObject(settings) && Array.isArray(layers) && Array.isArray(views) && isObject(nodes) && isObject(edges)
 }
 
+/** What a command says where what a server answered of a check or of operations has not the parts that this command reads. */
+export const noAnswerSaid = (url: string): string =>
+  `What ${url} answered cannot be read: it is no ${NAME.display} server, or one of another version. Give the address of your ${NAME.display} server with --server, or bring it to the version of this command.`
+
+const isListOf = <One>(value: unknown, is: (one: unknown) => one is One): value is One[] => Array.isArray(value) && value.every(is)
+const isText = (value: unknown): value is string => typeof value === 'string'
+const isFinding = (value: unknown): value is Record<string, unknown> => isObject(value) && isText(value.message) && Array.isArray(value.shapes) && Array.isArray(value.connectors)
+
+/** Whether what a server handed back has the parts that every check has: a list of findings, and the diagrams that were and were not looked at. */
+const hasThePartsOfACheck = (answer: unknown): boolean =>
+  isObject(answer) && isListOf(answer.findings, isFinding) && isListOf(answer.checked, isObject) && answer.checked.length > 0 && isListOf(answer.notChecked, isObject)
+
+/** Whether what a server handed back answers so many operations: a result for each, and its warnings. */
+const answersOperations = (answer: unknown, sent: number): boolean => isObject(answer) && isListOf(answer.results, isObject) && answer.results.length >= sent && isListOf(answer.warnings, isText)
+
 function serverHandle(client: ArchClient, id: IdInHand, workspace: string): DiagramHandle {
   return {
     kind: 'server',
@@ -268,10 +284,13 @@ function serverHandle(client: ArchClient, id: IdInHand, workspace: string): Diag
     }),
     apply: (ops, options = {}) => id.run(async (name) => {
       const applied = await client.applyOps(name, ops, options.ifRevision, options.dryRun)
+      if (!answersOperations(applied, ops.length)) throw new CliError(noAnswerSaid(client.url), EXIT.unavailable)
       return { results: applied.results, warnings: applied.warnings, kept: keptAnswered(applied), revision: applied.revision, summary: applied.summary }
     }),
     check: (asked) => id.run(async (name) => {
-      const { keptProperties, keptPropertiesCount, ...checked } = await client.check(name, asked)
+      const answer = await client.check(name, asked)
+      if (!hasThePartsOfACheck(answer)) throw new CliError(noAnswerSaid(client.url), EXIT.unavailable)
+      const { keptProperties, keptPropertiesCount, ...checked } = answer
       return { ...checked, kept: keptAnswered({ keptProperties, keptPropertiesCount }) }
     }),
     factory: (asked = {}) => id.run((name) => client.factory(name, asked)),
@@ -374,6 +393,17 @@ const readFile = (file: string): ReturnType<typeof readDiagramFile> =>
     throw error instanceof TooLargeToOpen ? new TooLargeToOpen(await withWayOut(error.message, path.dirname(file), historyName(file)), error.exit) : error
   })
 
+/** What tells a file as it was read from the same file as another program wrote it since. */
+async function standingOf(file: string): Promise<string> {
+  const found = await stat(file).catch(() => null)
+  return found === null ? '' : [found.mtimeMs, found.size, found.ino, found.ctimeMs].join(' ')
+}
+
+/** Refuses a write over a file that is not as it stood when it was read. Asked last before the write. */
+async function refuseChanged(file: string, stood: string, cwd: string): Promise<void> {
+  if ((await standingOf(file)) !== stood) throw new CliError(changedMeanwhile(shown(file, cwd)), EXIT.refused)
+}
+
 /**
  * The undo of a file that is too large to open: the file gets a name aside among its earlier states and the newest
  * of them is written in its place, read first as every file that the command writes; `note` says so and names
@@ -400,6 +430,7 @@ function fileHandle(file: string, cwd: string): DiagramHandle {
     read: async () => ({ ...(await readFile(file)), revision: null }),
     apply: async (ops, options = {}) => {
       noRevisions(options.ifRevision)
+      const stood = await standingOf(file)
       const { document, warnings, asRead, kept } = await readFile(file)
       const applied = applyOps(document, ops)
       // Operations that changed nothing (a layout that left a tidy diagram alone) are not written, and not a step to undo.
@@ -411,6 +442,7 @@ function fileHandle(file: string, cwd: string): DiagramHandle {
         refuseTwin(file)
         const text = diagramFileText(applied.doc)
         if (!options.dryRun) {
+          await refuseChanged(file, stood, cwd)
           // What the file held is kept next to it (.history), so the change can be undone.
           await remember(path.dirname(file), historyName(file), serializeDocument(document))
           await writeDiagramText(file, text)
@@ -420,26 +452,34 @@ function fileHandle(file: string, cwd: string): DiagramHandle {
         // refusal that every write by a path asks, in a dry run too. The state before would be the same drawing,
         // so no step to undo is kept.
         refuseTwin(file)
-        if (!options.dryRun) await writeDiagramText(file, diagramFileText(document))
+        if (!options.dryRun) {
+          await refuseChanged(file, stood, cwd)
+          await writeDiagramText(file, diagramFileText(document))
+        }
       }
       return { results: bend?.results ?? applied.results, warnings: [...warnings, ...applied.warnings], kept, revision: null, summary: summarize(applied.doc) }
     },
     check: async (asked) => {
       const { document, kept } = await readFile(file)
-      return { ...checkReport(document, asked), kept }
+      return { ...checkAnswer(document, asked), kept }
     },
     factory: async (asked = {}) => factoryReport((await readFile(file)).document, asked),
     scenarios: async () => scenarioList((await readFile(file)).document),
     threatModel: async () => threatModelTold((await readFile(file)).document),
     run: async (request) => {
+      const stood = await standingOf(file)
       const { document } = await readFile(file)
       const report = runScenario(document, request)
       // A kept run is a record of what was seen, not design: it is written, and it is not a step to undo.
-      if (report.kept) await writeDiagramFile(file, withKeptRun(document, report.kept))
+      if (report.kept) {
+        await refuseChanged(file, stood, cwd)
+        await writeDiagramFile(file, withKeptRun(document, report.kept))
+      }
       // The count over many lucks comes after the kept run is written, and writes nothing.
       return withLucks(report, request.lucks)
     },
     undo: async () => {
+      const stood = await standingOf(file)
       // Reading it first makes sure the file is a diagram before anything is written over it.
       const read = await readFile(file).catch((error: unknown) => {
         if (error instanceof TooLargeToOpen) return error
@@ -454,6 +494,7 @@ function fileHandle(file: string, cwd: string): DiagramHandle {
         const back = withKeptRunsOf(earlier, document)
         // A file that already is as that state (one that could not be removed after its undo) is not written again.
         if (serializeDocument(back) === serializeDocument(document)) return null
+        await refuseChanged(file, stood, cwd)
         await writeDiagramFile(file, back)
         return back
       })

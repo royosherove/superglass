@@ -8,6 +8,7 @@ import { filmTimes, MIN_LEG, secondsOf } from '../../factory/movie/times'
 import type { Beat } from '../../factory/engine/types'
 import type { BeatTimes } from '../../factory/movie/times'
 import { nodeCenter } from '../../model/geometry'
+import { laidApart } from '../../model/layersApart'
 import type { CameraMark, Movie, MovieShape } from '../../model/movie'
 import type { ArchDocument, CameraPose } from '../../model/types'
 import { loadSample } from '../../samples'
@@ -526,6 +527,19 @@ describe('what a beat shows is seen before the camera leaves', () => {
     // A glide, never a cut: across a beat's first moment the picture does not move.
     for (const beat of times.beats) expect(pictureMoves(story.doc, cameraAt(plan, beat.begins - 5e-4), cameraAt(plan, beat.begins + 5e-4))).toBeLessThan(1e-3)
     expect(plan.leftOut).toEqual([])
+  })
+
+  it('a flat movie of a drawing whose layers lie apart goes to the shapes where the flat view draws them; one in 3D goes to where they stand', () => {
+    // Every shape at the same place of its layer: seen from above the layers lie over one another.
+    const stack: ArchDocument = { ...story.doc, nodes: Object.fromEntries(Object.entries(story.doc.nodes).map(([id, shape]) => [id, { ...shape, position: { x: shape.position.x, z: 0 } }])) }
+    const asked: ArchDocument = { ...stack, settings: { ...stack.settings, layersApart: true } }
+    const laid = laidApart(asked)
+    expect(laid.nodes).not.toEqual(stack.nodes)
+    for (const [mode, as] of [['2d', laid], ['3d', stack]] as const) {
+      const movie = movieOfStory(story.scenario, story.beats, { id: 'mv_1', name: 'Launch film', mode })
+      expect(filmOf(story, movie, asked).plan).toEqual(filmOf(story, movie, as).plan)
+      expect(filmOf(story, movie, laid).plan).not.toEqual(filmOf(story, movie, stack).plan)
+    }
   })
 
   it('a movie made on a flat stage is a flat movie: it looks straight down, north up, without a lens, at every second, whatever the stage shows later', () => {

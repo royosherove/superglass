@@ -995,6 +995,7 @@ const KEPT_RUNS: CollectionSpec = { key: 'kept', one: 'kept run', many: 'kept ru
 const MOVIES: CollectionSpec = { key: 'movies', one: 'movie', many: 'movies', prefix: 'mv', limit: MOVIE_LIMITS.movies, keyed: false, cut: 'first' }
 const MARKS: CollectionSpec = { key: 'marks', one: 'camera mark', many: 'camera marks', prefix: 'mk', limit: MOVIE_LIMITS.marks, keyed: false, cut: 'first' }
 // The diagrams that shapes explode into. In warnings the main diagram is "the diagram"; these go by their ids.
+// "root" is the main diagram wherever an operation or an address names one (src/api/ops.ts, src/api/view.ts), so no diagram inside a shape has that id.
 const DIAGRAMS: CollectionSpec = {
   key: 'diagrams',
   one: 'diagram',
@@ -1003,6 +1004,7 @@ const DIAGRAMS: CollectionSpec = {
   limit: LIMITS.diagrams,
   keyed: true,
   counted: 'diagrams inside shapes',
+  reserved: (id) => id === 'root',
 }
 // A person's own words on shapes and connectors (model/explanation.ts). Too many never refuse a drawing.
 const EXPLANATIONS: CollectionSpec = { key: 'explanations', one: 'explanation', many: 'explanations', prefix: 'x', limit: LIMITS.explanations, keyed: true, cut: 'first' }
@@ -2507,8 +2509,9 @@ function buildSettings(report: Report, top: Reader, files: FileTable | undefined
   const palette = r.optional('palette', choice(DRAWING_LOOKS))
   const paletteOver = r.optional('paletteOver', color)
   if (paletteOver !== undefined && palette === undefined) r.warn('"paletteOver" is kept only beside "palette"; ignored.')
-  // A file can only turn it on: whatever else stands there is ignored and not written back.
+  // A file can only turn these two on: whatever else stands there is ignored and not written back.
   const bundles = r.optional('bundles', onlyTrue)
+  const layersApart = r.optional('layersApart', onlyTrue)
   const canvas = readPictureFill(r, PICTURE_WORDS.canvas, files)
   const canvasRun = readFillRun(r, CANVAS_RUN_WORDS)
   const s = r.child('sim', 'the data flow settings')
@@ -2528,6 +2531,7 @@ function buildSettings(report: Report, top: Reader, files: FileTable | undefined
   put(settings, 'palette', palette)
   if (palette !== undefined) put(settings, 'paletteOver', paletteOver)
   put(settings, 'bundles', bundles)
+  put(settings, 'layersApart', layersApart)
   put(settings, 'backgroundPicture', canvas.picture)
   put(settings, 'backgroundPictureTile', canvas.tile)
   Object.assign(settings, canvasRun)
@@ -5191,7 +5195,7 @@ type SavedDocument = Omit<ArchDocument, 'openDiagramId' | 'trail'>
 // of the main diagram; then the diagrams inside its shapes, each in the same order.
 const DOCUMENT_KEYS = keysOf<SavedDocument>()(['format', 'version', 'id', 'name', 'settings', 'factory', 'explanations', 'decisions', 'cover', 'phases', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys', 'diagrams', 'files', 'factoryFolder'])
 const DIAGRAM_KEYS = keysOf<SubDiagram>()(['id', 'name', 'background', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys'])
-const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'gridColor', 'gridStyle', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'bundles', 'sim', 'backgroundPicture', 'backgroundPictureTile', 'backgroundDirection', 'backgroundFrom', 'backgroundTo'])
+const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'gridColor', 'gridStyle', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'bundles', 'layersApart', 'sim', 'backgroundPicture', 'backgroundPictureTile', 'backgroundDirection', 'backgroundFrom', 'backgroundTo'])
 const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 'showCounters'])
 // The box of its sheet, in the order in which a build that does not know the four writes them back (by name), then
 // the outline of the sheet, where a build that knows the box and not the outline writes it back, then that it

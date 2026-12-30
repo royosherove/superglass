@@ -186,8 +186,11 @@ export function resultLine(result: OpResult): string {
       const shapes = said(result)
       const head = shapes === undefined ? `arranged ${plural(result.layers?.length ?? 0, 'layer')}` : uncapped(shapes)
       if (!head.startsWith('arranged ')) return head
-      return `${head} (moved ${plural(result.ids?.length ?? 0, 'shape')}${result.rerouted?.length ? `, chose sides for ${plural(result.rerouted.length, 'connector')}` : ''}${result.sidesResetCount ? `, ${plural(result.sidesResetCount, 'connector')} back on automatic sides` : ''})`
+      return `${head} (moved ${plural(result.ids?.length ?? 0, 'shape')}${result.rerouted?.length ? `, chose sides for ${plural(result.rerouted.length, 'connector')}` : ''}${result.bent?.length ? `, bent ${plural(result.bent.length, 'connector')}` : ''}${result.sidesResetCount ? `, ${plural(result.sidesResetCount, 'connector')} back on automatic sides` : ''})`
     }
+    // Says itself (src/api/fixOperation.ts): how much went of how much, and what changed by its ids.
+    case 'fix':
+      return said(result) ?? `fixed ${plural(result.fixed ?? 0, 'thing')}`
     case 'setScenario':
       return `${result.created === false ? 'changed' : 'made'} scenario ${result.id}${said(result) ? `: ${said(result)}` : ''}`
     case 'removeScenario':

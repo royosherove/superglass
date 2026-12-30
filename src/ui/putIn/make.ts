@@ -28,6 +28,8 @@ function carryOut(plan: PutInPlan, made: NodeItem | null): void {
  */
 function say(plan: PutInPlan, before: ArchDocument, shapes: readonly NodeItem[], zoneId: ID): void {
   const after = currentDoc()
+  // The store kept none of it and said why.
+  if (after === before) return
   const { nodes } = after
   const message = [saysPut(plan, { shapes, zone: nodes[zoneId], nodes }), ...budgetChanges(before, after).map(saysBudget)].join(' ')
   noteSaid({ nodeId: zoneId, hostId: shapes[0].id, message })

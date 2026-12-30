@@ -110,6 +110,7 @@ import type { CameraApi } from '../../../scene/bridge'
 import { openDiagramOf } from '../../../scene/diagramTransition'
 import { captionRoom } from '../../../scene/factory/stageText'
 import { diveFollowsCamera, setDiveFollowsCamera } from '../../../scene/layerDive'
+import { wholeApartOnStage } from '../../../store/apartOnStage'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { inHandSentence } from '../../agent/context'
@@ -1737,6 +1738,16 @@ describe('the directed camera, where a person turned it on', () => {
     expect(cam.moves).toHaveLength(1)
     expect(cam.pose).toEqual(above(500))
     expect(diveFollowsCamera()).toBe(true)
+  })
+
+  it('plans on the drawing with its layers laid apart, where the flat view draws it so', async () => {
+    camera()
+    directed()
+    useDoc.setState({ doc: { ...useDoc.getState().doc, settings: { ...useDoc.getState().doc.settings, layersApart: true } } })
+    run().stepForward()
+    await settle()
+    expect(planned.mock.calls[planned.mock.calls.length - 1][0]).toBe(wholeApartOnStage(useDoc.getState().doc))
+    expect(planned.mock.calls[planned.mock.calls.length - 1][0]).not.toBe(useDoc.getState().doc)
   })
 
   it('goes to the step in hand at once when the person turns it on, and the core lets go (one driver)', async () => {

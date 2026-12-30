@@ -8,7 +8,9 @@ import { amountSaid, readSankeys } from '../../model/sankey'
 import { SANKEY_PICTURE } from '../../model/sankeyStyle'
 import type { Color, ID, NodeStyle } from '../../model/types'
 import { selectionDrawn } from '../../store/canvasToolsHidden'
-import { getDoc, useDoc } from '../../store/docStore'
+import { apartOnStage } from '../../store/apartOnStage'
+import { getDoc } from '../../store/docStore'
+import { useDocApart } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { invalidate } from '../bridge'
 import { PICK_MARGIN, PICK_PX } from '../edges/EdgeHit'
@@ -46,7 +48,7 @@ function seenAt(stage: Object3D, camera: Camera, frame: { width: number; height:
  */
 function bandUnder(clientX: number, clientY: number): BandFound | null {
   const ray = rayAt(clientX, clientY)
-  return ray && bandAt(bandsStanding(getDoc(), bandsOffStage(getDoc())), { ray, reach: (at) => Math.max(SANKEY_PICTURE.thinBand / 2 + PICK_MARGIN, PICK_PX * pixelScale(at)) })
+  return ray && bandAt(bandsStanding(apartOnStage(getDoc()), bandsOffStage(getDoc())), { ray, reach: (at) => Math.max(SANKEY_PICTURE.thinBand / 2 + PICK_MARGIN, PICK_PX * pixelScale(at)) })
 }
 
 /**
@@ -60,7 +62,7 @@ function bandUnder(clientX: number, clientY: number): BandFound | null {
  * the person and takes no plate from a capture. Nothing is asked or written at a frame.
  */
 export function BandPicked() {
-  const doc = useDoc((s) => s.doc)
+  const doc = useDocApart()
   const picked = useUI((s) => selectionDrawn(s).edgeIds)
   const toRoom = useUI((s) => s.presenting)
   const in3d = useUI((s) => s.viewMode === '3d')

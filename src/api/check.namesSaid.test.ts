@@ -51,6 +51,20 @@ function inside(name: string): ArchDocument {
   return doc
 }
 
+describe('the words of a connector in what the check found', () => {
+  it('are said with their unseen marks written out, and whole', () => {
+    const words = `${HIDDEN} ${'by hand '.repeat(20)}"soon"`
+    const doc = applyOps(createDocument('Test'), [
+      ...['a', 'b', 'c'].map((id, at) => ({ op: 'addShape', id, kind: 'box', label: id, position: { x: at * 220, z: 0 }, size: { width: 120, depth: 80 } })),
+      { op: 'connect', id: 'k', from: 'a', to: 'c', routing: 'straight' },
+    ]).doc
+    doc.edges.k.label = words
+    const [message] = checkReport(doc).findings.filter(({ kind }) => kind === 'through').map((finding) => finding.message)
+    expect(message).toContain(`Connector k ${HIDDEN_SAID.slice(0, -1)} ${'by hand '.repeat(20)}\\"soon\\"" ("a" (a) to "c" (c)) runs through`)
+    expect(message).not.toContain('\u202e')
+  })
+})
+
 describe('the check\'s list of the diagrams it looked at', () => {
   it('names a diagram inside a shape, and that shape, with their unseen marks written out', () => {
     expect(describeCheck(checkReport(inside(HIDDEN)))).toContain(`\n- g1 ${HIDDEN_SAID} (inside ${HIDDEN_SAID}): `)

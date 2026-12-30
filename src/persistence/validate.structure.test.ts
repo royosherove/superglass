@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { createFromOps } from '../api/ops'
 import { getRoutes } from '../geometry/routing'
 import { LIMITS, parseDocument, serializeDocument } from '../model/validate'
 import { at, clone, expectSound, full, FULL, handwritten } from './testing/documents'
@@ -118,6 +119,28 @@ describe('parseDocument makes ids unique, usable strings', () => {
     expect(doc.nodes.n_1.label).toBe('nameless')
     expect(doc.edges).toEqual({})
     expect(warnings).toContain('Connector "e" was removed: its source shape "n_1" does not exist.')
+  })
+
+  it('keeps "root" for the main diagram: one inside a shape of that id gets another, and its shape still leads to it', () => {
+    const input = handwritten({
+      nodes: { mill: { id: 'mill', kind: 'box', label: 'Mill', position: { x: 0, z: 0 }, explodesTo: 'root' } },
+      diagrams: { root: { id: 'root', name: 'Inside the mill', nodes: { sieve: { id: 'sieve', kind: 'box', label: 'Sieve', position: { x: 0, z: 0 } } } } },
+    })
+    const { doc, warnings } = expectSound(input)
+    expect(Object.keys(doc.diagrams ?? {})).toEqual(['g_1'])
+    expect(doc.diagrams?.g_1).toMatchObject({ id: 'g_1', name: 'Inside the mill', nodes: { sieve: { label: 'Sieve' } } })
+    expect(Object.values(doc.nodes).map(({ explodesTo }) => explodesTo)).toEqual(['g_1'])
+    expect(warnings).toContain('The diagram id "root" cannot be used; renamed it "g_1".')
+    // Read once, it is a file like any other.
+    expect(parseDocument(serializeDocument(doc))).toMatchObject({ warnings: [], doc: { diagrams: { g_1: { id: 'g_1' } } } })
+  })
+
+  it('opens a file whose shape and diagram are only named "root" as it was written', () => {
+    const made = createFromOps('root', [{ op: 'addShape', id: 'root', label: 'root' }, { op: 'createSubDiagram', shape: 'root', name: 'root' }]).doc
+    const { doc, warnings } = parseDocument(serializeDocument(made))
+    expect(warnings).toEqual([])
+    expect(doc.nodes.root.explodesTo).toBe('g1')
+    expect(doc.diagrams?.g1.name).toBe('root')
   })
 
   it('gives the diagram itself a usable id', () => {

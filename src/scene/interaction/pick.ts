@@ -8,6 +8,7 @@ import { floorAlong } from '../stage/sheets/solid'
 import { outlineOf, standingHeight } from './footprint'
 import { edgeResponds, nodeResponds } from './rules'
 import type { InertTest } from './rules'
+import { apartOnStage } from '../../store/apartOnStage'
 
 /**
  * Ray picking against the document itself (no meshes): which shape is under a pointer ray, and which of the
@@ -134,7 +135,8 @@ export function rayToPolyline(ray: Ray3, points: readonly Vec3[]): Approach | nu
  * innermost: zones are see-through backdrops, and the shape visible through one is what is being aimed at
  * (handles/underPointer.ts says the rule, and the connector end handles follow it too).
  */
-export function pickNode(doc: ArchDocument, ray: Ray3, accept: (node: NodeItem) => boolean): NodeItem | null {
+export function pickNode(asked: ArchDocument, ray: Ray3, accept: (node: NodeItem) => boolean): NodeItem | null {
+  const doc = apartOnStage(asked)
   // What lies behind a layer's solid sheet cannot be seen, so it is not aimed at (null with no such sheet).
   const floor = floorAlong(doc, ray)
   return shapeBeforeZone((among) => {

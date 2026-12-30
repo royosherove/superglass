@@ -3,7 +3,7 @@ import { useMemo, useRef } from 'react'
 import { BoxGeometry, ConeGeometry, Matrix4, Quaternion, SphereGeometry, Vector3 } from 'three'
 import type { BufferGeometry, Camera, Mesh, MeshBasicMaterial } from 'three'
 import type { Color, Vec3 } from '../../model/types'
-import { useDoc } from '../../store/docStore'
+import { usePartOnStage } from '../../store/shapeOnStage'
 import { barSeat } from '../../ui/connectors/look/barFacing'
 import type { BarSeat } from '../../ui/connectors/look/barFacing'
 import { FADED_ORDER, fadedOut, fadeMaterial, fadeNow, laidOrder, layOnce, laysOnce, STEPPED_BACK_BIAS, steppedBack } from './fade'
@@ -97,15 +97,15 @@ const LAID_KEPT = 400
  * Where a head lies and the way it faces. An arrowhead and a dot lie where the layout puts them and face the way
  * their line arrives. So does a bar wherever nearly all of it then shows; elsewhere it lies along the outline of
  * the shape it touches, and across a dent the end of its line stands in (`barSeat`), so that all of it shows.
- * The shape is read from the document, which the layout does not know.
+ * The shape is read as the stage draws it, which the layout does not know.
  */
 function useSeat(head: HeadPlacement): BarSeat {
   const edge = head.kind === 'bar' ? head.of?.edge : undefined
   const end = head.kind === 'bar' ? head.of?.end : undefined
-  const node = useDoc((s) => {
+  const node = usePartOnStage((drawn) => {
     if (edge === undefined || end === undefined) return null
-    const nodeId = s.doc.edges[edge]?.[end].nodeId
-    return nodeId === undefined ? null : (s.doc.nodes[nodeId] ?? null)
+    const nodeId = drawn.edges[edge]?.[end].nodeId
+    return nodeId === undefined ? null : (drawn.nodes[nodeId] ?? null)
   })
   const { at, direction, width, length } = head
   return useMemo(() => {

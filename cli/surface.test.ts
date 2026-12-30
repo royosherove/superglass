@@ -382,6 +382,7 @@ describe('superglass export --what', () => {
     const flags: ReadonlyArray<readonly [key: string, inExport: string, inScreenshot: string]> = [
       ['view', '--camera', '--camera'],
       ['mode', '--view', '--view'],
+      ['layersApart', '--layers-apart', '--layers-apart'],
       ['width', '--width', '--width'],
       ['height', '--height', '--height'],
       ['scale', '--scale', '--scale'],
@@ -393,7 +394,7 @@ describe('superglass export --what', () => {
       ['duration', '--duration', BY_KEY('duration')],
       ['fps', '--fps', BY_KEY('fps')],
     ]
-    expect(flags).toHaveLength(12)
+    expect(flags).toHaveLength(13)
     for (const [key, inExport, inScreenshot] of flags) {
       const refused = `A tin whistle takes no "options.${key}": leave "options.${key}" out.`
       const typedAs = (flag: string): string => `A tin whistle takes no ${flag}: leave ${flag} out.`

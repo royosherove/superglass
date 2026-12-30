@@ -5,6 +5,7 @@ import { getRoutes } from '../../geometry/routing'
 import { backgroundOf } from '../../model/backgroundOf'
 import { connectorTextSize } from '../../model/textSize'
 import type { Color, NodeItem } from '../../model/types'
+import { apartOnStage } from '../../store/apartOnStage'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { EditingTarget } from '../../store/uiStore'
@@ -95,7 +96,7 @@ export function sameTarget(a: EditingTarget | null, b: EditingTarget): boolean {
  * is so near level that names stand up (LabelEditor says so on the field, as the scene's labels are told).
  */
 function frameOf(target: EditingTarget, text: string, low: boolean): LabelFrame | null {
-  const { doc } = useDoc.getState()
+  const doc = apartOnStage(useDoc.getState().doc)
   if (target.type === 'node') {
     const node = doc.nodes[target.id]
     return node ? nodeLabelFrame(doc, node, { text, in3d: useUI.getState().viewMode === '3d', low }) : null

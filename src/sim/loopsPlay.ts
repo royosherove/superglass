@@ -6,6 +6,7 @@ import type { LaidHomeLoop } from '../geometry/homeLoopLayout'
 import type { ArchDocument, ID } from '../model/types'
 import { HOME_LOOP_LOOK } from '../scene/homeLoops/drawn'
 import { prefersReducedMotion } from '../scene/stage/sheets/pulse'
+import { apartOnStage } from '../store/apartOnStage'
 import { getDoc } from '../store/docStore'
 import { shapesShownIn } from '../store/selectors'
 import { useUI } from '../store/uiStore'
@@ -28,10 +29,11 @@ let kept: { doc: ArchDocument; shown: ReadonlySet<ID>; laid: ReadonlyMap<ID, Lai
 const sameIds = (one: ReadonlySet<ID>, other: ReadonlySet<ID>): boolean => one === other || (one.size === other.size && [...one].every((id) => other.has(id)))
 
 /**
- * The loops of a drawing as they lie among the shapes that are shown (../geometry/homeLoopLayout.ts). The last
+ * The loops of a drawing as they lie on the stage among the shapes that are shown (../geometry/homeLoopLayout.ts). The last
  * answer is kept, so the scene and Play lay one drawing out once between them, however many loops it has.
  */
-export function laidHomeLoops(doc: ArchDocument, shown: ReadonlySet<ID>): ReadonlyMap<ID, LaidHomeLoop> {
+export function laidHomeLoops(asked: ArchDocument, shown: ReadonlySet<ID>): ReadonlyMap<ID, LaidHomeLoop> {
+  const doc = apartOnStage(asked)
   if (!kept || kept.doc !== doc || !sameIds(kept.shown, shown)) kept = { doc, shown, laid: layoutHomeLoops(doc, { shown }) }
   return kept.laid
 }

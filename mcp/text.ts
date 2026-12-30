@@ -1,10 +1,10 @@
-import type { AppliedOps } from '../cli/client'
+import type { AppliedOps, CheckedDiagram } from '../cli/client'
 import { appPackAsked, installedText } from '../cli/commands/catalogue'
 import type { AwsSet, PackFound, PacksListed } from '../cli/commands/catalogue'
 import { isNone } from '../cli/commands/view'
 import { counts, keptSaid, plural, resultLine } from '../cli/format'
 import type { DiagramInfo } from '../server'
-import { conceptAbout, isAwsConcept, moreAwsResources, moreCfnTypes, searchedSays } from '../src/api'
+import { conceptAbout, fixableSaid, fixFor, isAwsConcept, moreAwsResources, moreCfnTypes, operationWritten, searchedSays } from '../src/api'
 import type { Catalogue, ConceptInfo } from '../src/api'
 import type { DiagramChecked } from '../src/api/check'
 import { yourPacksSaid } from '../src/api/copiedPackPage'
@@ -65,6 +65,12 @@ export function outlineDescription(diagram: Pick<DiagramInfo, 'name' | 'layers' 
 export function withKept(text: string, answer: Parameters<typeof keptSaid>[0]): string {
   const kept = keptSaid(answer)
   return kept === undefined ? text : `${text}\n\n${kept}`
+}
+
+/** What the check says, and last how much of it can be cured, with what to send for that. `alone`: one diagram was asked for. */
+export function checkedText(checked: CheckedDiagram, alone: boolean): string {
+  const fixable = fixableSaid(checked, checked.findings.length)
+  return `${checked.text.trimEnd()}${fixable === undefined ? '' : `\n${fixable}: apply_ops [${operationWritten(fixFor(checked, alone))}]`}`
 }
 
 /**

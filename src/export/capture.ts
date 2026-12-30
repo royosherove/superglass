@@ -24,6 +24,7 @@ import { nameTabsOnStage } from '../scene/stage/sheets/nameTabs'
 import { layerSheet, nameRim } from '../scene/stage/sheets/sheetBox'
 import { MORE_NAMES, nameColumns, namePlate, plateCorners, platesOf } from '../scene/stage/sheets/namePlate'
 import { roughTabWidth, tabLabel } from '../scene/stage/sheets/tabSlide'
+import { apartOnStage } from '../store/apartOnStage'
 import { asKept, beforeGesture, lendStage, stillOnStage, useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { ALONE_MARGIN, aloneSize, drawnAlone } from './shapesAlone'
@@ -491,7 +492,7 @@ export function stagePoints(
   },
   whole = false,
 ): THREE.Vector3[] {
-  const doc = useDoc.getState().doc
+  const doc = apartOnStage(useDoc.getState().doc)
   const shownIds = whole ? null : useUI.getState().shownNodeIds
   // With the sheets, or with the layers' names where they once stood (scene/stage/sheets/nameTabs.ts).
   const stackDrawn = nameTabsOnStage(doc) && useUI.getState().viewMode === '3d'
@@ -559,7 +560,7 @@ function namePoints(doc: ArchDocument, absent: ReadonlySet<ID>, seenBy: { camera
 
 /** The points of chosen shapes, of their names and of what runs between them, as `framedPoints` counts them: no sheet. */
 function pointsAlone(only: readonly ID[]): THREE.Vector3[] {
-  return framedPoints(useDoc.getState().doc, false, new Set(unrevealedLayerIds()), new Set(only))
+  return framedPoints(apartOnStage(useDoc.getState().doc), false, new Set(unrevealedLayerIds()), new Set(only))
 }
 
 /**
@@ -1261,7 +1262,7 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
       if (only) drawnAlone(only, scene, draw)
       else draw()
       // The pictures that this frame leaves bare: of the chosen shapes, of the whole diagram where the frame is fitted to it, else of the shapes in the view.
-      bareFrames.tell(picturesLeftBare(scene, only ? (shape) => only.includes(shape) : fitted ? undefined : (shape) => shapeInPicture(useDoc.getState().doc, shape, now.camera)))
+      bareFrames.tell(picturesLeftBare(scene, only ? (shape) => only.includes(shape) : fitted ? undefined : (shape) => shapeInPicture(apartOnStage(useDoc.getState().doc), shape, now.camera)))
       // A picture with a background has no see-through pixel in it. The stage's does: connectors are smoothed by
       // coverage, which leaves the right colour and a wrong alpha along their edges, and a PNG laid on a white
       // page would show them pale and broken. The colours are final as drawn; only the alpha is set straight.

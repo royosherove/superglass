@@ -154,8 +154,9 @@ function PlaceTabOnStrip({ shown: { place, name, lit } }: { shown: PlaceOnStrip 
 
 export function DocTabs() {
   const { strip, kept, places } = useDocTabs()
-  // Asked for only while there is such a tab: its name and its light come from the drawing that is open.
-  const stageDoc = useDoc((s) => (places.length > 0 ? s.doc : null))
+  // What the tabs of diagrams inside its shapes say of the drawing that is open, as a text: a change of the
+  // drawing that changes none of it, as each step of a drag, draws no strip.
+  useDoc((s) => (places.length > 0 ? JSON.stringify(placesOnStrip(places, s.doc, true).map(({ place, name, lit }) => [place.key, name, lit])) : ''))
   const frontName = useDoc((s) => s.doc.name)
   const frontHasChanges = useDoc(hasChangesToLose)
   const linked = useRemote((s) => s.documentId !== null)
@@ -196,7 +197,8 @@ export function DocTabs() {
   /** The tabs of diagrams inside shapes that stand right of the tab of a drawing. */
   const placesBeside = (tab: Tab): PlaceOnStrip[] => {
     const inFront = tab.key === strip.front
-    const doc = inFront ? stageDoc : kept[tab.key]?.doc
+    // The drawing in front is taken as it is now, and not listened to: the text heard above wakes the strip.
+    const doc = inFront ? useDoc.getState().doc : kept[tab.key]?.doc
     return doc ? placesOnStrip(places, doc, inFront) : []
   }
 

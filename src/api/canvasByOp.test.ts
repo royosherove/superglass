@@ -171,7 +171,7 @@ const NOT_TAKEN: ReadonlyArray<[name: string, value: unknown]> = [
 const NO_COLOUR = '"backgroundFrom" and "backgroundTo" each take a colour: # and three or six hex digits, like "#3d6dff", or one of "blueprint", "paper", "graphite", "white", "black".'
 const NO_DIRECTION = '"backgroundDirection" takes one of "down", "right", "up", "left".'
 const TOGETHER = '"backgroundFrom" and "backgroundTo" are sent together: the two colours lay a gradient on the canvas, and "backgroundDirection" alone turns a gradient that the canvas shows.'
-const BESIDE_BACKGROUND = '"background" is not sent beside "backgroundFrom", "backgroundTo" or "backgroundDirection": the canvas colour of a gradient is the middle of its two colours and is written by the app.'
+const BESIDE_BACKGROUND = '"background" is not sent beside "backgroundFrom", "backgroundTo" or "backgroundDirection": the canvas colour of a gradient is the middle of its two colours and is written by the app. Leave "background" out.'
 const OFF_ALONE = '"backgroundTo": null takes the gradient off: leave "backgroundFrom" and "backgroundDirection" out with it.'
 const noNull = (word: string): string => `"${word}" takes no null: "backgroundTo": null takes the gradient off, and "backgroundFrom" and "backgroundDirection" go with it.`
 

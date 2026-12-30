@@ -3,6 +3,7 @@ import { isCompassSide } from '../../geometry/outline'
 import { getRoutes, ROUTE_METRICS } from '../../geometry/routing'
 import { endAttachY, snap } from '../../model/geometry'
 import type { ArchDocument, EdgeEnd, ID, Vec2, Vec3 } from '../../model/types'
+import { apartOnStage } from '../../store/apartOnStage'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { routeWith } from '../../ui/connectors/handling/loops'
@@ -73,7 +74,7 @@ const SAME_SPOT = 0.5
 
 /** Where one end of a connector's line is right now, as it is routed in the document as it stands. */
 function lineEnd(edgeId: ID, end: 'source' | 'target'): Vec3 | null {
-  const points = getRoutes(useDoc.getState().doc).get(edgeId)?.points
+  const points = getRoutes(apartOnStage(useDoc.getState().doc)).get(edgeId)?.points
   if (!points || points.length < 2) return null
   return end === 'source' ? points[0] : points[points.length - 1]
 }
@@ -118,7 +119,7 @@ function nearSpot(landing: Landing, point: Vec2, scale: number): boolean {
 export function startEndDrag(e: ThreeEvent<PointerEvent>, edgeId: ID, end: 'source' | 'target'): boolean {
   const doc = useDoc.getState().doc
   const edge = doc.edges[edgeId]
-  const route = getRoutes(doc).get(edgeId)
+  const route = getRoutes(apartOnStage(doc)).get(edgeId)
   if (!edge || !route || route.points.length < 2) return false
   // The end it started from, whole: an end is changed field by field (its shape, its side, its place along the
   // side, its height) and whatever else an end holds stays, so one that passes over another shape and comes back
@@ -193,7 +194,7 @@ export function startEndDrag(e: ThreeEvent<PointerEvent>, edgeId: ID, end: 'sour
       const { x, y, back } = put(input)
       const ray = rayAt(x, y)
       if (!ray) return
-      const now = useDoc.getState().doc
+      const now = apartOnStage(useDoc.getState().doc)
       const accept = takesEndFrom(now, otherId)
       let found: Landing | null = null
       if (back) {
@@ -537,7 +538,7 @@ export function startLinePull(e: ThreeEvent<PointerEvent>, edgeId: ID): boolean 
   // Option + drag is the camera's in the 3D view, wherever it starts: also on the faint dot of a leg.
   if (e.altKey && useUI.getState().viewMode === '3d') return false
   const ray = rayAt(e.clientX, e.clientY)
-  const doc = useDoc.getState().doc
+  const doc = apartOnStage(useDoc.getState().doc)
   const pull = ray ? pullAt(doc, edgeId, ray) : null
   if (!pull) return false
   if (pull.kind === 'none') {

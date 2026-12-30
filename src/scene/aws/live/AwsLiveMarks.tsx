@@ -6,7 +6,7 @@ import type { LivePlate, LiveRing, LiveUndrawn } from '../../../aws/live/store'
 import { saySmall, useAwsLive } from '../../../aws/live/store'
 import { whyLine } from '../../../aws/live/words'
 import type { ArchDocument, ID, Vec3 } from '../../../model/types'
-import { useDoc } from '../../../store/docStore'
+import { useDocApart } from '../../../store/shapeOnStage'
 import { useUI } from '../../../store/uiStore'
 import { invalidate } from '../../bridge'
 import { beginPaint, createPlate, loadPlateFonts, plateFont, plateFontsReady } from '../../factory/plate'
@@ -29,7 +29,7 @@ export function AwsLiveMarks() {
   const plates = useAwsLive((s) => s.plates)
   const rings = useAwsLive((s) => s.rings)
   const undrawn = useAwsLive((s) => s.undrawn)
-  const doc = useDoc((s) => s.doc)
+  const doc = useDocApart()
   // One more frame when a mark comes and when it goes: the stage rests otherwise.
   useEffect(invalidate, [plates, rings, undrawn])
   const presenting = useUI((s) => s.presenting)

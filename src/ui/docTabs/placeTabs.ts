@@ -1,10 +1,10 @@
 import { wayToDiagram } from '../../api/view'
 import { toast } from '../../commands/context'
-import { isAlive, lit, placesOf, pruned, stageTrail, withoutPlace, withPlace } from '../../docTabs/places'
+import { lit, placesOf, pruned, stageTrail, withoutPlace, withPlace } from '../../docTabs/places'
 import type { PlaceTab } from '../../docTabs/places'
 import { tabOf } from '../../docTabs/tabs'
 import { noShapeOpens, WHY_NO_PLACE, WHY_NOT } from '../../docTabs/words'
-import { canEnter, subDiagramsOf } from '../../model/diagrams'
+import { canEnter, openedDiagrams, subDiagramsOf } from '../../model/diagrams'
 import { opensItsLink } from '../../model/linkedDiagram'
 import type { ArchDocument, ID } from '../../model/types'
 import { inPractice } from '../../persistence/practice'
@@ -239,9 +239,13 @@ export interface PlaceOnStrip {
  * may be lit) and as its tab keeps it for a tab behind.
  */
 export function placesOnStrip(places: readonly PlaceTab[], doc: ArchDocument, onStage: boolean): PlaceOnStrip[] {
-  const litKey = onStage ? lit(places, doc.id, stageTrail(doc)) : null
-  return placesOf(places, doc.id)
-    .filter((place) => isAlive(place, doc))
+  const own = placesOf(places, doc.id)
+  if (own.length === 0) return []
+  const litKey = onStage ? lit(own, doc.id, stageTrail(doc)) : null
+  // Asked once for all of them: it walks every shape of the drawing.
+  const opened = openedDiagrams(doc)
+  return own
+    .filter((place) => opened.has(place.diagram))
     .map((place) => ({ place, name: subDiagramsOf(doc)[place.diagram]?.name ?? '', lit: place.key === litKey }))
 }
 

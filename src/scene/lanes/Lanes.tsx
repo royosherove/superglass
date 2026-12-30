@@ -6,8 +6,8 @@ import { backgroundOf } from '../../model/backgroundOf'
 import { isDark } from '../../model/colors'
 import { layerElevation } from '../../model/layers'
 import type { ID } from '../../model/types'
-import { useDoc } from '../../store/docStore'
 import { isLayerOutOfFocus } from '../../store/selectors'
+import { useDocApart } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { sayLanesOnOpen } from '../../ui/lanes/onOpen'
 import { invalidate } from '../bridge'
@@ -55,7 +55,7 @@ function strengthOn(layer: ID): number {
 export function Lanes() {
   const group = useRef<Group>(null)
   const plates = useRef(new Map<string, Plate>())
-  const doc = useDoc((s) => s.doc)
+  const doc = useDocApart()
   const on = useUI((s) => s.appMode === 'factory' && s.lens[s.factoryView] === 'teams' && s.diagramTransition === null)
   const shown = useUI((s) => s.shownNodeIds)
   const [fonts, setFonts] = useState(plateFontsReady)

@@ -71,6 +71,7 @@ export const FIELD_EXAMPLES: Record<OpName, Example[]> = {
   saveView: [{ name: 'Second' }, { view: 'Front door', name: 'Back door' }],
   removeView: [{ view: 'Front door' }],
   layout: [{ spacing: {} }, { shapes: ['a', 'b'] }, { connectorsOnly: true }, { connectorsOnly: true, connectors: ['ab'] }],
+  fix: [{}, { everywhere: true, kinds: ['through', 'empty-layer'] }],
   alignShapes: [{ shapes: ['a', 'b'], how: 'left' }],
   setScenario: [
     {

@@ -8,7 +8,7 @@
 import type { NodeItem, Size3 } from '../model/types'
 import { bodyParts } from '../solid/body'
 import { readParts } from '../solid/parts'
-import type { ShapeParts, SvgDoor } from '../solid/parts'
+import type { RoadOfAField, ShapeParts, SvgDoor } from '../solid/parts'
 import { baseOf, fit, solidOf } from '../solid/solid'
 import { builtWords } from '../solid/words'
 import type { OutOfSvg } from '../solid/words'
@@ -37,11 +37,12 @@ export function readSentParts(f: Fields): unknown {
  * one answer that says EVERY thing that is wrong, each in a sentence that names its part. `shapes`: the shapes
  * an `updateShape` names, which must be one shape that is a picture or a figure of its own already, and no concept.
  * `svg`: the door for a part that is a picture (./svgPart.ts), which an operation has and a dropped file has not.
+ * `road`: what to say of a field that a part does not have, from the operations' table of such fields.
  */
-export function sentParts(value: unknown, beside: SentBeside = {}, shapes?: readonly Pick<NodeItem, 'id' | 'kind' | 'concept'>[], svg?: SvgDoor): SentParts {
+export function sentParts(value: unknown, beside: SentBeside = {}, shapes?: readonly Pick<NodeItem, 'id' | 'kind' | 'concept'>[], svg?: SvgDoor, road?: RoadOfAField): SentParts {
   const clash = (shapes && wrongShapes(shapes)) ?? clashOf(beside)
   if (clash) return { ok: false, refusal: clash }
-  const read = readParts(value, svg)
+  const read = readParts(value, svg, road)
   if (!read.ok) return { ok: false, refusal: `"parts" cannot be used: ${read.problems.join(' ')} ${HOW}` }
   const built = solidOf(read.parts)
   if (!built.ok) return { ok: false, refusal: `"parts" cannot be used: ${built.problem}` }

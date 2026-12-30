@@ -7,9 +7,10 @@ import { backgroundOf } from '../../model/backgroundOf'
 import { hoverColor, selectionColor } from '../../model/colors'
 import { homeLoopsOf } from '../../model/homeLoop'
 import type { Color, ID } from '../../model/types'
-import { getDoc, useDoc } from '../../store/docStore'
+import { getDoc } from '../../store/docStore'
 import { useShapesShown } from '../../store/selectors'
 import { loopDrawnLit, loopDrawnPicked } from '../../store/canvasToolsHidden'
+import { useDocApart } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { useLoopArch } from '../../ui/settings/loopArchChoices'
 import { PICK_MARGIN, PICK_PX } from '../edges/EdgeHit'
@@ -87,7 +88,7 @@ function reactsNow(id: ID): boolean {
 }
 
 export function HomeLoopsView() {
-  const doc = useDoc((s) => s.doc)
+  const doc = useDocApart()
   const stands = useUI((s) => loopsStandArched(s.viewMode))
   // On the way to the flat view the arrays keep the form of the 3D view until the camera has arrived: the loops come down with it.
   const [landed, setLanded] = useState(() => stageView.flat === 1)

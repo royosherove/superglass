@@ -32,7 +32,7 @@ import { pathUnder } from '../server/agent/file'
 import { CHAT_ID, CHAT_ID_SAID } from '../server/agent/kept'
 import { isOwnFolder } from '../server/agent/scratch'
 import type { ExportedFile, ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
-import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, A_CAMERA_IS_OF_THE_3D_VIEW, LYING_NAMES_ARE_SMALL, ONLY_WAY, PHASE_WAY, PROJECTION_WAY, drawnWithoutPerspective, isFlatView, namesShownLying, withLabelsAsked } from '../server/pictureNames'
+import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, LAYERS_APART_WAY, A_CAMERA_IS_OF_THE_3D_VIEW, LYING_NAMES_ARE_SMALL, ONLY_WAY, PHASE_WAY, PROJECTION_WAY, drawnWithoutPerspective, isFlatView, namesShownLying, withLabelsAsked } from '../server/pictureNames'
 import { PROJECTIONS } from '../src/model/choices'
 import { diagramAsDocument } from '../src/model/diagrams'
 import { fileEndsRead } from '../src/model/fileEnds'
@@ -101,7 +101,7 @@ import { registerExtensionTools } from './extend'
 import { opSchema } from './opAsSent'
 import { appliedWithPictures, askedPictures, keptInStore, PASTED, refusePictures, whyNotShown } from './pastedPictureLaid'
 import { BIG_JOB_PAGE, registerSkillPages, skillPageAddress } from './skillPages'
-import { appliedText, catalogueText, colourText, diagramListText, outlineDescription, packsText, packText, patternsText, pictureOfText, themeText, withKept, workOfPictureText } from './text'
+import { appliedText, catalogueText, checkedText, colourText, diagramListText, outlineDescription, packsText, packText, patternsText, pictureOfText, themeText, withKept, workOfPictureText } from './text'
 import { readEveryScheme, sayUnknownKeysShort, sayUnknownNamesShort } from './unknownNames'
 import { registerShowScenario, registerViewTools, seenBy } from './viewTools'
 
@@ -155,7 +155,7 @@ const phaseAsked = z.string().min(1).max(200).optional().describe(PHASE_WAY)
 
 /** What the server refuses of a picture, with the fields that it names as the API takes them ("options.shapes") said as screenshot_diagram takes them. */
 const inPictureFields = (message: string): string =>
-  message.replace(/"options\.(layer|shapes|only|phase|layerNames|projection|diagram|scenario|beat|time|part|whatIf|lens|work|width|height|movie|second)"/g, '"$1"')
+  message.replace(/"options\.(layer|shapes|only|phase|layerNames|layersApart|projection|diagram|scenario|beat|time|part|whatIf|lens|work|width|height|movie|second)"/g, '"$1"').replace('"options.mode"', '"view"')
 
 /** The longer side of the box these shapes stand in, in the drawing's units. */
 function reach(shapes: readonly NodeItem[]): number {
@@ -216,6 +216,7 @@ interface PictureAsked {
   phase?: string
   labels?: (typeof LABELS_ASKED)[number]
   layerNames?: boolean
+  layersApart?: boolean
   projection?: Projection
   diagram?: string
   scenario?: string
@@ -244,7 +245,7 @@ interface PictureSize {
  * where the tool was given a word on them.
  */
 export function pictureOptions(asked: PictureAsked, size: PictureSize, staged: boolean): ExportRequestOptions {
-  const { view, camera, layer, shapes, only, phase, labels, layerNames, projection, diagram, scenario, beat, time, part, whatIf, lens, work } = asked
+  const { view, camera, layer, shapes, only, phase, labels, layerNames, layersApart, projection, diagram, scenario, beat, time, part, whatIf, lens, work } = asked
   const exportOptions: ExportRequestOptions = { ...size, mode: view ?? '3d' }
   if (camera !== undefined) exportOptions.view = camera
   if (diagram !== undefined) exportOptions.diagram = diagram
@@ -254,6 +255,7 @@ export function pictureOptions(asked: PictureAsked, size: PictureSize, staged: b
   if (phase !== undefined) exportOptions.phase = phase
   if (!isFlatView({ mode: view, camera, views: [] })) exportOptions.labelMode = labels ?? 'billboard'
   if (layerNames !== undefined) exportOptions.layerNames = layerNames
+  if (layersApart !== undefined) exportOptions.layersApart = layersApart
   if (projection !== undefined) exportOptions.projection = projection
   if (staged) {
     if (scenario !== undefined) exportOptions.scenario = scenario
@@ -363,7 +365,7 @@ How to draw one:
 2. create_diagram with a name, and "layers" from the top down when the system has tiers or concerns.
 3. add_shapes: a concept and a label each, and the layer it belongs on. A group goes in a zone: add the zone (kind "zone", or the concepts sandbox and boundary), then its shapes with "in": "<zone label>".
 4. connect_shapes: by label or id. ${PICTURE_DECIDES_THE_ARROWS}
-5. layout_diagram. It answers with what is still wrong, in words: a connector through a shape, two connectors on one line, a label on a shape. Fix those: move a shape (apply_ops updateShape position), give a connector sides (updateConnector fromSide / toSide) or waypoints, or change what is on which layer.
+5. layout_diagram. It answers with what is still wrong, in words: a connector through a shape, two connectors on one line, a label on a shape. apply_ops [{ "op": "fix", "everywhere": true }] cures most of that and moves no shape. For the rest move a shape (apply_ops updateShape position), give a connector sides (updateConnector fromSide / toSide) or waypoints, or change what is on which layer.
 6. screenshot_diagram, in "2d" and in "3d", and look. For a large diagram look layer by layer ("layer") or close in on shapes ("shapes"). check_diagram repeats the list of what is wrong at any time.
 7. Give the user the address from open_in_browser, export_diagram when they want a file, and embed_diagram when they want the diagram live in a web page.
 
@@ -919,7 +921,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         `Operations: ${OP_NAMES.join(', ')}.\n` +
         `Their fields are one call away: ${FIELDS_OF_ONE}; "operations": true lists every operation in one line, after the rules of every batch.\n\n` +
         `Rules to know before a first batch\n${RULES_FIRST.map((rule) => `- ${rule}`).join('\n')}\n\n` +
-        'When an operation is refused the answer says which one, which field and what would have been accepted, and nothing is changed: correct it and send the batch again. "dryRun": true tries a batch and changes nothing.',
+        'A refusal says which operation, which field and what would have been accepted, and changes nothing: correct it and send the batch again. "dryRun": true tries a batch and changes nothing.',
       inputSchema: z.strictObject({
         id: diagramId,
         ops: z.array(opSchema).min(1).max(MAX_OPS).describe('The operations, applied in order as one step: all of them or none.'),
@@ -1299,7 +1301,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Tidy the layout',
       description:
-        'Arrange a diagram: the shapes become a flow that follows the connectors, on the grid; each layer gets a band of its own down the page, a shape lines up with what it connects to on the other layers, shapes that feed the same shape stand side by side, and a zone stays around its shapes. Call it after adding and connecting shapes (connect first: the layout follows the connectors). The answer lists what is still wrong with the picture, in words (a connector through a shape, connectors on one line, a label on a shape): the layout does not route connectors around shapes, so fix those with apply_ops and look with screenshot_diagram. A diagram with nothing wrong is left as it is, so hand placement is not thrown away, unless "force" is true (with "shapes" no "force" is needed). Locked shapes never move. undo_change takes a layout back.',
+        'Arrange a diagram: the shapes become a flow that follows the connectors, on the grid; each layer gets a band of its own down the page, a shape lines up with what it connects to on the other layers, shapes that feed the same shape stand side by side, and a zone stays around its shapes. Call it after adding and connecting shapes (connect first: the layout follows the connectors). Connectors are led round the shapes in their way. The answer lists what is still wrong with the picture, in words, and what it needs, mostly a shape moved: fix that with apply_ops and look with screenshot_diagram. A diagram with nothing wrong is left as it is, so hand placement is not thrown away, unless "force" is true (with "shapes" no "force" is needed). Locked shapes never move. undo_change takes a layout back.',
       inputSchema: z.strictObject({
         id: diagramId,
         layer: z.string().optional().describe('Arrange one layer only: its name or id. Default: every layer.'),
@@ -1331,7 +1333,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Check the picture',
       description:
-        'Say in words what is wrong with how a diagram is drawn: shapes that overlap, a connector that runs through a shape or along another connector (the picture then shows a relationship that is not in the diagram), a connector that loops over itself (it doubles back, crosses itself or goes round its own end: named with the operation that straightens it), a connector label lying on a shape, a zone with nothing in it, a label the app cannot fit on its shape even at its smallest letters, the first layer of a diagram left empty (a blank sheet in 3D: named with the operation that removes it). It measures the routes the app draws in the flat view, so it sees what a small screenshot hides; for 3D look at screenshot_diagram. An empty layer that somebody named and an empty diagram inside a shape are noted and are no findings. The answer ends with what was checked: the main diagram and each diagram inside a shape, with what was found in each. Where the drawing holds look properties that this version does not know and keeps, a last line names the first 50 of them and counts the rest: they are no finding. It is of the drawing as the document draws it. Use it after layout_diagram and after moving things by hand, until it finds nothing.',
+        'Say in words what is wrong with how a diagram is drawn: shapes that overlap, a connector that runs through a shape or along another connector (the picture then shows a relationship that is not in the diagram), a connector that loops over itself (it doubles back, crosses itself or goes round its own end: named with the operation that straightens it), a connector label lying on a shape, a zone with nothing in it, a label the app cannot fit on its shape even at its smallest letters, the first layer of a diagram left empty (a blank sheet in 3D: named with the operation that removes it). It measures the routes the app draws in the flat view, so it sees what a small screenshot hides; for 3D look at screenshot_diagram. An empty layer that somebody named and an empty diagram inside a shape are noted and are no findings. The answer ends with what was checked: the main diagram and each diagram inside a shape, with what was found in each. Where the drawing holds look properties that this version does not know and keeps, a last line names the first 50 of them and counts the rest: they are no finding. It is of the drawing as the document draws it. Where some of what it finds can be cured with no shape moved, it ends with how much and with the operation to send by apply_ops; this tool changes nothing. Use it after layout_diagram and after moving things by hand, until it finds nothing.',
       inputSchema: z.strictObject({
         id: diagramId,
         diagram: z.string().min(1).max(200).optional().describe('Check one diagram alone: "main", or a diagram inside a shape by its id ("g1") or its name. The answer then says which diagrams were not checked. Leave out to check them all.'),
@@ -1341,7 +1343,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     async ({ id, diagram }) =>
       onDiagram(id, async (client, name) => {
         const checked = await client.check(name, diagram === undefined ? {} : { diagram })
-        return say(withKept(checked.text.trimEnd(), checked))
+        return say(withKept(checkedText(checked, diagram !== undefined), checked))
       }),
   )
 
@@ -1441,6 +1443,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
             fontFace: z.string().optional().describe('pptx: the font of all text. Default Arial Narrow.'),
             slideTitles: z.boolean().optional().describe('pptx: false leaves out the title slide and the title on each slide, so a slide holds the drawing alone. Default true.'),
             layerNames: z.boolean().optional().describe(LAYER_NAMES_WAY),
+            layersApart: z.boolean().optional().describe(LAYERS_APART_WAY),
             projection: z.enum(PROJECTIONS_ASKED).optional().describe(PROJECTION_WAY),
             duration: z.number().positive().optional().describe('Video: seconds.'),
             embedFont: z.boolean().optional().describe('svg: carry the label font inside the file (default true; false makes a much smaller file).'),
@@ -1497,6 +1500,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         only: onlyAsked,
         labels: z.enum(LABELS_ASKED).optional().describe(`3D only, how shape names and zone titles are drawn. ${LABELS_WAYS} ${LABELS_NEVER_REACH}`),
         layerNames: z.boolean().optional().describe(LAYER_NAMES_WAY),
+        layersApart: z.boolean().optional().describe(LAYERS_APART_WAY),
         projection: z.enum(PROJECTIONS_ASKED).optional().describe(PROJECTION_WAY),
         width: z.number().int().min(200).max(4096).optional().describe(`Width in pixels. Default ${SCREENSHOT.width}.`),
         height: z.number().int().min(200).max(4096).optional().describe(`Height in pixels. Default ${SCREENSHOT.height}.`),
@@ -1550,7 +1554,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           throw new Error(noSuchStep('"beat"', beat, error.steps, scenario ? show(scenario) : 'the first scenario', ' Leave "beat" out for a picture of the stage.', error.following), { cause: error })
         }
         // What the picture cannot be trusted to show at this size, in words: which diagram it is of, the check of THAT diagram, and what this picture does to names.
-        const [checked, fetched] = await Promise.all([client.check(name), client.get(name)])
+        const [checked, fetched] = await Promise.all([client.check(name, { cures: false }), client.get(name)])
         // The phase is said where one was asked: a server's word of a phase that nobody asked for is not handed on.
         const lines = pictureLines(name, asked, size, staged, exportOptions, checked, fetched, file.only, phase === undefined ? undefined : file.phase)
         return {
@@ -1736,7 +1740,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
               '3. create_diagram with the name and the layers.\n' +
               '4. add_shapes: every part, with a short unique label and its layer. A group goes in a zone: add the zone first, then its shapes with "in". More than about 15 shapes: move detail into a sub-diagram (createSubDiagram in apply_ops).\n' +
               '5. connect_shapes: every relationship, by label, with a one or two word label where it adds meaning. Then layout_diagram.\n' +
-              '6. Read what layout_diagram says is left to fix and fix it with apply_ops: move a shape (updateShape position), route a connector (updateConnector fromSide / toSide or waypoints). check_diagram until it finds nothing. Do not run layout_diagram again after placing by hand unless you mean to start over.\n' +
+              '6. Read what layout_diagram says is left and fix it with apply_ops: { "op": "fix", "everywhere": true } where the answer names it, which moves no shape, else move a shape (updateShape position), route a connector (updateConnector fromSide / toSide or waypoints). check_diagram until it finds nothing. Do not run layout_diagram again after placing by hand unless you mean to start over.\n' +
               '7. screenshot_diagram in "2d" and in "3d", and for a large diagram one "layer" at a time. Look critically: does every label read, do the layers read in order, does every connector say what you mean.\n' +
               '8. Finish with open_in_browser, and tell me the address and what the diagram shows.',
           },

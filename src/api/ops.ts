@@ -72,7 +72,7 @@ import { fillNamed, fillsInUse } from '../look/fillsInUse'
 import type { FillInUse } from '../look/fillsInUse'
 import { applyLook, lookOfTheCanvas, shapeIntoLook, shapeOutOfLook } from '../look/palette'
 import type { LookAsked } from '../look/palette'
-import { canvasGradientSays, leftToTheme, lookLaidSays } from '../look/words'
+import { canvasGradientSays, gradientOfShapeForm, leftToTheme, lookLaidSays } from '../look/words'
 import { FONT_NOT_ON_A_BAND, FONT_WENT_WITH_THE_BAND } from '../look/words'
 import { documentBackground, layOwn } from '../model/backgroundOf'
 import { GRID_STYLES, MARK_FORMS } from '../model/choices'
@@ -91,6 +91,7 @@ import { DEG2RAD, footprintBounds, footprintUnion, pointInFootprint, rectsInters
 import { ACCOUNT_ID_MAX_LENGTH, accountIdOf, accountZoneConcepts, isAccountZone } from '../model/accountId'
 import { PatternWork } from '../model/labelPattern'
 import { layerHeights } from '../model/layerRoom'
+import { layersGo, placesRead } from '../model/layersApart'
 import { forgetHeadsSaid, HEAD_FIELDS, headFieldsSaid, noteHeadsSaid, saidHeads } from '../model/headsSaid'
 import type { HeadField } from '../model/headsSaid'
 import { LINE_MEANINGS } from '../model/lineMeaning'
@@ -209,21 +210,25 @@ import type {
   WorkKindId,
 } from '../model/types'
 import { arrangedLeaves, leftToFixIn } from './arrangedLeaves'
-import { BATCH_KINDS_TELL, LEAVES_LABELS, LEGEND_THING_WORK, listedWork, MARKING_THING_WORK, RULE_THING_WORK, ruleLettersWork, toldBeforehand, toldOfDocument, writtenWork } from './batchKindsTell'
+import { BATCH_KINDS_TELL, LAYING_PLACE_WORK, LEAVES_LABELS, LEGEND_THING_WORK, listedWork, MARKING_THING_WORK, RULE_THING_WORK, ruleLettersWork, toldBeforehand, toldOfDocument, writtenWork } from './batchKindsTell'
 import { NOT_BUNDLED } from './bundlesSaid'
 import { copiesLaidSaid } from './copiesLaidSaid'
-import { arrangingCures, checkContent, checkWork, columnsWidth, loopsLeft, summarizeFindings } from './check'
+import { arrangingCures, checkContent, checkWork, columnsWidth, loopsLeft } from './check'
 import type { LoopsKept } from './check'
+import type { CheckSteps } from './checkBound'
 import { findConcept, withOtherConcepts } from './conceptNamed'
 import { writeCover } from './coverDoor'
 import { removeDecisionNamed, setDecision as setDecisionBy } from './decisions'
+import type { CuredKind, CureOperation } from './cures'
 import { CONNECTOR_TEXT_COLOURS } from './diff'
+import { curesOfLayout, layoutLeavesSays } from './layoutCures'
+import { fixingSteps, fixNamed, fixSays, planFix, readFix, staying, TOO_MUCH_FIXING } from './fixOperation'
 import type { DecisionDoor } from './decisions'
 import { explanationField, heldByHandAlone } from './explanationField'
 import { didYouMean, distance, Fields, insideCurlyMarks, isRecord, isUsableId, LONGEST_SHOWN, MOST_IDS_SHOWN, OpError, show, showLines, showSome, showWhole } from './fields'
 import { bendByAboveMost, bendSaysMore, bendsBesideAnotherEnd, HIDDEN_WORDS, homeLoopAdded, homeLoopBendRefused, homeLoopListed, homeLoopPassesNoMore, homeLoopPassRefused, homeLoopRefused, homeLoopRemoved, homeLoopUpdated, moreLeftHomeLoops, MOST_LEFT_SAID, noBendsList, noHomeLoopBetween, noLoopWide, noHomeLoopCalled, noHiddenTrip, noHomeLoopRef, noPassedList, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE, REVERSE_BESIDE_AN_END, stillPassed, tooManyPassed } from './homeLoopSaid'
 import type { LoopShapesSaid, NoPassed, ShapeSaid } from './homeLoopSaid'
-import { behindSays, readBy, sayAsRead } from './connectorRead'
+import { behindSays, readBy, sayAsRead, usualFlowIsNoneSays } from './connectorRead'
 import type { ConnectorNoted } from './connectorRead'
 import { oneLine, quoted, saidApart, sayShape, textSaid, withShapesSaid } from './labelSaid'
 import { elsewhereFrom, liesOutsideFrom } from './zoneByPhase'
@@ -763,7 +768,7 @@ export interface ConnectOp extends Targeted {
   /** Where the label stands along the line: 0 at its start … 1 at its end. Only with a label; left out, where the router puts it. */
   labelAlong?: number
   style?: ConnectorStyleInput
-  flow?: Partial<EdgeFlow>
+  flow?: Partial<EdgeFlow> | boolean
   /**
    * What it is in a run. In AI factory the connector gets the look of what it is read as, with or without a
    * `role` (a call is thinner, uses is dashed with a dot, a relation dotted with no arrowhead), and its data
@@ -811,7 +816,7 @@ export interface UpdateConnectorOp extends Targeted {
   /** Where the label stands along the line: 0 at its start … 1 at its end; null gives its place back to the router. Left out, it stays where it is. */
   labelAlong?: number | null
   style?: ConnectorStyleInput
-  flow?: Partial<EdgeFlow>
+  flow?: Partial<EdgeFlow> | boolean
   /** What it is in a run: merged into what is stored; null for a field (or for all of `factory`) goes back to the defaults. The look is not changed. */
   factory?: ConnectorFactoryInput | null
   /** Bend points; null or an empty list removes them. */
@@ -1023,6 +1028,8 @@ export interface SetSettingsOp {
   gridStyle?: GridStyle | null
   /** True: three or more curved connectors of one colour, width and dash between the same two zones or shapes run side by side; false: every connector is drawn alone. Nothing is written on a connector. */
   bundles?: boolean
+  /** True: the flat view, and every flat picture and file, draws each layer below the one above it, so that shapes that stand one above another in 3D no longer hide each other; false: each layer lies where its shapes stand. Nothing is moved: the positions and the 3D view stay. */
+  layersApart?: boolean
   labelMode?: LabelMode
   /**
    * The shape theme: which set of pictures concept shapes are drawn with (`tiles`, `notation`, `schematic`,
@@ -1268,6 +1275,19 @@ export interface LayoutOp extends Targeted {
    * and take the best way anew, as in the app when they are selected, and every other connector stands.
    */
   connectors?: ID[]
+}
+
+/**
+ * Cures what the check finds and can be cured with no shape moved (api/fixOperation.ts, api/cures.ts): connectors
+ * take other sides or bend points, labels move along their lines, and an empty layer that a diagram started
+ * with goes. It works on the drawing as the operations before it left it.
+ */
+export interface FixOp extends Targeted {
+  op: 'fix'
+  /** Every diagram of the document in the place of one. Not with `diagram`. */
+  everywhere?: boolean
+  /** Only these kinds of finding. Absent: every kind that can be cured. */
+  kinds?: CuredKind[]
 }
 
 /** The ways of `alignShapes`: a side or the middles on one line, or equal gaps. The sides are those of the drawing, as the flat view has them. */
@@ -1649,6 +1669,7 @@ export type Op =
   | SaveViewOp
   | RemoveViewOp
   | LayoutOp
+  | FixOp
   | AlignShapesOp
   | SetScenarioOp
   | RemoveScenarioOp
@@ -1695,10 +1716,16 @@ export interface OpResult {
   strategy?: LayoutStrategy
   /** layout: true when the arrangement was left as it was because the check found nothing to fix. */
   kept?: boolean
-  /** layout: how many things the check still finds in the diagram afterwards; absent where a search for room ended at its bound, which no check follows. */
+  /** fix: how many of the things that the check found are gone. */
+  fixed?: number
+  /** fix: true where it stopped at its bound: sent again in a batch of its own it goes on. */
+  ended?: boolean
+  /** fix: how many of them stay; absent where it ended before it had looked at everything. layout: how many things the check still finds in the diagram afterwards; absent where a search for room ended at its bound, which no check follows. */
   findings?: number
   /** layout: connectors that were given sides to keep them clear of shapes and of each other; with "connectorsOnly" the connectors that the tidy changed. */
   rerouted?: ID[]
+  /** layout: connectors that were given bend points round what stood in their way; absent where none was. */
+  bent?: ID[]
   /** layout: the first connectors of moved shapes of which a side went back to automatic; absent where none did. */
   sidesReset?: ID[]
   /** layout: how many such connectors there are in all. */
@@ -1707,7 +1734,7 @@ export interface OpResult {
   connectors?: ID[]
   /** updateWhere: how many shapes or connectors the rule matched (they are listed in `ids`). */
   matched?: number
-  /** mergeLayers: the layers that went (`id` is the one that stays, `ids` the shapes that moved to it). */
+  /** fix: the empty layers that went. mergeLayers: the layers that went (`id` is the one that stays, `ids` the shapes that moved to it). */
   removedLayers?: ID[]
   /** updateLayer with "moveBy": how far the layer went. */
   movedBy?: Vec2
@@ -1746,6 +1773,8 @@ export interface OpResult {
    * the first of their new ids, and how many found no room. moveToLayer: only where something stands in a
    * named zone: how many shapes came with it ("contents") and which stayed, or how many stayed on their layer. setPhase and removePhase: always,
    * the phase by its id and its name, and what came of the things that named a removed one (src/api/phases.ts).
+   * fix (`ids`: the connectors that changed): always, how many things went of how many, what changed by its ids,
+   * and how many more stand in other diagrams (src/api/fixOperation.ts); why something stays is a warning each.
    * layout: with "shapes": how many shapes were arranged, or that they were left where they are; with
    * "connectorsOnly": always, how many connectors were tidied of how many, in counts alone (src/api/connectorsAlone.ts).
    * saveView: a view's old and new name where "view" gave it a new one, and what became of the start view and the slow turn.
@@ -1828,6 +1857,7 @@ export const OP_NAMES: readonly OpName[] = [
   'saveView',
   'removeView',
   'layout',
+  'fix',
   'alignShapes',
   'setScenario',
   'removeScenario',
@@ -2274,6 +2304,10 @@ interface Context {
   written: { explanations: number }
   /** What the layouts, the lining up and the growing of zones around a zone of this batch have told of their work so far: a layout or an `alignShapes` begins only while it is under `BATCH_LAYOUT_WORK_AT_MOST`. */
   arranging: { work: number }
+  /** The steps that every `fix` of this batch took so far. */
+  fixing: CheckSteps
+  /** The diagrams (null: the main one) whose last layout in this batch left something that a `fix` may cure, and how many things. */
+  leftByLayout: Map<ID | null, number>
   /** What the searches for a free spot of this batch have told of their work so far, and the first operation that searched: a search goes on only while the work is no more than `SPOT_WORK_AT_MOST`. */
   searching: { work: number; first?: number }
   /** What the operations of this batch have told of their walks of the drawing so far, in the units of `BATCH_WORK_AT_MOST`: asked after each operation. `cards`: true once one brought a picture or a file as a card. */
@@ -2710,7 +2744,7 @@ function factoryAsItStands(doc: ArchDocument): FactoryGraph {
 function readShapeStyle(f: Fields | undefined, fail: Fail, picture: PictureOnShapes): Partial<NodeStyle> | undefined {
   if (!f) return undefined
   const style: Partial<NodeStyle> = {}
-  const fill = f.color('fill', { names: PALETTE })
+  const fill = f.color('fill', { names: PALETTE, gradient: gradientOfShapeForm(f.path('fill')) })
   if (fill !== undefined) style.fill = fill
   readFillRun(f, style, fail)
   const stroke = f.color('stroke', { names: LINE_COLORS, auto: true })
@@ -2793,7 +2827,8 @@ function readSize(f: Fields | undefined): Partial<Size3> | undefined {
   return size
 }
 
-function readShapeFlow(f: Fields | undefined): Partial<NodeSim> | undefined {
+function readShapeFlow(of: Fields): Partial<NodeSim> | undefined {
+  const f = of.object('flow', 'of a shape is an object such as { "role": "source" }')
   if (!f) return undefined
   const sim: Partial<NodeSim> = {}
   const role = f.oneOf('role', NODE_ROLES)
@@ -2851,7 +2886,14 @@ function readConnectorStyle(f: Fields | undefined): Partial<EdgeStyle> | undefin
   return style
 }
 
-function readConnectorFlow(f: Fields | undefined): Partial<EdgeFlow> | undefined {
+/**
+ * The data flow that an operation says of a connector: an object of its words, or true or false, which say
+ * "enabled" alone.
+ */
+function readConnectorFlow(of: Fields): Partial<EdgeFlow> | undefined {
+  const sent = of.peek('flow')
+  if (typeof sent === 'boolean') return { enabled: sent }
+  const f = of.object('flow', 'of a connector is true, false or an object such as { "speed": 240 }')
   if (!f) return undefined
   const flow: Partial<EdgeFlow> = {}
   const enabled = f.boolean('enabled')
@@ -3075,8 +3117,9 @@ function mergeFactory(item: { factory?: object }, patch: FactoryPatch): void {
   else delete item.factory
 }
 
-function readPoint(c: Context, value: unknown, name: string, farthest = WORLD): Vec2 {
-  if (!isRecord(value)) return c.fail(`"${name}" must be { "x": number, "z": number }, not ${show(value)}.`)
+/** `also`: what the field takes beside a point, for the refusal: ` or "auto"`. */
+function readPoint(c: Context, value: unknown, name: string, farthest = WORLD, also = ''): Vec2 {
+  if (!isRecord(value)) return c.fail(`"${name}" must be { "x": number, "z": number }${also}, not ${show(value)}.`)
   const f = new Fields(value, c.fail, `${name}.`)
   const x = f.number('x', -farthest, farthest)
   const z = f.number('z', -farthest, farthest)
@@ -3667,8 +3710,10 @@ const EXPLANATION_IS_A_FIELD = 'On a shape or a connector, the words its card sh
  * which is one where it is taken. Not "text", "caption", "title" or "about": those mean other things.
  */
 const WORDS_FOR_AN_EXPLANATION = ['explanation', 'explainedBy', 'explain', 'description', 'desc', 'comment', 'comments', 'tooltip', 'note', 'notes', 'summary', 'details', 'info', 'annotation', 'remark', 'remarks', 'documentation']
+/** The colour of a shape and that of a connector go by two names, and "color" is the one of them that is guessed for both. */
+const COLOUR_BY_ITS_NAME = 'The colour of a shape is "fill", that of a connector "color".'
 /** And "phases" is no field of any operation: the phases of a drawing are made one by one, by an operation of their own. Nor is "pictures". */
-const ROADS: Roads = { ...Object.fromEntries(WORDS_FOR_AN_EXPLANATION.map((word) => [word, EXPLANATION_IS_A_FIELD])), phases: PHASES_BY_SET_PHASE, pictures: PICTURES_BY_ADDING }
+const ROADS: Roads = { ...Object.fromEntries(WORDS_FOR_AN_EXPLANATION.map((word) => [word, EXPLANATION_IS_A_FIELD])), phases: PHASES_BY_SET_PHASE, pictures: PICTURES_BY_ADDING, color: COLOUR_BY_ITS_NAME, 'parts.color': 'In a part it is "colour".' }
 /** At the top of setScenario "notes" means a step's, which that operation takes one level down: the road is to the step, not to a shape's card. */
 const SCENARIO_ROADS: Roads = {
   ...ROADS,
@@ -3763,7 +3808,9 @@ function readExplained(c: Context, f: Fields, scope: Scope): ((nodes: readonly I
       c.fail(`${field} would replace an explanation that holds ${BY_HAND_ALONE}, which an operation cannot write: ${named()}. Leave ${byHand.length === 1 ? 'it' : 'them'} out of this operation: a person changes such an explanation by hand, with "${EXPLAIN_TITLES.edit}".`)
     }
     const written = { id: c.ids.make('x'), blocks: asked.blocks }
-    const replaced = new Set(showed(oncePerExplanation((shown) => !sameWords(shown, written))).map((item) => item.id))
+    // Words that stand on under what is written beside them are not replaced.
+    const kept = (shown: Explanation): boolean => sameWords(shown, { ...written, blocks: written.blocks.slice(0, shown.blocks.length) })
+    const replaced = new Set(showed(oncePerExplanation((shown) => !kept(shown))).map((item) => item.id))
     explainItems(c.doc, scope.content, nodes, edges, written)
     if (replaced.size === 0) return
     const what = shapesAndConnectors(nodes.filter((id) => replaced.has(id)).length, edges.filter((id) => replaced.has(id)).length)
@@ -4201,7 +4248,7 @@ const addShape: Handler = (c, f, scope) => {
   const layerReference = f.peek('layer')
   const layer = layerReference === undefined ? groundLayerOf(scope.content) : resolveLayer(c, scope, layerReference, 'layer')
   const placing = f.peek('position')
-  const position = placing === undefined || placing === 'auto' ? null : readPoint(c, placing, 'position')
+  const position = placing === undefined || placing === 'auto' ? null : readPoint(c, placing, 'position', WORLD, ' or "auto"')
   const zoneReference = f.peek('in')
   const zone = zoneReference === undefined ? undefined : resolveZone(c, scope, zoneReference, 'in')
   if (zone && layerReference !== undefined && layer.id !== zone.layerId) {
@@ -4212,7 +4259,7 @@ const addShape: Handler = (c, f, scope) => {
   const style = readShapeStyle(f.object('style'), c.fail, picture)
   const lift = f.number('lift', -EXTENT, EXTENT)
   const rotation = f.number('rotation', -WORLD, WORLD)
-  const sim = readShapeFlow(f.object('flow'))
+  const sim = readShapeFlow(f)
   const factory = readNodeFactory(c, f.object('factory'))
   const mark = readMark(c, f.object('mark'))
   const locked = f.boolean('locked')
@@ -4228,7 +4275,7 @@ const addShape: Handler = (c, f, scope) => {
   const file = keptFile(c, f.peek('file'), { kind, image, artSvg: f.peek('artSvg'), parts: readSentParts(f), concept: conceptName })
   const sentSvg = readSentArtwork(f)
   const pictured = svgParts(c.svgWork)
-  const parts = keptParts(c, readSentParts(f), { kind, concept: conceptName, artSvg: sentSvg, image }, pictured)
+  const parts = keptParts(c, f, readSentParts(f), { kind, concept: conceptName, artSvg: sentSvg, image }, pictured)
   if (sentSvg !== undefined && kind !== undefined && kind !== 'art') c.fail(notAlsoKind(kind))
   const artSvg = sentSvg === undefined ? undefined : keptArtwork(c, sentSvg)
   // A shape of an installed pack comes with the picture of its pack, as a pick in the app makes it, where the operation sends no kind and no body of its own.
@@ -4706,7 +4753,7 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
   const style = readShapeStyle(f.object('style'), c.fail, picture)
   const lift = f.number('lift', -EXTENT, EXTENT)
   const rotation = f.number('rotation', -WORLD, WORLD)
-  const sim = readShapeFlow(f.object('flow'))
+  const sim = readShapeFlow(f)
   const clearFactory = f.isNull('factory')
   const factory = readNodeFactory(c, f.object('factory'), true, on)
   const clearMark = f.isNull('mark')
@@ -4844,9 +4891,9 @@ function keptArtwork(c: Context, sent: string): string {
 }
 
 /** Sent parts as the document keeps them: judged in one place (`sentParts.ts`), refused or warned of in the operation's own answer. `svg` takes the pictures among them. Undefined where none came. */
-function keptParts(c: Context, sent: unknown, beside: SentBeside, svg: SvgParts, shapes?: readonly NodeItem[]): ShapeParts | undefined {
+function keptParts(c: Context, f: Fields, sent: unknown, beside: SentBeside, svg: SvgParts, shapes?: readonly NodeItem[]): ShapeParts | undefined {
   if (sent === undefined) return undefined
-  const judged = sentParts(sent, beside, shapes, svg)
+  const judged = sentParts(sent, beside, shapes, svg, (field) => f.road(`parts.${field}`))
   if (!judged.ok) return c.fail(judged.refusal)
   svg.said.forEach(c.warn)
   return judged.parts
@@ -4906,7 +4953,7 @@ const readLabel = (f: Fields): string | undefined => f.text('label', { max: LABE
 
 /** The place that an `updateShape` sends: either of its two numbers, or both. */
 function readPlace(f: Fields): Partial<Vec2> {
-  const position = f.object('position')
+  const position = f.object('position', 'must be { "x": number, "z": number } (either or both)')
   const x = position?.number('x', -WORLD, WORLD)
   const z = position?.number('z', -WORLD, WORLD)
   position?.finish()
@@ -4955,7 +5002,7 @@ const updateShape: Handler = (c, f, scope) => {
   if (zone && nodes.includes(zone)) c.fail(`"in" ${show(zoneReference)} is the shape itself: a zone cannot be put inside itself.`)
   const artSvg = sentSvg === undefined ? undefined : newPictureFor(c, f, nodes, sentSvg)
   const pictured = svgParts(c.svgWork, nodes.length === 1 ? nodes[0].artSvg : undefined)
-  const parts = keptParts(c, sentFigure, { kind: f.peek('kind'), concept: f.peek('concept'), artSvg: sentSvg }, pictured, nodes)
+  const parts = keptParts(c, f, sentFigure, { kind: f.peek('kind'), concept: f.peek('concept'), artSvg: sentSvg }, pictured, nodes)
 
   if (nodes.length > 1) tellWritten(c, nodes, f)
   const grid = Math.max(1, c.doc.settings.gridSize)
@@ -5052,10 +5099,14 @@ function strictIn(c: Context, scope: Scope, path: string): StrictLookups {
   }
 }
 
+/** Said of an operation that names a diagram and asks for every one. */
+const EVERYWHERE_NAMES_NONE = '"everywhere" already means every diagram of the document: leave "diagram" out.'
+
 const UPDATE_WHERE_EXAMPLE = '{ "op": "updateWhere", "shapes": { "concept": "database" }, "set": { "style": { "fill": "teal" } } }'
 /** A rule is often sent as "where", which updateWhere does not take: the refusal says which of its fields take the rule and the change. */
 const UPDATE_WHERE_ROADS: Roads = {
   ...ROADS,
+  group: 'A section of the catalogue is "family" in a rule for shapes.',
   where: `Choose what to change with "shapes" (a rule for shapes) or "connectors" (a rule for connectors), in every diagram at once with "everywhere": true, and put the change in "set", like ${UPDATE_WHERE_EXAMPLE}.`,
 }
 
@@ -5069,7 +5120,7 @@ const updateWhere: Handler = (c, f, scope) => {
     c.fail(`give either "shapes" (a rule for shapes) or "connectors" (a rule for connectors), like ${UPDATE_WHERE_EXAMPLE}. An empty rule, {}, matches all of them.`)
   }
   if (!set) return c.fail(`"set" is required: what to change on everything that matches, like ${UPDATE_WHERE_EXAMPLE}.`)
-  if (everywhere && scope.diagramId !== null) c.fail('"everywhere" already means every diagram of the document: leave "diagram" out.')
+  if (everywhere && scope.diagramId !== null) c.fail(EVERYWHERE_NAMES_NONE)
   const scopes = everywhere ? allScopes(c.doc) : [scope]
   const ids: ID[] = []
   let pictureSaid: string | undefined
@@ -5482,7 +5533,7 @@ function readConnectorChange(c: Context, f: Fields): ConnectorChange | null {
   // null for an arrowhead gives it back to the app: whoever lays the change does so after its fields (`giveHeadsBack`).
   const headsBack = HEAD_FIELDS.filter((field) => styleFields?.isNull(field) === true)
   const style = readConnectorStyle(styleFields)
-  const flow = readConnectorFlow(f.object('flow'))
+  const flow = readConnectorFlow(f)
   const clearFactory = f.isNull('factory')
   const factoryFields = f.object('factory')
   const factory = readEdgeFactory(c, factoryFields)
@@ -5816,7 +5867,9 @@ const connect: Handler = (c, f, scope) => {
   const fontSaid = written !== undefined && 'font' in written && styleFields?.isNull('font') !== true
   // A new connector has no size, no colour of its text, no glow, no movement, no word for its plate and no font to give back: null says nothing there.
   if (written) for (const key of ['fontSize', ...CONNECTOR_TEXT_COLOURS, 'glow', 'animate', 'textPlate', 'font'] as const) if (written[key] === undefined) delete written[key]
-  const flow = readConnectorFlow(f.object('flow'))
+  // On a new connector true is the usual flow: it is made as one of which no flow is said.
+  const usualFlow = f.peek('flow') === true
+  const flow = usualFlow ? undefined : readConnectorFlow(f)
   const factoryFields = f.object('factory')
   const factory = readEdgeFactory(c, factoryFields)
   const role = factory?.role as LinkRole | undefined
@@ -5889,7 +5942,7 @@ const connect: Handler = (c, f, scope) => {
   const ofTheConnector = !isLoop(edge) ? told.say : round === '' ? loopSays(c, scope, edge, head) : `${head} ${round}`
   // A band says that it is one, after what the connector says of itself.
   const say = sankey && amount !== undefined ? `${ofTheConnector ?? head} ${bandMadeSaid(sankey, amount, back)}` : ofTheConnector
-  if (c.interface === 'factory') c.connectorsNoted.push({ index: c.index, content: scope.content, edge, head })
+  if (c.interface === 'factory') c.connectorsNoted.push({ index: c.index, content: scope.content, edge, head, usualFlow })
   return { op: 'connect', id, ...alongWritten(edge, along !== undefined), ...(say === undefined ? {} : { say }) }
 }
 
@@ -7486,6 +7539,26 @@ function bundlesSaid(f: Fields, bundles: boolean | undefined, was: boolean, undr
   return alone ? `${BUNDLES_ANSWERED.on} ${BUNDLES_ANSWERED.alone}` : BUNDLES_ANSWERED.on
 }
 
+/** What `setSettings` answers where it is told `layersApart`: nothing is moved, so the answer says what the flat view does. `clear`, `no-room`: where it is turned on and no layer goes down (`layersGo`). */
+const LAYERS_ANSWERED = {
+  apart: 'In the flat view each layer now lies below the one above it. Nothing was moved: the 3D view and the positions are as they were.',
+  clear: 'It is set, and nothing looks different: no two layers lie over one another.',
+  'no-room': 'It is set, and nothing looks different: laid apart, the layers would pass the bounds of what a file may hold.',
+  onAlready: 'The layers lie apart in the flat view already.',
+  off: 'In the flat view each layer lies where its shapes stand again.',
+  offAlready: 'The layers do not lie apart in the flat view: nothing changed.',
+}
+
+/** The sentence of the answer for `layersApart` as asked of a drawing that `was` so or not. Where it is turned on the shapes of the whole drawing are read once, told to the batch before they are. */
+function layersApartSaid(c: Context, apart: boolean | undefined, was: boolean): string | undefined {
+  if (apart === undefined) return undefined
+  if (apart === was) return apart ? LAYERS_ANSWERED.onAlready : LAYERS_ANSWERED.offAlready
+  if (!apart) return LAYERS_ANSWERED.off
+  c.walking.work += allScopes(c.doc).reduce((sum, { content }) => sum + LAYING_PLACE_WORK * placesRead(Object.values(content.nodes)), 0)
+  c.askTheCount()
+  return LAYERS_ANSWERED[layersGo(c.doc)]
+}
+
 /** What `setSettings` answers where it lays a colour of the grid that the stage does not draw: the drawing keeps it and shows the usual grid. */
 function gridColourSaid(settings: DocSettings, laid: Color | null | undefined): string | undefined {
   return laid && !gridColourReads(documentBackground({ settings }), laid) ? `The grid colour ${laid} is kept, but it is too close to the canvas colour to show, so the usual grid is drawn.` : undefined
@@ -7594,7 +7667,7 @@ function sentences(...said: Array<string | undefined>): string | undefined {
  */
 function setOwnBackground(c: Context, f: Fields, id: ID, where: string): OpResult {
   const off = f.isNull('background')
-  const color = f.color('background', { names: BACKGROUNDS })
+  const color = f.color('background', { names: BACKGROUNDS, gradient: canvasGradientSays.noneInside })
   if ((!off && color === undefined) || Object.keys(f.source()).some((key) => !OF_ONE_DIAGRAM.includes(key))) {
     c.fail('a sub-diagram says "background" for itself and no other setting. The other settings belong to the whole document, not to one sub-diagram: remove "diagram".')
   }
@@ -7644,7 +7717,7 @@ const OF_ONE_DIAGRAM: readonly string[] = ['op', 'diagram', 'background']
 const setSettings: Handler = (c, f, scope) => {
   if (scope.diagramId !== null) return setOwnBackground(c, f, scope.diagramId, scope.where)
   const drawnIn = { shapeTheme: c.doc.settings.shapeTheme }
-  const background = f.color('background', { names: BACKGROUNDS })
+  const background = f.color('background', { names: BACKGROUNDS, gradient: canvasGradientSays.form })
   const layerSpacing = f.number('layerSpacing', 0, 2000)
   const showLayerPlanes = f.boolean('showLayerPlanes')
   const showGrid = f.boolean('showGrid')
@@ -7654,6 +7727,7 @@ const setSettings: Handler = (c, f, scope) => {
   const gridColor = f.isNull('gridColor') ? null : f.hexColor('gridColor')
   const gridStyle = f.isNull('gridStyle') ? null : f.oneOf('gridStyle', GRID_STYLES)
   const bundles = f.boolean('bundles')
+  const layersApart = f.boolean('layersApart')
   const labelMode = f.oneOf('labelMode', LABEL_MODES)
   const shapeTheme = f.text('shapeTheme')
   if (shapeTheme !== undefined && !isShapeTheme(shapeTheme)) {
@@ -7701,6 +7775,9 @@ const setSettings: Handler = (c, f, scope) => {
   const wasBundled = settings.bundles === true
   if (bundles) settings.bundles = true
   else if (bundles === false) delete settings.bundles
+  const wasApart = settings.layersApart === true
+  if (layersApart) settings.layersApart = true
+  else if (layersApart === false) delete settings.layersApart
   if (labelMode !== undefined) settings.labelMode = labelMode
   if (shapeTheme !== undefined) {
     // The app's own theme switch: every concept shape of the document, in every diagram, is restyled.
@@ -7747,7 +7824,7 @@ const setSettings: Handler = (c, f, scope) => {
   // Asked last, of the drawing as the operation leaves it. Where the operation turns bundling on, this is the one
   // time it routes the drawing, as a turn of a connector does: to say why no bundle is drawn where none is.
   const drawn = (): string | undefined =>
-    sentences(lines ? LINES_ANSWERED[lines] : undefined, bundlesSaid(f, bundles, wasBundled, () => whyNoCable(drawnAsItStands(c, scope))))
+    sentences(lines ? LINES_ANSWERED[lines] : undefined, bundlesSaid(f, bundles, wasBundled, () => whyNoCable(drawnAsItStands(c, scope))), layersApartSaid(c, layersApart, wasApart))
   if (palette === undefined) {
     const say = sentences(drawn(), gradientSaid, pictureSaid, gridColourSaid(settings, gridColor))
     return { op: 'setSettings', ...(say && { say }) }
@@ -8637,7 +8714,7 @@ const SHAPES_ARE_ARRANGED_BY = ['layer', 'shapes', 'direction', 'strategy', 'spa
  * the connectors alone reach that bound there is no plan and nothing is written. `named`: those alone.
  */
 function connectorsTidiedAlone(c: Context, scope: Scope, named?: readonly ID[]): OpResult {
-  const { plan, changed, say } = tidyConnectorsAlone(drawnAsItStands(c, scope), SIDES_WORK_AT_MOST, budgetOf(c), named)
+  const { plan, changed, say } = tidyConnectorsAlone(drawnAsItStands(c, scope), SIDES_WORK_AT_MOST, budgetOf(c), named, scope.diagramId !== null)
   if (plan) for (const id of changed) writeRoute(scope.content.edges[id], plan.edges[id])
   return { op: 'layout', ids: [], rerouted: changed, say }
 }
@@ -8723,7 +8800,16 @@ const layout: Handler = (c, f, scope) => {
   // A search for room that ended at its bound moved nothing: no check follows it, and the answer counts no findings.
   if (named?.tooLong) return { ...answer, ids: outcome.moved, layers: layers.map((l) => l.id), rerouted: [], say: named.say }
   tellCheck(c, scope.content)
-  const { rerouted, findings, reset, notLookedAt } = arrangedLeaves(c.doc, scope.content, scope.diagramId, outcome.moved, budgetOf(c), SIDES_WORK_AT_MOST)
+  const { rerouted, found, reset: freed, notLookedAt } = arrangedLeaves(c.doc, scope.content, scope.diagramId, outcome.moved, budgetOf(c), SIDES_WORK_AT_MOST)
+  // The connectors of what was arranged are cured as `fix` cures them. No shape moves for it.
+  const onLayers = new Set(layers.map((layer) => layer.id))
+  const arranged = new Set(named ? outcome.moved : Object.values(scope.content.nodes).flatMap((node) => (onLayers.has(node.layerId) ? [node.id] : [])))
+  const cured = curesOfLayout(c.doc, scope.diagramId, found, arranged, c.fixing)
+  for (const operation of cured.operations) carryOut(c, operation)
+  const findings = cured.left.filter(({ finding }) => arrangingCures(finding))
+  const { sided, bent } = cured
+  // A cure may have given a connector a side in the place of the one that went.
+  const reset = freed.filter((id) => !sided.includes(id) || [scope.content.edges[id].source, scope.content.edges[id].target].some((end) => end.side === 'auto'))
   if (reset.length > 0) {
     c.warn(
       `${reset.length} ${reset.length === 1 ? 'connector of moved shapes starts' : 'connectors of moved shapes start'} again from automatic sides (${listed(reset, FINDINGS_SHOWN)}). ` +
@@ -8733,13 +8819,40 @@ const layout: Handler = (c, f, scope) => {
   // The choosing ended at its bound: the layout stands, and whoever asked hears what was left and what to do.
   if (notLookedAt > 0) c.warn(sidesNotChosen(notLookedAt))
   warnOfLoops(c, scope.diagramId)
+  c.leftByLayout.delete(scope.diagramId)
+  if (cured.fixable > 0) c.leftByLayout.set(scope.diagramId, cured.fixable)
   if (findings.length > 0) {
-    c.warn(`the arrangement leaves ${findings.length} ${findings.length === 1 ? 'thing' : 'things'} to fix by hand (${summarizeFindings(findings)}):`)
-    for (const finding of findings.slice(0, FINDINGS_SHOWN)) c.warn(finding.message)
+    c.warn(layoutLeavesSays(findings))
+    for (const { finding } of findings.slice(0, FINDINGS_SHOWN)) c.warn(finding.message)
     if (findings.length > FINDINGS_SHOWN) c.warn(`and ${findings.length - FINDINGS_SHOWN} more: the check lists them all.`)
   }
   const sidesReset = reset.length > 0 ? { sidesReset: reset.slice(0, FINDINGS_SHOWN), sidesResetCount: reset.length } : {}
-  return { ...answer, ids: outcome.moved, layers: layers.map((l) => l.id), findings: findings.length, rerouted, ...sidesReset, ...(named && { say: named.say }) }
+  return { ...answer, ids: outcome.moved, layers: layers.map((l) => l.id), findings: findings.length, rerouted: [...new Set([...rerouted, ...sided])], ...(bent.length > 0 && { bent }), ...sidesReset, ...(named && { say: named.say }) }
+}
+
+/** Carries one operation of a plan out, as if the batch had sent it. */
+function carryOut(c: Context, operation: CureOperation): void {
+  const f = new Fields({ ...operation }, c.fail, '', ROADS)
+  f.peek('op')
+  HANDLERS[operation.op](c, f, scopeOf(c, f))
+}
+
+const fix: Handler = (c, f, scope) => {
+  const asked = readFix(f, c.fail)
+  if (asked.everywhere && scope.diagramId !== null) c.fail(EVERYWHERE_NAMES_NONE)
+  if (c.fixing.spent) c.fail(TOO_MUCH_FIXING)
+  const fixing = planFix(c.doc, asked, scope.diagramId, c.fixing)
+  const { cures, operations, left, before, ended } = fixing.plan
+  for (const operation of operations) carryOut(c, operation)
+  // What stays is said here, with its reason: the end of the batch does not name the operation again.
+  if (asked.everywhere) c.leftByLayout.clear()
+  else c.leftByLayout.delete(scope.diagramId)
+  const said = fixSays(fixing, asked, scope.diagramId)
+  const stays = staying(fixing, asked)
+  for (const line of said.left) c.warn(line)
+  const removedLayers = cures.flatMap((cure) => (cure.way === 'layer' ? [cure.layer] : []))
+  const changed = new Set(cures.flatMap((cure) => (cure.way === 'layer' ? [] : [cure.connector])))
+  return { op: 'fix', ids: [...changed], ...(removedLayers.length > 0 && { removedLayers }), fixed: before - left.length, ...(stays !== undefined && { findings: stays }), ...(ended && { ended }), say: said.say }
 }
 
 /** What each way of `alignShapes` asks of the recipe: the axis, and the part of each shape that comes onto the line (none: equal gaps). */
@@ -10289,6 +10402,7 @@ const HANDLERS: Record<OpName, Handler> = {
   saveView,
   removeView,
   layout,
+  fix,
   alignShapes,
   setScenario,
   removeScenario,
@@ -10398,12 +10512,12 @@ export const MOVES_BETWEEN_DIAGRAMS: readonly string[] = ['wrapShapes', 'unwrapS
  * The operations that add to a diagram or change a thing where it stands: none of them can take the last thing off
  * a layer, so the layers are not counted around them. An updateShape that names "layer" or "in" may move its shape.
  * A copyShapes lays its copies, and layers for their storeys, and takes no shape from where it stands.
- * An updateConnector writes its connector and nothing of a shape, and a markIntended writes facts on shapes. A
+ * An updateConnector writes its connector and nothing of a shape, a fix takes only a layer that was empty, and a markIntended writes facts on shapes. A
  * setSankey lays new bars and takes shapes away only under "replace": one that names it, whatever it says, is counted
  * (src/api/saidByEveryOperation.test.ts walks every operation's examples for it).
  */
 export function takesNothingOffALayer(name: string, raw: Readonly<Record<string, unknown>>): boolean {
-  if (name === 'addShape' || name === 'copyShapes' || name === 'connect' || name === 'updateConnector' || name === 'markIntended') return true
+  if (name === 'addShape' || name === 'copyShapes' || name === 'connect' || name === 'updateConnector' || name === 'fix' || name === 'markIntended') return true
   if (name === 'setSankey') return !Object.hasOwn(raw, 'replace')
   return name === 'updateShape' && !Object.hasOwn(raw, 'layer') && !Object.hasOwn(raw, 'in')
 }
@@ -10600,6 +10714,8 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
     const unexplained = new Map<Spot, Explanation>()
     const written = { explanations: 0 }
     const arranging = { work: 0 }
+    const fixing = fixingSteps()
+    const leftByLayout: Context['leftByLayout'] = new Map()
     const searching: Context['searching'] = { work: 0 }
     const walking: Context['walking'] = { work: 0 }
     const intended = { work: 0 }
@@ -10662,7 +10778,7 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
         if (walking.work > BATCH_WORK_AT_MOST && index > 0) fail(walking.cards ? `${TOO_MUCH_WORK} ${CARD_BY_ITS_ID}` : TOO_MUCH_WORK)
       }
       const firstMarking = name === 'markIntended' && intended.work === 0
-      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, searching, walking, askTheCount, intended, svgWork, zonesCounted, loopsFound, laidOnOriginals, diagramsMade, layersUpdated, layersAdded, hand, loopCounts, labelled, byName, spots, spotsSure, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, hasDiagram: opts.hasDiagram, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, fixing, leftByLayout, searching, walking, askTheCount, intended, svgWork, zonesCounted, loopsFound, laidOnOriginals, diagramsMade, layersUpdated, layersAdded, hand, loopCounts, labelled, byName, spots, spotsSure, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, hasDiagram: opts.hasDiagram, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
       // Where the operation before said a bar by hand or gave one a column, the bars follow now: this operation meets
       // the drawing that one operation a batch leaves. A diagram that the batch holds no more is left.
       for (const content of barsBehind) if (diagramIdIn(work, content) !== undefined) laySankeysNow(c, content)
@@ -10709,7 +10825,11 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
     withoutFirstLayers({ doc: work, start, diagramsMade, layersUpdated, layersAdded }, isNew, results)
     // The net for what no operation counted (a diagram that was pruned): no end is left saying a shape that is not there. It says nothing.
     letGoOfWays(work)
+    const fixable = fixNamed(work, leftByLayout)
+    if (fixable) warnings.push(fixable)
     sayAsRead(work, results, connectorsNoted)
+    const noFlow = usualFlowIsNoneSays(work, connectorsNoted)
+    if (noFlow !== null) warnings.push(noFlow)
     lookLinesAtEnd(warnings, work.settings.palette)
     movementLinesAtEnd(warnings, [work, ...Object.values(work.diagrams ?? {})])
     packetsLineAtEnd(warnings)

@@ -61,7 +61,13 @@ For more than three diagrams, or diagrams inside shapes. Do the steps in this or
 
    Look at all three pictures. What is wrong here is wrong in every diagram that you make after it.
 6. **Then the rest**: the same lines for each file, in a script, without `sg check`: the next step checks them all. Where one is refused, mend its file and send it again before you go on. A diagram that a script made is changed in its file of operations, not beside it: the next run of the script would lose the change.
-7. **Check them all in one command**: `sg check --all` gives a line for each and names what was not read. A script reads `sg check --all --json`: `results` holds an answer for each diagram. Then **fix** what its `findings` list: `kind`, `shapes`, `connectors` and `diagram` (left out for the main one). A label that is too long: put the long text into `explanation`. A connector through a shape: move a shape, or give the connector `waypoints`.
+7. **Check them all in one command**: `sg check --all` gives a line for each and names what was not read. A script reads `sg check --all --json`: `results` holds an answer for each diagram. Then **fix** them: `--fix` cures most of it on every level of each and moves no shape: a connector through a shape or along another, a label on a shape, an empty `Layer 1`. Exit 4 says that something is left.
+
+   ```bash
+   sg check --all --fix --json > check.json || [ $? -eq 4 ]
+   ```
+
+   For what is left read the `findings` of each entry of `results`: `kind`, `shapes`, `connectors` and `diagram` (left out for the main one). A label that is too long: put the long text into `explanation`. Shapes that overlap, or a connector with no clear way: move a shape. If a script makes the diagram, put the `fix` as the last line of its file of operations.
 8. **Stories last**: `sg scenario orders "One order" --from orders.story.json --dry-run`, then without `--dry-run` (`factories.md` says what the file holds).
 9. **Hand them over.** One page with every diagram live, which opens with no internet: `sg embed --all --offline -o gallery.html`. Tell the person to keep the two files beside it, and that the page holds every diagram whole, also notes and hidden layers. Then the address of each (`sg open orders --print`) and what the check still says.
 

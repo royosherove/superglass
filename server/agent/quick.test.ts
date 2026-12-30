@@ -77,7 +77,7 @@ describe('the standing instructions put the rule of acting at once first', () =>
   })
 
   it('fifth: a whole new drawing is one batch that ends with a layout, mended once', () => {
-    expect(points[4]).toContain('one batch that ends with the operation layout, whose answer names what is left to fix. Mend that once, then say in two or three lines what stands and what is left.')
+    expect(points[4]).toContain('one batch that ends with the operation layout, whose answer names what is left to fix. Mend that once (operation fix), then say in two or three lines what stands and what is left.')
   })
 
   it('last: the person\'s own words call the careful agent ("check", "explain"), and a tutorial has its own part', () => {

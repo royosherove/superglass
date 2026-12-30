@@ -1,7 +1,7 @@
 import { maxHeaderSize, request as httpRequest } from 'node:http'
 import type { IncomingHttpHeaders } from 'node:http'
 import { request as httpsRequest } from 'node:https'
-import type { Catalogue, CheckAsked, CheckReport, DocumentSummary, FactoryAsked, FactoryPart, FactoryReport, OpResult, RunReport, RunRequest, ScenarioInfo, UiAction, ViewState } from '../src/api'
+import type { Catalogue, CheckAnswer, CheckAsked, DocumentSummary, FactoryAsked, FactoryPart, FactoryReport, OpResult, RunReport, RunRequest, ScenarioInfo, UiAction, ViewState } from '../src/api'
 import { isRecord, OpError, show } from '../src/api/fields'
 import type { LivePassed } from '../src/api/liveMessage'
 import type { ViewReport } from '../src/api/view'
@@ -234,7 +234,7 @@ export interface AppliedOps {
   dryRun?: true
 }
 
-export interface CheckedDiagram extends CheckReport {
+export interface CheckedDiagram extends CheckAnswer {
   id: string
   revision: number
   /** As `FetchedDiagram.keptProperties`. */
@@ -595,7 +595,14 @@ export class ArchClient {
 
   /** What the check finds, in every diagram or in the one asked for: overlaps, connectors through shapes, along each other or round on themselves, hidden labels, empty zones. */
   async check(id: string, asked: CheckAsked = {}): Promise<CheckedDiagram> {
-    return this.json<CheckedDiagram>('GET', `${ArchClient.at(id)}/check${asked.diagram === undefined ? '' : `?diagram=${encodeURIComponent(asked.diagram)}`}`)
+    const query = new URLSearchParams({ ...(asked.diagram === undefined ? {} : { diagram: asked.diagram }), ...(asked.cures === undefined ? {} : { cures: String(asked.cures) }) }).toString()
+    try {
+      return await this.json<CheckedDiagram>('GET', `${ArchClient.at(id)}/check${query === '' ? '' : `?${query}`}`)
+    } catch (error) {
+      // A server of an earlier version refuses the word "cures", and answers the findings alone without it.
+      if (asked.cures === false && error instanceof ServerError && error.status === 400) return this.check(id, { diagram: asked.diagram })
+      throw error
+    }
   }
 
   /**

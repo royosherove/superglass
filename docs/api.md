@@ -88,7 +88,8 @@ of its own inside the file, such as `d_k3x9q2ab`; the API never asks for it.)
 it (the API, the app, a file edited on disk). Responses carry it as `revision` and in the `ETag` header
 (`"7"`). Send `If-Match: "7"` with a `PUT`, a `POST …/ops` or a `DELETE` to make the change only if the diagram
 is still at that revision; otherwise the answer is `409` with the current one. Without `If-Match` the change
-is simply made. Revisions are counted in memory: after the server restarts they start again at 1.
+is simply made. In both cases the answer is `409` too, and nothing is written, where another program writes the file while
+the change is worked out: the same request again works on the drawing as it is now. Revisions are counted in memory: after the server restarts they start again at 1.
 
 **Errors** are JSON with a sentence written for whoever made the request:
 
@@ -102,7 +103,7 @@ is simply made. Revisions are counted in memory: after the server restarts they 
 | 403 | the request came from another machine's name or another website | |
 | 404 | no such diagram or endpoint | |
 | 405 | wrong method (`Allow` header lists the right ones) | |
-| 409 | the revision in `If-Match` is stale, or the id is taken | `revision`: the current one |
+| 409 | the revision in `If-Match` is stale, the id is taken, or another program wrote the file meanwhile | `revision`: the current one |
 | 413 | the body is over the size limit | |
 | 422 | the file exists but is not a readable Superglass diagram | |
 | 500 | an export failed in the app, or something unexpected | |
@@ -140,7 +141,7 @@ All bodies are JSON (`Content-Type: application/json` is welcome, not required).
 | `DELETE` | `/api/diagrams/:id` | delete |
 | `GET` | `/api/diagrams/:id/outline` | the diagram as text |
 | `POST` | `/api/diagrams/:id/ops` | apply operations (`?dryRun=1`: try them, change nothing) |
-| `GET` | `/api/diagrams/:id/check` | what is wrong with the picture, in words, and which diagrams were checked; `?diagram=` for one diagram alone |
+| `GET` | `/api/diagrams/:id/check` | what is wrong with the picture, in words, and which diagrams were checked and what cures each finding; `?diagram=` for one diagram alone |
 | `GET` | `/api/diagrams/:id/threat-model` | [what the drawing shows as a threat model](#get-apidiagramsidthreat-model): its trust boundaries, the flows that cross them and what to look at |
 | `GET` | `/api/diagrams/:id/factory` | [how the diagram will run](#factories-and-scenarios) as a factory, and what is left to fix, each finding with its fixes |
 | `GET` | `/api/diagrams/:id/scenarios` | its scenarios, the built-in one marked |
@@ -672,8 +673,11 @@ the app itself draws:
 ```json
 { "id": "agent-flow", "revision": 7,
   "findings": [
-    { "kind": "through", "message": "Connector e4 (\"Planner\" (n1) to \"Docs\" (n3)) runs through \"Coder\" (n2). Move a shape, or route it round with \"fromSide\" / \"toSide\" or \"waypoints\".", "shapes": ["n2"], "connectors": ["e4"] }
+    { "kind": "through", "message": "Connector e4 (\"Planner\" (n1) to \"Docs\" (n3)) runs through \"Coder\" (n2). Move a shape, or route it round with \"fromSide\" / \"toSide\" or \"waypoints\".", "shapes": ["n2"], "connectors": ["e4"],
+      "cures": [{ "say": "It bends at 60,-90 and 380,-90.", "sure": true, "operations": [{ "op": "updateConnector", "connector": "e4", "waypoints": [{ "x": 60, "z": -90 }, { "x": 380, "z": -90 }] }] }] }
   ],
+  "fixable": 1,
+  "operations": [{ "op": "updateConnector", "connector": "e4", "waypoints": [{ "x": 60, "z": -90 }, { "x": 380, "z": -90 }] }],
   "checked": [{ "diagram": null, "shapes": 3, "connectors": 2, "findings": 1 }],
   "notChecked": [], "keptProperties": [], "keptPropertiesCount": 0,
   "text": "1 thing to look at: 1 connector runs through a shape.\n- Connector e4 …\nChecked 1 diagram:\n- main: 3 shapes, 2 connectors: 1 to look at\n" }
@@ -682,6 +686,15 @@ the app itself draws:
 `keptProperties` and `keptPropertiesCount` are as [GET /api/diagrams/:id](#get-apidiagramsid) answers them: the
 look properties that the document keeps and this version does not know. They are no finding, and `text` does
 not name them.
+
+**Layers over one another.** Where shapes of different layers lie on each other in the flat view, one cause gives many
+findings. The check then looks a second time, with the layers laid apart, and the line after the count says how many
+are gone: `29 of these 29 come from layers that lie over one another in the flat view ("Shop", "Kitchen", "Stores").
+One operation cures them and moves nothing: { "op": "setSettings", "layersApart": true }.` The answer has the same in
+`layersOver`: `gone` (how many), `layers` (their names), `operation` (what to send), `others` (how many findings show
+only then; left out for none) and `atLeast` (`true` where the check reached its bound before it had looked at every
+diagram again). It is left out where laying them apart would not leave fewer findings. A diagram that has the setting
+is checked with its layers apart, as the flat view shows it.
 
 **What was checked.** With nothing asked, every diagram: the main one, then each diagram inside a shape.
 `checked` has a row for each (`diagram`: `null` for the main one, else its id, with its `name` and `inside`,
@@ -692,8 +705,21 @@ text ends with the same: `Checked 3 diagrams:`, then a line each, such as
 **One diagram alone: `?diagram=`.** `main` (always the main diagram), or a diagram inside a shape by its id
 (`g2`) or its name. The answer then has that diagram's findings, `notChecked` lists the others, and the text ends
 `Not checked: main, g1 "Inside Front". Leave "diagram" out to check them all.` A word that names no diagram is
-refused (400) with every diagram's id and name, and so is a query word that is not `diagram`: a misspelt word
-is never passed over.
+refused (400) with every diagram's id and name, and so is a query word that is neither `diagram` nor `cures`: a
+misspelt word is never passed over.
+
+**What cures it.** Where the check finds something, it also plans what [`fix`](#fix) would do. A finding that `fix`
+cures has `cures`: what it does in words (`say`), `"sure": true`, and its `operations`. One that `fix` leaves has `why`:
+`shape` (a shape has to move, or words or an amount have to change), `layers` (layers lie over one another in the flat
+view), `no-way` (no way is clear while the shapes stand where they stand), `locked` (an end on a locked layer), `later`
+(not there in the first phase) or `bound` (the plan ended before it). `fixable` is how many can be cured, and
+`operations` is all of that in the order to send it: each was tried with those before it, so one of them alone is
+likely to help and not certain. The plan of a check is short: in a large drawing `"fixableAtLeast": true` says that
+`fix` may cure more. A label that nothing cures has a way that `fix` never takes, with `"sure": false`: its words go off
+the picture and onto the connector's card, under the explanation that stands there. It is left out where the words would
+read otherwise there, and for the rest of the labels where a drawing has very many of them. So has a finding that comes from
+layers over one another: its first cure is the setting that lays them apart, `"sure": false` too. Send that one before
+`fix`, then check again. `?cures=false` leaves all of this out, for whoever needs the findings alone.
 
 | `kind` | |
 | --- | --- |
@@ -1651,7 +1677,9 @@ connectors whose flow is on, on layers that are shown, and AI factory shows them
 drawing play by themselves. A picture shows only the packets on their way when it is taken, so one that the
 server makes shows none, since no flow plays on its page; a saved SVG or 3D model shows none, a PDF or a deck
 none but in the picture of the view that may open it, and a clip (gif, mp4 or webm) with no scenario and no
-script plays the flow and shows them unless its motion.flow is false. Of the words of `flow`, `enabled` turns
+script plays the flow and shows them unless its motion.flow is false. `flow` is an object of its words, or
+`true` or `false`, which says `enabled` alone: `true` on a new connector is the usual flow, as if no `flow` were
+sent, and along a use or a relation that is none, which the answer then says. Of its words, `enabled` turns
 the data flow of the connector on or off, `speed` is how far a packet travels in a second (240 where none is
 said), `weight` is the connector's share where a shape sends each packet one way at random, `color` is the
 colour of the packets (`"auto"`: the colour of the connector) and `size` is the radius of a packet (6 where none
@@ -2106,7 +2134,7 @@ or loses its last band, what the Sankey said of it goes too: its column and its 
 Document settings: `background` (a colour, or `blueprint`, `paper`, `graphite`, `white`,
 `black`), `layerSpacing` (0 to 2000; 0 flattens the stack), `showLayerPlanes`, `showGrid`, `showShadows`,
 `gridSize` (1 to 200), `snapToGrid`, `gridColor` (`#` and three or six hex digits; `null` goes back to the usual colour),
-`gridStyle` (`"lines"`, `"dots"`, `"scanlines"`; `null` goes back to lines), `bundles` (`true`, `false`), `labelMode` (`flat`, `billboard`), `shapeTheme`, `palette` (`"dark"`, `"neon"`, `"none"`), `dimLevel` (`"auto"`, or
+`gridStyle` (`"lines"`, `"dots"`, `"scanlines"`; `null` goes back to lines), `bundles` (`true`, `false`), `layersApart` (`true`, `false`), `labelMode` (`flat`, `billboard`), `shapeTheme`, `palette` (`"dark"`, `"neon"`, `"none"`), `dimLevel` (`"auto"`, or
 0.1 to 0.9), `connectorFontSize` (the size of the label of every connector that says none of its own, 1 to 1000; `null` goes back to 13),
 `shapeFontSize` (the size of the text on the shapes of the drawing, 6 to 200, as the size of the name on a plain box;
 every text on every shape gets larger or smaller by the same share; `null` goes back to 15),
@@ -2147,6 +2175,15 @@ again. While the drawing is in the look Dark or Neon and the canvas has the colo
 waits, as the command "Add a gradient to the canvas" does: send `setSettings` with `"palette": "none"` in an
 operation before it. For example:
 `{ "op": "setSettings", "backgroundFrom": "#12355b", "backgroundTo": "#f4a261", "backgroundDirection": "right" }`.
+
+`layersApart` is for layers that lie over one another when the drawing is seen from above. With `true`, the flat
+view, flat pictures, SVG, PDF and slides draw each layer below the one above it, the top one first. Nothing is
+moved: the positions and the 3D view stay as they are. `false` draws each layer where its shapes stand and leaves
+no key in the file. While it is on, a shape is moved in the 3D view or by an operation, not by hand in the flat
+view. A connector between two layers is drawn there without its bend points. The answer says so where nothing looks
+different: no two layers lie over one another, or a layer would pass the bounds of what a file may hold. For one
+picture alone, with nothing saved, there is the option `layersApart` of [an export](#exports). For example:
+`{ "op": "setSettings", "layersApart": true }`.
 
 `bundles` draws curved connectors that belong together as a bundle. With `true`, three or more curved
 connectors of one colour, width and dash between the same two zones, or the same two shapes, draw together, run
@@ -2529,7 +2566,9 @@ of the drawing, for shapes that no connector orders. Another name is refused.
   `updateConnector` changes it, where Tidy the connectors in the app leaves it as it is. It is not sent with
   `layer`, `shapes`, `direction`, `strategy`, `spacing` or `force`.
   The answer has an empty `ids`, `rerouted` (the connectors that changed) and `say`: how many connectors were
-  tidied of how many, in counts. A tidy that changes nothing is no new revision. A very large drawing ends at a
+  tidied of how many, in counts. It takes no way that leaves the check more to find, a connector that goes round its own
+  end included. Where a straight or curved connector still runs through a shape, `say` names the operation that can
+  bend it: `1 is straight and runs through a shape: { "op": "fix" } can bend it.` A tidy that changes nothing is no new revision. A very large drawing ends at a
   fixed amount of work: `say` then says that the tidy ended early, and the same operation again may change
   connectors once more; where it did not end early, the same operation again changes nothing. A drawing whose
   connectors alone are more than that amount of work is answered at once: nothing changes, and `say` says that
@@ -2565,13 +2604,20 @@ of the drawing, for shapes that no connector orders. Another name is refused.
   cross a connector it did not cross before: fewer two-headed arrows at the price of a few more crossings.
   The connectors that had a side and are on automatic now are named in the answer (`sidesReset`: the first eight,
   with `sidesResetCount` for how many in all), and a dry run names them before anything moves.
-  Nor does the layout route around everything: a shape that is still crossed and a line that is still shared
-  with an unrelated connector are in `warnings`, one sentence each, and counted in `findings`; a head-to-tail
-  meeting that is left is not reported (the check lets connectors of one shape share a line).
+- What the check then still finds about the connectors of the shapes it arranged is cured as [`fix`](#fix) cures it,
+  and no shape moves for it: another side, bend points round the shape in the way (`bent`), a label further along its
+  line. A connector with bend points of its own whose shapes did not move stays as it is, and so does one between
+  shapes that the layout did not arrange. Where nothing is found, nothing changes.
+- What is left is in `warnings`, a line that counts it and says what it needs, then one sentence each, and is counted in
+  `findings`: `the arrangement leaves 1 thing that needs a shape moved (1 connector runs through a shape):`. A
+  head-to-tail meeting that is left is not reported (the check lets connectors of one shape share a line).
+- The layouts of one batch share one amount of work for those cures with every `fix` of the batch, and leave a quarter of it to `fix`
+  at the least. Past that a layout is still carried out: it says what was not tried to the end, and the batch names
+  `fix` at its end.
 - **A diagram in which [the check](#get-apidiagramsidcheck) finds nothing wrong is left as it is** (`kept: true`,
   with a warning that says so), so an arrangement made by hand is not thrown away by a layout that has nothing
-  to fix. A connector that loops over itself is not counted here, nor among what a layout leaves to fix: arranging
-  does not straighten it, and where one stands a warning says so and names the check. A `crowded-loop` finding is
+  to fix. A connector that loops over itself is not counted here, nor among what a layout leaves: where one stands
+  after the cures a warning says so and names the check. A `crowded-loop` finding is
   not counted either. (A label is reported only
   where the app cannot fit it, so a drawing whose only findings were labels the app does fit is left as it is,
   where it was arranged before.) `"force": true` arranges it anyway. A **first draft** is always arranged: a diagram that holds shapes
@@ -2584,7 +2630,7 @@ of the drawing, for shapes that no connector orders. Another name is refused.
   layer connect to its steps. A zone with nothing in it is set past the far end of its layer.
 - The same diagram always gives the same result, and laying out twice changes nothing more.
 
-Result: `ids` (the shapes that moved), `layers`, `strategy` (where the operation named one), `findings` (left out when a layout with `shapes` gave up finding room), `rerouted`, `sidesReset` with `sidesResetCount`, `kept`; with `shapes` also `say`: how many shapes were arranged, or that they were left where they are; with `connectorsOnly`, with or without `connectors`, only `ids` (empty), `rerouted` and `say`.
+Result: `ids` (the shapes that moved), `layers`, `strategy` (where the operation named one), `findings` (left out when a layout with `shapes` gave up finding room), `rerouted`, `bent` (where a connector was given bend points), `sidesReset` with `sidesResetCount`, `kept`; with `shapes` also `say`: how many shapes were arranged, or that they were left where they are; with `connectorsOnly`, with or without `connectors`, only `ids` (empty), `rerouted` and `say`.
 
 ```json
 { "op": "layout" }
@@ -2593,6 +2639,45 @@ Result: `ids` (the shapes that moved), `layers`, `strategy` (where the operation
 { "op": "layout", "strategy": "grid" }
 { "op": "layout", "connectorsOnly": true }
 { "op": "layout", "connectorsOnly": true, "connectors": ["e1", "e2"] }
+```
+
+### fix
+
+Cures what [the check](#get-apidiagramsidcheck) finds and can be cured with no shape moved. A connector that runs
+through a shape, along another connector or round its own end takes other sides or bend points and keeps its kind; a
+label that lies on a shape moves along its line, unless a place was set for it (`labelAlong`); an empty first layer that
+nobody named or locked goes. No shape, no word and no colour changes, and a connector with no finding stays as it is.
+
+A cure is kept only where the check then finds fewer things and nothing new. `fix` works on the drawing as the
+operations before it left it, so it can stand in the middle of a batch or end it, after a `layout` for example.
+
+- Alone it works in the main diagram and says how many more there are in the diagrams inside shapes. `"diagram"` names
+  one of those, and `"everywhere": true` takes every diagram; the two are not sent together.
+- `kinds` (a list) takes only these findings: `empty-layer`, `loop`, `through`, `shared`, `label`. Another kind is
+  refused with what cures it: `"overlap" is not fixed by this operation: a shape would have to move. Use layout with
+  "shapes", or updateShape "position".`
+- Why something stays is in `warnings`, a line for each reason: no way is clear while the shapes stand where they
+  stand; it comes from layers that lie over one another in the flat view, and the line names `setSettings` with `"layersApart": true`; it needs a shape moved, or words or an amount
+  changed; its kind was not asked for; its connector has an end on a locked layer, or is not there in the first phase.
+- It may take bend points off a connector that has a finding, those set by hand too: `say` names each such connector.
+- A connector between two locked shapes is turned, since no shape moves. One with an end on a locked layer is not.
+- Where nothing can be cured the batch succeeds, changes nothing and says so.
+- One batch can only do so much of it. In a large drawing a `fix` ends early, keeps what it cured and says what to send
+  next. A `fix` after that in the same batch refuses the batch: send it in a batch of its own.
+
+A `layout` makes the same cures for what it arranged. Where it leaves something that a `fix` may still cure, the batch
+says so once, at its end: `2 of what is left may go with no shape moved: { "op": "fix" }.` In a very large drawing it
+looks at a part of what the layouts left, and the line begins with `At least`.
+
+Result: `ids` (the connectors that changed), `removedLayers` (the empty layers that went; left out where none did),
+`fixed` (how many findings are gone), `findings` (how many stay; left out where the operation came to its bound before it
+cured anything, since it may not have looked at everything: `say` says so), `ended` (`true` where it came to its bound and there
+may be more to cure; left out else) and `say`. From a shell: `superglass check <diagram> --fix`.
+
+```json
+{ "op": "fix" }
+{ "op": "fix", "everywhere": true }
+{ "op": "fix", "diagram": "g1", "kinds": ["through", "label"] }
 ```
 
 ### alignShapes
@@ -4108,6 +4193,7 @@ The settings on the line `Settings:`, and what to send to `setSettings` for each
 | `text size on shapes 18` | `"shapeFontSize": 18` |
 | `look dark` | `"palette": "dark"` |
 | `curved connectors bundled` | `"bundles": true` |
+| `flat view: each layer below the one above it` | `"layersApart": true` |
 | `data flow speed 1.5` | `"sim": { "speed": 1.5 }` |
 | `packets at most 800` | `"sim": { "maxPackets": 800 }` |
 | `seed 7` | `"sim": { "seed": 7 }` |
@@ -4260,6 +4346,7 @@ How it went: done in 1.2 h, $1.80, one person, once.
 | `settle` | until the page has come to rest | By default the picture is taken once everything on the stage has arrived: the label font is read, every text is laid out, the shapes have their pictures and the readable names stand. That is waited for up to 8 seconds, longer on a busy computer. A number: wait that many milliseconds instead, 10,000 at the most. |
 | `timeout` | 2 minutes (15 for video) | milliseconds before giving up (`504`), 15 minutes at the most |
 | `layerNames` | `true` | `false`: a 3D picture of a diagram whose layer sheets are hidden has no layer names and closes in on the shapes |
+| `layersApart` | as the diagram is set | A flat picture or clip (`mode` `"2d"`), `svg`, `pdf` or `pptx` of the diagram. `true`: each layer is drawn below the one above it. `false`: each where its shapes stand. It is of this one file, and nothing of the diagram changes. One layer alone is drawn where it stands. Any other file is refused with it. |
 | `only` | every shape | A picture (`png`, `jpeg`, `webp`) of the diagram: the id or the label of a shape, or a list of them. The picture shows those shapes alone, with the connectors between them, each where it stands in the picture of the whole diagram: the same frame, the same camera, the same layer sheets and layer names. Pictures taken this way with the same size and camera line up shape for shape, so a diagram can be built up step by step. Nothing of the diagram changes. With `framing` `"view"` the picture is the view as the camera has it, with those shapes alone. It does not go with `shapes`, `layer`, a scenario or a movie. The answer says in the header `X-Superglass-Only` how many shapes the picture shows; an answer without that header did not take `only`. |
 | `projection` | as the camera has it | `"orthographic"`: a 3D picture or clip of the diagram without perspective, from any camera, with no view saved in the diagram. `"perspective"`: with perspective, also from a saved view that has none. Only a picture or a clip of the diagram takes it, or a PDF or a deck that does not leave out the picture of the view |
 

@@ -825,11 +825,12 @@ export function duplicateSelection(): boolean {
   sayPlainBands(created)
   sayPicturesPast(created)
   sayHomeLoopsPast(created)
+  if (created.nodeIds.length === 0) return false
   selectCreated(
     created,
     nodes.map((node) => node.id),
   )
-  return created.nodeIds.length > 0
+  return true
 }
 
 /* ------------------------------------------------ menu and palette variants */

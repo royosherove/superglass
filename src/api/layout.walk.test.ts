@@ -57,10 +57,10 @@ const lying = (doc: ArchDocument, zonesToo = true): string[] =>
 /** The zone that each shape stands in. */
 const zones = (doc: ArchDocument): Record<ID, ID | null> => Object.fromEntries(Object.values(doc.nodes).map((node) => [node.id, zoneOfNode(doc, node)?.id ?? null]))
 
-/** The drawing without what a layout may write: places, the size and the turn of a zone, the sides and the bend points of connectors. */
+/** The drawing without what a layout may write: places, the size and the turn of a zone, the sides and the bend points of connectors, and how far along its line a label stands. */
 function rest(doc: ArchDocument): unknown {
   const nodes = Object.values(doc.nodes).map(({ position: _place, ...node }) => (node.kind === 'zone' ? { ...node, size: null, rotation: null } : node))
-  const edges = Object.values(doc.edges).map(({ waypoints: _bends, ...edge }) => ({ ...edge, source: { ...edge.source, side: null, offset: null }, target: { ...edge.target, side: null, offset: null } }))
+  const edges = Object.values(doc.edges).map(({ waypoints: _bends, labelAlong: _place, ...edge }) => ({ ...edge, source: { ...edge.source, side: null, offset: null }, target: { ...edge.target, side: null, offset: null } }))
   return { ...doc, nodes, edges, updatedAt: null }
 }
 
@@ -88,7 +88,7 @@ describe('every strategy of a layout, walked over the drawings that come with th
           const was = lying(before, scope !== 'some shapes')
           expect(lying(doc, scope !== 'some shapes').filter((pair) => !was.includes(pair)), `${how}: no shape lies on another that did not before`).toEqual([])
           expect(zones(doc), `${how}: every shape stands in the zone it stood in`).toEqual(stood)
-          expect(rest(doc), `${how}: nothing is written but places, fitted zones, sides and bend points`).toEqual(kept)
+          expect(rest(doc), `${how}: nothing is written but places, fitted zones, sides, bend points and places of labels`).toEqual(kept)
         }
       }
     }

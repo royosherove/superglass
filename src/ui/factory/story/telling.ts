@@ -15,6 +15,7 @@ import { bridge } from '../../../scene/bridge'
 import { useDiagramTransition } from '../../../scene/diagramTransition'
 import { captionRoom } from '../../../scene/factory/stageText'
 import { setDiveFollowsCamera } from '../../../scene/layerDive'
+import { wholeApartOnStage } from '../../../store/apartOnStage'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { viewOpensOn } from '../../sidePanel/away'
@@ -318,7 +319,7 @@ function planNow(beats: readonly Beat[]): Plan | null {
   const size = bridge.root?.size
   if (!angle || !size || !(size.width > 0) || !(size.height > 0)) return null
   const ui = useUI.getState()
-  const doc = storyDocument()
+  const doc = wholeApartOnStage(storyDocument())
   const spatial = ui.viewMode === '3d'
   // Layers fade only in the 3D view, through the lens, with fading on; the camera goes through them only then, and not while recording.
   const fades = spatial && ui.projection === 'perspective' && ui.dive

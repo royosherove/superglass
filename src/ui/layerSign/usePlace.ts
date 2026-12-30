@@ -4,6 +4,7 @@ import { getRoutes } from '../../geometry/routing'
 import { bridge, worldToScreen } from '../../scene/bridge'
 import { stageBars } from '../../scene/factory/stageText'
 import { freeNow } from '../../scene/stage/freeNow'
+import { apartOnStage } from '../../store/apartOnStage'
 import { getDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { onBarPlacedAnew } from '../chrome/barPlaced'
@@ -30,7 +31,7 @@ function barsOfStage(stage: Box): Box[] {
 
 /** The selection on the screen, as the toolbar that follows it measures it: the shapes with the names under them. */
 function selectionOnScreen(): Box | null {
-  const doc = getDoc()
+  const doc = apartOnStage(getDoc())
   const { nodeIds, edgeIds } = useUI.getState().selection
   const seen = screenBounds(selectionWorldPoints(doc, nodeIds, edgeIds, getRoutes(doc)), worldToScreen)
   return seen ? { left: seen.left, top: seen.top, width: seen.right - seen.left, height: seen.bottom - seen.top } : null

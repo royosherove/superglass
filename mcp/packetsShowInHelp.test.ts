@@ -25,7 +25,7 @@ const fieldsOf = async (operation: string): Promise<string> => (await call('get_
 
 describe('where packets show, in the help of the operations', () => {
   it.each(['connect', 'updateConnector'])('get_catalogue says it once with the fields of %s', async (operation) => {
-    expect(times(await fieldsOf(operation), `flow {enabled, speed, weight, color, size} (${PACKETS_SHOW_WHERE})`)).toBe(1)
+    expect(times(await fieldsOf(operation), `{enabled, speed, weight, color, size} (${PACKETS_SHOW_WHERE})`)).toBe(1)
   })
 
   it.each(['addShape', 'updateShape', 'setSettings'])('get_catalogue says where it stands with the fields of %s', async (operation) => {

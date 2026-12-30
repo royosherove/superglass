@@ -1,6 +1,7 @@
 import type { ThreeEvent } from '@react-three/fiber'
 import { IS_MAC } from '../../commands/registry'
 import type { ArchDocument, ID, InsidePlace, NodeItem } from '../../model/types'
+import { apartOnStage } from '../../store/apartOnStage'
 import { useDoc } from '../../store/docStore'
 import { isNodeShown } from '../../store/selectors'
 import { readEnd } from '../../ui/inside/ends'
@@ -159,7 +160,7 @@ function finish(s: Session): void {
 /** Where the arrow's end would land for where the pointer is (`free`: Mod is held), and what the stage shows of it. */
 function update(s: Session, clientX: number, clientY: number, free: boolean): void {
   const { options } = s
-  const doc = useDoc.getState().doc
+  const doc = apartOnStage(useDoc.getState().doc)
   const ray = pointerRay(clientX, clientY)
   const root = bridge.root
   if (!ray || !root) return

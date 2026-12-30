@@ -7,6 +7,7 @@ import { useKeeping } from './status'
 import type { RecentDiagram } from './status'
 import {
   declaredKey,
+  keysDeclared,
   PREVIOUS_KEY,
   PREVIOUS_META_KEY,
   readItem,
@@ -133,10 +134,11 @@ export function usesRecentStorage(): boolean {
 
 /* -------------------------------------------------------------------- index */
 
-function isEntry(value: unknown): value is Entry {
+/** Whether a value of the index is a row of it: one that names a key of the app, by `declared` (`keysDeclared`). */
+function isEntry(value: unknown, declared: (stored: string) => string | null): value is Entry {
   if (typeof value !== 'object' || value === null) return false
   const { id, name, key } = value as Record<string, unknown>
-  return typeof id === 'string' && id !== '' && typeof name === 'string' && typeof key === 'string' && declaredKey(key) !== null
+  return typeof id === 'string' && id !== '' && typeof name === 'string' && typeof key === 'string' && declared(key) !== null
 }
 
 /** The head of a compact document text, where `serializeDocument` writes the id and the name. */
@@ -174,11 +176,13 @@ function legacyEntry(): Entry | null {
 /** The stored entries, most recent first. Read afresh each time: other tabs change the list too. */
 function readStored(): Entry[] {
   if (!usesStorage) return []
+  // Asked once for all the rows: each asking may read the name of every key that the browser holds.
+  const declared = keysDeclared()
   let entries: Entry[] = []
   try {
     const value: unknown = JSON.parse(readItem(RECENT_KEY) ?? '[]')
     if (Array.isArray(value)) {
-      entries = value.filter(isEntry).map((entry) => ({
+      entries = value.filter((one) => isEntry(one, declared)).map((entry) => ({
         id: entry.id,
         name: entry.name,
         // Unknown standing is read as unsaved: the cautious reading.
@@ -194,7 +198,7 @@ function readStored(): Entry[] {
   } catch {
     // An index that cannot be read lists nothing; the texts stay where they are.
   }
-  if (!entries.some((entry) => declaredKey(entry.key ?? null) === PREVIOUS_KEY)) {
+  if (!entries.some((entry) => entry.key !== undefined && declared(entry.key) === PREVIOUS_KEY)) {
     const legacy = legacyEntry()
     if (legacy && !entries.some((entry) => entry.id === legacy.id)) entries.push(legacy)
   }

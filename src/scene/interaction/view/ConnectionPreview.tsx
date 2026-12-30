@@ -6,6 +6,7 @@ import { selectionColor } from '../../../model/colors'
 import { nodeTopY } from '../../../model/geometry'
 import type { ID, Vec3 } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
+import { useShapeOnStage } from '../../../store/shapeOnStage'
 import { useUI } from '../../../store/uiStore'
 import { EdgeMesh } from '../../edges/EdgeMesh'
 import { edgeLayers } from '../../edges/rules'
@@ -44,7 +45,7 @@ function EndDot({ at, color, grow = 1 }: { at: Vec3; color: string; grow?: numbe
 
 /** A ring around the shape the connection will land on, following its real outline at the height of its top. */
 export function DropTarget({ nodeId, color }: { nodeId: ID; color: string }) {
-  const node = useDoc((s) => s.doc.nodes[nodeId])
+  const node = useShapeOnStage(nodeId)
   const y = useDoc((s) => (s.doc.nodes[nodeId] ? nodeTopY(s.doc, s.doc.nodes[nodeId]) : 0))
   // The shape's own outline (for artwork, the outline around the picture), drawn a little larger.
   const points = useMemo(() => (node ? outlineOnStage(node, y, RING_GROW) : []), [node, y])

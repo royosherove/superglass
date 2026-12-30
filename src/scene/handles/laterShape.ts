@@ -5,7 +5,9 @@ import { drawnBefore, phasesOf, ranksOf } from '../../model/phases'
 import { isZone } from '../../model/shapeDiffers'
 import { shapesSettled } from '../../model/shapesSettled'
 import type { ArchDocument, ID, Phase } from '../../model/types'
+import { drawnApart } from '../../store/apartOnStage'
 import { useDoc } from '../../store/docStore'
+import { LAYERS_APART_SAYS } from '../../store/layersApartSays'
 import { bendsAsideFrom, otherPlaceFrom } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import type { GestureKind } from '../../store/uiStore'
@@ -191,6 +193,23 @@ export function pullRefusedSays(edgeId: ID): string | undefined {
 /** The press is the handle's all the same, so that it starts nothing behind the handle: it changes nothing and says why. */
 function saysAtHandle(e: ThreeEvent<PointerEvent>, handleId: string, gesture: GestureKind, cursor: string, says: string): void {
   if (beginHandleDrag(e, { handleId, gesture, cursor, update: () => {}, release: () => 'cancel' })) useUI.getState().toast(says)
+}
+
+/**
+ * True where a handle or a drag would write places while the flat view draws the layers apart: it then writes
+ * nothing. The store refuses such a change by itself (`apply`); a hand asks here first, so that nothing follows it.
+ */
+export function apartRefused(): boolean {
+  const apart = drawnApart(useDoc.getState().doc)
+  if (apart) useUI.getState().toast(LAYERS_APART_SAYS)
+  return apart
+}
+
+/** `apartRefused` for a handle: the press is the handle's all the same, and starts nothing behind it. */
+export function apartRefusedAtHandle(e: ThreeEvent<PointerEvent>, handleId: string, gesture: GestureKind, cursor: string): boolean {
+  const apart = drawnApart(useDoc.getState().doc)
+  if (apart) saysAtHandle(e, handleId, gesture, cursor, LAYERS_APART_SAYS)
+  return apart
 }
 
 /** `placeRefused` for a handle: true where its act would write such a shape; the handle then says why. */

@@ -81,6 +81,8 @@ export function arrangeInLanes(): void {
     for (const planned of Object.values(tidy.edges)) draft.edges[planned.id] = planned
   })
   const after = currentDoc()
+  // The store kept none of it and said why.
+  if (after === doc) return
   const fresh = placesOf(doc, after)
   const kept = remember(memoryNow(), held ? keepFirst(held, fresh, after) : fresh)
   toast(arrangedSays({ shapes: plan.shapes, lanes: plan.lanes.length, handOffs: handOffsBetween(), shows: showTeams(), undo: undoKey(), kept, views: looksByPose(after) }), 'success')
@@ -118,10 +120,13 @@ export function whyNotBack(): string | null {
 export function putShapesBack(): void {
   const places = placesToPutBack()
   if (typeof places === 'string') return
+  const doc = currentDoc()
   let shapes = 0
   useDoc.getState().apply((draft) => {
     shapes = putBack(draft, places)
   })
+  // The store kept none of it and said why.
+  if (currentDoc() === doc) return
   toast(putBackSays(shapes, undoKey()), 'success')
   runCommand('view.fit')
 }

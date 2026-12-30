@@ -13,6 +13,7 @@ import { isNodeEditable, layerElevation } from '../../model/layers'
 import type { ID, Vec2, Vec3 } from '../../model/types'
 import { isStickyNote } from '../../model/noteDoc'
 import { wordsAreAll } from '../../model/wordsAreAll'
+import { apartOnStage } from '../../store/apartOnStage'
 import { getDoc, useDoc } from '../../store/docStore'
 import type { DocState } from '../../store/docStore'
 import { isLayerInert, isNodeShown } from '../../store/selectors'
@@ -462,7 +463,7 @@ function publishHover(): void {
  * press is answered by the router's own line; a pointer at rest (`asDrawn`) by the line as it is drawn.
  */
 function endUnder(edgeId: ID, clientX: number, clientY: number, asDrawn = false): EdgeEndName | null {
-  const doc = getDoc()
+  const doc = apartOnStage(getDoc())
   const route = (asDrawn ? dragOfShapes.drawn(doc) : getRoutes(doc)).get(edgeId)
   if (!route || route.points.length < 2) return null
   const source = worldToScreen(route.points[0])

@@ -185,6 +185,8 @@ export function dropArmedShape(): boolean {
   useDoc.getState().apply((draft) => {
     draft.nodes[shape.id] = shape
   })
+  // The store took none and said why: the press is answered, and what is selected stays.
+  if (!stands(shape.id)) return true
   finish(shape.id, !keepArmed || shape.kind === 'text' || shape.kind === 'note', keepArmed)
   return true
 }

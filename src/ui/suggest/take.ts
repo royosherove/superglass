@@ -8,6 +8,7 @@ import { neighboursOf } from '../../model/neighbours'
 import type { ID, NodeItem } from '../../model/types'
 import { nameOnStage } from '../../scene/nodes/labelLayout'
 import { useDoc } from '../../store/docStore'
+import { stands } from '../../store/stands'
 import { useUI } from '../../store/uiStore'
 import type { ViewMode } from '../../store/uiStore'
 import { notePut, noteSaid } from './store'
@@ -124,6 +125,7 @@ export function takeOffer(hostId: ID, concept: string, way: Way, reads: Row['rea
   if (!host || host.id !== hostId || !canAddConnected()) return null
   if (way === 'round') {
     const made = transact(() => drawRound(host, concept))
+    if (!stands(made.id)) return null
     sayMade(host, made, addedRound(made, host))
     return made.id
   }

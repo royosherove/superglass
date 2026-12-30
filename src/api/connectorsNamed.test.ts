@@ -196,7 +196,7 @@ describe('the least work of a tidy of named connectors', () => {
 
   it('says one line within 400 letters at the largest counts that a drawing holds', () => {
     const crossings = pairs(LIMITS.edges) * (LIMITS.waypoints + 3) ** 2
-    const most: TidyCounts = { named: true, asked: LIMITS.edges, changed: LIMITS.edges, handMadeGone: LIMITS.edges, crossingsBefore: crossings, crossings: crossings - 1, through: LIMITS.edges, hidden: LIMITS.edges, nothingToChoose: false, endedEarly: true, due: LIMITS.edges }
+    const most: TidyCounts = { named: true, asked: LIMITS.edges, changed: LIMITS.edges, handMadeGone: LIMITS.edges, crossingsBefore: crossings, crossings: crossings - 1, through: LIMITS.edges, straightThrough: 1, curvedThrough: LIMITS.edges - 2, round: LIMITS.edges, inside: true, hidden: LIMITS.edges, nothingToChoose: false, endedEarly: true, due: LIMITS.edges }
     for (const counts of [most, { ...most, changed: 0 }, { ...most, changed: 0, asked: 0, endedEarly: false }]) expect(tidiedAloneSays(counts).length).toBeLessThanOrEqual(400)
   })
 })

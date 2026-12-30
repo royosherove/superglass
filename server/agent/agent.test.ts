@@ -1868,6 +1868,7 @@ describe('activity lines', () => {
     expect(describeOps([{ op: 'addShape' }, { op: 'addShape' }, { op: 'addShape' }, { op: 'connect' }, { op: 'connect' }])).toEqual({ line: 'Added 3 shapes and 2 connectors', kind: 'add' })
     expect(describeOps([{ op: 'updateShape', shapes: ['n1', 'n2'] }, { op: 'layout' }])).toEqual({ line: 'Changed 2 shapes and tidied the layout', kind: 'change' })
     expect(describeOps([{ op: 'addShape' }, { op: 'connect' }, { op: 'updateWhere' }, { op: 'layout' }]).line).toBe('Added 1 shape and 1 connector, changed everything that matches a rule, tidied the layout')
+    expect(describeOps([{ op: 'layout' }, { op: 'fix', everywhere: true }]).line).toBe('Tidied the layout and cleaned up what the check finds')
     expect(describeOps([{ op: 'removeShape', shape: 'n1' }, { op: 'removeConnector', connector: 'e1' }])).toEqual({ line: 'Removed 1 shape and 1 connector', kind: 'remove' })
     expect(describeOps([{ op: 'updateShape', shapes: 'all', style: { fill: 'red' } }])).toEqual({ line: 'Changed the shapes that match', kind: 'change' })
     expect(describeOps([])).toEqual({ line: 'Changed the diagram', kind: 'change' })

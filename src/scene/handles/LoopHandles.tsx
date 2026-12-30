@@ -4,8 +4,8 @@ import { laidHomeLoops } from '../../sim/loopsPlay'
 import type { ID, Vec2 } from '../../model/types'
 import type { RoomBox } from '../../stageRoom/types'
 import { canvasToolsFilmed } from '../../store/canvasToolsHidden'
-import { useDoc } from '../../store/docStore'
 import { useShapesShown } from '../../store/selectors'
+import { useDocApart } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { useLoopArch } from '../../ui/settings/loopArchChoices'
 import { sizesOf } from '../../ui/settings/textSizeChoice'
@@ -86,7 +86,7 @@ export interface LoopHandlesProps {
  * and no plate. A recording holds no hand, so none is read here, and nothing of the person is written or let go of.
  */
 export function LoopHandles({ loopId }: LoopHandlesProps) {
-  const doc = useDoc((s) => s.doc)
+  const doc = useDocApart()
   const shown = useShapesShown()
   const arched = useUI((s) => loopsStandArched(s.viewMode))
   const trip = useLoopArch()

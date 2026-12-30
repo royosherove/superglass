@@ -4,6 +4,7 @@ import { inkFor } from '../../model/colors'
 import { LOOP_LOGICS, loopLogicOf } from '../../model/loopLogic'
 import type { LoopLogic } from '../../model/loopLogic'
 import type { Color, EdgeItem, ID, Vec2, Vec3 } from '../../model/types'
+import { apartOnStage } from '../../store/apartOnStage'
 import { useDoc } from '../../store/docStore'
 import { stageFrame } from '../factory/frame'
 import { createPlate, setPlate } from '../factory/plate'
@@ -56,7 +57,7 @@ function Ring({ id, shapeId, logic, line, background, fade, movedBy }: Omit<Loop
    */
   const laid = useRef<{ line: readonly Vec3[]; x: number; z: number; at: Vec3 | null } | null>(null)
   const signAt = (): Vec3 | null => {
-    const middle = useDoc.getState().doc.nodes[shapeId]?.position
+    const middle = apartOnStage(useDoc.getState().doc).nodes[shapeId]?.position
     if (!middle) return null
     const by = movedBy?.()
     const x = middle.x - (by?.x ?? 0)

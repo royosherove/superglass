@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument, createLayer } from '../model/defaults'
+import { bakeryStack, pairsOverOneAnother } from '../model/testing/bakeryStack'
+import type { ArchDocument } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { captureImage } from './image'
 import { exportDiagram } from './index'
@@ -68,6 +70,23 @@ describe('a picture of the drawing as it stands (no layer asked for by name)', (
   it('takes nothing but a list for the layers: a word that is no list is as no word', async () => {
     await exportDiagram('pdf', { layerIds: 'upper' as unknown as string[], includeView: false })
     expect(handed(buildPdf)).not.toHaveProperty('layerIds')
+  })
+})
+
+describe('a drawing whose layers lie apart in the flat view', () => {
+  /** The drawing a builder was handed the last time it was called. */
+  const drawn = (builder: unknown): ArchDocument => (vi.mocked(builder as (...args: never[]) => unknown).mock.calls as unknown[][]).at(-1)?.[0] as ArchDocument
+
+  it.each([
+    ['pdf', buildPdf],
+    ['pptx', buildPptx],
+    ['svg', renderSvg],
+  ] as const)('is handed to the builder of a %s laid apart, and of one layer alone as it stands', async (format, builder) => {
+    useDoc.getState().setDocument(bakeryStack())
+    await exportDiagram(format, { includeView: false, embedFont: false })
+    expect(pairsOverOneAnother(drawn(builder))).toEqual([])
+    await exportDiagram(format, { includeView: false, embedFont: false, layerIds: ['Kitchen'] })
+    expect(pairsOverOneAnother(drawn(builder))).toHaveLength(12)
   })
 })
 

@@ -18,6 +18,7 @@ import { backgroundOf } from '../model/backgroundOf'
 import { flattenToRoot, openDiagramName } from '../model/diagrams'
 import { hasLoad, isTour } from '../model/factory'
 import { fileEndWritten } from '../model/fileEnds'
+import { laidApart } from '../model/layersApart'
 import { documentAsDrawn } from '../model/linkedDiagram'
 import { phasesOf } from '../model/phases'
 import { asDrawn } from '../model/stageGaps'
@@ -342,6 +343,9 @@ async function pageOptions(options: ExportOptions, onProgress?: ExportProgress) 
   })
 }
 
+/** The formats that draw the diagram flat from the document itself, not from the stage. */
+const DRAWN_FLAT: ReadonlySet<ExportFormat> = new Set<ExportFormat>(['svg', 'pdf', 'pptx'])
+
 /** The diagram, in each of the formats it has. `tell`: the export's own hearer, which a PDF tells each picture that it leaves out. */
 async function produceDiagram(
   format: ExportFormat,
@@ -356,6 +360,8 @@ async function produceDiagram(
   // (scene/layerDive.ts). JSON is the whole document: a cut is a way of looking and is never written.
   // With a phase on the stage they draw the document AS OF it, as the stage does: a set of shapes cannot leave out a connector between two shapes that both stay.
   // Room under a layer on the stage is a way of looking too: they draw every layer where the drawing puts it.
+  // The layers are laid apart in the whole drawing, before a phase takes shapes out of it: a layer has one place in every phase.
+  if (DRAWN_FLAT.has(format) && layersAsked(options)?.length !== 1) doc = laidApart(doc)
   if (format !== 'json') doc = withoutCut(asDrawn(docOnStage(doc)))
   switch (format) {
     case 'png':

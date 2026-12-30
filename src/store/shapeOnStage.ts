@@ -4,6 +4,7 @@ import { type LooksWorn, NOTHING_WORN } from '../factory/story/looksAt'
 import { endElsewhereFrom, placeSaidFrom, shapeAsOf, withShapesAsOf } from '../model/phases'
 import { type ShapeDiffers, withDiffers } from '../model/shapeDiffers'
 import type { ArchDocument, EdgeItem, ID, NodeItem, Phase } from '../model/types'
+import { apartOnStage } from './apartOnStage'
 import { useDoc } from './docStore'
 import { useUI } from './uiStore'
 
@@ -15,6 +16,9 @@ import { useUI } from './uiStore'
  * While a story is told, a shape also wears the name, the state and the fill colour that the steps told so far give it
  * (`looksAt`, src/factory/story/looksAt.ts), laid over the shape as the phase draws it: the file, then the
  * phase, then the step. A look says no place and no size, so every measure of a shape is as the phase draws it.
+ *
+ * Under all of it lies the flat view of a drawing that lays its layers apart there (./apartOnStage.ts): the shape
+ * as the file has it, further down the page with its layer.
  *
  * Whoever draws, frames or picks a shape on the stage asks here, and nobody outside the model reads what a
  * shape says of later phases.
@@ -74,13 +78,14 @@ function withLooks(doc: ArchDocument): ArchDocument {
 }
 
 /**
- * That shape as the stage draws it: the shape of the file itself, the same object, where no phase holds the
- * stage, where the shape says nothing of later phases and as of a phase before its first entry; else the shape
+ * That shape as the stage draws it: the shape of the file itself, the same object, where the flat view does not lay
+ * its layer apart, where no phase holds the stage, where the shape says nothing of later phases and as of a phase before its first entry; else the shape
  * as of the phase that holds the stage (the model's `shapeAsOf`). Over either, the look that the story gives the
  * shape while it is told: asked again while the look says the same, the same object.
  */
 export function shapeOnStage(doc: ArchDocument, shape: NodeItem): NodeItem {
-  return wearing(shapeAsOf(doc, shape, phaseHeld()))
+  const laid = apartOnStage(doc)
+  return wearing(shapeAsOf(doc, laid !== doc && doc.nodes[shape.id] === shape ? laid.nodes[shape.id] : shape, phaseHeld()))
 }
 
 /**
@@ -108,7 +113,7 @@ const answered = new WeakMap<ArchDocument, { phase: ID | null; worn: LooksWorn; 
  * The document of the store with every shape as the stage draws it (the model's `withShapesAsOf` for the phase
  * that holds the stage, and over it what the story has the shapes wear), for whoever takes the drawing whole (the connectors, the pointer, the readable names). The document itself where every shape is drawn as the file has it; else a copy in
  * which the other shapes differ, and the connectors that are without their bend points because an end stands elsewhere. Unlike `docOnStage` it leaves nothing out and lays no number of a phase: the stage hides what
- * is not there by itself.
+ * is not there by itself. In the flat view of a drawing that lays its layers apart it begins from that copy.
  *
  * The same document, phase and looks give the same object, and so does another phase in which the same shapes are the
  * same other shapes at the same places: a press that changes no shape changes nothing here. Asked of its own answer it answers
@@ -118,6 +123,8 @@ const answered = new WeakMap<ArchDocument, { phase: ID | null; worn: LooksWorn; 
  * is asked without walking the list of shapes again (`walkOf`, src/model/layerRoom.ts).
  */
 export function withShapesOnStage(doc: ArchDocument): ArchDocument {
+  const laid = apartOnStage(doc)
+  if (laid !== doc) return withShapesOnStage(laid)
   const phase = phaseHeld()
   if (phase === null && worn === NOTHING_WORN) return doc
   const last = answered.get(doc)
@@ -177,4 +184,13 @@ export function useDocWithShapesOnStage(): ArchDocument {
  */
 export function usePartOnStage<Part>(part: (drawn: ArchDocument) => Part): Part {
   return useAsked(() => part(withShapesOnStage(useDoc.getState().doc)))
+}
+
+/**
+ * The drawing of the store with its layers where the view shows them (`apartOnStage`), for a component that draws
+ * what no phase moves: a Sankey, the lanes. The document itself in the 3D view and without the setting.
+ */
+export function useDocApart(): ArchDocument {
+  useUI((ui) => ui.viewMode)
+  return apartOnStage(useDoc((s) => s.doc))
 }

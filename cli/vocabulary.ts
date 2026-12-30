@@ -1,5 +1,6 @@
 import type { OpName } from '../src/api'
 import { EXPLANATION_MOST } from '../src/api/explanationField'
+import { CURED_KINDS } from '../src/api/cures'
 import { didYouMean, LONGEST_SHOWN, MOST_IDS_SHOWN, show } from '../src/api/fields'
 import { DEFAULT_LAYOUT_STRATEGY, LAYOUT_DIRECTIONS, LAYOUT_STRATEGIES, LAYOUT_STRATEGY_NAMES } from '../src/api/layoutStrategies'
 import { LIGHTS_BESIDE, LOOKS_WORN, SHOWS_ADDS, STARTS_AGAIN_MEANS } from '../src/api/stepWords'
@@ -78,7 +79,7 @@ export const ZONE_TITLE_SHARE_IS = '0 to 1, on a zone alone (the share at which 
 export const SHAPE_GRADIENT_IS = `${FILL_DIRECTIONS.join('|')} (a gradient from fillFrom into fillTo, each a colour as fill takes it; fillTo alone starts at the colour the shape has, fillTo: null makes one colour again; ${FILL_OF_A_GRADIENT})`
 
 /** What the help of setSettings says of the three words of a gradient of the canvas. */
-export const CANVAS_GRADIENT_IS = `backgroundFrom, backgroundTo, backgroundDirection: ${FILL_DIRECTIONS.join('|')} (a gradient of the canvas from backgroundFrom into backgroundTo, each a colour as background takes it, both sent together; backgroundDirection alone turns it; backgroundTo: null makes one colour again; ${CANVAS_OF_A_GRADIENT}; under the look dark or neon it waits: palette none in an operation before)`
+export const CANVAS_GRADIENT_IS = `backgroundFrom, backgroundTo, backgroundDirection: ${FILL_DIRECTIONS.join('|')} (a gradient of the canvas from backgroundFrom into backgroundTo, each a colour as background takes it, both sent together; backgroundDirection alone turns it; backgroundTo: null makes one colour again; a gradient is sent without "background"; ${CANVAS_OF_A_GRADIENT}; under the look dark or neon it waits: palette none in an operation before)`
 
 /** Where a rule of updateWhere finds a shape that has a gradient: said beside the word fill of a rule. */
 const FOUND_BY_THE_MIDDLE = 'a shape with a gradient is found by the middle of its two colours'
@@ -148,7 +149,7 @@ const SHAPE_MARK = 'mark {color, glyph (an icon in place of its kind\'s), form: 
 export const MOVEMENT_IS = 'march, pulse or still (how its line moves while the drawing is open in the app: march makes the dashes of a dashed or dotted line travel, pulse makes the glow of a line that has one breathe, still or null takes the word off; a picture and a saved file show every line still)'
 
 const LINE_STYLE = 'style {color, width, dash: solid|dashed|dotted, arrowStart, arrowEnd: none|arrow|dot|bar (a short line across the end) or null (on a connector that stands: the head goes back to the app), opacity, glow: ' + GLOW_IS + ', animate: ' + MOVEMENT_IS + ', fontSize: 1 to 1000 (the size of the label; null goes back to the size of the drawing), textColor, textBackground: #rgb or #rrggbb (the colour of the label and of the plate under it; null goes back to the usual colour), textPlate: none (no plate under the label; null draws the plate again), font: mono|none (mono: ' + LABEL_FONT_MONO_IS + '; none: ' + FONT_NONE_IS + '; ' + LABEL_FONT_NULL_IS + '; ' + BAND_TAKES_NO_FONT + ')}'
-const LINE_FLOW = `flow {enabled, speed, weight, color, size} (${PACKETS_SHOW_WHERE})`
+const LINE_FLOW = `flow: true|false (enabled alone; true on a new connector is the usual flow) or {enabled, speed, weight, color, size} (${PACKETS_SHOW_WHERE})`
 const SHAPE_FACTORY =
   'factory {role: source|work|wait|none, by: agent|code|person|system, workers (at once; 0 = no limit), takes (seconds), varies: 0..1, hours: always|office|closed (closed: it does no work), holds, patience, gathers, joins, outcomes {name: share}, sends: one|all, laps, makes (a kind of work), every (a source: seconds between arrivals), cost, costPerHour, tokens, fails: 0..1, resumes, flaws: 0..1 (the share of visits that leave the work flawed with nobody knowing), catches: 0..1 (the chance that flawed work is caught here), budget, facts {key: text; "intended.<code>": "yes" marks a finding of that code as intended}} (what it does in a run; null for a field puts it back to its concept\'s default)'
 const LINE_FACTORY =
@@ -320,6 +321,7 @@ export const OPS: readonly OpDoc[] = [
       'gridColor',
       'gridStyle',
       'bundles',
+      'layersApart',
       'labelMode',
       'shapeTheme',
       'palette',
@@ -345,6 +347,7 @@ export const OPS: readonly OpDoc[] = [
       'gridColor (# and three or six hex digits; null: the usual colour)',
       'gridStyle: lines|dots|scanlines (null: lines)',
       'bundles (true: three or more curved connectors of one colour, width and dash between the same two zones or shapes run side by side; false: each is drawn alone)',
+      'layersApart (true: the flat view draws each layer below the one above it, so shapes placed one above another for 3D no longer hide each other there; nothing is moved; false: each layer lies where its shapes stand)',
       'labelMode: flat|billboard',
       'shapeTheme: tiles|notation|schematic|slate|pictograms|silhouettes|factory-floor|hand-drawn|classic (the pictures concept shapes are drawn with; switching restyles them all)',
       'palette: dark|neon|none (the whole drawing in a dark or a neon look: ordinary colours in every diagram, counted in the answer; a shape added or pasted and a block inserted while the look stands come in the look; set it again only to take in shapes copied in an older version of the app; none brings back every colour that the look turned and nobody changed since)',
@@ -447,7 +450,7 @@ export const OPS: readonly OpDoc[] = [
   },
   {
     op: 'layout',
-    does: 'arrange the diagram: a flow or a grid of equal cells, a band per layer, zones around their shapes; warns about what is left to fix; with "connectorsOnly" tidies the connectors alone and moves no shape',
+    does: 'arrange the diagram: a flow or a grid of equal cells, a band per layer, zones around their shapes, connectors led round what is in their way; warns about what is left; with "connectorsOnly" tidies the connectors alone and moves no shape',
     fields: ['layer', 'shapes', 'direction', 'strategy', 'spacing', 'force', 'connectorsOnly', 'connectors'],
     signature:
       'layer (default: every layer), shapes [two or more ids or labels: only those are arranged, among themselves, and nothing else moves; not with layer], ' +
@@ -458,6 +461,15 @@ export const OPS: readonly OpDoc[] = [
       'not with layer, shapes, direction, strategy, spacing or force; the answer names the connectors that changed in rerouted and says the counts), ' +
       'connectors [ids, one or more, no labels; only with connectorsOnly: true: these alone are tidied, given up whole as when they are selected in the app, and every other one stands]',
     example: { op: 'layout' },
+  },
+  {
+    op: 'fix',
+    does: 'cure what the check finds, with no shape moved and no word changed: other sides, bend points, a label moved along its line, an empty first layer taken out; says what stays and why',
+    fields: ['everywhere', 'kinds'],
+    signature:
+      'everywhere: true (every diagram of the document, not one), ' +
+      `kinds [only these: ${CURED_KINDS.join(', ')}] (default: all of them)`,
+    example: { op: 'fix', everywhere: true },
   },
   {
     op: 'alignShapes',
@@ -602,7 +614,7 @@ export const OPS_RULES = [
   'Positions are the centre of a shape on its layer: x runs right, z runs down the page. One unit is about a pixel; a box is 160 x 80; the grid is 20. The catalogue gives the size of every kind and concept.',
   'A zone holds the shapes whose centre is inside it: put a shape in with "in": "<zone>" on addShape or updateShape. layout keeps a zone and its shapes together.',
   'To change many things by a rule ("every database", "all connectors into a queue") use updateWhere, not one updateShape per shape: it is one step, and it says how many matched.',
-  'layout places shapes and picks connector sides; it does not route around everything. Its warnings say what is left (a connector through a shape, two on one line, a label on a shape): fix those with updateShape position, or updateConnector fromSide / toSide / waypoints.',
+  'layout places shapes and picks connector sides; it does not route around everything. Its warnings say what is left (a connector through a shape, two on one line, a label on a shape): fix after it cures most of that and moves no shape; for the rest updateShape position, or updateConnector fromSide / toSide / waypoints.',
   'How a factory behaves in a run is its "factory" fields, not its labels: on a shape who works there, how many at once, how long, how a visit can end; on a connector whether it is a hand-off (flow), a call, uses or a relation (link). Times are seconds, money dollars, shares 0 to 1 (the share of a hand-off is a weight: 1 and 3 send a quarter one way and three quarters the other). A shape made from a concept already has sensible numbers: set only what differs.',
   'A path is told as a scenario (setScenario) whose steps are hops along connectors that exist; removing a shape or a connector takes it out of the scenarios too.',
   'A story goes inside a shape by naming the connectors of the diagram inside it, as steps like any other, after the step that arrives at the shape: no "diagram" is needed while a connector is in one diagram only (else put "diagram" on that step or hop, never on the whole setScenario). A story that stays outside lets the inside run by itself.',

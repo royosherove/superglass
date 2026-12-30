@@ -7,9 +7,8 @@ import { inkFor, mix, resolveEdgeColor } from '../../model/colors'
 import { footprintBounds, nodeBaseY, nodeStandingHeight } from '../../model/geometry'
 import { isLayerVisible } from '../../model/layers'
 import type { ArchDocument, NodeItem, Vec3 } from '../../model/types'
-import { useDoc } from '../../store/docStore'
 import { isEdgeShown } from '../../store/selectors'
-import { useDocWithShapesOnStage } from '../../store/shapeOnStage'
+import { useDocApart, useDocWithShapesOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { canBeLedTo } from '../../ui/inside/ends'
 import { shapeThere } from '../../ui/inside/shapeThere'
@@ -68,7 +67,7 @@ function pixelsAt(camera: Camera, at: Vector3, viewportHeight: number): number {
 }
 
 export function EndMarks() {
-  const doc = useDoc((s) => s.doc)
+  const doc = useDocApart()
   const factory = useUI((s) => s.appMode === 'factory')
   // Read again where the stage draws a shape under another name: the open diagram's, and in a phase one inside another shape.
   const onStage = useDocWithShapesOnStage()

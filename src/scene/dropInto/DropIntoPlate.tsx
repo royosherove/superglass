@@ -8,6 +8,7 @@ import { inkFor, selectionColor } from '../../model/colors'
 import { footprintCorners, nodeBaseY, nodeRotationY, nodeTopY } from '../../model/geometry'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { useShapeOnStage } from '../../store/shapeOnStage'
 import { useUI } from '../../store/uiStore'
 import { captionIsBare, stageBars } from '../factory/stageText'
 import { outlineOf } from '../interaction/footprint'
@@ -265,7 +266,7 @@ export function DropIntoPlate() {
   const offer = useDropInto((s) => s.offer)
   const landed = useDropInto((s) => s.landed)
   const shownId: ID | undefined = (offer ?? landed)?.targetId
-  const node = useDoc((s) => (shownId ? s.doc.nodes[shownId] : undefined))
+  const node = useShapeOnStage(shownId ?? '')
   const y = useDoc((s) => (shownId && s.doc.nodes[shownId] ? nodeTopY(s.doc, s.doc.nodes[shownId]) : 0))
   const color = useDoc((s) => selectionColor(backgroundOf(s.doc)))
   useEffect(answerScripts, [])

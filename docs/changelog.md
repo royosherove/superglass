@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- An agent that guesses at a field gets further. `"flow": true` on a connector gives the usual moving dots, and
+  `false` takes them off. A background or a fill sent as a gradient is refused with the two fields that make
+  one, ready to copy, and `color` or `group` in the wrong place is answered with the right name.
+- The page starts faster with many tabs open in a browser that has kept your drawings since before the app was
+  called Superglass. With 99 tabs the wait at each start was more than a second shorter in our test; with ten
+  tabs you will not notice it.
+- `superglass check --fix` repairs what the check finds, where no shape has to move: it leads connectors round
+  the shapes they run through and gives labels room. It works on one diagram, on one level with `--in`, on
+  several, or on `--all`; `--dry-run` shows the operations first, and `superglass undo` takes the change back.
+  Without `--fix` the check says how much can be fixed and gives the command. With `--json`, and by MCP, each
+  finding has the operation that would fix it. In a batch, `{ "op": "fix" }` does the same.
+- A command does not write over a change that another program saved into the same file while it worked. It
+  stops, says so, and works when you send it again.
+- Arranging a diagram leaves less to fix: `layout` now also leads connectors round the shapes in their way, and
+  says of the rest what it needs, mostly a shape moved. Tidying the connectors no longer leads one round its
+  own end.
+- Shapes that stand one above another in 3D no longer have to hide one another in the flat view: a drawing can
+  lay its layers one below the other there. The 3D view stays as it is, and pages, slides and flat pictures
+  follow. An agent sends `setSettings` with `"layersApart": true`, or asks for it in one picture with
+  `--layers-apart`. The check says first how many of its findings come from such layers.
 - A logo stands up in 3D. An agent sends the text of its SVG as one part of a shape,
   `{ "is": "svg", "svg": "<svg …>" }`, with `addShape` or `updateShape`. The logo keeps its colours and its
   holes, and the answer says what was left out.

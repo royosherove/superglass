@@ -11,6 +11,7 @@ import { fitRoom, poseToView, viewProjector } from '../../scene/stage/math'
 import type { PoseView, StagePart, Viewport } from '../../scene/stage/math'
 import { frameContent, shapesOnStage } from '../../scene/stage/rig/framing'
 import { NAME_FLOOR } from '../../scene/names/nameRules'
+import { apartOnStage } from '../../store/apartOnStage'
 import { useUI } from '../../store/uiStore'
 import { frameOf } from './frame'
 import type { Box, Drawn, Frame } from './frame'
@@ -77,7 +78,7 @@ function readThroughTheLens(frame: Exclude<Frame, string>, picture: Picture, rea
  * part of the stage that is free for the frame.
  */
 function frameIn(picture: Picture, id: ID, free: StagePart | null): Frame {
-  const doc = currentDoc()
+  const doc = apartOnStage(currentDoc())
   const { viewMode, showUI } = useUI.getState()
   const spatial = viewMode === '3d'
   const onStage = shapesOnStage(doc)

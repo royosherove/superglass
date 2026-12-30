@@ -14,6 +14,12 @@ import { crowded, placesOf } from './testing/yard'
 const seen = vi.hoisted(() => ({ dear: 1, bounds: [] as number[], left: [] as number[], told: [] as number[][] }))
 
 // The count of the router's steps is watched: with `dear` over 1 a small drawing tells what a very large one tells, by the same routes.
+// The cures at the end of a layout turn connectors too, and have rows of their own (./layoutCures.test.ts): here nothing counts as arranged.
+vi.mock('./layoutCures', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./layoutCures')>()
+  return { ...real, curesOfLayout: ((doc, diagram, found, _arranged, steps) => real.curesOfLayout(doc, diagram, found, new Set(), steps)) satisfies typeof real.curesOfLayout }
+})
+
 vi.mock('../geometry/path', async (importOriginal) => {
   const real = await importOriginal<typeof import('../geometry/path')>()
   return { ...real, searchSteps: () => real.searchSteps() * seen.dear }
@@ -68,10 +74,10 @@ describe('a layout whose choosing of sides ends at its bound of work', () => {
     expect(ended.result).toMatchObject({ op: 'layout', ids: (whole.result as { ids: string[] }).ids })
   })
 
-  it('says once how many connectors were not looked at and what to do, before it lists what is left to fix by hand', () => {
+  it('says once how many connectors were not looked at and what to do, before it lists what is left', () => {
     expect(notLookedAt(ended.warnings)).toEqual([`ops[0] (layout): ${sidesNotChosen(ended.notLookedAt)}`])
     const at = (words: string): number => ended.warnings.findIndex((warning) => warning.includes(words))
-    expect(at('to fix by hand')).toBeGreaterThan(at('not looked at'))
+    expect(at('the arrangement leaves')).toBeGreaterThan(at('not looked at'))
   })
 
   it('gives sides to the connectors that it looked at, the sides of the whole layout, and leaves the others as they are', () => {
@@ -100,7 +106,7 @@ describe('a layout whose choosing of sides ends at its bound of work', () => {
   it('says no such thing where the choosing stays under the bound: every connector is looked at', () => {
     expect(whole.notLookedAt).toBe(0)
     expect(notLookedAt(whole.warnings)).toEqual([])
-    expect(whole.warnings.some((warning) => warning.includes('to fix by hand'))).toBe(true)
+    expect(whole.warnings.some((warning) => warning.includes('the arrangement leaves'))).toBe(true)
   })
 
   it('hands every choosing the bound of one choosing', () => {

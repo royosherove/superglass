@@ -33,6 +33,7 @@ import { FONT_NAME_HOLDS, fontName } from '../src/model/deckFont'
 import { diagramAsDocument, flattenToRoot } from '../src/model/diagrams'
 import { fileEndWritten } from '../src/model/fileEnds'
 import { hasLoad, isTour } from '../src/model/factory'
+import { laidApart } from '../src/model/layersApart'
 import { cutTo } from '../src/model/line'
 import { documentAsDrawn } from '../src/model/linkedDiagram'
 import { docAsOf, thereIn } from '../src/model/phases'
@@ -47,7 +48,7 @@ import { byLastName, wholeForLog } from './pathFromWorkspace'
 import { isTakeName, listTakes } from './recordings'
 import { folderListed, recordingsListed, recordingToFilm } from './recordingsOfDrawing'
 import type { KeptBy } from './recordingsOfDrawing'
-import { cameraDrawsFile, isFlatView, isLabelsAsked, isProjection, layerNamesForPage, namesForPage, PROJECTION_NEEDS_A_CAMERA, projectionForPage, withLabelsAsked } from './pictureNames'
+import { cameraDrawsFile, drawnFlat, isFlatView, isLabelsAsked, isProjection, layerNamesForPage, LAYERS_APART_IS_FLAT, namesForPage, PROJECTION_NEEDS_A_CAMERA, projectionForPage, withLabelsAsked, withLayersApart } from './pictureNames'
 import type { LabelsAsked } from './pictureNames'
 import { DOCUMENT_VISITS_AT_MOST, documentRefused, OUTGREW } from '../src/api/document/asks'
 import { designDocument } from '../src/api/document/build'
@@ -230,6 +231,12 @@ export interface ExportRequestOptions {
    * picture closes in on the shapes. It is of this one picture: nothing of the diagram changes. Default true.
    */
   layerNames?: boolean
+  /**
+   * A flat picture or clip, an SVG, a PDF or a deck of the diagram itself: `true` draws each layer below the one
+   * above it and `false` each where its shapes stand, whatever the diagram is set to (`DocSettings.layersApart`). It
+   * is of this one file: nothing of the diagram changes.
+   */
+  layersApart?: boolean
   /**
    * 3D pictures and clips of the diagram: `"orthographic"` draws the view without perspective and `"perspective"`
    * with it, whatever the camera or the saved view says. It is of this one picture: nothing of the diagram
@@ -703,6 +710,8 @@ function formatAsked(format: unknown, options: unknown): ExportFormat {
 interface Readied<What extends ExportWhat = ExportWhat> {
   doc: ArchDocument
   phase: Phase | null
+  /** The work that laying the layers apart took, in milliseconds: the laying out of the file has done that much when it begins. */
+  apartTook: number
   inHand: Awaited<ReturnType<typeof withStoredPictures>>
   /** The shapes that the picture is framed on; none: the whole drawing. */
   focus: Set<string>
@@ -1337,6 +1346,36 @@ function layersAsked(doc: ArchDocument, options: ExportRequestOptions): string[]
   return options.layer === undefined ? undefined : doc.layers.filter((l) => l.visible).map((l) => l.id)
 }
 
+/**
+ * The drawing with its layers laid apart, where the drawing asks for it and the file is made here, without a page: an
+ * SVG and slides. Asked of the whole drawing, before a phase or a diagram inside is read out of it. One layer
+ * asked for alone stays where it stands. The page lays the layers apart itself (src/store/apartOnStage.ts), so it is
+ * handed the drawing as it stands. A flat picture of a phase is the exception: the page gets the shapes of that phase
+ * alone, and the layers of every phase stand at the same places.
+ */
+function placedForTheFile(root: ArchDocument, format: ExportFormat, options: ExportRequestOptions): ArchDocument {
+  const { what = 'diagram', layer } = options
+  if (what !== 'diagram' || (layer !== undefined && [layer].flat().length === 1)) return root
+  if (!Exporter.needsBrowser(format, options)) return format === 'json' ? root : laidApart(root)
+  if (options.phase === undefined || !cameraDrawsFile(what, format, options.includeView)) return root
+  return isFlatView(viewAsked(root, options)) ? laidApart(root) : root
+}
+
+/** The view and the camera that an export asks for, with the saved views of the diagram that it is of. */
+function viewAsked(root: ArchDocument, options: ExportRequestOptions): Parameters<typeof isFlatView>[0] {
+  const views = (typeof options.diagram === 'string' ? innerDiagram(root, options.diagram) : root)?.views ?? []
+  return { mode: options.mode, camera: options.view, views }
+}
+
+/** The drawing with its layers apart in this file, or not, as `options.layersApart` asks; as it says itself where nothing is asked. @throws ExportError where that is no word of the two, or the file is not flat */
+function apartAsAsked(root: ArchDocument, format: ExportFormat, options: ExportRequestOptions): ArchDocument {
+  const { layersApart: asked, what = 'diagram' } = options
+  if (asked === undefined) return root
+  if (typeof asked !== 'boolean') throw new ExportError('"options.layersApart" must be true or false.')
+  if (!drawnFlat(what, format, viewAsked(root, options))) throw new ExportError(LAYERS_APART_IS_FLAT)
+  return withLayersApart(root, asked)
+}
+
 /** A label as a name finds it: without its case and its runs of blanks. */
 const asNamed = (label: string): string => label.replace(/\s+/g, ' ').trim().toLowerCase()
 
@@ -1798,7 +1837,10 @@ export class Exporter {
     const besideIt = readFirst ? besideDefinition(options, RUN_OPTIONS.find((key) => options[key] !== undefined)) : null
     if (besideIt !== null) throw new ExportError(besideIt)
     // An exporter reads a picture where it builds, without waiting: a stored picture is put in its hand here.
-    const root = flattenToRoot(source)
+    const asDrawn = apartAsAsked(flattenToRoot(source), format, options)
+    const began = asDrawn.settings.layersApart ? this.worked() : 0
+    const root = placedForTheFile(asDrawn, format, options)
+    const apartTook = asDrawn.settings.layersApart ? this.worked() - began : 0
     const phase = phaseAsked(root, format, options)
     const inHand = await withStoredPictures(root, this.files, format)
     // The drawing as of a phase is made once, here: the diagram inside, the layers and the shapes are read in it.
@@ -1847,7 +1889,7 @@ export class Exporter {
     const filmed = what === 'movie' ? filmAsked(doc, format, options) : null
     // The map's file is large: it comes when a definition is first asked.
     const definitionMap = what === 'definition' ? await loadMap() : null
-    return { doc, phase, inHand, focus, what, given, only, filmed, definitionMap }
+    return { doc, phase, apartTook, inHand, focus, what, given, only, filmed, definitionMap }
   }
 
   /** The file of an export that is drawn, of a drawing made ready: by the app in a browser, or here where the format needs none. */
@@ -1877,7 +1919,7 @@ export class Exporter {
     const saying = (sentences: readonly string[]): { said?: string; phase?: string } => ({ ...(sentences.length > 0 ? { said: sentences.join(' ') } : {}), ...(phase ? { phase: phase.name } : {}) })
 
     if (!Exporter.needsBrowser(format, options)) {
-      const bytes = await this.inNode(doc, format, options)
+      const bytes = await this.inNode(doc, format, options, ready.apartTook)
       return { bytes, mime, filename, renderer: 'node', ...saying(toldWith) }
     }
     const rendered = await this.inBrowser(doc, format, options, focus.size > 0 ? [...focus] : null, run, only?.ids ?? null, recording ?? null, gone)
@@ -1886,7 +1928,8 @@ export class Exporter {
     return { bytes: rendered, mime, filename, renderer: 'browser', ...saying([...toldWith, ...notShown]), ...(only ? { only: only.shown } : {}) }
   }
 
-  private async inNode(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions): Promise<Uint8Array> {
+  /** @param worked the work that the laying out of the file has done already, in milliseconds */
+  private async inNode(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, worked: number): Promise<Uint8Array> {
     const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
     const number = (value: unknown): number | undefined => (typeof value === 'number' && Number.isFinite(value) ? value : undefined)
     if (format === 'json') {
@@ -1896,11 +1939,11 @@ export class Exporter {
       return new TextEncoder().encode(serializeDocument(doc))
     }
     // A drawing past the bound is refused twice over: by what it holds, before anything is built, and by what its pages would draw, before a letter is written.
-    // Between the two the laying out is bounded by the work it takes, counted from its first asking until the pages are counted:
+    // Between the two the laying out is bounded by the work it takes, that of laying the layers apart and then from its first asking until the pages are counted:
     // nothing is awaited in between, so the work that is counted is this export's own and not that of another ask.
     let began: number | undefined
     const whileWorking = (kind: 'svg' | 'pptx') => (): void => {
-      began ??= this.worked()
+      began ??= this.worked() - worked
       laidOutWithinBound(kind, this.worked() - began, this.alone)
     }
     // The painting of the pictures of shapes made of parts is bounded by its own work too, added up over its stretches. It waits for
@@ -2042,7 +2085,7 @@ export class Exporter {
     if (!appUrl) {
       throw new ExportError(`A ${format} export is rendered by the web app, which has not been built yet. Run "npm run build" and try again.`, 503)
     }
-    const { diagram: _diagram, layer: _layer, shapes: _shapes, only: _only, phase: _phase, labelMode: _labelMode, layerNames: _layerNames, projection: _projection, scenario: _scenario, beat: _beat, time: _time, part: _part, whatIf: _whatIf, lens: _lens, work: _work, mode, view, viewport, theme, settle, timeout, ...passed } = options
+    const { diagram: _diagram, layer: _layer, shapes: _shapes, only: _only, phase: _phase, labelMode: _labelMode, layerNames: _layerNames, layersApart: _layersApart, projection: _projection, scenario: _scenario, beat: _beat, time: _time, part: _part, whatIf: _whatIf, lens: _lens, work: _work, mode, view, viewport, theme, settle, timeout, ...passed } = options
     if (mode !== undefined && mode !== '2d' && mode !== '3d') throw new ExportError('"options.mode" must be "2d" or "3d".')
     if (view !== undefined) {
       const wanted = typeof view === 'string' ? view.trim().toLowerCase() : ''

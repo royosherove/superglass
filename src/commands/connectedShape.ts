@@ -303,6 +303,7 @@ export function addJoinedShape(joined: JoinedShape): ID | null {
       draft.edges[edge.id] = edge
       layOver(draft, follow)
     })
+    if (!stands(node.id)) return null
 
     const ui = useUI.getState()
     if (ui.tool !== 'select') ui.setTool('select')

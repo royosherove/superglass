@@ -10,7 +10,7 @@ import { useUI } from '../../../store/uiStore'
 import { closestOnAxis } from '../../handles/axisMath'
 import { giveBackBesideMoved, movedShapeSays } from '../../handles/bendRemoval'
 import { copiesOnOriginals } from '../../handles/copiesOnOriginals'
-import { comesInLater, moveStartsIn, movesFromPhaseOn, placeRefused, ridesUnseen, settleDragged, staysBehind } from '../../handles/laterShape'
+import { apartRefused, comesInLater, moveStartsIn, movesFromPhaseOn, placeRefused, ridesUnseen, settleDragged, staysBehind } from '../../handles/laterShape'
 import { activeGrid, sayEdgeOnMove } from '../create'
 import { standingHeight } from '../footprint'
 import type { Gesture } from '../gesture'
@@ -192,6 +192,10 @@ export function createMoveGesture(
     }
     if (!isNodeEditable(before, grabbed)) {
       marquee = createMarqueeGesture(press)
+      return
+    }
+    if (apartRefused()) {
+      dead = true
       return
     }
 

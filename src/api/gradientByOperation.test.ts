@@ -163,7 +163,7 @@ describe('fillFrom alone and fillDirection alone', () => {
 
 describe('fill beside a word of a gradient', () => {
   it.each([{ fillTo: FOAM }, { fillFrom: MOSS, fillTo: FOAM }, { fillDirection: 'right' }])('is refused beside %j with the one sentence', (words) => {
-    expect(refusedStyle(running(), { fill: RUST, ...words })).toBe('ops[0] (updateShape): "style.fill" is not sent beside "fillFrom", "fillTo" or "fillDirection": the fill of a gradient is the middle of its two colours and is written by the app.')
+    expect(refusedStyle(running(), { fill: RUST, ...words })).toBe('ops[0] (updateShape): "style.fill" is not sent beside "fillFrom", "fillTo" or "fillDirection": the fill of a gradient is the middle of its two colours and is written by the app. Leave "style.fill" out.')
   })
 })
 

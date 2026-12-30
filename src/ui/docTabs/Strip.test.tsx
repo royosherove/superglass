@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from 'react'
+import { act, Profiler } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
@@ -334,6 +334,24 @@ describe('a strip with more tabs than its row shows', () => {
       fillTheStrip()
     })
 
+  it('is drawn once at a change that leaves the row rolled as it is, while the tabs fit and once they do not; it is drawn once more where the row begins to roll', async () => {
+    const phases: string[] = []
+    await act(async () => root.render(<Profiler id="strip" onRender={(_id, phase) => void phases.push(phase)}><DocTabs /></Profiler>))
+    const renamedTo = (name: string): string[] => {
+      phases.length = 0
+      act(() => useDoc.getState().renameDocument(name))
+      expect(names()).toContain(`${name}*`)
+      return [...phases]
+    }
+    expect(renamedTo('Plan')).toEqual(['update'])
+
+    phases.length = 0
+    await everyTab()
+    expect(phases).toContain('nested-update')
+    expect(listButton()).not.toBeNull()
+    expect(renamedTo('Depot')).toEqual(['update'])
+  })
+
   it('has no button for a list while the tabs fit, and has it after “+” once they do not', async () => {
     await doing(() => {
       open(diagram('Plan'))
@@ -598,6 +616,33 @@ describe('the tab of a diagram inside a shape', () => {
     const { shape } = await billingInATab()
     await doing(() => useDoc.getState().renameSubDiagram(useDoc.getState().doc.nodes[shape].explodesTo!, 'Ledger'))
     expect(names()).toEqual(['Plan*', 'Ledger'])
+  })
+
+  it('has the strip drawn at no step of a shape that is moved, and at each change of what the tab says: its name, its light, and its shape gone', async () => {
+    const { shape } = await billingInATab()
+    let draws = 0
+    await act(async () => root.render(<Profiler id="strip" onRender={() => void draws++}><DocTabs /></Profiler>))
+    /** How often the strip is drawn while `what` is done to the drawing. */
+    const drawnIn = async (what: () => void): Promise<number> => {
+      draws = 0
+      await doing(what)
+      return draws
+    }
+    useDoc.getState().begin()
+    let moved = 0
+    for (let step = 1; step <= 10; step++) moved += await drawnIn(() => useDoc.getState().updateNode(shape, { position: { x: step * 10, z: 0 } }))
+    useDoc.getState().commit()
+    expect([moved, useDoc.getState().doc.nodes[shape].position.x]).toEqual([0, 100])
+
+    const inside = useDoc.getState().doc.nodes[shape].explodesTo!
+    expect(await drawnIn(() => useDoc.getState().renameSubDiagram(inside, 'Ledger'))).toBeGreaterThan(0)
+    expect(names()).toEqual(['Plan*', 'Ledger'])
+    expect(await drawnIn(() => useDoc.getState().enterDiagram(shape))).toBeGreaterThan(0)
+    expect(names()).toEqual(['Plan', 'Ledger*'])
+    expect(await drawnIn(() => useDoc.getState().exitDiagram())).toBeGreaterThan(0)
+    expect(names()).toEqual(['Plan*', 'Ledger'])
+    expect(await drawnIn(() => useDoc.getState().removeNodes([shape]))).toBeGreaterThan(0)
+    expect(names()).toEqual(['Plan*'])
   })
 
   it('leaves the strip, with no such tab, as it is drawn without any: the same markup before one is asked for and after it has gone', async () => {

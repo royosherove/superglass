@@ -290,7 +290,7 @@ describe('parseDocument survives a wrong value in any place', () => {
         // Loops are written only where a diagram has one: all of them may go, and any one, and the id a loop
         // repeats under its key.
         '|(diagrams\\.\\w+\\.)?loops(\\.\\w+(\\.id)?)?' +
-        '|settings\\.(showShadows|gridColor|gridStyle|shapeTheme|dimLevel|connectorFontSize|shapeFontSize|paletteOver|bundles)' +
+        '|settings\\.(showShadows|gridColor|gridStyle|shapeTheme|dimLevel|connectorFontSize|shapeFontSize|paletteOver|bundles|layersApart)' +
         // How solid a layer's sheet is, or that it is outline only, and its outline: a layer that does not say has the see-through, square sheet.
         // And that a layer stands beside the layer before it: one that does not say has a storey of its own.
         // And how strongly the edge of its sheet glows: one that does not say has no glowing edge.

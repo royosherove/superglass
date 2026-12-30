@@ -318,6 +318,7 @@ export function describeOps(ops: unknown, answer?: string): Activity {
   // "Write the what-if into the drawing", the app's command: said here in the words the command line has for it.
   if (count('adoptWhatIf') > 0) other.push(count('adoptWhatIf') === 1 ? 'wrote a what-if into the drawing' : `wrote ${count('adoptWhatIf')} what-ifs into the drawing`)
   if (count('layout') > 0) other.push('tidied the layout')
+  if (count('fix') > 0) other.push('cleaned up what the check finds')
   if (count('wrapShapes') > 0) other.push(count('wrapShapes') === 1 ? 'wrapped shapes in a new shape' : `wrapped shapes in ${count('wrapShapes')} new shapes`)
   // The reverse ("Unwrap this shape"): what was inside a shape stands on its diagram again, and the shape is gone.
   if (count('unwrapShape') > 0) other.push(count('unwrapShape') === 1 ? 'unwrapped a shape' : `unwrapped ${count('unwrapShape')} shapes`)
@@ -331,7 +332,7 @@ export function describeOps(ops: unknown, answer?: string): Activity {
 
   const known = [
     ...['addLayer', 'addShape', 'connect', 'createSubDiagram', 'linkSubDiagram', 'saveView', 'updateShape', 'moveToLayer', 'updateWhere', 'updateConnector', 'updateLayer', 'setSettings'],
-    ...['setScenario', 'setWorkKind', 'setFactory', 'removeShape', 'removeConnector', 'removeLayer', 'removeView', 'removeScenario', 'removeWorkKind', 'rename', 'layout', 'wrapShapes', 'unwrapShape', 'moveInto', 'copyShapes', 'groupShapes', 'ungroupShapes', 'alignShapes'],
+    ...['setScenario', 'setWorkKind', 'setFactory', 'removeShape', 'removeConnector', 'removeLayer', 'removeView', 'removeScenario', 'removeWorkKind', 'rename', 'layout', 'fix', 'wrapShapes', 'unwrapShape', 'moveInto', 'copyShapes', 'groupShapes', 'ungroupShapes', 'alignShapes'],
     ...['mergeLayers', 'splitLayer', 'adoptWhatIf', 'setMovie', 'removeMovie', 'setDecision', 'removeDecision', 'addLoop', 'updateLoop', 'removeLoop', 'setPhase', 'removePhase', 'setSankey', 'removeSankey', 'markIntended', 'addLegend', 'setNotation'],
   ]
   const rest = list.filter((op) => !known.includes(String(op.op))).length

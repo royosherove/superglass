@@ -62,7 +62,10 @@ export type {
   WrapShapesOp,
 } from './ops'
 export { OpError } from './fields'
-export { checkDiagram, checkDocument, checkReport, describeCheck, describeFindings, summarizeFindings } from './check'
+export { checkAnswered, checkDiagram, checkDocument, checkReport, describeCheck, describeFindings, summarizeFindings } from './check'
+export { checkAnswer, fixableSaid, fixFor, operationWritten } from './checkCures'
+export type { CheckAnswer, CuredFinding, FixOperation } from './checkCures'
+export { findingsApart } from './cures'
 export { PICTURE_SIZE, pictureNames } from './pictureNames'
 export type { CheckReport, DiagramChecked, Finding, FindingKind } from './check'
 export type { Pictured } from './pictureNames'

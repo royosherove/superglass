@@ -5,6 +5,7 @@ import { ROUTE_METRICS } from '../../../geometry/routing'
 import { edgeAttachY, endAttachY } from '../../../model/geometry'
 import { layerElevation } from '../../../model/layers'
 import type { EdgeEnd, ID, NodeItem, Vec2, Vec3 } from '../../../model/types'
+import { apartOnStage } from '../../../store/apartOnStage'
 import { getDoc } from '../../../store/docStore'
 import { inOneStep } from '../../../store/oneStep'
 import { useUI } from '../../../store/uiStore'
@@ -108,7 +109,7 @@ export function createConnectGesture(press: PressInfo, source: ConnectSource): G
   let dropPoint: Vec2 | null = null
 
   const track = (p: PointerSample): void => {
-    const doc = getDoc()
+    const doc = apartOnStage(getDoc())
     const src = doc.nodes[source.nodeId]
     if (!src) return
     const ray = rayAt(p.clientX, p.clientY)

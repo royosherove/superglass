@@ -24,36 +24,32 @@ seven with `"in"`), 22 `connect`, `createSubDiagram` and ten operations inside i
 superglass start --no-open # the app on one workspace in your home, wherever the shell is
 superglass new "AI software factory" --from-ops ai-software-factory.ops.json
 # Created "ai-software-factory" … (4 layers, 25 shapes, 22 connectors, 1 sub-diagram, 5 shapes inside them)
-# Warning: ops[63] (layout): the arrangement leaves 2 things to fix by hand (1 connector label lies on a shape,
-#   1 connector runs through a shape):
-# Warning: ops[63] (layout): The label "work arrives" of connector e6 lies on "Coding agent" (n9): …
-# Warning: ops[63] (layout): Connector e16 "opens" ("Coding agent" (n9) to "Pull requests" (n18)) runs through
-#   "Short-term memory" (n15) (in the 2D view and the flat exports, where the layers are overlaid). Move a shape, or …
 ```
 
 What `layout` did by itself: the inputs in a row above the orchestrator, the Sandbox around its four shapes, the
-CI zone around build and tests, the return connector "not yet" of the inner loop taken round the row.
-What it left is said in words. (The exact finding depends on the shape theme's sizes; the method does not.)
+CI zone around build and tests, the return connector "not yet" of the inner loop taken round the row, and "opens",
+which skips a layer, bent round the shapes in its way. It leaves nothing here; what it leaves in
+another drawing is said in words, with what each thing needs.
 
-## 2. Fix what the check lists, one move at a time
+## 2. Check, and fix what it lists
 
 ```bash
-superglass check ai-software-factory                                       # what is left now (the label has settled)
-# 1 thing to look at: 1 connector runs through a shape.
-# - Connector e16 "opens" … runs through "Short-term memory" (n15) …
-superglass outline ai-software-factory | grep -E 'Short-term memory|RAG DB'   # where are they? is there a gap?
-#   n15 "Short-term memory" [short-term-memory, art] at 280,380
-#   n17 "RAG DB" [rag-db, art] at 460,380
-# The connector skips the layer in between, so no choice of sides clears it: take it through the gap between the two.
-superglass update-connector ai-software-factory opens --to-side e --waypoints "380,380"
 superglass check ai-software-factory
 # Nothing to fix: no shapes overlap, no connector runs through a shape, along another or round on itself, no shown layer is left empty, every label has room on its shape at the size the document draws it. Judged in the flat view. In 3D: look at a picture.
 # Checked … diagrams: (then a line for the main diagram and one for each diagram inside a shape, with what was found in it)
 ```
 
+After a change of your own the check may list something. Cure the connectors first: no shape moves for it.
+
+```bash
+echo '[{ "op": "fix", "everywhere": true }]' | superglass apply ai-software-factory -
+```
+
+What stays needs a shape moved: `superglass outline ai-software-factory` says where each stands, and `updateShape`
+`position` moves one (try it with `superglass apply … --dry-run` first).
+
 A move that makes it worse shows at once in `check` (it names the new crossings): `superglass undo
-ai-software-factory`, and try another. The other tools for a stubborn connector: moving a shape out of the way
-(`updateShape` `position`; try it with `superglass apply … --dry-run` first), and sides:
+ai-software-factory`, and try another. To lead one connector yourself, give it sides or bend points:
 
 ```bash
 superglass update-connector ai-software-factory opens --from-side w --to-side w

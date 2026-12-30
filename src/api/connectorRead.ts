@@ -3,7 +3,7 @@ import type { FactoryGraph } from '../factory/engine'
 import { KIND_IN_A_SENTENCE } from '../factory/build'
 import { meaningOf } from '../model/lineMeaning'
 import type { ArchDocument, DiagramContent, EdgeItem, ID } from '../model/types'
-import { MOST_SHOWN } from './fields'
+import { MOST_IDS_SHOWN, MOST_SHOWN, showSome } from './fields'
 import { sayShape } from './labelSaid'
 import type { OpResult } from './ops'
 
@@ -23,6 +23,8 @@ export interface ConnectorNoted {
   edge: EdgeItem
   /** The operation's sentence where it said one, else how its sentence begins. */
   head: string
+  /** True where the operation made the connector and said "flow": true, the usual flow. */
+  usualFlow?: boolean
 }
 
 /** What a connector is read as by, but for the rest of the drawing: an operation that changes none of it made the connector nothing new. */
@@ -48,6 +50,20 @@ function alsoSays(edge: EdgeItem, first: EdgeItem, count: number): string {
   return `Connector ${idSaid(edge.id)} is ${call.one} in a run too, not ${flow.one}, for the reason said of ${idSaid(first.id)}: one of ${count} such connectors in this batch.`
 }
 
+/** The diagrams of a document as a batch leaves it: a connector that was noted is asked of only where it still stands in one of them. */
+const standing = (doc: ArchDocument): ReadonlySet<DiagramContent> => new Set<DiagramContent>([doc, ...Object.values(doc.diagrams ?? {})])
+
+/**
+ * One line for the connectors of a batch that were sent with the usual flow where the usual flow is none, with
+ * what to send for one; null where there is no such connector. It is said of the drawing as the batch leaves it.
+ */
+export function usualFlowIsNoneSays(doc: ArchDocument, noted: readonly ConnectorNoted[]): string | null {
+  const stand = standing(doc)
+  const without = noted.filter(({ content, edge, usualFlow }) => usualFlow && stand.has(content) && content.edges[edge.id] === edge && edge.flow?.enabled === false)
+  if (without.length === 0) return null
+  return `"flow": true is the usual flow, and the usual flow of a use and of a relation is none: ${showSome(without, ({ edge }) => idSaid(edge.id), MOST_IDS_SHOWN)}. For packets there in Basic: updateConnector with "flow": { "enabled": true }.`
+}
+
 /**
  * Adds what a connector is read as to the answers of a batch that is done: once for each connector that still
  * stands where it was noted and is read so, on the answer of the last operation that noted it. In the order of
@@ -55,7 +71,7 @@ function alsoSays(edge: EdgeItem, first: EdgeItem, count: number): string {
  * after the operation's own sentence where it said one.
  */
 export function sayAsRead(doc: ArchDocument, results: OpResult[], noted: readonly ConnectorNoted[]): void {
-  const stand = new Set<DiagramContent>([doc, ...Object.values(doc.diagrams ?? {})])
+  const stand = standing(doc)
   const last = new Map<EdgeItem, ConnectorNoted>()
   for (const one of noted) {
     // A connector that two operations noted is counted where the later one answers.

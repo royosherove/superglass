@@ -13,11 +13,12 @@ import { registerCommands, runCommand } from '../commands/registry'
 import type { ArchDocument, ID } from '../model/types'
 import { createDocument } from '../model/defaults'
 import { homeLoopsOf } from '../model/homeLoop'
+import { bakeryStack } from '../model/testing/bakeryStack'
 import { phasesOf } from '../model/phases'
 import { bridge } from '../scene/bridge'
 import type { CameraApi } from '../scene/bridge'
 import { MAX_POLAR } from '../scene/stage/constants'
-import { standInStage } from '../scene/overlay/testing/fakeStage'
+import { mountFakeStage, standInStage } from '../scene/overlay/testing/fakeStage'
 import { isLayerGhosted, layerCut, setLayerCut, setLayersAside as tellDive, withoutCut } from '../scene/layerDive'
 import { addBoxAt } from '../scene/interaction/create'
 import { followCut } from '../scene/stage/sheets/layerCut'
@@ -1161,5 +1162,23 @@ describe('the layers that are on the stage of this window', () => {
     useUI.getState().setLayerCut(null)
     useUI.getState().setFocusLayers([layer('Archive')])
     expect(onStage()).toEqual(['Archive'])
+  })
+})
+
+describe('what the window shows of a drawing whose layers the flat view lays apart', () => {
+  it('counts a shape where the view draws it: the top layer in the flat view, all three in the 3D view', () => {
+    const box = { left: 0, top: 0, width: 800, height: 600, right: 800, bottom: 600 }
+    mountFakeStage({ box })
+    useDoc.getState().setDocument(bakeryStack())
+    try {
+      const inWindow = (viewMode: '2d' | '3d') => {
+        useUI.setState({ viewMode })
+        return viewSeen().inWindow
+      }
+      expect(inWindow('2d')).toEqual({ shapes: 4, of: 12, ids: ['Shop1', 'Shop2', 'Shop3', 'Shop4'] })
+      expect(inWindow('3d')).toMatchObject({ shapes: 12, of: 12 })
+    } finally {
+      bridge.store = null
+    }
   })
 })

@@ -489,6 +489,7 @@ function addConnected(sourceId: ID, side: DotSide, shapeFor: (source: NodeItem) 
     draft.edges[edge.id] = edge
     for (const [other, look] of follow) Object.assign(draft.edges[other], look)
   })
+  if (!stands(node.id)) return null
   takeInHand(node.id, source)
   return node.id
 }

@@ -3,6 +3,7 @@ import { getRoutes } from '../../geometry/routing'
 import { connectorTextSize } from '../../model/textSize'
 import type { SaysTextSize } from '../../model/textSize'
 import type { ArrowHead, EdgeItem, ID, Vec3 } from '../../model/types'
+import { apartOnStage } from '../../store/apartOnStage'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import {
@@ -111,7 +112,7 @@ function putLabel(edgeId: ID, share: number | undefined): void {
  * route, and for anything but a grabbing press.
  */
 export function startLabelDrag(e: ThreeEvent<PointerEvent>, edgeId: ID): boolean {
-  const doc = useDoc.getState().doc
+  const doc = apartOnStage(useDoc.getState().doc)
   const edge = doc.edges[edgeId]
   const route = getRoutes(doc).get(edgeId)
   if (!edge || !route || route.samples.length < 2 || edge.label.trim() === '') return false
@@ -145,7 +146,7 @@ export function startLabelDrag(e: ThreeEvent<PointerEvent>, edgeId: ID): boolean
     gesture: 'move',
     cursor: 'grabbing',
     update: (input) => {
-      const now = useDoc.getState().doc
+      const now = apartOnStage(useDoc.getState().doc)
       const line = getRoutes(now).get(edgeId)
       const ray = rayAt(input.clientX + grab.x, input.clientY + grab.y)
       const nearest = line && ray ? rayToPolyline(ray, line.samples) : null

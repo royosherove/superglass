@@ -131,8 +131,27 @@ describe('the word that a browser is on', () => {
       expect(door.declaredKey(`${inUse}theme`)).toBe(door.browserKey('theme'))
       for (const other of [TODAY, BEFORE, OLDER].filter((word) => word !== inUse)) expect(door.declaredKey(`${other}theme`), other).toBeNull()
       for (const stranger of [THEIRS, `other.${inUse}theme`, '', null]) expect(door.declaredKey(stranger), String(stranger)).toBeNull()
+      // For many keys at once: the same answers.
+      const declaredOf = door.keysDeclared()
+      expect(declaredOf(`${inUse}theme`)).toBe(door.browserKey('theme'))
+      for (const other of [TODAY, BEFORE, OLDER].filter((word) => word !== inUse)) expect(declaredOf(`${other}theme`), other).toBeNull()
+      for (const stranger of [THEIRS, `other.${inUse}theme`, '']) expect(declaredOf(stranger), stranger).toBeNull()
     },
   )
+
+  it('for many keys at once the word is asked once, and anew at the next asking: a key of a newer word that came between the two is heard', async () => {
+    const door = await doorOf('has turned')
+    const { local } = browser(keptUnder([BEFORE]))
+    const names = vi.spyOn(local, 'key')
+    const before = door.keysDeclared()
+    const asked = names.mock.calls.length
+    expect(['theme', 'dock', 'names'].map((rest) => before(`${BEFORE}${rest}`))).toEqual(['theme', 'dock', 'names'].map(door.browserKey))
+    expect(names).toHaveBeenCalledTimes(asked)
+
+    local.setItem(`${TODAY}theme`, 'light')
+    const after = door.keysDeclared()
+    expect([after(`${BEFORE}theme`), after(`${TODAY}theme`)]).toEqual([null, door.browserKey('theme')])
+  })
 
   it.each<[form: Form, held: string[], inUse: string]>([
     ['waits', [], BEFORE],
@@ -236,6 +255,23 @@ describe('the word that a browser is on, by the declaration itself', () => {
 
     expect(door.declaredKey(`${ONE_BEFORE}theme`)).toBe(theme)
     expect([...local.items.keys(), ...tab.items.keys()].filter((name) => name.startsWith(NEWEST))).toEqual([])
+  })
+
+  it('by today’s declaration a browser of the word before today’s has the names of its keys read as often, for each key it holds, at a reading of a list of 50 recent diagrams as at one of 5', async () => {
+    vi.resetModules()
+    const { listRecent } = await import('../persistence/recent')
+    /** How often one reading of a list of so many rows reads the name of a key, for each key that the browser holds. */
+    const readsForEachKey = (rows: number): number => {
+      const texts = Array.from({ length: rows }, (_, nth) => `${ONE_BEFORE}recent.v1.d_${nth}`)
+      const list = texts.map((key, nth) => ({ id: `d_${nth}`, name: `Plan ${nth}`, unsaved: true, keptAt: nth, key }))
+      const { local } = browser({ ...Object.fromEntries(texts.map((key) => [key, '{}'])), [`${ONE_BEFORE}recent.v1`]: JSON.stringify(list) })
+      const names = vi.spyOn(local, 'key')
+      expect(listRecent()).toHaveLength(rows)
+      return names.mock.calls.length / local.length
+    }
+    const few = readsForEachKey(5)
+    expect(few).toBeGreaterThan(0)
+    expect(readsForEachKey(50)).toBe(few)
   })
 
   it('by today’s declaration a browser that holds no key of the app lays its first key under today’s word, and every asking after it answers today’s word: a tab’s key that was laid before the first key between visits, a key between visits and whose key a stored key is; nothing is left behind for asking whether anything can be stored, and no word is named as not in use', async () => {

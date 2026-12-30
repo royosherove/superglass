@@ -5,6 +5,7 @@ import type { Color, ID } from '../../../model/types'
 import { hoverLaidFilmed, loopDrawnLit, loopDrawnPicked } from '../../../store/canvasToolsHidden'
 import { useDoc } from '../../../store/docStore'
 import { useShapesShown } from '../../../store/selectors'
+import { useShapeOnStage } from '../../../store/shapeOnStage'
 import { useUI } from '../../../store/uiStore'
 import { outlineOnStage } from '../footprint'
 import { useVisuals } from '../visuals'
@@ -14,7 +15,7 @@ import { noRaycast, RENDER_ORDER } from './screen'
 
 /** The ring round one home: its outline a little outside it, at the height of its top, closed and dashed. */
 function HomeRing({ homeId, color }: { homeId: ID; color: Color }) {
-  const node = useDoc((s) => s.doc.nodes[homeId])
+  const node = useShapeOnStage(homeId)
   const y = useDoc((s) => (s.doc.nodes[homeId] ? nodeTopY(s.doc, s.doc.nodes[homeId]) : 0))
   const points = useMemo(() => {
     const flat = node ? outlineOnStage(node, y, RING_GROW) : []

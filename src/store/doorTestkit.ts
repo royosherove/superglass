@@ -30,11 +30,9 @@ export const storedElsewhere = (key: string): string => `${ELSEWHERE}${key}`
  * the letters that a key is declared with are then nobody's. Otherwise the answer is the app's own.
  */
 export function doorHearingElsewhere(door: Door, elsewhere: () => boolean): Door {
-  return {
-    ...door,
-    declaredKey: (stored) => {
-      if (!elsewhere()) return door.declaredKey(stored)
-      return stored !== null && stored.startsWith(ELSEWHERE) ? stored.slice(ELSEWHERE.length) : null
-    },
+  const keysDeclared: Door['keysDeclared'] = () => {
+    if (!elsewhere()) return door.keysDeclared()
+    return (stored) => (stored.startsWith(ELSEWHERE) ? stored.slice(ELSEWHERE.length) : null)
   }
+  return { ...door, keysDeclared, declaredKey: (stored) => (stored === null ? null : keysDeclared()(stored)) }
 }

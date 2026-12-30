@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest'
+import { bakeryStack } from '../model/testing/bakeryStack'
+import type { ArchDocument } from '../model/types'
+import { readCheckAsked } from './asked'
+import { checkDocument } from './check'
+import { checkSteps } from './checkBound'
+import { CHECK_CURES_STEPS_AT_MOST, checkAnswer, fixableSaid, fixFor, operationWritten } from './checkCures'
+import { FIXING_STEPS_AT_MOST } from './fixOperation'
+import { applyOps, createFromOps } from './ops'
+import { depot } from './testing/depotDrawings'
+
+/** The check as every door answers it: what it says of a cure at each finding, and of all of them together. */
+
+type Raw = Record<string, unknown>
+
+const box = (id: string, x: number, z: number, more: Raw = {}): Raw => ({ op: 'addShape', id, kind: 'roundedBox', label: id, position: { x, z }, size: { width: 120, depth: 80 }, ...more })
+const join = (id: string, from: string, to: string, more: Raw = {}): Raw => ({ op: 'connect', id, from, to, ...more })
+const made = (...ops: Raw[]): ArchDocument => createFromOps('Bakery', ops).doc
+/** Mill, oven and shop in one row, and a straight connector from the first to the last that runs through the oven. */
+const row = (of = '', more: Raw = {}): Raw[] => [box(`mill${of}`, 0, 0, more), box(`oven${of}`, 220, 0, more), box(`shop${of}`, 440, 0, more), join(`flour${of}`, `mill${of}`, `shop${of}`, { routing: 'straight', ...more })]
+const inside = (): ArchDocument => made(...row(), { op: 'createSubDiagram', shape: 'mill' }, ...row('1', { diagram: 'g1' }))
+
+describe('the check with its cures', () => {
+  it('gives each finding what cures it, in words and as the operation, and all of them in the order to send', () => {
+    const doc = inside()
+    const answer = checkAnswer(doc)
+    expect(answer.findings.map(({ kind, diagram, why }) => [kind, diagram, why])).toEqual([['through', undefined, undefined], ['through', 'g1', undefined]])
+    for (const { cures = [], connectors, diagram } of answer.findings) {
+      expect(cures).toEqual([{ say: expect.stringMatching(/^It bends at -?\d+,-?\d+( and -?\d+,-?\d+)*\.$/), sure: true, operations: [expect.objectContaining({ op: 'updateConnector', connector: connectors[0], ...(diagram && { diagram }) })] }])
+    }
+    expect(answer.fixable).toBe(2)
+    expect(answer).not.toHaveProperty('fixableAtLeast')
+    expect(answer.operations).toEqual(answer.findings.flatMap(({ cures = [] }) => cures.flatMap(({ operations }) => operations)))
+    expect(checkDocument(applyOps(doc, answer.operations ?? []).doc)).toEqual([])
+  })
+
+  it('does what the operation fix does', () => {
+    const doc = depot(2, { placed: 'roomy' })
+    const { operations = [], fixable } = checkAnswer(doc)
+    const fixed = applyOps(doc, [{ op: 'fix', everywhere: true }])
+    expect(fixable).toBe(fixed.results[0].fixed)
+    expect(fixable).toBeGreaterThan(3)
+    expect(applyOps(doc, operations).doc.edges).toEqual(fixed.doc.edges)
+  })
+
+  it('says why a finding stays, where the operation leaves it', () => {
+    const { findings, fixable, operations } = checkAnswer(made(box('oven', 0, 0), box('shop', 40, 0)))
+    expect(findings).toMatchObject([{ kind: 'overlap', why: 'shape' }])
+    expect(findings[0]).not.toHaveProperty('cures')
+    expect([fixable, operations]).toEqual([0, []])
+  })
+
+  it('plans for the one diagram that was asked for', () => {
+    const { findings, operations } = checkAnswer(inside(), { diagram: 'g1' })
+    expect(findings).toHaveLength(1)
+    expect(operations).toMatchObject([{ diagram: 'g1', connector: 'flour1' }])
+    expect(checkAnswer(inside(), { diagram: 'main' }).operations).toMatchObject([{ connector: 'flour' }])
+  })
+
+  it('says nothing of cures where nothing was found, where none were asked for, and where the check itself stopped', () => {
+    for (const answer of [checkAnswer(made(box('oven', 0, 0))), checkAnswer(inside(), { cures: false }), checkAnswer(inside(), {}, checkSteps(1))]) {
+      for (const field of ['fixable', 'fixableAtLeast', 'operations']) expect(answer).not.toHaveProperty(field)
+      for (const finding of answer.findings) expect(Object.keys(finding).filter((field) => field === 'cures' || field === 'why')).toEqual([])
+    }
+  })
+
+  it('says that there may be more where the plan came to its bound, and what it has is good', () => {
+    const doc = depot(1, { placed: 'tight' })
+    const { findings, fixable = 0, fixableAtLeast, operations = [] } = checkAnswer(doc)
+    expect(fixableAtLeast).toBe(true)
+    expect(fixable).toBeGreaterThan(0)
+    expect(findings.some(({ why }) => why === 'bound')).toBe(true)
+    expect(checkDocument(applyOps(doc, operations).doc)).toHaveLength(findings.length - fixable)
+    expect(CHECK_CURES_STEPS_AT_MOST).toBeLessThan(FIXING_STEPS_AT_MOST)
+  })
+
+  it('offers the layers laid apart first where a finding comes from them, and a way of its own after it', () => {
+    const doc = bakeryStack(false)
+    for (const shape of Object.values(doc.nodes)) shape.position = { x: (Number(shape.id.at(-1)) - 1) * 300, z: 0 }
+    const { findings, fixable } = checkAnswer(doc)
+    const apart = { say: 'The layers lie apart in the flat view, and nothing moves.', sure: false, operations: [{ op: 'setSettings', layersApart: true }] }
+    expect(findings.length).toBeGreaterThan(12)
+    for (const { cures = [] } of findings) expect(cures[0]).toEqual(apart)
+    expect(fixable).toBe(findings.filter(({ cures = [] }) => cures.some(({ sure }) => sure)).length)
+  })
+
+  it('makes no plan for a drawing whose check alone takes as much as a plan may', () => {
+    const doc = depot(4, { placed: 'tight', times: 5 })
+    const steps = checkSteps()
+    const { findings, fixable, fixableAtLeast, operations } = checkAnswer(doc, {}, steps)
+    expect(steps.taken).toBeGreaterThan(CHECK_CURES_STEPS_AT_MOST)
+    expect([fixable, fixableAtLeast, operations]).toEqual([0, true, []])
+    expect(new Set(findings.map(({ why }) => why))).toEqual(new Set(['bound']))
+  })
+})
+
+describe('what a check says of its cures', () => {
+  it('counts what can be fixed', () => {
+    expect(fixableSaid({ fixable: 5 }, 6)).toBe('5 of the 6 things to look at can be fixed with no shape moved')
+    expect(fixableSaid({ fixable: 5, fixableAtLeast: true }, 6)).toBe('At least 5 of the 6 things to look at can be fixed with no shape moved')
+    expect(fixableSaid({ fixable: 6 }, 6)).toBe('All 6 things to look at can be fixed with no shape moved')
+    expect(fixableSaid({ fixable: 1 }, 1)).toBe('The one thing to look at can be fixed with no shape moved')
+    expect(fixableSaid({ fixable: 0, fixableAtLeast: true }, 6)).toBeUndefined()
+    expect(fixableSaid({}, 0)).toBeUndefined()
+  })
+
+  it('names fix for what was looked at: one diagram, or all of them', () => {
+    expect(fixFor(checkAnswer(made(...row())), false)).toEqual({ op: 'fix' })
+    expect(fixFor(checkAnswer(inside()), false)).toEqual({ op: 'fix', everywhere: true })
+    expect(fixFor(checkAnswer(inside(), { diagram: 'main' }), true)).toEqual({ op: 'fix' })
+    expect(fixFor(checkAnswer(inside(), { diagram: 'g1' }), true)).toEqual({ op: 'fix', diagram: 'g1' })
+    // A check that stopped in the main diagram was asked for all of them all the same.
+    expect(fixFor(checkAnswer(inside(), {}, checkSteps(1)), false)).toEqual({ op: 'fix', everywhere: true })
+  })
+
+  it('writes an operation as it is typed, with a mark that turns the reading order written out', () => {
+    expect(operationWritten({ op: 'fix', everywhere: true })).toBe('{ "op": "fix", "everywhere": true }')
+    const mark = String.fromCodePoint(0x202e)
+    const written = operationWritten({ op: 'updateConnector', connector: `e${mark}1`, waypoints: [{ x: 1, z: -2 }] })
+    expect(written).not.toContain(mark)
+    expect(JSON.parse(written)).toEqual({ op: 'updateConnector', connector: `e${mark}1`, waypoints: [{ x: 1, z: -2 }] })
+  })
+})
+
+describe('the word "cures" of a check', () => {
+  it('is true or false, as a query and as a field', () => {
+    expect(readCheckAsked(new URLSearchParams('cures=false&diagram=g1'))).toEqual({ cures: false, diagram: 'g1' })
+    expect(readCheckAsked({ cures: true })).toEqual({ cures: true })
+    expect(() => readCheckAsked(new URLSearchParams('cures=no'))).toThrow('The check\'s "cures" must be true or false, not "no".')
+  })
+})

@@ -5,6 +5,7 @@ import { nodeCenter } from '../../../model/geometry'
 import type { ArchDocument, DiagramContent, EdgeRef, ID, Layer, NodeRef } from '../../../model/types'
 import { bridge, worldToScreen } from '../../../scene/bridge'
 import { closeTo, openDiagramOf } from '../../../scene/diagramTransition'
+import { apartOnStage } from '../../../store/apartOnStage'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { findings, useBuild } from './store'
@@ -131,7 +132,8 @@ function seen(doc: ArchDocument, nodeId: ID): boolean | null {
   const shape = doc.nodes[nodeId]
   const root = bridge.root
   if (!shape || !root) return null
-  const at = worldToScreen(nodeCenter(doc, shape))
+  const drawn = apartOnStage(doc)
+  const at = worldToScreen(nodeCenter(drawn, drawn.nodes[nodeId]))
   if (!at) return null
   const stage = root.gl.domElement.getBoundingClientRect()
   // A stage too low to have a foot to spare keeps the plain edge.

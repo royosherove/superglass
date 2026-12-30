@@ -26,7 +26,7 @@ const OPERATIONS = 'api.md'
 const OPERATION = 'moveToLayer'
 
 /** The most lines the page has, and the most letters of one line. */
-const MOST_LINES = 72
+const MOST_LINES = 80
 const MOST_LETTERS = 110
 
 /** The setting of a drawing that says whether its layer sheets show, as a source file reads it. */

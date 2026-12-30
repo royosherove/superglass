@@ -5,6 +5,7 @@ import { beatAt, MIN_LEG, secondsOf } from '../../factory/movie/times'
 import type { BeatTimes, FilmTimes } from '../../factory/movie/times'
 import { scenariosOf } from '../../model/factory'
 import { nodeCenter } from '../../model/geometry'
+import { laidApart } from '../../model/layersApart'
 import { MOVIE_DEFAULTS } from '../../model/movie'
 import type { CameraMark, MarkFrame, Movie, MovieViewpoint } from '../../model/movie'
 import type { ArchDocument, CameraPose, ID, Projection, ScenarioStep, StationId } from '../../model/types'
@@ -300,8 +301,10 @@ interface Resolver {
   framed: (view: MarkFrame, scope: StationId) => CameraPose | null
 }
 
-function resolverOf(movie: Movie, beats: readonly Beat[], doc: ArchDocument, facts: PathFacts): Resolver {
+function resolverOf(movie: Movie, beats: readonly Beat[], file: ArchDocument, facts: PathFacts): Resolver {
   const spatial = (movie.mode ?? MOVIE_DEFAULTS.mode) === '3d'
+  // The camera of a flat film goes to where the flat view draws the shapes, whatever the stage shows while the path is planned.
+  const doc = spatial ? file : laidApart(file)
   const lens: Lens = { spatial, projection: spatial ? 'perspective' : 'orthographic', viewport: facts.picture }
   const angle: ShotAngle = movie.angle ? { azimuth: movie.angle.heading * DEG, polar: movie.angle.tilt * DEG } : { azimuth: ISO_AZIMUTH, polar: ISO_POLAR }
   const opts: ShotOptions = { through: false, captionRoom: movie.captions === false ? 0 : facts.captionRoom, fades: facts.fades }

@@ -32,13 +32,15 @@ import { counts, jsonPrinted, plural, table } from '../format'
 import { serverLookedAt, startedApp } from '../host/found'
 import { commandName, webAppWords } from '../host/installed'
 import { stopLine } from '../host/words'
-import { asksSeveral, diagramsAsked, labelsSaid, MOST_NAMED, oneAsked, oneByOne, placeTyped, SEVERAL_OPTIONS } from '../many'
+import { asksSeveral, diagramsAsked, labelsSaid, MOST_NAMED, oneAsked, oneByOne, SEVERAL_OPTIONS } from '../many'
 import { afterMaking } from '../newDiagram'
 import { openOnce } from '../openOnce'
 import { LONGEST_PATH, pathSaid } from '../pathSaid'
 import { commandOver, toCopy } from '../toCopy'
 import { describeWhere, expandHome, fileStem, openDiagram, resolveWhere, shown } from '../where'
 import type { DiagramHandle, Where } from '../where'
+import { asTyped, fixAnswer, fixFound, fixLine, fixSaid, foundAgain, severalFixedSaid, triedSaid, typedAgain, typedOf } from './checkFix'
+import type { FixedOne, Fixing } from './checkFix'
 import { AS_SANKEY, AS_SHAPES, drawnOf, lookedAt, madeOf, NAMES_A_FILE, readDrawioFileOf, readingFlag, refuseOneNameForSeveral, refuseWhatMakes } from './newFromDrawio'
 import type { DrawioPageRead } from './newFromDrawio'
 import { FROM_READS, readFileOf } from './newFromFile'
@@ -563,32 +565,46 @@ export function toFixText(problems: ReadonlyArray<Pick<FactoryProblemInfo, 'leve
 /** The command that lists the factory's findings of a diagram, for a person to copy: it names the diagram as it was typed, only where a shell hands it on as it is. */
 export const factoryOfIt = (diagram: string): string => commandOver('factory', diagram)
 
-/** One diagram as the check of several says it: a clean one in a line, else with its findings under it. */
-function checkSaid({ findings, checked, notChecked }: CheckReport): string {
+/** One diagram as the check of several says it: a clean one in a line, else with its findings under it. `fixed` stands before what is left, and `more`, how the fix goes on, after it. */
+function checkSaid({ findings, checked, notChecked, layersOver }: CheckReport, fixed = '', more?: string): string {
   const all = checked.length + notChecked.length
   const levels = notChecked.length === 0 ? plural(all, 'diagram') : `${checked.length} of ${plural(all, 'diagram')}`
-  if (findings.length === 0) return `nothing to fix (${levels})`
-  const listed = describeFindings(findings).trimEnd().split('\n').slice(1)
-  return [`${plural(findings.length, 'thing')} to look at (${levels})`, ...listed].join('\n')
+  if (findings.length === 0) return `${fixed === '' ? 'nothing to fix' : `${fixed}, nothing left`} (${levels})`
+  const listed = describeFindings(findings, undefined, undefined, layersOver).trimEnd().split('\n').slice(1)
+  return [`${fixed === '' ? '' : `${fixed}, `}${plural(findings.length, 'thing')} to look at (${levels})`, ...listed, ...(more === undefined ? [] : [more])].join('\n')
 }
 
-/** `check` over several: each as it is done, then a line that counts them and says how many findings the factories have. */
-async function checkSeveral(ctx: Context, args: Parsed): Promise<Outcome> {
+/** `check` over several: each as it is done, then a line that counts them, says what was fixed and how many findings the factories have, and one that names `--fix` where it cures something. */
+async function checkSeveral(ctx: Context, args: Parsed, fixing: Fixing): Promise<Outcome> {
   const asked = await diagramsAsked(ctx, args)
   let clean = 0
   let findings = 0
+  const cures = { fixable: 0, atLeast: false }
+  const fixed: FixedOne[] = []
   const toFix: Array<{ label: string; count: number; command: string }> = []
   const items = asked.map(({ label, named, open }) => ({
     label,
     named,
     run: async (): Promise<Outcome> => {
       const handle = await open()
-      const { kept, ...report } = await handle.check()
+      const found = await handle.check()
+      const typed = foundAgain(ctx, label, handle)
+      const run = fixing === 'no' ? undefined : await fixFound(handle, found, {}, typedOf(typed), fixing)
+      const { kept, ...report } = run?.after ?? found
       const { problems } = await handle.factory({ only: 'findings' })
       if (report.findings.length === 0) clean += 1
       findings += report.findings.length
-      if (problems.length > 0) toFix.push({ label, count: problems.length, command: `${factoryOfIt(handle.id() ?? label)}${handle.id() === null ? '' : placeTyped(ctx.globals)}` })
-      return { json: { ...identity(handle), ...report, ...kept, factory: problems }, text: checkSaid(report), kept, exit: report.findings.length > 0 ? EXIT.refused : EXIT.ok }
+      cures.fixable += report.fixable ?? 0
+      cures.atLeast ||= report.fixableAtLeast === true
+      if (run && run.fixed > 0) fixed.push({ label, fixed: run.fixed, steps: run.steps, typed })
+      if (problems.length > 0) toFix.push({ label, count: problems.length, command: `${commandName()} factory ${typed.drawing}${typed.place}` })
+      return {
+        json: { ...identity(handle), ...report, ...(run && fixAnswer(run, fixing)), ...kept, factory: problems },
+        text: checkSaid(report, run && run.before > 0 ? `${fixing === 'yes' ? 'fixed' : 'would fix'} ${run.fixed} of ${plural(run.before, 'thing')}` : undefined, run?.more),
+        warnings: run?.warnings,
+        kept,
+        exit: report.findings.length > 0 ? EXIT.refused : EXIT.ok,
+      }
     },
   }))
   return oneByOne(ctx, items, ({ done, failed, notTried }) => {
@@ -597,17 +613,21 @@ async function checkSeveral(ctx: Context, args: Parsed): Promise<Outcome> {
       ...(done > clean ? [`${done - clean} with ${plural(findings, 'thing')} to look at`] : []),
       ...(failed.length > 0 ? [`${failed.length} not read (${labelsSaid(failed)})`] : []),
     ]
-    const counted = `${plural(done + failed.length, 'diagram')} checked: ${parts.join(', ')}.${notTried > 0 ? ` ${notTried} not tried.` : ''}`
-    if (toFix.length === 0) return counted
     const which = toFix.length === 1 ? '' : ` (${labelsSaid(toFix.map(({ label }) => label))})`
-    return `${counted} Factory findings, ${toFix.reduce((sum, { count }) => sum + count, 0)} in ${plural(toFix.length, 'diagram')}${which}: ${toFix[0].command}`
+    const counted = [
+      `${plural(done + failed.length, 'diagram')} checked: ${parts.join(', ')}.${notTried > 0 ? ` ${notTried} not tried.` : ''}`,
+      ...(fixed.length > 0 ? [severalFixedSaid(ctx, fixed, fixing)] : []),
+      ...(toFix.length > 0 ? [`Factory findings, ${toFix.reduce((sum, { count }) => sum + count, 0)} in ${plural(toFix.length, 'diagram')}${which}: ${toFix[0].command}`] : []),
+    ].join(' ')
+    const line = fixing === 'dry-run' ? undefined : fixLine(ctx, { fixable: cures.fixable, ...(cures.atLeast && { fixableAtLeast: true }) }, findings, typedAgain({ positionals: args.positionals, all: flag(args, 'all') }))
+    return line === undefined ? counted : `${counted}\n${line}`
   })
 }
 
 const checkCommand: Command = {
   name: 'check',
   group: 'Diagrams',
-  summary: 'say in words what is wrong with the picture: overlaps, crossed shapes, connectors that loop, labels',
+  summary: 'say what is wrong with the picture (overlaps, crossed shapes, connectors that loop, labels); --fix cures what it can',
   usage: `${NAME.command} check <diagram> [<diagram> ...] | --all [options]`,
   help: `Looks at the diagram the way the picture is drawn and lists what a person would see at once: shapes that
 overlap, a connector that runs through a shape or along another connector (so the picture shows a relationship
@@ -624,7 +644,8 @@ It ends with what it checked: the main diagram and each diagram inside a shape, 
 A connector that loops over itself (it doubles back, crosses itself or goes round its own end) is named with
 the operation that straightens it. A label is reported only where the app cannot fit it on its shape.
 
-Exits with 0 when nothing is found in the picture and with 4 when something is, so a script can stop on it.
+Exits with 0 when nothing is found in the picture and with 4 when something is, so a script can stop on it;
+with --fix by what is left, and with --dry-run by the picture as it stands.
 What it says about the factory does not change the exit code.
 
 Several diagrams, or --all: a line for each as it is done, the findings of a diagram under it, and a last line
@@ -645,43 +666,64 @@ Options
   --in <diagram>         check one diagram alone: main, or a diagram inside a shape by its id (g1) or its
                          name. The answer says which diagrams were not checked, and the factory's list
                          (which is of the whole drawing) is left out.
+  --fix                  cure what can be cured with no shape moved and no word changed, on every level (with
+                         --in on that one), then check again: other sides and bend points for a connector,
+                         another place along its line for a label, an empty first layer taken out. It says
+                         what changed, why the rest stays and how to take it back. A large drawing may
+                         take up to 3 goes, each a step of "${NAME.command} undo"
+  --dry-run              with --fix: say what it would change, and change nothing
   --every-level          not taken: it is what check does by itself
 
 ${GLOBAL_HELP}
-                         (with --json: { findings: [{ kind, message, shapes, connectors, diagram }],
+                         (with --json: { findings: [{ kind, message, shapes, connectors, diagram,
+                         cures: [{ say, sure, operations }], or why it stays }], fixable, operations,
                          checked: [{ diagram, name, inside, shapes, connectors, findings }], notChecked,
                          keptProperties, keptPropertiesCount,
                          factory: [{ level, group, code, title, say, at, fixes, canBeIntended }] }; for
                          several { of, done, failed, results }: an entry of results is that answer with
-                         ok: true, or { id, ok: false, error, exit }; notTried where it stopped)
+                         ok: true, or { id, ok: false, error, exit }; notTried where it stopped. With
+                         --fix also { before, fixed: [{ kind, shapes, connectors, diagram }], steps, say,
+                         left }; with --dry-run { dryRun, before, wouldFix, left })
 
 Examples
   ${NAME.command} check checkout
   ${NAME.command} check checkout billing
   ${NAME.command} check --all --json
   ${NAME.command} check checkout --in g2
+  ${NAME.command} check checkout --fix
+  ${NAME.command} check --all --fix --dry-run
   ${NAME.command} check ./checkout${TECH.drawing.written} --json`,
-  options: { ...SEVERAL_OPTIONS, in: { type: 'string' }, 'every-level': { type: 'boolean' } },
+  options: { ...SEVERAL_OPTIONS, in: { type: 'string' }, fix: { type: 'boolean' }, 'dry-run': { type: 'boolean' }, 'every-level': { type: 'boolean' } },
   positionals: [1, MOST_NAMED],
   fewerWith: Object.keys(SEVERAL_OPTIONS),
   run: async (ctx, args) => {
     const one = text(args, 'in')
     if (flag(args, 'every-level')) throw new UsageError('check looks at every level by itself.')
+    const fixing: Fixing = flag(args, 'fix') !== true ? 'no' : flag(args, 'dry-run') ? 'dry-run' : 'yes'
+    if (fixing === 'no' && flag(args, 'dry-run')) throw new UsageError('--dry-run goes with --fix: it says what a fix would change. A check alone changes nothing.')
     if (asksSeveral(args)) {
       if (one !== undefined) throw new UsageError('--in looks at one diagram inside one drawing: name one drawing with it.')
-      return checkSeveral(ctx, args)
+      return checkSeveral(ctx, args, fixing)
     }
     const written = oneAsked(args)
     const handle = await openDiagram(written, ctx.globals, ctx.io)
+    const asked = readCheckAsked(one === undefined ? {} : { diagram: one })
+    const typed = typedOf(asTyped(ctx, written, handle))
+    const found = await handle.check(asked)
+    const run = fixing === 'no' ? undefined : await fixFound(handle, found, asked, typed, fixing)
     // `kept`: the properties the drawing keeps without knowing them, named in one line. They are no finding: the exit code is the picture's alone.
-    const { kept, ...report } = await handle.check(readCheckAsked(one === undefined ? {} : { diagram: one }))
-    const exit = report.findings.length > 0 ? EXIT.refused : EXIT.ok
-    const said = describeCheck(report).trimEnd()
+    const { kept, ...report } = run?.after ?? found
+    const answer = { ...identity(handle), ...report, ...(run && fixAnswer(run, fixing)), ...kept }
+    const ending = { warnings: run?.warnings, kept, exit: report.findings.length > 0 ? EXIT.refused : EXIT.ok }
+    if (run && run.before > 0 && fixing === 'dry-run') return { json: answer, text: triedSaid(run), ...ending }
+    const said = `${run && run.before > 0 ? `${fixSaid(run, typed.undo)}\n\n` : ''}${describeCheck(report).trimEnd()}`
+    const line = fixLine(ctx, report, report.findings.length, typedAgain({ positionals: [written], inside: one === undefined ? undefined : report.checked[0].diagram }))
+    const last = line === undefined ? '' : `\n\n${line}`
     // The factory's list is of the whole drawing: with one diagram asked for it is left out, and a line says where it is.
-    if (one !== undefined) return { json: { ...identity(handle), ...report, ...kept }, text: `${said}\n\nThe factory's findings are of the whole drawing: ${factoryOfIt(written)}.`, kept, exit }
+    if (one !== undefined) return { json: answer, text: `${said}\n\nThe factory's findings are of the whole drawing: ${factoryOfIt(written)}.${last}`, ...ending }
     // Of the factory, the findings alone; a drawing marked as not meant to run says so where the list stands.
     const { problems, marked } = await handle.factory({ only: 'findings' })
-    return { json: { ...identity(handle), ...report, ...kept, factory: problems }, text: `${said}${marked === undefined ? '' : `\n\n${notReadAsFactory(factoryOfIt(args.positionals[0]))}`}${toFixText(problems)}`, kept, exit }
+    return { json: { ...answer, factory: problems }, text: `${said}${marked === undefined ? '' : `\n\n${notReadAsFactory(factoryOfIt(written))}`}${toFixText(problems)}${last}`, ...ending }
   },
 }
 

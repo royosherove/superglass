@@ -18,6 +18,7 @@ import { freeNow } from '../scene/stage/freeNow'
 import { samePart } from '../scene/stage/freePart'
 import { distanceForScale, partFrame } from '../scene/stage/math'
 import type { StagePart } from '../scene/stage/math'
+import { apartOnStage } from '../store/apartOnStage'
 import { useDoc } from '../store/docStore'
 import { shapesShownIn } from '../store/selectors'
 import { useUI } from '../store/uiStore'
@@ -456,7 +457,7 @@ function noteBeat(ui: UIState): void {
 
 /** Where the followed piece of work is in the picture: on its connector, or at the shape it rests at. */
 function followedPoint(frame: RunFrame): Vec3 | null {
-  const { doc } = useDoc.getState()
+  const doc = apartOnStage(useDoc.getState().doc)
   const moving = frame.moving.find((item) => item.followed)
   if (moving) {
     try {
@@ -791,7 +792,7 @@ function planStep(camera: CameraApi, ui: UIState): StepMove | null {
   const beat = runInternals.beats()[runInternals.head.beat]
   // A beat names shapes of its own diagram: there is nothing of it to frame while another one is on the stage.
   if (!root || !beat || beat.scope !== runInternals.pictureScope(stageScope())) return null
-  const { doc } = useDoc.getState()
+  const doc = apartOnStage(useDoc.getState().doc)
   let shown: ReadonlySet<ID> | undefined
   const ids = shapesHeld(beat, (id) => (shown ??= shapesShownIn(doc, ui.shownNodeIds)).has(id)).filter((id) => doc.nodes[id] !== undefined)
   if (ids.length === 0) return null

@@ -7,7 +7,7 @@ import type { ArchDocument, EdgeItem, ID } from '../model/types'
 import { ticketToPullRequest } from '../samples/factory/ticketToPullRequest'
 import { tiny } from '../samples/testing'
 import { SIDE_STEP_WORK } from './check'
-import { givenUp, measureDrawing, planTidy, tidied, TIDY_WEIGHTS } from './connectorTidy'
+import { candidateOf, givenUp, measureDrawing, planTidy, tidied, TIDY_WEIGHTS } from './connectorTidy'
 import type { TidyMeasure, TidyPlan } from './connectorTidy'
 import { dealerBySeed } from './testing/pairsCounted'
 import { crowded } from './testing/yard'
@@ -21,8 +21,8 @@ import { crowded } from './testing/yard'
 
 /** The pairs of sides one asking rates for a right-angled connector whose ends are on no top or bottom face. */
 const PAIRS_OF_SIDES = 25
-/** How often one asking tells at the most: each pair of sides rated, and the reading that judges the candidate. */
-const TELLINGS_OF_AN_ASKING = PAIRS_OF_SIDES + 1
+/** How often one asking tells at the most: each pair of sides rated, the check where a way may loop over itself, and the reading that judges the candidate; all of it twice where it does loop. */
+const TELLINGS_OF_AN_ASKING = 2 * (PAIRS_OF_SIDES + 2)
 
 /**
  * A field of shapes on a loose grid with connectors dealt between them, every third with a side given by hand:
@@ -122,6 +122,28 @@ describe('the work a tidy tells', () => {
   })
 })
 
+describe('one connector asked alone', () => {
+  const doc = field(41, 20, 30)
+
+  it('has the same candidate with a hearer, which hears the reading and each pair of sides', () => {
+    for (const id of ids(doc)) {
+      const { told, tellings } = hearing()
+      expect(candidateOf(doc, id, TIDY_WEIGHTS, told)).toEqual(candidateOf(doc, id))
+      expect(tellings).toHaveLength(1 + PAIRS_OF_SIDES)
+    }
+  })
+
+  it('ends with what its hearer throws', () => {
+    let heard = 0
+    const stops = (): void => {
+      heard++
+      if (heard === 3) throw new Error('enough')
+    }
+    expect(() => candidateOf(doc, 'k0', TIDY_WEIGHTS, stops)).toThrow('enough')
+    expect(heard).toBe(3)
+  })
+})
+
 describe('a tidy at a bound of its work', () => {
   const free = bounded(field(7, 12, 16), false)
   /** The first reading and a seventh of the rest: the first round ends in its middle. */
@@ -134,11 +156,12 @@ describe('a tidy at a bound of its work', () => {
     expect(Object.keys(plan.edges).length).toBeLessThan(Object.keys(free.plan.edges).length)
     expect(heard).toBeLessThan(free.heard)
     expect(beforeTheLastAsking(tellings)).toBeLessThan(small)
-    // The bound ended the first round: each connector asked rated its 25 pairs of sides once.
+    // The bound ended the first round: each connector asked rated its 25 pairs of sides once, or twice where the first way looped over itself.
     expect(plan.rounds).toBe(1)
     expect(plan.rated % PAIRS_OF_SIDES).toBe(0)
     expect(plan.rated).toBeGreaterThan(0)
-    expect(left).toBe(16 - plan.rated / PAIRS_OF_SIDES)
+    expect(left).toBeGreaterThanOrEqual(16 - plan.rated / PAIRS_OF_SIDES)
+    expect(left).toBeLessThanOrEqual(16 - plan.rated / (2 * PAIRS_OF_SIDES))
     expect(left).toBeGreaterThan(0)
     noWorse(measureDrawing(tidied(doc, plan)), measureDrawing(doc))
   })
@@ -192,7 +215,8 @@ describe('a tidy at a bound of its work', () => {
 
     expect(plan.rated).toBeLessThan(whole.plan.rated)
     expect(plan.rounds).toBe(1)
-    expect(left).toBe(16 - plan.rated / PAIRS_OF_SIDES)
+    expect(left).toBeGreaterThanOrEqual(16 - plan.rated / PAIRS_OF_SIDES)
+    expect(left).toBeLessThanOrEqual(16 - plan.rated / (2 * PAIRS_OF_SIDES))
     expect(left).toBeGreaterThan(0)
   })
 })

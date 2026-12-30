@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { boxAround, shapeBoxes } from '../model/geometry'
 import type { Box3 } from '../model/geometry'
 import type { ArchDocument, CameraPose } from '../model/types'
+import { apartOnStage } from '../store/apartOnStage'
 import { useDoc } from '../store/docStore'
 import { bridge } from './bridge'
 import { boxCorners } from './stage/bounds'
@@ -102,5 +103,5 @@ export function poseShowsDiagram(pose: CameraPose, doc: ArchDocument, viewport: 
  */
 export function stageShowsFrom(pose: CameraPose): boolean {
   const size = bridge.root?.size
-  return !size || poseShowsDiagram(pose, useDoc.getState().doc, size)
+  return !size || poseShowsDiagram(pose, apartOnStage(useDoc.getState().doc), size)
 }

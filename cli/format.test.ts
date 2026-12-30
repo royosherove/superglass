@@ -80,6 +80,11 @@ describe('resultLine', () => {
     expect(resultLine({ op: 'moveToLayer', ids: ['n1'], id: 'l2' })).toBe('moved n1 to layer l2')
   })
 
+  it('a layout counts the connectors that it bent beside those it chose sides for', () => {
+    const arranged = { op: 'layout', ids: ['n1', 'n2'], layers: ['l1'], findings: 0, rerouted: ['e2'], bent: ['e5', 'e7'] } as const
+    expect(resultLine({ ...arranged, ids: [...arranged.ids], layers: [...arranged.layers], rerouted: [...arranged.rerouted], bent: [...arranged.bent] })).toBe('arranged 1 layer (moved 2 shapes, chose sides for 1 connector, bent 2 connectors)')
+  })
+
   it('a layout counts the connectors that went back to automatic sides beside those it chose sides for', () => {
     const arranged: OpResult = { op: 'layout', ids: ['n1', 'n2', 'n3'], layers: ['l1', 'l2'], findings: 0, rerouted: ['e2'] }
     expect(resultLine({ ...arranged, sidesReset: ['e4', 'e7', 'e9'], sidesResetCount: 3 })).toBe('arranged 2 layers (moved 3 shapes, chose sides for 1 connector, 3 connectors back on automatic sides)')
@@ -174,6 +179,9 @@ describe('resultLine', () => {
     // Lining up says itself, and without its sentence the line still counts the shapes that moved.
     expect(resultLine({ op: 'alignShapes', ids: ['n1', 'n2'], say: 'Moved 2 of the 3 shapes into line.' })).toBe('Moved 2 of the 3 shapes into line')
     expect(resultLine({ op: 'alignShapes', ids: ['n1', 'n2'] })).toBe('moved 2 shapes')
+    // A fix says itself, and without its sentence the line still counts what went.
+    expect(resultLine({ op: 'fix', ids: ['e1'], fixed: 1, findings: 0, say: 'Fixed 1 of 1 thing that the check found.' })).toBe('Fixed 1 of 1 thing that the check found')
+    expect(resultLine({ op: 'fix', ids: ['e1', 'e2'], fixed: 2, findings: 0 })).toBe('fixed 2 things')
     // Marking findings as intended says itself: how many on how many shapes, and what stays.
     expect(resultLine({ op: 'markIntended', ids: ['n1'], marked: 1, left: [], say: 'Marked 1 finding as intended on 1 shape.' })).toBe('Marked 1 finding as intended on 1 shape')
     expect(resultLine({ op: 'markIntended' })).toBe('marked findings as intended')

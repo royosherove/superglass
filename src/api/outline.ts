@@ -306,7 +306,7 @@ function connectorLooks(content: DiagramContent, edge: EdgeItem): string[] {
 }
 
 /** The settings that the line "Settings:" says after its first four: those of the drawing, and those of its data flow by `sim.` and their name. */
-type OtherSettings = Pick<DocSettings, 'showLayerPlanes' | 'showGrid' | 'showShadows' | 'snapToGrid' | 'gridColor' | 'gridStyle' | 'labelMode' | 'dimLevel' | 'connectorFontSize' | 'shapeFontSize' | 'palette' | 'bundles'> & {
+type OtherSettings = Pick<DocSettings, 'showLayerPlanes' | 'showGrid' | 'showShadows' | 'snapToGrid' | 'gridColor' | 'gridStyle' | 'labelMode' | 'dimLevel' | 'connectorFontSize' | 'shapeFontSize' | 'palette' | 'bundles' | 'layersApart'> & {
   [Key in keyof SimSettings as `sim.${Key}`]: SimSettings[Key]
 }
 
@@ -324,6 +324,7 @@ export const SETTING_WORDS: Array<[keyof OtherSettings, string]> = [
   ['shapeFontSize', 'text size on shapes'],
   ['palette', 'look'],
   ['bundles', 'curved connectors bundled'],
+  ['layersApart', 'flat view: each layer below the one above it'],
   ['sim.speed', 'data flow speed'],
   ['sim.maxPackets', 'packets at most'],
   ['sim.seed', 'seed'],
@@ -365,6 +366,7 @@ function otherSettings(settings: DocSettings): string[] {
     // The canvas colour that the look replaced is kept for the way back alone: never said.
     palette: settings.palette === undefined ? null : word(settings.palette, DRAWING_LOOKS),
     bundles: settings.bundles === true ? true : null,
+    layersApart: settings.layersApart === true ? true : null,
     'sim.speed': ownDigits(sim.speed, usual.sim.speed),
     'sim.maxPackets': ownDigits(sim.maxPackets, usual.sim.maxPackets),
     'sim.seed': ownDigits(sim.seed, usual.sim.seed),
