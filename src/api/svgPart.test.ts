@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { svgWorkOfBatch } from '../art/readSvg'
+import { SIGN_GLYPHS } from '../art/signGlyphs'
 import { createDocument, createNode } from '../model/defaults'
 import type { NodeItem } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
@@ -104,6 +105,40 @@ describe('a picture sent as a part', () => {
     expect(data[(Math.round(height / 2) * width + Math.round(width / 2)) * 4 + 3]).toBe(0)
   })
 
+  /** How much of its box the front of a standing picture fills: the triangles that lie in the front plane. */
+  const full = (inside: string): number => {
+    const { node, warnings } = made(logo(inside))
+    expect(warnings).toEqual([])
+    const built = node.parts && solidOf(node.parts)
+    if (!built?.ok) throw new Error('no solid')
+    const { positions, width, height, depth } = built.solid
+    let area = 0
+    for (let at = 0; at < positions.length; at += 9) {
+      const [ax, ay, az, bx, by, bz, cx, cy, cz] = positions.slice(at, at + 9)
+      if ([az, bz, cz].every((z) => Math.abs(z - depth / 2) < 1e-3)) area += Math.abs((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) / 2
+    }
+    return area / (width * height)
+  }
+
+  it.each([
+    ['a door on the bottom edge of a house', 'evenodd', 'M0 0H80V60H0ZM30 60V20H50V60Z', 1 - (20 * 40) / (80 * 60)],
+    ['a door on the bottom edge, cut by its direction', 'nonzero', 'M0 0H80V60H0ZM30 60H50V20H30Z', 1 - (20 * 40) / (80 * 60)],
+    ['a window in the corner', 'evenodd', 'M0 0H80V60H0ZM0 0H20V20H0Z', 1 - (20 * 20) / (80 * 60)],
+    ['a hole that reaches out of its shape', 'evenodd', 'M0 0H60V60H0ZM40 20H80V40H40Z', (60 * 60 - 20 * 20 + 20 * 20) / (80 * 60)],
+    ['a bow whose halves run against each other', 'nonzero', 'M0 0L80 60V0L0 60Z', 0.5],
+    ['two of one colour that lie over one another', 'nonzero', 'M0 0H50V60H0ZM30 0H80V60H30Z', 1],
+  ])('cuts %s as it is painted', (_what, rule, d, share) => {
+    expect(full(`<path fill="#336699" fill-rule="${rule}" d="${d}"/>`)).toBeCloseTo(share, 3)
+  })
+
+  it('paints a star that is drawn in one line full in the middle, and open there by the even-odd rule', () => {
+    const star = (rule: string): number => {
+      const { data, width, height } = frontOf(made(logo(`<path fill="#336699" fill-rule="${rule}" d="M50 5L71 70L16 30H84L29 70z"/>`)).node)
+      return data[(Math.round(height * 0.55) * width + Math.round(width / 2)) * 4 + 3]
+    }
+    expect([star('nonzero'), star('evenodd')]).toEqual([255, 0])
+  })
+
   it('paints a ring in a ring that runs the same way full, as SVG does', () => {
     const { data, width, height } = frontOf(made(logo('<path d="M0 0H80V80H0ZM20 20H60V60H20Z" fill="#336699"/>')).node)
     expect(data[(Math.round(height / 2) * width + Math.round(width / 2)) * 4 + 3]).toBe(255)
@@ -124,6 +159,53 @@ const frontOf = (node: NodeItem) => {
   if (!built?.ok) throw new Error('no solid')
   return frontPicture(built.solid, '#ffffff')
 }
+
+describe('the lines of a picture', () => {
+  const RING = '<circle cx="50" cy="40" r="20" fill="none" stroke="#2b57e2" stroke-width="6"/>'
+  const paint = (node: NodeItem, x: number, y: number): number => {
+    const { data, width, height } = frontOf(node)
+    return data[(Math.round(y * height) * width + Math.round(x * width)) * 4 + 3]
+  }
+
+  it('stand as bands as wide as they are drawn, in their colour and with what they shut in open', () => {
+    const { node, outlines, warnings } = made(logo(RING, { size: [46, 46, 5] }))
+    expect(warnings).toEqual([])
+    expect(outlines.map(({ colour }) => colour)).toEqual(['#2b57e2'])
+    // 20 to the middle of the line and half of its width beyond.
+    expect(boxOf(node)).toEqual([46, 46, 5])
+    expect([paint(node, 0.5, 0.5), paint(node, 0.5, 0.06), paint(node, 0.5, 0.2)]).toEqual([0, 255, 0])
+  })
+
+  it('stand out over the fill that they run round', () => {
+    const { node, outlines } = made(logo('<rect x="10" y="10" width="80" height="60" fill="#e2572b" stroke="#2b57e2" stroke-width="8"/>'))
+    expect(outlines.map(({ colour }) => colour)).toEqual(['#e2572b', '#2b57e2'])
+    expect(outlines[1].at[2] + outlines[1].height).toBeGreaterThan(outlines[0].at[2] + outlines[0].height)
+    // Half of the line lies on the fill: 80 by 60 without it, 88 by 68 with it, 72 by 52 left to see.
+    const [fill, stroke] = seen(node, '#e2572b', '#2b57e2')
+    expect(stroke / fill).toBeCloseTo((88 * 68 - 72 * 52) / (72 * 52), 1)
+  })
+
+  it.each(Object.entries(SIGN_GLYPHS))('that are all there is of the icon "%s" stand, each of them', (_name, glyph) => {
+    const lines = glyph.map(([tag, says]) => `<${tag} ${Object.entries(says).map(([key, value]) => `${key}="${value}"`).join(' ')}/>`).join('')
+    const { outlines, warnings, node } = made(figure({ is: 'svg', svg: svg(`<g fill="none" stroke="#336699" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${lines}</g>`, 'viewBox="0 0 24 24"') }))
+    expect(warnings).toEqual([])
+    expect(outlines.length).toBeGreaterThanOrEqual(glyph.length)
+    expect(boxOf(node)[2]).toBeCloseTo(Math.max(...boxOf(node)) / 10, 0)
+  })
+
+  it('stand whole where they are drawn in dashes, and the answer says so', () => {
+    const { node, warnings } = made(logo('<path d="M10 40H90" stroke="#336699" stroke-width="6" style="stroke-dasharray: 4 4"/>'))
+    expect(warnings).toEqual(['ops[0] (addShape): part 1: A dashed line was drawn as one whole line.'])
+    expect(paint(node, 0.55, 0.5)).toBe(255)
+    expect(made(logo('<path d="M10 40H90" stroke="#336699" stroke-width="6" style="stroke-dasharray: none"/>')).warnings).toEqual([])
+  })
+
+  it('are left out, and said, where the fills stand and a figure has no room for both', () => {
+    const { outlines, warnings } = made(logo(squares(150).replace('/>', ' stroke="#000000" stroke-width="0.2"/>')))
+    expect(outlines).toHaveLength(150)
+    expect(warnings[0]).toContain('part 1: 1 stroke was left out: a figure has no room for so many lines')
+  })
+})
 
 describe('where a picture stands', () => {
   const MARK = '<path d="M40 30H70V60H40Z" fill="#336699"/>'
@@ -188,6 +270,13 @@ describe('a picture that a shape has already', () => {
     expect(doc.nodes.sign).not.toHaveProperty('artSvg')
   })
 
+  it('stands as wide as it lay, where nobody gives a size', () => {
+    const wide = { op: 'addShape', id: 'sign', artSvg: svg(PLATE), size: { width: 200, depth: 160 } } as unknown as Op
+    const size = (more: object) => applyOps(createDocument('Bakery'), [wide, { op: 'updateShape', shape: 'sign', parts: figure({ is: 'svg' }), ...more } as unknown as Op]).doc.nodes.sign.size
+    expect(size({})).toMatchObject({ width: 200, height: 160 })
+    expect(size({ size: { width: 100, height: 100 } })).toMatchObject({ width: 100, height: 80 })
+  })
+
   it('is asked for where there is none', () => {
     expect(refusal(figure({ is: 'svg' }))).toContain('part 1: "svg" is the text of an SVG, at most 300,000 characters.')
   })
@@ -202,17 +291,14 @@ describe('what is said of a picture that stands', () => {
       ),
     )
     expect(warnings).toEqual([
-      'ops[0] (addShape): part 1: 1 stroke was left out: only filled shapes stand. To keep a stroke, turn it into an outline in a drawing tool.',
       'ops[0] (addShape): part 1: 1 see-through shape stands solid. For the whole figure: "style": { "opacity": 0.4 } beside "parts".',
       'ops[0] (addShape): part 1: a gradient stands in its middle colour.',
     ])
   })
 
-  it.each([
-    ['a bow whose halves run against each other', '<path d="M10 10L90 70V10L10 70z" fill="#336699"/>'],
-    ['a star drawn in one line', '<path d="M50 5L71 70L16 30H84L29 70z" fill="#336699"/>'],
-  ])('says it of %s', (_what, inside) => {
-    expect(made(logo(PLATE + inside)).warnings).toEqual(['ops[0] (addShape): part 1: 1 outline crosses itself, so a part of it may be missing or filled. Unite the shape in a drawing tool.'])
+  it('says it of an outline that crosses itself thousands of times', () => {
+    const tangle = `<path fill="#336699" d="M${Array.from({ length: 400 }, (_, i) => `${(i * 37) % 97} ${(i * 53) % 79}`).join('L')}Z"/>`
+    expect(made(logo(PLATE + tangle)).warnings).toEqual(['ops[0] (addShape): part 1: 1 outline crosses itself, so a part of it may be missing or filled. Unite the shape in a drawing tool.'])
   })
 
   it.each([
@@ -253,7 +339,8 @@ describe('a picture that cannot stand', () => {
   it.each([
     ['has nothing in it', logo(''), 'part 1: this SVG cannot be used as artwork: There is nothing to draw in the artwork.'],
     ['is no SVG', figure({ is: 'svg', svg: 'loaf.svg' }), 'part 1: this SVG cannot be used as artwork: There is no <svg> element.'],
-    ['is drawn in lines', logo('<path d="M0 0H90" stroke="#000000"/>'), 'part 1: nothing in this SVG can stand in 3D: it needs filled shapes, and a photo inside an SVG does not count. It is drawn in lines: turn its strokes into outlines in a drawing tool, or send it as "artSvg" in place of "parts": it then lies flat.'],
+    ['holds a filled line and no more', logo('<path d="M0 0H90" fill="#000000"/>'), 'part 1: nothing in this SVG can stand in 3D: it needs a filled shape or a line with a width, and a photo inside an SVG does not count.'],
+    ['is one line that crosses itself thousands of times', logo(`<path fill="none" stroke="#336699" stroke-width="0.3" d="M${Array.from({ length: 400 }, (_, i) => `${(i * 37) % 97} ${(i * 53) % 79}`).join('L')}"/>`), 'part 1: 1 stroke was left out: a figure has no room for so many lines, or for one that crosses itself so often. To keep a stroke, turn it into an outline in a drawing tool.'],
     ['makes more outlines than a figure has parts', logo(squares(412)), 'part 1: this SVG makes 412 outlines, and a figure has at most 200 parts. Simplify it, or send it as "artSvg" in place of "parts": it then lies flat.'],
     ['has an outline that no simplifying makes short', logo(teeth(1200)), 'characters of path when simplified, and an outline has at most 4,000. Simplify it, or send it as "artSvg"'],
     ['says a key that an svg has not', logo(PLATE, { height: 20 }), 'part 1: "height" is not part of an svg. An svg has "is", "svg", "at", "size", "turn" and "colour".'],
@@ -329,6 +416,38 @@ describe('what many or heavy pictures may take', () => {
     expect(() => applyOps(createDocument('Bakery'), [...ops, add(logo(PLATE))])).toThrow('ops[22] (addShape): "parts" cannot be used: part 1: this batch reads more SVG than one batch may. Send the rest in another.')
   })
 
+  /** A plate with a grid of holes: each is joined to the ring and every corner is held against the others. */
+  const grille = (holes: number, k = 0) =>
+    figure({ is: 'outline', at: [0, 0, k], height: 4, path: `M0 0h99v99H0Z${Array.from({ length: holes }, (_, i) => `M${1 + (i % 22) * 4} ${1 + Math.floor(i / 22) * 4}h1v1z`).join('')}` })
+  const drawnBy = (parts: object): number => {
+    const work = svgWorkOfBatch()
+    const before = work.left
+    expect(sentParts(parts, {}, undefined, svgPartsOf(work)).ok).toBe(true)
+    return before - work.left
+  }
+
+  it('counts the outlines, the boxes and the rods of a figure on the same budget, and refuses the one that would pass it by name', () => {
+    const ops = Array.from({ length: 60 }, (_, k) => add(grille(300, k)))
+    expect(() => applyOps(createDocument('Bakery'), ops)).toThrow(
+      /^ops\[\d+\] \(addShape\): "parts" cannot be used: the figures and pictures of this batch take more work than one batch may\. Send this shape and those after it in another batch, or give its outlines fewer points and holes\.$/,
+    )
+    const work = svgWorkOfBatch()
+    work.left = 400
+    // A picture that is read within the steps, and a figure whose build is not.
+    const judged = sentParts(figure({ is: 'sphere', at: [0, 9, 0], size: [9] }), {}, undefined, svgPartsOf(work))
+    expect(judged.ok ? '' : judged.refusal).toContain('the figures and pictures of this batch take more work')
+  })
+
+  it('draws the same for a figure that is built and for one that is remembered', () => {
+    expect(drawnBy(grille(120))).toBe(drawnBy(grille(120)))
+    expect(drawnBy(grille(200))).toBeGreaterThan(2 * drawnBy(grille(100)))
+  })
+
+  it('leaves room for some thousand small figures in one batch', () => {
+    const baker = Array.from({ length: 6 }, (_, i) => ({ is: 'box', at: [i * 9, 5, 0], size: [8, 10, 8] }))
+    expect(svgWorkOfBatch().left / drawnBy(figure(...baker))).toBeGreaterThan(5000)
+  })
+
   it('draws on the budget by the lines and the points it holds against each other', () => {
     const left = (inside: string): number => {
       const work = svgWorkOfBatch()
@@ -336,7 +455,30 @@ describe('what many or heavy pictures may take', () => {
       sentParts(logo(inside), {}, undefined, svgPartsOf(work))
       return before - work.left
     }
-    expect(left(squares(400))).toBeGreaterThan(20 * left(squares(20)))
+    // Both are refused for their many outlines, once they are held against each other.
+    expect(left(squares(800))).toBeGreaterThan(2.5 * left(squares(400)))
+  })
+
+  it('counts the outlines that lie in one another where they reach out of all the others', () => {
+    /** Wedges that begin near the middle and reach out of the others, and as many loops that run the other way there. */
+    const wedges = (count: number): string => {
+      const at = (turn: number, far: number): string => `${Math.round(500 + far * Math.cos(turn))} ${Math.round(500 + far * Math.sin(turn))}`
+      const out = Array.from({ length: count }, (_, k) => (2 * Math.PI * k) / count).map((turn) => `M${at(turn + Math.PI, 9)}L${at(turn - 1.2, 480)} ${at(turn + 1.2, 480)}Z`)
+      return `<path fill="#e2572b" d="${out.join('')}${Array.from({ length: count }, (_, m) => `M 500 ${500 + (m % 5)}c0 900 900 0 0 0z`).join('')}"/>`
+    }
+    const spent = (count: number): number => {
+      const work = svgWorkOfBatch()
+      const before = work.left
+      sentParts(figure({ is: 'svg', svg: svg(wedges(count), 'viewBox="0 0 999 999"') }), {}, undefined, svgPartsOf(work))
+      return before - work.left
+    }
+    // Twice as many ask more than four times as much: each is held against all, and then sorted with those in it.
+    expect(spent(80)).toBeGreaterThan(4.3 * spent(40))
+  })
+
+  it('refuses a figure of which nothing is left, and changes no shape beside it', () => {
+    const twice = figure({ is: 'outline', at: [0, 0, 0], height: 10, path: 'M0 0h90v90h-90zM0 0h90v90h-90z' })
+    expect(() => applyOps(createDocument('Bakery'), [add(twice), add(logo(PLATE))])).toThrow('ops[0] (addShape): "parts" cannot be used: nothing of these parts can be seen: their outlines take each other away.')
   })
 
   it('writes a figure within the bounds of the form, however many points a curve is drawn with', () => {

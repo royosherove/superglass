@@ -10,7 +10,7 @@ import type { FileSolid, FileTable } from '../files/table'
 import type { Color, NodeItem, Size3 } from '../model/types'
 import { bodyModel, bodyParts } from './body'
 import { buildSolid } from './build'
-import type { BuiltSolid, SolidArrays } from './build'
+import type { BuildWork, BuiltSolid, SolidArrays } from './build'
 import { writeParts } from './parts'
 import type { ShapeParts } from './parts'
 
@@ -29,14 +29,26 @@ const byParts = new WeakMap<ShapeParts, BuiltSolid>()
 /**
  * The solid of readable parts, built once: by the parts themselves while they are the same object (a shape in
  * the document), and by their text for parts that are read again (a paste, a file opened twice).
+ *
+ * `work`: what is left of the steps of a batch, for parts that an operation sends. The solid draws on it whether it
+ * is built now or was remembered, so that a batch is judged alike each time; null where it would draw all that is left.
  */
-export function solidOf(parts: ShapeParts): BuiltSolid {
-  const known = byParts.get(parts)
-  if (known) return known
+export function solidOf(parts: ShapeParts): BuiltSolid
+export function solidOf(parts: ShapeParts, work: BuildWork): BuiltSolid | null
+export function solidOf(parts: ShapeParts, work?: BuildWork): BuiltSolid | null {
+  const built = byParts.get(parts) ?? remembered(parts, work?.left ?? Infinity)
+  if (!work) return built
+  work.left -= built?.steps ?? work.left
+  return work.left > 0 ? built : null
+}
+
+/** Finds the solid by the text of its parts, or builds it within the steps. One that was given up is not remembered. */
+function remembered(parts: ShapeParts, left: number): BuiltSolid | null {
   const text = writeParts(parts)
-  let built = byText.get(text)
-  if (built) byText.delete(text)
-  else built = buildSolid(parts)
+  const known = byText.get(text)
+  if (known) byText.delete(text)
+  const built = known ?? buildSolid(parts, left)
+  if (!built) return null
   // Asked for last, let go last.
   byText.set(text, built)
   if (byText.size > REMEMBERED) byText.delete(byText.keys().next().value as string)

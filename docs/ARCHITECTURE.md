@@ -5124,6 +5124,11 @@ the drawing, in one undo step, by the table of `src/model/notations.ts`, and say
 others stay; ticked where every shape that has a counterpart is written so; greyed with its reason where no shape
 would turn; no key; in the View menu, under "Icon set", the submenu "Notation" holds the four as "C4 model", "Threat
 model", "Plain shapes" and "As it was"; `src/commands/defs/writeAs.ts`)
+· `shape.standUp` ("Stand it up in 3D": the SVG picture of the selected shape becomes a solid body by the reader of the
+part `svg`, in the colours that the shape shows and as large as it lay) and `shape.layFlat` ("Lay it flat": a body whose
+parts are all upright outlines is written as a flat picture again, from those outlines): each runs the operation
+`updateShape`, in one undo step; greyed with its reason; no key; a row under "More" of the right-click menu and a button
+under the shape's artwork in its options, on such a shape alone; `src/commands/defs/standPicture.ts`, `uprightOutlines.ts`.
 Insert a block… (`insert.block`, no chord; Insert, Connected shape, the last row): a part of a factory lands at the
 selection, wired, with its steps in the stories, in one undo step. `planInsert` and `applyInsert`
 (src/model/block.ts) lay the block's diagram under a holder shape and bring it out by the unwrap's own plan; between

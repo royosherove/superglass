@@ -23,8 +23,10 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     return made
   }) as typeof real.mkdir
   const writeFile = (async (file: Parameters<typeof real.writeFile>[0], ...more: [Parameters<typeof real.writeFile>[1], Parameters<typeof real.writeFile>[2]?]) => {
-    const step = steps.beforeLaid.get(String(file))
-    steps.beforeLaid.delete(String(file))
+    // The bytes of a file go beside its name first: such a writing is known by its folder.
+    const at = String(file).endsWith('.tmp') ? path.dirname(String(file)) : String(file)
+    const step = steps.beforeLaid.get(at)
+    steps.beforeLaid.delete(at)
     await step?.()
     return real.writeFile(file, ...more)
   }) as typeof real.writeFile
@@ -91,12 +93,12 @@ describe.skipIf(process.platform === 'win32')('an export whose writing is refuse
     const [honestAtItsFile, refusedHasEnded] = [new Promise<void>((resolve) => (reached = resolve)), new Promise<void>((resolve) => (ended = resolve))]
     // The refused writing has made the folder: the honest one comes up to its file, and waits there until the refused one has ended.
     steps.beforeLaid.set(path.join(fresh, `${TOO_LONG}.svg`), async () => {
+      steps.beforeLaid.set(fresh, async () => {
+        reached()
+        await refusedHasEnded
+      })
       honest = asks({ format: 'svg', path: 'fresh/loaf' })
       await honestAtItsFile
-    })
-    steps.beforeLaid.set(path.join(fresh, 'loaf.svg'), async () => {
-      reached()
-      await refusedHasEnded
     })
     expect((await asks({ format: 'svg', path: `fresh/${TOO_LONG}` })).isError).toBe(true)
     expect(existsSync(fresh)).toBe(false)

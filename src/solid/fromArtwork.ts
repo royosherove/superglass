@@ -1,8 +1,9 @@
 /**
- * A PICTURE THAT STANDS: the filled parts of an artwork as raised outlines, the form a figure is kept in
- * (./parts.ts). Whoever calls it has read the picture already; nothing of its text comes this far.
+ * A PICTURE THAT STANDS: the fills and the lines of an artwork as raised outlines, the form a figure is kept in
+ * (./parts.ts). A line with a width is a band as wide as it is (./band.ts), over the fill that it runs round.
+ * Whoever calls it has read the picture already; nothing of its text comes this far.
  *
- * One outline for each filled region, with its own holes. The picture is measured by what it draws and not by its
+ * One outline for each region that is painted, with its own holes. The picture is measured by what it draws and not by its
  * frame: it is fitted into the width and the height that were asked for, never stretched, and stood about its
  * middle. A colour drawn over another begins a step further out and ends a step further out, so that no two colours
  * share a face, seen from the front, from behind or in the flat view.
@@ -14,7 +15,9 @@ import { flattenElement, flattenPath, pointInRing, ringArea, toRegions } from '.
 import type { Point, Region, Ring } from '../art/flatten'
 import type { ArtElement, Artwork } from '../art/parse'
 import { simplifyRing } from '../art/relief'
+import { APART, asPainted, united } from '../art/unite'
 import type { Color } from '../model/types'
+import { bandOf } from './band'
 import { crosses, turner, turnOf } from './build'
 import { PARTS_LIMITS } from './parts'
 import type { ShapePart, Triple } from './parts'
@@ -33,7 +36,8 @@ export interface Stance {
 }
 
 export type StoodUp =
-  | { ok: true; parts: ShapePart[]; colours: Color[]; said: string[] }
+  /** `drawn`: how wide and how deep what stands is drawn in the picture, its lines with their width: the frame may be wider. */
+  | { ok: true; parts: ShapePart[]; colours: Color[]; said: string[]; drawn: { width: number; depth: number } }
   | { ok: false; problem: string }
 
 /** The longer side of a picture that nobody gave a size, and how thick it is for that. */
@@ -49,11 +53,16 @@ const MOST_LINES = 1000
 const MOST_POINTS = 100_000
 /** Points held against each other for one step of the work of a batch. */
 const HELD_A_STEP = 256
+/** Points of rings that are sorted into one another for one step. */
+const NESTED_A_STEP = 64
 /** Points of curves that are drawn for one step. */
-const POINTS_DRAWN_A_STEP = 8
+const POINTS_DRAWN_A_STEP = 1
 
 /** A loop that an outline makes by crossing itself is said where it is this share of the picture: a smaller one is a rounded number's. */
 const LOOP_SAID = 0.001
+
+/** How far a round corner or end of a line is drawn from the true circle, for a picture that stands in its usual size. */
+const ROUND = 0.2
 
 /** How little of a picture faces the reader, as a share of all of it, where the answer says so. */
 const EDGE_ON = 0.35
@@ -63,7 +72,7 @@ const TOLERANCES = [0.0004, 0.001, 0.002, 0.004] as const
 /** Characters of path that all the outlines of a picture may have: what is left of the form is for what stands around them. */
 const ALL_PATHS = PARTS_LIMITS.text * 0.8
 
-/** One filled element: its regions, its colour and how many colours it lies over. */
+/** What one fill or one line paints: its regions, its colour and how many colours it lies over. */
 interface Fill {
   regions: Region[]
   colour: Color
@@ -80,14 +89,21 @@ interface Extent {
 
 /** Stands a picture up, or says why it cannot stand. `work` is what is left of the steps of a batch. */
 export function standUp(art: Artwork, stance: Stance, work: { left: number }): StoodUp {
-  const refused = (problem: string): StoodUp => ({ ok: false, problem })
-  const filled = art.elements.filter((e) => e.fill !== null)
+  const stood = standing(art.elements, art, stance, work)
+  const fills = art.elements.filter((e) => e.fill !== null).map((e): ArtElement => ({ ...e, stroke: null }))
   const lines = art.elements.filter((e) => e.stroke !== null).length
-  if (filled.length === 0) return refused(words.svgStandsNot(lines > 0))
+  if (stood.ok || work.left <= 0 || lines === 0 || fills.length === 0) return stood
+  // With its lines it is more than a figure takes: its fills may stand alone, as the answer then says.
+  const alone = standing(fills, art, stance, work)
+  return alone.ok ? { ...alone, said: [words.svgLinesLeftOut(lines), ...alone.said] } : stood
+}
 
+function standing(elements: readonly ArtElement[], art: Artwork, stance: Stance, work: { left: number }): StoodUp {
+  const refused = (problem: string): StoodUp => ({ ok: false, problem })
   // An icon counts in 24 units and stands ten times as large: its curves are drawn for the size at which it stands.
-  const closer = Math.max(1, USUAL_SIDE / Math.max(art.width, art.depth))
-  const drawn = filled.map((e) => ({ e, rings: flattenElement(e.tag, e.geometry, closer).filter((ring) => ring.points.length >= 3) }))
+  const side = Math.max(art.width, art.depth)
+  const closer = Math.max(1, USUAL_SIDE / side)
+  const drawn = elements.map((e) => ({ e, rings: flattenElement(e.tag, e.geometry, closer) }))
   const rings = drawn.reduce((sum, { rings: own }) => sum + own.length, 0)
   const points = drawn.reduce((sum, { rings: own }) => sum + pointsOf(own), 0)
   work.left -= Math.ceil(points / POINTS_DRAWN_A_STEP)
@@ -98,13 +114,28 @@ export function standUp(art: Artwork, stance: Stance, work: { left: number }): S
 
   // The outlines that no region stands for: they cross themselves so that their halves run against each other.
   let lost = 0
+  // The lines that no band stands for: they cross themselves too often to be taken apart.
+  let tangled = 0
   const fills = drawn.flatMap(({ e, rings: own }): Fill[] => {
-    const { regions, lost: some } = regionsOf(own, e.fillRule, work)
-    lost += some
-    return regions.length === 0 ? [] : [{ regions, colour: e.fill as Color, box: extentOf(regions.flatMap(({ outer }) => outer)), level: 0 }]
+    const painted: Fill[] = []
+    if (work.left <= 0) return painted
+    const paint = (regions: Region[], colour: Color): void => {
+      if (regions.length > 0) painted.push({ regions, colour, box: extentOf(regions.flatMap(({ outer }) => outer)), level: 0 })
+    }
+    if (e.fill !== null) {
+      const { regions, lost: some } = regionsOf(own.filter((ring) => ring.points.length >= 3), e.fillRule, side, work)
+      lost += some
+      paint(regions, e.fill)
+    }
+    if (e.stroke !== null) {
+      const band = bandOf(own.map((ring) => plain(ring, side * TOLERANCES[0], work)), { width: e.strokeWidth, cap: e.lineCap, join: e.lineJoin, tolerance: ROUND / closer }, work)
+      if (!band) tangled++
+      else paint(toRegions(band.map((points) => ({ points, closed: true }))), e.stroke)
+    }
+    return painted
   })
   if (work.left <= 0) return refused(words.SVG_SPENT)
-  if (fills.length === 0) return refused(lost > 0 ? words.svgCrossed(lost) : words.svgStandsNot(lines > 0))
+  if (fills.length === 0) return refused(lost > 0 ? words.svgCrossed(lost) : tangled > 0 ? words.svgLinesLeftOut(tangled) : words.SVG_STANDS_NOT)
   const count = fills.reduce((sum, { regions }) => sum + regions.length, 0)
   if (count > PARTS_LIMITS.parts) return refused(words.svgOutlines(count, PARTS_LIMITS.parts))
 
@@ -120,7 +151,7 @@ export function standUp(art: Artwork, stance: Stance, work: { left: number }): S
   const highest = levelled(fills)
   const step = highest > 0 ? Math.min(thick * STEP, (thick * ALL_STEPS) / highest) : 0
   const place = placing(stance, [wide * scale, tall * scale, thick])
-  const said = notKept(art.elements, written.simplified, lost + crossed(written.paths.flat(), wide * tall * scale * scale, work))
+  const said = notKept(elements, tangled, written.simplified, lost + crossed(written.paths.flat(), wide * tall * scale * scale, work))
   if (place.edgeOn) said.push(words.SVG_EDGE_ON)
   const parts = fills.flatMap(({ colour, level }, index): ShapePart[] =>
     written.paths[index].map((path) => ({
@@ -132,7 +163,7 @@ export function standUp(art: Artwork, stance: Stance, work: { left: number }): S
       colour: stance.colour ?? colour,
     })),
   )
-  return { ok: true, parts, colours: [...new Set(parts.map((part) => part.colour as Color))], said }
+  return { ok: true, parts, colours: [...new Set(parts.map((part) => part.colour as Color))], said, drawn: { width: wide, depth: tall } }
 }
 
 const pointsIn = (rings: ReadonlyArray<readonly Point[]>): number => rings.reduce((sum, ring) => sum + ring.length, 0)
@@ -150,11 +181,10 @@ function extentOf(points: readonly Point[]): Extent {
 }
 
 /** What of a picture does not stand, or not as it is painted: a sentence each. */
-function notKept(elements: readonly ArtElement[], simplified: boolean, crossing: number): string[] {
-  const lines = elements.filter((e) => e.stroke !== null).length
-  const seeThrough = elements.filter((e) => e.fill !== null && e.opacity < 0.995).length
+function notKept(elements: readonly ArtElement[], tangled: number, simplified: boolean, crossing: number): string[] {
+  const seeThrough = elements.filter((e) => e.opacity < 0.995).length
   return [
-    ...(lines > 0 ? [words.svgLinesLeftOut(lines)] : []),
+    ...(tangled > 0 ? [words.svgLinesLeftOut(tangled)] : []),
     ...(seeThrough > 0 ? [words.svgSeeThrough(seeThrough)] : []),
     ...(elements.some((e) => e.run) ? [words.SVG_GRADIENTS] : []),
     ...(crossing > 0 ? [words.svgCrossed(crossing)] : []),
@@ -163,12 +193,15 @@ function notKept(elements: readonly ArtElement[], simplified: boolean, crossing:
 }
 
 /**
- * The filled regions of an element. `toRegions` asks of each ring where its first point lies, and takes a ring that
+ * The filled regions of an element. Rings that cross or touch are united first, so that a door on the bottom edge of
+ * a house is cut out of it. Of others `toRegions` asks of each ring where its first point lies, and takes a ring that
  * begins inside another and runs the same way for a part of that one. Here such a ring that reaches out of all the
  * others is a region of its own, with the holes that lie in it: what it paints beyond them would be missing.
  * `lost`: how many rings have no area by which they could be one.
  */
-function regionsOf(rings: readonly Ring[], rule: ArtElement['fillRule'], work: { left: number }): { regions: Region[]; lost: number } {
+function regionsOf(rings: readonly Ring[], rule: ArtElement['fillRule'], side: number, work: { left: number }): { regions: Region[]; lost: number } {
+  const meeting = united(rings.map((ring) => ring.points), asPainted(rule, side), work)
+  if (meeting !== null && meeting !== APART) return { regions: toRegions(meeting.map((points) => ({ points, closed: true }))), lost: 0 }
   const flat = rings.filter((ring) => Math.abs(ringArea(ring.points)) < 1e-9)
   const lost = flat.filter((ring) => ring.points.some((p, i) => i > 1 && Math.abs(turnOf(ring.points[0], ring.points[1], p)) > 1e-9)).length
   const regions = toRegions(rings.filter((ring) => !flat.includes(ring)), rule)
@@ -183,6 +216,9 @@ function regionsOf(rings: readonly Ring[], rule: ArtElement['fillRule'], work: {
     if (ring.points.every((p) => others.some((other) => pointInRing(other.points, p)))) continue
     const way = Math.sign(ringArea(ring.points))
     const inIt = others.filter((other) => Math.sign(ringArea(other.points)) === -way && pointInRing(ring.points, other.points[0]))
+    // Each of these is asked for a dozen of its corners which of the others it lies in.
+    work.left -= Math.ceil(((inIt.length + 1) * (ring.points.length + pointsOf(inIt))) / NESTED_A_STEP)
+    if (work.left <= 0) break
     regions.push(...toRegions([ring, ...inIt], rule))
   }
   return { regions, lost }
@@ -256,6 +292,15 @@ function pathOf({ outer, holes }: Region, tolerance: number, work: { left: numbe
   if (back.length === 1 && back[0].holes.length === kept.length) return path
   const whole = [outer, ...holes].map(written).join('')
   return whole.length <= PARTS_LIMITS.pathChars ? whole : path
+}
+
+/** A line with no more points than it needs to be drawn: a curve comes in more stretches than its band shows. */
+function plain({ points, closed }: Ring, tolerance: number, work: { left: number }): Ring {
+  const near = points.length > 3 ? thinned(points, tolerance) : points
+  // An open line keeps its end.
+  if (!closed && near !== points && near[near.length - 1] !== points[points.length - 1]) near.push(points[points.length - 1])
+  work.left -= Math.ceil((near.length * near.length) / HELD_A_STEP)
+  return { points: work.left <= 0 ? near : simplifyRing(near, tolerance, near.map((_, i) => !closed && i === near.length - 1)), closed }
 }
 
 /** A ring without the points that stand closer than the tolerance to the one kept before them. */

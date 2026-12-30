@@ -1,5 +1,5 @@
 import type { ArchDocument, ID } from '../model/types'
-import { show } from './fields'
+import { MOST_IDS_SHOWN, show, showSome } from './fields'
 
 /**
  * THE ONE READER of what a read was asked: the words that go with a question that changes nothing (the check of
@@ -110,6 +110,19 @@ export function insideNamed(sub: { id: ID; name: string }): string {
 const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase()
 
 /**
+ * The diagram inside a shape that a word names, by its id or else by its name in any capitals: its id, undefined
+ * where the word names none. `field` is how a refusal calls the word.
+ * @throws AskedError for a name that several of them bear, with the id of each
+ */
+export function insideAsked(doc: ArchDocument, word: string, field: string): ID | undefined {
+  const subs = Object.values(doc.diagrams ?? {})
+  if (subs.some((sub) => sub.id === word)) return word
+  const named = subs.filter((sub) => same(sub.name, word))
+  if (named.length > 1) throw new AskedError(`${field} ${show(word)} is the name of ${named.length} diagrams inside shapes (${showSome(named, (sub) => sub.id, MOST_IDS_SHOWN)}): use the id.`)
+  return named[0]?.id
+}
+
+/**
  * Which diagram the check was asked for: `undefined` for every diagram, `null` for the main one, else the id of
  * a diagram inside. "main" is ALWAYS the main diagram: a diagram inside that is itself named "main" is asked by its id.
  * @throws AskedError for a word that names no diagram, with every diagram there is
@@ -118,12 +131,9 @@ export function diagramAsked(doc: ArchDocument, asked: CheckAsked): ID | null | 
   const word = asked.diagram
   if (word === undefined) return undefined
   if (word === MAIN_DIAGRAM) return null
+  const inside = insideAsked(doc, word, 'The check\'s "diagram"')
+  if (inside !== undefined) return inside
   const subs = Object.values(doc.diagrams ?? {})
-  const byId = subs.find((sub) => sub.id === word)
-  if (byId) return byId.id
-  const named = subs.filter((sub) => same(sub.name, word))
-  if (named.length === 1) return named[0].id
-  if (named.length > 1) throw new AskedError(`The check's "diagram" "${word}" is the name of ${named.length} diagrams inside shapes (${named.map((sub) => sub.id).join(', ')}): use the id.`)
   const there = subs.length === 0 ? 'This drawing has no diagram inside a shape' : `The diagrams inside shapes: ${subs.map(insideNamed).join(', ')}`
   throw new AskedError(`The check's "diagram" ${show(word)} is no diagram of this drawing. It takes "${MAIN_DIAGRAM}", or a diagram inside a shape by its id or its name. ${there}. Leave "diagram" out to check them all.`)
 }

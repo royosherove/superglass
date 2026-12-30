@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
-import { constants, createReadStream, fstatSync } from 'node:fs'
+import { constants, createReadStream, fstatSync, rmSync } from 'node:fs'
 import type { Stats } from 'node:fs'
-import { access, lstat, mkdir, open, readlink, realpath, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises'
+import { access, chmod, link, lstat, mkdir, open, readlink, realpath, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as later } from 'node:timers/promises'
@@ -492,8 +492,9 @@ async function foldersMadeFor(target: string): Promise<MadeFolders> {
 /**
  * Writes exported bytes, creating the folder when needed. Returns the absolute path.
  * `replace: false` is for a name that the person did not type: the file is only ever made new.
+ * The bytes are written beside the name and laid at it when they are all there: a writing that is stopped or
+ * that fails on the way leaves what stood.
  * A writing that is refused before its file is made takes the folders that it made away again (`takenAway`).
- * One that fails after the file was made leaves the file as far as it was written, and the folders with it.
  * Where the folder is gone at the open, taken away by another writing that was refused, it is made again once.
  * @throws CliError (exit 4) when `replace` is false and something is there already, or when the name is a link, to a file, a folder or nothing: nothing is written
  */
@@ -513,11 +514,46 @@ export async function writeOutput(file: string, bytes: Uint8Array, { replace }: 
   return target
 }
 
+/**
+ * What a system or a disk says where a file cannot be made beside a name or laid at it from there: a folder that
+ * takes no new file, a name that is a disk of its own, a disk without a second name for a file, a name too long.
+ */
+const NOT_FROM_BESIDE: ReadonlySet<string | undefined> = new Set(['EACCES', 'EPERM', 'EROFS', 'EBUSY', 'EXDEV', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EINVAL', 'EMLINK', 'ENOENT', 'ENOTDIR', 'ENAMETOOLONG'])
+
+/**
+ * Writes the bytes to a file beside a name and lays that at the name in one step. False where the disk does not
+ * take that. `stood`: the file that is replaced, whose rights the new one has; with none the name must be free.
+ * @throws the failure of the disk, EEXIST where the name is not free; what stood is as it was
+ */
+async function laidFromBeside(target: string, bytes: Uint8Array, replace: boolean, stood: Stats | undefined): Promise<boolean> {
+  const beside = path.join(path.dirname(target), `.${randomBytes(6).toString('hex')}.tmp`)
+  // Where the command is ended in the middle, what lies beside goes with it.
+  const away = (): void => rmSync(beside, { force: true })
+  process.once('exit', away)
+  try {
+    await writeFile(beside, bytes, { flag: 'wx', mode: stood === undefined ? 0o666 : stood.mode & 0o600 })
+    if (stood !== undefined) await chmod(beside, stood.mode & 0o777)
+    if (replace) await rename(beside, target)
+    else await link(beside, target)
+    return true
+  } catch (error) {
+    if (NOT_FROM_BESIDE.has((error as NodeJS.ErrnoException).code)) return false
+    throw error
+  } finally {
+    process.off('exit', away)
+    await rm(beside, { force: true }).catch(() => undefined)
+  }
+}
+
 /** Lays the bytes at a name whose folder stands: the one step of `writeOutput` that writes. */
 async function laidAt(target: string, bytes: Uint8Array, replace: boolean): Promise<void> {
+  const stood = await lstat(target).catch(() => undefined)
   // The look is all that a system without the flag has; elsewhere the open refuses a link that appears after it.
-  if (replace && (await lstat(target).then((found) => found.isSymbolicLink(), () => false))) throw throughALink(target)
+  if (replace && stood?.isSymbolicLink()) throw throughALink(target)
+  // A pipe or a device is written into, and a file that may not be written to is refused by the open below.
+  const takesAFile = stood === undefined || (stood.isFile() && (await access(target, constants.W_OK).then(() => true, () => false)))
   try {
+    if (takesAFile && (await laidFromBeside(target, bytes, replace, stood))) return
     // 'wx' makes the file or fails in one step, so a file that appears after any look is not written over either.
     await writeFile(target, bytes, { flag: replace ? REPLACING : 'wx' })
   } catch (error) {

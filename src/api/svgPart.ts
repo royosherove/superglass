@@ -37,6 +37,7 @@ export function svgParts(work: SvgWork, own?: string): SvgParts {
   return {
     said,
     text: PARTS_LIMITS.text + ARTWORK_MAX,
+    work,
     came: () => (parts > 0 ? { parts, colours: colours.size } : undefined),
     outlines(part, number) {
       const say = partWords(number)

@@ -279,6 +279,9 @@ const WAYS: AgentWayTable['ways'] = {
   'style.gradient': { op: 'updateShape' },
   // The person chooses a file of their computer; an agent names a picture of the drawing or brings its card in the style of the shape.
   'style.picture': { op: 'updateShape' },
+  // The part "svg" stands the picture of the shape up; "artSvg" gives it a flat one.
+  'shape.standUp': { op: 'updateShape' },
+  'shape.layFlat': { op: 'updateShape' },
   'style.line.auto': { op: 'updateConnector' },
   'style.line.ink': { op: 'updateConnector' },
   'style.line.white': { op: 'updateConnector' },

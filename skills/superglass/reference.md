@@ -91,6 +91,7 @@ on standard error), `--server <url>`, `--dir <folder>` and `--help`.
 | `export <diagram> --format <fmt> --out <file> […]` | export; see [Export options](#export-options) |
 | `embed <diagram> [<diagram> …] \| --all [--head \| --body] [--view 2d\|3d] [--play auto] [--screen phone\|computer] [--height <pixels>] [--out <file.html> [--title <text>] [--offline]]` | the block of HTML that shows the diagram live in a web page; `--head` prints the script line alone and takes no diagram, `--body` the element alone, `--out` writes one page: of one diagram, or of several with each live under its name (`--every-level` is not taken: the page shows every level); with `--offline` the viewer stands beside it, so the page opens with no internet; see `embed.md` |
 | `screenshot <diagram> --out <file.png> [--view 3d\|2d] [--camera <name>]` | a 1600 x 1000 picture to look at |
+| `screenshot <diagram> … \| --all [--every-level] --sheet --out <file.png>` | all of them in one picture, up to 20, with the name and the id under each; more go to `<file>-2.png`, which replaces a file of that name |
 | `factory`, `scenarios`, `scenario`, `run`, `pattern`, `view <diagram> scenario <name>`, `export --what`, `screenshot --scenario` | the diagram as a factory that runs: see `factories.md` |
 | `catalogue [--group <section>] [--search <words> …] [--kinds] [--all] [--packs] [--pack <folder>]` | the shape kinds and the sections of concepts, or with `--all` every concept; several `--search` in one call are each answered; the packs of shapes, or one |
 | `extend [--page] [--json]` | what can be added to the app (a pack, and each kind of extension), who makes it and where its steps are; `--page` prints `extend.md` |
@@ -837,11 +838,11 @@ saves it as a file of 6 slots and 1 form with nothing left out.
 | --- | --- | --- | --- |
 | `--view 2d\|3d` | `mode` | pictures, video | the flat view from above, or 3D (default) |
 | `--camera <name>` | `view` | pictures, video | `iso` (default), `top`, `front`, `side`, or a saved view's name or id; the picture is fitted to the whole diagram as that camera sees it |
-| `--width`, `--height` | `width`, `height` | pictures, video | pixels (pictures default 3200 x 2000, video 1920 x 1080, a gif 960 x 540): the frame in which the fitted picture is centred |
+| `--width`, `--height` | `width`, `height` | pictures, video | pixels (pictures default 3200 x 2000, video 1920 x 1080, a gif 960 x 540): the frame in which the fitted picture is centred. `--height auto`: the height that fits the drawing (pictures of a whole diagram) |
 | `--scale <n>` | `scale` | pictures | a multiple of the 1600 x 1000 stage (default 2) |
 | `--background <c>` | `background` | all | `document` (default), `transparent`, or a colour; a transparent picture is inked for a light page, so for a dark page give its colour |
 | `--theme dark\|light` | `theme` | pictures | label inks on a transparent background |
-| `--in <g1>` | `diagram` | all | export the diagram inside a shape |
+| `--in <g1>` | `diagram` | all | export the diagram inside a shape, by its id or its name |
 | `--[no-]include-inside` | `includeSubDiagrams` | pptx, pdf | a section per sub-diagram (default on) |
 | `--[no-]include-view` | `includeView` | pptx, pdf | open with a picture of the 3D view (pdf: on; pptx: off) |
 | `--[no-]per-layer` | `perLayer` | pptx, pdf | a slide or page per layer (default on) |
@@ -999,8 +1000,8 @@ over the other, the one in front needs the greater `height`, or the flat view sh
 SVG do not trace it: send its text as one part, `{ "is": "svg", "svg": "<svg …>" }`. It stands up in its own colours,
 with its holes. From a file, by the command line: `superglass add-shape <diagram> --svg logo.svg --standing` (without
 `--standing` it lies flat); by MCP, read the file and send its text. If you need them: `size` `[width, height, how thick]`, `at` (its middle), `turn`, `colour` (one for all
-of it). Only filled shapes stand; a warning says what was left out. A logo that lies flat is `artSvg`. On `updateShape` of a
-shape that has an `artSvg`, `{ "is": "svg" }` alone stands that picture up. A lego person is
+of it). Filled shapes stand, and lines as wide as they are drawn; a warning says what was left out. A logo that lies
+flat is `artSvg`. On `updateShape` of a shape that has an `artSvg`, `{ "is": "svg" }` alone stands that picture up. A lego person is
 two boxes for the legs, a box for the body, two cylinders for the arms and a cylinder for the head. The answer says
 the size it was given (the base the
 figure stands on, where connectors end); `"size"` beside `"parts"` makes it smaller or larger; `updateShape` with

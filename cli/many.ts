@@ -84,9 +84,24 @@ export interface Ran {
   of: number
   done: number
   failed: readonly string[]
-  /** What was left when the run stopped. */
+  /** What was left when the run ended before its last item. */
   notTried: number
+  /** Whether the command was stopped from outside before it had ended. */
+  stopped: boolean
 }
+
+/** How a run goes, where it is not one item after the other to the last. */
+export interface Pace {
+  /** How many items are worked on at a time: one where it is not said. */
+  atOnce?: number
+  /** Ends the run as it stands: no item is begun any more, and none that is being worked on is waited for. */
+  stop?: AbortSignal
+  /** A clock in thousandths of a second. With it, a run whose rest will take more than a minute says so after its third item. */
+  clock?: () => number
+}
+
+/** A text of several lines as one entry of a run: the lines under its first are set in, so that each line at the edge is the command's own. */
+export const setIn = (text: string): string => text.replace(/\r\n?|\n/g, '\n  ')
 
 /** Labels for the last line: the first of them, each short, since the line of each has named it whole. */
 export const labelsSaid = (labels: readonly string[]): string => showSome(labels, (label) => (label.length > LONGEST_SHOWN ? `${cutTo(label, LONGEST_SHOWN)}…` : label))
@@ -94,43 +109,101 @@ export const labelsSaid = (labels: readonly string[]): string => showSome(labels
 /** A refusal that the next would meet too: nothing answers, something the command needs is not there, or the command line is wrong. */
 export const failsForAll = ({ exit }: CliError): boolean => exit === EXIT.unavailable || exit === EXIT.usage
 
+/** An item that has ended: with its answer, or refused. */
+type Ended = { answer: Outcome } | { failure: CliError }
+
+const ended = (item: Item): Promise<Ended> =>
+  item.run().then(
+    (answer) => ({ answer }),
+    (error: unknown) => ({ failure: toCliError(error) }),
+  )
+
+const aborted = (stop: AbortSignal | undefined): Promise<void> =>
+  new Promise((resolve) => {
+    if (stop?.aborted) resolve()
+    else stop?.addEventListener('abort', () => resolve(), { once: true })
+  })
+
+/** How long the rest of a run will take, for one that has more than a minute to go. */
+function restSaid(left: number, thousandths: number): string | undefined {
+  const minutes = Math.round(thousandths / 60_000)
+  return thousandths <= 60_000 ? undefined : `Note: ${left} more, about ${minutes} minute${minutes === 1 ? '' : 's'} at this pace.`
+}
+
 /**
- * Works on each item, one after the other. The line of each is written when it is done, so a run that is cut off
- * has said how far it came. One that is refused is said in its place and the run goes on; a refusal that all
- * would meet ends it. The last line, `end`, counts. Under `--json` the answer is one object, also where one was
- * refused. The exit code is that of the first refusal, else the first that an answer has.
+ * Works on each item, in their order: one after the other, or `atOnce` at a time. The line of each is written when
+ * it is done and those before it are, so a run that is cut off has said how far it came. One that is refused is
+ * said in its place and the run goes on; a refusal that all would meet ends it. The last line, `end`, counts.
+ * Under `--json` the answer is one object, also where one was refused. The exit code is that of the first
+ * refusal, else the first that an answer has.
  */
-export async function oneByOne({ io, json }: Context, items: readonly Item[], end: (ran: Ran) => string): Promise<Outcome> {
+export async function oneByOne({ io, json }: Context, items: readonly Item[], end: (ran: Ran) => string, { atOnce = 1, stop, clock }: Pace = {}): Promise<Outcome> {
+  const all: Array<Ended | undefined> = items.map(() => undefined)
   const results: Array<Record<string, unknown>> = []
   const failed: string[] = []
+  let begun = 0
+  let said = 0
+  /** Set once an item met what the next would meet too: nothing is begun after it. */
+  let over = false
+  let endedBy: string | undefined
   let refusal: ExitCode | undefined
   let found: ExitCode = EXIT.ok
-  let notTried = 0
-  for (const [at, { label, named, run }] of items.entries()) {
-    try {
-      const answer = await run()
-      results.push({ ...named, ok: true, ...(answer.json as Record<string, unknown>) })
-      if (found === EXIT.ok) found = answer.exit ?? EXIT.ok
-      if (!json) sayOne(io, label, answer)
-    } catch (error) {
-      const failure = toCliError(error)
-      const left = items.length - at - 1
-      failed.push(label)
-      refusal ??= failure.exit
-      results.push({ ...named, ok: false, error: failure.message, exit: failure.exit, ...failure.details })
-      if (left > 0 && failsForAll(failure)) {
-        notTried = left
-        if (!json) io.err(`${NAME.failure}${failure.message}\nStopped at ${label}: ${left} not tried.`)
-        break
+
+  const sayRefused = (label: string, failure: CliError, last: boolean): void => {
+    // Those that were being worked on beside it met the same: the last line names them.
+    if (failure.message === endedBy) return
+    if (last || !failsForAll(failure)) {
+      if (!json) io.out(`${label}: not done: ${setIn(failure.message)}`)
+      return
+    }
+    endedBy ??= failure.message
+    const left = items.length - begun
+    if (!json) io.err(`${NAME.failure}${setIn(failure.message)}\nStopped at ${label}${left > 0 ? `: ${left} not tried` : ''}.`)
+  }
+  const say = (at: number, one: Ended): void => {
+    const { label, named } = items[at]
+    if ('answer' in one) {
+      results.push({ ...named, ok: true, ...(one.answer.json as Record<string, unknown>) })
+      if (found === EXIT.ok) found = one.answer.exit ?? EXIT.ok
+      if (!json) sayOne(io, label, one.answer)
+      return
+    }
+    const { failure } = one
+    failed.push(label)
+    refusal ??= failure.exit
+    results.push({ ...named, ok: false, error: failure.message, exit: failure.exit, ...failure.details })
+    sayRefused(label, failure, at === items.length - 1)
+  }
+
+  const from = clock?.() ?? 0
+  let count = 0
+  const work = async (): Promise<void> => {
+    while (begun < items.length && !over && stop?.aborted !== true) {
+      const at = begun++
+      const one = await ended(items[at])
+      if (stop?.aborted) return
+      all[at] = one
+      if ('failure' in one && failsForAll(one.failure)) over = true
+      for (let next = all[said]; next !== undefined; next = all[said]) say(said++, next)
+      count += 1
+      if (count === 3 && clock && !over) {
+        const left = items.length - count
+        const note = restSaid(left, ((clock() - from) / count) * left)
+        if (note !== undefined) io.err(note)
       }
-      if (!json) io.out(`${label}: not done: ${failure.message}`)
     }
   }
-  const ran: Ran = { of: items.length, done: results.length - failed.length, failed, notTried }
+  await Promise.race([Promise.all(Array.from({ length: Math.min(atOnce, items.length) }, work)), aborted(stop)])
+  const stopped = stop?.aborted === true
+  // Of a run that was stopped, what had ended behind an item that had not.
+  for (const [at, one] of all.entries()) if (at >= said && one !== undefined) say(at, one)
+
+  const notTried = items.length - results.length
+  const ran: Ran = { of: items.length, done: results.length - failed.length, failed, notTried, stopped }
   return {
-    json: { of: ran.of, done: ran.done, failed: failed.length, ...(notTried > 0 ? { notTried } : {}), results },
+    json: { of: ran.of, done: ran.done, failed: failed.length, ...(notTried > 0 ? { notTried } : {}), ...(stopped ? { stopped } : {}), results },
     text: end(ran),
-    exit: refusal ?? found,
+    exit: refusal ?? (stopped ? EXIT.failed : found),
   }
 }
 

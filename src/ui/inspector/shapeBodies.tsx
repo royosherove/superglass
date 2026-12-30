@@ -1,8 +1,11 @@
-import { Bold, FileUp, Italic, Shapes } from 'lucide-react'
+import { Bold, Box, FileUp, Italic, Shapes, Square } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { artworkFor, hasOfficialArt } from '../../art'
 import { MAX_HEIGHT, MIN_HEIGHT } from '../../commands/arrange'
+import { hasOwnPicture, hasStandingPicture, whyNotFlat, whyNotStand } from '../../commands/defs/standPicture'
+import { LAY_FLAT, STAND_UP, STAND_WORDS } from '../../commands/defs/standPictureWords'
 import { HEIGHT_ROW, layerReached, standsThrough, TEXT_HAS_NO_HEIGHT } from '../../commands/heightSays'
+import { runCommand } from '../../commands/registry'
 import { barLength, isSankeyBar } from '../../geometry/sankeyBar'
 import { kindHasBody } from '../../geometry/shapes3d'
 import { ACCOUNT_ID_MAX_LENGTH, isAccountZone } from '../../model/accountId'
@@ -385,6 +388,8 @@ function Artwork({ nodes, background }: { nodes: NodeItem[]; background: Color }
       {hasOfficialArt(node) && <p className="insp-note">{makersIconSays(1)}</p>}
       {/* A picture from a shape theme changes with the theme; only a shape's own picture is its to replace. */}
       {node.artSvg !== undefined && <ReplaceArtwork node={node} />}
+      {hasOwnPicture(node) && <StandButton id={STAND_UP} whyNot={whyNotStand} />}
+      {hasStandingPicture(node) && <StandButton id={LAY_FLAT} whyNot={whyNotFlat} />}
     </>
   )
 }
@@ -411,6 +416,18 @@ function ReplaceArtwork({ node }: { node: NodeItem }) {
     </Button>
   )
   return whyFrozen ? <Tooltip content={whyFrozen}>{button}</Tooltip> : button
+}
+
+/** Stands the shape's own picture up in 3D, or lays it flat again: the command, in its words, greyed with its reason. */
+function StandButton({ id, whyNot }: { id: typeof STAND_UP | typeof LAY_FLAT; whyNot: () => string | undefined }) {
+  useDoc((s) => s.doc) // a lock that goes on or comes off turns the reason
+  const why = whyNot()
+  const button = (
+    <Button icon={id === STAND_UP ? <Box /> : <Square />} disabled={why !== undefined} onClick={() => void runCommand(id)}>
+      {STAND_WORDS[id === STAND_UP ? 'up' : 'flat'].title}
+    </Button>
+  )
+  return why ? <Tooltip content={why}>{button}</Tooltip> : button
 }
 
 /* --------------------------------------------------------------- geometry */

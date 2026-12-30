@@ -111,6 +111,8 @@ export function workOf(method: string, parts: readonly string[]): Work | undefin
   if (method !== 'POST') return undefined
   const [first, second, third, fourth] = parts
   if (first === 'diagrams' && third === 'export' && parts.length === 3) return 'export'
+  // One picture of several diagrams: it is made as an export is.
+  if (first === 'sheet' && parts.length === 1) return 'export'
   if (first === 'files' && parts.length === 1) return 'upload'
   if (first === 'pack-install') return 'pack'
   if (first === 'linked') return 'link'

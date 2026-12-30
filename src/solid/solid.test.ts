@@ -15,6 +15,64 @@ function solid(figure: unknown): SolidArrays {
 const one = (part: object): SolidArrays => solid({ superglass: 'shape/1', parts: [part] })
 const rounded = (n: number): number => Math.round(n * 10) / 10
 
+describe('the front of an outline', () => {
+  /** The area of the triangles that lie in the top plane of a figure. */
+  const topOf = ({ positions, height }: SolidArrays): number => {
+    let area = 0
+    for (let at = 0; at < positions.length; at += 9) {
+      const [ax, ay, az, bx, by, bz, cx, cy, cz] = positions.slice(at, at + 9)
+      if ([ay, by, cy].every((y) => Math.abs(y - height) < 1e-6)) area += Math.abs((bx - ax) * (cz - az) - (bz - az) * (cx - ax)) / 2
+    }
+    return area
+  }
+
+  it('is cut right where a corner lies on the line between two others', () => {
+    const notched = 'M0 0H60V20H40V40H60V60H0Z'
+    expect(topOf(one({ is: 'outline', at: [0, 0, 0], path: notched, height: 2 }))).toBeCloseTo(60 * 60 - 20 * 20, 6)
+  })
+
+  it.each(Array.from({ length: 30 }, (_, seed) => seed))('is as large as it is drawn, for a row of columns of many heights (%i)', (seed) => {
+    const up = Array.from({ length: 12 }, (_, i) => 6 + ((i * i * 7 + seed * (i + 3) * 5) % 6))
+    const down = up.map((_, i) => (i * 5 + seed * (i + 1) * 3) % 5)
+    const path = `M0 ${down[0]}${up.map((y, i) => `L${i} ${y}L${i + 1} ${y}`).join('')}${down.map((y, i) => `L${i + 1} ${y}L${i} ${y}`).reverse().join('')}Z`
+    const area = up.reduce((sum, y, i) => sum + y - down[i], 0)
+    expect(topOf(one({ is: 'outline', at: [0, 0, 0], path, height: 2 }))).toBeCloseTo(area, 6)
+  })
+})
+
+describe('an outline with a hole that touches its edge', () => {
+  const outline = (path: string): SolidArrays => one({ is: 'outline', at: [0, 0, 0], path, height: 2 })
+
+  it('is the shape with a dent: as many triangles, and no wall across the door', () => {
+    const door = outline('M0 0H80V60H0ZM30 60V20H50V60Z')
+    expect(door.triangles).toBe(outline('M0 0H80V60H50V20H30V60H0Z').triangles)
+    expect(door.triangles).toBeLessThan(outline('M0 0H80V60H0ZM30 50V20H50V50Z').triangles)
+  })
+})
+
+describe('the steps that building draws', () => {
+  /** A plate with holes in rows. */
+  const grille = (holes: number): string => `M0 0h99v99H0Z${Array.from({ length: holes }, (_, i) => `M${1 + (i % 22) * 4} ${1 + Math.floor(i / 22) * 4}h1v1z`).join('')}`
+  const plate = (holes: number) => partsOf({ superglass: 'shape/1', parts: [{ is: 'outline', at: [0, 0, 0], path: grille(holes), height: 2 }] })
+
+  it('are one for a triangle where nothing is cut, and more than the square of its points for an outline with holes', () => {
+    expect(buildSolid(partsOf({ superglass: 'shape/1', parts: [{ is: 'sphere', at: [0, 0, 0], size: [4] }] })).steps).toBe(720)
+    expect(buildSolid(plate(200)).steps).toBeGreaterThan(3.5 * buildSolid(plate(100)).steps)
+  })
+
+  it('end it where no more are left, and what was given up is built whole the next time', () => {
+    const parts = plate(150)
+    const { steps } = buildSolid(parts)
+    expect(buildSolid(parts, steps)).toBeNull()
+    expect(solidOf(parts, { left: steps })).toBeNull()
+    const work = { left: steps + 1 }
+    expect(solidOf(parts, work)?.ok).toBe(true)
+    expect(work.left).toBe(1)
+    // Remembered now, and judged alike.
+    expect(solidOf(parts, { left: steps })).toBeNull()
+  })
+})
+
 describe('parts built into one solid', () => {
   it.each([
     ['a box', { is: 'box', at: [0, 0, 0], size: [4, 6, 8] }, 12],
@@ -78,7 +136,7 @@ describe('parts built into one solid', () => {
     const ball = { is: 'sphere', at: [0, 0, 0], size: [4] }
     const built = buildSolid(partsOf({ superglass: 'shape/1', parts: Array.from({ length: 140 }, () => ball) }))
     expect(MAX_TRIANGLES).toBe(100_000)
-    expect(built).toEqual({ ok: false, problem: 'These parts make more than 100,000 triangles. Use fewer or simpler parts.' })
+    expect(built).toMatchObject({ ok: false, problem: 'These parts make more than 100,000 triangles. Use fewer or simpler parts.' })
   })
 
   it('builds the same parts once, however often they are read', () => {

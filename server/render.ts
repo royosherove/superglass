@@ -4,6 +4,7 @@ import type { RunWanted, UiAction, UiFactoryLens, UiFactoryView, UiFollow } from
 import { withUnreached } from '../src/api/factoryText'
 import { placeInLine, REQUEST_SECONDS } from '../src/api/inTurn'
 import { definitionFileOf, saidWithFile } from '../src/api/definitionFile'
+import { AskedError, insideAsked, insideNamed, MAIN_DIAGRAM } from '../src/api/asked'
 import { asPlainBlock } from '../src/api/plainBlock'
 import { NOTHING_ASKED, readDown, readOf, recordOf } from '../src/api/readDown'
 import type { AskedOfRecord, ReadDown, RunWorked } from '../src/api/readDown'
@@ -1758,8 +1759,23 @@ export interface ExporterOptions {
   alone?: boolean
   /** True where the server of this exporter answers this computer alone: only then are the kept recordings of the workspace listed. Default false. */
   thisComputerOnly?: boolean
+  /** True where whoever makes this exporter hears the stops of the process (SIGINT and its like) and ends it itself: the browsers then stand until they are closed. Default: a stop closes them and ends the process at once. */
+  stopsHeard?: boolean
   /** How many pictures are made at a time, asked each time one could begin. Default: as many as this process has room for (./pagesAtOnce.ts). */
   pagesAtOnce?: () => number
+}
+
+/**
+ * What `"options.diagram"` names, as the id of a diagram inside a shape: by its id, or by its name as the check
+ * takes one. Undefined for "main", where no diagram inside has that id. What names none stays as it was written.
+ */
+function levelAsked(doc: ArchDocument, written: string): string | undefined {
+  try {
+    const id = typeof written === 'string' ? insideAsked(flattenToRoot(doc), written, '"options.diagram"') : undefined
+    return id ?? (written === MAIN_DIAGRAM ? undefined : written)
+  } catch (error) {
+    throw error instanceof AskedError ? new ExportError(error.message) : error
+  }
 }
 
 export class Exporter {
@@ -1767,6 +1783,7 @@ export class Exporter {
   private readonly files: string | undefined
   private readonly worked: () => number
   private readonly alone: boolean
+  private readonly stopsHeard: boolean
   /** Where the recordings that this exporter lists are kept. */
   private readonly kept: KeptBy
   /** Every browser that stands, and those of them that no export is made in. */
@@ -1781,6 +1798,7 @@ export class Exporter {
     this.files = options.files
     this.worked = options.worked ?? workOfProcess
     this.alone = options.alone === true
+    this.stopsHeard = options.stopsHeard === true
     this.kept = { dir: options.files, thisComputerOnly: options.thisComputerOnly === true }
     this.line = new PageLine(options.pagesAtOnce ?? (() => pagesIn(roomOfProcess())))
   }
@@ -1831,7 +1849,8 @@ export class Exporter {
   }
 
   /** The drawing of an export made ready: what the options ask of it, each read against it. @throws ExportError for an option that is not one */
-  private async readied(source: ArchDocument, format: ExportFormat, options: ExportRequestOptions): Promise<Readied> {
+  private async readied(source: ArchDocument, format: ExportFormat, asked: ExportRequestOptions): Promise<Readied> {
+    const options = asked.diagram === undefined ? asked : { ...asked, diagram: levelAsked(source, asked.diagram) }
     // Five options are read below before the kind is, each in a sentence of its own. The definition takes no option: beside it, its sentence answers first.
     const readFirst = options.what === 'definition' && format === 'yaml' && (['diagram', 'layer', 'shapes', 'only', 'script'] as const).some((key) => options[key] !== undefined)
     const besideIt = readFirst ? besideDefinition(options, RUN_OPTIONS.find((key) => options[key] !== undefined)) : null
@@ -1852,8 +1871,8 @@ export class Exporter {
       }
       const inner = typeof options.diagram === 'string' && innerDiagram(doc, options.diagram) ? diagramAsDocument(doc, options.diagram) : null
       if (!inner) {
-        const known = Object.keys(doc.diagrams ?? {})
-        throw new ExportError(`"options.diagram" ${show(options.diagram)} is not a sub-diagram of this document${known.length ? ` (it has ${showSome(known, (id) => id)})` : ' (it has none)'}.`)
+        const known = Object.values(doc.diagrams ?? {})
+        throw new ExportError(`"options.diagram" ${show(options.diagram)} is not a sub-diagram of this document${known.length ? ` (it has ${showSome(known, insideNamed)})` : ' (it has none)'}.`)
       }
       doc = inner
     }
@@ -2026,7 +2045,8 @@ export class Exporter {
       }
       try {
         // The browser draws the app's own page and needs no key: it is handed the server's environment without them.
-        return await chromium.launch({ headless: true, args: chromiumArgs(forApp.flags), env: withoutKeys(process.env) })
+        const byLibrary = !this.stopsHeard
+        return await chromium.launch({ headless: true, args: chromiumArgs(forApp.flags), env: withoutKeys(process.env), handleSIGINT: byLibrary, handleSIGTERM: byLibrary, handleSIGHUP: byLibrary })
       } catch (error) {
         logNotStarted(this.log, 'the browser could not be started', error)
         throw new ExportError(
@@ -2065,6 +2085,37 @@ export class Exporter {
       if (this.free.length < Math.max(1, this.line.waits)) this.free.push(browser)
       else await this.closed(browser)
     }
+  }
+
+  /**
+   * What `work` makes of `job` in a blank page, in its turn among the pictures: a page with no app, no script and
+   * no address of its own, for what is put together out of pictures that are made. `work` is handed over as its
+   * source. `gone` as in `export`.
+   */
+  async inBlankPage<Job, Made>(work: (job: Job) => Promise<Made>, job: Job, gone?: () => boolean): Promise<Made> {
+    const limit = givesUpAfter(undefined, false)
+    return this.line.run(true, async () => {
+      if (gone?.()) throw askerGone()
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const expired = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new ExportError(`Putting the pictures together took longer than ${limit / 1000} seconds and was stopped.`, 504)), limit)
+      })
+      try {
+        return await this.inContext({ width: STAGE_SIZE.width, height: STAGE_SIZE.height }, (context) => {
+          const made = (async () => {
+            const page = await context.newPage()
+            return (await page.evaluate(work as (job: unknown) => Promise<unknown>, job)) as Made
+          })()
+          return Promise.race([unlessGone(gone, made), expired])
+        })
+      } catch (error) {
+        if (error instanceof ExportError) throw error
+        if (isClosed(error)) throw new ExportError('The browser closed while the pictures were put together, so nothing was made. Ask again, with fewer at once.', 500)
+        throw new ExportError(`The pictures could not be put together: ${wordsOfPage(firstLine(error).replace(/^page\.evaluate:\s*/, '').replace(/^Error:\s*/, ''))}`, 500)
+      } finally {
+        clearTimeout(timer)
+      }
+    })
   }
 
   private async closed(started: Promise<Browser>): Promise<void> {

@@ -1,4 +1,4 @@
-import { rm, stat } from 'node:fs/promises'
+import { realpath, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { diagramFile, refuseLyingTwice, slugify, Workspace } from '../server'
 import { changedMeanwhile } from '../server/workspace'
@@ -33,6 +33,7 @@ import type { Io } from './io'
 import { placeTyped } from './many'
 import { pathSaid } from './pathSaid'
 import { exportLocally } from './render'
+import type { LocalExports, NamesOfFolder } from './render'
 
 /**
  * Where a command does its work, and on which diagram.
@@ -190,7 +191,10 @@ export interface DiagramHandle {
    * `unchanged`: the diagram already was as its newest earlier state, and nothing was written.
    */
   undo: () => Promise<{ summary: DocumentSummary; revision: number | null; remaining: number; note?: string; unchanged?: true }>
-  export: (format: string, options?: ExportRequestOptions) => Promise<ExportedFile>
+  /** `by`: the exports of a command that makes several files, so that one server draws them all where none is running. */
+  export: (format: string, options?: ExportRequestOptions, by?: LocalExports) => Promise<ExportedFile>
+  /** One picture of several diagrams of the server that this one is on; absent for a diagram that no server has. */
+  sheet?: ArchClient['sheet']
   remove: (ifRevision?: number) => Promise<void>
   /** Address of the app showing the diagram; null when no server is serving it. */
   url: (mode?: '2d' | '3d') => string | null
@@ -317,6 +321,7 @@ function serverHandle(client: ArchClient, id: IdInHand, workspace: string): Diag
     run: (request) => id.run((name) => client.run(name, request)),
     undo: () => id.run((name) => client.undo(name)),
     export: (format, options) => id.run((name) => client.export(name, format, options, (option) => `--${option}`)),
+    sheet: (of, options) => client.sheet(of, options),
     remove: (ifRevision) => id.run(async (name) => {
       await client.remove(name, ifRevision)
     }),
@@ -329,6 +334,22 @@ export function noRevisions(ifRevision: number | undefined): void {
     throw new UsageError('--if-revision needs a running server: revisions are counted by the server, and files on their own have none.')
   }
 }
+
+/**
+ * The names of the diagrams that lie in a folder, for the picture of a shape that links to one: undefined where
+ * none does, none that can be read, or a link of the disk that leads out of the folder.
+ */
+const namesIn = (workspace: Workspace): NamesOfFolder => ({
+  folder: path.resolve(workspace.dir),
+  nameOf: async (id) => {
+    try {
+      if (!(await sameFolder(path.dirname(await realpath(diagramFile(workspace.dir, id))), workspace.dir))) return undefined
+      return (await workspace.get(id)).document.name
+    } catch {
+      return undefined
+    }
+  },
+})
 
 function folderHandle(workspace: Workspace, id: IdInHand, cwd: string): DiagramHandle {
   // The file that `remove` took away: an answer names it, and no longer finds it.
@@ -370,7 +391,7 @@ function folderHandle(workspace: Workspace, id: IdInHand, cwd: string): DiagramH
       const { document, remaining, note, unchanged } = await workspace.undo(name, { by: 'cli' })
       return { summary: summarize(document), revision: null, remaining, ...(note === undefined ? {} : { note }), ...(unchanged ? { unchanged } : {}) }
     }),
-    export: (format, options) => id.run(async (name) => exportLocally((await workspace.get(name)).document, format, options)),
+    export: (format, options, by) => id.run(async (name) => (by?.export ?? exportLocally)((await workspace.get(name)).document, format, options, namesIn(workspace))),
     remove: async (ifRevision) => {
       noRevisions(ifRevision)
       return id.run(async (name) => {
@@ -560,7 +581,7 @@ function fileHandle(file: string, cwd: string): DiagramHandle {
       if (nothingToUndo !== undefined) throw new CliError(`There is nothing to undo for ${shown(file, cwd)}: ${nothingToUndo}`, EXIT.refused)
       return { summary: summarize(stepped.written ?? document), revision: null, remaining: 0, ...said }
     },
-    export: async (format, options) => exportLocally((await readFile(file)).document, format, options),
+    export: async (format, options, by) => (by?.export ?? exportLocally)((await readFile(file)).document, format, options, namesIn(new Workspace(path.dirname(file)))),
     remove: async (ifRevision) => {
       noRevisions(ifRevision)
       // Reading it first makes sure the file is a diagram: this command must not delete anything else.

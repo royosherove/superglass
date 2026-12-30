@@ -9,8 +9,9 @@ import { CONFIG_FILE } from '../server/agent/harnesses'
 import { EXPORT_LAYS_OUT_AT_MOST_MS } from '../server/render'
 import { variableWritten } from '../src/api/variables.mjs'
 import { createDocument, createEdge, createNode } from '../src/model/defaults'
+import { LINKED_DIAGRAM_CONCEPT } from '../src/model/linkedDiagram'
 import { TECH } from '../src/name.mjs'
-import { exportLocally } from './render'
+import { exportLocally, localExports } from './render'
 
 /** What a case does while the short-lived server of its export stands, in the place of the drawing in a browser. */
 let whileItRuns: (running: RunningServer) => Promise<void>
@@ -133,6 +134,88 @@ describe('an export from a file that the app draws in a browser', () => {
 
     serverFails = true
     await expect(exportLocally(createDocument('Plain'), 'png')).rejects.toThrow('The server did not start.')
+    expect(await readdir(temporary)).toEqual([])
+  })
+})
+
+/** A drawing of a bakery with a shape for each link. */
+function linking(...links: string[]): ReturnType<typeof createDocument> {
+  const doc = createDocument('Bakery')
+  for (const [at, linkedDiagram] of links.entries()) doc.nodes[`n${at}`] = { ...createNode({ id: `n${at}`, layerId: doc.layers[0].id, label: '', x: at * 300 }), concept: LINKED_DIAGRAM_CONCEPT, linkedDiagram }
+  return doc
+}
+
+const listed = async (running: RunningServer): Promise<unknown> => {
+  const { diagrams } = (await (await fetch(`${running.url}/api/diagrams`)).json()) as { diagrams: Array<{ id: string; name: string; shapes: number }> }
+  return diagrams.map(({ id, name, shapes }) => ({ id, name, shapes }))
+}
+
+describe('a picture of a drawing that links to others', () => {
+  it('has the names of those that lie where it comes from, and of no other, in files that hold a name alone', async () => {
+    const asked: string[] = []
+    let seen: unknown
+    whileItRuns = async (running) => {
+      seen = await listed(running)
+    }
+    const nameOf = async (id: string): Promise<string | undefined> => {
+      asked.push(id)
+      return id === 'stock' ? 'Stock room' : undefined
+    }
+    await exportLocally(linking(`stock${TECH.drawing.written}`, `cellar${TECH.drawing.written}`, 'https://example.com/a.json'), 'png', {}, { folder: '/opt/bakery', nameOf })
+    expect(asked).toEqual(['stock', 'cellar'])
+    expect(seen).toEqual([{ id: 'stock', name: 'Stock room', shapes: 0 }])
+    expect(await readdir(temporary)).toEqual([])
+  })
+})
+
+describe('the exports of one command', () => {
+  it('are drawn by one server, which goes with its folder when they have ended', async () => {
+    const urls = new Set<string>()
+    whileItRuns = async (running) => {
+      urls.add(running.url)
+      expect(await readdir(temporary)).toHaveLength(1)
+    }
+    const exports = localExports()
+    await Promise.all(['Oven', 'Shop', 'Mill'].map((name) => exports.export(createDocument(name), 'png')))
+    expect(urls.size).toBe(1)
+    await exports.close()
+    expect(await readdir(temporary)).toEqual([])
+    await expect(fetch([...urls][0])).rejects.toThrow()
+  })
+
+  it('are drawn by one server at a time, begun anew for another folder once what it draws is done', async () => {
+    const drawnBy: Array<{ url: string; names: unknown[]; servers: number }> = []
+    let standing = 0
+    let most = 0
+    whileItRuns = async (running) => {
+      most = Math.max(most, ++standing)
+      const servers = (await readdir(temporary)).length
+      const names = ((await listed(running)) as Array<{ name: string }>).map(({ name }) => name)
+      drawnBy.push({ url: running.url, names, servers })
+      standing -= 1
+    }
+    const from = (folder: string, name?: string) => ({ folder, nameOf: async () => name })
+    const exports = localExports()
+    const plan = linking(`plan${TECH.drawing.written}`)
+    await Promise.all([
+      exports.export(plan, 'png', {}, from('/opt/mine', 'Mine')),
+      exports.export(plan, 'png', {}, from('/opt/mine', 'Mine')),
+      exports.export(plan, 'png', {}, from('/opt/theirs')),
+      exports.export(plan, 'png', {}, from('/opt/mine', 'Mine')),
+    ])
+    await exports.close()
+    expect(drawnBy.map(({ names }) => names)).toEqual([['Mine'], ['Mine'], [], ['Mine']])
+    expect(drawnBy.map(({ servers }) => servers)).toEqual([1, 1, 1, 1])
+    expect(new Set(drawnBy.map(({ url }) => url)).size).toBe(3)
+    expect(most).toBe(2)
+    expect(await readdir(temporary)).toEqual([])
+  })
+
+  it('start no server where none of them needs a browser', async () => {
+    serverFails = true
+    const exports = localExports()
+    expect((await exports.export(createDocument('Oven'), 'svg')).renderer).toBe('node')
+    await exports.close()
     expect(await readdir(temporary)).toEqual([])
   })
 })

@@ -77,6 +77,7 @@ import { patternRoutes } from './patternRoutes'
 import { NEEDS, recordingsRoute } from './recordingsRoute'
 import { handOver, handOverWords, listenOn, notHandedOver, PORT_WITHIN_MS, requestsUnderWay } from './handOver'
 import type { HandOverEnd, HandOverParts, Laid, StartedAs } from './handOver'
+import { sheetRoute } from './sheet'
 import { Exporter, ExportError, followedOn, noStepThere, RUN_NOT_HELD, runEndedEarly, stagedRunInTurn, stepsOn } from './render'
 import type { ExportRequestOptions, StagedRun } from './render'
 import { readRunAsked } from './runs'
@@ -140,6 +141,8 @@ export interface ServerOptions {
    * request under `/api/agent` is answered 501. Default true.
    */
   agents?: boolean
+  /** True where the program that starts this server hears the stops of the process itself: see the option of the same name of `ExporterOptions` (./render.ts). */
+  stopsHeard?: boolean
   /**
    * The program that started this server for its own use, when it was not a person: `mcp` for the server an
    * MCP process starts when none is running. Reported by `/api/health`, so that another such process can tell
@@ -546,7 +549,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   const version = filesVersion()
   const gate = updateGate()
   const underWay = requestsUnderWay()
-  const exporter = new Exporter({ appUrl: () => (appBuilt ? url : null), files: workspace.dir, thisComputerOnly: LOCAL_HOST.test(boundName) })
+  const exporter = new Exporter({ appUrl: () => (appBuilt ? url : null), files: workspace.dir, thisComputerOnly: LOCAL_HOST.test(boundName), stopsHeard: options.stopsHeard })
   const streams = new Set<ServerResponse>()
   /** The streams that are told who is at work: those that the app's own page or a program opened, as the routes under /api/agent answer. */
   const agentStreams = new Set<ServerResponse>()
@@ -608,6 +611,24 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   const fail = (status: number, message: string): never => {
     throw new HttpError(status, message)
   }
+  // One picture of several diagrams (POST /api/sheet) lives in ./sheet.
+  const drawSheet = sheetRoute({
+    exporter,
+    drawing: async (id) => {
+      const { document } = await workspace.get(id)
+      appBuilt = await hasApp(appDir)
+      return document
+    },
+    said: (error) => {
+      if (error instanceof WorkspaceError) logCause(error)
+      if (error instanceof WorkspaceError || error instanceof ExportError || error instanceof AskedError || error instanceof HttpError) return { error: error.message, status: error.status }
+      console.error(UNFORESEEN, error)
+      return { error: `Something went wrong on the server: ${failureFromWorkspaceOn(error, workspace.dir)}`, status: 500 }
+    },
+    readJson,
+    send,
+  })
+
   // The agent chat (everything under /api/agent) lives in ./agent; it is handed its requests after the checks
   // every API request goes through. A server that was started with no agents makes no such service.
   const agent = options.agents === false ? noAgents(fail) : createAgentService({
@@ -736,6 +757,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if (first === 'patterns') return patternRoutes({ req, res, parts: parts.slice(1), query, by: clientOf(req), workspace, address: () => url, tabsTold, allow, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
     if (first === 'connect' || first === 'skill') return connectRoutes(req, res, parts, query, { address: url, host, workspace, followers, tabsOn, send, live: true, byItself: foundByItself(url, options.startedBy) })
 
+    if (first === 'sheet' && parts.length === 1) {
+      allow('POST')
+      return drawSheet(req, res)
+    }
     if (first === 'health' && parts.length === 1) {
       allow('GET')
       appBuilt = await hasApp(appDir)

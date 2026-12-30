@@ -149,7 +149,7 @@ const LISTED: Array<{ what: string; ask: Asked; sentence: string }> = [
   {
     what: 'the diagrams inside shapes',
     ask: ['png', { diagram: 'Nobody' }],
-    sentence: `"options.diagram" "Nobody" is not a sub-diagram of this document (it has ${firstFive(Object.keys(NAMED.diagrams ?? {}))} and 2 more).`,
+    sentence: `"options.diagram" "Nobody" is not a sub-diagram of this document (it has ${firstFive(Object.values(NAMED.diagrams ?? {}).map((inside) => `${inside.id} ${said(inside.name)}`))} and 2 more).`,
   },
 ]
 
@@ -189,7 +189,7 @@ describe("the diagram that an export asks for is one of the drawing's own", () =
 
   it.each(ASKED)('$format of a drawing $title, asked $beside: such a word is refused as any diagram that the drawing does not hold', async ({ format, drawing, run }) => {
     const unknown = await refusal([format, { ...run, diagram: 'nope' }], drawing)
-    expect(unknown).toBe(`"options.diagram" "nope" is not a sub-diagram of this document (it has ${drawing === INSIDE ? 'g1' : 'none'}).`)
+    expect(unknown).toBe(`"options.diagram" "nope" is not a sub-diagram of this document (it has ${drawing === INSIDE ? 'g1 "Inside A"' : 'none'}).`)
     for (const word of EVERY_OBJECT_ANSWERS) expect(await refusal([format, { ...run, diagram: word }], drawing), word).toBe(unknown.replace('"nope"', `"${word}"`))
   })
 

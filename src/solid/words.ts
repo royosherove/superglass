@@ -48,6 +48,13 @@ export const nameTooLong = (most: number): string => `"name" is a text of at mos
 export const unknownTopKey = (key: string): string => `${show(key)} is not part of the parts form. It has ${PARTS_MARK}, "name", "size" and "parts".`
 export const tooManyTriangles = (most: number): string => `These parts make more than ${thousands(most)} triangles. Use fewer or simpler parts.`
 
+/** Said where the outlines of a figure cancel each other. */
+export const NOTHING_STANDS = 'nothing of these parts can be seen: their outlines take each other away. Give each outline an area of its own.'
+
+/** Said where the figures and the pictures of a batch have drawn what one batch may. */
+export const BUILD_SPENT =
+  'the figures and pictures of this batch take more work than one batch may. Send this shape and those after it in another batch, or give its outlines fewer points and holes.'
+
 /** The way to a see-through figure, for whoever asks it of one part. */
 const WHOLE_FIGURE_OPACITY = 'For the whole figure: "style": { "opacity": 0.4 } beside "parts".'
 
@@ -65,9 +72,7 @@ export const SVG_SPENT = 'this batch reads more SVG than one batch may. Send the
 export const SVG_GRADIENTS = 'a gradient stands in its middle colour.'
 export const SVG_EDGE_ON = 'turned so, it is seen edge on in the flat view, which shows a figure from its front. A logo that lies flat in both views is "artSvg" in place of "parts".'
 export const SVG_SIMPLIFIED = 'its finest detail was simplified, so that it fits a figure.'
-/** `lines`: the picture draws lines, which do not stand. */
-export const svgStandsNot = (lines: boolean): string =>
-  `nothing in this SVG can stand in 3D: it needs filled shapes, and a photo inside an SVG does not count.${lines ? ` It is drawn in lines: turn its strokes into outlines in a drawing tool, ${LIES_FLAT}` : ''}`
+export const SVG_STANDS_NOT = 'nothing in this SVG can stand in 3D: it needs a filled shape or a line with a width, and a photo inside an SVG does not count.'
 export const svgOutlines = (count: number, most: number): string =>
   `this SVG makes ${thousands(count)} outlines, and a figure has at most ${thousands(most)} parts. Simplify it, ${LIES_FLAT}`
 export const svgPoints = (count: number, most: number): string =>
@@ -77,7 +82,7 @@ export const svgPathTooLong = (length: number, most: number): string =>
 export const svgPathsTooLong = (length: number, most: number): string =>
   `the outlines of this SVG are ${thousands(length)} characters of path when simplified, and at most ${thousands(most)} are taken. Simplify it, ${LIES_FLAT}`
 export const svgLinesLeftOut = (count: number): string =>
-  `${count === 1 ? '1 stroke was' : `${thousands(count)} strokes were`} left out: only filled shapes stand. To keep a stroke, turn it into an outline in a drawing tool.`
+  `${count === 1 ? '1 stroke was' : `${thousands(count)} strokes were`} left out: a figure has no room for so many lines, or for one that crosses itself so often. To keep a stroke, turn it into an outline in a drawing tool.`
 export const svgCrossed = (count: number): string =>
   `${count === 1 ? '1 outline crosses itself' : `${thousands(count)} outlines cross themselves`}, so a part of it may be missing or filled. Unite the shape in a drawing tool.`
 export const svgSeeThrough = (count: number): string =>

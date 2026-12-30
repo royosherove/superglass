@@ -16,6 +16,7 @@
 import { flattenPath } from '../art/flatten'
 import { marksRead, markWritten } from '../model/formatMarks'
 import { cleanText } from '../model/line'
+import type { BuildWork } from './build'
 import * as words from './words'
 
 const PART_KINDS = ['box', 'cylinder', 'cone', 'sphere', 'rod', 'outline'] as const
@@ -77,6 +78,8 @@ export interface SvgDoor {
   outlines(part: Readonly<Record<string, unknown>>, number: number): readonly ShapePart[] | { problems: string[] }
   /** Characters that the parts may have as text with the pictures in them. */
   text: number
+  /** What is left of the steps of the batch: the pictures draw on it as they are read, and the figure as it is built. */
+  work: BuildWork
 }
 
 type ReadParts = { ok: true; parts: ShapeParts; text: string } | { ok: false; problems: string[] }

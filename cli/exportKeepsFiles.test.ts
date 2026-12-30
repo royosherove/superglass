@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readdir, readFile, symlink, writeFile } from 'node:fs/promises'
+import { chmod, link, mkdir, mkdtemp, readdir, readFile, stat, symlink, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -79,6 +79,47 @@ describe('the writer of an export', () => {
     expect(await readFile(file, 'utf8')).toBe('first')
     await writeOutput(file, Buffer.from('third'), { replace: true })
     expect(await readFile(file, 'utf8')).toBe('third')
+  })
+
+  it.each([true, false])('lays the bytes at the name when they are all there: a writing that fails on the way leaves what stood (replace: %s)', async (replace) => {
+    const place = await standingPlace()
+    const file = path.join(place, 'out.md')
+    if (replace) await writeFile(file, MINE)
+    const names = replace ? ['out.md'] : []
+    const during: unknown[] = []
+    // The bytes come in two pieces, and the disk is full at the second.
+    const pieces = async function* () {
+      yield 'the first half'
+      during.push((await readdir(place)).filter((name) => !name.endsWith('.tmp')), replace ? await readFile(file, 'utf8') : MINE)
+      throw Object.assign(new Error('no space left'), { code: 'ENOSPC' })
+    }
+    await expect(writeOutput(file, pieces() as unknown as Uint8Array, { replace })).rejects.toMatchObject({ code: 'ENOSPC' })
+    expect(during).toEqual([names, MINE])
+    expect(await readdir(place)).toEqual(names)
+    if (replace) expect(await readFile(file, 'utf8')).toBe(MINE)
+  })
+
+  it.skipIf(process.platform === 'win32')('keeps the rights of the file that it replaces, and what stood under another name of it', async () => {
+    const place = await standingPlace()
+    const file = path.join(place, 'out.md')
+    await writeFile(file, MINE)
+    await chmod(file, 0o660)
+    await link(file, path.join(place, 'second.md'))
+    await writeOutput(file, Buffer.from('new'))
+    expect((await stat(file)).mode & 0o777).toBe(0o660)
+    expect([await readFile(file, 'utf8'), await readFile(path.join(place, 'second.md'), 'utf8')]).toEqual(['new', MINE])
+  })
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('does not replace a file that may not be written to, and writes into one whose folder takes no new file', async () => {
+    const place = await standingPlace()
+    const [shut, open] = [path.join(place, 'shut.md'), path.join(place, 'open.md')]
+    await writeFile(shut, MINE, { mode: 0o444 })
+    await writeFile(open, MINE)
+    await expect(writeOutput(shut, Buffer.from('new'))).rejects.toMatchObject({ code: 'EACCES' })
+    await chmod(place, 0o555)
+    await writeOutput(open, Buffer.from('new'))
+    await chmod(place, 0o755)
+    expect([await readFile(shut, 'utf8'), await readFile(open, 'utf8')]).toEqual([MINE, 'new'])
   })
 
   it('says a folder where a folder has the name', async () => {

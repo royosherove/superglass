@@ -153,6 +153,7 @@ All bodies are JSON (`Content-Type: application/json` is welcome, not required).
 | `POST` | `/api/diagrams/:id/runs` | run a scenario on the server, its lead or its load, with a what-if or without, and read what it came to |
 | `POST` | `/api/diagrams/:id/undo` | take back the last change |
 | `POST` | `/api/diagrams/:id/export` | render to a file |
+| `POST` | `/api/sheet` | [one picture of several diagrams](#post-apisheet), a cell for each with its name |
 | `GET` | `/api/diagrams/:id/ui` | [the view](#the-view-what-a-person-is-looking-at-and-changing-it): what the person who has it open is looking at |
 | `POST` | `/api/diagrams/:id/ui` | change that view: select, show only, focus layers, 2D / 3D, frame, open an inner diagram, say something, show and play a scenario (its part, a what-if, a lens, a piece of work to follow) |
 | `GET` | `/api/diagrams/:id/events` | server-sent events for one diagram |
@@ -964,6 +965,35 @@ curl -X POST http://127.0.0.1:4317/api/diagrams/checkout/export -H 'Content-Type
   -d '{ "format": "svg" }' -o checkout.svg
 ```
 
+### POST /api/sheet
+
+One picture of several diagrams, to see at once which of them needs a second look: a cell for each, with its
+name and its id under it. `of` names 1 to 20 diagrams; with `diagram` a cell is of the diagram inside a shape,
+by its id or its name. Ask for more diagrams in a request of their own.
+
+```bash
+curl -X POST http://127.0.0.1:4317/api/sheet -H 'Content-Type: application/json' \
+  -d '{ "of": [ { "id": "shop" }, { "id": "shop", "diagram": "g1" }, { "id": "mill" } ], "options": { "mode": "3d" } }'
+```
+
+```json
+{
+  "png": "<base64>", "width": 2400, "height": 1680,
+  "cells": [
+    { "id": "shop", "diagram": null, "name": "Shop", "ok": true },
+    { "id": "shop", "diagram": "g1", "name": "Inside the till", "ok": true },
+    { "id": "mill", "diagram": null, "ok": false, "error": "There is no diagram called \"mill\" in the workspace.", "status": 404 }
+  ]
+}
+```
+
+Each cell is drawn on a stage as small as itself, so that the names of the shapes are read there: about fifteen
+of them in a sheet of twenty. A diagram that could not be drawn keeps its cell, which says why; `status` is what a request for it alone would
+be answered with. The answer is `503` only where nothing can be drawn at all. `options` takes `mode`, `view`,
+`theme`, `background` and `labelMode` of [an export](#exports), for every cell alike: a sheet shows whole
+diagrams, each at one size. One sheet is made at a time, up to four of its cells side by side. A request that is
+closed ends its sheet.
+
 ---
 
 ## Operations
@@ -1350,8 +1380,9 @@ the size of its `viewBox`, and a `viewBox` that begins elsewhere is moved to 0 0
 - a text that is not well-formed XML is read by its tags alone. What a `<g>` says is then not in the picture, and
   where something was left out a warning says that too.
 
-The pictures of one batch share one budget of work: what is drawn of them as SVG, and the letters of every picture,
-some 16 million where nothing is read as SVG. A picture past it is refused by name
+The pictures and the [figures](#a-shape-of-parts) of one batch share one budget of work: what is drawn of them as
+SVG, their letters, the letters of their words, and building each figure. It is enough for dozens of very
+detailed logos or some thousand plain icons. A picture past it is refused by name
 (`this batch reads more SVG than one batch may. Send the rest in another.`), and the batch changes nothing.
 
 A `<text>` element in the picture becomes paths: the outlines of its letters in the app's monospace font, at
@@ -4434,7 +4465,7 @@ count. Through the server it follows the words `The glb export failed:`.
 
 | Option | |
 | --- | --- |
-| `diagram` | export the diagram inside a shape: a sub-diagram id |
+| `diagram` | export the diagram inside a shape: its id or its name (`"main"`: the main diagram) |
 | `background` | `"document"` (default), `"transparent"`, or a colour |
 
 **What to export** (`what`: the entries of the switch at the top of the app's export dialog in AI factory, and one
@@ -6036,12 +6067,19 @@ styles and copies are read as a browser reads them. A colour that is drawn over 
 so both are seen from the front, from above and in the flat view. Words become outlines in the app's own font. The
 answer counts what came of it: `"Corner bakery": 2 parts out of an SVG in 2 colours, …`.
 
-Only filled shapes stand. Strokes and photos are left out, a see-through shape stands solid, and a gradient stands in
-its middle colour; a warning says each. An SVG that makes more than 200 outlines, or an outline too long for a part,
-is refused with the numbers. Simplify it in a drawing tool, or send it as `artSvg`: it then lies flat.
+Filled shapes stand, and so do lines: a stroke is a band as wide as it is drawn, with its ends and corners, in its own
+colour. A dashed line stands as one whole line, a photo is left out, a see-through shape stands solid, and a gradient
+stands in its middle colour; a warning says each. Where the fills and the lines together are more than a figure takes,
+the fills stand alone and a warning counts the lines. An SVG that makes more than 200 outlines, or an outline too long
+for a part, is refused with the numbers. Simplify it in a drawing tool, or send it as `artSvg`: it then lies flat.
 
 The flat view shows every figure from its front. A logo that is laid on its back is a bar there, and a warning says so:
-for a logo that lies flat in both views, send `artSvg`.
+for a logo that lies flat in both views, send `artSvg`. A shape whose `artSvg` lies flat, and which is told to stand up
+with no `size`, stands as wide as it lay.
+
+A person does the same with a picture that they dropped on the page: right-click the shape, More, "Stand it up in 3D".
+It stands as large as it lay, in the colours it shows. "Lay it flat", in the same place, draws the picture again from
+what stands.
 
 ### Bounds and answers
 
@@ -6050,7 +6088,9 @@ The bounds: 200 parts; 100,000 characters as text; every number within 2,000 eit
 triangles when built. Nothing else is part of the form: a key that is not named here is refused by name, and no
 key can name a file, a picture or an address. For a see-through figure, `"style": { "opacity": 0.4 }` stands beside
 `"parts"` and holds for the whole of it. A refusal says EVERY thing that is wrong, one sentence each, naming
-the part by its number: `part 4: a cylinder's size is [across, height].` Nothing is added by a refused batch.
+the part by its number: `part 4: a cylinder's size is [across, height].` Nothing is added by a refused batch. The
+figures and pictures of one batch share one budget of work, and one past it is refused with what to send in another
+batch: outlines with hundreds of points or holes take the most.
 
 The answer carries the shape's `size` and one sentence, its result's `say` (no warning), that says what was built:
 `"Lego person": 6 parts, 324 triangles, 120 wide, 147 tall and 44 deep. To see it standing: screenshot_diagram in

@@ -451,6 +451,7 @@ const PROPERTIES = new Set([
   'stroke-width',
   'stroke-linecap',
   'stroke-linejoin',
+  'stroke-dasharray',
   'fill-rule',
   'fill-opacity',
   'stroke-opacity',
@@ -694,6 +695,8 @@ interface Inherited {
   strokeWidth: number
   lineCap: string
   lineJoin: string
+  /** Whether the line is drawn in dashes, which the format has no word for. */
+  dashed: boolean
   fillRule: string
   fillOpacity: number
   strokeOpacity: number
@@ -707,6 +710,7 @@ const INITIAL: Inherited = {
   strokeWidth: 1,
   lineCap: 'butt',
   lineJoin: 'miter',
+  dashed: false,
   fillRule: 'nonzero',
   fillOpacity: 1,
   strokeOpacity: 1,
@@ -721,6 +725,7 @@ const INITIAL: Inherited = {
 function handedDown(own: ReadonlyMap<string, string>, view: Viewport): Partial<Inherited> {
   const color = own.get('color')
   const width = own.get('stroke-width')
+  const dashes = own.get('stroke-dasharray')
   const alpha = (name: string) => {
     const said = alphaValue(own.get(name), Number.NaN)
     return Number.isNaN(said) ? undefined : said
@@ -731,6 +736,8 @@ function handedDown(own: ReadonlyMap<string, string>, view: Viewport): Partial<I
     strokeWidth: width === undefined ? undefined : length(width, view.diagonal, 1),
     lineCap: own.get('stroke-linecap')?.toLowerCase(),
     lineJoin: own.get('stroke-linejoin')?.toLowerCase(),
+    // A pattern of nothing but noughts is a whole line.
+    dashed: dashes === undefined ? undefined : /[1-9]/.test(dashes),
     fillRule: own.get('fill-rule')?.toLowerCase(),
     fillOpacity: alpha('fill-opacity'),
     strokeOpacity: alpha('stroke-opacity'),
@@ -747,7 +754,7 @@ function inherit(from: Inherited, changes: Partial<Inherited>): Inherited {
 /* ----------------------------------------------------------------- reading */
 
 /** What the importer left out or changed, by kind; each kind is said once. */
-type NoteKind = 'scripts' | 'words' | 'text' | 'images' | 'gradients' | 'clipping' | 'external' | 'colour' | 'styles' | 'complex' | 'capped' | 'cropped' | 'simplified' | 'plate'
+type NoteKind = 'scripts' | 'words' | 'text' | 'images' | 'gradients' | 'clipping' | 'external' | 'colour' | 'styles' | 'complex' | 'capped' | 'cropped' | 'simplified' | 'dashes' | 'plate'
 
 const NOTES: Record<NoteKind, string> = {
   scripts: 'Scripts and embedded web content were removed.',
@@ -763,6 +770,7 @@ const NOTES: Record<NoteKind, string> = {
   capped: `Only the ${ART_LIMITS.elements} largest parts were kept.`,
   cropped: 'Parts that reach outside the frame of the picture were cut off there.',
   simplified: 'Very detailed outlines were simplified.',
+  dashes: 'A dashed line was drawn as one whole line.',
   plate: 'The picture is line art, so it was put on a plate that takes the shape colour.',
 }
 
@@ -1125,6 +1133,8 @@ function draw(outline: Outline, scope: Scope, reading: Reading): void {
   if (alpha < FAINT) return
   // Every copy is composed by itself, and goes through every clip it is seen through.
   if (!afford(reading, outline.cost + Math.floor(scope.clips.length / CLIPS_HELD))) return
+
+  if (stroke && style.dashed) reading.notes.add('dashes')
 
   // SVG fills an open polyline as if it were closed while leaving its outline open; a path says the same thing.
   if (shape.type === 'poly' && !shape.closed && fill) {

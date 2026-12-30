@@ -321,35 +321,31 @@ describe('the letters of a text element laid out as paths', () => {
     const big = { x: '20', y: '100', 'font-size': '16', 'font-weight': weight }
     for (const run of [2, 3, 8]) {
       const answer = laid('_'.repeat(run), big)
-      expect(answer.paths, `${run}`).toHaveLength(run)
+      expect(answer.paths, `${run}`).toHaveLength(1)
       expect(regionsOf(answer), `${run}`).toBe(run)
     }
     const name = laid('__init__', big)
-    expect(name.paths).toHaveLength(3)
+    expect(name.paths).toHaveLength(1)
     expect(regionsOf(name)).toBe(10)
-    // Through the parser and the relief: eight slabs of one region each.
+    // Through the parser and the relief: one slab of eight regions.
     const { artwork } = parseArtwork(`<svg viewBox="0 0 400 200">${pathElements(laid('_'.repeat(8), { ...big, 'data-raise': '1' }))}</svg>`)
     const relief = buildRelief(artwork!, { width: 400, depth: 200, height: 10 })
-    expect(relief.layers.map((layer) => layer.regions.length)).toEqual([1, 1, 1, 1, 1, 1, 1, 1])
-    expect(new Set(relief.layers.map((layer) => layer.top)).size).toBe(1)
+    expect(relief.layers.map((layer) => layer.regions.length)).toEqual([8])
   })
 
-  it('cuts between two signs only where the pair as one path would lose a region: of every pair of both cuts, two underscores alone', () => {
+  it('keeps every region of two signs side by side in one path, of every pair of both cuts', () => {
     const signs = Object.keys(MONO_OUTLINES.regular.signs).filter((sign) => sign !== ' ')
     expect(signs).toHaveLength(94)
     const escaped = (sign: string): string => (sign === '&' ? '&amp;' : sign === '<' ? '&lt;' : sign)
     for (const weight of ['normal', 'bold']) {
       const at = { x: '20', y: '100', 'font-size': '16', 'font-weight': weight }
       const alone = new Map(signs.map((sign) => [sign, regionsOf(laid(escaped(sign), at))]))
-      const cut: string[] = []
       for (const first of signs) {
         for (const second of signs) {
           const pair = laid(escaped(first) + escaped(second), at)
-          if (pair.paths.length > 1) cut.push(first + second)
-          if (regionsOf(pair) !== alone.get(first)! + alone.get(second)!) throw new Error(`${weight} ${first}${second}`)
+          if (pair.paths.length > 1 || regionsOf(pair) !== alone.get(first)! + alone.get(second)!) throw new Error(`${weight} ${first}${second}`)
         }
       }
-      expect(cut, weight).toEqual(['__'])
     }
   })
 

@@ -228,13 +228,18 @@ describe('a file that add-shape --svg does not take', () => {
     expect(err).toContain(`"shop.png" is not an SVG. A picture like it is added with: ${commandName()} files add "shop.png" --diagram "${id}" --dir "${folder}"`)
   })
 
-  it('a drawing in lines is refused where it is to stand, in the words of the command line, and lies flat without --standing', async () => {
-    const { code, err } = await inFolder('add-shape', id, '--svg', 'lines.svg', '--standing')
+  it('a drawing in lines stands too', async () => {
+    expect((await inFolder('add-shape', id, '--svg', 'lines.svg', '--standing')).code).toBe(EXIT.ok)
+  })
+
+  it('a drawing of too many outlines is refused where it is to stand, in the words of the command line, and lies flat without --standing', async () => {
+    await writeFile(path.join(root, 'crumbs.svg'), framed(`<path fill="#c8553d" d="${Array.from({ length: 300 }, (_, i) => `M${i % 20} ${Math.floor(i / 20)}h.5v.5h-.5z`).join('')}"/>`))
+    const { code, err } = await inFolder('add-shape', id, '--svg', 'crumbs.svg', '--standing')
     expect(code).toBe(EXIT.refused)
-    expect(err).toContain('"lines.svg" cannot be used with --standing: nothing in this SVG can stand in 3D: it needs filled shapes')
+    expect(err).toContain('"crumbs.svg" cannot be used with --standing: this SVG makes 300 outlines, and a figure has at most 200 parts.')
     expect(err).toContain('or leave --standing out: it then lies flat.')
     expect(err).not.toMatch(/artSvg|"parts"|part 1/)
-    expect((await inFolder('add-shape', id, '--svg', 'lines.svg')).code).toBe(EXIT.ok)
+    expect((await inFolder('add-shape', id, '--svg', 'crumbs.svg')).code).toBe(EXIT.ok)
   })
 
   it('a file is refused before the diagram is asked for', async () => {

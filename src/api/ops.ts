@@ -16,7 +16,7 @@ import { lookAtPackSets } from '../extend/icons/packSetsHere'
 import { svgWorkOfBatch } from '../art/readSvg'
 import type { SvgWork } from '../art/readSvg'
 import { judgeSentArtwork, readSentArtwork } from './sentArtwork'
-import { builtParts, readSentParts, sentParts, standOnBase, takeParts } from './sentParts'
+import { builtParts, giveHeight, liesFlat, readSentParts, sentParts, standOnBase, takeParts } from './sentParts'
 import type { SentBeside } from './sentParts'
 import { svgParts } from './svgPart'
 import type { SvgParts } from './svgPart'
@@ -5083,6 +5083,7 @@ const updateShape: Handler = (c, f, scope) => {
     if (label !== undefined) node.label = change ? label : labelKept(c, node, label)
     // Before the rest of the change: a "size" written in the same operation wins over the picture's.
     if (artSvg !== undefined) repaint(c, node, artSvg)
+    const lay = parts !== undefined && !sized && pictured.came() !== undefined && liesFlat(node)
     if (parts !== undefined) takeParts(node, parts)
     change?.(node)
     if (label !== undefined && change) node.label = labelKept(c, node, label)
@@ -5095,6 +5096,7 @@ const updateShape: Handler = (c, f, scope) => {
     pictures = layAddedPictures(c, node, addPictures, `${nameShape(node)} is not: leave "addPictures" out, or name a sticky note`, labelAs === null)
     if (label !== undefined || change) sayColumns(c, node)
     // A figure stands on its base: reckoned again where its parts or its size came.
+    if (lay) giveHeight(node)
     if (parts !== undefined || sized) standOnBase(node)
     // A shape that goes into a zone is placed there from where it stands, so that what stands in it goes along.
     if (x !== undefined && !zone) node.position.x = x

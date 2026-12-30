@@ -470,6 +470,35 @@ export function pointInRing(points: readonly Point[], p: Point): boolean {
   return inside
 }
 
+/** A corner this near to the line of another ring says nothing of which side of that line its own ring lies on. */
+const ON_THE_LINE = 0.01
+/** Corners of a ring that are asked at the most. */
+const CORNERS_ASKED = 12
+
+/** Whether a point lies on the line of a ring, or as good as on it. */
+function onTheLine(points: readonly Point[], p: Point): boolean {
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const a = points[i]
+    const b = points[j]
+    // Beside the box of the stretch it is not on it: nearly every stretch is done with here.
+    if (p.y > Math.max(a.y, b.y) + ON_THE_LINE || p.y < Math.min(a.y, b.y) - ON_THE_LINE) continue
+    if (p.x > Math.max(a.x, b.x) + ON_THE_LINE || p.x < Math.min(a.x, b.x) - ON_THE_LINE) continue
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    if (Math.abs(dx * (p.y - a.y) - dy * (p.x - a.x)) <= ON_THE_LINE * (Math.abs(dx) + Math.abs(dy) + ON_THE_LINE)) return true
+  }
+  return false
+}
+
+/**
+ * Whether one ring lies inside another, asked of its first corner that is not on the line of the other: a door that
+ * stands on the bottom edge of a house lies in the house.
+ */
+function liesIn(points: readonly Point[], around: readonly Point[]): boolean {
+  const clear = onTheLine(around, points[0]) ? points.slice(1, CORNERS_ASKED).find((p) => !onTheLine(around, p)) : undefined
+  return pointInRing(around, clear ?? points[0])
+}
+
 /** A filled region: one outer ring and the holes cut out of it. */
 export interface Region {
   outer: Point[]
@@ -489,9 +518,8 @@ export function toRegions(rings: readonly Ring[], rule: 'evenodd' | 'nonzero' = 
   const closed = rings.filter((r) => r.points.length >= 3).map((r) => r.points)
   const signed = closed.map((points) => ringArea(points))
   const info = closed.map((points, index) => {
-    const probe = points[0]
     const containers: number[] = []
-    for (let j = 0; j < closed.length; j++) if (j !== index && pointInRing(closed[j], probe)) containers.push(j)
+    for (let j = 0; j < closed.length; j++) if (j !== index && liesIn(points, closed[j])) containers.push(j)
     let paintedOutside: boolean
     let paintedInside: boolean
     if (rule === 'nonzero') {

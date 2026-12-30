@@ -2358,4 +2358,10 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     inThisOrder: true,
     why: 'The four commands that write the drawing in another notation say "threat model", "plain shapes", "C4 model" and "the same drawing" in their titles and second lines: they led for words of the packs C4 model and Threat modelling, of an icon set, of the Basic interface and of a view. They stand behind until "write" or "notation" is typed whole.',
   },
+  {
+    commands: ['shape.standUp', 'shape.layFlat'],
+    words: ['it', 'logo', 'solid'],
+    alsoWhileItCannotRun: true,
+    why: 'The command that stands the SVG picture of a shape up as a solid body and the one that lays it flat say "stand", "up", "3D", "lay" and "flat" in their titles: they led for the layers, for the views, for the switch of the labels and for the beginnings of names of shapes. They stand behind until "logo", "solid" or the "it" of their titles is typed whole: "stand it" and "lay it" are the way to them.',
+  },
 ]

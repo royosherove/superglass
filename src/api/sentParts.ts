@@ -10,7 +10,7 @@ import { bodyParts } from '../solid/body'
 import { readParts } from '../solid/parts'
 import type { RoadOfAField, ShapeParts, SvgDoor } from '../solid/parts'
 import { baseOf, fit, solidOf } from '../solid/solid'
-import { builtWords } from '../solid/words'
+import { BUILD_SPENT, builtWords } from '../solid/words'
 import type { OutOfSvg } from '../solid/words'
 import { showBare } from './fields'
 import type { Fields } from './fields'
@@ -25,6 +25,9 @@ export interface SentBeside {
 
 type SentParts = { ok: true; parts: ShapeParts } | { ok: false; refusal: string }
 
+/** Letters of parts that are read and written again for one step of the work of a batch. */
+const LETTERS_A_STEP = 4
+
 const HOW = 'A part is { "is": "box" | "cylinder" | "cone" | "sphere" | "rod" | "outline", "at": [x, y, z], "size": [ … ], "colour": "#rrggbb" }; docs/api.md shows a whole figure.'
 
 /** The parts an operation was sent, as they came; undefined when it brought none. */
@@ -36,7 +39,8 @@ export function readSentParts(f: Fields): unknown {
  * Judges the parts an operation sent. Usable parts come back as the app keeps them; anything else is refused in
  * one answer that says EVERY thing that is wrong, each in a sentence that names its part. `shapes`: the shapes
  * an `updateShape` names, which must be one shape that is a picture or a figure of its own already, and no concept.
- * `svg`: the door for a part that is a picture (./svgPart.ts), which an operation has and a dropped file has not.
+ * `svg`: the door for a part that is a picture (./svgPart.ts), which an operation has and a dropped file has not. The
+ * figure draws on the steps of its batch, for the letters of its parts and for building it.
  * `road`: what to say of a field that a part does not have, from the operations' table of such fields.
  */
 export function sentParts(value: unknown, beside: SentBeside = {}, shapes?: readonly Pick<NodeItem, 'id' | 'kind' | 'concept'>[], svg?: SvgDoor, road?: RoadOfAField): SentParts {
@@ -44,7 +48,9 @@ export function sentParts(value: unknown, beside: SentBeside = {}, shapes?: read
   if (clash) return { ok: false, refusal: clash }
   const read = readParts(value, svg, road)
   if (!read.ok) return { ok: false, refusal: `"parts" cannot be used: ${read.problems.join(' ')} ${HOW}` }
-  const built = solidOf(read.parts)
+  if (svg) svg.work.left -= Math.ceil(read.text.length / LETTERS_A_STEP)
+  const built = svg ? solidOf(read.parts, svg.work) : solidOf(read.parts)
+  if (!built) return { ok: false, refusal: `"parts" cannot be used: ${BUILD_SPENT}` }
   if (!built.ok) return { ok: false, refusal: `"parts" cannot be used: ${built.problem}` }
   return { ok: true, parts: read.parts }
 }
@@ -78,6 +84,22 @@ export function takeParts(node: NodeItem, parts: ShapeParts): void {
   node.parts = parts
   delete node.art
   delete node.artSvg
+}
+
+/** Whether a shape is a picture that lies flat, with no figure yet. */
+export function liesFlat(node: NodeItem): boolean {
+  return bodyParts(node) === null && (node.artSvg !== undefined || node.art !== undefined)
+}
+
+/**
+ * Room for a figure to stand as wide as the picture before it lay, where nobody gave a size: a flat shape is
+ * hardly higher than a sheet, and a figure fitted into that would be tiny. It gets no higher than the longest
+ * side that the shape had.
+ */
+export function giveHeight(node: NodeItem): void {
+  const { width, height, depth } = node.size
+  const longest = Math.max(width, height, depth)
+  node.size = { width, height: longest, depth: longest }
 }
 
 /**

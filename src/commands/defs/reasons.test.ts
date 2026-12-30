@@ -80,6 +80,8 @@ import { ADD_A_BOUNDARY_FIRST } from './threatsWords'
 import { TOO_LARGE_FOR_WIRES } from './wireframeWords'
 import { SYSTEM_REDUCES_MOTION } from './motionHeldWords'
 import { NO_LINE_TO_LIST } from './legendOfLinesWords'
+import { hasOwnPicture, hasStandingPicture } from './standPicture'
+import { STANDS_NOT } from './standPictureWords'
 import { NOTHING_TO_WRITE } from './writeAsWords'
 
 vi.mock('../../export', () => ({ quickExport: vi.fn(async () => {}), copyImageToClipboard: vi.fn(async () => {}) }))
@@ -371,6 +373,11 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [/^For an SVG that just lost something as it became a shape$/, () => true],
   [/^Select one drawing, figure, picture, 3D model or file of yours, not kept yet$/, () => !(shapes().length === 1 && connectors().length === 0 && Boolean(shapes()[0].kind === 'art' ? shapes()[0].artSvg || shapes()[0].parts || shapes()[0].file !== undefined : shapes()[0].kind === 'image' && (shapes()[0].imageSrc || shapes()[0].file)))],
   [/^Select one shape that is kept in my shapes$/, () => true],
+  // "Stand it up in 3D" and "Lay it flat" (./standPicture.ts): one shape drawn from an SVG picture of its own, and one whose picture stands.
+  [new RegExp(`^${STANDS_NOT.none}$`), () => !(shapes().length === 1 && hasOwnPicture(shapes()[0]))],
+  [new RegExp(`^${STANDS_NOT.empty}$`), () => shapes().length === 1 && hasOwnPicture(shapes()[0])],
+  [new RegExp(`^${STANDS_NOT.readyMade}$`), () => shapes().length === 1 && shapes()[0].artSvg !== undefined && shapes()[0].concept !== undefined],
+  [new RegExp(`^${STANDS_NOT.noFigure}$`), () => !(shapes().length === 1 && hasStandingPicture(shapes()[0]))],
   [/^Select one shape that holds a file$/, () => true],
   // "What is this shape?" (ui/whatIs): the one selected item has no card: no sentence of its kind, no diagram inside and no explanation.
   [/^This shape has nothing to say$/, () => shapes().length === 1 && connectors().length === 0 && !shapes()[0].explainedBy && !shapes()[0].explodesTo],

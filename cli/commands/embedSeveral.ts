@@ -94,7 +94,7 @@ interface Answered {
 
 /** Every item through the runner, with nothing written by it: under `json` it hands over what it would say. */
 async function answered(ctx: Context, items: readonly Item[]): Promise<Answered> {
-  let ran: Ran = { of: items.length, done: 0, failed: [], notTried: 0 }
+  let ran: Ran = { of: items.length, done: 0, failed: [], notTried: 0, stopped: false }
   const { json, exit } = await oneByOne({ ...ctx, json: true }, items, (went) => {
     ran = went
     return ''

@@ -146,4 +146,12 @@ describe.skipIf(problem !== null)('exports rendered by the app in headless Chrom
     expect(glb.status, new TextDecoder().decode(glb.bytes.slice(0, 300))).toBe(200)
     expect(new TextDecoder().decode(glb.bytes.slice(0, 4))).toBe('glTF')
   }, 180_000)
+
+  it('puts several diagrams into one PNG, with a place for one that is not there', async () => {
+    const response = await fetch(`${running.url}/api/sheet`, { method: 'POST', body: JSON.stringify({ of: [{ id: 'pictured' }, { id: 'nowhere' }, { id: 'line' }] }) })
+    const { png, width, height, cells } = await response.json()
+    expect(response.status, JSON.stringify(cells)).toBe(200)
+    expect(cells.map(({ ok }: { ok: boolean }) => ok)).toEqual([true, false, true])
+    expect(pngSize(new Uint8Array(Buffer.from(png, 'base64')))).toEqual([width, height])
+  }, 180_000)
 })

@@ -84,6 +84,25 @@ describe('the line of the exports that a browser makes', () => {
     await Promise.all(made)
   })
 
+  it('lets one that waits give its place up, with its reason, and those behind it come up; one that is being made is not touched', async () => {
+    const { log, work, end } = works()
+    const line = new PageLine(() => 1)
+    const [first, film, gone] = [new AbortController(), new AbortController(), new AbortController()]
+    gone.abort('gone')
+    const made = [line.run(true, work('a'), first.signal), line.run(false, work('film'), film.signal), line.run(true, work('b'), gone.signal), line.run(true, work('c'))]
+    const ended = Promise.allSettled(made)
+    await settled()
+    expect(line.waits).toBe(2)
+    first.abort('no matter')
+    film.abort('left')
+    expect(line.waits).toBe(1)
+    end('a')
+    await settled()
+    end('c')
+    expect(await ended).toMatchObject([{ status: 'fulfilled' }, { status: 'rejected', reason: 'left' }, { status: 'rejected', reason: 'gone' }, { status: 'fulfilled' }])
+    expect(log).toEqual(['a begins', 'a ends', 'c begins', 'c ends'])
+  })
+
   it('asks for the room as each could begin, and makes one where there is said to be none', async () => {
     const { log, work, end } = works()
     let room = 0

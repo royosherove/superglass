@@ -8,6 +8,8 @@ import { ADD_POINT, PLAIN_SHAPE } from '../../commands/defs/homeLoopShape'
 import { ADD_POINT_ROW, COLOUR_ROW, HIDE_ROW, LOOP_MENU, PLAIN_ROW, REVERSE_ROW, TEXT_ROW } from '../../commands/defs/homeLoopWords'
 import type { LoopPart } from '../../commands/defs/homeLoopWords'
 import { PICTURE_FILL_COMMAND } from '../../commands/defs/pictureFillWords'
+import { hasOwnPicture, hasStandingPicture } from '../../commands/defs/standPicture'
+import { LAY_FLAT, STAND_UP } from '../../commands/defs/standPictureWords'
 import { pickedSankeys, SANKEY_BACK, SANKEY_COLOURS_CHOICES, SANKEY_COPY_TABLE, SANKEY_PLAIN, SANKEY_SELECT_WHOLE, SANKEY_STEPS, SANKEY_STRAIGHTEN, SANKEY_STYLE_CHOICES, SANKEY_TIDY, undrawnColours, undrawnStyles } from '../../commands/defs/sankey'
 import type { LookChoice, UndrawnWord } from '../../commands/defs/sankey'
 import { SANKEY_ADD } from '../../commands/defs/sankeyAddId'
@@ -278,6 +280,13 @@ function bandRows(at: Point): MenuItem[] {
   return [...straighten, ...present([ofRegistry(SANKEY_BACK, at, { label: BACK_ROW }), ofRegistry(SANKEY_PLAIN, at, { label: PLAIN_CONNECTOR_ROW })])]
 }
 
+/** The way up for a shape with an SVG picture of its own, the way back for one whose picture stands; no row for any other. */
+function standRow([node, ...more]: readonly NodeItem[], at: Point): MenuActionItem | undefined {
+  if (!node || more.length > 0) return undefined
+  if (hasOwnPicture(node)) return ofRegistry(STAND_UP, at)
+  return hasStandingPicture(node) ? ofRegistry(LAY_FLAT, at) : undefined
+}
+
 function shapeMenu(at: Point): MenuItem[] {
   const { doc } = useDoc.getState()
   const { nodeIds, edgeIds } = useUI.getState().selection
@@ -324,6 +333,9 @@ function shapeMenu(at: Point): MenuItem[] {
       // selection (ui/putIn): the commands' rows, in the commands' words; the second in AI factory alone.
       ...(sankey.length > 0 ? turnInto : []),
       ...present([ofRegistry('suggest.open', at), ofRegistry(PUT_IN, at)]),
+      // The SVG picture of one shape stood up as a solid body, and laid flat again: the command's row, in its words,
+      // on a shape that has such a picture or such a body and on no other, greyed with its reason.
+      ...present([standRow(nodes, at)]),
       // A picture on the selected shapes and zones, only while one of them draws one: the command's row, in its words.
       ...present([ofRegistry(PICTURE_FILL_COMMAND, at)]).filter((row) => !row.disabled),
       // A gradient on the fill of the selected shapes: the command's row, in its words, greyed with its reason where a

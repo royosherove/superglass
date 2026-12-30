@@ -15,8 +15,9 @@ import { headersSaying, isHealthName, sentHeader } from '../src/api/wire.mjs'
 import type { ArchDocument } from '../src/model/types'
 import { NAME } from '../src/name.mjs'
 import type { ThreatModelTold } from '../src/threats/told'
+import { typeOfBytes } from '../src/files/kinds'
 import { EXPORT_FORMATS, isExportFormat } from '../server'
-import type { DiagramInfo, ExportedFile, ExportRequestOptions } from '../server'
+import type { DiagramInfo, ExportedFile, ExportRequestOptions, Sheet, SheetCell, SheetOptions } from '../server'
 import type { ListedCopy } from '../server/linkedCopies'
 import { commandName } from './host/installed'
 import { idAsPart } from './idCanBe'
@@ -410,6 +411,10 @@ function numberTooLarge(ops: readonly unknown[]): ServerError | undefined {
   return undefined
 }
 
+/** Whether a part of an answer says of one cell of a sheet that it was drawn, or why it was not. */
+const isSheetCell = (cell: unknown): cell is SheetCell =>
+  isRecord(cell) && (cell.name === undefined || typeof cell.name === 'string') && (cell.ok === true || (cell.ok === false && typeof cell.error === 'string' && typeof cell.status === 'number'))
+
 export class ArchClient {
   /** `http://127.0.0.1:4317` */
   readonly url: string
@@ -777,6 +782,24 @@ export class ArchClient {
       ...(shown === undefined ? {} : { only: shown }),
       ...(phase === undefined ? {} : { phase }),
     }
+  }
+
+  /**
+   * One picture of several diagrams: a cell for each of `of`, in its order.
+   * @throws ServerOlder where the server has no such answer yet
+   */
+  async sheet(of: ReadonlyArray<{ id: string; diagram?: string }>, options: SheetOptions): Promise<Sheet> {
+    const answer = await this.json<Omit<Sheet, 'bytes'> & { png: string }>('POST', '/api/sheet', { body: { of, options } }).catch((error: unknown) => {
+      // A diagram that is missing is said in its cell: only a server that does not know the address answers so.
+      throw error instanceof ServerError && error.status === 404 ? new ServerOlder(this.url, '--sheet') : error
+    })
+    // Whoever asked writes it over a file: what is no picture, or says nothing of a cell, is refused first.
+    const bytes = isRecord(answer) && typeof answer.png === 'string' ? new Uint8Array(Buffer.from(answer.png, 'base64')) : new Uint8Array()
+    const { width, height, cells } = isRecord(answer) ? answer : ({} as Partial<Sheet>)
+    if (typeOfBytes(bytes) !== 'image/png' || !Number.isFinite(width) || !Number.isFinite(height) || !Array.isArray(cells) || cells.length !== of.length || !cells.every(isSheetCell)) {
+      throw new ServerUnreachable(this.url, `what answered there is not ${NAME.withArticle} server`)
+    }
+    return { bytes, width: Number(width), height: Number(height), cells }
   }
 
   /** Address of the app showing a diagram: `http://127.0.0.1:4317/?doc=checkout`. */

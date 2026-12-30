@@ -4,8 +4,7 @@
  * The artwork format keeps no text (./parse.ts): what is kept of a word is the outline of its letters, as path
  * data in the units of the picture, made from the table of the outlines of the monospace font. An element is
  * cut into paths between its letters by their count, so that every path has room in the format wherever the
- * letters stand, and the same words are cut alike in every picture. Two signs that would read as one region
- * in relief where they share a path (two underscores side by side) stand in paths of their own. Nothing of the
+ * letters stand, and the same words are cut alike in every picture. Nothing of the
  * element survives but numbers, the four path letters of the table and a hex colour: the words are kept nowhere,
  * no attribute is copied, and a sentence about the element repeats nothing of it.
  *
@@ -31,7 +30,6 @@
 
 import { MONO_OUTLINES } from '../assets/fonts/dejavu-sans-mono/monoOutlines'
 import type { Color } from '../model/types'
-import { flattenPath, toRegions } from './flatten'
 import { ART_LIMITS } from './parse'
 import type { ArtRole } from './parse'
 import { sixDigits } from './run'
@@ -242,20 +240,11 @@ function rounded(n: number): number {
   return Number(n.toFixed(2))
 }
 
-/** The box around the points of a sign, in units of the font; null for a sign without ink. */
-interface SignBox {
-  left: number
-  right: number
-  low: number
-  high: number
-}
-
 interface PlacedSign {
   /** Its path data at its place. */
   d: string
   /** Whether every point of it lies inside the frame. */
   inside: boolean
-  box: SignBox | null
 }
 
 /** Whether a place lies on a side of the frame, as closely as the path writes places. A place that is no number does not. */
@@ -265,14 +254,12 @@ const within = (place: number, side: number): boolean => rounded(place) >= 0 && 
 function signAt(sign: string, left: number, base: number, scale: number, frame: LettersFrame, moved?: Moved): PlacedSign {
   let d = ''
   let inside = true
-  let box: SignBox | null = null
   for (const [, letter, numbers] of sign.matchAll(STEP)) {
     const said = numbers.trim()
     const units = said === '' ? [] : said.split(' ').map(Number)
     const points: string[] = []
     for (let at = 0; at < units.length; at += 2) {
       const [across, up] = [units[at], units[at + 1]]
-      box = box ? { left: Math.min(box.left, across), right: Math.max(box.right, across), low: Math.min(box.low, up), high: Math.max(box.high, up) } : { left: across, right: across, low: up, high: up }
       const x = rounded(left + across * scale)
       const y = rounded(base - up * scale)
       const seen = moved ? moved(x, y) : { x, y }
@@ -281,22 +268,7 @@ function signAt(sign: string, left: number, base: number, scale: number, frame: 
     }
     d += letter + points.join(' ')
   }
-  return { d, inside, box }
-}
-
-const regionsOf = (d: string): number => toRegions(flattenPath(d), 'nonzero').length
-
-/**
- * Whether a sign right after another would lose a region in relief if the two shared a path: the relief asks of
- * each ring whether its first point lies in another, and a point on the edge of a neighbour counts as inside.
- * Asked in units of the font, of signs whose boxes touch alone, so the answer never moves with the place.
- */
-function wouldMerge(before: string, sign: string, advance: number, boxes: readonly [SignBox | null, SignBox | null]): boolean {
-  const [first, second] = boxes
-  if (!first || !second || first.right < advance + second.left || first.low > second.high || second.low > first.high) return false
-  const open: LettersFrame = { width: Number.POSITIVE_INFINITY, depth: Number.POSITIVE_INFINITY }
-  const [one, other] = [signAt(before, 0, 0, 1, open).d, signAt(sign, advance, 0, 1, open).d]
-  return regionsOf(one + other) < regionsOf(one) + regionsOf(other)
+  return { d, inside }
 }
 
 /** Whether a side of the frame is one that the parser takes: the room of a path is reckoned by its longest number. */
@@ -338,7 +310,6 @@ export function lettersPath(text: TextSaid, frame: LettersFrame, lettersBefore =
   let d = ''
   /** How many letters the open path has, the ones left out at the frame too. */
   let held = 0
-  let boxBefore: SignBox | null = null
   let leftOut = false
   const close = (): void => {
     if (d !== '') paths.push(d)
@@ -347,11 +318,10 @@ export function lettersPath(text: TextSaid, frame: LettersFrame, lettersBefore =
   }
   for (let at = 0; at < words.length; at++) {
     const sign = signAt(signs[words[at]], left + at * step, y, scale, frame, moved)
-    if (held === LETTERS_LIMITS.path || (at > 0 && wouldMerge(signs[words[at - 1]], signs[words[at]], advance, [boxBefore, sign.box]))) close()
+    if (held === LETTERS_LIMITS.path) close()
     if (sign.inside) d += sign.d
     else leftOut = true
     held += 1
-    boxBefore = sign.box
   }
   close()
   if (paths.length === 0) return { refused: LETTERS_SAY.frame, letters: words.length }

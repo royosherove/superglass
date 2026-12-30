@@ -5,6 +5,7 @@ import type { Point } from './flatten'
 import type { ArtElement, ArtRole, Artwork } from './parse'
 import { stillTheMiddle } from './run'
 import type { Run } from './run'
+import { opened } from './unite'
 
 /**
  * From artwork to geometry, as plain data (no three.js): the layered relief a shape becomes in 3D, and the
@@ -58,6 +59,8 @@ export interface Relief {
   height: number
 }
 
+/** Steps of work for opening the holes that touch the edge of their shape, for one picture: beyond it a wall stands across the rest. */
+const OPENING_STEPS = 50_000
 /** Marks float this far above the surface they lie on, so they never z-fight with it. */
 const MARK_LIFT = 0.6
 /** A line is asked what it lies on every this many units along each stretch, and at most this often per stretch. */
@@ -106,11 +109,14 @@ export function buildRelief(art: Artwork, size: Size3, bodyFill?: Color): Relief
   const filled = art.elements.filter((e) => e.fill !== null)
   const { levels, step } = reliefSteps(art, base)
 
+  const opening = { left: OPENING_STEPS }
   const layers: ReliefLayer[] = []
   /** For each layer, the position of its element in the artwork (what is drawn before what). */
   const drawnAt: number[] = []
   filled.forEach((e, i) => {
-    const regions = toRegions(flattenElement(e.tag, e.geometry), e.fillRule).map((r) => ({
+    const painted = toRegions(flattenElement(e.tag, e.geometry), e.fillRule)
+    // A line round the shape runs across an open door too: there the wall stands under it.
+    const regions = (e.stroke === null ? opened(painted, opening) : painted).map((r) => ({
       outer: r.outer.map(local),
       holes: r.holes.map((h) => h.map(local)),
     }))

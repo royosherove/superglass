@@ -2,13 +2,14 @@ import { FIT_MARGIN } from '../geometry/fitMargin'
 import { exactRoutes } from '../geometry/routing'
 import { nodeLabelPlacement } from '../model/defaults'
 import { contentOf, diagramAsDocument, flattenToRoot } from '../model/diagrams'
-import { footprintBounds, leastAndMost } from '../model/geometry'
+import { footprintBounds, leastAndMost, nodeBaseY } from '../model/geometry'
 import { labelFloats } from '../model/labelFloats'
 import { visibleEdges, visibleNodes } from '../model/layers'
-import type { ArchDocument, ID, NodeItem } from '../model/types'
+import { documentAsDrawn } from '../model/linkedDiagram'
+import type { ArchDocument, ID, NodeItem, Vec3 } from '../model/types'
 import { wordsAreAll } from '../model/wordsAreAll'
 import { isSmall, lineWidth, nameBlock, NAME_FLOOR, readableSize } from '../scene/names/nameRules'
-import { faceLabelBox, floatingLabelWidth } from '../scene/nodes/labelLayout'
+import { faceLabelBox, floatingLabelWidth, nameOnStage } from '../scene/nodes/labelLayout'
 import { displayText, wrapLines } from '../scene/nodes/labelText'
 import { fitScale, fontVariant } from '../scene/nodes/textFit'
 import { show } from './fields'
@@ -32,6 +33,28 @@ export function opened(doc: ArchDocument, diagramId: ID | null): ArchDocument | 
 
 /** The size of the picture `screenshot_diagram` and `superglass screenshot` take unless one is given. */
 export const PICTURE_SIZE = { width: 1600, height: 1000 }
+
+/** The corners of the names that lie under their shapes, as the frame of a picture counts them: by the shapes' own names. */
+export const cornersOfNames = (view: ArchDocument): Vec3[] =>
+  visibleNodes(view).flatMap((node) => (nameOnStage(node)?.corners ?? []).map(({ x, z }) => ({ x, y: nodeBaseY(view, node), z })))
+
+/** No diagram of the workspace is known: the line of a link is then as long as it can be. */
+const NONE_KNOWN: ReadonlyMap<string, string> = new Map()
+
+/**
+ * The corners of those names as a picture of `scale` pixels a unit draws them: with the line of what a shape
+ * links to, and no smaller than a name that can be read. The frame of the picture counts neither.
+ */
+export function cornersOfNamesDrawn(view: ArchDocument, scale: number): Vec3[] {
+  return visibleNodes(documentAsDrawn(view, NONE_KNOWN)).flatMap((node) => {
+    const name = nameOnStage(node)
+    if (!name) return []
+    const grown = Math.max(1, NAME_FLOOR / (node.style.fontSize * scale))
+    const y = nodeBaseY(view, node)
+    const south = name.top + (name.bottom - name.top) * grown
+    return [name.top, south].flatMap((z) => [-1, 1].map((side) => ({ x: name.middle.x + side * name.halfWidth * grown, y, z: name.middle.z + z })))
+  })
+}
 
 /** The shapes of a diagram that are shown and named on their own face: a box, a rounded box, a diamond. Not artwork, a zone or free text. */
 function faceNamed(view: ArchDocument): NodeItem[] {

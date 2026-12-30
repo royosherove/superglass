@@ -1,18 +1,21 @@
 import { realpathSync } from 'node:fs'
 import path from 'node:path'
-import { EXPORT_FORMATS, EXPORT_WHATS, isExportFormat, notExportedAs, refuseSecondFile } from '../../server'
+import { EXPORT_FORMATS, EXPORT_WHATS, isExportFormat, notExportedAs, refuseSecondFile, SHEET_CELLS_AT_MOST } from '../../server'
 import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../../server'
 import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYERS_APART_WAY, ONLY_WAY, PHASE_WAY, isFlatView } from '../../server/pictureNames'
 import { FACTORY_LENS_IDS, PICTURE_SIZE } from '../../src/api'
-import { show } from '../../src/api/fields'
+import { insideAsked, MAIN_DIAGRAM } from '../../src/api/asked'
+import { show, showBare } from '../../src/api/fields'
+import { heightOfPicture } from '../../src/api/heightOfPicture'
 import { fileOfPhaseSaid } from '../../src/api/roadmapText'
 import { SCRIPT_BOUNDS } from '../../src/api/takeScript'
-import { withoutUnseen } from '../../src/api/unseen'
 import { CAPTION_LIMIT } from '../../src/factory/story/captionFit'
+import { pictureSize } from '../../src/files/pictureSize'
 import { leftOutOfFolder } from '../../src/model/factoryFolder'
 import { fileEndsRead } from '../../src/model/fileEnds'
 import { jsonOf } from '../../src/model/line'
 import type { ArchDocument } from '../../src/model/types'
+import { DocumentError, parseDocument } from '../../src/model/validate'
 import { FACTORY_FILE, folderNamed, folderOfDrawing, KEPT_FOLDER, leftOutByReason } from '../../src/openFactory'
 import type { OpenedFile } from '../../src/openFactory'
 import { folderByHand } from '../../src/openFactory/folderByHand'
@@ -25,14 +28,21 @@ import { ServerError } from '../client'
 import { DIAGRAM_ARGUMENT, GLOBAL_HELP, identity } from '../command'
 import type { Command, Context, Outcome } from '../command'
 import { CliError, EXIT, UsageError } from '../errors'
+import { writeDrawingAnew } from '../drawingLeft'
 import { writeFactoryFolder } from '../factoryFolder'
-import { readSource, writeOutput } from '../files'
+import { fileExists, readSource, writeOutput } from '../files'
+import { isReadWhole } from '../filesOfMany'
 import { failureSaid, isPath, LONGEST_PATH, pathInMarks, pathSaid } from '../pathSaid'
 import { isReadAsInstructions } from '../readAsInstructions'
 import { noSuchStep, bytes as size, wrapped } from '../format'
 import type { Io } from '../io'
 import { commandName } from '../host/installed'
+import { MOST_NAMED, oneAsked, SEVERAL_OPTIONS } from '../many'
 import { expandHome, openDiagram } from '../where'
+import type { DiagramHandle } from '../where'
+import { asksForMany, MANY_OPTIONS, outputOfMany } from './outputOfMany'
+import type { RunOfMany } from './outputOfMany'
+import { SHEET_OPTION, sheetOfMany } from './sheetOfMany'
 import { isNone, WORK_WORDS, workNamed } from './view'
 
 /** The commands that turn a diagram into a file: export, and screenshot (a PNG, sized for looking at). */
@@ -96,6 +106,49 @@ function takeAsTyped(pairs: readonly string[], read: Record<string, unknown>): R
   return { ...read, take: typed.slice(typed.indexOf('=') + 1) }
 }
 
+/** `--height auto`: the height of a picture is taken from the drawing. */
+const heightIsAuto = (args: Parsed): boolean => text(args, 'height')?.trim().toLowerCase() === 'auto'
+
+/** What shows a part of a drawing, or something else than the drawing: a height that is taken from the whole of it does not fit that. */
+const NOT_THE_WHOLE = ['layer', 'shapes', 'phase', 'scenario', 'movie', 'second', 'scale'] as const
+
+/** Whether the place of every shape is a number, in a drawing as it was sent. */
+function placesAreNumbers(sent: ArchDocument): boolean {
+  const inside = Object.values(sent.diagrams ?? {}).map((diagram) => diagram?.nodes)
+  return [sent.nodes, ...inside].every((nodes) => Object.values(nodes ?? {}).every((node) => Number.isFinite(node?.position?.x) && Number.isFinite(node?.position?.z)))
+}
+
+/**
+ * The drawing that a height is taken from. One that a server sent is held to what a file may hold before anything
+ * is reckoned of it.
+ * @throws CliError (exit 4) where the reader of files refuses it, or a place in it is no number
+ */
+async function drawingToMeasure(handle: DiagramHandle): Promise<ArchDocument> {
+  const { document } = await handle.read()
+  if (handle.kind !== 'server') return document
+  const refused = (why: string): CliError => new CliError(`--height auto cannot measure what ${handle.server()} sent: ${why} Give a height of your own with --height <px>.`, EXIT.refused)
+  if (!placesAreNumbers(document)) throw refused('the place of a shape in it is no number.')
+  try {
+    return parseDocument(document).doc
+  } catch (error) {
+    throw error instanceof DocumentError ? refused(error.message) : error
+  }
+}
+
+/** The options with the height that fits the drawing at the width of the picture, as `--height auto` asks. */
+async function withItsHeight(handle: DiagramHandle, format: ExportFormat, options: ExportRequestOptions, command: string): Promise<ExportRequestOptions> {
+  if (!['png', 'jpeg', 'webp'].includes(format)) throw new UsageError(`--height auto is for a picture (png, jpeg or webp), not for ${format}.`, command)
+  const beside = NOT_THE_WHOLE.find((key) => options[key] !== undefined)
+  if (beside !== undefined || (options.what ?? 'diagram') !== 'diagram') throw new UsageError(`--height auto fits a picture of the whole diagram: leave ${beside === undefined ? '--what' : optionsInFlags(`"options.${beside}"`, command)} out.`, command)
+  const document = await drawingToMeasure(handle)
+  const width = options.width ?? WIDTH_OF_A_PICTURE
+  // No number: the exporter refuses it, in its own words.
+  if (typeof width !== 'number') return options
+  const diagram = options.diagram === undefined || options.diagram === MAIN_DIAGRAM ? null : (insideAsked(document, options.diagram, '--in') ?? null)
+  const height = heightOfPicture(document, diagram, width, { flat: isFlatView({ mode: options.mode, camera: options.view, views: document.views }), camera: options.view })
+  return height === null ? options : { ...options, width, height }
+}
+
 /** The options of an export, from the command line. Flags first; `--option key=value` wins over them. */
 export function exportOptions(args: Parsed, command: string): ExportRequestOptions {
   const pixels = { min: 16, max: 16384, integer: true }
@@ -107,7 +160,7 @@ export function exportOptions(args: Parsed, command: string): ExportRequestOptio
       mode: viewMode(args, command),
       view: text(args, 'camera'),
       width: number(text(args, 'width'), '--width', pixels),
-      height: number(text(args, 'height'), '--height', pixels),
+      height: heightIsAuto(args) ? undefined : number(text(args, 'height'), '--height', pixels),
       scale: number(text(args, 'scale'), '--scale', { min: 0.1, max: 8 }),
       background: text(args, 'background'),
       theme: oneOf(text(args, 'theme'), '--theme', ['dark', 'light'] as const),
@@ -138,6 +191,9 @@ export function exportOptions(args: Parsed, command: string): ExportRequestOptio
  * alone. The size, the look and the camera of a picture and the diagram inside a shape are named by their flags
  * too; so are the pages of a file and the length of a video in `export`, which alone has flags for them.
  */
+/** The width of a picture that `export` makes, where none is given: twice the stage. */
+const WIDTH_OF_A_PICTURE = 2 * PICTURE_SIZE.width
+
 /** The formats that are of no diagram, each with what a person types in its place. */
 const NOT_OF_THE_DIAGRAM: Partial<Record<ExportFormat, string>> = { md: '--what story --format md', yaml: '--what definition --format yaml' }
 
@@ -184,11 +240,6 @@ function endingsOf(format: ExportFormat): readonly string[] {
   return format === 'json' ? fileEndsRead('drawing') : [`.${EXPORT_FORMATS[format].extension}`]
 }
 
-/** Whether a person reads a name whole: on one line, with no control and no invisible character, and no blank or dot at its end. */
-function isReadWhole(name: string): boolean {
-  return isPath(name) && withoutUnseen(name) === name && !/[\s.]$/.test(name)
-}
-
 /**
  * Where an export is written under its own name: in this folder and nowhere else. A server may have sent the
  * name, so it is held to what the app's own names are: read whole, with an ending of the kind that was asked for,
@@ -208,12 +259,17 @@ function inFolder(folder: string, name: string, format: ExportFormat): string {
 }
 
 async function exportTo(ctx: Context, args: Parsed, format: ExportFormat, out: string | undefined, options: ExportRequestOptions, command: string): Promise<Outcome | null> {
-  const toStdout = out === '-'
-  if (toStdout && ctx.json) throw new UsageError('--out - writes the file itself to standard output, so it cannot be combined with --json.', command)
-  const handle = await openDiagram(args.positionals[0], ctx.globals, ctx.io)
+  if (out === '-' && ctx.json) throw new UsageError('--out - writes the file itself to standard output, so it cannot be combined with --json.', command)
+  return exportOf(await openDiagram(oneAsked(args), ctx.globals, ctx.io), ctx, args, format, out, options, command)
+}
+
+/** The export of a diagram that is in hand. `run`: of one that makes several, what they share. */
+async function exportOf(handle: DiagramHandle, ctx: Context, args: Parsed, format: ExportFormat, out: string | undefined, options: ExportRequestOptions, command: string, run?: RunOfMany): Promise<Outcome | null> {
   let file
+  const asked = heightIsAuto(args) ? await withItsHeight(handle, format, options, command) : options
+  if (asked !== options) await run?.stopHeard()
   try {
-    file = await handle.export(format, options)
+    file = await handle.export(format, asked, run?.by)
   } catch (error) {
     // A step that is not there. The exporter counts steps from 0; --beat numbers them from 1.
     const beat = number(text(args, 'beat'), '--beat', { integer: true, min: 1 })
@@ -227,10 +283,13 @@ async function exportTo(ctx: Context, args: Parsed, format: ExportFormat, out: s
     const followed = typeof following === 'string' ? following : undefined
     throw new CliError(noSuchStep('--beat', beat, steps, scenario ? show(scenario) : 'the first scenario', ' Leave --beat out for a picture of the stage.', followed), EXIT.refused, { steps, ...(followed === undefined ? {} : { following: followed }) })
   }
-  const how = `${size(file.bytes.byteLength)}, rendered ${file.renderer === 'browser' ? 'by the app in headless Chromium' : 'in Node'}`
+  await run?.mayWrite()
+  // A height that the person did not type is said, as the file has it: a browser may draw a very large one smaller.
+  const sized = asked === options ? undefined : (pictureSize(file.bytes) ?? { width: asked.width, height: asked.height })
+  const how = `${size(file.bytes.byteLength)}, ${sized === undefined ? '' : `${sized.width} x ${sized.height}, `}rendered ${file.renderer === 'browser' ? 'by the app in headless Chromium' : 'in Node'}`
   // Said under "Wrote ...", each on a line of its own: which phase the file is of, then what it leaves out.
   const under = [...(file.phase === undefined ? [] : [fileOfPhaseSaid(file.phase)]), ...(file.said === undefined ? [] : [file.said])]
-  if (toStdout) {
+  if (out === '-') {
     ctx.io.outBytes(file.bytes)
     ctx.io.err(`Wrote ${file.filename} to standard output (${how})`)
     for (const line of under) ctx.io.err(line)
@@ -240,12 +299,20 @@ async function exportTo(ctx: Context, args: Parsed, format: ExportFormat, out: s
   // Asked before anything is written: a file that would be a diagram's second one in its folder. With no --out
   // that folder is the one where the person stands, whatever folder a server says its diagrams are in.
   refuseSecondFile(out === undefined ? ctx.io.cwd : handle.workspace(), where)
-  // Only --out is a name that the person typed: an export's own name never replaces a file.
-  const target = await writeOutput(where, file.bytes, { replace: out !== undefined })
+  const replaced = out !== undefined && (await fileExists(where))
+  // Only --out is a name that the person typed: an export's own name never replaces a file, and the name of a
+  // drawing's file in a run of several never replaces a drawing.
+  const { target, left } = run !== undefined && format === 'json' ? await writeDrawingAnew(where, file.bytes) : { target: await writeOutput(where, file.bytes, { replace: out !== undefined }), left: false }
   return {
-    json: { ...identity(handle), format, out: target, bytes: file.bytes.byteLength, mime: file.mime, renderer: file.renderer, ...(file.phase === undefined ? {} : { phase: file.phase }), ...(file.said === undefined ? {} : { said: file.said }) },
-    text: [`Wrote ${pathSaid(target)} (${how})`, ...under].join('\n'),
+    json: { ...identity(handle), format, out: target, bytes: file.bytes.byteLength, ...sized, mime: file.mime, renderer: file.renderer, ...(file.phase === undefined ? {} : { phase: file.phase }), ...(file.said === undefined ? {} : { said: file.said }), ...(left ? { unchanged: true } : replaced ? { replaced } : {}) },
+    text: [left ? `Left ${pathSaid(target)} as it is: it holds this drawing already.` : `Wrote ${pathSaid(target)} (${how})`, ...under].join('\n'),
   }
+}
+
+/** One file of one diagram, or a file for each where the command line asks for several. */
+function filesOrFile(ctx: Context, args: Parsed, format: ExportFormat, out: string | undefined, options: ExportRequestOptions, command: string): Promise<Outcome | null> {
+  if (!asksForMany(args)) return exportTo(ctx, args, format, out, options, command)
+  return outputOfMany(ctx, args, EXPORT_FORMATS[format].extension, { format, options, command, make: (handle, file, one, run) => exportOf(handle, ctx, args, format, file, one, command, run) })
 }
 
 /** What `export` says of `--script` before a server is asked. `source` is the file as a sentence names it, or "Standard input": no letter of what it holds is said. */
@@ -339,7 +406,29 @@ const SHARED_OPTIONS = {
   only: { type: 'string' },
   'layers-apart': { type: 'boolean' },
   option: { type: 'string', multiple: true },
+  ...MANY_OPTIONS,
 } as const
+
+/** What both helps say first of a command over several. */
+const severalFirst = (inOne: string): string => `Several: name them, or --all. Every diagram inside a shape: --every-level.
+All in one picture: ${inOne}. A PDF holds every level already.`
+
+/** How a run over several goes, in both helps. `each`: what is written for each; `stands`: what else holds for a file that stands. */
+const severalHelp = (each: string, stands = ''): string => `For several, --out names a folder. ${each}
+shop.png, and shop--g1-inside-the-till.png for the diagram g1 inside a shape of it. A file of that name is
+replaced, so give another view another folder.${stands} Pictures are drawn up to four at a time, from a folder (--dir) as
+by a running server. Each is said as it is done; one that fails is said in its place and the others are made. The
+last line counts them. The exit code is that of the first that was not made: 3 no such diagram, 4 refused, 1 the
+drawing of it failed. Where no server answers, or no Chromium starts at all, the run stops there with 5.`
+
+/** The rows of --all and --every-level in the help of both commands. */
+const SEVERAL_ROWS = `  --all                  every diagram of the workspace, in the order of the command "list"
+  --every-level          each drawing, then every diagram inside its shapes, one file for each`
+
+/** What both helps say of --json. */
+const SEVERAL_JSON = `for several { of, done, failed, results }: an entry of results is that
+                         answer with ok: true and, of a diagram inside a shape, its level and name;
+                         or { id, ok: false, error, exit }; notTried and stopped where it ended early`
 
 /** The row of --only in the help of both commands. */
 const ONLY_ROW = optionRow('--only <a,b,…>', ONLY_WAY)
@@ -360,8 +449,10 @@ const exportCommand: Command = {
   name: 'export',
   group: 'Output',
   summary: `export to ${lastTwoJoined(FORMATS).join(', ')}`,
-  usage: `${NAME.command} export <diagram> --format <format> --out <file> [--what ${[...WHATS, KEPT_FOLDER.what].join('|')}] [--scenario <name>] [options]`,
-  help: `Renders the diagram to a file; or, with --what, the story of a scenario, the results of its run, the trace
+  usage: `${NAME.command} export <diagram> [<diagram> ...] | --all [--every-level] --format <format> --out <file or folder> [--what ${[...WHATS, KEPT_FOLDER.what].join('|')}] [--scenario <name>] [options]`,
+  help: `${severalFirst(`"${NAME.command} screenshot" with --sheet`)}
+
+Renders the diagram to a file; or, with --what, the story of a scenario, the results of its run, the trace
 of a piece of work, the factory as text, the bottleneck of its load, the design document as text, the
 list of the recordings that the server keeps of the drawing, or one of those recordings as a film.
 
@@ -404,6 +495,10 @@ list of the recordings that the server keeps of the drawing, or one of those rec
   --what definition                the drawing as a definition file: the card, the stations, the gates and
                                    the slots with what they need; no other option goes with it: yaml
 
+${severalHelp('A file for each, in the format of --format:', ` A drawing (json) replaces
+none: a file that holds it already is left and counts as written, and one that holds something else is left and
+said. The last line says how many texts (svg, md, yaml) were replaced.`)}
+
 Arguments
 ${DIAGRAM_ARGUMENT}
 
@@ -412,6 +507,7 @@ Options
                          (default: from the extension of --out; yaml with --what definition)
   --what <what>          ${listedInRow(WHATS.map((what) => (what === 'diagram' ? 'diagram (default)' : what)))}
 ${RUN_HELP}
+${SEVERAL_ROWS}
   -o, --out <file>       where to write it, replacing a file that is there (default: a new file
                          with the diagram's name in the current folder);
                          - writes it to standard output; with --what open-factory, the folder
@@ -423,6 +519,7 @@ ${RUN_HELP}
 ${CAMERA_IS_OF_THE_3D_VIEW}
   --width <px>           pictures and video: size in pixels (pictures default to 3200 x 2000, video
   --height <px>          to 1920 x 1080, a gif to 960 x 540)
+  --height auto          pictures: the height that fits the drawing at this width, flat and in 3D
   --scale <n>            pictures: a multiple of the 1600 x 1000 stage instead of a size (default 2)
   --background <colour>  document (default), transparent, or #rrggbb
   --theme <dark|light>   pictures: the app theme, which shows in label inks on a transparent background
@@ -433,7 +530,7 @@ ${CAMERA_IS_OF_THE_3D_VIEW}
   --per-layer            pptx, pdf: a slide or page per layer (the default; --no-per-layer for one only)
   --duration <seconds>   video: length of the clip
   --fps <n>              video: frames per second
-  --in <sub-diagram>     export the diagram inside a shape: its id (g1)
+  --in <sub-diagram>     export the diagram inside a shape: its id (g1) or its name
 ${PHASE_ROW}
   --layer <layer>        export one layer alone, by name or id
 ${ONLY_ROW}
@@ -454,10 +551,12 @@ ${SCRIPT_ROW}
                          and for a 3D model: ${MODEL_OPTIONS.join(', ')}
 
 ${GLOBAL_HELP}
-                         (with --json: { out, format, bytes, mime, renderer })
+                         (with --json: { out, format, bytes, mime, renderer };
+                         ${SEVERAL_JSON})
 
 Examples
   ${NAME.command} export checkout --format svg --out checkout.svg
+  ${NAME.command} export --all --format svg --out drawings
   ${NAME.command} export checkout --out checkout.pptx --no-include-inside
   ${NAME.command} export checkout --out checkout.png --view 2d --width 1920 --height 1080
   ${NAME.command} export ./checkout${TECH.drawing.written} --out checkout.gif --duration 4 --width 960 --height 540
@@ -485,17 +584,23 @@ Examples
     fps: { type: 'string' },
     script: { type: 'string', multiple: true },
   },
-  positionals: [1, 1],
+  positionals: [1, MOST_NAMED],
+  fewerWith: Object.keys(SEVERAL_OPTIONS),
   run: async (ctx, args) => {
-    if (text(args, 'what') === KEPT_FOLDER.what) return keptFolderListed(ctx, args)
+    const many = asksForMany(args)
+    if (text(args, 'what') === KEPT_FOLDER.what) {
+      if (many) throw new UsageError(`--what ${KEPT_FOLDER.what} writes the folder of one drawing: name one, without --all and --every-level.`, 'export')
+      return keptFolderListed(ctx, args)
+    }
     if (flag(args, 'dry-run') !== undefined) throw new UsageError(KEPT_FOLDER.dryRunAlone, 'export')
     if (flag(args, 'replace') !== undefined) throw new UsageError(KEPT_FOLDER.replaceAlone, 'export')
     const out = text(args, 'out')
     const written = text(args, 'format')?.toLowerCase()
-    const said = written === 'jpg' ? 'jpeg' : (written ?? (out === undefined || out === '-' ? undefined : formatFromFile(out)))
+    const said = written === 'jpg' ? 'jpeg' : (written ?? (many || out === undefined || out === '-' ? undefined : formatFromFile(out)))
     // The definition has one format, so the kind alone says it.
     const format = said ?? (definitionTyped(args) ? FORMAT_OF_THE_DEFINITION : undefined)
     if (format === undefined) {
+      if (many) throw new UsageError(`Say which format the files have: --format ${FORMATS.join('|')}.`, 'export')
       throw new UsageError(`Say which format: --format ${FORMATS.join('|')}, or give --out a file name with one of those extensions.`, 'export')
     }
     if (!isExportFormat(format)) throw new UsageError(`--format must be one of ${FORMATS.join(', ')}; got ${show(format)}.`, 'export')
@@ -515,7 +620,7 @@ Examples
       if (options.script !== undefined) throw new UsageError(SCRIPT.once, 'export')
       options.script = await scriptFrom(ctx.io, script)
     }
-    return exportTo(ctx, args, format, out, options, 'export')
+    return filesOrFile(ctx, args, format, out, options, 'export')
   },
 }
 
@@ -623,12 +728,26 @@ function drawnByHandListed(ctx: Context, document: ArchDocument, out: string | u
 /** A picture meant for looking at rather than for print: the size of the stage, not twice it. */
 const SCREENSHOT_SIZE = PICTURE_SIZE
 
+/** `--sheet`: one picture of all that is asked for, with the options that say how each diagram is looked at. */
+function sheetAsked(ctx: Context, args: Parsed): Promise<Outcome> {
+  const options = exportOptions(args, 'screenshot')
+  const shapes = names(args, 'shapes')
+  const labels = oneOf(text(args, 'labels'), '--labels', LABELS_ASKED)
+  const flagOf = (key: string): string => {
+    const flagged = optionsInFlags(`"options.${key}"`, 'screenshot')
+    return flagged.startsWith('--') ? flagged : `--option ${showBare(key)}`
+  }
+  return sheetOfMany(ctx, args, { ...options, ...(shapes === undefined ? {} : { shapes }), ...(labels === undefined ? {} : { labelMode: labels }) }, flagOf)
+}
+
 const screenshotCommand: Command = {
   name: 'screenshot',
   group: 'Output',
-  summary: 'save a picture of the diagram, to look at',
-  usage: `${NAME.command} screenshot <diagram> --out <file.png> [--view 3d|2d] [--camera <name>] [options]`,
-  help: `Saves a picture of the diagram: shorthand for "${NAME.command} export" with a size made for looking at
+  summary: 'save a picture of a diagram, or of several and every level inside them, to look at',
+  usage: `${NAME.command} screenshot <diagram> [<diagram> ...] | --all [--every-level] [--sheet] --out <file.png or folder> [--view 3d|2d] [--camera <name>] [options]`,
+  help: `${severalFirst('--sheet')}
+
+Saves a picture of the diagram: shorthand for "${NAME.command} export" with a size made for looking at
 (${SCREENSHOT_SIZE.width} x ${SCREENSHOT_SIZE.height}, the same as the MCP tool's). Take one after every round of changes and look at it.
 
 The whole diagram is shown unless you close in. In a picture of a large diagram the labels are too small to
@@ -645,10 +764,22 @@ ${CAPTION_LIMIT}
 Rendered by the web app in headless Chromium: needs the app built ("npm run build") and Chromium
 ("${NAME.command} doctor" gives the line that adds it).
 
+${severalHelp('A .png for each:')}
+
+With --sheet all of them are ONE picture, and --out names its file: a cell for each, with its name and its id
+under it. Look at it to see which are empty, crowded or cut off, then take that one by itself. About fifteen
+names of shapes are read in a cell; a larger drawing has no room for all of its own. One picture holds ${SHEET_CELLS_AT_MOST}
+at the most; the next ${SHEET_CELLS_AT_MOST} go to all-2.png, and a file of that name is replaced too: the line of each picture says
+where one was. One that could not be drawn keeps its cell, which says why; the exit code is then that of the
+first of them.
+
 Arguments
 ${DIAGRAM_ARGUMENT}
 
 Options
+${SEVERAL_ROWS}
+  --sheet                all of them in one picture (a .png). It takes --view, --camera, --theme,
+                         --background and --labels beside it, for every cell alike
   -o, --out <file>       where to write it, a .png, .jpg or .webp, replacing a file that is there
                          (default: a new .png with the diagram's name in the current folder)
   --view <3d|2d>         the 3D view (default), or the flat view from above
@@ -656,10 +787,12 @@ Options
 ${CAMERA_IS_OF_THE_3D_VIEW}
   --width <px>           size in pixels (default ${SCREENSHOT_SIZE.width} x ${SCREENSHOT_SIZE.height})
   --height <px>
+  --height auto          the height that fits the drawing at this width, flat and in 3D: a wide drawing
+                         gets no empty bands above and below it
   --scale <n>            a multiple of the ${SCREENSHOT_SIZE.width} x ${SCREENSHOT_SIZE.height} stage instead of a size: 2 for print
   --background <colour>  document (default), transparent, or #rrggbb
   --theme <dark|light>   the app theme, which shows in label inks on a transparent background
-  --in <sub-diagram>     picture the diagram inside a shape: its id (g1)
+  --in <sub-diagram>     picture the diagram inside a shape: its id (g1) or its name
 ${PHASE_ROW}
   --layer <layer>        show this layer alone, filling the picture (a name or id)
 ${optionRow('--shapes <a,b,…>', `close in on these shapes (ids or labels, separated by commas). ${inFlags(CLOSE_IN_ON_STEP)}`)}
@@ -670,9 +803,15 @@ ${optionRow('--labels <how>', `3D, how shape names and zone titles are drawn. ${
   --option <key=value>   any other export option of docs/api.md, repeatable
 
 ${GLOBAL_HELP}
+                         (with --json: { out, format, bytes, mime, renderer };
+                         ${SEVERAL_JSON})
 
 Examples
   ${NAME.command} screenshot checkout --out checkout.png
+  ${NAME.command} screenshot checkout billing --out pictures
+  ${NAME.command} screenshot --all --every-level --out pictures
+  ${NAME.command} screenshot checkout --every-level --sheet --out all.png
+  ${NAME.command} screenshot checkout --in "Inside Orders" --out orders.png
   ${NAME.command} screenshot checkout --out flat.png --view 2d
   ${NAME.command} screenshot checkout --out services.png --view 2d --layer Services
   ${NAME.command} screenshot checkout --out close.png --view 2d --shapes "Orders,Orders DB"
@@ -680,11 +819,14 @@ Examples
   ${NAME.command} screenshot ticket-line --out step3.png --scenario "Ticket to pull request" --beat 3
   ${NAME.command} screenshot ticket-line --out busy.png --scenario "A busy day" --time 7200 --lens waiting --work slowest
   ${NAME.command} screenshot ticket-line --out film-12s.png --movie "Launch film" --second 12`,
-  options: { ...SHARED_OPTIONS, shapes: { type: 'string' }, labels: { type: 'string' } },
-  positionals: [1, 1],
+  options: { ...SHARED_OPTIONS, ...SHEET_OPTION, shapes: { type: 'string' }, labels: { type: 'string' } },
+  positionals: [1, MOST_NAMED],
+  fewerWith: Object.keys(SEVERAL_OPTIONS),
   run: (ctx, args) => {
+    if (flag(args, 'sheet')) return sheetAsked(ctx, args)
     const out = text(args, 'out')
-    const format = out === undefined || out === '-' ? 'png' : formatFromFile(out)
+    // Several are written into a folder, each as a .png.
+    const format = asksForMany(args) || out === undefined || out === '-' ? 'png' : formatFromFile(out)
     if (format !== 'png' && format !== 'jpeg' && format !== 'webp') {
       throw new UsageError(`A screenshot is a .png, .jpg or .webp file; got ${pathInMarks(String(out))}. For other formats use "${commandName()} export".`, 'screenshot')
     }
@@ -692,7 +834,7 @@ Examples
     // One frame of a movie's film: the film is the movie's own, so nothing of the diagram's picture goes with it.
     if (options.movie !== undefined || options.second !== undefined) {
       if (format !== 'png') throw new UsageError(`A picture of a movie's film is a .png file; got ${pathInMarks(String(out))}.`, 'screenshot')
-      return exportTo(ctx, args, format, out, { ...options, what: 'movie' }, 'screenshot')
+      return filesOrFile(ctx, args, format, out, { ...options, what: 'movie' }, 'screenshot')
     }
     const shapes = names(args, 'shapes')
     if (shapes !== undefined) options.shapes = shapes
@@ -701,7 +843,7 @@ Examples
     if (!isFlatView({ mode: options.mode, camera: options.view, views: [] }) && options.labelMode === undefined) options.labelMode = labels
     // A size of its own, unless the caller chose one (or a scale, which is a size).
     const sized = options.width === undefined && options.height === undefined && options.scale === undefined ? { ...SCREENSHOT_SIZE, ...options } : options
-    return exportTo(ctx, args, format, out, sized, 'screenshot')
+    return filesOrFile(ctx, args, format, out, sized, 'screenshot')
   },
 }
 

@@ -78,6 +78,8 @@ const BOTH = [VIEWER_FILE, NOTICES_FILE]
 
 const DRAWING = `kiln${TECH.drawing.written}`
 const PAGE = 'firing.html'
+/** Whether a writing is the one of the page: its bytes go into a file beside the name, with no name of a part. */
+const isThePage = (at: string): boolean => path.basename(at) === PAGE || at.endsWith('.tmp')
 
 let root: string
 let rows = 0
@@ -519,7 +521,7 @@ describe('embed --offline that is stopped while it lays a file', () => {
     const listening: unknown[][] = []
     disk.before = async () => void listening.push(laidSince('SIGINT', stood))
     disk.beforeWrite = async (at) => {
-      if (path.basename(at) === PAGE) listening.push(laidSince('SIGINT', stood))
+      if (isThePage(at)) listening.push(laidSince('SIGINT', stood))
     }
     expect((await offline(folder)).code).toBe(EXIT.ok)
     expect(listening.map((those) => those.length)).toEqual([1, 1, 1])
@@ -532,7 +534,7 @@ describe('embed --offline that is stopped while it lays a file', () => {
     const stood = process.listeners(signal)
     const ended = vi.spyOn(process, 'kill').mockImplementation(() => true)
     disk.beforeWrite = async (at) => {
-      if (path.basename(at) === PAGE) hearsAStop(signal, stood)
+      if (isThePage(at)) hearsAStop(signal, stood)
     }
     try {
       await offline(folder)

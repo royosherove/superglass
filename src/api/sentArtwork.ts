@@ -2,6 +2,7 @@ import { LETTERS_LIMITS, LETTERS_SAY, lettersPath, pathElements } from '../art/l
 import type { LaidLetters, LettersFrame } from '../art/lettersPath'
 import { ART_LIMITS, NOTHING_DRAWN, parseArtwork, serializeArtwork, without } from '../art/parse'
 import type { ArtTag } from '../art/parse'
+import { LETTERS_A_STEP } from '../art/selectors'
 import { apply, multiply, parseTransform, readSentSvg, svgWorkOfBatch, UNREAD_SAYS, wordsLeft } from '../art/readSvg'
 import type { Matrix, SentSvg, SvgHands, SvgWork, WordsRead } from '../art/readSvg'
 import { raisedParts } from '../art/relief'
@@ -88,6 +89,8 @@ interface WordsWalked {
   /** The picture with its words as paths; as it was sent where it holds no `<text>` element or is not walked. */
   text: string
   laid: { texts: number; paths: number; letters: number }
+  /** Letters that were laid out and not kept. */
+  leftOut: number
   /** What was left out or not read, a sentence each, in the order of the picture. */
   notes: WordsNote[]
 }
@@ -205,7 +208,7 @@ export function wordsAsPaths(sent: string): { text: string; said: string[] } {
 }
 
 /** A picture that goes on as it was sent: it holds no `<text>` element, or is not walked. */
-const asSent = (sent: string): WordsWalked => ({ text: sent, laid: { texts: 0, paths: 0, letters: 0 }, notes: [] })
+const asSent = (sent: string): WordsWalked => ({ text: sent, laid: { texts: 0, paths: 0, letters: 0 }, leftOut: 0, notes: [] })
 
 /** A walk of the words of a picture before a word that says no raise has its height. */
 interface Walk extends Omit<WordsWalked, 'text'> {
@@ -221,12 +224,12 @@ interface Walk extends Omit<WordsWalked, 'text'> {
 function walkWords(sent: string): WordsWalked {
   const walk = wordsWalk(sent, false)
   if (!walk) return asSent(sent)
-  const { written, unraised, words, laid, notes } = walk
+  const { written, unraised, words, laid, leftOut, notes } = walk
   if (unraised.length > 0) {
     const before = highestBeforeWords(written.join(''), words)
     for (const { place, letters } of unraised) written[place] = pathElements(letters, () => before.get(letters.paths[0])?.shift() ?? 0)
   }
-  return { text: written.join(''), laid, notes }
+  return { text: written.join(''), laid, leftOut, notes }
 }
 
 /** A document type, up to where it ends or opens declarations of its own. */
@@ -253,7 +256,7 @@ export function walkWordsOfFile(sent: string): WordsWalked & { unraised: string[
   const walk = wordsWalk(sent, true)
   if (!walk) return { ...asSent(sent), unraised: [], letters: new Set() }
   const unraised = walk.unraised.map(({ letters }) => [...letters.paths])
-  return { text: walk.written.join(''), laid: walk.laid, notes: walk.notes, unraised, letters: walk.words }
+  return { text: walk.written.join(''), laid: walk.laid, leftOut: walk.leftOut, notes: walk.notes, unraised, letters: walk.words }
 }
 
 /**
@@ -379,7 +382,7 @@ function wordsWalk(sent: string, byGroups: boolean): Walk | null {
   }
   if (!met) return null
   written.push(source.slice(copied))
-  return { written, unraised, words, laid, notes: Array.from(times) }
+  return { written, unraised, words, laid, leftOut: unkept, notes: Array.from(times) }
 }
 
 /** A group as the walk meets it: `around` is the move of the groups around it, and its own is asked for only where the letters go by groups. */
@@ -412,6 +415,11 @@ export const byTagsAlone = (why: string): string => `The picture was read by its
 /** No canvas is asked for a colour here: one in a form that is not read is black, and an answer says so. */
 const OWN_HANDS: SvgHands = { tree: treeOf, colour: () => null }
 
+/** What a sent picture draws besides its reading: for being taken at all, and for each letter that was laid out, whether it is kept or not. */
+const STEPS_A_PICTURE = 100
+const STEPS_A_LETTER = 100
+const stepsOfLetters = ({ laid, leftOut }: WordsWalked): number => (laid.letters + leftOut) * STEPS_A_LETTER
+
 /** A sent picture read as SVG, with the walk of its words where the reading took them; null where it is the format's to judge. */
 function asSvg(sent: string, work: SvgWork): { read: SentSvg; words: WordsWalked } | null {
   let walked: { words: WordsWalked; handed: WordsRead } | null = null
@@ -420,6 +428,7 @@ function asSvg(sent: string, work: SvgWork): { read: SentSvg; words: WordsWalked
     (text) => {
       if (saysMoreThanTags(text)) return wordsLeft(text)
       const words = walkWordsOfFile(text)
+      work.left -= stepsOfLetters(words)
       walked = { words: { ...words, notes: words.notes.map(([said, times]) => [said === SENT_TEXT_SAYS.group ? SENT_TEXT_SAYS.placed : said, times]) }, handed: laidFor(words) }
       return walked.handed
     },
@@ -462,18 +471,21 @@ function keptWith(named: PictureNamed, artSvg: string, warnings: readonly string
 export function judgeSentArtwork(sent: string, work: SvgWork = svgWorkOfBatch(), named: PictureNamed = ART_SVG): JudgedArtwork {
   // A value that is no text, or a text over the limit, is refused by the parser in its own words.
   const svg = typeof sent === 'string' && sent.length <= ART_LIMITS.text ? asSvg(sent, work) : null
-  if (!svg) return judgedByFormat(named, sent)
+  work.left -= STEPS_A_PICTURE
+  if (!svg) return judgedByFormat(named, sent, work)
   const { read, words } = svg
   const { spelled, more } = wordsWarned(words)
   if (!('unread' in read)) return keptWith(named, read.svg, [...spelled, ...more, ...read.problems])
   if (read.unread === 'spent') return { refusal: `${named.of}${SPENT}` }
   if (read.unread === 'empty' || read.unread === 'too-big') return unusable(named, [...spelled, ...more, ...read.problems, NOTHING_DRAWN].join(' '))
-  return judgedByFormat(named, sent, /<g[\s>]/i.test(sent) ? byTagsAlone(UNREAD_SAYS[read.unread]) : undefined)
+  return judgedByFormat(named, sent, work, /<g[\s>]/i.test(sent) ? byTagsAlone(UNREAD_SAYS[read.unread]) : undefined)
 }
 
 /** Judges a sent picture by the artwork format alone. `besides` is said last where the format left something out. */
-function judgedByFormat(named: PictureNamed, sent: string, besides?: string): JudgedArtwork {
+function judgedByFormat(named: PictureNamed, sent: string, work: SvgWork, besides?: string): JudgedArtwork {
   const words = walkWords(sent)
+  // The parser goes through the picture once more.
+  if (typeof words.text === 'string') work.left -= stepsOfLetters(words) + Math.ceil(words.text.length / LETTERS_A_STEP)
   const said = saidOf(words)
   // A value that is no text has no length: the parser refuses it in its own words.
   if (typeof words.text === 'string' && words.text.length > ARTWORK_MAX) {

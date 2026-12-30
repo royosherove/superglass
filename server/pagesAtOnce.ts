@@ -60,10 +60,18 @@ export class PageLine {
     return this.waiting.length
   }
 
-  /** What `work` comes to, begun when its turn has come. */
-  run<Made>(beside: boolean, work: () => Promise<Made>): Promise<Made> {
+  /** What `work` comes to, begun when its turn has come. `left`: whoever asked gives its place up, with the reason, while it waits. */
+  run<Made>(beside: boolean, work: () => Promise<Made>, left?: AbortSignal): Promise<Made> {
     return new Promise<Made>((resolve, reject) => {
+      const giveUp = (): void => {
+        const at = this.waiting.indexOf(waits)
+        if (at < 0) return
+        this.waiting.splice(at, 1)
+        reject(left?.reason)
+        this.next()
+      }
       const begin = (): void => {
+        left?.removeEventListener('abort', giveUp)
         this.made += 1
         this.alone = !beside
         void work()
@@ -74,7 +82,10 @@ export class PageLine {
             this.next()
           })
       }
-      this.waiting.push({ beside, begin })
+      const waits = { beside, begin }
+      this.waiting.push(waits)
+      if (left?.aborted) giveUp()
+      else left?.addEventListener('abort', giveUp, { once: true })
       this.next()
     })
   }

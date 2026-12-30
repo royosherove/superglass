@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- You can stand a logo up in 3D by hand. Drop its SVG on the drawing, right-click it and choose More, "Stand
+  it up in 3D". It keeps its size, its colours and its holes. "Lay it flat" brings it back down.
+- A logo that is drawn in lines stands up in 3D too: each line becomes a solid band of its width, in its own
+  colour. A door or a window at the edge of a shape stays open. An agent that sends too many heavy figures at
+  once is told which ones to send in another batch.
+- `superglass screenshot --all --every-level --out pictures` takes a picture of every diagram and of every
+  diagram inside its shapes, in one command: ten pictures took about 17 seconds in place of 73. `export` does
+  the same. Each file is named after its diagram, one that fails does not stop the others, and the last line
+  counts them. `--in` also takes the name of a level, and a picture made from a folder shows the names of
+  linked diagrams.
+- `superglass screenshot --all --every-level --sheet --out all.png` puts them all into one picture, 20 to a
+  picture, each with its name and id under it. One that cannot be drawn keeps its place and says why.
+  `POST /api/sheet` answers the same picture.
+- `superglass screenshot --height auto` fits the height of a picture to its drawing and leaves room for the
+  names under shapes.
+- A drawing that you export into a folder with others never replaces a different drawing there. One that is
+  there already is left as it is, so you can run the same export into your folder of copies again. If you stop
+  an export, each file is whole: the new one, or the one you had.
 - View, Notation changes the notation of the whole drawing: a C4 model, a threat model or plain shapes, with
   every diagram inside. "As it was" brings the earlier shapes back. The one in use has a tick, and the app
   says how many shapes changed and why some stay. The icon set that was called Notation is now called Signs.

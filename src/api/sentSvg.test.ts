@@ -142,10 +142,10 @@ describe('a picture that the format has every word for', () => {
   ])('is judged by the format alone: %s', (_what, sent) => {
     const flat = sent.replace(/<\/?g[^>]*>/g, '')
     expect(kept(sent).artSvg).toBe(kept(flat).artSvg)
-    // It draws on the batch for its letters, and for nothing of what it draws.
+    // It draws on the batch for being sent and for its letters, and for nothing of what it draws.
     const work = { left: 1000 }
     judgeSentArtwork(sent, work)
-    expect(1000 - work.left).toBe(Math.ceil(sent.length / 8))
+    expect(1000 - work.left).toBe(100 + 2 * Math.ceil(sent.length / 8))
   })
 
   it('is read by its tags where it is no XML, and the answer says what of a group is not in it', () => {
@@ -170,15 +170,31 @@ describe('the pictures of one batch', () => {
     expect(refusal(sent, { left: 1 })).toBe('')
   })
 
-  it('draw on it for their letters whatever comes of the look: a step for every eight, of one that says no SVG and of one that is no XML', () => {
+  it('draw on it for being sent and for their letters whatever comes of the look, of one that says no SVG and of one that is no XML', () => {
     const plain = picture(PLATE)
     const broken = `<svg viewBox="0 0 100 80"><g fill="#e2572b">${PLATE}</svg>`
     for (const text of [plain, broken]) {
       const work = { left: 1000 }
+      // The look goes through the letters, and the format does once more.
       const answer = kept(text, work)
-      expect(1000 - work.left).toBe(Math.ceil(text.length / 8))
+      expect(1000 - work.left).toBe(100 + 2 * Math.ceil(text.length / 8))
       expect(refusal(text, { left: 0 })).toBe(SVG_SPENT)
       expect(kept(text, { left: 1 })).toEqual(answer)
+    }
+  })
+
+  it('draw a hundred steps for each letter of their words, laid or left out, by both ways of reading', () => {
+    const drawn = (inside: string): number => {
+      const work = svgWorkOfBatch()
+      const before = work.left
+      judgeSentArtwork(picture(PLATE + inside), work)
+      return before - work.left
+    }
+    for (const more of ['', '<g fill="#e2572b"><circle cx="50" cy="40" r="20"/></g>']) {
+      const word = (letters: string, y: number): string => `${more}<text x="5" y="${y}" font-size="9">${letters}</text>`
+      expect(drawn(word('Rye bread', 40)) - drawn(word('Rye', 40))).toBeGreaterThan(500)
+      // Below the frame: the letters are laid out and left out again.
+      expect(drawn(word('Rye bread', 900)) - drawn(word('Rye', 900))).toBeGreaterThan(400)
     }
   })
 
