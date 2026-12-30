@@ -12,10 +12,11 @@ import type { ArchDocument, ShapeKind } from '../model/types'
 import { conceptOfReadShape } from '../packs/concept'
 import type { CopiedConcept } from '../packs/concept'
 import { isCopiedShapeId, packOfCopiedShape } from '../packs/id'
-import type { PackStands } from '../packs/packStands'
-import { keepsAShapeOf, packsNamedHere, pictureOfShapeHere } from '../packs/shapesHere'
+import { packsNamedHere, pictureOfShapeHere } from '../packs/shapesHere'
 import type { PackHanded } from '../packs/shapesHere'
 import { OpError } from './fields'
+import { answered, noPictures, toldNoPicture, toldNow } from './packsAnswered'
+import type { Told } from './packsAnswered'
 import { ARTWORK_MAX } from './sentArtwork'
 
 /**
@@ -161,9 +162,6 @@ function conceptsHanded(files: ReadonlyMap<string, string[]>, packs: ReadonlyMap
   return made
 }
 
-/** No id of a shape: what a batch keeps that laid no shape with a picture of its own. */
-const NO_IDS: ReadonlySet<string> = new Set()
-
 /**
  * How many different pictures of packs one batch reads: as many as one pack brings shapes. A batch is not
  * awaited, and each picture is read while nothing else is answered.
@@ -176,65 +174,6 @@ export const MOST_PICTURES_READ = 200
  * keep a batch well under a second.
  */
 export const MOST_LETTERS_READ = 4 * 1024 * 1024
-
-/**
- * The pictures of packs that one batch read: each once, under the id of its shape, as the drawing keeps it, or
- * null where the shape stands as its outline; how many letters were read for them; and the ids that came after
- * the batch had read as much as one batch reads. It goes with the batch: nothing of a picture is kept after.
- */
-interface PicturesRead {
-  kept: Map<string, string | null>
-  letters: number
-  past: Set<string>
-}
-
-const noPictures = (): PicturesRead => ({ kept: new Map(), letters: 0, past: new Set() })
-
-/**
- * What the asker of a batch was answered of the packs: the folder of the workspace that it works in, undefined
- * for a drawing that is a file alone, and how each pack that it asked for stands there, by its folder; null where
- * no pack is read for it. And `pictured`: the ids that its operations name and the batch laid, whose file has a
- * picture of its own beside it, with what the batch read of those pictures so far.
- */
-interface Told {
-  dir: string | undefined
-  packs: ReadonlyMap<string, PackHanded['stands']> | null
-  pictured: ReadonlySet<string>
-  pictures: PicturesRead
-}
-
-/** What a batch was answered that laid no shape with a picture of its own. */
-const toldNoPicture = (dir: string | undefined): Told => ({ dir, packs: null, pictured: NO_IDS, pictures: noPictures() })
-
-/** What the batch that runs now was answered. Outside a batch nothing was asked. */
-let told: Told = toldNoPicture(undefined)
-
-/** Runs `run` as a batch that was answered this, and puts back what the batch around it was answered. */
-function answered<T>(now: Told, run: () => T): T {
-  const around = told
-  told = now
-  try {
-    return run()
-  } finally {
-    told = around
-  }
-}
-
-/**
- * How the pack in this folder stands for the asker of the batch that runs now, by the same ask that laid its
- * shapes: a word of `PACK_STANDS`, or `none` where no pack is read here: the asker works in no workspace, or
- * the process keeps no look at that workspace. `workspace` says which of the two.
- */
-export function packForBatch(folder: string): { stands: PackStands | 'none'; workspace: boolean } {
-  return { stands: told.packs === null ? 'none' : (told.packs.get(folder) ?? 'away'), workspace: told.dir !== undefined }
-}
-
-/**
- * Whether the workspace of the batch that runs now keeps a shape of an installed pack: the last look at its packs
- * handed one that is read with a shape or more. It asks what is kept and makes no look. No outside a batch, for a
- * drawing that is a file alone, in a process that was handed no look, and for another workspace than the kept one.
- */
-export const batchKeepsAPackShape = (): boolean => keepsAShapeOf(told.dir)
 
 /**
  * The picture of a pack as a drawing keeps it: only a picture that the test of the page reads as written in the
@@ -258,7 +197,7 @@ function keptPictureOf(text: string): string | null {
  * `MOST_PICTURES_READ` pictures or `MOST_LETTERS_READ` letters of them.
  */
 export function pictureForBatch(id: string): string | undefined {
-  const { dir, pictured, pictures } = told
+  const { dir, pictured, pictures } = toldNow()
   if (!pictured.has(id)) return undefined
   if (!pictures.kept.has(id)) {
     if (pictures.kept.size >= MOST_PICTURES_READ || pictures.letters >= MOST_LETTERS_READ) {
@@ -280,7 +219,7 @@ export function pictureForBatch(id: string): string | undefined {
  * and the answer is 0, where the batch laid no such id and outside a batch.
  */
 export function outlinedByBatch(before: ArchDocument, after: ArchDocument): number {
-  const { pictured } = told
+  const { pictured } = toldNow()
   if (pictured.size === 0) return 0
   const bore = new Map<string, string>()
   for (const content of everyContent(before)) {
@@ -312,7 +251,7 @@ export function outlinesSaid(before: ArchDocument, after: ArchDocument): string[
   const said = [
     `${these}, with the size, the colours, the label and the data flow of the pack, though ${though}: an operation lays the picture of a pack only with addShape that sends no kind and no picture of its own, and only a picture that it reads as written in the artwork format. A person who adds ${such} in the app gets its picture.`,
   ]
-  const { kept, past } = told.pictures
+  const { kept, past } = toldNow().pictures
   if (past.size > 0) {
     said.push(`This batch read ${counted(kept.size, 'picture')} of installed packs, which is as much as one batch reads: the shapes of ${counted(past.size, 'other id')} stand as their outline and get their picture in a batch of their own.`)
   }

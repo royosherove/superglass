@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createDocument } from '../model/defaults'
 import { footprintBounds } from '../model/geometry'
 import { readSankeys } from '../model/sankey'
@@ -9,6 +9,10 @@ import { barsLeftSaid } from './layout'
 import { LAYOUT_STRATEGIES, LAYOUT_STRATEGY_NAMES } from './layoutStrategies'
 import { applyOps } from './ops'
 import type { Op } from './ops'
+import { tries } from './testing/ordersAside'
+
+// One row puts the tries of other orders aside.
+vi.mock('./layoutOrders', async (real) => (await import('./testing/ordersAside')).ordersAside(await real()))
 
 /**
  * A layout and the Sankeys of a drawing. A Sankey places its own bars, so no layout moves one: every strategy,
@@ -158,7 +162,12 @@ describe('a layout of a drawing that holds no Sankey', () => {
   /** The places of 500 seeded drawings, each arranged by force in one of the ways, what moved and what was left where it stood, as one hash: that of the layout before it cured connectors. */
   const AS_IT_WAS = '2ce9bedebb8467f92215c8cd14febfba5cd33cf7a439f5e3256b2d7f08d8216e'
 
-  it('sets the shapes where it set them before a layout knew of a Sankey, to the byte: 500 seeded drawings, every strategy and direction in turn', () => {
+  afterEach(() => {
+    tries.aside = false
+  })
+
+  it('sets the shapes where it set them before a layout knew of a Sankey, to the byte, the tries of other orders put aside: 500 seeded drawings, every strategy and direction in turn', () => {
+    tries.aside = true
     const hash = createHash('sha256')
     const ways = WAYS.filter(({ force }) => force)
     for (let seed = 1; seed <= DRAWINGS; seed++) {

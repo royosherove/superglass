@@ -1,7 +1,8 @@
-import { leftToFixIn } from '../../../api/arrangedLeaves'
+import { leftToFixIn, ordersIn } from '../../../api/arrangedLeaves'
 import { connectorsThrough, planTidy, tidied } from '../../../api/connectorTidy'
 import { layoutDiagram, pastAFile, ZonesTooDeep } from '../../../api/layout'
 import type { LayoutDirection, LeftToFix, PastAFile } from '../../../api/layout'
+import type { OrdersAsked } from '../../../api/layoutOrders'
 import { liesOn, placeShapes, shownShapes } from '../../../api/layoutShapes'
 import { tidy as toThreeDecimals } from '../../../commands/arrange'
 import { zoneOfNode } from '../../../model/factory'
@@ -14,7 +15,8 @@ import type { ArchDocument, EdgeItem, ID, NodeItem } from '../../../model/types'
  * The arrangement is the one an agent's `layout` makes (`layoutDiagram`, api/layout.ts), on a copy: columns (or
  * rows) that follow the connectors, on the grid, a zone carried with what is in it, a band for each layer. It is
  * handed the count that `layout` hands it (`leftToFixIn`, api/arrangedLeaves.ts), so both choose alike where the
- * shapes of a following layer stand over their partners.
+ * shapes of a following layer stand over their partners, and tries other orders where connectors cross as `layout`
+ * does (`ordersIn`).
  *  - Everything: the layers that hold a shape a person can move are arranged; a shape on such a layer that
  *    stays (locked, or off the stage) is marked locked on the copy, so the layout leaves it. The layout does not
  *    go round a shape that stays: where a moved shape would lie on one, nothing is planned. A zone is carried
@@ -167,7 +169,7 @@ function zoneWholes(doc: ArchDocument): ID[][] {
   return [...wholes.values()]
 }
 
-function arrangeEverything(doc: ArchDocument, request: ArrangeRequest, leftToFix: LeftToFix): ArrangePlan {
+function arrangeEverything(doc: ArchDocument, request: ArrangeRequest, leftToFix: LeftToFix, orders: OrdersAsked): ArrangePlan {
   const copy = structuredClone(doc)
   const asked = (id: ID): boolean => request.layer === undefined || doc.nodes[id]?.layerId === request.layer
   // A shape of a layer that was not asked for stays as one that cannot move does, and is not counted.
@@ -190,7 +192,7 @@ function arrangeEverything(doc: ArchDocument, request: ArrangeRequest, leftToFix
     if (layerIds.includes(node.layerId)) node.locked = true
   }
   const held = heldBy.size
-  const { moved } = layoutDiagram(copy, { layerIds, grid: doc.settings.gridSize, direction: request.direction }, leftToFix)
+  const { moved } = layoutDiagram(copy, { layerIds, grid: doc.settings.gridSize, direction: request.direction, orders }, leftToFix)
   const nodes: Record<ID, NodeItem> = {}
   for (const id of moved) nodes[id] = copy.nodes[id]
   const placed = moved.map((id) => nodes[id]).filter((node) => node.kind !== 'zone')
@@ -220,8 +222,8 @@ function arrangeEverything(doc: ArchDocument, request: ArrangeRequest, leftToFix
   return withConnectors(doc, nodes, request, stayed, held)
 }
 
-function arrangeSelection(doc: ArchDocument, selection: readonly ID[], request: ArrangeRequest, leftToFix: LeftToFix): ArrangePlan {
-  const placed = placeShapes(doc, { shapes: selection, movable: request.movable, direction: request.direction, grid: doc.settings.gridSize }, leftToFix)
+function arrangeSelection(doc: ArchDocument, selection: readonly ID[], request: ArrangeRequest, leftToFix: LeftToFix, orders: OrdersAsked): ArrangePlan {
+  const placed = placeShapes(doc, { shapes: selection, movable: request.movable, direction: request.direction, grid: doc.settings.gridSize, orders }, leftToFix)
   if (placed.tooLong) return nothing(placed.stayed, { kind: 'too-long', ...placed.tooLong })
   if (placed.noRoom) return nothing(placed.stayed, { kind: 'no-room', ...placed.noRoom })
   return withConnectors(doc, placed.nodes, request, placed.stayed)
@@ -231,8 +233,9 @@ function arrangeSelection(doc: ArchDocument, selection: readonly ID[], request: 
 export function planArrangement(doc: ArchDocument, request: ArrangeRequest): ArrangePlan {
   // Counted on copies alone: what each arrangement of a following layer would leave to fix by hand.
   const leftToFix = leftToFixIn(doc, doc.openDiagramId ?? null)
+  const orders = ordersIn(doc, doc.openDiagramId ?? null)
   try {
-    return request.selection ? arrangeSelection(doc, request.selection, request, leftToFix) : arrangeEverything(doc, request, leftToFix)
+    return request.selection ? arrangeSelection(doc, request.selection, request, leftToFix, orders) : arrangeEverything(doc, request, leftToFix, orders)
   } catch (error) {
     // The arranger says so in a form of its own: here it is a refusal like every other.
     if (error instanceof ZonesTooDeep) return nothing(0, { kind: 'too-deep' })

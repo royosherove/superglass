@@ -116,6 +116,10 @@ describe('the road of the viewer through the sources', () => {
     expect(road.filter((file) => left.includes(file))).toEqual([])
   })
 
+  it('takes the stand-in of the reader of a brand', () => {
+    expect(road).toContain(SWAPPED_OUT['src/look/brandRead.ts'])
+  })
+
   it('takes the id of the command that finds a command, and neither the commands of help nor the tutorials that they list', () => {
     expect(road).toEqual(expect.arrayContaining(['src/ui/lanes/onOpen.ts', 'src/commands/defs/findACommandId.ts']))
     expect(importsOf('src/commands/defs/findACommandId.ts')).toEqual([])

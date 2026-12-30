@@ -1,6 +1,6 @@
 import { cleanerOf, cutTo } from './line'
 import type { Explanation, ExplanationBlock, ExplanationRun, HeadingDepth, ID } from './types'
-import { isEmbeddedImage } from './validate'
+import { isEmbeddedImage } from './embeddedImage'
 
 /**
  * How an explanation is read from outside: a file, an operation, the clipboard, the dialog. Pure: the one

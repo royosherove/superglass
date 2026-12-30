@@ -1,9 +1,12 @@
 import { footprintBounds, pointInFootprint } from '../model/geometry'
 import { groupsOf } from '../model/group'
+import { ownCopy } from '../model/ownCopy'
 import type { Rect2 } from '../model/geometry'
 import { readSankeys } from '../model/sankey'
 import type { DiagramContent, EdgeItem, ID, NodeItem, Sankey, Vec2 } from '../model/types'
 import { EXTENT, WORLD } from '../model/validate'
+import { fewestCrossings, FOUND_ORDER, swapped } from './layoutOrders'
+import type { Lines, Ordering, OrdersAsked } from './layoutOrders'
 import { DEFAULT_LAYOUT_STRATEGY } from './layoutStrategies'
 import type { LayoutDirection, LayoutStrategy } from './layoutStrategies'
 
@@ -15,7 +18,8 @@ import type { LayoutDirection, LayoutStrategy } from './layoutStrategies'
  *  1. connectors that close a loop are turned around (for ranking only), so the graph has a direction;
  *  2. every shape gets a rank: the longest path that leads to it (a shape always sits after what feeds it);
  *  3. within a rank, shapes are ordered by the barycentre of their neighbours, sweeping back and forth, which
- *     untangles most crossings;
+ *     untangles most crossings; where connectors still cross as they are drawn, other orders are tried
+ *     (./layoutOrders.ts);
  *  4. ranks become columns (or rows) on the grid, and shapes slide along their column towards their neighbours
  *     as far as the spacing allows.
  *
@@ -38,7 +42,8 @@ import type { LayoutDirection, LayoutStrategy } from './layoutStrategies'
  * all feed one orchestrator on the layer below) are set out side by side along the band, around the place
  * they want, never stacked across it: stacked, each one's connector would run through the others. A neighbour
  * with a place to itself keeps it, and they move aside together: all told, the parts of a layer move as little
- * from the places they want as their order and spacing allow.
+ * from the places they want as their order and spacing allow. Another order of such parts, with fewer crossings,
+ * may move them aside by one place more.
  *
  * A zone and the shapes inside it are arranged as one thing: the shapes among themselves first, the zone
  * fitted around them, and that whole takes its place in the layer like any other shape. "Inside" is geometry
@@ -72,6 +77,8 @@ export interface LayoutOptions {
   rankGap?: number
   /** Space between neighbours in a rank, and between separate parts. Default 60. */
   nodeGap?: number
+  /** Tries other orders where connectors cross. Without it the order found by the neighbours stands. */
+  orders?: OrdersAsked
 }
 
 /** The bars that a layout left where their Sankeys lay them: how many bars, of how many Sankeys. */
@@ -136,6 +143,9 @@ interface Settings {
   strategy: LayoutStrategy
   rankGap: number
   nodeGap: number
+  ordering: Ordering
+  /** Hears the lines of each part and each row, once they have their order. */
+  ordered: (ranks: ID[][]) => void
   /** The shapes that a connector joins to a shape of another layer. */
   acrossLayers: ReadonlySet<ID>
   /** The group of shapes that each shape of one moves with. */
@@ -362,7 +372,8 @@ export function rankItems(count: number, links: ReadonlyArray<readonly [number, 
 
 /**
  * Lays out one connected part. `hint` orders shapes that the connectors leave undecided; `overlaid` says that
- * a shape of another layer is connected to a shape of the part.
+ * a shape of another layer is connected to a shape of the part. `nameOf` gives the id
+ * that an ordering names an item by.
  */
 function layoutBlock(
   members: number[],
@@ -370,6 +381,7 @@ function layoutBlock(
   extent: ReadonlyArray<{ along: number; across: number }>,
   hint: readonly number[],
   overlaid: boolean,
+  nameOf: (item: number) => ID,
   s: Settings,
 ): Block {
   const byRank = new Map<number, number[]>()
@@ -391,11 +403,15 @@ function layoutBlock(
     rank.sort((a, b) => (weight.get(a) as number) - (weight.get(b) as number) || (position.get(a) as number) - (position.get(b) as number))
     seat(rank)
   }
-  for (let round = 0; round < 4; round++) {
+  if (!s.ordering.asTheyStand) {
+    for (let round = 0; round < 4; round++) {
+      for (let r = 1; r < ranks.length; r++) reorder(ranks[r], graph.before)
+      for (let r = ranks.length - 2; r >= 0; r--) reorder(ranks[r], graph.after)
+    }
     for (let r = 1; r < ranks.length; r++) reorder(ranks[r], graph.before)
-    for (let r = ranks.length - 2; r >= 0; r--) reorder(ranks[r], graph.after)
   }
-  for (let r = 1; r < ranks.length; r++) reorder(ranks[r], graph.before)
+  for (const rank of ranks) swapped(rank, nameOf, s.ordering.swaps)
+  s.ordered(ranks.map((rank) => rank.map(nameOf)))
 
   // Along the flow: one column per rank, as wide as its widest member.
   const along = new Map<number, number>()
@@ -624,7 +640,7 @@ function blocksOf(units: readonly Unit[], links: ReadonlyArray<readonly [number,
   // Where the connectors leave the order open, shapes keep the order they are in.
   const hint = units.map((unit) => ax.crossOf(unit.node.position))
   const graph = rankItems(units.length, links)
-  return partsOf(graph).map((members) => layoutBlock(members, graph, extent, hint, members.some((i) => joinedAcrossLayers(units[i], s)), s))
+  return partsOf(graph).map((members) => layoutBlock(members, graph, extent, hint, members.some((i) => joinedAcrossLayers(units[i], s)), (i) => units[i].node.id, s))
 }
 
 /**
@@ -814,6 +830,12 @@ interface Plan {
   cut: boolean
 }
 
+/** A part that has partners on other layers, and how far along the flow it has to move to stand level with them. */
+interface Held {
+  block: Block
+  shift: number
+}
+
 /** Where a shape on another layer is (or will be), or null when that layer has not been arranged yet. */
 type Partner = (other: NodeItem) => { at: Vec2; fixed: boolean } | null
 
@@ -857,7 +879,7 @@ function planLayer(content: DiagramContent, layerId: ID, partner: Partner, edge:
 
   const gap = ceilTo(s.nodeGap, s.grid)
   const length = (r: Rect2): number => ax.flowMax(r) - ax.flowMin(r)
-  const held: Array<{ block: Block; shift: number }> = []
+  const held: Held[] = []
   const loose: Block[] = []
   for (const block of blocks) {
     const tied = block.members.filter((i) => wanted[i] !== null)
@@ -871,20 +893,50 @@ function planLayer(content: DiagramContent, layerId: ID, partner: Partner, edge:
   // aside together for a neighbour that has a place to itself.
   const middle = (h: { block: Block; shift: number }): number => h.shift + (ax.flowMin(h.block.rect) + ax.flowMax(h.block.rect)) / 2
   held.sort((a, b) => middle(a) - middle(b) || a.block.members[0] - b.block.members[0])
+  // A part is named by its first shape, and an ordering "as they stand" reads where that shape stands.
+  const firstOf = (block: Block): NodeItem => units[block.members[0]].node
+  const stood = (block: Block): Vec2 => firstOf(block).position
+  if (s.ordering.asTheyStand) {
+    held.sort((a, b) => ax.flowOf(stood(a.block)) - ax.flowOf(stood(b.block)))
+    loose.sort((a, b) => ax.crossOf(stood(a)) - ax.crossOf(stood(b)) || ax.flowOf(stood(a)) - ax.flowOf(stood(b)))
+  }
+  swapped(loose, (block) => firstOf(block).id, s.ordering.swaps)
+  s.ordered([loose.map((block) => firstOf(block).id)])
   // A part is moved by whole cells, and its start may stand off the grid (a picture 96 wide starts 48 from its
   // centre). So the starts are settled as if each part began on the grid line before its own start, and get what
   // they were off by back afterwards: a part whose partner is a whole number of cells away lands exactly level
   // with it, where settling the start itself would round it a cell to the side.
-  const base = held.map((h) => ax.flowMin(h.block.rect))
-  const off = base.map((b) => b - Math.floor(b / s.grid + 1e-9) * s.grid)
-  const starts = settleLeastMoved(
-    held.map((h, k) => h.shift + base[k] - off[k]),
+  const setInRow = (parts: readonly Held[]) => {
+    const base = parts.map((h) => ax.flowMin(h.block.rect))
+    const off = base.map((b) => b - Math.floor(b / s.grid + 1e-9) * s.grid)
+    const wants = parts.map((h, k) => h.shift + base[k] - off[k])
     // One grid cell to spare: two neighbours may be off the grid by different amounts.
-    held.map((_, k) => (k === 0 ? 0 : ceilTo(length(held[k - 1].block.rect) + gap, s.grid) + s.grid)),
-    s.grid,
-  ).map((start, k) => start + off[k])
-  held.forEach((h, k) => {
-    const along = roundTo(starts[k] - ax.flowMin(h.block.rect), s.grid)
+    const separation = parts.map((_, k) => (k === 0 ? 0 : ceilTo(length(parts[k - 1].block.rect) + gap, s.grid) + s.grid))
+    const settled = settleLeastMoved(wants, separation, s.grid)
+    return {
+      parts,
+      starts: settled.map((start, k) => start + off[k]),
+      aside: settled.reduce((sum, start, k) => sum + Math.abs(start - wants[k]), 0),
+      place: Math.max(0, ...separation),
+      // Where a part and the one before it want places too near each other.
+      crowded: wants.map((want, k) => k > 0 && want - wants[k - 1] < separation[k]),
+    }
+  }
+  const asWanted = setInRow(held)
+  const changed = [...held]
+  swapped(changed, (h) => firstOf(h.block).id, s.ordering.swaps)
+  const other = setInRow(changed)
+  // Another order of the row is taken only where its parts move aside by one place more at the most, all told.
+  const row = other.aside <= asWanted.aside + asWanted.place ? other : asWanted
+  // Only parts that want places too near each other change about: one with a place to itself keeps it.
+  const crowds: ID[][] = []
+  row.parts.forEach((h, k) => {
+    if (!row.crowded[k]) crowds.push([])
+    crowds[crowds.length - 1].push(firstOf(h.block).id)
+  })
+  for (const crowd of crowds) s.ordered([crowd])
+  row.parts.forEach((h, k) => {
+    const along = roundTo(row.starts[k] - ax.flowMin(h.block.rect), s.grid)
     const across = roundTo(-(ax.crossMin(h.block.rect) + ax.crossMax(h.block.rect)) / 2, s.grid)
     ax.move(h.block, along, across)
   })
@@ -955,8 +1007,10 @@ function shapesJoinedAcrossLayers(content: DiagramContent, edges: readonly EdgeI
  *
  * @param toPartners on every layer but the first, shapes go each to their own partner (`cut` says whether
  *   that left any connector out of a layer's flow)
+ * @param ordering how the shapes of every line come into their order (`lines` says the lines, as ordered)
  */
-function arrange(content: DiagramContent, options: LayoutOptions, toPartners: boolean, sankeys: SankeysStanding): { outcome: LayoutOutcome; cut: boolean } {
+function arrange(content: DiagramContent, options: LayoutOptions, toPartners: boolean, sankeys: SankeysStanding, ordering: Ordering = FOUND_ORDER): { outcome: LayoutOutcome; cut: boolean; lines: Lines } {
+  const lines: Lines = []
   const grid = Math.max(1, options.grid)
   const strategy = options.strategy ?? DEFAULT_LAYOUT_STRATEGY
   const read = connectorsRead(content, { strategy })
@@ -966,13 +1020,15 @@ function arrange(content: DiagramContent, options: LayoutOptions, toPartners: bo
     strategy,
     rankGap: Math.max(0, options.rankGap ?? 120),
     nodeGap: Math.max(grid, options.nodeGap ?? 60),
+    ordering,
+    ordered: (ranks) => void lines.push(ranks),
     acrossLayers: shapesJoinedAcrossLayers(content, read),
     ...groupsByShape(content, sankeys),
   }
   const ax = axesFor(settings.right)
   const stack = content.layers.map((l) => l.id)
   const targets = stack.filter((id) => options.layerIds.includes(id))
-  if (targets.length === 0) return { outcome: { moved: [], locked: [] }, cut: false }
+  if (targets.length === 0) return { outcome: { moved: [], locked: [] }, cut: false, lines }
   const isTarget = new Set(targets)
   const bars = sankeys.barsAmong(Object.values(content.nodes).flatMap((n) => (isTarget.has(n.layerId) ? [n.id] : [])))
 
@@ -1102,11 +1158,9 @@ function arrange(content: DiagramContent, options: LayoutOptions, toPartners: bo
       }
     }
   }
-  for (const edge of Object.values(content.edges)) {
-    if (edge.waypoints && (moved.has(edge.source.nodeId) || moved.has(edge.target.nodeId))) delete edge.waypoints
-  }
+  dropBends(content, moved)
   // In document order, whatever order the layers were arranged in.
-  return { outcome: { moved: Object.keys(content.nodes).filter((id) => moved.has(id)), locked, ...(bars && { bars }) }, cut: [...plans.values()].some((plan) => plan.cut) }
+  return { outcome: { moved: Object.keys(content.nodes).filter((id) => moved.has(id)), locked, ...(bars && { bars }) }, cut: [...plans.values()].some((plan) => plan.cut), lines }
 }
 
 /** What an arrangement leaves to fix by hand, counted by whoever calls the layout: the count needs the document. */
@@ -1118,20 +1172,54 @@ export type LeftToFix = (arranged: DiagramContent, moved: readonly ID[]) => numb
  * Shapes of a following layer that are also connected to each other go each to their own partner only where
  * that leaves no more to fix by hand than keeping their flow does: in one row over their partners, a connector
  * between two of them may run through the ones between, which a person sees at once. Both arrangements are
- * tried on copies and counted by `leftToFix`; without a count the flow is kept. A strategy that reads no
- * connector has one arrangement: it is worked out once, on no copy, and nothing is counted.
+ * tried on copies and counted by `leftToFix`; without a count the flow is kept. Where connectors of the one
+ * taken cross, other orders of it are tried as `orders` of the options asks (./layoutOrders.ts). A strategy that
+ * reads no connector has one arrangement: it is worked out once, on no copy, and nothing is counted.
  */
 export function layoutDiagram(content: DiagramContent, options: LayoutOptions, leftToFix?: LeftToFix): LayoutOutcome {
   // The Sankeys are read once: a copy on which an arrangement is tried holds the same bars under the same ids.
   const sankeys = sankeysStanding(content)
-  if (leftToFix && PRESETS[options.strategy ?? DEFAULT_LAYOUT_STRATEGY].connectors) {
-    const apart = structuredClone(content)
-    const tried = arrange(apart, options, true, sankeys)
-    if (tried.cut) {
-      const whole = structuredClone(content)
-      const kept = arrange(whole, options, false, sankeys)
-      if (leftToFix(apart, tried.outcome.moved) <= leftToFix(whole, kept.outcome.moved)) return arrange(content, options, true, sankeys).outcome
+  if (!PRESETS[options.strategy ?? DEFAULT_LAYOUT_STRATEGY].connectors) return arrange(content, options, false, sankeys).outcome
+  const movedIn = (arranged: DiagramContent): ID[] => Object.keys(content.nodes).filter((id) => !standsAsItStood(content.nodes[id], arranged.nodes[id]))
+  const tried = (drawing: DiagramContent, toPartners: boolean, ordering?: Ordering) => {
+    const copy = ownCopy(drawing)
+    const { outcome, cut, lines } = arrange(copy, options, toPartners, sankeys, ordering)
+    return { content: copy, moved: movedIn(copy), movedHere: outcome.moved, cut, lines, outcome }
+  }
+  let toPartners = false
+  if (leftToFix) {
+    const apart = tried(content, true)
+    if (apart.cut) {
+      const whole = tried(content, false)
+      toPartners = leftToFix(apart.content, apart.moved) <= leftToFix(whole.content, whole.moved)
     }
   }
-  return arrange(content, options, false, sankeys).outcome
+  if (!options.orders) return arrange(content, options, toPartners, sankeys).outcome
+  // What stays, and why, is the same in every order: one answer says it for all of them.
+  let outcome: LayoutOutcome = { moved: [], locked: [] }
+  const lay = (drawing: DiagramContent, ordering: Ordering) => {
+    const made = tried(drawing, toPartners, ordering)
+    outcome = made.outcome
+    return made
+  }
+  const best = fewestCrossings(content, lay, options.orders)
+  const moved = new Set(best.moved)
+  for (const id of moved) {
+    const { position, size, rotation } = best.content.nodes[id]
+    Object.assign(content.nodes[id], { position, size, rotation })
+  }
+  dropBends(content, moved)
+  return { ...outcome, moved: [...moved] }
+}
+
+/** Bend points placed by hand describe the arrangement before: connectors of shapes that moved lose them. */
+function dropBends(content: DiagramContent, moved: ReadonlySet<ID>): void {
+  for (const edge of Object.values(content.edges)) {
+    if (edge.waypoints && (moved.has(edge.source.nodeId) || moved.has(edge.target.nodeId))) delete edge.waypoints
+  }
+}
+
+/** Whether a shape stands where it stood, in the size it had. */
+function standsAsItStood(was: NodeItem, is: NodeItem): boolean {
+  return was.position.x === is.position.x && was.position.z === is.position.z && was.size.width === is.size.width && was.size.depth === is.size.depth && was.rotation === is.rotation
 }

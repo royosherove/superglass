@@ -107,19 +107,20 @@ describe('layout of several layers', () => {
       Cy: [400, -320],
       Dee: [620, -320],
       'Orders DB': [440, 320],
-      Ledger: [620, 320],
-      'Stock DB': [800, 320],
+      Ledger: [800, 320],
+      'Stock DB': [620, 320],
     })
     // Ana and Ben share the gateway: they stand side by side and move aside together, only as far as Cy needs.
     expect(off(doc, [['Ana', 'Gateway'], ['Ben', 'Gateway'], ['Cy', 'Orders'], ['Dee', 'Payments']])).toEqual([-140, 40, 0, 0])
-    // Payments and Stock stand at one place along the flow, so one store alone can stand under them: the ledger.
-    // The store of two services stands between them, and the store of Stock one place beside the ledger.
-    expect(off(doc, [['Orders DB', 'Orders'], ['Orders DB', 'Stock'], ['Ledger', 'Payments'], ['Stock DB', 'Stock']])).toEqual([40, -180, 0, 180])
+    // Payments and Stock stand at one place along the flow, so one store alone can stand under them: the store of Stock,
+    // which stands nearer, or its connector would cross that of the ledger. The store of two services stands between them.
+    expect(off(doc, [['Orders DB', 'Orders'], ['Orders DB', 'Stock'], ['Ledger', 'Payments'], ['Stock DB', 'Stock']])).toEqual([40, -180, 180, 0])
     expect(rows(doc, PEOPLE.slice(0, 4))).toBe(1)
     expect(rows(doc, ['Orders DB', 'Ledger', 'Stock DB'])).toBe(1)
-    // The same when the flow runs down.
+    // People with a service of their own stand level with it when the flow runs down too. The stores there take the order whose
+    // connectors cross least, which moves them aside by one place more.
     const down = arranged(made('three-layers'), { direction: 'down' })
-    expect(off(down, [['Cy', 'Orders'], ['Dee', 'Payments'], ['Ledger', 'Payments']], 'z')).toEqual([0, 0, 0])
+    expect(off(down, [['Cy', 'Orders'], ['Dee', 'Payments']], 'z')).toEqual([0, 0])
   })
 
   it('moves people who share a service aside together for a neighbour with a service of their own', () => {

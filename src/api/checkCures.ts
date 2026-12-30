@@ -11,6 +11,8 @@ import { showWhole } from './fields'
 import { labelsOnCards } from './labelOnCard'
 import type { CardOperation, LabelOnCard } from './labelOnCard'
 import { beforeTurned, LAY_APART } from './layersOver'
+import { inkOfFinding, inkWritten } from './namesRead'
+import type { InkOperation } from './namesRead'
 
 /**
  * The check as every door answers it: what `checkAnswered` finds and, where it finds something, how each of it can
@@ -21,9 +23,9 @@ import { beforeTurned, LAY_APART } from './layersOver'
 /** One way to cure a finding, in words and as what is to be sent. */
 export interface FindingCure {
   say: string
-  /** True for one that the plan tried and kept, which `fix` sends. False for one that whoever draws decides on: it takes something off the picture, or turns a setting of the drawing. */
+  /** True for one that the plan tried and kept, which `fix` sends. False for one that whoever draws decides on: it takes something off the picture, gives a name another colour than was chosen, or turns a setting of the drawing. */
   sure: boolean
-  operations: Array<CureOperation | CardOperation | typeof LAY_APART>
+  operations: Array<CureOperation | CardOperation | InkOperation | typeof LAY_APART>
 }
 
 export interface CuredFinding extends Finding {
@@ -79,6 +81,7 @@ export function checkAnswer(doc: ArchDocument, asked: CheckAsked = {}, steps: Ch
     // A diagram that the plan did not come to has no reason but the bound.
     const why = whyOf.get(key) ?? 'bound'
     if (alone) return { ...finding, cures: known, why }
+    if (finding.kind === 'name-unread') return { ...finding, cures: [inkCure(flat, finding)], why }
     return finding.kind === 'label' && why === 'no-way' ? { ...onCard(flat, finding, labelOnCard), why } : { ...finding, why }
   })
   return { ...report, findings, fixable: findings.filter(({ cures: known }) => known?.some(({ sure }) => sure)).length, ...(ended ? { fixableAtLeast: true } : {}), operations }
@@ -99,6 +102,12 @@ function onCard(flat: ArchDocument, finding: Finding, labelOnCard: LabelOnCard):
     message: `${finding.message} Or ${ON_CARD}: ${written.length <= LETTERS_IN_A_SENTENCE ? `${written}.` : 'the operation is in its "cures", in the JSON answer.'}`,
     cures: [{ say: `Or ${ON_CARD}: the picture then shows none.`, sure: false, operations: [operation] }],
   }
+}
+
+/** The cure of a name that cannot be read: the colour that the app chooses, in the operation that its sentence says. */
+function inkCure(doc: ArchDocument, finding: Finding): FindingCure {
+  const operation = inkOfFinding(doc, finding)
+  return { say: operation.style.textColor === 'auto' || operation.style.textColor === null ? 'The app chooses the colour of the name.' : `The name is written in ${operation.style.textColor}.`, sure: false, operations: [operation] }
 }
 
 /** The connector that a finding is about, in the diagram that it is in. */
@@ -132,7 +141,7 @@ export function fixFor({ checked, notChecked }: Pick<CheckReport, 'checked' | 'n
 
 /** An operation in a sentence, as it is to be typed: `{ "op": "fix", "everywhere": true }`, in letters alone. */
 export const operationWritten = (operation: FixOperation | FindingCure['operations'][number]): string =>
-  `{ ${Object.entries(operation).map(([field, value]) => `"${field}": ${typeof value === 'string' ? showWhole(value) : JSON.stringify(value)}`).join(', ')} }`
+  'style' in operation ? inkWritten(operation) : `{ ${Object.entries(operation).map(([field, value]) => `"${field}": ${typeof value === 'string' ? showWhole(value) : JSON.stringify(value)}`).join(', ')} }`
 
 /** How many of the things that a check found can be cured, for a line that goes on with what is to be sent or typed. Undefined where nothing is known to be curable. */
 export function fixableSaid({ fixable = 0, fixableAtLeast }: Pick<CheckAnswer, 'fixable' | 'fixableAtLeast'>, found: number): string | undefined {

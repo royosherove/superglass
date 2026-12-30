@@ -13,6 +13,7 @@ import type { ShapeDiffers } from './shapeDiffers'
  * - Compass names are used for sides so they stay unambiguous in 3D:
  *   n = −Z (top of the screen in Top view), s = +Z, w = −X, e = +X, up = +Y, down = −Y.
  */
+import type { BrandKept } from '../look/brand'
 import type { ShapeParts } from '../solid/parts'
 import type { DocFile } from '../files/table'
 import type { Cover } from './cover'
@@ -505,6 +506,8 @@ export interface DocSettings {
   palette?: DrawingLook
   /** The canvas colour that the look replaced, for the way back. Absent where it replaced none. */
   paletteOver?: Color
+  /** The brand that the whole drawing wears (src/look/brand.ts): its rules, by which what is made later joins it. Nothing draws from it: the colours stand at the shapes. Absent: none. */
+  brand?: BrandKept
   /**
    * Three or more curved connectors of one colour, width and dash between the same two zones or shapes are drawn
    * side by side (src/geometry/bundles.ts). Absent: each connector is drawn alone. Never stored false.

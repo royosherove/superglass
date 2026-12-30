@@ -415,6 +415,7 @@ function settingsLines(before: ArchDocument, after: ArchDocument, lookWas: unkno
   const b = after.settings
   if (shapeThemeOf(before) !== shapeThemeOf(after)) lines.push(`shape theme is now ${shapeThemeOf(after)}`)
   if (lookWas !== b.palette) lines.push(lookLine(b.palette))
+  if (JSON.stringify(a.brand) !== JSON.stringify(b.brand)) lines.push(b.brand === undefined ? 'the drawing is in no brand any more' : `the drawing is now in the brand ${show(b.brand.name)}`)
   if (!same(documentBackground(before), documentBackground(after))) lines.push(`background is now ${keptSaid(documentBackground(after))}`)
   // The canvas that a look keeps for the way back: said where the newer version keeps one that is not the older one's.
   if (b.paletteOver !== undefined && !same(a.paletteOver, b.paletteOver)) lines.push(`background is now ${keptSaid(b.paletteOver)}${AS_DRAWN}`)

@@ -83,7 +83,7 @@ const SIGN_WEIGHT = { least: (60 * PEN_WIDTH) / 52 ** 2, most: (260 * PEN_WIDTH)
 const MIN_DEPTH = 72
 /** A footprint may differ from the concept's tile by this share of a side, and no more. */
 const FOOTPRINT_GIVE = 0.15
-/** The side of a diamond: the one size every gate has where its tile allows (Notation's diamond is the same). */
+/** The side of a diamond: the one size every gate has where its tile allows (the diamond of Signs is the same). */
 const DIAMOND = 115
 /**
  * The line of what lives for one run: dashes this long, gaps this long, middle to middle (evened out along the
@@ -239,7 +239,7 @@ const HEIGHT_STEP = 8
  * editor), never whose product it is, and the name under the picture says which product. Each product has a
  * sign of its own, so two of a kind side by side are still two pictures. `signs` is the family: a product
  * whose sign is not of it is refused, and so is a harness that has no kind. The first of `of` is the plain
- * member of the kind. (The four kinds of harness are the four Notation has.)
+ * member of the kind. (The four kinds of harness are the four Signs has.)
  */
 const KINDS = {
   'a command line': {

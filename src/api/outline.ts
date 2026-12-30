@@ -306,7 +306,7 @@ function connectorLooks(content: DiagramContent, edge: EdgeItem): string[] {
 }
 
 /** The settings that the line "Settings:" says after its first four: those of the drawing, and those of its data flow by `sim.` and their name. */
-type OtherSettings = Pick<DocSettings, 'showLayerPlanes' | 'showGrid' | 'showShadows' | 'snapToGrid' | 'gridColor' | 'gridStyle' | 'labelMode' | 'dimLevel' | 'connectorFontSize' | 'shapeFontSize' | 'palette' | 'bundles' | 'layersApart'> & {
+type OtherSettings = Pick<DocSettings, 'showLayerPlanes' | 'showGrid' | 'showShadows' | 'snapToGrid' | 'gridColor' | 'gridStyle' | 'labelMode' | 'dimLevel' | 'connectorFontSize' | 'shapeFontSize' | 'palette' | 'brand' | 'bundles' | 'layersApart'> & {
   [Key in keyof SimSettings as `sim.${Key}`]: SimSettings[Key]
 }
 
@@ -323,6 +323,7 @@ export const SETTING_WORDS: Array<[keyof OtherSettings, string]> = [
   ['connectorFontSize', 'text size on connectors'],
   ['shapeFontSize', 'text size on shapes'],
   ['palette', 'look'],
+  ['brand', 'brand'],
   ['bundles', 'curved connectors bundled'],
   ['layersApart', 'flat view: each layer below the one above it'],
   ['sim.speed', 'data flow speed'],
@@ -365,6 +366,7 @@ function otherSettings(settings: DocSettings): string[] {
     shapeFontSize: numberSet(settings.shapeFontSize, usual.shapeFontSize),
     // The canvas colour that the look replaced is kept for the way back alone: never said.
     palette: settings.palette === undefined ? null : word(settings.palette, DRAWING_LOOKS),
+    brand: settings.brand === undefined || settings.brand === null ? null : show(typeof settings.brand === 'object' ? settings.brand.name : settings.brand),
     bundles: settings.bundles === true ? true : null,
     layersApart: settings.layersApart === true ? true : null,
     'sim.speed': ownDigits(sim.speed, usual.sim.speed),

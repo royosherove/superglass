@@ -119,7 +119,7 @@ brand's colour.
   The generator fails under 14, under 9, under 0.02 and under 5. The person's pen is orchid (hue 318), not rose
   (350), which a deuteranope sees as the slate (2.2 apart). It goes no further towards
   violet, where it would gain one more unit, because pink is a person and violet a model in the two sets that
-  ship beside this one (Notation's and Slate's colours): one colour, one meaning across the sets. The pen is
+  ship beside this one (the colours of Signs and of Slate): one colour, one meaning across the sets. The pen is
   seldom alone in saying who works: a person is also the bust, an agent the hexagon, a model the chip. It is
   alone for the 15 other concepts of `WHO_OF` (a step, a gate, a trigger, a safeguard), and there the plate's
   lightness says it a second time.
@@ -161,7 +161,7 @@ half of plate between them); today the nearest is 10.4.
 CI/CD systems one box, so there the sign is all that parts them. It says the kind (something typed, something
 of an editor), never whose product it is; the name under the picture says which product; and each product has
 a sign of its own, so two of a kind side by side are still two pictures. Every harness has a kind, and a
-product whose sign is not of its kind's family is refused. (The four kinds of harness are the four Notation
+product whose sign is not of its kind's family is refused. (The four kinds of harness are the four Signs
 has.)
 
 | Kind | Its signs are | Products and their signs |
@@ -250,8 +250,8 @@ It writes nothing when any of these fails, and writes the same bytes at every ru
 - A second accent in one picture, a pen outside the four, a word, a letter, a digit or a badge in the picture.
 - A frame invented for one concept, or a sign scaled to fit one: the size is the frame's, never the concept's.
 - An outline that means another thing in a set that ships beside this one. The railed box (the flow chart's
-  predefined process) is a product or a service in Notation: it is not drawn here, and a suite of tests is
-  a gate, the diamond, as it is in Notation.
+  predefined process) is a product or a service in Signs: it is not drawn here, and a suite of tests is
+  a gate, the diamond, as it is in Signs.
 
 ## Measured, and what is left
 - **Told apart.** Every picture is drawn as the stage shows it at 40% and at 32 px on its longer side, on paper

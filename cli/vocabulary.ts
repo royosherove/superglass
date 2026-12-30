@@ -4,6 +4,7 @@ import { CURED_KINDS } from '../src/api/cures'
 import { didYouMean, LONGEST_SHOWN, MOST_IDS_SHOWN, show } from '../src/api/fields'
 import { DEFAULT_LAYOUT_STRATEGY, LAYOUT_DIRECTIONS, LAYOUT_STRATEGIES, LAYOUT_STRATEGY_NAMES } from '../src/api/layoutStrategies'
 import { LIGHTS_BESIDE, LOOKS_WORN, SHOWS_ADDS, STARTS_AGAIN_MEANS } from '../src/api/stepWords'
+import { BRAND_FORMAT } from '../src/look/brandRead'
 import { GLOW_BOUNDS, HALO_GONE } from '../src/look/glow'
 import { COVER_LIMITS } from '../src/model/cover'
 import { LINE_MEANINGS, meaningReads } from '../src/model/lineMeaning'
@@ -104,7 +105,7 @@ export const SHAPE_PICTURE_IS =
  */
 export const shapeStyleWords = (join: string, fontSaid: string): string =>
   [
-    'fill, fillFrom, fillTo, fillDirection: ' + SHAPE_GRADIENT_IS + ', stroke, strokeWidth, textColor, markColor (the colour of the sign on an icon tile or a picture, as the toolbar\'s "Mark colour" sets it: a colour, "auto" for the ink that reads on the fill, null for the picture\'s own colours), fontSize, bold, italic, opacity, glow: ' + GLOW_IS + ', radius: ' + RADIUS_IS + ', corner: ' + CORNER_IS + ', labelMode: ' + LABEL_MODE_IS + ', prompt (' + PROMPT_WORD_IS + ')',
+    'fill, fillFrom, fillTo, fillDirection: ' + SHAPE_GRADIENT_IS + ', stroke, strokeWidth, textColor (the colour of the name, which stands beside a picture and not on it; "auto" is the ink that suits what it stands on), markColor (the colour of the sign ON an icon tile or a picture, as the toolbar\'s "Mark colour" sets it: a colour, "auto" for the ink that reads on the fill, null for the picture\'s own colours), fontSize, bold, italic, opacity, glow: ' + GLOW_IS + ', radius: ' + RADIUS_IS + ', corner: ' + CORNER_IS + ', labelMode: ' + LABEL_MODE_IS + ', prompt (' + PROMPT_WORD_IS + ')',
     'inks: ' + INKS_WORD_IS,
     fontSaid,
     'iconMode: mono|outline|none (how the shape\'s icon is drawn, as "Icons in one colour" and "Icons as outlines" set it: mono for one colour, its sign in one ink on the shape\'s own fill; outline for a see-through tile with its edge and its sign drawn in one ink; none for the icon as it was made; the ink is markColor where the shape has one, else the ink that reads on its fill)',
@@ -324,6 +325,7 @@ export const OPS: readonly OpDoc[] = [
       'layersApart',
       'labelMode',
       'shapeTheme',
+      'brand',
       'palette',
       'dimLevel',
       'connectorFontSize',
@@ -350,6 +352,7 @@ export const OPS: readonly OpDoc[] = [
       'layersApart (true: the flat view draws each layer below the one above it, so shapes placed one above another for 3D no longer hide each other there; nothing is moved; false: each layer lies where its shapes stand)',
       'labelMode: flat|billboard',
       'shapeTheme: tiles|notation|schematic|slate|pictograms|silhouettes|factory-floor|hand-drawn|classic (the pictures concept shapes are drawn with; switching restyles them all)',
+      `brand: {format: "${BRAND_FORMAT}", version: 1, name, colours, settings, shapes: [{where, style}], connectors, layers, start, font} | none (your own colours, lines, canvas and corners on the whole drawing, in every diagram, and on what later operations add; what was chosen for a shape stays and is counted; none takes it off)`,
       'palette: dark|neon|none (the whole drawing in a dark or a neon look: ordinary colours in every diagram, counted in the answer; a shape added or pasted and a block inserted while the look stands come in the look; set it again only to take in shapes copied in an older version of the app; none brings back every colour that the look turned and nobody changed since)',
       'dimLevel: auto|0.1 to 0.9 (how far the rest steps back while a step of a scenario is lit: auto reckons it from the background so that names can still be read; 0.1 the rest nearly gone, 0.9 almost as drawn; 0.25 is what every drawing had before)',
       'connectorFontSize: 1 to 1000 (the size of the label of every connector that says none of its own; null goes back to 13)',

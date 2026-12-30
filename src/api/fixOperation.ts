@@ -30,6 +30,7 @@ const NEVER_FIXED: Record<Exclude<FindingKind, CuredKind>, string> = {
   'tight-label': 'words or a size would have to change. Use updateShape "label" or "size".',
   'crowded-loop': 'a shape would have to move. Use updateShape "position", or take it out with removeLoop.',
   'sankey-crowded': 'the frame of the Sankey or its bars would have to change. Use setSankey.',
+  'name-unread': 'a colour is yours to choose. Use updateShape "style": { "textColor": "auto" }: the check says it for each name.',
   'too-large': 'it says that the check stopped before its end. Use "diagram" to work on one diagram at a time.',
 }
 
@@ -161,7 +162,7 @@ function cured(cures: readonly Cure[]): string[] {
 /** Why what stays stays, a line for each reason, each with what to send next. */
 function leftSaid({ cures, left, ended }: CurePlan, asked: FixAsked, diagram: ID | null): string[] {
   const of = (reason: WhyLeft): Finding[] => left.flatMap(({ finding, why }) => (why === reason ? [finding] : []))
-  const [shape, layers, noWay, notAsked, locked, later, bound] = [of('shape'), of('layers'), of('no-way'), of('not-asked'), of('locked'), of('later'), of('bound')]
+  const [shape, colour, layers, noWay, notAsked, locked, later, bound] = [of('shape'), of('colour'), of('layers'), of('no-way'), of('not-asked'), of('locked'), of('later'), of('bound')]
   const named = (all: readonly Finding[]): string => ids(all.flatMap(({ connectors }) => connectors))
   const lines: string[] = []
   if (noWay.length > 0) lines.push(`${stays(noWay.length)}: no way is clear for ${named(noWay)} while the shapes stand where they stand. Move a shape that is in the way with updateShape "position", then fix again.`)
@@ -169,6 +170,7 @@ function leftSaid({ cures, left, ended }: CurePlan, asked: FixAsked, diagram: ID
   if (locked.length > 0) lines.push(`${stays(locked.length)}: a connector with an end on a locked layer is not turned (${named(locked)}). Unlock the layer with updateLayer "locked": false, then fix again.`)
   if (later.length > 0) lines.push(`${stays(later.length)}: a connector that is not there in the first phase is not turned (${named(later)}). Turn it with updateConnector "fromSide" / "toSide" or "waypoints".`)
   if (shape.length > 0) lines.push(`${stays(shape.length)}: ${shape.length === 1 ? 'it needs' : 'they need'} a shape moved, or words or an amount changed (${summarizeFindings(shape)}). The check names each.`)
+  if (colour.length > 0) lines.push(`${stays(colour.length)}: a colour is yours to choose (${summarizeFindings(colour)}). The check gives the operation for each.`)
   if (notAsked.length > 0) lines.push(`${stays(notAsked.length)} of kinds that were not asked for (${summarizeFindings(notAsked)}): leave "kinds" out to fix those too.`)
   if (ended) {
     const next = asked.everywhere

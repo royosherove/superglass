@@ -1,20 +1,24 @@
 import type { EdgeItem, ID, NodeItem, SubDiagram } from '../model/types'
+import { shapeIntoBrand } from './brand'
+import type { InBrand } from './brand'
 import { connectorTurned, lookGround, shapeIntoLook, shapeTurned } from './palette'
 import type { Look, LookAsked, LookOf } from './palette'
 
 /**
- * A new shape comes in the look of its drawing. Whatever makes a new shape (a press, a key, an operation, a wrap,
- * a fix) makes it as it does with no look and hands it here before it lays it into the drawing: the
- * shape then is what the look laid on the whole drawing leaves of it, and "As drawn" gives it back as it was made.
- * A colour that it was made in and that a look writes is kept beside itself: it comes back as it was given.
+ * A new shape comes in the brand of its drawing (./brand.ts), and over it in the look. Whatever makes a new shape
+ * (a press, a key, an operation, a wrap, a fix) makes it as it does with neither and hands it here before it lays
+ * it into the drawing: the shape then is what the look laid on the whole drawing leaves of it, and "As drawn" gives
+ * it back as it was made. A colour that it was made in and that a look writes is kept beside itself: it comes back
+ * as it was given.
  *
  * A copy does not pass here: a paste hands it to `copyTurned` and an insert hands its block to `blockTurned`, and
  * a copy laid in the drawing that it was made in is as its original, with what is kept beside it.
  *
- * @returns the very shape where the drawing is in no look
+ * @returns the very shape where the drawing is in no brand and no look
  */
-export function joinsLook(node: NodeItem, drawing: LookOf): NodeItem {
-  return drawing.palette === undefined ? node : shapeIntoLook(node, drawing)
+export function joinsLook(node: NodeItem, drawing: LookOf & InBrand): NodeItem {
+  const branded = shapeIntoBrand(node, drawing)
+  return drawing.palette === undefined ? branded : shapeIntoLook(branded, drawing)
 }
 
 /** What a paste holds of a copy: the look that it says, its shapes, its connectors and the diagrams that came along. */

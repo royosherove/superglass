@@ -456,10 +456,12 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [new RegExp(`^${TOO_LARGE_FOR_WIRES}$`), () => linesOf(doc().settings) === 'freehand' && !byHand(freehandPlan(doc().settings, freehandLoad(doc())), 'edges', 'box')],
   // “Stop pulsing and moving” (./motionHeldSwitch.ts) turns where lines may move on this computer.
   [new RegExp(`^${SYSTEM_REDUCES_MOTION}$`), () => lessMotionHolds()],
-  // “Add a legend of the lines” (./legendOfLines.ts) lists the connectors of the open diagram that no Sankey paints: its row says which of the two is missing.
-  // The rows that write the drawing in another notation (./writeAs.ts), asked of every diagram.
+  // The commands that write the drawing in another notation (./writeAs.ts), asked of every diagram.
+  [new RegExp(`^${NOTHING_TO_WRITE.already}$`), () => everyContent(doc()).some(({ nodes }) => Object.keys(nodes).length > 0)],
+  [/^No shape here turns: /, () => everyContent(doc()).some(({ nodes }) => Object.keys(nodes).length > 0)],
   [new RegExp(`^${NOTHING_TO_WRITE.noShapes}$`), () => everyContent(doc()).every(({ nodes }) => Object.keys(nodes).length === 0)],
   [new RegExp(`^${NOTHING_TO_WRITE.noTurned}$`), () => everyContent(doc()).every(({ nodes }) => Object.values(nodes).every((node) => node.was === undefined))],
+  // “Add a legend of the lines” (./legendOfLines.ts) lists the connectors of the open diagram that no Sankey paints: its row says which of the two is missing.
   [new RegExp(`^${NO_LINE_TO_LIST.none}$`), () => Object.keys(doc().edges).length === 0],
   [new RegExp(`^${NO_LINE_TO_LIST.bands}$`), () => Object.keys(doc().edges).length > 0 && Object.values(doc().edges).every((line) => sankeyOf(doc(), line.id) !== undefined)],
   [/^The data flow is at its fastest$/, () => !inFactory() && doc().settings.sim.speed >= 4],

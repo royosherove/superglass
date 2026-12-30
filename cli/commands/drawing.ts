@@ -16,6 +16,7 @@ import { commandName } from '../host/installed'
 import { commandOver } from '../toCopy'
 import { OPS_RULES, opsAsked, opsInBrief, opsReference } from '../vocabulary'
 import { openDiagram } from '../where'
+import { svgShape } from './svgFile'
 import { isNone } from './view'
 
 /**
@@ -31,7 +32,7 @@ const INSIDE = `  --in <sub-diagram>     work inside the diagram a shape explode
  * `own` says the command built the one operation itself: a refusal then reads as being about the command
  * ("to" "Plannr" is not a shape…), not about `ops[0]` of a batch the person never wrote.
  */
-async function change(ctx: Context, diagram: string, ops: readonly unknown[], ifRevision?: number, own = true, dryRun = false): Promise<Outcome> {
+export async function change(ctx: Context, diagram: string, ops: readonly unknown[], ifRevision?: number, own = true, dryRun = false): Promise<Outcome> {
   const handle = await openDiagram(diagram, ctx.globals, ctx.io)
   const applied = await handle.apply(ops, { ifRevision, dryRun }).catch((error: unknown) => {
     const failure = toCliError(error)
@@ -188,10 +189,10 @@ Examples
 const addShapeCommand: Command = {
   name: 'add-shape',
   group: 'Drawing',
-  summary: 'add a shape, from the concept catalogue or as a bare kind',
-  usage: `${NAME.command} add-shape <diagram> (--concept <id> | --kind <kind>) [--label <text>] [--layer <layer>] [--at <x,z>] [options]`,
+  summary: 'add a shape: a concept, a bare kind, or a logo from an SVG file',
+  usage: `${NAME.command} add-shape <diagram> (--concept <id> | --kind <kind> | --svg <file> [--standing]) [--label <text>] [--layer <layer>] [--at <x,z>] [options]`,
   help: `Adds one shape. A concept brings its shape, colour, size and label ("${NAME.command} catalogue" lists them); a kind is a
-bare shape. Without --at the shape takes the next free spot: add what you need, then run "${NAME.command} layout".
+bare shape; --svg draws a logo or any other SVG file. Without --at the shape takes the next free spot: add what you need, then run "${NAME.command} layout".
 
 Arguments
 ${DIAGRAM_ARGUMENT}
@@ -201,7 +202,12 @@ Options
   --kind <kind>          a bare shape ("${NAME.command} catalogue --kinds" says what each is for):
 ${wrapped(listKinds().map((kind) => kind.kind), 25, 100)}
                          With --concept: overrides the concept's shape.
-  --label <text>         the text on the shape (default: the concept's or the kind's own)
+  --svg <file>           a logo, or any drawing saved as SVG, in its own colours: it lies flat, 120 on its
+                         longer side unless --size says otherwise. At most 300,000 characters, and the
+                         file itself, not a link to it. Not with --concept or --kind
+  --standing             with --svg: it stands up in 3D and faces the reader. Only its filled shapes stand
+  --label <text>         the text on the shape (default: the concept's or the kind's own, or the name of the
+                         SVG file)
   --layer <layer>        the layer to put it on, by name or id (default: the ground layer)
   --at <x,z|auto>        the centre of the shape: x runs right, z runs down the page (default: auto)
   --zone <zone>          put it inside this zone (a zone's label or id): it goes on the zone's layer, and
@@ -217,12 +223,15 @@ ${GLOBAL_HELP}
 Examples
   ${NAME.command} add-shape checkout --concept service --label Orders --layer Services
   ${NAME.command} add-shape checkout --kind cylinder --label Ledger --at 400,120 --fill violet
+  ${NAME.command} add-shape checkout --svg logo.svg --standing
   ${NAME.command} add-shape checkout --kind zone --label "Payments team"
   ${NAME.command} add-shape checkout --concept service --label Billing --zone "Payments team"
   ${NAME.command} add-shape ./factory${TECH.drawing.written} --concept claude-code --label "Coding agent"`,
   options: {
     concept: { type: 'string' },
     kind: { type: 'string' },
+    svg: { type: 'string' },
+    standing: { type: 'boolean' },
     label: { type: 'string' },
     layer: { type: 'string' },
     at: { type: 'string' },
@@ -233,24 +242,33 @@ Examples
     in: { type: 'string' },
   },
   positionals: [1, 1],
-  run: (ctx, args) => {
+  run: async (ctx, args) => {
     const concept = text(args, 'concept')
     const kind = text(args, 'kind')
+    const svg = text(args, 'svg')
+    const standing = flag(args, 'standing') === true
     const label = text(args, 'label')
-    if (concept === undefined && kind === undefined && label === undefined) {
-      throw new UsageError(`Say what to add: --concept <id> (see "${commandName()} catalogue"), --kind <kind>, or at least a --label.`, 'add-shape')
+    if (concept === undefined && kind === undefined && svg === undefined && label === undefined) {
+      throw new UsageError(`Say what to add: --concept <id> (see "${commandName()} catalogue"), --kind <kind>, --svg <file>, or at least a --label.`, 'add-shape')
     }
+    if (standing && svg === undefined) throw new UsageError('--standing is for the drawing of --svg: give --svg <file> with it.', 'add-shape')
+    if (svg !== undefined && (concept !== undefined || kind !== undefined)) {
+      throw new UsageError(`--svg gives the shape a picture of its own: leave --${concept !== undefined ? 'concept' : 'kind'} out.`, 'add-shape')
+    }
+    const asked = size(text(args, 'size'))
+    const drawn = svg === undefined ? undefined : await svgShape(ctx, svg, { diagram: args.positionals[0], standing, size: asked })
     const fill = text(args, 'fill')
     const op = compact({
       op: 'addShape',
       diagram: text(args, 'in'),
       concept,
       kind,
-      label,
+      size: asked,
+      ...drawn,
+      label: label ?? drawn?.label,
       layer: text(args, 'layer'),
       position: point(text(args, 'at')),
       in: text(args, 'zone'),
-      size: size(text(args, 'size')),
       style: fill === undefined ? undefined : { fill },
       id: text(args, 'id'),
     })

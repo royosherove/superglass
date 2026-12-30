@@ -2602,7 +2602,7 @@ const THE_STEP_UNDER_THE_DASHES = 'the step to the next icon set stands under th
 const DARK_AND_LIGHT_ARE_SWITCHED = 'the switch between dark and light leads “switch theme”, as it did while the step was titled “Next shape theme”'
 const THE_ICON_SETS: FirstRows[] = [
   ...inStates(['B0', 'BASIC'], 'theme', ['theme.tiles', 'theme.notation', 'theme.schematic', 'theme.slate'], THE_SET_IN_USE_LEADS),
-  ...['icon set', 'icon'].flatMap((typed) => inStates(['B0', 'BASIC'], typed, ['theme.tiles', 'theme.slate', 'theme.notation', 'theme.schematic'], THE_SET_IN_USE_LEADS)),
+  ...['icon set', 'icon'].flatMap((typed) => inStates(['B0', 'BASIC'], typed, ['theme.tiles', 'theme.notation', 'theme.slate', 'theme.schematic'], THE_SET_IN_USE_LEADS)),
   ...['nex', 'next'].flatMap((typed) => inStates(['C1_BASIC'], typed, ['style.cycleDash', 'theme.next', 'style.cycleArrows'], THE_STEP_UNDER_THE_DASHES)),
   ...inStates(['B0', 'BASIC'], 'switch theme', ['view.theme', 'theme.next'], DARK_AND_LIGHT_ARE_SWITCHED),
 ]
@@ -3044,7 +3044,9 @@ const THE_WAY_TO_A_NOTATION = 'the way to its title leads to the command'
 const THE_NOTATIONS: FirstRows[] = [
   ...inStates(['B0', 'BASIC'], 'write', ['file.save', 'notation.c4', 'notation.threat', 'notation.plain', 'notation.none'], UNDER_WHAT_LED_BEFORE_THE_NOTATIONS, { greyed: ['notation.none'] }),
   { typed: 'plain', state: 'BASIC', first: ['factory.interface.basic'], rule: UNDER_WHAT_LED_BEFORE_THE_NOTATIONS },
-  ...inStates(['B0', 'BASIC'], 'notation', ['theme.notation', 'notation.c4', 'notation.threat', 'notation.plain'], 'the icon set of that name leads, and the four stand under it in their order'),
+  ...inStates(['B0', 'BASIC'], 'notation', ['notation.c4', 'notation.threat', 'notation.plain', 'notation.none'], 'the word names the four, and the icon set that had it as its name is found under them', { greyed: ['notation.none'] }),
+  ...inStates(['B0', 'BASIC'], 'icon set signs', ['theme.notation'], 'the title of the icon set typed whole leads to it'),
+  ...inStates(['B0', 'BASIC'], 'icon set notation', ['theme.notation'], 'the title that the icon set had still finds it'),
   ...inStates(['B0', 'BASIC'], 'write as', ['notation.c4', 'notation.threat'], THE_WAY_TO_A_NOTATION),
   ...inStates(['B0', 'BASIC'], 'write as a c4', ['notation.c4'], THE_WAY_TO_A_NOTATION),
   ...inStates(['B0', 'BASIC'], 'write as a t', ['notation.threat'], THE_WAY_TO_A_NOTATION),

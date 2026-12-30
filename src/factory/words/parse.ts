@@ -1,5 +1,5 @@
 import type { Seconds } from '../../model/types'
-import { FACTORY_LIMITS } from '../../model/validate'
+import { FACTORY_LIMITS } from '../../model/fileLimits'
 import { clean, DIGITS, held, readNumber } from './typed'
 
 /**

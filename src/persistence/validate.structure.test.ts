@@ -302,6 +302,7 @@ describe('parseDocument drops what it does not know', () => {
         'Ignored the unknown property "extra" on a diagram inside a shape.',
         'Ignored the unknown property "extra" on the settings.',
         'Ignored the unknown property "extra" on the data flow settings.',
+        expect.stringMatching(/^Settings: "brand" could not be read whole, and what could not be read was left out: unknown field "settings\.extra"\./),
         'Ignored the unknown property "extra" on a layer.',
         'Ignored the unknown property "extra" on a saved view.',
         'Ignored the unknown property "extra" on the camera of a saved view.',

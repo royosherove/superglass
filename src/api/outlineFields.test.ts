@@ -211,8 +211,9 @@ describe('the field of each look that the outline says', () => {
     expect(taken).toEqual(rows)
     expect(taken.filter(laysCanvas)).toHaveLength(1)
     for (const row of taken) expect([row.says, moved(row)]).toEqual([row.says, [row.says]])
-    // All of them sent, the look before the canvas colour of the table, bring the whole line as the rows say it, in their order.
-    expect(settingsAfter([...taken.filter(laysCanvas), ...taken.filter((row) => !laysCanvas(row))].map(fields))).toEqual(taken.map((row) => row.says))
+    // All of them sent, the brand first, which takes a look off, then the look before the canvas colour of the table, bring the whole line as the rows say it, in their order.
+    const place = (row: { sent: string }): number => (fields(row).startsWith('"brand"') ? 0 : laysCanvas(row) ? 1 : 2)
+    expect(settingsAfter([...taken].sort((a, b) => place(a) - place(b)).map(fields))).toEqual(taken.map((row) => row.says))
   })
 
   it('the description of the tool that reads a diagram names the field of each word that is not its own field', () => {

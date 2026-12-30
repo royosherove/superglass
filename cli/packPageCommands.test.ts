@@ -58,8 +58,8 @@ describe('the commands that a made page of builtin/ writes', () => {
     expect(PAGES.flatMap((page) => partsOf(page.text).flatMap(optionsOf)).length).toBeGreaterThan(PAGES.length * 9)
   })
 
-  it('a pack’s page lists what the command that adds a shape can set on it: every option of the command but the one that names the shape, in the order of its help', () => {
-    expect([...SET_ON_A_SHAPE]).toEqual(Object.keys(addShape.options).filter((option) => option !== 'concept'))
+  it('a pack’s page lists what the command that adds a shape can set on it: every option of the command but those that say what the shape is, in the order of its help', () => {
+    expect([...SET_ON_A_SHAPE]).toEqual(Object.keys(addShape.options).filter((option) => !['concept', 'svg', 'standing'].includes(option)))
     const at = SET_ON_A_SHAPE.map((option) => addShape.help.indexOf(`\n  --${option} `))
     expect(at.every((place) => place > 0)).toBe(true)
     expect(at).toEqual([...at].sort((one, other) => one - other))

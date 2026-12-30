@@ -1,0 +1,178 @@
+import { applyBrand, connectorIntoBrand, fontKeptSays, keptOfBrand } from '../look/brand'
+import type { Brand, BrandCount, BrandKept, InBrand } from '../look/brand'
+import { BRAND_FORMAT, BRAND_VERSION, readBrand } from '../look/brandRead'
+import { connectorTurned, READS } from '../look/palette'
+import type { LookOf } from '../look/palette'
+import { groundsOfCanvas, groundsOfName, readsOn } from '../look/reads'
+import { settingsInside } from '../model/backgroundOf'
+import { CANVAS_RUN_WORDS } from '../model/fillRun'
+import { liveDiagrams } from '../model/insideEnds'
+import { listWords } from '../model/listWords'
+import { shapeTest } from '../model/shapeFilter'
+import type { ArchDocument, Color, DiagramContent, DocSettings, EdgeItem } from '../model/types'
+import { count as counted } from '../model/validate'
+import { didYouMean, Fields, show, showWhole } from './fields'
+import type { Fail } from './fields'
+import { judgeSentArtwork } from './sentArtwork'
+
+/**
+ * The field "brand" of `setSettings`: how it is read, how the brand is laid on a drawing (../look/brand.ts says
+ * what takes it and what stays) and what the answer says of it.
+ */
+
+/** Said behind the refusal of a look that is none of the app's. */
+export const COLOURS_ARE_A_BRAND = 'Colours of your own are a brand: "brand" in setSettings.'
+/** Said behind the refusal of a font that is none of the app's. */
+export const FONT_IS_OF_A_BRAND = 'A font of your own is the "font" of a brand ("brand" in setSettings). For slides alone: export --format pptx --option fontFace=<name>.'
+
+const NONE = 'none'
+
+/**
+ * The fields to read a word of the app from: where the word that was sent is none of `words`, and no slip of one,
+ * its refusal ends with `road`, the way to one of somebody's own.
+ */
+export function withRoad(f: Fields, field: string, words: readonly string[], road: string, fail: Fail): Fields {
+  const sent = f.peek(field)
+  if (typeof sent !== 'string' || sent.trim() === '' || words.includes(sent) || didYouMean(sent, words) !== '') return f
+  return new Fields(f.source(), (why) => fail(`${why} ${road}`), f.path(''))
+}
+
+/** Said of a name: a drawing takes the brand itself. */
+const sendTheBrand = (name: string): string =>
+  `"brand" ${show(name)} is a name, and no brand is kept by its name here. Send the brand itself as an object: { "format": "${BRAND_FORMAT}", "version": ${BRAND_VERSION}, "name": "...", "shapes": [{ "where": {}, "style": { "fill": "..." } }] }. "${NONE}" takes a brand off.`
+
+/** The brand that an operation asks for: the brand, `none` to take one off, or undefined where it says none. Whatever is wrong in it is refused in one answer. */
+export function brandAsked(f: Fields, fail: Fail): Brand | typeof NONE | undefined {
+  const sent = f.peek('brand')
+  if (f.isNull('brand') || sent === NONE) return NONE
+  if (sent === undefined) return undefined
+  if (typeof sent === 'string') return fail(sendTheBrand(sent))
+  const { brand, faults } = readBrand(sent, judgeSentArtwork)
+  if (faults.length > 1) return fail(`"brand" has ${faults.length} faults, and nothing was changed: ${faults.join(' ')}`)
+  return faults.length === 0 && brand ? brand : fail(`"brand": ${faults[0]}`)
+}
+
+/** The words of a canvas: one of them, sent, is the whole canvas. */
+const CANVAS: readonly string[] = ['background', ...Object.values(CANVAS_RUN_WORDS)]
+
+/**
+ * A brand without the words of the settings that the operation says itself, so that what is sent beside a brand
+ * stands and its colours are read on the canvas that is there. The size of the text on shapes stays: the sizes
+ * of the rules are said beside it, and one that was sent is a choice like any other.
+ */
+function withoutSent<B extends Brand | BrandKept>(brand: B, sent: ReadonlySet<string>): B {
+  const gone = CANVAS.some((word) => sent.has(word)) ? new Set([...sent, ...CANVAS]) : sent
+  if (!brand.settings || !Object.keys(brand.settings).some((word) => gone.has(word) && word !== 'shapeFontSize')) return brand
+  return { ...brand, settings: Object.fromEntries(Object.entries(brand.settings).filter(([word]) => !gone.has(word) || word === 'shapeFontSize')) }
+}
+
+export interface BrandLaid {
+  /** The drawing with the brand on it, or off it, and what it keeps of the brand in its settings. */
+  doc: ArchDocument
+  say: string
+  /** The look of the start view that the brand asks for, where the drawing has none. */
+  start?: NonNullable<Brand['start']>['look']
+}
+
+/** Lays a brand on a whole drawing, or takes the one that is on it off. Pure. `sent`: the fields of the operation, already laid. */
+export function brandLaid(doc: ArchDocument, brand: Brand | typeof NONE, sent: readonly string[]): BrandLaid {
+  const fields = new Set(sent)
+  const was = doc.settings.brand
+  const turn = applyBrand(doc, brand === NONE ? NONE : withoutSent(brand, fields), was && withoutSent(was, fields))
+  const { brand: _was, ...settings } = turn.doc.settings
+  if (brand === NONE) return { doc: { ...turn.doc, settings }, say: was ? offSays(was, doc, turn.doc, turn.count) : 'The drawing is in no brand: nothing changed.' }
+  const kept = keptOfBrand(brand)
+  const laid = { ...turn.doc, settings: { ...settings, brand: kept } }
+  const same = turn.doc === doc && !turn.start && JSON.stringify(was) === JSON.stringify(kept)
+  return { doc: laid, say: laidSays(brand, was, doc, laid, turn.count, same, fields), ...(turn.start && { start: turn.start.look }) }
+}
+
+/** A connector that an operation makes, in the brand of its drawing and over it in the look, as a new shape comes (`joinsLook`). The very connector where the drawing is in no brand. */
+export function connectorJoins(edge: EdgeItem, drawing: LookOf & InBrand): EdgeItem {
+  if (drawing.brand === undefined) return edge
+  const branded = connectorIntoBrand(edge, drawing)
+  return drawing.palette === undefined ? branded : connectorTurned(branded, { background: drawing.background }, drawing)
+}
+
+/* ------------------------------------------------------------ the answer */
+
+const plural = (count: number, one: string): string => `${counted(count)} ${one}${count === 1 ? '' : 's'}`
+const figured = (figures: ReadonlyArray<readonly [number, string]>): string[] => figures.flatMap(([figure, one]) => (figure > 0 ? [plural(figure, one)] : []))
+const quoted = (words: readonly string[]): string => listWords(words.map((word) => `"${word}"`))
+
+/** What of a drawing turned, in counts: its canvas and its other settings, the shapes, the connectors and the layers. */
+function turned(before: ArchDocument, after: ArchDocument, count: BrandCount): string[] {
+  const words = (['gridColor', 'gridStyle', 'connectorFontSize', 'shapeFontSize', 'labelMode', 'shapeTheme'] as const).filter((word) => before.settings[word] !== after.settings[word])
+  const canvas = (CANVAS as ReadonlyArray<keyof DocSettings>).some((word) => before.settings[word] !== after.settings[word])
+  return [...(canvas ? ['the canvas'] : []), ...words.map((word) => `"${word}"`), ...figured([[count.shapes, 'shape'], [count.connectors, 'connector'], [count.layers, 'layer']])]
+}
+
+const inDiagrams = ({ diagrams }: BrandCount): string => (diagrams > 1 ? ` in ${counted(diagrams)} diagrams` : '')
+
+function offSays(was: BrandKept, before: ArchDocument, after: ArchDocument, count: BrandCount): string {
+  const parts = turned(before, after, count)
+  return `The brand ${showWhole(was.name)} is off: ${parts.length === 0 ? 'nothing stood as it had laid it' : `${listWords(parts)}${inDiagrams(count)} went back to the usual look`}. Undo gives back what stood before the brand.`
+}
+
+function laidSays(brand: Brand, was: BrandKept | undefined, before: ArchDocument, after: ArchDocument, count: BrandCount, same: boolean, sent: ReadonlySet<string>): string {
+  const name = `Brand ${showWhole(brand.name)}`
+  const parts = turned(before, after, count)
+  const look = after.settings.palette === undefined ? before.settings.palette : undefined
+  return [
+    same ? `${name} is on the drawing already: nothing changed.` : `${name} is on the drawing: ${parts.length === 0 ? 'nothing that stands changed' : `${listWords(parts)}${inDiagrams(count)} took it`}.`,
+    !same && was && was.name !== brand.name ? `It takes the place of ${showWhole(was.name)}.` : '',
+    !same && look ? `The look "${look}" is off: "palette": "${look}" lays it over the brand.` : '',
+    same ? '' : 'Shapes, connectors and layers that later operations add come in it.',
+    ...keptSays(count, sent),
+    count.official > 0 ? `${plural(count.official, 'official icon')} ${count.official === 1 ? 'keeps its' : 'keep their'} own colours.` : '',
+    unreadSays(brand, after, count),
+    brand.font ? fontKeptSays(brand.font.name) : '',
+    brand.pictures && Object.keys(brand.pictures).length > 0 ? 'Its "pictures" are not kept in the drawing: "artSvg" puts one on a shape.' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
+/** What kept a look of its own, each with the operation that changes it. */
+function keptSays({ left }: BrandCount, sent: ReadonlySet<string>): string[] {
+  const things = left.shapes + left.connectors
+  const more = things - left.ids.length
+  const settings = left.settings.filter((word) => !sent.has(word))
+  return [
+    things > 0 ? `${listWords(figured([[left.shapes, 'shape'], [left.connectors, 'connector']]))} ${things === 1 ? 'keeps a look that was chosen for it' : 'keep a look that was chosen for them'}: ${left.ids.join(', ')}${more > 0 ? ` and ${counted(more)} more` : ''}. updateWhere changes it.` : '',
+    left.layers > 0 ? `${plural(left.layers, 'layer')} ${left.layers === 1 ? 'keeps its own look' : 'keep their own look'}: updateLayer changes it.` : '',
+    settings.length > 0 ? `The drawing keeps its own ${quoted(settings)}: setSettings changes it.` : '',
+  ]
+}
+
+/** The most pairs of a colour and its ground that an answer names. */
+const PAIRS_NAMED = 6
+
+/**
+ * The colours of a brand that cannot be read on their ground, in one line: those of the names and connectors
+ * that have the automatic ink for it, and those of a rule that says a fill and a colour of words that do not go
+ * together, whether or not a shape wears them yet.
+ */
+function unreadSays(brand: Brand, doc: ArchDocument, count: BrandCount): string {
+  const pairs = new Set<string>()
+  const judge = (colour: Color | null | undefined, grounds: readonly Color[], least: number): void => {
+    if (typeof colour !== 'string' || colour === 'auto') return
+    for (const ground of grounds) if (!readsOn(colour, [ground], least)) pairs.add(`${colour} on ${ground}`)
+  }
+  for (const { style } of brand.shapes ?? []) if (style.fill) judge(style.textColor, [style.fill], READS.words)
+  const inks = (brand.shapes ?? []).filter(({ style }) => style.textColor !== undefined)
+  for (const { id, content } of liveDiagrams(doc) as Array<{ id: string | null; content: DiagramContent }>) {
+    const canvas = groundsOfCanvas(settingsInside(doc.settings, id === null ? undefined : doc.diagrams?.[id]))
+    judge(brand.connectors?.color, canvas, READS.line)
+    if (count.unread.connectors > 0) for (const { style, sankey } of Object.values(content.edges)) if (style.textColor === undefined && sankey === undefined) judge(brand.connectors?.textColor, style.textBackground === undefined ? canvas : [style.textBackground], READS.words)
+    if (count.unread.names === 0) continue
+    const rules = inks.map(({ where, style }) => ({ holds: shapeTest(content, where), ink: style.textColor }))
+    for (const node of Object.values(content.nodes)) if (node.style.textColor === 'auto') judge(rules.findLast(({ holds }) => holds(node))?.ink, groundsOfName(node, canvas), READS.words)
+  }
+  if (pairs.size === 0) return ''
+  const { names, connectors } = count.unread
+  const named = [...pairs].slice(0, PAIRS_NAMED)
+  const more = pairs.size - named.length
+  const stands = figured([[names, 'name'], [connectors, 'connector']])
+  return `Colours of the brand that cannot be read on their ground: ${named.join(', ')}${more > 0 ? ` and ${counted(more)} more` : ''}. What stands there has the automatic ink${stands.length > 0 ? ` (${listWords(stands)})` : ''}.`
+}

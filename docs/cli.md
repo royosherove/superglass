@@ -14,6 +14,7 @@ It is a thin layer over the operations and the server described in [api.md](api.
 - [A whole session](#a-whole-session)
 - [The agent skill](#the-agent-skill)
 - [A shape of your own that stands in 3D](#a-shape-of-your-own-that-stands-in-3d)
+- [A logo from its file](#a-logo-from-its-file)
 - [Files: a photo a diagram shows](#files-a-photo-a-diagram-shows)
 
 ---
@@ -184,7 +185,7 @@ there as typed. `superglass apply` adds pictures with `addPictures` of [`updateS
 | Command | |
 | --- | --- |
 | `superglass add-layer <diagram> <name> [--above <layer> \| --below <layer> \| --bottom] [--color <c>]` | add a layer; on top of the stack unless told otherwise |
-| `superglass add-shape <diagram> --concept <id> \| --kind <kind> [--label <text>] [--layer <layer>] [--at <x,z\|auto>] [--size <WxD[xH]>] [--zone <zone>] [--fill <c>] [--id <id>]` | add a shape; without `--at` it takes the next free spot; `--zone` puts it inside a zone |
+| `superglass add-shape <diagram> --concept <id> \| --kind <kind> \| --svg <file> [--standing] [--label <text>] [--layer <layer>] [--at <x,z\|auto>] [--size <WxD[xH]>] [--zone <zone>] [--fill <c>] [--id <id>]` | add a shape; without `--at` it takes the next free spot; `--zone` puts it inside a zone; `--svg` draws [a logo from its file](#a-logo-from-its-file) |
 | `superglass rename-layer <diagram> <layer> <new name>` | rename a layer (a new diagram's first layer is "Layer 1") |
 | `superglass update-connector <diagram> <connector \| from to> [--label] [--label-along <0..1 \| auto>] [--from-side] [--to-side] [--from-inside <shape>] [--to-inside <shape>] [--waypoints "x,z x,z"] [--clear-waypoints] [--dashed \| --dotted \| --solid] [--routing] [--color] [--means <word \| none>] [--logic <kind \| none>] [--reverse] [--remove]` | change, re-route or remove a connector; `--from-inside` and `--to-inside` as for `connect` (to take one off again: `superglass apply` with `"toInside": null`); `--label-along` as for `connect`, and `auto` gives the text's place back to the app; `--reverse` turns the connector round on the line it stands on and, in AI factory, says what the turn did to a run; `--means trusts` says that the shape at the connector's start trusts the shape at its end, and the connector is drawn as a double line; `--means none` takes the word off; `--logic` as for `connect`, on a connector from a shape to itself, and `none` takes it off |
 | `superglass explode <diagram> <shape> [--name <text>]` | give a shape a diagram of its own (`g1`); build in it with `--in g1` |
@@ -1579,6 +1580,24 @@ The answer says the size the shape was given and what was built;
 `superglass screenshot checkout --out post.png --view 3d` shows it standing. The form: `docs/api.md`,
 "A shape of parts".
 
+## A logo from its file
+
+```bash
+superglass add-shape checkout --svg logo.svg --standing
+```
+
+makes one shape of an SVG file, in its own colours and with its holes, and names it after the file. With `--standing`
+it stands up in 3D and faces the reader; only its filled shapes stand. Without it the drawing lies flat, 120 on its
+longer side unless `--size` says otherwise. What is left out, such as a photo inside the SVG, is said as a warning. The
+diagram keeps the shape and not the file.
+
+The command reads the file itself: at most 300,000 characters, and no link to a file. A folder, a pipe or a device ends
+with 3. A link, a file that is too large, one that is not an SVG and one that holds only a photo end with 4, and the
+sentence says what would pass. For a photo, use [`files add`](#files-a-photo-a-diagram-shows). To change the picture of
+a shape that is there, send [`updateShape`](api.md#updateshape) with `artSvg` or `parts` through `superglass apply`.
+
+A search of the catalogue for `logo`, `svg` or `brand` ends with this command.
+
 ## Files: a photo a diagram shows
 
 A diagram keeps a large file out of its own text. The bytes lie once in the workspace's store
@@ -1597,6 +1616,9 @@ With `--json` the card is printed as an object: `hash`, `bytes`, `type` and `nam
 that object as it is as `backgroundPicture` of [`setSettings`](api.md#setsettings), through `superglass apply`,
 and the picture becomes the canvas of the drawing.
 The same object as `picture` in the `style` of [`updateShape`](api.md#updateshape) fills a plain shape or a zone with the picture.
+
+An SVG file is drawn, and not stored: `superglass files add ./logo.svg --diagram checkout` adds the shape that
+[`add-shape --svg`](#a-logo-from-its-file) makes. With no `--diagram` it is stored like any file.
 
 A 3D model file (STL, 3MF, PLY, AMF, GLB, glTF, OBJ) becomes a 3D shape:
 
@@ -1617,7 +1639,7 @@ is stored.
 | --- | --- |
 | `superglass files` | lists the store: each file's hash, type and size, and how full the store is |
 | `superglass files add <path> [--name <name>]` | stores the file and prints its card; `--name` is the name the card carries where it is not the file's own |
-| `superglass files add <path> --diagram <diagram> [--label <text>]` | stores it and adds a picture shape that shows it; a 3D model file becomes a 3D shape, and its small form is stored in place of the file; `--label` names the shape (default: the file's name, a model's without its ending) |
+| `superglass files add <path> --diagram <diagram> [--label <text>]` | stores it and adds a picture shape that shows it; an SVG file is drawn as a flat shape and not stored; a 3D model file becomes a 3D shape, and its small form is stored in place of the file; `--label` names the shape (default: the file's name, an SVG's and a model's without its ending) |
 
 The bounds: a file is at most 32 MB, a picture at most 4096 px on a side and 8 MB, a workspace's store 2 GB
 (`superglass serve --max-files <MB>`, or `SUPERGLASS_MAX_FILES`), and a server takes 60 uploads a minute from

@@ -85,13 +85,15 @@ describe('menu spec', () => {
     for (const ns of namespaces) {
       // `factory`: the two interfaces, which View > Interface offers in Basic too (it is the way back).
       // `run`: "Open a recorded run…" in File (docs/traces.md), a row of AI factory alone: Basic never shows it.
-      expect(['file', 'edit', 'select', 'tool', 'insert', 'arrange', 'style', 'edge', 'layer', 'view', 'theme', 'diagram', 'flow', 'agent', 'help', 'factory', 'run', 'extend', 'stage', 'shape', 'debug', 'visited', 'suggest', 'tabs', 'flags', 'startEnd', 'settings', 'voice', 'phase']).toContain(ns)
+      expect(['file', 'edit', 'select', 'tool', 'insert', 'arrange', 'style', 'edge', 'layer', 'view', 'theme', 'diagram', 'flow', 'agent', 'help', 'factory', 'run', 'extend', 'stage', 'shape', 'debug', 'visited', 'suggest', 'tabs', 'flags', 'startEnd', 'settings', 'voice', 'phase', 'notation']).toContain(ns)
     }
     expect(staticCommandIds().filter((id) => id.startsWith('run.'))).toEqual(['run.open'])
     // `extend`: "Extensions" in File, a row that waits for its command.
     expect(staticCommandIds().filter((id) => id.startsWith('extend.'))).toEqual(['extend.manage'])
     // `stage`: "Open the right-click menu" in View > Canvas, the one row that says the canvas has a menu of its own.
     expect(staticCommandIds().filter((id) => id.startsWith('stage.'))).toEqual(['stage.menu'])
+    // `notation`: the four rows of View > Notation, in both interfaces.
+    expect(staticCommandIds().filter((id) => id.startsWith('notation.'))).toEqual(['notation.c4', 'notation.threat', 'notation.plain', 'notation.none'])
     // `phase`: the way to a drawing’s first phases and the five rows of the phases’ window and of what stays of it, under "Phases" in Flow: a drawing has phases in both interfaces.
     expect(staticCommandIds().filter((id) => id.startsWith('phase.'))).toEqual(['phase.start', 'phase.window', 'phase.windowHide', 'phase.windowMove', 'phase.windowHome', 'phase.chipCorner'])
     // `debug`: a breakpoint’s two rows at the foot of Flow: it pauses Basic’s data flow too.
@@ -620,10 +622,9 @@ describe('diagrams inside shapes, diving and layer focus', () => {
     expect(findCommand(before, 'layer.focusToggle').title).toBe('layer.focusToggle')
   })
 
-  it('puts revealing the lower layers right after the fade, a setting with a tick of its own', () => {
+  it('holds the fade and revealing the lower layers under “Layers as you zoom”, each a setting with a tick of its own', () => {
     const missing = resolveMenu(menu('view'), context())
-    const ids = missing.map((r) => (r.type === 'command' ? r.id : r.type))
-    expect(ids.indexOf('view.reveal')).toBe(ids.indexOf('view.dive') + 1)
+    expect(commandIdsIn(findSubmenu(missing, 'Layers as you zoom').rows)).toEqual(['view.dive', 'view.reveal'])
     expect(findCommand(missing, 'view.reveal')).toEqual({
       type: 'command',
       id: 'view.reveal',
@@ -1010,6 +1011,21 @@ describe('dynamic lists', () => {
     const names = whole.findIndex((row) => row.type === 'submenu' && row.title === 'Names')
     expect(whole[names + 1]).toMatchObject({ type: 'submenu', title: 'Icon set' })
     expectTidy(whole)
+  })
+
+  it('has “Notation” under “Icon set” in View: a row for each notation, the one in use ticked, a greyed one with its reason, and the way back under a line', () => {
+    const NOTATIONS = ['notation.c4', 'notation.threat', 'notation.plain', 'notation.none']
+    const written = NOTATIONS.map((id) => command(id, { title: `Write as ${id}`, checked: () => id === 'notation.c4', enabled: () => id !== 'notation.c4' }))
+    const ctx = context(written)
+    const view = resolveMenu(menu('view'), { ...ctx, lookup: { ...ctx.lookup, get: ctx.lookup.get.bind(ctx.lookup), why: () => 'The drawing is written so already' } })
+    const titles = view.map((row) => ('title' in row ? row.title : row.type))
+    expect(titles[titles.indexOf('Icon set') + 1]).toBe('Notation')
+    const { rows, saysWhy } = findSubmenu(view, 'Notation')
+    expect(saysWhy).toBe(true)
+    expect(rows.map((row) => ('title' in row ? row.title : row.type))).toEqual(['C4 model', 'Threat model', 'Plain shapes', 'separator', 'As it was'])
+    expect(commandIdsIn(rows)).toEqual(NOTATIONS)
+    expect(rows[0]).toMatchObject({ checked: true, enabled: false, reason: 'The drawing is written so already' })
+    expect(rows[1]).toMatchObject({ checked: false, enabled: true })
   })
 
   it('shows the known export formats in order and appends formats it has not heard of', () => {

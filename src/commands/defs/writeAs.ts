@@ -1,43 +1,70 @@
-import { everyContent } from '../../model/factory'
-import type { NodeItem } from '../../model/types'
-import { currentDoc, keyHint, toast } from '../context'
+import { notationTurns } from '../../model/notations'
+import type { NotationTurns } from '../../model/notations'
+import { diagramsById } from '../../model/phases'
+import type { ArchDocument } from '../../model/types'
+import { currentDoc, keyHint, toast, untoast } from '../context'
 import { layDrawing } from '../layDrawing'
 import type { CommandDef } from '../meta'
-import { NOTHING_TO_WRITE, WRITE_AS, WRITE_REFUSED, writeAsCommand, writtenSaid } from './writeAsWords'
+import { NOTHING_TO_WRITE, noneTurns, WRITE_AS, WRITE_REFUSED, writeAsCommand, writtenSaid } from './writeAsWords'
 import type { WrittenAs } from './writeAsWords'
 
 /**
- * "Write as a C4 model" and its neighbours: rows of the list of commands that run the operation `setNotation`
- * (api/ops.ts) on every diagram of the drawing, as one step of Undo, and say in one sentence how many shapes
- * changed. The operations are loaded when a row is run, not with the page.
+ * "Write as a C4 model" and its neighbours: commands that run the operation `setNotation` (api/ops.ts) on every
+ * diagram of the drawing, as one step of Undo, and say how many shapes turned and why others stay. They are rows
+ * of the list of commands and of View > Notation, and the notation that the drawing is written in is ticked.
+ * The operations are loaded when a row is run, not with the page.
  */
 
-const someShape = (is: (node: NodeItem) => boolean): boolean => everyContent(currentDoc()).some(({ nodes }) => Object.values(nodes).some(is))
+/** What each row would turn, for each drawing it was asked of: a drawing is walked once, and the list of commands asks at every key. */
+const found = new WeakMap<ArchDocument, Map<WrittenAs, NotationTurns>>()
 
-/** True for a shape that was written in another notation, now or from a later phase on. */
-const wasTurned = ({ was, later }: NodeItem): boolean => was !== undefined || (later ?? []).some((entry) => 'was' in entry && entry.was !== undefined)
+function wouldTurn(to: WrittenAs): NotationTurns {
+  const drawing = currentDoc()
+  const of = found.get(drawing) ?? new Map<WrittenAs, NotationTurns>()
+  found.set(drawing, of)
+  const turns = of.get(to) ?? notationTurns(drawing, { to })
+  of.set(to, turns)
+  return turns
+}
+
+/** True where every shape that has a counterpart in the notation is written in it, whoever wrote it so. */
+function isIn(to: WrittenAs): boolean {
+  const { turns, stand } = wouldTurn(to)
+  return turns.length === 0 && stand > 0
+}
 
 function whyNot(to: WrittenAs): string | undefined {
-  if (to === 'none') return someShape(wasTurned) ? undefined : NOTHING_TO_WRITE.noTurned
-  return someShape(() => true) ? undefined : NOTHING_TO_WRITE.noShapes
+  const { turns, left, stand } = wouldTurn(to)
+  if (turns.length > 0) return undefined
+  if (left.length > 0 && (to === 'none' || stand === 0)) return noneTurns(left)
+  if (to === 'none') return NOTHING_TO_WRITE.noTurned
+  return stand > 0 ? NOTHING_TO_WRITE.already : NOTHING_TO_WRITE.noShapes
+}
+
+/** What was said of the latest turn, while it may still be on the screen. */
+let said: string | undefined
+
+/** Says what a turn did. A drawing is often turned from one notation to the next: each message takes the place of the one before. */
+function say(message: string, tone: 'success' | 'error'): void {
+  if (said !== undefined) untoast(said)
+  toast(message, tone)
+  said = message
 }
 
 async function writeAs(to: WrittenAs): Promise<void> {
-  const [{ applyOps }, { notationTurns }] = await Promise.all([import('../../api/ops'), import('../../model/notations')])
+  const { applyOps } = await import('../../api/ops')
   const drawing = currentDoc()
-  const { turns, left } = notationTurns(drawing, { to })
-  const counts = { turned: turns.length, stay: left.filter((one) => one.from === undefined).length }
-  if (counts.turned > 0) {
-    let answer: ReturnType<typeof applyOps>
-    try {
-      answer = applyOps(drawing, [{ op: 'setNotation', to }])
-    } catch {
-      toast(WRITE_REFUSED, 'error')
-      return
-    }
-    if (!layDrawing(answer.doc)) return
+  const { turns, left, stand } = wouldTurn(to)
+  let answer: ReturnType<typeof applyOps>
+  try {
+    answer = applyOps(drawing, [{ op: 'setNotation', to }])
+  } catch {
+    say(WRITE_REFUSED, 'error')
+    return
   }
-  toast(writtenSaid(to, counts, keyHint('edit.undo')), counts.turned > 0 ? 'success' : undefined)
+  if (!layDrawing(answer.doc)) return
+  const turnedIn = new Set(turns.map(({ diagram }) => diagram)).size
+  say(writtenSaid(to, { turned: turns.length, diagrams: diagramsById(drawing).size, turnedIn, stand, left }, keyHint('edit.undo')), 'success')
 }
 
 export function writeAsCommands(): CommandDef[] {
@@ -50,6 +77,8 @@ export function writeAsCommands(): CommandDef[] {
       keywords,
       run: () => writeAs(to),
       enabled: () => whyNot(to) === undefined,
+      // The way back is a step and no notation: it is never the one in use.
+      ...(to === 'none' ? {} : { checked: () => isIn(to) }),
       meta: { hint, unavailable: () => whyNot(to) },
     }
   })

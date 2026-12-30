@@ -92,6 +92,6 @@ describe('the rail\'s select', () => {
 
   it('shows a built-in set as ever', () => {
     act(() => root.render(<ThemeSwitcher themeId="notation" onDone={() => {}} />))
-    expect(shown()).toContain('Notation')
+    expect(shown()).toContain('Signs')
   })
 })

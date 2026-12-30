@@ -32,7 +32,7 @@ export interface CuresOfLayout {
 const OF_CONNECTORS = CURED_KINDS.filter((kind) => kind !== 'empty-layer')
 
 /** What a plan finds beside what a layout counts: no place of a shape or of a connector cures it. */
-const NOT_COUNTED: ReadonlySet<FindingKind> = new Set(['crowded-loop', 'sankey-crowded', 'empty-layer'])
+const NOT_COUNTED: ReadonlySet<FindingKind> = new Set(['crowded-loop', 'sankey-crowded', 'empty-layer', 'name-unread'])
 
 const isOfConnectors = ({ kind }: Finding): boolean => OF_CONNECTORS.some((one) => one === kind)
 
@@ -71,7 +71,7 @@ function standing(found: readonly Finding[], why: (finding: Finding) => WhyLeft)
 const fixableOf = (left: Left): number => left.filter(({ finding, why }) => isOfConnectors(finding) && (why === 'bound' || why === 'not-asked')).length
 
 /** What each reason says of one thing and of several, behind "1 thing that" and behind a count alone. */
-const REASONS: Record<Exclude<WhyLeft, 'shape' | 'no-way'> | 'move' | 'words' | 'own', [one: string, many: string]> = {
+const REASONS: Record<Exclude<WhyLeft, 'shape' | 'no-way' | 'colour'> | 'move' | 'words' | 'own', [one: string, many: string]> = {
   move: ['needs a shape moved', 'need a shape moved'],
   words: ['needs words or a size changed', 'need words or a size changed'],
   own: ['needs what its line says', 'need what their lines say'],
@@ -84,6 +84,7 @@ const REASONS: Record<Exclude<WhyLeft, 'shape' | 'no-way'> | 'move' | 'words' | 
 
 function reasonOf({ finding: { kind }, why }: Left[number]): keyof typeof REASONS {
   if (why === 'no-way') return 'move'
+  if (why === 'colour') return 'own'
   if (why !== 'shape') return why
   if (kind === 'tight-label') return 'words'
   return kind === 'empty-zone' || kind === 'too-large' ? 'own' : 'move'

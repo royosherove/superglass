@@ -345,4 +345,11 @@ describe('themes added while the app runs', () => {
     runCommand('theme.latest')
     for (const typed of ['icon set', 'icon', 'theme']) expect(found(typed)[0], typed).toBe('theme.latest')
   })
+
+  it('names the icon set whose id is "notation" "Signs": the word is that of View > Notation, and a drawing keeps the id', () => {
+    const command = getCommand('theme.notation')!
+    expect(command.title).toBe(`${ICON_SET}: Signs`)
+    runCommand(command.id)
+    expect(useDoc.getState().doc.settings.shapeTheme).toBe('notation')
+  })
 })

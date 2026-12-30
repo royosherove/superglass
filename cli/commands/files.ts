@@ -3,6 +3,7 @@ import type { FileHandle } from 'node:fs/promises'
 import path from 'node:path'
 import { modelNeedsDiagramWords, modelOutsideWords, modelStandsWords, notAddedWords, refusalNamed } from '../../src/drop/modelWords'
 import { becomes } from '../../src/drop/plan'
+import { svgIsFirst } from '../../src/drop/svgFirst'
 import { tell, TELL_BYTES } from '../../src/drop/tell'
 import { FORMS_READ, shapeNameOf } from '../../src/drop/words'
 import { dataUrl } from '../../src/files/base64'
@@ -34,6 +35,8 @@ import type { Io } from '../io'
 import { readModelInThread } from '../modelThread'
 import { describeWhere, expandHome, openDiagram, resolveWhere } from '../where'
 import type { DiagramHandle, Where } from '../where'
+import { change } from './drawing'
+import { svgShape, svgTyped } from './svgFile'
 
 /**
  * `superglass files`: the files of the workspace's store, which a diagram names from its table of files
@@ -151,8 +154,21 @@ async function addToDiagram(ctx: Context, bytes: Buffer, name: string, diagram: 
   return keptAndShown(ctx, handle, bytes, name, { shape: { kind: 'image', ...(natural === null ? {} : { size: pictureFootprint(natural) }) }, label: (keptAs) => label ?? keptAs })
 }
 
-/** Whether the teller of a drop calls a file a 3D model: by its first bytes, its size and the name it has on the disk. */
-export const isModel = (bytes: Buffer, onDisk: string): boolean => becomes(tell(bytes.subarray(0, TELL_BYTES), bytes.length, onDisk)) === 'model'
+/**
+ * Adds the shape that an SVG file draws to a diagram, lying flat as a drop of the file does. The diagram keeps the
+ * picture in the shape: no file is stored.
+ */
+async function addSvgToDiagram(ctx: Context, typed: string, name: string | undefined, diagram: string, label: string | undefined) {
+  const drawn = await svgShape(ctx, typed, { diagram, name })
+  const laid = await change(ctx, diagram, [{ op: 'addShape', ...drawn, label: label ?? drawn.label }])
+  return { ...laid, text: `${laid.text}\nIt lies flat. To add one that stands up in 3D: ${svgTyped(ctx, typed, { diagram, standing: true })}` }
+}
+
+/** What the teller of a drop makes of a file: by its first bytes, its size and the name it has on the disk. */
+const told = (bytes: Buffer, onDisk: string) => becomes(tell(bytes.subarray(0, TELL_BYTES), bytes.length, onDisk))
+
+/** Whether the teller of a drop calls a file a 3D model. */
+export const isModel = (bytes: Buffer, onDisk: string): boolean => told(bytes, onDisk) === 'model'
 
 /**
  * Whether the file that was opened at a path lies under a folder. The open file says what it is, and the real
@@ -240,6 +256,9 @@ one file. A file is at most ${sizeWords(FILE_LIMITS.file)}; a workspace's store 
                                  A diagram that is a file of its own (no workspace)
                                  keeps the bytes inside itself: at most ${sizeWords(FILE_LIMITS.inside)} a file
 
+An SVG file with --diagram is drawn as a shape that lies flat, and no file is stored: the diagram keeps the
+picture itself. "${NAME.command} add-shape <diagram> --svg <path> --standing" stands one up in 3D.
+
 A 3D model file (${FORMS_READ.join(', ')}) is added with --diagram alone, and stands in the
 diagram as a 3D shape. It must lie in the folder of the diagram or in a folder inside it. The diagram keeps
 a small form of the model, at most ${MODEL_LIMITS.trianglesKept.toLocaleString('en-US')} triangles, and not the file: the hash and the size that are
@@ -250,13 +269,16 @@ ${DIAGRAM_ARGUMENT}
 
 Options
   --name <name>          the name the card carries, where it is not the file's own
-  --diagram <diagram>    add a shape that shows the file to this diagram: a picture, or a 3D model
-  --label <text>         the new shape's name (default: the file's name; a model's without its ending)
+  --diagram <diagram>    add a shape that shows the file to this diagram: a picture, a drawing in
+                         SVG, or a 3D model
+  --label <text>         the new shape's name (default: the file's name; an SVG's and a model's without its
+                         ending)
 
 Examples
   ${NAME.command} files add ./photo.png
   ${NAME.command} files add ./photo.png --diagram checkout --label "Team photo"
   ${NAME.command} files add ./export-0042.pdf --name "Spec.pdf"
+  ${NAME.command} files add ./logo.svg --diagram checkout
   ${NAME.command} files add ./crane.stl --diagram checkout
   ${NAME.command} files --json
 
@@ -275,10 +297,14 @@ ${GLOBAL_HELP}`,
     try {
       const diagram = text(args, 'diagram')
       const model = isModel(bytes, path.basename(file))
+      const svg = told(bytes, path.basename(file)) === 'artwork'
+      if (diagram !== undefined && svg) return await addSvgToDiagram(ctx, written, text(args, 'name'), diagram, text(args, 'label'))
       if (diagram !== undefined) return await (model ? addModelToDiagram(ctx, read, file, name, diagram, text(args, 'label')) : addToDiagram(ctx, bytes, name, diagram, text(args, 'label')))
       if (text(args, 'label') !== undefined) throw new UsageError('--label names the shape that --diagram adds: give --diagram <diagram> with it.', 'files')
       if (model) throw new CliError(modelNeedsDiagramWords(path.basename(file)), EXIT.refused)
-      return await add(ctx, bytes, name)
+      const card = await add(ctx, bytes, name)
+      // The first bytes tell it here, never the name alone: the line is for a file that can be drawn.
+      return svg && svgIsFirst(bytes.toString('utf8', 0, TELL_BYTES)) ? { ...card, text: `${card.text}\nTo draw it as a shape: ${svgTyped(ctx, written)}` } : card
     } finally {
       await read.opened?.close()
     }

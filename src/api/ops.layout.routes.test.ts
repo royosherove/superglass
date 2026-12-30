@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createEdge, createLayer, createNode } from '../model/defaults'
 import type { ArchDocument, SubDiagram } from '../model/types'
 import { loadSample } from '../samples'
@@ -6,6 +6,7 @@ import { roomFor } from '../testing/time'
 import { SIDE_STEP_WORK } from './check'
 import { applyOps, BATCH_LAYOUT_WORK_AT_MOST, TOO_MUCH_ARRANGING } from './ops'
 import { opened } from './pictureNames'
+import { tries } from './testing/ordersAside'
 import { crowded } from './testing/yard'
 
 /**
@@ -69,6 +70,9 @@ vi.mock('../geometry/routing', async (importOriginal) => {
   return { ...real, routeEdge, exactRoutes }
 })
 
+// One row puts the tries of other orders aside: they are not told to the budget.
+vi.mock('./layoutOrders', async (real) => (await import('./testing/ordersAside')).ordersAside(await real()))
+
 /** Sets what was seen to nought. */
 function unseen(): void {
   Object.assign(seen, { routes: 0, steps: 0, told: 0, checked: 0, ends: [] })
@@ -79,6 +83,10 @@ const turn = (at: number): Record<string, unknown> => ({ op: 'layout', force: tr
 
 describe('what the layouts of a batch tell of the choosing of sides', () => {
   const drawing = crowded(12, 60)
+
+  afterEach(() => {
+    tries.aside = false
+  })
 
   // In braces: a function that a hook returns is run again when its row ends.
   beforeEach(() => {
@@ -94,6 +102,7 @@ describe('what the layouts of a batch tell of the choosing of sides', () => {
   }, 60_000)
 
   it('ten thousand layouts with "force" of that drawing, to the right and down by turns, are refused at the first layout that begins after what they told of their checks and of their choosings has used the budget up, and nothing is asked after it', () => {
+    tries.aside = true
     let refused: unknown
     try {
       applyOps(drawing, Array.from({ length: 10_000 }, (_, at) => turn(at)))

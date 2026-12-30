@@ -4,6 +4,7 @@ import type { DiagramContent, ID, NodeItem } from '../model/types'
 import { shrink, SLACK } from './check'
 import { layoutDiagram } from './layout'
 import type { LayoutDirection, LeftToFix } from './layout'
+import type { OrdersAsked } from './layoutOrders'
 import type { LayoutStrategy } from './layoutStrategies'
 
 /**
@@ -33,6 +34,8 @@ export interface ShapesAsked {
   /** Space between consecutive ranks, and between neighbours in a rank: the layout's own where left out. */
   rankGap?: number
   nodeGap?: number
+  /** Tries other orders where connectors between two of the shapes cross, as in a layout. */
+  orders?: OrdersAsked
 }
 
 export interface ShapesPlaced {
@@ -240,7 +243,7 @@ export function placeShapes(content: DiagramContent, asked: ShapesAsked, leftToF
   for (const edge of Object.values(content.edges)) if (among.has(edge.source.nodeId) && among.has(edge.target.nodeId)) copy.edges[edge.id] = structuredClone(edge)
   const theirLayers = new Set(moving.map((id) => copy.nodes[id].layerId))
   const layerIds = content.layers.filter((layer) => theirLayers.has(layer.id)).map((layer) => layer.id)
-  layoutDiagram(copy, { layerIds, grid: asked.grid, direction: asked.direction, strategy: asked.strategy, rankGap: asked.rankGap, nodeGap: asked.nodeGap }, leftToFix)
+  layoutDiagram(copy, { layerIds, grid: asked.grid, direction: asked.direction, strategy: asked.strategy, rankGap: asked.rankGap, nodeGap: asked.nodeGap, orders: asked.orders }, leftToFix)
 
   const grid = Math.max(1, asked.grid)
   const bound = countTo(workAtMost)

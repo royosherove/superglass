@@ -365,7 +365,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await expect(list(page).getByRole('heading', { name: `Comes with ${NAME.display}`, exact: true })).toBeVisible()
       expect(await rowsOf(list(page).getByRole('list', { name: 'Icon sets', exact: true }))).toEqual([
         'Icon tiles tiles/',
-        'Notation notation/',
+        'Signs notation/',
         'Schematic schematic/',
         'Slate slate/',
         'Pictograms pictograms/',

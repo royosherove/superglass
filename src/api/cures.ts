@@ -126,6 +126,8 @@ export interface LayerCure {
 export type WhyLeft =
   /** Its kind is none that a plan cures: a shape has to move, or words or an amount have to change. */
   | 'shape'
+  /** It is a colour that somebody chose: whoever draws decides. */
+  | 'colour'
   /** It comes from shapes of different layers that lie over one another in the flat view: lay the layers apart first. */
   | 'layers'
   /** Every way was tried and none was clear. */
@@ -541,6 +543,7 @@ function ofLayers(doc: ArchDocument, { kind, shapes, connectors }: Finding, stac
 }
 
 function whyLeft(level: Level, finding: Finding, kinds: ReadonlySet<FindingKind>, stacks: ReadonlyMap<ID, ReadonlySet<ID>>): WhyLeft {
+  if (finding.kind === 'name-unread') return 'colour'
   if (!CURED_KINDS.some((kind) => kind === finding.kind)) return 'shape'
   if (!kinds.has(finding.kind)) return 'not-asked'
   const held = heldOf(level, finding)

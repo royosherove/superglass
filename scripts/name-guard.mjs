@@ -453,8 +453,8 @@ function standsAsAKeyOfTheBrowser(before, after) {
   return (mark !== undefined || /[A-Za-z:] $/.test(before)) && beforeADotAndALetter(after) && !NO_KEY_AFTER_THE_DOT.test(after)
 }
 
-/** What stands behind the word in a file's mark that has a tail: a dash and the tail of a run, an extension, a pack or a note of where a pack came from, where it ends. */
-const ENDS_A_FILES_MARK = /^-(?:extension|pack-origin|pack|run)(?![\w-])/
+/** What stands behind the word in a file's mark that has a tail: a dash and the tail of a run, an extension, a brand, a pack or a note of where a pack came from, where it ends. */
+const ENDS_A_FILES_MARK = /^-(?:brand|extension|pack-origin|pack|run)(?![\w-])/
 
 /** What stands before the word where it is the value of "format": the key, its colon and the opening quotation mark, each as a string in a string writes it too. */
 const BEGINS_A_FORMAT = /\bformat\\?["']?: ?\\?["'`]$/

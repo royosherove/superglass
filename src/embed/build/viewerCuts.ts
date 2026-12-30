@@ -54,11 +54,11 @@ export const CUT_PART = `throw new Error('This part of the app is not in the vie
  * What the build lays in the place of a file or of a package: the three that start a worker, each by a
  * stand-in that starts none, the one that writes a style element while the page runs, the one that takes
  * the window to another address, and what a still drawing never opens or calls: the examples of the app, its
- * talk with a server and with an agent, the engine of the runs with the reading of a run, the controller
- * of the editor's stage, of which a still stage keeps the claim of a press and the hover, the table of the
- * outlines of the monospace font, read only where a picture with words is sent, and the buttons at the end of the
- * name of a layer, which a stage that presents never draws. A file is named from the top of the repository, a
- * package by its name.
+ * talk with a server and with an agent, the engine of the runs with the reading of a run, the reader of a
+ * brand, from which nothing is drawn, the controller of the editor's stage, of which a still stage keeps the
+ * claim of a press and the hover, the table of the outlines of the monospace font, read only where a picture
+ * with words is sent, and the buttons at the end of the name of a layer, which a stage that presents never
+ * draws. A file is named from the top of the repository, a package by its name.
  */
 export const SWAPPED_OUT: Readonly<Record<string, string>> = {
   'troika-worker-utils': 'src/embed/build/pageThreadModules.ts',
@@ -73,6 +73,7 @@ export const SWAPPED_OUT: Readonly<Record<string, string>> = {
   'src/factory/engine/simulate.ts': 'src/embed/build/noRunEngine.ts',
   'src/factory/engine/reader.ts': 'src/embed/build/noRunReader.ts',
   'src/factory/waits/chain.ts': 'src/embed/build/noWaitChain.ts',
+  'src/look/brandRead.ts': 'src/embed/build/noBrandRead.ts',
   'src/scene/interaction/controller.ts': 'src/embed/build/noStageHands.ts',
   'src/assets/fonts/dejavu-sans-mono/monoOutlines.ts': 'src/embed/build/noMonoOutlines.ts',
   'src/scene/stage/sheets/TabEye.tsx': 'src/embed/build/noTabEye.ts',

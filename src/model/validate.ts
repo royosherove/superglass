@@ -1,4 +1,4 @@
-import { ART_LIMITS, parseArtwork, serializeArtwork } from '../art/parse'
+import { parseArtwork, serializeArtwork } from '../art/parse'
 import type { Artwork } from '../art/parse'
 import { CLASSIC_THEME, packArtwork, themeArtId } from '../art/registry'
 import { NAME } from '../name.mjs'
@@ -8,6 +8,8 @@ import type { ShapeParts } from '../solid/parts'
 import { baseOf, boxOfModel, solidOf } from '../solid/solid'
 import { readFileRef, readShapeFile } from '../files/refs'
 import { entryOf, readFiles, type FileTable } from '../files/table'
+import type { BrandKept } from '../look/brand'
+import { readBrandKept } from '../look/brandRead'
 import { GLOW_BOUNDS } from '../look/glow'
 import { INKS_DRAWN } from '../look/labelInks'
 import {
@@ -53,9 +55,12 @@ import type { ConceptSpec } from './defaults'
 import { CONNECTOR_DRAWN, drawnOf, NO_MARK_COLOUR, SHAPE_DRAWN, withoutDrawn } from './drawn'
 import type { DrawnNames } from './drawn'
 import { flattenToRoot } from './diagrams'
+import { count } from './countWritten'
 import { DIM_AUTO, DIM_LEVEL } from './dimSetting'
+import { isEmbeddedImage } from './embeddedImage'
 import { readCover } from './cover'
 import { readFactoryFolder } from './factoryFolder'
+import { FACTORY_LIMITS, LIMITS } from './fileLimits'
 import { readDecisions } from './decisionsRead'
 import { readToday, type Today } from './today'
 import { orderedExplanation, withoutUnshown } from './explanation'
@@ -135,68 +140,6 @@ export const DOCUMENT_FORMAT = markWritten('drawing')
 /** The format version this build writes, and the newest it can read. */
 export const DOCUMENT_VERSION = 1
 
-/** Sanity limits. A document beyond the collection limits is refused; over-long text is shortened. */
-export const LIMITS = {
-  /** Shapes in the whole document: the main diagram's and those of every diagram inside a shape, together. */
-  nodes: 20_000,
-  /** Connectors in the whole document, counted the same way. */
-  edges: 40_000,
-  /** Diagrams inside shapes. Far more than a document can use: each needs a shape to open it. */
-  diagrams: 1_000,
-  /** Loops of any one diagram (model/homeLoop.ts). Of too many, the first are kept. */
-  loops: 2_000,
-  /** Loops in the whole document, counted as its shapes are. Of too many, the first are kept. */
-  loopsInAll: 20_000,
-  /** Shapes that one loop passes between its home and its end, both trips together. Of too many, the first are kept. */
-  loopMembers: 6,
-  /** Points that bend one side of a loop. Of too many, the first are kept. */
-  loopBends: 6,
-  /** Explanations in the whole document: a tenth of the shapes it may hold. Of too many, the first are kept. */
-  explanations: 2_000,
-  /**
-   * Characters of the pictures of all explanations together, as embedded, and of the pictures of sticky notes
-   * with them (./noteDocPictures.ts). A picture past it is left out: never a refusal.
-   */
-  explanationPictures: 20_000_000,
-  /** Layers of any one diagram. */
-  layers: 200,
-  /** Saved views of any one diagram. */
-  views: 200,
-  /** Bend points per connector. */
-  waypoints: 200,
-  /** Characters in a shape or connector label. */
-  label: 10_000,
-  /** Characters in a diagram, layer or saved-view name. */
-  name: 200,
-  /**
-   * Characters in the artwork text of one shape (`artSvg`), as written and as kept: the artwork parser's own
-   * limit, so whatever the app accepts as artwork anywhere, a document keeps.
-   */
-  artwork: ART_LIMITS.text,
-  /**
-   * Characters of JSON text. The artwork text of all shapes together is held to it as well, however the
-   * document arrives: more than this could not be written to a file and read back.
-   */
-  text: 100 * 1024 * 1024,
-  /** Phases of a drawing (model/phases.ts). Of too many, the first are kept. */
-  phases: 12,
-  /** Characters in a phase's name. */
-  phaseName: 40,
-  /** Characters in what a phase is about. */
-  phaseAbout: 200,
-  /** Changes of one phase: as many as a what-if may hold. */
-  phaseChanges: 40,
-  /**
-   * Properties that this build does not know and one object keeps as written (`keptAsWritten`): of too many, the
-   * first are kept. Then the characters in the name of one, and in its value when that is text.
-   */
-  keptProperties: 24,
-  keptName: 40,
-  keptText: 200,
-  /** Warnings kept as text; `repairs` keeps counting past this. */
-  warnings: 200,
-} as const
-
 /**
  * The most bytes of a file whose text is held to so many characters (`LIMITS.text`, `RUN_LIMITS.text`). A
  * character is three bytes of a file at the most, so every text within the characters is a file within these
@@ -215,90 +158,6 @@ export const EXTENT = 100_000
 export const CAMERA = 10_000_000
 /** The least zoom of a saved camera. */
 export const CAMERA_LEAST_ZOOM = 0.0001
-
-/**
- * The limits of the AI factory parts of a document (docs/design/ai-factory-core.md, 2.5, and the first revision,
- * docs/design/ai-factory-spec.md, 3.3). Exported, like `LIMITS`, so that an editor or an operation can refuse
- * what a file may not hold. Past a limit a number is clamped, a text is shortened and a list keeps its first
- * entries (the kept runs: the latest), each with a warning. Five of them refuse a document, as the totals of
- * shapes and connectors do: `hopsInAll`, `startsInAll`, `showsInAll`, `looksInAll` and `lightsInAll`.
- */
-export const FACTORY_LIMITS = {
-  /**
-   * The longest time, in seconds: a year, as a run counts one. It is the longest the engine lets a run last
-   * (`ENGINE_LIMITS.seconds`, 366 days), so that no time a run can reach is beyond what a document can say.
-   */
-  seconds: 366 * 86_400,
-  /** How many a shape handles at once. */
-  workers: 100_000,
-  /** Pieces of work a shape may hold or gather, or a scenario may send at one moment. */
-  work: 100_000,
-  /** Times a visit makes a call (`times`), or a piece of work may come back to a shape (`laps`). */
-  times: 1_000,
-  /** Dollars: what a visit or an hour costs, a budget. */
-  money: 1_000_000_000,
-  /** Tokens one visit uses. */
-  tokens: 1_000_000_000,
-  /** The ways a visit to one shape can end. */
-  outcomes: 8,
-  /** Characters in the name of an outcome: letters, digits or spaces, the first a letter. */
-  outcomeName: 24,
-  /** Things said about one shape, the characters in the name of one, and in what is said. */
-  facts: 24,
-  factName: 40,
-  factValue: 200,
-  scenarios: 100,
-  /** In one scenario. */
-  steps: 400,
-  changes: 100,
-  starts: 10_000,
-  expects: 100,
-  /** Connectors travelled in one step. */
-  hops: 100,
-  /**
-   * Hops and starts in the whole document, over all its scenarios, counted before any of the AI factory part is
-   * read (as shapes and connectors are counted): a document that holds more is refused as too large. A document
-   * at every limit of one scenario would otherwise be longer than a file may be (`LIMITS.text`).
-   */
-  hopsInAll: 200_000,
-  startsInAll: 200_000,
-  /** Characters in what a start calls its piece of work ("Acme, March close"): one line. */
-  startLabel: 80,
-  /** Shapes one step brings onto the stage (`ScenarioStep.shows`). */
-  shows: 200,
-  /**
-   * Shapes the steps of all scenarios bring onto the stage, in the whole document: counted before any of the AI
-   * factory part is read and refused past it, as hops and starts are (`hopsInAll`) and for the same reason. A
-   * hundred scenarios of 400 steps of 200 would be eight million references, and what is written of them is
-   * longer than a file may be (`LIMITS.text`).
-   */
-  showsInAll: 200_000,
-  /** Looks of shapes that one step holds (`ScenarioStep.looks`). */
-  looks: 200,
-  /** Looks of shapes that the steps of all scenarios hold, in the whole document: counted and refused as `showsInAll` is, and for the same reason. */
-  looksInAll: 200_000,
-  /** Shapes and connectors that one step names as taking part beside the work (`ScenarioStep.lights`). */
-  lights: 200,
-  /** Those of the steps of all scenarios, in the whole document: counted and refused as `showsInAll` is, and for the same reason. */
-  lightsInAll: 200_000,
-  /**
-   * The most a hand-off's `share` may be. It is a weight among the hand-offs that leave a shape, as a connector's
-   * weight is in Basic; only a call's `share` (the share of visits that make the call) is held to 0 to 1.
-   */
-  weight: 100,
-  /** Changes to try on one scenario (its what-ifs), the changes in one of them, and the characters in its name. */
-  whatIfs: 24,
-  whatIfChanges: 40,
-  whatIfName: 60,
-  /** The document's own kinds of work. */
-  kinds: 60,
-  /** Runs kept to compare with. */
-  kept: 20,
-  /** Characters in what a scenario is about, a caption, the reason for a change, an expectation in words. */
-  text: 2_000,
-  /** The largest number a record of a run may hold: a count, a time added up, money, tokens. */
-  record: 1e15,
-} as const
 
 /**
  * Why a document was refused. For callers that word the refusal themselves (the app's toasts say what the file
@@ -415,11 +274,6 @@ function describe(value: unknown): string {
   if (value === null || value === undefined) return 'empty'
   if (Array.isArray(value)) return 'a list'
   return typeof value === 'object' ? 'an object' : `a ${typeof value}`
-}
-
-/** A count as a sentence writes it, with its comma: 20,000. The one place of that figure for the model and its doors. */
-export function count(n: number): string {
-  return n.toLocaleString('en-US')
 }
 
 /** So many characters, in words: `1 character`, `24 characters`. */
@@ -574,7 +428,7 @@ const boolean: Coerce<boolean> = (value) => {
 }
 
 // How a text is cleaned lives in a leaf of its own (line.ts); it is handed on here for the many that read it from the validator.
-export { cleanText }
+export { cleanText, count, FACTORY_LIMITS, isEmbeddedImage, LIMITS }
 
 /** What a file wrote where it means text, as it stands: a number or a boolean is read as its text. */
 const writtenText: Coerce<string> = (value) => {
@@ -697,23 +551,6 @@ const shapeWas: Coerce<ShapeWas> = (value) => {
   const set = [...SIZE_KEYS, ...NODE_STYLE_KEYS].filter((name) => said.includes(name))
   if (set.length === 0) return sort
   return { ok: true, value: typeof sort.value === 'string' ? { concept: sort.value, set } : { ...sort.value, set } }
-}
-
-const IMAGE_HEADER = /^data:image\/[a-z0-9][a-z0-9.+-]{0,40}(?:;[a-z0-9.+=_-]{1,60}){0,4};base64,/i
-
-/**
- * True for a picture embedded as a base64 `data:` URL of an image type, and nothing else.
- * Remote URLs are refused because opening a file must not make the browser fetch anything (it would also taint
- * the canvas and break image export); `javascript:` and friends for the obvious reason. The payload is checked
- * too, so the value contains no quote, bracket or space and is inert wherever an exporter writes it.
- */
-export function isEmbeddedImage(value: string): boolean {
-  const header = IMAGE_HEADER.exec(value.slice(0, 400))
-  if (!header) return false
-  // Sticky, so the megabytes of payload are scanned in place rather than copied out first.
-  const payload = /[A-Za-z0-9+/]*={0,2}/y
-  payload.lastIndex = header[0].length
-  return payload.test(value) && payload.lastIndex === value.length && value.length > header[0].length
 }
 
 const imageSource: Coerce<string> = (value) =>
@@ -2478,6 +2315,19 @@ function whyNoEnd(end: 'source' | 'target', reference: unknown): string {
     : `its ${end} shape ${describe(reference)} does not exist`
 }
 
+/** The most letters that the warning of a brand says of its first fault. */
+const FAULT_SHOWN = 240
+
+/** The brand that a drawing keeps, by the one reader of brands (../look/brandRead.ts): what it cannot read is left out, and said in one warning. */
+function readBrandOfDrawing(r: Reader): BrandKept | undefined {
+  const value = r.peek('brand')
+  if (value === undefined || value === null) return undefined
+  const { brand, faults } = readBrandKept(value)
+  const letters = [...(faults[0] ?? '')]
+  if (faults.length > 0) r.warn(`"brand" ${brand ? 'could not be read whole, and what could not be read was left out' : 'could not be read and was left out'}: ${letters.length > FAULT_SHOWN ? `${letters.slice(0, FAULT_SHOWN).join('')}\u2026` : faults[0]}`)
+  return brand
+}
+
 function buildSettings(report: Report, top: Reader, files: FileTable | undefined): DocSettings {
   const value = top.need('settings')
   if (value !== undefined && !isRecord(value)) {
@@ -2509,6 +2359,7 @@ function buildSettings(report: Report, top: Reader, files: FileTable | undefined
   const palette = r.optional('palette', choice(DRAWING_LOOKS))
   const paletteOver = r.optional('paletteOver', color)
   if (paletteOver !== undefined && palette === undefined) r.warn('"paletteOver" is kept only beside "palette"; ignored.')
+  const brand = readBrandOfDrawing(r)
   // A file can only turn these two on: whatever else stands there is ignored and not written back.
   const bundles = r.optional('bundles', onlyTrue)
   const layersApart = r.optional('layersApart', onlyTrue)
@@ -2530,6 +2381,7 @@ function buildSettings(report: Report, top: Reader, files: FileTable | undefined
   put(settings, 'shapeFontSize', shapeFontSize)
   put(settings, 'palette', palette)
   if (palette !== undefined) put(settings, 'paletteOver', paletteOver)
+  put(settings, 'brand', brand)
   put(settings, 'bundles', bundles)
   put(settings, 'layersApart', layersApart)
   put(settings, 'backgroundPicture', canvas.picture)
@@ -5195,7 +5047,8 @@ type SavedDocument = Omit<ArchDocument, 'openDiagramId' | 'trail'>
 // of the main diagram; then the diagrams inside its shapes, each in the same order.
 const DOCUMENT_KEYS = keysOf<SavedDocument>()(['format', 'version', 'id', 'name', 'settings', 'factory', 'explanations', 'decisions', 'cover', 'phases', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys', 'diagrams', 'files', 'factoryFolder'])
 const DIAGRAM_KEYS = keysOf<SubDiagram>()(['id', 'name', 'background', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys'])
-const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'gridColor', 'gridStyle', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'bundles', 'layersApart', 'sim', 'backgroundPicture', 'backgroundPictureTile', 'backgroundDirection', 'backgroundFrom', 'backgroundTo'])
+const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'gridColor', 'gridStyle', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'brand', 'bundles', 'layersApart', 'sim', 'backgroundPicture', 'backgroundPictureTile', 'backgroundDirection', 'backgroundFrom', 'backgroundTo'])
+const BRAND_KEYS = keysOf<BrandKept>()(['id', 'name', 'settings', 'shapes', 'connectors', 'layers', 'start', 'font'])
 const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 'showCounters'])
 // The box of its sheet, in the order in which a build that does not know the four writes them back (by name), then
 // the outline of the sheet, where a build that knows the box and not the outline writes it back, then that it
@@ -5291,6 +5144,16 @@ function ordered<T>(source: T, keys: readonly (keyof NonNullable<T>)[]): T {
     if (value !== undefined) out[key] = value
   }
   return out
+}
+
+/** The brand of a drawing in the order of its parts, and what stands in a part by name. */
+function orderedBrand(brand: BrandKept | undefined): BrandKept | undefined {
+  const byName = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(byName)
+    return isRecord(value) ? Object.fromEntries(Object.keys(value).sort().map((name) => [name, byName(value[name])])) : value
+  }
+  const out = ordered(brand, BRAND_KEYS)
+  return isRecord(out) ? (Object.fromEntries(Object.entries(out).map(([part, value]) => [part, byName(value)])) as unknown as BrandKept) : out
 }
 
 /**
@@ -5647,7 +5510,10 @@ function orderedPhase(phase: Phase): Phase {
 function orderedDocument(doc: SavedDocument): SavedDocument {
   const out = ordered(doc, DOCUMENT_KEYS)
   out.settings = orderedKeeping(out.settings, SETTINGS_KEYS)
-  if (typeof out.settings === 'object' && out.settings !== null) out.settings.sim = ordered(out.settings.sim, SIM_SETTINGS_KEYS)
+  if (typeof out.settings === 'object' && out.settings !== null) {
+    out.settings.sim = ordered(out.settings.sim, SIM_SETTINGS_KEYS)
+    if (out.settings.brand !== undefined) out.settings.brand = orderedBrand(out.settings.brand)
+  }
   if (out.factory !== undefined) out.factory = orderedFactory(out.factory)
   if (out.explanations !== undefined) out.explanations = eachValue(out.explanations, orderedExplanation)
   if (out.phases !== undefined) out.phases = each(out.phases, orderedPhase)

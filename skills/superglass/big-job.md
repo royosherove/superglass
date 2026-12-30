@@ -49,6 +49,7 @@ For more than three diagrams, or diagrams inside shapes. Do the steps in this or
      { "op": "updateWhere", "shapes": { "family": "Architecture" }, "set": { "style": { "fill": "#2f7d5b" } }, "everywhere": true }
    ]
    ```
+   - Colours of a company: one `"brand"` in that `setSettings` does the work of all the colour rules, on every level, and shapes that you add later come in it. Its form: `reference.md`, "Your own colours".
 5. **Finish ONE diagram** before you write the others:
 
    ```bash

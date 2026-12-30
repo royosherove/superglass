@@ -1,5 +1,5 @@
 import { EXPLAIN_LIMITS, pictureOf } from './explanationRead'
-import { count } from './validate'
+import { count } from './countWritten'
 
 /*
  * The pictures of a sticky note that reads as Markdown: the list `pictures` of the note, which a line of its

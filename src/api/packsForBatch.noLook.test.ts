@@ -48,8 +48,8 @@ describe('a batch in a process that was handed no look at packs', () => {
 })
 
 describe('what loads the batch that runs with the shapes of packs laid', () => {
-  it('is the operations and the reader of a concept, and no file of the server, the command line or the tools', () => {
+  it('is the operations, and no file of the server, the command line or the tools', () => {
     const loads = (file: string): boolean => importsOf(file).some(({ from }) => /(^|\/)packsForBatch$/.test(from))
-    expect(['src', 'server', 'cli', 'mcp'].flatMap((folder) => sourcesOf(folder)).filter(loads).sort()).toEqual(['src/api/conceptNamed.ts', 'src/api/ops.ts'])
+    expect(['src', 'server', 'cli', 'mcp'].flatMap((folder) => sourcesOf(folder)).filter(loads).sort()).toEqual(['src/api/ops.ts'])
   })
 })

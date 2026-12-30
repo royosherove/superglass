@@ -2,6 +2,7 @@ import { expect } from 'vitest'
 import { parseArtwork, serializeArtwork } from '../../art/parse'
 import { packArtwork } from '../../art/registry'
 import { readParts } from '../../solid/parts'
+import { readBrandKept } from '../../look/brandRead'
 import { HALO_GONE } from '../../look/glow'
 import { DRAWING_LOOKS, RUN_OUTGREW } from '../../model/choices'
 import { CONNECTOR_DRAWN, NO_MARK_COLOUR, SHAPE_DRAWN } from '../../model/drawn'
@@ -119,9 +120,10 @@ type CanvasRunName = 'backgroundFrom' | 'backgroundTo' | 'backgroundDirection'
  * The settings of a drawing that leave nothing out but the picture of the canvas (`backgroundPicture`,
  * `backgroundPictureTile`): the fixture has no table of files to name one of. validate.pictureFill.test.ts
  * holds those two words. And but the three words of a canvas that runs: the canvas of the fixture is one
- * colour, as the fill of each of its shapes is. validate.canvasRunWords.test.ts holds those three.
+ * colour, as the fill of each of its shapes is. validate.canvasRunWords.test.ts holds those three. Its brand is
+ * a brand that says some of its words: src/look/brandRead.test.ts holds each of them.
  */
-type CompleteSettings = CompleteFields<Omit<DocSettings, 'backgroundPicture' | 'backgroundPictureTile' | CanvasRunName>> & { backgroundPicture?: never; backgroundPictureTile?: never } & { [K in CanvasRunName]?: never }
+type CompleteSettings = CompleteFields<Omit<DocSettings, 'backgroundPicture' | 'backgroundPictureTile' | 'brand' | CanvasRunName>> & Required<Pick<DocSettings, 'brand'>> & { backgroundPicture?: never; backgroundPictureTile?: never } & { [K in CanvasRunName]?: never }
 
 /**
  * A connector that leaves nothing out but what a loop says of itself (`logic`): only a connector from a shape to
@@ -578,6 +580,16 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
     shapeFontSize: 20,
     palette: 'dark',
     paletteOver: '#ffffff',
+    brand: {
+      id: 'crumb',
+      name: 'Crumb & Kettle',
+      settings: { background: '#f7f1e5', labelMode: 'flat' },
+      shapes: [{ where: { kind: ['box'] }, style: { fill: '#4a1d3f', textColor: '#ffffff', stroke: null } }],
+      connectors: { color: '#4a1d3f' },
+      layers: { color: '#4a1d3f' },
+      start: { look: 'iso' },
+      font: { name: 'Kettle Sans', regular: 'KettleSans.ttf', bold: 'KettleSans-Bold.ttf' },
+    },
     bundles: true,
     layersApart: true,
     sim: { speed: 2, maxPackets: 50, seed: 42, showCounters: true },
@@ -1823,7 +1835,7 @@ export function problems(doc: ArchDocument): string[] {
 
   content(doc, '')
 
-  if (plain(doc.settings, 'settings', ['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'sim'], ['gridColor', 'gridStyle', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'bundles', 'layersApart', 'backgroundPicture', 'backgroundPictureTile', 'backgroundFrom', 'backgroundTo', 'backgroundDirection'], true)) {
+  if (plain(doc.settings, 'settings', ['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'sim'], ['gridColor', 'gridStyle', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'brand', 'bundles', 'layersApart', 'backgroundPicture', 'backgroundPictureTile', 'backgroundFrom', 'backgroundTo', 'backgroundDirection'], true)) {
     const s = doc.settings
     if ('backgroundFrom' in s || 'backgroundTo' in s) check(hex(s.backgroundFrom) && hex(s.backgroundTo), 'two colours of a canvas that runs')
     if ('backgroundDirection' in s) check('backgroundFrom' in s && typeof s.backgroundDirection === 'string' && s.backgroundDirection !== 'down' && THEME_ID.test(s.backgroundDirection) && !(s.backgroundDirection in Object.prototype), 'direction of a canvas that runs')
@@ -1836,6 +1848,7 @@ export function problems(doc: ArchDocument): string[] {
     if ('shapeFontSize' in s) check(typeof s.shapeFontSize === 'number' && asTextSizeField(s.shapeFontSize) === s.shapeFontSize, 'the size of the text on shapes, as the field of that size writes it')
     if ('palette' in s) check((DRAWING_LOOKS as readonly unknown[]).includes(s.palette), 'the look of the drawing')
     if ('paletteOver' in s) check('palette' in s && hex(s.paletteOver), 'the canvas colour that the look replaced')
+    if ('brand' in s) check(readBrandKept(s.brand).faults.length === 0, 'the brand of the drawing')
     if ('bundles' in s) check(s.bundles === true, 'bundles, which is said only as true')
     if ('layersApart' in s) check(s.layersApart === true, 'layers apart, which is said only as true')
     check(typeof s.shapeTheme === 'string' && THEME_ID.test(s.shapeTheme) && !(s.shapeTheme in Object.prototype), 'shape theme')

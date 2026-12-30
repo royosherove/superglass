@@ -784,15 +784,16 @@ misspelt word is never passed over.
 **What cures it.** Where the check finds something, it also plans what [`fix`](#fix) would do. A finding that `fix`
 cures has `cures`: what it does in words (`say`), `"sure": true`, and its `operations`. One that `fix` leaves has `why`:
 `shape` (a shape has to move, or words or an amount have to change), `layers` (layers lie over one another in the flat
-view), `no-way` (no way is clear while the shapes stand where they stand), `locked` (an end on a locked layer), `later`
-(not there in the first phase) or `bound` (the plan ended before it). `fixable` is how many can be cured, and
+view), `colour` (a colour is yours to choose), `no-way` (no way is clear while the shapes stand where they stand),
+`locked` (an end on a locked layer), `later` (not there in the first phase) or `bound` (the plan ended before it). `fixable` is how many can be cured, and
 `operations` is all of that in the order to send it: each was tried with those before it, so one of them alone is
 likely to help and not certain. The plan of a check is short: in a large drawing `"fixableAtLeast": true` says that
 `fix` may cure more. A label that nothing cures has a way that `fix` never takes, with `"sure": false`: its words go off
 the picture and onto the connector's card, under the explanation that stands there. It is left out where the words would
-read otherwise there, and for the rest of the labels where a drawing has very many of them. So has a finding that comes from
-layers over one another: its first cure is the setting that lays them apart, `"sure": false` too. Send that one before
-`fix`, then check again. `?cures=false` leaves all of this out, for whoever needs the findings alone.
+read otherwise there, and for the rest of the labels where a drawing has very many of them. So has a name that cannot be
+read, where the app chooses its colour, and a finding that comes from layers over one another: its first cure is the
+setting that lays them apart. Send that one before `fix`, then check again. `?cures=false` leaves all of this out, for
+whoever needs the findings alone.
 
 | `kind` | |
 | --- | --- |
@@ -807,6 +808,7 @@ layers over one another: its first cure is the setting that lays them apart, `"s
 | `crowded-loop` | a loop has no room: a loop is the thing that runs from one shape out to another and back, and this one lies over another loop at a shape that the two share, or cannot be seen because its two shapes lie on each other. The sentence names the loops and the shape to move, and the finding carries `loops`, the ids of the loops it names |
 | `sankey-crowded` | a column of a Sankey holds more bars than its frame has room to name: the sentence says the column, how many bars it holds and how many names have room, and how many bands are thinner than 1 and drawn as a line |
 | `empty-layer` | the layer that a diagram started with (`Layer 1`) is shown and holds nothing, while something is drawn in the diagram: it stands as a blank sheet in 3D. The sentence ends in the operation that removes it, such as `{ "op": "removeLayer", "diagram": "g1", "layer": "l3" }`, and the finding carries `layers`, the id of that layer. Not reported: a hidden layer, a diagram with nothing drawn in it yet, a layer that a later phase fills |
+| `name-unread` | a name stands in a colour that somebody set for it (`textColor`) and that cannot be told from what it stands on: a contrast under 3. A name on its shape is read against the fill, the label of a connector against its plate, and a name beside its shape, a text and the title of a zone against the canvas and the zones that lie there. A gradient counts by both ends and its middle. On a middling colour, where the automatic ink stays under 3 too, a colour that does as well is not reported. The sentence ends in the operation that lets the app choose, such as `{ "op": "updateShape", "shape": "n1", "style": { "textColor": "auto" } }`. Not judged: a name on artwork's own face, over another shape, on a picture, a see-through fill or a tab, on a layer with a solid sheet, a name beside a bar of a Sankey, and a label with no plate. A batch that gives a name such a colour, or lays such a canvas under it, says the same once in its `warnings`, with how many more there are |
 | `too-large` | the drawing is too large to check whole: the check counts its work and stops at a bound. This finding is the first of `findings`; after it comes what the check found until it stopped, 100,000 findings of shapes and connectors at the most, and where a loop has no room or a Sankey is crowded in the diagram where it stopped. A diagram that it did not reach is in `notChecked`: `diagram` checks it alone |
 
 **Notes.** `notes` (left out where there is none) is what is worth a look and is nothing to fix, each with
@@ -816,7 +818,7 @@ layers over one another: its first cure is the setting that lays them apart, `"s
 bring them: send the label again and the sign is laid, or take the prompt off;
 `empty-layer`, layers that somebody named and that hold nothing yet, one note for all of a diagram, with their
 ids in `layers`; `empty-diagram`, a diagram inside a shape with nothing in it: draw in it, or take it off with the
-operation in the sentence.
+operation in the sentence; `crossings`, how many pairs of connectors of a diagram cross in the flat view.
 The text says them under `Noted, nothing to fix:`.
 
 A finding in a sub-diagram carries `"diagram": "g1"`. Hidden layers are left out. An empty `findings` means the
@@ -825,8 +827,8 @@ connector runs through a shape, along another or round on itself, no shown layer
 room on its shape at the size the document draws it. Judged in the flat view. In 3D: look at a picture.` The
 words on empty layers are left out where a note names one, and where a diagram that was checked has no shape.
 
-The check is of the drawing as the document draws it. Not judged: a name on artwork's own face, a caption
-under a shape, a zone's title. **What a picture does to names is said, and is no finding.** In a flat picture
+The check is of the drawing as the document draws it. Whether a name has room is not judged for a name on
+artwork's own face, a caption under a shape and a zone's title. **What a picture does to names is said, and is no finding.** In a flat picture
 of a wide diagram a name that would be under 11 px is drawn again at 11 px, and where that does not fit on its
 shape it stands beside the shape, wider than it. So each diagram's line of `Checked …` says how many names a
 picture of the whole of it, at the usual 1600 x 1000, draws so (the row's `smallNames`):
@@ -1177,7 +1179,8 @@ breaks; a link is shown and never opened;
 any other shape refuses it), `addPictures` (one to four pictures for a sticky note, [below](#updateshape)),
 `layer` (default: the ground layer),
 `position` (`{ "x", "z" }`, or `"auto"`, the default: the next free spot), `size` (`width`, `depth`,
-`height`), `style` (`fill`, `stroke`, `strokeWidth`, `textColor`, `fontSize`, `bold`, `italic`, `opacity`;
+`height`), `style` (`fill`, `stroke`, `strokeWidth`, `textColor` (the colour of the name, which stands beside a
+picture and not on it; `"auto"` is the ink that suits what it stands on), `fontSize`, `bold`, `italic`, `opacity`;
 `glow`, a number over 0 up to 1: how strongly a soft halo in the shape's own colour is drawn round it; `null`
 or `0` takes it off;
 `radius`, a number over 0 up to 50,000: how round the corners of a box, a rounded box or a zone are, in the units of
@@ -2207,7 +2210,7 @@ or loses its last band, what the Sankey said of it goes too: its column and its 
 Document settings: `background` (a colour, or `blueprint`, `paper`, `graphite`, `white`,
 `black`), `layerSpacing` (0 to 2000; 0 flattens the stack), `showLayerPlanes`, `showGrid`, `showShadows`,
 `gridSize` (1 to 200), `snapToGrid`, `gridColor` (`#` and three or six hex digits; `null` goes back to the usual colour),
-`gridStyle` (`"lines"`, `"dots"`, `"scanlines"`; `null` goes back to lines), `bundles` (`true`, `false`), `layersApart` (`true`, `false`), `labelMode` (`flat`, `billboard`), `shapeTheme`, `palette` (`"dark"`, `"neon"`, `"none"`), `dimLevel` (`"auto"`, or
+`gridStyle` (`"lines"`, `"dots"`, `"scanlines"`; `null` goes back to lines), `bundles` (`true`, `false`), `layersApart` (`true`, `false`), `labelMode` (`flat`, `billboard`), `shapeTheme`, `brand` (your own colours: the brand as an object, or `"none"`), `palette` (`"dark"`, `"neon"`, `"none"`), `dimLevel` (`"auto"`, or
 0.1 to 0.9), `connectorFontSize` (the size of the label of every connector that says none of its own, 1 to 1000; `null` goes back to 13),
 `shapeFontSize` (the size of the text on the shapes of the drawing, 6 to 200, as the size of the name on a plain box;
 every text on every shape gets larger or smaller by the same share; `null` goes back to 15),
@@ -2288,6 +2291,45 @@ afterwards are drawn in the new theme. Run `layout` or `check` afterwards when s
 `packs/harbour`. Once that pack is removed the id is refused, in a sentence that names the pack; a document that
 wears the set keeps it as written.
 
+`brand` lays your own look on the whole drawing, in every diagram of it, with one operation:
+
+```json
+{ "op": "setSettings", "brand": {
+  "format": "superglass-brand", "version": 1, "name": "Crumb & Kettle",
+  "colours": { "plum": "#4a1d3f", "oat": "#f7f1e5", "rust": "#b5482a" },
+  "settings": { "background": "oat" },
+  "shapes": [
+    { "where": {}, "style": { "fill": "plum", "textColor": "white" } },
+    { "where": { "concept": ["database", "storage"] }, "style": { "fill": "rust" } },
+    { "where": { "kind": "zone" }, "style": { "fill": null, "stroke": "plum" } }
+  ],
+  "connectors": { "color": "plum" },
+  "layers": { "color": "plum" }
+} }
+{ "op": "setSettings", "brand": "none" }
+```
+
+- Only `format`, `version` and `name` are required. `colours` names colours for the rest of the brand.
+- `shapes` is a list of rules, and a later rule wins. `where` takes `concept`, `kind`, `family`, `state` and
+  `not`; `{}` is every shape. `style` takes what `updateShape` takes, but not `picture`, `prompt` and `inks`.
+  `null` is the look that a shape comes with.
+- `connectors` takes `color`, `width`, `opacity`, `fontSize`, `textColor`, `textBackground`, `font` and `glow`.
+  `layers` takes `color`, `solid`, `outlineOnly`, `sheetGlow` and `sheetTint`.
+- `settings` takes `background` or the three words of a gradient, `gridColor`, `gridStyle`, `shapeTheme`,
+  `connectorFontSize`, `shapeFontSize` and `labelMode`. A setting that the same operation sends beside the brand wins.
+- `start` is the start view for a drawing that has none: `{ "look": "iso" }`, or `top`, `front`, `side`.
+- `font` is `{ "name": "Kettle Sans" }`. The name is kept, and nothing is drawn in it yet.
+
+A colour, a line or a size that somebody chose for a shape stays, and so does an official icon. The answer
+counts what took the brand, names what kept its own look, and lists the colours that cannot be read on their
+ground: a name or a connector there has the automatic ink. What later operations add comes in the brand:
+shapes, connectors, layers and the diagrams inside shapes. Send the brand again after a change to it.
+`"none"` gives back the look that things come with. To get back what stood before the brand, use Undo.
+
+The colours are ordinary colours of the drawing, so every picture and export shows them. The drawing also
+keeps the rules, without the pictures of the brand. `palette` lays a dark or a neon look over a brand.
+A brand holds 64 KB, 100 rules and 60 colours at the most.
+
 `palette` turns the whole drawing to a look: `"dark"` or `"neon"` writes ordinary colours into every diagram
 (the canvas, plain shapes in stock colours, the wash of zones, and every line, text and connector colour that
 would not read there), and `"none"` brings back every colour that the look turned and nobody changed since. The
@@ -2339,8 +2381,8 @@ drawing, but forgets what the shapes were when it saves it.
 { "op": "setNotation", "to": "none" }
 ```
 
-In the app the list of commands has "Write as a C4 model", "Write as a threat model", "Write in plain shapes" and
-"Write as it was before". Each turns every diagram and is one step of Undo.
+In the app, choose View, Notation: "C4 model", "Threat model", "Plain shapes" or "As it was". The notation in use has a
+tick. The list of commands has the same four: type "write as". Each turns every diagram and is one step of Undo.
 
 ### rename
 
@@ -2645,6 +2687,11 @@ of the drawing, for shapes that no connector orders. Another name is refused.
 
 - Shapes are ranked by what feeds them (a connector that leads back to an earlier shape is ranked as if it ran the other way; the layout moves shapes and never turns a connector), ordered to keep
   connectors from crossing, and placed on the grid.
+- Where connectors still cross as they are drawn, other orders are tried and the one with the fewest crossings is
+  kept, if it leaves no more to fix. No shape leaves its layer, its step of the flow or its zone, and the same
+  drawing always gets the same arrangement. The tries end at a fixed amount of work: a large drawing gains less,
+  and one of more than 400 connectors keeps its first order. Laid out again, such a drawing stays as it stands but
+  for a few, where the second layout may take another order.
 - Parts that are not connected to each other are set out separately; loose shapes go in rows.
 - With `"strategy": "grid"` the shapes of a layer stand in equal cells, which suits what no connector orders: an
   inventory, the shapes of a pack, people. They keep the order of the drawing, row after row from left to right
@@ -2738,7 +2785,8 @@ of the drawing, for shapes that no connector orders. Another name is refused.
 - A chain of more than seven steps with little branching is folded into rows that run back and forth, each row
   starting under the end of the one before. A chain of up to twelve steps stays one row when shapes of another
   layer connect to its steps. A zone with nothing in it is set past the far end of its layer.
-- The same diagram always gives the same result, and laying out twice changes nothing more.
+- The same diagram always gives the same result. Laid out twice, it stays as the first layout left it, but for a
+  few drawings with crossing connectors, where the second layout may take another order.
 
 Result: `ids` (the shapes that moved), `layers`, `strategy` (where the operation named one), `findings` (left out when a layout with `shapes` gave up finding room), `rerouted`, `bent` (where a connector was given bend points), `sidesReset` with `sidesResetCount`, `kept`; with `shapes` also `say`: how many shapes were arranged, or that they were left where they are; with `connectorsOnly`, with or without `connectors`, only `ids` (empty), `rerouted` and `say`.
 
@@ -4302,6 +4350,7 @@ The settings on the line `Settings:`, and what to send to `setSettings` for each
 | `text size on connectors 16` | `"connectorFontSize": 16` |
 | `text size on shapes 18` | `"shapeFontSize": 18` |
 | `look dark` | `"palette": "dark"` |
+| `brand "Crumb & Kettle"` | `"brand": { "format": "superglass-brand", "version": 1, "name": "Crumb & Kettle" }` |
 | `curved connectors bundled` | `"bundles": true` |
 | `flat view: each layer below the one above it` | `"layersApart": true` |
 | `data flow speed 1.5` | `"sim": { "speed": 1.5 }` |

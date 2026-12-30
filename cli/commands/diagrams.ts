@@ -787,8 +787,8 @@ const checkCommand: Command = {
   help: `Looks at the diagram the way the picture is drawn and lists what a person would see at once: shapes that
 overlap, a connector that runs through a shape or along another connector (so the picture shows a relationship
 that is not there) or loops over itself, a connector label lying on a shape, a zone with nothing in it, a label
-the app cannot fit on its shape. Run it after "${NAME.command} layout" and after placing things by hand; it sees what a
-small screenshot hides.
+the app cannot fit on its shape, a name in a colour that cannot be told from what it stands on. Run it after
+"${NAME.command} layout" and after placing things by hand; it sees what a small screenshot hides.
 
 Then it says what is left to fix when the diagram runs as a factory, as the Build view of the app lists it:
 each finding by its group (will not run, worth fixing, ideas) with its sentence and under it its fixes by
@@ -797,7 +797,9 @@ cannot happen); "${NAME.command} factory" has the rest.
 
 It ends with what it checked: the main diagram and each diagram inside a shape, with what it found in each.
 A connector that loops over itself (it doubles back, crosses itself or goes round its own end) is named with
-the operation that straightens it. A label is reported only where the app cannot fit it on its shape.
+the operation that straightens it. A label is reported only where the app cannot fit it on its shape. A name that
+cannot be read is named with the operation that lets the app choose its colour; --fix leaves it, since a colour is
+yours to choose.
 
 Exits with 0 when nothing is found in the picture and with 4 when something is, so a script can stop on it;
 with --fix by what is left, and with --dry-run by the picture as it stands.

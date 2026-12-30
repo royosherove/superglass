@@ -1,4 +1,4 @@
-# Notation
+# Signs
 
 The outline says who or what, the colour which side of the factory, a white sign which one.
 

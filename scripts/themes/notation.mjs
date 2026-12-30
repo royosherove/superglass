@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Generates the "Notation" shape theme, the pack builtin/notation/: iconSet/<concept id>.svg for every concept
+// Generates the icon set "Signs", the pack builtin/notation/: iconSet/<concept id>.svg for every concept
 // that has a picture in the `tiles` pack, superglass-pack.json, and GRAMMAR.md: the legend and the grammar in words.
 //
 //   node scripts/themes/notation.mjs            writes the pack, prints what it checked
@@ -59,7 +59,7 @@ const PICTURES = 'iconSet'
 const MANIFEST = {
   format: `${TECH.fileMark.written}-pack`,
   version: 1,
-  name: 'Notation',
+  name: 'Signs',
   about: 'The outline says who or what, the colour which side of the factory, a white sign which one.',
   release: '1.0.0',
   brings: { iconSet: { contract: 1, order: 2 } },
@@ -1257,7 +1257,7 @@ if (FLAGS.has('--table')) {
   }
   console.log('')
 }
-console.log(`Notation: ${concepts.length} concepts in ${new Set(concepts.map((c) => c.family)).size} families`)
+console.log(`Signs: ${concepts.length} concepts in ${new Set(concepts.map((c) => c.family)).size} families`)
 console.log(`\nContainers (${new Set(concepts.map((c) => c.container)).size}):`)
 for (const [container, total] of count(concepts, (c) => c.container)) {
   const members = concepts.filter((c) => c.container === container)

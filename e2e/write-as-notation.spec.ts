@@ -54,7 +54,7 @@ test('an example becomes a C4 model and comes back by the two rows, and the run 
   await writeAs(page, 'c4')
   await expect.poll(async () => (await drawn(page)).ofC4).toBeGreaterThan(5)
   expect(await steps(page)).toBe(stepsBefore + 1)
-  await expect(page.getByText(/^\d+ shapes changed\..* brings the drawing back\.$/)).toBeVisible()
+  await expect(page.getByText(/^Notation: C4 model\. \d+ of \d+ shapes .*turned\..* brings the drawing back\.$/)).toBeVisible()
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/stage-c4.png` })
 
   // To the engine it is the same factory: the run that stood still stands, and it plays.

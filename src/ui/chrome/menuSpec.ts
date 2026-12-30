@@ -2,6 +2,8 @@ import { CONNECT_TITLE, LIVE_EVENTS_TITLE } from '../../api/connect'
 import { GRID_STYLES } from '../../model/choices'
 import { MOTION_HELD_COMMAND } from '../../commands/defs/motionHeldWords'
 import { ICON_SET, NEXT_ICON_SET } from '../../commands/defs/themeWords'
+import { NOTATION_MENU, WRITE_AS, writeAsCommand } from '../../commands/defs/writeAsWords'
+import type { WrittenAs } from '../../commands/defs/writeAsWords'
 import { BREAKPOINTS_MENU } from '../../runDebug/words'
 import type { AppMode, FactoryView } from '../../store/uiStore'
 import { CLEAR_TITLE, MARK_TITLE, SOURCES_TITLE } from '../../workMark/words'
@@ -207,6 +209,8 @@ const START_END_ROWS: MenuEntry[] = [
   { ...titled(END_POINT), optional: true, saysWhy: true },
 ]
 const START_END_POINTS = sub('Start and end points', START_END_ROWS)
+/** A row that writes the drawing in another notation, by what the notation is called: the submenu says the rest. */
+const writtenAs = (to: WrittenAs): CommandEntry => named(writeAsCommand(to), WRITE_AS[to].row)
 const list = (source: ListSource): ListEntry => ({ type: 'list', source })
 const ofView = (view: FactoryView): ViewCommandsEntry => ({ type: 'viewCommands', view })
 /** A view of the AI factory interface by the word on its tab: the one table of names, never written out again here. */
@@ -559,8 +563,11 @@ const VIEW: MenuSpec = {
     ]),
     // What zooming in from above does to the stack of layers (section 4.9). Two settings that work side by
     // side: the layer you pass through fades to a ghost, and the layers further down wait out of sight.
-    named('view.dive', 'Fade layers as you zoom through them'),
-    named('view.reveal', 'Reveal lower layers as you zoom in'),
+    // Both are switches of the layers panel too: one row here, to keep this menu on the screen (see Interface).
+    sub('Layers as you zoom', [
+      named('view.dive', 'Fade layers as you zoom through them'),
+      named('view.reveal', 'Reveal lower layers as you zoom in'),
+    ]),
     // The view a drawing opens in is one of its own (src/scene/overlay: the canvas's rows): set here, and taken back.
     sub('Saved views', [
       cmd('view.saveView', 'Save this view'),
@@ -631,6 +638,9 @@ const VIEW: MenuSpec = {
     // How the diagram is drawn: the set of pictures its concept shapes are made of (section 4.13). Stepping to
     // the next theme has a key, so the row that teaches it closes the list.
     sub(ICON_SET, [list('shapeThemes'), sep, named('theme.next', NEXT_ICON_SET)]),
+    // Which shapes it is written with: the notation in use is ticked, and a greyed row says why nothing would turn.
+    // Under a line the way back.
+    subThatSaysWhy(NOTATION_MENU, [writtenAs('c4'), writtenAs('threat'), writtenAs('plain'), sep, writtenAs('none')]),
     // Folded away to keep this, the longest menu, inside a 720px-tall window. (The dark or light theme of the
     // interface has a button of its own in the top bar; the diagram's own look, just above, is what people
     // look for in a View menu.) The move gizmo is here too: like the panels, it is part of the editor that is

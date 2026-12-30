@@ -5,7 +5,7 @@ import { cutTo } from './line'
 import { sankeysCarried } from './sankey'
 import { asDrawn } from './stageGaps'
 import type { ArchDocument, DiagramContent, DiagramFrame, ID, NodeItem, SubDiagram } from './types'
-import { LIMITS } from './validate'
+import { LIMITS } from './fileLimits'
 
 /**
  * Sub-diagrams ("exploding" a shape into a diagram of its own). Pure helpers; the store actions that use them

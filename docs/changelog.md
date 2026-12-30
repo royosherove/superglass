@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- View, Notation changes the notation of the whole drawing: a C4 model, a threat model or plain shapes, with
+  every diagram inside. "As it was" brings the earlier shapes back. The one in use has a tick, and the app
+  says how many shapes changed and why some stay. The icon set that was called Notation is now called Signs.
+- `superglass add-shape <diagram> --svg logo.svg` draws your logo from its file, flat and in its own colours.
+  With `--standing` it stands up in 3D. `superglass files add logo.svg --diagram <diagram>` draws it too.
+- The check finds a name that you cannot read because its colour is too close to what is behind it, and gives
+  the operation that lets the app choose the colour. A batch that sets such a colour says so in its answer.
+- You can lay your own colours on a whole drawing in one operation. `"brand"` in `setSettings` takes colours,
+  lines, a background, corners and rules for which shapes take what. It reaches every diagram and what is added
+  later. What was coloured by hand stays, the answer says what kept its look, and `"brand": "none"` takes it off.
+- `layout` and Arrange the shapes try other orders of the shapes where connectors cross, and keep the one with
+  the fewest crossings. The check says how many pairs of connectors still cross, as a note beside its findings.
 - When a newer version is out, the card in the app has a button, **Update and restart**. It installs the
   version, starts the app again at the same address and reloads the page. Your drawings and chats are kept.
   The button is there for a copy that npm installed and that `superglass start` put in the background;

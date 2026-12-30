@@ -157,6 +157,7 @@ describe('the shape of a place', () => {
     ['docs/drawing.arch3d.json', "a starter's drawing"],
     ['arch3d-pack.json', "a pack's small file"],
     ['"arch3d-extension"', 'a mark inside a file'],
+    ['"arch3d-brand"', 'a mark inside a file'],
     ["'arch3d-pack-origin'", 'a mark inside a file'],
     ['{ "format": "arch3d", "version": 1 }', 'a mark inside a file'],
     ["const doc = { format: 'arch3d', version: 1 }", 'a mark inside a file'],

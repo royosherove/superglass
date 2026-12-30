@@ -64,12 +64,15 @@ import { LOOK_NAMES } from '../look/canvasLook'
 import type { WrittenFont, WrittenIconMode } from '../look/fields'
 import { connectorsTakingFont, sayFontLeftOnBand, sayFontOffBand } from '../look/fields'
 import { takesPoint } from '../startEnd/points'
+import { namesUnreadAtEnd } from './namesUnreadAtEnd'
 import { noteDataFlow, packetsLineAtEnd } from './packetsShow'
 import { POINT_WORDS } from './pointWords'
 import type { PointKey } from './pointWords'
 import { GLOW_BOUNDS, HALO_GONE } from '../look/glow'
 import { batchHand, began, beginsAgain, handWins, laidIntoLook } from '../look/hand'
 import type { BatchHand } from '../look/hand'
+import { brandWork, layerIntoBrand } from '../look/brand'
+import type { Brand } from '../look/brand'
 import { joinsLook } from '../look/joins'
 import { keptOf, LOOKS_ASKED, withKept } from '../look/kept'
 import { fillNamed, fillsInUse } from '../look/fillsInUse'
@@ -78,8 +81,8 @@ import { applyLook, lookOfTheCanvas, shapeIntoLook, shapeOutOfLook } from '../lo
 import type { LookAsked } from '../look/palette'
 import { canvasGradientSays, gradientOfShapeForm, leftToTheme, lookLaidSays } from '../look/words'
 import { FONT_NOT_ON_A_BAND, FONT_WENT_WITH_THE_BAND } from '../look/words'
-import { documentBackground, layOwn } from '../model/backgroundOf'
-import { GRID_STYLES, MARK_FORMS } from '../model/choices'
+import { documentBackground, layOwn, settingsInside } from '../model/backgroundOf'
+import { GRID_STYLES, MARK_FORMS, SHAPE_FONTS } from '../model/choices'
 import { isHexColor, NO_TEXT_PLATE } from '../model/colors'
 import type { Cover } from '../model/cover'
 import { nameIn } from '../model/decisions'
@@ -102,7 +105,7 @@ import { LINE_MEANINGS } from '../model/lineMeaning'
 import type { LineMeaning } from '../model/lineMeaning'
 import { LOOP_LOGIC_KINDS, loopLogicOf } from '../model/loopLogic'
 import type { LoopLogic } from '../model/loopLogic'
-import { addLayerAt, moveLayerAt, takeLayerAt } from '../model/layerList'
+import { addLayerAt, layLayers, moveLayerAt, takeLayerAt } from '../model/layerList'
 import { applyLayerMerge, isNodeEditable, planLayerMerge } from '../model/layers'
 import { alignPositions, applyMoves, bendsThatTravel, bendsUnder, canChange, distributePositions, fixedBlocksStay, oneDistanceABlock, planMoves, tidy, zoneContents } from '../model/lineUp'
 import type { AlignEdge, Axis } from '../model/lineUp'
@@ -213,7 +216,8 @@ import type {
   WhatIf,
   WorkKindId,
 } from '../model/types'
-import { arrangedLeaves, leftToFixIn } from './arrangedLeaves'
+import { arrangedLeaves, leftToFixIn, ordersIn } from './arrangedLeaves'
+import { brandAsked, brandLaid, COLOURS_ARE_A_BRAND, connectorJoins, FONT_IS_OF_A_BRAND, withRoad } from './brandLaid'
 import { BATCH_KINDS_TELL, LAYING_PLACE_WORK, LEAVES_LABELS, LEGEND_THING_WORK, listedWork, MARKING_THING_WORK, RULE_THING_WORK, ruleLettersWork, toldBeforehand, toldOfDocument, writtenWork } from './batchKindsTell'
 import { NOT_BUNDLED } from './bundlesSaid'
 import { copiesLaidSaid } from './copiesLaidSaid'
@@ -1041,6 +1045,13 @@ export interface SetSettingsOp {
    * document, as the app's own theme switch does; positions, labels and connectors stay.
    */
   shapeTheme?: string
+  /**
+   * Colours, lines, a font, a canvas and corners of your own on the whole drawing, in every diagram: a brand as an
+   * object (`"format": "superglass-brand"`), or `"none"` to take the one that is on it off. A value that somebody
+   * chose stays, and the answer counts it. The drawing keeps the rules, so what later operations add comes in
+   * them. What the same operation says beside the brand stands; a `palette` is laid over it.
+   */
+  brand?: Record<string, unknown> | 'none' | null
   /**
    * The look of the whole drawing: `"dark"` or `"neon"` writes ordinary colours into every diagram (the canvas,
    * plain shapes in stock colours, the wash of zones, and every line, text and connector colour that would not
@@ -1961,6 +1972,13 @@ const ANSWERS_TOO_LONG = `the answers of this batch would be longer than one bat
 export const BATCH_LAYOUT_WORK_AT_MOST = 2 * ROOM_WORK_AT_MOST
 
 /**
+ * The most work that the layouts of one batch do between them to try other orders where connectors cross
+ * (./layoutOrders.ts). Past it a layout takes the order that it finds by itself: no batch is refused for its
+ * tries, so they are not told to the budget above. The tries of twelve drawings of 17 shapes stay under it.
+ */
+export const BATCH_ORDERS_WORK_AT_MOST = 30_000_000
+
+/**
  * The most work the searches for a free spot of one batch do: past it the operation that searches is refused. One
  * unit is a thing done: a footprint read, a spot tried, a cell of the net laid or asked, a rectangle held against
  * a spot (./nextFreeSpot.ts). A search tells at most a quarter more than a walk through every footprint tells for
@@ -2340,8 +2358,8 @@ interface Context {
   unexplained: Map<Spot, Explanation>
   /** How many explanations this batch has written so far: no batch writes more than a drawing holds. */
   written: { explanations: number }
-  /** What the layouts, the lining up and the growing of zones around a zone of this batch have told of their work so far: a layout or an `alignShapes` begins only while it is under `BATCH_LAYOUT_WORK_AT_MOST`. */
-  arranging: { work: number }
+  /** What the layouts, the lining up and the growing of zones around a zone of this batch have told of their work so far: a layout or an `alignShapes` begins only while it is under `BATCH_LAYOUT_WORK_AT_MOST`. `tries`: what its layouts have told of trying other orders, which ends at `BATCH_ORDERS_WORK_AT_MOST` and refuses nothing. */
+  arranging: { work: number; tries: number }
   /** The steps that every `fix` of this batch took so far. */
   fixing: CheckSteps
   /** The diagrams (null: the main one) whose last layout in this batch left something that a `fix` may cure, and how many things. */
@@ -2785,6 +2803,9 @@ function factoryAsItStands(doc: ArchDocument): FactoryGraph {
 
 /* ------------------------------------------------------------ field groups */
 
+/** The fields that the font of a shape is read from: a font that is none of the app's is refused with the way to one of somebody's own. */
+const fontRoad = (f: Fields, fail: Fail): Fields => withRoad(f, 'font', [...SHAPE_FONTS, 'none'], FONT_IS_OF_A_BRAND, fail)
+
 function readShapeStyle(f: Fields | undefined, fail: Fail, picture: PictureOnShapes): Partial<NodeStyle> | undefined {
   if (!f) return undefined
   const style: Partial<NodeStyle> = {}
@@ -2814,7 +2835,7 @@ function readShapeStyle(f: Fields | undefined, fail: Fail, picture: PictureOnSha
   if (bold !== undefined) style.bold = bold
   const italic = f.boolean('italic')
   if (italic !== undefined) style.italic = italic
-  readFont(f, style)
+  readFont(fontRoad(f, fail), style)
   readIconMode(f, style)
   const opacity = f.number('opacity', 0, 1)
   if (opacity !== undefined) style.opacity = opacity
@@ -3758,6 +3779,8 @@ const WORDS_FOR_AN_EXPLANATION = ['explanation', 'explainedBy', 'explain', 'desc
 const COLOUR_BY_ITS_NAME = 'The colour of a shape is "fill", that of a connector "color".'
 /** And "phases" is no field of any operation: the phases of a drawing are made one by one, by an operation of their own. Nor is "pictures". */
 const ROADS: Roads = { ...Object.fromEntries(WORDS_FOR_AN_EXPLANATION.map((word) => [word, EXPLANATION_IS_A_FIELD])), phases: PHASES_BY_SET_PHASE, pictures: PICTURES_BY_ADDING, color: COLOUR_BY_ITS_NAME, 'parts.color': 'In a part it is "colour".' }
+/** The font of a whole drawing is a word of a brand. */
+const SETTINGS_ROADS: Roads = { ...ROADS, font: FONT_IS_OF_A_BRAND }
 /** At the top of setScenario "notes" means a step's, which that operation takes one level down: the road is to the step, not to a shape's card. */
 const SCENARIO_ROADS: Roads = {
   ...ROADS,
@@ -3904,7 +3927,7 @@ const addLayer: Handler = (c, f, scope) => {
   const anchor = relativeTo === undefined ? (where === 'above' ? layers.length - 1 : 0) : layers.indexOf(resolveLayer(c, scope, relativeTo, 'relativeTo'))
   const id = idFor(c, f, scope, 'l')
   f.finish()
-  const layer = createLayer(name, layers.length, id)
+  const layer = layerIntoBrand(createLayer(name, layers.length, id), c.doc.settings)
   if (color !== undefined) layer.color = color
   if (visible !== undefined) layer.visible = visible
   if (locked !== undefined) layer.locked = locked
@@ -4391,7 +4414,7 @@ const addShape: Handler = (c, f, scope) => {
   const plain = normal(node.label)
   const twin = labelled.get(plain)
   if (twin) c.warn(`a shape labelled ${quoted(node.label)} already exists (${twin.id}), so the label no longer says which one: refer to these two by id (${twin.id}, ${id}).`)
-  node.style = joinsLook(node, c.doc.settings).style
+  node.style = joinsLook(node, drawnWith(c, scope)).style
   scope.content.nodes[id] = node
   if (!twin && node.label.trim() !== '') labelled.set(plain, node)
   laidIntoLook(c.hand, scope.content, node, c.doc.settings)
@@ -5977,6 +6000,7 @@ const connect: Handler = (c, f, scope) => {
     // of its look becomes (`relookDefaults` is the one that knows).
     if (before) layLooks(scope.content, relookDefaults(before, asItStands(scope.content)))
   }
+  edge.style = connectorJoins(edge, drawnWith(c, scope)).style
   // What the loop says is laid last, as a person chooses it on a loop that stands.
   const round = logic ? layLogic(c, scope, edge, logic, undefined) : ''
   const told = writeWays(c, scope, edge, ways, false, true)
@@ -7755,6 +7779,41 @@ const setNotation: Handler = (c, f, scope) => {
   return { op: 'setNotation', ...setNotationBy(f, door) }
 }
 
+/** What one shape asked by one rule of a brand tells of the work of its batch (`BATCH_WORK_AT_MOST`): it is asked as the brand is laid and once more for the answer, and by measure each asking takes two units. */
+const BRAND_THING_WORK = 4
+
+/** Lays a brand on every diagram of the drawing, or takes the one that is on it off, and says what took it and what kept its own look. */
+function layBrand(c: Context, f: Fields, scope: Scope, brand: Brand | 'none'): string | undefined {
+  c.walking.work += BRAND_THING_WORK * brandWork(c.doc, brand, c.doc.settings.brand)
+  c.askTheCount()
+  // As a look is laid: what the batch wrote up to here is a hand's, and the hand begins again on what the brand leaves.
+  const { doc, say, start } = brandLaid(handWins(began(c.hand, c.doc), c.doc), brand, Object.keys(f.source()))
+  c.doc.settings = doc.settings
+  c.doc.nodes = doc.nodes
+  c.doc.edges = doc.edges
+  layLayers(c.doc, doc.layers)
+  if (doc.diagrams) c.doc.diagrams = doc.diagrams
+  beginsAgain(c.hand, c.doc)
+  return sentences(say, start && startViewOfBrand(c, scope, start))
+}
+
+const START_VIEW = 'Start view'
+
+/** Makes the start view that a brand asks for: a drawing without a shape has nothing to look at, and gets none. */
+function startViewOfBrand(c: Context, scope: Scope, look: ViewLook): string | undefined {
+  const { views, nodes } = scope.content
+  if (Object.keys(nodes).length === 0) return `The brand's start view, "${look}", waits for shapes: send the brand again when they stand.`
+  let view = views.find((one) => one.name === START_VIEW)
+  if (!view && views.length >= LIMITS.views) return `The brand's start view was not made: a diagram keeps ${LIMITS.views} saved views at most.`
+  const pose = lookAt(c, scope, look)
+  if (view) view.pose = pose
+  else views.push((view = { id: c.ids.make('v'), name: START_VIEW, pose }))
+  return markAsAsked(scope, view, true).say
+}
+
+/** The settings that a thing of this diagram comes into: those of the drawing, on the canvas that the diagram is drawn on. */
+const drawnWith = (c: Context, scope: Scope): DocSettings => settingsInside(c.doc.settings, scope.diagramId === null ? undefined : c.doc.diagrams?.[scope.diagramId])
+
 /** What an operation says beside a setting of one sub-diagram. */
 const OF_ONE_DIAGRAM: readonly string[] = ['op', 'diagram', 'background']
 
@@ -7785,7 +7844,8 @@ const setSettings: Handler = (c, f, scope) => {
     // The name of a set from outside is a stranger's text: it stands in marks that it cannot close.
     c.fail(`"shapeTheme" ${show(shapeTheme)} is not a shape theme.${ofAPack === null ? didYouMean(shapeTheme, themes.map((t) => t.id)) : ` ${ofAPack}`} Themes: ${themes.map((t) => `"${t.id}" (${isOutsideSet(t.id) ? show(t.name) : t.name})`).join(', ')}.`)
   }
-  const palette = f.oneOf('palette', LOOKS_ASKED)
+  const brand = brandAsked(f, c.fail)
+  const palette = (brand === undefined ? withRoad(f, 'palette', LOOKS_ASKED, COLOURS_ARE_A_BRAND, c.fail) : f).oneOf('palette', LOOKS_ASKED)
   const dimLevel = dimLevelAsked(c, f)
   const connectorFontSize = f.isNull('connectorFontSize') ? null : f.number('connectorFontSize', TEXT_SIZE_BOUNDS.least, TEXT_SIZE_BOUNDS.most)
   const shapeFontSize = shapeFontSizeAsked(f)
@@ -7802,7 +7862,7 @@ const setSettings: Handler = (c, f, scope) => {
   // Laid first: the writers of the canvas picture and of the canvas gradient answer the settings anew, and every line below writes the ones that then stand.
   const pictureSaid = layCanvasPicture?.()
   const gradientSaid = canvasGradient?.write()
-  const settings = c.doc.settings
+  let settings = c.doc.settings
   if (background !== undefined) settings.background = background
   if (layerSpacing !== undefined) settings.layerSpacing = layerSpacing
   if (showLayerPlanes !== undefined) settings.showLayerPlanes = showLayerPlanes
@@ -7863,6 +7923,9 @@ const setSettings: Handler = (c, f, scope) => {
   else if (dimLevel !== undefined) settings.dimLevel = dimLevel
   if (connectorFontSize === null) delete settings.connectorFontSize
   else if (connectorFontSize !== undefined) settings.connectorFontSize = connectorFontSize
+  // After every other field, so that the brand is read on the canvas that this operation leaves; a look is laid over it.
+  const brandSaid = brand && layBrand(c, f, scope, brand)
+  settings = c.doc.settings
   // A set that draws lines by hand, or the way back from one: painting writes nothing, so the answer says what the file cannot.
   const lines = linesTurned(drawnIn, settings)
   // Asked last, of the drawing as the operation leaves it. Where the operation turns bundling on, this is the one
@@ -7870,7 +7933,7 @@ const setSettings: Handler = (c, f, scope) => {
   const drawn = (): string | undefined =>
     sentences(lines ? LINES_ANSWERED[lines] : undefined, bundlesSaid(f, bundles, wasBundled, () => whyNoCable(drawnAsItStands(c, scope))), layersApartSaid(c, layersApart, wasApart))
   if (palette === undefined) {
-    const say = sentences(drawn(), gradientSaid, pictureSaid, gridColourSaid(settings, gridColor))
+    const say = sentences(brandSaid, drawn(), gradientSaid, pictureSaid, gridColourSaid(settings, gridColor))
     return { op: 'setSettings', ...(say && { say }) }
   }
   // Last, on the drawing as the fields above left it: a background of this operation stands in place of the ground of the look.
@@ -7886,7 +7949,7 @@ const setSettings: Handler = (c, f, scope) => {
   // A look that colours the canvas which this operation gave a gradient: the words stay, the canvas is one colour, and the answer says so in the words of the command of a person.
   const ofTheLook = canvasGradient?.lays ? lookOfTheCanvas(c.doc.settings) : undefined
   const gradient = ofTheLook ? canvasGradientSays.underLook(ofTheLook) : gradientSaid
-  return { op: 'setSettings', say: sentences(drawn(), look, gradient, pictureSaid, gridColourSaid(c.doc.settings, gridColor)) }
+  return { op: 'setSettings', say: sentences(brandSaid, drawn(), look, gradient, pictureSaid, gridColourSaid(c.doc.settings, gridColor)) }
 }
 
 const rename: Handler = (c, f, scope) => {
@@ -7918,7 +7981,7 @@ const createSubDiagram: Handler = (c, f, scope) => {
   const sub = newSubDiagram(name ?? subDiagramNameFor(node), idFor(c, f, scope, 'g', (id) => id !== ROOT_DIAGRAM))
   // The factory gives the first layer a random id; ops promise predictable ones.
   const layerId = c.ids.make('l')
-  sub.layers[0].id = layerId
+  layLayers(sub, [layerIntoBrand({ ...sub.layers[0], id: layerId }, c.doc.settings)])
   sub.groundLayerId = layerId
   c.doc.diagrams = { ...c.doc.diagrams, [sub.id]: sub }
   node.explodesTo = sub.id
@@ -8012,7 +8075,7 @@ const wrapShapes: Handler = (c, f, scope) => {
     c.fail(`"layer" ${show(layerReference)} is ${nameLayer(layer)}, which none of these shapes stands on: the new shape stands on one of their layers (${listed(theirs.map(nameLayer))}). Name one of those, or leave "layer" out and it stands on the one that holds most of them.`)
   }
   roomForADiagram(c, 'a wrap')
-  const shape = joinsLook(wrapShape(c.doc, { concept: concept?.id, kind, label: label ?? '' }, id), c.doc.settings)
+  const shape = joinsLook(wrapShape(c.doc, { concept: concept?.id, kind, label: label ?? '' }, id), drawnWith(c, scope))
   const plan = planWrap(scope.content, picked.map((node) => node.id), shape, { layerId: layer?.id, grid: c.doc.settings.snapToGrid ? c.doc.settings.gridSize : undefined })
   if (!plan) return c.fail(`these shapes cannot be wrapped: fewer than two of them are shapes of ${scope.where}.`)
   const made = { diagram: c.ids.make('g'), layers: plan.layers.map(() => c.ids.make('l')) }
@@ -8296,7 +8359,7 @@ function storeysIn(c: Context, from: Scope, to: Scope, stood: ReadonlySet<ID>): 
   const added = lacking.map((offset) => {
     // As the layer the originals came from, where one of them stood that many storeys up.
     const source = stood.has(sources[lowest + offset]?.id) ? sources[lowest + offset] : undefined
-    const layer = createLayer(source ? freeLayerName(layers, source.name) : nextLayerName(layers), layers.length, c.ids.make('l'))
+    const layer = layerIntoBrand(createLayer(source ? freeLayerName(layers, source.name) : nextLayerName(layers), layers.length, c.ids.make('l')), c.doc.settings)
     if (source) layer.color = source.color
     addLayerAt(layers, layers.length, layer)
     return layer
@@ -8829,7 +8892,8 @@ const layout: Handler = (c, f, scope) => {
   if (written !== undefined && reference !== undefined) {
     c.fail('"shapes" and "layer" both say what to arrange: give one of them ("layer" for a whole layer, "shapes" for those shapes alone).')
   }
-  const spaced = { grid: c.doc.settings.gridSize, direction, strategy, rankGap, nodeGap }
+  const orders = ordersIn(c.doc, scope.diagramId, BATCH_ORDERS_WORK_AT_MOST - c.arranging.tries, (units) => void (c.arranging.tries += units))
+  const spaced = { grid: c.doc.settings.gridSize, direction, strategy, rankGap, nodeGap, orders }
   const answer = { op: 'layout' as const, ...(strategy && { strategy }) }
   // The layout cannot count what it leaves: that takes the document, and the sides the connectors get afterwards.
   const counted = leftToFixIn(c.doc, scope.diagramId, budgetOf(c), SIDES_WORK_AT_MOST)
@@ -10519,6 +10583,7 @@ const OPERATION_ROADS: Roads = {
 const ROADS_OF: Partial<Record<OpName, Roads>> = {
   setScenario: SCENARIO_ROADS,
   updateWhere: UPDATE_WHERE_ROADS,
+  setSettings: SETTINGS_ROADS,
   createSubDiagram: { ...ROADS, from: FIELD_OF_INSERT('from'), document: FIELD_OF_INSERT('document') },
   insertDiagram: { ...ROADS, ...INSERT_ROADS },
 }
@@ -10813,7 +10878,7 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
     const connectorsNoted: ConnectorNoted[] = []
     const unexplained = new Map<Spot, Explanation>()
     const written = { explanations: 0 }
-    const arranging = { work: 0 }
+    const arranging = { work: 0, tries: 0 }
     const fixing = fixingSteps()
     const leftByLayout: Context['leftByLayout'] = new Map()
     const searching: Context['searching'] = { work: 0 }
@@ -10935,6 +11000,8 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
     lookLinesAtEnd(warnings, work.settings.palette)
     movementLinesAtEnd(warnings, [work, ...Object.values(work.diagrams ?? {})])
     packetsLineAtEnd(warnings)
+    const unread = namesUnreadAtEnd(start, work, ops)
+    if (unread) warnings.push(unread)
     warnings.push(...scenarioWarnings(work, scenariosSet))
     warnings.push(...scenariosLeftBroken(doc, work, scenariosSet))
     warnings.push(...outlinesSaid(doc, work))

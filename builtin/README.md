@@ -108,7 +108,7 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
 - [Workflows](workflows/README.md) (`workflows`, 6 shapes): Parts of a workflow: steps by an agent or in code, a wait, a batch, a join, and the durable workflow
   that holds them.
 - [Icon tiles](tiles/README.md) (`tiles`, icon set): Coloured tiles with a bold symbol, in the manner of cloud architecture icons.
-- [Notation](notation/README.md) (`notation`, icon set): The outline says who or what, the colour which side of the factory, a white sign which one.
+- [Signs](notation/README.md) (`notation`, icon set): The outline says who or what, the colour which side of the factory, a white sign which one.
 - [Schematic](schematic/README.md) (`schematic`, icon set): Outlined frames and line symbols in one pen weight; the pen's colour says who does the work.
 - [Slate](slate/README.md) (`slate`, icon set): Slate tiles. Corners: thing, activity, rule. Band colour: whose work; its cut: piece, queue, store.
 - [Pictograms](pictograms/README.md) (`pictograms`, icon set): Every concept is its own bold little picture.
@@ -365,7 +365,7 @@ screen).
 Three sets are written whole by a generator and never by hand: `notation`, `schematic` and `slate`
 (`node scripts/themes/<set>.mjs`, from the catalogue and the shared table of signs,
 `src/art/signs.json`; a second run changes nothing). The generator writes the small file too. Each has
-its grammar in words, the `GRAMMAR.md` in its pack: Notation's generator writes it at every run, Schematic's
+its grammar in words, the `GRAMMAR.md` in its pack: the generator of Signs writes it at every run, Schematic's
 prints it (`node scripts/themes/schematic.mjs --style > builtin/schematic/GRAMMAR.md`), and Slate's is written
 by hand.
 

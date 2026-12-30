@@ -1,4 +1,4 @@
-# Notation
+# Signs
 
 The outline says who or what, the colour which side of the factory, a white sign which one.
 
@@ -40,7 +40,7 @@ Three things the outlines do not say, so that nobody reads them in:
 - **A stage is a step of a pipeline, a diamond is a gate of its own.** Lint and Security scan pass or stop a change as a test does, and they are chevrons because a pipeline runs them among its stages; a suite of tests and a decision are diamonds because a diagram draws them as a gate the flow goes through.
 - **Size is not rank.** A container has its one size (section 7 has the few steps); rank is said by height.
 
-Zones (the 19 regions of the catalogue) have no file: the app keeps a zone a region.
+Zones (the 26 regions of the catalogue) have no file: the app keeps a zone a region.
 
 ## 2. The colour: which side of the factory (`SIDES`)
 

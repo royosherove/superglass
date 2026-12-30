@@ -263,8 +263,8 @@ describe('what loads the module', () => {
     expect(importsOf(FILE).filter(({ from }) => from.startsWith('node'))).toEqual([])
   })
 
-  it('is loaded by two files alone: the reader of the packs and the batch that runs with their shapes laid', () => {
+  it('is loaded by three files alone: the reader of the packs, the batch that runs with their shapes laid and what that batch was answered', () => {
     const loads = (file: string): boolean => importsOf(file).some(({ from }) => /(^|\/)shapesHere$/.test(from))
-    expect(['src', 'server', 'cli', 'mcp'].flatMap((folder) => sourcesOf(folder)).filter(loads)).toEqual(['src/api/packsForBatch.ts', 'server/packs.ts'])
+    expect(['src', 'server', 'cli', 'mcp'].flatMap((folder) => sourcesOf(folder)).filter(loads)).toEqual(['src/api/packsAnswered.ts', 'src/api/packsForBatch.ts', 'server/packs.ts'])
   })
 })

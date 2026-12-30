@@ -4,6 +4,7 @@ import { loadSample } from '../samples'
 import { applyOps } from './ops'
 import type { OpResult } from './ops'
 import { SIDES_WORK_AT_MOST, sidesNotChosen } from './reroute'
+import { tries } from './testing/ordersAside'
 import { crowded, placesOf } from './testing/yard'
 
 /**
@@ -35,6 +36,12 @@ vi.mock('./reroute', async (importOriginal) => {
     return real.chooseSides(doc, content, only, (units) => (tellings.push(units), told?.(units)), workAtMost, (connectors) => (seen.left.push(connectors), left?.(connectors)))
   }
   return { ...real, chooseSides }
+})
+
+// What is held here is the choosing of sides after an arrangement: no other order is tried.
+vi.mock('./layoutOrders', async (real) => (await import('./testing/ordersAside')).ordersAside(await real()))
+beforeAll(() => {
+  tries.aside = true
 })
 
 interface Arranged {

@@ -1,24 +1,20 @@
 import { isCompassSide } from '../geometry/outline'
+import { ownCopy } from '../model/ownCopy'
 import type { ArchDocument, DiagramContent, EdgeItem, ID } from '../model/types'
-import { arrangingCures, checkContent } from './check'
+import { arrangingCures, checkContent, checkWork, ROUTE_WORK } from './check'
+import { countCrossings } from './connectorCrossings'
 import type { LeftToFix } from './layout'
+import { ORDERS_WORK_AT_MOST } from './layoutOrders'
+import type { OrdersAsked } from './layoutOrders'
 import type { Count } from './layoutShapes'
 import { chooseSides } from './reroute'
 
 /**
- * What an arrangement leaves once the connectors of the shapes that moved have their sides again: the
- * connectors that were given sides, what there is still to fix, all that the check finds, the connectors whose sides started
- * again from automatic, and how many connectors the choosing did not look at. The sides are set in `content`.
+ * Gives the connectors of the shapes that moved their sides again, in `content`: the connectors that were given
+ * sides, those whose sides started again from automatic, and how many connectors the choosing did not look at.
  * `told` hears the work of choosing them, which ends at `sidesWorkAtMost` where one is handed (`chooseSides`).
  */
-export function arrangedLeaves(
-  doc: ArchDocument,
-  content: DiagramContent,
-  diagramId: ID | null,
-  movedIds: readonly ID[],
-  told?: Count,
-  sidesWorkAtMost?: number,
-): { rerouted: ID[]; findings: ReturnType<typeof checkContent>; found: ReturnType<typeof checkContent>; reset: ID[]; notLookedAt: number } {
+function giveSidesAgain(doc: ArchDocument, content: DiagramContent, movedIds: readonly ID[], told?: Count, sidesWorkAtMost?: number): { rerouted: ID[]; reset: ID[]; notLookedAt: number } {
   // The sides of a connector describe the arrangement it was drawn in, as its bend points do: where a shape
   // moved they start again from automatic, and the ones whose automatic route crosses a shape or shares a
   // line with an unrelated connector are given the sides that keep them clear.
@@ -37,9 +33,29 @@ export function arrangedLeaves(
   const rerouted = chooseSides(doc, content, moved, told, sidesWorkAtMost, (connectors) => (notLookedAt = connectors))
   // Nothing in a file says who set a side: every connector of which a side stood and is automatic now is named.
   const reset = [...sidedEnds].filter(([, ends]) => ends.some((end) => end.side === 'auto')).map(([id]) => id)
-  // What the picture cannot be trusted to show, in words: the layout places shapes, it does not route around them.
+  return { rerouted, reset, notLookedAt }
+}
+
+/** All that the check finds in an arrangement, and what of it there is still to fix. */
+function leftIn(doc: ArchDocument, content: DiagramContent, diagramId: ID | null): { findings: ReturnType<typeof checkContent>; found: ReturnType<typeof checkContent> } {
   const found = checkContent(doc, content, diagramId)
-  return { rerouted, findings: found.filter(arrangingCures), found, reset, notLookedAt }
+  return { findings: found.filter(arrangingCures), found }
+}
+
+/**
+ * What an arrangement leaves once the connectors of the shapes that moved have their sides again
+ * (`giveSidesAgain`): what there is still to fix, and all that the check finds.
+ */
+export function arrangedLeaves(
+  doc: ArchDocument,
+  content: DiagramContent,
+  diagramId: ID | null,
+  movedIds: readonly ID[],
+  told?: Count,
+  sidesWorkAtMost?: number,
+): { rerouted: ID[]; findings: ReturnType<typeof checkContent>; found: ReturnType<typeof checkContent>; reset: ID[]; notLookedAt: number } {
+  const sides = giveSidesAgain(doc, content, movedIds, told, sidesWorkAtMost)
+  return { ...sides, ...leftIn(doc, content, diagramId) }
 }
 
 /**
@@ -49,4 +65,28 @@ export function arrangedLeaves(
  */
 export function leftToFixIn(doc: ArchDocument, diagramId: ID | null, told?: Count, sidesWorkAtMost?: number): LeftToFix {
   return (arranged, moved) => arrangedLeaves(doc, arranged, diagramId, moved, told, sidesWorkAtMost).findings.length
+}
+
+/**
+ * What a layout is handed to try other orders in a diagram of `doc` (./layoutOrders.ts). `workAtMost` ends the
+ * tries before the bound of one layout does, where a batch has less of it left, and `told` hears their work.
+ */
+export function ordersIn(doc: ArchDocument, diagramId: ID | null, workAtMost = ORDERS_WORK_AT_MOST, told?: Count): OrdersAsked {
+  return {
+    workAtMost: Math.min(workAtMost, ORDERS_WORK_AT_MOST),
+    routeWork: ROUTE_WORK,
+    told,
+    crossings: (arranged, moved, count) => {
+      const { notLookedAt } = giveSidesAgain(doc, arranged, moved, count, ORDERS_WORK_AT_MOST)
+      // Some connectors have no sides chosen: what is drawn in the end would be another picture.
+      if (notLookedAt > 0) return null
+      count(Object.keys(arranged.edges).length * ROUTE_WORK)
+      // Routes are remembered per object, and the sides were set in place: the crossings are counted on a copy.
+      return countCrossings(ownCopy({ ...doc, ...arranged, diagrams: undefined, openDiagramId: null, trail: [] }))
+    },
+    toFix: (arranged, count) => {
+      count(checkWork(arranged))
+      return leftIn(doc, arranged, diagramId).findings.length
+    },
+  }
 }

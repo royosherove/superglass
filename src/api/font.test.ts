@@ -7,6 +7,7 @@ import { parseDocument, serializeDocument } from '../model/validate'
 import { FACE_INSET } from '../scene/nodes/labelLayout'
 import { describeChanges } from './diff'
 import { OpError } from './fields'
+import { FONT_IS_OF_A_BRAND } from './brandLaid'
 import { applyOps } from './ops'
 import type { Op } from './ops'
 import { describeDocument } from './outline'
@@ -72,7 +73,7 @@ describe('"style": { "font": "mono" }: a text or a note in the monospace font', 
   })
 
   it.each(['serif', 'Mono', '', 7, true])('%j is no font: refused in words that say what can be written', (wrong) => {
-    const hint = wrong === 'Mono' ? ' Did you mean "mono" or "none"?' : ''
+    const hint = wrong === 'Mono' ? ' Did you mean "mono" or "none"?' : wrong === 'serif' ? ` ${FONT_IS_OF_A_BRAND}` : ''
     expect(refusal([{ op: 'addShape', kind: 'text', label: 'T', style: { font: wrong } as never }])).toBe(
       `ops[0] (addShape): "style.font" must be one of "mono", "none", not ${JSON.stringify(wrong)}.${hint}`,
     )

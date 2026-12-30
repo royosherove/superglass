@@ -235,12 +235,21 @@ function partAsJson({ kinds, concepts, groups, categories, moreTypes, moreResour
 
 const addOne = (): string => `Add one with: ${commandName()} add-shape <diagram> --concept <id> --label "…"`
 
+/** Words by which a picture of one's own is looked for, which no catalogue holds. */
+const OWN_PICTURE = new Set(['logo', 'logos', 'svg', 'svgs', 'brand', 'brands'])
+
+/** Said last where a search asks for a picture of one's own: the command that draws one from its file. */
+function ownPicture(searches: readonly string[]): string {
+  const asked = searches.some((search) => search.toLowerCase().split(/[^a-z]+/).some((word) => OWN_PICTURE.has(word)))
+  return asked ? `\n\nA logo or any SVG file of your own: ${commandName()} add-shape <diagram> --svg logo.svg --standing. It stands in 3D; without --standing it lies flat.` : ''
+}
+
 /** Several searches in one call, each answered under its own words. */
 function searchesAnswered(searches: ReadonlyArray<{ search: string; selection: CatalogueSelection }>): Outcome {
   const nothing = searches.every(({ selection }) => foundNothing(selection))
   return {
     json: { searches: searches.map(({ search, selection }) => ({ search, ...partAsJson(selection) })) },
-    text: `${searches.map(({ search, selection }) => searchInBrief(search, selection)).join('\n\n')}${nothing ? '' : `\n\n${addOne()}`}`,
+    text: `${searches.map(({ search, selection }) => searchInBrief(search, selection)).join('\n\n')}${nothing ? '' : `\n\n${addOne()}`}${ownPicture(searches.map(({ search }) => search))}`,
     ...(nothing ? { exit: EXIT.notFound } : {}),
   }
 }
@@ -556,7 +565,7 @@ ${HELP_OF_AWS.examples}  ${NAME.command} catalogue --search queue --search "rate
     return {
       json: narrowed ? partAsJson(selection) : full,
       // A theme named alone asks for the sizes that it draws at, which the list says and the first answer does not.
-      text: (asked.length === 0 ? catalogueInBrief(full) : catalogueText(selection, { group, search: searches[0] })) + footer,
+      text: (asked.length === 0 ? catalogueInBrief(full) : catalogueText(selection, { group, search: searches[0] })) + footer + ownPicture(searches),
       ...(foundNothing(selection) ? { exit: EXIT.notFound } : {}),
     }
   },

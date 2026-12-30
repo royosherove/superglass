@@ -1,4 +1,4 @@
-// Notation: the grammar in words. `grammar(facts)` answers the text of GRAMMAR.md in the pack (Markdown).
+// The icon set "Signs": the grammar in words. `grammar(facts)` answers the text of GRAMMAR.md in the pack (Markdown).
 //
 // scripts/themes/notation.mjs calls it with its tables, its limits and what the run has just measured, so every
 // table, list of concepts, count and measure in the text is the generator's own and cannot fall behind the

@@ -291,6 +291,9 @@ describe('parseDocument survives a wrong value in any place', () => {
         // repeats under its key.
         '|(diagrams\\.\\w+\\.)?loops(\\.\\w+(\\.id)?)?' +
         '|settings\\.(showShadows|gridColor|gridStyle|shapeTheme|dimLevel|connectorFontSize|shapeFontSize|paletteOver|bundles|layersApart)' +
+        // A drawing need be in no brand, and a brand need say nothing but its name; a rule says for which shapes it holds and how
+        // they look, and a font what it is called.
+        '|settings\\.brand(\\.(id|(settings|connectors|layers)(\\.\\w+)?|shapes(\\.\\d+\\.(where|style)\\.\\w+)?|start(\\.look)?|font(\\.(regular|bold))?))?' +
         // How solid a layer's sheet is, or that it is outline only, and its outline: a layer that does not say has the see-through, square sheet.
         // And that a layer stands beside the layer before it: one that does not say has a storey of its own.
         // And how strongly the edge of its sheet glows: one that does not say has no glowing edge.
