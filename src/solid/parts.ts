@@ -44,7 +44,7 @@ export type ShapePart =
   | (Painted & { is: 'rod'; from: Triple; to: Triple; width: number })
 
 /** The value under the mark of parts. */
-const FORM_1 = 'shape/1'
+export const FORM_1 = 'shape/1'
 
 export interface ShapeParts {
   /** The mark of parts, `"shape/1"`, under the key that is written (`markWritten('parts')` of model/formatMarks.ts). */

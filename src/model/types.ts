@@ -381,6 +381,8 @@ export interface EdgeItem {
   style: EdgeStyle
   /** Which arrowheads of `style` an operation or a person said (./headsSaid.ts): those stay where the app lays a look anew. Absent: none. */
   headsSaid?: HeadsSaid
+  /** True where an operation or a person chose the dots of a line that looks just as the app draws a relation (`noteDashSaid` of ./factory.ts): they stay where the app lays a look anew. Absent: nobody did, or the look says so itself. */
+  dashSaid?: true
   flow?: Partial<EdgeFlow>
   /** Optional manual bend points on the layer plane, visited in order between source and target. */
   waypoints?: Vec2[]
@@ -672,6 +674,14 @@ export interface SubDiagram extends DiagramContent {
   name: string
   /** The colour that this diagram is drawn on, alone: without the picture and the run of the document's canvas. Absent: the background of the document. A look of the drawing covers it. Read through ./backgroundOf.ts. */
   background?: Color
+  /** Where this diagram is a copy of a diagram of the workspace: the id of that one. Absent: it is no copy, or one further in (`copyLevel`). Written and read through ./copyNote.ts. */
+  copyOf?: string
+  /** Beside `copyOf`: the phase of the original that the copy shows, by its name, where somebody asked for one. */
+  copyPhase?: string
+  /** Of a diagram further in of such a copy: the id that it has in the original. Never beside `copyOf`. */
+  copyLevel?: ID
+  /** Beside `copyOf` or `copyLevel`: what each thing of this diagram was when it was copied, as short hashes (./copyPrint.ts). Absent: not known. */
+  copyPrint?: string
 }
 
 /** One level of the trail back to the root while a sub-diagram is open: the diagram that was left to get here. */

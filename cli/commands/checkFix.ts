@@ -1,4 +1,4 @@
-import { findingsApart, fixableSaid, fixFor, operationWritten } from '../../src/api'
+import { findingsApart, fixFor, operationWritten } from '../../src/api'
 import type { CheckAnswer, CheckAsked, CuredFinding, FixOperation, OpResult } from '../../src/api'
 import { MAIN_DIAGRAM } from '../../src/api/asked'
 import { isPlainId } from '../../src/api/fields'
@@ -7,6 +7,7 @@ import { CliError, toCliError } from '../errors'
 import { plural } from '../format'
 import { commandName } from '../host/installed'
 import { labelsSaid, placeTyped } from '../many'
+import { nextTyped } from '../nextTyped'
 import { LONGEST_PATH } from '../pathSaid'
 import { toCopy } from '../toCopy'
 import { parseDiagramRef } from '../where'
@@ -210,6 +211,5 @@ const insideTyped = (inside: string | null): string => ` --in ${toCopy(inside ??
 
 /** The last line of a check that found something that `--fix` cures: how much, and the command. `count`: how many things it found. */
 export function fixLine(ctx: Context, found: Pick<CheckAnswer, 'fixable' | 'fixableAtLeast'>, count: number, typed: string): string | undefined {
-  const said = fixableSaid(found, count)
-  return said === undefined ? undefined : `${said} (--json: each finding has its "cures"): ${commandName()} check ${typed} --fix${placeTyped(ctx.globals)}`
+  return found.fixable ? nextTyped({ id: 'check-fix', count: found.fixable, of: count, ...(found.fixableAtLeast && { atLeast: true }) }, typed, placeTyped(ctx.globals)).say : undefined
 }

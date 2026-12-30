@@ -1,5 +1,6 @@
-import { footprintBounds, pointInFootprint } from '../model/geometry'
+import { footprintBounds, leastAndMost, pointInFootprint } from '../model/geometry'
 import { groupsOf } from '../model/group'
+import { floorsOf } from '../model/layersApart'
 import { ownCopy } from '../model/ownCopy'
 import type { Rect2 } from '../model/geometry'
 import { readSankeys } from '../model/sankey'
@@ -45,6 +46,12 @@ import type { LayoutDirection, LayoutStrategy } from './layoutStrategies'
  * from the places they want as their order and spacing allow. Another order of such parts, with fewer crossings,
  * may move them aside by one place more.
  *
+ * A drawing that lays its layers apart in the flat view (`stacked`) needs no bands: its layers stand over one
+ * another, and each shape right over its partner on the layer below, or under the one on the layer above, where
+ * the layer below holds none. So the stack in 3D is a true one, and the flat view is clear because it draws the
+ * layers apart. Parts that want one place stand side by side around it, and every other part keeps its own.
+ * Layers of one floor lie in one picture in both views: each keeps clear of the others.
+ *
  * A zone and the shapes inside it are arranged as one thing: the shapes among themselves first, the zone
  * fitted around them, and that whole takes its place in the layer like any other shape. "Inside" is geometry
  * (a shape whose centre is within the zone's outline), the same rule the app uses when a zone is dragged.
@@ -79,6 +86,8 @@ export interface LayoutOptions {
   nodeGap?: number
   /** Tries other orders where connectors cross. Without it the order found by the neighbours stands. */
   orders?: OrdersAsked
+  /** The drawing lays its layers apart in the flat view: they get no bands, and each shape stands over its partner. */
+  stacked?: boolean
 }
 
 /** The bars that a layout left where their Sankeys lay them: how many bars, of how many Sankeys. */
@@ -139,6 +148,7 @@ export function sankeysStanding(content: Pick<DiagramContent, 'nodes' | 'edges' 
 
 interface Settings {
   grid: number
+  stacked: boolean
   right: boolean
   strategy: LayoutStrategy
   rankGap: number
@@ -830,11 +840,20 @@ interface Plan {
   cut: boolean
 }
 
-/** A part that has partners on other layers, and how far along the flow it has to move to stand level with them. */
+/** A part that has partners on other layers, and how far it has to move to stand level with them: along the flow, and across it. */
 interface Held {
   block: Block
   shift: number
+  aside: number
 }
+
+/** A place on the page as a layout counts it: along the flow, and across it. */
+interface Place {
+  along: number
+  across: number
+}
+
+const meanPlace = (places: readonly Place[]): Place => ({ along: mean(places.map((one) => one.along)), across: mean(places.map((one) => one.across)) })
 
 /** Where a shape on another layer is (or will be), or null when that layer has not been arranged yet. */
 type Partner = (other: NodeItem) => { at: Vec2; fixed: boolean } | null
@@ -858,7 +877,9 @@ function planLayer(content: DiagramContent, layerId: ID, partner: Partner, edge:
   const units = unitsOf(free, within, s, ax)
 
   const unitOf = memberships(units)
-  const partners: number[][] = units.map(() => [])
+  const partners: Array<Array<Place & { away: number }>> = units.map(() => [])
+  const heightOf = new Map(content.layers.map((layer, at) => [layer.id, at]))
+  const own = heightOf.get(layerId) as number
   let pinned = false
   for (const edgeItem of edges) {
     const a = unitOf.get(edgeItem.source.nodeId)
@@ -869,10 +890,21 @@ function planLayer(content: DiagramContent, layerId: ID, partner: Partner, edge:
     const found = other && other.layerId !== layerId ? partner(other) : null
     if (!found) continue
     // Where the unit's centre has to be for this member to sit level with its partner.
-    partners[here.index].push(ax.flowOf(found.at) - ax.flowOf(here.offset))
+    const up = (heightOf.get(other.layerId) as number) - own
+    partners[here.index].push({
+      along: ax.flowOf(found.at) - ax.flowOf(here.offset),
+      across: ax.crossOf(found.at) - ax.crossOf(here.offset),
+      // The nearest layer first, and of two as near the one below.
+      away: up < 0 ? -2 * up : 2 * up + 1,
+    })
     if (found.fixed) pinned = true
   }
-  const wanted = partners.map((list) => (list.length > 0 ? mean(list) : null))
+  // In a stack a shape stands over its partners on one layer; in bands it lines up with those on every layer.
+  const wanted = partners.map((list): Place | null => {
+    if (list.length === 0) return null
+    const nearest = leastAndMost(list.map((one) => one.away)).least
+    return meanPlace(s.stacked ? list.filter((one) => one.away === nearest) : list)
+  })
   const links = linksAmong(units, within)
   const kept = toPartners ? cutToPartners(links, wanted.map((place) => place !== null)) : links
   const blocks = blocksOf(units, kept, s, ax)
@@ -884,7 +916,15 @@ function planLayer(content: DiagramContent, layerId: ID, partner: Partner, edge:
   for (const block of blocks) {
     const tied = block.members.filter((i) => wanted[i] !== null)
     if (tied.length === 0) loose.push(block)
-    else held.push({ block, shift: mean(tied.map((i) => (wanted[i] as number) - ax.flowOf(block.at.get(i) as Vec2))) })
+    else {
+      const { along, across } = meanPlace(
+        tied.map((i) => {
+          const [want, at] = [wanted[i] as Place, block.at.get(i) as Vec2]
+          return { along: want.along - ax.flowOf(at), across: want.across - ax.crossOf(at) }
+        }),
+      )
+      held.push({ block, shift: along, aside: across })
+    }
   }
 
   // Parts with partners on other layers line up with them along the flow, on the layer's centre line. Parts
@@ -922,24 +962,27 @@ function planLayer(content: DiagramContent, layerId: ID, partner: Partner, edge:
       crowded: wants.map((want, k) => k > 0 && want - wants[k - 1] < separation[k]),
     }
   }
-  const asWanted = setInRow(held)
-  const changed = [...held]
-  swapped(changed, (h) => firstOf(h.block).id, s.ordering.swaps)
-  const other = setInRow(changed)
-  // Another order of the row is taken only where its parts move aside by one place more at the most, all told.
-  const row = other.aside <= asWanted.aside + asWanted.place ? other : asWanted
-  // Only parts that want places too near each other change about: one with a place to itself keeps it.
-  const crowds: ID[][] = []
-  row.parts.forEach((h, k) => {
-    if (!row.crowded[k]) crowds.push([])
-    crowds[crowds.length - 1].push(firstOf(h.block).id)
-  })
-  for (const crowd of crowds) s.ordered([crowd])
-  row.parts.forEach((h, k) => {
-    const along = roundTo(row.starts[k] - ax.flowMin(h.block.rect), s.grid)
-    const across = roundTo(-(ax.crossMin(h.block.rect) + ax.crossMax(h.block.rect)) / 2, s.grid)
-    ax.move(h.block, along, across)
-  })
+  const rowOf = (parts: readonly Held[]) => {
+    const asWanted = setInRow(parts)
+    const changed = [...parts]
+    swapped(changed, (h) => firstOf(h.block).id, s.ordering.swaps)
+    const other = setInRow(changed)
+    // Another order of the row is taken only where its parts move aside by one place more at the most, all told.
+    const row = other.aside <= asWanted.aside + asWanted.place ? other : asWanted
+    // Only parts that want places too near each other change about: one with a place to itself keeps it.
+    const crowds: ID[][] = []
+    row.parts.forEach((h, k) => {
+      if (!row.crowded[k]) crowds.push([])
+      crowds[crowds.length - 1].push(firstOf(h.block).id)
+    })
+    return { crowds, along: new Map(row.parts.map((h, k) => [h, roundTo(row.starts[k] - ax.flowMin(h.block.rect), s.grid)])) }
+  }
+  const rows = s.stacked ? crowdsOf(held, (crowd) => rowOf(crowd).along, gap, s, ax) : [held]
+  for (const parts of rows) {
+    const row = rowOf(parts)
+    for (const crowd of row.crowds) s.ordered([crowd])
+    for (const [h, along] of row.along) ax.move(h.block, along, roundTo(s.stacked ? h.aside : -(ax.crossMin(h.block.rect) + ax.crossMax(h.block.rect)) / 2, s.grid))
+  }
 
   // The rest goes after them as a group, starting level with them.
   if (loose.length > 0) {
@@ -956,6 +999,51 @@ function planLayer(content: DiagramContent, layerId: ID, partner: Partner, edge:
   return { units, blocks, locked, before: union(free.map(footprintBounds)), pinned, cut: kept.length < links.length }
 }
 
+/** How often the crowds of one layer are looked through before all its parts are settled as one. */
+const CROWD_ROUNDS = 12
+
+/**
+ * The parts of a stacked layer that are settled together, each crowd in the order of `held`: at first every part
+ * alone over its partner, then those that would stand too near each other side by side along the flow, until no
+ * two crowds touch. A part never leaves its place across the flow, so one that stands clear keeps its partner.
+ */
+function crowdsOf(held: readonly Held[], alongOf: (crowd: readonly Held[]) => ReadonlyMap<Held, number>, gap: number, s: Settings, ax: Axes): Held[][] {
+  let crowds = held.map((h) => [h])
+  for (let round = 0; crowds.length > 1; round++) {
+    if (round === CROWD_ROUNDS) return [[...held]]
+    const placed = crowds.flatMap((crowd, at) =>
+      [...alongOf(crowd)].map(([{ block: { rect }, aside }, along]) => {
+        const across = roundTo(aside, s.grid)
+        return { at, rect: s.right ? shifted(rect, along, across) : shifted(rect, across, along) }
+      }),
+    )
+    placed.sort((a, b) => ax.flowMin(a.rect) - ax.flowMin(b.rect))
+    // The crowd that each crowd goes to, by its place in the list; a crowd is its own until it touches another.
+    const goes = crowds.map((_, at) => at)
+    const rootOf = (at: number): number => {
+      while (goes[at] !== at) at = goes[at]
+      return at
+    }
+    placed.forEach((one, nth) => {
+      for (let k = nth + 1; k < placed.length && ax.flowMin(placed[k].rect) < ax.flowMax(one.rect) + gap; k++) {
+        const [a, b] = [rootOf(one.at), rootOf(placed[k].at)]
+        if (a !== b && tooClose(one.rect, placed[k].rect, gap)) goes[Math.max(a, b)] = Math.min(a, b)
+      }
+    })
+    const crowdOf = new Map(crowds.flatMap((crowd, at) => crowd.map((h) => [h, rootOf(at)] as const)))
+    const joined = new Map<number, Held[]>()
+    for (const h of held) {
+      const root = crowdOf.get(h) as number
+      const crowd = joined.get(root)
+      if (crowd) crowd.push(h)
+      else joined.set(root, [h])
+    }
+    if (joined.size === crowds.length) return crowds
+    crowds = [...joined.values()]
+  }
+  return crowds
+}
+
 /** The rectangle of every unit of a plan, where the plan has put it. */
 function placedRects(plan: Plan): Rect2[] {
   const out: Rect2[] = []
@@ -966,6 +1054,14 @@ function placedRects(plan: Plan): Rect2[] {
     }
   }
   return out
+}
+
+/** Moves the parts of a stacked layer across the flow, past what the other layers of its floor hold, where it would stand too near to that. */
+function keepOffItsFloor(plan: Plan, others: readonly Rect2[], between: number, s: Settings, ax: Axes): void {
+  const own = placedRects(plan)
+  if (!own.some((rect) => others.some((other) => tooClose(rect, other, s.nodeGap)))) return
+  const past = ceilTo(ax.crossMax(union(others)) + between - ax.crossMin(union(own)), s.grid)
+  for (const block of plan.blocks) ax.move(block, 0, past)
 }
 
 /** The group of each shape that is in one; the bars of Sankeys and the shapes of a group with a locked shape or a bar are `stay` instead. */
@@ -1016,6 +1112,7 @@ function arrange(content: DiagramContent, options: LayoutOptions, toPartners: bo
   const read = connectorsRead(content, { strategy })
   const settings: Settings = {
     grid,
+    stacked: options.stacked === true,
     right: options.direction !== 'down',
     strategy,
     rankGap: Math.max(0, options.rankGap ?? 120),
@@ -1055,7 +1152,12 @@ function arrange(content: DiagramContent, options: LayoutOptions, toPartners: bo
     waiting.delete(next)
   }
 
-  // Where the shapes of the layers done so far will be along the flow, for the layers that follow.
+  // Which layers lie in one picture in the flat view: of a stack those of one floor, else all of them.
+  const floors = settings.stacked ? floorsOf(content) : [stack]
+  const floorOf = (layerId: ID | null): ID[] | undefined => floors.find((floor) => layerId !== null && floor.includes(layerId))
+  const between = ceilTo(Math.max(settings.rankGap, 2 * settings.nodeGap), grid)
+
+  // Where the shapes of the layers done so far will be, for the layers that follow.
   const planned = new Map<ID, Vec2>()
   const plans = new Map<ID, Plan>()
   for (const layerId of order) {
@@ -1072,6 +1174,7 @@ function arrange(content: DiagramContent, options: LayoutOptions, toPartners: bo
       toPartners && layerId !== lead,
       settings,
     )
+    if (settings.stacked) keepOffItsFloor(plan, [...plans].flatMap(([id, other]) => (floorOf(id) === floorOf(layerId) ? placedRects(other) : [])), between, settings, ax)
     for (const block of plan.blocks) {
       for (const [i, at] of block.at) {
         for (const [id, where] of memberships([plan.units[i]])) planned.set(id, { x: at.x + where.offset.x, z: at.z + where.offset.z })
@@ -1085,8 +1188,7 @@ function arrange(content: DiagramContent, options: LayoutOptions, toPartners: bo
   const shift = (plan: Plan, along: number, across: number): void => {
     for (const block of plan.blocks) ax.move(block, along, across)
   }
-  const between = ceilTo(Math.max(settings.rankGap, 2 * settings.nodeGap), grid)
-  if (active.length > 1) {
+  if (active.length > 1 && !settings.stacked) {
     // Bands: the top layer first, every layer below it further across the flow.
     let cursor = 0
     for (const [, plan] of [...active].sort(([a], [b]) => position(b) - position(a))) {
@@ -1096,25 +1198,30 @@ function arrange(content: DiagramContent, options: LayoutOptions, toPartners: bo
     }
   }
   if (active.length > 0) {
-    // The arrangement stays centred where the shapes were, except along the flow when it is lined up with
-    // shapes that are not moving.
+    // The arrangement stays centred where the shapes were, except along the flow (and in a stack across it too)
+    // when it is lined up with shapes that are not moving.
     const before = union(active.map(([, plan]) => plan.before as Rect2))
     const after = union(active.map(([, plan]) => boundsOf(plan)))
     const pinned = active.some(([, plan]) => plan.pinned)
     const along = pinned ? 0 : roundTo((ax.flowMin(before) + ax.flowMax(before)) / 2 - (ax.flowMin(after) + ax.flowMax(after)) / 2, grid)
-    const across = roundTo((ax.crossMin(before) + ax.crossMax(before)) / 2 - (ax.crossMin(after) + ax.crossMax(after)) / 2, grid)
+    const across = pinned && settings.stacked ? 0 : roundTo((ax.crossMin(before) + ax.crossMax(before)) / 2 - (ax.crossMin(after) + ax.crossMax(after)) / 2, grid)
     for (const [, plan] of active) shift(plan, along, across)
 
     // Shapes on the layers that stay put are in the picture too: move clear of them, across the flow, on the
     // side the stack says (a layer above the ones in the way goes before them, one below goes after). So is each
     // Sankey of the layers arranged, as one block: it is of those layers, so the stack says no side for it.
-    const blocks = sankeys.blocksOf(Object.values(content.nodes).filter((n) => isTarget.has(n.layerId)))
-    const staying: Array<{ rect: Rect2; layer: ID | null }> = [
-      ...Object.values(content.nodes).filter((n) => !isTarget.has(n.layerId)).map((n) => ({ rect: footprintBounds(n), layer: n.layerId })),
-      ...blocks.map((rect) => ({ rect, layer: null })),
-    ]
+    // In a stack only what stands on a floor with an arranged layer is in the picture of that layer.
     const placed = active.flatMap(([, plan]) => placedRects(plan))
-    const inTheWay = staying.filter((one) => placed.some((r) => tooClose(r, one.rect, settings.nodeGap)))
+    const staying = [...new Set(active.map(([id]) => floorOf(id)))].flatMap((floor = []) => {
+      const there = Object.values(content.nodes).filter((n) => floor.includes(n.layerId))
+      const onFloor = active.flatMap(([id, plan]) => (floor.includes(id) ? placedRects(plan) : []))
+      const bars = sankeys.blocksOf(there.filter((n) => isTarget.has(n.layerId)))
+      return [
+        ...there.filter((n) => !isTarget.has(n.layerId)).map((n) => ({ rect: footprintBounds(n), layer: n.layerId as ID | null, onFloor })),
+        ...bars.map((rect) => ({ rect, layer: null, onFloor })),
+      ]
+    })
+    const inTheWay = staying.filter((one) => one.onFloor.some((r) => tooClose(r, one.rect, settings.nodeGap)))
     if (inTheWay.length > 0) {
       const all = union(placed)
       // Everything level with the arrangement along the flow has to be cleared, not only what it touches now.
@@ -1186,8 +1293,9 @@ export function layoutDiagram(content: DiagramContent, options: LayoutOptions, l
     const { outcome, cut, lines } = arrange(copy, options, toPartners, sankeys, ordering)
     return { content: copy, moved: movedIn(copy), movedHere: outcome.moved, cut, lines, outcome }
   }
-  let toPartners = false
-  if (leftToFix) {
+  // In a stack every shape goes to its partner, whatever joins it to the others of its layer.
+  let toPartners = options.stacked === true
+  if (leftToFix && !toPartners) {
     const apart = tried(content, true)
     if (apart.cut) {
       const whole = tried(content, false)

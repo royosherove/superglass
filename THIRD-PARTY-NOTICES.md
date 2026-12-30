@@ -303,6 +303,10 @@ SOFTWARE.
 
 A built copy holds [mediabunny](https://mediabunny.dev/), the library that writes MP4 and WebM video files. Superglass uses it as it comes from npm and changes nothing in it. It is under the Mozilla Public License, version 2.0: https://mozilla.org/MPL/2.0/. Its source code is at https://github.com/Vanilagy/mediabunny.
 
+### The package playwright-core
+
+`npm install` and a release of the app bring the whole package `playwright-core`, which starts Chromium for pictures. It is of the Playwright project, Copyright (c) Microsoft Corporation, under the Apache License, version 2.0. Its files `LICENSE`, `NOTICE` and `ThirdPartyNotices.txt` lie in `node_modules/playwright-core/`. Chromium itself is not part of the app: whoever wants pictures downloads it.
+
 ### The other packages
 
 `package-lock.json` lists every package that `npm install` fetches, with the licence it declares.

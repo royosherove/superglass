@@ -61,6 +61,7 @@ import { DRAWING_IS_NO_INSTRUCTION, PICTURE_DECIDES_THE_ARROWS } from '../src/ap
 import { EXPLANATION_MOST } from '../src/api/explanationField'
 import { EXTENSION_WORDS } from '../src/api/extensions'
 import { idToCopy, isRecord, LONGEST_FOUND_ID, LONGEST_SHOWN, show, showId, showLines, showWhole } from '../src/api/fields'
+import { STRICT_NEEDS_OPS } from '../src/api/strictBatch'
 import { otherIdSaid } from '../src/api/takenId'
 import { fileOfPhaseSaid, pictureOfPhaseSaid } from '../src/api/roadmapText'
 import { LIVE_MOST_EVENTS, passedOn } from '../src/api/liveMessage'
@@ -100,11 +101,12 @@ import { fileNameAsOf, folded } from './fileOfPhase'
 import type { Backend, Connection } from './backend'
 import { changesPart, forChat, partAnswer } from './chat'
 import { registerEmbedTool } from './embedTool'
+import { BRANDS, brandsText, registerBrandTools } from './brandTools'
 import { registerExtensionTools } from './extend'
 import { opSchema } from './opAsSent'
 import { appliedWithPictures, askedPictures, keptInStore, PASTED, refusePictures, whyNotShown } from './pastedPictureLaid'
 import { BIG_JOB_PAGE, registerSkillPages, skillPageAddress } from './skillPages'
-import { appliedText, catalogueText, checkedText, colourText, diagramListText, outlineDescription, packsText, packText, patternsText, pictureOfText, themeText, withKept, workOfPictureText } from './text'
+import { appliedText, triedText, catalogueText, checkedText, colourText, diagramListText, outlineDescription, packsText, packText, patternsText, pictureOfText, themeText, withKept, workOfPictureText } from './text'
 import { readEveryScheme, sayUnknownKeysShort, sayUnknownNamesShort } from './unknownNames'
 import { registerShowScenario, registerViewTools, seenBy } from './viewTools'
 
@@ -364,7 +366,7 @@ A big job (several diagrams, or diagrams inside shapes): finish ONE whole first,
 
 How to draw one:
 1. get_catalogue: see the concepts (ready-made shapes such as service, database, claude-code, orchestrator). Prefer them to bare kinds. "packs" lists the packs they come in; "pack" says when to use one pack and how its shapes go together. "search" takes any words from the request. ${AWS_BY_MCP}
-   A thing that is in no catalogue and should stand in 3D (a lego person, a bicycle, a robot arm) is a shape of your own "parts": add_shapes with "parts": ${PARTS_LIKE} and no concept. A part is { "is": "box" | "cylinder" | "cone" | "sphere" | "rod" | "outline", "at": [x, y, z], "size": [ … ], "colour": "#rrggbb" }; x is right, y is UP from the base, z is towards the reader, "at" is the part's middle (of an outline: where the 0 0 of its path stands, at its foot). A lego person is two boxes for the legs, a box for the body, two cylinders for the arms and a cylinder for the head. A flat drawing is "artSvg".
+   A thing that is in no catalogue and should stand in 3D (a lego person, a bicycle, a robot arm) is a shape of your own "parts": add_shapes with "parts": ${PARTS_LIKE} and a "concept" that says what it is. A part is { "is": "box" | "cylinder" | "cone" | "sphere" | "rod" | "outline", "at": [x, y, z], "size": [ … ], "colour": "#rrggbb" }; x is right, y is UP from the base, z is towards the reader, "at" is the part's middle (of an outline: where the 0 0 of its path stands, at its foot). A lego person is two boxes for the legs, a box for the body, two cylinders for the arms and a cylinder for the head. A flat drawing is "artSvg".
 2. create_diagram with a name, and "layers" from the top down when the system has tiers or concerns.
 3. add_shapes: a concept and a label each, and the layer it belongs on. A group goes in a zone: add the zone (kind "zone", or the concepts sandbox and boundary), then its shapes with "in": "<zone label>".
 4. connect_shapes: by label or id. ${PICTURE_DECIDES_THE_ARROWS}
@@ -470,9 +472,9 @@ const shapeSchema = z.looseObject({
     .describe('Centre of the shape on its layer: x runs right, z runs down the page; the grid is 20, and get_catalogue gives the size of every kind and concept. Leave out to have it placed for you and let layout_diagram arrange everything; give it when you are placing a diagram by hand.'),
   in: z.string().optional().describe('A zone to put the shape inside: the zone\'s label or id. The shape goes on the zone\'s layer, and layout keeps a zone and its shapes together.'),
   parts: z
-    .looseObject({})
+    .union([z.looseObject({}), z.array(z.looseObject({}))])
     .optional()
-    .describe(`A shape of your own that stands in 3D, in place of a concept: ${PARTS_LIKE}. The description of this tool says what a part is. A logo or any other SVG is one part, ${SVG_LIKE}: it stands up in its own colours, with its holes. Give it "size" [width, height, how thick], "at" (its middle), "turn" and "colour" only where you need them.`),
+    .describe(`A shape of your own that stands in 3D: ${PARTS_LIKE}, or the list alone. "concept" beside it says what it is; its look stays that of the parts. The description of this tool says what a part is. A logo or any other SVG is one part, ${SVG_LIKE}: it stands up in its own colours, with its holes. Give it "size" [width, height, how thick], "at" (its middle), "turn" and "colour" only where you need them.`),
   model: z
     .strictObject({ path: z.string().min(1).max(4000) })
     .optional()
@@ -594,6 +596,9 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
   readEveryScheme(server)
   sayUnknownNamesShort(server)
   forChat(server, options.chat)
+  /** Whether a tool is there for whoever reads the answers: a chat has those that it was given. */
+  const offers = (tool: string): boolean => options.chat?.includes(tool) ?? true
+  const appliedSaid = (applied: Parameters<typeof appliedText>[0], labels?: ReadonlyArray<string | undefined>): string => appliedText(applied, labels, offers)
 
   /** Runs `action` on the diagram an argument names, by id or by name. */
   const onDiagram = <T>(written: string, action: (client: ArchClient, id: string, connection: Connection) => Promise<T>): Promise<T> => {
@@ -728,7 +733,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ linked }) => backend.call(async (client, connection) => say(linked ? (await client.keptLinked()).text : diagramListText(await client.list(), connection.workspace, client.url))),
+    async ({ linked }) => backend.call(async (client, connection) => say(linked ? (await client.keptLinked()).text : diagramListText(await client.list(), connection.workspace, client.url, offers))),
   )
 
   server.registerTool(
@@ -765,11 +770,14 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           .describe('Choose the id instead of having it made from the name: lower-case letters, digits, "-" and "_", 80 at the most.'),
         replace: z.boolean().optional().describe(REPLACE.key),
         ifRevision: z.number().int().min(0).optional().describe(REPLACE.ifRevision),
+        dryRun: z.boolean().optional().describe('true: make nothing, and say what the diagram would hold, with every warning. With "layers" and "ops". Default false.'),
+        strict: z.boolean().optional().describe(STRICT.key),
         fromDrawio: z
           .strictObject({ path: z.string().min(1).max(4000), page: z.union([z.number().int().min(1).max(999_999), z.string().min(1).max(200)]).optional(), asShapes: z.boolean().optional(), asSankey: z.boolean().optional() })
           .optional()
           .describe(FROM_DRAWIO.key),
         fromFile: z.strictObject({ path: z.string().min(1).max(4000), asShapes: z.boolean().optional(), asSankey: z.boolean().optional() }).optional().describe(FROM_FILE.key),
+        brand: z.string().min(1).max(200).optional().describe(BRANDS.onNew),
         example: z.string().optional().describe(EXAMPLE.key),
         copyOf: z.string().min(1).optional().describe(COPY_OF.key),
         pattern: z.string().min(1).max(LONGEST_ANSWER).optional().describe(PATTERN.key),
@@ -779,12 +787,20 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       // With "replace" it can write over a drawing, as a batch of operations can: both are taken back by an undo.
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     },
-    async ({ name, layers, ops, id, replace, ifRevision, fromDrawio, fromFile, example, copyOf, pattern, answers }) => {
+    async ({ name, layers, ops, id, replace, ifRevision, dryRun, strict, fromDrawio, fromFile, brand, example, copyOf, pattern, answers }) => {
       if (ifRevision !== undefined && !replace) throw new Error(REPLACE.revisionAlone)
+      const source = Object.entries({ fromDrawio, fromFile, example, copyOf, pattern }).find(([, given]) => given !== undefined)?.[0]
+      if (source !== undefined && (dryRun || strict)) throw new Error(STRICT.ofOperations(dryRun ? 'dryRun' : 'strict', source))
+      if (strict && layers === undefined && ops === undefined) throw new Error(STRICT_NEEDS_OPS)
       oneSourceAtMost({ fromDrawio, fromFile, example, copyOf, pattern }, { layers, ops })
       refusePictures(ownChat, ops ?? [], PASTED.inNewDiagram)
       if (answers !== undefined && pattern === undefined) throw new Error(PATTERN.answersAlone)
       const door = { ifRevision, door: REPLACE.door }
+      /** The operation that lays the brand that was asked for: last of all, so that every shape wears it. */
+      const worn = brand === undefined ? [] : [{ op: 'setSettings', brand }]
+      /** A whole document with it. */
+      const wearing = <T extends object>(sent: T): T & { ops?: unknown[] } => (worn.length === 0 ? sent : { ...sent, ops: worn })
+      const brandSaid = (created: CreatedDiagram): string[] => (worn.length === 0 || created.changed === false ? [] : [created.results?.at(-1)?.say ?? []].flat())
       /** The lines of a diagram that was made, or that went in the place of another: what it is, and how the user reaches it. */
       const madeLines = (created: CreatedDiagram): string[] => {
         if (created.before !== undefined) return replacedLines(created, created.before)
@@ -801,7 +817,10 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
               options.chat ? `The user can watch it at ${created.url}` : `A page that has it open shows this one. Its address: ${created.url}`,
             ]
       /** Keeps a whole document as the new diagram, and says after the two lines what it started from: no word from inside it. */
-      const startedFrom = async (client: ArchClient, document: ArchDocument, started: string) => say([...madeLines(await client.create({ name, id, document, replace }, door)), started].join('\n'))
+      const startedFrom = async (client: ArchClient, document: ArchDocument, started: string) => {
+        const created = await client.create(wearing({ name, id, document, replace }), door)
+        return say([...madeLines(created), started, ...brandSaid(created)].join('\n'))
+      }
       if (example !== undefined) {
         // The example is looked up before a server is asked for: a text that names none reaches no server.
         const document = await exampleSource(example)
@@ -826,7 +845,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           const named = drawn.pages.map((page, at) => (at === 0 ? name : nameOfPage(name, page.number)))
           if (replace) refuseReplacingItself(named.map((one, at) => (at === 0 && id !== undefined ? id : slugify(one))), ifRevision)
           const send = (at: number, asking: { dryRun?: true } = {}) =>
-            client.create({ name: named[at], id: at === 0 ? id : undefined, document: { ...drawn.pages[at].doc, name: named[at] }, replace, ...asking }, {
+            client.create(wearing({ name: named[at], id: at === 0 ? id : undefined, document: { ...drawn.pages[at].doc, name: named[at] }, replace, ...asking }), {
               ...door,
               door: named.length > 1 ? { ...REPLACE.door, otherName: (standing) => REPLACE.alone(drawn.pages[at].number, byFields(standing)) } : REPLACE.door,
             })
@@ -845,20 +864,21 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
               const failed = { number: drawn.pages[at].number, name: page }
               throw new Error(pageFailed(failed, error.message, lines, { after: isRefusal(error) ? named.length - at - 1 : undefined, again: replace ? 'the same call' : undefined }), { cause: error })
             })
-            lines.push(...madeLines(created))
+            lines.push(...madeLines(created), ...brandSaid(created))
           }
           // Of diagrams made from a file the answer says what was read of the file, and nothing after it.
           return say([...lines, '', ...drawn.lines].join('\n'))
         }
         const layering = layerOps(layers ?? [])
-        const batch = [...layering, ...(ops ?? [])]
-        const created = await client.create({ name, id, ops: batch.length > 0 ? batch : undefined, replace }, door)
+        const batch = [...layering, ...(ops ?? []), ...worn]
+        const created = await client.create({ name, id, ops: batch.length > 0 ? batch : undefined, replace, ...(dryRun && { dryRun }), ...(strict && { strict }) }, door)
+        // The layer operations are this tool's own; what the caller sent starts after them.
+        const own = (created.results ?? []).slice(layering.length)
+        if (dryRun) return say(triedText(created, own))
         const lines = madeLines(created)
         // A drawing that stood there already was not written again: there is nothing to tell of its operations.
         if (created.changed === false) return say(lines.join('\n'))
-        // The layer operations are this tool's own; what the caller sent starts after them.
-        const own = (created.results ?? []).slice(layering.length)
-        if (own.length > 0) lines.push('', appliedText({ ...created, results: own }))
+        if (own.length > 0) lines.push('', appliedSaid({ ...created, results: own }))
         else if (created.warnings.length > 0) lines.push('', 'Warnings:', ...created.warnings.map((warning) => `- ${warning}`))
         return say(lines.join('\n'))
       })
@@ -916,12 +936,14 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         pack: z.string().optional().describe('One pack: what it is, when to use it and what each of its shapes means; its folder (c4, kiro, ci-cd) or its name, or the id of an installed pack as "packs" lists it. Give nothing else with it.'),
         operations: z.boolean().optional().describe('true lists the operations of apply_ops: the rules that hold for all of them, then each operation in one line. Give nothing else with it.'),
         operation: z.string().optional().describe('One operation of apply_ops by its name (addShape, setScenario): what it does, its fields with "!" at a required one, and an example, then the rules of that operation where it has any. Give nothing else with it.'),
+        brands: z.boolean().optional().describe(BRANDS.list),
+        brand: z.string().optional().describe(BRANDS.one),
         patterns: z.boolean().optional().describe(PATTERN.list),
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ search, group, details, id, packs, pack, operations, operation, patterns }) => {
-      const asked = Object.entries({ patterns: patterns || undefined, packs: packs || undefined, pack, operations: operations || undefined, operation, search, group, details, id }).flatMap(([name, given]) => (given === undefined ? [] : [name]))
+    async ({ search, group, details, id, packs, pack, operations, operation, brands, brand, patterns }) => {
+      const asked = Object.entries({ patterns: patterns || undefined, packs: packs || undefined, pack, operations: operations || undefined, operation, brands: brands || undefined, brand, search, group, details, id }).flatMap(([name, given]) => (given === undefined ? [] : [name]))
       if (asked[0] === 'patterns') {
         if (asked.length > 1) throw new Error(PATTERN.listedAlone(asked[1]))
         // The patterns come with the app: they are listed with no question to a server.
@@ -932,6 +954,10 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         // The packs of the workspace are the server's to read; a pack of the app is answered with no question to it.
         const yours = (address: string): Promise<{ status: number; body: unknown }> => backend.call((client) => client.request('GET', address))
         return say(pack === undefined ? packsText(await listPacks(yours)) : packText(await findPack(pack, yours)))
+      }
+      if (asked[0] === 'brands' || asked[0] === 'brand') {
+        if (asked.length > 1) throw new Error(BRANDS.alone(asked[1]))
+        return say(await backend.call((client) => brandsText(client, brand)))
       }
       if (asked[0] === 'operations' || asked[0] === 'operation') {
         if (asked.length > 1) throw new Error(`"operation" gives one operation of apply_ops and "operations" lists them: ${asked[1] === 'operation' ? 'give one of the two' : `leave "${asked[1]}" out`}.`)
@@ -955,7 +981,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Apply operations',
       description:
-        'Change a diagram with a batch of operations: the general tool, for everything add_shapes and connect_shapes do not cover (updating, moving, removing, layers, settings, sub-diagrams, saved views, movies) and for doing many things in one step. Returns what each operation did, the ids it made and any warnings.\n\n' +
+        'Change a diagram with a batch of operations: the general tool, for everything add_shapes and connect_shapes do not cover (updating, moving, removing, layers, settings, sub-diagrams, saved views, movies) and for many things in one step. Returns what each operation did, the ids it made and any warnings.\n\n' +
         `Operations: ${OP_NAMES.join(', ')}.\n` +
         `Their fields are one call away: ${FIELDS_OF_ONE}; "operations": true lists every operation in one line, after the rules of every batch.\n\n` +
         `Rules to know before a first batch\n${RULES_FIRST.map((rule) => `- ${rule}`).join('\n')}\n\n` +
@@ -970,10 +996,11 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           .optional()
           .describe('Apply only if the diagram is still at this revision (from an earlier answer): guards against overwriting what the user changed meanwhile. Usually left out.'),
         dryRun: z.boolean().optional().describe('true: try the operations and say what they would do, without changing the diagram. Default false.'),
+        strict: z.boolean().optional().describe(STRICT.key),
       }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     },
-    async ({ id, ops, ifRevision, dryRun }) => onDiagram(id, async (client, name) => say(appliedText(await appliedWithPictures(client, ownChat, name, ops, ifRevision, dryRun === true)))),
+    async ({ id, ops, ifRevision, dryRun, strict }) => onDiagram(id, async (client, name) => say(appliedSaid(await appliedWithPictures(client, ownChat, name, ops, ifRevision, dryRun === true, strict === true)))),
   )
 
   server.registerTool(
@@ -981,7 +1008,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Add shapes',
       description:
-        'Add shapes to a diagram, several at once. Give each a "concept" (or a "kind") and a "label", and its "layer" when the diagram has several; "in" puts it inside a zone. Without a "position" a shape takes the next free spot: connect the shapes, then use layout_diagram. Returns the id of each shape (n1, n2…); later calls can name a shape by that id or by its label. "factory" says what a shape does in a run where that differs from its concept; "mark" gives what leaves it one look all the way (a colour, an icon, a form), so that a run shows where each piece came from. Other fields of the addShape operation (lift, rotation, flow, locked) are accepted as well. "parts" makes a shape of your own that stands in 3D, in place of a concept: box "size" [width, height, depth]; cylinder and cone [across, height]; sphere [across]; rod has "from", "to", "width" and no "at"; outline has "path" (SVG path data seen from above, inner sub-paths are holes) and "height", and its "at" is where the 0 0 of the path stands; "turn" [degrees about x, y, z], about "at". The figure is centred and fitted by itself. The answer says the size it was given; "size" beside "parts" makes it smaller or larger.' + MODEL.tool + ' Look at it with screenshot_diagram in "3d".',
+        'Add shapes to a diagram, several at once. Give each a "concept" (or a "kind") and a "label", and its "layer" when the diagram has several; "in" puts it inside a zone. Without a "position" a shape takes the next free spot: connect the shapes, then use layout_diagram. Returns the id of each shape (n1, n2…); later calls can name a shape by that id or by its label. "factory" says what a shape does in a run where that differs from its concept; "mark" gives what leaves it one look all the way (a colour, an icon, a form), so that a run shows where each piece came from. Other fields of the addShape operation (lift, rotation, flow, locked) are accepted as well. "parts" makes a shape of your own that stands in 3D, and takes a "concept": box "size" [width, height, depth]; cylinder and cone [across, height]; sphere [across]; rod has "from", "to", "width" and no "at"; outline has "path" (SVG path data seen from above, inner sub-paths are holes) and "height", and its "at" is where the 0 0 of the path stands; "turn" [degrees about x, y, z], about "at". The figure is centred and fitted by itself. The answer says the size it was given; "size" beside "parts" makes it smaller or larger.' + MODEL.tool + ' Look at it with screenshot_diagram in "3d".',
       inputSchema: z.strictObject({
         id: diagramId,
         shapes: z.array(shapeSchema).min(1).max(500).describe('The shapes to add, in order.'),
@@ -997,7 +1024,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       return onDiagram(id, async (client, name, connection) => {
         const stood = await modelStood(shapes, client, name, connection.workspace, (sent) => client.applyOps(name, opsOf(sent), undefined, true), options.readModel)
         const sent = stood?.shapes ?? shapes
-        const applied = appliedText(await appliedWithPictures(client, ownChat, name, opsOf(sent)), sent.map((shape) => shape.label ?? shape.concept ?? shape.kind))
+        const applied = appliedSaid(await appliedWithPictures(client, ownChat, name, opsOf(sent)), sent.map((shape) => shape.label ?? shape.concept ?? shape.kind))
         return say(stood === undefined ? applied : [...stood.said, applied].join('\n'))
       })
     },
@@ -1023,7 +1050,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         const ops: unknown[] = connections.map((connection) => ({ ...connection, ...inside, op: 'connect' }))
         // Asked for with the connectors, the layout is for a first draft: it arranges even when the check is clean.
         if (layout) ops.push({ op: 'layout', force: true, ...inside })
-        return say(appliedText(await client.applyOps(name, ops), connections.map((connection) => `${connection.from} → ${connection.to}`)))
+        return say(appliedSaid(await client.applyOps(name, ops), connections.map((connection) => `${connection.from} → ${connection.to}`)))
       }),
   )
 
@@ -1095,7 +1122,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         if (connectors !== undefined) op.connectors = connectors
         if (everywhere) op.everywhere = true
         if (diagram !== undefined) op.diagram = diagram
-        return say(appliedText(await appliedWithPictures(client, ownChat, name, [op], undefined, dryRun === true)))
+        return say(appliedSaid(await appliedWithPictures(client, ownChat, name, [op], undefined, dryRun === true)))
       }),
   )
 
@@ -1234,13 +1261,14 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           .optional()
           .describe('{ "day": 0 Monday to 6 Sunday, "hour": 0 to 24, "lasts": seconds (0: until the work has ended; a stream: 8 hours), "seed": a whole number (the same seed gives the same run) }.'),
         index: z.number().int().min(0).optional().describe('Its place among the diagram\'s scenarios, 0 first (the first is the one that runs by default).'),
+        strict: z.boolean().optional().describe(STRICT.key),
         diagram: insideOf,
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    async ({ id, diagram, ...fields }) =>
+    async ({ id, diagram, strict, ...fields }) =>
       onDiagram(id, async (client, name) => {
-        const applied = await client.applyOps(name, [{ op: 'setScenario', ...fields, ...(diagram === undefined ? {} : { diagram }) }])
+        const applied = await client.applyOps(name, [{ op: 'setScenario', ...fields, ...(diagram === undefined ? {} : { diagram }) }], undefined, false, strict === true)
         const made = applied.results[0]
         const head = [`${made?.created === false ? 'Changed' : 'Made'} scenario ${made?.id ?? ''} in ${showId(applied.id)} (now at revision ${applied.revision}).`, '', ...(made?.say ? [made.say, ''] : [])]
         // The properties the drawing keeps without knowing them, by name: said last, as every changing tool says them.
@@ -1265,7 +1293,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       inputSchema: z.strictObject({ id: diagramId, scenario: z.string().min(1).max(200).describe('The scenario: its name or id.') }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     },
-    async ({ id, scenario }) => onDiagram(id, async (client, name) => say(appliedText(await client.applyOps(name, [{ op: 'removeScenario', scenario }])))),
+    async ({ id, scenario }) => onDiagram(id, async (client, name) => say(appliedSaid(await client.applyOps(name, [{ op: 'removeScenario', scenario }])))),
   )
 
   server.registerTool(
@@ -1362,7 +1390,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         if (spacing !== undefined) op.spacing = spacing
         if (force) op.force = true
         if (diagram !== undefined) op.diagram = diagram
-        return say(appliedText(await client.applyOps(name, [op], undefined, dryRun === true)))
+        return say(appliedSaid(await client.applyOps(name, [op], undefined, dryRun === true)))
       }),
   )
 
@@ -1699,6 +1727,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       }),
   )
 
+  registerBrandTools(server, backend, onDiagram)
   registerExtensionTools(server, backend)
   registerSkillPages(server, SCHEME)
 
@@ -2465,6 +2494,13 @@ export const REPLACE = {
   alone: (page: number, ways: string): string => `Make each page in a call of its own, this one with "page": ${page} in "fromDrawio". ${ways}`,
   /** `id`: the one that two diagrams of the file would have. */
   itself: (id: string): string => `Two diagrams of this file would have the id "${id}", so nothing was made: the second would replace the first. Give a shorter "name" or another "id".`,
+} as const
+
+/** `strict`, for the tools that send operations. */
+export const STRICT = {
+  key: 'true: refuse the call where it would leave a warning, such as a story step that cannot happen. Every warning is listed and nothing is changed. What a layout or a fix left is not counted. Default false.',
+  /** `field`: "dryRun" or "strict"; `source`: the field that says what the diagram is made from instead of operations. */
+  ofOperations: (field: string, source: string): string => `"${field}" goes with "layers" and "ops", and not with "${source}".`,
 } as const
 
 /** The way on from an id that no diagram has, as the tools say it. */

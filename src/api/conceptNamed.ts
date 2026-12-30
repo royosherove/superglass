@@ -173,7 +173,7 @@ function pluralOfPartAsItsName(words: string[], concepts: readonly ConceptSpec[]
 }
 
 /** The concept a written id or name means, in the catalogue and in AWS's set; undefined for one that is in neither. */
-function conceptOf(written: string): ConceptSpec | undefined {
+export function conceptOf(written: string): ConceptSpec | undefined {
   // By id from the catalogue and from AWS's set, else by name: the catalogue's concept first where both have one,
   // and a service before a resource icon, which is named by its service and its part ("AWS Lambda: Lambda Function").
   // A name is the app's, or AWS's own where the app words it otherwise ("Amazon Simple Storage Service"). Two names

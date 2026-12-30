@@ -904,7 +904,6 @@ describe('what superglass new --from-open-factory refuses', () => {
       expect(answer.err.split('\n')[1]).toBe(`Run "${commandName()} new --help" for its options.`)
       return answer.err.split('\n')[0]
     }
-    expect(await usage(['new', 'Tickets', '--dry-run'])).toBe('superglass: --dry-run goes with --from-open-factory <folder>, --from-drawio <file> or --from <file>: it says what was read and makes nothing.')
     expect(await usage(['new', 'Tickets', '--leave-out', 'README.md'])).toBe('superglass: --leave-out goes with --from-open-factory <folder>: it names a file of the factory folder to leave unread.')
     expect(await usage(['new', '--from-open-factory', 'ticket-line', '--from-ops', 'ops.json', '--dry-run'])).toBe('superglass: Give either --from-ops or --from-open-factory, not both.')
     expect(await usage(['new', '--from-open-factory', ' ', '--dry-run'])).toBe('superglass: --from-open-factory needs a folder: the one that holds factory.yaml.')
@@ -916,7 +915,7 @@ describe('what superglass new --from-open-factory refuses', () => {
     expect(answer.exit).toBe(EXIT.usage)
     expect(answer.err.split('\n').slice(0, 3)).toEqual([
       'superglass: "new" needs 1 argument; got 0.',
-      'Usage: superglass new <name> [--from-ops <file|->] [--id <id>] [--file <path>] [--replace] [options]',
+      'Usage: superglass new <name> [--from-ops <file|->] [--strict] [--dry-run] [--id <id>] [--file <path>] [--replace] [options]',
       '       superglass new [<name>] --from-open-factory <folder> [--dry-run] [--leave-out <path>] [options]',
     ])
     expect((await said(['new', '--id', 'tickets'])).err.split('\n')[0]).toBe('superglass: "new" needs 1 argument; got 0.')

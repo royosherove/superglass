@@ -224,6 +224,8 @@ Options
   --remove-what-if <name>  take ONE what-if away, by its name or id
   --remove               remove the scenario
   --dry-run              with a change: say what would happen, change nothing
+  --strict               with a change: refuse it where it would leave a warning, such as a step that
+                         cannot happen, and change nothing
 ${GLOBAL_HELP}
                          (with --json: the scenario, or { results, warnings } for a change)
 
@@ -248,6 +250,7 @@ Examples
     'remove-what-if': { type: 'string' },
     remove: { type: 'boolean' },
     'dry-run': { type: 'boolean' },
+    strict: { type: 'boolean' },
   },
   positionals: [2, 2],
   run: async (ctx, args) => {
@@ -255,6 +258,7 @@ Examples
     const source = text(args, 'from')
     const remove = flag(args, 'remove') === true
     const dryRun = flag(args, 'dry-run') === true
+    const strict = flag(args, 'strict') === true
     const oneAtATime = oneAtATimeFields(args)
     if (source !== undefined && remove) throw new UsageError('Give either --from (to set the scenario) or --remove, not both.', 'scenario')
     if (oneAtATime && (source !== undefined || remove)) {
@@ -263,7 +267,7 @@ Examples
     const handle = await openDiagram(diagram, ctx.globals, ctx.io)
 
     if (source === undefined && !remove && !oneAtATime) {
-      if (dryRun) throw new UsageError('--dry-run goes with a change (--from, --add-step, --set-step, --remove-step, --remove-what-if or --remove): showing a scenario changes nothing anyway.', 'scenario')
+      if (dryRun || strict) throw new UsageError('--dry-run and --strict go with a change (--from, --add-step, --set-step, --remove-step, --remove-what-if or --remove): showing a scenario changes nothing anyway.', 'scenario')
       const listed = await handle.scenarios()
       const wanted = name.replace(/\s+/g, ' ').trim().toLowerCase()
       const found = listed.scenarios.find((scenario) => scenario.id === name) ?? listed.scenarios.find((scenario) => scenario.name.replace(/\s+/g, ' ').trim().toLowerCase() === wanted)
@@ -291,7 +295,7 @@ Examples
       const { op: _op, id: _id, scenario: _scenario, ...rest } = fields as Record<string, unknown>
       op = { ...rest, op: 'setScenario', scenario: name }
     }
-    const applied = await handle.apply([op], { dryRun })
+    const applied = await handle.apply([op], { dryRun, strict })
     // What a change of one step or one what-if tells (the operation's own sentences) is a paragraph of its own, before the scenario as it now is.
     const { say: told = '', ...result } = applied.results[0] ?? {}
     const line = applied.results[0] ? sentence(resultLine(result as OpResult)) : 'Nothing changed'

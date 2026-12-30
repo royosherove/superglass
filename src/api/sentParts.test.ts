@@ -34,7 +34,7 @@ describe('parts sent with an operation', () => {
 
   it.each([
     ['a kind', { kind: 'box' }, '"parts" makes a shape of your own that stands in 3D (kind "art"), so it cannot also be a box: leave "kind" out.'],
-    ['a concept', { concept: 'person' }, '"parts" stands in place of a concept: leave "concept" out. To let the shape take part in a run, give it a role with "factory".'],
+    ['a zone', { concept: 'boundary' }, '"boundary" is a zone, which holds shapes: a figure of parts is none. Leave "parts" or "concept" out.'],
     ['a drawing', { artSvg: '<svg/>' }, 'A shape has "parts" (it stands in 3D) or "artSvg" (a flat drawing), not both: leave one out.'],
     ['a picture', { image: 'data:image/png;base64,AAAA' }, 'A shape has "parts" or an "image", not both: leave one out.'],
   ])('refuses %s beside parts, by name', (_what, beside, sentence) => {
@@ -44,7 +44,7 @@ describe('parts sent with an operation', () => {
   it.each([
     ['several shapes', [{ id: 'n1', kind: 'art' }, { id: 'n2', kind: 'art' }], '"parts" belongs to one shape, and this operation names 2: change it one shape at a time.'],
     ['a shape of another kind', [{ id: 'n1', kind: 'box' }], '"parts" changes the figure of a shape of your own (kind "art"), and n1 is a box. For a new figure: addShape with "parts".'],
-    ['a shape that is a concept', [{ id: 'n1', kind: 'art', concept: 'ci' }], '"parts" changes the figure of a shape of your own, and n1 is the concept "ci", which the shape theme draws. For a new figure: addShape with "parts".'],
+    ['a shape that is a concept', [{ id: 'n1', kind: 'art', concept: 'ci' }], '"parts" changes the figure of a shape of your own, and n1 is the concept "ci", which the shape theme draws. To give it a body of its own and keep what it is, send "parts" and "concept" together.'],
   ] as const)('refuses new parts for %s', (_what, shapes, sentence) => {
     expect(refusalOf(LEGO_PERSON, {}, shapes)).toBe(sentence)
   })

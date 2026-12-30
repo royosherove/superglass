@@ -116,6 +116,7 @@ const WALKED: Record<string, ReadonlyArray<readonly string[]>> = {
   response: [['<file>']],
   embed: [['<file>']],
   undo: [['<file>']],
+  brand: [['from', 'walked', '--as', 'crumb', '--dir', '<folder>'], ['--dir', '<folder>'], ['show', 'crumb', '--dir', '<folder>'], ['remove', '<shape>', '--dir', '<folder>'], ['remove', 'crumb', '--dir', '<folder>']],
   delete: [['walked', '--dir', '<folder>']],
   open: [['<file>', '--print']],
   'add-layer': [['<file>', 'Above']],

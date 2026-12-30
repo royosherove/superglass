@@ -1,5 +1,6 @@
 import { hasOfficialArt } from '../art/registry'
 import { bodyParts, namesModel } from '../solid/body'
+import type { ShapeParts } from '../solid/parts'
 import { conceptById, createNode, KINDS } from './defaults'
 import type { ConceptSpec } from './defaults'
 import { cutTo } from './line'
@@ -121,6 +122,39 @@ function takeSort(node: NodeItem, to: NodeItem): void {
 }
 
 /**
+ * Gives a shape a figure of parts as its body. A shape that a kind or the shape theme drew takes the style of a
+ * figure where nobody changed its own; its name, its size and what it is stay.
+ */
+export function becomeFigure(docTheme: string, node: NodeItem, parts: ShapeParts): void {
+  if (node.kind !== 'art' || (node.concept !== undefined && node.artSvg === undefined && node.parts === undefined)) {
+    const { label, size } = node
+    adopt(node, { ...lookNow(docTheme, node), label }, { ...createNode({ parts, layerId: node.layerId }), label, size })
+    node.kind = 'art'
+    delete node.file
+  }
+  node.parts = parts
+  delete node.art
+  delete node.artSvg
+}
+
+/**
+ * Says what a shape with a body of its own is, and leaves that body, its size and its colours as they are. A
+ * name and a data flow that its old concept gave it become those of the new one. With no concept the shape is
+ * nothing in particular again, and keeps its name.
+ */
+export function takeMeaning(node: NodeItem, concept: ConceptSpec | undefined): void {
+  const was = conceptById(node.concept)
+  if (was && concept && node.label === was.label) node.label = concept.label
+  if (JSON.stringify(node.sim ?? {}) === JSON.stringify(was?.sim ?? {})) {
+    if (concept?.sim) node.sim = { ...concept.sim }
+    else delete node.sim
+  }
+  delete node.was
+  if (concept) node.concept = concept.id
+  else delete node.concept
+}
+
+/**
  * Lays another sort on a shape for the way it is written alone: outline, size, colours and picture follow where
  * nobody changed them. The label stays (but for the sign of a prompt, which goes and comes with its style), and
  * so does the data flow. `set`: what somebody set, by its names, though it reads as untouched.
@@ -143,6 +177,12 @@ export function turnBack(docTheme: string, node: NodeItem): boolean {
   if (was === undefined || node.concept === undefined) return false
   const sort = wasSort(was)
   if (typeof sort === 'string' && !conceptById(sort)) return false
+  // A figure was turned by its word alone.
+  if (bodyParts(node)) {
+    if (typeof sort === 'string') node.concept = sort
+    else delete node.concept
+    return true
+  }
   rewrite(docTheme, node, createNode({ ...wasChoice(was), theme: docTheme, layerId }), typeof was === 'object' && 'set' in was ? was.set : [])
   return true
 }
@@ -176,6 +216,12 @@ export function writeAs(docTheme: string, node: NodeItem, concept: ConceptSpec):
   if (node.concept === concept.id) return
   turnBack(docTheme, node)
   const was = node.concept ?? { kind: node.kind }
+  // A figure is drawn as it was: the notation says what it is, and its body stays.
+  if (bodyParts(node)) {
+    node.concept = concept.id
+    node.was = was
+    return
+  }
   const to = createNode({ concept: concept.id, theme: docTheme, layerId: node.layerId })
   const set = setAlike(node, lookNow(docTheme, node), to)
   rewrite(docTheme, node, to)

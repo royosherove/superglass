@@ -226,7 +226,7 @@ describe('updateShape takes "artSvg"', () => {
     const { doc, warnings } = applyOps(start(), [{ op: 'updateShape', shape: 'X', concept: 'database' }, { op: 'updateShape', shape: 'X', artSvg: NEW_SIGN }])
     expect(doc.nodes.X.concept).toBe('database')
     expect(doc.nodes.X.artSvg).toContain('#778899')
-    expect(warnings).toEqual(['ops[0] (updateShape): "X" is drawn as its concept now: its own picture went with this operation.'])
+    expect(warnings).toEqual(['ops[0] (updateShape): "X" is drawn as its concept now: its own picture went with this operation. To keep it, send "artSvg": "keep" beside "concept".'])
   })
 
   it('"concept": null beside a picture names no concept: the shape lets its concept go and keeps the new picture', () => {
@@ -261,7 +261,7 @@ describe('a shape with a picture of its own that takes a concept', () => {
     const { doc, warnings } = applyOps(start(), [{ op: 'updateShape', shape: 'X', concept: 'database' }])
     expect(doc.nodes.X.artSvg).toBeUndefined()
     expect(doc.nodes.X.concept).toBe('database')
-    expect(warnings).toEqual(['ops[0] (updateShape): "X" is drawn as its concept now: its own picture went with this operation.'])
+    expect(warnings).toEqual(['ops[0] (updateShape): "X" is drawn as its concept now: its own picture went with this operation. To keep it, send "artSvg": "keep" beside "concept".'])
   })
 
   it('is drawn as the concept in place of its parts too: the parts go, the answer says so, and the file reads back as the same drawing', () => {
@@ -269,7 +269,7 @@ describe('a shape with a picture of its own that takes a concept', () => {
     for (const concept of ['step', 'text-blocks-title', 'database', 'file-context']) {
       const { doc, warnings } = applyOps(figure, [{ op: 'updateShape', shape: 'X', concept }])
       expect(doc.nodes.X.parts).toBeUndefined()
-      expect(warnings).toContain('ops[0] (updateShape): "X" is drawn as its concept now: its parts went with this operation.')
+      expect(warnings).toContain('ops[0] (updateShape): "X" is drawn as its concept now: its parts went with this operation. To keep them, send "parts": "keep" beside "concept".')
       expect(readAgain(doc)).toMatchObject(READ_AS_WRITTEN)
     }
   })
@@ -278,8 +278,8 @@ describe('a shape with a picture of its own that takes a concept', () => {
     const figures = applyOps(start(), Array.from({ length: 5 }, (_, i) => ({ op: 'addShape', id: `figure${i}`, parts: LEGO_PERSON }))).doc
     const { warnings } = applyOps(figures, [{ op: 'updateWhere', shapes: { kind: 'art' }, set: { concept: 'step' } }])
     expect(warnings).toEqual([
-      'ops[0] (updateWhere): "X" is drawn as its concept now: its own picture went with this operation.',
-      ...[0, 1, 2].map((i) => `ops[0] (updateWhere): "figure${i}" is drawn as its concept now: its parts went with this operation.`),
+      'ops[0] (updateWhere): "X" is drawn as its concept now: its own picture went with this operation. To keep it, send "artSvg": "keep" beside "concept".',
+      ...[0, 1, 2].map((i) => `ops[0] (updateWhere): "figure${i}" is drawn as its concept now: its parts went with this operation.${i === 0 ? ' To keep them, send "parts": "keep" beside "concept".' : ''}`),
       'ops[0] (updateWhere): and 2 more shapes lost their parts the same way.',
     ])
   })
@@ -302,7 +302,7 @@ describe('a shape with a picture of its own that takes a concept', () => {
       const { doc, warnings } = applyOps(signs, [op])
       expect(Object.values(doc.nodes).filter((node) => node.artSvg !== undefined)).toHaveLength(0)
       expect(warnings.filter((line) => line.includes('own picture'))).toEqual([
-        `ops[0] (${op.op}): "X" is drawn as its concept now: its own picture went with this operation.`,
+        `ops[0] (${op.op}): "X" is drawn as its concept now: its own picture went with this operation. To keep it, send "artSvg": "keep" beside "concept".`,
         `ops[0] (${op.op}): "sign0" is drawn as its concept now: its own picture went with this operation.`,
         `ops[0] (${op.op}): "sign1" is drawn as its concept now: its own picture went with this operation.`,
         `ops[0] (${op.op}): and 4 more shapes lost their own picture the same way.`,

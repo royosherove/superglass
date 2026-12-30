@@ -1,0 +1,10 @@
+/* The list of the row "It is a" (FigureMeaning.tsx): the wrap's chooser in a panel beside its button. */
+
+.figure-meaning {
+  --wrap-list: min(46vh, 360px);
+  --wrap-list-least: 104px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: min(420px, calc(100vw - 24px));
+}

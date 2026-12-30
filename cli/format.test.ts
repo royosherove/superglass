@@ -85,6 +85,10 @@ describe('resultLine', () => {
     expect(resultLine({ ...arranged, ids: [...arranged.ids], layers: [...arranged.layers], rerouted: [...arranged.rerouted], bent: [...arranged.bent] })).toBe('arranged 1 layer (moved 2 shapes, chose sides for 1 connector, bent 2 connectors)')
   })
 
+  it('a layout counts the connectors whose words it moved along the line', () => {
+    expect(resultLine({ op: 'layout', ids: ['n1'], layers: ['l1'], findings: 0, labelsMoved: ['e2'] })).toBe('arranged 1 layer (moved 1 shape, moved the words of 1 connector along the line)')
+  })
+
   it('a layout counts the connectors that went back to automatic sides beside those it chose sides for', () => {
     const arranged: OpResult = { op: 'layout', ids: ['n1', 'n2', 'n3'], layers: ['l1', 'l2'], findings: 0, rerouted: ['e2'] }
     expect(resultLine({ ...arranged, sidesReset: ['e4', 'e7', 'e9'], sidesResetCount: 3 })).toBe('arranged 2 layers (moved 3 shapes, chose sides for 1 connector, 3 connectors back on automatic sides)')

@@ -31,8 +31,12 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       # Some runners cannot fetch Ubuntu's own packages (the fonts that Chromium asks for): the browser is then
-      # installed alone, and the libraries that the runner already has carry it.
-      - run: npm run e2e:install || npm run e2e:browser
+      # installed alone, and the libraries that the runner already has carry it. The same where they come so slowly
+      # that the job would meet its bound.
+      - run: npm run e2e:install
+        timeout-minutes: 4
+        continue-on-error: true
+      - run: npm run e2e:browser
       # The machine has no graphics card, so Chromium draws in software: its four processors carry two cases at a
       # time, and a case that fails is tried once more.
       - run: npm run e2e:smoke -- --workers=2 --retries=1

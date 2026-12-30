@@ -107,6 +107,7 @@ what the last three rows say it may not. What the app tells that chat by itself,
 | its words and each of its tool calls are shown beside the diagram | `say`, in one short sentence |
 | may not export a file, get the block that embeds a diagram in a web page, delete a diagram or open a browser window | `export_diagram`, `embed_diagram`, `delete_diagram`, `open_in_browser` / `superglass export`, `superglass embed`, `superglass delete`, `superglass open`: when asked |
 | may not send live events: what a system outside is doing, lit on the shapes it names for a moment, nothing saved | `send_live_events {id, events}` / one JSON event a line piped into `superglass live <id>`: `{"from":"A","to":"B"}` or `{"node":"A"}`, by the names written on the shapes; the command sends when its input ends, so run it once for each handful of events |
+| may not keep, replace or remove a brand of the workspace; it lays one that is there | `save_brand` / `superglass brand add <file.json> --as <id>`, `superglass brand remove <id>`: when asked |
 | cannot start or stop the server | `superglass serve --background`, `superglass stop`; the MCP tools start one when none runs |
 
 ## With neither tools nor the command: HTTP

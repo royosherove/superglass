@@ -1,6 +1,7 @@
 import { isShapeTheme, shapeThemes } from '../art/registry'
-import { didYouMean, Fields, isRecord, show } from '../api/fields'
+import { didYouMean, Fields, isRecord, LONGEST_ID, show } from '../api/fields'
 import type { Fail, Roads } from '../api/fields'
+import { conceptOf } from '../api/conceptNamed'
 import { readShapeFilter } from '../api/filterRead'
 import { DASHES, GRID_STYLES, LABEL_MODES } from '../model/choices'
 import { BACKGROUNDS, LINE_COLORS, PALETTE } from '../model/defaults'
@@ -13,7 +14,8 @@ import { TEXT_SIZE_BOUNDS } from '../model/textSize'
 import type { Color, NodeStyle } from '../model/types'
 import { ZONE_STRENGTH_BOUNDS } from '../model/zoneStrengths'
 import { TECH } from '../name.mjs'
-import { canvasOfBrand } from './brand'
+import { isCopiedShapeId } from '../packs/id'
+import { canvasOfBrand, keptOfBrand } from './brand'
 import type { Brand, BrandConnectors, BrandFont, BrandKept, BrandLayers, BrandRule, BrandSettings, BrandStyle } from './brand'
 import { readCorner, readFont, readFrame, readGlow, readIconMode, readLabelMode, readRadius, readTitleAs } from './fields'
 import { GLOW_BOUNDS } from './glow'
@@ -54,6 +56,25 @@ export interface BrandRead {
   faults: string[]
   /** What is laid otherwise than it is written, a sentence each. */
   warnings: string[]
+  /** The rules that ask for a shape that this copy of the app does not have, where such a rule is left out and is no fault (`readBrandKept`). */
+  left?: RuleLeft[]
+}
+
+/** A rule that was left out, by its place among the rules, the first being 1, and the concept that the catalogue here lacks. */
+export interface RuleLeft {
+  rule: number
+  concept: string
+}
+
+/** The most rules that were left out that a sentence names. */
+const LEFT_NAMED = 6
+
+/** What is said of rules that were left out; nothing where none was. */
+export function rulesLeftSays(left: readonly RuleLeft[] = []): string {
+  if (left.length === 0) return ''
+  const named = left.slice(0, LEFT_NAMED).map(({ rule, concept }) => `rule ${rule} (${show(concept)})`)
+  const more = left.length - named.length
+  return `${left.length === 1 ? '1 rule of the brand is' : `${left.length} rules of the brand are`} left out, for this copy has no such shape: ${named.join(', ')}${more > 0 ? ` and ${more} more` : ''}. What wears the brand keeps its colours.`
 }
 
 class Fault extends Error {}
@@ -62,6 +83,16 @@ class TooManyFaults extends Error {}
 /** What is wrong with a brand, told together. */
 class Faults {
   readonly said: string[] = []
+  readonly left: RuleLeft[] = []
+  /** The rule that is being read, the first being 1. */
+  rule = 0
+  /** Whether a rule for a shape that is not here is left out and no fault. */
+  readonly leavesOut: boolean
+
+  constructor(leavesOut: boolean) {
+    this.leavesOut = leavesOut
+  }
+
   readonly fail: Fail = (message) => {
     throw new Fault(message)
   }
@@ -225,6 +256,10 @@ const STYLE_ROADS: Roads = { picture: OF_ONE_SHAPE, pictureTile: OF_ONE_SHAPE, p
 const WHAT_IT_MEANS = 'It says what a connector means, so a brand leaves it as it is.'
 const CONNECTOR_ROADS: Roads = { dash: WHAT_IT_MEANS, arrowStart: WHAT_IT_MEANS, arrowEnd: WHAT_IT_MEANS }
 
+/** The first concept of a rule that the catalogue of this copy lacks. The id of a shape of a workspace's pack is none: it is kept as it is written, whether the pack is there or not. */
+const conceptAway = (written: unknown): string | undefined =>
+  [written].flat().find((one): one is string => typeof one === 'string' && one.trim() !== '' && !isCopiedShapeId(one) && conceptOf(one) === undefined)
+
 /** The rule of a brand as the model asks it; nothing where a part of it cannot be read: without that part it would hold for more shapes. */
 function readWhere(f: Fields, faults: Faults, takesNot: boolean): ShapeFilter | undefined {
   const before = faults.said.length
@@ -234,13 +269,18 @@ function readWhere(f: Fields, faults: Faults, takesNot: boolean): ShapeFilter | 
     if (!f.wrote(word)) continue
     const written = f.source()[word]
     if (Array.isArray(written) && written.length > BRAND_LIMITS.values) faults.tell(`"${path}${word}" holds ${written.length} values; a rule of a brand takes ${BRAND_LIMITS.values} at most.`)
-    else faults.attempt(() => Object.assign(where, readShapeFilter(new Fields({ [word]: written }, faults.fail, path), faults.fail, path, 0, { takesNot: false })))
+    else if (word === 'concept' && faults.leavesOut && conceptAway(written) !== undefined) {
+      faults.left.push({ rule: faults.rule, concept: conceptAway(written) ?? '' })
+      return undefined
+    } else faults.attempt(() => Object.assign(where, readShapeFilter(new Fields({ [word]: written }, faults.fail, path), faults.fail, path, 0, { takesNot: false })))
   }
   if (takesNot && f.isNull('not')) faults.tell(`"${path}not" must not be null: give it a rule, or leave it out.`)
   else if (takesNot) {
     const not = faults.attempt(() => f.object('not'))
+    const left = faults.left.length
     const excluded = not && readWhere(not, faults, false)
     if (excluded) where.not = excluded
+    if (faults.left.length > left) return undefined
   }
   faults.attempt(() => f.finish())
   return faults.said.length === before ? where : undefined
@@ -299,6 +339,7 @@ function readRules(f: Fields, own: readonly Swatch[], faults: Faults): BrandRule
   const rules: BrandRule[] = []
   written.forEach((one: unknown, at) => {
     const path = `shapes[${at}].`
+    faults.rule = at + 1
     if (!isRecord(one)) return faults.tell(`"shapes[${at}]" must be a rule, like { "where": {}, "style": { "fill": "teal" } }, not ${show(one)}.`)
     const rule = new Fields(one, faults.fail, path)
     const asked = faults.attempt(() => rule.object('where'))
@@ -381,12 +422,14 @@ function readPictures(f: Fields, judge: JudgePicture, faults: Faults, warnings: 
 /** Whether a brand's text is within its bytes. A text is never shorter in bytes than in letters, so a long one is not written out to be counted. */
 const withinBytes = (text: string): boolean => text.length <= BRAND_LIMITS.bytes && new TextEncoder().encode(text).length <= BRAND_LIMITS.bytes
 
+const TOO_LARGE_KEPT = `A drawing keeps the rules of its brand with each colour written out, and ${BRAND_LIMITS.bytes / 1024} KB of them at most: these come to more. Join rules that say the same in one, with a list in "where".`
+
 const nothing = (fault: string): BrandRead => ({ faults: [fault], warnings: [] })
 const NOT_JSON = 'A brand is JSON, and this text cannot be read as JSON.'
 const TOO_LARGE = `A brand holds ${BRAND_LIMITS.bytes / 1024} KB at most, its pictures too. A font is a file beside it.`
 
 /** The one way to every brand: held to its bytes, then read, and what ends the reading early leaves no brand. */
-function readHeld(value: unknown, read: (f: Fields, faults: Faults, warnings: string[]) => Brand | undefined): BrandRead {
+function readHeld(value: unknown, leavesOut: boolean, read: (f: Fields, faults: Faults, warnings: string[]) => Brand | undefined): BrandRead {
   if (!isRecord(value)) return nothing(`A brand must be an object, not ${show(value)}.`)
   let text: string
   try {
@@ -395,11 +438,11 @@ function readHeld(value: unknown, read: (f: Fields, faults: Faults, warnings: st
     return nothing(NOT_JSON)
   }
   if (!withinBytes(text)) return nothing(TOO_LARGE)
-  const faults = new Faults()
+  const faults = new Faults(leavesOut)
   const warnings: string[] = []
   try {
     const brand = read(new Fields(value, faults.fail), faults, warnings)
-    return { ...(brand && { brand }), faults: faults.said, warnings }
+    return { ...(brand && { brand }), faults: faults.said, warnings, ...(faults.left.length > 0 && { left: faults.left }) }
   } catch (error) {
     if (!(error instanceof TooManyFaults)) throw error
     return { faults: faults.said, warnings: [] }
@@ -409,9 +452,18 @@ function readHeld(value: unknown, read: (f: Fields, faults: Faults, warnings: st
 const readName = (f: Fields, faults: Faults): string | undefined =>
   faults.attempt(() => f.requiredText('name', 'what the brand is called', { max: BRAND_LIMITS.name, kept: 'name' }).trim())
 
-/** A brand as a file or an operation says it. */
-export function readBrand(value: unknown, judge: JudgePicture): BrandRead {
-  return readHeld(value, (f, faults, warnings) => {
+/** An id as long as one may be: what a drawing keeps of a brand of a workspace holds its id too. */
+const ANY_ID = 'x'.repeat(LONGEST_ID)
+
+/** Whether the copy of a brand that a drawing would keep is within the bytes of a brand: its colours are written out there, so it may be longer than what was sent. */
+const keepsWithin = (brand: Brand): boolean => withinBytes(JSON.stringify(keptOfBrand(brand, ANY_ID)))
+
+/**
+ * A brand as a file or an operation says it. `stands`: it was kept before, maybe by a copy of the app with more
+ * shapes, so a rule for one that is not here is left out (`left`) and the rest is taken.
+ */
+export function readBrand(value: unknown, judge: JudgePicture, stands = false): BrandRead {
+  return readHeld(value, stands, (f, faults, warnings) => {
     if (!FORMATS_READ.some((format) => format === f.peek('format'))) {
       faults.tell(`This is no brand: "format" must be "${BRAND_FORMAT}".`)
       return undefined
@@ -425,13 +477,14 @@ export function readBrand(value: unknown, judge: JudgePicture): BrandRead {
     const brand: Brand = { name: name ?? '', ...(own.length > 0 && { colours: Object.fromEntries(own.map(({ id, color }) => [id, color])) }), ...readParts(f, own, faults) }
     if (f.peek('pictures') !== undefined) brand.pictures = readPictures(f, judge, faults, warnings)
     faults.attempt(() => f.finish())
+    if (!keepsWithin(brand)) faults.tell(TOO_LARGE_KEPT)
     warnings.push(...doesNotRead(brand))
     return name === undefined ? undefined : brand
   })
 }
 
 /** A brand as the text of its file. */
-export function readBrandText(text: string, judge: JudgePicture): BrandRead {
+export function readBrandText(text: string, judge: JudgePicture, stands = false): BrandRead {
   if (!withinBytes(text)) return nothing(TOO_LARGE)
   let value: unknown
   try {
@@ -439,12 +492,12 @@ export function readBrandText(text: string, judge: JudgePicture): BrandRead {
   } catch {
     return nothing(NOT_JSON)
   }
-  return readBrand(value, judge)
+  return readBrand(value, judge, stands)
 }
 
-/** The copy of a brand that a drawing keeps in its settings (`keptOfBrand`): it holds no picture, so nobody is asked to judge one. */
+/** The copy of a brand that a drawing keeps in its settings (`keptOfBrand`): it holds no picture, so nobody is asked to judge one, and a rule for a shape that is not here is left out. */
 export function readBrandKept(value: unknown): Omit<BrandRead, 'brand'> & { brand?: BrandKept } {
-  return readHeld(value, (f, faults) => {
+  return readHeld(value, true, (f, faults) => {
     const id = faults.attempt(() => f.text('id', { max: BRAND_LIMITS.name, empty: false, asWritten: true, kept: 'name' }))
     const name = readName(f, faults)
     const parts = readParts(f, [], faults)

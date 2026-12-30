@@ -43,14 +43,15 @@ describe('addShape with "parts", by every door', () => {
     for (const by of ['api', 'cli', 'mcp'] as const) {
       const door = doors[by]
       expect(door.ok, door.text).toBe(true)
-      // The sentence is the operation's own (`say`), never a warning an agent might try to repair.
+      // The sentence is the operation's own (`say`). The one warning is of the connector: the figure has no concept.
+      const relation = expect.stringMatching(/^toLego is a relation, drawn dotted with no heads: "Lego person" takes no part in a run\./)
       if (by === 'mcp') {
         expect(door.text).toContain(`; ${SAID.replace(/\.$/, '')}`)
-        expect(door.text).not.toContain('Warnings:')
+        expect(door.text.split('Warnings:')[1].trim().split('\n')).toEqual([expect.stringContaining('toLego is a relation, drawn dotted with no heads')])
       } else {
         const answer = JSON.parse(door.text) as { warnings?: string[]; results: Array<{ op: string; say?: string }> }
         expect(answer.results.find((result) => result.op === 'addShape')?.say).toBe(by === 'cli' ? SAID.replace('screenshot_diagram in "3d"', `${commandName()} screenshot "${DIAGRAM}" --view 3d`) : SAID)
-        expect(answer.warnings ?? []).toEqual([])
+        expect(answer.warnings).toEqual([relation])
       }
       const { shape, connector } = figureIn(door.document)
       expect(shape).toMatchObject({ kind: 'art', label: 'Lego person', position: { x: 0, z: 400 }, size: { width: 120, depth: 147, height: 147 }, parts: partsOf(person) })
@@ -136,7 +137,7 @@ describe('updateShape with "parts", by every door', () => {
     const doors = await threeDoors(batch([{ op: 'updateShape', shape: 'CI', parts: person }]))
     for (const door of [doors.api, doors.cli, doors.mcp]) {
       expect(door.ok).toBe(false)
-      expect(door.text).toContain('For a new figure: addShape with')
+      expect(door.text).toContain('To give it a body of its own and keep what it is, send ')
     }
   })
 })
@@ -154,11 +155,11 @@ describe('an agent is told that parts exist, where it reads first', () => {
     const dir = await freshWorkspace()
     const tools = await toolsOfMcp(dir)
     const add = tools.find((tool) => tool.name === 'add_shapes')!
-    expect(add.description).toContain('"parts" makes a shape of your own that stands in 3D, in place of a concept: box "size" [width, height, depth]; cylinder and cone [across, height]; sphere [across]; rod has "from", "to", "width" and no "at"')
+    expect(add.description).toContain('"parts" makes a shape of your own that stands in 3D, and takes a "concept": box "size" [width, height, depth]; cylinder and cone [across, height]; sphere [across]; rod has "from", "to", "width" and no "at"')
     expect(add.inputSchema.properties?.shapes.items.properties.parts.description).toContain('{ "superglass": "shape/1", "parts": [ … ] }')
     // The fields of an operation are asked of no diagram: the id that the kit adds is left out.
     const fieldsOf = async (operation: string): Promise<string> => (await byMcp(dir, { tool: 'get_catalogue', args: { id: undefined, operation } })).text
-    expect(await fieldsOf('addShape')).toContain('parts (a shape of your own that stands in 3D, in place of a concept and a kind')
-    expect(await fieldsOf('updateShape')).toContain('parts (new parts for ONE shape that is a picture or a figure of its own')
+    expect(await fieldsOf('addShape')).toContain('parts (a shape of your own that stands in 3D, in place of a kind; "concept" beside it says what it is')
+    expect(await fieldsOf('updateShape')).toContain('parts ("keep" beside a new concept: the figure stays as it is drawn')
   })
 })

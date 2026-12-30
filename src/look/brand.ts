@@ -128,12 +128,21 @@ export function keptOfBrand(brand: Brand, id?: string): BrandKept {
 }
 
 /** Every diagram of a drawing as it stands, each once, with its id: each is a whole diagram, with its layers and its views. */
-const diagramsOf = (doc: ArchDocument): Array<{ id: ID | null; content: DiagramContent }> => liveDiagrams(doc) as Array<{ id: ID | null; content: DiagramContent }>
+export const diagramsOf = (doc: ArchDocument): Array<{ id: ID | null; content: DiagramContent }> => liveDiagrams(doc) as Array<{ id: ID | null; content: DiagramContent }>
 
-/** How often a shape, a connector or a layer is asked something when this brand is laid, or taken off: told before the work begins, from counts alone. */
+/** What a brand does with a shape, a connector or a layer beside its rules, counted in rules asked: by measure it takes as long as 40 of them. */
+export const THING_AS_RULES = 40
+
+/**
+ * How many rules are asked of the shapes when this brand is laid, or taken off, and what each thing takes beside
+ * them (`THING_AS_RULES`), once for the brand that is laid and once for the one that stood. Told before the work
+ * begins, from counts alone.
+ */
 export function brandWork(doc: ArchDocument, brand: Brand | 'none', kept?: BrandKept): number {
-  const rules = 1 + (brand === 'none' ? 0 : (brand.shapes?.length ?? 0)) + (kept?.shapes?.length ?? 0)
-  return diagramsOf(doc).reduce((all, { content }) => all + rules * Object.keys(content.nodes).length + Object.keys(content.edges).length + content.layers.length, 0)
+  const brands = Math.max(1, (brand === 'none' ? 0 : 1) + (kept ? 1 : 0))
+  const rules = (brand === 'none' ? 0 : (brand.shapes?.length ?? 0)) + (kept?.shapes?.length ?? 0)
+  const ofThing = THING_AS_RULES * brands
+  return diagramsOf(doc).reduce((all, { content }) => all + (rules + ofThing) * Object.keys(content.nodes).length + ofThing * (Object.keys(content.edges).length + content.layers.length), 0)
 }
 
 /* ------------------------------------------------------------ words */
@@ -141,25 +150,25 @@ export function brandWork(doc: ArchDocument, brand: Brand | 'none', kept?: Brand
 /** The style of a thing, its settings or what a brand says of it, asked word by word. */
 type Said = object
 /** Words that are one thing together: a colour with the two ends of its gradient. */
-type Group = readonly string[]
+export type Group = readonly string[]
 
 const FILL: Group = ['fill', 'fillFrom', 'fillTo', 'fillDirection']
 const CANVAS: Group = ['background', 'backgroundFrom', 'backgroundTo', 'backgroundDirection']
 const SHEET: Group = ['solid', 'outlineOnly']
 
-const SHAPE_GROUPS: readonly Group[] = [
+export const SHAPE_GROUPS: readonly Group[] = [
   FILL,
   ...['stroke', 'strokeWidth', 'dash', 'frame', 'titleAs', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'font', 'iconMode', 'opacity', 'fillOpacity', 'strokeOpacity', 'glow', 'radius', 'corner', 'labelMode'].map((word) => [word]),
 ]
-const CONNECTOR_GROUPS: readonly Group[] = ['color', 'width', 'opacity', 'fontSize', 'textColor', 'textBackground', 'font', 'glow'].map((word) => [word])
-const LAYER_GROUPS: readonly Group[] = [['color'], SHEET, ['sheetGlow'], ['sheetTint']]
+export const CONNECTOR_GROUPS: readonly Group[] = ['color', 'width', 'opacity', 'fontSize', 'textColor', 'textBackground', 'font', 'glow'].map((word) => [word])
+export const LAYER_GROUPS: readonly Group[] = [['color'], SHEET, ['sheetGlow'], ['sheetTint']]
 /** The words of the settings that are written as they are said. The shape theme and the size of the text on shapes turn every shape, and are laid by their own hands. */
-const SETTINGS_GROUPS: readonly Group[] = [CANVAS, ['gridColor'], ['gridStyle'], ['connectorFontSize'], ['labelMode']]
+export const SETTINGS_GROUPS: readonly Group[] = [CANVAS, ['gridColor'], ['gridStyle'], ['connectorFontSize'], ['labelMode']]
 
-const wordOf = (said: Said, word: string): unknown => (said as Record<string, unknown>)[word]
+export const wordOf = (said: Said, word: string): unknown => (said as Record<string, unknown>)[word]
 const same = (a: unknown, b: unknown): boolean => (typeof a === 'string' && typeof b === 'string' ? a.toLowerCase() === b.toLowerCase() : a === b)
-const sameIn = (group: Group, a: Said, b: Said): boolean => group.every((word) => same(wordOf(a, word), wordOf(b, word)))
-const says = (group: Group, words: Said): boolean => group.some((word) => wordOf(words, word) !== undefined)
+export const sameIn = (group: Group, a: Said, b: Said): boolean => group.every((word) => same(wordOf(a, word), wordOf(b, word)))
+export const says = (group: Group, words: Said): boolean => group.some((word) => wordOf(words, word) !== undefined)
 
 /** An object with the words of a group as another says them, and without those that it does not say. */
 function withGroup<T extends object>(item: T, group: Group, from: Said): T {
@@ -197,8 +206,8 @@ const spoken = (words: object | undefined): Record<string, unknown> => Object.fr
 /* ------------------------------------------------------------ shapes */
 
 /** What a drawing says of the shapes that come into it. */
-type ShapesComeIn = Pick<DocSettings, 'shapeTheme' | 'shapeFontSize'>
-const shapesComeIn = (doc: ArchDocument): ShapesComeIn => ({ shapeTheme: shapeThemeOf(doc), shapeFontSize: doc.settings.shapeFontSize })
+export type ShapesComeIn = Pick<DocSettings, 'shapeTheme' | 'shapeFontSize'>
+export const shapesComeIn = (doc: ArchDocument): ShapesComeIn => ({ shapeTheme: shapeThemeOf(doc), shapeFontSize: doc.settings.shapeFontSize })
 
 /** The style that a shape comes with in a drawing: that of its concept in the drawing's shape theme, else of its outline, its picture or its parts. */
 export function usualStyle(node: NodeItem, drawing: ShapesComeIn): NodeStyle {
@@ -216,7 +225,7 @@ const NAME_WORDS: ReadonlySet<string> = new Set(['textColor', 'fontSize', 'bold'
 const ZONE_WORDS_OF_STYLE: ReadonlySet<string> = new Set(['dash', 'frame', 'titleAs', 'fillOpacity', 'strokeOpacity'])
 
 /** Whether a word would show on this shape: a brand writes no other. */
-function shows(node: NodeItem, word: string): boolean {
+export function shows(node: NodeItem, word: string): boolean {
   if (hasOfficialArt(node)) return NAME_WORDS.has(word)
   if (FILL.includes(word)) return colourParts(node).background.field !== null
   if (word === 'iconMode') return takesIconMode(node)
@@ -227,6 +236,8 @@ function shows(node: NodeItem, word: string): boolean {
 /** A brand made ready to be asked, shape by shape. */
 interface Ready {
   rules: Array<{ holds: (node: NodeItem) => boolean; style: BrandStyle }>
+  /** What the rules say together of the shapes that are one thing to them, by `sortOf`: each made once. */
+  said: Map<string, Readonly<Record<string, unknown>>>
   /** The size of the text on shapes that the sizes of its rules are said beside. */
   textSize: number
   connectors: Record<string, unknown>
@@ -234,7 +245,7 @@ interface Ready {
 }
 
 /** A rule asks nothing of the diagram, so it is held against none. */
-const NO_DIAGRAM: DiagramContent = { layers: [], groundLayerId: '', nodes: {}, edges: {}, views: [] }
+export const NO_DIAGRAM: DiagramContent = { layers: [], groundLayerId: '', nodes: {}, edges: {}, views: [] }
 
 const READY = new WeakMap<object, Ready>()
 
@@ -243,6 +254,7 @@ function readied(brand: Brand | BrandKept): Ready {
   if (!ready) {
     ready = {
       rules: (brand.shapes ?? []).map(({ where, style }) => ({ holds: shapeTest(NO_DIAGRAM, where), style })),
+      said: new Map(),
       textSize: brand.settings?.shapeFontSize ?? SHAPE_TEXT_SIZE,
       connectors: spoken(brand.connectors),
       layers: spoken(brand.layers),
@@ -252,17 +264,35 @@ function readied(brand: Brand | BrandKept): Ready {
   return ready
 }
 
-/** What a brand says of one shape: its rules one over the other, as the words that the style would hold. */
-function saidOf(node: NodeItem, ready: Ready, usual: NodeStyle, drawing: ShapesComeIn): { words: Record<string, unknown>; official: boolean } {
-  let words: Record<string, unknown> = {}
+/** All that a rule can ask of a shape: two shapes that answer the same are one thing to every brand. */
+const sortOf = (node: NodeItem): string => JSON.stringify([node.kind, node.concept, conceptById(node.concept)?.group, node.state])
+
+/** The most sorts whose words a brand keeps in hand: a drawing has fewer, but for one whose every shape has a state of its own. */
+const MOST_SORTS = 2_000
+
+/** The rules of a brand that hold for a shape, one over the other, without the words that take something off. */
+function rulesOver(node: NodeItem, ready: Ready): Readonly<Record<string, unknown>> {
+  const sort = sortOf(node)
+  const made = ready.said.get(sort)
+  if (made) return made
+  const words: Record<string, unknown> = {}
   for (const { holds, style } of ready.rules) {
     if (!holds(node)) continue
     // A colour takes the place of a gradient, and a gradient that of a colour.
     if (FILL.some((word) => word in style)) for (const word of FILL) delete words[word]
-    words = { ...words, ...style }
+    Object.assign(words, style)
   }
-  const all = Object.keys(spoken(words))
-  words = Object.fromEntries(all.filter((word) => shows(node, word)).map((word) => [word, words[word]]))
+  // A mark that is to stay as the shape came is said without a value, so that no ink is laid beside the fill (`markBeside`).
+  const said = words.markColor === null ? { ...spoken(words), markColor: undefined } : spoken(words)
+  if (ready.said.size < MOST_SORTS) ready.said.set(sort, said)
+  return said
+}
+
+/** What a brand says of one shape: its rules one over the other, as the words that the style would hold. */
+function saidOf(node: NodeItem, ready: Ready, usual: NodeStyle, drawing: ShapesComeIn): { words: Record<string, unknown>; official: boolean } {
+  const said = rulesOver(node, ready)
+  const all = Object.keys(said)
+  let words: Record<string, unknown> = Object.fromEntries(all.filter((word) => shows(node, word)).map((word) => [word, said[word]]))
   const official = hasOfficialArt(node) && all.length > Object.keys(words).length
   if (typeof words.fillFrom === 'string' && typeof words.fillTo === 'string') {
     const style = withFillRun({ ...usual, fillDirection: undefined }, { from: words.fillFrom, to: words.fillTo, direction: words.fillDirection as FillDirection | undefined })
@@ -275,12 +305,22 @@ function saidOf(node: NodeItem, ready: Ready, usual: NodeStyle, drawing: ShapesC
   return { words, official }
 }
 
-/** The mark on a picture whose fill a brand lays takes the automatic ink, as with any hand that chooses a background; nothing where the brand says the mark itself. */
+/** The mark on a picture whose fill a brand lays takes the automatic ink, as with any hand that chooses a background; nothing where the brand says the mark itself, or that it stays as it came. */
 function markBeside(node: NodeItem, words: Record<string, unknown>, usual: NodeStyle): Said {
-  if (typeof words.fill !== 'string' || words.markColor !== undefined || sameIn(FILL, words, usual)) return {}
+  if (typeof words.fill !== 'string' || 'markColor' in words || sameIn(FILL, words, usual)) return {}
   const { fill: _fill, ...mark } = backgroundPatch({ ...node, style: usual }, words.fill) ?? {}
   return mark
 }
+
+/** What the brand that a drawing keeps lays on one of its shapes, the mark on it too. */
+export function laidByKept(kept: BrandKept, node: NodeItem, drawing: ShapesComeIn): object {
+  const usual = usualStyle(node, drawing)
+  const { words } = saidOf(node, readied(kept), usual, drawing)
+  return { ...markBeside(node, words, usual), ...words }
+}
+
+/** Whether the mark on a shape has the ink that came with the fill of the shape, so that nobody chose it. */
+export const markCameWithFill = (node: NodeItem, usual: NodeStyle): boolean => sameIn(['markColor'], node.style, { ...usual, ...markBeside(node, { fill: node.style.fill }, usual) })
 
 function shapePeeled(node: NodeItem, ready: Ready, drawing: ShapesComeIn): NodeItem {
   const usual = usualStyle(node, drawing)
@@ -317,7 +357,7 @@ function shapeLaid(node: NodeItem, ready: Ready, drawing: ShapesComeIn, canvas: 
 /* ------------------------------------------------------------ connectors and layers */
 
 /** A connector that names a Sankey is drawn as a band, in the colours of its bars. */
-const isBand = (edge: EdgeItem): boolean => typeof edge.sankey === 'string'
+export const isBand = (edge: EdgeItem): boolean => typeof edge.sankey === 'string'
 
 function connectorPeeled(edge: EdgeItem, ready: Ready): EdgeItem {
   if (isBand(edge)) return edge
@@ -345,7 +385,7 @@ function connectorLaid(edge: EdgeItem, ready: Ready, canvas: readonly Color[], c
 }
 
 /** A layer comes in one of the stock colours, whichever was next. */
-const isUsualLayer = (group: Group, layer: Said): boolean => (group[0] === 'color' ? LAYER_COLORS.some((stock) => same(stock, wordOf(layer, 'color'))) : !says(group, layer))
+export const isUsualLayer = (group: Group, layer: Said): boolean => (group[0] === 'color' ? LAYER_COLORS.some((stock) => same(stock, wordOf(layer, 'color'))) : !says(group, layer))
 
 function layerLaid(layer: Layer, ready: Ready, count?: BrandCount): Layer {
   const laid = laidOn(layer, LAYER_GROUPS, ready.layers, isUsualLayer)
@@ -506,12 +546,12 @@ export function applyBrand(doc: ArchDocument, brand: Brand | 'none', kept?: Bran
 }
 
 /** A drawing that was turned dark or neon, as it was drawn. */
-function undressed(doc: ArchDocument): ArchDocument {
+export function undressed(doc: ArchDocument): ArchDocument {
   const turn = applyLook(doc, 'none', keptOf(doc.settings))
   return { ...turn.doc, settings: withKept(turn.doc.settings, turn.kept) }
 }
 
-const mainViews = (doc: ArchDocument): ArchDocument['views'] => diagramsOf(doc).flatMap(({ id, content }) => (id === null ? content.views : []))
+export const mainViews = (doc: ArchDocument): ArchDocument['views'] => diagramsOf(doc).flatMap(({ id, content }) => (id === null ? content.views : []))
 
 /* ------------------------------------------------------------ what is made later */
 

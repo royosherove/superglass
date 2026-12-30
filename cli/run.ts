@@ -6,8 +6,9 @@ import { flag, joinNegativeValues, text } from './args'
 import type { Parsed } from './args'
 import { normalizeServerUrl } from './client'
 import { GLOBAL_OPTIONS } from './command'
-import type { Command, CommandGroup, Context } from './command'
+import type { Command, CommandGroup, Context, Outcome } from './command'
 import { agentCommand } from './commands/agentBench'
+import { brandCommand } from './commands/brandCommand'
 import { catalogueCommand } from './commands/catalogue'
 import { connectAgentCommand } from './commands/connectAgent'
 import { describeCommand } from './commands/describe'
@@ -56,7 +57,7 @@ import { OPS } from './vocabulary'
  */
 export const LONGEST_ARGUMENT = 65_536
 
-export const COMMANDS: readonly Command[] = [...diagramCommands, exampleCommand, ...fileCommands, ...drawingCommands, sankeyCommand, viewCommand, liveCommand, ...factoryCommands, ...outputCommands, embedCommand, catalogueCommand, ...extendCommands, waysToExtendCommand, ...packCommands, ...hostCommands, ...runningCommands, versionCommand, updateCommand, connectAgentCommand, agentCommand, patternCommand, scaffoldCommand, drawFromCommand, describeCommand]
+export const COMMANDS: readonly Command[] = [...diagramCommands, brandCommand, exampleCommand, ...fileCommands, ...drawingCommands, sankeyCommand, viewCommand, liveCommand, ...factoryCommands, ...outputCommands, embedCommand, catalogueCommand, ...extendCommands, waysToExtendCommand, ...packCommands, ...hostCommands, ...runningCommands, versionCommand, updateCommand, connectAgentCommand, agentCommand, patternCommand, scaffoldCommand, drawFromCommand, describeCommand]
 
 const GROUPS: ReadonlyArray<{ group: CommandGroup; title: string }> = [
   { group: 'Diagrams', title: 'Diagrams' },
@@ -225,6 +226,9 @@ function addressGiven(written: string | undefined, command: string): string | un
 }
 
 /** Runs one command line. Returns the exit code; never throws and never exits the process. */
+/** What `--json` prints: the answer of the command, with the step that may come next. */
+const withNext = ({ json, next }: Outcome): unknown => (next === undefined || typeof json !== 'object' || json === null ? json : { ...json, next: { id: next.id, say: next.say } })
+
 export async function run(argv: readonly string[], streams: Io): Promise<ExitCode> {
   const io = inLettersAlone(streams)
   // Known before anything is parsed, so that even a mistyped command line fails in the form that was asked for.
@@ -281,12 +285,13 @@ export async function run(argv: readonly string[], streams: Io): Promise<ExitCod
     }
     if (outcome === null) return EXIT.ok
     if (ctx.json) {
-      io.out(jsonSaid(outcome.json, 2))
+      io.out(jsonSaid(withNext(outcome), 2))
     } else {
       io.out(outcome.text)
       for (const warning of outcome.warnings ?? []) io.err(`Warning: ${warning}`)
       const kept = keptSaid(outcome.kept)
       if (kept !== undefined) io.err(kept)
+      if (outcome.next !== undefined) io.err(outcome.next.say)
     }
     return outcome.exit ?? EXIT.ok
   } catch (error) {

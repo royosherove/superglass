@@ -1,5 +1,7 @@
 import { conceptById } from '../model/defaults'
 import { subDiagramsOf } from '../model/diagrams'
+import { noteCopy, OUTERMOST } from '../model/copyNote'
+import { isOriginalId } from '../model/copyPrint'
 import { withoutRefs } from '../model/factory'
 import { layInsideCopy } from '../model/insideCopy'
 import type { InsideCopied, InsideRefused, LeftOut } from '../model/insideCopy'
@@ -59,10 +61,10 @@ const ELSEWHERE_WHOLE = 'A drawing that is not in the workspace goes in whole, a
 /** The most warnings of a sent drawing's reader that one answer repeats. */
 const MOST_READER_WARNINGS = 20
 
-const count = (amount: number, one: string): string => `${amount.toLocaleString('en-US')} ${one}${amount === 1 ? '' : 's'}`
+export const count = (amount: number, one: string): string => `${amount.toLocaleString('en-US')} ${one}${amount === 1 ? '' : 's'}`
 
 /** The words of a list with "and" before the last. */
-const inWords = (parts: readonly string[]): string => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`)
+export const inWords = (parts: readonly string[]): string => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`)
 
 interface Original {
   doc: ArchDocument
@@ -102,7 +104,7 @@ function noOriginal(shape: NodeItem): string {
 }
 
 /** How many shapes, connectors and diagrams an original holds. */
-function thingsIn(doc: ArchDocument): number {
+export function thingsIn(doc: ArchDocument): number {
   return liveDiagrams(doc).reduce((sum, { content }) => sum + 1 + Object.keys(content.nodes).length + Object.keys(content.edges).length, 0)
 }
 
@@ -123,7 +125,7 @@ function refused(answer: InsideRefused, { doc: original }: Original, phase: stri
 }
 
 /** Takes the diagrams out that no shape opens any more, with what the stories say of them, and answers how many shapes went. */
-function takeOut(doc: ArchDocument, freed: readonly ID[]): number {
+export function takeOut(doc: ArchDocument, freed: readonly ID[]): number {
   let shapes = 0
   for (const id of freed) {
     const diagram = subDiagramsOf(doc)[id]
@@ -214,6 +216,8 @@ export function insertDiagramBy(f: Fields, door: InsertDoor): { id: ID; ids: ID[
   const gone = takeOut(doc, freed)
   const diagrams = [answer.id, ...answer.inside.map(({ id }) => id)].map((id) => subDiagramsOf(doc)[id])
   door.laid(diagrams)
+  // What came from the workspace remembers from where. Nothing is known of a drawing that was sent.
+  if (isOriginalId(original.id)) noteCopy(doc, new Map(diagrams.map((diagram, at) => [at === 0 ? OUTERMOST : answer.inside[at - 1].from, diagram])), { of: original.id, phase: phase === undefined ? undefined : answer.phase?.name, named: name !== undefined })
   const { say: letGo } = door.letGo()
   return {
     id: answer.id,

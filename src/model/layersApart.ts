@@ -32,8 +32,8 @@ const ROOM_BETWEEN = 120
 /** How far down the page each layer goes, by its id. A layer that stays is not in it. */
 type Offsets = ReadonlyMap<ID, number>
 
-/** The layers of each floor of a diagram, the top floor first. */
-function floorsOf(content: DiagramContent, read: SankeysRead): ID[][] {
+/** The layers of each floor of a diagram, the top floor first: those that the flat view keeps in one picture when it lays the layers apart. */
+export function floorsOf(content: DiagramContent, read: SankeysRead = readSankeys(content)): ID[][] {
   const floors = storeyRuns(content.layers).reverse().map((storey) => storey.map((layer) => layer.id))
   for (const { id } of sankeysOf(content)) {
     const holding = new Set(read.barsOf(id).map((bar) => bar.layerId))

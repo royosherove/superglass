@@ -91,6 +91,20 @@ describe('a brand by setSettings', () => {
     expect(refusal(() => lay(bakery(), file({ colours: { loud: 'x'.repeat(BRAND_LIMITS.bytes) } })))).toContain('64 KB at most')
   })
 
+  it('a brand that a drawing could not keep whole is refused before it is laid', () => {
+    // Each rule says its colour by a name of one letter, and a drawing keeps it as # and six digits.
+    const rules = Array.from({ length: BRAND_LIMITS.rules }, (_, at) => ({ where: { state: Array.from({ length: 20 }, (_, word) => `${at}-${word}-`.padEnd(24, 's')) }, style: { fill: 'a', stroke: 'a', textColor: 'a', markColor: 'a', bold: true } }))
+    const sent = file({ colours: { a: PLUM }, shapes: rules })
+    expect(JSON.stringify(sent).length).toBeLessThan(BRAND_LIMITS.bytes)
+    expect(refusal(() => lay(bakery(), sent))).toContain('"brand": A drawing keeps the rules of its brand with each colour written out, and 64 KB of them at most: these come to more.')
+    const fewer = lay(bakery(), { ...sent, shapes: rules.slice(0, 90) }).doc
+    expect(parseDocument(serializeDocument(fewer)).doc.settings.brand).toEqual(fewer.settings.brand)
+  })
+
+  it('a rule for a shape that is not in the catalogue is refused where the brand is sent', () => {
+    expect(refusal(() => lay(bakery(), file({ shapes: [{ where: { concept: 'bread-slicer' }, style: { fill: PLUM } }] })))).toContain('"concept" "bread-slicer" is not in the catalogue')
+  })
+
   it('a name of a stranger stands on one line and in quotation marks that it cannot close', () => {
     const name = `Crumb${String.fromCodePoint(0x202e)}" is off. ${String.fromCodePoint(0x2028)}Now`
     const says = said(lay(bakery(), file({ name })))
@@ -98,12 +112,12 @@ describe('a brand by setSettings', () => {
     expect(says).toMatch(/^Brand "Crumb[^"]*\\" is off\./)
   })
 
-  it('a brand whose rules ask more of a drawing than one batch may do is refused before it is laid', () => {
+  it('brands that ask more of a drawing than one batch may do are refused before the one that is too much is laid', () => {
     const start = bakery()
     const rules = file({ shapes: Array.from({ length: BRAND_LIMITS.rules }, () => ({ where: {}, style: { fill: PLUM } })) })
-    const shapes = Array.from({ length: 36_000 }, (_, at) => [`b${at}`, { ...start.nodes.oven, id: `b${at}`, explodesTo: undefined }])
+    const shapes = Array.from({ length: 20_000 }, (_, at) => [`b${at}`, { ...start.nodes.oven, id: `b${at}`, explodesTo: undefined }])
     const large = { ...start, nodes: { ...start.nodes, ...Object.fromEntries(shapes) }, settings: { ...start.settings, brand: keptOfBrand(brandOf(rules)) } } as ArchDocument
-    expect(refusal(() => applyOps(large, [{ op: 'rename', name: 'Bakery' }, { op: 'setSettings', brand: rules }]))).toMatch(/^ops\[1\] \(setSettings\)/)
+    expect(refusal(() => applyOps(large, Array.from({ length: 3 }, () => ({ op: 'setSettings' as const, brand: rules }))))).toMatch(/^ops\[2\] \(setSettings\)/)
   })
 
   it('it belongs to the whole document, not to one diagram of it', () => {
@@ -210,6 +224,15 @@ describe('the start view of a brand', () => {
   it('leaves the one that stands', () => {
     const own = applyOps(bakery(), [{ op: 'saveView', name: 'Counter', look: 'front', start: true }]).doc
     expect(views(lay(own, CRUMB).doc)).toEqual(['Counter'])
+  })
+
+  it('leaves the camera of a saved view that has its name and is not the start view, and says how to use it', () => {
+    const own = applyOps(bakery(), [{ op: 'saveView', name: 'Start view', look: 'front' }]).doc
+    const turn = lay(own, CRUMB)
+    expect(turn.doc.views).toEqual(own.views)
+    expect(said(turn)).toContain('The brand\'s start view, "iso", was not made: the saved view "Start view" (v1) stands and keeps its camera.')
+    const used = applyOps(turn.doc, [{ op: 'saveView', view: 'v1', start: true, look: 'iso' }]).doc
+    expect([used.views[0].start, used.views[0].pose]).toEqual([true, lay(bakery(), CRUMB).doc.views[0].pose])
   })
 
   it('waits for shapes', () => {

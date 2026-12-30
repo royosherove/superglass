@@ -82,4 +82,16 @@ describe('the brand that a drawing keeps, in a file', () => {
     expect(said).toHaveLength(1)
     expect(said[0]).toContain('"brand" could not be read whole, and what could not be read was left out: ')
   })
+
+  it('a rule for a shape that this copy does not have is left out and named, and the other rules stay', () => {
+    const red = { fill: '#b5482a' }
+    const { brand, said } = read({ name: 'Crumb', shapes: [{ where: { concept: ['bread-slicer', 'database'] }, style: red }, { where: { concept: 'database' }, style: red }, { where: { not: { concept: 'dough-hook' } }, style: red }] })
+    expect(brand).toEqual({ name: 'Crumb', shapes: [{ where: { concept: ['database'] }, style: red }] })
+    expect(said).toEqual(['Settings: "brand": 2 rules of the brand are left out, for this copy has no such shape: rule 1 ("bread-slicer"), rule 3 ("dough-hook"). What wears the brand keeps its colours.'])
+  })
+
+  it('a rule for a shape of a pack of the workspace stays, whether the pack is there or not', () => {
+    const shapes = [{ where: { concept: ['x-bakery.oven'] }, style: { fill: '#b5482a' } }]
+    expect(read({ name: 'Crumb', shapes })).toEqual({ brand: { name: 'Crumb', shapes }, said: [], keptUnread: false })
+  })
 })

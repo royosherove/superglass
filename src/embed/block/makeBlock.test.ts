@@ -19,6 +19,13 @@ const attributeOf = (diagram: object, options?: BlockOptions): string => {
   return div.slice(OPENS.length, OPENS.length + length)
 }
 
+it('leaves out what a diagram inside a shape remembers of its original: a page is in no workspace', () => {
+  const copy = { id: 'g1', name: 'Oven', nodes: { dough: { label: 'Dough' } } }
+  const drawing = { ...DIAGRAM, diagrams: { g1: { ...copy, copyOf: 'made-in-march', copyPhase: 'Later', copyPrint: 'n:salary=3a3653bf' }, g2: { ...copy, id: 'g2', copyLevel: 'g7', copyPrint: 'n:x=00000000' } } }
+  expect(blockOf(drawing).block).toBe(blockOf({ ...DIAGRAM, diagrams: { g1: copy, g2: { ...copy, id: 'g2' } } }).block)
+  expect(drawing.diagrams.g1.copyOf).toBe('made-in-march')
+})
+
 /** What no text of the attribute writes as itself: the five marks that HTML reads as more than a letter, then the dollar sign, the backtick and the percent sign. */
 const READ_AS_MORE = new RegExp(`[${marks(0x26, 0x27, 0x3c, 0x3e, 0x3d, 0x24, 0x60, 0x25)}]`)
 

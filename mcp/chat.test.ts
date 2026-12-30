@@ -75,8 +75,8 @@ const descriptionOf = (tools: Tools, name: string): string => tools.find((tool) 
 const written = (text: string): number => JSON.stringify(text).length - 2
 
 describe('without --chat', () => {
-  it('the server is what it was: 36 tools and its instructions', () => {
-    expect(all).toHaveLength(36)
+  it('the server is what it was: 37 tools and its instructions', () => {
+    expect(all).toHaveLength(37)
     expect(outside.getInstructions()).toBe(INSTRUCTIONS)
   })
 
@@ -154,6 +154,7 @@ describe('with --chat, the names of CHAT_TOOLS and the id of a chat', () => {
       delete_diagram: { id },
       open_in_browser: { id },
       send_live_events: { id, events: [] },
+      save_brand: { id: 'crumb', remove: true },
     }
     expect(Object.keys(calls).sort()).toEqual([...DENIED_TOOLS].sort())
     const windows = opened.length

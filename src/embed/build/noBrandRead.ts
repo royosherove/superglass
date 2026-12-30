@@ -14,6 +14,7 @@ export const BRAND_LIMITS: typeof App.BRAND_LIMITS = { bytes: 65536, colours: 60
 export const BRAND_FORMAT: typeof App.BRAND_FORMAT = `${TECH.fileMark.written}-brand`
 export const BRAND_VERSION: typeof App.BRAND_VERSION = 1
 
+export const rulesLeftSays: typeof App.rulesLeftSays = () => ''
 export const readBrandKept: typeof App.readBrandKept = () => ({ faults: [], warnings: [] })
 export const readBrand: typeof App.readBrand = cannot
 export const readBrandText: typeof App.readBrandText = cannot

@@ -8,11 +8,13 @@ import { applyOps, checkAnswer, createFromOps, summarize, withKeptRun, withKeptR
 import type { CheckAnswer, CheckAsked, OpResult } from '../src/api'
 import type { ApplyOptions } from '../src/api/ops'
 import type { DocumentSummary } from '../src/api'
-import { namesOriginals, originalId, readOriginals } from '../src/api/originals'
+import { withEqualJoined } from '../src/api/equalWarnings'
+import { namesOriginals, originalId, readOriginals, updatesCopies } from '../src/api/originals'
 import type { Originals } from '../src/api/originals'
 import { isFoundId, isPlainId, LONGEST_FOUND_ID, LONGEST_ID, show, showId, showLines } from '../src/api/fields'
 import { inPlaceOf } from '../src/api/inPlaceOf'
 import { aLetterAway, noDiagramSaid } from '../src/api/missingDiagram'
+import type { NextFacts } from '../src/api/next'
 import { endedWith, NONE_CHANGED, NONE_MADE, NONE_REPLACED } from '../src/api/refusedEnds'
 import type { CameOfIt } from '../src/api/refusedEnds'
 import { takenSaid } from '../src/api/takenId'
@@ -28,6 +30,7 @@ import type { ArchDocument, RunSummary } from '../src/model/types'
 import { DocumentError, keptNamed, LIMITS, parseDocument, serializeDocument } from '../src/model/validate'
 import type { KeptNamed, ParsedDocument } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
+import { brandsOf } from './brands'
 import { DIAGRAM_FILE_BYTES } from './diagramBytes'
 import { askToKeepReplaced, depth, forget, keepReplaced, remember, saidOfAStep, stepBack, stepBackFromShut, withWayOut } from './history'
 import { failureFromWorkspaceOn } from './pathFromWorkspace'
@@ -97,6 +100,7 @@ interface Built {
   doc: ArchDocument
   warnings: string[]
   results?: OpResult[]
+  next?: NextFacts
 }
 
 /** The refusal of a diagram whose file the reader refuses as too large, with the way out where one stands (`withWayOut`): `undo` steps back from it all the same. */
@@ -153,6 +157,8 @@ export interface WriteOptions {
   by?: string
   /** Work out what the change would do and report it, without changing anything. */
   dryRun?: boolean
+  /** Operations: refuse them where they would leave a warning. */
+  strict?: boolean
   /**
    * Operations: the interface the person the change is for works in, so that `connect` draws a connector as
    * that interface would (ai-factory-spec.md, 12.1). Absent: AI factory, the app's default.
@@ -170,8 +176,10 @@ export interface NewDiagram {
   ops?: readonly unknown[]
   /** Where the id is taken: put the new drawing in the place of the one that has it, as a step that `undo` takes back. */
   replace?: boolean
-  /** With `replace`: work out what would become of it and answer that, or refuse as the call in earnest would, and write nothing. */
+  /** Work out what would be made, or with `replace` what would become of the one that stands: answer that, or refuse as the call in earnest would, and write nothing. */
   dryRun?: boolean
+  /** With `ops`: refuse them where they would leave a warning. */
+  strict?: boolean
 }
 
 /** What became of a new drawing that was sent with `replace`. */
@@ -550,6 +558,12 @@ export class Workspace {
     }
   }
 
+  /** A drawing that no file holds, as it would be read back: refused where the reader of its file would refuse it. */
+  private static unwritten({ doc, warnings }: Pick<Built, 'doc' | 'warnings'>): Entry {
+    const reread = Workspace.readAsWritten(serializeDocument(flattenToRoot(doc)))
+    return { doc: reread.doc, revision: 0, mtimeMs: Date.now(), size: 0, warnings: [...warnings, ...reread.warnings], asRead: reread, kept: reread.kept }
+  }
+
   private static stored(id: string, entry: Entry): StoredDiagram {
     return { id, document: entry.doc, revision: entry.revision, modified: Workspace.stamp(entry), warnings: entry.warnings, ...keptNamed(entry.kept) }
   }
@@ -648,10 +662,11 @@ export class Workspace {
   }
 
   /** What a batch for the diagram `itself` is told of this workspace: the folder of its packs, whether it has a diagram of an
-   * id, which other diagram a text is the id or the name of, and the diagrams that the batch puts inside shapes.
+   * id, which other diagram a text is the id or the name of, the diagrams that the batch puts inside shapes, and
+   * the brands that it can name.
    */
-  private known(itself: string | null, originals?: Originals): Pick<ApplyOptions, 'packsOf' | 'hasDiagram' | 'diagramCalled' | 'originals'> {
-    return { packsOf: this.dir, hasDiagram: (id) => this.exists(id), diagramCalled: (text) => this.otherCalled(text, itself), originals }
+  private known(itself: string | null, originals?: Originals): Pick<ApplyOptions, 'packsOf' | 'hasDiagram' | 'diagramCalled' | 'originals' | 'brands'> {
+    return { packsOf: this.dir, hasDiagram: (id) => this.exists(id), diagramCalled: (text) => this.otherCalled(text, itself), originals, brands: brandsOf(this.dir) }
   }
 
   /** The id of the other diagram that a text is the id of, the file of, or the name that such an id is made from. */
@@ -662,11 +677,12 @@ export class Workspace {
 
   /**
    * The diagrams of this workspace that a batch for the diagram `itself` (null: one that has no id yet) puts inside
-   * shapes, each read once and in its own turn. Asked before that diagram takes its turn, never within it: two
+   * shapes, and the originals of the copies in `drawing`, the diagram as it stands, where the batch brings copies up to
+   * date: each read once and in its own turn. Asked before that diagram takes its turn, never within it: two
    * batches that put each other's diagram in would wait for each other.
    * @throws WorkspaceError `invalid` for operations that name more of them than one batch may
    */
-  async originalsFor(ops: unknown, itself: string | null): Promise<Originals | undefined> {
+  async originalsFor(ops: unknown, itself: string | null, drawing?: ArchDocument): Promise<Originals | undefined> {
     try {
       return await readOriginals(ops, itself, {
         read: async (id) => {
@@ -678,7 +694,7 @@ export class Workspace {
           }
         },
         list: () => this.list(),
-      })
+      }, drawing)
     } catch (error) {
       throw Workspace.refused(error)
     }
@@ -688,21 +704,31 @@ export class Workspace {
   private build(input: NewDiagram, originals?: Originals): Built {
     // The name as a file keeps one, so that the file holds what every reader of it keeps and no reading repairs it.
     const name = typeof input.name === 'string' ? cutTo(nameTyped(input.name.replace(/\s+/g, ' ')), LIMITS.name) || undefined : undefined
-    const known = this.known(input.id ?? null, originals)
+    const known = { ...this.known(input.id ?? null, originals), strict: input.strict }
     try {
       if (input.document === undefined) {
         // A blank diagram is made the way one built from ops is, so its first layer has the id ops promise (l1).
         if (input.ops === undefined) return { doc: createFromOps(name, []).doc, warnings: [] }
-        const made = createFromOps(name, input.ops, known)
-        return { doc: made.doc, warnings: made.warnings, results: made.results }
+        const made = withEqualJoined(createFromOps(name, input.ops, known))
+        return { doc: made.doc, warnings: made.warnings, results: made.results, next: made.next }
       }
       const parsed = parseDocument(input.document)
       if (name) parsed.doc.name = name
       if (input.ops === undefined) return { doc: parsed.doc, warnings: parsed.warnings }
-      const applied = applyOps(parsed.doc, input.ops, known)
-      return { doc: applied.doc, warnings: [...parsed.warnings, ...applied.warnings], results: applied.results }
+      const applied = withEqualJoined(applyOps(parsed.doc, input.ops, known))
+      return { doc: applied.doc, warnings: [...parsed.warnings, ...applied.warnings], results: applied.results, next: applied.next }
     } catch (error) {
       throw Workspace.refused(error)
+    }
+  }
+
+  /** The drawing that was sent with operations, for the originals of its copies; undefined for none, and for one that is refused where it is built. */
+  private static sent(document: unknown): ArchDocument | undefined {
+    try {
+      return document === undefined ? undefined : parseDocument(document).doc
+    } catch (error) {
+      if (!(error instanceof DocumentError)) throw error
+      return undefined
     }
   }
 
@@ -718,25 +744,29 @@ export class Workspace {
    * Adds a diagram: blank, from a full document, from ops, or from a document plus ops. With `replace` it goes in
    * the place of the diagram that has its id, given or made from its name (`putInPlace`); `ifRevision` is asked of
    * that one. By its name alone it replaces only a diagram that is called the same. `taken` of the answer: the id
-   * made from the name, where another diagram has it and this one got the next.
+   * made from the name, where another diagram has it and this one got the next. With `dryRun` nothing is written.
    * @throws WorkspaceError `invalid` (bad id, document or ops) or `exists` (the id is taken, or with `replace` and no
    *   id is that of a diagram of another name); with `replace` also those of `replace`, and `not-kept` where the
    *   drawing that stands cannot be kept for an undo
    */
-  async create(input: NewDiagram = {}, by = 'api', ifRevision?: number): Promise<StoredDiagram & { results?: OpResult[]; taken?: string } & Partial<PutInPlace>> {
+  async create(input: NewDiagram = {}, by = 'api', ifRevision?: number): Promise<StoredDiagram & { results?: OpResult[]; taken?: string; next?: NextFacts } & Partial<PutInPlace>> {
     return this.made(input, by, ifRevision).catch((error: unknown) => {
       throw error instanceof WorkspaceError ? error.ended({ made: false }, input.replace ? NONE_REPLACED : NONE_MADE) : error
     })
   }
 
-  private async made(input: NewDiagram, by: string, ifRevision?: number): Promise<StoredDiagram & { results?: OpResult[]; taken?: string } & Partial<PutInPlace>> {
+  private async made(input: NewDiagram, by: string, ifRevision?: number): Promise<StoredDiagram & { results?: OpResult[]; taken?: string; next?: NextFacts } & Partial<PutInPlace>> {
     if (input.id !== undefined && (typeof input.id !== 'string' || !isPlainId(input.id))) {
       throw new WorkspaceError('invalid', this.notAnIdSaid(input.id, input.replace))
     }
-    const built = this.build(input, namesOriginals(input.ops) ? await this.originalsFor(input.ops, input.id ?? null) : undefined)
+    const built = this.build(input, namesOriginals(input.ops) ? await this.originalsFor(input.ops, input.id ?? null, updatesCopies(input.ops) ? Workspace.sent(input.document) : undefined) : undefined)
     // One at a time, so two creations cannot settle on the same id.
     return this.turns.take('\u0000create', async () => {
-      if (input.replace) return { ...(await this.putInPlace(input.id, built, { by, ifRevision, dryRun: input.dryRun })), results: built.results }
+      if (input.replace) {
+        const put = await this.putInPlace(input.id, built, { by, ifRevision, dryRun: input.dryRun })
+        // A dry run offers no next step, and neither does a drawing that stood there already.
+        return { ...put, results: built.results, next: input.dryRun || put.changed === false ? undefined : built.next }
+      }
       let id = input.id
       if (id !== undefined) {
         if (this.exists(id)) throw new WorkspaceError('exists', takenSaid(id), { taken: id })
@@ -744,11 +774,17 @@ export class Workspace {
         id = this.freeId(slugify(built.doc.name))
       }
       const given = id
+      if (input.dryRun) return { ...Workspace.stored(given, Workspace.unwritten(built)), results: built.results, dryRun: true, ...this.takenBy(input, built, given) }
       const entry = await this.turns.take(given, () => this.store(given, built.doc, 1, built.warnings))
       this.emit({ id: given, kind: 'created', revision: entry.revision, by, modified: Workspace.stamp(entry) })
-      const asked = input.id ?? slugify(built.doc.name)
-      return { ...Workspace.stored(given, entry), results: built.results, ...(asked === given ? {} : { taken: asked }) }
+      return { ...Workspace.stored(given, entry), results: built.results, next: built.next, ...this.takenBy(input, built, given) }
     })
+  }
+
+  /** The id made from the name of a new diagram, where another diagram has it and this one got the next. */
+  private takenBy(input: NewDiagram, built: Built, given: string): { taken?: string } {
+    const asked = input.id ?? slugify(built.doc.name)
+    return asked === given ? {} : { taken: asked }
   }
 
   private static check(id: string, entry: Entry, options: WriteOptions): void {
@@ -823,7 +859,7 @@ export class Workspace {
    * Applies a batch of operations (all or nothing).
    * @throws WorkspaceError `invalid` (carries `opIndex`), `conflict` or `not-found`
    */
-  async applyOps(id: string, ops: readonly unknown[], options: WriteOptions = {}): Promise<StoredDiagram & { results: OpResult[]; dryRun?: true }> {
+  async applyOps(id: string, ops: readonly unknown[], options: WriteOptions = {}): Promise<StoredDiagram & { results: OpResult[]; dryRun?: true; next?: NextFacts }> {
     return this.applied(id, ops, options).catch((error: unknown) => {
       if (!(error instanceof WorkspaceError)) throw error
       // Where there is no such diagram, there is nothing to say of what stands in it.
@@ -831,19 +867,21 @@ export class Workspace {
     })
   }
 
-  private applied(id: string, ops: readonly unknown[], options: WriteOptions): Promise<StoredDiagram & { results: OpResult[]; dryRun?: true }> {
+  private applied(id: string, ops: readonly unknown[], options: WriteOptions): Promise<StoredDiagram & { results: OpResult[]; dryRun?: true; next?: NextFacts }> {
     if (!namesOriginals(ops)) return this.applyWith(undefined, id, ops, options)
-    return this.originalsFor(ops, id).then((originals) => this.applyWith(originals, id, ops, options))
+    // Which originals the copies have is said by the diagram itself, read before its turn: a turn within another would wait for itself.
+    const standing = updatesCopies(ops) ? this.get(id).then(({ document }) => document) : Promise.resolve(undefined)
+    return standing.then((drawing) => this.originalsFor(ops, id, drawing)).then((originals) => this.applyWith(originals, id, ops, options))
   }
 
   /** Applies a batch in the turn of its diagram, with the diagrams that it puts inside shapes read before. */
-  private applyWith(originals: Originals | undefined, id: string, ops: readonly unknown[], options: WriteOptions): Promise<StoredDiagram & { results: OpResult[]; dryRun?: true }> {
+  private applyWith(originals: Originals | undefined, id: string, ops: readonly unknown[], options: WriteOptions): Promise<StoredDiagram & { results: OpResult[]; dryRun?: true; next?: NextFacts }> {
     return this.turns.take(id, async () => {
       const current = await this.load(id)
       Workspace.check(id, current, options)
       let applied
       try {
-        applied = applyOps(current.doc, ops, { ...this.known(id, originals), ...(options.interface === undefined ? {} : { interface: options.interface }) })
+        applied = withEqualJoined(applyOps(current.doc, ops, { ...this.known(id, originals), strict: options.strict, ...(options.interface === undefined ? {} : { interface: options.interface }) }))
       } catch (error) {
         throw Workspace.refused(error)
       }
@@ -862,7 +900,7 @@ export class Workspace {
           this.emit({ id, kind: 'updated', revision: entry.revision, by: options.by ?? 'api', modified: Workspace.stamp(entry) })
           return { ...Workspace.stored(id, entry), results: bend.results }
         }
-        return { ...Workspace.stored(id, current), warnings: applied.warnings, results: bend?.results ?? applied.results, ...tried }
+        return { ...Workspace.stored(id, current), warnings: applied.warnings, results: bend?.results ?? applied.results, ...tried, next: options.dryRun ? undefined : applied.next }
       }
       // A dry run answers with the document as it would be, and leaves the file and the revision alone. It is
       // refused where the call in earnest would be: the reader of a file is asked of the text here too.
@@ -872,7 +910,7 @@ export class Workspace {
       }
       const entry = await this.store(id, applied.doc, current.revision + 1, applied.warnings, { from: current, undoable: true })
       this.emit({ id, kind: 'updated', revision: entry.revision, by: options.by ?? 'api', modified: Workspace.stamp(entry) })
-      return { ...Workspace.stored(id, entry), results: applied.results }
+      return { ...Workspace.stored(id, entry), results: applied.results, next: applied.next }
     })
   }
 

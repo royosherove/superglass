@@ -9,14 +9,15 @@ import {
   LINE_COLORS,
   PALETTE,
 } from '../model/defaults'
-import { arriveUpright, becomeConcept, changeKind, promptLeavesWithConcept } from '../model/become'
+import { arriveUpright, becomeConcept, changeKind, promptLeavesWithConcept, takeMeaning } from '../model/become'
 import { brokenAddress, notRead } from '../art/imageText'
 import { hasOfficialArt, isOutsideSet, isShapeTheme, shapeThemes } from '../art/registry'
 import { lookAtPackSets } from '../extend/icons/packSetsHere'
 import { svgWorkOfBatch } from '../art/readSvg'
 import type { SvgWork } from '../art/readSvg'
 import { judgeSentArtwork, readSentArtwork } from './sentArtwork'
-import { builtParts, giveHeight, liesFlat, readSentParts, sentParts, standOnBase, takeParts } from './sentParts'
+import { bodyParts } from '../solid/body'
+import { builtParts, giveHeight, KEEP, liesFlat, noFigureOf, readSentParts, sentParts, standOnBase, takeParts } from './sentParts'
 import type { SentBeside } from './sentParts'
 import { svgParts } from './svgPart'
 import type { SvgParts } from './svgPart'
@@ -25,6 +26,7 @@ import { canvasPictureSent } from '../files/words'
 import { keptFile, layFiles, sentPicture, takeFile } from './files'
 import type { SentFile } from './files'
 import { INSERT_ROADS, insertDiagramBy } from './insertDiagram'
+import { updateFromOriginalBy } from './updateFromOriginal'
 import type { InsertDoor } from './insertDiagram'
 import { layLink, readSentLink, warnAddressesGone } from './linkSentForShape'
 import { FIELD_OF_INSERT, INSERT_DOES_THAT, madeEmptyButThere, originalId } from './originals'
@@ -72,7 +74,6 @@ import { GLOW_BOUNDS, HALO_GONE } from '../look/glow'
 import { batchHand, began, beginsAgain, handWins, laidIntoLook } from '../look/hand'
 import type { BatchHand } from '../look/hand'
 import { brandWork, layerIntoBrand } from '../look/brand'
-import type { Brand } from '../look/brand'
 import { joinsLook } from '../look/joins'
 import { keptOf, LOOKS_ASKED, withKept } from '../look/kept'
 import { fillNamed, fillsInUse } from '../look/fillsInUse'
@@ -93,7 +94,7 @@ import type { Spot } from '../model/diagrams'
 import { DIM_AUTO, DIM_LEVEL } from '../model/dimSetting'
 import { layTurn, NOTATIONS } from '../model/notations'
 import type { NotationTurn } from '../model/notations'
-import { adoptChanges, BUILT_IN_SCENARIOS, connectDefaults, createWhatIf, DEFAULT_FACTORY_DOC, defaultLinkRole, edgeLookForRole, edgeLookForRoleWithMeaning, headsAsMade, kindsOf, relookDefaults, resolveEdgeFactory, resolveNodeFactory, runsFrom, scenarioIdFromOutside, WORK_KINDS, withoutRefs } from '../model/factory'
+import { adoptChanges, BUILT_IN_SCENARIOS, connectDefaults, createWhatIf, DEFAULT_FACTORY_DOC, defaultLinkRole, edgeLookForRole, edgeLookForRoleWithMeaning, headsAsMade, kindsOf, noteDashSaid, relookAtShapes, relookDefaults, resolveEdgeFactory, resolveNodeFactory, staysOut, runsFrom, scenarioIdFromOutside, WORK_KINDS, withoutRefs } from '../model/factory'
 import { DEG2RAD, footprintBounds, footprintUnion, pointInFootprint, rectsIntersect, rotateLocal } from '../model/geometry'
 import { ACCOUNT_ID_MAX_LENGTH, accountIdOf, accountZoneConcepts, isAccountZone } from '../model/accountId'
 import { PatternWork } from '../model/labelPattern'
@@ -144,7 +145,7 @@ import { barKey, sankeyMade, sankeyMerged, withSankeyParts } from '../model/sank
 import type { SankeyMadeRead } from '../model/sankeyMade'
 import { SANKEY_STYLES, SANKEY_THEMES } from '../model/sankeyStyle'
 import type { SankeyTableRow } from '../model/sankeyTable'
-import { markStartView, opensTurning, startViewOf, turnStartView } from '../model/startView'
+import { LOOK_ANGLES, markStartView, opensTurning, START_VIEW_NAME, startViewOf, turnStartView } from '../model/startView'
 import { emptyName, isZone, lookWritten, placeMoved } from '../model/shapeDiffers'
 import { READY_STATES, STATE_MAX_LENGTH, stateOf } from '../model/shapeState'
 import { namesShape, type StepRefList } from '../model/stepFields'
@@ -218,6 +219,8 @@ import type {
 } from '../model/types'
 import { arrangedLeaves, leftToFixIn, ordersIn } from './arrangedLeaves'
 import { brandAsked, brandLaid, COLOURS_ARE_A_BRAND, connectorJoins, FONT_IS_OF_A_BRAND, withRoad } from './brandLaid'
+import type { BrandAsked } from './brandLaid'
+import type { BrandsDoor } from './brandsForBatch'
 import { BATCH_KINDS_TELL, LAYING_PLACE_WORK, LEAVES_LABELS, LEGEND_THING_WORK, listedWork, MARKING_THING_WORK, RULE_THING_WORK, ruleLettersWork, toldBeforehand, toldOfDocument, writtenWork } from './batchKindsTell'
 import { NOT_BUNDLED } from './bundlesSaid'
 import { copiesLaidSaid } from './copiesLaidSaid'
@@ -230,13 +233,14 @@ import { removeDecisionNamed, setDecision as setDecisionBy } from './decisions'
 import type { CuredKind, CureOperation } from './cures'
 import { CONNECTOR_TEXT_COLOURS } from './diff'
 import { curesOfLayout, layoutLeavesSays } from './layoutCures'
-import { fixingSteps, fixNamed, fixSays, planFix, readFix, staying, TOO_MUCH_FIXING } from './fixOperation'
+import { fixingSteps, fixSays, leftToFix, planFix, readFix, staying, TOO_MUCH_FIXING } from './fixOperation'
 import type { DecisionDoor } from './decisions'
 import { explanationField, heldByHandAlone } from './explanationField'
 import { didYouMean, distance, Fields, insideCurlyMarks, isRecord, isUsableId, LONGEST_SHOWN, MOST_IDS_SHOWN, OpError, show, showLines, showSome, showWhole } from './fields'
 import { bendByAboveMost, bendSaysMore, bendsBesideAnotherEnd, HIDDEN_WORDS, homeLoopAdded, homeLoopBendRefused, homeLoopListed, homeLoopPassesNoMore, homeLoopPassRefused, homeLoopRefused, homeLoopRemoved, homeLoopUpdated, moreLeftHomeLoops, MOST_LEFT_SAID, noBendsList, noHomeLoopBetween, noLoopWide, noHomeLoopCalled, noHiddenTrip, noHomeLoopRef, noPassedList, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE, REVERSE_BESIDE_AN_END, stillPassed, tooManyPassed } from './homeLoopSaid'
 import type { LoopShapesSaid, NoPassed, ShapeSaid } from './homeLoopSaid'
 import { behindSays, readBy, sayAsRead, usualFlowIsNoneSays } from './connectorRead'
+import { meaningGainedSays, relationsSay, stepOnRelationSays } from './relationSaid'
 import type { ConnectorNoted } from './connectorRead'
 import { oneLine, quoted, saidApart, sayShape, textSaid, withShapesSaid } from './labelSaid'
 import { elsewhereFrom, liesOutsideFrom } from './zoneByPhase'
@@ -246,6 +250,7 @@ import type { Fail, Roads } from './fields'
 import { pictureOnShapes } from './pictureOnShapes'
 import type { PictureOnShapes } from './pictureOnShapes'
 import { readConnectorFilter, readShapeFilter } from './filterRead'
+import { layersPutOver } from './layersPutOver'
 import { barsLeftSaid, layoutDiagram, pastAFile, sankeysStanding, ZONE_PADDING, ZONE_TITLE, ZONES_DEEP_AT_MOST, ZonesTooDeep } from './layout'
 import { noRoom, placeShapes, ROOM_WORK_AT_MOST, tooLong, zoneFinder } from './layoutShapes'
 import { colourSaid, colourSample, readColourMeanings } from './colourLegendRows'
@@ -342,6 +347,10 @@ import type { SentFromPhase, ShapeDoor } from './shapeFromPhase'
 import { markEveryIntended } from './markEveryIntended'
 import type { FindingLeft } from './markEveryIntended'
 import { SIDES_WORK_AT_MOST, sidesNotChosen } from './reroute'
+import { equalJoined } from './equalWarnings'
+import { nextOfBatch } from './next'
+import type { NextFacts } from './next'
+import { countedByStrict, letPass, strictRefusal } from './strictBatch'
 import { layOneAtATime, looksOf, looksWentSaid, readOneAtATime, startsAgainOf, startsAgainRefused, startsAgainSaid, statesOfStepsSaid, withNamesToSay } from './steps'
 import { STARTS_AGAIN_FOR_AGENT, STARTS_AGAIN_MEANS } from './stepWords'
 import type { StepRef } from './steps'
@@ -663,10 +672,11 @@ export interface AddShapeOp extends Targeted {
   artSvg?: string
   /**
    * A shape of your own that STANDS in 3D, written as parts: { "superglass": "shape/1", "parts": [ … ] } (docs/api.md,
-   * "A shape of parts"). In place of a concept and of a kind. The shape becomes kind "art"; its size is the base
-   * its figure stands on, which the answer says; "size" beside it makes the figure smaller or larger.
+   * "A shape of parts"), or the list of parts alone. In place of a kind. The shape becomes kind "art"; its size is the
+   * base its figure stands on, which the answer says; "size" beside it makes the figure smaller or larger. "concept"
+   * beside it says what the figure is, for a run, a story and a notation, and changes nothing of its look.
    */
-  parts?: ShapeParts
+  parts?: ShapeParts | ShapeParts['parts']
   id?: ID
 }
 
@@ -699,15 +709,16 @@ export interface UpdateShapeOp extends Targeted {
   /**
    * A new picture for ONE shape that is artwork (kind "art"), as SVG text, judged as `addShape` judges it. The
    * shape keeps its id, its connectors and its places in the scenarios; its size follows the picture where it
-   * still had the size its old picture gave it.
+   * still had the size its old picture gave it. "keep" beside a new "concept" leaves the picture the shape has.
    */
   artSvg?: string
   /**
    * New parts for ONE shape that is a picture or a figure of its own (kind "art"), judged as `addShape` judges
    * them. The shape keeps its id, its connectors and its places in the scenarios; the new figure is fitted into
-   * the size the shape has.
+   * the size the shape has. A shape that the icon set draws takes parts where "concept" is sent with them. "keep"
+   * beside a new "concept": the shape says what it is and keeps the figure it has.
    */
-  parts?: ShapeParts
+  parts?: ShapeParts | ShapeParts['parts'] | typeof KEEP
   /** A new kind. Whatever was still as the old kind made it (size, opacity, outline…) becomes as the new kind makes it. */
   kind?: ShapeKind
   /**
@@ -1047,11 +1058,11 @@ export interface SetSettingsOp {
   shapeTheme?: string
   /**
    * Colours, lines, a font, a canvas and corners of your own on the whole drawing, in every diagram: a brand as an
-   * object (`"format": "superglass-brand"`), or `"none"` to take the one that is on it off. A value that somebody
+   * object (`"format": "superglass-brand"`), the name of one that the workspace keeps, or `"none"` to take the one that is on it off. A value that somebody
    * chose stays, and the answer counts it. The drawing keeps the rules, so what later operations add comes in
    * them. What the same operation says beside the brand stands; a `palette` is laid over it.
    */
-  brand?: Record<string, unknown> | 'none' | null
+  brand?: Record<string, unknown> | string | null
   /**
    * The look of the whole drawing: `"dark"` or `"neon"` writes ordinary colours into every diagram (the canvas,
    * plain shapes in stock colours, the wash of zones, and every line, text and connector colour that would not
@@ -1148,6 +1159,23 @@ export interface InsertDiagramOp extends Targeted {
   replace?: boolean
   /** The phase of the original, by its name or its id, as of which it is copied. */
   phase?: string
+}
+
+/**
+ * Brings copies that insertDiagram put inside shapes up to date from their originals, as those are now: the copies that
+ * these shapes open, the one that `diagram` names, every copy of the original `from`, or, with none of these, every
+ * copy in the document. What was changed here stays, and so do the places and the looks.
+ */
+export interface UpdateFromOriginalOp extends Targeted {
+  op: 'updateFromOriginal'
+  shape?: ShapeRef
+  shapes?: ShapeRef[]
+  /** The id of the original in the workspace. */
+  from?: string
+  /** Takes the original for what was changed here too. */
+  overwrite?: boolean
+  /** The places and the looks of the original too. */
+  looks?: 'original'
 }
 
 /** Points shapes at an existing sub-diagram (several shapes may share one), or at none with `to: null`. */
@@ -1696,6 +1724,7 @@ export type Op =
   | RenameOp
   | CreateSubDiagramOp
   | InsertDiagramOp
+  | UpdateFromOriginalOp
   | LinkSubDiagramOp
   | WrapShapesOp
   | UnwrapShapeOp
@@ -1763,6 +1792,8 @@ export interface OpResult {
   rerouted?: ID[]
   /** layout: connectors that were given bend points round what stood in their way; absent where none was. */
   bent?: ID[]
+  /** layout: connectors whose words it moved along the line, clear of a shape; absent where none was. */
+  labelsMoved?: ID[]
   /** layout: the first connectors of moved shapes of which a side went back to automatic; absent where none did. */
   sidesReset?: ID[]
   /** layout: how many such connectors there are in all. */
@@ -1793,7 +1824,8 @@ export interface OpResult {
    * unwrapShape (`ids`: the shapes that came out): what was wrapped or unwrapped. moveInto: always, what went where
    * and what became of the connectors (`id` is the shape that they went into, `ids` the shapes by their ids inside).
    * insertDiagram: always, what was put where, as of which phase, what it took the place of and what stayed in the original (`id` is
-   * the diagram that the shape opens now, `ids` those further in). connect and updateConnector:
+   * the diagram that the shape opens now, `ids` those further in). updateFromOriginal: always, what came to which copy
+   * and what stays as it is here (`ids` are the copies that something came to; what was changed in both is a warning each). connect and updateConnector:
    * only where the operation made the connector a loop (both its ends on one shape) or said or took off the
    * logic of one (`logic`), where an end says a shape
    * inside (`fromInside`, `toInside`) or no longer does, and, for a connector turned round in AI factory
@@ -1856,6 +1888,10 @@ export interface ApplyOptions {
   diagramCalled?: (text: string) => string | undefined
   /** The diagrams of that workspace that the operations put inside shapes, read before the batch (`readOriginals`). Absent: a drawing in no workspace. */
   originals?: Originals
+  /** The brands that this workspace keeps, asked where an operation names one. Absent: a drawing in no workspace. */
+  brands?: BrandsDoor
+  /** Refuse the batch where it would leave a warning (`strictBatch.ts` says which are counted). */
+  strict?: boolean
 }
 
 export interface ApplyResult {
@@ -1865,6 +1901,8 @@ export interface ApplyResult {
   results: OpResult[]
   /** Things that were applied but deserve a second look. */
   warnings: string[]
+  /** The one step that the answer may offer next, without its words (`src/api/next.ts`). */
+  next?: NextFacts
 }
 
 /* --------------------------------------------------------------- constants */
@@ -1894,6 +1932,7 @@ export const OP_NAMES: readonly OpName[] = [
   'rename',
   'createSubDiagram',
   'insertDiagram',
+  'updateFromOriginal',
   'linkSubDiagram',
   'wrapShapes',
   'unwrapShape',
@@ -2413,6 +2452,8 @@ interface Context {
   diagramCalled?: (text: string) => string | undefined
   /** The diagrams of the workspace that the batch puts inside shapes (`ApplyOptions`). */
   originals?: Originals
+  /** The brands of the workspace (`ApplyOptions`). */
+  brands?: BrandsDoor
   /** The diagrams of the workspace under whose names createSubDiagram made an empty one in this batch. */
   madeEmpty: Set<ID>
   /** The interface the batch draws for: what `connect` gives a new connector, and what `reverse` lays and says of a run (12.1). */
@@ -4342,7 +4383,9 @@ const addShape: Handler = (c, f, scope) => {
   const file = keptFile(c, f.peek('file'), { kind, image, artSvg: f.peek('artSvg'), parts: readSentParts(f), concept: conceptName })
   const sentSvg = readSentArtwork(f)
   const pictured = svgParts(c.svgWork)
-  const parts = keptParts(c, f, readSentParts(f), { kind, concept: conceptName, artSvg: sentSvg, image }, pictured)
+  const parts = keptParts(c, f, readSentParts(f), { kind, concept: concept?.id, artSvg: sentSvg, image }, pictured)
+  // Of a figure the concept says what it is and gives the name where nothing else does: its size and its colours are those of its parts.
+  const meant = parts === undefined ? undefined : concept
   if (sentSvg !== undefined && kind !== undefined && kind !== 'art') c.fail(notAlsoKind(kind))
   const artSvg = sentSvg === undefined ? undefined : keptArtwork(c, sentSvg)
   // A shape of an installed pack comes with the picture of its pack, as a pick in the app makes it, where the operation sends no kind and no body of its own.
@@ -4355,10 +4398,11 @@ const addShape: Handler = (c, f, scope) => {
   f.finish()
 
   // A concept is drawn the way the document's shape theme draws it (a picture, or its basic shape in the classic theme).
-  const node = createNode({ kind: artSvg !== undefined || parts !== undefined ? undefined : kind, concept: concept?.id, theme: shapeThemeOf(c.doc), drawing: c.doc.settings, layerId: layer.id, label, size: packArt === undefined ? size : (size ?? concept?.size), style: present(withoutMarkColour(style)), id, lift, rotation, sim, imageSrc: image, artSvg: artSvg ?? packArt, parts })
+  const node = createNode({ kind: artSvg !== undefined || parts !== undefined ? undefined : kind, concept: meant ? undefined : concept?.id, theme: shapeThemeOf(c.doc), drawing: c.doc.settings, layerId: layer.id, label: label ?? (parts?.name === undefined ? meant?.label : undefined), size: packArt === undefined ? size : (size ?? concept?.size), style: present(withoutMarkColour(style)), id, lift, rotation, sim: meant?.sim ? { ...meant.sim, ...sim } : sim, imageSrc: image, artSvg: artSvg ?? packArt, parts })
+  if (meant) node.concept = meant.id
   // A prompt that the operation says: null takes the one of the entry off the new shape, and the label of the entry follows where none is sent.
   if (style !== undefined && 'prompt' in style) {
-    const ofEntry = concept === undefined ? undefined : createNode({ concept: concept.id, theme: shapeThemeOf(c.doc), layerId: layer.id }).style.prompt
+    const ofEntry = concept === undefined || meant ? undefined : createNode({ concept: concept.id, theme: shapeThemeOf(c.doc), layerId: layer.id }).style.prompt
     if (style.prompt === undefined) delete node.style.prompt
     if (label === undefined) node.label = labelFollowsPrompt(c, node, ofEntry)
   }
@@ -4427,9 +4471,10 @@ const addShape: Handler = (c, f, scope) => {
   const built = builtParts(node, pictured.came())
   // A concept alone made the shape a zone: the answer says so, and the field that draws a plain shape.
   const zoneByConcept = kind === undefined && image === undefined && concept !== undefined && isDrawnAsZone(concept) && node.kind === 'zone'
-  const said = zoneByConcept ? DREW_A_ZONE : built?.note
+  const figure = built && (meant ? `${built.note} ${meaningSaid(scope.content, node)}` : built.note)
+  const said = zoneByConcept ? DREW_A_ZONE : figure
   const behind = saidBehind(madeRoomSaid(room), picture.said(), pictures)
-  return { op: 'addShape', id, position: { ...node.position }, ...(built && { size: built.size, say: built.note }), ...(zoneByConcept && { say: DREW_A_ZONE }), ...(behind && { say: said ? `${said}${zoneByConcept ? '.' : ''} ${behind}` : behind }) }
+  return { op: 'addShape', id, position: { ...node.position }, ...(built && figure && { size: built.size, say: figure }), ...(zoneByConcept && { say: DREW_A_ZONE }), ...(behind && { say: said ? `${said}${zoneByConcept ? '.' : ''} ${behind}` : behind }) }
 }
 
 /** The name of the zone of a legend, and how its answer ends: a legend is ordinary shapes and follows nothing. */
@@ -4809,9 +4854,10 @@ function byAccountConcept(f: Fields): string {
 
 /**
  * Reads those fields and returns what they do to one shape, or null when none of them was given. `on` gives the
- * shapes it is for; `alone`: the operation names one shape by itself.
+ * shapes it is for; `keeps`: the bodies of their own that shapes keep while they take a concept; `alone`: the
+ * operation names one shape by itself.
  */
-function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly NodeItem[], picture: PictureOnShapes, alone = false): ((node: NodeItem) => void) | null {
+function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly NodeItem[], picture: PictureOnShapes, keeps: Keeps, alone = false): ((node: NodeItem) => void) | null {
   const kind = f.oneOf('kind', SHAPE_KINDS)
   const clearConcept = f.isNull('concept')
   const conceptName = f.text('concept')
@@ -4851,11 +4897,17 @@ function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly
     const wasZone = node.kind === 'zone'
     // In a look a shape becomes another sort as it was drawn and is laid into the look again: "As drawn" then gives what the same change makes with no look.
     // So does a shape that names the ready-made shape already and is of another kind: a database that was made a zone and is made a database again.
-    const sort = (concept !== undefined && (concept.id !== node.concept || conceptLook(concept, shapeThemeOf(c.doc)).kind !== node.kind)) || (clearConcept && node.concept !== undefined) || (kind !== undefined && kind !== node.kind)
+    // A shape that keeps its body is told what it is, and is drawn as it was.
+    const staysAsDrawn = concept !== undefined && ((keeps.parts && bodyParts(node) !== null) || (keeps.artSvg && node.artSvg !== undefined))
+    const sort = !staysAsDrawn && ((concept !== undefined && (concept.id !== node.concept || conceptLook(concept, shapeThemeOf(c.doc)).kind !== node.kind)) || (clearConcept && node.concept !== undefined) || (kind !== undefined && kind !== node.kind))
     if (sort) node.style = shapeOutOfLook(node, c.doc.settings).style
     const labelWas = node.label
     const promptBefore = node.style.prompt
-    if (concept) becomeConcept(shapeThemeOf(c.doc), node, concept)
+    if (concept && staysAsDrawn) {
+      const zone = noFigureOf(concept.id, bodyParts(node) ? 'parts' : 'artSvg')
+      if (zone) c.fail(zone)
+      takeMeaning(node, concept)
+    } else if (concept) becomeConcept(shapeThemeOf(c.doc), node, concept)
     else if (clearConcept) {
       // The prompt that the file of the ready-made shape laid goes with it; the label keeps its words.
       promptLeavesWithConcept(node)
@@ -4926,6 +4978,55 @@ function wentWithKind(c: Context, node: NodeItem): void {
   sayOfIcon(c, 'kind', said.join(' '), (more) => `and ${more} more ${more === 1 ? 'shape lost what only its' : 'shapes lost what only their'} old kind has the same way.`)
 }
 
+/** The bodies of their own that an operation leaves on its shapes while it says with "concept" what they are. */
+interface Keeps {
+  parts: boolean
+  artSvg: boolean
+}
+
+/** Reads the word `KEEP` where a body is sent: it goes with a concept, and with no kind, which is another body. */
+function readKeeps(c: Context, f: Fields): Keeps {
+  // Any other value is read where a body is sent, or refused as a field that is not taken.
+  const says = (body: 'parts' | 'artSvg'): boolean => f.source()[body] === KEEP && f.peek(body) === KEEP
+  const keeps = { parts: says('parts'), artSvg: says('artSvg') }
+  const field = keeps.parts ? 'parts' : keeps.artSvg ? 'artSvg' : null
+  if (field === null) return keeps
+  const sent = `"${f.path(field)}": "${KEEP}"`
+  if (f.peek('kind') !== undefined) c.fail(`${sent} leaves the shape its own body, and "${f.path('kind')}" gives it another: leave one of the two out.`)
+  if (typeof f.peek('concept') !== 'string') c.fail(`${sent} goes with a new "concept", which says what the shape is: send both, or leave "${f.path(field)}" out.`)
+  return keeps
+}
+
+/** True for a shape that is drawn by a figure or a picture of its own. */
+const hasOwnBody = (node: NodeItem): boolean => bodyParts(node) !== null || node.artSvg !== undefined
+
+/** What a shape with a body of its own is since an operation said its concept, and whether it takes part in a run. */
+function meaningSaid(content: DiagramContent, node: NodeItem): string {
+  const takesPart = resolveNodeFactory(asItStands(content), node).role !== 'none'
+  return `It is ${/^[aeiou]/.test(node.concept ?? '') ? 'an' : 'a'} "${node.concept}": it takes ${takesPart ? 'part in a run as one' : 'no part in a run'}.`
+}
+
+/**
+ * Watches shapes that an operation is about to change, and answers a function for when it has: the connectors at
+ * those that took no part in a run and take part now are laid as what they are (`relookAtShapes`), and it says
+ * which. For a person who works in Basic nothing follows, and nothing is said.
+ */
+function partGained(c: Context, scope: Scope, nodes: readonly NodeItem[]): () => string {
+  if (c.interface !== 'factory') return () => ''
+  // What says whether a shape takes part is written in its place by the change: what it was is kept beside it.
+  const out = new Map(nodes.filter(staysOut).map((node) => [node.id, { ...node, ...(node.factory && { factory: { ...node.factory } }) }]))
+  return () => {
+    const { content } = scope
+    const gained = [...out.keys()].filter((id) => !staysOut(content.nodes[id]))
+    if (gained.length === 0) return ''
+    const after = asItStands(content)
+    const before = { ...after, nodes: { ...after.nodes, ...Object.fromEntries(out) } }
+    const found = relookAtShapes(before, after, new Set(gained))
+    layLooks(content, found.looks)
+    return meaningGainedSays(gained.map((id) => content.nodes[id]), found)
+  }
+}
+
 /** A picture and another kind in one operation contradict each other. */
 const notAlsoKind = (kind: unknown): string => `"artSvg" makes the shape artwork (kind "art"), so it cannot also be a ${kind}: leave "kind" out.`
 
@@ -4938,13 +5039,17 @@ const NOT_ALSO_CONCEPT =
  * place (`was`: what the shape had before): kept short as `sayOfIcon` keeps a sentence.
  */
 function ownBodyWent(c: Context, node: NodeItem, was: Pick<NodeItem, 'artSvg' | 'parts'>): void {
-  const say = (which: 'picture' | 'parts', what: string): void =>
+  const say = (which: 'picture' | 'parts', what: string): void => {
+    const keeps = which === 'parts' ? ' To keep them, send "parts": "keep" beside "concept".' : ' To keep it, send "artSvg": "keep" beside "concept".'
+    // How to keep the body is said once in a batch.
+    const how = c.warnings.some((line) => line.endsWith(keeps)) ? '' : keeps
     sayOfIcon(
       c,
       which,
-      `${show(node.id)} is drawn as its concept now: its ${what} went with this operation.`,
+      `${show(node.id)} is drawn as its concept now: its ${what} went with this operation.${how}`,
       (more) => `and ${more} more ${more === 1 ? 'shape lost its' : 'shapes lost their'} ${what} the same way.`,
     )
+  }
   if (was.artSvg !== undefined && node.artSvg === undefined) say('picture', 'own picture')
   if (was.parts !== undefined && node.parts === undefined) say('parts', 'parts')
 }
@@ -5047,12 +5152,13 @@ const updateShape: Handler = (c, f, scope) => {
   const labelAs = readLabelAs(f)
   const addPictures = readAddPictures(c, f)
   const link = readSentLink(c, f)
-  const sentSvg = readSentArtwork(f)
-  const sentFigure = readSentParts(f)
+  const keeps = readKeeps(c, f)
+  const sentSvg = keeps.artSvg ? undefined : readSentArtwork(f)
+  const sentFigure = keeps.parts ? undefined : readSentParts(f)
   const sized = f.peek('size') !== undefined
   const { x, z } = readPlace(f)
   const picture = pictureOnShapes(c, !every)
-  const change = readShapeChange(c, f, scope, () => nodes, picture, !every && nodes.length === 1)
+  const change = readShapeChange(c, f, scope, () => nodes, picture, sentFigure === undefined ? keeps : { ...keeps, parts: true }, !every && nodes.length === 1)
   const explain = readExplained(c, f, scope)
   const phases = readPhases(c, f, scope)
   const layerReference = f.peek('layer')
@@ -5069,9 +5175,10 @@ const updateShape: Handler = (c, f, scope) => {
   if (zone && nodes.includes(zone)) c.fail(`"in" ${show(zoneReference)} is the shape itself: a zone cannot be put inside itself.`)
   const artSvg = sentSvg === undefined ? undefined : newPictureFor(c, f, nodes, sentSvg)
   const pictured = svgParts(c.svgWork, nodes.length === 1 ? nodes[0].artSvg : undefined)
-  const parts = keptParts(c, f, sentFigure, { kind: f.peek('kind'), concept: f.peek('concept'), artSvg: sentSvg }, pictured, nodes)
+  const parts = keptParts(c, f, sentFigure, { kind: f.peek('kind'), concept: typeof f.peek('concept') === 'string' ? findConcept(c.fail, String(f.peek('concept'))).id : undefined, artSvg: sentSvg }, pictured, nodes)
 
   if (nodes.length > 1) tellWritten(c, nodes, f)
+  const gains = partGained(c, scope, nodes)
   const grid = Math.max(1, c.doc.settings.gridSize)
   const room = noRoomMade()
   const searched = spotBudget(c, TOO_MUCH_SEARCHING_TO_LEAVE)
@@ -5084,7 +5191,11 @@ const updateShape: Handler = (c, f, scope) => {
     // Before the rest of the change: a "size" written in the same operation wins over the picture's.
     if (artSvg !== undefined) repaint(c, node, artSvg)
     const lay = parts !== undefined && !sized && pictured.came() !== undefined && liesFlat(node)
-    if (parts !== undefined) takeParts(node, parts)
+    if (parts !== undefined) {
+      const kindWas = node.kind
+      takeParts(node, parts, shapeThemeOf(c.doc))
+      if (node.kind !== kindWas) wentWithKind(c, node)
+    }
     change?.(node)
     if (label !== undefined && change) node.label = labelKept(c, node, label)
     // After the change: a shape that becomes a Diagram shape or a sticky note in this operation may take the link or the word with it.
@@ -5114,7 +5225,8 @@ const updateShape: Handler = (c, f, scope) => {
   phases?.(nodes.map((node) => node.id), [])
   if (zone) warnOutsideZone(c, zone, nodes)
   const built = nodes.length === 1 && (parts !== undefined || sized) ? builtParts(nodes[0], pictured.came()) : null
-  const behind = saidBehind(madeRoomSaid(room), picture.said(), pictures)
+  const meaning = nodes.length === 1 && !every && typeof f.peek('concept') === 'string' && hasOwnBody(nodes[0]) ? meaningSaid(scope.content, nodes[0]) : undefined
+  const behind = saidBehind(meaning, gains(), madeRoomSaid(room), picture.said(), pictures)
   return nodes.length === 1 && !every
     ? { op: 'updateShape', id: nodes[0].id, ...(built && { size: built.size, say: built.note }), ...(behind && { say: built?.note ? `${built.note} ${behind}` : behind }) }
     : { op: 'updateShape', ids: nodes.map((n) => n.id), ...(behind && { say: behind }) }
@@ -5193,6 +5305,7 @@ const updateWhere: Handler = (c, f, scope) => {
   const scopes = everywhere ? allScopes(c.doc) : [scope]
   const ids: ID[] = []
   let pictureSaid: string | undefined
+  const gained: string[] = []
   // Told at the door of the walk: each thing of each diagram that the rule is held against.
   for (const each of scopes) c.walking.work += RULE_THING_WORK * Object.keys(shapes ? each.content.nodes : each.content.edges).length
   // And at that door too, asked before the walk: the letters of the labels that the rule reads.
@@ -5216,11 +5329,13 @@ const updateWhere: Handler = (c, f, scope) => {
       const fields = new Fields(set.source(), c.fail, 'set.', ROADS)
       let matches: NodeItem[] | undefined
       const matched = (): NodeItem[] => (matches ??= Object.values(each.content.nodes).filter(shapeTest(each.content, rule, everywhere ? undefined : strictIn(c, each, 'shapes.'), patterns)))
-      const change = readShapeChange(c, fields, each, matched, picture)
+      const keeps = readKeeps(c, fields)
+      const change = readShapeChange(c, fields, each, matched, picture, keeps)
       const phases = readPhases(c, fields, each)
       fields.finish()
-      if (!change && !phases) return c.fail(`"set" changes nothing. For shapes it takes: ${SHAPE_CHANGE_FIELDS}.`)
+      if (!change && !phases) return c.fail(`"set" changes nothing. For shapes it takes: ${SHAPE_CHANGE_FIELDS}. Beside a concept, "parts": "keep" keeps a shape as it was drawn.`)
       tellWritten(c, matched(), fields)
+      const gains = change ? partGained(c, each, matched()) : () => ''
       for (const node of matched()) {
         if (change) {
           change(node)
@@ -5230,8 +5345,9 @@ const updateWhere: Handler = (c, f, scope) => {
         ids.push(node.id)
       }
       phases?.(matched().map((node) => node.id), [])
+      gained.push(gains())
     }
-    pictureSaid = picture.said()
+    pictureSaid = saidBehind(...gained, picture.said()) || undefined
   } else if (connectors) {
     const rule = readConnectorFilter(connectors, c.fail, 'connectors.')
     tellLetters((content) => lettersOfConnectorRule(content, rule))
@@ -5633,6 +5749,7 @@ function readConnectorChange(c: Context, f: Fields): ConnectorChange | null {
     if (clearTargetOffset || !isCompass(edge.target.side)) delete edge.target.offset
     if (style) layStyle(edge.style, fontStays ? withoutFont(style) : style)
     noteHeadsSaid(edge, style)
+    noteDashSaid(edge, style)
     noteMovement(c, edge.id, style)
     if (flow) edge.flow = { ...edge.flow, ...flow }
     noteDataFlow(c.warnings, flow)
@@ -6002,6 +6119,7 @@ const connect: Handler = (c, f, scope) => {
     // of its look becomes (`relookDefaults` is the one that knows).
     if (before) layLooks(scope.content, relookDefaults(before, asItStands(scope.content)))
   }
+  noteDashSaid(edge, written)
   edge.style = connectorJoins(edge, drawnWith(c, scope)).style
   // What the loop says is laid last, as a person chooses it on a loop that stands.
   const round = logic ? layLogic(c, scope, edge, logic, undefined) : ''
@@ -7781,15 +7899,15 @@ const setNotation: Handler = (c, f, scope) => {
   return { op: 'setNotation', ...setNotationBy(f, door) }
 }
 
-/** What one shape asked by one rule of a brand tells of the work of its batch (`BATCH_WORK_AT_MOST`): it is asked as the brand is laid and once more for the answer, and by measure each asking takes two units. */
-const BRAND_THING_WORK = 4
+/** What one asking of `brandWork` tells of the work of its batch (`BATCH_WORK_AT_MOST`): by measure, on 20,000 shapes that are each of a sort of their own, 0.6 microseconds at most, which is two units. */
+const BRAND_THING_WORK = 2
 
 /** Lays a brand on every diagram of the drawing, or takes the one that is on it off, and says what took it and what kept its own look. */
-function layBrand(c: Context, f: Fields, scope: Scope, brand: Brand | 'none'): string | undefined {
-  c.walking.work += BRAND_THING_WORK * brandWork(c.doc, brand, c.doc.settings.brand)
+function layBrand(c: Context, f: Fields, scope: Scope, asked: BrandAsked): string | undefined {
+  c.walking.work += BRAND_THING_WORK * brandWork(c.doc, asked.brand, c.doc.settings.brand)
   c.askTheCount()
   // As a look is laid: what the batch wrote up to here is a hand's, and the hand begins again on what the brand leaves.
-  const { doc, say, start } = brandLaid(handWins(began(c.hand, c.doc), c.doc), brand, Object.keys(f.source()))
+  const { doc, say, start } = brandLaid(handWins(began(c.hand, c.doc), c.doc), asked, Object.keys(f.source()))
   c.doc.settings = doc.settings
   c.doc.nodes = doc.nodes
   c.doc.edges = doc.edges
@@ -7799,17 +7917,16 @@ function layBrand(c: Context, f: Fields, scope: Scope, brand: Brand | 'none'): s
   return sentences(say, start && startViewOfBrand(c, scope, start))
 }
 
-const START_VIEW = 'Start view'
-
 /** Makes the start view that a brand asks for: a drawing without a shape has nothing to look at, and gets none. */
 function startViewOfBrand(c: Context, scope: Scope, look: ViewLook): string | undefined {
   const { views, nodes } = scope.content
   if (Object.keys(nodes).length === 0) return `The brand's start view, "${look}", waits for shapes: send the brand again when they stand.`
-  let view = views.find((one) => one.name === START_VIEW)
-  if (!view && views.length >= LIMITS.views) return `The brand's start view was not made: a diagram keeps ${LIMITS.views} saved views at most.`
-  const pose = lookAt(c, scope, look)
-  if (view) view.pose = pose
-  else views.push((view = { id: c.ids.make('v'), name: START_VIEW, pose }))
+  // A view of that name without the mark is somebody's: its camera stays, as every look that was chosen does.
+  const own = views.find((one) => one.name === START_VIEW_NAME)
+  if (own) return `The brand's start view, "${look}", was not made: the saved view ${show(own.name)} (${own.id}) stands and keeps its camera. saveView with "start": true opens the diagram with it; with "look": "${look}" too, it looks from there.`
+  if (views.length >= LIMITS.views) return `The brand's start view was not made: a diagram keeps ${LIMITS.views} saved views at most.`
+  const view = { id: c.ids.make('v'), name: START_VIEW_NAME, pose: lookAt(c, scope, look) }
+  views.push(view)
   return markAsAsked(scope, view, true).say
 }
 
@@ -7846,7 +7963,7 @@ const setSettings: Handler = (c, f, scope) => {
     // The name of a set from outside is a stranger's text: it stands in marks that it cannot close.
     c.fail(`"shapeTheme" ${show(shapeTheme)} is not a shape theme.${ofAPack === null ? didYouMean(shapeTheme, themes.map((t) => t.id)) : ` ${ofAPack}`} Themes: ${themes.map((t) => `"${t.id}" (${isOutsideSet(t.id) ? show(t.name) : t.name})`).join(', ')}.`)
   }
-  const brand = brandAsked(f, c.fail)
+  const brand = brandAsked(f, c.brands, c.fail)
   const palette = (brand === undefined ? withRoad(f, 'palette', LOOKS_ASKED, COLOURS_ARE_A_BRAND, c.fail) : f).oneOf('palette', LOOKS_ASKED)
   const dimLevel = dimLevelAsked(c, f)
   const connectorFontSize = f.isNull('connectorFontSize') ? null : f.number('connectorFontSize', TEXT_SIZE_BOUNDS.least, TEXT_SIZE_BOUNDS.most)
@@ -8021,6 +8138,30 @@ const insertDiagram: Handler = (c, f, scope) => {
   const from = f.text('from')
   if (from !== undefined) c.madeEmpty.delete(originalId(from) ?? from)
   return { op: 'insertDiagram', ...done }
+}
+
+const updateFromOriginal: Handler = (c, f, scope) => {
+  const done = updateFromOriginalBy(f, {
+    doc: c.doc,
+    fail: c.fail,
+    warn: c.warn,
+    originals: c.originals,
+    shapes: () => (f.peek('shape') === undefined && f.peek('shapes') === undefined ? undefined : shapesOf(c, f, scope)),
+    diagram: scope.diagramId,
+    named: nameShape,
+    newId: (prefix) => c.ids.make(prefix),
+    tell: (units) => {
+      c.walking.work += units
+      c.askTheCount()
+    },
+    laid: (id, diagram, shapes) => {
+      c.ids.meet(diagram, id)
+      for (const shape of shapes) laidIntoLook(c.hand, diagram, shape, c.doc.settings)
+      for (const one of Object.keys(c.doc.explanations ?? {})) c.ids.claim(one)
+    },
+    letGo: () => letGoOfWays(c.doc),
+  })
+  return { op: 'updateFromOriginal', ...done }
 }
 
 /** What is said where shapes of a diagram open that same diagram. */
@@ -8574,7 +8715,7 @@ function lookAt(c: Context, scope: Scope, look: ViewLook): CameraPose {
   const radius = Math.max(200, Math.hypot(flat.maxX - flat.minX, top - bottom, flat.maxZ - flat.minZ) / 2)
   // The stage's lens is 35° tall: a sphere of this radius fits at radius / sin(17.5°), plus a margin.
   const distance = radius * 3.6
-  const [azimuth, elevation] = { iso: [35, 35], top: [0, 89.5], front: [0, 6], side: [90, 6] }[look]
+  const [azimuth, elevation] = LOOK_ANGLES[look]
   const az = (azimuth * Math.PI) / 180
   const el = (elevation * Math.PI) / 180
   const reach = Math.cos(el) * distance
@@ -8895,7 +9036,7 @@ const layout: Handler = (c, f, scope) => {
     c.fail('"shapes" and "layer" both say what to arrange: give one of them ("layer" for a whole layer, "shapes" for those shapes alone).')
   }
   const orders = ordersIn(c.doc, scope.diagramId, BATCH_ORDERS_WORK_AT_MOST - c.arranging.tries, (units) => void (c.arranging.tries += units))
-  const spaced = { grid: c.doc.settings.gridSize, direction, strategy, rankGap, nodeGap, orders }
+  const spaced = { grid: c.doc.settings.gridSize, direction, strategy, rankGap, nodeGap, orders, stacked: c.doc.settings.layersApart === true }
   const answer = { op: 'layout' as const, ...(strategy && { strategy }) }
   // The layout cannot count what it leaves: that takes the document, and the sides the connectors get afterwards.
   const counted = leftToFixIn(c.doc, scope.diagramId, budgetOf(c), SIDES_WORK_AT_MOST)
@@ -8959,7 +9100,7 @@ const layout: Handler = (c, f, scope) => {
   const cured = curesOfLayout(c.doc, scope.diagramId, found, arranged, c.fixing)
   for (const operation of cured.operations) carryOut(c, operation)
   const findings = cured.left.filter(({ finding }) => arrangingCures(finding))
-  const { sided, bent } = cured
+  const { sided, bent, labelsMoved } = cured
   // A cure may have given a connector a side in the place of the one that went.
   const reset = freed.filter((id) => !sided.includes(id) || [scope.content.edges[id].source, scope.content.edges[id].target].some((end) => end.side === 'auto'))
   if (reset.length > 0) {
@@ -8979,7 +9120,7 @@ const layout: Handler = (c, f, scope) => {
     if (findings.length > FINDINGS_SHOWN) c.warn(`and ${findings.length - FINDINGS_SHOWN} more: the check lists them all.`)
   }
   const sidesReset = reset.length > 0 ? { sidesReset: reset.slice(0, FINDINGS_SHOWN), sidesResetCount: reset.length } : {}
-  return { ...answer, ids: outcome.moved, layers: layers.map((l) => l.id), findings: findings.length, rerouted: [...new Set([...rerouted, ...sided])], ...(bent.length > 0 && { bent }), ...sidesReset, ...(named && { say: named.say }) }
+  return { ...answer, ids: outcome.moved, layers: layers.map((l) => l.id), findings: findings.length, rerouted: [...new Set([...rerouted, ...sided])], ...(bent.length > 0 && { bent }), ...(labelsMoved.length > 0 && { labelsMoved }), ...sidesReset, ...(named && { say: named.say }) }
 }
 
 /** Carries one operation of a plan out, as if the batch had sent it. */
@@ -10545,6 +10686,7 @@ const HANDLERS: Record<OpName, Handler> = {
   rename,
   createSubDiagram,
   insertDiagram,
+  updateFromOriginal,
   linkSubDiagram,
   wrapShapes,
   unwrapShape,
@@ -10622,11 +10764,11 @@ function pruneSubDiagrams(doc: ArchDocument): SubDiagram[] {
 /**
  * What cannot happen in the scenarios a batch made or changed, on the drawing as the batch leaves it, in words:
  * "Step 5 starts at Pull request, but the work is at CI then". Such a scenario is accepted (the drawing may be
- * what changes next); the sentences come back among the warnings.
+ * what changes next); the sentences come back among the warnings, each with the id of its scenario.
  */
-function scenarioWarnings(doc: ArchDocument, ids: ReadonlySet<ID>): string[] {
+function scenarioWarnings(doc: ArchDocument, ids: ReadonlySet<ID>): Map<string, ID> {
   const scenarios = (doc.factory?.scenarios ?? []).filter((scenario) => ids.has(scenario.id))
-  if (scenarios.length === 0) return []
+  if (scenarios.length === 0) return new Map()
   const graph = readFactory(doc)
   // The sentences name a shape and a what-if with no marks of their own: they are worded on a copy that names each
   // as `plainly` says it, short, on one line and in letters alone.
@@ -10634,14 +10776,16 @@ function scenarioWarnings(doc: ArchDocument, ids: ReadonlySet<ID>): string[] {
   const worded = (scenario: Scenario): Scenario =>
     scenario.whatIfs ? { ...scenario, whatIfs: scenario.whatIfs.map((whatIf) => (typeof whatIf?.name === 'string' ? { ...whatIf, name: plainly(whatIf.name) } : whatIf)) } : scenario
   // A call alone that cannot happen is said as the advice says it (its cause), at every door alike; every other problem in the engine's words,
-  // with the field that starts the work again where that would cure the step.
+  // with the field that starts the work again where that would cure the step, or the operation that lets work travel
+  // along the relation that the step names.
   const said = (scenario: Scenario, problem: ReturnType<typeof checkScenario>[number]): string => {
     const step = problem.code === 'stepCannotHappen' && 'scenario' in problem.at ? problem.at.step : undefined
+    const along = problem.code === 'stepWithoutConnector' && 'scenario' in problem.at ? stepOnRelationSays(doc, graph, scenario, problem.at.step) : ''
     const place = step === undefined ? -1 : scenario.steps.findIndex((one) => one.id === step)
     const again = place >= 0 && startsAgainAt(graph, scenario.steps[place]) ? STARTS_AGAIN_FOR_AGENT : ''
-    return (step === undefined ? null : callAloneWords(named, scenario, place)) ?? [problem.say, again, behindSays(doc, graph, scenario.id, step)].filter(Boolean).join(' ')
+    return (step === undefined ? null : callAloneWords(named, scenario, place)) ?? [problem.say, again, behindSays(doc, graph, scenario.id, step), along].filter(Boolean).join(' ')
   }
-  return scenarios.flatMap((scenario) => checkScenario(named, worded(scenario)).map((problem) => `Scenario ${quoted(scenario.name)}: ${said(scenario, problem)}`))
+  return new Map(scenarios.flatMap((scenario) => checkScenario(named, worded(scenario)).map((problem) => [`Scenario ${quoted(scenario.name)}: ${said(scenario, problem)}`, scenario.id] as const)))
 }
 
 /**
@@ -10946,7 +11090,12 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
         if (walking.work > BATCH_WORK_AT_MOST && index > 0) fail(walking.cards ? `${TOO_MUCH_WORK} ${CARD_BY_ITS_ID}` : TOO_MUCH_WORK)
       }
       const firstMarking = name === 'markIntended' && intended.work === 0
-      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, fixing, leftByLayout, searching, walking, askTheCount, intended, svgWork, zonesCounted, loopsFound, laidOnOriginals, diagramsMade, layersUpdated, layersAdded, hand, loopCounts, labelled, byName, spots, spotsSure, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, hasDiagram: opts.hasDiagram, diagramCalled: opts.diagramCalled, originals: opts.originals, madeEmpty, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+      const warn = (message: string): void => {
+        const line = `ops[${index}] (${name}): ${message}`
+        warnings.push(line)
+        if (name === 'layout' || name === 'fix') letPass(warnings, [line])
+      }
+      const c: Context = { doc: work, start, ids, placedForYou, reachesOutSaid, turnsEnded, scenariosSet, connectorsNoted, unexplained, written, arranging, fixing, leftByLayout, searching, walking, askTheCount, intended, svgWork, zonesCounted, loopsFound, laidOnOriginals, diagramsMade, layersUpdated, layersAdded, hand, loopCounts, labelled, byName, spots, spotsSure, barsSought, barsNoted, barsMoved, barsTrue, barsBehind, sankeysLaid: laidNow, headsRead: restyle ? headsRead : undefined, interface: drawsFor, hasDiagram: opts.hasDiagram, diagramCalled: opts.diagramCalled, originals: opts.originals, brands: opts.brands, madeEmpty, warnings, index, fail, several: fail, warn }
       // Where the operation before said a bar by hand or gave one a column, the bars follow now: this operation meets
       // the drawing that one operation a batch leaves. A diagram that the batch holds no more is left.
       for (const content of barsBehind) if (diagramIdIn(work, content) !== undefined) laySankeysNow(c, content)
@@ -10993,18 +11142,26 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
     withoutFirstLayers({ doc: work, start, diagramsMade, layersUpdated, layersAdded }, isNew, results)
     // The net for what no operation counted (a diagram that was pruned): no end is left saying a shape that is not there. It says nothing.
     letGoOfWays(work)
-    const fixable = fixNamed(work, leftByLayout)
-    if (fixable) warnings.push(fixable)
+    const fixable = leftToFix(work, leftByLayout)
     sayAsRead(work, results, connectorsNoted)
+    const relations = relationsSay(work, connectorsNoted)
+    if (relations !== null) warnings.push(relations)
     const noFlow = usualFlowIsNoneSays(work, connectorsNoted)
     if (noFlow !== null) warnings.push(noFlow)
     warnings.push(...madeEmptyButThere(madeEmpty))
     lookLinesAtEnd(warnings, work.settings.palette)
-    movementLinesAtEnd(warnings, [work, ...Object.values(work.diagrams ?? {})])
-    packetsLineAtEnd(warnings)
+    letPass(warnings, movementLinesAtEnd(warnings, [work, ...Object.values(work.diagrams ?? {})]))
+    letPass(warnings, packetsLineAtEnd(warnings))
     const unread = namesUnreadAtEnd(start, work, ops)
     if (unread) warnings.push(unread)
-    warnings.push(...scenarioWarnings(work, scenariosSet))
+    // Where shapes lie over one another the drawing is right in 3D: a line that `strict` lets pass.
+    const putOver = layersPutOver(start, work)
+    if (putOver) {
+      warnings.push(putOver)
+      letPass(warnings, [putOver])
+    }
+    const ofScenarios = scenarioWarnings(work, scenariosSet)
+    warnings.push(...ofScenarios.keys())
     warnings.push(...scenariosLeftBroken(doc, work, scenariosSet))
     warnings.push(...outlinesSaid(doc, work))
     // A loop goes with its shape, as on the page: no shape that a later batch adds under that id wears it. A loop
@@ -11046,7 +11203,17 @@ function applyBatch(doc: ArchDocument, ops: readonly unknown[], opts: ApplyOptio
     // Nor is a file read that is longer than so many characters: a batch may not leave a drawing that is written longer.
     const tooLong = writtenTooLong(after)
     if (tooLong) throw new OpError(0, 'batch', batchTooLong(tooLong))
-    return { doc: after, results: copiesThatStand(left, copiesOnOriginalsSaid(left, results, laidOnOriginals)), warnings }
+    if (opts.strict) {
+      const counted = equalJoined(countedByStrict(warnings), results)
+      if (counted.length > 0) {
+        throw strictRefusal(counted, (warning) => {
+          const index = results.findLastIndex(({ op, id }) => op === 'setScenario' && id !== undefined && id === ofScenarios.get(warning))
+          return index < 0 ? undefined : { index, op: 'setScenario' }
+        })
+      }
+    }
+    const next = nextOfBatch({ before: start, after, ops, left: fixable })
+    return { doc: after, results: copiesThatStand(left, copiesOnOriginalsSaid(left, results, laidOnOriginals)), warnings, ...(next && { next }) }
   }, originalDocs)
 }
 

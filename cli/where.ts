@@ -1,12 +1,14 @@
 import { realpath, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { diagramFile, refuseLyingTwice, slugify, Workspace } from '../server'
+import { brandsOf } from '../server/brands'
 import { changedMeanwhile } from '../server/workspace'
 import { keepReplaced, remember, saidOfAStep, stepBack, stepBackFromShut, withWayOut } from '../server/history'
 import { holdPackSetsOf } from '../server/packs'
 import type { ExportedFile, ExportRequestOptions } from '../server'
 import { applyOps, checkAnswer, factoryReport, runScenario, scenarioList, summarize, withKeptRun, withKeptRunsOf, withLucks } from '../src/api'
 import type { CheckAnswer, CheckAsked, DocumentSummary, FactoryAsked, FactoryPart, OpResult, RunReport, RunRequest, ScenarioInfo } from '../src/api'
+import { withEqualJoined } from '../src/api/equalWarnings'
 import { showId } from '../src/api/fields'
 import { inPlaceOf } from '../src/api/inPlaceOf'
 import { noDiagramSaid } from '../src/api/missingDiagram'
@@ -17,6 +19,8 @@ import { variableSet, variableValue, variableWritten } from '../src/api/variable
 import { fileNameParts } from '../src/model/fileEnds'
 import { parseDocument, serializeDocument } from '../src/model/validate'
 import type { KeptNamed } from '../src/model/validate'
+import { readNext } from '../src/api/next'
+import type { NextFacts } from '../src/api/next'
 import { NAME, TECH } from '../src/name.mjs'
 import type { ArchDocument } from '../src/model/types'
 import { threatModelTold } from '../src/threats/told'
@@ -152,12 +156,16 @@ export interface AppliedDiagram {
   kept: KeptNamed
   revision: number | null
   summary: DocumentSummary
+  /** The step that the answer offers next; none after a dry run. */
+  next?: NextFacts
 }
 
 export interface ApplyOptions {
   ifRevision?: number
   /** Try the operations and report what they would do; change nothing. */
   dryRun?: boolean
+  /** Refuse the operations where they would leave a warning. */
+  strict?: boolean
 }
 
 /** One diagram, wherever it lives, with the things the commands do to diagrams. */
@@ -305,9 +313,9 @@ function serverHandle(client: ArchClient, id: IdInHand, workspace: string): Diag
       return { document: fetched.document, revision: fetched.revision, warnings: fetched.warnings, kept: keptAnswered(fetched) }
     }),
     apply: (ops, options = {}) => id.run(async (name) => {
-      const applied = await client.applyOps(name, ops, options.ifRevision, options.dryRun)
+      const applied = await client.applyOps(name, ops, options.ifRevision, options.dryRun, options.strict)
       if (!answersOperations(applied, ops.length)) throw new CliError(noAnswerSaid(client.url), EXIT.unavailable)
-      return { results: applied.results, warnings: applied.warnings, kept: keptAnswered(applied), revision: applied.revision, summary: applied.summary }
+      return { results: applied.results, warnings: applied.warnings, kept: keptAnswered(applied), revision: applied.revision, summary: applied.summary, next: readNext(applied.next) }
     }),
     check: (asked) => id.run(async (name) => {
       const answer = await client.check(name, asked)
@@ -370,8 +378,8 @@ function folderHandle(workspace: Workspace, id: IdInHand, cwd: string): DiagramH
     apply: async (ops, options = {}) => {
       noRevisions(options.ifRevision)
       return id.run(async (name) => {
-        const applied = await workspace.applyOps(name, ops, { by: 'cli', dryRun: options.dryRun })
-        return { results: applied.results, warnings: applied.warnings, kept: keptAnswered(applied), revision: null, summary: summarize(applied.document) }
+        const applied = await workspace.applyOps(name, ops, { by: 'cli', dryRun: options.dryRun, strict: options.strict })
+        return { results: applied.results, warnings: applied.warnings, kept: keptAnswered(applied), revision: null, summary: summarize(applied.document), next: applied.next }
       })
     },
     check: (asked) => id.run(async (name) => {
@@ -458,18 +466,19 @@ async function undoneFromShut(file: string, refusal: TooLargeToOpen): Promise<{ 
   return { summary: summarize(stepped.written), revision: null, remaining: 0, note: stepped.note }
 }
 
-/** The diagrams that a batch for a file puts inside shapes: those that lie in the folder of the file. */
-export function originalsBeside(file: string, ops: readonly unknown[]): Promise<Originals | undefined> {
-  return new Workspace(path.dirname(file)).originalsFor(ops, fileStem(file))
+/** The diagrams that a batch for a file puts inside shapes, and the originals of the copies in `drawing`, what the file holds: those that lie in the folder of the file. */
+export function originalsBeside(file: string, ops: readonly unknown[], drawing?: ArchDocument): Promise<Originals | undefined> {
+  return new Workspace(path.dirname(file)).originalsFor(ops, fileStem(file), drawing)
 }
 
 /**
  * A new drawing in the place of the one that a file holds (`new --file --replace`), as the workspace lays one in
  * the place of a diagram: what the file held is kept next to it, so that an undo brings it back, and a file that
  * is this drawing already is not written. Where it cannot be kept the file stays as it is. `before`: how much it held.
+ * With `dryRun` nothing is kept or written.
  * @throws CliError where what the file holds cannot be read or kept
  */
-export async function replaceFile(file: string, drawing: ArchDocument, cwd: string): Promise<{ doc: ArchDocument; changed: boolean; before: DocumentSummary }> {
+export async function replaceFile(file: string, drawing: ArchDocument, cwd: string, dryRun = false): Promise<{ doc: ArchDocument; changed: boolean; before: DocumentSummary }> {
   const stood = await standingOf(file)
   const { document: standing } = await readFile(file)
   refuseTwin(file)
@@ -477,7 +486,7 @@ export async function replaceFile(file: string, drawing: ArchDocument, cwd: stri
   const { doc } = parseDocument(text)
   const held = serializeDocument(standing)
   const changed = serializeDocument(doc) !== held
-  if (changed) {
+  if (changed && !dryRun) {
     await refuseChanged(file, stood, cwd)
     const notKept = await keepReplaced(path.dirname(file), historyName(file), held)
     if (notKept !== null) throw new CliError(`${notKept} Or give --force in place of --replace: it keeps nothing of the earlier drawing.`, EXIT.refused)
@@ -490,7 +499,7 @@ async function appliedToFile(file: string, ops: readonly unknown[], options: App
   noRevisions(options.ifRevision)
   const stood = await standingOf(file)
   const { document, warnings, asRead, kept } = await readFile(file)
-  const applied = applyOps(document, ops, { originals: await originalsBeside(file, ops) })
+  const applied = withEqualJoined(applyOps(document, ops, { originals: await originalsBeside(file, ops, document), brands: brandsOf(path.dirname(file)), strict: options.strict }))
   // Operations that changed nothing (a layout that left a tidy diagram alone) are not written, and not a step to undo.
   const changed = serializeDocument(applied.doc) !== serializeDocument(document)
   const bend = changed ? undefined : unreadBendAnswer(ops, applied.results, asRead, options)
@@ -515,7 +524,7 @@ async function appliedToFile(file: string, ops: readonly unknown[], options: App
       await writeDiagramText(file, diagramFileText(document))
     }
   }
-  return { results: bend?.results ?? applied.results, warnings: [...warnings, ...applied.warnings], kept, revision: null, summary: summarize(applied.doc) }
+  return { results: bend?.results ?? applied.results, warnings: [...warnings, ...applied.warnings], kept, revision: null, summary: summarize(applied.doc), next: options.dryRun ? undefined : applied.next }
 }
 
 /** A batch that was refused for a diagram file, as a workspace refuses one: it ends with what came of it. */

@@ -1,4 +1,5 @@
 import type { ParseArgsOptionsConfig } from 'node:util'
+import type { Next } from '../src/api/next'
 import { variableWritten } from '../src/api/variables.mjs'
 import type { KeptNamed } from '../src/model/validate'
 import { NAME, TECH } from '../src/name.mjs'
@@ -26,6 +27,8 @@ export interface Outcome {
   warnings?: readonly string[]
   /** The names of the properties a drawing keeps without knowing them, the first of them and their count: said in one line on standard error when not printing JSON (in JSON they are the list `keptProperties` of `json`, with `keptPropertiesCount`). */
   kept?: KeptNamed
+  /** The one step that the answer offers next (`src/api/next.ts`): a line on standard error, and the key `next` of `json`. */
+  next?: Next
   /** Default 0. */
   exit?: ExitCode
 }

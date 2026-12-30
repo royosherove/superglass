@@ -219,13 +219,15 @@ describe('alignShapes warns once for the operation', () => {
     doc.edges.bc = createEdge({ id: 'bc', source: 'b', target: 'c', waypoints: bends() })
     doc.edges.ad = createEdge({ id: 'ad', source: 'a', target: 'd', waypoints: bends() })
     doc.edges.ae = createEdge({ id: 'ae', source: 'a', target: 'e' })
+    // Beside what the operation says, the batch says that shapes of two layers came over one another.
+    const ofTheOperation = (all: readonly string[]): string[] => all.filter((warning) => warning.startsWith('ops['))
     const { doc: after, warnings } = align(doc, ALL, 'left')
-    expect(warnings).toEqual([said('2 connectors of moved shapes keep their bend points (ab, ad): look at them in a picture, and set "waypoints" with updateConnector where a line now turns back.')])
+    expect(ofTheOperation(warnings)).toEqual([said('2 connectors of moved shapes keep their bend points (ab, ad): look at them in a picture, and set "waypoints" with updateConnector where a line now turns back.')])
     expect([after.edges.ab.waypoints, after.edges.ad.waypoints]).toEqual([bends(), bends()])
     const by = after.nodes.b.position.x - doc.nodes.b.position.x
     expect(after.edges.bc.waypoints).toEqual([{ x: 150 + by, z: 60 }])
     delete doc.edges.ad
-    expect(align(doc, ALL, 'left').warnings).toEqual([said('1 connector of moved shapes keeps its bend points (ab): look at it in a picture, and set "waypoints" with updateConnector where a line now turns back.')])
+    expect(ofTheOperation(align(doc, ALL, 'left').warnings)).toEqual([said('1 connector of moved shapes keeps its bend points (ab): look at it in a picture, and set "waypoints" with updateConnector where a line now turns back.')])
   })
 
   it('a moved shape that stands elsewhere from a later phase on gets the sentence that updateShape gives it', () => {

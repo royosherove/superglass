@@ -6,7 +6,7 @@ import { createDocument, createEdge, createNode, LAYER_COLORS } from '../model/d
 import { shapeThemeOf } from '../model/themes'
 import type { ArchDocument, Layer, NodeItem } from '../model/types'
 import { loadSample, SAMPLES } from '../samples'
-import { applyBrand, brandWork, fontKeptSays, keptOfBrand, usualStyle } from './brand'
+import { applyBrand, brandWork, fontKeptSays, keptOfBrand, THING_AS_RULES, usualStyle } from './brand'
 import type { Brand, BrandKept, BrandTurn } from './brand'
 import { keptOf, withKept } from './kept'
 import { applyLook } from './palette'
@@ -293,9 +293,9 @@ describe('the work of a brand', () => {
     const doc = createDocument('Many')
     doc.nodes = Object.fromEntries(Array.from({ length: 20_000 }, (_, at) => [`n${at}`, at === 0 ? made0 : new Proxy(made0, { get: () => expect.unreachable('a shape was read') })]))
     const rules = brandOf(file({ shapes: Array.from({ length: 100 }, () => ({ where: {}, style: { bold: true } })) }))
-    expect(brandWork(doc, rules)).toBe(101 * 20_000 + 1)
-    expect(brandWork(doc, rules, keptOfBrand(rules))).toBe(201 * 20_000 + 1)
-    expect(brandWork(doc, 'none')).toBe(20_000 + 1)
+    expect(brandWork(doc, rules)).toBe((100 + THING_AS_RULES) * 20_000 + THING_AS_RULES)
+    expect(brandWork(doc, rules, keptOfBrand(rules))).toBe((200 + 2 * THING_AS_RULES) * 20_000 + 2 * THING_AS_RULES)
+    expect(brandWork(doc, 'none')).toBe(THING_AS_RULES * 20_001)
   })
   const made0 = createNode({ id: 'n0', kind: 'box', layerId: 'l' })
 })

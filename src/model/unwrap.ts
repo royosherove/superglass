@@ -198,6 +198,41 @@ export function wayOutFor(outer: DiagramContent, inner: DiagramContent, read?: r
 /** The step of the search for a free place where the diagram does not snap. */
 export const STEP = 20
 
+/** From the first to the last of a run of steps. */
+type Run = readonly [first: number, last: number]
+
+/**
+ * Which moves of a box, counted in steps from `base` along each axis, lay it on a shape that stays: for each such
+ * shape one run of steps along x and one along z, taken together. A search asks these runs in place of every move, so
+ * a box that is a thousand times wider than a step costs what a small one does.
+ */
+function placesTaken(box: Rect2, base: Vec2, staying: readonly Rect2[], step: number): { from: number; on: (axis: 'x' | 'z', side: number, ring: number) => number | undefined } {
+  const run = (low: number, high: number, start: number, min: number, max: number): Run => {
+    const meets = (steps: number): boolean => rectsIntersect({ minX: low + start + steps * step - step, maxX: high + start + steps * step + step, minZ: 0, maxZ: 1 }, { minX: min, maxX: max, minZ: 0, maxZ: 1 })
+    // Reckoned, and then put right by the question itself: the last digit of a division may fall on either side.
+    let first = Math.floor((min - step - high - start) / step) - 1
+    for (let more = 4; more > 0 && !meets(first); more--) first += 1
+    let last = Math.ceil((max + step - low - start) / step) + 1
+    for (let more = 4; more > 0 && !meets(last); more--) last -= 1
+    return [first, last]
+  }
+  const taken = staying.map((rect) => ({ x: run(box.minX, box.maxX, base.x, rect.minX, rect.maxX), z: run(box.minZ, box.maxZ, base.z, rect.minZ, rect.maxZ) }))
+  return {
+    // A ring that lies on one shape all round holds no free place.
+    from: taken.reduce((ring, { x, z }) => Math.max(ring, Math.min(-x[0], x[1], -z[0], z[1]) + 1), 1),
+    /** On the line that lies `side` steps out along `axis`'s other one: the free step nearest to its middle, of two as near the greater. */
+    on(axis, side, ring) {
+      const other = axis === 'x' ? 'z' : 'x'
+      const runs = taken.flatMap((one) => (one[axis][0] <= side && side <= one[axis][1] ? [one[other]] : [])).sort((a, b) => a[0] - b[0])
+      let [up, down] = [0, 0]
+      for (const [first, last] of runs) if (first <= up && up <= last) up = last + 1
+      for (const [first, last] of runs.sort((a, b) => b[1] - a[1])) if (first <= down && down <= last) down = first - 1
+      const near = [up, down].filter((at) => Math.abs(at) <= ring).sort((a, b) => Math.abs(a) - Math.abs(b) || b - a)
+      return near[0]
+    },
+  }
+}
+
 /**
  * How far the shapes move so that their box, one step wider all round, touches no shape that stays: the box's
  * middle is tried at W's middle and then outward, ring by ring of one step, nearest first, of two as near the
@@ -217,16 +252,16 @@ export function freePlace(box: Rect2, around: Vec2, staying: readonly Rect2[], s
   let reach = 0
   for (const rect of staying) reach = Math.max(reach, Math.abs(rect.minX - around.x), Math.abs(rect.maxX - around.x), Math.abs(rect.minZ - around.z), Math.abs(rect.maxZ - around.z))
   const last = Math.ceil((reach + Math.max(box.maxX - box.minX, box.maxZ - box.minZ)) / step) + 3
-  for (let ring = 1; ring <= last; ring++) {
-    const cells: Array<[number, number]> = []
-    for (let i = -ring; i <= ring; i++) {
-      for (let j = -ring; j <= ring; j++) if (Math.max(Math.abs(i), Math.abs(j)) === ring) cells.push([i, j])
-    }
-    cells.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]) || b[1] - a[1] || b[0] - a[0])
-    for (const [i, j] of cells) {
-      const move: Vec2 = { x: base.x + i * step, z: base.z + j * step }
-      if (free(move)) return move
-    }
+  const { from, on } = placesTaken(box, base, staying, step)
+  for (let ring = from; ring <= last; ring++) {
+    // Of each side of the ring its free place nearest to the middle, and of the four the first in the order said above.
+    const found = [-ring, ring].flatMap((side) => {
+      const [i, j] = [on('z', side, ring), on('x', side, ring)]
+      return [...(i === undefined ? [] : [[i, side]]), ...(j === undefined ? [] : [[side, j]])]
+    })
+    if (found.length === 0) continue
+    const [i, j] = found.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]) || b[1] - a[1] || b[0] - a[0])[0]
+    return { x: base.x + i * step, z: base.z + j * step }
   }
   return { x: base.x + (last + 1) * step, z: base.z }
 }

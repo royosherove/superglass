@@ -72,7 +72,7 @@ const ignored = (name: string, noun: string): string => `Ignored the unknown pro
 
 /** What a saved view and a diagram inside a shape are written with by a build that keeps nothing on them. */
 const VIEW_WORDS = ['id', 'name', 'pose', 'start', 'slowTurn']
-const INSIDE_WORDS = ['id', 'name', 'background', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys']
+const INSIDE_WORDS = ['id', 'name', 'background', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys', 'copyOf', 'copyPhase', 'copyLevel', 'copyPrint']
 
 /** The words of every saved view and of every diagram inside that a written file holds past those two lists. */
 function wordsPast(file: Raw): string[] {

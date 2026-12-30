@@ -63,7 +63,7 @@ async function catalogue(args: Record<string, unknown>, who: Who = 'an agent out
 
 const WHOS = Object.keys(WHO) as Who[]
 /** The keys of the tool that stood before "patterns". */
-const OTHER_KEYS: Record<string, unknown> = { search: 'gate', group: 'Agents', details: true, id: 'tile-works', packs: true, pack: 'c4', operations: true, operation: 'addShape' }
+const OTHER_KEYS: Record<string, unknown> = { search: 'gate', group: 'Agents', details: true, id: 'tile-works', packs: true, pack: 'c4', operations: true, operation: 'addShape', brands: true, brand: 'crumb' }
 
 describe('get_catalogue with "patterns": what the tool says of the key', () => {
   it.each(WHOS)('%s is handed the key as a boolean with its sentence, no tool more, and a description that arrives whole', async (who) => {

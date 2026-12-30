@@ -6,16 +6,20 @@ import type { Command, Context, Outcome } from '../command'
 import { CliError, toCliError, UsageError } from '../errors'
 import { readSource } from '../files'
 import { listKinds } from '../../src/api'
-import { show } from '../../src/api/fields'
+import { isPlainId, show } from '../../src/api/fields'
 import { LINE_MEANINGS, meaningReads } from '../../src/model/lineMeaning'
 import { LOOP_LOGIC_KINDS, LOOP_LOGICS } from '../../src/model/loopLogic'
 import type { LoopLogic } from '../../src/model/loopLogic'
 import { builtWordsTyped } from '../../src/solid/words'
 import { counts, resultLine, sentence, wrapped } from '../format'
 import { commandName } from '../host/installed'
-import { commandOver } from '../toCopy'
+import { placeTyped } from '../many'
+import { nextTyped } from '../nextTyped'
+import { LONGEST_PATH } from '../pathSaid'
+import { commandOver, toCopy } from '../toCopy'
 import { OPS_RULES, opsAsked, opsInBrief, opsReference } from '../vocabulary'
 import { openDiagram } from '../where'
+import type { ApplyOptions } from '../where'
 import { svgShape } from './svgFile'
 import { isNone } from './view'
 
@@ -32,9 +36,10 @@ const INSIDE = `  --in <sub-diagram>     work inside the diagram a shape explode
  * `own` says the command built the one operation itself: a refusal then reads as being about the command
  * ("to" "Plannr" is not a shape…), not about `ops[0]` of a batch the person never wrote.
  */
-export async function change(ctx: Context, diagram: string, ops: readonly unknown[], ifRevision?: number, own = true, dryRun = false): Promise<Outcome> {
+export async function change(ctx: Context, diagram: string, ops: readonly unknown[], { own = true, ...options }: ApplyOptions & { own?: boolean } = {}): Promise<Outcome> {
+  const { dryRun } = options
   const handle = await openDiagram(diagram, ctx.globals, ctx.io)
-  const applied = await handle.apply(ops, { ifRevision, dryRun }).catch((error: unknown) => {
+  const applied = await handle.apply(ops, options).catch((error: unknown) => {
     const failure = toCliError(error)
     const about = /^ops\[0\] \([A-Za-z]+\): (.*)$/s.exec(failure.message)
     throw own && about ? new CliError(sentence(about[1]), failure.exit, failure.details) : failure
@@ -51,6 +56,7 @@ export async function change(ctx: Context, diagram: string, ops: readonly unknow
     text: lines.join('\n'),
     warnings: applied.warnings,
     kept: applied.kept,
+    next: applied.next && nextTyped(applied.next, isPlainId(diagram) ? diagram : toCopy(diagram, '<the diagram>', LONGEST_PATH), handle.id() === null ? '' : placeTyped(ctx.globals)),
   }
 }
 
@@ -579,7 +585,7 @@ Examples
       spacing: Object.keys(spacing).length > 0 ? spacing : undefined,
       force: flag(args, 'force') ? true : undefined,
     })
-    return change(ctx, args.positionals[0], [op], undefined, true, flag(args, 'dry-run') === true)
+    return change(ctx, args.positionals[0], [op], { dryRun: flag(args, 'dry-run') === true })
   },
 }
 
@@ -614,6 +620,8 @@ Options
   --if-revision <n>      only when the diagram is still at this revision (needs a running server); exits
                          with 4 and changes nothing when it has moved on
   --dry-run              try the operations and say what they would do; change nothing
+  --strict               refuse the batch where it would leave a warning, such as a story step that
+                         cannot happen, and change nothing. What a layout or a fix left is not counted
 
 ${GLOBAL_HELP}
 
@@ -646,14 +654,14 @@ const applyCommand: Command = {
   name: 'apply',
   group: 'Drawing',
   summary: 'apply any operations, from a JSON file or standard input',
-  usage: `${NAME.command} apply <diagram> <ops.json|-> [--if-revision <n>] [options]\n       ${NAME.command} apply --help <operation>`,
+  usage: `${NAME.command} apply <diagram> <ops.json|-> [--strict] [--dry-run] [--if-revision <n>] [options]\n       ${NAME.command} apply --help <operation>`,
   help: applyHelp('brief'),
   helpOn: operationHelp,
-  options: { 'if-revision': { type: 'string' }, 'dry-run': { type: 'boolean' } },
+  options: { 'if-revision': { type: 'string' }, 'dry-run': { type: 'boolean' }, strict: { type: 'boolean' } },
   positionals: [2, 2],
   run: async (ctx, args) => {
     const source = await readSource(ctx.io, args.positionals[1])
-    return change(ctx, args.positionals[0], readOps(source.text, source.label), revision(args), false, flag(args, 'dry-run') === true)
+    return change(ctx, args.positionals[0], readOps(source.text, source.label), { ifRevision: revision(args), own: false, dryRun: flag(args, 'dry-run') === true, strict: flag(args, 'strict') === true })
   },
 }
 

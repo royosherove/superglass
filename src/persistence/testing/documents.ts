@@ -143,9 +143,13 @@ type CompleteConnector = CompleteFields<Omit<EdgeItem, 'logic' | 'back'>> & { lo
  * (`outLabel`, `backLabel`): validate.homeLoops.labels.test.ts holds those two. And it says no width (`wide`):
  * validate.homeLoops.wide.test.ts holds that one. And no point bends a side of it (`outBends`, `backBends`):
  * validate.homeLoops.bends.test.ts holds those two. A diagram holds the record of a Sankey only where a connector
- * is a band of it: the fixture's main diagram and the first of its inner ones do.
+ * is a band of it: the fixture's main diagram and the first of its inner ones do. A diagram inside a shape is the
+ * outermost of a copy or one further in, never both: the first of the inner ones is the one, the second the other.
  */
-type CompleteDiagram<T extends DiagramContent> = CompleteFields<Omit<T, 'loops' | 'sankeys'>> & { sankeys?: Record<ID, Required<Sankey>> } & { loops?: Record<ID, Required<Omit<HomeLoop, 'out' | 'back' | 'wide' | 'outBends' | 'backBends' | 'hidden' | 'outLabel' | 'backLabel'>> & { out?: never; back?: never; wide?: never; outBends?: never; backBends?: never; hidden?: never; outLabel?: never; backLabel?: never }> }
+type CompleteDiagram<T extends DiagramContent> = CompleteFields<Omit<T, 'loops' | 'sankeys' | keyof CopyNote>> & ('format' extends keyof T ? unknown : CopyNoted) & { sankeys?: Record<ID, Required<Sankey>> } & { loops?: Record<ID, Required<Omit<HomeLoop, 'out' | 'back' | 'wide' | 'outBends' | 'backBends' | 'hidden' | 'outLabel' | 'backLabel'>> & { out?: never; back?: never; wide?: never; outBends?: never; backBends?: never; hidden?: never; outLabel?: never; backLabel?: never }> }
+
+type CopyNote = Pick<SubDiagram, 'copyOf' | 'copyPhase' | 'copyLevel' | 'copyPrint'>
+type CopyNoted = (Required<Omit<CopyNote, 'copyLevel'>> & { copyLevel?: never }) | (Required<Pick<CopyNote, 'copyLevel' | 'copyPrint'>> & { copyOf?: never; copyPhase?: never })
 
 /**
  * A layer that leaves nothing out. Its sheet has a number or is outline only, never both (`Layer.outlineOnly`),
@@ -543,6 +547,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
       means: 'trusts',
       style: { color: '#e5383b', width: 4, dash: 'dotted', arrowStart: 'dot', arrowEnd: 'none', opacity: 0.25, fontSize: 18, textColor: '#fff4d6', textBackground: '#3a2a08', glow: 0.7, colorDrawn: '#101060', font: 'mono', animate: 'march', textPlate: 'none' },
       headsSaid: 'both',
+      dashSaid: true,
       flow: { enabled: false, speed: 120, weight: 3, color: 'auto', size: 9 },
       factory: RUN_CONNECTOR,
       waypoints: [
@@ -627,6 +632,9 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
       id: 'g_inside',
       name: 'Inside the first shape',
       background: '#14202e',
+      copyOf: 'corner-bakery',
+      copyPhase: 'After the new oven',
+      copyPrint: 'n:oven=0f1e2d3c e:loaves=4b5a6978 d:name=8796a5b4',
       layers: [{ id: 'l_base', name: 'Inner', visible: true, locked: true, color: '#2fc5a0', solid: 0.5, sheetDepth: 600.5, sheetWidth: 800, sheetX: 0, sheetZ: 0, sheetShape: 'diamond', sheetGlow: 0.15, sheetTint: 0.05 }],
       groundLayerId: 'l_base',
       nodes: {
@@ -798,6 +806,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
           means: 'trusts',
           style: { color: 'auto', width: 1.5, dash: 'dashed', arrowStart: 'arrow', arrowEnd: 'dot', opacity: 0.6, fontSize: 9.5, textColor: '#102a43', textBackground: '#e6f0ff', glow: 0.15, colorDrawn: 'auto', font: 'mono', animate: 'Sway-2b', textPlate: 'Later-word' },
           headsSaid: 'start',
+          dashSaid: true,
           flow: { enabled: true, speed: 60, weight: 0.5, color: '#2fc5a0', size: 3 },
           factory: RUN_CONNECTOR,
           waypoints: [{ x: 130, z: 12.5 }],
@@ -823,6 +832,8 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
       id: 'g_shared',
       name: 'Shared by two shapes',
       background: '#efe6d2',
+      copyLevel: 'g_cellar',
+      copyPrint: 'n:flour=c3d2e1f0',
       layers: [{ id: 'l_only', name: 'Only', visible: false, locked: false, color: '#f6a23c', outlineOnly: true, sheetDepth: 480, sheetWidth: 640, sheetX: -20, sheetZ: 20, sheetShape: 'hexagon', sheetGlow: 0.75, sheetTint: 0.6 }],
       groundLayerId: 'l_only',
       nodes: {
@@ -1660,7 +1671,7 @@ export function problems(doc: ArchDocument): string[] {
       totals.connectors += Object.keys(d.edges).length
       for (const [key, edge] of Object.entries(d.edges)) {
         const w = `${of}connector ${key}`
-        if (!plain(edge, w, ['id', 'source', 'target', 'routing', 'label', 'style'], ['labelAlong', 'logic', 'means', 'headsSaid', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until', 'value', 'sankey', 'back', 'bow'], true)) continue
+        if (!plain(edge, w, ['id', 'source', 'target', 'routing', 'label', 'style'], ['labelAlong', 'logic', 'means', 'headsSaid', 'dashSaid', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until', 'value', 'sankey', 'back', 'bow'], true)) continue
         check(edge.id === key && id(key), `${w} id`)
         // What a band of a Sankey says: an amount, the id of its Sankey, true where it goes back, and a bend where it has one.
         if ('value' in edge) check(num(edge.value, 0, 1e15), `${w} amount`)
@@ -1695,6 +1706,7 @@ export function problems(doc: ArchDocument): string[] {
         if ('means' in edge) check(edge.means === 'trusts', `${w} meaning`)
         // Which of its arrowheads somebody said: one of three words.
         if ('headsSaid' in edge) check(['start', 'end', 'both'].includes(edge.headsSaid as string), `${w} heads said`)
+        if ('dashSaid' in edge) check(edge.dashSaid === true, `${w} dash said`)
         if (plain(edge.style, `${w} style`, ['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity'], ['fontSize', 'textColor', 'textBackground', 'glow', ...Object.values(CONNECTOR_DRAWN), 'font', 'animate', 'textPlate'], true)) {
           const kept = (edge.style as Record<string, unknown>).colorDrawn
           if (kept !== undefined) check(inLook && auto(kept), `${w} colour kept from before the look`)
@@ -1870,7 +1882,12 @@ export function problems(doc: ArchDocument): string[] {
     check(Object.keys(doc.diagrams).length <= 1000, 'diagram count')
     for (const [key, diagram] of Object.entries(doc.diagrams)) {
       const w = `diagram ${key}`
-      if (!plain(diagram, w, ['id', 'name', 'layers', 'groundLayerId', 'nodes', 'edges', 'views'], ['background', 'loops', 'sankeys'], true)) continue
+      if (!plain(diagram, w, ['id', 'name', 'layers', 'groundLayerId', 'nodes', 'edges', 'views'], ['background', 'loops', 'sankeys', 'copyOf', 'copyPhase', 'copyLevel', 'copyPrint'], true)) continue
+      const { copyOf, copyPhase, copyLevel, copyPrint } = diagram as Raw
+      check(copyOf === undefined || (name(copyOf) && !HIDDEN.test(copyOf as string) && !/[\\/:]/.test(copyOf as string)), `${w} copyOf`)
+      check(copyPhase === undefined || (copyOf !== undefined && name(copyPhase)), `${w} copyPhase`)
+      check(copyLevel === undefined || (copyOf === undefined && /^[A-Za-z0-9_.:-]{1,80}$/.test(String(copyLevel))), `${w} copyLevel`)
+      check(copyPrint === undefined || ((copyOf ?? copyLevel) !== undefined && /^([neoklvd]:[A-Za-z0-9_.:-]{1,80}=[0-9a-f]{8}( (?=[a-z])|$))*$/.test(String(copyPrint))), `${w} copyPrint`)
       if (diagram.background !== undefined) check(hex(diagram.background), `${w} has a background that is no colour`)
       check(diagram.id === key && id(key), `${w} id`)
       check(name(diagram.name), `${w} name`)

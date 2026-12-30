@@ -61,6 +61,7 @@ import type { PartView } from './partNames'
 import { common, commonNumber, isMixed, unmix } from './mixed'
 import { ARTWORK_FILL, DASHES, NODE_ROLES, NODE_ROUTINGS, ZONE_DASHES } from './options'
 import { FigurePicture } from './FigurePicture'
+import { FigureMeaning } from './FigureMeaning'
 import { PictureFillRow } from './PictureFillRow'
 import { PictureStrip, ShapePicture } from './pictures'
 import { ReadyStates } from './ReadyStates'
@@ -385,6 +386,7 @@ function Artwork({ nodes, background }: { nodes: NodeItem[]; background: Color }
         </span>
         <span className="insp-artwork__source">{bodySaid(node)}</span>
       </Field>
+      {figure && <FigureMeaning node={node} />}
       {hasOfficialArt(node) && <p className="insp-note">{makersIconSays(1)}</p>}
       {/* A picture from a shape theme changes with the theme; only a shape's own picture is its to replace. */}
       {node.artSvg !== undefined && <ReplaceArtwork node={node} />}

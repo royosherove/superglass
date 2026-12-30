@@ -3,8 +3,10 @@ import type { ArchDocument, ID } from '../model/types'
 import { checkDocument } from './check'
 import type { Finding, FindingKind } from './check'
 import { checkSteps } from './checkBound'
-import { FIXING_STEPS_AT_MOST, fixingSteps, fixNamed, TOO_MUCH_FIXING } from './fixOperation'
+import { FIXING_STEPS_AT_MOST, fixingSteps, leftToFix, TOO_MUCH_FIXING } from './fixOperation'
 import { planCures } from './cures'
+import { nextSaid } from './next'
+import type { NextFacts } from './next'
 import { applyOps, createFromOps } from './ops'
 import type { ApplyResult } from './ops'
 import { depot } from './testing/depotDrawings'
@@ -220,19 +222,19 @@ describe('what fix refuses', () => {
 
 describe('the end of a batch whose layout left something', () => {
   /** Arranged, and then a connector led by hand through a shape that is not its own: a layout moves no shape of it and leaves that connector. */
-  const left = (): { doc: ArchDocument; warnings: string[] } => {
+  const left = (): ApplyResult => {
     const box = (id: string): Raw => ({ op: 'addShape', id, label: id, kind: 'roundedBox' })
     const arranged = createFromOps('Bicycle shop', [box('frames'), box('wheels'), box('shelf'), ...[['frames', 'wheels'], ['wheels', 'shelf'], ['frames', 'shelf']].map(([from, to]) => ({ op: 'connect', from, to, id: `${from}-${to}` })), { op: 'layout', force: true }]).doc
     const { x, z } = arranged.nodes.wheels.position
     return applyOps(applyOps(arranged, [{ op: 'updateConnector', connector: 'frames-shelf', waypoints: [{ x, z }] }]).doc, [{ op: 'layout', force: true }])
   }
 
-  it('names the operation once, and what it names cures', () => {
-    const { doc, warnings } = left()
-    const lines = warnings.filter((line) => line.includes('"op": "fix"'))
-    expect(lines).toHaveLength(1)
-    expect(lines[0]).toMatch(/^\d+ of what is left may go with no shape moved: \{ "op": "fix" \}\.$/)
-    expect(applyOps(doc, named(lines[0])).results[0].fixed).toBeGreaterThan(0)
+  it('names the operation once, as the next step and no warning, and what it names cures', () => {
+    const { doc, warnings, next } = left()
+    expect(warnings.filter((line) => line.includes('"op": "fix"'))).toEqual([])
+    const { say } = nextSaid(next as NextFacts, 'mcp', { diagram: 'bicycle-shop' })
+    expect(say).toMatch(/^\d+ of what is left may go with no shape moved: \{ "op": "fix" \}\.$/)
+    expect(applyOps(doc, named(say)).results[0].fixed).toBeGreaterThan(0)
   })
 
   it('looks through all that was left with one count, and says "At least" where it is spent', () => {
@@ -240,22 +242,22 @@ describe('the end of a batch whose layout left something', () => {
     const each = [null, 'g1', 'g2'].map((diagram): [ID | null, number] => [diagram, 1])
     const taken = (left: Array<[ID | null, number]>): number => {
       const steps = checkSteps()
-      fixNamed(doc, new Map(left), steps)
+      leftToFix(doc, new Map(left), steps)
       return steps.taken
     }
     const [first, second] = each.map((one) => taken([one]))
     expect(taken(each.slice(0, 2))).toBe(first + second)
-    expect(fixNamed(doc, new Map(each))).toBe('3 of what is left may go with no shape moved: { "op": "fix", "everywhere": true }.')
+    expect(leftToFix(doc, new Map(each))).toEqual({ count: 3, atLeast: false, diagram: 'everywhere' })
     const steps = checkSteps(first)
-    expect(fixNamed(doc, new Map(each), steps)).toBe('At least 1 of what is left may go with no shape moved: { "op": "fix" }.')
+    expect(leftToFix(doc, new Map(each), steps)).toEqual({ count: 1, atLeast: true, diagram: null })
     // The third was not looked at.
     expect(steps.taken).toBeLessThanOrEqual(first + second)
-    expect(fixNamed(doc, new Map(each), checkSteps(0))).toBeNull()
+    expect(leftToFix(doc, new Map(each), checkSteps(0))).toBeNull()
   })
 
   it('says nothing where a fix came after it, or what was left went by another operation', () => {
     const { doc } = left()
-    const lines = (...ops: Raw[]): string[] => applyOps(doc, [{ op: 'layout', force: true }, ...ops]).warnings.filter((line) => line.includes('may go with no shape moved'))
+    const lines = (...ops: Raw[]): NextFacts[] => [applyOps(doc, [{ op: 'layout', force: true }, ...ops]).next].filter((next) => next !== undefined)
     expect(lines()).toHaveLength(1)
     expect(lines({ op: 'fix' })).toEqual([])
     expect(lines(...Object.keys(doc.edges).map((connector) => ({ op: 'removeConnector', connector })))).toEqual([])

@@ -2791,6 +2791,7 @@ const WAY_READS: Record<keyof EdgeItem, boolean> = {
   means: false,
   style: false,
   headsSaid: false,
+  dashSaid: false,
   flow: false,
   factory: false,
   explainedBy: false,

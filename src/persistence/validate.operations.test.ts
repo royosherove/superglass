@@ -72,6 +72,7 @@ const DRAWING: ArchDocument = applyOps(createDocument('Plain'), [
 
 /** Fields that the walk does not enter, each with its reason. */
 const NOT_ENTERED: Readonly<Record<string, string>> = {
+  'updateFromOriginal shapes': 'the shapes are read as in every operation that takes a list of them, and the drawing of these rows holds no copy to name',
   'updateWhere shapes.not.not.not': 'a filter inside a filter is read by the reader of the filter around it, which the walk has entered twice',
 }
 

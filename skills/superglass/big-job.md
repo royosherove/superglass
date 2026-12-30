@@ -39,7 +39,7 @@ For more than three diagrams, or diagrams inside shapes. Do the steps in this or
 
    - A new inner diagram has one empty layer, `Layer 1`: rename it and use it, as here. Where the batch adds layers of its own to that diagram, `Layer 1` goes by itself.
    - `linkSubDiagram` lets a second shape open the same inner diagram, drawn once. A shape that leads to another diagram of the workspace is `"concept": "linked-diagram"` with `"linkedDiagram": "returns"`, the id of that diagram.
-   - **Large diagrams that hold small ones**: make the small ones first, each as a diagram of the workspace. Then put a copy of each into the large one: `{ "op": "insertDiagram", "from": "returns", "shape": "returns", "id": "inside-returns" }`, after the `addShape` of that shape. The copy brings every level, picture and explanation. Its shapes keep their ids: change one with `"diagram": "inside-returns"`. Never write the shapes of a small diagram again. A copy does not follow its original: after a change in the small one, send the operation again with `"replace": true`.
+   - **Large diagrams that hold small ones**: make the small ones first, each as a diagram of the workspace. Then put a copy of each into the large one: `{ "op": "insertDiagram", "from": "returns", "shape": "returns", "id": "inside-returns" }`, after the `addShape` of that shape. The copy brings every level, picture and explanation. Its shapes keep their ids: change one with `"diagram": "inside-returns"`. Never write the shapes of a small diagram again. After a change in the small one, send `{ "op": "updateFromOriginal" }` to the large one: what was changed in the copy stays.
    - What the colours mean: `{ "op": "addLegend", "colours": { "#2f7d5b": "We build it", "smoke": "We buy it" }, "everywhere": true }`, last in `style.json`: a legend in every diagram, with the line styles below where there are two or more. Sent again, it takes its own place.
 4. **One file for the look**, `style.json`, for every diagram and every level of it:
 
@@ -49,7 +49,8 @@ For more than three diagrams, or diagrams inside shapes. Do the steps in this or
      { "op": "updateWhere", "shapes": { "family": "Architecture" }, "set": { "style": { "fill": "#2f7d5b" } }, "everywhere": true }
    ]
    ```
-   - Colours of a company: one `"brand"` in that `setSettings` does the work of all the colour rules, on every level, and shapes that you add later come in it. Its form: `reference.md`, "Your own colours".
+   - **The same look on every diagram**: style ONE this way, look at it in 2D and in 3D, and take the brand from it: `superglass brand from orders --as crumb` (tool: `save_brand {id, from}`). The answer says what it took and what it left. For all the others `style.json` is then one line, `[{ "op": "setSettings", "brand": "crumb" }]`, or make each with `superglass new … --brand crumb`. It reaches every level, and shapes that you add later come in it. After a change to the first one, take the brand again with `--replace` (no undo): the answer names the diagrams to lay it on again.
+   - Colours of a company that you know already: write the brand yourself. Its form: `reference.md`, "Your own colours".
 5. **Finish ONE diagram** before you write the others:
 
    ```bash
@@ -78,7 +79,7 @@ For more than three diagrams, or diagrams inside shapes. Do the steps in this or
 
    For what is left read the `findings` of each entry of `results`: `kind`, `shapes`, `connectors` and `diagram` (left out for the main one). A label that is too long: put the long text into `explanation`. Shapes that overlap, or a connector with no clear way: move a shape. If a script makes the diagram, put the `fix` as the last line of its file of operations.
    Then **look at them all in one picture**: `sg screenshot --all --every-level --sheet --out all.png`. The name and the id stand under each; the next 20 are in `all-2.png` (a file of that name is replaced). Take the ones that look empty, crowded or cut off by themselves.
-8. **Stories last**: `sg scenario orders "One order" --from orders.story.json --dry-run`, then without `--dry-run` (`factories.md` says what the file holds).
+8. **Stories last**: `sg scenario orders "One order" --from orders.story.json --strict` (`factories.md` says what the file holds). With `--strict` a story that would leave a warning is not written: mend what the answer lists and type the line again.
 9. **Hand them over.** One page with every diagram live, which opens with no internet: `sg embed --all --offline -o gallery.html`. Tell the person to keep the two files beside it, and that the page holds every diagram whole, also notes and hidden layers. Then the address of each (`sg open orders --print`) and what the check still says.
 
 **Many pictures.** To look at them, all in one: `sg screenshot --all --every-level --sheet --out all.png` (step 7). A file for each, to keep or to hand over: `sg screenshot --all --every-level --view 3d --out pictures-3d`. It names each file as it is done (`orders.png`, and `orders--g1-inside-orders.png` for the diagram inside), goes on after one that fails and says at the end which were not made. It draws up to four at a time, so do not run several of these commands side by side. Give the flat view a folder of its own.

@@ -9,7 +9,7 @@ import { baseOf, boxOfModel, solidOf } from '../solid/solid'
 import { readFileRef, readShapeFile } from '../files/refs'
 import { entryOf, readFiles, type FileTable } from '../files/table'
 import type { BrandKept } from '../look/brand'
-import { readBrandKept } from '../look/brandRead'
+import { readBrandKept, rulesLeftSays } from '../look/brandRead'
 import { GLOW_BOUNDS } from '../look/glow'
 import { INKS_DRAWN } from '../look/labelInks'
 import {
@@ -77,6 +77,7 @@ import { keepSheet, keepSheetBox, keepSheetGlow, keepSheetShape, keepSheetTint, 
 import type { SheetBox } from './layerSheet'
 import { keepBeside } from './storey'
 import { CLEANED_SAYS, cleanText, cutTo, insidePlainMarks } from './line'
+import { isOriginalId, readPrint } from './copyPrint'
 import { isLinkText, LINK_MAX_LENGTH } from './linkedDiagram'
 import { HEADS_SAID } from './headsSaid'
 import { LINE_MEANINGS } from './lineMeaning'
@@ -2129,6 +2130,8 @@ function buildEdge(
   put(edge, 'means', r.optional('means', choice(LINE_MEANINGS)))
   // Which of its arrowheads somebody said (`EdgeItem.headsSaid`): one of the three words, to the letter.
   put(edge, 'headsSaid', r.optional('headsSaid', choice(HEADS_SAID)))
+  // That somebody chose its dots (`EdgeItem.dashSaid`): true, or nothing.
+  put(edge, 'dashSaid', r.optional('dashSaid', onlyTrue))
   const shows = explanations.namedBy(r)
   if (shows !== undefined) edge.explainedBy = shows
   readItemPhases(r, edge)
@@ -2322,9 +2325,10 @@ const FAULT_SHOWN = 240
 function readBrandOfDrawing(r: Reader): BrandKept | undefined {
   const value = r.peek('brand')
   if (value === undefined || value === null) return undefined
-  const { brand, faults } = readBrandKept(value)
+  const { brand, faults, left } = readBrandKept(value)
   const letters = [...(faults[0] ?? '')]
   if (faults.length > 0) r.warn(`"brand" ${brand ? 'could not be read whole, and what could not be read was left out' : 'could not be read and was left out'}: ${letters.length > FAULT_SHOWN ? `${letters.slice(0, FAULT_SHOWN).join('')}\u2026` : faults[0]}`)
+  if (left) r.warn(`"brand": ${rulesLeftSays(left)}`)
   return brand
 }
 
@@ -4205,6 +4209,34 @@ function buildViews(report: Report, r: Reader): SavedView[] {
   return views
 }
 
+/** The id of a diagram of the workspace, as the note of a copy names its original. */
+const originalId: Coerce<string> = (value) => (isOriginalId(value) ? { ok: true, value } : { ok: false, note: 'was not the id of a diagram of the workspace' })
+
+/** The id that a diagram inside has in the original of its copy. */
+const levelId: Coerce<ID> = (value) => (typeof value === 'string' && isUsableId(value) ? { ok: true, value } : { ok: false, note: 'was not the id of a diagram' })
+
+const copyPrint: Coerce<string> = (value) => (readPrint(value) === undefined ? { ok: false, note: 'was not a list of short hashes' } : { ok: true, value: value as string })
+
+/**
+ * What a diagram inside a shape says of the diagram that it is a copy of (./copyNote.ts), laid on it. A diagram is
+ * the outermost of its copy or one further in, never both, and what goes with a word that is not there goes too.
+ */
+function readCopyNote(r: Reader, diagram: SubDiagram): void {
+  const of = r.optional('copyOf', originalId)
+  const phase = r.optional('copyPhase', text(LIMITS.phaseName, 'name'))
+  const level = r.optional('copyLevel', levelId)
+  const print = r.optional('copyPrint', copyPrint)
+  /** What stands only beside another word, and is let go of where that is not there. */
+  const beside = <K extends 'copyPhase' | 'copyLevel' | 'copyPrint'>(key: K, value: SubDiagram[K], stands: boolean, why: string): void => {
+    if (stands) put(diagram, key, value)
+    else if (value !== undefined) r.warn(`"${key}" ${why}; ignored.`)
+  }
+  put(diagram, 'copyOf', of)
+  beside('copyPhase', phase, of !== undefined, 'is said only beside "copyOf"')
+  beside('copyLevel', level, of === undefined, 'is not said beside "copyOf"')
+  beside('copyPrint', print, of !== undefined || level !== undefined, 'is said only beside "copyOf" or "copyLevel"')
+}
+
 /**
  * Reads the diagrams that shapes explode into: each one a diagram in full, held to everything the main diagram
  * is held to. `found` lists them with their ids already settled.
@@ -4221,6 +4253,7 @@ function buildDiagrams(report: Report, found: Collected, whole: Whole): Record<I
     const views = buildViews(report, r)
     const diagram: SubDiagram = { id: item.id, name, ...drawing, views }
     put(diagram, 'background', background)
+    readCopyNote(r, diagram)
     r.finish(diagram, FRAME_NAMES)
     diagrams[item.id] = diagram
   }
@@ -5046,7 +5079,7 @@ type SavedDocument = Omit<ArchDocument, 'openDiagramId' | 'trail'>
 // Small, document-level things first, so they are in view when the file is opened in an editor; then the content
 // of the main diagram; then the diagrams inside its shapes, each in the same order.
 const DOCUMENT_KEYS = keysOf<SavedDocument>()(['format', 'version', 'id', 'name', 'settings', 'factory', 'explanations', 'decisions', 'cover', 'phases', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys', 'diagrams', 'files', 'factoryFolder'])
-const DIAGRAM_KEYS = keysOf<SubDiagram>()(['id', 'name', 'background', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys'])
+const DIAGRAM_KEYS = keysOf<SubDiagram>()(['id', 'name', 'background', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys', 'copyOf', 'copyPhase', 'copyLevel', 'copyPrint'])
 const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'gridColor', 'gridStyle', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'brand', 'bundles', 'layersApart', 'sim', 'backgroundPicture', 'backgroundPictureTile', 'backgroundDirection', 'backgroundFrom', 'backgroundTo'])
 const BRAND_KEYS = keysOf<BrandKept>()(['id', 'name', 'settings', 'shapes', 'connectors', 'layers', 'start', 'font'])
 const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 'showCounters'])
@@ -5064,7 +5097,7 @@ const SIZE_KEYS = keysOf<Size3>()(['width', 'depth', 'height'])
 export const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 'dash', 'textColor', 'markColor', 'fontSize', 'bold', 'italic', 'opacity', 'font', 'iconMode', 'glow', 'fillDrawn', 'markColorDrawn', 'opacityDrawn', 'strokeDrawn', 'textColorDrawn', 'picture', 'pictureTile', 'fillDirection', 'fillFrom', 'fillTo', 'labelMode', 'radius', 'corner', 'frame', 'titleAs', 'prompt', 'inks', 'fillOpacity', 'labelOpacity', 'strokeOpacity'])
 const NODE_SIM_KEYS = keysOf<NodeSim>()(['role', 'rate', 'delay', 'routing'])
 const WORK_MARK_KEYS = keysOf<WorkMark>()(['color', 'glyph', 'form'])
-const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'means', 'style', 'headsSaid', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until', 'value', 'sankey', 'back', 'bow'])
+const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'means', 'style', 'headsSaid', 'dashSaid', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until', 'value', 'sankey', 'back', 'bow'])
 const SANKEY_KEYS = keysOf<Sankey>()(['id', 'at', 'along', 'across', 'unit', 'style', 'theme', 'fall', 'columns', 'hand'])
 const SANKEY_HAND_KEYS = keysOf<SankeyHand>()(['x', 'z', 'height', 'followed'])
 const HOME_LOOP_KEYS = keysOf<HomeLoop>()(['id', 'home', 'end', 'color', 'out', 'back', 'wide', 'outBends', 'backBends', 'outLabel', 'backLabel', 'hidden'])

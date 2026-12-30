@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
 import { NAME } from '../../src/name.mjs'
-import { addPictures } from './installed'
 import { PLACE } from './shellWord'
 import { TRIAL_WAIT_SECONDS } from './tryAgent'
 import { doctorWords, offerWords, startAgain, startWords } from './words'
@@ -153,19 +152,15 @@ describe('the sentences of start and doctor', () => {
     for (const sentence of quoted) expect(text).toContain(sentence)
   })
 
-  it.each(['README.md', 'docs/running.md', 'docs/cli.md'])('add pictures in %s by the two lines that doctor gives, with the version of this copy', async (file) => {
+  it.each(['README.md', 'docs/running.md', 'docs/cli.md'])('add Chromium in %s by the line that doctor gives, and no page installs the package that comes with the app', async (file) => {
     const text = await page(file)
-    const [, wanted] = / (playwright-core@[\d.]+), then: /.exec(addPictures('other', process.cwd())) ?? []
-    const [, chromium] = /, then: (.*)$/.exec(addPictures('source', process.cwd())) ?? []
-    const add = `npm install ${wanted}`
-    for (const line of [add, chromium]) expect(text).toContain(line)
-    expect([...text.matchAll(/playwright-core@[\d.]*\d/g)].map(([named]) => `npm install ${named}`)).toEqual(expect.arrayContaining([add]))
-    expect(text.replaceAll(add, '')).not.toMatch(/playwright-core@|npm install playwright-core/)
+    expect(text).toContain(doctorWords.noPictures.split('Add it with: ')[1])
+    expect(text).not.toMatch(/playwright-core@|npm install playwright-core/)
   })
 
   it('show in the page of the command line what doctor says where no server answers', async () => {
     const text = await page('docs/cli.md')
-    for (const line of [`no   ${doctorWords.noServer('http://127.0.0.1:4317')}`, `?    ${doctorWords.untilAServer}`]) expect(text).toContain(`\n${line}\n`)
+    for (const line of [`no   ${doctorWords.noServer('http://127.0.0.1:4317')}`, `?    ${doctorWords.untilAServer}`, `no   ${doctorWords.noPictures}`]) expect(text).toContain(`\n${line}\n`)
   })
 
   it('stand in the README where it says who can reach the app and that there is no licence question left', async () => {

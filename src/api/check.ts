@@ -30,6 +30,8 @@ import type { CheckSteps } from './checkBound'
 import { cutsBetween, drawnConnectors, planLegs } from './connectorCrossings'
 import { emptyDiagramSaid, emptyLayersOf, namedLayersSaid, unusedLayerSaid } from './emptySaid'
 import { LONGEST_SHOWN, show, showSome, showWhole } from './fields'
+import { hiddenIn3d } from './hiddenIn3d'
+import type { OnHead } from './hiddenIn3d'
 import { homeLoopCrowded, homeLoopUnseen } from './homeLoopSaid'
 import type { LoopFound } from './homeLoopSaid'
 import { layersOver, layersOverSaid, turnedToLayers, withCure } from './layersOver'
@@ -99,11 +101,13 @@ export interface Finding {
 
 /** What the check says beside its findings: nothing to fix, and worth a look. */
 export interface CheckNote {
-  /** A Sankey has bars that take in and send on unequal amounts; a Sankey says a place by hand for bars and does not follow it; shapes say a prompt that their first line does not begin with; layers that somebody named hold nothing; a diagram inside a shape holds nothing; connectors cross. */
-  kind: 'sankey-uneven' | 'sankey-not-followed' | 'prompt-missing' | 'empty-layer' | 'empty-diagram' | 'crossings'
+  /** A Sankey has bars that take in and send on unequal amounts; a Sankey says a place by hand for bars and does not follow it; shapes say a prompt that their first line does not begin with; layers that somebody named hold nothing; a diagram inside a shape holds nothing; connectors cross; in 3D a shape hides a name, or words lie on an arrowhead. */
+  kind: 'sankey-uneven' | 'sankey-not-followed' | 'prompt-missing' | 'empty-layer' | 'empty-diagram' | 'crossings' | 'hidden-in-3d' | 'words-on-head'
   /** One sentence, naming the Sankey by its id and its bars by label and id, the shapes by label and id, the layers by name and id, or the diagram by the shape that opens it. */
   message: string
   shapes: ID[]
+  /** Of words on an arrowhead alone: the connectors whose words they are. */
+  connectors?: ID[]
   /** Of empty layers alone: those layers. */
   layers?: ID[]
   /** The sub-diagram it is in; absent for the main diagram. */
@@ -715,6 +719,43 @@ function crossingsNote(view: ArchDocument, diagram: ID | undefined, steps: Check
   return [inDiagram({ kind: 'crossings' as const, message: pairs === 1 ? '1 pair of connectors crosses.' : `${pairs} pairs of connectors cross.`, shapes: [] }, diagram)]
 }
 
+/** How many hidden names, and how many words on arrowheads, are said one by one: more are one line with their count. */
+const IN_3D_NAMED = 5
+/** What a line of sight, or a name beside the shapes near it, is reckoned at in the steps of a check. */
+const STEPS_OF_A_NAME_IN_3D = 100
+
+/**
+ * What a reader of the 3D view cannot read (./hiddenIn3d.ts), as notes. In 3D the layers stand over one another
+ * wherever the flat view draws them, so a drawing whose layers are laid apart is read here as the file has it.
+ * A check that has not the steps left for it says nothing of 3D: it is never stopped by a note.
+ */
+function notesIn3d(flat: ArchDocument, diagram: ID | null, judged: ArchDocument, steps: CheckSteps): CheckNote[] {
+  const apart = flat.settings.layersApart === true
+  const edges = Object.keys(judged.edges).length
+  if (steps.left < STEPS_OF_A_NAME_IN_3D * Object.keys(judged.nodes).length + (apart ? STEPS_OF_TWO_CONNECTORS * edges ** 2 : 0)) return []
+  const view = apart ? opened(flat, diagram) : judged
+  if (!view) return []
+  const { hidden, onHeads } = hiddenIn3d(view, exactRoutes(view), PICTURE_SIZE)
+  const of = diagram ?? undefined
+  const names = hidden.map((one) => one.name)
+  const hides: CheckNote[] =
+    hidden.length > IN_3D_NAMED
+      ? [inDiagram({ kind: 'hidden-in-3d' as const, message: `In 3D ${hidden.length} names are hidden by the shapes before them: ${names.slice(0, 3).map(name).join(', ')} and ${hidden.length - 3} more. ${ROOM_IN_3D}`, shapes: names.map((node) => node.id) }, of)]
+      : hidden.map((one) => inDiagram({ kind: 'hidden-in-3d' as const, message: `In 3D ${named(one.by)} hides the name of ${name(one.name)}. ${ROOM_IN_3D}`, shapes: [one.name.id, one.by.id] }, of))
+  const along = (one: OnHead): CheckNote => inDiagram({ kind: 'words-on-head' as const, message: `In 3D the words of ${nameConnector(view, one.words)} lie on the head of ${one.head.id === one.words.id ? 'its own arrow' : `the arrow of ${one.head.id}`}. ${WORDS_IN_3D}`, shapes: [], connectors: [one.words.id] }, of)
+  const words: CheckNote[] =
+    onHeads.length > IN_3D_NAMED
+      ? [inDiagram({ kind: 'words-on-head' as const, message: `In 3D the words of ${onHeads.length} connectors lie on the head of an arrow: ${onHeads.slice(0, 3).map((one) => one.words.id).join(', ')} and ${onHeads.length - 3} more. ${WORDS_IN_3D}`, shapes: [], connectors: onHeads.map((one) => one.words.id) }, of)]
+      : onHeads.map(along)
+  return [...hides, ...words]
+}
+
+const ROOM_IN_3D = 'More room between the rows, or a steeper saved view.'
+const WORDS_IN_3D = '"labelAlong" moves words along their line.'
+
+/** A shape by its words alone, where the sentence is of another: by its id where it has none. */
+const named = (node: NodeItem): string => (node.label.trim() === '' ? node.id : name(node).slice(0, -` (${node.id})`.length))
+
 /** How many shapes the note of the prompt names; the rest are counted. */
 const PROMPTS_NAMED = 3
 
@@ -982,6 +1023,7 @@ export function checkReport(doc: ArchDocument, asked: CheckAsked = {}, steps: Ch
     }
     const content = row.diagram === null ? flat : flat.diagrams?.[row.diagram]
     if (content) notes.push(...notesOf(content, row.diagram ?? undefined), ...emptyNotes(content, row.diagram ?? undefined, openers.get(row.diagram ?? '') ?? [], flat.settings.showLayerPlanes), ...crossing)
+    if (view) notes.push(...notesIn3d(flat, row.diagram, view, steps))
     const small = view ? smallNamesIn(view, PICTURE_SIZE).length : 0
     checked.push({ ...row, findings: found.length, ...(small > 0 ? { smallNames: small } : {}) })
   }

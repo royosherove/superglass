@@ -76,6 +76,7 @@ export const FIELD_EXAMPLES: Record<OpName, Example[]> = {
   rename: [{ name: 'Renamed' }],
   createSubDiagram: [{ shape: 'a', name: 'Inside A' }],
   insertDiagram: [{ shape: 'b', document: SENT_DRAWING, name: 'Inside B', id: 'g8', replace: true, phase: 'Summer' }],
+  updateFromOriginal: [{ overwrite: true, looks: 'original' }],
   linkSubDiagram: [{ shape: 'b', to: 'Inside C' }],
   wrapShapes: [{ shapes: ['a', 'b'], label: 'Both' }],
   unwrapShape: [{ shape: 'E and F' }],

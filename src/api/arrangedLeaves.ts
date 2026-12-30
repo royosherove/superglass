@@ -1,4 +1,5 @@
 import { isCompassSide } from '../geometry/outline'
+import { openLaidApart } from '../model/layersApart'
 import { ownCopy } from '../model/ownCopy'
 import type { ArchDocument, DiagramContent, EdgeItem, ID } from '../model/types'
 import { arrangingCures, checkContent, checkWork, ROUTE_WORK } from './check'
@@ -81,8 +82,8 @@ export function ordersIn(doc: ArchDocument, diagramId: ID | null, workAtMost = O
       // Some connectors have no sides chosen: what is drawn in the end would be another picture.
       if (notLookedAt > 0) return null
       count(Object.keys(arranged.edges).length * ROUTE_WORK)
-      // Routes are remembered per object, and the sides were set in place: the crossings are counted on a copy.
-      return countCrossings(ownCopy({ ...doc, ...arranged, diagrams: undefined, openDiagramId: null, trail: [] }))
+      // Routes are remembered per object, and the sides were set in place: the crossings are counted on a copy, as the flat view shows it.
+      return countCrossings(openLaidApart(ownCopy({ ...doc, ...arranged, diagrams: undefined, openDiagramId: null, trail: [] })))
     },
     toFix: (arranged, count) => {
       count(checkWork(arranged))

@@ -1766,6 +1766,74 @@ export function relookDefaults(before: DiagramContent, after: DiagramContent): R
   return out
 }
 
+/**
+ * Marks the dots of a connector as chosen (`EdgeItem.dashSaid`) where a written style says them and the line then
+ * looks to the letter as the app draws a relation: nothing else would tell the two apart. Any other dash that is
+ * written tells itself, and takes the mark off; a style that says no dash leaves it.
+ */
+export function noteDashSaid(edge: EdgeItem, written: Partial<EdgeStyle> | undefined): void {
+  if (written?.dash === undefined) return
+  if (storedLinkRole(edge) === undefined && meaningOf(edge) === undefined && looksAsMadeButSaidHeads(edge, 'link')) edge.dashSaid = true
+  else delete edge.dashSaid
+}
+
+/** True for a shape that takes no part in a run by what is stored on it and by what it is. */
+export function staysOut(node: NodeItem): boolean {
+  return baseOf(node).role === 'none'
+}
+
+/** What becomes of the connectors at shapes that take part in a run from now on. */
+export interface MeaningGained {
+  /** The look and the data flow to lay, for each connector that takes another. */
+  looks: Record<ID, Pick<EdgeItem, 'style' | 'flow'>>
+  /** The relations that carry work now: they were exactly as the app drew them. */
+  turned: ID[]
+  /** The relations that stay so, since somebody gave them a look or a data flow of their own. */
+  kept: ID[]
+  /** The connectors that carry work now and keep the look that somebody gave them. */
+  ownLook: ID[]
+}
+
+/** True for a relation that is as the app drew it: its look but for a head that was said, no dots that somebody chose, and nothing of a data flow but that it is off. */
+function isAppsRelation(edge: EdgeItem): boolean {
+  const flow = edge.flow
+  const plainFlow = flow === undefined || Object.keys(flow).every((key) => key === 'enabled')
+  return plainFlow && edge.dashSaid !== true && looksAsMadeButSaidHeads(edge, 'link')
+}
+
+/**
+ * The connectors at shapes that took no part in a run and take part now (`gained`), as an act that said what the
+ * shapes are leaves them. A connector that was drawn while one of its ends took no part was made a relation, with
+ * its data flow off, and would stay one whatever its shapes become (rule 3). One that is exactly as the app made it
+ * is read anew and takes the look of what it is; one that somebody styled stays as it is and is named. A connector
+ * that stores its role, that says what it means, or whose other end still takes no part is left alone. The
+ * connectors further on that read otherwise since then follow, as they do after every edit (`relookDefaults`).
+ */
+export function relookAtShapes(before: DiagramContent, after: DiagramContent, gained: ReadonlySet<ID>): MeaningGained {
+  const out: MeaningGained = { looks: {}, turned: [], kept: [], ownLook: [] }
+  const edges = { ...after.edges }
+  const at = new Set<ID>()
+  for (const edge of Object.values(after.edges)) {
+    if (!gained.has(edge.source.nodeId) && !gained.has(edge.target.nodeId)) continue
+    if (edge.source.nodeId === edge.target.nodeId || storedLinkRole(edge) !== undefined || meaningOf(edge) !== undefined) continue
+    const off = edge.flow?.enabled === false
+    const on: EdgeItem = off ? { ...edge, flow: { ...edge.flow, enabled: true } as EdgeItem['flow'] } : edge
+    const role = defaultLinkRole(after, on)
+    if (role === 'link') continue
+    at.add(edge.id)
+    if (isAppsRelation(edge)) {
+      edges[edge.id] = on
+      out.turned.push(edge.id)
+    } else if (off && role !== 'uses') out.kept.push(edge.id)
+    else if (!looksAsMadeButSaidHeads(edge, role)) out.ownLook.push(edge.id)
+  }
+  const turned = new Set(out.turned)
+  for (const [id, look] of Object.entries(relookDefaults(before, { ...after, edges }))) {
+    if (turned.has(id) || !at.has(id)) out.looks[id] = look
+  }
+  return out
+}
+
 type Content = Pick<ArchDocument, 'nodes' | 'edges'>
 
 /**

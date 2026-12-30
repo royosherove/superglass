@@ -918,6 +918,13 @@ updateConnector waypoints: refused
 updateConnector waypoints[] (a name): refused
 updateConnector waypoints[].x: refused
 updateConnector waypoints[].z: refused
+updateFromOriginal diagram: refused
+updateFromOriginal from: refused
+updateFromOriginal looks: refused
+updateFromOriginal op: refused
+updateFromOriginal overwrite: refused
+updateFromOriginal shape: refused
+updateFromOriginal shapes: refused
 updateLayer color: refused
 updateLayer diagram: refused
 updateLayer ground: refused

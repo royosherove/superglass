@@ -72,8 +72,8 @@ const BESIDE_THE_ID: Record<string, Record<string, unknown>> = {
   export_diagram: { format: 'json' },
 }
 
-/** The tools whose "id" is not that of a diagram that stands: the id that a new diagram is to get, and the id of an extension. */
-const ID_OF_SOMETHING_ELSE = ['create_diagram', 'get_extensions', 'set_extension', 'remove_extension']
+/** The tools whose "id" is not that of a diagram that stands: the id that a new diagram is to get, the id of a brand, and the id of an extension. */
+const ID_OF_SOMETHING_ELSE = ['create_diagram', 'save_brand', 'get_extensions', 'set_extension', 'remove_extension']
 
 /** A tool that reads, one that writes and the reading as a threat model. */
 const THREE = ['get_diagram', 'apply_ops', 'get_threat_model'] as const

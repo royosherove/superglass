@@ -16,7 +16,9 @@ export function noteDataFlow(warnings: string[], written: object | undefined): v
   if (written && Object.values(written).some((word) => word !== undefined)) FLOW_WRITTEN.add(warnings)
 }
 
-/** When a batch ends: says once where packets show, where one of its operations set a word of the data flow. */
-export function packetsLineAtEnd(warnings: string[]): void {
-  if (FLOW_WRITTEN.has(warnings)) warnings.push(PACKETS_SHOW)
+/** When a batch ends: says once where packets show, where one of its operations set a word of the data flow. Answers what it said. */
+export function packetsLineAtEnd(warnings: string[]): string[] {
+  if (!FLOW_WRITTEN.has(warnings)) return []
+  warnings.push(PACKETS_SHOW)
+  return [PACKETS_SHOW]
 }

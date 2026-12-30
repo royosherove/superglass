@@ -237,6 +237,21 @@ describe('the plan of this repository', () => {
     expect(plan.copies).toContain('docs/running.md')
   })
 
+  it('carries the package that starts Chromium, which comes with every install at the one exact version that the browser tests draw with', () => {
+    const { version } = lock.packages['node_modules/playwright-core']
+    expect(manifest.optionalDependencies).toEqual({ 'playwright-core': version })
+    expect(version).toMatch(/^\d+\.\d+\.\d+$/)
+    expect(lock.packages['node_modules/playwright'].version).toBe(version)
+    // The lock file says the same: the package is asked for once, and is not one of the developer's alone.
+    const { '': root, 'node_modules/playwright-core': starter } = lock.packages as unknown as Record<string, Record<string, unknown>>
+    expect(root.optionalDependencies).toEqual({ 'playwright-core': version })
+    for (const listed of [root.devDependencies, (manifest as unknown as Record<string, unknown>).devDependencies]) expect(Object.keys(listed as object)).not.toContain('playwright-core')
+    expect([starter.dev, starter.devOptional]).toEqual([undefined, true])
+    const plan = releasePlan(manifest, lock, READ)
+    expect(plan.packages['node_modules/playwright-core']).toBe(version)
+    expect(plan.leftOut).toEqual({})
+  })
+
   /** The built Node side this case reads: the repository's, or one built elsewhere and named (a build never goes into a shared checkout). */
   const builtServer = variableValue(process.env, 'BUILT_SERVER') ?? path.join(root, BUILT.server)
 

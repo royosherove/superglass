@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- The package that starts the browser for pictures, `playwright-core`, comes with every install now. One line
+  is left before the first picture, and `superglass doctor` gives it: `npx playwright-core install chromium`.
+- A shape that you built from your own parts can say what it is. Send `parts` with a `concept`, or
+  `"parts": "keep"` with a concept for a shape that is there; by hand, choose it in the row "It is a". It
+  keeps its look, and runs, stories and reports go through it. The dotted lines that the app drew to it become
+  arrows that carry work. Lines that you styled stay as they are.
+- A copy of a diagram inside a shape remembers which diagram it was made from. When the original changes,
+  the operation `updateFromOriginal` brings its copies up to date. Your own changes, places and colours
+  stay. What was changed in both is named, and `"overwrite": true` takes the original there. A copy from
+  before this version has no such note: put it in again with `replace`.
+- With "Lay the layers apart in the flat view" on, a layout stands each shape right over its partner on the
+  layer below, so the stack is straight in 3D and the flat view stays clear. "Arrange the shapes" does the
+  same by hand. The switch is in the list of commands and in the settings of the diagram.
+- `superglass check` notes names that another shape hides in 3D, and words that lie on an arrowhead.
+- You can give several drawings one look. Colour one until it looks right, then type `superglass brand from
+  <diagram> --as <name>`: it keeps the colours, lines, corners and background in your workspace and says
+  what it took. `superglass new --brand <name>` makes a drawing in that look, and `"brand": "<name>"` in
+  `setSettings` lays it on one that is there. `superglass brand` lists, shows, adds and removes brands. Over
+  HTTP it is `/api/brands`, and agents have the tool `save_brand`.
+- `--strict` on `superglass new` and `superglass apply` refuses a change that would leave a warning, and
+  lists the warnings (`strict` over HTTP and in the agents' tools). `superglass new --dry-run` says what a
+  new diagram would hold and makes no file.
+- After a change, an answer names at most one good next step. A warning that is true of many shapes is said
+  once, with how many there are.
 - You can stand a logo up in 3D by hand. Drop its SVG on the drawing, right-click it and choose More, "Stand
   it up in 3D". It keeps its size, its colours and its holes. "Lay it flat" brings it back down.
 - A logo that is drawn in lines stands up in 3D too: each line becomes a solid band of its width, in its own

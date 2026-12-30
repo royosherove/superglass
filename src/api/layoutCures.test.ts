@@ -6,6 +6,7 @@ import { checkSteps } from './checkBound'
 import { FIXING_STEPS_AT_MOST, LAYOUTS_CURE_UP_TO, layoutsPart } from './fixOperation'
 import { curesOfLayout, layoutLeavesSays } from './layoutCures'
 import { applyOps, createFromOps } from './ops'
+import type { NextFacts } from './next'
 import type { OpResult } from './ops'
 import { depot } from './testing/depotDrawings'
 import type { DepotAsked } from './testing/depotDrawings'
@@ -18,15 +19,14 @@ import type { DepotAsked } from './testing/depotDrawings'
 type Raw = Record<string, unknown>
 
 const OF_CONNECTORS = ['through', 'shared', 'label', 'loop']
-const FIX_NAMED = /^\d+ of what is left may go with no shape moved: \{ "op": "fix"(, "diagram": "[^"]+"|, "everywhere": true)? \}\.$/
 
 const aboutConnectors = (doc: ArchDocument): Finding[] => checkDocument(doc).filter(({ kind }) => OF_CONNECTORS.includes(kind))
 
 const placesOf = (doc: ArchDocument): unknown => Object.values(doc.nodes).map(({ id, position, size, layerId }) => [id, position, size, layerId])
 
-function laid(doc: ArchDocument, ...ops: Raw[]): { doc: ArchDocument; result: OpResult; warnings: string[] } {
-  const { doc: after, results, warnings } = applyOps(doc, ops.length > 0 ? ops : [{ op: 'layout', force: true }])
-  return { doc: after, result: results[0], warnings }
+function laid(doc: ArchDocument, ...ops: Raw[]): { doc: ArchDocument; result: OpResult; warnings: string[]; next?: NextFacts } {
+  const { doc: after, results, warnings, next } = applyOps(doc, ops.length > 0 ? ops : [{ op: 'layout', force: true }])
+  return { doc: after, result: results[0], warnings, next }
 }
 
 const ASKED: DepotAsked[] = [
@@ -52,9 +52,25 @@ const row = (extra: Raw[] = [], connect: Raw = {}): ArchDocument =>
 
 describe('a layout cures the connectors of what it arranged', () => {
   it.each(DRAWINGS)('$name: nothing that fix cures is left', ({ doc }) => {
-    const { doc: after, warnings } = laid(doc)
-    expect(warnings.filter((line) => FIX_NAMED.test(line))).toEqual([])
+    const { doc: after, next } = laid(doc)
+    expect(next).toBeUndefined()
     expect(applyOps(after, [{ op: 'fix', kinds: OF_CONNECTORS }]).results[0].fixed).toBe(0)
+  })
+
+  it('the answer names each connector whose words went along its line, and no other', () => {
+    // The words of the connector touch the store, which its line passes: nothing moves, so the words do.
+    const doc = createFromOps('Bakery', [
+      { op: 'addShape', id: 'mill', label: 'Mill', kind: 'roundedBox', position: { x: 0, z: 0 }, size: { width: 160, depth: 80 } },
+      { op: 'addShape', id: 'store', label: 'Store', kind: 'roundedBox', position: { x: 400, z: 44 }, size: { width: 80, depth: 80 } },
+      { op: 'addShape', id: 'shop', label: 'Shop', kind: 'roundedBox', position: { x: 800, z: 0 }, size: { width: 160, depth: 80 } },
+      { op: 'connect', id: 'over', from: 'mill', to: 'shop', routing: 'straight', label: 'flour' },
+      ...['mill', 'store', 'shop'].map((shape) => ({ op: 'updateShape', shape, locked: true })),
+    ]).doc
+    expect(checkDocument(doc).map(({ kind }) => kind)).toEqual(['label'])
+    const { doc: after, result } = laid(doc)
+    expect(result.labelsMoved).toEqual(['over'])
+    expect(after.edges.over.labelAlong).toBeDefined()
+    expect(laid(row()).result).not.toHaveProperty('labelsMoved')
   })
 
   it('of all these drawings at most one finding about a connector in thirty stays', () => {
@@ -104,10 +120,10 @@ describe('what a layout leaves as it was', () => {
 
   it('a connector with bend points of its own whose shapes did not move: it is named, and so is fix, which cures it', () => {
     const doc = bentByHand()
-    const { doc: after, warnings } = laid(doc)
+    const { doc: after, warnings, next } = laid(doc)
     expect(after.edges.over).toEqual(doc.edges.over)
     expect(warnings).toContainEqual(expect.stringContaining('the arrangement leaves 1 thing that is of a connector that this layout left as it was (1 connector runs through a shape):'))
-    expect(warnings).toContain('1 of what is left may go with no shape moved: { "op": "fix" }.')
+    expect(next).toEqual({ id: 'layout-fix', count: 1 })
     expect(aboutConnectors(applyOps(after, [{ op: 'fix' }]).doc)).toEqual([])
   })
 
@@ -118,16 +134,16 @@ describe('what a layout leaves as it was', () => {
       { op: 'addShape', id: 'gate', label: 'Gate', kind: 'roundedBox', layer: 'Yard', position: { x: 300, z: 900 } },
       { op: 'connect', from: 'cart', to: 'gate' },
     ])
-    const { doc: after, warnings } = laid(doc, { op: 'layout', force: true, layer: 'Yard' })
+    const { doc: after, next } = laid(doc, { op: 'layout', force: true, layer: 'Yard' })
     expect(after.edges.over).toEqual(doc.edges.over)
-    expect(warnings).toContain('1 of what is left may go with no shape moved: { "op": "fix" }.')
+    expect(next).toEqual({ id: 'layout-fix', count: 1 })
   })
 
   it('takes no step of the count where nothing is found about a connector', () => {
     const doc = arranged()
     const steps = checkSteps(FIXING_STEPS_AT_MOST)
     const cures = curesOfLayout(doc, null, checkContent(doc, doc, null), new Set(Object.keys(doc.nodes)), steps)
-    expect(cures).toEqual({ operations: [], sided: [], bent: [], left: [], fixable: 0 })
+    expect(cures).toEqual({ operations: [], sided: [], bent: [], labelsMoved: [], left: [], fixable: 0 })
     expect(steps.taken).toBe(0)
   })
 })
@@ -160,9 +176,9 @@ describe('the count that the layouts of a batch share with fix', () => {
     const doc = depot(3, { placed: 'roomy', routing: 'straight', times: 2 })
     const undone = Object.values(doc.edges).map(({ id }) => ({ op: 'updateConnector', connector: id, waypoints: [] }))
     const ops = Array.from({ length: 4 }, () => [...undone, { op: 'layout', force: true }]).flat()
-    const { doc: after, warnings } = applyOps(doc, ops)
+    const { doc: after, warnings, next } = applyOps(doc, ops)
     expect(warnings.some((line) => line.includes('not tried to the end'))).toBe(true)
-    expect(warnings.at(-1)).toMatch(FIX_NAMED)
+    expect(next).toMatchObject({ id: 'layout-fix' })
     expect(placesOf(after)).toEqual(placesOf(laid(doc).doc))
     const { results } = applyOps(doc, [...ops, { op: 'fix' }])
     expect(results.at(-1)?.fixed).toBeGreaterThan(0)

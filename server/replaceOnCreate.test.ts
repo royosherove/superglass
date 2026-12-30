@@ -216,7 +216,7 @@ describe('a new drawing in the place of one that stands', () => {
     expect(await ask({}, { 'If-Match': '"7"' })).toMatchObject({ status: 409, body: { revision: 1 } })
     await writeFile(path.join(running.workspace.dir, '.history'), 'flour')
     expect(await ask({})).toMatchObject({ status: 409, body: { error: `${notReplacedNotKept('')} No diagram was made or replaced.` } })
-    expect(await ask({ replace: undefined })).toMatchObject({ status: 400, body: { error: '"dryRun" goes with "replace": true: it says what would become of the diagram that stands. No diagram was made.' } })
+    expect(await ask({ replace: undefined })).toMatchObject({ status: 200, body: { id: 'bakery-2', taken: 'bakery', dryRun: true } })
     expect(await ask({ dryRun: 'yes' })).toMatchObject({ status: 400, body: { error: '"dryRun" must be true or false. No diagram was made.' } })
     expect((await running.workspace.list()).map((one) => one.id)).toEqual(['bakery'])
     expect(await bytes('bakery')).toBe(first)

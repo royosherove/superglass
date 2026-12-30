@@ -202,7 +202,9 @@ function counterpart(sort: KindChoice, { to, map }: NotationAsk, at: Standing): 
 
 /** True for a shape that has a body or a picture of its own, or another outline than its ready-made shape is drawn with. */
 function isOwnFigure(theme: string, node: NodeItem): boolean {
-  if (bodyParts(node) || namesModel(node) || node.artSvg !== undefined) return true
+  // A figure that says what it is is turned by that word, and keeps its parts (`writeAs`).
+  if (bodyParts(node)) return node.concept === undefined
+  if (namesModel(node) || node.artSvg !== undefined) return true
   const concept = conceptById(node.concept)
   if (concept === undefined) return node.kind === 'art' || node.kind === 'image'
   const look = conceptLook(concept, theme)

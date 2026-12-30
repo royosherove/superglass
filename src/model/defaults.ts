@@ -1,4 +1,5 @@
 import { artworkFor, artworkFromText, CLASSIC_THEME, defaultShapeTheme, lookArtwork, packArtwork, packPictureId, registerPackPictures, setLikeSource, setStandInTile, setTileSource, themeArtId } from '../art/registry'
+import { bodyParts } from '../solid/body'
 import type { ShapeParts } from '../solid/parts'
 import { baseOf, solidOf } from '../solid/solid'
 import { fallbackTile } from '../art/tile'
@@ -689,8 +690,9 @@ export function conceptLook(concept: ConceptSpec, themeId: string): ConceptLook 
  * cannot differ. A picture comes in the colour its body was drawn in, but a pack's own picture in the colour
  * the pack's file says, where it says one. Any other shape comes in the colour of its concept, else of its outline.
  */
-export function newShapeFill(shape: Pick<NodeItem, 'kind' | 'art' | 'artSvg' | 'concept'>): Color {
-  return fillOfConcept(conceptById(shape.concept), shape)
+export function newShapeFill(shape: Pick<NodeItem, 'kind' | 'art' | 'artSvg' | 'concept'> & Partial<Pick<NodeItem, 'parts'>>): Color {
+  // A figure of parts is no picture of its concept: it comes in the colour of every figure.
+  return fillOfConcept(bodyParts(shape) ? undefined : conceptById(shape.concept), shape)
 }
 
 /** `newShapeFill` of a shape whose concept is handed as it is said: `conceptLook` is asked of concepts that no list holds. */

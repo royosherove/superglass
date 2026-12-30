@@ -1,6 +1,7 @@
 import type { Rect2 } from '../model/geometry'
 import { searchSteps } from '../geometry/path'
 import { exactRoutes, routeEdge } from '../geometry/routing'
+import { openLaidApart } from '../model/layersApart'
 import { connectorTextSize } from '../model/textSize'
 import type { AnchorSide, ArchDocument, DiagramContent, EdgeItem, ID } from '../model/types'
 import { bodyOf, hasCaption, labelBox, legsOf, SHARED_MIN, sharedLength, segmentHits, shrink, SIDE_STEP_WORK, SLACK } from './check'
@@ -56,9 +57,9 @@ export function sidesNotChosen(connectors: number): string {
   return `Choosing sides for every connector would take too long in this drawing: ${connectors} of them ${connectors === 1 ? 'was' : 'were'} not looked at. Where one needs a side, set it with updateConnector fromSide / toSide.`
 }
 
-/** A view of a diagram that is being worked on, on objects of its own (routes are remembered per object). */
+/** A view of a diagram that is being worked on, on objects of its own (routes are remembered per object), as the flat view shows it. */
 function viewOf(doc: ArchDocument, content: DiagramContent): ArchDocument {
-  return structuredClone({
+  const view = structuredClone({
     ...doc,
     layers: content.layers,
     groundLayerId: content.groundLayerId,
@@ -69,6 +70,7 @@ function viewOf(doc: ArchDocument, content: DiagramContent): ArchDocument {
     openDiagramId: null,
     trail: [],
   })
+  return openLaidApart(view)
 }
 
 /**

@@ -231,6 +231,12 @@ export interface CreatedDiagram {
   summary: DocumentSummary
   /** The id made from its name, where another diagram has that one: this one got the next. */
   taken?: string
+  /** True when the diagram was only tried: nothing was written. */
+  dryRun?: true
+  /** True when the server was asked to refuse a batch with a warning, and did look. A server of an earlier version leaves it out. */
+  strict?: true
+  /** The step that the answer offers next, read with `readNext`. A server of an earlier version offers none. */
+  next?: unknown
   /** With `replace` alone: false where a diagram had the id. A server of an earlier version does not say. */
   created?: boolean
   /** With `replace` alone: false where the diagram was this drawing already, and nothing was written. */
@@ -267,6 +273,10 @@ export interface AppliedOps {
   summary: DocumentSummary
   /** True when the operations were only tried: nothing was saved and the revision is the one before them. */
   dryRun?: true
+  /** As `CreatedDiagram.strict`. */
+  strict?: true
+  /** As `CreatedDiagram.next`. */
+  next?: unknown
 }
 
 export interface CheckedDiagram extends CheckAnswer {
@@ -628,12 +638,13 @@ export class ArchClient {
 
   /**
    * Makes a diagram, or puts it in the place of the one that has its id (`replace`; `ifRevision` is asked of that
-   * one). `dryRun`, with `replace`: the server answers what would become of it, or refuses it, and writes nothing.
+   * one). `dryRun`: the server answers what would be made, or become of it, or refuses it, and writes nothing.
+   * `strict`: it refuses operations that would leave a warning.
    * `door`: how the door that asks names the replace, and what it says of an id that is taken.
-   * @throws ServerOlder where `replace` was sent and the server does not say that it took it
+   * @throws ServerOlder where `replace`, `dryRun` or `strict` was sent and the server does not say that it took it
    */
   async create(
-    input: { name?: string; id?: string; document?: unknown; ops?: readonly unknown[]; replace?: boolean; dryRun?: boolean },
+    input: { name?: string; id?: string; document?: unknown; ops?: readonly unknown[]; replace?: boolean; dryRun?: boolean; strict?: boolean },
     { ifRevision, door = { replace: '"replace"', taken: GIVE_ANOTHER_ID } }: { ifRevision?: number; door?: ReplacingDoor } = {},
   ): Promise<CreatedDiagram> {
     const end = (error: unknown): unknown => ended(error, { made: false }, input.replace ? NONE_REPLACED : NONE_MADE)
@@ -647,6 +658,8 @@ export class ArchClient {
     })
     if (!isRecord(created) || (created.taken !== undefined && typeof created.taken !== 'string') || (created.before !== undefined && !isSummary(created.before))) throw new ServerUnreachable(this.url, `what answered there is not ${NAME.withArticle} server`)
     if (input.replace && created.created === undefined) throw new ServerOlder(this.url, door.replace, `It made a new diagram instead: ${showId(created.id)}.`)
+    if (input.dryRun && created.dryRun === undefined) throw new ServerOlder(this.url, 'a dry run of a new diagram', `It made the diagram: ${showId(created.id)}.`)
+    if (input.strict && created.strict === undefined) throw new ServerOlder(this.url, '"strict"', `It made the diagram whatever the warnings: ${showId(created.id)}.`)
     return created
   }
 
@@ -658,13 +671,16 @@ export class ArchClient {
     return this.json<DiagramOutline>('GET', `${ArchClient.at(id)}/outline?format=json`)
   }
 
-  async applyOps(id: string, ops: readonly unknown[], ifRevision?: number, dryRun = false): Promise<AppliedOps> {
+  async applyOps(id: string, ops: readonly unknown[], ifRevision?: number, dryRun = false, strict = false): Promise<AppliedOps> {
     const refused = numberTooLarge(ops)
     const end = (error: unknown): never => {
       throw ended(error, { changed: false }, NONE_CHANGED)
     }
     if (refused) return end(refused)
-    return this.json<AppliedOps>('POST', `${ArchClient.at(id)}/ops`, { body: dryRun ? { ops, dryRun: true } : { ops }, headers: ArchClient.ifMatch(ifRevision) }).catch(end)
+    const body = { ops, ...(dryRun && { dryRun }), ...(strict && { strict }) }
+    const applied = await this.json<AppliedOps>('POST', `${ArchClient.at(id)}/ops`, { body, headers: ArchClient.ifMatch(ifRevision) }).catch(end)
+    if (strict && isRecord(applied) && applied.strict === undefined) throw new ServerOlder(this.url, '"strict"', dryRun ? '' : 'It applied the operations whatever the warnings; an undo takes them back.')
+    return applied
   }
 
   /** What the check finds, in every diagram or in the one asked for: overlaps, connectors through shapes, along each other or round on themselves, hidden labels, empty zones. */

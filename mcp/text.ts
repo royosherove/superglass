@@ -1,14 +1,16 @@
-import type { AppliedOps, CheckedDiagram } from '../cli/client'
+import type { AppliedOps, CheckedDiagram, CreatedDiagram } from '../cli/client'
 import { appPackAsked, installedText } from '../cli/commands/catalogue'
 import type { AwsSet, PackFound, PacksListed } from '../cli/commands/catalogue'
 import { isNone } from '../cli/commands/view'
 import { counts, keptSaid, plural, resultLine } from '../cli/format'
 import type { DiagramInfo } from '../server'
-import { conceptAbout, fixableSaid, fixFor, isAwsConcept, moreAwsResources, moreCfnTypes, operationWritten, searchedSays } from '../src/api'
+import { conceptAbout, fixFor, isAwsConcept, moreAwsResources, moreCfnTypes, searchedSays } from '../src/api'
 import type { Catalogue, ConceptInfo } from '../src/api'
 import type { DiagramChecked } from '../src/api/check'
 import { yourPacksSaid } from '../src/api/copiedPackPage'
-import { idToCopy, show, showId } from '../src/api/fields'
+import { idToCopy, isPlainId, show, showId } from '../src/api/fields'
+import { NEXT_ROWS, nextOfCheck, nextSaid, readNext } from '../src/api/next'
+import type { NextFacts } from '../src/api/next'
 import { packForTools, setForTools } from '../src/api/packPage'
 import { drawnAs, idInOverview, ZONE_MARK_MEANS } from '../src/api/zoneConcepts'
 import { BY_HAND_IN_A_LIST, drawsByHand } from '../src/freehand/words'
@@ -20,9 +22,16 @@ import { patternLines } from '../src/patterns/words'
  * Pure functions, so the wording can be tested without a server.
  */
 
-export function diagramListText(diagrams: readonly DiagramInfo[], workspace: string, url: string): string {
+/** Whether the reader of an answer has a tool. */
+type Offers = (tool: string) => boolean
+const ALL_TOOLS: Offers = () => true
+
+/** The next step as the last line of an answer, where there is one and its tool is there. The list of diagrams, which ends with the address of the app, says it first. */
+const nextLine = (next: NextFacts | undefined, id: string, offers: Offers): string[] => (next === undefined || !offers(NEXT_ROWS[next.id].teaches.mcp?.tool ?? '') ? [] : [nextSaid(next, 'mcp', { diagram: isPlainId(id) ? id : '<the diagram>' }).say])
+
+export function diagramListText(diagrams: readonly DiagramInfo[], workspace: string, url: string, offers: Offers = ALL_TOOLS): string {
   const where = `Workspace: ${workspace}\nApp: ${url}`
-  if (diagrams.length === 0) return `There are no diagrams yet. Make one with create_diagram.\n${where}`
+  if (diagrams.length === 0) return `${['There are no diagrams yet.', ...nextLine({ id: 'first-diagram' }, '', offers)].join(' ')}\n${where}`
   const lines = diagrams.map((d) =>
     d.error
       ? `- ${idToCopy(d.id)}: cannot be read (${d.error})`
@@ -69,8 +78,8 @@ export function withKept(text: string, answer: Parameters<typeof keptSaid>[0]): 
 
 /** What the check says, and last how much of it can be cured, with what to send for that. `alone`: one diagram was asked for. */
 export function checkedText(checked: CheckedDiagram, alone: boolean): string {
-  const fixable = fixableSaid(checked, checked.findings.length)
-  return `${checked.text.trimEnd()}${fixable === undefined ? '' : `\n${fixable}: apply_ops [${operationWritten(fixFor(checked, alone))}]`}`
+  const next = nextOfCheck(checked, fixFor(checked, alone))
+  return `${checked.text.trimEnd()}${next === undefined ? '' : `\n${nextSaid(next, 'mcp', { diagram: checked.id }).say}`}`
 }
 
 /**
@@ -78,7 +87,7 @@ export function checkedText(checked: CheckedDiagram, alone: boolean): string {
  * `labels[i]` names what operation i was about ("Orders"), for the tools that know.
  * A dry run says so first and last: its lines are what the operations would do, and nothing was changed.
  */
-export function appliedText(applied: Pick<AppliedOps, 'id' | 'revision' | 'results' | 'warnings' | 'keptProperties' | 'keptPropertiesCount' | 'summary' | 'dryRun'>, labels: ReadonlyArray<string | undefined> = []): string {
+export function appliedText(applied: Pick<AppliedOps, 'id' | 'revision' | 'results' | 'warnings' | 'keptProperties' | 'keptPropertiesCount' | 'summary' | 'dryRun' | 'next'>, labels: ReadonlyArray<string | undefined> = [], offers: Offers = ALL_TOOLS): string {
   const lines = applied.results.map((result, index) => `${index + 1}. ${resultLine(result)}${labels[index] ? ` (${show(labels[index])})` : ''}`)
   const out = applied.dryRun
     ? ['Dry run: nothing was changed. This is what would happen:', ...lines, `${showId(applied.id)} is still at revision ${applied.revision}. Afterwards it would have: ${counts(applied.summary)}.`]
@@ -87,7 +96,20 @@ export function appliedText(applied: Pick<AppliedOps, 'id' | 'revision' | 'resul
   // The properties the drawing keeps without knowing them, by name: no warning, and said last.
   const kept = keptSaid(applied)
   if (kept !== undefined) out.push('', kept)
+  const next = applied.dryRun ? [] : nextLine(readNext(applied.next), applied.id, offers)
+  if (next.length > 0) out.push('', ...next)
   return out.join('\n')
+}
+
+/** What a dry run of a new diagram says: what it would hold, what each of `results` would do, and every warning. */
+export function triedText({ id, name, summary, warnings, taken, before, changed }: CreatedDiagram, results: AppliedOps['results']): string {
+  const would =
+    before === undefined
+      ? `Dry run: nothing was made. It would hold ${counts(summary)}. Its id would be ${showId(id)}${taken === undefined ? '' : `, since ${showId(taken)} is taken`}.`
+      : changed === false
+        ? `Dry run: ${showId(id)} is this drawing already, so nothing would be written.`
+        : `Dry run: nothing was replaced. ${showId(id)} (${show(name)}) would hold ${counts(summary)} (now: ${show(before.name)}, ${counts(before)}).`
+  return [would, ...results.map((result, index) => `${index + 1}. ${resultLine(result)}`), ...(warnings.length > 0 ? ['', 'Warnings:', ...warnings.map((warning) => `- ${warning}`)] : [])].join('\n')
 }
 
 function conceptLine(concept: ConceptInfo): string {

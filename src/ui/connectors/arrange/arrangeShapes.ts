@@ -3,7 +3,7 @@ import { connectorsThrough, planTidy, tidied } from '../../../api/connectorTidy'
 import { layoutDiagram, pastAFile, ZonesTooDeep } from '../../../api/layout'
 import type { LayoutDirection, LeftToFix, PastAFile } from '../../../api/layout'
 import type { OrdersAsked } from '../../../api/layoutOrders'
-import { liesOn, placeShapes, shownShapes } from '../../../api/layoutShapes'
+import { floorsKeptClear, liesOn, placeShapes, shownShapes } from '../../../api/layoutShapes'
 import { tidy as toThreeDecimals } from '../../../commands/arrange'
 import { zoneOfNode } from '../../../model/factory'
 import { isLoop } from '../../../model/loopLogic'
@@ -192,7 +192,9 @@ function arrangeEverything(doc: ArchDocument, request: ArrangeRequest, leftToFix
     if (layerIds.includes(node.layerId)) node.locked = true
   }
   const held = heldBy.size
-  const { moved } = layoutDiagram(copy, { layerIds, grid: doc.settings.gridSize, direction: request.direction, orders }, leftToFix)
+  // As the operation does: with the layers laid apart in the flat view each shape stands over its partner.
+  const stacked = doc.settings.layersApart === true
+  const { moved } = layoutDiagram(copy, { layerIds, grid: doc.settings.gridSize, direction: request.direction, orders, stacked }, leftToFix)
   const nodes: Record<ID, NodeItem> = {}
   for (const id of moved) nodes[id] = copy.nodes[id]
   const placed = moved.map((id) => nodes[id]).filter((node) => node.kind !== 'zone')
@@ -202,7 +204,11 @@ function arrangeEverything(doc: ArchDocument, request: ArrangeRequest, leftToFix
   const blame = (id: ID): void => {
     for (const holder of heldBy.get(id) ?? [id]) inTheWay.add(holder)
   }
-  for (const node of liesOn(placed, shownShapes(doc).filter((shape) => stays(shape.id)))) blame(node.id)
+  const staying = shownShapes(doc).filter((shape) => stays(shape.id))
+  for (const floor of floorsKeptClear(doc, stacked)) {
+    const on = (node: NodeItem): boolean => floor.includes(node.layerId)
+    for (const node of liesOn(placed.filter(on), staying.filter(on))) blame(node.id)
+  }
   // No shape, moved or staying, may stand in another zone than it stood in, or in none.
   let strayed = 0
   for (const node of Object.values(doc.nodes)) {
@@ -223,7 +229,7 @@ function arrangeEverything(doc: ArchDocument, request: ArrangeRequest, leftToFix
 }
 
 function arrangeSelection(doc: ArchDocument, selection: readonly ID[], request: ArrangeRequest, leftToFix: LeftToFix, orders: OrdersAsked): ArrangePlan {
-  const placed = placeShapes(doc, { shapes: selection, movable: request.movable, direction: request.direction, grid: doc.settings.gridSize, orders }, leftToFix)
+  const placed = placeShapes(doc, { shapes: selection, movable: request.movable, direction: request.direction, grid: doc.settings.gridSize, orders, stacked: doc.settings.layersApart === true }, leftToFix)
   if (placed.tooLong) return nothing(placed.stayed, { kind: 'too-long', ...placed.tooLong })
   if (placed.noRoom) return nothing(placed.stayed, { kind: 'no-room', ...placed.noRoom })
   return withConnectors(doc, placed.nodes, request, placed.stayed)

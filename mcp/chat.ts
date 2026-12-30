@@ -30,7 +30,7 @@ export const CHAT_EDITS: readonly ChatEdit[] = [
   {
     tool: 'apply_ops',
     sentence:
-      'Change a diagram with a batch of operations: the general tool, for everything add_shapes and connect_shapes do not cover (updating, moving, removing, layers, settings, sub-diagrams, saved views, movies) and for doing many things in one step.',
+      'Change a diagram with a batch of operations: the general tool, for everything add_shapes and connect_shapes do not cover (updating, moving, removing, layers, settings, sub-diagrams, saved views, movies) and for many things in one step.',
     instead: 'Change a diagram with a batch of operations: adding, connecting, updating, moving, removing, layers, settings, sub-diagrams, saved views, movies, and many things in one step.',
   },
 ]

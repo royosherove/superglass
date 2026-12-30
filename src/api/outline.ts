@@ -41,6 +41,7 @@ import { canvasGradientSaid, CONNECTOR_STYLE_WORDS, movementSaid, SHAPE_FILE_WOR
 import { connectorRunNotes, scenarioOutline, shapeRunNotes } from './factoryText'
 import { idToCopy, MOST_IDS_SHOWN, show, showWhole } from './fields'
 import { colourSaid, homeLoopLine } from './homeLoopSaid'
+import { copySaid } from './copySaid'
 import { statesShown } from '../cornerMark/key'
 import { quotedWhole, sayShapeInside } from './labelSaid'
 import { nameByPhaseSaid, sortSaid } from './nameByPhase'
@@ -68,6 +69,9 @@ import { drawnOtherwiseSaid, measureSaid as number, placeSaid, sizeSaid } from '
  *
  *   Sub-diagram "Inside Orders" (g1), opened from n2 "Orders"
  *     Layer "Layer 1" (l3) ground, empty
+ *
+ * A diagram inside a shape that is a copy of a diagram of the workspace says so, and what was changed in it since:
+ * `, a copy of bakery, changed here (2 shapes)`.
  *
  * A shape or a connector that shows an explanation (the words on its card) says so, with its first words:
  * `explained "Writes the change on a branch of its own. Never merges alone: see…"`. They are in quotes, as
@@ -707,7 +711,7 @@ export function describeDocument(doc: ArchDocument): string {
   }
   for (const sub of subs) {
     const from = openers.get(sub.id) ?? []
-    lines.push('', `Sub-diagram ${quotedWhole(sub.name)} (${sub.id})${from.length > 0 ? `, opened from ${from.join(', ')}` : ''}${ownBackgroundSaid(flat, sub)}`)
+    lines.push('', `Sub-diagram ${quotedWhole(sub.name)} (${sub.id})${from.length > 0 ? `, opened from ${from.join(', ')}` : ''}${copySaid(flat, sub)}${ownBackgroundSaid(flat, sub)}`)
     lines.push(...describeContent(flat, sub, '  '))
   }
   const scenarios = scenarioOutline(flat)

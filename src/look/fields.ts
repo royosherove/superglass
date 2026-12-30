@@ -478,6 +478,9 @@ export function noteMovement(to: Answer, connector: ID, written: Partial<EdgeSty
 /** What becomes of a connector that keeps a word of movement: its dashes travel or its glow breathes, or it stands for the first reason of its drawing that holds. */
 type Movement = 'travels' | 'no dashes' | 'breathes' | 'no glow' | 'large'
 
+/** What becomes of a connector that does as its word says: such a line tells where the movement shows, and there is nothing to put right. */
+const MOVES: ReadonlySet<Movement> = new Set<Movement>(['travels', 'breathes'])
+
 /** The lines that say what became of the connectors whose movement a batch wrote, in the order in which they are said. */
 const MOVEMENT_SAYS: ReadonlyArray<[Movement, (connectors: number) => string]> = [
   ['travels', (n) => `${n} ${n === 1 ? 'connector now has' : 'connectors now have'} dashes that travel while the drawing is open in the app; a picture, a film, a saved file and an embedded page show ${n === 1 ? 'it' : 'them'} still.`],
@@ -493,10 +496,11 @@ const MOVEMENT_SAYS: ReadonlyArray<[Movement, (connectors: number) => string]> =
  * line that says march or a line with no glow that says pulse, then a diagram past the bound of moving lines;
  * else its dashes travel or its glow breathes. One whose word went, or that is gone, is counted nowhere; nor is
  * one whose word this build does not draw, which no operation lays, nor a band of a Sankey, which is no line.
+ * Answers the lines of those that move as they were told to.
  */
-export function movementLinesAtEnd(warnings: string[], diagrams: Iterable<DiagramContent>): void {
+export function movementLinesAtEnd(warnings: string[], diagrams: Iterable<DiagramContent>): string[] {
   const written = MOVEMENT_WRITTEN.get(warnings)
-  if (!written) return
+  if (!written) return []
   const counted = new Map<Movement, number>()
   for (const content of diagrams) {
     const edges = Object.values(content.edges).filter((edge) => written.has(edge.id) && (MOVEMENT_WORDS as readonly unknown[]).includes(edge.style.animate))
@@ -515,6 +519,7 @@ export function movementLinesAtEnd(warnings: string[], diagrams: Iterable<Diagra
     const connectors = counted.get(movement)
     if (connectors !== undefined) warnings.push(says(connectors))
   }
+  return MOVEMENT_SAYS.flatMap(([movement, says]) => (MOVES.has(movement) && counted.has(movement) ? [says(counted.get(movement) ?? 0)] : []))
 }
 
 /** When a batch ends: the line of a look that the drawing is no longer in keeps its count and names no way back. */

@@ -72,9 +72,9 @@ describe('a folder of operations', () => {
       'buns: created (1 layer, 0 shapes, 0 connectors)',
       'cakes: created (1 layer, 1 shape, 0 connectors)',
       'rye-loaf: created (1 layer, 1 shape, 0 connectors)',
-      `Made 4 of 4. Next: ${commandName()} check --all --dir "${shelf}"`,
+      'Made 4 of 4.',
     ])
-    expect([exit, err]).toEqual([EXIT.ok, ''])
+    expect([exit, err]).toEqual([EXIT.ok, `Next: ${commandName()} check --all --dir "${shelf}"`])
     expect(await standing()).toEqual(['bread', 'buns', 'cakes', 'rye-loaf'])
     expect([(await drawn('rye-loaf')).name, (await drawn('buns')).name]).toEqual(['Rye loaf', 'Buns of the day'])
   })
@@ -105,7 +105,7 @@ describe('a folder of operations', () => {
     await lay({ ...GOOD, 'door.ops.json': [{ op: 'bake' }] })
     const { exit, out } = await make('--skip-refused')
     expect(out[2]).toMatch(/^door: not done: ops\[0\] \(bake\): /)
-    expect(out.at(-1)).toBe(`Made 2 of 3. Not made: door. A command on it finds no diagram. Next: ${commandName()} check --all --dir "${shelf}"`)
+    expect(out.at(-1)).toBe('Made 2 of 3. Not made: door. A command on it finds no diagram.')
     expect(exit).toBe(EXIT.refused)
     expect(await standing()).toEqual(['bread', 'cakes'])
   })
@@ -123,10 +123,10 @@ describe('a folder of operations', () => {
       'bread: replaced (now 1 layer, 2 shapes, 0 connectors; before: "Bread", 1 layer, 1 shape, 0 connectors)',
       'cakes: created (1 layer, 1 shape, 0 connectors)',
       `What was changed by hand in a diagram that was replaced is in its earlier state: ${commandName()} undo bread --dir "${shelf}"`,
-      `Made 2 of 2. Next: ${commandName()} check --all --dir "${shelf}"`,
+      'Made 2 of 2.',
     ])
     expect(exit).toBe(EXIT.ok)
-    expect((await make('--replace')).out).toEqual(['bread: is this drawing already, nothing was written', 'cakes: is this drawing already, nothing was written', `Made 0 of 2, 2 already there. Next: ${commandName()} check --all --dir "${shelf}"`])
+    expect((await make('--replace')).out).toEqual(['bread: is this drawing already, nothing was written', 'cakes: is this drawing already, nothing was written', 'Made 0 of 2, 2 already there.'])
     await typed(['undo', 'bread', '--dir', shelf])
     expect(await readFile(fileOf('bread'), 'utf8')).toBe(first)
   })
@@ -137,7 +137,7 @@ describe('a folder of operations', () => {
     await mkdir(path.join(ops, 'old.ops.json'))
     await lay({ ...GOOD, '.hidden.ops.json': [box('dough')], 'style.json': [], 'notes.txt': 'flour' })
     const { exit, out } = await make()
-    expect(out.slice(2)).toEqual(['Left out of the folder: 1 link, 1 hidden name, 1 folder, 2 other files. Only files whose names end in .ops.json are read.', `Made 2 of 2. Next: ${commandName()} check --all --dir "${shelf}"`])
+    expect(out.slice(2)).toEqual(['Left out of the folder: 1 link, 1 hidden name, 1 folder, 2 other files. Only files whose names end in .ops.json are read.', 'Made 2 of 2.'])
     expect(exit).toBe(EXIT.ok)
     expect(await standing()).toEqual(['bread', 'cakes'])
   })
@@ -201,7 +201,7 @@ describe('a folder of operations', () => {
     expect(await readFile(fileOf('bread'), 'utf8')).toBe(stood)
 
     const others = await make('--replace', '--skip-refused')
-    expect(others.out.at(-1)).toBe(`Made 2 of 5. Not made: cakes, door, mill. A command on door finds no diagram. Next: ${commandName()} check --all --dir "${shelf}"`)
+    expect(others.out.at(-1)).toBe('Made 2 of 5. Not made: cakes, door, mill. A command on door finds no diagram.')
     expect([others.exit, await standing(), await readFile(fileOf('mill'), 'utf8')]).toEqual([EXIT.refused, ['bread', 'buns', 'cakes', 'mill'], 'flour'])
   })
 
@@ -223,7 +223,7 @@ describe('a folder of operations', () => {
   it('takes a link to a diagram of the same folder without a word, and says of one to a diagram that is not made that it is not there', async () => {
     const leads = (to: string) => [{ op: 'addShape', concept: 'linked-diagram', label: to, linkedDiagram: to }]
     await lay({ 'bread.ops.json': leads('cakes'), 'cakes.ops.json': [box('icing')] })
-    expect((await make()).err).toBe('')
+    expect((await make()).err).toBe(`Next: ${commandName()} check --all --dir "${shelf}"`)
     await lay({ 'cakes.ops.json': [{ op: 'bake' }], 'buns.ops.json': leads('cakes'), 'tarts.ops.json': leads('mill') })
     await rm(fileOf('cakes'))
     const { err } = await make('--replace', '--skip-refused')
@@ -231,6 +231,7 @@ describe('a folder of operations', () => {
       expect.stringMatching(/^Warning: bread: no diagram "cakes/),
       expect.stringMatching(/^Warning: buns: no diagram "cakes/),
       expect.stringMatching(/^Warning: tarts: no diagram "mill/),
+      `Next: ${commandName()} check --all --dir "${shelf}"`,
     ])
   })
 
@@ -255,8 +256,9 @@ describe('a folder of operations', () => {
     server = await startServer({ dir: shelf, port: 0, appDir: path.join(root, 'no-app'), watch: false, agents: false })
     await lay(GOOD)
     const at = ['new', '--from-ops', 'ops', '--server', server.url]
-    const { exit, out } = await typed(at)
-    expect(out.at(-1)).toBe(`Made 2 of 2. Next: ${commandName()} check --all --server "${server.url}"`)
+    const { exit, out, err } = await typed(at)
+    expect(out.at(-1)).toBe('Made 2 of 2.')
+    expect(err).toBe(`Next: ${commandName()} check --all --server "${server.url}"`)
     expect(exit).toBe(EXIT.ok)
     expect((await typed(at)).out.at(-1)).toBe('Nothing was made: 2 of 2 files were refused (bread, cakes). Mend them and run the same command again.')
     expect((await typed([...at, '--replace', '--json'])).json()).toMatchObject({ done: 2, results: [{ created: false, changed: false }, { created: false, changed: false }] })
@@ -287,7 +289,7 @@ describe('a folder of operations', () => {
 
   it('refuses what names one diagram beside a folder, and --skip-refused without one', async () => {
     await lay(GOOD)
-    for (const more of [['Bakery'], ['--id', 'bakery'], ['--name', 'Bakery'], ['--file', 'bakery.json'], ['--if-revision', '1', '--replace'], ['--force'], ['--dry-run']]) {
+    for (const more of [['Bakery'], ['--id', 'bakery'], ['--name', 'Bakery'], ['--file', 'bakery.json'], ['--if-revision', '1', '--replace'], ['--force']]) {
       const { exit } = await make(...more)
       expect([more[0], exit]).toEqual([more[0], EXIT.usage])
     }

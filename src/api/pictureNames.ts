@@ -6,10 +6,10 @@ import { footprintBounds, leastAndMost, nodeBaseY } from '../model/geometry'
 import { labelFloats } from '../model/labelFloats'
 import { visibleEdges, visibleNodes } from '../model/layers'
 import { documentAsDrawn } from '../model/linkedDiagram'
-import type { ArchDocument, ID, NodeItem, Vec3 } from '../model/types'
+import type { ArchDocument, ID, NodeItem, Vec2, Vec3 } from '../model/types'
 import { wordsAreAll } from '../model/wordsAreAll'
-import { isSmall, lineWidth, nameBlock, NAME_FLOOR, readableSize } from '../scene/names/nameRules'
-import { faceLabelBox, floatingLabelWidth, nameOnStage } from '../scene/nodes/labelLayout'
+import { isSmall, layOutNames, lineWidth, nameBlock, NAME_FLOOR, nameOrder, readableSize, seenAcross, wordsOnTwoLines } from '../scene/names/nameRules'
+import { captionWidth, faceLabelBox, floatingLabelWidth, nameOnStage, standingSize } from '../scene/nodes/labelLayout'
 import { displayText, wrapLines } from '../scene/nodes/labelText'
 import { fitScale, fontVariant } from '../scene/nodes/textFit'
 import { show } from './fields'
@@ -203,4 +203,85 @@ export function pictureNames(doc: ArchDocument, picture: Pictured): string | nul
   const more = tall.length === 0 ? '' : `; ${tall.length === 1 ? '1 has' : `${tall.length} have`} more than one line and may lie over what stands behind: ${namesSaid(tall)}`
   const givesWay = showsTextOrNote(flat, picture.diagram) ? ` ${PLATES_GIVE_WAY}` : ''
   return `${standWords(standing.length, faces.length)} in this picture${more}; ${lieWords(faces.length - standing.length)}a name under a picture shape lies on its layer.${givesWay} For names on the faces: "labels": "flat" or "view": "2d".`
+}
+
+/** A name as it lies in the 3D view: flat, on the top of its shape or on the sheet under it. */
+export interface LyingName {
+  node: NodeItem
+  lies: 'face' | 'under'
+  /** Its corners on the ground: north-west, north-east, south-east, south-west. */
+  corners: readonly [Vec2, Vec2, Vec2, Vec2]
+  /** The height it lies at. */
+  y: number
+  /** The size it is drawn at, in the drawing's units, and its lines. */
+  drawnAt: number
+  lines: string[]
+}
+
+/** The names of the open diagram that lie flat in its 3D view. Not the title of a zone, a text, a name on a picture's own face, or a name that floats. */
+export function lyingNames(view: ArchDocument, baseOf: (node: NodeItem) => number): LyingName[] {
+  return visibleNodes(view).flatMap((node): LyingName[] => {
+    if (node.kind === 'zone' || node.kind === 'text' || node.label.trim() === '') return []
+    const { fontSize, bold, italic, font } = node.style
+    const variant = fontVariant(bold, italic)
+    const lines = (width: number, size: number): string[] => wrapLines(displayText(node.label, font), width, (text) => lineWidth(text, size, variant))
+    if (nodeLabelPlacement(node) === 'below') {
+      const name = nameOnStage(node)
+      return name ? [{ node, lies: 'under', corners: name.corners, y: baseOf(node), drawnAt: fontSize, lines: lines(captionWidth(standingSize(node)), fontSize) }] : []
+    }
+    if (nodeLabelPlacement(node) !== 'face' || node.kind === 'art' || labelFloats(view, node)) return []
+    const room = faceLabelBox(node.kind, standingSize(node), fontSize)
+    const drawnAt = fontSize * fitScale(node.label, fontSize, room.maxWidth, room.maxHeight, variant)
+    const said = lines(room.maxWidth, drawnAt)
+    const block = nameBlock(said.map((line) => lineWidth(line, drawnAt, variant)), drawnAt)
+    const { x, z } = node.position
+    const [wide, deep] = [Math.min(block.width, room.maxWidth) / 2, Math.min(block.height, room.maxHeight) / 2]
+    return [{ node, lies: 'face', corners: [{ x: x - wide, z: z - deep }, { x: x + wide, z: z - deep }, { x: x + wide, z: z + deep }, { x: x - wide, z: z + deep }], y: baseOf(node) + node.size.height, drawnAt, lines: said }]
+  })
+}
+
+/** A place in a picture, y down. */
+interface InPicture {
+  x: number
+  y: number
+}
+
+/** A lying name as a picture shows it: its middle, one unit further along its line and one unit up from it. */
+export interface SeenName {
+  lying: LyingName
+  here: InPicture
+  along: InPicture
+  up: InPicture
+  /** How many connectors its shape has. */
+  degree: number
+}
+
+/**
+ * The names that a 3D picture shows as they lie and in no other way: those large enough to read, and the small
+ * ones that find no free place beside their shape for the plate that the app draws a small name on. Each step is
+ * the scene's own rule. What else stands on a stage (texts, titles, signs, numbers) is not told here, so a plate
+ * may have less room than this says and never more.
+ */
+export function namesWithoutPlate(seen: readonly SeenName[], shapes: ReadonlyArray<{ id: ID; box: InPicture & { width: number; height: number } }>, frame: { width: number; height: number }): Set<ID> {
+  const boxes = new Map(shapes.map((shape) => [shape.id, shape.box]))
+  const small = seen.flatMap(({ lying: { node, lies, drawnAt, lines }, here, along, up, degree }, index) => {
+    const own = drawnAt * seenAcross({ x: along.x - here.x, y: along.y - here.y }, { x: up.x - here.x, y: up.y - here.y })
+    const shape = boxes.get(node.id)
+    if (!shape || !isSmall(own, drawnAt)) return []
+    const size = readableSize(drawnAt)
+    const variant = fontVariant(node.style.bold, node.style.italic)
+    const widthOf = (line: string): number => lineWidth(line, size, variant)
+    // A label of three lines or more is named by its first line, and stays drawn itself.
+    const rows = displayText(node.label, node.style.font).split('\n')
+    const said = rows.length > 2 ? [rows[0]] : lines
+    const onTwoLines = wordsOnTwoLines(said, lies, size, widthOf)
+    const { width, height } = nameBlock(said.map(widthOf), size)
+    return [{
+      ...{ id: node.id, width, height, lies, shape, labelStays: rows.length > 2, ...(lies === 'under' && { top: here.y }), ...(onTwoLines && { onTwoLines }) },
+      ...{ pointed: false, selected: false, lit: false, sign: null, ends: false, zone: false, degree, area: node.size.width * node.size.depth, index },
+    }]
+  })
+  const asks = nameOrder(small).map(({ id, width, height, lies, shape, labelStays, top, onTwoLines }) => ({ id, width, height, lies, shape, labelStays, top, onTwoLines }))
+  const { names } = layOutNames(asks, { frame, before: [], signs: [], tabs: [], lines: [], shapes })
+  return new Set(seen.map(({ lying }) => lying.node.id).filter((id) => !names.has(id)))
 }

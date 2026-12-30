@@ -151,7 +151,8 @@ function keepsTheRulesOfATestRun({ workflow, lines, valuesOf }: ReturnType<typeo
   it('runs each of its jobs in a public repository alone, and with a bound of time', () => {
     expect(jobs).toBeGreaterThan(0)
     expect(valuesOf('if').filter((when) => when === '${{ !github.event.repository.private }}')).toHaveLength(jobs)
-    expect(valuesOf('timeout-minutes')).toHaveLength(jobs)
+    // A step may have a bound of its own beside the bound of its job: that one stands four spaces in.
+    expect(workflow.match(/^ {4}timeout-minutes: \d+$/gm)).toHaveLength(jobs)
   })
 
   it('may read the repository and no more: no other permission, no secret, no cache', () => {
@@ -205,7 +206,7 @@ describe('the workflow that runs the smoke list of the browser tests', () => {
   keepsTheRulesOfATestRun(smoke)
 
   it('installs the browser, alone where its system packages cannot be had, then runs the cases of the list two at a time, and tries a case that fails once more', () => {
-    expect(smoke.valuesOf('run')).toEqual(['npm ci', 'npm run e2e:install || npm run e2e:browser', 'npm run e2e:smoke -- --workers=2 --retries=1'])
+    expect(smoke.valuesOf('run')).toEqual(['npm ci', 'npm run e2e:install', 'npm run e2e:browser', 'npm run e2e:smoke -- --workers=2 --retries=1'])
   })
 
   it('runs the steps that the check of a pull request runs for the smoke list', () => {

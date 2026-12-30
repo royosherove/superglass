@@ -1,10 +1,12 @@
 import { placeOfLink } from '../model/linkedDiagram'
 import type { ArchDocument, ID } from '../model/types'
+import { subDiagramsOf } from '../model/diagrams'
 import { LIMITS } from '../model/validate'
 import { didYouMean, isFoundId, isRecord, OpError, show, showSome } from './fields'
 
 /**
- * THE ORIGINALS OF A BATCH: the diagrams of the workspace that its insertDiagram operations name with "from". A
+ * THE ORIGINALS OF A BATCH: the diagrams of the workspace that its insertDiagram operations name with "from", and those
+ * that the copies are of which an updateFromOriginal brings up to date: such a copy names its original in the drawing. A
  * batch is applied in one plain call that waits for nothing, so whoever has a workspace reads them before it
  * (`readOriginals`), each once, however many operations name it, and hands them to the batch (`ApplyOptions`).
  */
@@ -52,43 +54,65 @@ export function originalId(from: string): string | null {
   return place.id ?? place.file
 }
 
-/** Whether these operations name a diagram of the workspace that has to be read before them. */
-export function namesOriginals(ops: unknown): boolean {
-  return Array.isArray(ops) && ops.some((op) => isRecord(op) && op.op === 'insertDiagram' && op.from !== undefined)
+/** Whether these operations bring copies up to date: which originals are read for them is said by the drawing. */
+export function updatesCopies(ops: unknown): boolean {
+  return Array.isArray(ops) && ops.some((op) => isRecord(op) && op.op === 'updateFromOriginal')
 }
 
-/** Each diagram that these operations put a copy of somewhere, once, in the order they name them, with the place of the first operation that does. */
-function originalsNamed(ops: readonly unknown[]): Map<string, number> {
-  const named = new Map<string, number>()
-  ops.forEach((op, index) => {
-    if (!isRecord(op) || op.op !== 'insertDiagram' || typeof op.from !== 'string') return
-    const id = originalId(op.from)
+/** Whether these operations name a diagram of the workspace that has to be read before them. */
+export function namesOriginals(ops: unknown): boolean {
+  return updatesCopies(ops) || (Array.isArray(ops) && ops.some((op) => isRecord(op) && op.op === 'insertDiagram' && op.from !== undefined))
+}
+
+/** The first operation that wants an original, and whether that one puts a copy in or brings some up to date. */
+interface Wanted {
+  index: number
+  by: 'insertDiagram' | 'updateFromOriginal'
+}
+
+/** Each diagram that these operations take a copy of, once, in the order they name them. `drawing`: the one that they are for, whose copies name their originals. */
+function originalsNamed(ops: readonly unknown[], drawing: ArchDocument | undefined): Map<string, Wanted> {
+  const named = new Map<string, Wanted>()
+  const want = (id: string | null, index: number, by: Wanted['by']): void => {
     if (id === null || named.has(id)) return
-    if (named.size === MOST_ORIGINALS) throw new OpError(index, 'insertDiagram', `one batch puts in copies of ${MOST_ORIGINALS.toLocaleString('en-US')} different diagrams at the most. Send the operations from this one on as a batch of their own.`)
-    named.set(id, index)
+    if (named.size === MOST_ORIGINALS) throw new OpError(index, by, `one batch ${by === 'insertDiagram' ? 'puts in' : 'brings up to date'} copies of ${MOST_ORIGINALS.toLocaleString('en-US')} different diagrams at the most. ${by === 'insertDiagram' ? 'Send the operations from this one on as a batch of their own.' : ONE_BY_ONE}`)
+    named.set(id, { index, by })
+  }
+  ops.forEach((op, index) => {
+    if (!isRecord(op)) return
+    if (op.op === 'insertDiagram' && typeof op.from === 'string') want(originalId(op.from), index, op.op)
+    if (op.op !== 'updateFromOriginal') return
+    if (typeof op.from === 'string') want(originalId(op.from), index, op.op)
+    else for (const { copyOf } of Object.values(drawing ? subDiagramsOf(drawing) : {})) want(copyOf ?? null, index, op.op)
   })
   return named
 }
 
+const ONE_BY_ONE = 'Bring the copies up to date one original at a time, with "from".'
+
 /**
  * Reads the originals that the operations name. Nothing is asked of the workspace, and nothing answered, where they
- * name none. Whoever calls it holds no turn of the drawing that the batch is for: two batches that put each other's
+ * name none. `drawing`: the one that the batch is for, as it stands; none for a new one. Whoever calls it holds no turn of the drawing that the batch is for: two batches that put each other's
  * drawing in cannot wait for each other.
  * @throws OpError where they name more than `MOST_ORIGINALS`, or originals that hold more than `MOST_THINGS_OF_ORIGINALS` together
  */
-export async function readOriginals(ops: unknown, itself: string | null, from: OriginalsReader): Promise<Originals | undefined> {
-  const named = Array.isArray(ops) ? originalsNamed(ops) : new Map<string, number>()
-  if (named.size === 0) return undefined
+export async function readOriginals(ops: unknown, itself: string | null, from: OriginalsReader, drawing?: ArchDocument): Promise<Originals | undefined> {
+  const named = Array.isArray(ops) ? originalsNamed(ops, drawing) : new Map<string, Wanted>()
+  if (named.size === 0) return updatesCopies(ops) ? { itself, read: new Map(), there: [] } : undefined
   const read = new Map<string, Read>()
   let things = 0
-  for (const [id, index] of named) {
+  for (const [id, { index, by }] of named) {
     const found = id !== itself && isFoundId(id) ? await from.read(id) : null
     if (!found) continue
     if ('doc' in found) things += thingsOf(found.doc)
-    if (things > MOST_THINGS_OF_ORIGINALS && read.size > 0) throw new OpError(index, 'insertDiagram', `the diagrams that this batch puts in hold more than ${MOST_THINGS_OF_ORIGINALS.toLocaleString('en-US')} shapes and connectors together. Send the operations from this one on as a batch of their own.`)
+    if (things > MOST_THINGS_OF_ORIGINALS && read.size > 0) {
+      const what = by === 'insertDiagram' ? 'the diagrams that this batch puts in' : 'the originals of these copies'
+      throw new OpError(index, by, `${what} hold more than ${MOST_THINGS_OF_ORIGINALS.toLocaleString('en-US')} shapes and connectors together. ${by === 'insertDiagram' ? 'Send the operations from this one on as a batch of their own.' : ONE_BY_ONE}`)
+    }
     read.set(id, found)
   }
-  const missing = [...named.keys()].some((id) => id !== itself && !read.has(id))
+  // The workspace is listed for an operation that names a diagram, and not for a copy whose original is gone.
+  const missing = [...named].some(([id, { by }]) => by === 'insertDiagram' && id !== itself && !read.has(id))
   return { itself, read, there: missing ? await from.list() : [] }
 }
 

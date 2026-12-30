@@ -28,7 +28,7 @@ The app opens in your browser at http://127.0.0.1:4317. `npx superglass stop` st
 
 - Type `npx superglass` in the folder where Superglass is installed.
 - `npx superglass doctor` shows what works and what is missing, and `npx superglass version` shows the version.
-- PNG, PDF, video and 3D models from the command line or an agent need one more package. In the folder where Superglass is installed: `npm install playwright-core@1.65.1`, then `npx playwright-core install chromium` ([more](docs/cli.md#getting-it-to-run)).
+- PNG, PDF, video and 3D models from the command line or an agent need a browser of their own, Chromium. In the folder where Superglass is installed: `npx playwright-core install chromium` ([more](docs/cli.md#getting-it-to-run)).
 
 ### Install from source
 

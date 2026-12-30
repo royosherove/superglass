@@ -9,6 +9,7 @@ import { isCompassSide } from '../geometry/outline'
 import { footprintBounds } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { isLoop } from '../model/loopLogic'
+import { openLaidApart } from '../model/layersApart'
 import { readSankeys } from '../model/sankey'
 import { connectorTextSize } from '../model/textSize'
 import type { AnchorSide, ArchDocument, EdgeEnd, EdgeItem, ID, Vec3 } from '../model/types'
@@ -467,14 +468,15 @@ function candidate(doc: ArchDocument, edge: EdgeItem, reading: Reading, ground: 
 
 /**
  * The candidate of one connector of a document: the connector given up, a right-angled one with the best of
- * the 25 pairs of sides, the other connectors as they stand. With a crossing weighted 0 it chooses as
+ * the 25 pairs of sides in the flat view, the other connectors as they stand. With a crossing weighted 0 it chooses as
  * `chooseSides` does; a loop has no price here, for whoever asks judges the drawing. `told` hears the work as `planTidy` tells it: what it throws ends the asking.
  */
 export function candidateOf(doc: ArchDocument, id: ID, weights: TidyWeights = TIDY_WEIGHTS, told?: Count): EdgeItem | null {
-  const edge = doc.edges[id]
+  const drawn = openLaidApart(doc)
+  const edge = drawn.edges[id]
   if (!edge) return null
-  const ground = groundOf(doc, withoutLoops(weights), told)
-  return candidate(doc, edge, read(doc, ground), ground, ground.weights)
+  const ground = groundOf(drawn, withoutLoops(weights), told)
+  return candidate(drawn, edge, read(drawn, ground), ground, ground.weights)
 }
 
 /** The weights with no price for a loop: most ways that turn back twice are none, and only a reading knows. */
@@ -574,6 +576,9 @@ function mended(drawing: Drawing, may: ReadonlySet<ID>, ground: Ground, careful?
  * the dot it leaves by or the bend points it has are a person's own. The band of a Sankey is passed over too: it
  * lies where its Sankey lays it, whatever its sides say. The drawing is still read with them in it.
  *
+ * The drawing is judged as the check judges it: where it lays its layers apart in the flat view, with them apart.
+ * A connector of the plan holds no place of that view, for one that takes another way has no bend points.
+ *
  * `told` hears the work as it is done, in the unit of a layout's budget: for each route worked out the steps
  * that the router's searches took (`SIDE_STEP_WORK` each) and what the route is held against, and for each
  * reading of the whole drawing its pairs of connectors. `workAtMost` ends the plan: it is asked before each
@@ -594,18 +599,19 @@ export function planTidy(
 ): TidyPlan {
   const { isBand } = readSankeys(doc)
   const set = [...new Set(ids)].filter((id) => !!doc.edges[id] && !isLoop(doc.edges[id]) && !isBand(doc.edges[id])).sort()
-  const ground = groundOf(doc, weights, told, workAtMost)
-  const before = read(doc, ground)
+  const drawn = openLaidApart(doc)
+  const ground = groundOf(drawn, weights, told, workAtMost)
+  const before = read(drawn, ground)
 
-  let start = doc
+  let start = drawn
   let startReading = before
   if (whole) {
-    start = withEdges(doc, set.map((id) => givenUp(doc.edges[id])).filter((edge) => edge !== doc.edges[edge.id]))
-    startReading = start === doc ? before : read(start, ground)
+    start = withEdges(drawn, set.map((id) => givenUp(doc.edges[id])).filter((edge) => edge !== doc.edges[edge.id]))
+    startReading = start === drawn ? before : read(start, ground)
   }
   // A selection's straight and curved connectors are given up and that is all; the careful way asks of each
   // connector, of whatever kind, whether the drawing is no worse without what was made by hand.
-  const order = whole ? set.filter((id) => start.edges[id].routing === 'orthogonal') : nearestFirst(doc, set)
+  const order = whole ? set.filter((id) => start.edges[id].routing === 'orthogonal') : nearestFirst(drawn, set)
 
   /** The connectors that were due an asking in the round that the bound cut. */
   let notAsked = 0
@@ -669,7 +675,8 @@ export function planTidy(
   let freedOnly = 0
   for (const id of set) {
     const was = doc.edges[id]
-    const is = now.edges[id]
+    // One that stands as the flat view was handed it stands as the file has it, its bend points too.
+    const is = now.edges[id] === drawn.edges[id] ? was : now.edges[id]
     if (!sameRoute(was, is)) edges[id] = is
     if (!isHandMade(was)) continue
     if (isHandMade(is)) handMadeKept++

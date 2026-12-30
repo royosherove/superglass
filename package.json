@@ -84,6 +84,9 @@
     "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },
+  "optionalDependencies": {
+    "playwright-core": "1.65.1"
+  },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
     "@types/node": "^24.19.2",
@@ -94,7 +97,6 @@
     "jsdom": "^31.0.1",
     "jszip": "^3.10.2",
     "oxlint": "^1.90.0",
-    "playwright-core": "^1.65.1",
     "typescript": "~7.0.2",
     "vite": "^8.3.6",
     "vitest": "^5.1.1"

@@ -336,10 +336,11 @@ export const CHAT_TOOLS = [
  * The Superglass tools a chat's agent does not get: one writes files wherever it is told (`export_diagram`), one
  * hands out a whole drawing as the block that shows it in a web page, or writes that block to a file (`embed_diagram`), one cannot be undone
  * (`delete_diagram`), one opens windows on the person's screen (`open_in_browser`). The app has all four for
- * the person to use. And one is not the chat's to use at all (`send_live_events`): it
- * reports what a system outside the app is doing.
+ * the person to use. And two are not the chat's to use at all: one
+ * reports what a system outside the app is doing (`send_live_events`), and one writes over a brand that other
+ * diagrams wear, or removes it, with no way back (`save_brand`); the chat lays a brand that is kept.
  */
-export const DENIED_TOOLS = ['export_diagram', 'embed_diagram', 'delete_diagram', 'open_in_browser', 'send_live_events']
+export const DENIED_TOOLS = ['export_diagram', 'embed_diagram', 'delete_diagram', 'open_in_browser', 'send_live_events', 'save_brand']
 
 /**
  * How the Superglass MCP server is started for a chat's agent: on this server, as the chat's (`--chat` with the

@@ -325,6 +325,7 @@ export function describeOps(ops: unknown, answer?: string): Activity {
   if (count('moveInto') > 0) other.push(`moved shapes into the diagram inside ${count('moveInto') === 1 ? 'a shape' : `${count('moveInto')} shapes`}`)
   if (count('copyShapes') > 0) other.push('copied shapes')
   if (count('insertDiagram') > 0) other.push(`put a copy of ${count('insertDiagram') === 1 ? 'a diagram inside a shape' : 'diagrams inside shapes'}`)
+  if (count('updateFromOriginal') > 0) other.push('brought copies of diagrams up to date')
   if (count('groupShapes') > 0) other.push('grouped shapes')
   if (count('ungroupShapes') > 0) other.push('ungrouped shapes')
   if (count('alignShapes') > 0) other.push('lined up shapes')
@@ -332,7 +333,7 @@ export function describeOps(ops: unknown, answer?: string): Activity {
   if (count('markIntended') > 0) other.push('marked findings as intended')
 
   const known = [
-    ...['addLayer', 'addShape', 'connect', 'createSubDiagram', 'insertDiagram', 'linkSubDiagram', 'saveView', 'updateShape', 'moveToLayer', 'updateWhere', 'updateConnector', 'updateLayer', 'setSettings'],
+    ...['addLayer', 'addShape', 'connect', 'createSubDiagram', 'insertDiagram', 'updateFromOriginal', 'linkSubDiagram', 'saveView', 'updateShape', 'moveToLayer', 'updateWhere', 'updateConnector', 'updateLayer', 'setSettings'],
     ...['setScenario', 'setWorkKind', 'setFactory', 'removeShape', 'removeConnector', 'removeLayer', 'removeView', 'removeScenario', 'removeWorkKind', 'rename', 'layout', 'fix', 'wrapShapes', 'unwrapShape', 'moveInto', 'copyShapes', 'groupShapes', 'ungroupShapes', 'alignShapes'],
     ...['mergeLayers', 'splitLayer', 'adoptWhatIf', 'setMovie', 'removeMovie', 'setDecision', 'removeDecision', 'addLoop', 'updateLoop', 'removeLoop', 'setPhase', 'removePhase', 'setSankey', 'removeSankey', 'markIntended', 'addLegend', 'setNotation'],
   ]

@@ -176,6 +176,9 @@ export function resultLine(result: OpResult): string {
     // What was put where, and what stayed in the original, is said in its own sentence.
     case 'insertDiagram':
       return uncapped(said(result) ?? `put a copy of a diagram inside a shape as ${result.id}`)
+    // What came to which copy, and what stays as it is here.
+    case 'updateFromOriginal':
+      return uncapped(said(result) ?? `brought ${result.ids?.length === 1 ? '1 copy' : `${result.ids?.length ?? 0} copies`} up to date`)
     case 'linkSubDiagram':
       return `${result.id ? `linked ${ids(result.ids)} to ${result.id}` : `unlinked ${ids(result.ids)}`}${said(result) ? `; ${said(result)}` : ''}`
     // A saved view says in a sentence that it was renamed, that it is the start view, or no longer is, and where a slow turn went.
@@ -189,7 +192,7 @@ export function resultLine(result: OpResult): string {
       const shapes = said(result)
       const head = shapes === undefined ? `arranged ${plural(result.layers?.length ?? 0, 'layer')}` : uncapped(shapes)
       if (!head.startsWith('arranged ')) return head
-      return `${head} (moved ${plural(result.ids?.length ?? 0, 'shape')}${result.rerouted?.length ? `, chose sides for ${plural(result.rerouted.length, 'connector')}` : ''}${result.bent?.length ? `, bent ${plural(result.bent.length, 'connector')}` : ''}${result.sidesResetCount ? `, ${plural(result.sidesResetCount, 'connector')} back on automatic sides` : ''})`
+      return `${head} (moved ${plural(result.ids?.length ?? 0, 'shape')}${result.rerouted?.length ? `, chose sides for ${plural(result.rerouted.length, 'connector')}` : ''}${result.bent?.length ? `, bent ${plural(result.bent.length, 'connector')}` : ''}${result.labelsMoved?.length ? `, moved the words of ${plural(result.labelsMoved.length, 'connector')} along the line` : ''}${result.sidesResetCount ? `, ${plural(result.sidesResetCount, 'connector')} back on automatic sides` : ''})`
     }
     // Says itself (src/api/fixOperation.ts): how much went of how much, and what changed by its ids.
     case 'fix':

@@ -4,7 +4,7 @@ import { clamp, END_RISE_BOUNDS } from '../model/geometry'
 import { current, freeze, produce } from 'immer'
 import { create } from 'zustand'
 import type { StateCreator } from 'zustand'
-import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
+import { conceptById, createDocument, createEdge, createLayer, createNode } from '../model/defaults'
 import type { NewEdgeInput, NewNodeInput } from '../model/defaults'
 import { loopLogicOf } from '../model/loopLogic'
 import { canEnter, contentOf, countLinks, newSubDiagram, subDiagramNameFor, subDiagramsOf, trailOf } from '../model/diagrams'
@@ -13,7 +13,7 @@ import { homeLoopsCopied, layCopies, loopsOfCopies } from '../model/copy'
 import type { CopiesLaid } from '../model/copy'
 import type { Fragment } from '../model/copy'
 import { changeExplanation, explainItems, withoutUnshown } from '../model/explanation'
-import { adoptChanges, BUILT_IN_SCENARIOS, createScenario, DEFAULT_FACTORY_DOC, withoutRefs } from '../model/factory'
+import { adoptChanges, BUILT_IN_SCENARIOS, createScenario, DEFAULT_FACTORY_DOC, noteDashSaid, relookAtShapes, staysOut, withoutRefs } from '../model/factory'
 import { settleGroups } from '../model/group'
 import { countedOnce, grewPastABound, holdsNoMore } from '../model/held'
 import { createHomeLoop, dropHomeLoops, homeLoopsOf, patchedHomeLoop, putHomeLoop, withoutLostHomeLoops } from '../model/homeLoop'
@@ -52,7 +52,8 @@ import { markStartView } from '../model/startView'
 import { boundMetBy, withShapeTextSize } from '../model/textSize'
 import type { TextSizeBound } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
-import { isAlready } from '../model/become'
+import { isAlready, takeMeaning } from '../model/become'
+import { bodyParts } from '../solid/body'
 import { handWins } from '../look/hand'
 import { blockTurned, joinsLook } from '../look/joins'
 import { keptOf, withKept } from '../look/kept'
@@ -138,7 +139,7 @@ export type SettingsPatch = Partial<Omit<DocSettings, 'sim' | 'shapeFontSize' | 
 export type SankeyLook = Pick<SankeyPatch, 'style' | 'theme' | 'fall'>
 
 /** The settings that `updateSettings` takes off the drawing where a patch says undefined for them. */
-const TAKEN_OFF = ['connectorFontSize', 'gridColor', 'gridStyle', 'bundles'] as const
+const TAKEN_OFF = ['connectorFontSize', 'gridColor', 'gridStyle', 'bundles', 'layersApart'] as const
 
 export interface DocState {
   doc: ArchDocument
@@ -251,6 +252,11 @@ export interface DocState {
    * (model/shapesSettled.ts). One undo step; nothing for a choice that is none.
    */
   becomeShape: (ids: readonly ID[], choice: KindChoice) => void
+  /**
+   * Says what figures of parts are, by the id of a concept that is no zone, or takes that back with null: each
+   * keeps its parts, its size and its colours (`takeMeaning` of model/become.ts). In every phase. One undo step.
+   */
+  sayWhatItIs: (ids: readonly ID[], concept: ID | null) => void
   /** Removes nodes and every edge attached to them. */
   removeNodes: (ids: readonly ID[]) => void
   moveNodesToLayer: (ids: readonly ID[], layerId: ID) => void
@@ -439,6 +445,16 @@ function applyNodePatch(node: NodeItem, patch: NodePatch): void {
 /** What the style of a connector may leave unsaid: the size of its text (its drawing's then), the colour of its text and of the plate under it, the word for its moving line and the word for its plate. */
 const UNSAID_IN_EDGE_STYLE = ['fontSize', 'textColor', 'textBackground', 'animate', 'textPlate'] as const
 
+/** Lays the looks that connectors take where these shapes took no part in a run before and take part now (`relookAtShapes`), inside the step that is done. In Basic nothing follows. */
+function linesFollow(before: ArchDocument, ids: readonly ID[]): void {
+  const { doc, apply } = useDoc.getState()
+  if (doc === before || useUI.getState().appMode !== 'factory') return
+  const gained = ids.filter((id) => ownEntry(before.nodes, id) && ownEntry(doc.nodes, id) && staysOut(before.nodes[id]) && !staysOut(doc.nodes[id]))
+  if (gained.length === 0) return
+  const looks = Object.entries(relookAtShapes(before, doc, new Set(gained)).looks)
+  if (looks.length > 0) apply((d) => looks.forEach(([id, look]) => Object.assign(d.edges[id], look)), { history: false })
+}
+
 function applyEdgePatch(edge: EdgeItem, patch: EdgePatch): void {
   const { style, flow, source, target, factory, ...rest } = patch
   Object.assign(edge, rest)
@@ -447,6 +463,8 @@ function applyEdgePatch(edge: EdgeItem, patch: EdgePatch): void {
   // A text that is emptied forgets where a person put it along the line: a text set later stands where the app puts it.
   if (rest.label === '') delete edge.labelAlong
   if (style) Object.assign(edge.style, style)
+  // Dots are chosen where they are laid alone: a patch that says the heads too is the look of a role.
+  if (style) noteDashSaid(edge, style.arrowEnd === undefined ? style : { dash: 'solid' })
   // A connector that gives one of these back keeps no such property.
   for (const key of UNSAID_IN_EDGE_STYLE) if (edge.style[key] === undefined) delete edge.style[key]
   if (flow) edge.flow = { ...edge.flow, ...flow }
@@ -1279,19 +1297,19 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
     return node.id
   },
 
-  updateNode: (id, patch) =>
-    get().apply((d) => {
-      const node = ownEntry(d.nodes, id)
-      if (node) applyNodePatch(node, patch)
-    }),
+  updateNode: (id, patch) => get().updateNodes([id], patch),
 
-  updateNodes: (ids, patch) =>
+  updateNodes: (ids, patch) => {
+    const before = get().doc
     get().apply((d) => {
       for (const id of ids) {
         const node = ownEntry(d.nodes, id)
         if (node) applyNodePatch(node, typeof patch === 'function' ? patch(node as NodeItem) : patch)
       }
-    }),
+    })
+    // A role alone, of what a patch says, lets a shape take part in a run.
+    if (typeof patch === 'function' || patch.factory !== undefined) linesFollow(before, ids)
+  },
 
   becomeShape: (asked, choice) => {
     const { doc: before, phaseForNew } = get()
@@ -1314,6 +1332,22 @@ export const useDoc = create<DocState>()(behindTheDoor(keepingRoom((set, get) =>
       kindsSettled(ids)(draft)
     }
     if (get().doc !== before) get().apply(settled, { history: false })
+    linesFollow(before, ids)
+  },
+
+  sayWhatItIs: (ids, id) => {
+    const concept = conceptById(id ?? undefined)
+    if (id !== null && (!concept || concept.kind === 'zone')) return
+    const figures = ids.filter((one) => {
+      const node = ownEntry(get().doc.nodes, one)
+      return node !== undefined && bodyParts(node) !== null && node.concept !== (id ?? undefined)
+    })
+    if (figures.length === 0) return
+    const before = get().doc
+    get().apply((d) => {
+      for (const one of figures) takeMeaning(d.nodes[one], concept)
+    })
+    linesFollow(before, figures)
   },
 
   removeNodes: (ids) => get().removeItems(ids, []),

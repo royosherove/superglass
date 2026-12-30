@@ -2,6 +2,7 @@ import { adviseFactory, findingsAtRest, fixesFor, GROUP_WORDS, intendedWords, re
 import { callAloneOps } from '../factory/advice/callAlone'
 import { START_AGAIN_FIX } from '../factory/advice/startAgain'
 import { behindSays } from './connectorRead'
+import { stepOnRelationSays } from './relationSaid'
 import { quietOpening, saysNumbersUnderName, setsNumberOfLine, whileQuiet } from '../factory/whileQuiet'
 import { saysNoWork } from '../model/saysNoWork'
 import type { FactoryAsked } from './asked'
@@ -263,11 +264,15 @@ function fixesLine(fixes: readonly Fix[]): string {
 
 /**
  * Under a finding, for an agent: its fixes as operations, where they say them (a call alone's: callAlone.ts), or
- * the connector that a step which cannot happen waits behind (connectorRead.ts). Empty for every other finding.
+ * the connector that a step which cannot happen waits behind (connectorRead.ts), or what lets work travel along
+ * the relation that a step names (relationSaid.ts). Empty for every other finding.
  */
 export function fixOps(finding: Pick<Finding, 'at' | 'code' | 'fixes'>, doc: ArchDocument, graph: FactoryGraph): string {
   if (!('scenario' in finding.at)) return ''
-  return callAloneOps(finding.fixes, finding.at.scenario) || (finding.code === 'stepCannotHappen' ? behindSays(doc, graph, finding.at.scenario, finding.at.step) : '')
+  const { scenario: told, step } = finding.at
+  const scenario = finding.code === 'stepWithoutConnector' ? doc.factory?.scenarios.find(({ id }) => id === told) : undefined
+  if (scenario) return stepOnRelationSays(doc, graph, scenario, step)
+  return callAloneOps(finding.fixes, told) || (finding.code === 'stepCannotHappen' ? behindSays(doc, graph, told, step) : '')
 }
 
 /** The lines under a finding: its fixes by name, then the same as operations where they say them. */

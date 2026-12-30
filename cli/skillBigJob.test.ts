@@ -39,9 +39,9 @@ describe('what the skill says before the first shape', () => {
     expect((await before()).match(/^\d\. /gm)).toEqual(['1. ', '2. ', '3. ', '4. ', '5. '])
   })
 
-  it('names the package that starts the browser, the search of the concepts, the page on a big job, the exit of a refusal and --json', async () => {
+  it('names the browser that takes the pictures, the search of the concepts, the page on a big job, the exit of a refusal and --json', async () => {
     const part = await before()
-    for (const said of ['`playwright-core`', `${NAME.command} doctor`, `${NAME.command} catalogue --search`, `\`${FILE}\``, 'Exit 4 of `new` and `apply`', '--json']) expect(part).toContain(said)
+    for (const said of ['Chromium', `${NAME.command} doctor`, `${NAME.command} catalogue --search`, `\`${FILE}\``, 'Exit 4 of `new` and `apply`', '--json']) expect(part).toContain(said)
   })
 
   it('says what a concept brings, which is so: a colour for every one, and a picture for more than nine of ten', async () => {

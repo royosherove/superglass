@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useReducer } from 'react'
+import { LAYERS_APART_HINT, LAYERS_APART_TITLE } from '../../commands/defs/layersApartWords'
 import { ICON_SET, NEXT_ICON_SET } from '../../commands/defs/themeWords'
 import { hasOwnCanvas, ONLY_THIS_DIAGRAM, setCanvasColour, turnOnlyThisDiagram, whyNotOnlyThis } from '../../commands/canvasColour'
 import { DRAWS_BY_HAND, drawsByHand } from '../../freehand/words'
@@ -182,6 +183,7 @@ function Canvas() {
   const showGrid = useDoc((s) => s.doc.settings.showGrid)
   const snapToGrid = useDoc((s) => s.doc.settings.snapToGrid)
   const showShadows = useDoc((s) => s.doc.settings.showShadows)
+  const layersApart = useDoc((s) => s.doc.settings.layersApart === true)
   const labelMode = useDoc((s) => s.doc.settings.labelMode)
   const ownLabels = useDoc((s) => shapesWithOwnLabel(s.doc))
   const labelsDo = LABEL_MODES.find((m) => m.value === labelMode)?.hint
@@ -245,6 +247,11 @@ function Canvas() {
       <Field label="Shadows">
         <Tip text="Shapes cast soft shadows in the 3D view" shortcut={chordOf('view.shadows')}>
           <Switch checked={showShadows} aria-label="Shadows" onChange={(on) => patchSettings({ showShadows: on })} />
+        </Tip>
+      </Field>
+      <Field label={LAYERS_APART_TITLE}>
+        <Tip text={LAYERS_APART_HINT} shortcut={chordOf('view.layersApart')}>
+          <Switch checked={layersApart} aria-label={LAYERS_APART_TITLE} onChange={(on) => patchSettings({ layersApart: on ? true : undefined })} />
         </Tip>
       </Field>
       <Field label="Labels" stack hint={labelsDo && labelsSayWithOwn(labelsDo, ownLabels)}>

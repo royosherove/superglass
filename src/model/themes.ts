@@ -1,4 +1,5 @@
 import { CLASSIC_THEME, isFormerFill, isOfficialArt, isOutsideSet, isShapeTheme, isUnknownSet } from '../art/registry'
+import { bodyParts } from '../solid/body'
 import { labelOnBackground } from './colors'
 import { conceptById, conceptLook } from './defaults'
 import { scaledFontSize } from './textSize'
@@ -33,7 +34,7 @@ function sameValue(a: unknown, b: unknown): boolean {
 export function restyleNode(node: NodeItem, from: string, to: string): NodeItem {
   const concept = conceptById(node.concept)
   // Shapes with artwork of their own, and shapes the user turned into a different basic shape, are theirs.
-  if (!concept || node.artSvg || from === to) return node
+  if (!concept || node.artSvg || bodyParts(node) || from === to) return node
   const before = conceptLook(concept, from)
   const after = conceptLook(concept, to)
   if (node.kind !== before.kind || (node.art ?? null) !== (before.art ?? null)) return node

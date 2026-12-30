@@ -394,7 +394,7 @@ describe('the engine\'s problems, as Build says them (7.1, the first table)', ()
     const list = advise(doc, told)
     expect(list.map(line)).toMatchInlineSnapshot(`
       [
-        "Will not run | stepWithoutConnector:s1/t2 | A step with no connector | Step 2 names a connector that nothing travels along (a relation): choose a hand-off or a call. | Open the step in Story · Remove the step",
+        "Will not run | stepWithoutConnector:s1/t2 | A step with no connector | Step 2 goes along a connector of Cost, which takes no part in a run, so nothing travels along it: let Cost take part, or choose another connector. | Open the step in Story · Remove the step",
         "Will not run | stepWithoutConnector:s1/t3 | A step with no connector | Step 3 names a connector that is not in the drawing. | Open the step in Story · Remove the step",
         "Worth fixing | unreached:Lost | No way in | No work can get to Lost and Found. | Hand work to Lost from CI · Leave them out of runs · That is intended",
         "Worth fixing | noSource:s1 | Nothing starts work | This scenario starts work at Cost, which takes no part in a run: choose a shape that does. | Open the scenario in Story",

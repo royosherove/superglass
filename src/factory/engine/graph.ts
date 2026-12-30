@@ -614,10 +614,13 @@ export function checkScenario(graph: FactoryGraph, scenario: Scenario): FactoryP
         list.add('stepWithoutConnector', scenarioRef(scenario.id, step.id), `${stepName(index)} names a connector that is not in the diagram: choose its connector again.`)
       } else if (found[0].role === 'link' || found[0].role === 'uses') {
         broken.add(step.id)
+        const out = [found[0].from, found[0].to].map((end) => graph.stations.get(end)).find((end) => end?.role === 'none')
         list.add(
           'stepWithoutConnector',
           scenarioRef(scenario.id, step.id),
-          `${stepName(index)} names a connector that nothing travels along (${found[0].role === 'uses' ? 'it says what is used' : 'a relation'}): choose a hand-off or a call.`,
+          out
+            ? `${stepName(index)} goes along a connector of ${nameOf(out)}, which takes no part in a run, so nothing travels along it: let ${nameOf(out)} take part, or choose another connector.`
+            : `${stepName(index)} names a connector that nothing travels along (${found[0].role === 'uses' ? 'it says what is used' : 'a relation'}): choose a hand-off or a call.`,
         )
       }
     }

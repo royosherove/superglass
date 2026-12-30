@@ -218,7 +218,10 @@ const A_NEWCOMERS_WORDS: FirstRows[] = [
   // With two shapes or more selected “bot” is on its way to “bottom”, which aligns them: the list jumped to AI agent on the “t” and back.
   ...inStates(SEVERAL, 'bot', ['arrange.alignBottom', c('agent')], 'steps aside while the other can run, up to “bot”'),
   // “layer” alone is a new layer, as “person” is a new person: the row that hides the layer in hand led.
-  ...['lay', 'laye', 'layer'].flatMap((typed) => inStates(['B0', 'MID', 'TOP', 'B1', 'C1', ...SEVERAL], typed, ['layer.addAbove', 'layer.toggleVisible'], 'steps aside while the other can run, up to “layer”')),
+  ...['laye', 'layer'].flatMap((typed) => inStates(['B0', 'MID', 'TOP', 'B1', 'C1', ...SEVERAL], typed, ['layer.addAbove', 'layer.toggleVisible'], 'steps aside while the other can run, up to “layer”')),
+  // "Lay the layers apart in the flat view" begins with the word: it stands right under the command that leads for it, and under the 2D view for "flat".
+  ...inStates(['B0', 'MID', 'TOP', 'B1', 'C1', ...SEVERAL], 'lay', ['layer.addAbove', 'view.layersApart'], 'steps aside while the other can run, up to “layer”'),
+  ...inStates(['B0'], 'flat', ['view.2d', 'view.layersApart'], 'steps aside whether or not the other can run, up to “flat”'),
   // With one shape or connector selected a name is its name: the layer's row led, and the name typed next went to the layer.
   ...['ren', 'rename'].flatMap((typed) => inStates(['B1', 'C1'], typed, ['edit.text', 'layer.rename'], 'steps aside while the other can run, up to “rename”')),
   // With nothing selected, or several things (“Edit text” waits for one), the layer in hand is renamed, as before.
@@ -375,7 +378,6 @@ const HOLD: FirstRows[] = [
     'new scenario': 'scenario.new',
     scenario: 'scenario.new',
     '3d': 'view.3d',
-    flat: 'view.2d',
     dark: 'view.theme',
     'ai factory': 'factory.interface.factory',
     factory: 'factory.interface.factory',

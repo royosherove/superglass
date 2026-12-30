@@ -149,6 +149,8 @@ export const BATCH_KINDS_TELL: Readonly<Record<OpName, KindTells>> = {
   createSubDiagram: NOTHING_MORE,
   // Each thing of the original, as `INSERT_THING_WORK`, before it is laid; and the document, which is counted against what it may hold.
   insertDiagram: { ...tells(0, 0, true), document: 6 },
+  // Each thing of the copy and of its original, as `INSERT_THING_WORK`, before they are held against each other; and the document, which is walked for the copies.
+  updateFromOriginal: { ...tells(0, 0, true), document: 20 },
   linkSubDiagram: NOTHING_MORE,
   // The connectors of its diagram are read for the ones that cross into the new shape, and each for its role.
   wrapShapes: tells(0, 28),

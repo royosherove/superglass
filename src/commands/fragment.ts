@@ -558,6 +558,7 @@ function parseEdge(raw: unknown, nodeIds: ReadonlySet<ID>, sankeys: ReadonlyMap<
   // Which of its heads somebody said: a copy keeps them as its original does.
   const headsSaid = oneOf(raw.headsSaid, HEADS_SAID)
   if (headsSaid) edge.headsSaid = headsSaid
+  if (raw.dashSaid === true) edge.dashSaid = true
   readCopiedMarks(raw, edge)
   // A band: its amount and its Sankey, where the copy holds the record of that Sankey. Any other connector that names one is a plain connector.
   if (typeof raw.sankey === 'string' && sankeys.has(raw.sankey) && isAmount(raw.value) && from !== to) {

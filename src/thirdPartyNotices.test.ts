@@ -38,6 +38,17 @@ describe('the third-party notices', () => {
     expect(inABuiltCopy, carriesNoLonger(`${folder}LICENSE`)).toContain(read(`${folder}LICENSE`).trimEnd())
   })
 
+  it('name the package that starts Chromium with its holder and its licence, and the three files of it that say so are inside it', () => {
+    const { license } = JSON.parse(installed('playwright-core/package.json')) as { license?: string }
+    expect(license, 'playwright-core has another licence now: say it in THIRD-PARTY-NOTICES.md and in this case.').toBe('Apache-2.0')
+    expect(installed('playwright-core/NOTICE')).toContain('Copyright (c) Microsoft Corporation')
+    const [, section = ''] = notices.split('\n### The package playwright-core\n')
+    for (const file of ['LICENSE', 'NOTICE', 'ThirdPartyNotices.txt']) {
+      expect(installed(`playwright-core/${file}`)).not.toBe('')
+      expect(section).toContain(`\`${file}\``)
+    }
+  })
+
   it("the file beside the font holds both parts of the DejaVu licence: Bitstream's and the Arev fonts'", () => {
     const licence = read('src/assets/fonts/dejavu-sans-mono/LICENSE.txt')
     expect(licence).toContain('Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved.')

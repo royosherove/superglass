@@ -38,6 +38,7 @@ import type { TodayNumber } from '../model/today'
 import type { ArchDocument, DiagramContent, DocSettings, EdgeItem, ID, Layer, NodeItem, NodeStyle, EdgeStyle, Phase, Sankey, Scenario, SubDiagram, WhatIf } from '../model/types'
 import { BRACKETS, TAB } from '../model/zoneWords'
 import { markSaid } from '../workMark/words'
+import { copyOfSaid, copyTurnedSaid } from './copySaid'
 import { decisionOutline } from './decisions'
 import { show } from './fields'
 import { homeLoopChangedLine, homeLoopListedChange, homeLoopsCounted } from './homeLoopSaid'
@@ -1336,11 +1337,13 @@ export function describeChanges(before: ArchDocument, after: ArchDocument, optio
     if (!old) {
       const shapes = Object.keys(sub.nodes).length
       const connectors = Object.keys(sub.edges).length
-      lines.push(`added sub-diagram ${sub.id} ${quotedWhole(sub.name)}${shapes + connectors > 0 ? ` with ${plural(shapes, 'shape')} and ${plural(connectors, 'connector')}` : ''}`)
+      lines.push(`added sub-diagram ${sub.id} ${quotedWhole(sub.name)}${copyOfSaid(sub)}${shapes + connectors > 0 ? ` with ${plural(shapes, 'shape')} and ${plural(connectors, 'connector')}` : ''}`)
       continue
     }
     const where = `in sub-diagram ${sub.id} ${quotedWhole(sub.name)}: `
     if (old.name !== sub.name) lines.push(`renamed sub-diagram ${sub.id} ${quotedWhole(old.name)} to ${quotedWhole(sub.name)}`)
+    const turned = copyTurnedSaid(old, sub)
+    if (turned) lines.push(where + turned)
     if (!same(old.background, sub.background)) lines.push(`${where}${ownBackgroundSaid(sub, b.settings)}`)
     lines.push(...[...contentLines(old, sub, b), ...startViewLines(old, sub)].map((line) => where + line))
   }

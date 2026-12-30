@@ -619,6 +619,7 @@ const WAYS: AgentWayTable['ways'] = {
   'view.snap': { op: 'setSettings' },
   'view.sheets': { op: 'setSettings' },
   'view.bundles': { op: 'setSettings' },
+  'view.layersApart': { op: 'setSettings' },
   'view.shadows': { op: 'setSettings' },
   'view.labels': { op: 'setSettings' },
   'view.background.blueprint': { op: 'setSettings' },

@@ -1,5 +1,6 @@
 import { footprintBounds, pointInFootprint } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
+import { floorsOf } from '../model/layersApart'
 import type { DiagramContent, ID, NodeItem } from '../model/types'
 import { shrink, SLACK } from './check'
 import { layoutDiagram } from './layout'
@@ -36,6 +37,8 @@ export interface ShapesAsked {
   nodeGap?: number
   /** Tries other orders where connectors between two of the shapes cross, as in a layout. */
   orders?: OrdersAsked
+  /** The drawing lays its layers apart in the flat view: each shape stands over its partner on another layer. */
+  stacked?: boolean
 }
 
 export interface ShapesPlaced {
@@ -225,6 +228,9 @@ export function shownShapes(content: DiagramContent): NodeItem[] {
   return Object.values(content.nodes).filter((node) => node.kind !== 'zone' && !hidden.has(node.layerId))
 }
 
+/** The layers whose shapes an arrangement keeps clear of one another, together: all of them, or in a stack those of each floor. */
+export const floorsKeptClear = (content: DiagramContent, stacked: boolean): ID[][] => (stacked ? floorsOf(content) : [content.layers.map((layer) => layer.id)])
+
 /**
  * Where the shapes asked for stand once they are arranged among themselves. `leftToFix` is the count that
  * `layoutDiagram` takes: with it, shapes of a following layer go each to their own partner where that leaves no
@@ -243,12 +249,18 @@ export function placeShapes(content: DiagramContent, asked: ShapesAsked, leftToF
   for (const edge of Object.values(content.edges)) if (among.has(edge.source.nodeId) && among.has(edge.target.nodeId)) copy.edges[edge.id] = structuredClone(edge)
   const theirLayers = new Set(moving.map((id) => copy.nodes[id].layerId))
   const layerIds = content.layers.filter((layer) => theirLayers.has(layer.id)).map((layer) => layer.id)
-  layoutDiagram(copy, { layerIds, grid: asked.grid, direction: asked.direction, strategy: asked.strategy, rankGap: asked.rankGap, nodeGap: asked.nodeGap, orders: asked.orders }, leftToFix)
+  layoutDiagram(copy, { layerIds, grid: asked.grid, direction: asked.direction, strategy: asked.strategy, rankGap: asked.rankGap, nodeGap: asked.nodeGap, orders: asked.orders, stacked: asked.stacked }, leftToFix)
 
   const grid = Math.max(1, asked.grid)
   const bound = countTo(workAtMost)
   const count: Count = told ? (units) => (told(units), bound(units)) : bound
-  const onOneThatStays = lainOn(shownShapes(content).filter((node) => !among.has(node.id)), count)
+  // In a stack a shape is in the way of those on its own floor alone: over the others it may stand.
+  const floors = floorsKeptClear(content, asked.stacked === true)
+  const others = shownShapes(content).filter((node) => !among.has(node.id))
+  const stays = new Map(floors.flatMap((floor) => {
+    const onOne = lainOn(others.filter((node) => floor.includes(node.layerId)), count)
+    return floor.map((id) => [id, onOne] as const)
+  }))
   const zoneOf = zoneFinder(content, count)
   try {
     const zoneWas = new Map(moving.map((id) => [id, zoneOf(content.nodes[id])?.id ?? null]))
@@ -257,7 +269,7 @@ export function placeShapes(content: DiagramContent, asked: ShapesAsked, leftToF
       const dx = asked.direction === 'down' ? step * grid : 0
       const dz = asked.direction === 'down' ? 0 : step * grid
       const placed = moving.map((id): NodeItem => ({ ...copy.nodes[id], position: { x: copy.nodes[id].position.x + dx, z: copy.nodes[id].position.z + dz } }))
-      if (placed.some((node) => onOneThatStays(face(node)))) continue
+      if (placed.some((node) => stays.get(node.layerId)?.(face(node)))) continue
       if (placed.some((node) => (zoneOf(node)?.id ?? null) !== zoneWas.get(node.id))) continue
       const nodes: Record<ID, NodeItem> = {}
       for (const node of placed) {

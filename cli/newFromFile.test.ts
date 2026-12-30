@@ -279,7 +279,6 @@ describe('superglass new --from: a file of which nothing is made', () => {
     expect(await told('--from', 'plan.chart', '--leave-out', 'a')).toBe(usage('--leave-out goes with --from-open-factory <folder>: it names a file of the factory folder to leave unread.'))
     expect(await told('--from', ' ')).toBe(usage('--from needs a file: a file of another diagram tool.'))
     expect(await told('--from', 'plan.chart', '--dry-run', '--id', 'plan')).toBe(usage('--id does not go with --dry-run: it makes nothing.'))
-    expect(await told('Plan', '--dry-run')).toBe(usage('--dry-run goes with --from-open-factory <folder>, --from-drawio <file> or --from <file>: it says what was read and makes nothing.'))
     expect(chartRead).not.toHaveBeenCalled()
   })
 

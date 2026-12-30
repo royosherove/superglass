@@ -10,6 +10,23 @@ import type { CameraPose, ID, SavedView } from './types'
  * mark goes: no view without the mark carries it.
  */
 
+/** The standard directions that a drawing is looked at from: degrees round it, and degrees above it. */
+export const LOOK_ANGLES = { iso: [35, 35], top: [0, 89.5], front: [0, 6], side: [90, 6] } as const satisfies Record<string, readonly [number, number]>
+
+/** How far a camera may stand from a standard direction and be in it: a kept place is in whole units. */
+const SAME_DIRECTION = Math.cos((1.5 * Math.PI) / 180)
+
+/** The standard direction that a camera looks from, or undefined where it stands in a place of its own. */
+export function lookOfPose({ position, target, projection }: CameraPose): keyof typeof LOOK_ANGLES | undefined {
+  if (projection !== 'perspective') return undefined
+  const [x, y, z] = position.map((at, axis) => at - target[axis])
+  const far = Math.hypot(x, y, z)
+  return (Object.keys(LOOK_ANGLES) as Array<keyof typeof LOOK_ANGLES>).find((look) => {
+    const [round, above] = LOOK_ANGLES[look].map((degrees) => (degrees * Math.PI) / 180)
+    return Math.sin(round) * Math.cos(above) * x + Math.sin(above) * y + Math.cos(round) * Math.cos(above) * z > SAME_DIRECTION * far
+  })
+}
+
 /** What the saved view is called that "Set this view as the start view" keeps for itself. */
 export const START_VIEW_NAME = 'Start view'
 

@@ -22,6 +22,8 @@ export interface CuresOfLayout {
   /** The connectors that were given other sides, and those that were given bend points. */
   sided: ID[]
   bent: ID[]
+  /** The connectors whose words went to another place along the line. */
+  labelsMoved: ID[]
   /** Everything that the check finds afterwards, and why it stands. */
   left: Left
   /** How many of those a `fix` in a batch of its own may cure. */
@@ -57,15 +59,15 @@ export function curesOfLayout(doc: ArchDocument, diagram: ID | null, found: read
   const plan = part.count(STEPS_OF_A_FIX) ? planCures(aloneIn(doc, diagram), { diagram, kinds: OF_CONNECTORS, connectors, steps: part }) : null
   // The count ended before the plan had looked at the diagram once.
   if (!plan || (plan.ended && plan.before === 0)) return standing(found, (finding) => (mayGo(finding) ? 'bound' : 'not-asked'))
-  const turned = (way: 'sides' | 'bends'): ID[] => [...new Set(plan.cures.flatMap((cure) => (cure.way === way ? [cure.connector] : [])))]
+  const turned = (way: 'sides' | 'bends' | 'label'): ID[] => [...new Set(plan.cures.flatMap((cure) => (cure.way === way ? [cure.connector] : [])))]
   const left = plan.left.filter(({ finding }) => !NOT_COUNTED.has(finding.kind))
-  return { operations: plan.operations, sided: turned('sides'), bent: turned('bends'), left, fixable: fixableOf(left) }
+  return { operations: plan.operations, sided: turned('sides'), bent: turned('bends'), labelsMoved: turned('label'), left, fixable: fixableOf(left) }
 }
 
 /** A layout with no cure: everything stands, a finding about connectors for the reason that `why` gives. */
 function standing(found: readonly Finding[], why: (finding: Finding) => WhyLeft): CuresOfLayout {
   const left: Left = found.map((finding) => ({ finding, why: isOfConnectors(finding) ? why(finding) : 'shape' }))
-  return { operations: [], sided: [], bent: [], left, fixable: fixableOf(left) }
+  return { operations: [], sided: [], bent: [], labelsMoved: [], left, fixable: fixableOf(left) }
 }
 
 const fixableOf = (left: Left): number => left.filter(({ finding, why }) => isOfConnectors(finding) && (why === 'bound' || why === 'not-asked')).length

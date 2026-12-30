@@ -198,12 +198,19 @@ export function fixSays({ plan, elsewhere }: Fixing, asked: FixAsked, diagram: I
   return { say: said.join(' '), left: leftSaid(plan, asked, diagram) }
 }
 
+/** What the layouts of a batch left that a `fix` may cure: how many things, whether there may be more, and the diagram, null for the main one, or all of them. */
+export interface LeftToFix {
+  count: number
+  atLeast: boolean
+  diagram: ID | null | 'everywhere'
+}
+
 /**
- * The one line at the end of a batch whose layouts left something that a `fix` may cure and that still stands: how
- * many things, and the operation. `left`: how many in each diagram (null: the main one). Null where none stands.
- * `steps`: one count for all of those diagrams. Where it is spent the rest is not looked at, and the line says "At least".
+ * What the layouts of a batch left that a `fix` may cure and that still stands (src/api/next.ts says it).
+ * `left`: how many in each diagram (null: the main one). Null where none stands.
+ * `steps`: one count for all of those diagrams. Where it is spent the rest is not looked at, and the count is "at least".
  */
-export function fixNamed(doc: ArchDocument, left: ReadonlyMap<ID | null, number>, steps: CheckSteps = fixingSteps()): string | null {
+export function leftToFix(doc: ArchDocument, left: ReadonlyMap<ID | null, number>, steps: CheckSteps = fixingSteps()): LeftToFix | null {
   const subs = subDiagramsOf(doc)
   const standing = [...left].flatMap(([diagram, most]) => {
     const content = diagram === null ? doc : subs[diagram]
@@ -212,7 +219,7 @@ export function fixNamed(doc: ArchDocument, left: ReadonlyMap<ID | null, number>
   })
   if (standing.length === 0) return null
   const count = standing.reduce((sum, one) => sum + one.count, 0)
-  return `${steps.spent ? 'At least ' : ''}${count} of what is left may go with no shape moved: ${again(standing.length === 1 ? standing[0] : 'everywhere')}.`
+  return { count, atLeast: steps.spent, diagram: standing.length === 1 ? standing[0].diagram : 'everywhere' }
 }
 
 /** How many things of a kind that `fix` cures the check finds in one diagram. The empty layer, which no layout leaves, is not counted. */

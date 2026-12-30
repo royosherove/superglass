@@ -3,10 +3,14 @@ import { diagramFile, refuseSecondFile, WorkspaceError } from '../../server'
 import type { DiagramInfo } from '../../server'
 import { listCopies } from '../../server/linkedCopies'
 import { copiesSaid } from '../../server/linkedList'
-import { createFromOps, describeCheck, describeDocument, describeFindings, readCheckAsked, summarize } from '../../src/api'
+import { brandsOf } from '../../server/brands'
+import { applyOps, createFromOps, describeCheck, describeDocument, describeFindings, readCheckAsked, summarize } from '../../src/api'
 import type { CheckReport, DocumentSummary, FactoryProblemInfo, OpResult } from '../../src/api'
 import { notReadAsFactory } from '../../src/factory/whileQuiet'
 import { idToCopy, isPlainId, LONGEST_FOUND_ID, show, showBare, showId } from '../../src/api/fields'
+import { withEqualJoined } from '../../src/api/equalWarnings'
+import { readNext } from '../../src/api/next'
+import type { NextFacts } from '../../src/api/next'
 import { otherNameSaid } from '../../src/api/otherName'
 import type { OtherNamed } from '../../src/api/otherName'
 import { runningAt } from '../../src/api/runningAt.mjs'
@@ -37,10 +41,11 @@ import { counts, jsonPrinted, plural, table } from '../format'
 import { serverLookedAt, startedApp } from '../host/found'
 import { commandName, webAppWords } from '../host/installed'
 import { stopLine } from '../host/words'
-import { asksSeveral, diagramsAsked, labelsSaid, MOST_NAMED, oneAsked, oneByOne, SEVERAL_OPTIONS } from '../many'
+import { asksSeveral, diagramsAsked, labelsSaid, MOST_NAMED, oneAsked, oneByOne, placeTyped, SEVERAL_OPTIONS } from '../many'
 import { afterMaking } from '../newDiagram'
 import { openOnce } from '../openOnce'
 import { LONGEST_PATH, pathSaid } from '../pathSaid'
+import { nextTyped } from '../nextTyped'
 import { commandOver, toCopy } from '../toCopy'
 import { describeWhere, expandHome, fileStem, noRevisions, openDiagram, originalsBeside, replaceFile, resolveWhere, shown } from '../where'
 import type { DiagramHandle, Where } from '../where'
@@ -97,7 +102,7 @@ Examples
     const place = describeWhere(where)
     const json = where.kind === 'server' ? { server: place, workspace: where.health.workspace, diagrams } : { workspace: place, diagrams }
     if (diagrams.length === 0) {
-      return { json, text: `No diagrams yet ${where.kind === 'server' ? 'on' : 'in'} ${place}.\nCreate one with: ${commandName()} new "My diagram"` }
+      return { json, text: `No diagrams yet ${where.kind === 'server' ? 'on' : 'in'} ${place}.`, next: nextTyped({ id: 'first-diagram' }, '', placeTyped(ctx.globals)) }
     }
     const rows = diagrams.map((d) =>
       d.error ? [idToCopy(d.id), '(cannot be read)', '', '', '', d.error] : [idToCopy(d.id), showBare(d.name), String(d.layers), String(d.shapes), String(d.connectors), age(d.modified)],
@@ -124,6 +129,9 @@ interface Made {
   results?: OpResult[]
   warnings: string[]
   hint: string
+  /** The drawing as a line to copy names it. */
+  drawing: string
+  next?: NextFacts
   /** Said where the id made from the name was taken: that one, and the one it got. */
   otherId?: string[]
   /** With --replace: the place of another drawing that this one took. */
@@ -154,6 +162,17 @@ function doneSaid({ where, summary, otherId = [], replaced }: Made): string[] {
   if (replaced === undefined) return [`Created ${where} (${counts(summary)})`, ...otherId]
   if (!replaced.changed) return [`${where} is this drawing already: nothing was written.`]
   return [`Replaced ${where}: ${counts(summary)} (before: ${show(replaced.before.name)}, ${counts(replaced.before)}).`, `What was changed in it by hand is in the earlier state: ${commandName()} undo ${replaced.undo}`]
+}
+
+/** What a dry run says of a diagram: what would be made, or stand in the place of another. */
+function wouldSay({ where, summary, otherId = [], replaced }: Made): string {
+  if (replaced === undefined) return ['Dry run: nothing was made. It would hold ' + counts(summary) + '.', ...otherId].join('\n')
+  return replaced.changed ? `Dry run: nothing was replaced. ${where} would hold ${counts(summary)} (now: ${show(replaced.before.name)}, ${counts(replaced.before)}).` : `Dry run: ${where} is this drawing already, so nothing would be written.`
+}
+
+/** The keys that say what was tried, under --json: no revision and no address, since nothing is there to open. */
+function wouldBe({ url: _url, revision: _revision, tabsTold: _told, ...named }: Record<string, unknown>): Record<string, unknown> {
+  return { ...named, dryRun: true, made: false }
 }
 
 /** A diagram's id in a line to copy: bare where it is plain. */
@@ -250,17 +269,22 @@ function nothingMade({ tree, factory, missing, json }: FolderRead, why: string, 
   return { json: { ...json, ...answer, made: false }, text: folderSaid(tree, factory, [...said, why]), ...(missing.length > 0 ? { exit: EXIT.refused } : {}) }
 }
 
+/** The operation that lays the brand of `--brand`, last of all, so that every shape wears it; none without the option. */
+const wearing = (args: Parsed): Array<{ op: 'setSettings'; brand: string }> => {
+  const brand = text(args, 'brand')
+  return brand === undefined ? [] : [{ op: 'setSettings', brand }]
+}
+
 /**
  * Makes the one diagram of a command line of `new`: empty, of operations, of a factory folder, or of `page`, a
- * page of a file of another diagram tool that was read, and answers where it was made. `asking`, with --replace:
- * the workspace is asked what would become of it, and nothing is written. `several`: the file has other pages too.
+ * page of a file of another diagram tool that was read, and answers where it was made. `asking`: a dry run, for
+ * which the workspace is asked what would be made, or become of the one that stands, and nothing is written. `several`: the file has other pages too.
  * `opsRead`: the operations, where they were read before.
  */
 async function newDiagram(ctx: Context, args: Parsed, page?: DrawioPageRead, { asking = false, several = false, opsRead }: { asking?: boolean; several?: boolean; opsRead?: readonly unknown[] } = {}): Promise<PageAnswer> {
   const factoryFolder = text(args, 'from-open-factory')
   const folder = factoryFolder === undefined ? undefined : readFactoryFolderOf(ctx, args, factoryFolder)
   if (folder === undefined) {
-    if (flag(args, 'dry-run') !== undefined) throw new UsageError(USAGE.dryRunAlone, 'new')
     if (list(args, 'leave-out').length > 0) throw new UsageError(USAGE.leaveOutAlone, 'new')
   } else if (flag(args, 'dry-run')) return { ...nothingMade(folder, NOTHING_MADE.dryRun, { spec: specChecked(folder.factory), across: acrossFiles(folder.factory, folder.notRead) }), done: [] }
   else if (folder.missing.length > 0) return { ...nothingMade(folder, NOTHING_MADE.notWhole), done: [] }
@@ -281,7 +305,10 @@ async function newDiagram(ctx: Context, args: Parsed, page?: DrawioPageRead, { a
   const ifRevision = number(text(args, 'if-revision'), '--if-revision', { min: 0, integer: true })
   const id = text(args, 'id')
   const source = text(args, 'from-ops')
-  const ops = drawing?.ops ?? opsRead ?? (source === undefined ? undefined : await readSource(ctx.io, source).then((read) => readOps(read.text, read.label)))
+  const strict = flag(args, 'strict') === true
+  const drawn = drawing?.ops ?? opsRead ?? (source === undefined ? undefined : await readSource(ctx.io, source).then((read) => readOps(read.text, read.label)))
+  const worn = wearing(args)
+  const ops = worn.length === 0 ? drawn : [...(drawn ?? []), ...worn]
   // The name is held as a workspace holds one, cleaned and cut as a file's reader would: the file keeps what is read from it.
   const nameHeld = cutTo(cleanText(name, 'name'), LIMITS.name)
   // A factory folder is drawn here, so that the drawing keeps the files that were read: each door below is handed the whole drawing, and so it is of a draw.io file.
@@ -301,36 +328,43 @@ async function newDiagram(ctx: Context, args: Parsed, page?: DrawioPageRead, { a
     // Asked before anything is written: a file that would be a diagram's second one in its folder.
     refuseSecondFile(path.dirname(target), target, 'new')
     // Even with no operations, so that the first layer has the id operations promise (l1).
-    const built = kept ?? createFromOps(nameHeld, ops ?? [], { originals: await originalsBeside(target, ops ?? []) })
-    const placed = stands && replace ? await replaceFile(target, built.doc, ctx.io.cwd) : undefined
-    if (placed === undefined) await writeDiagramFile(target, built.doc)
+    const brands = brandsOf(path.dirname(target))
+    const built = kept === undefined ? withEqualJoined(createFromOps(nameHeld, ops ?? [], { originals: await originalsBeside(target, ops ?? []), brands, strict })) : worn.length === 0 ? kept : { ...withEqualJoined(applyOps(kept.doc, worn, { brands })) }
+    // What the reading of a file had to say comes before what the brand says.
+    const inKept = kept !== undefined && worn.length > 0 ? kept : { results: [], warnings: [] }
+    const placed = stands && replace ? await replaceFile(target, built.doc, ctx.io.cwd, asking) : undefined
+    if (placed === undefined && !asking) await writeDiagramFile(target, built.doc)
     const said = shown(target, ctx.io.cwd)
     made = {
       json: { file: target, name: built.doc.name },
       where: said,
       replaced: placed && { ...placed, undo: toCopy(said, '<the file>', LONGEST_PATH) },
       summary: summarize(placed?.doc ?? built.doc),
-      results: ops === undefined ? undefined : built.results,
-      warnings: built.warnings,
+      results: ops === undefined ? undefined : [...inKept.results, ...built.results],
+      warnings: [...inKept.warnings, ...built.warnings],
       hint: addToItWith(said),
+      drawing: toCopy(said, '<the file>', LONGEST_PATH),
+      next: built.next,
     }
   } else {
     const where = await resolveWhere(ctx.globals, ctx.io)
     if (where.kind === 'server') {
-      const created = await where.client.create({ name, id, ...(document === undefined ? { ops } : { document }), ...(replace && { replace }), ...(asking && { dryRun: true }) }, { ifRevision, door: { ...REPLACES, otherName } })
+      const created = await where.client.create({ name, id, ...(document === undefined ? { ops } : { document, ...(worn.length > 0 && { ops: worn }) }), ...(replace && { replace }), ...(asking && { dryRun: true }), ...(strict && { strict }) }, { ifRevision, door: { ...REPLACES, otherName } })
       made = {
         json: { id: created.id, server: where.client.url, name: created.name, revision: created.revision, url: created.url, ...takenKey(created), ...(created.tabsTold === undefined ? {} : { tabsTold: created.tabsTold }) },
         where: `${showId(created.id)} on ${where.client.url}`,
         otherId: otherIdSaid(created),
         summary: created.summary,
-        results: kept?.results ?? created.results,
+        results: kept === undefined ? created.results : [...kept.results, ...(created.results ?? [])],
         warnings: [...(kept?.warnings ?? []), ...created.warnings],
         hint: created.before === undefined ? afterMaking(created) : `A page that has it open shows this one. Address: ${created.url}`,
+        drawing: idInALine(created.id),
+        next: readNext(created.next),
         replaced: created.before && { before: created.before, changed: created.changed !== false, undo: undoInPlace(created.id, ctx.globals) },
       }
     } else {
       noRevisions(ifRevision)
-      const created = await where.workspace.create({ name, id, ...(document === undefined ? { ops } : { document }), replace, dryRun: asking }, 'cli').catch((error: unknown) => {
+      const created = await where.workspace.create({ name, id, ...(document === undefined ? { ops } : { document, ...(worn.length > 0 && { ops: worn }) }), replace, dryRun: asking, strict }, 'cli').catch((error: unknown) => {
         if (error instanceof WorkspaceError && error.standing !== undefined) throw new CliError(otherNameSaid(error.standing, otherName(error.standing)), EXIT.refused, { ...error.came })
         throw error instanceof WorkspaceError && error.taken !== undefined ? new CliError(takenSaid(error.taken, REPLACES.taken), EXIT.refused, { ...error.came }) : error
       })
@@ -340,17 +374,22 @@ async function newDiagram(ctx: Context, args: Parsed, page?: DrawioPageRead, { a
         where: `${showId(created.id)} in ${where.workspace.dir}`,
         otherId: otherIdSaid(created),
         summary: summarize(created.document),
-        results: kept?.results ?? created.results,
+        results: kept === undefined ? created.results : [...kept.results, ...(created.results ?? [])],
         warnings: [...(kept?.warnings ?? []), ...created.warnings],
         hint: `No server is running: start one with "${commandName()} serve --background" to open it in the app.`,
+        drawing: idInALine(created.id),
+        next: created.next,
         replaced: created.before && { before: created.before, changed: created.changed !== false, undo: undoInPlace(created.id, ctx.globals) },
       }
     }
   }
+  if (asking) return { json: { ...wouldBe(made.json), ...replacedAnswer(replace, made.replaced), results: made.results ?? [], warnings: made.warnings, summary: made.summary }, text: wouldSay(made), warnings: made.warnings, done: [] }
   const done = doneSaid(made)
-  const said = made.replaced?.changed === false ? done : [...done, made.hint]
+  const brandSaid = worn.length === 0 || made.replaced?.changed === false ? undefined : made.results?.at(-1)?.say
+  const said = made.replaced?.changed === false ? done : [...done, ...(brandSaid === undefined ? [] : [brandSaid]), made.hint]
+  const next = made.replaced?.changed === false || made.next === undefined ? undefined : nextTyped(made.next, made.drawing, file === undefined ? placeTyped(ctx.globals) : '')
   const json = { ...made.json, ...replacedAnswer(replace, made.replaced), results: made.results ?? [], warnings: made.warnings, summary: made.summary }
-  if (folder === undefined || drawing === undefined) return { json, text: said.join('\n'), warnings: made.warnings, done }
+  if (folder === undefined || drawing === undefined) return { json, text: said.join('\n'), warnings: made.warnings, next, done }
   // A file that was read and whose name no drawing keeps is said, never left out unsaid.
   const unkept = notKept(folder.factory)
   const keptFiles = folder.factory.files.length - unkept.length
@@ -363,6 +402,7 @@ async function newDiagram(ctx: Context, args: Parsed, page?: DrawioPageRead, { a
   }
 }
 
+const STRICT_ALONE = '--strict goes with --from-ops: it refuses operations that would leave a warning.'
 const SKIPS_IN_A_FOLDER = '--skip-refused goes with --from-ops and a folder.'
 
 /** `new` without a file of another diagram tool: one diagram, or one of each file where `--from-ops` names a folder. */
@@ -371,12 +411,12 @@ async function newOfNoOtherTool(ctx: Context, args: Parsed): Promise<Outcome> {
   const folder = await folderOfOps(ctx, text(args, 'from-ops'))
   if (folder === undefined) {
     if (flag(args, 'skip-refused')) throw new UsageError(SKIPS_IN_A_FOLDER, 'new')
+    if (flag(args, 'strict') && text(args, 'from-ops') === undefined) throw new UsageError(STRICT_ALONE, 'new')
     if (args.positionals.length === 0) throw new UsageError(`"new" needs 1 argument; got 0. Only a folder of operations makes diagrams without a name.\nUsage: ${newCommand.usage}`, 'new')
-    return newDiagram(ctx, args)
+    return newDiagram(ctx, args, undefined, { asking: flag(args, 'dry-run') === true })
   }
-  if (flag(args, 'dry-run') !== undefined) throw new UsageError(USAGE.dryRunAlone, 'new')
   if (list(args, 'leave-out').length > 0) throw new UsageError(USAGE.leaveOutAlone, 'new')
-  return newFromFolder(ctx, args, folder, (there, { id, replace, ops, asking }) => newDiagram(there, { positionals: [nameFromFile(id)], values: { id, ...(replace && { replace }) } }, undefined, { opsRead: ops, asking }))
+  return newFromFolder(ctx, args, folder, wearing(args), (there, { id, replace, ops, asking, strict }) => newDiagram(there, { positionals: [nameFromFile(id)], values: { id, ...(replace && { replace }), ...(strict && { strict }) } }, undefined, { opsRead: ops, asking }))
 }
 
 /**
@@ -403,6 +443,7 @@ async function makes(ctx: Context, args: Parsed): Promise<Outcome> {
   const drawioFile = text(args, 'from-drawio')
   const anyFile = text(args, 'from')
   if (flag(args, 'skip-refused') && [drawioFile, anyFile, text(args, 'from-open-factory')].some((other) => other !== undefined)) throw new UsageError(SKIPS_IN_A_FOLDER, 'new')
+  if (flag(args, 'strict') && [drawioFile, anyFile, text(args, 'from-open-factory')].some((other) => other !== undefined)) throw new UsageError(STRICT_ALONE, 'new')
   if (drawioFile === undefined && text(args, 'page') !== undefined) throw new UsageError(PAGE_NEEDS_THE_FILE, 'new')
   if (flag(args, 'as-shapes') && flag(args, 'as-sankey')) throw new UsageError(oneReadingOnly(AS_SHAPES, AS_SANKEY), 'new')
   const reading = readingFlag(args)
@@ -423,7 +464,7 @@ const newCommand: Command = {
   name: 'new',
   group: 'Diagrams',
   summary: 'create a diagram: empty, or built from operations',
-  usage: `${NAME.command} new <name> [--from-ops <file|->] [--id <id>] [--file <path>] [--replace] [options]\n       ${NAME.command} new [<name>] --from-open-factory <folder> [--dry-run] [--leave-out <path>] [options]\n       ${NAME.command} new [<name>] --from-drawio <file> [--page <number|name>] [--as-shapes|--as-sankey] [--dry-run] [options]\n       ${NAME.command} new [<name>] --from <file> [--as-shapes|--as-sankey] [--dry-run] [options]\n       ${NAME.command} new --from-ops <folder> [--replace] [--skip-refused] [options]`,
+  usage: `${NAME.command} new <name> [--from-ops <file|->] [--strict] [--dry-run] [--id <id>] [--file <path>] [--replace] [options]\n       ${NAME.command} new [<name>] --from-open-factory <folder> [--dry-run] [--leave-out <path>] [options]\n       ${NAME.command} new [<name>] --from-drawio <file> [--page <number|name>] [--as-shapes|--as-sankey] [--dry-run] [options]\n       ${NAME.command} new [<name>] --from <file> [--as-shapes|--as-sankey] [--dry-run] [options]\n       ${NAME.command} new --from-ops <folder> [--strict] [--dry-run] [--replace] [--skip-refused] [options]`,
   help: `Creates a diagram in the workspace (on the running server, or in the workspace folder), or as a file of
 its own with --file. A new diagram has one layer, "Layer 1"; when the operations add layers of their own and
 leave it unused, it is dropped.
@@ -440,6 +481,18 @@ Options
                          one is refused nothing is made: the answer says what is wrong with each.
                          Links, hidden names and folders inside are left out and counted
   --skip-refused         with a folder: make the others where one is refused, and exit with 4
+  --strict               with --from-ops: refuse operations that would leave a warning, such as a story
+                         step that cannot happen. What a layout or a fix left is not counted
+  --dry-run              make nothing, and say what the diagram would hold and every warning; with
+                         a folder of operations, that of each file.
+                         With --from-open-factory: say what the folder holds,
+                         what is not read, what version 0.1 of the spec refuses in the keys of
+                         its files, and what the spec asks for that the folder does not meet, such
+                         as a worker that a stage names.
+                         With --from-drawio: make nothing, and say what the file
+                         holds and what would be left out. With --from: the same
+  --brand <id>           lay a brand of the workspace on it when everything is drawn. It goes with every
+                         way to make a diagram ("${NAME.command} brand" lists the brands)
   --id <id>              choose the id: lower-case letters, digits, "-" and "_"
   --file <path>          write the diagram to this file instead of the workspace (no server involved)
   --name <name>          with a file as the argument: the diagram's name (default: from the file name)
@@ -456,12 +509,6 @@ Options
                          and scorers become shapes on layers, joined by lines. Nothing in
                          the folder is run. The diagram is named after the factory unless
                          you give a name
-  --dry-run              with --from-open-factory: make nothing, and say what the folder holds,
-                         what is not read, what version 0.1 of the spec refuses in the keys of
-                         its files, and what the spec asks for that the folder does not meet, such
-                         as a worker that a stage names.
-                         With --from-drawio: make nothing, and say what the file
-                         holds and what would be left out. With --from: the same
   --leave-out <path>     with --from-open-factory: do not read this file of the folder, named
                          from the folder's top (workers/reviewer/worker.md); may be given more
                          than once
@@ -496,6 +543,7 @@ Examples
   ${NAME.command} new "Checkout flow"
   ${NAME.command} new "Software factory" --from-ops factory.ops.json
   ${NAME.command} new "Software factory" --from-ops factory.ops.json --replace
+  ${NAME.command} new --from-ops ./ops --strict --dry-run
   ${NAME.command} new --from-ops ./ops --replace
   ${NAME.command} new "Agent flow" --file ./docs/agent-flow${TECH.drawing.written}
   echo '[{"op":"addShape","concept":"developer"}]' | ${NAME.command} new Sketch --from-ops -
@@ -506,6 +554,7 @@ Examples
   ${NAME.command} new --from ./plan.drawio`,
   options: {
     'from-ops': { type: 'string' },
+    brand: { type: 'string' },
     id: { type: 'string' },
     file: { type: 'string' },
     name: { type: 'string' },
@@ -515,6 +564,7 @@ Examples
     'if-revision': { type: 'string' },
     'from-open-factory': { type: 'string' },
     'dry-run': { type: 'boolean' },
+    strict: { type: 'boolean' },
     'leave-out': { type: 'string', multiple: true },
     'from-drawio': { type: 'string' },
     page: { type: 'string' },

@@ -1535,6 +1535,20 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     why: 'The icon set "Hand-drawn" says "drawn" in its title: it took the first row for "dra" and "draw" from the rows that led before it came (the lesson on drawing; in Simulate the reset of the run), and Enter redrew every shape of the drawing. Those rows lead again and the set stands under them, behind the commands that came before it. "drawn" whole stays the word of "Colours as drawn"; "hand", "hand drawn" and the name of the set find the set.',
   },
   {
+    aside: 'view.layersApart',
+    for: 'layer.addAbove',
+    when: 'while the other can run',
+    upTo: ['layer'],
+    why: 'The command "Lay the layers apart in the flat view" begins with "Lay" and took the first row for "lay" from the commands of the layers, on the way to "layer". The command that adds a layer leads again for it and this one stands under it. "lay the" and what follows is the command\'s own.',
+  },
+  {
+    aside: 'view.layersApart',
+    for: 'view.2d',
+    when: 'whether or not the other can run',
+    upTo: ['flat'],
+    why: '"flat" finds the 2D view, which led for the word before the command "Lay the layers apart in the flat view" came with the word in its title. The view leads again and the command stands under it.',
+  },
+  {
     aside: 'view.bundles',
     for: 'insert.concept.net-switch',
     when: 'whether or not the other can run',

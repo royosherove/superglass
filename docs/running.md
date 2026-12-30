@@ -83,7 +83,7 @@ should run the app.
 npm run release
 ```
 
-It writes `release/superglass-<version>.tgz` and `release/superglass-<version>.tgz.sha256` (about 11 MB; 41 MB
+It writes `release/superglass-<version>.tgz` and `release/superglass-<version>.tgz.sha256` (about 36 MB; 142 MB
 unpacked) and says what the file holds. It never builds: it takes `dist/` and `dist-server/` as they are, or
 the folders you name (`node scripts/pack-release.mjs --app <dist> --server <dist-server> --out <folder>`).
 Before it writes the file it proves that the release stands alone: every import of its code resolves to a
@@ -108,11 +108,11 @@ give the line as it works where you typed: `./superglass` in the release's folde
 every other.
 
 **What it holds**: the page, the server and the command line, the two launchers `superglass` and `superglass.cmd`,
-the agent's skill, the pages of `docs/`, the licence, the third-party notices, and the three packages the
-server loads (the MCP kit, zod,
-pptxgenjs) with everything they need. `RELEASE.json` in it says which version it is, when it was made and
+the agent's skill, the pages of `docs/`, the licence, the third-party notices, and the four packages the
+server loads (the MCP kit, zod, pptxgenjs, and playwright-core, which starts Chromium) with everything they
+need. `RELEASE.json` in it says which version it is, when it was made and
 which packages it carries: nothing of the computer that made it. It holds no library of the page's sources,
-no source maps (unless it was made with `--maps`), and **nothing that draws pictures**: see
+no source maps (unless it was made with `--maps`), and **no Chromium**, which draws the pictures: see
 [Pictures](#pictures).
 A release holds the README, but not four pages that the README links: `SECURITY.md`, `CONTRIBUTING.md`,
 `docs/README.md` and the notice of the AWS icons. They are in the repository.
@@ -416,24 +416,28 @@ service has no key is greyed and names the variable to set.
 ## Pictures
 
 SVG, PowerPoint and JSON exports work as soon as the app runs. Pictures (PNG, PDF), videos and 3D models are
-drawn by a browser without a window, Chromium, which one more package starts. `doctor` says what is missing and
-gives the lines for your copy and for the folder you are in, also before a server runs. In the folder where
-you installed Superglass with npm:
+drawn by a browser without a window, Chromium. The package that starts it, `playwright-core`, comes with the
+install; Chromium does not. `doctor` says what is missing and gives the line for your copy and for the folder
+you are in, also before a server runs. In the folder where you installed Superglass, with npm or from source:
 
 ```bash
-npm install playwright-core@1.65.1
 npx playwright-core install chromium
 ```
 
-Take the version that stands here: another one asks for another Chromium. From source, `npm install` brought
-the package, and only the second line is needed, in the Superglass folder. A server that
-runs need not be started again.
+A server that runs need not be started again. Where the package is missing, for example because npm was told to
+leave out optional packages, `doctor` says so and gives the line that adds it too, with its version: another
+version asks for another Chromium.
 
-(Not tried: the package and Chromium were already there.)
+(Not tried: Chromium was already there.)
 
-**A release you unpacked draws no pictures.** It does not carry that package, and `doctor` says so:
-"Pictures (PNG, PDF, video): this installation does not carry what draws them." SVG, PowerPoint and JSON exports
-work in a release. For pictures, run Superglass from the repository ([The road](#the-road)) and add Chromium.
+**A release you unpacked** carries the package too. In the release's folder:
+
+```bash
+node node_modules/playwright-core/cli.js install chromium
+```
+
+A release that was made before the package came with it draws no pictures: `doctor` says so, and SVG, PowerPoint
+and JSON exports work in it.
 
 ## Who can reach it
 

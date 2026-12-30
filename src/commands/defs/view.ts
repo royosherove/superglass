@@ -27,6 +27,7 @@ import { shortcutLabel } from '../registry'
 import { shellSwitchCommands } from '../shellSwitch'
 import { windowBackCommands } from '../windowBack'
 import { BUNDLE_HINT, BUNDLE_TITLE } from './bundleWords'
+import { LAYERS_APART_TITLE } from './layersApartWords'
 import { themeCommands } from './themes'
 
 /** Screen pixels one press of an arrow key pans the view. */
@@ -379,6 +380,14 @@ export function viewCommands(): CommandDef[] {
         if (cause) toast(NOT_BUNDLED[cause])
       },
       BUNDLE_HINT,
+    ),
+    settingCommand(
+      'view.layersApart',
+      LAYERS_APART_TITLE,
+      'stack floors separate spread side by side overlap',
+      undefined,
+      () => settings().layersApart === true,
+      (on) => update({ layersApart: on ? true : undefined }),
     ),
     settingCommand(
       'view.labels',

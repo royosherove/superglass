@@ -95,8 +95,14 @@ describe('a picture that is told', () => {
 
   it('works by the role "work", waits by the concept of a queue, and takes no part again by "none"', () => {
     const work = { op: 'updateShape', shape: 'title', factory: { role: 'work' } }
-    expect(roleOf(told(work), 'title')).toBe('work')
-    expect(roleOf(told({ op: 'updateShape', shape: 'title', concept: 'queue' }), 'title')).toBe('wait')
+    const queue = { op: 'updateShape', shape: 'title', concept: 'queue' }
+    const unjoined = (say: object) => roleOf(factoryReport(drawn([...WITH_TRIGGER, SIGN, say])), 'title')
+    expect([unjoined(work), unjoined(queue)]).toEqual(['work', 'wait'])
+    // With an arrow that leaves it, and none that comes in, it is what it is where the arrow is drawn last: a start.
+    for (const say of [work, queue]) {
+      expect(roleOf(told(say), 'title')).toBe('source')
+      expect(roleOf(factoryReport(drawn([...WITH_TRIGGER, SIGN, say, ARROW])), 'title')).toBe('source')
+    }
     expect(told(work, { op: 'updateShape', shape: 'title', factory: { role: 'none' } }).apart).toEqual([{ id: 'title', label: 'TITLE SIGN' }])
   })
 
@@ -117,8 +123,14 @@ describe('the arrow of a picture that is told', () => {
     expect(findings(doc)).toEqual(['noSource title'])
   })
 
-  it('drawn before the picture was told, it stays the relation it was made until it is said to be a hand-off', () => {
-    const toldLater = [...NO_START, SIGN, ARROW, WORK]
+  it('drawn before the picture was told, it carries work from then on, as one that is drawn after', () => {
+    const toldLater = drawn([...NO_START, SIGN, ARROW, WORK])
+    expect(arrowIs(toldLater)).toBe('flow')
+    expect(inARun(madeToSayWork(toldLater))).toEqual(inARun(madeToSayWork(drawn([...NO_START, SIGN, WORK, ARROW]))))
+  })
+
+  it('with dots that somebody chose, it stays a relation until it is said to be a hand-off', () => {
+    const toldLater = [...NO_START, SIGN, { ...ARROW, style: { dash: 'dotted' } }, WORK]
     const stays = drawn(toldLater)
     expect(arrowIs(stays)).toBe('link')
     expect(findings(stays)).toEqual(['noSource title', 'unreached gw'])

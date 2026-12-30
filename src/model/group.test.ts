@@ -466,6 +466,7 @@ describe('the word of a group in the sources', () => {
    * asks model/group.ts.
    */
   const TYPES_THE_WORD: Record<string, string> = {
+    'src/model/copyNote.ts': 'says of every field of a shape whether a change of it is a change of the copy it is in: of this one, no',
     'src/model/group.ts': 'reads and writes the word: the one place',
     'src/model/types.ts': 'declares the field of a shape',
     'src/model/validate.ts': 'reads the word of a file into its shape, and names the key so that the writer orders it',
