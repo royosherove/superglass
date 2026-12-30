@@ -51,7 +51,8 @@ it as a short line at the upper shape that ends at the name of the other shape's
 connector.
 Every object of a slide is named after the label of its shape (`Orders`; a name that stands apart from its
 shape is `Orders (caption)`); a connector is `Orders to Billing`, and its label is an object of its own,
-`Label: paid`. A connector with a bend is its line and a short line of the same name with `(end)` or `(start)`
+`Label: paid`: its line is then two objects, `Orders to Billing (before the label)` and `Orders to Billing (after
+the label)`. A connector with a bend is its line and a short line of the same name with `(end)` or `(start)`
 that carries the arrowhead; an icon is a picture, so set its colours before the export. Text on a slide is the
 `fontSize` of its shape times the scale of the slide, in points; the diagram is fitted into the slide, and the
 usual names of a small diagram come out at 14 points.

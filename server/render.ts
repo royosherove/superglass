@@ -1413,7 +1413,7 @@ function smallWordsIn(doc: ArchDocument, format: ExportFormat, options: ExportRe
   const flat = drawnFlat('diagram', format, viewAsked(doc, options))
   const shown = new Set(only)
   const view = only ? { ...doc, edges: Object.fromEntries(Object.entries(doc.edges).filter(([, { source, target }]) => shown.has(source.nodeId) && shown.has(target.nodeId))) } : doc
-  return smallWordsSaid(view, { ...size, flat, most: STAGE_SIZE.most })
+  return smallWordsSaid(view, { ...size, flat, most: STAGE_SIZE.most, stage: stageSize(options.viewport), layerNames: options.layerNames !== false })
 }
 
 /** The drawing with its layers apart in this file, or not, as `options.layersApart` asks; as it says itself where nothing is asked. @throws ExportError where that is no word of the two, or the file is not flat */
@@ -1993,7 +1993,7 @@ export class Exporter {
     }
     if (options.layerNames !== undefined && typeof options.layerNames !== 'boolean') throw new ExportError('"options.layerNames" must be true or false.')
     projectionChecked(options, what, format, doc.views)
-    const camera = cameraTaken(doc, what, format, options, focus.size > 0 || only !== null || run !== null)
+    const camera = cameraTaken(doc, what, format, options, focus.size > 0 || only !== null || run !== null, stageSize(options.viewport))
     doc = camera.doc
     options = camera.options
     const { extension, mime } = EXPORT_FORMATS[format]

@@ -1,47 +1,11 @@
 /**
- * How big a layer's name tab is and where along its edge it goes (see NameTab.tsx). A tab stands on the rim of
+ * Where along its edge a layer's name tab goes (see NameTab.tsx); how big it is, is said in geometry/layerNameTab.ts. A tab stands on the rim of
  * its sheet (namePlate.ts). When that place is out of the picture (the view is zoomed in or panned away), the tab
  * slides along the edge to the first place where all of it shows. A layer's name, and the click on it that makes the layer
  * active or brings a faded one back, is then there for as long as its edge is in view. Pure.
  */
 
-/** Tab metrics in world units (the tab is part of the scene, like every label). */
-export const TAB = {
-  /** The usual size of a layer's name: LAYER_TEXT_SIZE of src/model/textSize.ts, said again since this file asks no other. */
-  fontSize: 14,
-  height: 25,
-  pad: 10,
-  radius: 6,
-  /** Gap between the tabs of sheets that share a plane (layer spacing 0), which stand as a column, one under the other. */
-  gap: 4,
-  /** Rough width of a glyph in the label font, as a fraction of the font size: sizes the tab until the text is measured. */
-  glyph: 0.5,
-  /**
-   * A name nobody can read is no use: when the tab would be drawn smaller than this (zoomed out) it grows to hold
-   * this text size on screen, up to `maxGrowth` times.
-   */
-  minTextPixels: 12,
-  maxGrowth: 8,
-} as const
-
-/** What a tab says: the layer's name, or a stand-in for a layer without one. */
-export function tabLabel(name: string): string {
-  return name.trim() || 'Layer'
-}
-
-/** Width of a tab before its text has been measured, in tab units. */
-export function roughTabWidth(label: string): number {
-  return Math.ceil(label.length * TAB.fontSize * TAB.glyph) + TAB.pad * 2
-}
-
-/**
- * How many times its drawn size a tab is where a world unit covers `pixels` screen pixels: as large as its drawing
- * says the names of its layers are (`size`, in world units), and enough for readable text. The tab faces the
- * camera, so it needs nothing more for being seen at a slant.
- */
-export function tabGrowth(pixels: number, size: number = TAB.fontSize): number {
-  return Math.max(Math.min(TAB.minTextPixels / (TAB.fontSize * Math.max(pixels, 1e-6)), TAB.maxGrowth), size / TAB.fontSize)
-}
+export { roughTabWidth, TAB, tabGrowth, tabLabel } from '../../../geometry/layerNameTab'
 
 /** A point as the camera's projection leaves it, before the divide by `w` (clip space). */
 export interface ClipPoint {

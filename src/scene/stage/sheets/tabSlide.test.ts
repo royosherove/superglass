@@ -57,6 +57,19 @@ describe('how big a tab is', () => {
     expect(tabGrowth(0.3)).toBeCloseTo(12 / (14 * 0.3))
     expect(tabGrowth(0.01)).toBe(TAB.maxGrowth)
   })
+
+  it.each([0.1, 0.3, 0.43, 0.6, 1])('grows with the size that the drawing says, also where a name is held at the size that can be read: %s pixels for a unit', (pixels) => {
+    const sizes = [TAB.fontSize, 20, 28, 40, 60, 200].map((size) => tabGrowth(pixels, size))
+    for (let at = 1; at < sizes.length; at++) expect(sizes[at]).toBeGreaterThan(sizes[at - 1] * 1.15)
+    expect(sizes[0]).toBe(tabGrowth(pixels))
+  })
+
+  it('is as large as the drawing says where that is the larger, and never smaller than what can be read', () => {
+    expect(tabGrowth(0.43, 60)).toBe(60 / TAB.fontSize)
+    expect(tabGrowth(0.43, 200)).toBe(200 / TAB.fontSize)
+    expect(tabGrowth(0.43, 8)).toBe(tabGrowth(0.43))
+    expect(tabGrowth(1, 8)).toBe(TAB.minTextPixels / TAB.fontSize)
+  })
 })
 
 describe('where a tab goes along its edge', () => {

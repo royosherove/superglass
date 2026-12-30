@@ -3,6 +3,7 @@ import { createDocument, createEdge, createLayer, createNode } from '../model/de
 import type { ArchDocument, ID, NodeItem } from '../model/types'
 import { checkReport, describeCheck } from './check'
 import { checkSteps } from './checkBound'
+import { applyOps } from './ops'
 
 /** What the check says of shapes, names and words that nobody sees in 3D. The shop is made up. */
 
@@ -105,10 +106,10 @@ describe('the note of a shape that is behind another in 3D, or its name', () => 
     expect([report.findings, report.notes]).toEqual([[], undefined])
   })
 
-  /** Six baskets in a row, each behind a tower and seen from the same side. `deep`: how far each reaches to the north and the south. */
-  const row = (deep: number) => {
+  /** Baskets in a row, each behind a tower and seen from the same side. `deep`: how far each reaches to the north and the south. */
+  const row = (deep: number, many = 6) => {
     const doc = shop((put, doc) => {
-      for (let at = 0; at < 6; at++) {
+      for (let at = 0; at < many; at++) {
         put(`low${at}`, `B${at}`, at * 800, 0, { style: { fontSize: 44 } })
         put(`high${at}`, `Tower ${at}`, at * 800 + 112, deep / 2 + 100, { height: 500 })
         doc.nodes[`low${at}`].size = { ...doc.nodes[`low${at}`].size, width: deep / 0.6, depth: deep }
@@ -119,12 +120,50 @@ describe('the note of a shape that is behind another in 3D, or its name', () => 
   }
 
   it.each([
-    [96, /^In 3D 6 shapes are more than half behind others: "B0" \(low0\), "B1" \(low1\), "B2" \(low2\) and 3 more\. More room/],
-    [240, /^In 3D 6 names are hidden by the shapes before them: "B0" \(low0\), .* and 3 more\. More room/],
-  ])('says more than five as one line with their count (%s deep)', (deep, message) => {
-    const notes = in3d(row(deep))
+    [96, 6, /^In 3D 6 shapes are more than half behind others: "B0" \(low0\) behind "Tower 0", "B1" \(low1\) behind "Tower 1", "B2" \(low2\) behind "Tower 2" and 3 more\. More room/],
+    [240, 6, /^In 3D 6 names are hidden by the shapes before them: "B0" \(low0\) behind "Tower 0", .* and 3 more\. More room/],
+    [240, 2, /^In 3D 2 names are hidden by the shapes before them: "B0" \(low0\) behind "Tower 0", "B1" \(low1\) behind "Tower 1"\. More room/],
+  ])('says several of one kind as one line with their count (%s deep, %s of them)', (deep, many, message) => {
+    const notes = in3d(row(deep, many))
     expect(notes).toHaveLength(1)
     expect(notes[0].message).toMatch(message)
+    expect(notes[0].shapes).toHaveLength(many)
+  })
+
+  /** Three shapes of the usual look, laid out by the drawing itself; `apart`: how far the two services then stand from each other, `aside` how far the front one is moved to the east. */
+  const laidOut = (apart?: number, aside = 0): ArchDocument => {
+    const { doc } = applyOps(createDocument('Bakery'), [
+      { op: 'addShape', concept: 'client', label: 'Web shop', id: 'w' },
+      { op: 'addShape', concept: 'service', label: 'Orders', id: 'o' },
+      { op: 'addShape', concept: 'service', label: 'Returns', id: 'r' },
+      { op: 'connect', from: 'w', to: 'o' },
+      { op: 'connect', from: 'w', to: 'r' },
+      { op: 'layout' },
+    ])
+    if (apart !== undefined) for (const [id, side] of [['o', -1], ['r', 1]] as const) doc.nodes[id] = { ...doc.nodes[id], position: { x: doc.nodes[id].position.x + (id === 'r' ? aside : 0), z: (side * apart) / 2 } }
+    return doc
+  }
+
+  it('names a name behind a solid tile that a plain layout put before it', () => {
+    expect(in3d(laidOut()).map((note) => note.message)).toEqual(['In 3D "Returns" hides the name of "Orders" (o). More room between the rows, or a steeper saved view.'])
+  })
+
+  it('says a part of the name where the first letters are gone, and nothing where it reads', () => {
+    expect(in3d(laidOut(150, -30)).map((note) => note.message)).toEqual(['In 3D "Returns" hides a part of the name of "Orders" (o). More room between the rows, or a steeper saved view.'])
+    expect(in3d(laidOut(150, 90))).toEqual([])
+    expect(in3d(laidOut(180))).toEqual([])
+  })
+
+  it('takes a figure that narrows upward, and a picture with gaps, for lower than a solid body of their height', () => {
+    const before = (look: Partial<NodeItem>) => {
+      const doc = laidOut(170)
+      doc.nodes.r = { ...doc.nodes.r, ...look, size: { ...doc.nodes.r.size, height: 44 } }
+      return in3d(doc).length
+    }
+    expect(before({})).toBe(1)
+    expect(before({ kind: 'cylinder', art: undefined })).toBe(1)
+    expect(before({ kind: 'actor', art: undefined })).toBe(0)
+    expect(before({ art: 'tiles/human-in-the-loop' })).toBe(0)
   })
 })
 
@@ -146,6 +185,17 @@ describe('the note of words that are behind a shape', () => {
 
   it('says nothing where the shape is too low to hide them', () => {
     expect(in3d(oven(40))).toEqual([])
+  })
+
+  it('says several as one line with their count', () => {
+    const doc = oven(300)
+    doc.nodes.shelf = { ...doc.nodes.bench, id: 'shelf', label: 'Shelf', position: { x: 0, z: 1200 } }
+    doc.nodes.sink = { ...doc.nodes.bench, id: 'sink', label: 'Sink', position: { x: 500, z: 1200 } }
+    doc.nodes.rack = { ...doc.nodes.oven, id: 'rack', label: 'Rack', position: { x: 334, z: 1320 } }
+    doc.edges.e4 = createEdge({ id: 'e4', source: 'shelf', target: 'sink', label: 'washes the tins' })
+    expect(in3d(doc)).toEqual([
+      { kind: 'words-behind', message: 'In 3D the words of 2 connectors are behind shapes: e3 "sends the order" ("Till" (till) to "Bench" (bench)) behind "Oven", e4 "washes the tins" ("Shelf" (shelf) to "Sink" (sink)) behind "Rack". "labelAlong" moves words along their line.', shapes: [], connectors: ['e3', 'e4'] },
+    ])
   })
 })
 

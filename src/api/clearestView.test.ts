@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
-import { checkReport, describeCheck } from './check'
-import { asksClearest, clearestSaid, clearestView } from './clearestView'
+import { checkAnswered, checkReport, describeCheck } from './check'
+import { asksClearest, clearestSaid, clearestView, faultsFrom, hiddenSaid } from './clearestView'
 import { heightOfPicture } from './heightOfPicture'
 import { applyOps } from './ops'
 import { PICTURE_SIZE } from './pictureNames'
@@ -24,7 +24,7 @@ describe('the clearest view of a drawing', () => {
   it('is the usual one where nothing is hidden from there', () => {
     const taken = clearestView(shop(40), PICTURE_SIZE)!
     expect([taken.faults, taken.usual, taken.partly, taken.partlyUsual]).toEqual([0, 0, 0, 0])
-    expect(clearestSaid(taken)).toBe('Taken from the usual view: no shape, name or label is hidden or crossed there. To keep it: {"op":"saveView","name":"Clear view","look":"iso"}')
+    expect(clearestSaid(taken)).toBe('Taken from the usual view: no shape, name or label was found badly hidden there. To keep it: {"op":"saveView","name":"Clear view","look":"iso"}')
   })
 
   it('is another where that hides less, the same one every time, and nothing of the drawing changes', () => {
@@ -42,7 +42,7 @@ describe('the clearest view of a drawing', () => {
     const taken = clearestView(doc, PICTURE_SIZE)!
     expect([taken.usual, taken.partlyUsual]).toEqual([0, 1])
     expect(taken.partly).toBe(0)
-    expect(clearestSaid(taken)).toContain('hidden or crossed: 0 there, 0 from the usual view; shapes partly behind others: 0 there, 1 from the usual view.')
+    expect(clearestSaid(taken)).toMatch(/^Taken from [^:]*: no shape, name or label was found badly hidden there; shapes partly behind others: 0 there, 1 from the usual view\. To keep/)
     expect(checkReport(doc).notes).toBeUndefined()
   })
 
@@ -50,7 +50,7 @@ describe('the clearest view of a drawing', () => {
     const doc = shop(200)
     const taken = clearestView(doc, PICTURE_SIZE)!
     const said = clearestSaid(taken)
-    expect(said).toMatch(/^Taken from \d+ degrees round( to the left)?, \d+ up(, without perspective)?\. Shapes, names and labels hidden or crossed: 0 there, \d+ from the usual view(; shapes partly behind others: \d+ there, \d+ from the usual view)?\. To keep it: \{"op":"saveView"/)
+    expect(said).toMatch(/^Taken from \d+ degrees round( to the left)?, \d+ up(, without perspective)?: no shape, name or label was found badly hidden there; from the usual view \d+ (is|are)(; shapes partly behind others: \d+ there, \d+ from the usual view)?\. To keep it: \{"op":"saveView"/)
     const kept = applyOps(doc, [JSON.parse(said.slice(said.indexOf('{')))]).doc
     expect(kept.views.map(({ name }) => name)).toEqual(['Clear view'])
     kept.views[0].start = true
@@ -78,10 +78,69 @@ describe('the clearest view of a drawing', () => {
   })
 })
 
+describe('what a picture hides', () => {
+  /** The words of a line that lie over the name of the shape above it; `far`: how far away the third shape is, and with it how small the names are. */
+  const words = (far: number): ArchDocument =>
+    applyOps(createDocument('Bakery'), [
+      { op: 'addShape', concept: 'client', label: 'Web shop', id: 'w', position: { x: 0, z: 0 } },
+      { op: 'addShape', concept: 'service', label: 'Orders', id: 'o', position: { x: 0, z: 260 } },
+      { op: 'addShape', concept: 'service', label: 'Returns', id: 'r', position: { x: far, z: 0 } },
+      { op: 'connect', from: 'w', to: 'o', label: 'sends', id: 'c' },
+      { op: 'updateConnector', connector: 'c', labelAlong: 0.1 },
+    ]).doc
+
+  it('counts a name that the words of a line lie over, and none that a plate shows', () => {
+    expect(faultsFrom(undefined, words(400), PICTURE_SIZE)).toEqual(['the name "Web shop"', 'the name "Web shop"'])
+    expect(faultsFrom(undefined, words(1900), PICTURE_SIZE)).toEqual([])
+  })
+
+  it('is said by name, and the first three of more', () => {
+    expect(faultsFrom(undefined, shop(200), PICTURE_SIZE)).toEqual(['the shape "Basket"'])
+    expect(hiddenSaid(['the shape "Basket"'], 0)).toBe('Shapes, names and labels hidden or crossed in this picture: 1 (the shape "Basket"). With the camera "clearest" no shape, name or label was found badly hidden.')
+    expect(hiddenSaid(['a', 'b', 'c', 'd', 'e'], 2)).toBe('Shapes, names and labels hidden or crossed in this picture: 5 (a, b, c and 2 more). With the camera "clearest" it is 2.')
+  })
+
+  it('holds what the check notes of the same view', () => {
+    const doc = applyOps(createDocument('Bakery'), [
+      { op: 'addShape', concept: 'client', label: 'Web shop', id: 'w' },
+      { op: 'addShape', concept: 'service', label: 'Orders', id: 'o' },
+      { op: 'addShape', concept: 'service', label: 'Returns', id: 'r' },
+      { op: 'connect', from: 'w', to: 'o' },
+      { op: 'connect', from: 'w', to: 'r' },
+      { op: 'layout' },
+    ]).doc
+    expect(checkReport(doc).notes?.map(({ kind, shapes }) => [kind, shapes])).toEqual([['hidden-in-3d', ['o', 'r']]])
+    expect(faultsFrom(undefined, doc, PICTURE_SIZE)).toEqual(['the name "Orders"'])
+    expect(clearestView(doc, PICTURE_SIZE)).toMatchObject({ faults: 0, usual: 1 })
+  })
+})
+
 describe('what names the camera "clearest"', () => {
   it('is a check with a note of 3D that another side may not have, and no other', () => {
     expect(describeCheck(checkReport(shop(200)))).toContain('\nA picture with the camera "clearest" looks from where the least is hidden in 3D.\nChecked 1 diagram:')
     expect(describeCheck(checkReport(shop(40)))).not.toContain('clearest')
+  })
+
+  it('is a check that a door answers, which says whether that side shows it', () => {
+    const said = (doc: ArchDocument): [string | undefined, string] => {
+      const report = checkAnswered(doc)
+      return [report.clearest, describeCheck(report)]
+    }
+    const clear = said(shop(200))
+    expect(clear).toEqual(['clear', expect.stringContaining('\nA picture with the camera "clearest" is taken from where none of this was found badly hidden.\n')])
+    // High racks all along the south hide the basket from every side that is tried.
+    const walled = shop(2000)
+    for (const [at, x] of [-400, -230, -60, 280, 450].entries()) walled.nodes[`wall${at}`] = { ...walled.nodes.rack, id: `wall${at}`, position: { x, z: 160 } }
+    const none = said(walled)
+    expect(none).toEqual(['none', expect.stringContaining('\nThe camera "clearest" finds no view that hides less. Make more room between the shapes.\n')])
+    expect(said(shop(40))[0]).toBeUndefined()
+  })
+
+  it('is a check of a large diagram as well, where no other side is tried', () => {
+    const doc = shop(500)
+    for (let at = 0; at < 60; at++) doc.nodes[`far${at}`] = { ...doc.nodes.basket, id: `far${at}`, label: '', position: { x: -400 - (at % 8) * 200, z: -400 - Math.floor(at / 8) * 200 } }
+    const report = checkAnswered(doc)
+    expect([report.clearest, describeCheck(report)]).toEqual([undefined, expect.stringContaining('looks from where the least is hidden in 3D.')])
   })
 
   it('is a height that fits the drawing: that of the view it takes', () => {
@@ -89,6 +148,8 @@ describe('what names the camera "clearest"', () => {
     const { pose } = clearestView(doc, PICTURE_SIZE)!
     const kept: ArchDocument = { ...doc, views: [{ id: 'v1', name: 'Kept', pose }] }
     expect(heightOfPicture(doc, null, 1600, { flat: false, camera: 'clearest' })).toBe(heightOfPicture(kept, null, 1600, { flat: false, camera: 'Kept' }))
+    // The same view at every width: a picture twice as wide is twice as high.
+    expect(heightOfPicture(doc, null, 4800, { flat: false, camera: 'clearest' })).toBe(heightOfPicture(kept, null, 4800, { flat: false, camera: 'Kept' }))
     expect(heightOfPicture(doc, null, 1600, { flat: false, camera: 'clearest' })).not.toBe(heightOfPicture(doc, null, 1600, { flat: false }))
   })
 })

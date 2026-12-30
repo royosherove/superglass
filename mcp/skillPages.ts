@@ -49,9 +49,14 @@ export const REFERENCE_PARTS: ReadonlyArray<readonly [file: string, title: strin
 /** The page that leads through many diagrams, or diagrams inside shapes. */
 export const BIG_JOB_PAGE = 'big-job.md'
 
+/** The page on a diagram that a person has open, and the page on a live diagram in a web page. */
+export const CONNECT_PAGE = 'connect.md'
+export const EMBED_PAGE = 'embed.md'
+
 /**
  * The pages of the agent skill that are resources: the page on extending, the two pages it sends its reader to,
- * the page on a big job and the reference with its pages, and no other file. The list is closed here: a new row of
+ * the page on a big job, the pages on a diagram that a person has open and on one in a web page, and the reference
+ * with its pages, and no other file. The list is closed here: a new row of
  * the table of ways adds no page to it. The names of the pages on extending are read from where the app holds them.
  */
 export function skillPages(): readonly SkillPage[] {
@@ -79,6 +84,16 @@ export function skillPages(): readonly SkillPage[] {
       file: BIG_JOB_PAGE,
       title: 'Many diagrams: one recipe',
       description: 'The steps of a job of several diagrams, or of diagrams inside shapes, with a batch of operations to start from. Read it before you make the first of them. With tools alone, send its batches with create_diagram and apply_ops.',
+    },
+    {
+      file: CONNECT_PAGE,
+      title: 'A diagram that a person has open',
+      description: 'How to work in the diagram that a person is looking at, and how to show them something. Read it when they have the app open. With tools alone, get_view says whether anybody has the diagram open.',
+    },
+    {
+      file: EMBED_PAGE,
+      title: 'A live diagram in a web page',
+      description: 'How a diagram shows live in a web page of the person, and what to tell them of the block. Read it before you make one. With tools alone, embed_diagram gives the block or writes the page.',
     },
     {
       file: REFERENCE_PAGE,

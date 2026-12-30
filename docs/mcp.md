@@ -675,6 +675,8 @@ such a view by its name and its id.
 | `superglass://skill/extensions.md` | the steps of an extension, from its contract to the offer that the person accepts |
 | `superglass://skill/extend-examples.md` | the examples that come with Superglass, each with where its files are |
 | `superglass://skill/big-job.md` | the steps of a job of several diagrams, or of diagrams inside shapes, with a batch of operations to start from |
+| `superglass://skill/connect.md` | how to work in the diagram that a person has open, and how to show them something |
+| `superglass://skill/embed.md` | how a diagram shows live in a web page, and what to tell the person of the block |
 | `superglass://skill/reference.md` | which page of the reference has each operation, command, tool and option |
 | `superglass://skill/run-and-commands.md` | start the app, where a command works, every command with its options, exit codes, `--json`, and several agents on one diagram |
 | `superglass://skill/mcp-tools.md` | every MCP tool with its arguments and what it answers, and the agent chat of the app |
@@ -691,9 +693,10 @@ such a view by its name and its id.
 | `superglass://skill/factory-definition.md` | what each place of a software factory needs, with no product chosen, drawn and saved as a file |
 | `superglass://skill/export-options.md` | every format and option of an export, pictures for slides, and videos |
 
-The four pages are files of the agent skill, as this copy of Superglass ships them. No other file is read this
-way. The commands in the first three are for the person to type: an agent that has tools alone explains and
-offers. The page on a big job names the tool for each of its steps, and the agent sends its batches itself.
+The pages are files of the agent skill, as this copy of Superglass ships them. No other file is read this way.
+The commands in `extend.md`, `extensions.md` and `extend-examples.md` are for the person to type: an agent
+that has tools alone explains and offers. The page on a big job names the tool for each of its steps, and the
+agent sends its batches itself.
 
 | Prompt | Arguments | |
 | --- | --- | --- |

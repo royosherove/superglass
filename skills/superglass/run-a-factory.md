@@ -175,7 +175,7 @@ Expected:
 Waited most:
 - Reviewer: 8.1 days waited in all, the longest line 15, the longest wait 1 day
 - Coding agent: 23 h waited in all, the longest line 18, the longest wait 1.6 h
-
+…
 Simulated in Superglass, run 1. 3 of 5 shapes run on usual numbers.
 ```
 

@@ -13,7 +13,11 @@ function bakery(high = 200): ArchDocument {
   return doc
 }
 
-const taken = (options: ExportRequestOptions, doc = bakery(), closeUp = false, format = 'png') => cameraTaken(doc, 'diagram', format, options, closeUp)
+/** The page that draws a picture where no other size of it is asked. */
+const STAGE = { width: 1600, height: 1000 }
+const taken = (options: ExportRequestOptions, doc = bakery(), closeUp = false, format = 'png', stage = STAGE) => cameraTaken(doc, 'diagram', format, options, closeUp, stage)
+/** Files of the stage's own shape, and a tall one. */
+const FILES = [{ width: 800, height: 500 }, { width: 3200, height: 2000 }, { width: 4800, height: 3000 }, { width: 900, height: 1600 }]
 
 describe('a picture with the camera "clearest"', () => {
   it('hands the page that view beside the saved ones, and says which it is; the drawing stays as it is', () => {
@@ -21,8 +25,19 @@ describe('a picture with the camera "clearest"', () => {
     const { doc: drawn, options, said } = taken({ view: 'Clearest', width: 800 }, doc)
     expect(options).toEqual({ view: 'clearest', width: 800 })
     expect(drawn.views).toEqual([{ id: 'clearest', name: 'clearest', pose: expect.any(Object) }])
-    expect(said).toMatch(/^Taken from .* 0 there, \d from the usual view(;[^.]*)?\. To keep it: \{"op":"saveView"/)
+    expect(said).toMatch(/^Taken from [^:]*: no shape, name or label was found badly hidden there; from the usual view \d+ (is|are)(;[^.]*)?\. To keep it: \{"op":"saveView"/)
     expect(doc.views).toEqual([])
+  })
+
+  it('stands in the same place whatever the size of the file: it is reckoned for the stage that is drawn', () => {
+    const doc = bakery()
+    const asked = taken({ view: 'clearest' }, doc)
+    for (const size of FILES) {
+      const { doc: drawn, said } = taken({ view: 'clearest', ...size }, doc)
+      expect([size, drawn.views, said]).toEqual([size, asked.doc.views, asked.said])
+    }
+    const zoom = (stage: typeof STAGE): number => taken({ view: 'clearest', projection: 'orthographic' }, doc, false, 'png', stage).doc.views[0].pose.zoom
+    expect(zoom({ width: 800, height: 500 })).toBeCloseTo(zoom(STAGE) / 2, 6)
   })
 
   it('is the saved view of that name where there is one', () => {
@@ -38,14 +53,18 @@ describe('a picture with the camera "clearest"', () => {
 
 describe('a picture that did not ask for it', () => {
   it('says how many are hidden, and how many the camera "clearest" would hide', () => {
-    for (const options of [{}, { view: 'iso' }]) expect(taken(options).said).toMatch(/^Shapes, names and labels hidden or crossed in this picture: [1-9]\d*\. With the camera "clearest": 0\.$/)
+    for (const options of [{}, { view: 'iso' }]) expect(taken(options).said).toMatch(/^Shapes, names and labels hidden or crossed in this picture: [1-9]\d* \(the .*\)\. With the camera "clearest" no shape, name or label was found badly hidden\.$/)
+  })
+
+  it('counts the same whatever the size of the file', () => {
+    for (const size of FILES) expect([size, taken(size).said]).toEqual([size, taken({}).said])
   })
 
   it('says the same of a saved view that hides something', () => {
     const doc = bakery()
     const saved = (name: string, x: number): SavedView => ({ id: name, name, pose: { position: [x, 900, 900], target: [60, 0, 80], projection: 'perspective', zoom: 1 } })
     doc.views = [saved('Across', 700), saved('Behind', -900)]
-    expect(taken({ view: 'across' }, doc).said).toMatch(/in this picture: [1-9]\d*\. With the camera "clearest": 0\.$/)
+    expect(taken({ view: 'across' }, doc).said).toMatch(/in this picture: [1-9]\d* \(.*\)\. With the camera "clearest" no shape/)
     expect(taken({ view: 'Behind' }, doc).said).toBeUndefined()
   })
 

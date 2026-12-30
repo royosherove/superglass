@@ -87,7 +87,7 @@ export function heightOfPicture(doc: ArchDocument, diagram: ID | null, width: nu
   const points = framed(view, flat, clock)
   if (points.length === 0) return null
   const wanted = camera.trim().toLowerCase()
-  const saved = view.views.find(({ id, name }) => id === camera || name.trim().toLowerCase() === wanted) ?? (!flat && asksClearest(camera, view.views) ? clearestView(view, { width, height: (width * PICTURE_SIZE.height) / PICTURE_SIZE.width }) : null)
+  const saved = view.views.find(({ id, name }) => id === camera || name.trim().toLowerCase() === wanted) ?? (!flat && asksClearest(camera, view.views) ? clearestView(view, PICTURE_SIZE) : null)
   const [turn, over] = (flat ? LOOKS.top : saved ? lookOf(saved.pose) : Object.hasOwn(LOOKS, wanted) ? LOOKS[wanted] : LOOKS.iso).map(radians)
   const right: Point = [Math.cos(turn), 0, -Math.sin(turn)]
   const up: Point = [-Math.sin(turn) * Math.sin(over), Math.cos(over), -Math.cos(turn) * Math.sin(over)]

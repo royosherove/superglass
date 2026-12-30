@@ -219,12 +219,15 @@ const FILM_TYPED = Object.entries(CHANGE_THE_FILM).map(([key, value]) => `--opti
 /** The options that `export` has a flag for and `screenshot` has none: a script, the pages of a file and the length of a video. */
 const FLAGS_OF_EXPORT_ALONE = ['script', 'includeSubDiagrams', 'perLayer', 'duration', 'fps']
 
+/** The options that neither command has a flag for. */
+const ONLY_BY_KEY = ['quality', 'padding', 'pageSize', 'embedFont', 'fontFace', 'title', 'framing', 'motion']
+
 /** Whether `command` takes an option of an export by its key alone, with no flag of its own. */
 const byKeyAlone = (field: string, command: string): boolean =>
-  field === 'slideTitles' || field === 'take' || field === 'layerNames' || field === 'sheets' || field === 'base' || Object.hasOwn(CHANGE_THE_FILM, field) || ((field === 'shapes' || field === 'labelMode') && command !== 'screenshot') || (FLAGS_OF_EXPORT_ALONE.includes(field) && command !== 'export')
+  field === 'slideTitles' || field === 'take' || field === 'layerNames' || field === 'sheets' || field === 'base' || ONLY_BY_KEY.includes(field) || Object.hasOwn(CHANGE_THE_FILM, field) || ((field === 'shapes' || field === 'labelMode') && command !== 'screenshot') || (FLAGS_OF_EXPORT_ALONE.includes(field) && command !== 'export')
 
 /** The keys of an export that a refusal names and the command line has a way to type: a flag, or --option. */
-const KEYS_SAID = 'scenario|part|whatIf|lens|work|beat|time|what|movie|second|layersApart|layer|shapes|only|phase|slideTitles|includeView|take|script|hover|pointer|canvasTools|labels|labelMode|layerNames|sheets|base|view|mode|width|height|scale|background|theme|diagram|includeSubDiagrams|perLayer|duration|fps'
+const KEYS_SAID = `scenario|part|whatIf|lens|work|beat|time|what|movie|second|layersApart|layer|shapes|only|phase|slideTitles|includeView|take|script|hover|pointer|canvasTools|labels|labelMode|layerNames|sheets|base|view|mode|width|height|scale|background|theme|diagram|includeSubDiagrams|perLayer|duration|fps|${ONLY_BY_KEY.join('|')}`
 const SAID_BY_KEY = new RegExp(`"options\\.(${KEYS_SAID})"`, 'g')
 
 /** The flag of a key where the two are not one word. Two cross: the key view is --camera and the key mode is --view. */

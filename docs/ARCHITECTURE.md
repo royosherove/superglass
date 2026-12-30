@@ -2215,7 +2215,7 @@ end, which takes it in hand, and a drag.
   `steppedConnectorTextSize` in `src/commands/styleOps.ts`, and write the connector's own size.
   The names of the layers follow their drawing in the same way (`settings.layerFontSize`, 14 where it says none; `layerTextSize`
   in the same file): the plate of a name on the stage grows with its letters, and where the camera stands so far off that
-  they could not be read it is drawn larger (`tabGrowth` in `src/scene/stage/sheets/tabSlide.ts`). The fit, the frame of a picture and the 3D model read the same number.
+  they could not be read it is drawn larger, the more so the larger its drawing says it is (`tabGrowth` in `src/geometry/layerNameTab.ts`). Where the plate hangs is `src/geometry/layerNamePlate.ts`, which `src/api/fittedScale.ts` reads too: it reckons without a window how large a 3D picture draws the diagram, for the sentence about words that are too small. The fit, the frame of a picture and the 3D model read the same number.
   In a picture of the whole diagram a name that would lie on a shape, a line or another name moves along the edge of its sheet to the first clear
   place, and is drawn smaller where there is none (`src/export/namesAside.ts`). A film keeps its names where the stage has them.
   A shape goes on saying its own size (`style.fontSize`): it is resized when the number of its drawing

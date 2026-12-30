@@ -937,8 +937,8 @@ ids in `layers`; `empty-diagram`, a diagram inside a shape with nothing in it: d
 operation in the sentence; `crossings`, how many pairs of connectors of a diagram cross in the flat view;
 `shape-behind`, a shape that is more than half behind another in the 3D view: `shapes` holds it and the one before
 it. One that shows more of itself all the same than the whole of the shape before it is left out, and so are two
-shapes that stand in one another; `hidden-in-3d`, a name that nobody reads in the 3D view, since another shape
-stands before it: `shapes` holds the shape whose name it is and the one before it; `words-behind`, words of a
+shapes that stand in one another; `hidden-in-3d`, a name of which another shape
+hides a quarter of the letters or more in the 3D view: `shapes` holds the shape whose name it is and the one before it; `words-behind`, words of a
 connector that a shape hides in 3D, with the shape in `shapes` and the connector in `connectors`; `words-on-head`,
 words of a connector that lie on an arrowhead in 3D that no shape hides, with the connector in `connectors`;
 `name-crossed`, a name under its shape with the line of a connector through its letters in 3D: `shapes` holds the
@@ -948,9 +948,11 @@ copy whose original is no longer in the workspace or cannot be read, or that fol
 `copy-not-following`, a copy that the drawing says to follow its original, where nobody asked for that in this
 workspace; `part-unseen`, parts of figures whose `opacity` is
 under 0.05, so that nobody sees them. Those of 3D are reckoned from the view that the diagram opens with, else from
-the usual one. More than five hidden shapes, hidden names or words on arrowheads are one note with their count.
+the usual one. Several hidden shapes are one note with their count and the first three by name, and so are several hidden names and
+the words of several connectors behind shapes: `shapes` or `connectors` then holds all that are hidden. More than five
+words on arrowheads are one note too.
 `labels-crowded`, the labels of two connectors that stand so close that they read as one, in the flat view or in
-3D (the sentence then begins with `In 3D`), with both in `connectors`. Of these, of `words-behind`, of
+3D (the sentence then begins with `In 3D`), with both in `connectors`. Of these, of
 `name-crossed` and of `names-meet` a diagram is told five at the most. The sentence ends in an operation, such as
 `{ "op": "updateConnector", "connector": "c1", "labelAlong": 0.35 }`. That place was tried: the two are then apart,
 no other two labels read as one in either view, and no label comes to lie on a shape. Where no place along either
@@ -961,8 +963,11 @@ are not reported. `label-near`, the label of a connector with less than 4 units 
 zone or another label in the flat view: `connectors` holds the connector, or both, and `shapes` the shape or the zone.
 Its sentence ends in an operation of the same kind, tried the same way: the label is then clear of everything. With
 those of `labels-crowded` a diagram is told five at the most.
-The text says them under `Noted, nothing to fix:`. Where one is of 3D it names the camera of a picture that looks from
-where the least is hidden: [`clearest`](#exports).
+The text says them under `Noted, nothing to fix:`. Where one says that something is hidden or crossed in 3D, the text
+names the camera of a picture that looks from where the least is: [`clearest`](#exports). In a diagram of 60 shapes
+and connectors at the most, and where no more than five diagrams have such a note, the check looks from there too and
+says what it found, as `clearest` beside the notes: `clear` where it found none of it badly hidden from there,
+`fewer`, or `none` where no other side hides less.
 
 A finding in a sub-diagram carries `"diagram": "g1"`. Hidden layers are left out. An empty `findings` means the
 picture can be trusted to show what the diagram says: the text then reads `Nothing to fix: no shapes overlap, no
@@ -2422,7 +2427,7 @@ Document settings: `background` (a colour, or `blueprint`, `paper`, `graphite`, 
 0.1 to 0.9), `connectorFontSize` (the size of the label of every connector that says none of its own, 1 to 1000; `null` goes back to 13),
 `shapeFontSize` (the size of the text on the shapes of the drawing, 6 to 200, as the size of the name on a plain box;
 every text on every shape gets larger or smaller by the same share; `null` goes back to 15),
-`layerFontSize` (the size of the name of every layer beside its sheet in 3D, 1 to 1000; `null` goes back to 14; a name that would be too small to read on the screen is drawn larger; in a picture of the whole diagram a name that
+`layerFontSize` (the size of the name of every layer beside its sheet in 3D, 1 to 1000; `null` goes back to 14; a name that would be too small to read on the screen is drawn larger, and larger still where this number is over 14; in a picture of the whole diagram a name that
 would lie on a shape or a line moves along the edge of its sheet, and is drawn smaller where no place is clear),
 `backgroundPicture` (the picture of the canvas: the id of a file of the drawing, the card an upload answered, or `null`),
 `backgroundPictureTile` (the width of one tile of that picture, 5 to 100,000),
@@ -4874,7 +4879,7 @@ How it went: done in 1.2 h, $1.80, one person, once.
 | Option | Default | |
 | --- | --- | --- |
 | `mode` | `"3d"` | `"2d"` for the flat view from above |
-| `view` | the iso view | `iso`, `top`, `front`, `side`, `clearest`, or the name or id of a saved view. `clearest` tries the usual view and nine others, always the same, by reckoning alone, and takes the first from which the fewest shapes, names and labels are hidden, crossed or run into each other, and then the fewest shapes partly behind others. The header `X-Superglass-Camera` then says which view it took and the `saveView` that keeps it; nothing of the diagram changes. A saved view named `clearest` is that saved view. Under a picture of the whole diagram from the usual or a saved view, that header says how many are hidden there where `clearest` has fewer. With the flat view asked too, a camera still gives a picture of the 3D view; only a saved view that looks straight down without perspective keeps it flat. |
+| `view` | the iso view | `iso`, `top`, `front`, `side`, `clearest`, or the name or id of a saved view. `clearest` tries the usual view and nine others, always the same, by reckoning alone, and takes the first from which the fewest shapes, names and labels are hidden, crossed or run into each other, and then the fewest shapes partly behind others. The header `X-Superglass-Camera` then says which view it took and the `saveView` that keeps it; nothing of the diagram changes. A saved view named `clearest` is that saved view. Under a picture of the whole diagram from the usual or a saved view, that header says how many are hidden there, the first three by name, where `clearest` has fewer. Both are reckoned for the page that draws the picture (`viewport`), so they are the same for every `width` and `height`. With the flat view asked too, a camera still gives a picture of the 3D view; only a saved view that looks straight down without perspective keeps it flat. |
 | `viewport` | `{ "width": 1600, "height": 1000 }` | size of the stage in CSS pixels |
 | `theme` | `"dark"` | `"light"`: the app's own theme. The file keeps the colours of the drawing, so it is the same |
 | `settle` | until the page has come to rest | By default the picture is taken once everything on the stage has arrived: the label font is read, every text is laid out, the shapes have their pictures and the readable names stand. That is waited for up to 8 seconds, longer on a busy computer. A number: wait that many milliseconds instead, 10,000 at the most. |
@@ -4885,8 +4890,8 @@ How it went: done in 1.2 h, $1.80, one person, once.
 | `only` | every shape | A picture (`png`, `jpeg`, `webp`) of the diagram: the id or the label of a shape, or a list of them. The picture shows those shapes alone, with the connectors between them, each where it stands in the picture of the whole diagram: the same frame, the same camera, the same layer sheets and layer names. Pictures taken this way with the same size and camera line up shape for shape, so a diagram can be built up step by step. Nothing of the diagram changes. With `framing` `"view"` the picture is the view as the camera has it, with those shapes alone. It does not go with `shapes`, `layer`, a scenario or a movie. The answer says in the header `X-Superglass-Only` how many shapes the picture shows; an answer without that header did not take `only`. |
 | `projection` | as the camera has it | `"orthographic"`: a 3D picture or clip of the diagram without perspective, from any camera, with no view saved in the diagram. `"perspective"`: with perspective, also from a saved view that has none. Only a picture or a clip of the diagram takes it, or a PDF or a deck that does not leave out the picture of the view |
 
-An option that changes nothing in the file that was asked, and a name that is no option but near one, are said in the
-header `X-Superglass-Said`, a sentence for each. The command line says them under `Wrote …`, and the MCP tools under the
+An option that changes nothing in the file that was asked, such as `padding` beside a picture, and a name that is no
+option but near one, are said in the header `X-Superglass-Said`, a sentence for each. The command line says them under `Wrote …`, and the MCP tools under the
 picture or the file.
 
 **Pictures** (`png`, `jpeg`, `webp`): `width`, `height` in pixels, or `scale` (a multiple of the viewport,

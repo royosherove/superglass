@@ -1,5 +1,4 @@
-import { asksClearest, CLEAREST, clearestSaid, clearestView, COUNTED, faultsFrom } from '../src/api/clearestView'
-import { PICTURE_SIZE } from '../src/api/pictureNames'
+import { asksClearest, CLEAREST, clearestSaid, clearestView, faultsFrom, hiddenSaid } from '../src/api/clearestView'
 import type { ArchDocument } from '../src/model/types'
 import { cameraDrawsFile, isFlatView, savedViewAsked } from './pictureNames'
 import type { ExportRequestOptions } from './render'
@@ -16,19 +15,18 @@ export interface CameraTaken {
   said?: string
 }
 
-const pixels = (value: unknown, usual: number): number => (typeof value === 'number' && value > 0 ? value : usual)
-
 /**
  * The drawing with the camera "clearest" as a saved view, where a picture asks for it. A picture from the usual or a
  * saved view that hides more than that camera would is as it was, and names the camera. `closeUp`: the picture is not
  * of the whole diagram, or is of a run. `doc`: the diagram that is drawn, with its names as the picture has them.
+ * `stage`: the size of the page that draws it. The page chooses there which names stand on plates, and a file of
+ * any other size or shape is that stage fitted into it: so it is the stage that is reckoned with, never the file.
  */
-export function cameraTaken(doc: ArchDocument, what: string, format: string, options: ExportRequestOptions, closeUp: boolean): CameraTaken {
+export function cameraTaken(doc: ArchDocument, what: string, format: string, options: ExportRequestOptions, closeUp: boolean, stage: { width: number; height: number }): CameraTaken {
   const { view, mode, projection, diagram } = options
   if (!cameraDrawsFile(what, format, options.includeView) || isFlatView({ mode, camera: view, views: doc.views })) return { doc, options }
-  const frame = { width: pixels(options.width, PICTURE_SIZE.width), height: pixels(options.height, PICTURE_SIZE.height) }
   if (asksClearest(view, doc.views)) {
-    const taken = clearestView(doc, frame, projection)
+    const taken = clearestView(doc, stage, projection)
     if (!taken) return { doc, options: { ...options, view: 'iso' } }
     return {
       doc: { ...doc, views: [...doc.views, { id: CLEAREST, name: CLEAREST, pose: taken.pose }] },
@@ -39,9 +37,9 @@ export function cameraTaken(doc: ArchDocument, what: string, format: string, opt
   const usual = view === undefined || (typeof view === 'string' && view.trim().toLowerCase() === 'iso')
   const saved = usual ? undefined : savedViewAsked(view, doc.views)
   if (!(usual || saved) || closeUp || !['png', 'jpeg', 'webp'].includes(format) || Object.keys(doc.nodes).length + Object.keys(doc.edges).length > LOOKED_AT_UNASKED) return { doc, options }
-  const here = faultsFrom(saved, doc, frame, projection)
+  const here = faultsFrom(saved, doc, stage, projection)
   // Most pictures hide nothing, and are looked at from one side alone.
-  const better = here > 0 ? clearestView(doc, frame, projection) : null
-  if (!better || better.faults >= here) return { doc, options }
-  return { doc, options, said: `${COUNTED} in this picture: ${here}. With the camera "${CLEAREST}": ${better.faults}.` }
+  const better = here.length > 0 ? clearestView(doc, stage, projection) : null
+  if (!better || better.faults >= here.length) return { doc, options }
+  return { doc, options, said: hiddenSaid(here, better.faults) }
 }

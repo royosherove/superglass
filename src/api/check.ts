@@ -31,7 +31,7 @@ import { diagramAsked, insideNamed, MAIN_DIAGRAM } from './asked'
 import type { CheckAsked } from './asked'
 import { bandSteps, checkSteps, CheckStopped, findingSteps, labelSteps, layingSteps, ROUTES_OF_A_LOOP, routeSteps, STEPS_OF_A_BEND_POINT, STEPS_OF_A_LEG_AT_A_SHAPE, STEPS_OF_A_SEARCH_STEP, STEPS_OF_A_LOOP, STEPS_OF_A_SANKEY_AT_A_SHAPE, STEPS_OF_A_ZONE, STEPS_OF_A_ZONE_EDGE, STEPS_OF_TWO_BEND_POINTS, STEPS_OF_TWO_CONNECTORS, STEPS_OF_TWO_LEGS, TOO_LARGE } from './checkBound'
 import type { CheckSteps } from './checkBound'
-import { CLEAREST } from './clearestView'
+import { CLEAREST, clearestView, faultsFrom } from './clearestView'
 import { crowdedWords } from './crowdedWords'
 import type { Sight } from './crowdedWords'
 import { cutsBetween, drawnConnectors, planLegs } from './connectorCrossings'
@@ -709,8 +709,11 @@ function crossingsNote(view: ArchDocument, diagram: ID | undefined, steps: Check
   return [inDiagram({ kind: 'crossings' as const, message: pairs === 1 ? '1 pair of connectors crosses.' : `${pairs} pairs of connectors cross.`, shapes: [] }, diagram)]
 }
 
-/** How many hidden shapes and names, and how many words on arrowheads, are said one by one: more are one line with their count. Of the other notes on reading so many are said. */
+/** How many words on arrowheads are said one by one: more are one line with their count. Of the other notes on reading so many are said. */
 const IN_3D_NAMED = 5
+/** How many a sentence on several of one kind names. */
+const FIRST_NAMED = 3
+const firstOf = (all: readonly string[]): string => `${all.slice(0, FIRST_NAMED).join(', ')}${all.length > FIRST_NAMED ? ` and ${all.length - FIRST_NAMED} more` : ''}`
 /** What a line of sight, or a name beside the shapes near it, is reckoned at in the steps of a check. */
 const STEPS_OF_A_NAME_IN_3D = 100
 
@@ -729,16 +732,19 @@ function notesOfReading(flat: ArchDocument, diagram: ID | null, judged: ArchDocu
   if (!view) return { notes: [] }
   const { behind, wordsBehind, hidden, onHeads, crossed, met, eye } = hiddenIn3d(view, exactRoutes(view), PICTURE_SIZE)
   const of = diagram ?? undefined
+  // One of a kind is a sentence of its own, and several are one sentence.
   const stands: CheckNote[] =
-    behind.length > IN_3D_NAMED
-      ? [inDiagram({ kind: 'shape-behind' as const, message: `In 3D ${behind.length} shapes are more than half behind others: ${behind.slice(0, 3).map((one) => name(one.shape)).join(', ')} and ${behind.length - 3} more. ${ROOM_IN_3D}`, shapes: behind.map((one) => one.shape.id) }, of)]
+    behind.length > 1
+      ? [inDiagram({ kind: 'shape-behind' as const, message: `In 3D ${behind.length} shapes are more than half behind others: ${firstOf(behind.map((one) => `${name(one.shape)} behind ${named(one.by)}`))}. ${ROOM_IN_3D}`, shapes: behind.map((one) => one.shape.id) }, of)]
       : behind.map(({ shape, by }) => inDiagram({ kind: 'shape-behind' as const, message: `In 3D ${named(by)} hides more than half of ${name(shape)}. ${ROOM_IN_3D}`, shapes: [shape.id, by.id] }, of))
-  const covered: CheckNote[] = wordsBehind.slice(0, IN_3D_NAMED).map(({ words, by }) => inDiagram({ kind: 'words-behind' as const, message: `In 3D ${named(by)} hides the words of ${nameConnector(view, words)}. ${WORDS_IN_3D}`, shapes: [by.id], connectors: [words.id] }, of))
-  const names = hidden.map((one) => one.name)
+  const covered: CheckNote[] =
+    wordsBehind.length > 1
+      ? [inDiagram({ kind: 'words-behind' as const, message: `In 3D the words of ${wordsBehind.length} connectors are behind shapes: ${firstOf(wordsBehind.map((one) => `${nameConnector(view, one.words)} behind ${named(one.by)}`))}. ${WORDS_IN_3D}`, shapes: [], connectors: wordsBehind.map((one) => one.words.id) }, of)]
+      : wordsBehind.map(({ words, by }) => inDiagram({ kind: 'words-behind' as const, message: `In 3D ${named(by)} hides the words of ${nameConnector(view, words)}. ${WORDS_IN_3D}`, shapes: [by.id], connectors: [words.id] }, of))
   const hides: CheckNote[] =
-    hidden.length > IN_3D_NAMED
-      ? [inDiagram({ kind: 'hidden-in-3d' as const, message: `In 3D ${hidden.length} names are hidden by the shapes before them: ${names.slice(0, 3).map(name).join(', ')} and ${hidden.length - 3} more. ${ROOM_IN_3D}`, shapes: names.map((node) => node.id) }, of)]
-      : hidden.map((one) => inDiagram({ kind: 'hidden-in-3d' as const, message: `In 3D ${named(one.by)} hides the name of ${name(one.name)}. ${ROOM_IN_3D}`, shapes: [one.name.id, one.by.id] }, of))
+    hidden.length > 1
+      ? [inDiagram({ kind: 'hidden-in-3d' as const, message: `In 3D ${hidden.length} names are hidden by the shapes before them${hidden.some((one) => one.inPart) ? ', whole or in part' : ''}: ${firstOf(hidden.map((one) => `${name(one.name)} behind ${named(one.by)}`))}. ${ROOM_IN_3D}`, shapes: hidden.map((one) => one.name.id) }, of)]
+      : hidden.map((one) => inDiagram({ kind: 'hidden-in-3d' as const, message: `In 3D ${named(one.by)} hides ${one.inPart ? 'a part of ' : ''}the name of ${name(one.name)}. ${ROOM_IN_3D}`, shapes: [one.name.id, one.by.id] }, of))
   const along = (one: OnHead): CheckNote => inDiagram({ kind: 'words-on-head' as const, message: `In 3D the words of ${nameConnector(view, one.words)} lie on the head of ${one.head.id === one.words.id ? 'its own arrow' : `the arrow of ${one.head.id}`}. ${WORDS_IN_3D}`, shapes: [], connectors: [one.words.id] }, of)
   const words: CheckNote[] =
     onHeads.length > IN_3D_NAMED
@@ -996,7 +1002,12 @@ const nothingToFix = (filled: boolean, in3d: string | null): string =>
 const NOTED = 'Noted, nothing to fix:'
 /** What a picture from another side may show. */
 const SEEN_FROM_ONE_SIDE: ReadonlyArray<CheckNote['kind']> = ['shape-behind', 'hidden-in-3d', 'words-behind', 'words-on-head', 'name-crossed', 'names-meet']
-const ANOTHER_CAMERA = `A picture with the camera "${CLEAREST}" looks from where the least is hidden in 3D.`
+const ANOTHER_CAMERA: Record<NonNullable<CheckReport['clearest']> | 'untried', string> = {
+  clear: `A picture with the camera "${CLEAREST}" is taken from where none of this was found badly hidden.`,
+  fewer: `A picture with the camera "${CLEAREST}" looks from where the least is hidden in 3D.`,
+  none: `The camera "${CLEAREST}" finds no view that hides less. Make more room between the shapes.`,
+  untried: `A picture with the camera "${CLEAREST}" looks from where the least is hidden in 3D.`,
+}
 
 /** The findings as text: a line that counts them, where it is known (`over`) a line on those that come from layers over one another, then one line each; with none the clean answer (`nothingToFix`). */
 export function describeFindings(findings: readonly Finding[], limit = 40, filled = true, over?: LayersOver, in3d: string | null = null): string {
@@ -1028,6 +1039,12 @@ export interface CheckReport {
   notChecked: DiagramChecked[]
   /** Of a check that a door answers (`checkAnswered`), where findings come from layers that lie over one another: how many, and the operation. */
   layersOver?: LayersOver
+  /**
+   * Of a check that a door answers, where notes say that something is hidden in 3D: whether the clearest view
+   * (./clearestView.ts) of each such diagram hides none of it (`clear`), less, or no less (`none`). Absent where a
+   * diagram is too large for the check to try it.
+   */
+  clearest?: 'clear' | 'fewer' | 'none'
 }
 
 /**
@@ -1070,14 +1087,38 @@ export function checkReport(doc: ArchDocument, asked: CheckAsked = {}, steps: Ch
   return { findings, ...(notes.length > 0 ? { notes } : {}), checked, notChecked }
 }
 
+/** A diagram of more shapes and connectors is not looked at from other sides by the check: ten views of it would take longer than the check. */
+const SIDES_TRIED_TO = 60
+/** …and of a drawing with more such diagrams none is. */
+const SIDES_TRIED_IN = 5
+
+/** Whether the clearest view of each diagram with a note on what 3D hides shows it. */
+function clearestOf(doc: ArchDocument, { notes = [] }: CheckReport): CheckReport['clearest'] {
+  const inside = [...new Set(notes.flatMap((note) => (SEEN_FROM_ONE_SIDE.includes(note.kind) ? [note.diagram ?? null] : [])))]
+  if (inside.length === 0 || inside.length > SIDES_TRIED_IN) return undefined
+  const flat = flattenToRoot(doc)
+  let [clear, fewer] = [true, false]
+  for (const diagram of inside) {
+    const view = opened(flat, diagram)
+    if (!view || Object.keys(view.nodes).length + Object.keys(view.edges).length > SIDES_TRIED_TO) return undefined
+    const best = clearestView(view, PICTURE_SIZE)
+    if (!best) return undefined
+    clear &&= best.faults === 0
+    fewer ||= best.faults < faultsFrom(startViewOf(view.views), view, PICTURE_SIZE).length
+  }
+  return clear ? 'clear' : fewer ? 'fewer' : 'none'
+}
+
 /**
- * The check of a document as a door answers it: `checkReport`, and where findings come from layers that lie over
- * one another in the flat view how many they are, told by a second check of those diagrams with their layers laid
+ * The check of a document as a door answers it: `checkReport`, whether another side shows what 3D hides, and where
+ * findings come from layers that lie over one another in the flat view how many they are, told by a second check of those diagrams with their layers laid
  * apart, within what the bound of the first leaves. The sentence of each of them then names that cure.
  * @throws AskedError for a `diagram` that names none
  */
 export function checkAnswered(doc: ArchDocument, asked: CheckAsked = {}, steps: CheckSteps = checkSteps()): CheckReport {
-  const report = checkReport(doc, asked, steps)
+  const plain = checkReport(doc, asked, steps)
+  const clearest = clearestOf(doc, plain)
+  const report: CheckReport = clearest ? { ...plain, clearest } : plain
   const over = steps.spent || doc.settings.layersApart ? null : layersOver(doc, report.findings, checkWhole, steps)
   if (!over) return report
   return { ...report, findings: report.findings.map((finding) => (over.gone.has(finding) ? turnedToLayers(finding) : finding)), layersOver: over.said }
@@ -1099,7 +1140,7 @@ function judgedFrom(rows: readonly DiagramChecked[]): string | null {
 export function describeCheck(report: CheckReport, limit?: number): string {
   const all = report.checked.length + report.notChecked.length
   const noted = (report.notes ?? []).map((note) => `- ${note.diagram ? `[${note.diagram}] ` : ''}${note.message}`)
-  if (report.notes?.some((note) => SEEN_FROM_ONE_SIDE.includes(note.kind))) noted.push(ANOTHER_CAMERA)
+  if (report.notes?.some((note) => SEEN_FROM_ONE_SIDE.includes(note.kind))) noted.push(ANOTHER_CAMERA[report.clearest ?? 'untried'])
   // A layer that a note names is empty, and so is every layer of a diagram with no shape.
   const filled = !(report.notes ?? []).some((note) => note.kind === 'empty-layer') && report.checked.every((row) => row.shapes > 0)
   const lines = [describeFindings(report.findings, limit, filled, report.layersOver, judgedFrom(report.checked)).trimEnd(), ...(noted.length > 0 ? [NOTED, ...noted] : []), `Checked ${counted(report.checked.length, 'diagram')}${report.notChecked.length > 0 ? ` of ${all}` : ''}:`]

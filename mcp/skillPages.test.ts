@@ -11,7 +11,7 @@ import { show } from '../src/api/fields'
 import { NAME, TECH } from '../src/name.mjs'
 import type { Backend } from './backend'
 import { createMcpServer, INSTRUCTIONS } from './server'
-import { BIG_JOB_PAGE, notInThisCopy, REFERENCE_PAGE, REFERENCE_PARTS, registerSkillPages, skillPageAddress, skillPages } from './skillPages'
+import { BIG_JOB_PAGE, CONNECT_PAGE, EMBED_PAGE, notInThisCopy, REFERENCE_PAGE, REFERENCE_PARTS, registerSkillPages, skillPageAddress, skillPages } from './skillPages'
 
 /**
  * The pages of the agent skill that the MCP server offers as resources: a closed list, each at a fixed
@@ -78,8 +78,8 @@ afterAll(async () => {
 })
 
 describe('the pages of the skill that are resources', () => {
-  it('are the pages on adding, the page on a big job and the reference with its pages, and no other', () => {
-    expect(FILES).toEqual([...ON_ADDING, 'big-job.md', ...REFERENCE])
+  it('are the pages on adding, the page on a big job, those on an open diagram and on one in a web page, and the reference with its pages, and no other', () => {
+    expect(FILES).toEqual([...ON_ADDING, 'big-job.md', 'connect.md', 'embed.md', ...REFERENCE])
     expect(REFERENCE).toHaveLength(15)
   })
 
@@ -104,6 +104,13 @@ describe('the pages of the skill that are resources', () => {
       }
     }
     expect(asked).toBe(0)
+  })
+
+  it('are all the pages that the index sends its reader to', async () => {
+    const index = await readFile(path.join(skillDir(), REFERENCE_PAGE), 'utf8')
+    const named = [...index.matchAll(/`([a-z-]+\.md)`/g)].map(([, file]) => file)
+    expect(named).toEqual(expect.arrayContaining([CONNECT_PAGE, EMBED_PAGE]))
+    expect(named.filter((file) => !FILES.includes(file))).toEqual([])
   })
 
   it('are in both pages that name the resources, each by its address', async () => {
@@ -147,8 +154,14 @@ describe('the pages as an agent with tools alone reads them', () => {
   })
 
   it('are each listed with a sentence that says what an agent with tools alone does with it', () => {
+    const OF_ITS_OWN: Readonly<Record<string, string>> = {
+      ...Object.fromEntries(ON_ADDING.map((file) => [file, 'the commands in it are for the person to type.'])),
+      [BIG_JOB_PAGE]: 'send its batches with create_diagram and apply_ops.',
+      [CONNECT_PAGE]: 'get_view says whether anybody has the diagram open.',
+      [EMBED_PAGE]: 'embed_diagram gives the block or writes the page.',
+    }
     for (const { file, description } of skillPages()) {
-      const said = ON_ADDING.includes(file) ? 'the commands in it are for the person to type.' : file === BIG_JOB_PAGE ? 'send its batches with create_diagram and apply_ops.' : 'send its operations with apply_ops; mcp-tools.md lists the tools.'
+      const said = OF_ITS_OWN[file] ?? 'send its operations with apply_ops; mcp-tools.md lists the tools.'
       expect(description.endsWith(` With tools alone, ${said}`), file).toBe(true)
     }
   })

@@ -15,7 +15,7 @@ function row(shapes: number, more: Op[] = []): ArchDocument {
   ]).doc
 }
 
-const PICTURE = { width: 1600, height: 1000, flat: true, most: 4096 }
+const PICTURE = { width: 1600, height: 1000, flat: true, most: 4096, stage: { width: 1600, height: 1000 }, layerNames: true }
 const sizeIn = (said: string | null): number => Number(/"connectorFontSize": (\d+)/.exec(said ?? '')?.[1])
 
 describe('the words of connectors in a picture', () => {
@@ -50,5 +50,24 @@ describe('the words of connectors in a picture', () => {
   it('names a larger picture where a connector says a size of its own, which the setting would not turn', () => {
     const doc = row(3, [{ op: 'updateConnector', connector: 'e1', style: { fontSize: 4 } }])
     expect(smallWordsSaid(doc, PICTURE)).toMatch(/^The words of 1 connector are too small to read in this picture \(about \d px high\): a picture of \d+ x \d+ px makes them 11 px\.$/)
+  })
+
+  it('reckons a 3D picture with all that it holds: the names of the layers, and the sheets also where they are hidden', () => {
+    const wide = (more: Op[]): ArchDocument =>
+      applyOps(createDocument('Bakery'), [
+        { op: 'updateLayer', layer: 'Layer 1', name: 'Customer channels of every branch in the town' },
+        ...['Bakery kitchen', 'Suppliers'].map((name): Op => ({ op: 'addLayer', name })),
+        ...Array.from({ length: 5 }, (_, at): Op => ({ op: 'addShape', id: `t${at}`, label: `Table ${at}`, layer: 'Bakery kitchen', position: { x: at * 420, z: (at % 2) * 260 } })),
+        ...Array.from({ length: 4 }, (_, at): Op => ({ op: 'connect', from: `t${at}`, to: `t${at + 1}`, label: 'passes on' })),
+        ...more,
+      ]).doc
+    const said = (more: Op[], layerNames = true): number => sizeIn(smallWordsSaid(wide([{ op: 'setSettings', connectorFontSize: 8 }, ...more]), { ...PICTURE, flat: false, layerNames }))
+    const usual = said([])
+    expect(usual).toBeGreaterThan(8)
+    expect(said([{ op: 'setSettings', layerFontSize: 60 }])).toBeGreaterThan(usual)
+    expect(said([{ op: 'setSettings', showLayerPlanes: false }])).toBe(usual)
+    expect(said([], false)).toBeLessThan(usual)
+    // Whatever view the diagram opens with, a picture that asks for no camera is of the usual one.
+    expect(said([{ op: 'saveView', name: 'From the street', position: [4000, 2600, 600], target: [800, 200, 100], start: true }])).toBe(usual)
   })
 })

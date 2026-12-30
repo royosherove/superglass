@@ -185,11 +185,11 @@ describe('how large the plate of a name is', () => {
   it('is as large as its drawing says the names of its layers are, and larger still only where that is too small to read', () => {
     const sized = (size: number | undefined, pixels: number): number => namePlate(viewBasis(0, 55 * DEG), RECT, WIDE, () => pixels, WIDE, undefined, size).growth
     expect([sized(28, 1), sized(28, 2), sized(7, 2)]).toEqual([2, 2, 0.5])
-    // At 0.3 px a unit the usual size grows until it is read: a size under that grows as far, one over it is drawn as it is.
-    expect(sized(28, 0.3)).toBe(sized(undefined, 0.3))
-    expect(sized(70, 0.3)).toBe(5)
+    // At 0.3 px a unit the usual size grows until it is read: a size under that grows as far, one over it by the root of how many times the usual size it is.
+    expect(sized(7, 0.3)).toBe(sized(undefined, 0.3))
+    expect(sized(28, 0.3)).toBeCloseTo(sized(undefined, 0.3) * Math.SQRT2, 9)
     // The bound of the growth is no bound of the size that a drawing says.
-    expect(sized(14 * (TAB.maxGrowth + 4), 0.01)).toBe(TAB.maxGrowth + 4)
+    expect(sized(14 * 100, 0.01)).toBe(100)
     expect(TAB.fontSize).toBe(LAYER_TEXT_SIZE)
     for (const pixels of [0.01, 0.1, 0.3, 1, 2, 9]) expect(sized(TAB.fontSize, pixels)).toBe(sized(undefined, pixels))
   })

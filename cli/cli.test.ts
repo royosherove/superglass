@@ -302,6 +302,16 @@ describe('on a file, with no server', () => {
     expect(plain.out.trimEnd().split('\n')).toHaveLength(1)
   })
 
+  it('names an option that is for another format by the word that it was typed with, and the file is the one without it', async () => {
+    const plain = await arch3d(['export', file, '--format', 'svg', '--out', 'out/plain.svg'], { cwd: dir })
+    const asked = await arch3d(['export', file, '--format', 'svg', '--out', 'out/asked.svg', '--width', '800', '--option', 'pageSize=a4', '--option', 'quality=0.5'], { cwd: dir })
+    expect([plain.code, asked.code]).toEqual([EXIT.ok, EXIT.ok])
+    expect(await readFile(path.join(dir, 'out/asked.svg'), 'utf8')).toBe(await readFile(path.join(dir, 'out/plain.svg'), 'utf8'))
+    expect(asked.out.trimEnd().split('\n').slice(1)).toEqual([
+      '--width changed nothing: it is for png, jpeg, webp, mp4, webm and gif. Size this file with --scale. --option quality changed nothing: it is for jpeg, webp, mp4, webm and gif. --option pageSize changed nothing: it is for pdf. Size this file with --scale.',
+    ])
+  })
+
   it('shows --option layerNames=false in the help of export, and every option that the row of --option names is one that the page of the API has for an export', async () => {
     const help = (await arch3d(['export', '--help'], { cwd: dir })).out
     const from = help.indexOf('  --option <key=value>')

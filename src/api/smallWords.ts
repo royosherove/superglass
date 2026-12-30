@@ -1,10 +1,10 @@
 import { FIT_MARGIN } from '../geometry/fitMargin'
-import { basesOf, footprintBounds, leastAndMost, sheetRect } from '../model/geometry'
-import { layerHeights } from '../model/layerRoom'
+import { basesOf, footprintBounds, leastAndMost } from '../model/geometry'
 import { visibleEdges, visibleNodes } from '../model/layers'
 import { connectorTextSize, TEXT_SIZE_BOUNDS } from '../model/textSize'
 import type { ArchDocument, EdgeItem, Vec3 } from '../model/types'
-import { eyeOf } from './hiddenIn3d'
+import { fittedScale } from './fittedScale'
+import type { FittedPicture, ScaleAt } from './fittedScale'
 import { NAME_FLOOR } from './pictureNames'
 
 /**
@@ -14,11 +14,8 @@ import { NAME_FLOOR } from './pictureNames'
  * connector's words are taken where the middle between its two ends is.
  */
 
-export interface PictureTaken {
-  /** The size of the file, in pixels. */
-  width: number
-  height: number
-  /** The flat view from above, else the 3D view that the diagram opens with. */
+export interface PictureTaken extends FittedPicture {
+  /** The flat view from above, else the usual 3D view. */
   flat: boolean
   /** The largest side that a picture may be asked with. */
   most: number
@@ -28,9 +25,6 @@ export interface PictureTaken {
 const READ_FROM = 8
 /** Words that would have to be so many times as large are asked of a larger picture and not of the drawing. */
 const GROWS_AT_MOST = 3
-
-/** How many pixels one unit of the drawing takes where the words of a connector stand. */
-type ScaleAt = (at: Vec3) => number
 
 /** A picture is never larger than its size, less the margin on each side, over what it frames. */
 function flatScale(view: ArchDocument, { width, height }: PictureTaken): ScaleAt {
@@ -43,17 +37,6 @@ function flatScale(view: ArchDocument, { width, height }: PictureTaken): ScaleAt
   return () => scale
 }
 
-function scaleIn3d(view: ArchDocument, baseOf: ReturnType<typeof basesOf>, picture: PictureTaken): ScaleAt | null {
-  const corners = ({ minX, maxX, minZ, maxZ }: ReturnType<typeof footprintBounds>, y: number): Vec3[] => [minX, maxX].flatMap((x) => [minZ, maxZ].map((z) => ({ x, y, z })))
-  const places = visibleNodes(view).flatMap((node) => [0, node.kind === 'zone' || node.kind === 'text' ? 0 : node.size.height].flatMap((up) => corners(footprintBounds(node), baseOf(node) + up)))
-  if (view.settings.showLayerPlanes) {
-    const heights = layerHeights(view, view.settings.layerSpacing)
-    for (const layer of view.layers) if (layer.visible) places.push(...corners(sheetRect(view), heights.get(layer.id) ?? 0))
-  }
-  const eye = eyeOf(view, places, picture)
-  return eye && ((at) => eye.seen(at)?.scale ?? Infinity)
-}
-
 /**
  * One sentence on the smallest words of connectors in a picture: how high they are, and what makes them large
  * enough. Null where all of them can be read. `view`: the diagram that the picture is of, as the open content of a document.
@@ -62,7 +45,7 @@ export function smallWordsSaid(view: ArchDocument, picture: PictureTaken): strin
   const edges = visibleEdges(view).filter(({ label }) => label.trim() !== '')
   if (edges.length === 0) return null
   const baseOf = basesOf(view)
-  const scaleAt = picture.flat ? flatScale(view, picture) : scaleIn3d(view, baseOf, picture)
+  const scaleAt = picture.flat ? flatScale(view, picture) : fittedScale(view, picture)
   if (!scaleAt) return null
   const middle = ({ source, target }: EdgeItem): Vec3 => {
     const [a, b] = [view.nodes[source.nodeId], view.nodes[target.nodeId]]

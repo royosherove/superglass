@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { TAB } from '../src/scene/stage/sheets/tabSlide.ts'
+import { TAB } from '../src/geometry/layerNameTab.ts'
 import { RESET } from '../src/ui/settings/words.ts'
 import { drawnInSoftware, openApp, openSettingsHeading, toSettingsTab, viewAtRest } from './helpers.ts'
 import { SHEET_FIT_KEY, sheetsOfOneSize, WHOLE_DRAWING } from './sheetFit.ts'
