@@ -3,11 +3,10 @@ import { keepLayerNames, nameTabsOnStage } from '../../scene/stage/sheets/nameTa
 import { SHOWN } from '../../startEnd/flag/choice'
 import type { Shown } from '../../startEnd/flag/choice'
 import { browserKey, declaredKey, removeItem, savedFields, saveJson } from '../../store/browserMemory'
-import { useDoc } from '../../store/docStore'
 
 /**
- * A person's own choice of whether the names of the layers stay on the stage while the sheets are hidden, as this
- * browser keeps it: one object under one key. It is theirs and not the drawing's: nothing of it is saved in a
+ * A person's own choice of whether the layers have their names on the stage, as this browser
+ * keeps it: one object under one key. It is theirs and not the drawing's: nothing of it is saved in a
  * drawing, so a picture that the server makes has the names unless its request says `layerNames: false`.
  */
 
@@ -22,7 +21,7 @@ export const LAYER_NAMES_ON_LINE: Readonly<Record<Shown, string>> = { always: 'L
 /** Who draws by the choice: told whenever it changes, by Settings or by a picture whose request leaves the names out. */
 const readers = new Set<() => void>()
 
-/** What this browser keeps: the names go with the sheets only where it says so. */
+/** What this browser keeps: the names are gone only where it says so. */
 function kept(): Shown {
   const shown = savedFields(KEY)?.shown
   return SHOWN.find((choice) => choice.value === shown)?.value ?? USUAL
@@ -53,10 +52,10 @@ export function useLayerNamesShown(): Shown {
   return useSyncExternalStore(onLayerNamesChange, layerNamesShown)
 }
 
-/** Whether the name tabs of the open drawing's layers are on the stage, for a component of the stage: drawn again when the sheets or the choice turn. */
+/** Whether the layers have their name tabs on the stage, for a component of the stage: drawn again when the choice turns. */
 export function useNameTabsOnStage(): boolean {
   useLayerNamesShown()
-  return useDoc((s) => nameTabsOnStage(s.doc))
+  return nameTabsOnStage()
 }
 
 /** Whoever draws by the choice hears that it changed. */
@@ -74,7 +73,7 @@ if (typeof window !== 'undefined') {
   })
 }
 
-/** The choice from now on, at once: kept while the names go with the sheets, nothing kept once they stay, and whoever draws by it is told. */
+/** The choice from now on, at once: kept while the names are gone, nothing kept once they stay, and whoever draws by it is told. */
 export function chooseLayerNames(shown: Shown): void {
   if (shown === layerNamesShown()) return
   inUse = toStage(shown)

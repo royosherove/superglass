@@ -200,7 +200,7 @@ describe('superglass connect-agent', () => {
     expect(tools?.note).not.toContain('MCP settings')
   })
 
-  it.each(['docs/mcp.md', 'skills/superglass/reference.md'])('%s names no settings file for Kiro or Codex: where a page comes to name one, the entry names it too', async (file) => {
+  it.each(['docs/mcp.md', 'skills/superglass/mcp-tools.md'])('%s names no settings file for Kiro or Codex: where a page comes to name one, the entry names it too', async (file) => {
     expect(await readFile(path.join(packageRoot(), file), 'utf8')).not.toMatch(/(Kiro|Codex)[^.\n]*`[^`\n]*\.(json|toml)`/)
   })
 

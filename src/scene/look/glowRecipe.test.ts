@@ -13,7 +13,7 @@ import { haloWearersOf } from './wearers'
  * held against the bound of the stage.
  */
 
-const PAGES = ['docs/api.md', 'skills/superglass/reference.md']
+const PAGES = ['docs/api.md', 'skills/superglass/connector-operations.md']
 
 const read = (file: string): string => readFileSync(fileURLToPath(new URL(`../../../${file}`, import.meta.url)), 'utf8')
 

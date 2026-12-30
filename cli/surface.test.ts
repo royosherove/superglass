@@ -393,8 +393,11 @@ describe('superglass export --what', () => {
       ['perLayer', '--per-layer', BY_KEY('perLayer')],
       ['duration', '--duration', BY_KEY('duration')],
       ['fps', '--fps', BY_KEY('fps')],
+      ['layerNames', BY_KEY('layerNames'), BY_KEY('layerNames')],
+      ['sheets', BY_KEY('sheets'), BY_KEY('sheets')],
+      ['base', BY_KEY('base'), BY_KEY('base')],
     ]
-    expect(flags).toHaveLength(13)
+    expect(flags).toHaveLength(16)
     for (const [key, inExport, inScreenshot] of flags) {
       const refused = `A tin whistle takes no "options.${key}": leave "options.${key}" out.`
       const typedAs = (flag: string): string => `A tin whistle takes no ${flag}: leave ${flag} out.`

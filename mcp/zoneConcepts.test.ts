@@ -70,6 +70,15 @@ afterAll(async () => {
   await rm(dir, { recursive: true, force: true })
 })
 
+describe('get_catalogue, of a picture that has no sign to colour', () => {
+  it('says so in the row, and once below which field colours the picture', async () => {
+    const vans = await asked(outside, { search: 'delivery van' })
+    expect(vans).toMatch(/^- everyday-van \(picture, no sign, \S+, #\w{6}\): /m)
+    expect(times(vans, '"fill" colours it.')).toBe(1)
+    expect(await asked(outside, { search: 'sandbox' })).not.toContain('no sign, ')
+  })
+})
+
 describe('get_catalogue with no arguments, of the concepts that are drawn as zones', () => {
   it('says (zone) after the id of each such concept, in the line of its section, and after no other id', async () => {
     const overview = await asked(outside)

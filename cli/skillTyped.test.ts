@@ -41,7 +41,7 @@ describe('what the skill tells an agent to type', () => {
     const made = Object.entries(exportOptions({ values, positionals: [] }, 'export'))
     expect(made).toHaveLength(flags.length)
 
-    const paragraphs = page('reference.md')
+    const paragraphs = page('export-options.md')
       .split('\n\n')
       .map((paragraph) => paragraph.replace(/\s+/g, ' '))
     const paragraph = paragraphs.find((text) => !text.startsWith('|') && flags.every((flag) => text.includes(`\`${flag}\``))) ?? ''

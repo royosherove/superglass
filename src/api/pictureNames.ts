@@ -38,6 +38,8 @@ export const labelLineWidth = (line: string, size: number): number => lineWidth(
 
 /** The size of the picture `screenshot_diagram` and `superglass screenshot` take unless one is given. */
 export const PICTURE_SIZE = { width: 1600, height: 1000 }
+/** The least height of letters that can be read, in pixels. */
+export { NAME_FLOOR }
 
 /**
  * The corners of the names that lie under their shapes, as the frame of a picture counts them: with the line of

@@ -5,16 +5,21 @@ import type { WroteExport } from './server'
 /** A file of three bytes that Node made of the diagram, and what a case says otherwise. */
 const wrote = (over: Partial<WroteExport> & { said?: string; phase?: string } = {}): string[] => {
   const { said, phase, ...rest } = over
-  return exportLines({ target: '/srv/yard/exports/kiln.svg', format: 'svg', kind: undefined, file: { bytes: new Uint8Array(3), renderer: 'node', said, phase }, handedBack: true, ofPhase: false, part: [], ...rest })
+  return exportLines({ target: '/srv/yard/exports/kiln.svg', format: 'svg', kind: undefined, file: { bytes: new Uint8Array(3), renderer: 'node', said, phase }, handedBack: true, ofPhase: false, part: [], unused: [], ...rest })
 }
 
 const WROTE = 'Wrote /srv/yard/exports/kiln.svg (svg, 3 bytes, rendered in Node).'
 
 describe('what the export tool says of the file it wrote', () => {
+  it('says under the file where the camera of a picture stands', () => {
+    const file = { bytes: new Uint8Array(3), renderer: 'browser', camera: 'Taken from the usual view.' } as const
+    expect(exportLines({ target: '/srv/yard/kiln.png', format: 'png', kind: undefined, file, handedBack: false, ofPhase: false, part: [], unused: [] })).toEqual([expect.stringMatching(/^Wrote /), 'Taken from the usual view.'])
+  })
+
   it('is one line for the diagram: where the file stands, how large it is and who made it', () => {
     expect(wrote()).toEqual([WROTE])
     expect(wrote({ kind: 'diagram', said: 'Two stored pictures are not here.', phase: 'Pilot' })).toEqual([WROTE])
-    expect(exportLines({ target: '/srv/yard/kiln.png', format: 'png', kind: undefined, file: { bytes: new Uint8Array(3), renderer: 'browser' }, handedBack: false, ofPhase: false, part: [] })).toEqual([
+    expect(exportLines({ target: '/srv/yard/kiln.png', format: 'png', kind: undefined, file: { bytes: new Uint8Array(3), renderer: 'browser' }, handedBack: false, ofPhase: false, part: [], unused: [] })).toEqual([
       'Wrote /srv/yard/kiln.png (png, 3 bytes, rendered by the app in headless Chromium).',
     ])
   })

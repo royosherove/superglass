@@ -155,7 +155,7 @@ import { namesShape, type StepRefList } from '../model/stepFields'
 import { readingOrder } from '../commands/navigate'
 import { changeMark } from '../workMark/marked'
 import type { MarkChange } from '../workMark/marked'
-import { asTextSizeField, boundMetBy, SHAPE_TEXT_SIZE, TEXT_SIZE_BOUNDS, TEXT_SIZE_FIELD, withShapeTextSize } from '../model/textSize'
+import { asTextSizeField, boundMetBy, newShapeTextSize, SHAPE_TEXT_SIZE, TEXT_SIZE_BOUNDS, TEXT_SIZE_FIELD, withShapeTextSize } from '../model/textSize'
 import type { TextSizeBound } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
 import { cleanText, count as counted, FACTORY_LIMITS, isFactName, isOutcomeName, isUsableId as fileKeepsId, LIMITS, writtenTooLong } from '../model/validate'
@@ -257,6 +257,7 @@ import { pictureOnShapes } from './pictureOnShapes'
 import type { PictureOnShapes } from './pictureOnShapes'
 import { readConnectorFilter, readShapeFilter } from './filterRead'
 import { layersPutOver } from './layersPutOver'
+import { crowdedIn3d } from './roomIn3d'
 import { barsLeftSaid, layoutDiagram, pastAFile, sankeysStanding, ZONE_PADDING, ZONE_TITLE, ZONES_DEEP_AT_MOST, ZonesTooDeep } from './layout'
 import { noRoom, placeShapes, ROOM_WORK_AT_MOST, tooLong, zoneFinder } from './layoutShapes'
 import { colourSaid, colourSample, readColourMeanings } from './colourLegendRows'
@@ -372,7 +373,7 @@ import { ceilTo, spotsOfALayer } from './nextFreeSpot'
 import type { SpotsOfALayer, SpotsTold } from './nextFreeSpot'
 import type { MovieMode, MovieShape } from '../model/movie'
 import { innerDiagram, keptExtensionRefused, packSetNotHere } from './view'
-import type { LayoutDirection, LayoutOptions, LayoutOutcome, LeftToFix } from './layout'
+import type { Gaps, LayoutDirection, LayoutOptions, LayoutOutcome, LeftToFix } from './layout'
 import type { LayoutStrategy } from './layoutStrategies'
 import { setNotationBy } from './turnNotation'
 import type { NotationDoor } from './turnNotation'
@@ -1099,6 +1100,8 @@ export interface SetSettingsOp {
   connectorFontSize?: number | null
   /** The size of the text on the shapes of the drawing, 6 to 200, as the size of the name on a plain box: every text on every shape gets larger or smaller by the same share; null goes back to the usual size. */
   shapeFontSize?: number | null
+  /** The size of the name of every layer beside its sheet in the 3D view, 1 to 1000; null goes back to the usual size. */
+  layerFontSize?: number | null
   /**
    * The picture of the canvas, a PNG, JPEG, GIF or WebP: an id of the drawing's files, or the card an upload
    * answered (with `data` where the bytes travel inside it, up to 2 MB). It repeats behind the drawing, over the
@@ -1821,6 +1824,8 @@ export interface OpResult {
   rerouted?: ID[]
   /** layout: connectors that were given bend points round what stood in their way; absent where none was. */
   bent?: ID[]
+  /** layout: the gaps it took so that nothing is hidden in 3D, where the usual ones left that; absent where they did not. */
+  spacing?: Gaps
   /** layout: connectors whose words it moved along the line, clear of a shape; absent where none was. */
   labelsMoved?: ID[]
   /** layout: the first connectors of moved shapes of which a side went back to automatic; absent where none did. */
@@ -3393,7 +3398,7 @@ function withMarkColour(c: Context, node: NodeItem, style: Partial<NodeStyle>): 
   sayOfIcon(
     c,
     'mark',
-    `${nameShape(node)} has no mark drawn on it (a mark is the sign of an icon tile, or a picture's own drawing): "style.markColor" was left out.`,
+    `${nameShape(node)} has no mark drawn on it (a mark is the sign of an icon tile, or a picture's own drawing): "style.markColor" was left out. "fill" colours the shape and "textColor" its name.`,
     (more) => `and on ${more} more ${more === 1 ? 'shape' : 'shapes'} with no mark "style.markColor" was left out.`,
   )
   const { markColor: _leftOut, ...rest } = style
@@ -4602,6 +4607,7 @@ function layLegend(c: Context, scope: Scope, { colours, things: sent, fills, con
   const went = stood.shapes.length > 0 ? HANDLERS.removeShape(c, new Fields({ shapes: stood.shapes }, c.fail), scope) : null
   const inUse = lineLegendRows(asItStands(scope.content))
   const told = new Set(things.map(({ sample }) => sample))
+  const letters = newShapeTextSize(LEGEND_TEXT_SIZE, c.doc.settings)
   // A style whose line stands in a row of its own, with words of whoever sent it, is not listed a second time.
   const { rows: lines, unlisted } = inUse.rows.length >= linesFrom(colours !== null, things, connectors) ? { ...inUse, rows: inUse.rows.filter(({ sample }) => !told.has(sample)) } : { rows: [], unlisted: 0 }
   if (!colours && things.length === 0 && lines.length === 0) c.fail(`${scope.where} has no connector for a legend to list (the bands of a Sankey are not listed). Draw one with connect, then send addLegend again.`)
@@ -4609,10 +4615,10 @@ function layLegend(c: Context, scope: Scope, { colours, things: sent, fills, con
     ...(colours ?? []).map(({ colour, words }) => {
       // The sample is painted as the shapes of the colour are drawn, in the look of the drawing.
       const { fill, line } = fillNamed(fills, colour)?.seen ?? { fill: colour }
-      return { words, sample: colourSample(colour, line), style: { fill }, sampleRoom: LEGEND_SAMPLE, room: legendWordsRoom(words), of: 'colour' as const }
+      return { words, sample: colourSample(colour, line), style: { fill }, sampleRoom: LEGEND_SAMPLE, room: legendWordsRoom(words, letters), of: 'colour' as const }
     }),
-    ...things.map(({ of, words, sample, room }) => ({ words, sample, style: undefined, sampleRoom: room, room: legendWordsRoom(words), of })),
-    ...lines.map(({ words, sample }) => ({ words, sample, style: undefined, sampleRoom: LEGEND_SAMPLE, room: colours || things.length > 0 ? legendWordsRoom(words) : legendTextRoom(words.length), of: 'sample' as const })),
+    ...things.map(({ of, words, sample, room }) => ({ words, sample, style: undefined, sampleRoom: room, room: legendWordsRoom(words, letters), of })),
+    ...lines.map(({ words, sample }) => ({ words, sample, style: undefined, sampleRoom: LEGEND_SAMPLE, room: colours || things.length > 0 ? legendWordsRoom(words, letters) : legendTextRoom(words.length, letters), of: 'sample' as const })),
   ]
   const shapes = 1 + 2 * rows.length
   const inAll = heldInAll(c.doc).shapes + shapes
@@ -4657,7 +4663,8 @@ function layLegend(c: Context, scope: Scope, { colours, things: sent, fills, con
     ids.push(made(alone(), { id: sample, ...drawn, ...(row.style && { style: row.style }), position: at(places.rows[index].sample) }))
     // The small picture of a shape wears its look, as the drawing has it, and nothing of what the shape means.
     if (typeof row.sample !== 'string') Object.assign(scope.content.nodes[sample], row.sample, { label: '' })
-    ids.push(made(alone(), { id: wears.rows[index].text, kind: 'text', label: row.words, size: texts[index], style: { fontSize: LEGEND_TEXT_SIZE, bold: false }, position: at(places.rows[index].text) }))
+    // Flat, whichever way the names of the drawing face: turned to the camera, the words would leave the line of their sample.
+    ids.push(made(alone(), { id: wears.rows[index].text, kind: 'text', label: row.words, size: texts[index], style: { fontSize: letters, bold: false, labelMode: 'flat' }, position: at(places.rows[index].text) }))
   })
   // The texts joined no table: an addShape that follows reads the labels of the diagram anew, and its footprints.
   c.labelled.delete(scope.content)
@@ -8106,6 +8113,7 @@ const setSettings: Handler = (c, f, scope) => {
   const dimLevel = dimLevelAsked(c, f)
   const connectorFontSize = f.isNull('connectorFontSize') ? null : f.number('connectorFontSize', TEXT_SIZE_BOUNDS.least, TEXT_SIZE_BOUNDS.most)
   const shapeFontSize = shapeFontSizeAsked(f)
+  const layerFontSize = f.isNull('layerFontSize') ? null : f.number('layerFontSize', TEXT_SIZE_BOUNDS.least, TEXT_SIZE_BOUNDS.most)
   const layCanvasPicture = canvasPictureAsked(c, f)
   const canvasGradient = canvasGradientAsked(c, f, background)
   const { speed, maxPackets, seed, showCounters } = f.inside('sim', simRead) ?? {}
@@ -8177,6 +8185,8 @@ const setSettings: Handler = (c, f, scope) => {
   else if (dimLevel !== undefined) settings.dimLevel = dimLevel
   if (connectorFontSize === null) delete settings.connectorFontSize
   else if (connectorFontSize !== undefined) settings.connectorFontSize = connectorFontSize
+  if (layerFontSize === null) delete settings.layerFontSize
+  else if (layerFontSize !== undefined) settings.layerFontSize = layerFontSize
   // After every other field, so that the brand is read on the canvas that this operation leaves; a look is laid over it.
   const brandSaid = brand && layBrand(c, f, scope, brand)
   settings = c.doc.settings
@@ -9183,6 +9193,17 @@ const layout: Handler = (c, f, scope) => {
   }
   const orders = ordersIn(c.doc, scope.diagramId, BATCH_ORDERS_WORK_AT_MOST - c.arranging.tries, (units) => void (c.arranging.tries += units))
   const spaced = { grid: c.doc.settings.gridSize, direction, strategy, rankGap, nodeGap, orders, stacked: c.doc.settings.layersApart === true }
+  // Gaps that somebody wrote are kept as they are, and so is what a layer or some shapes stand beside.
+  const crowded = (arranged: DiagramContent): number => {
+    c.arranging.work += Object.keys(arranged.nodes).length ** 2
+    const view = { ...c.doc, ...contentOf(arranged), layers: [...arranged.layers], diagrams: undefined, openDiagramId: null, trail: [] }
+    // The batch may take the empty first layer out at its end, and the layers over it then stand lower.
+    const things = thingsOnLayers(view.nodes)
+    const first = view.layers.find((layer) => !things[layer.id] && looksLikeFirstLayer(layer))
+    if (first) dropFirstLayer(view, first)
+    return crowdedIn3d(view)
+  }
+  const roomy = rankGap === undefined && nodeGap === undefined && (reference === undefined || reference === 'all')
   const answer = { op: 'layout' as const, ...(strategy && { strategy }) }
   // The layout cannot count what it leaves: that takes the document, and the sides the connectors get afterwards.
   const counted = leftToFixIn(c.doc, scope.diagramId, budgetOf(c), SIDES_WORK_AT_MOST)
@@ -9192,7 +9213,7 @@ const layout: Handler = (c, f, scope) => {
   }
   const named = written === undefined ? undefined : arrangeNamed(c, scope, written, spaced, leftToFix)
   const layers = named?.layers ?? (reference === undefined || reference === 'all' ? scope.content.layers : [resolveLayer(c, scope, reference, 'layer')])
-  const options = { ...spaced, layerIds: layers.map((l) => l.id) }
+  const options = { ...spaced, layerIds: layers.map((l) => l.id), ...(roomy && { crowded }) }
   // The arranger says in a form of its own that zones stand too deep inside one another: here it is a refusal like every other.
   const arrangedIn = (content: DiagramContent): LayoutOutcome => {
     try {
@@ -9266,7 +9287,7 @@ const layout: Handler = (c, f, scope) => {
     if (findings.length > FINDINGS_SHOWN) c.warn(`and ${findings.length - FINDINGS_SHOWN} more: the check lists them all.`)
   }
   const sidesReset = reset.length > 0 ? { sidesReset: reset.slice(0, FINDINGS_SHOWN), sidesResetCount: reset.length } : {}
-  return { ...answer, ids: outcome.moved, layers: layers.map((l) => l.id), findings: findings.length, rerouted: [...new Set([...rerouted, ...sided])], ...(bent.length > 0 && { bent }), ...(labelsMoved.length > 0 && { labelsMoved }), ...sidesReset, ...(named && { say: named.say }) }
+  return { ...answer, ids: outcome.moved, layers: layers.map((l) => l.id), findings: findings.length, rerouted: [...new Set([...rerouted, ...sided])], ...(bent.length > 0 && { bent }), ...(labelsMoved.length > 0 && { labelsMoved }), ...sidesReset, ...(outcome.gaps && { spacing: outcome.gaps }), ...(named && { say: named.say }) }
 }
 
 /** Carries one operation of a plan out, as if the batch had sent it. */
@@ -9281,8 +9302,8 @@ const fix: Handler = (c, f, scope) => {
   if (asked.everywhere && scope.diagramId !== null) c.fail(EVERYWHERE_NAMES_NONE)
   if (c.fixing.spent) c.fail(TOO_MUCH_FIXING)
   const fixing = planFix(c.doc, asked, scope.diagramId, c.fixing)
-  const { cures, operations, left, before, ended } = fixing.plan
-  for (const operation of operations) carryOut(c, operation)
+  const { cures, operations, apart = [], left, before, ended } = fixing.plan
+  for (const operation of [...operations, ...apart]) carryOut(c, operation)
   // What stays is said here, with its reason: the end of the batch does not name the operation again.
   if (asked.everywhere) c.leftByLayout.clear()
   else c.leftByLayout.delete(scope.diagramId)
@@ -9290,7 +9311,7 @@ const fix: Handler = (c, f, scope) => {
   const stays = staying(fixing, asked)
   for (const line of said.left) c.warn(line)
   const removedLayers = cures.flatMap((cure) => (cure.way === 'layer' ? [cure.layer] : []))
-  const changed = new Set(cures.flatMap((cure) => (cure.way === 'layer' ? [] : [cure.connector])))
+  const changed = new Set([...cures.flatMap((cure) => (cure.way === 'layer' ? [] : [cure.connector])), ...apart.map(({ connector }) => connector)])
   return { op: 'fix', ids: [...changed], ...(removedLayers.length > 0 && { removedLayers }), fixed: before - left.length, ...(stays !== undefined && { findings: stays }), ...(ended && { ended }), say: said.say }
 }
 

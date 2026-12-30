@@ -24,8 +24,8 @@ const TAB = '.k-dialog.settings .settings__panel:not([hidden])'
 const HEADING = `${TAB} [data-settings-heading="thisDrawing"]`
 const LINE = `${HEADING} > .settings__part-line`
 const SENTENCE = `${HEADING} .settings__flag-whose`
-/** The three parts behind the heading and the last line of the tab. */
-const BEHIND = ['drawingLook', 'shapeTextSize', 'lineTextSize'].map((part) => `${TAB} [data-settings-part="${part}"]`)
+/** The four parts behind the heading and the last line of the tab. */
+const BEHIND = ['drawingLook', 'shapeTextSize', 'lineTextSize', 'layerTextSize'].map((part) => `${TAB} [data-settings-part="${part}"]`)
 const LAST_LINE = `${TAB} > :last-child`
 /** Where the browser keeps the size of the interface's text, and the largest of the sizes. */
 const KEPT_SIZE = 'superglass.textSize'
@@ -99,8 +99,12 @@ async function opensAtThisDrawing(page: Page): Promise<void> {
   await expect(settings.getByRole('button', { name: THE_3D_VIEW, exact: true })).toHaveAttribute('aria-expanded', 'false')
   await expect(page.locator(SENTENCE).first()).toHaveText(SAVED_WITH_THE_DRAWING)
   // With the heading open the tab is longer than its room at every text size: the heading comes as near its top as the tab scrolls, so the line, its
-  // sentence, the three parts behind it and the last line of the tab are all in sight.
-  expect(await wholeInside(page, TAB, [LINE, SENTENCE, ...BEHIND, LAST_LINE])).toEqual([true, true, true, true, true, true])
+  // sentence and the first three parts behind it are in sight. The fourth and the last line of the tab are a turn of the wheel away.
+  expect(await wholeInside(page, TAB, [LINE, SENTENCE, ...BEHIND.slice(0, 3)])).toEqual([true, true, true, true, true])
+  const top = await page.locator(TAB).evaluate((tab) => tab.scrollTop)
+  await page.locator(LAST_LINE).evaluate((last) => last.scrollIntoView({ block: 'end' }))
+  expect(await wholeInside(page, TAB, [BEHIND[3], LAST_LINE])).toEqual([true, true])
+  await page.locator(TAB).evaluate((tab, was) => tab.scrollTo({ top: was, behavior: 'instant' }), top)
 }
 
 for (const app of ['basic', 'factory'] as const) {

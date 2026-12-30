@@ -477,7 +477,7 @@ describe('the states that the looks of "steps" given whole give, said back', () 
 
 describe('the example of a list of looks', () => {
   it('shows a state in the refusal and in the page of the agent skill, and is taken as it is written', () => {
-    expect(readFileSync(new URL('../../skills/superglass/factories.md', import.meta.url), 'utf8')).toContain(`\`${LOOKS_EXAMPLE}\``)
+    expect(readFileSync(new URL('../../skills/superglass/run-a-factory.md', import.meta.url), 'utf8')).toContain(`\`${LOOKS_EXAMPLE}\``)
     const doc = applyOps(ticketLine(), [{ op: 'addShape', label: 'Account A' }]).doc
     const looks = JSON.parse(LOOKS_EXAMPLE)
     const applied = applyOps(doc, [{ op: 'setScenario', scenario: NAME, setStep: { step: 'st3', looks } }])

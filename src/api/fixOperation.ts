@@ -120,7 +120,7 @@ export interface Fixing {
 export function planFix(doc: ArchDocument, { everywhere, kinds }: FixAsked, diagram: ID | null, steps: CheckSteps): Fixing {
   steps.count(STEPS_OF_A_FIX)
   const subs = subDiagramsOf(doc)
-  const plan = planCures(doc, { ...(everywhere ? {} : { diagram }), kinds, steps })
+  const plan = planCures(doc, { ...(everywhere ? {} : { diagram }), kinds, apart: true, steps })
   if (everywhere || diagram !== null || Object.keys(subs).length === 0) return { plan }
   // The diagrams inside shapes alone: under a main diagram with nothing in it.
   const inside = withoutPictures({ ...doc, ...contentOf(newSubDiagram('')) })
@@ -186,14 +186,15 @@ function leftSaid({ cures, left, ended }: CurePlan, asked: FixAsked, diagram: ID
 
 /** What a `fix` says of what it did: one text, and a line for each reason why something stays. */
 export function fixSays({ plan, elsewhere }: Fixing, asked: FixAsked, diagram: ID | null): { say: string; left: string[] } {
-  const { cures, left, before } = plan
+  const { cures, apart = [], left, before } = plan
   const found = `${things(before)} that the check found`
   const fixed = before - left.length
   const said: string[] = []
   if (staying({ plan }, asked) === undefined) said.push(`Nothing was changed, and how much there is to fix is not known: this fix came to its bound first${before > 0 ? `, with ${things(before)} found` : ''}.`)
   else if (fixed > 0) said.push(`Fixed ${fixed} of ${found}; no shape moved and no word changed.`, ...cured(cures))
   else if (before > 0) said.push(`Nothing was changed: ${left.some(({ why }) => why !== 'shape' && why !== 'layers' && why !== 'no-way') ? `${found} ${before === 1 ? 'stays' : 'stay'}` : before === 1 ? `the one thing that the check found cannot be fixed with no shape moved` : `none of the ${found} can be fixed with no shape moved`}.`)
-  else said.push(`Nothing to fix: the check finds nothing ${asked.everywhere ? 'in any diagram' : diagram === null ? 'in the main diagram' : `in ${diagram}`}.`)
+  else if (apart.length === 0) said.push(`Nothing to fix: the check finds nothing ${asked.everywhere ? 'in any diagram' : diagram === null ? 'in the main diagram' : `in ${diagram}`}.`)
+  if (apart.length > 0) said.push(`Label moved away from one that it read as one with: ${ids(apart.map(({ connector }) => connector))}.`)
   if (elsewhere?.found.length) said.push(`${elsewhere.whole ? '' : 'At least '}${elsewhere.found.length} more in ${ids(elsewhere.found.flatMap((finding) => finding.diagram ?? []))}: ${again('everywhere')}.`)
   else if (elsewhere && !elsewhere.whole) said.push('Not every diagram inside a shape was looked at.')
   return { say: said.join(' '), left: leftSaid(plan, asked, diagram) }

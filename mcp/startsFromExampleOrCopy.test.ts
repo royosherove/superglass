@@ -117,7 +117,7 @@ describe('create_diagram with "example": what the tool says of the key', () => {
     expect(tool?.description?.split('\n').slice(-4)).toEqual([EXAMPLE.tool, COPY_OF.tool, FROM_FILE.tool, FROM_DRAWIO.tool])
   })
 
-  it.each(['docs/mcp.md', 'skills/superglass/reference.md'])('%s names the two keys in the row of the tool', async (page) => {
+  it.each(['docs/mcp.md', 'skills/superglass/mcp-tools.md'])('%s names the two keys in the row of the tool', async (page) => {
     const row = (await readFile(new URL(`../${page}`, import.meta.url), 'utf8')).split('\n').find((line) => line.startsWith('| `create_diagram`'))
     for (const key of ['`example?`', '`copyOf?`']) expect(row).toContain(key)
   })

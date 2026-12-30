@@ -396,6 +396,6 @@ describe('superglass new --help: --from among what a diagram is made from', () =
     for (const { name, endings } of READ) expect(row).toContain(`${name} files (${endings.map((ending) => `\`${ending}\``).join(', ')})`)
     expect(row).toContain('told from its first bytes')
     expect(await page('docs/cli.md')).toContain('| `new --from …` | `{ from, format, parts, partsNotRead, leftOut, made }`')
-    expect(await page('skills/superglass/reference.md')).toContain('`new --from <file>` makes a new diagram from a file of another diagram tool')
+    expect(await page('skills/superglass/run-and-commands.md')).toContain('`new --from <file>` makes a new diagram from a file of another diagram tool')
   })
 })

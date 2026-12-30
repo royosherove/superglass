@@ -258,17 +258,17 @@ describe('how the page reaches an agent', () => {
   })
 
   /** The part of the reference under a heading, up to the next heading of its rank. */
-  const under = (heading: string): string => pageOf('reference.md').split(`\n## ${heading}\n`)[1]?.split('\n## ')[0] ?? ''
+  const under = (file: string, heading: string): string => pageOf(file).split(`\n## ${heading}\n`)[1]?.split('\n## ')[0] ?? ''
 
   it('the reference has one row for the command in its list of commands, with every option of the command, and it sends to the page', () => {
-    const rows = under('The command line').split('\n').filter((line) => line.startsWith(`| \`${embedCommand.name} `))
+    const rows = under('run-and-commands.md', 'The command line').split('\n').filter((line) => line.startsWith(`| \`${embedCommand.name} `))
     expect(rows).toHaveLength(1)
     expect(Object.keys(embedCommand.options ?? {}).filter((option) => !rows[0].includes(`--${option}`))).toEqual([])
     expect(rows[0]).toContain(`\`${FILE}\``)
   })
 
   it('the row of the tool in the reference sends to the page', () => {
-    const rows = under('The MCP tools').split('\n').filter((line) => line.startsWith(`| \`${TOOL}\` |`))
+    const rows = under('mcp-tools.md', 'The MCP tools').split('\n').filter((line) => line.startsWith(`| \`${TOOL}\` |`))
     expect(rows).toHaveLength(1)
     expect(rows[0]).toContain(`\`${FILE}\``)
   })

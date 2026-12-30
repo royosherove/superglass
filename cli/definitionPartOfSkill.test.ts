@@ -12,7 +12,7 @@ import { importer } from '../src/import/definition'
 import type { ArchDocument } from '../src/model/types'
 import { FACTORY_LIMITS } from '../src/model/validate'
 import { SAMPLES } from '../src/samples'
-import { anchorOf, onOneLine, partUnder, read } from '../src/testing/pages'
+import { onOneLine, partUnder, read } from '../src/testing/pages'
 import { SAVE_TITLE } from '../src/ui/definition/saveWords'
 
 /**
@@ -22,7 +22,7 @@ import { SAVE_TITLE } from '../src/ui/definition/saveWords'
  */
 
 const HEADING = 'A factory definition: slots and what they need'
-const PAGE = read('skills/superglass/reference.md')
+const PAGE = read('skills/superglass/factory-definition.md')
 const PART = partUnder(PAGE, HEADING)
 const SAID = onOneLine(PART)
 
@@ -45,11 +45,11 @@ const everyNeed = (map: DefinitionMap): Set<string> => new Set([...Object.values
 const needsFor = (map: DefinitionMap, is: string): Need[] => Object.values(allowedNeeds(map, is)).flat()
 
 describe('the part of the skill on a factory definition', () => {
-  it('stands under its heading after the catalogue of concepts, and the list of contents and SKILL.md lead to it', () => {
+  it('stands under its heading in a page of its own, and the list of pages and SKILL.md lead to it', () => {
     expect(PART).not.toBe('')
-    expect(PAGE.indexOf(`\n## ${HEADING}\n`)).toBeGreaterThan(PAGE.indexOf('\n## Shapes: the concept catalogue\n'))
-    expect(PAGE.split('\n')).toContain(`- [${HEADING}](#${anchorOf(HEADING)})`)
-    expect(read('skills/superglass/SKILL.md')).toContain(`\`reference.md\`, "${HEADING}"`)
+    expect(PAGE).toContain(`\n## ${HEADING}\n`)
+    expect(read('skills/superglass/reference.md')).toContain('\n| `factory-definition.md` | ')
+    expect(read('skills/superglass/SKILL.md')).toContain('`factory-definition.md`')
   })
 
   it('has one list of operations, 16 at the most, that applies as written', () => {

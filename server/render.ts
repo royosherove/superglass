@@ -2,7 +2,9 @@ import type { Browser, BrowserContext } from 'playwright-core'
 import { describeFactory, FACTORY_LENS_IDS, FactoryRequestError, readFollow, scenarioNamed, whatWasTriedAsking, workAsked, workedOutInSlices, workToFollow } from '../src/api'
 import type { RunWanted, UiAction, UiFactoryLens, UiFactoryView, UiFollow } from '../src/api'
 import { withUnreached } from '../src/api/factoryText'
+import { CLEAREST } from '../src/api/clearestView'
 import { placeInLine, REQUEST_SECONDS } from '../src/api/inTurn'
+import { smallWordsSaid } from '../src/api/smallWords'
 import { definitionFileOf, saidWithFile } from '../src/api/definitionFile'
 import { AskedError, insideAsked, insideNamed, MAIN_DIAGRAM } from '../src/api/asked'
 import { asPlainBlock } from '../src/api/plainBlock'
@@ -34,6 +36,7 @@ import { FONT_NAME_HOLDS, fontName } from '../src/model/deckFont'
 import { diagramAsDocument, flattenToRoot } from '../src/model/diagrams'
 import { fileEndWritten } from '../src/model/fileEnds'
 import { hasLoad, isTour } from '../src/model/factory'
+import { pictureSize } from '../src/files/pictureSize'
 import { laidApart } from '../src/model/layersApart'
 import type { LaidCopy } from '../src/model/layersApart'
 import { cutTo } from '../src/model/line'
@@ -52,6 +55,8 @@ import { byLastName, wholeForLog } from './pathFromWorkspace'
 import { isTakeName, listTakes } from './recordings'
 import { folderListed, recordingsListed, recordingToFilm } from './recordingsOfDrawing'
 import type { KeptBy } from './recordingsOfDrawing'
+import { cameraTaken } from './clearestCamera'
+import { optionsUnused } from './optionsUnused'
 import { cameraDrawsFile, drawnFlat, isFlatView, isLabelsAsked, isProjection, layerNamesForPage, LAYERS_APART_IS_FLAT, namesForPage, PROJECTION_NEEDS_A_CAMERA, projectionForPage, withLabelsAsked, withLayersApart } from './pictureNames'
 import type { LabelsAsked } from './pictureNames'
 import { DOCUMENT_VISITS_AT_MOST, documentRefused, OUTGREW } from '../src/api/document/asks'
@@ -231,8 +236,8 @@ export interface ExportRequestOptions {
    */
   labelMode?: LabelsAsked
   /**
-   * 3D pictures of a diagram whose layer sheets are hidden: `false` leaves the names of the layers out, and the
-   * picture closes in on the shapes. It is of this one picture: nothing of the diagram changes. Default true.
+   * 3D pictures, clips and models, and flat files with the layers laid apart: `false` leaves the names of the layers
+   * out, and a picture closes in on what is left. It is of this one file: nothing of the diagram changes. Default true.
    */
   layerNames?: boolean
   /**
@@ -304,6 +309,8 @@ export interface ExportedFile {
   only?: number
   /** A file that was asked with `options.phase`: the name of the phase that it is of. Whoever asked reads by it that the option was taken. */
   phase?: string
+  /** Where the camera of a picture stands, or could: a picture that asked for the clearest view, or one from the usual view that hides more than that would. */
+  camera?: string
 }
 
 /** Thrown when an export cannot be done. `status` is the HTTP status it maps to. */
@@ -544,7 +551,7 @@ function workOfProcess(): number {
   return (user + system) / 1000
 }
 
-const PRESET_VIEWS = ['iso', 'top', 'front', 'side']
+const PRESET_VIEWS = ['iso', 'top', 'front', 'side', CLEAREST]
 /** Said where a file without the numbers of its run is asked of a run whose file is those numbers. */
 const NUMBERS_ARE_THE_RUN = '"options.runNumbers" is of a story: a file of a load, of results, of a trace or of a bottleneck is the numbers of its run. Leave it out, or ask for a step ("options.beat") or for "what": "story".'
 /** The options that put a run on the stage of a picture or a video. */
@@ -1394,6 +1401,21 @@ function viewAsked(root: ArchDocument, options: ExportRequestOptions): Parameter
   return { mode: options.mode, camera: options.view, views }
 }
 
+/**
+ * What is said of the words of connectors that a picture of a diagram draws too small to read, or null. A camera
+ * that was asked for and a picture that closes in on some shapes are not reckoned: only the page knows how near
+ * those look. `only`: the shapes that the picture shows alone.
+ */
+function smallWordsIn(doc: ArchDocument, format: ExportFormat, options: ExportRequestOptions, bytes: Uint8Array, only: readonly string[] | undefined): string | null {
+  if (!PICTURES.includes(format) || options.view !== undefined || options.projection !== undefined || (options.framing ?? 'fit') !== 'fit' || options.shapes !== undefined) return null
+  const size = pictureSize(bytes)
+  if (!size) return null
+  const flat = drawnFlat('diagram', format, viewAsked(doc, options))
+  const shown = new Set(only)
+  const view = only ? { ...doc, edges: Object.fromEntries(Object.entries(doc.edges).filter(([, { source, target }]) => shown.has(source.nodeId) && shown.has(target.nodeId))) } : doc
+  return smallWordsSaid(view, { ...size, flat, most: STAGE_SIZE.most })
+}
+
 /** The drawing with its layers apart in this file, or not, as `options.layersApart` asks; as it says itself where nothing is asked. @throws ExportError where that is no word of the two, or the file is not flat */
 function apartAsAsked(root: ArchDocument, format: ExportFormat, options: ExportRequestOptions): ArchDocument {
   const { layersApart: asked, what = 'diagram' } = options
@@ -1540,7 +1562,7 @@ function refusedByPage(format: ExportFormat, { says, status }: PageRefusal): Exp
 interface PageApp {
   useDoc: { getState: () => { setDocument: (doc: unknown) => void; doc: { views: Array<{ id: string; name: string; pose: CameraPose }> } } }
   useUI?: { getState: () => { setScenario?: (id: string | null) => void; setLens?: (lens: string) => void; setNames?: (on: boolean) => void; showOnly?: (shapes: string[]) => void } }
-  /** The one writer of whether the names of the layers stay while the sheets are hidden: there in a build that knows `options.layerNames`. */
+  /** The one writer of whether the layers have their names on the stage: there in a build that knows `options.layerNames`. */
   chooseLayerNames?: (shown: 'never') => void
   /** The one writer of whether a story says the numbers of its run: there in a build that knows `options.runNumbers`. */
   showRunNumbers?: (on: boolean) => void
@@ -1608,7 +1630,7 @@ interface PageJob {
   settle: PageSettle
   /** `document`: every shape name and zone title is drawn once, as the document has it. Absent: the page's own switch for the readable names stands. */
   names?: 'document'
-  /** `false`: the names of the layers are left out where the sheets are hidden. Absent: they stay. */
+  /** `false`: the names of the layers are left out. Absent: they stay. */
   layerNames?: false
   /** `false`: a story says none of the numbers of its run. Absent: it says them. */
   runNumbers?: false
@@ -1951,9 +1973,10 @@ export class Exporter {
   }
 
   /** The file of an export that is drawn, of a drawing made ready: by the app in a browser, or here where the format needs none. */
-  private async drawn(ready: ToDraw, format: ExportFormat, options: ExportRequestOptions, gone: (() => boolean) | undefined, place: Place | undefined): Promise<ExportedFile> {
+  private async drawn(ready: ToDraw, format: ExportFormat, asked: ExportRequestOptions, gone: (() => boolean) | undefined, place: Place | undefined): Promise<ExportedFile> {
     const { phase, inHand, focus, what, given, only, filmed, recording } = ready
     let doc = ready.doc
+    let options = asked
     // A deck is written with the name of its font as it is given: a value that is no font name is refused before anything is made.
     if (format === 'pptx' && options.fontFace !== undefined && fontName(options.fontFace) === null) {
       throw new ExportError(`"options.fontFace" must be the name of a font, such as "Calibri" or "Segoe UI": ${FONT_NAME_HOLDS}; got ${show(options.fontFace)}.`)
@@ -1970,10 +1993,13 @@ export class Exporter {
     }
     if (options.layerNames !== undefined && typeof options.layerNames !== 'boolean') throw new ExportError('"options.layerNames" must be true or false.')
     projectionChecked(options, what, format, doc.views)
+    const camera = cameraTaken(doc, what, format, options, focus.size > 0 || only !== null || run !== null)
+    doc = camera.doc
+    options = camera.options
     const { extension, mime } = EXPORT_FORMATS[format]
     // The film of a kept recording is named after the drawing, as the app names the file that it saves of one.
     const filename = exportFileName(what === 'diagram' ? (phase ? nameAsOf(doc.name, phase) : doc.name) : what === 'recording' ? doc.name : filmed ? filmed.movie.name : entryName(what, doc, told), extension)
-    const toldWith = [inHand.told.said, notHeld, recording?.said, what === 'diagram' ? await brandFontOut(doc, format, this.fontsOf(), options.embedFont !== false) : undefined].filter((one) => one !== undefined)
+    const toldWith = [inHand.told.said, notHeld, recording?.said, what === 'diagram' ? await brandFontOut(doc, format, this.fontsOf(), options.embedFont !== false) : undefined, ...optionsUnused(options, what, format, doc)].filter((one) => one !== undefined)
     const saying = (sentences: readonly string[]): { said?: string; phase?: string } => ({ ...(sentences.length > 0 ? { said: sentences.join(' ') } : {}), ...(phase ? { phase: phase.name } : {}) })
 
     if (!Exporter.needsBrowser(format, options)) {
@@ -1983,7 +2009,8 @@ export class Exporter {
     const rendered = await this.inBrowser(doc, format, options, focus.size > 0 ? [...focus] : null, run, only?.ids ?? null, recording ?? null, gone)
     // What the film does not show of what was asked is known only once the page has read the recording: its sentence stands last.
     const notShown = recording && 'take' in recording ? notInVideo(recording.notRecorded) : []
-    return { bytes: rendered, mime, filename, renderer: 'browser', ...saying([...toldWith, ...notShown]), ...(only ? { only: only.shown } : {}) }
+    const small = what === 'diagram' && given === undefined ? smallWordsIn(doc, format, options, rendered, only?.ids) : null
+    return { bytes: rendered, mime, filename, renderer: 'browser', ...saying([...toldWith, ...notShown, ...(small === null ? [] : [small])]), ...(only ? { only: only.shown } : {}), ...(camera.said === undefined ? {} : { camera: camera.said }) }
   }
 
   /** @param worked the work that the laying out of the file has done already, in milliseconds */
@@ -2186,7 +2213,7 @@ export class Exporter {
       if (!known) {
         const saved = showSome(doc.views.map((v) => v.name))
         // No field is named: this option is "view" over the API, --camera on the command line and "camera" in the MCP tools.
-        throw new ExportError(`There is no camera or saved view called ${show(view)} in this diagram. Use iso, top, front, side${saved ? ` or a saved view: ${saved}` : ' (the diagram has no saved views)'}.`)
+        throw new ExportError(`There is no camera or saved view called ${show(view)} in this diagram. Use iso, top, front, side, ${CLEAREST}${saved ? ` or a saved view: ${saved}` : ' (the diagram has no saved views)'}.`)
       }
     }
     const size = stageSize(viewport)

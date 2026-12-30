@@ -14,7 +14,7 @@ const read = (file: string): string => readFileSync(fileURLToPath(new URL(`../..
 /** Each page with the heading of the part that tells the outline. */
 const PAGES: Array<[file: string, heading: string]> = [
   ['docs/api.md', '## The outline'],
-  ['skills/superglass/reference.md', '## Reading a diagram: the outline'],
+  ['skills/superglass/read-an-outline.md', '## Reading a diagram: the outline'],
 ]
 
 /** The sentence of a page for the line of a shape whose corners are cut. */

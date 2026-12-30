@@ -42,7 +42,7 @@ export interface CrowdedWords {
   cure: { connector: ID; labelAlong: number } | null
 }
 
-function wordsSeen({ view, routes, eye }: Sight): Words[] {
+export function wordsSeen({ view, routes, eye }: Sight): Words[] {
   return visibleEdges(view).flatMap((edge): Words[] => {
     const route = routes.get(edge.id)
     const lines = edge.label.trim().split('\n')
@@ -57,12 +57,12 @@ function wordsSeen({ view, routes, eye }: Sight): Words[] {
 }
 
 /** Two connectors that say the same and share a shape are one word said twice, wherever the two stand. */
-function sayTheSame(a: EdgeItem, b: EdgeItem): boolean {
+export function sayTheSame(a: EdgeItem, b: EdgeItem): boolean {
   const ends = [a.source.nodeId, a.target.nodeId]
   return a.label.trim() === b.label.trim() && (ends.includes(b.source.nodeId) || ends.includes(b.target.nodeId))
 }
 
-function readAsOne(a: Words, b: Words): boolean {
+export function readAsOne(a: Words, b: Words): boolean {
   const letter = Math.min(a.size, b.size)
   const beside = Math.max(a.box.minX - b.box.maxX, b.box.minX - a.box.maxX)
   const over = Math.max(a.box.minZ - b.box.maxZ, b.box.minZ - a.box.maxZ)
@@ -70,7 +70,7 @@ function readAsOne(a: Words, b: Words): boolean {
 }
 
 /** Every two that read as one, by their ids. In the order of their left edges, so that each is held against those near it alone. */
-function crowdedIn(sight: Sight): Map<string, [EdgeItem, EdgeItem]> {
+export function crowdedIn(sight: Sight): Map<string, [EdgeItem, EdgeItem]> {
   const words = wordsSeen(sight)
   const order = new Map(words.map((one, at) => [one, at]))
   const pairs: Array<[Words, Words]> = []
@@ -87,7 +87,7 @@ function crowdedIn(sight: Sight): Map<string, [EdgeItem, EdgeItem]> {
 }
 
 /** The connectors whose label lies on a shape in the flat view, by the measure that the finding of it takes. */
-function onShapes({ view, routes }: Sight, bodies: readonly Rect2[]): Set<ID> {
+export function onShapes({ view, routes }: Sight, bodies: readonly Rect2[]): Set<ID> {
   const lie = visibleEdges(view).filter((edge) => {
     const route = routes.get(edge.id)
     const box = route && labelBox(edge.label, route.labelAt, connectorTextSize(edge, view.settings))
@@ -99,16 +99,22 @@ function onShapes({ view, routes }: Sight, bodies: readonly Rect2[]): Set<ID> {
 /** The places along a line that are tried, the nearest to its middle first. */
 const PLACES = [0.35, 0.65, 0.25, 0.75, 0.15, 0.85]
 /** A drawing of more connectors is told of its crowded labels and tried with no other place: every try lays all its lines. */
-const TRIED_AT_MOST = 400
+export const TRIED_AT_MOST = 400
 /** So many lines are laid at the most for all the tries of one diagram. */
 const LINES_LAID = 12_000
+
+/** What whoever carries the places out asks beside: which labels may move, and whether so many more lines may be laid. */
+export interface CrowdedAsked {
+  mayMove?: (edge: EdgeItem) => boolean
+  laid?: (lines: number) => boolean
+}
 
 /**
  * The labels that read as one, those of the flat view first and at most `most` of them. `solid`: the same diagram
  * by the eye of its 3D picture; a place that takes two labels apart crowds none in either view and lays no label on
  * one of `bodies` in the flat view. A label that somebody placed is moved last.
  */
-export function crowdedWords(flat: Sight, solid: Sight | null, bodies: readonly Rect2[], most: number): CrowdedWords[] {
+export function crowdedWords(flat: Sight, solid: Sight | null, bodies: readonly Rect2[], most: number, { mayMove = () => true, laid = () => true }: CrowdedAsked = {}): CrowdedWords[] {
   let sights = solid ? [flat, solid] : [flat]
   const found = sights.map(crowdedIn)
   const pairs = found.flatMap((pairsOf, i) => [...pairsOf].filter(([pair]) => i === 0 || !found[0].has(pair)).map(([pair, [one, other]]) => ({ pair, one, other, in3d: i > 0 }))).slice(0, most)
@@ -118,19 +124,21 @@ export function crowdedWords(flat: Sight, solid: Sight | null, bodies: readonly 
   const lines = visibleEdges(flat.view).length
   let left = lines > TRIED_AT_MOST ? 0 : LINES_LAID
   const moved = (id: ID, labelAlong: number): Sight[] => {
-    const laid = new Map<ArchDocument, Omit<Sight, 'eye'>>()
+    const views = new Map<ArchDocument, Omit<Sight, 'eye'>>()
     return sights.map(({ view, eye }) => {
-      const known = laid.get(view)
+      const known = views.get(view)
       if (known) return { ...known, eye }
       const next = { ...view, edges: { ...view.edges, [id]: { ...view.edges[id], labelAlong } } }
       const now = { view: next, routes: exactRoutes(next) }
-      laid.set(view, now)
+      views.set(view, now)
       return { ...now, eye }
     })
   }
-  const cureOf = (pair: string, { id }: EdgeItem): CrowdedWords['cure'] => {
+  const cureOf = (pair: string, edge: EdgeItem): CrowdedWords['cure'] => {
+    if (!mayMove(edge)) return null
+    const { id } = edge
     for (const labelAlong of PLACES) {
-      if (left < lines) return null
+      if (left < lines || !laid(lines * new Set(sights.map(({ view }) => view)).size)) return null
       left -= lines
       const next = moved(id, labelAlong)
       const then = next.map((sight) => new Set(crowdedIn(sight).keys()))

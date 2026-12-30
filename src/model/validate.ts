@@ -2391,6 +2391,7 @@ function buildSettings(report: Report, top: Reader, files: FileTable | undefined
   const shapeTheme = r.optional('shapeTheme', shapeThemeId) ?? d.shapeTheme
   const dimLevel = r.optional('dimLevel', dimSetting)
   const connectorFontSize = r.optional('connectorFontSize', textSize)
+  const layerFontSize = r.optional('layerFontSize', textSize)
   // Read and kept, and nothing more: no shape is resized by what a file says for its drawing.
   const shapeFontSize = r.optional('shapeFontSize', asTheFieldWrites)
   // The look of the drawing and the canvas colour that it replaced: a record for the way back. The colour means
@@ -2419,6 +2420,7 @@ function buildSettings(report: Report, top: Reader, files: FileTable | undefined
   if (typeof dimLevel === 'number') settings.dimLevel = dimLevel
   put(settings, 'connectorFontSize', connectorFontSize)
   put(settings, 'shapeFontSize', shapeFontSize)
+  put(settings, 'layerFontSize', layerFontSize)
   put(settings, 'palette', palette)
   if (palette !== undefined) put(settings, 'paletteOver', paletteOver)
   put(settings, 'brand', brand)
@@ -5119,7 +5121,7 @@ type SavedDocument = Omit<ArchDocument, 'openDiagramId' | 'trail'>
 // of the main diagram; then the diagrams inside its shapes, each in the same order.
 const DOCUMENT_KEYS = keysOf<SavedDocument>()(['format', 'version', 'id', 'name', 'settings', 'factory', 'explanations', 'decisions', 'cover', 'phases', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys', 'diagrams', 'files', 'factoryFolder'])
 const DIAGRAM_KEYS = keysOf<SubDiagram>()(['id', 'name', 'background', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'sankeys', 'copyOf', 'copyPhase', 'copyLevel', 'copyPrint', 'copyLive'])
-const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'gridColor', 'gridStyle', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'brand', 'bundles', 'layersApart', 'explains', 'sim', 'backgroundPicture', 'backgroundPictureTile', 'backgroundDirection', 'backgroundFrom', 'backgroundTo'])
+const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'gridColor', 'gridStyle', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'layerFontSize', 'palette', 'paletteOver', 'brand', 'bundles', 'layersApart', 'explains', 'sim', 'backgroundPicture', 'backgroundPictureTile', 'backgroundDirection', 'backgroundFrom', 'backgroundTo'])
 const BRAND_KEYS = keysOf<BrandKept>()(['id', 'name', 'settings', 'shapes', 'connectors', 'layers', 'start', 'font'])
 const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 'showCounters'])
 // The box of its sheet, in the order in which a build that does not know the four writes them back (by name), then

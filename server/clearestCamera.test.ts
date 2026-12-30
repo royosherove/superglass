@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest'
+import { createDocument, createNode } from '../src/model/defaults'
+import type { ArchDocument, SavedView } from '../src/model/types'
+import { cameraTaken } from './clearestCamera'
+import type { ExportRequestOptions } from './render'
+
+/** A bakery whose oven stands before the counter from the usual view; `high`: how high the oven is. */
+function bakery(high = 200): ArchDocument {
+  const doc = createDocument('Bakery')
+  const layerId = doc.layers[0].id
+  doc.nodes.counter = createNode({ id: 'counter', kind: 'box', label: 'Counter', layerId, x: 0, z: 0, size: { width: 160, depth: 96, height: 40 } })
+  doc.nodes.oven = createNode({ id: 'oven', kind: 'box', label: 'Oven', layerId, x: 112, z: 160, size: { width: 160, depth: 96, height: high } })
+  return doc
+}
+
+const taken = (options: ExportRequestOptions, doc = bakery(), closeUp = false, format = 'png') => cameraTaken(doc, 'diagram', format, options, closeUp)
+
+describe('a picture with the camera "clearest"', () => {
+  it('hands the page that view beside the saved ones, and says which it is; the drawing stays as it is', () => {
+    const doc = bakery()
+    const { doc: drawn, options, said } = taken({ view: 'Clearest', width: 800 }, doc)
+    expect(options).toEqual({ view: 'clearest', width: 800 })
+    expect(drawn.views).toEqual([{ id: 'clearest', name: 'clearest', pose: expect.any(Object) }])
+    expect(said).toMatch(/^Taken from .* 0 there, \d from the usual view(;[^.]*)?\. To keep it: \{"op":"saveView"/)
+    expect(doc.views).toEqual([])
+  })
+
+  it('is the saved view of that name where there is one', () => {
+    const doc = bakery()
+    doc.views = [{ id: 'v1', name: 'Clearest', pose: { position: [0, 900, 900], target: [0, 0, 0], projection: 'perspective', zoom: 1 } }]
+    expect(taken({ view: 'clearest' }, doc)).toEqual({ doc, options: { view: 'clearest' } })
+  })
+
+  it('is the usual view where nothing is drawn', () => {
+    expect(taken({ view: 'clearest' }, createDocument('Bakery')).options).toEqual({ view: 'iso' })
+  })
+})
+
+describe('a picture that did not ask for it', () => {
+  it('says how many are hidden, and how many the camera "clearest" would hide', () => {
+    for (const options of [{}, { view: 'iso' }]) expect(taken(options).said).toMatch(/^Shapes, names and labels hidden or crossed in this picture: [1-9]\d*\. With the camera "clearest": 0\.$/)
+  })
+
+  it('says the same of a saved view that hides something', () => {
+    const doc = bakery()
+    const saved = (name: string, x: number): SavedView => ({ id: name, name, pose: { position: [x, 900, 900], target: [60, 0, 80], projection: 'perspective', zoom: 1 } })
+    doc.views = [saved('Across', 700), saved('Behind', -900)]
+    expect(taken({ view: 'across' }, doc).said).toMatch(/in this picture: [1-9]\d*\. With the camera "clearest": 0\.$/)
+    expect(taken({ view: 'Behind' }, doc).said).toBeUndefined()
+  })
+
+  it('says nothing where nothing is hidden, and nothing of a flat picture, a close-up, another camera or a file that no camera draws', () => {
+    expect(taken({}, bakery(40)).said).toBeUndefined()
+    expect(taken({ mode: '2d' }).said).toBeUndefined()
+    expect(taken({}, bakery(), true).said).toBeUndefined()
+    expect(taken({ view: 'front' }).said).toBeUndefined()
+    for (const format of ['svg', 'glb', 'json']) expect(taken({}, bakery(), false, format).said).toBeUndefined()
+  })
+})

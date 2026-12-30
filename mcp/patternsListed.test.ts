@@ -81,7 +81,7 @@ describe('get_catalogue with "patterns": what the tool says of the key', () => {
 })
 
 describe('get_catalogue with "patterns": the pages', () => {
-  it.each(['docs/mcp.md', 'skills/superglass/reference.md'])('%s names the key in the row of the tool, and says that it stands alone', async (page) => {
+  it.each(['docs/mcp.md', 'skills/superglass/mcp-tools.md'])('%s names the key in the row of the tool, and says that it stands alone', async (page) => {
     const row = (await readFile(new URL(`../${page}`, import.meta.url), 'utf8')).split('\n').find((line) => line.startsWith('| `get_catalogue`'))
     expect(row).toContain('`patterns?`')
     expect(row).toMatch(/`patterns` each stand alone|`patterns\?` \(`true`, alone\)/)

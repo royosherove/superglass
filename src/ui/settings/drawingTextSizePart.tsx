@@ -8,7 +8,7 @@ import { TextSizeSample } from './TextSizeSample'
 import type { TextOn } from './TextSizeSample'
 
 /** The text that a part sizes, as the closed line of Settings says it before the size. */
-const TEXT_ON: Readonly<Record<TextOn, string>> = { shape: 'Text on shapes', line: 'Text on lines' }
+const TEXT_ON: Readonly<Record<TextOn, string>> = { shape: 'Text on shapes', line: 'Text on lines', layer: 'Text on layer names' }
 
 /** What one part of Settings that sizes a text of the drawing says of itself: the rest stands once, in the maker. */
 interface DrawingTextSize {

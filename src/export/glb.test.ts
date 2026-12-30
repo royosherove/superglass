@@ -8,6 +8,7 @@ import { ZONE_WALL, zoneDashPaint, zoneWallStrength } from '../geometry/zoneWall
 import { chooseZoneWalls, resetZoneWalls } from '../ui/settings/zoneWallChoices'
 import { connectorTextSize } from '../model/textSize'
 import type { ArchDocument } from '../model/types'
+import { keepLayerNames } from '../scene/stage/sheets/nameTabs'
 import { buildGlb, buildModel, GLB_SCALE, slicePath, sweepTube } from './glb'
 import type { LabelPainter, LabelSpec } from './glb'
 import { readGlb, withFileReader } from './testing/glbFile'
@@ -146,6 +147,20 @@ describe('slicePath', () => {
 
   it('handles a stretch inside one segment', () => {
     expect(slicePath(path, 10, 30).map((p) => p.x)).toEqual([10, 30])
+  })
+})
+
+describe('the size of the names of the layers in a model', () => {
+  it('is the one the drawing says for them, else the usual one', () => {
+    const sizes = (layerFontSize?: number): number[] => {
+      const doc = sampleDocument()
+      if (layerFontSize) doc.settings.layerFontSize = layerFontSize
+      const of: number[] = []
+      const { dispose } = buildModel(doc, { sheets: true }, ({ text, fontSize }) => (doc.layers.some(({ name }) => name === text) && of.push(fontSize), null))
+      dispose()
+      return of
+    }
+    expect([sizes(), sizes(30)]).toEqual([[14, 14], [30, 30]])
   })
 })
 
@@ -300,6 +315,22 @@ describe('buildModel', () => {
     expect(new Set(sheets.map((name) => widthOf(one.root, name).toFixed(6))).size).toBe(1)
     own.dispose()
     one.dispose()
+  })
+
+  it('names the sheets, and has the sheets without their names once the names of the layers are switched off', () => {
+    const sheetsAndNames = () => {
+      const painted: string[] = []
+      const { root, dispose } = buildModel(sampleDocument(), { sheets: true }, ({ text }) => (painted.push(text), null))
+      dispose()
+      return [root.getObjectByName('Services sheet') !== undefined, painted.includes('Services'), painted.includes('Orders')]
+    }
+    expect(sheetsAndNames()).toEqual([true, true, true])
+    keepLayerNames(false)
+    try {
+      expect(sheetsAndNames()).toEqual([true, false, true])
+    } finally {
+      keepLayerNames(true)
+    }
   })
 
   it('follows the sheets and base options, and the stage’s own setting by default', () => {

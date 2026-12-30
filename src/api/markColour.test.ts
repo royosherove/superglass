@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument } from '../model/defaults'
+import { catalogue } from './catalogue'
 import type { ArchDocument, NodeItem } from '../model/types'
 import { describeChanges } from './diff'
 import { applyOps } from './ops'
@@ -48,6 +49,24 @@ describe('the colour of a shape\'s mark, by an operation', () => {
     expect(warnings.filter((line) => line.includes('"style.markColor" was left out'))).toHaveLength(1)
     expect(warnings.join('\n')).toContain('"A plain box"')
     expect(warnings.join('\n')).toContain('has no mark drawn on it')
+  })
+
+  it('the catalogue says of each concept whether it has a mark that takes a colour, and addShape does as it says', () => {
+    const listed = catalogue('tiles').concepts
+    const asked = ['service', 'everyday-van', 'everyday-shop', 'sandbox', 'text-blocks-title']
+    expect(asked.map((id) => listed.find((concept) => concept.id === id)?.sign)).toEqual([true, false, false, false, false])
+    for (const id of asked) {
+      const { doc } = made([{ op: 'addShape', concept: id, label: 'Bakery', style: { markColor: '#101820' } }])
+      expect(named(doc, 'Bakery').style.markColor, id).toBe(listed.find((concept) => concept.id === id)?.sign ? '#101820' : undefined)
+    }
+  })
+
+  it('a shape with no mark is answered with the two fields that do colour it, and they do', () => {
+    const { doc, warnings } = made([{ op: 'addShape', concept: 'everyday-van', label: 'Van', style: { markColor: '#101820' } }])
+    expect(warnings).toEqual(['ops[0] (addShape): "Van" (n1) has no mark drawn on it (a mark is the sign of an icon tile, or a picture\'s own drawing): "style.markColor" was left out. "fill" colours the shape and "textColor" its name.'])
+    const painted = applyOps(doc, [{ op: 'updateShape', shape: 'Van', style: { fill: '#2f7d5b', textColor: '#ffffff' } }])
+    expect(named(painted.doc, 'Van').style).toMatchObject({ fill: '#2f7d5b', textColor: '#ffffff' })
+    expect(painted.warnings).toEqual([])
   })
 
   it('a word that is no colour is refused with what is accepted', () => {

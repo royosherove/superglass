@@ -91,6 +91,29 @@ describe('style.fontSize of a connector: the size of its text', () => {
   })
 })
 
+describe('setSettings "layerFontSize": the size of the names of the layers in 3D', () => {
+  it('a size at either bound and between is written into the drawing, null takes it out, and another setting leaves it', () => {
+    for (const size of [least, 32, most]) expect(after({ op: 'setSettings', layerFontSize: size }).settings.layerFontSize).toBe(size)
+    expect('layerFontSize' in after({ op: 'setSettings', layerFontSize: 32 }, { op: 'setSettings', layerFontSize: null }).settings).toBe(false)
+    expect(after({ op: 'setSettings', layerFontSize: 32 }, { op: 'setSettings', background: 'paper' }).settings.layerFontSize).toBe(32)
+  })
+
+  it.each([
+    [0, `must be between ${least} and ${most}, not 0.`],
+    [most + 1, `must be between ${least} and ${most}, not ${most + 1}.`],
+    ['large', 'must be a number, not "large".'],
+  ])('%s is refused in words that say what can be written', (wrong, why) => {
+    expect(refusal({ op: 'setSettings', layerFontSize: wrong })).toBe(`ops[0] (setSettings): "layerFontSize" ${why}`)
+  })
+
+  it('a change of it is said, and so is its going', () => {
+    const before = drawing()
+    const set = applyOps(before, [{ op: 'setSettings', layerFontSize: 32 }]).doc
+    expect(describeChanges(before, set)).toContain('the text size on layer names is now 32')
+    expect(describeChanges(set, applyOps(set, [{ op: 'setSettings', layerFontSize: null }]).doc)).toContain('the names of the layers are at their usual size again')
+  })
+})
+
 describe('setSettings "connectorFontSize": the size of the text on every connector that says none of its own', () => {
   it('a size at either bound and between is written into the drawing, and no connector gains a size of its own', () => {
     for (const size of [least, 20, most]) {
@@ -296,9 +319,9 @@ describe('the drawing as a door answers it', () => {
 })
 
 describe('the sources of the operations', () => {
-  it('name the bounds of a text size through their one place: of a shape, of a connector and of the drawing', () => {
+  it('name the bounds of a text size through their one place: of a shape, of a connector, and of the connectors and the layer names of the drawing', () => {
     const ops = readFileSync(fileURLToPath(new URL('./ops.ts', import.meta.url)), 'utf8')
-    expect(ops.match(/ontSize', TEXT_SIZE_BOUNDS\.least, TEXT_SIZE_BOUNDS\.most\)/g)).toHaveLength(3)
+    expect(ops.match(/ontSize', TEXT_SIZE_BOUNDS\.least, TEXT_SIZE_BOUNDS\.most\)/g)).toHaveLength(4)
     expect(ops).not.toMatch(/ontSize', \d/)
   })
 })

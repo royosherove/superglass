@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { shapeThemes } from '../art/registry'
 import { createNode } from '../model/defaults'
 import { catalogue, listAwsConcepts } from './catalogue'
-import { drawnAs, DREW_A_ZONE, idInOverview, isDrawnAsZone, ZONE_COLUMN_MEANS, ZONE_MARK_MEANS } from './zoneConcepts'
+import { drawnAs, DREW_A_ZONE, idInOverview, isDrawnAsZone, noSign, noSignMeans, ZONE_COLUMN_MEANS, ZONE_MARK_MEANS } from './zoneConcepts'
 
 const THEMES = [...shapeThemes().map((theme) => theme.id), 'a-theme-the-app-does-not-have']
 
@@ -35,6 +35,13 @@ describe('the word after the id of a concept', () => {
   it('is picture where the shape theme draws a picture and the kind of the concept where it draws none', () => {
     for (const concept of catalogue().concepts) expect(drawnAs(concept)).toBe(concept.picture ? 'picture' : concept.kind)
     expect(catalogue().concepts.some((concept) => drawnAs(concept) === 'picture')).toBe(true)
+  })
+
+  it('is explained in one line where a row says that a picture has no sign, and in none elsewhere', () => {
+    const [van, service, sandbox] = ['everyday-van', 'service', 'sandbox'].map((id) => catalogue().concepts.find((concept) => concept.id === id)!)
+    expect([van, service, sandbox].map(noSign)).toEqual(['no sign', '', ''])
+    expect(noSignMeans([service, van])).toEqual(['"no sign": "style.markColor" has nothing to colour on that picture. "fill" colours it.'])
+    expect(noSignMeans([service, sandbox])).toEqual([])
   })
 
   it('marks the id of an overview with (zone), seven letters, for a concept that is drawn as a zone alone', () => {

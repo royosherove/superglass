@@ -1,6 +1,6 @@
 import type { ArchDocument, DocSettings, EdgeStyle, ID, NodeItem } from './types'
 
-/** The least and the most that a file and an operation may say as the size of a text: of the name of a shape, of the text on a connector, and of the text on the connectors of a drawing. */
+/** The least and the most that a file and an operation may say as the size of a text: of the name of a shape, of the text on a connector, of the text on the connectors of a drawing, and of the names of its layers. */
 export const TEXT_SIZE_BOUNDS = { least: 1, most: 1000 } as const
 
 /**
@@ -18,6 +18,9 @@ export function asTextSizeField(size: number): number | undefined {
 
 /** The size of the text on a connector where neither the connector nor its drawing says one, in world units. */
 export const CONNECTOR_TEXT_SIZE = 13
+
+/** The size of the name of a layer beside its sheet where its drawing says none, in world units. */
+export const LAYER_TEXT_SIZE = 14
 
 /** The size of the name on a plain box where its drawing says no size for the text on its shapes, in world units. */
 export const SHAPE_TEXT_SIZE = 15
@@ -138,4 +141,9 @@ export interface SaysTextSize {
  */
 export function connectorTextSize(edge: SaysTextSize | undefined, settings: Pick<DocSettings, 'connectorFontSize'>): number {
   return edge?.style?.fontSize ?? settings.connectorFontSize ?? CONNECTOR_TEXT_SIZE
+}
+
+/** The size of the names of the layers of a drawing in the 3D view, in world units: the one it says, else the usual one. */
+export function layerTextSize(settings: Pick<DocSettings, 'layerFontSize'>): number {
+  return settings.layerFontSize ?? LAYER_TEXT_SIZE
 }

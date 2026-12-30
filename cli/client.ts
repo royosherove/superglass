@@ -831,6 +831,7 @@ export class ArchClient {
     const alone = sentHeader(answer.headers, 'only')
     const shown = typeof alone === 'string' && /^[1-9]\d*$/.test(alone) ? Number(alone) : undefined
     const phase = decoded(sentHeader(answer.headers, 'phase')) || undefined
+    const camera = decoded(sentHeader(answer.headers, 'camera')) || undefined
     const taken = { only: shown, phase }
     const untaken = (['only', 'phase'] as const).find((option) => options[option] !== undefined && taken[option] === undefined)
     if (untaken) throw new ServerOlder(this.url, named(untaken))
@@ -842,6 +843,7 @@ export class ArchClient {
       ...(said === undefined ? {} : { said }),
       ...(shown === undefined ? {} : { only: shown }),
       ...(phase === undefined ? {} : { phase }),
+      ...(camera === undefined ? {} : { camera }),
     }
   }
 

@@ -82,6 +82,13 @@ describe('superglass catalogue, of a concept that is drawn as a zone', () => {
     expect(await printed(args)).not.toContain('a region that holds other shapes')
   })
 
+  it('ends the row of a picture that "style.markColor" cannot colour with "(no sign)", and says once below which field does', async () => {
+    const vans = await printed(['catalogue', '--search', 'delivery van'])
+    expect(vans).toMatch(/^everyday-van +picture +\S+ +#\w{6} +.*\(no sign\)$/m)
+    expect(vans.split('"fill" colours it.')).toHaveLength(2)
+    expect(await printed(['catalogue', '--group', 'Tools', '--search', 'sandbox'])).not.toContain('"fill" colours it.')
+  })
+
   it('says "kind": "zone" and "picture": false in the JSON, with no field of its own', async () => {
     const concepts = JSON.parse(await printed(['catalogue', '--json'])).concepts as Array<Record<string, unknown>>
     const sandbox = concepts.find((concept) => concept.id === 'sandbox')!
@@ -94,7 +101,7 @@ describe('superglass catalogue, of a concept that is drawn as a zone', () => {
 describe('the pages, of a concept that is drawn as a zone', () => {
   it.each([
     ['the skill', () => path.join(skillDir(), 'SKILL.md')],
-    ['the reference of the skill', () => path.join(skillDir(), 'reference.md')],
+    ['the reference of the skill', () => path.join(skillDir(), 'shape-catalogue.md')],
     ['the page of the MCP server', () => path.join(packageRoot(), 'docs', 'mcp.md')],
     ['the page of the API', () => path.join(packageRoot(), 'docs', 'api.md')],
   ])('%s says once, with sandbox as an example, that "kind" draws a plain shape, and lists not all of them', async (_what, file) => {

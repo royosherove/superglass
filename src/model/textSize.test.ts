@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { sourcesOf } from '../testing/imports'
 import { createDocument, createEdge, createNode, DEFAULT_NODE_STYLE, KINDS } from './defaults'
 import type { NewNodeInput } from './defaults'
-import { boundMetBy, CONNECTOR_TEXT_SIZE, connectorTextSize, newShapeTextSize, scaledFontSize, SHAPE_TEXT_SIZE, TEXT_SIZE_BOUNDS, TEXT_SIZE_FIELD, withShapeTextSize } from './textSize'
+import { boundMetBy, CONNECTOR_TEXT_SIZE, connectorTextSize, LAYER_TEXT_SIZE, layerTextSize, newShapeTextSize, scaledFontSize, SHAPE_TEXT_SIZE, TEXT_SIZE_BOUNDS, TEXT_SIZE_FIELD, withShapeTextSize } from './textSize'
 import type { ArchDocument, NodeItem } from './types'
 import { knownEdgeStyle, LIMITS, parseDocument, serializeDocument } from './validate'
 
@@ -461,5 +461,29 @@ describe('the sources and the size of the text on a connector', () => {
     const reader = SOURCES.find(([file]) => file === 'src/model/validate.ts')?.[1] ?? ''
     expect(reader).toContain('number(TEXT_SIZE_BOUNDS.least, TEXT_SIZE_BOUNDS.most)')
     expect(reader).not.toMatch(/fontSize'?, number\(/i)
+  })
+})
+
+describe('the size of the names of the layers', () => {
+  const read = (layerFontSize: unknown) => {
+    const file = JSON.parse(serializeDocument(createDocument('Drawing')))
+    file.settings.layerFontSize = layerFontSize
+    return parseDocument(file)
+  }
+
+  it('is the one its drawing says, else the usual one', () => {
+    expect([layerTextSize({ layerFontSize: 30 }), layerTextSize({})]).toEqual([30, LAYER_TEXT_SIZE])
+  })
+
+  it('is read from a file and written back, held to the bounds of every text size, and left out with a word where it is no number', () => {
+    expect([read(30).doc.settings.layerFontSize, read(30).warnings]).toEqual([30, []])
+    expect([read(0).doc.settings.layerFontSize, read(most * 9).doc.settings.layerFontSize]).toEqual([least, most])
+    const wrong = read('large')
+    expect(['layerFontSize' in wrong.doc.settings, wrong.warnings.length]).toEqual([false, 1])
+    expect(JSON.parse(serializeDocument(read(30).doc)).settings.layerFontSize).toBe(30)
+  })
+
+  it('stands in no file of a drawing that says none', () => {
+    expect(serializeDocument(createDocument('Drawing'))).not.toContain('layerFontSize')
   })
 })

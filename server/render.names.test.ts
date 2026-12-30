@@ -136,7 +136,7 @@ describe('a picture nobody asked to lie is as it was: the page\'s switch is not 
   })
 })
 
-describe('a 3D picture asked with "layerNames": false has no name of a layer where the sheets are hidden', () => {
+describe('a 3D picture asked with "layerNames": false has no name of a layer', () => {
   it('the job says so, the app\'s exporter is handed nothing of it, and the page lets the names go once, BEFORE the document is laid', async () => {
     const { job, calls } = await pictured(drawing(), { layerNames: false })
     expect(Object.keys(job).sort()).toEqual([...PLAIN_JOB, 'layerNames'].sort())

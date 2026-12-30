@@ -116,7 +116,7 @@ export function captureImage(options: CaptureImageOptions = {}): Promise<Capture
     else workStill(true)
     if (options.legend === false) setLegendCorner('none')
     try {
-      const session = await beginCapture({ ...requested, background, framing, run: options.run !== false, only: options.only })
+      const session = await beginCapture({ ...requested, background, framing, run: options.run !== false, only: options.only, namesAside: true })
       size = { width: session.width, height: session.height }
       try {
         session.render(0)

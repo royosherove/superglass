@@ -10,7 +10,7 @@ const headingOf = (id: string) => SETTINGS_PARTS.find((part) => part.id === id)?
 const said = (line: TabLine) => (typeof line === 'string' ? headingOf(line) : [line.heading, ...line.parts.map(headingOf)])
 
 /** The parts of "Look", behind a heading or not, top to bottom. */
-const NINE_OF_LOOK = ['marker', 'zoneWalls', 'startEnd', 'layerNames', 'sheetFit', 'loopArch', 'drawingLook', 'shapeTextSize', 'lineTextSize']
+const TEN_OF_LOOK = ['marker', 'zoneWalls', 'startEnd', 'layerNames', 'sheetFit', 'loopArch', 'drawingLook', 'shapeTextSize', 'lineTextSize', 'layerTextSize']
 
 /**
  * How many things a person can set in each part: a list, a switch, a number, a field or a row of choices is one;
@@ -31,6 +31,7 @@ const SETTINGS_OF: Record<string, number> = {
   sheetFit: 1,
   loopArch: 1,
   lineTextSize: 1,
+  layerTextSize: 1,
   shapeTextSize: 1,
   drawingLook: 1,
   connections: 3,
@@ -59,8 +60,8 @@ describe('the tabs of Settings', () => {
         'Marker on what is selected',
         'Zone walls',
         'Start and end flags',
-        ['3D view', 'Layer names when sheets are hidden', 'A layer sheet fits', 'The arch of a loop is'],
-        ['This drawing', 'Drawing look', 'Text size on shapes', 'Text size on lines'],
+        ['3D view', 'Layer names', 'A layer sheet fits', 'The arch of a loop is'],
+        ['This drawing', 'Drawing look', 'Text size on shapes', 'Text size on lines', 'Text size on layer names'],
       ],
       ['Agent', 'Connections', 'How the app hears', 'Read the agent’s answers aloud', 'Agent’s style guide'],
       ['Packs'],
@@ -77,7 +78,7 @@ describe('the tabs of Settings', () => {
   })
 
   it('name what the reset of a tab leaves: on “Look” the three behind “This drawing”, the heading whose line says so, and nothing on another tab; they are the parts of the list whose reset writes nothing', () => {
-    expect(SETTINGS_TABS.map((tab) => resetLeaves(tab.id))).toEqual([[], ['drawingLook', 'shapeTextSize', 'lineTextSize'], [], []])
+    expect(SETTINGS_TABS.map((tab) => resetLeaves(tab.id))).toEqual([[], ['drawingLook', 'shapeTextSize', 'lineTextSize', 'layerTextSize'], [], []])
     expect(SETTINGS_PARTS.filter((part) => part.reset === KEPT_IN_THE_DRAWING.reset).map((part) => part.id).sort()).toEqual([...resetLeaves('look')].sort())
   })
 
@@ -91,24 +92,24 @@ describe('the tabs of Settings', () => {
     expect(SETTINGS_TABS.flatMap((tab) => tab.lines.flatMap((line) => (typeof line !== 'string' && line.id === THIS_DRAWING_HEADING ? [line.heading] : [])))).toEqual([THIS_DRAWING])
   })
 
-  it('count a part behind a heading as a part of its tab: "Look" holds all nine, in the order they are drawn', () => {
-    expect(SETTINGS_TABS[1].parts).toEqual(NINE_OF_LOOK)
-    expect(NINE_OF_LOOK.map(tabOf)).toEqual(NINE_OF_LOOK.map(() => 'look'))
+  it('count a part behind a heading as a part of its tab: "Look" holds all ten, in the order they are drawn', () => {
+    expect(SETTINGS_TABS[1].parts).toEqual(TEN_OF_LOOK)
+    expect(TEN_OF_LOOK.map(tabOf)).toEqual(TEN_OF_LOOK.map(() => 'look'))
   })
 
-  it('the reset of a foot reaches the parts of its own tab: on "General" the interface text size, the typing, the mouse and the card of a shape; on "Look" its nine; on "Agent" and "Packs", which have no reset, none', () => {
+  it('the reset of a foot reaches the parts of its own tab: on "General" the interface text size, the typing, the mouse and the card of a shape; on "Look" its ten; on "Agent" and "Packs", which have no reset, none', () => {
     expect(SETTINGS_TABS.map((tab) => [tab.title, resetReaches(tab.id)])).toEqual([
       ['General', ['textSize', 'typedLetters', 'pointer', 'cardStay']],
-      ['Look', NINE_OF_LOOK],
+      ['Look', TEN_OF_LOOK],
       ['Agent', []],
       ['Packs', []],
     ])
   })
 
-  it('hold the 17 parts of the list with their 35 settings, each on one tab: 4 parts with 8 settings on "General", 9 with 20 on "Look", 4 with 7 on "Agent", none on "Packs"', () => {
+  it('hold the 18 parts of the list with their 36 settings, each on one tab: 4 parts with 8 settings on "General", 10 with 21 on "Look", 4 with 7 on "Agent", none on "Packs"', () => {
     expect(Object.keys(SETTINGS_OF).sort()).toEqual(SETTINGS_PARTS.map((part) => part.id).sort())
     const settingsOn = (parts: readonly string[]) => parts.reduce((sum, id) => sum + SETTINGS_OF[id], 0)
-    expect(SETTINGS_TABS.map((tab) => [tab.parts.length, settingsOn(tab.parts)])).toEqual([[4, 8], [9, 20], [4, 7], [0, 0]])
-    expect([SETTINGS_PARTS.length, settingsOn(SETTINGS_PARTS.map((part) => part.id))]).toEqual([17, 35])
+    expect(SETTINGS_TABS.map((tab) => [tab.parts.length, settingsOn(tab.parts)])).toEqual([[4, 8], [10, 21], [4, 7], [0, 0]])
+    expect([SETTINGS_PARTS.length, settingsOn(SETTINGS_PARTS.map((part) => part.id))]).toEqual([18, 36])
   })
 })

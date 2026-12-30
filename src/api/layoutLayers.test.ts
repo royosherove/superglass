@@ -18,8 +18,9 @@ function made(name: Drawing, more: Op[] = []): ArchDocument {
 }
 
 /** The drawing arranged once: every layer, left to right, unless `how` says otherwise. */
+/** Arranged with the usual gaps, which are written: a layout leaves more room of its own where these leave a drawing crowded in 3D (./roomIn3d.test.ts). */
 function arranged(doc: ArchDocument, how: Partial<Extract<Op, { op: 'layout' }>> = {}): ArchDocument {
-  return applyOps(doc, [{ op: 'layout', force: true, ...how }]).doc
+  return applyOps(doc, [{ op: 'layout', force: true, spacing: { rank: 120, node: 60 }, ...how }]).doc
 }
 
 function shape(doc: ArchDocument, label: string): NodeItem {
@@ -159,10 +160,13 @@ describe('layout of several layers', () => {
   })
 
   it.each(DRAWINGS)('gives the same places every time, moves nothing when arranged again and lays nothing on anything: %s', (name) => {
-    const doc = arranged(made(name))
-    expect(places(arranged(made(name)))).toEqual(places(doc))
-    expect(applyOps(doc, [{ op: 'layout', force: true }]).results[0].ids).toEqual([])
-    expect(onEachOther(doc)).toEqual([])
+    // With the usual gaps written, and with the room that the layout leaves by itself for the 3D view.
+    for (const how of [{}, { spacing: undefined }]) {
+      const doc = arranged(made(name), how)
+      expect(places(arranged(made(name), how))).toEqual(places(doc))
+      expect(places(arranged(doc, how))).toEqual(places(doc))
+      expect(onEachOther(doc)).toEqual([])
+    }
   })
 })
 

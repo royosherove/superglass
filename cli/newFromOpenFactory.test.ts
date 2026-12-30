@@ -1574,7 +1574,7 @@ describe('where the command is told', () => {
       await read('src/openFactory/words.ts'),
       guide,
       rows(await read('docs/cli.md'), '\n'),
-      rows(await read('skills/superglass/reference.md'), '\n'),
+      rows(await read('skills/superglass/run-and-commands.md'), '\n'),
       under(await read('SECURITY.md'), '## What Superglass reads from a factory folder'),
       // Under whichever headings the rows stand: `## Unreleased`, or the version a release moved them under.
       (await read('docs/changelog.md')).split('\n## ').map((part) => rows(part, '\n- ')).join('\n- '),

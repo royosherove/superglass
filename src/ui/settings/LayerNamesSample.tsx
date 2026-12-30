@@ -9,7 +9,7 @@ const SHEETS = [8, 42] as const
 const [LEFT, RIGHT] = [78, 204]
 
 /**
- * Two layers whose sheets are hidden, each a dashed outline with its shapes: with the names shown each keeps
+ * Two layers, each a sheet with its shapes: with the names shown each has
  * its name tab at its left, and without them nothing says which layer is which.
  */
 export function LayerNamesSample({ shown }: { shown: Shown }) {
@@ -17,7 +17,7 @@ export function LayerNamesSample({ shown }: { shown: Shown }) {
     <SampleFrame says={shown}>
       {SHEETS.map((top) => (
         <g key={top}>
-          <path d={sheetOutline(LEFT, RIGHT, top)} fill="none" stroke={SAMPLE_INK} strokeOpacity={0.35} strokeDasharray="3 4" />
+          <path d={sheetOutline(LEFT, RIGHT, top)} fill={SAMPLE_INK} fillOpacity={0.08} stroke={SAMPLE_INK} strokeOpacity={0.35} />
           {[112, 142, 172].map((x) => (
             <SampleShape key={x} x={x} y={top + 5} />
           ))}

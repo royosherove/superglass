@@ -197,6 +197,18 @@ describe('what to frame', () => {
     expect(fitBox(doc, undefined, true)).toEqual(fitBox(doc, undefined, false))
   })
 
+  it('3D with the sheets shown and the names of the layers switched off: the sheets, with no reach for a name', () => {
+    const doc = twoLayers()
+    const named = fitBox(doc, undefined, true)
+    const fromNorth = fitBox(doc, undefined, true, null, true)
+    keepLayerNames(false)
+    const bare = fitBox(doc, undefined, true)
+    expect(named.max.z - bare.max.z).toBe(TAB_REACH)
+    expect(bare.min.z - fromNorth.min.z).toBe(TAB_REACH)
+    expect([bare.min.x, bare.max.x]).toEqual([named.min.x, named.max.x])
+    expect(fitBox(doc, undefined, true, null, true)).toEqual(bare)
+  })
+
   it('3D with the sheets switched off while the names of the layers stay: what it is with the sheets, from the south and from the north', () => {
     const doc = twoLayers()
     const withSheets = [fitBox(doc, undefined, true), fitBox(doc, undefined, true, null, true)]

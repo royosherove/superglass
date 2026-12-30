@@ -105,7 +105,7 @@ export const SHAPE_PICTURE_IS =
  */
 export const shapeStyleWords = (join: string, fontSaid: string): string =>
   [
-    'fill, fillFrom, fillTo, fillDirection: ' + SHAPE_GRADIENT_IS + ', stroke, strokeWidth, textColor (the colour of the name, which stands beside a picture and not on it; "auto" is the ink that suits what it stands on), markColor (the colour of the sign ON an icon tile or a picture, as the toolbar\'s "Mark colour" sets it: a colour, "auto" for the ink that reads on the fill, null for the picture\'s own colours), fontSize, bold, italic, opacity, glow: ' + GLOW_IS + ', radius: ' + RADIUS_IS + ', corner: ' + CORNER_IS + ', labelMode: ' + LABEL_MODE_IS + ', prompt (' + PROMPT_WORD_IS + ')',
+    'fill, fillFrom, fillTo, fillDirection: ' + SHAPE_GRADIENT_IS + ', stroke, strokeWidth, textColor (the colour of the name, which stands beside a picture and not on it; "auto" is the ink that suits what it stands on), markColor (the colour of the sign ON an icon tile or a picture, as the toolbar\'s "Mark colour" sets it: a colour, "auto" for the ink that reads on the fill, null for the picture\'s own colours; a concept that the catalogue lists with "no sign" has none: send fill), fontSize, bold, italic, opacity, glow: ' + GLOW_IS + ', radius: ' + RADIUS_IS + ', corner: ' + CORNER_IS + ', labelMode: ' + LABEL_MODE_IS + ', prompt (' + PROMPT_WORD_IS + ')',
     'inks: ' + INKS_WORD_IS,
     fontSaid,
     'iconMode: mono|outline|none (how the shape\'s icon is drawn, as "Icons in one colour" and "Icons as outlines" set it: mono for one colour, its sign in one ink on the shape\'s own fill; outline for a see-through tile with its edge and its sign drawn in one ink; none for the icon as it was made; the ink is markColor where the shape has one, else the ink that reads on its fill)',
@@ -331,6 +331,7 @@ export const OPS: readonly OpDoc[] = [
       'dimLevel',
       'connectorFontSize',
       'shapeFontSize',
+      'layerFontSize',
       'backgroundPicture',
       'backgroundPictureTile',
       'backgroundFrom',
@@ -359,6 +360,7 @@ export const OPS: readonly OpDoc[] = [
       'dimLevel: auto|0.1 to 0.9 (how far the rest steps back while a step of a scenario is lit: auto reckons it from the background so that names can still be read; 0.1 the rest nearly gone, 0.9 almost as drawn; 0.25 is what every drawing had before)',
       'connectorFontSize: 1 to 1000 (the size of the label of every connector that says none of its own; null goes back to 13)',
       'shapeFontSize: 6 to 200 (the size of the text on the shapes of the drawing; every text on every shape gets larger or smaller by the same share; null goes back to 15)',
+      'layerFontSize: 1 to 1000 (the size of the names of the layers beside their sheets in 3D; null goes back to 14)',
       'backgroundPicture: an id of the files of the drawing | the card an upload answered | null (the picture of the canvas, a PNG, JPEG, GIF or WebP; it repeats over the canvas colour; null takes it off)',
       'backgroundPictureTile: 5 to 100000 (the width of one tile of the canvas picture, 40 where none is said; alone it changes the tiles of the picture that stands)',
       `sim {speed, maxPackets, seed, showCounters} (${PACKETS_SHOW_POINTER})`,

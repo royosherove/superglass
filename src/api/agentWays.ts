@@ -982,9 +982,9 @@ const WAYS: AgentWayTable['ways'] = {
   'settings.scrollZooms': { person: 'hand' },
   'settings.scrollPans': { person: 'hand' },
   'settings.scrollByDevice': { person: 'hand' },
-  // Opens Settings at the two text sizes of the drawing for the person; an agent writes the same two settings: "shapeFontSize" and "connectorFontSize". No action opens Settings on the page of the person.
+  // Opens Settings at the text sizes of the drawing for the person; an agent writes the same three settings: "shapeFontSize", "connectorFontSize" and "layerFontSize". No action opens Settings on the page of the person.
   'settings.drawingTextSizes': { op: 'setSettings' },
-  // Opens Settings at what is saved with the drawing for the person; an agent writes the same three settings: the look ("palette") and the two text sizes. No action opens Settings on the page of the person.
+  // Opens Settings at what is saved with the drawing for the person; an agent writes the same four settings: the look ("palette") and the three text sizes. No action opens Settings on the page of the person.
   'settings.thisDrawing': { op: 'setSettings' },
   // A tool makes a new drawing; it does not put the drawing on a tab of the person.
   'tabs.new': { tool: 'create_diagram', chat: true },

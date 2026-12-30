@@ -101,7 +101,7 @@ describe('the label of a STRIDE mark', () => {
 })
 
 describe('the pages that say what a STRIDE mark names', () => {
-  it.each(['docs/api.md', 'docs/cli.md', 'skills/superglass/reference.md', 'cli/commands/threats.ts'])('%s says the most letters of a label that names a kind', (page) => {
+  it.each(['docs/api.md', 'docs/cli.md', 'skills/superglass/shape-catalogue.md', 'cli/commands/threats.ts'])('%s says the most letters of a label that names a kind', (page) => {
     expect(onOneLine(read(page))).toContain(`A label of more than ${LABEL_LETTERS_MOST} letters names no kind.`)
   })
 })

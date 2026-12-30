@@ -86,6 +86,19 @@ export interface NamePlate extends RimPlace, ScreenAxes {
   room: number
 }
 
+/**
+ * Where a name that is drawn may go in a picture, as its group says it (`userData.way`): its place on the edge of
+ * its sheet, the rest of that edge from there, both on the plane of the sheet, and how many times its usual size
+ * the drawing says it is.
+ */
+export interface NameWay {
+  x: number
+  z: number
+  edgeX: number
+  edgeZ: number
+  own: number
+}
+
 /** The name of a layer as the columns are laid: the sheet of its layer, how high that layer stands, and how wide the name is before it grows. */
 export interface SheetName {
   rect: Rect2
@@ -113,6 +126,8 @@ export interface NameColumn {
   rim?: readonly Vec2[]
   /** No plate is drawn for this name: its column holds more names than it draws (`NAMES_IN_COLUMN`). */
   leftOut?: true
+  /** How large the letters of the name are in the drawing, in world units, where it says so (`DocSettings.layerFontSize`). */
+  size?: number
   /** How many names its column leaves out, on the one name whose plate hangs lowest: the plate that says so hangs under that plate, at `tall`. */
   more?: number
 }
@@ -207,9 +222,9 @@ function drawnOf(names: readonly SheetName[], column: readonly number[]): readon
  * hangs from the box around its sheets, whatever their outlines. It is as tall and as wide as the names that it
  * draws (`drawnOf`); a name that it leaves out says so (`leftOut`) and has no plate. A column that leaves names
  * out is one plate and one gap taller, and as wide as the words of that plate where they are the widest: its
- * lowest name says how many are left out (`more`).
+ * lowest name says how many are left out (`more`). `size`: how large the drawing says the names of its layers are.
  */
-export function nameColumns(names: readonly SheetName[]): NameColumn[] {
+export function nameColumns(names: readonly SheetName[], size?: number): NameColumn[] {
   const planes = new Map<number, number[]>()
   names.forEach(({ y }, at) => {
     const plane = planes.get(y)
@@ -230,7 +245,7 @@ export function nameColumns(names: readonly SheetName[]): NameColumn[] {
       const tall = lowest + (more ? pitch : 0)
       for (const at of column) laid[at] = { rect, widest, down: 0, tall, leftOut: true }
       drawn.forEach((at, below) => {
-        laid[at] = { rect, widest, down: lowest - below * pitch, tall, ...(rim ? { rim } : {}), ...(more && below === 0 ? { more } : {}) }
+        laid[at] = { rect, widest, down: lowest - below * pitch, tall, ...(rim ? { rim } : {}), ...(more && below === 0 ? { more } : {}), ...(size === undefined ? {} : { size }) }
       })
     }
   }
@@ -352,9 +367,10 @@ function rimReach(rim: readonly Vec2[], head: Vec2, axes: ScreenAxes, edge: Retu
  * before it grows, `widest` how wide the widest name of its column is (`nameColumns`: its own where it hangs
  * alone). `pixelsAt` says how many screen pixels a world unit covers at a place on the rim: the plate grows until
  * its letters are readable there. `rim`: the rim that the plate hangs from (`NameColumn.rim`);
- * left out for a plate that hangs from the box of its sheet.
+ * left out for a plate that hangs from the box of its sheet. `size`: how large the drawing says the letters are
+ * (`NameColumn.size`); left out, they are of the usual size.
  */
-export function namePlate(axes: ScreenAxes, rect: Rect2, wide: number, pixelsAt: (place: RimPlace) => number, widest = wide, rim?: readonly Vec2[]): NamePlate {
+export function namePlate(axes: ScreenAxes, rect: Rect2, wide: number, pixelsAt: (place: RimPlace) => number, widest = wide, rim?: readonly Vec2[], size?: number): NamePlate {
   const quarters = turnRound(axes.right) / QUARTER
   const side = Math.floor(quarters)
   const past = (quarters - side) * QUARTER
@@ -369,7 +385,7 @@ export function namePlate(axes: ScreenAxes, rect: Rect2, wide: number, pixelsAt:
     along: { x: edge.alongX, z: edge.alongZ },
     left: edge.length * (1 - gone),
   }
-  const growth = tabGrowth(pixelsAt(place))
+  const growth = tabGrowth(pixelsAt(place), size)
   // How far round from square to that edge the camera is: past square, the edge falls to the right on the screen.
   const slant = next ? past - QUARTER : past
   // How much of a name is before its place: each name of a column by its own width, so that each ends at the corner.

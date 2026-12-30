@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ArchDocument, ID } from '../model/types'
-import { checkContent, checkDocument } from './check'
+import { checkContent, checkDocument, checkReport } from './check'
 import type { Finding } from './check'
 import { checkSteps } from './checkBound'
 import { FIXING_STEPS_AT_MOST, LAYOUTS_CURE_UP_TO, layoutsPart } from './fixOperation'
@@ -71,6 +71,22 @@ describe('a layout cures the connectors of what it arranged', () => {
     expect(result.labelsMoved).toEqual(['over'])
     expect(after.edges.over.labelAlong).toBeDefined()
     expect(laid(row()).result).not.toHaveProperty('labelsMoved')
+  })
+
+  it('slides apart two labels that read as one, where it finds nothing else, and stays as it is laid out again', () => {
+    // Four rows so slim that the words of two lines lie over one another as one text of two lines.
+    const size = { width: 120, depth: 20 }
+    const doc = createFromOps('Bakery', [
+      ...['mill', 'store'].map((id, at) => ({ op: 'addShape', id, label: id, kind: 'roundedBox', position: { x: 0, z: at * 300 }, size })),
+      ...['oven', 'shop'].map((id, at) => ({ op: 'addShape', id, label: id, kind: 'roundedBox', position: { x: 600, z: at * 300 }, size })),
+      { op: 'connect', id: 'flour', from: 'mill', to: 'oven', label: 'rye', style: { fontSize: 24 } },
+      { op: 'connect', id: 'salt', from: 'store', to: 'shop', label: 'salt', style: { fontSize: 24 } },
+    ]).doc
+    const crowded = (of: ArchDocument): number => (checkReport(of).notes ?? []).filter(({ kind }) => kind === 'labels-crowded').length
+    const { doc: after, result } = laid(doc, { op: 'layout', force: true, spacing: { rank: 400, node: 10 } })
+    expect(result).toMatchObject({ findings: 0, labelsMoved: ['flour'] })
+    expect([crowded(after), after.edges.salt.labelAlong]).toEqual([0, undefined])
+    expect(placesOf(laid(after, { op: 'layout', force: true, spacing: { rank: 400, node: 10 } }).doc)).toEqual(placesOf(after))
   })
 
   it('of all these drawings at most one finding about a connector in thirty stays', () => {

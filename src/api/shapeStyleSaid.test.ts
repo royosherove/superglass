@@ -28,7 +28,7 @@ const SENTENCES: Array<[what: string, file: string, begins: string, ends: string
   ['the signature of addShape and updateShape in the help of the command', 'cli/vocabulary.ts', "const SHAPE_STYLE = '", '\n'],
   ['the style of a shape of the tool add_shapes', 'mcp/server.ts', 'Only to change the concept', "'),"],
   ['what the tool update_where sets on shapes', 'mcp/server.ts', 'Shapes: style {', '}'],
-  ['the row of addShape in the reference of the skill', 'skills/superglass/reference.md', '| `addShape` |', '`lift`'],
+  ['the row of addShape in the reference of the skill', 'skills/superglass/shape-operations.md', '| `addShape` |', '`lift`'],
   ['addShape in the page of the operations', 'docs/api.md', '`style` (`fill`, `stroke`', '`lift` (height'],
 ]
 

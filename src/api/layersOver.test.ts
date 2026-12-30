@@ -167,8 +167,8 @@ describe('the bound of a check that looks twice', () => {
 
   it('where nothing is left for it the check says what it found and nothing of the layers', () => {
     const doc = inRows()
-    const report = checkAnswered(doc, {}, checkSteps(taken(doc) + 100))
-    expect(report).toEqual(checkReport(doc))
+    const steps = () => checkSteps(taken(doc) + 100)
+    expect(checkAnswered(doc, {}, steps())).toEqual(checkReport(doc, {}, steps()))
   })
 
   it('where it ends after some diagrams the count is said as the least', () => {

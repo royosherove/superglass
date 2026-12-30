@@ -22,13 +22,37 @@ const MARKDOWN = 'text/markdown'
 /** Whose the commands of a page are, said in the list to a reader that has tools alone. */
 const FOR_THE_PERSON = 'With tools alone, the commands in it are for the person to type.'
 
+/** What a reader that has tools alone does with a page of the reference, said in the list. */
+const WITH_TOOLS = 'With tools alone, send its operations with apply_ops; mcp-tools.md lists the tools.'
+
+/** The page that says which page of the reference has what. */
+export const REFERENCE_PAGE = 'reference.md'
+
+/** The pages of the reference in the order of its index: the file, a title, and what the index says it is for. */
+export const REFERENCE_PARTS: ReadonlyArray<readonly [file: string, title: string, about: string]> = [
+  ['run-and-commands.md', 'Commands', 'Start the app, where a command works, every command with its options, exit codes, `--json`, and several agents on one diagram.'],
+  ['mcp-tools.md', 'Tools', 'Every MCP tool with its arguments and what it answers, and the agent chat of the app.'],
+  ['shape-operations.md', 'Operations on shapes and layers', 'How a list of operations is written (the rules of every batch), then every field of a shape and of a layer.'],
+  ['connector-operations.md', 'Operations on connectors', 'Connectors and their routes, Sankey diagrams and `layout`: every field, how a line looks and moves, and the measures for placing by hand.'],
+  ['change-and-look.md', 'Change many shapes, and the look', 'Change many shapes by one rule, the settings of the drawing, your own colours, font and logo, a dark look, another notation, a legend.'],
+  ['large-diagrams.md', 'Large diagrams', 'What a large diagram needs, by command, tool and operation; what `layout` and `check` answer; diagrams inside shapes and copies of a diagram.'],
+  ['shape-catalogue.md', 'Shapes to draw with', 'The sizes of the kinds, the ids of the concepts and of AWS\'s services, and a shape of your own that stands in 3D (`parts`).'],
+  ['read-an-outline.md', 'Read an outline', 'What each line of `outline` and `get_diagram` says, and the field to send to change it.'],
+  ['show-the-view.md', 'Show the view', 'Show something to the person without changing the diagram: select, zoom, layers, a presentation, a saved view.'],
+  ['phases-and-movies.md', 'Phases, stories and movies', 'Phases, scenarios, stories, movies and decisions: what each is and what makes it.'],
+  ['factories.md', 'Factories that run', 'A diagram as a factory that runs: its rules, commands and fields, many runs at once, a recorded run.'],
+  ['run-a-factory.md', 'A factory, worked through', 'One worked example from the drawing to the verdict, what is left to fix, and a story inside a shape.'],
+  ['factory-definition.md', 'What a factory needs', 'What each place of a software factory needs, with no product chosen, drawn and saved as a file.'],
+  ['export-options.md', 'Exports', 'Every format and option of an export, pictures for slides, and videos.'],
+]
+
 /** The page that leads through many diagrams, or diagrams inside shapes. */
 export const BIG_JOB_PAGE = 'big-job.md'
 
 /**
- * The pages of the agent skill that are resources: the page on extending, the two pages it sends its reader to
- * and the page on a big job, and no other file. The list is closed here: a new row of the table of ways adds no
- * page to it. The names of the pages on extending are read from where the app holds them.
+ * The pages of the agent skill that are resources: the page on extending, the two pages it sends its reader to,
+ * the page on a big job and the reference with its pages, and no other file. The list is closed here: a new row of
+ * the table of ways adds no page to it. The names of the pages on extending are read from where the app holds them.
  */
 export function skillPages(): readonly SkillPage[] {
   registerBuiltInKinds()
@@ -56,6 +80,12 @@ export function skillPages(): readonly SkillPage[] {
       title: 'Many diagrams: one recipe',
       description: 'The steps of a job of several diagrams, or of diagrams inside shapes, with a batch of operations to start from. Read it before you make the first of them. With tools alone, send its batches with create_diagram and apply_ops.',
     },
+    {
+      file: REFERENCE_PAGE,
+      title: 'Reference: which page to open',
+      description: `Which page has each operation, command, tool and option. Read it first when you look for one of them. ${WITH_TOOLS}`,
+    },
+    ...REFERENCE_PARTS.map(([file, title, about]) => ({ file, title, description: `${about} ${WITH_TOOLS}` })),
   ]
 }
 

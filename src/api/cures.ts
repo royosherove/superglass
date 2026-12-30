@@ -16,6 +16,7 @@ import { CHECK_STEPS_AT_MOST, checkSteps, CheckStopped, layingSteps, routeSteps,
 import type { CheckSteps } from './checkBound'
 import { candidateOf, givenUp, measureDrawing, sameRoute, TIDY_WEIGHTS } from './connectorTidy'
 import type { TidyWeights } from './connectorTidy'
+import { roomOnLine, labelsApart } from './labelRoom'
 import { opened } from './pictureNames'
 
 /**
@@ -38,7 +39,7 @@ import { opened } from './pictureNames'
  * nothing that `check` would not say.
  *
  * WHAT IS TRIED for one finding, the first that holds is kept. An empty layer is taken out. For a connector:
- *  1. a label: other places along its line, where nobody put it by hand;
+ *  1. a label: the free places along its line, where nobody put it by hand;
  *  2. a connector that loops over itself: its sides free, then its bend points out;
  *  3. a right-angled connector: the best pair of sides (`candidateOf` of ./connectorTidy.ts);
  *     a straight or curved one: the way that a right-angled one would take there, its corners as bend points.
@@ -144,6 +145,8 @@ export type WhyLeft =
 export interface CurePlan {
   cures: Cure[]
   operations: CureOperation[]
+  /** Only where it was asked for: what slides labels apart that read as one. No finding goes with it, and it is sent behind `operations`. */
+  apart?: ConnectorOperation[]
   left: Array<{ finding: Finding; why: WhyLeft }>
   before: number
   ended: boolean
@@ -156,14 +159,16 @@ export interface CuresAsked {
   kinds?: readonly CuredKind[]
   /** The connectors that may be turned. Absent: every one. */
   connectors?: ReadonlySet<ID>
+  /** True: labels that read as one are slid apart too, once the findings are cured. */
+  apart?: boolean
   /** The most steps of the whole plan. */
   stepsAtMost?: number
   /** In the place of `stepsAtMost`: the count of a caller that has one bound over several plans. */
   steps?: CheckSteps
 }
 
-/** Where a label is tried along its line, the places nearest the middle first. */
-const LABEL_PLACES = [0.35, 0.65, 0.2, 0.8] as const
+/** So many of the free places along its line a label is tried at. */
+const LABEL_PLACES_TRIED = 4
 
 const SIDES: readonly AnchorSide[] = ['auto', 'n', 's', 'e', 'w']
 
@@ -229,6 +234,7 @@ export function planCures(doc: ArchDocument, asked: CuresAsked = {}): CurePlan {
   const kinds = new Set<FindingKind>(asked.kinds ?? CURED_KINDS)
   const levels: Level[] = []
   const cures: Cure[] = []
+  const apart: ConnectorOperation[] = []
   let ended = false
   let before = 0
   try {
@@ -245,6 +251,12 @@ export function planCures(doc: ArchDocument, asked: CuresAsked = {}): CurePlan {
       const due = CURED_KINDS.filter((kind) => kinds.has(kind) && of(kind))
       for (const level of levels) cureLevel(level, due, ways, steps, (cure) => cures.push(cure))
     }
+    if (asked.apart && kinds.has('label')) {
+      for (const { id, now, held, bands } of levels) {
+        const places = labelsApart(now, (edge) => !held.has(edge.id) && !bands.has(edge.id), aRoute(now), steps)
+        apart.push(...places.map((place): ConnectorOperation => ({ op: 'updateConnector', ...(id === null ? {} : { diagram: id }), ...place })))
+      }
+    }
   } catch (stop) {
     if (!(stop instanceof CheckStopped)) throw stop
     ended = true
@@ -253,7 +265,7 @@ export function planCures(doc: ArchDocument, asked: CuresAsked = {}): CurePlan {
     const stacked = stacksOf(level.found)
     return level.found.map((finding) => ({ finding, why: whyLeft(level, finding, kinds, stacked) }))
   })
-  return { cures, operations: cures.map((cure) => cure.operation), left, before, ended }
+  return { cures, operations: cures.map((cure) => cure.operation), ...(asked.apart && { apart }), left, before, ended }
 }
 
 /** The document with no shape that carries the text of its picture: the check and the router read none of it, and it can be most of a file. */
@@ -418,7 +430,7 @@ function mayCure(level: Level, id: ID, next: ArchDocument, steps: CheckSteps): b
 function* waysOf(level: Level, finding: Finding, ways: Ways, steps: CheckSteps): Generator<Turned> {
   const { now: doc, bands, held } = level
   const edges = finding.connectors.filter((id) => !bands.has(id) && !held.has(id)).map((id) => doc.edges[id])
-  if (finding.kind === 'label') for (const edge of edges) yield* labelElsewhere(edge)
+  if (finding.kind === 'label') for (const edge of edges) yield* labelElsewhere(level, edge, steps)
   const free = edges.filter((edge) => !isLoop(edge))
   if (finding.kind === 'loop') for (const edge of free) yield* straightened(edge)
   for (const edge of free) yield* edge.routing === 'orthogonal' ? bestSides(doc, edge, steps) : bentRound(level, edge, 'its layers', steps)
@@ -427,9 +439,10 @@ function* waysOf(level: Level, finding: Finding, ways: Ways, steps: CheckSteps):
   for (const edge of free) yield* bentRound(level, edge, 'every layer', steps)
 }
 
-function* labelElsewhere(edge: EdgeItem): Generator<Turned> {
+function* labelElsewhere({ now }: Level, edge: EdgeItem, steps: CheckSteps): Generator<Turned> {
   if (edge.labelAlong !== undefined) return
-  for (const labelAlong of LABEL_PLACES) yield { way: 'label', edge: { ...edge, labelAlong } }
+  steps.take(allRoutes(now))
+  for (const labelAlong of roomOnLine(now, edge.id).slice(0, LABEL_PLACES_TRIED)) yield { way: 'label', edge: { ...edge, labelAlong } }
 }
 
 function* straightened(edge: EdgeItem): Generator<Turned> {
@@ -479,6 +492,9 @@ function candidate(doc: ArchDocument, id: ID, steps: CheckSteps): EdgeItem | nul
 const wholeOf = (place: number): number => Math.round(place) + 0
 
 const aRoute = (doc: ArchDocument): number => routeSteps(Object.keys(doc.nodes).length, Object.keys(doc.edges).length)
+
+/** Every line of a drawing laid anew, with its layers apart where the drawing says so. */
+const allRoutes = (doc: ArchDocument): number => Object.keys(doc.edges).length * aRoute(doc) + (doc.settings.layersApart ? layingSteps(doc.nodes) : 0)
 
 /** What `measureDrawing` counts as beside the routes: every leg held against every shape, and against every other leg for a shared line and for a crossing. */
 function aReading(doc: ArchDocument): number {

@@ -5,7 +5,8 @@ import { openApp, openSettingsHeading, toSettingsTab, viewAtRest } from './helpe
 import { pressChord } from './keys.ts'
 
 /**
- * With the layer sheets hidden, the names of the layers stay on the stage of the 3D view. A person works
+ * With the layer sheets hidden, the names of the layers stay on the stage of the 3D view, and a switch in Settings
+ * takes them away, with the sheets shown or hidden. A person works
  * "Layered system" (bottom to top Data, Services and Experience) with real keys and a real pointer in a window
  * of 1280 x 720, in the classic and in the simple interface.
  */
@@ -14,7 +15,7 @@ test.use({ viewport: { width: 1280, height: 720 } })
 
 const INTERFACES = { classic: 'sample=layered-system&mode=3d', simple: 'sample=layered-system&mode=3d&shell=lean' }
 const NAMES = ['Data', 'Services', 'Experience']
-const SWITCH = 'Layer names when sheets are hidden: shown'
+const SWITCH = 'Layer names: shown'
 
 interface Name {
   id: string
@@ -151,6 +152,25 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await expect(page.locator('.k-dialog.settings')).toBeHidden()
       await pressChord(page, 'Alt+U', 'windows')
       await expect.poll(() => sheets(page)).toBe(NAMES.length)
+      const again = await namesAtRest(page)
+      expect(again.map((one) => one.group)).toEqual(['layer-sheet', 'layer-sheet', 'layer-sheet'])
+      expectSamePlaces(again, shown)
+    })
+
+    test('with the sheets shown the switch in Settings takes the names away and leaves every sheet; on again the names are back where they stood', async ({ page }) => {
+      await openApp(page, query)
+      const shown = await namesAtRest(page)
+      await page.keyboard.press('ControlOrMeta+Comma')
+      await toSettingsTab(page, 'Look')
+      await openSettingsHeading(page, '3D view')
+      const turn = page.locator('.k-dialog.settings').getByRole('switch', { name: SWITCH, exact: true })
+      await turn.focus()
+      await page.keyboard.press('Space')
+      await expect(turn).not.toBeChecked()
+      await expect.poll(async () => (await names(page)).length).toBe(0)
+      expect(await sheets(page)).toBe(NAMES.length)
+      await page.keyboard.press('Space')
+      await expect(turn).toBeChecked()
       const again = await namesAtRest(page)
       expect(again.map((one) => one.group)).toEqual(['layer-sheet', 'layer-sheet', 'layer-sheet'])
       expectSamePlaces(again, shown)

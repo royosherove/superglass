@@ -3,7 +3,7 @@
 Read this when the person wants something of their own in the app, not in one diagram. What is added is
 data: Superglass runs no code from it. With no terminal, you explain and offer: the person types the commands.
 
-For a shape in ONE diagram no pack is needed: `addShape` with `"artSvg"` or `"parts"` (the operations: `reference.md`).
+For a shape in ONE diagram no pack is needed: `addShape` with `"artSvg"` or `"parts"` (`shape-operations.md`).
 
 ## What can be added
 
@@ -156,4 +156,4 @@ Asked for one, say so and make the nearest thing that can.
 ## A program of your own
 
 A UI or a tool of your own stays outside the app. It drives Superglass as an agent does: by the HTTP API, the
-command line and the MCP server (`reference.md`; for a diagram that is open, `connect.md`).
+command line and the MCP server (from `reference.md`; for a diagram that is open, `connect.md`).

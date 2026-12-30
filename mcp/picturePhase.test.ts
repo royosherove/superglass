@@ -82,6 +82,8 @@ let tools: ReturnType<typeof createMcpServer>
 let knows = true
 /** What the stand-in says in the header of the phase whatever was asked, as written; null: what a server of the build says. */
 let header: string | null = null
+/** What else the stand-in says with a picture; null: nothing. */
+let told: string | null = null
 /** The options of every export that the stand-in was asked for, in order. */
 const asked: Array<Record<string, unknown>> = []
 
@@ -101,7 +103,7 @@ beforeAll(async () => {
       asked.push(options)
       // The server says the phase by its name, whatever word found it.
       const mark = header !== null ? headersSaying({ phase: header }) : knows && options.phase !== undefined ? headersSaying({ phase: 'Pilot' }) : {}
-      res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Disposition': 'attachment; filename="plan.png"', ...mark }).end('a picture')
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Disposition': 'attachment; filename="plan.png"', ...mark, ...(told === null ? {} : headersSaying({ said: encodeURIComponent(told) })) }).end('a picture')
     })
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -116,6 +118,7 @@ beforeAll(async () => {
 beforeEach(() => {
   knows = true
   header = null
+  told = null
   asked.length = 0
 })
 
@@ -138,6 +141,16 @@ const older = (word: string): string =>
   `The ${NAME.display} server at ${address} runs an older build than this command and does not know ${word}: stop it and start it again (${commandName()} stop --server ${address}, then ${commandName()} serve --background with the port and the folder it was started with).`
 
 const OF_ALL_PHASES = 'This picture is of all phases at once: what a later phase takes away is still in it, and what a later phase changes is as it starts. Say "phase" for the picture of one.'
+
+describe('what a server says with a picture', () => {
+  it('is handed on by screenshot_diagram where words are too small to read, and the rest is said in words of its own', async () => {
+    const small = 'The words of 9 connectors are too small to read in this picture (about 5 px high): { "op": "setSettings", "connectorFontSize": 31 } makes them 11 px.'
+    told = `Two stored pictures are not here. ${small}`
+    const { text } = await call('screenshot_diagram', {})
+    expect(text.split('\n').at(-1)).toBe(small)
+    expect(text).not.toContain('Two stored pictures')
+  })
+})
 
 describe('screenshot_diagram with "phase"', () => {
   it('asks for the drawing as of the phase and says under the picture which phase it is of, by the name that the server says', async () => {

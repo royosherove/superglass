@@ -63,7 +63,7 @@ describe('the levels of a drawing', () => {
   })
 
   it('are the rows of the check, in their order', () => {
-    expect(checkReport(bakery()).checked.map(({ findings: _, ...level }) => level)).toEqual(LEVELS)
+    expect(checkReport(bakery()).checked.map(({ findings: _, in3d: __, ...level }) => level)).toEqual(LEVELS)
   })
 })
 

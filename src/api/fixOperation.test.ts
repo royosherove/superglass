@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ArchDocument, ID } from '../model/types'
-import { checkDocument } from './check'
+import { checkDocument, checkReport } from './check'
 import type { Finding, FindingKind } from './check'
 import { checkSteps } from './checkBound'
 import { FIXING_STEPS_AT_MOST, fixingSteps, leftToFix, TOO_MUCH_FIXING } from './fixOperation'
@@ -90,6 +90,22 @@ describe('what fix cures', () => {
     const { doc: after, results, warnings } = fixed(under)
     expect(results).toEqual([{ op: 'fix', ids: [], removedLayers: ['l_first'], fixed: 1, findings: 0, say: 'Fixed 1 of 1 thing that the check found; no shape moved and no word changed. Empty layer removed: l_first.' }])
     expect([warnings, after.layers]).toEqual([[], doc.layers])
+  })
+
+  it('slides apart two labels that read as one, which the check finds nothing wrong with, and leaves a label whose place was set', () => {
+    const pair = (more: Raw = {}): ArchDocument => made(
+      ...[box('mill', 0, 0), box('oven', 900, 0), box('store', 0, 34), box('shop', 900, 34)].map((op) => ({ ...op, size: { width: 120, depth: 28 } })),
+      join('flour', 'mill', 'oven', { label: 'rye flour', style: { fontSize: 26 }, ...more }), join('salt', 'store', 'shop', { label: 'salt', style: { fontSize: 26 } }),
+    )
+    const crowded = (doc: ArchDocument): number => (checkReport(doc).notes ?? []).filter(({ kind }) => kind === 'labels-crowded').length
+    const doc = pair()
+    expect([checkDocument(doc).length, crowded(doc)]).toEqual([0, 1])
+    const { doc: after, results: [result] } = fixed(doc)
+    expect(result).toMatchObject({ ids: ['flour'], fixed: 0, findings: 0, say: 'Label moved away from one that it read as one with: flour.' })
+    expect([checkDocument(after).length, crowded(after)]).toEqual([0, 0])
+    expect(fixed(after).doc).toEqual(after)
+    expect(fixed(pair({ labelAlong: 0.5 })).results[0].ids).toEqual(['salt'])
+    expect(fixed(doc, { kinds: ['through'] }).results[0].ids).toEqual([])
   })
 
   it('works on what stands when it is its turn, in the middle of a batch and at its end', () => {
@@ -270,12 +286,14 @@ describe('what holds of every fix', () => {
 
   it.each(drawings)('$name: it applies the plan, moves no shape and changes no word', ({ doc }) => {
     // The operation counts as a five-hundredth of the bound before its plan.
-    const plan = planCures(doc, { stepsAtMost: FIXING_STEPS_AT_MOST * (1 - 1 / 500) })
+    const plan = planCures(doc, { apart: true, stepsAtMost: FIXING_STEPS_AT_MOST * (1 - 1 / 500) })
     const { doc: after, results } = fixed(doc)
-    expect(after).toEqual(plan.operations.length === 0 ? doc : applyOps(doc, plan.operations).doc)
+    const { operations, apart = [] } = plan
+    const sent = [...operations, ...apart]
+    expect(after).toEqual(sent.length === 0 ? doc : applyOps(doc, sent).doc)
     expect(untouched(after)).toEqual(untouched(doc))
     expect(results[0]).toMatchObject({ fixed: plan.before - plan.left.length, findings: checkDocument(after).length })
-    const faulty = new Set<ID>(checkDocument(doc).flatMap(({ connectors }) => connectors))
+    const faulty = new Set<ID>([...checkDocument(doc).flatMap(({ connectors }) => connectors), ...apart.map(({ connector }) => connector)])
     expect(results[0].ids?.every((id) => faulty.has(id))).toBe(true)
   })
 })

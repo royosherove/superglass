@@ -8,6 +8,7 @@ import { cfnTypesByName, namesCfnType, soughtCfnTypes } from '../model/cfnFind'
 import { AWS_CATEGORIES, AWS_CONCEPTS, awsPackLaysShapes, BACKGROUNDS, CONCEPT_GROUPS, conceptById, CONCEPTS, createNode, KINDS, LINE_COLORS, PALETTE, SHIPPED_PACKS } from '../model/defaults'
 import { MARK_FORMS } from '../model/choices'
 import type { ConceptSpec } from '../model/defaults'
+import { colourParts } from '../model/shapeColours'
 import { aProductGivesWay, aWholeLabelLeads, MAKER_SHAPES } from '../model/productShapes'
 import type { ShapeKind, Size3 } from '../model/types'
 import { alsoMeant } from './alsoMeant'
@@ -44,6 +45,8 @@ export interface ConceptInfo {
   size: Size3
   /** True when that theme draws the concept as a picture (an artwork shape, its name underneath) rather than as its basic shape. */
   picture: boolean
+  /** True when that picture has a sign on it that `style.markColor` colours. Where it has none, `fill` colours the picture. */
+  sign: boolean
   /** Its fill colour, `#rrggbb`. */
   fill: string
 }
@@ -124,7 +127,7 @@ function themeOf(theme: string | undefined): string {
 function conceptInfo({ id, name, group, kind, label, hint }: ConceptSpec, themeId: string): ConceptInfo {
   // Made the way addShape makes it, so the size is the one a new shape really has.
   const made = createNode({ concept: id, theme: themeId, layerId: 'catalogue' })
-  return { id, name, group, kind, label, hint, size: { ...made.size }, picture: made.kind === 'art', fill: made.style.fill }
+  return { id, name, group, kind, label, hint, size: { ...made.size }, picture: made.kind === 'art', sign: colourParts(made).text.includes('markColor'), fill: made.style.fill }
 }
 
 /** The concepts as a shape theme draws them (default: the theme new diagrams start with). */

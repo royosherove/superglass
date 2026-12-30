@@ -54,7 +54,7 @@ describe('the operations that take no "diagram"', () => {
   })
 
   it('are named, each of them and no other, by the rule of the skill’s reference', async () => {
-    const page = await readFile(path.join(skillDir(), 'reference.md'), 'utf8')
+    const page = await readFile(path.join(skillDir(), 'shape-operations.md'), 'utf8')
     const rule = /\n- Every operation takes `"diagram"[\s\S]*?(?=\n- )/.exec(page)?.[0]
     expect(namedIn(rule ?? '')).toEqual(ofTheDocument)
   })

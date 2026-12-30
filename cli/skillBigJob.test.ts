@@ -139,7 +139,7 @@ describe('the page on a big job', () => {
 
 describe('what stands in the reference of the skill and not in its first page', () => {
   it('each shape of the packs that the first page names by the pack alone, by an id that the catalogue has', async () => {
-    const reference = await page('reference.md')
+    const reference = await page('shape-catalogue.md')
     const known = new Set(catalogue().concepts.map((concept) => concept.id))
     const ids = [...reference.matchAll(/`((?:programs|data-parts|identity-parts|text-blocks)-[a-z-]+)`/g)].map((found) => found[1])
     expect(new Set(ids).size).toBeGreaterThanOrEqual(27)
@@ -147,8 +147,35 @@ describe('what stands in the reference of the skill and not in its first page', 
   })
 
   it('a drawing by single commands, each of which the command line has', async () => {
-    const steps = fenced(await page('reference.md'), 'bash').find((block) => block.includes(`${NAME.command} rename-layer`)) ?? ''
+    const steps = fenced(await page('run-and-commands.md'), 'bash').find((block) => block.includes(`${NAME.command} rename-layer`)) ?? ''
     expect(typed(steps).map(([name]) => name)).toEqual(['new', 'rename-layer', 'add-layer', 'add-shape', 'add-shape', 'add-shape', 'connect', 'connect', 'layout', 'check', 'explode', 'outline'])
     for (const words of typed(steps)) expectCommand(words)
+  })
+})
+
+describe('what the page says of a 3D picture that reads well', () => {
+  const part = async (): Promise<string> => (await page(FILE)).split('**A 3D picture that reads well.**')[1]?.split('\n\n')[0] ?? ''
+
+  it('is eight lines at the most, and its view stands where it says: 20 degrees round, 50 up, with no perspective', async () => {
+    const said = await part()
+    expect(said.split('\n').length).toBeLessThanOrEqual(8)
+    const view = JSON.parse(/`(\{ "op": "saveView".*?\})`/.exec(said)?.[1] ?? '{}') as Op & { position: number[]; target: number[] }
+    const [x, y, z] = view.position.map((at, axis) => at - view.target[axis])
+    expect((Math.atan2(x, z) * 180) / Math.PI).toBeCloseTo(20, 0)
+    expect((Math.atan2(y, Math.hypot(x, z)) * 180) / Math.PI).toBeCloseTo(50, 0)
+    const { doc, warnings } = createFromOps('Bakery', [{ op: 'addShape', concept: 'service', label: 'Oven' }, view])
+    expect(warnings).toEqual([])
+    expect(Object.values(doc.views)).toMatchObject([{ name: 'Overview', pose: { projection: 'orthographic' }, start: true }])
+  })
+
+  it('names settings that setSettings takes, and a command that the command line has', async () => {
+    const said = await part()
+    const settings = Object.fromEntries([...said.matchAll(/"(layerSpacing|shapeFontSize|connectorFontSize)": (\d+)/g)].map(([, name, value]) => [name, Number(value)]))
+    expect(Object.keys(settings)).toHaveLength(3)
+    const { doc, warnings } = createFromOps('Bakery', [{ op: 'setSettings', ...settings }])
+    expect(warnings).toEqual([])
+    expect(doc.settings).toMatchObject(settings)
+    expect(typed(said).map(([name]) => name)).toEqual(['screenshot'])
+    for (const words of typed(said)) expectCommand(words)
   })
 })

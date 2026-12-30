@@ -11,7 +11,7 @@ import type { Cure, CureOperation, CurePlan, WhyLeft } from './cures'
 import { showWhole } from './fields'
 import { labelsOnCards } from './labelOnCard'
 import type { CardOperation, LabelOnCard } from './labelOnCard'
-import { beforeTurned, LAY_APART } from './layersOver'
+import { beforeTurned, LAY_APART, saidWith } from './layersOver'
 import { inkOfFinding, inkWritten } from './namesRead'
 import type { InkOperation } from './namesRead'
 
@@ -78,7 +78,7 @@ export function checkAnswer(doc: ArchDocument, asked: CheckAsked = {}, steps: Ch
     const cure = cureOf.get(key)
     // What comes from layers over one another is cured by laying them apart first of all, whatever else would do.
     const known: FindingCure[] = [...(alone ? [LAID_APART] : []), ...(cure ? [{ say: cureSaid(cure), sure: true, operations: [cure.operation] }] : [])]
-    if (cure) return { ...finding, cures: known }
+    if (cure) return { ...(finding.kind === 'label' && !alone ? labelSaid(finding, cure) : finding), cures: known }
     // A diagram that the plan did not come to has no reason but the bound.
     const why = whyOf.get(key) ?? 'bound'
     if (alone) return { ...finding, cures: known, why }
@@ -92,6 +92,12 @@ export function checkAnswer(doc: ArchDocument, asked: CheckAsked = {}, steps: Ch
 const LETTERS_IN_A_SENTENCE = 400
 
 const ON_CARD = 'keep the words on its card alone'
+
+/** A finding about a label with the operation that cures it at the end of its sentence, as it is to be copied; one too long for a sentence stands in the fields alone. */
+function labelSaid(finding: Finding, cure: Cure): Finding {
+  const written = operationWritten(cure.operation)
+  return written.length <= LETTERS_IN_A_SENTENCE ? saidWith(finding, `Send ${written}: its label then stands clear.`) : finding
+}
 
 /** A finding about a label that nothing cures, with the way that is whoever draws's to take: the words go off the picture and onto the connector's card. */
 function onCard(flat: ArchDocument, finding: Finding, labelOnCard: LabelOnCard): CuredFinding {

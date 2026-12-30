@@ -13,7 +13,7 @@ import { copiesBehindSaid, readCopies } from '../src/api/copiesCheck'
 import { NEXT_ROWS, nextOfCheck, nextSaid, readNext } from '../src/api/next'
 import type { NextFacts } from '../src/api/next'
 import { packForTools, setForTools } from '../src/api/packPage'
-import { drawnAs, idInOverview, ZONE_MARK_MEANS } from '../src/api/zoneConcepts'
+import { drawnAs, idInOverview, noSign, noSignMeans, ZONE_MARK_MEANS } from '../src/api/zoneConcepts'
 import { BY_HAND_IN_A_LIST, drawsByHand } from '../src/freehand/words'
 import type { Part, Pattern } from '../src/patterns/types'
 import { patternLines } from '../src/patterns/words'
@@ -122,7 +122,7 @@ export function triedText({ id, name, summary, warnings, taken, before, changed 
 
 function conceptLine(concept: ConceptInfo): string {
   // One of AWS's ends "(AWS, {category})", and says its name where nobody has written what it is for yet.
-  return `- ${concept.id} (${drawnAs(concept)}, ${concept.size.width}x${concept.size.depth}, ${concept.fill}): ${conceptAbout(concept)}`
+  return `- ${concept.id} (${[drawnAs(concept), noSign(concept)].filter(Boolean).join(', ')}, ${concept.size.width}x${concept.size.depth}, ${concept.fill}): ${conceptAbout(concept)}`
 }
 
 /**
@@ -184,7 +184,7 @@ export function catalogueText(view: CatalogueView): string {
     const ofAws = view.concepts.filter(isAwsConcept)
     const categories = view.categories ?? []
     if (view.search) {
-      blocks.push([`${searchedSays(view.search, view.concepts)} (the "concept" of a shape):`, ...view.concepts.map(conceptLine)].join('\n'))
+      blocks.push([`${searchedSays(view.search, view.concepts)} (the "concept" of a shape):`, ...view.concepts.map(conceptLine), ...noSignMeans(view.concepts)].join('\n'))
     } else if (view.awsSet?.listed) {
       // The whole of AWS's set: its ids, one line a category. A category says what each one is.
       blocks.push(
@@ -199,7 +199,7 @@ export function catalogueText(view: CatalogueView): string {
         ...view.groups.map((group) => [`${group}:`, ...own.filter((concept) => concept.group === group).map(conceptLine)].join('\n')),
         ...categories.map((category) => [`${category}:`, ...ofAws.filter((concept) => concept.category === category).map(conceptLine)].join('\n')),
       ]
-      blocks.push(sections.join('\n\n'))
+      blocks.push([...sections, ...noSignMeans(view.concepts)].join('\n\n'))
     } else {
       blocks.push(
         [

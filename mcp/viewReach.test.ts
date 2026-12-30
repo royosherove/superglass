@@ -260,9 +260,10 @@ describe('a presentation that the person walks: the tool and the command line se
     ['docs/api.md', '"slide":'],
     ['docs/cli.md', 'view <diagram> present'],
     ['docs/mcp.md', '| `show_scenario`'],
-    ['skills/superglass/reference.md', '| `show_scenario`'],
+    ['skills/superglass/mcp-tools.md', '| `show_scenario`'],
   ]
-  const PAGES = TURNED.map(([file]) => file)
+  /** The three pages of the documents that say what a presentation is. */
+  const DOCS = ['docs/api.md', 'docs/cli.md', 'docs/mcp.md']
 
   it.each(TURNED)('%s names every word that turns a slide and the highest number, where it says how a slide is turned', (file, word) => {
     const line = lineOf(file, word)
@@ -270,14 +271,14 @@ describe('a presentation that the person walks: the tool and the command line se
     expect(line).toContain(`from 1 to ${MOST_SLIDE}`)
   })
 
-  it.each(PAGES)('%s names each kind of slide where it says what a presentation is', (file) => {
+  it.each([...DOCS, 'skills/superglass/phases-and-movies.md'])('%s names each kind of slide where it says what a presentation is', (file) => {
     const page = pageSaid(file)
     const at = page.indexOf('slide by slide')
     expect(at).toBeGreaterThan(0)
     for (const kind of SLIDE_KINDS) expect(page.slice(at, at + 200), kind).toMatch(new RegExp(`\\ba (?:\\w+ )?${kind}\\b`))
   })
 
-  it.each(PAGES)('%s says the slide in hand as the tab says it, and quotes what a person who presents makes a view tool answer', (file) => {
+  it.each([...DOCS, 'skills/superglass/show-the-view.md'])('%s says the slide in hand as the tab says it, and quotes what a person who presents makes a view tool answer', (file) => {
     expect(pageSaid(file)).toContain(`slide in hand: ${slideInHandSaid({ word: 'view', at: 2, count: 5, name: 'Detail' })}`)
     expect(pageSaid(file)).toContain(HELD_FOR_TALK_SAID)
   })
@@ -481,7 +482,7 @@ describe('the data flow for agents is said in the same words everywhere', () => 
     const { tools } = await client.listTools()
     const tool = (name: string): string => JSON.stringify(tools.find((one) => one.name === name))
     const page = (file: string): string => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')
-    const pages = ['docs/cli.md', 'docs/api.md', 'docs/mcp.md', 'docs/live-feed.md', 'skills/superglass/reference.md'].map(page)
+    const pages = ['docs/cli.md', 'docs/api.md', 'docs/mcp.md', 'docs/live-feed.md', 'skills/superglass/show-the-view.md'].map(page)
     for (const text of [help, tool('set_view'), tool('get_view'), ...pages, page('skills/superglass/SKILL.md')]) expect(text).not.toMatch(OTHER_WORDS)
     for (const text of [help, tool('set_view'), ...pages]) expect(text).toContain('colour legend above')
     for (const text of [help, tool('set_view'), ...pages]) expect(text).toMatch(/only the data (?:that|from) |whose data to show alone/)

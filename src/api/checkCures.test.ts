@@ -40,7 +40,26 @@ describe('the check with its cures', () => {
     const fixed = applyOps(doc, [{ op: 'fix', everywhere: true }])
     expect(fixable).toBe(fixed.results[0].fixed)
     expect(fixable).toBeGreaterThan(3)
-    expect(applyOps(doc, operations).doc.edges).toEqual(fixed.doc.edges)
+    // A fix slides labels apart as well that read as one: those are no finding, and the operations of the findings leave them.
+    const places = (all: ArchDocument['edges']) => Object.values(all).map(({ labelAlong: _place, ...edge }) => edge)
+    expect(places(applyOps(doc, operations).doc.edges)).toEqual(places(fixed.doc.edges))
+    expect(applyOps(doc, [...operations, { op: 'fix', everywhere: true }]).doc.edges).toEqual(fixed.doc.edges)
+  })
+
+  it('ends the sentence of a label on a shape with the operation that slides it clear', () => {
+    // The middle of the line lies on the shop; there is room near its ends.
+    const across = (more: Raw = {}): Raw[] => [box('mill', 0, 0, more), box('oven', 900, 0, more), box('shop', 450, 45, { size: { width: 120, depth: 60 }, ...more }), join('flour', 'mill', 'oven', { label: 'rye flour', style: { fontSize: 30 }, ...more })]
+    const doc = made(...across(), { op: 'createSubDiagram', shape: 'mill' }, ...across({ diagram: 'g1' }))
+    const { findings, operations = [] } = checkAnswer(doc)
+    expect(findings.map(({ kind }) => kind)).toEqual(['label', 'label'])
+    for (const { message, cures = [] } of findings) {
+      const [operation] = cures[0].operations
+      expect(operation).toMatchObject({ op: 'updateConnector', labelAlong: expect.any(Number) })
+      expect(message).toMatch(/ lies on "shop" .*\. Send \{ "op": "updateConnector", .* \}: its label then stands clear\.$/)
+      expect(message).not.toContain('make room')
+      expect(JSON.parse(/\{.*\}/.exec(message)![0])).toEqual(operation)
+    }
+    expect(checkDocument(applyOps(doc, operations).doc)).toEqual([])
   })
 
   it('says why a finding stays, where the operation leaves it', () => {

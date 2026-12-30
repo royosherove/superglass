@@ -55,8 +55,8 @@ const noTab = { tabColumn: null, onTabWidth: () => {} }
  * The layers as you see them in space: in the 3D view every visible layer is a faint tinted sheet with a border and
  * a name tab (and, when the document has shadows switched on, the shadows of what stands on it); the active layer
  * also carries the grid. A hidden layer has no sheet but keeps its name tab, with an eye that shows it again
- * (stage/sheets/TabEye.tsx). With the sheets hidden every layer keeps its name tab and nothing else, unless a
- * person switched that off in Settings (stage/sheets/nameTabs.ts). A layer can make its sheet solid (`Layer.solid`): a floor that hides what lies under it. In the 2D view the sheets are gone and the grid is an endless whiteboard: no sheet is
+ * (stage/sheets/TabEye.tsx). With the sheets hidden every layer keeps its name tab and nothing else. A person
+ * can switch the name tabs off in Settings, and a picture can ask for none (stage/sheets/nameTabs.ts). A layer can make its sheet solid (`Layer.solid`): a floor that hides what lies under it. In the 2D view the sheets are gone and the grid is an endless whiteboard: no sheet is
  * drawn there, the active layer's neither (the flat view has no surface to light up; there the active layer is
  * told by its row in the pane and its name in the status bar, as it always was, and in AI factory by its words
  * on the page, src/ui/layerSign, while the other layers step back for a moment, stage/sheets/stepBack.ts).
@@ -95,8 +95,8 @@ export function LayerSheets() {
   // The rim that the name of each layer hangs from, where it hangs from one.
   const nameRims = usePartOnStage(useShallow((drawn) => drawn.layers.map((l) => nameRim(drawn, l.id))))
   const background = usePartOnStage((drawn) => backgroundOf(drawn))
-  const { showLayerPlanes: showSheets, showGrid, showShadows, gridSize, gridColor, gridStyle } = usePartOnStage((drawn) => drawn.settings)
-  // The names of the layers stay without the sheets, unless a person switched that off in Settings.
+  const { showLayerPlanes: showSheets, showGrid, showShadows, gridSize, gridColor, gridStyle, layerFontSize } = usePartOnStage((drawn) => drawn.settings)
+  // Switched off in Settings, or left out of a picture, no layer has a name tab.
   const showTabs = useNameTabsOnStage()
   const activeLayerId = useUI((s) => s.activeLayerId)
   /** The layer whose sheet is drawn in hand: the person's at work, and in the film of a recording that shows the tools the one of the recording. */
@@ -184,7 +184,7 @@ export function LayerSheets() {
 
   // A hidden layer keeps its name tab on the stage, where it is shown again: the editor's own, like the active
   // sheet, so a picture, a clip and a presented stage have the tabs of the layers that show and no other.
-  const hasTab = (layer: Layer) => layer.visible || editing
+  const hasTab = (layer: Layer) => showTabs && (layer.visible || editing)
 
   const activeIndex = layers.findIndex((l) => l.id === gridLayerId)
   const active = activeIndex >= 0 ? layers[activeIndex] : undefined
@@ -201,36 +201,35 @@ export function LayerSheets() {
   // instead, and the layers of one storey as a column for each group of sheets that lie beside each other (stage/sheets/namePlate.ts).
   const storeys = storeyPlaces(layers)
   const tabbed = layers.flatMap((layer, index) => (hasTab(layer) ? [{ index, rect: rects[index], y: elevations[index], width: tabWidths[layer.id] ?? 0, rim: nameRims[index], floor: storeys[index].storey, inHand: layer.id === gridLayerId }] : []))
-  const laid = nameColumns(tabbed)
+  const laid = nameColumns(tabbed, layerFontSize)
   // A column draws so many names and no more: a layer whose name is left out has no tab, and its row in the pane does everything.
   const tabColumns = new Map(tabbed.flatMap(({ index }, place) => (laid[place].leftOut ? [] : [[index, laid[place]] as const])))
 
   return (
     <group name="layer-sheets">
       <GroundPicture box={ground} height={groundHeight} />
-      {showTabs &&
-        layers.map((layer, index) => {
-          if (!hasTab(layer)) return null
-          const elevation = elevations[index]
-          return (
-            <LayerSheet
-              key={layer.id}
-              {...sheetOf(layer)}
-              rect={rects[index]}
-              elevation={elevation}
-              background={background}
-              active={layer.id === inHand}
-              lit={editing && onTheirWay.forming.includes(layer.id)}
-              gone={false}
-              hidden={!layer.visible}
-              bare={!showSheets}
-              shadows={showShadows}
-              index={index}
-              tabColumn={tabColumns.get(index) ?? null}
-              onTabWidth={reporterFor(layer.id)}
-            />
-          )
-        })}
+      {layers.map((layer, index) => {
+        if (!hasTab(layer) && !(showSheets && layer.visible)) return null
+        const elevation = elevations[index]
+        return (
+          <LayerSheet
+            key={layer.id}
+            {...sheetOf(layer)}
+            rect={rects[index]}
+            elevation={elevation}
+            background={background}
+            active={layer.id === inHand}
+            lit={editing && onTheirWay.forming.includes(layer.id)}
+            gone={false}
+            hidden={!layer.visible}
+            bare={!showSheets}
+            shadows={showShadows}
+            index={index}
+            tabColumn={tabColumns.get(index) ?? null}
+            onTabWidth={reporterFor(layer.id)}
+          />
+        )
+      })}
       {/* The sheets that have left the document, as their last document had them, each drawn past every live sheet. */}
       {onTheirWay.leaving.map(({ layer, doc }, i) => (
         <LayerSheet

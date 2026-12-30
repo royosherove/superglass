@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument, FIRST_LAYER_NAME } from '../model/defaults'
 import { newSubDiagram, subDiagramsOf } from '../model/diagrams'
-import type { ArchDocument } from '../model/types'
+import type { ArchDocument, SavedView } from '../model/types'
 import { loadSample, SAMPLES } from '../samples'
 import { checkDocument, checkReport, describeCheck, describeFindings, summarizeFindings } from './check'
 import { emptyLayersOf } from './emptySaid'
@@ -183,11 +183,23 @@ describe('a diagram inside a shape with nothing in it', () => {
 })
 
 describe('the answer of a check that finds nothing', () => {
-  const CLEAN = 'Nothing to fix: no shapes overlap, no connector runs through a shape, along another or round on itself, no shown layer is left empty, every label has room on its shape at the size the document draws it. Judged in the flat view. In 3D: look at a picture.'
+  const CLEAN = 'Nothing to fix: no shapes overlap, no connector runs through a shape, along another or round on itself, no shown layer is left empty, every label has room on its shape at the size the document draws it.'
 
-  it('names the empty layers among what was looked for, and the view that was judged', () => {
-    expect(describeCheck(checkReport(createFromOps('Counter', row(['Till'])).doc))).toBe(`${CLEAN}\nChecked 1 diagram:\n- main: 1 shape, 0 connectors: nothing to fix\n`)
-    expect(describeFindings([])).toBe(`${CLEAN}\n`)
+  it('names the empty layers among what was looked for, and the views that were judged', () => {
+    expect(describeCheck(checkReport(createFromOps('Counter', row(['Till'])).doc))).toBe(`${CLEAN} Judged flat, and in 3D from the usual view only.\nChecked 1 diagram:\n- main: 1 shape, 0 connectors: nothing to fix\n`)
+    expect(describeFindings([])).toBe(`${CLEAN} Judged in the flat view. In 3D: look at a picture.\n`)
+  })
+
+  it('says from which view 3D was judged, and that it was not where it was not', () => {
+    const doc = createFromOps('Counter', row(['Till'])).doc
+    const seen = (up: number): SavedView => ({ id: 'opening', name: 'Opening', start: true, pose: { position: [900, up, 900], target: [0, 0, 0], projection: 'perspective', zoom: 1 } })
+    const judged = (over: Partial<ArchDocument>): string => /Judged[^\n]*|In 3D: .*/.exec(describeCheck(checkReport({ ...doc, ...over })))![0]
+    expect(judged({ views: [seen(900)] })).toBe('Judged flat, and in 3D from the start view only.')
+    // From so low the names stand up, and nothing of them is reckoned.
+    expect(judged({ views: [seen(20)] })).toBe('Judged in the flat view. In 3D: look at a picture.')
+    const both = createFromOps('Counter', [...row(['Till']), { op: 'createSubDiagram', shape: 'Till', name: 'Drawer' }, { op: 'addShape', diagram: 'g1', kind: 'box', label: 'Coins' }]).doc
+    both.views = [seen(900)]
+    expect(judged(both)).toBe('Judged flat, and in 3D from opening views only.')
   })
 
   it('says nothing of empty layers where a note names one, and where a diagram has no shape', () => {

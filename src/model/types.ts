@@ -520,6 +520,8 @@ export interface DocSettings {
    * drawing was last sized together (src/model/textSize.ts). Each shape goes on saying its own size. Absent: the usual one.
    */
   shapeFontSize?: number
+  /** The size of the name of every layer beside its sheet in the 3D view, in world units. Absent: the usual one (src/model/textSize.ts). */
+  layerFontSize?: number
   /** The look that the whole drawing was turned to (src/look/palette.ts). A record for the way back: nothing draws from it. Absent: as drawn. */
   palette?: DrawingLook
   /** The canvas colour that the look replaced, for the way back. Absent where it replaced none. */

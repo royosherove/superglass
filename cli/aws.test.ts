@@ -332,7 +332,7 @@ describe('superglass catalogue with a text that is not a few words', () => {
 describe('what the skill says of AWS', () => {
   it('lists the AI ones a factory on AWS is drawn with in a block of its own, every id a real one, and says where the rest are', async () => {
     const known = new Set(SET.map((concept) => concept.id))
-    for (const file of ['SKILL.md', 'reference.md']) {
+    for (const file of ['SKILL.md', 'shape-catalogue.md']) {
       const text = await readFile(path.join(skillDir(), file), 'utf8')
       const block = /<!-- aws:start -->([\s\S]*?)<!-- aws:end -->/.exec(text)?.[1] ?? ''
       const ids = [...block.matchAll(/`([^`]+)`/g)].map((match) => match[1])
@@ -351,11 +351,11 @@ describe('what the skill says of AWS', () => {
       expect(text.indexOf('<!-- aws:start -->'), file).toBeGreaterThan(text.indexOf('<!-- concepts:end -->'))
     }
     // The reference says of each what it is, in a few words.
-    const reference = await readFile(path.join(skillDir(), 'reference.md'), 'utf8')
+    const reference = await readFile(path.join(skillDir(), 'shape-catalogue.md'), 'utf8')
     const block = /<!-- aws:start -->([\s\S]*?)<!-- aws:end -->/.exec(reference)?.[1] ?? ''
     expect(block.match(/`[a-z0-9-]+` \([^)]+\)/g)).toHaveLength([...block.matchAll(/`([^`]+)`/g)].length)
     expect((await readFile(path.join(skillDir(), 'SKILL.md'), 'utf8')).split('\n').length).toBeLessThanOrEqual(200)
-    for (const file of ['SKILL.md', 'reference.md']) expect(await readFile(path.join(skillDir(), file), 'utf8'), file).not.toMatch(/[Aa]bout 1[0-9]{2}\b|\b1[0-8] sections/)
+    for (const file of ['SKILL.md', 'shape-catalogue.md']) expect(await readFile(path.join(skillDir(), file), 'utf8'), file).not.toMatch(/[Aa]bout 1[0-9]{2}\b|\b1[0-8] sections/)
   })
 })
 

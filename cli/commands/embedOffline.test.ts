@@ -834,7 +834,7 @@ describe('what is said of --offline', () => {
     expect(await page('docs/cli.md')).toMatch(/modelsOutside, out, beside, partsLeft, partsLeftCount, notPublished/)
     expect(await page('docs/cli.md')).toContain(`\`partsLeft\` is the paths of up to ${PARTS_NAMED} files there`)
     expect(help()).toContain(`partsLeft is up to ${PARTS_NAMED} files there that an earlier run may have left unfinished and partsLeftCount how many there are, only where there is one`)
-    expect(await page('skills/superglass/reference.md')).toMatch(/`embed <diagram> [^`]*\[--offline\]\]`/)
+    expect(await page('skills/superglass/run-and-commands.md')).toMatch(/`embed <diagram> [^`]*\[--offline\]\]`/)
     expect(await page('skills/superglass/embed.md')).toContain('--offline')
   })
 })

@@ -290,7 +290,7 @@ describe('parseDocument survives a wrong value in any place', () => {
         // Loops are written only where a diagram has one: all of them may go, and any one, and the id a loop
         // repeats under its key.
         '|(diagrams\\.\\w+\\.)?loops(\\.\\w+(\\.id)?)?' +
-        '|settings\\.(showShadows|gridColor|gridStyle|shapeTheme|dimLevel|connectorFontSize|shapeFontSize|paletteOver|bundles|layersApart|explains)' +
+        '|settings\\.(showShadows|gridColor|gridStyle|shapeTheme|dimLevel|connectorFontSize|shapeFontSize|layerFontSize|paletteOver|bundles|layersApart|explains)' +
         // A drawing need be in no brand, and a brand need say nothing but its name; a rule says for which shapes it holds and how
         // they look, and a font what it is called.
         '|settings\\.brand(\\.(id|(settings|connectors|layers)(\\.\\w+)?|shapes(\\.\\d+\\.(where|style)\\.\\w+)?|start(\\.look)?|font(\\.(regular|bold))?))?' +

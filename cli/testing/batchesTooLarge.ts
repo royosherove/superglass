@@ -17,7 +17,7 @@ const BEFORE = [
   { op: 'addShape', kind: 'roundedBox', label: 'A', position: { x: 0, z: 0 } },
   { op: 'addShape', kind: 'roundedBox', label: 'B', position: { x: 300, z: 0 } },
   { op: 'connect', from: 'A', to: 'B', label: 'hands on' },
-  { op: 'setSettings', shapeFontSize: 20, connectorFontSize: 16 },
+  { op: 'setSettings', shapeFontSize: 20, connectorFontSize: 16, layerFontSize: 20 },
 ]
 
 /** A text that turns the direction of a line and starts an order to a terminal, as JSON writes it. */

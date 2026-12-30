@@ -108,7 +108,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       }
       await openSettingsHeading(page, 'This drawing')
       await expect(look.locator('.settings-fold__rows:visible > p')).toHaveText(SAVED_WITH_THE_DRAWING)
-      expect(await lines()).toEqual([...FIVE, 'Drawing look', 'Text size on shapes', 'Text size on lines'])
+      expect(await lines()).toEqual([...FIVE, 'Drawing look', 'Text size on shapes', 'Text size on lines', 'Text size on layer names'])
     })
   })
 }

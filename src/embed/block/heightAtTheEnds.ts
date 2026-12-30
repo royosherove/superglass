@@ -23,14 +23,14 @@ import type { BlockOptions } from './blockOptions.ts'
 
 /**
  * How many letters of a text are looked at, at its head and again at its foot. The height and the options that take a
- * word are 60 marks where nothing stands between them: the rest is room for the blanks of a block that was written by
+ * word are 75 marks where nothing stands between them: the rest is room for the blanks of a block that was written by
  * hand, on lines of its own and deep in a page.
  */
 export const ENDS_READ = 199
 
 const HEIGHT = 'height' satisfies keyof BlockOptions
 /** The options that may stand between the height and its end of the text: each takes a word. */
-const WORDS = ['view', 'play', 'screen'] satisfies (keyof BlockOptions)[]
+const WORDS = ['view', 'play', 'screen', 'names'] satisfies (keyof BlockOptions)[]
 
 /** The spaces and line breaks that JSON allows between two marks. */
 const BLANKS = '[ \\t\\n\\r]*'

@@ -172,7 +172,8 @@ describe('the words an agent and a person read', () => {
   it('screenshot_diagram and "options" of export_diagram say what "layerNames" and "runNumbers" do in the same sentence', async () => {
     const tools = await toolsOfMcp(await freshWorkspace())
     const fieldsOf = (tool: string): Record<string, { description?: string; properties?: Record<string, { description?: string }> }> => tools.find((one) => one.name === tool)?.inputSchema.properties ?? {}
-    expect(LAYER_NAMES_WAY).toContain('false leaves the names of the layers out, and the picture closes in on the shapes')
+    expect(LAYER_NAMES_WAY).toContain('false leaves the names of the layers out, and the picture closes in on what is left; the layer sheets stay')
+    expect(LAYER_NAMES_WAY).toContain('setSettings with "layerFontSize": 28')
     expect(fieldsOf('screenshot_diagram').layerNames?.description).toBe(LAYER_NAMES_WAY)
     expect(fieldsOf('export_diagram').options?.properties?.layerNames?.description).toBe(LAYER_NAMES_WAY)
     expect(fieldsOf('screenshot_diagram').runNumbers?.description).toBe(RUN_NUMBERS_WAY)
@@ -541,7 +542,15 @@ describe('the words under a picture and what a picture asks the server for (held
     const flat = linesOf(document, { view: '2d' }, [])
     expect(flat[0]).toBe(`"ticket-line" in the 2D view, from above, 1600 x 1000. ${KEEP}`)
     expect(flat).toHaveLength(linesOf(document, {}, []).length - 1)
-    for (const asked of [{ camera: 'Plan' }, { camera: 'v-plan', labels: 'flat' as const }, { camera: 'Plan', projection: 'orthographic' as const }]) expect(linesOf(document, { view: '2d', ...asked }, [])).toEqual(flat)
+    for (const asked of [{ camera: 'Plan' }, { camera: 'v-plan' }, { camera: 'Plan', projection: 'orthographic' as const }]) expect(linesOf(document, { view: '2d', ...asked }, [])).toEqual(flat)
+  })
+
+  it('says which word of the tool changed nothing in the picture, by the name that the tool gives it', async () => {
+    const document = await documentIn(await freshWorkspace([{ op: 'addShape', id: 'B', label: 'Plain box' }]))
+    const FLAT_NAMES = '"labels" changed nothing: the flat view draws every name as the drawing has it. It is for the 3D view.'
+    const NO_LAYER_NAMES = '"layerNames" changed nothing: a flat drawing names its layers only where they are laid apart, which "layersApart" does.'
+    expect(linesOf(document, { view: '2d', labels: 'flat', layerNames: true }, []).slice(1, 3)).toEqual([FLAT_NAMES, NO_LAYER_NAMES])
+    expect(linesOf(document, { view: '3d', labels: 'flat', layerNames: false }, []).join(' ')).not.toContain('changed nothing')
   })
 
   it('says that labels are small in a diagram wider than a picture shows readably, where no layer and no shapes were named', async () => {

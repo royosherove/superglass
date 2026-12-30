@@ -64,7 +64,7 @@ const REFUSED: Place[] = [
   { option: 'part', ask: (text) => ['png', { scenario: 'A day', part: text }], sentence: (said) => `"options.part" must be "lead" (the scenario's first piece of work alone) or "load" (everything it sends), not ${said}.` },
   { option: 'lens', ask: (text) => ['png', { scenario: 'A day', lens: text }], sentence: (said) => `"options.lens" must be one of ${FACTORY_LENS_IDS.join(', ')}, not ${said}.` },
   { option: 'work', ask: (text) => ['png', { scenario: 'A day', work: text }], sentence: (said) => `"options.work" must be "lead", "slowest", "costliest", "failed" or the number of a piece of work (1 is the first to enter), not ${said}.` },
-  { option: 'view', ask: (text) => ['png', { view: text }], sentence: (said) => `There is no camera or saved view called ${said} in this diagram. Use iso, top, front, side (the diagram has no saved views).` },
+  { option: 'view', ask: (text) => ['png', { view: text }], sentence: (said) => `There is no camera or saved view called ${said} in this diagram. Use iso, top, front, side, clearest (the diagram has no saved views).` },
 ]
 
 describe('a text that an export refuses is said back short', () => {
@@ -144,7 +144,7 @@ const LISTED: Array<{ what: string; ask: Asked; sentence: string }> = [
   {
     what: 'the saved views',
     ask: ['png', { view: 'Nobody' }],
-    sentence: `There is no camera or saved view called "Nobody" in this diagram. Use iso, top, front, side or a saved view: ${firstFive(SEVEN.map((n) => said(`${HIDDEN} ${n}`)))} and 2 more.`,
+    sentence: `There is no camera or saved view called "Nobody" in this diagram. Use iso, top, front, side, clearest or a saved view: ${firstFive(SEVEN.map((n) => said(`${HIDDEN} ${n}`)))} and 2 more.`,
   },
   {
     what: 'the diagrams inside shapes',

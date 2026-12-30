@@ -311,7 +311,7 @@ function connectorLooks(content: DiagramContent, edge: EdgeItem): string[] {
 }
 
 /** The settings that the line "Settings:" says after its first four: those of the drawing, and those of its data flow by `sim.` and their name. */
-type OtherSettings = Pick<DocSettings, 'showLayerPlanes' | 'showGrid' | 'showShadows' | 'snapToGrid' | 'gridColor' | 'gridStyle' | 'labelMode' | 'dimLevel' | 'connectorFontSize' | 'shapeFontSize' | 'palette' | 'brand' | 'bundles' | 'layersApart' | 'explains'> & {
+type OtherSettings = Pick<DocSettings, 'showLayerPlanes' | 'showGrid' | 'showShadows' | 'snapToGrid' | 'gridColor' | 'gridStyle' | 'labelMode' | 'dimLevel' | 'connectorFontSize' | 'shapeFontSize' | 'layerFontSize' | 'palette' | 'brand' | 'bundles' | 'layersApart' | 'explains'> & {
   [Key in keyof SimSettings as `sim.${Key}`]: SimSettings[Key]
 }
 
@@ -327,6 +327,7 @@ export const SETTING_WORDS: Array<[keyof OtherSettings, string]> = [
   ['dimLevel', 'while a step is lit the rest stays at'],
   ['connectorFontSize', 'text size on connectors'],
   ['shapeFontSize', 'text size on shapes'],
+  ['layerFontSize', 'text size on layer names'],
   ['palette', 'look'],
   ['brand', 'brand'],
   ['bundles', 'curved connectors bundled'],
@@ -370,6 +371,7 @@ function otherSettings(settings: DocSettings): string[] {
     dimLevel: (settings.dimLevel as unknown) === DIM_AUTO ? null : numberSet(settings.dimLevel, usual.dimLevel),
     connectorFontSize: numberSet(settings.connectorFontSize, usual.connectorFontSize),
     shapeFontSize: numberSet(settings.shapeFontSize, usual.shapeFontSize),
+    layerFontSize: numberSet(settings.layerFontSize, usual.layerFontSize),
     // The canvas colour that the look replaced is kept for the way back alone: never said.
     palette: settings.palette === undefined ? null : word(settings.palette, DRAWING_LOOKS),
     brand: settings.brand === undefined || settings.brand === null ? null : show(typeof settings.brand === 'object' ? settings.brand.name : settings.brand),

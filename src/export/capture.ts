@@ -21,7 +21,7 @@ import { nameOnStage } from '../scene/nodes/labelLayout'
 import { wordsComingSince } from '../scene/nodes/wordsComing'
 import { boxCorners, loopsBox, namesOfRows } from '../scene/stage/bounds'
 import { groundPictureOnItsWay, hideGroundPicture } from '../scene/stage/sheets/groundPictureShown'
-import { nameTabsOnStage } from '../scene/stage/sheets/nameTabs'
+import { nameTabsOnStage, stackOnStage } from '../scene/stage/sheets/nameTabs'
 import { ROW_NAMES, rowNameGrowth, rowNamesBox } from '../scene/stage/sheets/rowNames'
 import { layerSheet, nameRim } from '../scene/stage/sheets/sheetBox'
 import { MORE_NAMES, nameColumns, namePlate, plateCorners, platesOf } from '../scene/stage/sheets/namePlate'
@@ -30,6 +30,7 @@ import { apartOnStage } from '../store/apartOnStage'
 import { asKept, beforeGesture, lendStage, stillOnStage, useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { useWorkspaceNames } from '../ui/linkedDiagram/workspaceNames'
+import { layNamesAside } from './namesAside'
 import { ALONE_MARGIN, aloneSize, drawnAlone } from './shapesAlone'
 
 /**
@@ -90,6 +91,8 @@ export interface CaptureRequest extends PixelSize {
    * drawing is in it, and it is framed to them wherever the view stands (./shapesAlone.ts). `framing` is not read.
    */
   only?: readonly ID[]
+  /** The names of the layers keep off the shapes and the lines of a fitted picture (./namesAside.ts). For one picture: in the frames of a film a name would jump. */
+  namesAside?: boolean
   /** The stage may go into a shape and out of one while the capture lasts, as in a film (`borrowDocument`). */
   travels?: boolean
 }
@@ -501,7 +504,7 @@ export function stagePoints(
   const doc = apartOnStage(useDoc.getState().doc)
   const shownIds = whole ? null : useUI.getState().shownNodeIds
   // With the sheets, or with the layers' names where they once stood (scene/stage/sheets/nameTabs.ts).
-  const stackDrawn = nameTabsOnStage(doc) && useUI.getState().viewMode === '3d'
+  const stackDrawn = stackOnStage(doc) && useUI.getState().viewMode === '3d'
   const absent = new Set(unrevealedLayerIds())
   // The stack of sheets is the picture in the 3D view, as it is for the stage's own "fit". Not while "show
   // only" is on: then the picture is of the few shapes that are shown, however large the sheets they lie on
@@ -527,7 +530,7 @@ export function stagePoints(
   }
   const points = framedPoints(doc, withSheets, absent, shownIds ? new Set(shownIds) : null)
   if (tabsSeenBy && shownIds === null) points.push(...rowNamePoints(rowsNamed(), pixelsAt(tabsSeenBy.camera, tabsSeenBy.stage, 0, 0, 0)))
-  if (!withSheets || !tabsSeenBy) return points
+  if (!withSheets || !tabsSeenBy || !nameTabsOnStage()) return points
   points.push(...namePoints(doc, absent, tabsSeenBy))
   return points
 }
@@ -549,15 +552,15 @@ function namePoints(doc: ArchDocument, absent: ReadonlySet<ID>, seenBy: { camera
   const named = doc.layers.flatMap((layer, at) =>
     layer.visible && !absent.has(layer.id) ? [{ rect: layerSheet(doc, layer.id), y: layerElevation(doc, layer.id), width: roughTabWidth(tabLabel(layer.name)), rim: nameRim(doc, layer.id), floor: storeys[at].storey }] : [],
   )
-  nameColumns(named).forEach((column, index) => {
+  nameColumns(named, doc.settings.layerFontSize).forEach((column, index) => {
     if (column.leftOut) return
-    const { rect, widest, rim } = column
+    const { rect, widest, rim, size } = column
     const { y } = named[index]
     // Where the camera will stand on its turn is the clip's to say: there a name is as large as at the middle of its sheet.
     const middle = pixelsAt(camera, stage, (rect.minX + rect.maxX) / 2, y, (rect.minZ + rect.maxZ) / 2)
     for (const { width, down } of platesOf(column, named[index].width)) {
       for (const axes of stands) {
-        const plate = namePlate(axes, rect, width, ({ head }) => (turning ? middle : pixelsAt(camera, stage, head.x, y, head.z)), widest, rim)
+        const plate = namePlate(axes, rect, width, ({ head }) => (turning ? middle : pixelsAt(camera, stage, head.x, y, head.z)), widest, rim, size)
         for (const corner of plateCorners(plate, y, width, down)) points.push(new THREE.Vector3(corner.x, corner.y, corner.z))
       }
     }
@@ -654,7 +657,7 @@ function rowNamePoints(rows: ReturnType<typeof namesOfRows>, pixels: number): TH
 function namesOfStill(camera: THREE.Camera, stage: PixelSize, whole: boolean): THREE.Vector3[] {
   const doc = useDoc.getState().doc
   const { viewMode, shownNodeIds } = useUI.getState()
-  if (!nameTabsOnStage(doc) || viewMode !== '3d' || (shownNodeIds !== null && !whole)) return []
+  if (!nameTabsOnStage() || viewMode !== '3d' || (shownNodeIds !== null && !whole)) return []
   return namePoints(doc, new Set(unrevealedLayerIds()), { camera, stage })
 }
 
@@ -1225,10 +1228,13 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
     const savedInverse = new THREE.Matrix4()
     let squeezed: THREE.Camera | null = null
     let cutNames: THREE.Object3D[] = []
+    let namesBack = (): void => {}
     const release = () => {
       if (!squeezed) return
       for (const name of cutNames) name.visible = true
       cutNames = []
+      namesBack()
+      namesBack = () => {}
       squeezed.projectionMatrix.copy(savedProjection)
       squeezed.projectionMatrixInverse.copy(savedInverse)
       squeezed = null
@@ -1256,6 +1262,7 @@ export async function beginCapture(request: CaptureRequest): Promise<CaptureSess
         const inPicture = rowNameGrowth(rows.names, pixelsAcross(camera, size.width))
         growRowNames(scene, (onStage) => (fitted ? inPicture : Math.min(onStage, inPicture)))
       }
+      if (request.namesAside && fitted && !only && !rows && nameTabsOnStage()) namesBack = layNamesAside(scene, camera, now.size, savedProjection, apartOnStage(useDoc.getState().doc), new Set(unrevealedLayerIds()))
       // A fitted picture draws no name of a layer in part; they come back when the drawing is made.
       if (fitted && !only) cutNames = hideCutNames(scene, camera)
     }

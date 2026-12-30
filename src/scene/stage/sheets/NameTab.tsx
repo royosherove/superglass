@@ -25,7 +25,7 @@ import { MoreNames } from './MoreNames'
 import { keepHang, nameDragged } from './nameInHand'
 import type { Hang } from './nameInHand'
 import { namePlate } from './namePlate'
-import type { NameColumn, RimPlace } from './namePlate'
+import type { NameColumn, NameWay, RimPlace } from './namePlate'
 import { noRaycast } from './noRaycast'
 import { TabEye } from './TabEye'
 import { TabPin } from './TabPin'
@@ -275,7 +275,7 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
     // While its layer is dragged by it the name hangs where it hung before the drag, and so goes up and down the page with the pointer (nameInHand.ts).
     const held = nameDragged() === layerId ? hung.current : null
     const hangs = held?.column ?? column
-    const { head, along, left, right, up, growth, back, beyond, drop, room } = namePlate(axes, hangs.rect, width, pixelsWhere, hangs.widest, hangs.rim)
+    const { head, along, left, right, up, growth, back, beyond, drop, room } = namePlate(axes, hangs.rect, width, pixelsWhere, hangs.widest, hangs.rim, hangs.size)
     if (!held) {
       // One thousandth of a letter's size, as the whole name was measured.
       const unit = wholeWidth.current / shares.reduce((sum, share) => sum + share, 0)
@@ -304,6 +304,8 @@ function Tab({ layerId, label, font, column, fill, hoverFill, textColor, showing
     // The names of one plane stand as a column down the line of their letters: side by side they are longer than any picture is wide.
     const under = -drop - (hangs.down + HEIGHT) * growth
     tab.current.position.set(head.x + along.x * slide - right.x * back + up.x * under, -right.y * back + up.y * under, head.z + along.z * slide - right.z * back + up.z * under)
+    // A picture may lay the name further along its edge (src/export/namesAside.ts).
+    tab.current.userData.way = { x: head.x + along.x * slide, z: head.z + along.z * slide, edgeX: along.x * (left - slide), edgeZ: along.z * (left - slide), own: (hangs.size ?? FONT_SIZE) / FONT_SIZE } satisfies NameWay
     // Each plate of a column moves back by as much of its own width: the plate that counts ends where a name as wide as it would.
     if (more.current) more.current.position.x = ((width - Number(more.current.userData.width)) * back) / (width * growth)
     // A layer that is moved across its plane goes in steps of the grid: its name goes as far as the pointer has.

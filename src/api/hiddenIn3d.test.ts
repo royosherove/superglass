@@ -4,7 +4,7 @@ import type { ArchDocument, ID, NodeItem } from '../model/types'
 import { checkReport, describeCheck } from './check'
 import { checkSteps } from './checkBound'
 
-/** What the check says of names that nobody reads in 3D. The shop is made up. */
+/** What the check says of shapes, names and words that nobody sees in 3D. The shop is made up. */
 
 function shop(add: (put: (id: ID, label: string, x: number, z: number, of?: { height?: number; style?: Partial<NodeItem['style']> }) => void, doc: ArchDocument) => void): ArchDocument {
   const doc = createDocument('Bicycle shop')
@@ -23,7 +23,16 @@ const tower = (far: number, height = 500) =>
     put('n5', 'Orders', far * 0.7, far, { height })
   })
 
-const in3d = (doc: ArchDocument) => (checkReport(doc).notes ?? []).filter((note) => note.kind === 'hidden-in-3d' || note.kind === 'words-on-head')
+/** The same tower before a wide counter, whose name it hides and not the half of its body. */
+const counter = () => {
+  const doc = tower(220)
+  doc.nodes.n4.size = { ...doc.nodes.n4.size, width: 400, depth: 240 }
+  doc.nodes.n5.position.x = 112
+  return doc
+}
+
+const IN_3D = ['shape-behind', 'hidden-in-3d', 'words-behind', 'words-on-head']
+const in3d = (doc: ArchDocument) => (checkReport(doc).notes ?? []).filter((note) => IN_3D.includes(note.kind))
 
 /** The view from the south-east, or from another side round the drawing, saved as the view it opens with. */
 function opensFrom(doc: ArchDocument, round: number, up: number, far = 900): ArchDocument {
@@ -32,14 +41,26 @@ function opensFrom(doc: ArchDocument, round: number, up: number, far = 900): Arc
   return doc
 }
 
-describe('the note of a name that is hidden in 3D', () => {
-  it('names the shape before it and the shape whose name it is, and is no finding', () => {
+describe('the note of a shape that is behind another in 3D, or its name', () => {
+  it('names the shape before it and the one that is more than half behind it, and is no finding', () => {
     const report = checkReport(tower(160))
     expect(in3d(tower(160))).toEqual([
-      { kind: 'hidden-in-3d', message: 'In 3D "Orders" hides the name of "Basket" (n4). More room between the rows, or a steeper saved view.', shapes: ['n4', 'n5'] },
+      { kind: 'shape-behind', message: 'In 3D "Orders" hides more than half of "Basket" (n4). More room between the rows, or a steeper saved view.', shapes: ['n4', 'n5'] },
     ])
     expect(report.findings).toEqual([])
     expect(describeCheck(report)).toContain('Noted, nothing to fix:\n- In 3D "Orders" hides')
+  })
+
+  it('names the name where that alone is hidden', () => {
+    expect(in3d(counter())).toEqual([
+      { kind: 'hidden-in-3d', message: 'In 3D "Orders" hides the name of "Basket" (n4). More room between the rows, or a steeper saved view.', shapes: ['n4', 'n5'] },
+    ])
+  })
+
+  it('says nothing of a shape that stands in the one before it', () => {
+    const held = tower(160)
+    held.nodes.n5.position = { ...held.nodes.n5.position, x: 60, z: 40 }
+    expect(in3d(held).filter((note) => note.kind === 'shape-behind')).toEqual([])
   })
 
   it('says nothing where the shape before it is low or far away', () => {
@@ -62,7 +83,7 @@ describe('the note of a name that is hidden in 3D', () => {
     const glass = tower(160)
     glass.nodes.n5.style.opacity = 0.3
     expect(in3d(glass)).toEqual([])
-    const facing = tower(160)
+    const facing = counter()
     facing.settings.labelMode = 'billboard'
     expect(in3d(facing)).toEqual([])
   })
@@ -84,16 +105,47 @@ describe('the note of a name that is hidden in 3D', () => {
     expect([report.findings, report.notes]).toEqual([[], undefined])
   })
 
-  it('says more than five as one line with their count', () => {
-    const row = shop((put) => {
+  /** Six baskets in a row, each behind a tower and seen from the same side. `deep`: how far each reaches to the north and the south. */
+  const row = (deep: number) => {
+    const doc = shop((put, doc) => {
       for (let at = 0; at < 6; at++) {
-        put(`low${at}`, `B${at}`, at * 400, 0, { style: { fontSize: 44 } })
-        put(`high${at}`, `Tower ${at}`, at * 400 + 110, 160, { height: 500 })
+        put(`low${at}`, `B${at}`, at * 800, 0, { style: { fontSize: 44 } })
+        put(`high${at}`, `Tower ${at}`, at * 800 + 112, deep / 2 + 100, { height: 500 })
+        doc.nodes[`low${at}`].size = { ...doc.nodes[`low${at}`].size, width: deep / 0.6, depth: deep }
       }
     })
-    const notes = in3d(row)
+    opensFrom(doc, 35, 35).views[0].pose.projection = 'orthographic'
+    return doc
+  }
+
+  it.each([
+    [96, /^In 3D 6 shapes are more than half behind others: "B0" \(low0\), "B1" \(low1\), "B2" \(low2\) and 3 more\. More room/],
+    [240, /^In 3D 6 names are hidden by the shapes before them: "B0" \(low0\), .* and 3 more\. More room/],
+  ])('says more than five as one line with their count (%s deep)', (deep, message) => {
+    const notes = in3d(row(deep))
     expect(notes).toHaveLength(1)
-    expect(notes[0].message).toMatch(/^In 3D \d names are hidden by the shapes before them: "B0" \(low0\), .* and \d more\. More room/)
+    expect(notes[0].message).toMatch(message)
+  })
+})
+
+describe('the note of words that are behind a shape', () => {
+  /** An oven of this height that stands south of the line between the till and the bench. */
+  const oven = (height: number): ArchDocument =>
+    shop((put, doc) => {
+      put('till', 'Till', 0, 0)
+      put('bench', 'Bench', 500, 0)
+      put('oven', 'Oven', 334, 120, { height })
+      doc.edges.e3 = createEdge({ id: 'e3', source: 'till', target: 'bench', label: 'sends the order' })
+    })
+
+  it('names the shape, the connector and what moves its words', () => {
+    expect(in3d(oven(300))).toEqual([
+      { kind: 'words-behind', message: 'In 3D "Oven" hides the words of e3 "sends the order" ("Till" (till) to "Bench" (bench)). "labelAlong" moves words along their line.', shapes: ['oven'], connectors: ['e3'] },
+    ])
+  })
+
+  it('says nothing where the shape is too low to hide them', () => {
+    expect(in3d(oven(40))).toEqual([])
   })
 })
 
@@ -136,5 +188,60 @@ describe('the note of words that lie on an arrowhead', () => {
     expect(in3d(doc).map((note) => note.kind)).toEqual(['words-on-head'])
     wall.size = { ...wall.size, height: 400 }
     expect(in3d(doc).filter((note) => note.kind === 'words-on-head')).toEqual([])
+  })
+})
+
+describe('the note of a name under its shape that something else runs through', () => {
+  /** A baker, and an oven on the layer under them with a line up to them, `far` south of the baker. */
+  function baker(far: number): ArchDocument {
+    const doc = createDocument('Bakery')
+    const [top] = doc.layers
+    doc.layers = [{ ...top, id: 'cellar', name: 'Cellar' }, top]
+    doc.nodes.baker = createNode({ id: 'baker', kind: 'person', label: 'Baker of the morning', layerId: top.id, x: 0, z: 0, style: { fontSize: 30 } })
+    doc.nodes.oven = createNode({ id: 'oven', kind: 'box', label: 'Oven', layerId: 'cellar', x: 0, z: far })
+    doc.edges.warm = createEdge({ id: 'warm', source: 'oven', target: 'baker' })
+    return opensFrom(doc, 0, 35, 1500)
+  }
+  const notes = (doc: ArchDocument, kind: string) => (checkReport(doc).notes ?? []).filter((note) => note.kind === kind)
+
+  it('names the line of the shape itself where it comes up from another layer through the letters', () => {
+    expect(notes(baker(0), 'name-crossed')).toEqual([expect.objectContaining({ shapes: ['baker'], connectors: ['warm'] })])
+  })
+
+  it('says nothing of a line of the shape itself that starts at the foot of its name, on its own layer', () => {
+    const doc = baker(500)
+    doc.nodes.oven.layerId = doc.nodes.baker.layerId
+    expect(notes(doc, 'name-crossed')).toEqual([])
+  })
+
+  /** From north of the one name to south of it, step by step. */
+  const PLACES = Array.from({ length: 80 }, (_, i) => i * 10 - 600)
+
+  /** Two people on two layers, the lower one so far south that the eye sees both names at one place. */
+  function twoNames(far: number): ArchDocument {
+    const doc = baker(500)
+    delete doc.edges.warm
+    delete doc.nodes.oven
+    doc.nodes.guest = createNode({ id: 'guest', kind: 'person', label: 'Guest of the evening', layerId: 'cellar', x: 80, z: far, style: { fontSize: 30 } })
+    return doc
+  }
+
+  it('names two names on two layers that run into each other', () => {
+    const met = PLACES.filter((far) => notes(twoNames(far), 'names-meet').length > 0)
+    expect(met.length).toBeGreaterThan(0)
+    expect(met.length).toBeLessThan(25)
+    const [note] = notes(twoNames(met[Math.floor(met.length / 2)]), 'names-meet')
+    expect([...note.shapes].sort()).toEqual(['baker', 'guest'])
+    expect(note.message).toMatch(/^In 3D the names of ".+" \((baker|guest)\) and ".+" \((baker|guest)\) run into each other\. More room between the rows, or a steeper saved view\.$/)
+  })
+
+  it('names them also where they stand beside the stage of the view: a picture frames the whole drawing', () => {
+    const near = (doc: ArchDocument): ArchDocument => {
+      const [view] = doc.views
+      view.pose = { position: [3000, 3000, 3000], target: [3000, 0, 0], projection: 'orthographic', zoom: 1 }
+      return doc
+    }
+    const met = PLACES.filter((far) => notes(near(twoNames(far)), 'names-meet').length > 0)
+    expect(met.length).toBeGreaterThan(0)
   })
 })

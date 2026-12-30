@@ -113,7 +113,7 @@ describe.skipIf(problem !== null)('exports rendered by the app in headless Chrom
     expect([...jpeg.bytes.slice(0, 2)]).toEqual([0xff, 0xd8])
     const unknown = await exported({ format: 'png', options: { view: 'sideways' } })
     expect(unknown.status).toBe(400)
-    expect(JSON.parse(new TextDecoder().decode(unknown.bytes)).error).toMatch(/There is no camera or saved view called "sideways" in this diagram\. Use iso, top, front, side or a saved view: "From the front"\./)
+    expect(JSON.parse(new TextDecoder().decode(unknown.bytes)).error).toMatch(/There is no camera or saved view called "sideways" in this diagram\. Use iso, top, front, side, clearest or a saved view: "From the front"\./)
   }, 180_000)
 
   it('pictures a run with everything in it: the part, a what-if, a lens and a piece of work to follow', async () => {

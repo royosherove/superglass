@@ -1346,14 +1346,16 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   the first clause of that sentence at the largest text.
 - **With the sheets hidden, a layer that shows keeps its name tab and nothing else** (3D view,
   `settings.showLayerPlanes` off): `LayerSheet` is told `bare`, and its group is `layer-name` where a sheet's is
-  `layer-sheet` and a hidden layer's `layer-tag`. That the names stay is a person's own choice, on by default and
-  kept in the browser (`src/ui/settings/layerNameChoices.ts`), never in a drawing, so a picture that the server
-  makes has the names unless the request says `layerNames: false`. The projection of one picture is asked the same
+  `layer-sheet` and a hidden layer's `layer-tag`. Whether the layers have name tabs, with
+  the sheets shown or hidden, is a person's own choice, on by default and kept in the browser
+  (`src/ui/settings/layerNameChoices.ts`), never in a drawing, so a picture that the server makes has the names
+  unless the request says `layerNames: false`. The projection of one picture is asked the same
   way: `projectionForPage` of `server/pictureNames.ts` says whether the page is told it, the export lays it as a
-  pose of the camera at once, and no drawing keeps it. **The rule a maintainer keeps: one function,
-  `nameTabsOnStage` of `scene/stage/sheets/nameTabs.ts`, says whether the tabs are on the stage.** The stage, the
-  fit, the frame of a picture and the stage of a story ask it, so a fit holds the stack with its tabs whether the
-  sheets are drawn or not. Its file loads no window, because the story's planner also runs in Node: the choice's
+  pose of the camera at once, and no drawing keeps it. **The rule a maintainer keeps: two functions of
+  `scene/stage/sheets/nameTabs.ts` answer it for the stage, the fit, the frame of a picture and the stage of a
+  story.** `nameTabsOnStage` says whether the tabs are drawn. `stackOnStage` says whether the stack of layers is
+  part of the view: its sheets, its tabs or both are drawn. So a fit holds the stack with its tabs whether the
+  sheets are drawn or not, the sheets alone where the tabs are gone, and closes in on the shapes with neither. Its file loads no window, because the story's planner also runs in Node: the choice's
   file hands it the person's answer. What is about the sheet itself (the grid, the floors, a sheet that forms,
   the 3D model) still asks `showLayerPlanes`. Tests: `nameTabs.test.ts` beside the code,
   `scene/LayerSheets.test.tsx`, `scene/stage/layerNamesTurn.test.ts`, and `e2e/layer-names.spec.ts`.
@@ -2211,6 +2213,11 @@ end, which takes it in hand, and a drag.
   and the check. The bounds of a text size, 1 to 1000, stand beside it. So a connector follows its drawing when it is
   drawn. Larger text and Smaller text step a selected connector from the size at which it is drawn, by
   `steppedConnectorTextSize` in `src/commands/styleOps.ts`, and write the connector's own size.
+  The names of the layers follow their drawing in the same way (`settings.layerFontSize`, 14 where it says none; `layerTextSize`
+  in the same file): the plate of a name on the stage grows with its letters, and where the camera stands so far off that
+  they could not be read it is drawn larger (`tabGrowth` in `src/scene/stage/sheets/tabSlide.ts`). The fit, the frame of a picture and the 3D model read the same number.
+  In a picture of the whole diagram a name that would lie on a shape, a line or another name moves along the edge of its sheet to the first clear
+  place, and is drawn smaller where there is none (`src/export/namesAside.ts`). A film keeps its names where the stage has them.
   A shape goes on saying its own size (`style.fontSize`): it is resized when the number of its drawing
   changes (`settings.shapeFontSize`, 15 where the drawing says none), by the one function `withShapeTextSize` in
   the same file, which sizes every text on every shape of the document in the same share. A file's number is

@@ -3,6 +3,7 @@ import { defaultShapeTheme, loadOfficialArt, officialArtReady, shapeThemes } fro
 import { renderSvg } from '../export/svg'
 import { AWS_NAMED_BEFORE } from '../model/aws'
 import { AWS_CATEGORIES, AWS_CONCEPTS, CONCEPT_GROUPS, CONCEPTS, conceptById, createDocument, createNode } from '../model/defaults'
+import { colourParts } from '../model/shapeColours'
 import type { ArchDocument, NodeItem } from '../model/types'
 import { awsForLibrary, awsListed, searchWithAws } from '../ui/rail/aws'
 import { libraryEntries } from '../ui/rail/library'
@@ -69,7 +70,7 @@ describe('the catalogue with AWS\'s set', () => {
     // What `concepts` was before the set came: every concept of the catalogue, made the way addShape makes it.
     const was = CONCEPTS.map(({ id, name, group, kind, label, hint }) => {
       const made = createNode({ concept: id, theme: defaultShapeTheme(), layerId: 'catalogue' })
-      return { id, name, group, kind, label, hint, size: { ...made.size }, picture: made.kind === 'art', fill: made.style.fill }
+      return { id, name, group, kind, label, hint, size: { ...made.size }, picture: made.kind === 'art', sign: colourParts(made).text.includes('markColor'), fill: made.style.fill }
     })
     expect(full.concepts).toEqual(was)
     expect(full.groups).toEqual([...CONCEPT_GROUPS])

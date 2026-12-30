@@ -86,7 +86,7 @@ make it (new shapes arrive, moved ones glide). So:
   words of the chat inside the app are: by itself the app only notes for a moment that the diagram was updated.
 - **Look at your own work**: `screenshot_diagram {id}` / `superglass screenshot <id> --out <file.png>`, then read
   the picture. The server draws it in a browser of its own: nothing moves in the person's tab.
-- The other view tools (`show_only`, `focus_layers`, `set_view`…: `reference.md`, "The view") are for when the
+- The other view tools (`show_only`, `focus_layers`, `set_view`…: `show-the-view.md`) are for when the
   person asks to see something. Showing only some shapes hides the rest: say so, and bring everything back
   with `show_all`.
 
@@ -137,6 +137,5 @@ curl -X POST <address>/api/diagrams/<id>/ui -H 'Content-Type: application/json' 
 - `GET <address>/api/connect` says which diagrams are open (above); `GET <address>/api/diagrams` lists every
   diagram of the workspace.
 - The app serves this skill: `GET <address>/api/skill` lists its files and `GET <address>/api/skill/<file>` gives
-  one as text (`SKILL.md`; `reference.md` with every operation and, under "What an agent needs for a large
-  diagram", the route for many tasks;
+  one as text (`SKILL.md`; `reference.md` with the page of every operation; `large-diagrams.md` with the route for many tasks;
   `LOCAL.md` with the command for this computer). The whole API is `docs/api.md` in the Superglass folder.

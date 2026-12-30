@@ -192,7 +192,7 @@ export function resultLine(result: OpResult): string {
       const shapes = said(result)
       const head = shapes === undefined ? `arranged ${plural(result.layers?.length ?? 0, 'layer')}` : uncapped(shapes)
       if (!head.startsWith('arranged ')) return head
-      return `${head} (moved ${plural(result.ids?.length ?? 0, 'shape')}${result.rerouted?.length ? `, chose sides for ${plural(result.rerouted.length, 'connector')}` : ''}${result.bent?.length ? `, bent ${plural(result.bent.length, 'connector')}` : ''}${result.labelsMoved?.length ? `, moved the words of ${plural(result.labelsMoved.length, 'connector')} along the line` : ''}${result.sidesResetCount ? `, ${plural(result.sidesResetCount, 'connector')} back on automatic sides` : ''})`
+      return `${head} (moved ${plural(result.ids?.length ?? 0, 'shape')}${result.rerouted?.length ? `, chose sides for ${plural(result.rerouted.length, 'connector')}` : ''}${result.bent?.length ? `, bent ${plural(result.bent.length, 'connector')}` : ''}${result.labelsMoved?.length ? `, moved the words of ${plural(result.labelsMoved.length, 'connector')} along the line` : ''}${result.sidesResetCount ? `, ${plural(result.sidesResetCount, 'connector')} back on automatic sides` : ''}${result.spacing ? `, left room for 3D: "spacing": { "rank": ${result.spacing.rank}, "node": ${result.spacing.node} }` : ''})`
     }
     // Says itself (src/api/fixOperation.ts): how much went of how much, and what changed by its ids.
     case 'fix':

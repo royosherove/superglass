@@ -181,7 +181,7 @@ describe('create_diagram with "pattern": what the tool says of its two keys', ()
     expect(description.length).toBeLessThanOrEqual(DESCRIPTION_MOST)
   })
 
-  it.each(['docs/mcp.md', 'skills/superglass/reference.md'])('%s names the two keys in the row of the tool', async (page) => {
+  it.each(['docs/mcp.md', 'skills/superglass/mcp-tools.md'])('%s names the two keys in the row of the tool', async (page) => {
     const row = (await readFile(new URL(`../${page}`, import.meta.url), 'utf8')).split('\n').find((line) => line.startsWith('| `create_diagram`'))
     for (const key of ['`pattern?`', '`answers?`']) expect(row).toContain(key)
   })

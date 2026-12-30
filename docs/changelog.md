@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- `layout` takes wider gaps in a diagram of several layers where shapes or names would hide each other in
+  3D, and its answer has them as `spacing`. Arrange the shapes in the app does the same. `layout` and
+  `fix` slide the label of a connector to a free place on its line, and move two labels apart that read as
+  one. A picture says when the words on its connectors are too small to read, and what makes them large
+  enough.
+- The check looks at the 3D view too: it names a shape that is more than half behind another, and names
+  and words that something hides or crosses. It also names a label that nearly touches something, and says
+  where on its line to move it. `--camera clearest` takes a picture from where the least is hidden, and
+  the answer says how to keep that view.
+- Leave the layer names out of a 3D picture and keep the layer sheets: `--option layerNames=false`. Or
+  make the names larger: `"layerFontSize": 28` in `setSettings`, or "Text size on layer names" in
+  Settings. In a picture of the whole diagram the names keep off shapes and lines. `superglass embed
+  --names off` hides them in a page. An export says when an option changed nothing.
+- Agents find their way in the skill faster: the long reference is 14 short pages, and `reference.md` says
+  which page has each operation, command and tool. MCP clients can read each page as a resource.
+  `big-job.md` says how to take a 3D picture that reads well. A legend is as large as the names in the
+  drawing, and its words lie beside their colours in 3D. The catalogue says "no sign" for a picture that
+  `style.markColor` cannot colour.
 - A copy of a diagram can follow its original by itself. Tick "Keep it up to date by itself from now on"
   in the window of the copy, or send `"live": true` with `insertDiagram` or `updateFromOriginal`. A few
   seconds after the original changes the copy has the change, and one Undo takes it back. A copy that you
@@ -60,6 +78,7 @@
   bread --from bakery` puts a diagram, or a file, inside a shape.
 - `insertDiagram` can take the stories and decisions of a diagram along: `"with": ["stories",
   "decisions"]`. Each story is told inside the shape, and each decision is about the shapes of the copy.
+
 ## 0.14.0
 
 - A part of a figure that you build can be see-through and can have rounded edges: `"opacity": 0.4` and

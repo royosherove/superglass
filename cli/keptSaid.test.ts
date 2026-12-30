@@ -460,7 +460,7 @@ describe('a drawing that keeps many properties', () => {
 })
 
 describe('the pages that tell of a kept property', () => {
-  const PAGES = ['docs/cli.md', 'docs/api.md', 'skills/superglass/reference.md']
+  const PAGES = ['docs/cli.md', 'docs/api.md', 'skills/superglass/run-and-commands.md']
   /** A page as one line: a sentence of it is found wherever its lines break. */
   const page = async (file: string): Promise<string> => (await readFile(path.resolve(__dirname, '..', file), 'utf8')).replace(/\s+/g, ' ')
 

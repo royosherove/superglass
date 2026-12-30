@@ -56,9 +56,9 @@ const TYPED: readonly { file: string; from: string; lines: number }[] = [
   { file: 'docs/api.md', from: '`shapeTheme` (`tiles`', lines: 1 },
   { file: 'docs/cli.md', from: '# the pictures the whole diagram is drawn with:', lines: 1 },
   { file: 'docs/ARCHITECTURE.md', from: '`node.art` is `"<theme>/<concept id>"`. Built in:', lines: 10 },
-  { file: 'skills/superglass/reference.md', from: '| `setSettings` | `background`', lines: 1 },
-  { file: 'skills/superglass/reference.md', from: '| The pictures the diagram is drawn with |', lines: 1 },
-  { file: 'skills/superglass/reference.md', from: '- **The look of the whole diagram**: the shape theme.', lines: 2 },
+  { file: 'skills/superglass/change-and-look.md', from: '| `setSettings` | `background`', lines: 1 },
+  { file: 'skills/superglass/large-diagrams.md', from: '| The pictures the diagram is drawn with |', lines: 1 },
+  { file: 'skills/superglass/change-and-look.md', from: '- **The look of the whole diagram**: the shape theme.', lines: 2 },
   { file: 'e2e/themes-artwork.spec.ts', from: "for (const id of ['tiles'", lines: 1 },
   { file: 'e2e/settings-packs.spec.ts', from: "'Icon tiles tiles/',", lines: 16 },
 ]

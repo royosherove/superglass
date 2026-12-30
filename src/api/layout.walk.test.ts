@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { setImmediate } from 'node:timers/promises'
+import { afterEach, describe, expect, it } from 'vitest'
 import { zoneOfNode } from '../model/factory'
 import type { ArchDocument, ID } from '../model/types'
 import { SAMPLES, loadSample } from '../samples'
@@ -65,6 +66,9 @@ function rest(doc: ArchDocument): unknown {
 }
 
 describe('every strategy of a layout, walked over the drawings that come with the app', () => {
+  // The routes of a drawing are held weakly, and what is held so is let go only between two tasks: rows that follow each other in one task keep them all.
+  afterEach(async () => void (await setImmediate()))
+
   it('walks the examples of the app, the operations files of the skill and the drawings of the layout\'s own rows', () => {
     expect(DRAWINGS.length).toBeGreaterThan(SAMPLES.length)
     expect(LAYOUT_STRATEGY_NAMES.length).toBeGreaterThan(1)

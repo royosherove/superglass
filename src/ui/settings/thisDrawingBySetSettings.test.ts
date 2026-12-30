@@ -33,6 +33,7 @@ const FIELD_OF: Readonly<Record<string, readonly [field: keyof SetSettingsOp & k
   drawingLook: ['palette', 'neon', 'none'],
   shapeTextSize: ['shapeFontSize', 19, null],
   lineTextSize: ['connectorFontSize', 21, null],
+  layerTextSize: ['layerFontSize', 28, null],
 }
 
 describe('the parts behind the heading of what is saved with the drawing', () => {

@@ -438,11 +438,10 @@ export class Rig implements InputHost {
           if (arrived.length > 0) this.followArrival(arrived)
         }
       }),
-      // A person switched the names of the layers on or off (Settings). With the sheets hidden in the 3D view that
-      // changes what a fit holds, as a switch of the sheets does: a kept view is owed it, a framing of the rig's is made afresh.
+      // A person switched the names of the layers on or off (Settings). In the 3D view that changes what a fit
+      // holds, as a switch of the sheets does: a kept view is owed it, a framing of the rig's is made afresh.
       onLayerNamesChange(() => {
-        if (this.mode !== '3d' || diagramAsDrawn().settings.showLayerPlanes) return
-        this.fitHoldsAnother()
+        if (this.mode === '3d') this.fitHoldsAnother()
       }),
       // A person chose what a layer sheet fits (Settings): in the 3D view the stack of sheets is another box.
       onSheetFitChange(() => {

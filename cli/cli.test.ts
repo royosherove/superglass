@@ -292,6 +292,16 @@ describe('on a file, with no server', () => {
     expect((await arch3d(['export', '--help'], { cwd: dir })).out).toContain('--option slideTitles=false (pptx: no title slide and no titles on the slides)')
   })
 
+  it('says under "Wrote" which option changed nothing in the file, by the word that it was typed with, and says nothing of one that worked', async () => {
+    const written = await arch3d(['export', file, '--format', 'svg', '--out', 'out/said.svg', '--theme', 'light', '--option', 'layerNames=true', '--option', 'embedFont=false'], { cwd: dir })
+    expect(written.code).toBe(EXIT.ok)
+    expect(written.out.trimEnd().split('\n').slice(1)).toEqual([
+      '--theme changed nothing: the colours are those of the drawing. setSettings turns them, with "palette": "dark" or a "background". --option layerNames changed nothing: a flat drawing names its layers only where they are laid apart, which --layers-apart does.',
+    ])
+    const plain = await arch3d(['export', file, '--format', 'svg', '--out', 'out/said.svg', '--option', 'embedFont=false'], { cwd: dir })
+    expect(plain.out.trimEnd().split('\n')).toHaveLength(1)
+  })
+
   it('shows --option layerNames=false in the help of export, and every option that the row of --option names is one that the page of the API has for an export', async () => {
     const help = (await arch3d(['export', '--help'], { cwd: dir })).out
     const from = help.indexOf('  --option <key=value>')

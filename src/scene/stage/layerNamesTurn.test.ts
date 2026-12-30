@@ -9,7 +9,7 @@ import type { Kit } from './testing/keptViewStage'
 /**
  * The names of the layers and the view, on a real rig in 3D: a view that follows the drawing holds the stack with
  * its name tabs whether the sheets are drawn or not, and is framed afresh when a person switches the names
- * (Settings) while the sheets are hidden. A view that a person placed never moves for it.
+ * (Settings). A view that a person placed never moves for it.
  */
 
 stageForEachCase()
@@ -35,11 +35,10 @@ describe('a view that follows the drawing, in 3D', () => {
     expect(standing(made)).toBe(was)
   })
 
-  it('goes closer, to the shapes alone, when the sheets are hidden with the names switched off, as it always did', () => {
+  it('goes closer, to the shapes alone, when the sheets are hidden with the names switched off', () => {
     const made = mount('3d')
     const was = made.cam.getZoomPercent()
     names(made, 'never')
-    expect(made.cam.getZoomPercent()).toBe(was)
     sheets(made, false)
     expect(made.cam.getZoomPercent()).toBeGreaterThan(was)
   })
@@ -56,11 +55,18 @@ describe('a view that follows the drawing, in 3D', () => {
     expect(framingIsAutomatic()).toBe(true)
   })
 
-  it('does not move when the switch turns while the sheets are shown', () => {
+  it('is framed afresh too when the switch turns while the sheets are shown: closer in on the sheets, and back where it stood with the names', () => {
     const made = mount('3d')
-    const was = standing(made)
+    const withNames = made.cam.getPose()
+    const zoom = made.cam.getZoomPercent()
     names(made, 'never')
-    expect(standing(made)).toBe(was)
+    const sheetsAlone = made.cam.getZoomPercent()
+    expect(sheetsAlone).toBeGreaterThan(zoom)
+    names(made, 'always')
+    expectSamePlace(made.cam.getPose(), withNames)
+    names(made, 'never')
+    sheets(made, false)
+    expect(made.cam.getZoomPercent()).toBeGreaterThan(sheetsAlone)
   })
 })
 

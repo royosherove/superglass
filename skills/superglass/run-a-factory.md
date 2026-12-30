@@ -1,0 +1,384 @@
+# Run a factory: a worked example
+
+A line of work from the drawing to the verdict, then what is left to fix, a story inside a shape and the same with the MCP tools.
+
+## Worked example: a ticket becomes a merged pull request
+
+The two example files are in this skill's folder (`superglass skill path` prints it). With `--dir` the commands work
+on files and no app shows them; with a server that a person started, leave `--dir` out and the app shows every step.
+The figures below are those of one run of this example: they are simulated, and yours are the ones to quote.
+
+**1. Draw the line, and give two shapes numbers.** `examples/ticket-line.ops.json`: the coding agent runs two at
+once and gives up after three laps; the reviewer takes 30 minutes. The connectors out of CI and out of the
+reviewer say which outcome sends work along them.
+
+```json
+[
+  { "op": "addShape", "concept": "new-ticket", "label": "Ticket" },
+  { "op": "addShape", "concept": "claude-code", "label": "Coding agent", "factory": { "workers": 2, "laps": 3 } },
+  { "op": "addShape", "concept": "ci-pipeline", "label": "CI" },
+  { "op": "addShape", "concept": "reviewer", "label": "Reviewer", "factory": { "takes": 1800 } },
+  { "op": "addShape", "concept": "pull-request", "label": "Merged" },
+  { "op": "connect", "from": "Ticket", "to": "Coding agent" },
+  { "op": "connect", "from": "Coding agent", "to": "CI" },
+  { "op": "connect", "from": "CI", "to": "Reviewer", "label": "green", "factory": { "on": "passed" } },
+  { "op": "connect", "from": "CI", "to": "Coding agent", "label": "red", "factory": { "on": "failed" } },
+  { "op": "connect", "from": "Reviewer", "to": "Merged", "label": "approved", "factory": { "on": "approved" } },
+  { "op": "connect", "from": "Reviewer", "to": "Coding agent", "label": "changes", "factory": { "on": "changed" } },
+  { "op": "layout" }
+]
+```
+
+```bash
+superglass new "Ticket line" --from-ops examples/ticket-line.ops.json --dir ./diagrams
+superglass factory ticket-line --dir ./diagrams
+```
+
+`factory` reads the drawing back: the parts with what was set on them, the connectors that ask for an outcome,
+and what is left to fix, each finding with its fixes by name (in a printed answer a line `…` stands for lines
+left out):
+
+```
+This drawing runs as 5 shapes that take part and 6 hand-offs.
+Work starts at Ticket and ends at Merged.
+…
+    n4 "Reviewer" [reviewer]: a person · 1 at once, 30 min · ends approved 80%, sent back with changes 20% · set: 30 min
+…
+    n2 "Coding agent" [claude-code]: an agent · 2 at once, 10 min · $0.90 a visit, 60,000 tokens · set: 2 at once, 3 laps at most
+…
+  e4 "red": n3 "CI" -> n2 "Coding agent": hand-off, on failed
+…
+To fix (1 worth fixing):
+  1. Worth fixing: Coding agent can give up, and what it gave up on has no way on. (badEndsHere, shape n2)
+     Fixes: "Send it to a person: Reviewer" · "Let it end there"
+  To leave one as it is, mark it as intended: set the fact "intended.<its code>" to "yes" on its shape. "facts" replaces the shape's whole map: send its other facts with it.
+…
+```
+
+**2. Write a scenario with steps, and give it a load.** `examples/ticket-line.scenario.json` tells one ticket's
+path, CI red once. A hop is `"A -> B"`, or a connector's label or id; to tell a failure, take the connector
+that asks for it.
+
+```json
+{
+  "about": "One ticket becomes a merged pull request; CI is red once.",
+  "steps": [
+    { "hop": "Ticket -> Coding agent", "say": "The agent picks the ticket up and writes the change." },
+    { "hop": "Coding agent -> CI", "say": "CI runs on the branch." },
+    { "hop": "red", "say": "CI is red: the change goes back to the agent." },
+    { "hop": "Coding agent -> CI", "say": "The agent fixes it and CI runs again." },
+    { "hop": "green", "say": "CI is green: a reviewer gets the pull request." },
+    { "hop": "approved", "say": "The reviewer approves, and it is merged." }
+  ],
+  "expects": [{ "measure": "leadTime", "is": "under", "value": 7200, "say": "Merged within two hours" }]
+}
+```
+
+The second command adds the load: twenty tickets at once, the first of them named. `--from` replaces only the
+fields the JSON gives, so the steps stay.
+
+```bash
+superglass scenario ticket-line "Ticket to merged pull request" --from examples/ticket-line.scenario.json --dir ./diagrams
+echo '{ "starts": [{ "at": "Ticket", "count": 20, "label": "Ticket 4711" }] }' | superglass scenario ticket-line "Ticket to merged pull request" --from - --dir ./diagrams
+```
+
+Each answers with the scenario as it now is. A step on a connector that is not there is refused, with the
+connectors that are; a step that cannot happen on the drawing is accepted and reported. To begin again at
+another shape, as a walk through a drawing part by part does, put `"startsAgain": true` on the step that
+leaves that shape, a step of one hop: the work starts again there and nothing travels to it. `shows` adds
+shapes to the stage: a shape comes on at the step that names it and stays, and no step takes a shape off.
+`looks` changes how a shape looks in Story from a step on, with another name, another state
+(`"state": "closed"`), another fill colour or several of them:
+`[{ "node": "Account A", "label": "A: closed", "state": "closed", "style": { "fill": "#8a8f98" } }]`. It stays so
+to the end, or until a later step gives it another look or puts it back as the drawing has it:
+`[{ "node": "Account A", "asDrawn": true }]`. For a look that holds at one step alone, add
+`"forThisStep": true` beside the name, state or colour: from the next step on the shape is as it was before.
+The answers of `setStep` and `addStep` and the text of a scenario say how many looks of a step hold at that
+step alone.
+The drawing itself is not changed. The answer of `addStep` or
+`removeSteps` names such a shape by the name it wears at that step and says its id after it.
+`lights` names the shapes and connectors that are lit in Story at a step, with what the work touches, while
+the work stays where it is:
+`[{ "node": "Controller" }, { "connector": "Controller -> Account A" }]`. The list is of that step alone.
+A step that is a call
+and nothing else, out of a shape that makes no call of its own (it has a diagram inside, it starts work, or
+work only waits there), is reported with that cause and its fixes: make it a caption at the shape, or join it
+to the next step (to the step before, where it is the last). A caption shows on three lines of at most 64
+characters (about 180 of ordinary words): the answer warns for each step whose caption or title will be cut.
+
+```
+…
+Scenario "Ticket to merged pull request" (s1): 20 at once
+  About: One ticket becomes a merged pull request; CI is red once.
+  The lead: "Ticket 4711", one piece of work at n1 "Ticket"
+  The load: 20 at once. Starts Mon 09:00 and runs until the work has ended; run 1
+…
+    3. n3 "CI" -> n2 "Coding agent" (e4): CI is red: the change goes back to the agent.
+…
+  Expected:
+    - Merged within two hours (Lead time under 2 h)
+…
+```
+
+**3. Run both parts.** `--part lead` runs the one ticket the story follows, alone; `--part load` runs
+everything the scenario sends, the lead among them: all twenty. A run that names no scenario takes the diagram's
+first one, else the built-in "A working day".
+
+```bash
+superglass run ticket-line --part lead --dir ./diagrams
+```
+
+```
+Done in 1.2 h, $1.80
+
+Worth a look:
+- Ticket 4711 went round again, from CI back to Coding agent. The most laps were 2.
+
+Expected:
+- Merged within two hours: 1.2 h (met)
+
+No work waited at any shape.
+
+Simulated in Superglass, run 1. 3 of 5 shapes run on usual numbers.
+```
+
+```bash
+superglass run ticket-line --part load --dir ./diagrams   # exit 4: an expectation is not met
+```
+
+```
+19 of 20 done in 1.3 days, $1.42 each
+
+Scenario: Ticket to merged pull request, 20 at once
+No what-if
+
+19 of 20 done, 1 failed, in 1.3 days.
+
+Done: 19 of 20
+Lead time: 5.6 h typical, 1.2 days slow
+Waits most: Reviewer, 15 in line, 1 day
+People: 14 h, 1.2 times for each one done
+Cost: $1.42 each, $27, 1.8M tokens
+
+Few pieces of work: different chances change this a good deal.
+
+Worth a look:
+- 1 task gave up at Coding agent. Nothing leaves Coding agent for work that gave up, so the work stops there.
+  Fixes: "Send it to a person: Reviewer" · "Let it end there"
+- Expected: Merged within two hours. Lead time was 5.6 h, over 2 h.
+- Work stood in line at Reviewer for 1 day at the longest, with up to 15 waiting. 90% of all the waiting in this run was here.
+- 7 pieces of work went round again, most of them from CI back to Coding agent. The most laps were 3.
+
+Expected:
+- Merged within two hours: 5.6 h (not met)
+
+Waited most:
+- Reviewer: 8.1 days waited in all, the longest line 15, the longest wait 1 day
+- Coding agent: 23 h waited in all, the longest line 18, the longest wait 1.6 h
+
+Simulated in Superglass, run 1. 3 of 5 shapes run on usual numbers.
+```
+
+Without `--part`, a scenario that has a load runs its load. `superglass run` exits with 4 when an expectation is
+not met, so a script can stop on it: one ticket is merged within two hours, twenty at once are not.
+
+**4. Add a what-if, and run it.** A what-if is a name and a list of changes, kept in the scenario; the drawing
+stays as it is. A change is written out (`{ "shape", "set": { run properties } }`) or is a ready-made one:
+`{ "preset": … }` with "Twice the work", "A second reviewer", "No human review", "A slower model" or "Free their
+place while waiting for people", or for one shape `{ "preset": "Skip it", "at": "Reviewer" }`.
+
+```bash
+echo '{ "whatIfs": [
+  { "changes": [{ "preset": "A second reviewer" }] },
+  { "name": "A quicker review", "changes": [{ "shape": "Reviewer", "set": { "takes": 600 } }] }
+] }' | superglass scenario ticket-line "Ticket to merged pull request" --from - --dir ./diagrams
+superglass run ticket-line --what-if "A second reviewer" --dir ./diagrams   # exit 4: an expectation is not met
+```
+
+A what-if with no name takes the name of the ready-made change that is its first. The scenario now lists
+`What if "A second reviewer" (w1)` with `Reviewer: 2 at once (drawn: 1)` and
+`What if "A quicker review" (w2)` with `Reviewer: takes 10 min (drawn: 30 min)`. A run with a what-if is
+compared with no what-if unless `--compare` says otherwise:
+
+```
+What if: A second reviewer · 19 of 20 done in 8.6 h, $1.42 each
+
+Scenario: Ticket to merged pull request, 20 at once
+What if: A second reviewer
+- Reviewer: 2 at once (drawn: 1)
+Compared with no what-if.
+
+19 of 20 done, 1 failed, in 8.6 h. Lead time of the slow ones 7 h, was 1.2 days.
+
+Done: 19 of 20 (was 19)
+Lead time: 3.3 h typical, 7 h slow (was 5.6 h)
+Waits most: Reviewer, 11 in line, 2.9 h (was 15)
+People: 14 h, 1.2 times for each one done (was 14 h)
+Cost: $1.42 each, $27, 1.8M tokens (was $1.42)
+…
+- Expected: Merged within two hours. Lead time was 3.3 h, over 2 h.
+- Work stood in line at Reviewer for 2.9 h at the longest, with up to 11 waiting. 57% of all the waiting in this run was here.
+- Work stood in line at Coding agent for 1.6 h at the longest, with up to 18 waiting. 43% of all the waiting in this run was here.
+…
+```
+
+**5. Read the verdict and what is worth a look.** Top to bottom:
+
+- The first line is the **headline**, the sentence the app's strip shows for that run, after `What if: <name> ·`
+  when a what-if was run.
+- Then, for a load, the scenario and its what-if, and the **verdict**: one sentence ("19 of 20 done, 1 failed,
+  in 8.6 h."; a stream says "Keeps up.", "Falls behind at Reviewer: …" or "Most of the work fails: …"), and with
+  a what-if a second sentence for what changed most ("Lead time of the slow ones 7 h, was 1.2 days.").
+- The rows of the card: done, lead time, where work waits most, people's time, cost, each with "(was …)" when
+  the run is compared.
+- **Worth a look**: the findings, worst first, each one sentence. A finding that comes from the drawing names
+  its fixes (`Fixes: "Send it to a person: Reviewer" · "Let it end there"`); `superglass factory` lists the same.
+- **Expected**: each expectation with what was measured, "(met)" or "(not met)"; then where work waited most.
+- The last line says that it is simulated, which run it is, and how many shapes run on usual numbers nobody
+  set. Say so when you pass a figure on: "simulated: 19 of 20 merged in 8.6 h with a second reviewer".
+
+So here: a second reviewer brings the slow tickets from 1.2 days to 7 h, the line then stands at the coding
+agent as much as at the reviewer, and twenty at once are still not merged within two hours.
+
+**6. Ask for many runs before you call it safe.** One run is one draw of the chances: how long each visit took and which way
+each piece of work went was drawn by chance. `--lucks 40` (`"lucks": 40`; a whole number from 2 to 200, and 40
+is what the person's card in Simulate counts) works the same scenario out under forty runs beside the run,
+the scenario's own and the ones after it, and says before the last line on how many of them the verdict and
+each expectation hold. The run above it, and the exit code, stay those of the one run.
+
+```bash
+superglass run ticket-line --what-if "A second reviewer" --lucks 40 --dir ./diagrams   # exit 4: an expectation is not met
+```
+
+```
+What if: A second reviewer · 19 of 20 done in 8.6 h, $1.42 each
+…
+Over 40 runs (1 to 40):
+- Some of the work fails on 33; everything is done on 7 (runs 2, 7, 12, 18, 19, 33, 38).
+- Shorter lead time than with no what-if on all 40 runs.
+- Expected: Merged within two hours: met on none.
+- Lead time 3.1 h to 1 day typical; cost $1.21 to $1.97 each.
+- Run 1, the one above: better than 32 of the 40, by how much gets done (19 of 20 done). The worst is run 20, the typical one run 29, the best run 38.
+
+Simulated in Superglass, run 1. 3 of 5 shapes run on usual numbers.
+```
+
+The first line is the verdict's count, the most common first, each smaller group with its runs by number:
+`--seed 20` runs the worst of them again, to look at. With a what-if the second line sets it beside the same
+forty runs with none. Then each expectation, the range of the lead time and of the cost, and where the run
+of the run above stands. Quote a count as it stands, with its noun: "on 33 of 40 runs some of the work
+fails, simulated", never a share and never "always". Where chance plays no part (`--part lead`, a scenario of
+one piece of work, a tour) it says "No runs were counted. One piece of work goes the main way: chance plays no
+part."
+
+## Then, short
+
+**What is left to fix, and marking a finding as intended.** `superglass factory` (`get_factory`) lists the findings
+as the app does: under `To fix` what will not run and what is worth fixing ("Will not run", "Worth fixing"),
+and after them, under `Ideas`, what is only an idea; with nothing in the first two it says `Nothing to fix.`
+Make a fix with the operation it stands for; under a finding about a step that is a call alone, a line gives its
+fixes as operations (`ops` in `--json`): send that line. Here "Send it to a person: Reviewer" is a connector that takes
+what the agent gave up on, the outcome by its name (`gaveUp`: `superglass factory --json` has it as the finding's
+`outcome`). `--dry-run` tries it and changes nothing; without it `superglass factory` then says `Nothing to fix.`
+For the list alone: `superglass factory <diagram> --only findings` (`get_factory` with `"only": "findings"`), and
+with `--scenario <name>` the drawing's findings and that scenario's. **A drawing of plain shapes** (an
+architecture drawing) needs no operation to say what it is: the app reads it from what the drawing holds. `superglass check` says of it in one sentence
+that it is not read as a factory, and its outline (`get_diagram`) says: "Nothing in this drawing says how work runs: the findings
+about running it are not listed, and no load is worked out unasked. It says how work runs once it holds a shape
+that takes part in work, such as an agent, a workflow or a step of a flow, or a number of a run set on a shape.
+One operation that does it: { "op": "addShape", "concept": "agent" }." What a story cannot do is still said, and a
+run is still answered: its first piece of work, or with `"part": "load"` the load on the usual numbers. Send that
+operation only where the person wants the drawing to run as a factory: an architecture drawing is right as it is.
+Where a drawing that only explains holds agents, queues or steps, say so once: `{ "op": "setSettings", "explains": true }`.
+Then nothing about running it is listed, and a story still plays. Do not set `intended.<code>` facts one by one for it.
+Do not reverse a connector to quiet a finding when the person drew it that way, in a picture they gave you or in
+their own drawing: leave it and tell them what the finding says.
+
+```bash
+echo '[{ "op": "connect", "from": "Coding agent", "to": "Reviewer", "factory": { "on": "gaveUp" } }]' | superglass apply ticket-line - --dry-run --dir ./diagrams
+```
+
+Or say that the drawing means it: the fact `intended.<code>` on the shape, with the value `"yes"`.
+The operation `markIntended` (`[{ "op": "markIntended" }]`) does that for every finding that can be left as it is.
+
+```bash
+echo '[{ "op": "updateShape", "shape": "Coding agent", "factory": { "facts": { "intended.badEndsHere": "yes" } } }]' | superglass apply ticket-line - --dir ./diagrams
+superglass factory ticket-line --dir ./diagrams
+```
+
+```
+…
+Nothing to fix.
+
+Marked as intended
+  n2 "Coding agent": Intended: failed work ends here (intended.badEndsHere)
+…
+```
+
+**A story inside a shape.** A step whose connector is in the diagram inside a shape is written like any other
+step, after the step that arrives at the shape; `"diagram"` is needed only when the same hop is in several
+diagrams, and then on that step or hop, never on the whole scenario. A story that stays outside lets the
+inside run by itself. Here CI gets a diagram inside, four checks in a line, and the story goes through it:
+
+```bash
+echo '[
+  { "op": "createSubDiagram", "shape": "CI" },
+  { "op": "addShape", "concept": "code-step", "label": "Build", "diagram": "g1" },
+  { "op": "addShape", "concept": "code-step", "label": "Lint", "diagram": "g1" },
+  { "op": "addShape", "concept": "unit-tests", "label": "Unit tests", "diagram": "g1" },
+  { "op": "addShape", "concept": "unit-tests", "label": "Integration tests", "diagram": "g1" },
+  { "op": "connect", "from": "Build", "to": "Lint", "diagram": "g1" },
+  { "op": "connect", "from": "Lint", "to": "Unit tests", "diagram": "g1" },
+  { "op": "connect", "from": "Unit tests", "to": "Integration tests", "diagram": "g1" },
+  { "op": "layout", "diagram": "g1" }
+]' | superglass apply ticket-line - --dir ./diagrams
+echo '{ "steps": [
+  { "hop": "Ticket -> Coding agent", "say": "The agent picks the ticket up and writes the change." },
+  { "hop": "Coding agent -> CI", "say": "CI runs on the branch." },
+  { "hop": "Build -> Lint", "say": "Inside CI: the build is fine, the linter runs." },
+  { "hop": "Lint -> Unit tests", "say": "Then the unit tests." },
+  { "hop": "Unit tests -> Integration tests", "say": "Then the integration tests." },
+  { "hop": "red", "say": "CI is red: the change goes back to the agent." },
+  { "hop": "Coding agent -> CI", "say": "The agent fixes it and CI runs again." },
+  { "hop": "green", "say": "CI is green: a reviewer gets the pull request." },
+  { "hop": "approved", "say": "The reviewer approves, and it is merged." }
+] }' | superglass scenario ticket-line "Ticket to merged pull request" --from - --dir ./diagrams
+superglass run ticket-line --part lead --trace lead --dir ./diagrams
+```
+
+The scenario's answer ends with `Warning: ops[0] (setScenario): Steps 3, 4 and 5 are inside "Inside CI" (g1).`,
+and the trace shows the lead inside CI on both visits (the second by itself: the story does not tell it).
+Inside CI no connector asks for `failed`, so the checks there pass; the failure is told by the connector out
+of CI that asks for it (`red`), and the first visit to CI ends as failed:
+
+```
+Done in 1 h, $1.80
+…
+Trace
+- Ticket 4711: done, 1 h, $1.80, 120k tokens
+  - Ticket: entered, 0 s
+  - Coding agent: done, 10 min, $0.90, 60k tokens
+  - CI: failed, 6.2 min
+    - Build: done, 5 s
+    - Lint: done, 5 s
+    - Unit tests: passed, 3 min
+    - Integration tests: passed, 3 min
+  - Coding agent, lap 2: done, 10 min, $0.90, 60k tokens
+  - CI, lap 2: passed, 6.2 min
+    - Build, lap 2: done, 5 s
+    - Lint, lap 2: done, 5 s
+    - Unit tests, lap 2: passed, 3 min
+    - Integration tests, lap 2: passed, 3 min
+  - Reviewer: approved, 30 min
+  - Merged: done, 0 s
+…
+```
+
+**With the MCP tools** the same session is `create_diagram {name, ops}` → `get_factory` → `set_scenario
+{scenario, steps, starts}` → `run_scenario {part: "lead"}` → `run_scenario {part: "load"}` → `set_scenario
+{scenario, addWhatIf: {name, changes}}` (one what-if more; `whatIfs` would replace the whole list) → `run_scenario {whatIf: "A
+second reviewer"}`, and `show_scenario {scenario, view: "simulate", whatIf: "A second reviewer"}` puts it on
+the user's stage. `run_scenario {trace: 7}` adds what happened to the piece of work with that number;
+`compare` also takes `asDrawn` (without the scenario's own changes), another what-if's name or the name of a
+run kept with `keep`. To write a what-if into the drawing, when the user asks: `apply_ops` with `{ "op":
+"adoptWhatIf", "scenario", "whatIf" }`.

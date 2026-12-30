@@ -102,10 +102,10 @@ describe('what the check says of a loop that has no room', () => {
   it('a finding of another kind gains no key, and a drawing whose loops have room is answered as before', () => {
     expect(checkDocument(twoLoops(5)).filter((finding) => finding.kind !== 'crowded-loop').map((finding) => Object.keys(finding))).toEqual([['kind', 'message', 'shapes', 'connectors']])
     expect(JSON.stringify(checkReport(homeLoops()))).toBe(
-      '{"findings":[],"checked":[{"diagram":null,"shapes":4,"connectors":0,"findings":0}],"notChecked":[]}',
+      '{"findings":[],"checked":[{"diagram":null,"shapes":4,"connectors":0,"findings":0,"in3d":"usual"}],"notChecked":[]}',
     )
     expect(describeCheck(checkReport(homeLoops()))).toBe(
-      'Nothing to fix: no shapes overlap, no connector runs through a shape, along another or round on itself, no shown layer is left empty, every label has room on its shape at the size the document draws it. Judged in the flat view. In 3D: look at a picture.\nChecked 1 diagram:\n- main: 4 shapes, 0 connectors: nothing to fix\n',
+      'Nothing to fix: no shapes overlap, no connector runs through a shape, along another or round on itself, no shown layer is left empty, every label has room on its shape at the size the document draws it. Judged flat, and in 3D from the usual view only.\nChecked 1 diagram:\n- main: 4 shapes, 0 connectors: nothing to fix\n',
     )
   })
 })

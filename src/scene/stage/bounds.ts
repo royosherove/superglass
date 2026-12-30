@@ -6,11 +6,11 @@ import { getRoutes } from '../../geometry/routing'
 import { boxAround, contentBounds, nodeBaseY, unrotateLocal } from '../../model/geometry'
 import type { Box3, Rect2 } from '../../model/geometry'
 import { layerElevation, visibleEdges, visibleNodes } from '../../model/layers'
-import { connectorTextSize } from '../../model/textSize'
+import { connectorTextSize, LAYER_TEXT_SIZE, layerTextSize } from '../../model/textSize'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { nameOnStage } from '../nodes/labelLayout'
 import { wordsBox } from '../sankey/labelPlace'
-import { nameTabsOnStage, rowNamesOnPage } from './sheets/nameTabs'
+import { nameTabsOnStage, rowNamesOnPage, stackOnStage } from './sheets/nameTabs'
 import { rowNames, rowNamesBox } from './sheets/rowNames'
 import type { RowName } from './sheets/rowNames'
 import { layerSheet, stackSheet } from './sheets/sheetBox'
@@ -25,6 +25,9 @@ import { layerSheet, stackSheet } from './sheets/sheetBox'
  * said how large it draws it yet: the height of its plate (see sheets/NameTab.tsx).
  */
 export const TAB_REACH = 34
+
+/** The same reach in a drawing that says how large the names of its layers are: the plate grows with its letters, and is never under the usual reach. */
+export const tabReach = (doc: ArchDocument): number => TAB_REACH * Math.max(1, layerTextSize(doc.settings) / LAYER_TEXT_SIZE)
 
 const NO_LAYERS: ReadonlySet<ID> = new Set()
 
@@ -51,8 +54,8 @@ export function boxCorners(box: Box3): THREE.Vector3[] {
 }
 
 /**
- * The stack of visible layer sheets as one box, with the reach of a name past the edge nearest the reader, or
- * null when no layer is visible. `fromNorth`: the stack is seen from the north, so that edge is the north one
+ * The stack of visible layer sheets as one box, with the reach of a name past the edge nearest the reader while the
+ * layers have their names on the stage, or null when no layer is visible. `fromNorth`: the stack is seen from the north, so that edge is the north one
  * rather than the south one. The box stands still while a view turns within either half: a name that hangs
  * further out for one view (sheets/namePlate.ts) is given room by the framing itself, a tenth of its scale at
  * the most (rig/framing.ts, `namesWholeScale`).
@@ -64,9 +67,10 @@ function sheetsBox(doc: ArchDocument, fromNorth: boolean): Box3 | null {
     doc,
     doc.layers.filter((layer) => layer.visible),
   )
+  const reach = nameTabsOnStage() ? tabReach(doc) : 0
   return {
-    min: { x: r.minX, y: Math.min(...elevations), z: r.minZ - (fromNorth ? TAB_REACH : 0) },
-    max: { x: r.maxX, y: Math.max(...elevations), z: r.maxZ + (fromNorth ? 0 : TAB_REACH) },
+    min: { x: r.minX, y: Math.min(...elevations), z: r.minZ - (fromNorth ? reach : 0) },
+    max: { x: r.maxX, y: Math.max(...elevations), z: r.maxZ + (fromNorth ? 0 : reach) },
   }
 }
 
@@ -295,8 +299,7 @@ export function namesOfRows(drawn: ArchDocument): NamesOfRows | null {
  * What "fit" should frame: the given nodes, or everything visible (shapes with the names under them, the words
  * beside the bars of a Sankey, connectors and loops). `withSheets` says it is the 3D view: it adds the layer sheets with the reach of their
  * names past the south edge (past the north one when the view is `fromNorth`), which are part of the picture there
- * while the tabs are on the stage: with the sheets switched on, and without them while the names stay
- * (./sheets/nameTabs.ts).
+ * while either is on the stage: the sheets, the names, or both (./sheets/nameTabs.ts).
  *
  * `shown` is the "show only" set (docs/ARCHITECTURE.md §4.17), or null when everything is on the stage. While it
  * is set, "everything" is the shapes that are shown with the connectors and the loops between them: what is out
@@ -330,7 +333,7 @@ export function fitBox(
     const names = rows && rowNamesBox(rows.names, rows.left, namesGrown)
     return names ? boxAround([box, { min: { x: names.minX, y: box.min.y, z: names.minZ }, max: { x: names.maxX, y: box.min.y, z: names.maxZ } }]) : box
   }
-  const sheets = nameTabsOnStage(doc) ? sheetsBox(doc, fromNorth) : null
+  const sheets = stackOnStage(doc) ? sheetsBox(doc, fromNorth) : null
   return sheets ? boxAround([box, sheets]) : box
 }
 
@@ -348,9 +351,10 @@ export function clipVolume(doc: ArchDocument): { corners: THREE.Vector3[]; reach
   if (volume) return volume
   const elevations = doc.layers.map((l) => layerElevation(doc, l.id))
   // The names hang from the rims of the sheets, outside them and under them, wherever the camera is.
+  const names = tabReach(doc)
   const sheets: Box3 = {
-    min: { x: r.minX - TAB_REACH, y: Math.min(0, ...elevations) - TAB_REACH, z: r.minZ - TAB_REACH },
-    max: { x: r.maxX + TAB_REACH, y: Math.max(0, ...elevations), z: r.maxZ + TAB_REACH },
+    min: { x: r.minX - names, y: Math.min(0, ...elevations) - names, z: r.minZ - names },
+    max: { x: r.maxX + names, y: Math.max(0, ...elevations), z: r.maxZ + names },
   }
   const box = boxAround([contentBounds(doc), sheets])
   const size = Math.hypot(box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z)

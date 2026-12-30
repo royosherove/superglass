@@ -4,7 +4,8 @@ import { leastAndMost, shapeBoxes, sheetRect } from '../model/geometry'
 import { layerHeights } from '../model/layerRoom'
 import { visibleEdges, visibleNodes } from '../model/layers'
 import type { ArchDocument, CameraPose, ID } from '../model/types'
-import { cornersOfNames, cornersOfNamesDrawn, opened } from './pictureNames'
+import { asksClearest, clearestView } from './clearestView'
+import { cornersOfNames, cornersOfNamesDrawn, opened, PICTURE_SIZE } from './pictureNames'
 
 /**
  * The height of a picture of a whole diagram that fits the drawing at a given width, so that a wide drawing gets
@@ -86,7 +87,7 @@ export function heightOfPicture(doc: ArchDocument, diagram: ID | null, width: nu
   const points = framed(view, flat, clock)
   if (points.length === 0) return null
   const wanted = camera.trim().toLowerCase()
-  const saved = view.views.find(({ id, name }) => id === camera || name.trim().toLowerCase() === wanted)
+  const saved = view.views.find(({ id, name }) => id === camera || name.trim().toLowerCase() === wanted) ?? (!flat && asksClearest(camera, view.views) ? clearestView(view, { width, height: (width * PICTURE_SIZE.height) / PICTURE_SIZE.width }) : null)
   const [turn, over] = (flat ? LOOKS.top : saved ? lookOf(saved.pose) : Object.hasOwn(LOOKS, wanted) ? LOOKS[wanted] : LOOKS.iso).map(radians)
   const right: Point = [Math.cos(turn), 0, -Math.sin(turn)]
   const up: Point = [-Math.sin(turn) * Math.sin(over), Math.cos(over), -Math.cos(turn) * Math.sin(over)]

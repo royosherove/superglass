@@ -24,7 +24,7 @@ const PLACES: Array<[file: string, speaks: number]> = [
   ['cli/vocabulary.ts', 1],
   ['docs/mcp.md', 1],
   ['mcp/server.ts', 1],
-  ['skills/superglass/reference.md', 2],
+  ['skills/superglass/change-and-look.md', 2],
 ]
 
 describe('the pages on the way back from the look of a whole drawing', () => {

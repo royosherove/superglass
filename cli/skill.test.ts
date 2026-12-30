@@ -99,7 +99,7 @@ describe('what the skill says can be drawn', () => {
     const { catalogue } = await import('../src/api')
     const full = catalogue()
     const known = new Set([...full.concepts.map((concept) => concept.id), ...full.kinds.map((kind) => kind.kind)])
-    for (const file of ['SKILL.md', 'reference.md']) {
+    for (const file of ['SKILL.md', 'shape-catalogue.md']) {
       const text = await readFile(path.join(skillDir(), file), 'utf8')
       const listed = /<!-- concepts:start -->([\s\S]*?)<!-- concepts:end -->/.exec(text)?.[1] ?? ''
       const ids = [...listed.matchAll(/`([^`]+)`/g)].map((match) => match[1])
@@ -109,11 +109,11 @@ describe('what the skill says can be drawn', () => {
       for (const section of [...listed.matchAll(/\*\*([^*]+)\*\*/g)].map((match) => match[1])) expect(full.groups, `${file} has a section "${section}"`).toContain(section)
     }
     // Kinds are named in running text and in the table of the reference: each one is real.
-    const reference = await readFile(path.join(skillDir(), 'reference.md'), 'utf8')
+    const reference = await readFile(path.join(skillDir(), 'shape-catalogue.md'), 'utf8')
     const table = /## Shapes: kinds([\s\S]*?)## Shapes: the concept catalogue/.exec(reference)?.[1] ?? ''
     const kinds = [...table.matchAll(/^\| `([^`]+)` \|/gm)].map((match) => match[1])
     expect(kinds.length).toBeGreaterThan(10)
-    for (const kind of kinds) expect(full.kinds.map((info) => info.kind), `reference.md names the kind "${kind}"`).toContain(kind)
+    for (const kind of kinds) expect(full.kinds.map((info) => info.kind), `shape-catalogue.md names the kind "${kind}"`).toContain(kind)
   })
 
   it('reference.md names every operation', async () => {
@@ -122,13 +122,13 @@ describe('what the skill says can be drawn', () => {
     for (const op of OP_NAMES) expect(reference, op).toContain(`\`${op}\``)
   })
 
-  it('reference.md names every strategy of a layout with what it is for', async () => {
+  it('connector-operations.md names every strategy of a layout with what it is for', async () => {
     const { LAYOUT_STRATEGIES, LAYOUT_STRATEGY_NAMES } = await import('../src/api/layoutStrategies')
-    const reference = await readFile(path.join(skillDir(), 'reference.md'), 'utf8')
+    const reference = await readFile(path.join(skillDir(), 'connector-operations.md'), 'utf8')
     for (const name of LAYOUT_STRATEGY_NAMES) expect(reference, name).toContain(`\`${name}\` (${LAYOUT_STRATEGIES[name].use})`)
   })
 
-  it('reference.md names --from-drawio in its row of new, with --dry-run, as the command has them', async () => {
+  it('run-and-commands.md names --from-drawio in its row of new, with --dry-run, as the command has them', async () => {
     const { COMMANDS } = await import('./run')
     const options = Object.keys(COMMANDS.find((command) => command.name === 'new')?.options ?? {})
     /** An option of `new` as it is typed: a name that the command does not take fails here. */
@@ -136,7 +136,7 @@ describe('what the skill says can be drawn', () => {
       expect(options).toContain(name)
       return `--${name}`
     }
-    const reference = await readFile(path.join(skillDir(), 'reference.md'), 'utf8')
+    const reference = await readFile(path.join(skillDir(), 'run-and-commands.md'), 'utf8')
     const row = reference.split('\n').find((line) => line.startsWith('| `new <name> [')) ?? ''
     const from = row.indexOf(` \`new ${option('from-drawio')} <file>\` converts a draw.io file into a new diagram`)
     expect(from).toBeGreaterThan(-1)

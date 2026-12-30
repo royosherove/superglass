@@ -644,7 +644,7 @@ describe('a hidden layer keeps its name tag in the 3D view, so that the layer ca
   })
 })
 
-describe('with the sheets hidden the names of the layers stay on the stage, unless a person switched them off in Settings', () => {
+describe('the names of the layers are on the stage with the sheets shown or hidden, unless a person switched them off in Settings', () => {
   const showSheets = (on: boolean) => {
     act(() => useDoc.getState().updateSettings({ showLayerPlanes: on }))
     stageView.flat = 0
@@ -712,7 +712,7 @@ describe('with the sheets hidden the names of the layers stay on the stage, unle
     }
   })
 
-  it('switched off in Settings the names go with the sheets, as before; switched on again they are back', () => {
+  it('switched off in Settings with the sheets hidden nothing of a layer is left; switched on again the names are back', () => {
     showSheets(false)
     act(() => chooseLayerNames('never'))
     frame()
@@ -722,13 +722,25 @@ describe('with the sheets hidden the names of the layers stay on the stage, unle
     expect(layersHeld().map((held) => held.group)).toEqual(['layer-name', 'layer-name'])
   })
 
-  it('with the sheets shown the switch changes nothing: the same groups with the same parts', () => {
+  it('with the sheets shown the switch takes the names alone: every sheet stands with the same parts and none has a tab; switched on again the tabs are back', () => {
     showSheets(true)
     const shown = layersHeld()
     expect(shown.map((held) => held.group)).toEqual(['layer-sheet', 'layer-sheet'])
+    plates.clear()
     act(() => chooseLayerNames('never'))
     frame()
-    expect(layersHeld()).toEqual(shown)
+    expect([layersHeld(), plates.size]).toEqual([shown, 0])
+    act(() => chooseLayerNames('always'))
+    frame()
+    expect([layersHeld(), [...plates.keys()].sort()]).toEqual([shown, ids().sort()])
+  })
+
+  it('with the sheets shown and the names switched off a hidden layer has no tag either', () => {
+    act(() => useDoc.getState().updateLayer(ids()[1], { visible: false }))
+    showSheets(true)
+    act(() => chooseLayerNames('never'))
+    frame()
+    expect(layersHeld().map((held) => [held.group, held.layerId])).toEqual([['layer-sheet', ids()[0]]])
   })
 
   it('in the flat view no name is drawn, with the switch on or off', () => {

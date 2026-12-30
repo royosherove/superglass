@@ -387,10 +387,10 @@ describe('how the page and the starter pack reach an agent', () => {
 
 describe('what the other pages of the skill say of extending', () => {
   /** The part of the reference under a heading, up to the next heading of its rank. */
-  const under = (heading: string): string => readFileSync(path.join(skillDir(), 'reference.md'), 'utf8').split(`\n## ${heading}\n`)[1]?.split('\n## ')[0] ?? ''
+  const under = (file: string, heading: string): string => readFileSync(path.join(skillDir(), file), 'utf8').split(`\n## ${heading}\n`)[1]?.split('\n## ')[0] ?? ''
 
   it('the reference has a row in its list of commands for pack, extension and example, each with every verb that the command has', () => {
-    const rows = under('The command line').split('\n')
+    const rows = under('run-and-commands.md', 'The command line').split('\n')
     for (const name of ['pack', 'extension', 'example']) {
       const verbs = COMMANDS.find((known) => known.name === name)?.verbs?.names ?? []
       expect(verbs.length, name).toBeGreaterThan(2)
@@ -399,7 +399,7 @@ describe('what the other pages of the skill say of extending', () => {
   })
 
   it('the reference has a row in its list of tools for each tool of the extensions', () => {
-    for (const tool of EXTENSION_TOOLS) expect(under('The MCP tools'), tool).toContain(`\n| \`${tool}\` |`)
+    for (const tool of EXTENSION_TOOLS) expect(under('mcp-tools.md', 'The MCP tools'), tool).toContain(`\n| \`${tool}\` |`)
   })
 
   it('the page of the extensions says that an icon set can also come in a pack, as which files, and names the example pack that has one', async () => {

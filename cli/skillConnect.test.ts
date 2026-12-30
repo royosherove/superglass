@@ -371,30 +371,32 @@ describe("the reference and the pages, on an agent of the person's own", () => {
   const usageOf = (command: string): string => (COMMANDS.find((candidate) => candidate.name === command)?.usage ?? '').replace(new RegExp(`^${NAME.pattern.command} `), '')
 
   describe('the reference', () => {
-    let reference: string
+    let commands: string
+    let tools: string
 
     beforeAll(async () => {
-      reference = await page('skills/superglass/reference.md')
+      commands = await page('skills/superglass/run-and-commands.md')
+      tools = await page('skills/superglass/mcp-tools.md')
     })
 
     it('says, where a command finds its server, to put the address on every command', () => {
-      expect(reference).toContain('put `--server <its address>` on every command')
+      expect(commands).toContain('put `--server <its address>` on every command')
     })
 
     it('has the command among the commands, as its usage has it', () => {
-      expect(reference).toContain(`| \`connect-agent [<diagram>] [--prompt] [--kind ${Object.keys(AGENT_KINDS).join('\\|')}]\` |`)
+      expect(commands).toContain(`| \`connect-agent [<diagram>] [--prompt] [--kind ${Object.keys(AGENT_KINDS).join('\\|')}]\` |`)
     })
 
     it('has the command that passes live events on among the commands, as its usage has it', () => {
-      expect(reference).toContain(`| \`${usageOf('live')}\` |`)
+      expect(commands).toContain(`| \`${usageOf('live')}\` |`)
     })
 
     it('has the tool that sends live events among the tools, with the most events of a message that are shown', () => {
-      expect(Number(/\| `send_live_events` \| `id`, `events` \((\d+) at the most\)/.exec(reference)?.[1])).toBe(LIVE_MOST_EVENTS)
+      expect(Number(/\| `send_live_events` \| `id`, `events` \((\d+) at the most\)/.exec(tools)?.[1])).toBe(LIVE_MOST_EVENTS)
     })
 
     it(`ends what it says of the chat inside the app with the way to ${FILE}`, () => {
-      const chat = /## In the app: the agent chat\n([\s\S]*?)\n---/.exec(reference)?.[1] ?? ''
+      const chat = /## In the app: the agent chat\n([\s\S]*)$/.exec(tools)?.[1] ?? ''
       expect(chat.trim().endsWith(`asks for it: \`${FILE}\`.`)).toBe(true)
     })
   })

@@ -1,17 +1,22 @@
 import { contentOf, newSubDiagram, subDiagramsOf } from '../model/diagrams'
+import { readSankeys } from '../model/sankey'
 import type { ArchDocument, ID } from '../model/types'
 import { summarizeFindings } from './check'
 import type { Finding, FindingKind } from './check'
+import { routeSteps } from './checkBound'
 import type { CheckSteps } from './checkBound'
 import { CURED_KINDS, planCures } from './cures'
 import type { CureOperation, CurePlan, WhyLeft } from './cures'
 import { layoutsPart, STEPS_OF_A_FIX } from './fixOperation'
+import { labelsApart } from './labelRoom'
+import { opened } from './pictureNames'
 
 /**
  * The cures at the end of a layout: what the check finds about the connectors of the shapes that were arranged is
  * cured as the operation `fix` cures it, by the same plan (./cures.ts) and out of the same count of the batch. No
  * shape moves. A connector with bend points of its own stays: its shapes did not move, or the layout had taken
- * them off. Where nothing is found about a connector of those shapes no plan is made.
+ * them off. Where nothing is found about a connector of those shapes no plan is made. Two labels that read as one,
+ * which is no finding, are slid apart at the end.
  */
 
 type Left = CurePlan['left']
@@ -54,14 +59,29 @@ export function curesOfLayout(doc: ArchDocument, diagram: ID | null, found: read
     Object.values(edges).flatMap(({ id, source, target, waypoints = [] }) => (waypoints.length === 0 && (arranged.has(source.nodeId) || arranged.has(target.nodeId)) ? [id] : [])),
   )
   const mayGo = (finding: Finding): boolean => isOfConnectors(finding) && finding.connectors.some((id) => connectors.has(id))
-  if (!found.some(mayGo)) return standing(found, () => 'not-asked')
   const part = layoutsPart(steps)
-  const plan = part.count(STEPS_OF_A_FIX) ? planCures(aloneIn(doc, diagram), { diagram, kinds: OF_CONNECTORS, connectors, steps: part }) : null
+  if (!found.some(mayGo)) {
+    const said = Object.values(edges).filter(({ label }) => label?.trim())
+    const nothing = standing(found, () => 'not-asked')
+    return said.length > 1 && said.some(({ id }) => connectors.has(id)) ? withLabelsApart(nothing, doc, diagram, connectors, part) : nothing
+  }
+  const plan = part.count(STEPS_OF_A_FIX) ? planCures(aloneIn(doc, diagram), { diagram, kinds: OF_CONNECTORS, connectors, apart: true, steps: part }) : null
   // The count ended before the plan had looked at the diagram once.
   if (!plan || (plan.ended && plan.before === 0)) return standing(found, (finding) => (mayGo(finding) ? 'bound' : 'not-asked'))
   const turned = (way: 'sides' | 'bends' | 'label'): ID[] => [...new Set(plan.cures.flatMap((cure) => (cure.way === way ? [cure.connector] : [])))]
   const left = plan.left.filter(({ finding }) => !NOT_COUNTED.has(finding.kind))
-  return { operations: plan.operations, sided: turned('sides'), bent: turned('bends'), labelsMoved: turned('label'), left, fixable: fixableOf(left) }
+  const { operations, apart = [] } = plan
+  return { operations: [...operations, ...apart], sided: turned('sides'), bent: turned('bends'), labelsMoved: [...turned('label'), ...apart.map(({ connector }) => connector)], left, fixable: fixableOf(left) }
+}
+
+/** A layout with nothing to cure, and the labels of its connectors apart where two of them read as one. */
+function withLabelsApart(cures: CuresOfLayout, doc: ArchDocument, diagram: ID | null, connectors: ReadonlySet<ID>, steps: CheckSteps): CuresOfLayout {
+  const view = opened(doc, diagram)
+  if (!view) return cures
+  const aLine = routeSteps(Object.keys(view.nodes).length, Object.keys(view.edges).length)
+  const { isBand } = readSankeys(view)
+  const places = labelsApart(view, (edge) => connectors.has(edge.id) && !isBand(edge), aLine, steps)
+  return { ...cures, operations: places.map((place): CureOperation => ({ op: 'updateConnector', ...(diagram === null ? {} : { diagram }), ...place })), labelsMoved: places.map(({ connector }) => connector) }
 }
 
 /** A layout with no cure: everything stands, a finding about connectors for the reason that `why` gives. */

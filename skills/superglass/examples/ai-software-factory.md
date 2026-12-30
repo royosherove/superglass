@@ -35,7 +35,7 @@ another drawing is said in words, with what each thing needs.
 
 ```bash
 superglass check ai-software-factory
-# Nothing to fix: no shapes overlap, no connector runs through a shape, along another or round on itself, no shown layer is left empty, every label has room on its shape at the size the document draws it. Judged in the flat view. In 3D: look at a picture.
+# Nothing to fix: no shapes overlap, no connector runs through a shape, along another or round on itself, no shown layer is left empty, every label has room on its shape at the size the document draws it. Judged flat, and in 3D from the usual view only.
 # Checked … diagrams: (then a line for the main diagram and one for each diagram inside a shape, with what was found in it)
 ```
 

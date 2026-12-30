@@ -584,6 +584,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
     dimLevel: 0.4,
     connectorFontSize: 16,
     shapeFontSize: 20,
+    layerFontSize: 32,
     palette: 'dark',
     paletteOver: '#ffffff',
     brand: {
@@ -1858,7 +1859,7 @@ export function problems(doc: ArchDocument): string[] {
 
   content(doc, '')
 
-  if (plain(doc.settings, 'settings', ['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'sim'], ['gridColor', 'gridStyle', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'palette', 'paletteOver', 'brand', 'bundles', 'layersApart', 'explains', 'backgroundPicture', 'backgroundPictureTile', 'backgroundFrom', 'backgroundTo', 'backgroundDirection'], true)) {
+  if (plain(doc.settings, 'settings', ['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'sim'], ['gridColor', 'gridStyle', 'dimLevel', 'connectorFontSize', 'shapeFontSize', 'layerFontSize', 'palette', 'paletteOver', 'brand', 'bundles', 'layersApart', 'explains', 'backgroundPicture', 'backgroundPictureTile', 'backgroundFrom', 'backgroundTo', 'backgroundDirection'], true)) {
     const s = doc.settings
     if ('backgroundFrom' in s || 'backgroundTo' in s) check(hex(s.backgroundFrom) && hex(s.backgroundTo), 'two colours of a canvas that runs')
     if ('backgroundDirection' in s) check('backgroundFrom' in s && typeof s.backgroundDirection === 'string' && s.backgroundDirection !== 'down' && THEME_ID.test(s.backgroundDirection) && !(s.backgroundDirection in Object.prototype), 'direction of a canvas that runs')
@@ -1869,6 +1870,7 @@ export function problems(doc: ArchDocument): string[] {
     if ('dimLevel' in s) check(num(s.dimLevel, 0.1, 0.9), 'the level of the step back')
     if ('connectorFontSize' in s) check(num(s.connectorFontSize, 1, 1000), 'the size of the text on connectors')
     if ('shapeFontSize' in s) check(typeof s.shapeFontSize === 'number' && asTextSizeField(s.shapeFontSize) === s.shapeFontSize, 'the size of the text on shapes, as the field of that size writes it')
+    if ('layerFontSize' in s) check(num(s.layerFontSize, 1, 1000), 'the size of the names of the layers')
     if ('palette' in s) check((DRAWING_LOOKS as readonly unknown[]).includes(s.palette), 'the look of the drawing')
     if ('paletteOver' in s) check('palette' in s && hex(s.paletteOver), 'the canvas colour that the look replaced')
     if ('brand' in s) check(readBrandKept(s.brand).faults.length === 0, 'the brand of the drawing')

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
+import { LAYER_TEXT_SIZE } from '../../../model/textSize'
 import { viewOf } from '../../nodes/labelView'
 import { viewBasis } from '../math'
 import { nameColumns, namePlate, plateCorners, turnRound } from './namePlate'
@@ -179,6 +180,23 @@ describe('how large the plate of a name is', () => {
     expect(plateFrom(0, 35, 0.3).growth * TAB.fontSize * 0.3).toBeCloseTo(TAB.minTextPixels, 9)
     expect(plateFrom(0, 90, 0.3).growth).toBe(plateFrom(0, -30, 0.3).growth)
     expect(plateFrom(0, 35, 0.01).growth).toBe(TAB.maxGrowth)
+  })
+
+  it('is as large as its drawing says the names of its layers are, and larger still only where that is too small to read', () => {
+    const sized = (size: number | undefined, pixels: number): number => namePlate(viewBasis(0, 55 * DEG), RECT, WIDE, () => pixels, WIDE, undefined, size).growth
+    expect([sized(28, 1), sized(28, 2), sized(7, 2)]).toEqual([2, 2, 0.5])
+    // At 0.3 px a unit the usual size grows until it is read: a size under that grows as far, one over it is drawn as it is.
+    expect(sized(28, 0.3)).toBe(sized(undefined, 0.3))
+    expect(sized(70, 0.3)).toBe(5)
+    // The bound of the growth is no bound of the size that a drawing says.
+    expect(sized(14 * (TAB.maxGrowth + 4), 0.01)).toBe(TAB.maxGrowth + 4)
+    expect(TAB.fontSize).toBe(LAYER_TEXT_SIZE)
+    for (const pixels of [0.01, 0.1, 0.3, 1, 2, 9]) expect(sized(TAB.fontSize, pixels)).toBe(sized(undefined, pixels))
+  })
+
+  it('takes the size from the column of its sheet, which says none where the drawing says none', () => {
+    const names = [{ rect: RECT, elevation: 0, name: 'Workshop' }] as unknown as Parameters<typeof nameColumns>[0]
+    expect([nameColumns(names)[0].size, 'size' in nameColumns(names)[0], nameColumns(names, 40)[0].size]).toEqual([undefined, false, 40])
   })
 
   it('is measured at its place on the rim', () => {

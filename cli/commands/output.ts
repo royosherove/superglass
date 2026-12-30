@@ -221,10 +221,10 @@ const FLAGS_OF_EXPORT_ALONE = ['script', 'includeSubDiagrams', 'perLayer', 'dura
 
 /** Whether `command` takes an option of an export by its key alone, with no flag of its own. */
 const byKeyAlone = (field: string, command: string): boolean =>
-  field === 'slideTitles' || field === 'take' || Object.hasOwn(CHANGE_THE_FILM, field) || ((field === 'shapes' || field === 'labelMode') && command !== 'screenshot') || (FLAGS_OF_EXPORT_ALONE.includes(field) && command !== 'export')
+  field === 'slideTitles' || field === 'take' || field === 'layerNames' || field === 'sheets' || field === 'base' || Object.hasOwn(CHANGE_THE_FILM, field) || ((field === 'shapes' || field === 'labelMode') && command !== 'screenshot') || (FLAGS_OF_EXPORT_ALONE.includes(field) && command !== 'export')
 
 /** The keys of an export that a refusal names and the command line has a way to type: a flag, or --option. */
-const KEYS_SAID = 'scenario|part|whatIf|lens|work|beat|time|what|movie|second|layersApart|layer|shapes|only|phase|slideTitles|includeView|take|script|hover|pointer|canvasTools|labels|labelMode|view|mode|width|height|scale|background|theme|diagram|includeSubDiagrams|perLayer|duration|fps'
+const KEYS_SAID = 'scenario|part|whatIf|lens|work|beat|time|what|movie|second|layersApart|layer|shapes|only|phase|slideTitles|includeView|take|script|hover|pointer|canvasTools|labels|labelMode|layerNames|sheets|base|view|mode|width|height|scale|background|theme|diagram|includeSubDiagrams|perLayer|duration|fps'
 const SAID_BY_KEY = new RegExp(`"options\\.(${KEYS_SAID})"`, 'g')
 
 /** The flag of a key where the two are not one word. Two cross: the key view is --camera and the key mode is --view. */
@@ -287,8 +287,9 @@ async function exportOf(handle: DiagramHandle, ctx: Context, args: Parsed, forma
   // A height that the person did not type is said, as the file has it: a browser may draw a very large one smaller.
   const sized = asked === options ? undefined : (pictureSize(file.bytes) ?? { width: asked.width, height: asked.height })
   const how = `${size(file.bytes.byteLength)}, ${sized === undefined ? '' : `${sized.width} x ${sized.height}, `}rendered ${file.renderer === 'browser' ? 'by the app in headless Chromium' : 'in Node'}`
-  // Said under "Wrote ...", each on a line of its own: which phase the file is of, then what it leaves out.
-  const under = [...(file.phase === undefined ? [] : [fileOfPhaseSaid(file.phase)]), ...(file.said === undefined ? [] : [file.said])]
+  // Said under "Wrote ...", each on a line of its own: which phase the file is of, what it leaves out, and last where its camera stands.
+  const under = [...(file.phase === undefined ? [] : [fileOfPhaseSaid(file.phase)]), ...(file.said === undefined ? [] : [optionsInFlags(file.said, command)])]
+  if (file.camera !== undefined) under.push(file.camera)
   if (out === '-') {
     ctx.io.outBytes(file.bytes)
     ctx.io.err(`Wrote ${file.filename} to standard output (${how})`)
@@ -304,7 +305,7 @@ async function exportOf(handle: DiagramHandle, ctx: Context, args: Parsed, forma
   // drawing's file in a run of several never replaces a drawing.
   const { target, left } = run !== undefined && format === 'json' ? await writeDrawingAnew(where, file.bytes) : { target: await writeOutput(where, file.bytes, { replace: out !== undefined }), left: false }
   return {
-    json: { ...identity(handle), format, out: target, bytes: file.bytes.byteLength, ...sized, mime: file.mime, renderer: file.renderer, ...(file.phase === undefined ? {} : { phase: file.phase }), ...(file.said === undefined ? {} : { said: file.said }), ...(left ? { unchanged: true } : replaced ? { replaced } : {}) },
+    json: { ...identity(handle), format, out: target, bytes: file.bytes.byteLength, ...sized, mime: file.mime, renderer: file.renderer, ...(file.phase === undefined ? {} : { phase: file.phase }), ...(file.said === undefined ? {} : { said: file.said }), ...(file.camera === undefined ? {} : { camera: file.camera }), ...(left ? { unchanged: true } : replaced ? { replaced } : {}) },
     text: [left ? `Left ${pathSaid(target)} as it is: it holds this drawing already.` : `Wrote ${pathSaid(target)} (${how})`, ...under].join('\n'),
   }
 }
@@ -515,14 +516,15 @@ ${SEVERAL_ROWS}
   --replace              with --what open-factory --out: write over the files there that differ
                          (a drawing made from a folder alone; never one made by hand)
   --view <2d|3d>         pictures and video: the flat view from above, or the 3D view (default 3d)
-  --camera <name>        pictures and video: iso (default), top, front, side, or a saved view's name or id
+  --camera <name>        pictures and video: iso (default), top, front, side, clearest (from where the
+                         fewest shapes, names and labels are hidden), or a saved view's name or id
 ${CAMERA_IS_OF_THE_3D_VIEW}
   --width <px>           pictures and video: size in pixels (pictures default to 3200 x 2000, video
   --height <px>          to 1920 x 1080, a gif to 960 x 540)
   --height auto          pictures: the height that fits the drawing at this width, flat and in 3D
   --scale <n>            pictures: a multiple of the 1600 x 1000 stage instead of a size (default 2)
   --background <colour>  document (default), transparent, or #rrggbb
-  --theme <dark|light>   pictures: the app theme, which shows in label inks on a transparent background
+  --theme <dark|light>   the app's own theme: a picture keeps the colours of the drawing, so it is the same
   --include-inside       pptx, pdf: a section for each diagram inside a shape (the default;
                          --no-include-inside leaves them out)
   --include-view         pptx, pdf: open with a picture of the 3D view (pdf: the default; pptx: off, and
@@ -541,7 +543,8 @@ ${SCRIPT_ROW}
                          --option fontFace=Calibri (pptx: the font of all text)
                          --option slideTitles=false (pptx: no title slide and no titles on the slides)
                          --option projection=orthographic (a 3D picture without perspective)
-                         --option layerNames=false (3D with the sheets hidden, or flat with the layers apart: no layer names)
+                         --option layerNames=false (3D, or flat with the layers apart: no layer names; the sheets stay;
+                         larger names in 3D: apply { "op": "setSettings", "layerFontSize": 28 })
                          --option runNumbers=false (a story: no times, waits or costs, which the app works out)
                          ${FILM_TYPED.slice(0, 3).join(' ')}
                          ${FILM_TYPED.slice(3).join(' ')}
@@ -755,7 +758,8 @@ The whole diagram is shown unless you close in. In a picture of a large diagram 
 read: look at it one layer at a time (--layer), or close in on some shapes (--shapes). In the 3D view shape
 labels are turned to face the camera so that they can be read, whatever the diagram's own setting
 (--labels document keeps that; a shape that sets its own label mode keeps it). "${NAME.command} check"
-says in words what a picture may be too small to show.
+says in words what a picture may be too small to show. Where the words of connectors are too small
+to read, the line under "Wrote" says what makes them large enough.
 
 With --scenario the picture is of the stage with that scenario's run on it, its caption among it.
 With --movie or --second the picture is ONE FRAME OF A MOVIE'S FILM, as the film's file has it at that
@@ -784,7 +788,8 @@ ${SEVERAL_ROWS}
   -o, --out <file>       where to write it, a .png, .jpg or .webp, replacing a file that is there
                          (default: a new .png with the diagram's name in the current folder)
   --view <3d|2d>         the 3D view (default), or the flat view from above
-  --camera <name>        iso (default), top, front, side, or a saved view's name or id
+  --camera <name>        iso (default), top, front, side, clearest (from where the fewest shapes,
+                         names and labels are hidden), or a saved view's name or id
 ${CAMERA_IS_OF_THE_3D_VIEW}
   --width <px>           size in pixels (default ${SCREENSHOT_SIZE.width} x ${SCREENSHOT_SIZE.height})
   --height <px>
@@ -792,7 +797,7 @@ ${CAMERA_IS_OF_THE_3D_VIEW}
                          gets no empty bands above and below it
   --scale <n>            a multiple of the ${SCREENSHOT_SIZE.width} x ${SCREENSHOT_SIZE.height} stage instead of a size: 2 for print
   --background <colour>  document (default), transparent, or #rrggbb
-  --theme <dark|light>   the app theme, which shows in label inks on a transparent background
+  --theme <dark|light>   the app's own theme: a picture keeps the colours of the drawing, so it is the same
   --in <sub-diagram>     picture the diagram inside a shape: its id (g1) or its name
 ${PHASE_ROW}
   --layer <layer>        show this layer alone, filling the picture (a name or id)

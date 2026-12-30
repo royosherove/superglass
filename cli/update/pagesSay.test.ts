@@ -31,7 +31,7 @@ beforeAll(async () => {
 afterAll(() => registry.close())
 
 describe('the pages on the check for a newer version', () => {
-  it.each(['SECURITY.md', 'docs/cli.md', 'skills/superglass/reference.md'])('%s names the command, the host that is asked and the variable that switches it off', (file) => {
+  it.each(['SECURITY.md', 'docs/cli.md', 'skills/superglass/run-and-commands.md'])('%s names the command, the host that is asked and the variable that switches it off', (file) => {
     const text = page(file)
     for (const said of [COMMAND, `\`${HOST}\``, SWITCH]) expect(text, said).toContain(said)
   })

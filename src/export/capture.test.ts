@@ -689,6 +689,15 @@ describe('stagePoints', () => {
     expect(widest(stagePoints())).toBe(380)
   })
 
+  it('counts the sheets and no name with the sheets shown once the names are switched off', () => {
+    const rect = onStage()
+    const seenBy = { camera: cameraAt(5000), stage }
+    const named = stagePoints(seenBy).length
+    keepLayerNames(false)
+    expect(stagePoints(seenBy)).toEqual(stagePoints())
+    expect([widest(stagePoints()), named > stagePoints().length]).toEqual([rect.maxX, true])
+  })
+
   it('frames only the shapes that "show only" has left, for a still and for a camera that stands still', () => {
     onStage()
     useUI.setState({ shownNodeIds: ['n_b'] })

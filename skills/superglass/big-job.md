@@ -50,7 +50,7 @@ For more than three diagrams, or diagrams inside shapes. Do the steps in this or
    ]
    ```
    - **The same look on every diagram**: style ONE this way, look at it in 2D and in 3D, and take the brand from it: `superglass brand from orders --as crumb` (tool: `save_brand {id, from}`). The answer says what it took and what it left. For all the others `style.json` is then one line, `[{ "op": "setSettings", "brand": "crumb" }]`, or make each with `superglass new … --brand crumb`. It reaches every level, and shapes that you add later come in it. After a change to the first one, take the brand again with `--replace` (no undo): the answer names the diagrams to lay it on again.
-   - Colours of a company that you know already: write the brand yourself. Its form: `reference.md`, "Your own colours".
+   - Colours of a company that you know already: write the brand yourself. Its form: `change-and-look.md`, "Your own colours".
 5. **Finish ONE diagram** before you write the others:
 
    ```bash
@@ -81,5 +81,12 @@ For more than three diagrams, or diagrams inside shapes. Do the steps in this or
    Then **look at them all in one picture**: `sg screenshot --all --every-level --sheet --out all.png`. The name and the id stand under each; the next 20 are in `all-2.png` (a file of that name is replaced). Take the ones that look empty, crowded or cut off by themselves.
 8. **Stories last**: `sg scenario orders "One order" --from orders.story.json --strict` (`factories.md` says what the file holds). With `--strict` a story that would leave a warning is not written: mend what the answer lists and type the line again.
 9. **Hand them over.** One page with every diagram live, which opens with no internet: `sg embed --all --offline -o gallery.html`. Tell the person to keep the two files beside it, and that the page holds every diagram whole, also notes, decisions, kept runs, hidden layers and the files of a factory folder. Then the address of each (`sg open orders --print`) and what the check still says.
+
+**A 3D picture that reads well.** Layers hide each other when they stand close. For a picture on a slide or a page:
+- **The view**: `--camera clearest` (tool: `camera: "clearest"`) tries ten views and takes the one from which the fewest shapes, names and labels are hidden; the answer says which, with the `saveView` that keeps it. One of your own: `{ "op": "saveView", "name": "Overview", "position": [220, 766, 604], "target": [0, 0, 0], "projection": "orthographic", "start": true }`, 20 degrees round and 50 up. The picture is fitted to the drawing, so these numbers suit any size.
+- **Names that lie flat**, all in one direction: `sg screenshot orders --view 3d --camera clearest --labels flat --out orders-3d.png` (tool: `camera`, `labels: "flat"`).
+- **Room between the layers**: `"layerSpacing": 300` in `setSettings` for one row of shapes a layer, 700 for two. The rule: 1.2 times the depth of the deepest layer.
+- **Room between the shapes**: a `layout` of the whole diagram takes wider gaps where 3D would hide something, if you send no `spacing`. By hand: places 360 apart along `x` and 280 along `z`, and each layer 180 further along `x` than the one above. A line that goes down then passes beside the names.
+- **The words**: `"shapeFontSize": 22, "connectorFontSize": 20` in `setSettings`; 30 and 28 where three layers stand 700 apart. The names of the layers: `"layerFontSize"`. Take one picture with no `camera` too: its answer says when words on connectors are too small to read, and what makes them large enough.
 
 **Many pictures.** To look at them, all in one: `sg screenshot --all --every-level --sheet --out all.png` (step 7). A file for each, to keep or to hand over: `sg screenshot --all --every-level --view 3d --out pictures-3d`. It names each file as it is done (`orders.png`, and `orders--g1-inside-orders.png` for the diagram inside), goes on after one that fails and says at the end which were not made. It draws up to four at a time, so do not run several of these commands side by side. Give the flat view a folder of its own.

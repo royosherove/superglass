@@ -1,7 +1,7 @@
 import { footprintCorners, nodeBaseY } from '../../model/geometry'
 import { layerElevation } from '../../model/layers'
 import type { ArchDocument, Vec3 } from '../../model/types'
-import { TAB_REACH } from '../stage/bounds'
+import { tabReach } from '../stage/bounds'
 import { layerSheet } from '../stage/sheets/sheetBox'
 import type { Viewport } from '../stage/math'
 import type { LayersBack } from './changes'
@@ -95,11 +95,12 @@ export function heightOverTheTop(points: readonly Vec3[], views: readonly View[]
  * corners of the base of each shape.
  */
 export function layerPoints(doc: ArchDocument, back: LayersBack): Vec3[] {
+  const names = tabReach(doc)
   const steps = Array.from({ length: ALONG + 1 }, (_, step) => step / ALONG)
   const sheets = back.layers.flatMap((id) => {
     // Each layer by its own sheet: a sheet fits the shapes of its layer, or the whole drawing where a person chose that.
     const rect = layerSheet(doc, id)
-    const [minZ, maxZ] = [rect.minZ - TAB_REACH, rect.maxZ + TAB_REACH]
+    const [minZ, maxZ] = [rect.minZ - names, rect.maxZ + names]
     const y = layerElevation(doc, id)
     return steps.flatMap((across) => steps.map((deep) => ({ x: rect.minX + across * (rect.maxX - rect.minX), y, z: minZ + deep * (maxZ - minZ) })))
   })

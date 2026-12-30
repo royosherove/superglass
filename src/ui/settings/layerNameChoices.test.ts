@@ -1,11 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createDocument } from '../../model/defaults'
 import { memoryStorage } from '../../store/testkit'
 
 /**
- * A person's choice of whether the names of the layers stay while the sheets are hidden, and how this browser
- * keeps it: one object under `superglass.layerNames`, read once a page, kept while the names go with the sheets
- * and removed once they stay.
+ * A person's choice of whether the layers have their names on the stage, and how this browser keeps it: one
+ * object under `superglass.layerNames`, read once a page, kept while the names are gone and removed once they
+ * stay.
  */
 
 const KEY = 'superglass.layerNames'
@@ -17,16 +16,13 @@ async function pageWith(kept: string | null) {
   vi.resetModules()
   const choice = await import('./layerNameChoices')
   const { nameTabsOnStage } = await import('../../scene/stage/sheets/nameTabs')
-  const hidden = createDocument('names')
-  hidden.settings.showLayerPlanes = false
-  /** Whether the names are on the stage of a drawing whose sheets are hidden. */
-  return { ...choice, onStage: () => nameTabsOnStage(hidden) }
+  return { ...choice, onStage: nameTabsOnStage }
 }
 
 beforeEach(() => vi.stubGlobal('localStorage', memoryStorage()))
 afterEach(() => vi.unstubAllGlobals())
 
-describe('whether the names of the layers stay while the sheets are hidden, as this browser keeps it', () => {
+describe('whether the layers have their names on the stage, as this browser keeps it', () => {
   it('they stay on a page that kept nothing, or kept what is no choice', async () => {
     for (const kept of [null, '{"shown":"sometimes"}', 'not json']) {
       const page = await pageWith(kept)
@@ -34,7 +30,7 @@ describe('whether the names of the layers stay while the sheets are hidden, as t
     }
   })
 
-  it('they go with the sheets on a page that kept "never" under superglass.layerNames: the stage knows as the page loads, before anybody asks the choice', async () => {
+  it('they are gone on a page that kept "never" under superglass.layerNames: the stage knows as the page loads, before anybody asks the choice', async () => {
     const page = await pageWith('{"shown":"never"}')
     expect(page.onStage()).toBe(false)
     expect([page.layerNamesShown(), page.layerNamesAtDefault()]).toEqual(['never', false])

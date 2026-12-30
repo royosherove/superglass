@@ -5,7 +5,7 @@ import { cardOfRow, copiedPackForTools, yourPacksSaid } from '../../src/api/copi
 import type { InstalledPack } from '../../src/api/copiedPackPage'
 import { show, showLines } from '../../src/api/fields'
 import { asText, packPage, setPage } from '../../src/api/packPage'
-import { drawnAs, ZONE_COLUMN_MEANS } from '../../src/api/zoneConcepts'
+import { drawnAs, noSign, noSignMeans, ZONE_COLUMN_MEANS } from '../../src/api/zoneConcepts'
 import { isRecord } from '../../src/extend/format'
 import { idSaid } from '../../src/extend/packs/card'
 import { PACK_ROWS_MOST } from '../../src/extend/packs/manifest'
@@ -148,8 +148,10 @@ export function catalogueText(selection: CatalogueSelection, query: CatalogueQue
     blocks.push(`Shape kinds (--kind)\n\n${table(['KIND', 'SIZE', 'FOR'], rows)}`)
   }
   if (selection.concepts.length > 0) {
+    // The rows are listed but where the whole set of AWS was asked for: its ids alone.
+    const listsRows = !selection.awsSet?.listed || (query.search?.trim() ?? '') !== ''
     // One of AWS's says where AWS shelves it, and its name where nobody has written what it is for yet.
-    const row = (concept: ConceptInfo): string[] => [concept.id, drawnAs(concept), `${concept.size.width}x${concept.size.depth}`, concept.fill, conceptAbout(concept)]
+    const row = (concept: ConceptInfo): string[] => [concept.id, drawnAs(concept), `${concept.size.width}x${concept.size.depth}`, concept.fill, `${conceptAbout(concept)}${noSign(concept) && ` (${noSign(concept)})`}`]
     const listed = (heading: string, concepts: ConceptInfo[]): string => `${heading}\n${table(['  CONCEPT', 'SHAPE', 'SIZE', 'COLOUR', 'WHAT IT IS'], concepts.map((c) => row(c).map((cell, i) => (i === 0 ? `  ${cell}` : cell))))}`
     const ofAws = selection.concepts.filter(isAwsConcept)
     if (query.search?.trim()) {
@@ -167,6 +169,7 @@ export function catalogueText(selection: CatalogueSelection, query: CatalogueQue
       const categories = selection.categories.map((category) => listed(category, ofAws.filter((c) => c.category === category)))
       if (categories.length > 0) blocks.push(`AWS's services and their parts (--concept): each is drawn with AWS's own icon, in AWS's colours\n\n${categories.join('\n\n')}`)
     }
+    if (listsRows) blocks.push(...noSignMeans(selection.concepts))
   }
   if (blocks.length === 0) return `${NOTHING_MATCHES} Try other words, "${commandName()} catalogue --group <section>", or "${commandName()} catalogue --all" for everything.`
   blocks.push(...inOneLine(selection))

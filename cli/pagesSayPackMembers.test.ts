@@ -18,7 +18,7 @@ import { alsoAdd } from '../src/ui/packs/installWords'
 const ROOT = path.resolve(__dirname, '..')
 /** A page as one line, so that a sentence is found wherever its lines break. */
 const read = (page: string): string => readFileSync(path.join(ROOT, page), 'utf8').replace(/\s+/g, ' ')
-const SKILL = ['extend.md', 'reference.md', 'extensions.md'].map((page) => `skills/${NAME.command}/${page}`)
+const SKILL = ['extend.md', 'run-and-commands.md', 'extensions.md'].map((page) => `skills/${NAME.command}/${page}`)
 /** What no page says: each was so while an install added no view and no rule. */
 const OF_BEFORE = ['add none of them yet', 'adds none of them yet', 'do not come in a pack', 'A view or a rule inside a pack', 'asks once before it writes']
 

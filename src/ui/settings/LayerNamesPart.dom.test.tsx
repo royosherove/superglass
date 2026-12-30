@@ -11,7 +11,7 @@ import { SettingsDialog } from './SettingsDialog'
 import { DRAWINGS_OWN_LOOK, RESET } from './words'
 
 /**
- * The part "Layer names when sheets are hidden" of Settings, as the dialog draws it on "Look": one line, the
+ * The part "Layer names" of Settings, as the dialog draws it on "Look": one line, the
  * heading and a switch, on as the app opens; what the switch keeps; and the reset of the tab's foot.
  */
 
@@ -51,20 +51,20 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('the part "Layer names when sheets are hidden" of Settings', () => {
+describe('the part "Layer names" of Settings', () => {
   it('is the fourth part of "Look", after the flags and before what a layer sheet fits and the arch of a loop, and the sentence about what the Design tab holds still ends the tab', () => {
     const parts = [...look().querySelectorAll('[data-settings-part]')]
     expect(parts.slice(2, 4).map((one) => one.getAttribute('data-settings-part'))).toEqual(['startEnd', part().getAttribute('data-settings-part')])
     expect(look().lastElementChild?.textContent).toBe(DRAWINGS_OWN_LOOK)
   })
 
-  it('is one line and one small picture under it: the heading, and beside it one switch named "Layer names when sheets are hidden: shown", on as the app opens; no row, no fold, no sentence and no button of its own', () => {
+  it('is one line and one small picture under it: the heading, and beside it one switch named "Layer names: shown", on as the app opens; no row, no fold, no sentence and no button of its own', () => {
     expect(part().children).toHaveLength(2)
     const [line, picture] = [...part().children]
     expect([picture.tagName, picture.getAttribute('class')]).toEqual(['svg', 'settings__sample'])
-    expect([line.className, line.children.length, line.firstElementChild?.tagName, line.firstElementChild?.textContent]).toEqual(['settings__part-line', 2, 'H3', 'Layer names when sheets are hidden'])
+    expect([line.className, line.children.length, line.firstElementChild?.tagName, line.firstElementChild?.textContent]).toEqual(['settings__part-line', 2, 'H3', 'Layer names'])
     expect(part().querySelectorAll('button, [role="switch"], input, select, p')).toHaveLength(1)
-    expect([turn().getAttribute('aria-label'), on()]).toEqual(['Layer names when sheets are hidden: shown', true])
+    expect([turn().getAttribute('aria-label'), on()]).toEqual(['Layer names: shown', true])
     expect(localStorage.getItem(KEY)).toBeNull()
   })
 

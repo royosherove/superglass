@@ -8,6 +8,7 @@ export interface BlockOptions {
   view?: '2d' | '3d'
   play?: 'auto'
   screen?: 'phone' | 'computer'
+  names?: 'off'
   height?: number
 }
 
@@ -46,6 +47,13 @@ export const BLOCK_OPTIONS: readonly BlockOption[] = [
     default: 'the diagram is framed as in the app, and a long name of a layer may end at the edge',
     says: 'Frames the diagram close, with room for the names of its layers: phone from the front where the frame is upright and with no cube, computer from the corner and clear of the cube.',
     holds: (value) => value === 'phone' || value === 'computer',
+  },
+  {
+    name: 'names',
+    takes: 'off',
+    default: 'each layer has its name beside its sheet',
+    says: 'Leaves the names of the layers out: their sheets stay.',
+    holds: (value) => value === 'off',
   },
   {
     name: 'height',

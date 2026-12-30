@@ -175,7 +175,7 @@ const everyFlag = (letsGo: boolean): object[] => [
 ]
 
 describe('a list that sets nothing twice', () => {
-  const PAGES = ['docs/api.md', 'docs/mcp.md', 'docs/cli.md', 'skills/superglass/SKILL.md', 'skills/superglass/reference.md']
+  const PAGES = ['docs/api.md', 'docs/mcp.md', 'docs/cli.md', 'skills/superglass/SKILL.md', 'skills/superglass/show-the-view.md', 'skills/superglass/export-options.md', 'skills/superglass/mcp-tools.md', 'skills/superglass/run-and-commands.md']
 
   it('is every list of view actions that the pages write out', () => {
     expect(PAGES.filter(isThere)).toEqual(PAGES)

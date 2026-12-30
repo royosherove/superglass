@@ -17,7 +17,7 @@ import { shapesFramedAlone, shapesInSight } from '../fitNow'
 import { MOST_GIVEN } from '../freePart'
 import { clamp, frameCorners, partFrame, scaleForDistance, targetAtScale, viewBasis, viewHolds, viewProjector } from '../math'
 import type { Framing, Placement, StagePart, Viewport } from '../math'
-import { nameTabsOnStage } from '../sheets/nameTabs'
+import { nameTabsOnStage, stackOnStage } from '../sheets/nameTabs'
 import { rowNameGrowth } from '../sheets/rowNames'
 import { nameColumns, namePlate, NAMES_BACK_OFF, plateCorners, platesOf } from '../sheets/namePlate'
 import { layerSheet, nameRim } from '../sheets/sheetBox'
@@ -119,7 +119,7 @@ function solidScale(doc: ArchDocument, framing: Framing, polar: number, viewport
 /** How far a view of the whole stack backs off, at the most, to bring a layer's name out from under the view bars. */
 const BARS_BACK_OFF = 0.6
 
-/** The names of the layers that a drawing shows, as the columns they stand in, each with the height it hangs at and how wide it is. */
+/** The names of the layers that a drawing shows, as the columns they stand in (none while the stage has no names), and the sheet of each such layer with the height it lies at and how wide the name is. */
 interface StackNames {
   columns: ReturnType<typeof nameColumns>
   shown: readonly { rect: Rect2; y: number; width: number }[]
@@ -133,7 +133,7 @@ function stackNames(doc: ArchDocument): StackNames {
   // The names of sheets on one plane stand as a column at one corner, those of one storey by the sheets that lie beside each other (sheets/namePlate.ts, `nameColumns`).
   const storeys = storeyPlaces(doc.layers)
   const shown = doc.layers.flatMap((layer, at) => (layer.visible ? [{ rect: layerSheet(doc, layer.id), y: layerElevation(doc, layer.id), width: roughTabWidth(tabLabel(layer.name)), rim: nameRim(doc, layer.id), floor: storeys[at].storey }] : []))
-  return { columns: nameColumns(shown), shown }
+  return { columns: nameTabsOnStage() ? nameColumns(shown, doc.settings.layerFontSize) : [], shown }
 }
 
 /**
@@ -163,6 +163,7 @@ function namePlates(names: StackNames, view: Placement, viewport: Viewport, tanH
         },
         column.widest,
         column.rim,
+        column.size,
       )
       if (inSight) plates.push(plateCorners(plate, y, width, down).map((corner) => new THREE.Vector3(corner.x, corner.y, corner.z)))
     }
@@ -341,7 +342,7 @@ export function frameContent(what: FitSubject, azimuth: number, polar: number, v
   // "Show only" (§4.17): what is out of sight does not count toward "everything"; nor do the sheets where a view
   // frames the drawing itself (../fitNow.ts).
   const shown = !everything ? null : opts.itself ? shapesInSight(doc) : (shownSet(ui.shownNodeIds) ?? shapesFramedAlone(doc))
-  const sheets = everything && opts.spatial && nameTabsOnStage(doc) && visibleElevations(doc).length > 0 && shown === null
+  const sheets = everything && opts.spatial && stackOnStage(doc) && visibleElevations(doc).length > 0 && shown === null
   const padding = opts.padding ?? (!everything ? FIT_PADDING.selection : sheets ? FIT_PADDING.sheets : FIT_PADDING.content)
   // The bars only float over the stage while the interface is showing, and never in a picture being exported
   // (unless the picture is to be the stage's own: `asShown`); a part the caller names has none in it.

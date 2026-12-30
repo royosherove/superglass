@@ -4,19 +4,19 @@ import type { SettingsPart } from './part'
 import { ShownSwitch } from './ShownSwitch'
 
 /** The part's heading in Settings, which names the switch beside it. */
-const LAYER_NAMES_TITLE = 'Layer names when sheets are hidden'
+const LAYER_NAMES_TITLE = 'Layer names'
 
-/** What stands beside the heading: the switch that keeps the names of the layers on the stage while the sheets are hidden. */
+/** What stands beside the heading: the switch that shows the names of the layers on the stage. */
 function LayerNamesShown() {
   return <ShownSwitch of={LAYER_NAMES_TITLE} shown={useLayerNamesShown()} onChange={chooseLayerNames} />
 }
 
-/** Under the heading's line: a small picture of two hidden sheets, with their names as the switch stands. */
+/** Under the heading's line: a small picture of two sheets, with their names as the switch stands. */
 function NamesKept() {
   return <LayerNamesSample shown={useLayerNamesShown()} />
 }
 
-/** The part "Layer names when sheets are hidden" of Settings: one line, its heading and its switch, and under it a small picture of what the switch does. */
+/** The part "Layer names" of Settings: one line, its heading and its switch, and under it a small picture of what the switch does. */
 export const LAYER_NAMES_PART: SettingsPart = {
   id: 'layerNames',
   title: LAYER_NAMES_TITLE,

@@ -42,6 +42,12 @@ describe('the server that the client looks for', () => {
 })
 
 describe('the answer to an export', () => {
+  it('reads where the camera of a picture stands', async () => {
+    const said = 'Taken from 20 degrees round, 50 up.'
+    const address = await answering((_req, res) => res.writeHead(200, { 'Content-Type': 'image/png', ...headersSaying({ camera: encodeURIComponent(said) }) }).end('a picture'))
+    expect((await new ArchClient(address).export('plan', 'png', { view: 'clearest' })).camera).toBe(said)
+  })
+
   it('reads what an export said and its renderer from an answer’s headers of either name', async () => {
     for (const head of TECH.header.read) {
       const headers = { 'Content-Type': 'image/svg+xml', [`${head}renderer`]: 'browser', [`${head}said`]: encodeURIComponent('One picture was left out.') }

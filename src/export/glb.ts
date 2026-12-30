@@ -48,7 +48,7 @@ import { IN_NO_BRAND, measuredAs } from '../look/brandType'
 import { labelWords } from '../model/noteDocPlain'
 import { cornerHanded, radiusDrawn } from '../model/radiusWord'
 import { sheetOutline } from '../model/sheetPlace'
-import { connectorTextSize } from '../model/textSize'
+import { connectorTextSize, layerTextSize } from '../model/textSize'
 import type { ArchDocument, EdgeItem, ID, Layer, NodeItem, ShapeFont, Vec3 } from '../model/types'
 import { titleShareDrawn, zoneStrengths } from '../model/zoneStrengths'
 import { zoneFrame } from '../model/zoneWords'
@@ -73,6 +73,7 @@ import {
 } from '../scene/nodes/labelLayout'
 import { STACK_STEP, stackRank } from '../scene/nodes/stacking'
 import { fitScale, fontVariant, LINE_HEIGHT, lineHeightOf, MIN_FIT } from '../scene/nodes/textFit'
+import { nameTabsOnStage } from '../scene/stage/sheets/nameTabs'
 import { layerSheet, stackSheet } from '../scene/stage/sheets/sheetBox'
 import { barSeat } from '../ui/connectors/look/barFacing'
 
@@ -1578,7 +1579,7 @@ function buildSheet(kit: Kit, layer: Layer, withName: boolean, ofOneSize: boolea
       kit,
       {
         text: layer.name.trim() || 'Layer',
-        fontSize: 14,
+        fontSize: layerTextSize(kit.doc.settings),
         bold: true,
         italic: false,
         color: mix(ink, kit.background, 0.22),
@@ -1687,7 +1688,7 @@ export function buildModel(
     const group = new THREE.Group()
     group.name = `Layer ${layer.name}`
     at(group, 0, layerElevation(doc, layer.id), 0)
-    if (withSheets) for (const part of buildSheet(kit, layer, layers.length > 1, options.sheetsOfOneSize === true)) group.add(part)
+    if (withSheets) for (const part of buildSheet(kit, layer, layers.length > 1 && nameTabsOnStage(), options.sheetsOfOneSize === true)) group.add(part)
     for (const node of Object.values(doc.nodes)) {
       if (node.layerId === layer.id && isShown(node.id)) group.add(buildNode(kit, node))
     }

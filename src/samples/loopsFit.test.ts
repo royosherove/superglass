@@ -9,7 +9,7 @@ import { boxCorners, fitBox } from '../scene/stage/bounds'
 import { BAR_ROOM, FIT_PADDING, FULL_TAN, ISO_AZIMUTH, ISO_POLAR } from '../scene/stage/constants'
 import { frameCorners, viewProjector } from '../scene/stage/math'
 import type { Placement } from '../scene/stage/math'
-import { nameTabsOnStage } from '../scene/stage/sheets/nameTabs'
+import { stackOnStage } from '../scene/stage/sheets/nameTabs'
 import { shapesShownIn } from '../store/selectors'
 import { loadSample, SAMPLES } from './index'
 
@@ -38,7 +38,7 @@ function withoutLoops(doc: ArchDocument): ArchDocument {
 /** The view that fits everything of a drawing into the stage, in the flat view or in 3D as a drawing opens there. */
 function fittedView(doc: ArchDocument, spatial: boolean, stage = STAGE): Placement {
   const [azimuth, polar] = spatial ? [ISO_AZIMUTH, ISO_POLAR] : [0, 0]
-  const padding = spatial && nameTabsOnStage(doc) ? FIT_PADDING.sheets : FIT_PADDING.content
+  const padding = spatial && stackOnStage(doc) ? FIT_PADDING.sheets : FIT_PADDING.content
   return { ...frameCorners(boxCorners(fitBox(doc, undefined, spatial)), azimuth, polar, stage, padding, spatial ? FULL_TAN : null, BAR_ROOM), azimuth, polar }
 }
 
@@ -46,7 +46,7 @@ function fittedView(doc: ArchDocument, spatial: boolean, stage = STAGE): Placeme
 function fittedFrame(doc: ArchDocument, spatial: boolean, view: Placement) {
   const onScreen = viewProjector(view, PICTURE_SIZE, spatial ? FULL_TAN : null)
   const box = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity }
-  for (const point of framedPoints(doc, spatial && nameTabsOnStage(doc))) {
+  for (const point of framedPoints(doc, spatial && stackOnStage(doc))) {
     const at = onScreen(point)
     if (!at) continue
     const [x, y] = [(2 * at.x) / PICTURE_SIZE.width - 1, 1 - (2 * at.y) / PICTURE_SIZE.height]

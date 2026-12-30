@@ -11,7 +11,7 @@ import { read } from '../src/testing/pages'
  * read from the code and its example is cut out of the page and read against a drawing.
  */
 
-const PAGE = read('skills/superglass/reference.md')
+const PAGE = read('skills/superglass/export-options.md')
 
 /** The paragraph on a video made by a script, with its example, as far as the rule that ends the export options. */
 const PART = cut(PAGE, '\n**A video made by a script.**', '\n---\n')

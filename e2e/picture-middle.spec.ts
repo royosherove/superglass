@@ -16,8 +16,8 @@ const PICTURE = { width: 1920, height: 1080 }
 /** How far the drawing may stand from where the fit lays it, in px: a shape is drawn up to 11 px short of the corners of its own box. */
 const SHORT_OF_ITS_CORNERS = 12
 
-/** The switch of Settings that keeps the names of the layers on the stage while the sheets are hidden. */
-const NAMES_STAY = 'Layer names when sheets are hidden: shown'
+/** The switch of Settings that shows the names of the layers on the stage. */
+const NAMES_STAY = 'Layer names: shown'
 
 /** What the scene draws of the layers: how many sheets and how many names. */
 const layersDrawn = (page: Page) =>

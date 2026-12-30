@@ -129,7 +129,7 @@ describe('the command that opens Settings at the text sizes of a drawing', () =>
   })
 
   it('says on its second line what the part sets and where the row leads', () => {
-    expect(commandHint(OPEN_DRAWING_TEXT_SIZES)).toBe('How large the text on lines and shapes is: Settings opens there')
+    expect(commandHint(OPEN_DRAWING_TEXT_SIZES)).toBe('How large the text on lines, shapes and layers is, in Settings')
   })
 
   it('opens Settings at the text size on lines, behind the heading of what is saved with the drawing, and says nothing', () => {

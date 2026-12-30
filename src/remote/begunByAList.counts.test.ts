@@ -595,7 +595,7 @@ function listsWritten(page: string): unknown[][] {
 }
 
 describe('an honest list', () => {
-  const PAGES = ['docs/api.md', 'docs/mcp.md', 'docs/cli.md', 'skills/superglass/SKILL.md', 'skills/superglass/reference.md']
+  const PAGES = ['docs/api.md', 'docs/mcp.md', 'docs/cli.md', 'skills/superglass/SKILL.md', 'skills/superglass/show-the-view.md', 'skills/superglass/export-options.md', 'skills/superglass/mcp-tools.md', 'skills/superglass/run-and-commands.md']
 
   it('is every list of view actions that the pages write out: none holds as many actions that can ask for a run as a list may begin, and a page answers none of them the sentence', async () => {
     const written = PAGES.flatMap((page) => listsWritten(readFileSync(page, 'utf8')))

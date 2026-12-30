@@ -40,7 +40,7 @@ const TABS = [
       'zoneWalls',
       'startEnd',
       { heading: THE_3D_VIEW, parts: ['layerNames', 'sheetFit', 'loopArch'] },
-      { id: THIS_DRAWING_HEADING, heading: THIS_DRAWING, says: SAVED_WITH_THE_DRAWING, notReset: true, parts: ['drawingLook', 'shapeTextSize', 'lineTextSize'] },
+      { id: THIS_DRAWING_HEADING, heading: THIS_DRAWING, says: SAVED_WITH_THE_DRAWING, notReset: true, parts: ['drawingLook', 'shapeTextSize', 'lineTextSize', 'layerTextSize'] },
     ],
   },
   { id: 'agent', title: TAB_AGENT, lines: ['connections', 'appHears', 'agentVoice', 'agentStyle'] },

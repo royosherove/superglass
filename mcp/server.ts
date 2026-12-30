@@ -33,6 +33,7 @@ import { CHAT_ID, CHAT_ID_SAID } from '../server/agent/kept'
 import { isOwnFolder } from '../server/agent/scratch'
 import type { ExportedFile, ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
 import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LAYER_NAMES_WAY, LAYERS_APART_WAY, A_CAMERA_IS_OF_THE_3D_VIEW, LYING_NAMES_ARE_SMALL, ONLY_WAY, PHASE_WAY, PROJECTION_WAY, RUN_NUMBERS_WAY, drawnWithoutPerspective, isFlatView, namesShownLying, withLabelsAsked } from '../server/pictureNames'
+import { optionsUnused } from '../server/optionsUnused'
 import { PROJECTIONS } from '../src/model/choices'
 import { diagramAsDocument } from '../src/model/diagrams'
 import { fileEndsRead } from '../src/model/fileEnds'
@@ -67,6 +68,7 @@ import { fileOfPhaseSaid, pictureOfPhaseSaid } from '../src/api/roadmapText'
 import { LIVE_MOST_EVENTS, passedOn } from '../src/api/liveMessage'
 import { LIGHTS_BESIDE, LOOKS_WORN, SHOWS_ADDS, STARTS_AGAIN_MEANS } from '../src/api/stepWords'
 import { NAMES_SAID } from '../src/api/pictureNames'
+import { smallWordsAmong } from '../src/api/smallWords'
 import { innerDiagram } from '../src/api/view'
 import type { ShapeIsField } from '../src/api/view'
 import { hasImportEnding, IMPORT_WORDS, importRun, readImportRequest, STANDARD_INPUT, traceFileName } from '../src/api/traces'
@@ -164,7 +166,7 @@ const phaseAsked = z.string().min(1).max(200).optional().describe(PHASE_WAY)
 
 /** What the server refuses of a picture, with the fields that it names as the API takes them ("options.shapes") said as screenshot_diagram takes them. */
 const inPictureFields = (message: string): string =>
-  message.replace(/"options\.(layer|shapes|only|phase|layerNames|runNumbers|layersApart|projection|diagram|scenario|beat|time|part|whatIf|lens|work|width|height|movie|second)"/g, '"$1"').replace('"options.mode"', '"view"')
+  message.replace(/"options\.(layer|shapes|only|phase|theme|layerNames|runNumbers|layersApart|projection|diagram|scenario|beat|time|part|whatIf|lens|work|width|height|movie|second)"/g, '"$1"').replace('"options.mode"', '"view"').replace('"options.labelMode"', '"labels"')
 
 /** The longer side of the box these shapes stand in, in the drawing's units. */
 function reach(shapes: readonly NodeItem[]): number {
@@ -305,6 +307,8 @@ export function pictureLines(name: string, asked: PictureAsked, size: PictureSiz
   const ofPhases = staged ? '' : pictureOfPhaseSaid(fetched.document, ofPhase)
   if (ofPhases !== '') lines.push(ofPhases)
   if (view === '2d' && !flat) lines.push(A_CAMERA_IS_OF_THE_3D_VIEW)
+  // What was asked and changed nothing in this picture, by the names of this tool.
+  lines.push(...optionsUnused({ mode: view, view: camera, ...(labels === undefined ? {} : { labelMode: labels }), ...(asked.layerNames === undefined ? {} : { layerNames: asked.layerNames }) }, 'diagram', 'png', inside).map(inPictureFields))
   if (staged) lines.push(...partSaid(fetched.document, part))
   const xs = Object.values(inside.nodes).flatMap((node) => [node.position.x - node.size.width / 2, node.position.x + node.size.width / 2])
   if (layer === undefined && shapes === undefined && xs.length > 0 && Math.max(...xs) - Math.min(...xs) > READABLE_SPAN) {
@@ -329,6 +333,12 @@ export function pictureLines(name: string, asked: PictureAsked, size: PictureSiz
   return lines
 }
 
+/** The options of an export that changed nothing in its file, a sentence for each, read against the diagram that the file is of. */
+async function optionsUnusedOf(client: Pick<ArchClient, 'get'>, name: string, options: ExportRequestOptions, what: ExportWhat, format: ExportFormat): Promise<string[]> {
+  const { document } = await client.get(name)
+  return optionsUnused(options, what, format, (typeof options.diagram === 'string' ? diagramAsDocument(document, options.diagram) : null) ?? document)
+}
+
 /** What the export tool wrote: its file, and what of it the answer speaks of. */
 export interface WroteExport {
   /** Where the file stands. */
@@ -336,13 +346,15 @@ export interface WroteExport {
   format: ExportFormat
   /** What was exported; undefined where nobody said it: the diagram. */
   kind: ExportWhat | undefined
-  file: Pick<ExportedFile, 'bytes' | 'renderer' | 'said' | 'phase'>
+  file: Pick<ExportedFile, 'bytes' | 'renderer' | 'said' | 'phase' | 'camera'>
   /** The text of the file follows the answer. */
   handedBack: boolean
   /** A phase was asked. */
   ofPhase: boolean
   /** Which part of a scenario was worked out, and on what (`partSaid`): nothing where the file is of no run. */
   part: readonly string[]
+  /** The options that changed nothing in the file, a sentence for each (`optionsUnused`). */
+  unused: readonly string[]
 }
 
 /**
@@ -350,13 +362,14 @@ export interface WroteExport {
  * a film is of, how much a definition holds and what of the drawing is not in it, the phase, the part of a run,
  * and last, right before the text, whose words the text holds.
  */
-export function exportLines({ target, format, kind, file, handedBack, ofPhase, part }: WroteExport): string[] {
+export function exportLines({ target, format, kind, file, handedBack, ofPhase, part, unused }: WroteExport): string[] {
   const lines = [`Wrote ${pathSaid(target)} (${format}, ${sizeOf(file.bytes.byteLength)}, rendered ${file.renderer === 'browser' ? 'by the app in headless Chromium' : 'in Node'}).`]
+  if (file.camera !== undefined) lines.push(file.camera)
   // Both are the server's own lines, as they came. Whoever named no recording reads which one it got.
   if ((kind === 'recording' || kind === 'definition') && file.said !== undefined) lines.push(file.said)
   // The phase is said where one was asked, as under a picture.
   if (ofPhase && file.phase !== undefined) lines.push(fileOfPhaseSaid(file.phase))
-  lines.push(...part)
+  lines.push(...part, ...unused)
   // A document's text holds a person's paragraphs, and a definition the drawing's own words.
   if (handedBack && kind === 'document') lines.push(DRAWINGS_OWN_WORDS)
   if (handedBack && kind === 'definition') lines.push(DEFINITIONS_OWN_WORDS)
@@ -1523,7 +1536,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
             lens: z.enum(FACTORY_LENSES).optional().describe('Pictures and video of a run: what the shapes show and what is lit, with its legend.'),
             work: workRef.optional().describe('With "what": "trace": the piece of work to trace ("lead", its number, "slowest", "costliest", "failed"); left out, one line for each piece of work. Pictures and video of a run: the piece of work to follow.'),
             mode: z.enum(['2d', '3d']).optional().describe('Pictures and video: "3d" (default) or "2d", the flat view from above.'),
-            view: z.string().optional().describe('Pictures and video: the camera. "iso" (default), "top", "front", "side", or the name or id of a saved view.'),
+            view: z.string().optional().describe('Pictures and video: the camera. "iso" (default), "top", "front", "side", "clearest" (from where the fewest shapes, names and labels are hidden: the answer says from where), or the name or id of a saved view.'),
             width: z.number().int().positive().optional().describe('Pictures and video: width in pixels.'),
             height: z.number().int().positive().optional().describe('Pictures and video: height in pixels.'),
             background: z.string().optional().describe('"document" (default), "transparent" or a #rrggbb colour.'),
@@ -1579,7 +1592,8 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         // A story is of the lead unless its options say otherwise: its part is said where a scenario was named.
         const ofRun = (kind !== undefined && kind !== 'story' && isOfARun(kind)) || exportOptions?.scenario !== undefined
         const part = ofRun ? partSaid((await client.get(name)).document, exportOptions?.part) : []
-        const said = exportLines({ target, format, kind, file, handedBack: text !== undefined, ofPhase: word !== undefined, part }).join('\n')
+        const unused = exportOptions === undefined ? [] : await optionsUnusedOf(client, name, exportOptions as ExportRequestOptions, kind ?? 'diagram', format)
+        const said = exportLines({ target, format, kind, file, handedBack: text !== undefined, ofPhase: word !== undefined, part, unused }).join('\n')
         return text === undefined ? say(said) : say(said, text)
       })
     },
@@ -1603,7 +1617,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         from: z.number().int().min(1).optional().describe('With "ids" or "everyLevel": the first diagram of the picture, counted from 1.'),
         most: z.number().int().min(1).max(SHEET_CELLS_AT_MOST).optional().describe(`With "ids" or "everyLevel": how many diagrams the picture shows. Default ${SHEET_CELLS_AT_MOST}; fewer are larger and take less time.`),
         view: z.enum(['3d', '2d']).optional().describe('"3d" (default): the layers stacked in space. "2d": flat, from above.'),
-        camera: z.string().optional().describe('3D only: "iso" (default), "top", "front", "side", or the name or id of a saved view.'),
+        camera: z.string().optional().describe('3D only: "iso" (default), "top", "front", "side", "clearest" (from where the fewest shapes, names and labels are hidden: the answer says from where), or the name or id of a saved view.'),
         layer: z.string().optional().describe('Show this layer alone, filling the picture: its name or id. The other layers are hidden in the picture only.'),
         shapes: z.array(z.string().min(1)).min(1).max(SHAPES_ASKED_MOST).optional().describe(`Close in on these shapes (ids or labels): the picture frames them and what lies between them. ${CLOSE_IN_ON_STEP}`),
         only: onlyAsked,
@@ -1677,6 +1691,10 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         const [checked, fetched] = await Promise.all([client.check(name, { cures: false }), client.get(name)])
         // The phase is said where one was asked: a server's word of a phase that nobody asked for is not handed on.
         const lines = pictureLines(name, asked, size, staged, exportOptions, checked, fetched, file.only, phase === undefined ? undefined : file.phase)
+        // Where the camera stands and which words are too small to read, as the server says them.
+        if (file.camera !== undefined) lines.push(file.camera)
+        const small = smallWordsAmong(file.said)
+        if (small !== null) lines.push(small)
         return {
           content: [
             { type: 'image', data: Buffer.from(file.bytes).toString('base64'), mimeType: 'image/png' },

@@ -64,14 +64,14 @@ describe('the check, by all three doors', () => {
     expect(doors.mcp.text).toMatch(/^Nothing to fix: .*\nChecked 1 diagram:\n- main: \d+ shapes, \d+ connectors: nothing to fix$/)
     // The command line's check is the check and, after it, the factory's list: the check's part stands first.
     expect(doors.cli.text.startsWith(doors.mcp.text)).toBe(true)
-    expect(doors.api.body.checked).toEqual([{ diagram: null, shapes: expect.any(Number), connectors: expect.any(Number), findings: 0 }])
+    expect(doors.api.body.checked).toEqual([{ diagram: null, shapes: expect.any(Number), connectors: expect.any(Number), findings: 0, in3d: 'usual' }])
   })
 
   it('"diagram" for a clean diagram inside: the same text, with what was not checked; the command line leaves the factory\'s list out and says so', async () => {
     const doors = await threeDoors(checkAsked('Inside Front'), LOOPS)
     expect(doors.mcp.text).toBe(
       [
-        'Nothing to fix: no shapes overlap, no connector runs through a shape, along another or round on itself, no shown layer is left empty, every label has room on its shape at the size the document draws it. Judged in the flat view. In 3D: look at a picture.',
+        'Nothing to fix: no shapes overlap, no connector runs through a shape, along another or round on itself, no shown layer is left empty, every label has room on its shape at the size the document draws it. Judged flat, and in 3D from the usual view only.',
         'Checked 1 diagram of 3:',
         '- g1 "Inside Front" (inside "Front"): 1 shape, 0 connectors: nothing to fix',
         'Not checked: main, g2 "Inside Back". Leave "diagram" out to check them all.',
@@ -94,7 +94,7 @@ describe('the check, by all three doors', () => {
     // The command line exits with 4 where the check finds something, and prints the same.
     expect(cli.code).toBe(4)
     expect(cli.out.startsWith(said)).toBe(true)
-    expect(api.body.checked).toEqual([{ diagram: 'g2', name: 'Inside Back', inside: 'Back', shapes: 4, connectors: 2, findings: 2 }])
+    expect(api.body.checked).toEqual([{ diagram: 'g2', name: 'Inside Back', inside: 'Back', shapes: 4, connectors: 2, findings: 2, in3d: 'usual' }])
     expect(api.body.notChecked.map((row: { diagram: string | null }) => row.diagram)).toEqual([null, 'g1'])
     expect(api.body.findings).toHaveLength(2)
   })

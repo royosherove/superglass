@@ -22,13 +22,15 @@ export const LEGEND_NAME_ROOM = ZONE_PADDING + ZONE_TITLE
 const BESIDE = 12
 const BETWEEN = 10
 
-/** The size of the letters of a row, and the room of one letter of that size along the line and across it. */
-export const LEGEND_TEXT_SIZE = 14
-const LETTER = { wide: 6, tall: 22 }
+/** The usual size of the letters of a row, that of the name under a picture, and the room of a letter along the line and across it in shares of its size. */
+export const LEGEND_TEXT_SIZE = 20
+const LETTER = { wide: 3 / 7, tall: 11 / 7 }
 
-/** The room of a text of so many letters, written on one line. */
-export function legendTextRoom(letters: number): Footprint {
-  return { width: Math.max(1, letters) * LETTER.wide + BESIDE, depth: LETTER.tall }
+const lineDepth = (size: number): number => Math.ceil(size * LETTER.tall)
+
+/** The room of a text of so many letters, written on one line in letters of a size. */
+export function legendTextRoom(letters: number, size = LEGEND_TEXT_SIZE): Footprint {
+  return { width: Math.ceil(Math.max(1, letters) * size * LETTER.wide) + BESIDE, depth: lineDepth(size) }
 }
 
 /**
@@ -54,14 +56,14 @@ const HAIR = 3
  * The room of words on one line, as wide as they are drawn: a text stands in the middle of its room, so the words of
  * every row begin on one line only where each room fits its own.
  */
-export function legendWordsRoom(words: string): Footprint {
+export function legendWordsRoom(words: string, size = LEGEND_TEXT_SIZE): Footprint {
   let units = 0
   // An accented letter is as wide as its base letter, and its accent adds nothing.
   for (const letter of words.normalize('NFD').replace(/\p{Mn}/gu, '')) {
     const code = letter.codePointAt(0) as number
     units += LEGEND_ADVANCES[code - 32] ?? (code < 0x1100 ? OTHER : WIDE)
   }
-  return { width: Math.ceil((units * LEGEND_TEXT_SIZE) / 1000) + TEXT_SIDES + HAIR, depth: LETTER.tall }
+  return { width: Math.ceil((units * size) / 1000) + TEXT_SIDES + HAIR, depth: lineDepth(size) }
 }
 
 export interface LegendPlaces {

@@ -25,6 +25,7 @@ import { namesOnSlides } from '../src/testing/deckSlides'
 import { TECH } from '../src/name.mjs'
 import { Backend, workspaceFolder } from './backend'
 import { createMcpServer, EXPORT_NOT_AS_INSTRUCTIONS, EXPORT_NOT_THROUGH_A_LINK, EXPORT_NOT_THROUGH_A_LINK_AT_EXPORTS, EXPORT_NOT_THROUGH_A_LINK_AT_ITS_FILE, EXPORT_NOT_THROUGH_A_LINK_OUT, EXPORT_NOT_UNDER_A_DOT, EXPORT_ONLY_TO_A_PLAIN_FILE, exportPath, INSTRUCTIONS, layerOps, refuseAgentInstructions } from './server'
+import { skillPages } from './skillPages'
 import { appliedText, catalogueText, diagramListText } from './text'
 
 /**
@@ -713,7 +714,7 @@ describe('reading, exporting and opening', () => {
 
   it('exposes diagrams and the catalogue as resources', async () => {
     const { resources } = await client.listResources()
-    expect(resources.map((resource) => resource.uri)).toEqual(['superglass://skill/extend.md', 'superglass://skill/extensions.md', 'superglass://skill/extend-examples.md', 'superglass://skill/big-job.md', 'superglass://catalogue', 'superglass://diagram/agent-flow', 'superglass://diagram/checkout-flow', 'superglass://diagram/layered'])
+    expect(resources.map((resource) => resource.uri)).toEqual([...skillPages().map(({ file }) => `superglass://skill/${file}`), 'superglass://catalogue', 'superglass://diagram/agent-flow', 'superglass://diagram/checkout-flow', 'superglass://diagram/layered'])
     expect(resources.find((resource) => resource.uri === 'superglass://diagram/agent-flow')).toMatchObject({ name: 'agent-flow', title: 'Agent flow', mimeType: 'text/plain' })
     const read = await client.readResource({ uri: 'superglass://diagram/agent-flow' })
     expect((read.contents[0] as { text: string }).text).toMatch(/^Diagram "Agent flow"/)

@@ -55,6 +55,13 @@ vi.mock('./capture', async (original) => ({
   }),
 }))
 
+describe('the names of the layers in a single picture', () => {
+  it('keep off the shapes and the lines: its capture is told so', async () => {
+    await captureImage({ framing: 'whole' })
+    expect(vi.mocked(beginCapture).mock.lastCall![0]).toMatchObject({ framing: 'whole', namesAside: true })
+  })
+})
+
 describe('a single picture says that it is one picture (ai-factory-toc.md, T2.7)', () => {
   beforeEach(() => {
     useUI.getState().setAppMode('factory')

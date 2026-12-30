@@ -7,7 +7,7 @@ import { PACKETS_SHOW } from './packetsShow'
 const page = (path: string): string => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8').replace(/\s+/g, ' ')
 
 describe('where packets show, in the pages', () => {
-  it.each(['docs/api.md', 'skills/superglass/reference.md'])('%s says it once, to the letter', (path) => {
+  it.each(['docs/api.md', 'skills/superglass/connector-operations.md'])('%s says it once, to the letter', (path) => {
     expect(page(path).split(PACKETS_SHOW)).toHaveLength(2)
   })
 })

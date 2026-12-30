@@ -166,13 +166,13 @@ describe('a layout of a drawing that holds no Sankey', () => {
     tries.aside = false
   })
 
-  it('sets the shapes where it set them before a layout knew of a Sankey, to the byte, the tries of other orders put aside: 500 seeded drawings, every strategy and direction in turn', () => {
+  it('sets the shapes where it set them before a layout knew of a Sankey, to the byte, with the usual gaps written and the tries of other orders put aside: 500 seeded drawings, every strategy and direction in turn', () => {
     tries.aside = true
     const hash = createHash('sha256')
     const ways = WAYS.filter(({ force }) => force)
     for (let seed = 1; seed <= DRAWINGS; seed++) {
       const { strategy, direction } = ways[seed % ways.length]
-      const { doc, results, warnings } = applyOps(applyOps(blank(), seeded(seed)).doc, [{ op: 'layout', strategy, direction, force: true }])
+      const { doc, results, warnings } = applyOps(applyOps(blank(), seeded(seed)).doc, [{ op: 'layout', strategy, direction, force: true, spacing: { rank: 120, node: 60 } }])
       // The ids of shapes are dealt in order and so are the same at every run; the id of a layer is not, and is left out.
       const moved = (results[0] as { ids: ID[] }).ids
       // What is said of connectors is not held here: a layout cures them once the shapes stand (./layoutCures.test.ts).

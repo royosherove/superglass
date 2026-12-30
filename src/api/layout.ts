@@ -51,6 +51,8 @@ import type { LayoutDirection, LayoutStrategy } from './layoutStrategies'
  * another, and each shape right over its partner on the layer below, or under the one on the layer above, where
  * the layer below holds none. So the stack in 3D is a true one, and the flat view is clear because it draws the
  * layers apart. Parts that want one place stand side by side around it, and every other part keeps its own.
+ * Seen from the side a shape hides what stands behind and beneath it, so a stack is given wider gaps where the
+ * usual ones leave it crowded in 3D (`crowded` of the options).
  * Layers of one floor lie in one picture in both views: each keeps clear of the others.
  *
  * A zone and the shapes inside it are arranged as one thing: the shapes among themselves first, the zone
@@ -87,6 +89,8 @@ export interface LayoutOptions {
   nodeGap?: number
   /** Tries other orders where connectors cross. Without it the order found by the neighbours stands. */
   orders?: OrdersAsked
+  /** Tells how crowded a drawing of several layers is in 3D: the gaps then grow until nothing is, or as far as it helps. Not asked where one layer is arranged. */
+  crowded?: (arranged: DiagramContent) => number
   /** The drawing lays its layers apart in the flat view: they get no bands, and each shape stands over its partner. */
   stacked?: boolean
 }
@@ -104,7 +108,23 @@ export interface LayoutOutcome {
   locked: ID[]
   /** The bars of Sankeys that were left alone, where there are any. */
   bars?: BarsLeft
+  /** The gaps that were taken for the 3D view, where the usual ones left it crowded. */
+  gaps?: Gaps
 }
+
+/** The space between two ranks, and between two neighbours. */
+export interface Gaps {
+  rank: number
+  node: number
+}
+
+const USUAL_GAPS: Gaps = { rank: 120, node: 60 }
+
+/**
+ * The wider gaps that a crowded 3D view is tried with, the closest first. Across the flow a layer above hides more of
+ * the one beneath it than along the flow, so that gap grows faster.
+ */
+const WIDER_GAPS: readonly Gaps[] = [[160, 100], [200, 160], [280, 240], [360, 320]].map(([rank, node]) => ({ rank, node }))
 
 /** What a layout says of the bars that it left: one sentence, whatever was asked. */
 export function barsLeftSaid({ bars, sankeys }: BarsLeft): string {
@@ -1123,8 +1143,8 @@ function arrange(content: DiagramContent, options: LayoutOptions, toPartners: bo
     stacked: options.stacked === true,
     right: options.direction !== 'down',
     strategy,
-    rankGap: Math.max(0, options.rankGap ?? 120),
-    nodeGap: Math.max(grid, options.nodeGap ?? 60),
+    rankGap: Math.max(0, options.rankGap ?? USUAL_GAPS.rank),
+    nodeGap: Math.max(grid, options.nodeGap ?? USUAL_GAPS.node),
     ordering,
     ordered: (ranks) => void lines.push(ranks),
     acrossLayers: shapesJoinedAcrossLayers(content, read),
@@ -1289,11 +1309,55 @@ export type LeftToFix = (arranged: DiagramContent, moved: readonly ID[]) => numb
  * between two of them may run through the ones between, which a person sees at once. Both arrangements are
  * tried on copies and counted by `leftToFix`; without a count the flow is kept. Where connectors of the one
  * taken cross, other orders of it are tried as `orders` of the options asks (./layoutOrders.ts). A strategy that
- * reads no connector has one arrangement: it is worked out once, on no copy, and nothing is counted.
+ * reads no connector has one arrangement: nothing is counted.
+ *
+ * Where `crowded` of the options is given and several layers are arranged, the gaps are the closest ones with which
+ * the 3D view is not crowded, and the usual ones wherever those do. Where none clears it, the closest of those that
+ * leave it least crowded are taken, if that is half of what the usual ones leave.
  */
 export function layoutDiagram(content: DiagramContent, options: LayoutOptions, leftToFix?: LeftToFix): LayoutOutcome {
   // The Sankeys are read once: a copy on which an arrangement is tried holds the same bars under the same ids.
   const sankeys = sankeysStanding(content)
+  const { crowded, orders, layerIds } = options
+  const held = new Set(Object.values(content.nodes).map((node) => node.layerId))
+  if (!crowded || layerIds.filter((id) => held.has(id)).length < 2) return arrangedBest(content, options, sankeys, leftToFix)
+  const with3d = (asked: LayoutOptions): RoomTried => {
+    const copy = ownCopy(content)
+    const outcome = arrangedBest(copy, asked, sankeys, leftToFix)
+    return { content: copy, outcome, crowded: crowded(copy) }
+  }
+  let best = with3d(options)
+  // Wider gaps make every shape smaller in the picture: they are for a view that is then clear, or half as crowded.
+  const usual = best.crowded
+  // What one arrangement may spend on other orders is spent once more at the most, over all the wider gaps.
+  const fewer = orders && { ...orders, workAtMost: orders.workAtMost / WIDER_GAPS.length }
+  for (const gaps of WIDER_GAPS) {
+    if (best.crowded === 0) break
+    const wider = with3d({ ...options, rankGap: gaps.rank, nodeGap: gaps.node, orders: fewer })
+    if (wider.crowded <= usual / 2 && wider.crowded < best.crowded) best = { ...wider, outcome: { ...wider.outcome, gaps } }
+  }
+  takePlaces(content, best.content, best.outcome.moved)
+  return best.outcome
+}
+
+/** An arrangement as it was tried on a copy, and how crowded that is in 3D. */
+interface RoomTried {
+  content: DiagramContent
+  outcome: LayoutOutcome
+  crowded: number
+}
+
+/** Lays the places of the shapes that moved in a copy in the drawing itself. */
+function takePlaces(content: DiagramContent, from: DiagramContent, ids: readonly ID[]): void {
+  for (const id of ids) {
+    const { position, size, rotation } = from.nodes[id]
+    Object.assign(content.nodes[id], { position, size, rotation })
+  }
+  dropBends(content, new Set(ids))
+}
+
+/** The best arrangement with the gaps of the options. */
+function arrangedBest(content: DiagramContent, options: LayoutOptions, sankeys: SankeysStanding, leftToFix?: LeftToFix): LayoutOutcome {
   if (!PRESETS[options.strategy ?? DEFAULT_LAYOUT_STRATEGY].connectors) return arrange(content, options, false, sankeys).outcome
   const movedIn = (arranged: DiagramContent): ID[] => Object.keys(content.nodes).filter((id) => !standsAsItStood(content.nodes[id], arranged.nodes[id]))
   const tried = (drawing: DiagramContent, toPartners: boolean, ordering?: Ordering) => {
@@ -1319,13 +1383,8 @@ export function layoutDiagram(content: DiagramContent, options: LayoutOptions, l
     return made
   }
   const best = fewestCrossings(content, lay, options.orders)
-  const moved = new Set(best.moved)
-  for (const id of moved) {
-    const { position, size, rotation } = best.content.nodes[id]
-    Object.assign(content.nodes[id], { position, size, rotation })
-  }
-  dropBends(content, moved)
-  return { ...outcome, moved: [...moved] }
+  takePlaces(content, best.content, best.moved)
+  return { ...outcome, moved: [...best.moved] }
 }
 
 /** Bend points placed by hand describe the arrangement before: connectors of shapes that moved lose them. */

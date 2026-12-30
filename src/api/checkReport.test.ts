@@ -52,7 +52,7 @@ describe('the check says what it checked', () => {
     const text = describeCheck(checkReport(drawn()))
     expect(text).toBe(
       [
-        'Nothing to fix: no shapes overlap, no connector runs through a shape, along another or round on itself, no shown layer is left empty, every label has room on its shape at the size the document draws it. Judged in the flat view. In 3D: look at a picture.',
+        'Nothing to fix: no shapes overlap, no connector runs through a shape, along another or round on itself, no shown layer is left empty, every label has room on its shape at the size the document draws it. Judged flat, and in 3D from the usual view only.',
         'Checked 3 diagrams:',
         '- main: 2 shapes, 1 connector: nothing to fix',
         '- g1 "Inside Front" (inside "Front"): 2 shapes, 1 connector: nothing to fix',

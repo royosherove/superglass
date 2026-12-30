@@ -839,6 +839,7 @@ setSettings gridColor: refused
 setSettings gridSize: refused
 setSettings gridStyle: refused
 setSettings labelMode: refused
+setSettings layerFontSize: refused
 setSettings layerSpacing: refused
 setSettings layersApart: refused
 setSettings op: refused

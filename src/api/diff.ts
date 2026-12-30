@@ -434,6 +434,7 @@ function settingsLines(before: ArchDocument, after: ArchDocument, lookWas: unkno
   if (!same(a.gridSize, b.gridSize)) lines.push(`grid size is now ${number(b.gridSize)}`)
   if (!same(a.connectorFontSize, b.connectorFontSize)) lines.push(b.connectorFontSize === undefined ? 'the text on connectors is at its usual size again' : `the text size on connectors is now ${number(b.connectorFontSize)}`)
   if (!same(a.shapeFontSize, b.shapeFontSize)) lines.push(b.shapeFontSize === undefined ? 'the text on shapes is at its usual size again' : `the text size on shapes is now ${number(b.shapeFontSize)}`)
+  if (!same(a.layerFontSize, b.layerFontSize)) lines.push(b.layerFontSize === undefined ? 'the names of the layers are at their usual size again' : `the text size on layer names is now ${number(b.layerFontSize)}`)
   if (a.labelMode !== b.labelMode) lines.push(b.labelMode === 'billboard' ? 'names now float above the shapes and face the viewer' : 'names now lie flat on the shapes')
   if (a.showShadows !== b.showShadows) lines.push(`shadows are now ${onOff(b.showShadows)}`)
   if (a.showGrid !== b.showGrid) lines.push(`the grid is now ${b.showGrid ? 'shown' : 'hidden'}`)

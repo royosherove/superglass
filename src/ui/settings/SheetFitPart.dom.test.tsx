@@ -54,7 +54,7 @@ afterEach(() => {
 })
 
 describe('the part "A layer sheet fits" of Settings', () => {
-  it('stands on "Look" right after "Layer names when sheets are hidden" and before the arch of a loop', () => {
+  it('stands on "Look" right after "Layer names" and before the arch of a loop', () => {
     const parts = [...look().querySelectorAll('[data-settings-part]')]
     expect(parts.slice(3, 6).map((one) => one.getAttribute('data-settings-part'))).toEqual(['layerNames', 'sheetFit', 'loopArch'])
   })

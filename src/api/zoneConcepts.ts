@@ -16,6 +16,17 @@ export function drawnAs(concept: { kind: ShapeKind; picture: boolean }): string 
   return concept.picture ? 'picture' : concept.kind
 }
 
+type Pictured = { picture: boolean; sign: boolean }
+
+/** What a row says of a picture that `style.markColor` has nothing to colour on, and "" of any other concept. */
+export function noSign(concept: Pictured): string {
+  return concept.picture && !concept.sign ? 'no sign' : ''
+}
+
+/** The line under rows that say it: the field that colours such a picture. None where no row says it. */
+export const noSignMeans = (concepts: readonly Pictured[]): string[] =>
+  concepts.some((concept) => noSign(concept) !== '') ? ['"no sign": "style.markColor" has nothing to colour on that picture. "fill" colours it.'] : []
+
 /** The id of a concept as an overview lists it, where no line says what each concept is: "sandbox (zone)". */
 export function idInOverview(concept: { id: string; kind: ShapeKind }): string {
   return isDrawnAsZone(concept) ? `${concept.id} (zone)` : concept.id

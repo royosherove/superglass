@@ -853,6 +853,7 @@ describe('the line "Settings:" of the outline', () => {
     dimLevel: [0.25, ' 0.25'],
     connectorFontSize: [16, ' 16'],
     shapeFontSize: [18, ' 18'],
+    layerFontSize: [28, ' 28'],
     palette: ['dark', ' dark'],
     brand: [{ name: 'Crumb & Kettle' }, ' "Crumb & Kettle"'],
     bundles: [true, ''],
@@ -879,12 +880,12 @@ describe('the line "Settings:" of the outline', () => {
   const USUAL = settingsLine(createDocument('Set'))
   const everySetting = (value: (field: string) => unknown): Record<string, unknown> => Object.fromEntries(FIELDS.map(([field]) => [field, value(field)]))
 
-  /** The most letters that the line has, whatever the settings hold: the bound of the twelve that came first, two values more of sixty units, each written out in six letters, and the two of the grid, each such a value after a word of eleven letters. */
-  const MOST_LETTERS = 2400 + 2 * 370 + 2 * 380
+  /** The most letters that the line has, whatever the settings hold: the bound of the twelve that came first, two values more of sixty units, each written out in six letters, the two of the grid, each such a value after a word of eleven letters, and the text size on layer names. */
+  const MOST_LETTERS = 2400 + 2 * 370 + 2 * 380 + 390
 
   it('says the four settings of every drawing and no other of a new drawing', () => {
     expect(USUAL).toBe('Settings: shape theme tiles, background #0f2440, grid size 20, layer spacing 240')
-    expect(FIELDS).toHaveLength(19)
+    expect(FIELDS).toHaveLength(20)
     expect(Object.keys(SET)).toEqual(FIELDS.map(([field]) => field))
   })
 
@@ -901,7 +902,7 @@ describe('the line "Settings:" of the outline', () => {
   it('says them in the order of the settings, those of the data flow last, on one line', () => {
     const line = settingsLine(drawingWith(everySetting((field) => SET[field][0])))
     expect(line).toBe(`${USUAL}, ${SETTING_WORDS.map(([field, word]) => `${word}${SET[field][1]}`).join(', ')}`)
-    expect(line).toHaveLength(512)
+    expect(line).toHaveLength(541)
   })
 
   it.each(WRONG.filter(([, value]) => typeof value !== 'number'))('says %s as the background short and written out, with the settings after it where they stand', (_sort, value) => {

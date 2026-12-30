@@ -24,7 +24,12 @@ const FOLDER = join(ROOT, 'test-results', 'embed-options')
 const SCRIPT_LINE = `<script async src="${VIEWER_FILE}"></script>`
 
 const HANDLE = `import { bridge } from ${JSON.stringify(join(ROOT, 'src/scene/bridge'))}
-Object.assign(window, { __camera: () => bridge.store.getState().camera.type })
+const drawn = (name) => {
+  let count = 0
+  bridge.store.getState().scene.traverseVisible((object) => { if (object.name === name) count += 1 })
+  return count
+}
+Object.assign(window, { __camera: () => bridge.store.getState().camera.type, __drawn: drawn })
 `
 
 /** The cameras of the two views, by the names that the stage gives them. */
@@ -120,6 +125,17 @@ test('a block that asks the flat view of a drawing whose start view is in 3D ope
   expect([await cameraOf(asked), await inUse(asked, 'flat'), await inUse(asked, 'space')]).toEqual([FLAT, 'true', 'false'])
   const plain = await shown(blocks(page).nth(1))
   expect([await cameraOf(plain), await inUse(plain, 'space')]).toEqual([THROUGH_A_LENS, 'true'])
+  expect(errors).toEqual([])
+})
+
+test('a block with its names off shows the sheets of the layers in 3D and no name beside one; the same drawing in a block that asks nothing has them', async ({ page }) => {
+  const errors = await opened(page, pageOf(blockOf(diagram, { view: '3d', names: 'off' }).div, blockOf(diagram, { view: '3d' }).div))
+  const drawnIn = (stage: Frame, name: string): Promise<number> => stage.evaluate((of) => (window as unknown as { __drawn: (of: string) => number }).__drawn(of), name)
+  const bare = await shown(blocks(page).nth(0))
+  await expect.poll(() => drawnIn(bare, 'layer-sheet')).toBeGreaterThan(0)
+  expect(await drawnIn(bare, 'sheet-tab')).toBe(0)
+  const named = await shown(blocks(page).nth(1))
+  await expect.poll(() => drawnIn(named, 'sheet-tab')).toBeGreaterThan(0)
   expect(errors).toEqual([])
 })
 

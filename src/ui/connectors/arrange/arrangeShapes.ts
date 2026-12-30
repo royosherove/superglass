@@ -4,10 +4,11 @@ import { layoutDiagram, pastAFile, ZonesTooDeep } from '../../../api/layout'
 import type { LayoutDirection, LeftToFix, PastAFile } from '../../../api/layout'
 import type { OrdersAsked } from '../../../api/layoutOrders'
 import { floorsKeptClear, liesOn, placeShapes, shownShapes } from '../../../api/layoutShapes'
+import { crowdedIn3d } from '../../../api/roomIn3d'
 import { tidy as toThreeDecimals } from '../../../commands/arrange'
 import { zoneOfNode } from '../../../model/factory'
 import { isLoop } from '../../../model/loopLogic'
-import type { ArchDocument, EdgeItem, ID, NodeItem } from '../../../model/types'
+import type { ArchDocument, DiagramContent, EdgeItem, ID, NodeItem } from '../../../model/types'
 
 /**
  * "Arrange the shapes": the plan of one press. Pure: the document is read and never written.
@@ -23,6 +24,8 @@ import type { ArchDocument, EdgeItem, ID, NodeItem } from '../../../model/types'
  *    with ALL that is in it or not at all: where one shape of a zone stays (or the zone itself), the zone and
  *    everything in it stay, and are counted. And nothing is planned where any shape, moved or staying, would
  *    then stand in another zone than it stood in, or in none: a run reads a shape's zone from where it stands.
+ *    Where every shape can move, a drawing of several layers gets the wider gaps that `layout` takes for the 3D
+ *    view (`crowdedIn3d`, api/roomIn3d.ts). Beside a shape that stays they could end on it: the usual gaps then.
  *  - One layer: everything, asked of that layer alone. The other layers stay as they are and are not counted
  *    as stayed; the layout lines the layer up with the shapes it connects to there and moves it clear of them.
  *  - A selection: the shapes are arranged among themselves, keep their middle and are set down clear of what
@@ -194,7 +197,9 @@ function arrangeEverything(doc: ArchDocument, request: ArrangeRequest, leftToFix
   const held = heldBy.size
   // As the operation does: with the layers laid apart in the flat view each shape stands over its partner.
   const stacked = doc.settings.layersApart === true
-  const { moved } = layoutDiagram(copy, { layerIds, grid: doc.settings.gridSize, direction: request.direction, orders, stacked }, leftToFix)
+  const roomy = request.layer === undefined && Object.keys(doc.nodes).every((id) => !stays(id))
+  const crowded = (arranged: DiagramContent): number => crowdedIn3d({ ...doc, ...arranged })
+  const { moved } = layoutDiagram(copy, { layerIds, grid: doc.settings.gridSize, direction: request.direction, orders, stacked, ...(roomy && { crowded }) }, leftToFix)
   const nodes: Record<ID, NodeItem> = {}
   for (const id of moved) nodes[id] = copy.nodes[id]
   const placed = moved.map((id) => nodes[id]).filter((node) => node.kind !== 'zone')

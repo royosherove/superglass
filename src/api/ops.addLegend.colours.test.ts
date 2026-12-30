@@ -124,6 +124,28 @@ describe('the words of a legend of colours', () => {
     expect(footprintBounds(text).maxX).toBeLessThan(footprintBounds(doc.nodes['legend-1']).maxX)
   })
 
+  it('lie beside their samples in the 3D view, whichever way the names of the drawing face', () => {
+    for (const labelMode of ['flat', 'billboard']) {
+      const { doc } = applyOps(bakery(), [{ op: 'setSettings', labelMode }, { ...LEGEND, connectors: true }])
+      const texts = legendsStanding(doc).shapes.map((id) => doc.nodes[id]).filter((one) => one.kind === 'text')
+      expect(texts.map((one) => one.style.labelMode), labelMode).toEqual(['flat', 'flat', 'flat'])
+    }
+  })
+
+  it('are as large as the names of the shapes, in a drawing that sets their size too, each whole in its room', () => {
+    const sized = (shapeFontSize?: number): NodeItem[] => {
+      const { doc } = applyOps(bakery(), [...(shapeFontSize === undefined ? [] : [{ op: 'setSettings', shapeFontSize }]), { ...LEGEND, connectors: true }])
+      return legendsStanding(doc).shapes.map((id) => doc.nodes[id]).filter((one) => one.kind === 'text')
+    }
+    expect(sized().map((one) => one.style.fontSize)).toEqual([LEGEND_TEXT_SIZE, LEGEND_TEXT_SIZE, LEGEND_TEXT_SIZE])
+    expect(LEGEND_TEXT_SIZE).toBeGreaterThanOrEqual(20)
+    for (const one of sized(30)) {
+      expect(one.style.fontSize).toBe(2 * LEGEND_TEXT_SIZE)
+      expect(measureTextFromTable(one.label, one.style.fontSize)).toBeLessThanOrEqual(one.size.width - 16)
+      expect(one.size.depth).toBeGreaterThan(one.style.fontSize)
+    }
+  })
+
   it('stay the text that was sent, whatever they hold', () => {
     const markup = `${String.fromCodePoint(60)}b${String.fromCodePoint(62)}ours`
     const { doc } = applyOps(bakery(), [{ op: 'addLegend', colours: { teal: markup } }])

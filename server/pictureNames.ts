@@ -84,7 +84,7 @@ export function isProjection(value: unknown): value is Projection {
 }
 
 /** The saved view of the diagram that a camera names, by its id or its name. */
-function savedViewAsked(camera: unknown, views: readonly SavedView[]): SavedView | undefined {
+export function savedViewAsked(camera: unknown, views: readonly SavedView[]): SavedView | undefined {
   const wanted = typeof camera === 'string' ? camera.trim().toLowerCase() : null
   return views.find((view) => view.id === camera || view.name.trim().toLowerCase() === wanted)
 }
@@ -160,7 +160,7 @@ export const LABELS_WAYS =
   '"document" is as the diagram is set: flat, or facing the camera, and a shape that sets its own label mode keeps it.'
 
 /** What "layerNames" does to a picture: said by both doors. */
-export const LAYER_NAMES_WAY = '3D pictures of a diagram whose layer sheets are hidden, and flat pictures, svg, pdf and pptx with the layers laid apart: false leaves the names of the layers out, and the picture closes in on the shapes. Default true: the names stay.'
+export const LAYER_NAMES_WAY = '3D pictures and models, and flat pictures, svg, pdf and pptx with the layers laid apart: false leaves the names of the layers out, and the picture closes in on what is left; the layer sheets stay. Default true: the names stay. How large they are in 3D is a setting of the drawing: setSettings with "layerFontSize": 28 (14 is usual).'
 
 /** What "runNumbers" does to a picture or a file of a story: said by every door. */
 export const RUN_NUMBERS_WAY =

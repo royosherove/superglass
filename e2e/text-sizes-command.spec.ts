@@ -19,7 +19,7 @@ const INTERFACES = { classic: 'sample=tiny&mode=2d&shell=full', simple: 'sample=
 /** The row that leads with "text size" typed, and the row of this file right under it. */
 const INTERFACE_TEXT_SIZE = 'settings.textSize'
 const DRAWING_TEXT_SIZES = 'settings.drawingTextSizes'
-/** The three parts behind the heading, by the ids Settings gives them: the look of the drawing, the size on shapes, and the size on lines under it. */
+/** The first three parts behind the heading, by the ids Settings gives them: the look of the drawing, the size on shapes, and the size on lines under it. */
 const LOOK_OF_DRAWING = '[data-settings-part="drawingLook"]'
 const ON_LINES = '[data-settings-part="lineTextSize"]'
 const ON_SHAPES = '[data-settings-part="shapeTextSize"]'
@@ -109,7 +109,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       // The second line gives way to the title where the list has no room for both: the row keeps it whole for a pointer that rests on it.
       const row = page.locator(`[role="option"][data-command="${DRAWING_TEXT_SIZES}"]`)
       expect(await row.locator('.palette__title').evaluate((title) => ({ said: title.textContent, cut: title.scrollWidth > title.clientWidth + 1 }))).toEqual({ said: `${TEXT_SIZES_IN_DRAWING}…`, cut: false })
-      await expect(row.locator('.palette__hint')).toHaveAttribute('title', 'How large the text on lines and shapes is: Settings opens there')
+      await expect(row.locator('.palette__hint')).toHaveAttribute('title', 'How large the text on lines, shapes and layers is, in Settings')
 
       await page.keyboard.press('ArrowDown')
       await page.keyboard.press('Enter')

@@ -12,7 +12,7 @@ import { QUIET_LINE } from './factory/whileQuiet'
 const page = (file: string): string => readFileSync(fileURLToPath(new URL(`../${file}`, import.meta.url)), 'utf8').replace(/\s+/g, ' ')
 
 /** The pages that quote the sentence for whoever sends operations. */
-const QUOTE = ['docs/api.md', 'skills/superglass/factories.md']
+const QUOTE = ['docs/api.md', 'skills/superglass/run-a-factory.md']
 
 /** Every page that tells of such a drawing. */
 const TELL = [...QUOTE, 'docs/open-factory.md', 'docs/business-case.md', 'docs/scaffold.md', 'docs/design-document.md', 'docs/ARCHITECTURE.md', 'docs/mcp.md', 'skills/superglass/SKILL.md', 'SECURITY.md']

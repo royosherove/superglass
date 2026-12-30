@@ -7,6 +7,7 @@
 
 /** Tab metrics in world units (the tab is part of the scene, like every label). */
 export const TAB = {
+  /** The usual size of a layer's name: LAYER_TEXT_SIZE of src/model/textSize.ts, said again since this file asks no other. */
   fontSize: 14,
   height: 25,
   pad: 10,
@@ -34,11 +35,12 @@ export function roughTabWidth(label: string): number {
 }
 
 /**
- * How many times its drawn size a tab is where a world unit covers `pixels` screen pixels: enough for readable
- * text. The tab faces the camera, so it needs nothing more for being seen at a slant.
+ * How many times its drawn size a tab is where a world unit covers `pixels` screen pixels: as large as its drawing
+ * says the names of its layers are (`size`, in world units), and enough for readable text. The tab faces the
+ * camera, so it needs nothing more for being seen at a slant.
  */
-export function tabGrowth(pixels: number): number {
-  return Math.min(Math.max(TAB.minTextPixels / (TAB.fontSize * Math.max(pixels, 1e-6)), 1), TAB.maxGrowth)
+export function tabGrowth(pixels: number, size: number = TAB.fontSize): number {
+  return Math.max(Math.min(TAB.minTextPixels / (TAB.fontSize * Math.max(pixels, 1e-6)), TAB.maxGrowth), size / TAB.fontSize)
 }
 
 /** A point as the camera's projection leaves it, before the divide by `w` (clip space). */

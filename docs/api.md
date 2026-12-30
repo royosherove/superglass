@@ -260,14 +260,14 @@ curl http://127.0.0.1:4317/api/catalogue
               "size": { "width": 160, "depth": 80, "height": 28 }, "defaultLabel": "Box" }, "…"],
   "concepts": [{ "id": "ephemeral-agent", "name": "Ephemeral agent", "group": "Agents", "kind": "cloud",
                  "label": "Ephemeral agent", "hint": "Spins up for one task, then goes away",
-                 "size": { "width": 104, "depth": 110, "height": 14 }, "picture": true, "fill": "#…" }, "…"],
+                 "size": { "width": 104, "depth": 110, "height": 14 }, "picture": true, "sign": true, "fill": "#…" }, "…"],
   "groups": ["Agents", "Agent processes", "People", "Channels", "Triggers", "Workflows", "Harnesses", "Models",
              "Decisions", "Context", "Extensions", "Tools", "Work and code", "CI/CD", "Tests", "Environments",
              "Access and safety", "Flow", "Architecture"],
   "aws": { "categories": ["Artificial Intelligence", "Analytics", "…", "Storage", "General Icons"],
            "concepts": [{ "id": "aws-simple-storage-service", "name": "AWS Simple Storage Service", "group": "Architecture",
                           "kind": "box", "label": "AWS S3", "hint": "Object storage: buckets of files of any size",
-                          "size": { "width": 100, "depth": 100, "height": 20 }, "picture": true, "fill": "#7aa116",
+                          "size": { "width": 100, "depth": 100, "height": 20 }, "picture": true, "sign": true, "fill": "#7aa116",
                           "category": "Storage", "short": "S3" }, "…"] },
   "colors": [{ "id": "blue", "name": "Blue", "color": "#3d6dff" }, "…"],
   "lineColors": ["…"], "backgrounds": ["…"],
@@ -284,7 +284,8 @@ A **kind** is a bare shape (`roundedBox`, `box`, `diamond`, `ellipse`, `hexagon`
 with a colour, a size, a label and data-flow behaviour: they come by section (`groups`), for software
 factories (agents, harnesses such as `claude-code` and `kiro-cli`, triggers, models, CI/CD, tests…) and for
 architecture (`service`, `database`, `queue`, `gateway`…). Prefer concepts: they make a diagram read well with no
-styling.
+styling. Its `sign` says whether the picture has a mark that `style.markColor` colours (the lists of the command and of
+`get_catalogue` write `no sign` where it has none): `fill` colours the picture then.
 
 A concept that is not in the catalogue is refused, and the batch with it. The refusal names every such concept that
 the batch sends for a shape, ten at the most, with the concepts that fit what each word means, where there are any
@@ -915,7 +916,7 @@ whoever needs the findings alone.
 | `stacked` | shapes of different layers are on top of each other when the layers are overlaid (the 2D view, SVG, slides) |
 | `through` | a connector runs through a shape it is not attached to (or through the caption under one) |
 | `shared` | two connectors that share no shape run along one line, so they read as one connector |
-| `label` | a connector's label lies on a shape. Where the label's text is larger than 13 the sentence also names the property that makes it smaller: `fontSize` in the connector's `style`, else `connectorFontSize` in `setSettings`. The sentence names five shapes at the most and counts the rest, and `shapes` holds the ids of those it names |
+| `label` | a connector's label lies on a shape. Where [`fix`](#fix) knows a cure, the sentence ends in that one operation, to be copied into a file of operations: `Send { "op": "updateConnector", "connector": "e31", "labelAlong": 0.2 }: its label then stands clear.` Else, where the label's text is larger than 13 the sentence also names the property that makes it smaller: `fontSize` in the connector's `style`, else `connectorFontSize` in `setSettings`. The sentence names five shapes at the most and counts the rest, and `shapes` holds the ids of those it names |
 | `empty-zone` | a zone with no shape inside it |
 | `tight-label` | a label the app cannot fit on its shape: it wraps a name at the shape's room and shrinks its letters down to 60 per cent, and the label is still taller than the room, or a word is wider than the shape. The sentence says how much (`… it is 9 lines, 19 px taller than the shape's room`). A label the app fits is not reported |
 | `loop` | a connector loops over itself: it doubles back on itself, crosses itself (two of its legs cut each other, or one ends on or runs along another), or goes round its own end (a side of it is held, or its bend points lead it past one of its own two shapes on both sides, and the line runs round that shape where the app's own way would be shorter: usual after an operation moved a shape). The sentence ends in the operation that was tried and straightens it, such as `{ "op": "updateConnector", "diagram": "g2", "connector": "e3", "fromSide": "auto", "toSide": "auto" }`. A way round that a person laid out corner by corner with bend points, and two connectors that cross each other, are not reported |
@@ -934,30 +935,43 @@ bring them: send the label again and the sign is laid, or take the prompt off;
 `empty-layer`, layers that somebody named and that hold nothing yet, one note for all of a diagram, with their
 ids in `layers`; `empty-diagram`, a diagram inside a shape with nothing in it: draw in it, or take it off with the
 operation in the sentence; `crossings`, how many pairs of connectors of a diagram cross in the flat view;
-`hidden-in-3d`, a name that nobody reads in the 3D view, since another shape stands before it: `shapes` holds the
-shape whose name it is and the one before it; `words-on-head`, words of a connector that lie on an arrowhead in 3D
-that no shape hides, with the connector in `connectors`; `name-crossed`, a name under its shape with the line of
-another connector through its letters in 3D: `shapes` holds the shape and `connectors` the line; `copy-original`, a
+`shape-behind`, a shape that is more than half behind another in the 3D view: `shapes` holds it and the one before
+it. One that shows more of itself all the same than the whole of the shape before it is left out, and so are two
+shapes that stand in one another; `hidden-in-3d`, a name that nobody reads in the 3D view, since another shape
+stands before it: `shapes` holds the shape whose name it is and the one before it; `words-behind`, words of a
+connector that a shape hides in 3D, with the shape in `shapes` and the connector in `connectors`; `words-on-head`,
+words of a connector that lie on an arrowhead in 3D that no shape hides, with the connector in `connectors`;
+`name-crossed`, a name under its shape with the line of a connector through its letters in 3D: `shapes` holds the
+shape and `connectors` the line; `names-meet`, two names under shapes of two layers that run into each other in 3D,
+with both shapes in `shapes`; `copy-original`, a
 copy whose original is no longer in the workspace or cannot be read, or that follows it and has not all of it;
 `copy-not-following`, a copy that the drawing says to follow its original, where nobody asked for that in this
 workspace; `part-unseen`, parts of figures whose `opacity` is
 under 0.05, so that nobody sees them. Those of 3D are reckoned from the view that the diagram opens with, else from
-the usual one. More than five hidden names, or words on arrowheads, are one note with their count.
+the usual one. More than five hidden shapes, hidden names or words on arrowheads are one note with their count.
 `labels-crowded`, the labels of two connectors that stand so close that they read as one, in the flat view or in
-3D (the sentence then begins with `In 3D`), with both in `connectors`. Of these and of `name-crossed` a diagram is
-told five at the most. The sentence ends in an operation, such as
+3D (the sentence then begins with `In 3D`), with both in `connectors`. Of these, of `words-behind`, of
+`name-crossed` and of `names-meet` a diagram is told five at the most. The sentence ends in an operation, such as
 `{ "op": "updateConnector", "connector": "c1", "labelAlong": 0.35 }`. That place was tried: the two are then apart,
 no other two labels read as one in either view, and no label comes to lie on a shape. Where no place along either
 line does it, and in a diagram of more than 400 connectors, the sentence says to make room. Send the operations of
-one diagram together: each was tried with those before it. Two connectors that share a shape and say the same word
-are not reported.
-The text says them under `Noted, nothing to fix:`.
+one diagram together: each was tried with those before it. [`fix`](#fix) and [`layout`](#layout) send them by themselves,
+for a label whose place nobody set. Two connectors that share a shape and say the same word
+are not reported. `label-near`, the label of a connector with less than 4 units between it and a shape, the edge of a
+zone or another label in the flat view: `connectors` holds the connector, or both, and `shapes` the shape or the zone.
+Its sentence ends in an operation of the same kind, tried the same way: the label is then clear of everything. With
+those of `labels-crowded` a diagram is told five at the most.
+The text says them under `Noted, nothing to fix:`. Where one is of 3D it names the camera of a picture that looks from
+where the least is hidden: [`clearest`](#exports).
 
 A finding in a sub-diagram carries `"diagram": "g1"`. Hidden layers are left out. An empty `findings` means the
 picture can be trusted to show what the diagram says: the text then reads `Nothing to fix: no shapes overlap, no
 connector runs through a shape, along another or round on itself, no shown layer is left empty, every label has
-room on its shape at the size the document draws it. Judged in the flat view. In 3D: look at a picture.` The
-words on empty layers are left out where a note names one, and where a diagram that was checked has no shape.
+room on its shape at the size the document draws it. Judged flat, and in 3D from the usual view only.` The
+words on empty layers are left out where a note names one, and where a diagram that was checked has no shape. A
+diagram with a start view is judged from that in 3D (`from the start view only`), and what another view hides is not
+looked for. Each row of `checked` says it as `in3d`, `usual` or `start`. Where a diagram was not judged in 3D, seen from
+nearly level or from right above or too large for it, the row has no `in3d` and the text ends in `Judged in the flat view. In 3D: look at a picture.`
 
 The check is of the drawing as the document draws it. Whether a name has room is not judged for a name on
 artwork's own face, a caption under a shape and a zone's title. **What a picture does to names is said, and is no finding.** In a flat picture
@@ -1384,7 +1398,8 @@ colours as the diagram does:
 `{ "op": "updateShape", "shape": "n1", "style": { "inks": "shell" } }`;
 `markColor`, the colour of the mark drawn on the shape, which is the sign of an icon tile or a picture's own
 drawing, as the toolbar's "Mark colour" sets it: a colour, `"auto"` for the ink that reads on the fill, `null`
-for the picture's own colours; on a shape with no mark it is left out and a warning says so; `get_diagram`
+for the picture's own colours; on a shape with no mark it is left out and a warning names `fill` and
+`textColor`, which do colour it; `get_diagram`
 says it back as `mark colour #ffffff`; `font`, `"mono"` for the name or the words of a shape in a monospace
 font, DejaVu Sans Mono, which the app carries: every character is as wide as the next, the spaces inside a line
 are kept and lines start at the left, so a frame of box characters or a block of code keeps its columns; `"none"`
@@ -2184,6 +2199,8 @@ holds something whenever the ground layer is empty) and `at` (`{ "x", "z" }`: th
 zone; left out: under everything the diagram holds, at its left edge).
 
 `layout` moves the rows of a legend as one thing: its words stay beside their samples, inside its zone.
+The words lie flat, so they stay on the line of their sample in the 3D view too, and they are as large as
+the names of the shapes (`shapeFontSize` of the diagram).
 
 The legend follows no restyle and no change of look. Send `addLegend` again and the legend that it laid
 before is replaced, in the same step: its zone and the samples and texts that the operation laid in it are
@@ -2405,6 +2422,8 @@ Document settings: `background` (a colour, or `blueprint`, `paper`, `graphite`, 
 0.1 to 0.9), `connectorFontSize` (the size of the label of every connector that says none of its own, 1 to 1000; `null` goes back to 13),
 `shapeFontSize` (the size of the text on the shapes of the drawing, 6 to 200, as the size of the name on a plain box;
 every text on every shape gets larger or smaller by the same share; `null` goes back to 15),
+`layerFontSize` (the size of the name of every layer beside its sheet in 3D, 1 to 1000; `null` goes back to 14; a name that would be too small to read on the screen is drawn larger; in a picture of the whole diagram a name that
+would lie on a shape or a line moves along the edge of its sheet, and is drawn smaller where no place is clear),
 `backgroundPicture` (the picture of the canvas: the id of a file of the drawing, the card an upload answered, or `null`),
 `backgroundPictureTile` (the width of one tile of that picture, 5 to 100,000),
 `backgroundFrom`, `backgroundTo` and `backgroundDirection` (a gradient of the canvas: its two colours and which way it runs), `sim` (`speed`, `maxPackets`, `seed`, `showCounters`; [`connect`](#connect) says where packets show).
@@ -3019,7 +3038,7 @@ film, Back and Forward, and an agent's own way in (the action `openDiagram`, and
 Tidies a diagram: arranges the shapes of every layer (or of one: `layer`; or only some shapes: `shapes`) as a flow
 on the grid, left to right
 (`direction: "down"` for top to bottom), with no overlaps. `spacing`: `rank` between steps of the flow (120),
-`node` between neighbours (60). `strategy` picks how the shapes are set out: `"flow"` (the default) follows the
+`node` between neighbours (60); left out, a layout of several layers takes wider ones where 3D needs them. `strategy` picks how the shapes are set out: `"flow"` (the default) follows the
 connectors, each shape after the ones that lead to it; `"grid"` gives rows and columns of equal cells in the order
 of the drawing, for shapes that no connector orders. Another name is refused.
 
@@ -3042,6 +3061,11 @@ of the drawing, for shapes that no connector orders. Another name is refused.
   nothing covers anything else in the 2D view (which lays the layers over each other) and in 3D the layers step
   down towards the viewer. A shape lines up with its partners on the other layers: a database sits straight
   below the service that uses it. (With `direction: "down"` the bands sit side by side instead.)
+- In 3D a shape on a higher layer can stand in front of one beneath it, and a name can lie over another shape or
+  name. Where every layer is arranged and the gaps of 120 and 60 leave that in the view that the diagram opens with, wider ones are
+  tried, up to 360 and 320, and the closest that clear the view, or leave it half as crowded, are taken. The
+  answer has them as `spacing`. A `spacing` that you write is kept as it is, and a drawing of one layer, or of more than
+  150 shapes, keeps the gaps of 120 and 60.
 - Several shapes of one layer that are tied to the same place (four triggers that feed one orchestrator on the
   layer below) stand side by side along their band, around that place, never stacked across it. A neighbour
   that has a place to itself keeps it, and the group moves aside.
@@ -3101,8 +3125,8 @@ of the drawing, for shapes that no connector orders. Another name is refused.
   with `sidesResetCount` for how many in all), and a dry run names them before anything moves.
 - What the check then still finds about the connectors of the shapes it arranged is cured as [`fix`](#fix) cures it,
   and no shape moves for it: another side, bend points round the shape in the way (`bent`), a label further along its
-  line (`labelsMoved`). A connector with bend points of its own whose shapes did not move stays as it is, and so does one between
-  shapes that the layout did not arrange. Where nothing is found, nothing changes.
+  line (`labelsMoved`). Two labels that would read as one are slid apart too, in the flat view and in 3D. A connector with bend points of its own whose shapes did not move stays as it is, and so does one between
+  shapes that the layout did not arrange. Where nothing is found and no two labels read as one, nothing changes.
 - What is left is in `warnings`, a line that counts it and says what it needs, then one sentence each, and is counted in
   `findings`: `the arrangement leaves 1 thing that needs a shape moved (1 connector runs through a shape):`. A
   head-to-tail meeting that is left is not reported (the check lets connectors of one shape share a line).
@@ -3126,7 +3150,7 @@ of the drawing, for shapes that no connector orders. Another name is refused.
 - The same diagram always gives the same result. Laid out twice, it stays as the first layout left it, but for a
   few drawings with crossing connectors, where the second layout may take another order.
 
-Result: `ids` (the shapes that moved), `layers`, `strategy` (where the operation named one), `findings` (left out when a layout with `shapes` gave up finding room), `rerouted`, `bent` (where a connector was given bend points), `labelsMoved` (where a connector's words went along its line), `sidesReset` with `sidesResetCount`, `kept`; with `shapes` also `say`: how many shapes were arranged, or that they were left where they are; with `connectorsOnly`, with or without `connectors`, only `ids` (empty), `rerouted` and `say`.
+Result: `ids` (the shapes that moved), `layers`, `strategy` (where the operation named one), `findings` (left out when a layout with `shapes` gave up finding room), `rerouted`, `bent` (where a connector was given bend points), `labelsMoved` (where a connector's words went along its line), `spacing` (where it took wider gaps for 3D), `sidesReset` with `sidesResetCount`, `kept`; with `shapes` also `say`: how many shapes were arranged, or that they were left where they are; with `connectorsOnly`, with or without `connectors`, only `ids` (empty), `rerouted` and `say`.
 
 ```json
 { "op": "layout" }
@@ -3141,8 +3165,9 @@ Result: `ids` (the shapes that moved), `layers`, `strategy` (where the operation
 
 Cures what [the check](#get-apidiagramsidcheck) finds and can be cured with no shape moved. A connector that runs
 through a shape, along another connector or round its own end takes other sides or bend points and keeps its kind; a
-label that lies on a shape moves along its line, unless a place was set for it (`labelAlong`); an empty first layer that
-nobody named or locked goes. No shape, no word and no colour changes, and a connector with no finding stays as it is.
+label that lies on a shape moves along its line to the free place nearest the middle, unless a place was set for it
+(`labelAlong`); an empty first layer that nobody named or locked goes. Last, two labels that [read as one](#get-apidiagramsidcheck)
+are slid apart: `say` names the connector whose label moved, and `fixed` does not count it, since the check calls that no fault. No shape, no word and no colour changes, and a connector with no finding stays as it is.
 
 A cure is kept only where the check then finds fewer things and nothing new. `fix` works on the drawing as the
 operations before it left it, so it can stand in the middle of a batch or end it, after a `layout` for example.
@@ -3408,7 +3433,7 @@ in the operation's, else in the one diagram of the document where it is; the `wa
 found: `ops[0] (setScenario): Steps 3, 4 and 5 are inside "Inside CI" (g1).` The same holds for a start's
 `at`, a change's shape or connector, an expectation's `at`, and a caption's `at` and `shows`. So, with a
 diagram inside "CI" that holds Build, Lint, Unit tests and Integration tests in a line, the story of the
-example below goes through it like this (the chapter `skills/superglass/factories.md` runs it, with its trace):
+example below goes through it like this (the chapter `skills/superglass/run-a-factory.md` runs it, with its trace):
 
 ```json
 { "op": "setScenario", "scenario": "Ticket to merged pull request", "steps": [
@@ -4697,6 +4722,7 @@ The settings on the line `Settings:`, and what to send to `setSettings` for each
 | `while a step is lit the rest stays at 0.25` | `"dimLevel": 0.25` |
 | `text size on connectors 16` | `"connectorFontSize": 16` |
 | `text size on shapes 18` | `"shapeFontSize": 18` |
+| `text size on layer names 28` | `"layerFontSize": 28` |
 | `look dark` | `"palette": "dark"` |
 | `brand "Crumb & Kettle"` | `"brand": { "format": "superglass-brand", "version": 1, "name": "Crumb & Kettle" }` |
 | `curved connectors bundled` | `"bundles": true` |
@@ -4848,16 +4874,20 @@ How it went: done in 1.2 h, $1.80, one person, once.
 | Option | Default | |
 | --- | --- | --- |
 | `mode` | `"3d"` | `"2d"` for the flat view from above |
-| `view` | the iso view | `iso`, `top`, `front`, `side`, or the name or id of a saved view. With the flat view asked too, a camera still gives a picture of the 3D view; only a saved view that looks straight down without perspective keeps it flat. |
+| `view` | the iso view | `iso`, `top`, `front`, `side`, `clearest`, or the name or id of a saved view. `clearest` tries the usual view and nine others, always the same, by reckoning alone, and takes the first from which the fewest shapes, names and labels are hidden, crossed or run into each other, and then the fewest shapes partly behind others. The header `X-Superglass-Camera` then says which view it took and the `saveView` that keeps it; nothing of the diagram changes. A saved view named `clearest` is that saved view. Under a picture of the whole diagram from the usual or a saved view, that header says how many are hidden there where `clearest` has fewer. With the flat view asked too, a camera still gives a picture of the 3D view; only a saved view that looks straight down without perspective keeps it flat. |
 | `viewport` | `{ "width": 1600, "height": 1000 }` | size of the stage in CSS pixels |
-| `theme` | `"dark"` | `"light"` |
+| `theme` | `"dark"` | `"light"`: the app's own theme. The file keeps the colours of the drawing, so it is the same |
 | `settle` | until the page has come to rest | By default the picture is taken once everything on the stage has arrived: the label font is read, every text is laid out, the shapes have their pictures and the readable names stand. That is waited for up to 8 seconds, longer on a busy computer. A number: wait that many milliseconds instead, 10,000 at the most. |
 | `timeout` | 2 minutes (15 for video) | milliseconds before giving up (`504`), 15 minutes at the most |
-| `layerNames` | `true` | `false`: a 3D picture of a diagram whose layer sheets are hidden, and a flat picture, SVG, PDF or deck with the layers laid apart, has no layer names and closes in on the shapes |
+| `layerNames` | `true` | `false`: a 3D picture, clip or model, and a flat picture, SVG, PDF or deck with the layers laid apart, has no layer names, and a picture closes in on what is left. The layer sheets stay: `showLayerPlanes` of `setSettings` hides those. How large the names are in 3D is `layerFontSize` of `setSettings` |
 | `runNumbers` | `true` | `false`: a picture (with `beat`), a film, slides or the Markdown of a story says only what the drawing says. The times, the waits, the costs, how it went and the usual name of the work are left out: the app works them out or chooses them by itself. The captions, the shapes, the path and the names that were given stay. A load, results, a trace and a bottleneck are the numbers of a run, so they are refused with it (`400`). |
 | `layersApart` | as the diagram is set | A flat picture or clip (`mode` `"2d"`), `svg`, `pdf` or `pptx` of the diagram. `true`: each layer is drawn below the one above it. `false`: each where its shapes stand. It is of this one file, and nothing of the diagram changes. One layer alone is drawn where it stands. Any other file is refused with it. |
 | `only` | every shape | A picture (`png`, `jpeg`, `webp`) of the diagram: the id or the label of a shape, or a list of them. The picture shows those shapes alone, with the connectors between them, each where it stands in the picture of the whole diagram: the same frame, the same camera, the same layer sheets and layer names. Pictures taken this way with the same size and camera line up shape for shape, so a diagram can be built up step by step. Nothing of the diagram changes. With `framing` `"view"` the picture is the view as the camera has it, with those shapes alone. It does not go with `shapes`, `layer`, a scenario or a movie. The answer says in the header `X-Superglass-Only` how many shapes the picture shows; an answer without that header did not take `only`. |
 | `projection` | as the camera has it | `"orthographic"`: a 3D picture or clip of the diagram without perspective, from any camera, with no view saved in the diagram. `"perspective"`: with perspective, also from a saved view that has none. Only a picture or a clip of the diagram takes it, or a PDF or a deck that does not leave out the picture of the view |
+
+An option that changes nothing in the file that was asked, and a name that is no option but near one, are said in the
+header `X-Superglass-Said`, a sentence for each. The command line says them under `Wrote …`, and the MCP tools under the
+picture or the file.
 
 **Pictures** (`png`, `jpeg`, `webp`): `width`, `height` in pixels, or `scale` (a multiple of the viewport,
 default 2, so 3200 × 2000); `quality` 0 to 1 (JPEG, WebP); `framing`: `"fit"` (default over the API: the whole
@@ -4867,6 +4897,11 @@ diagram, centred) or `"view"` (exactly what the camera sees).
 the default size (about 5 px for a diagram 2,800 units wide). Three things make it readable: `"mode": "2d"`, the
 overview that reads well at the same size; `layer` or `shapes`, which close in on a part; and a larger
 `viewport` (`{ "width": 3200, "height": 2000 }` doubles the size of everything in the picture).
+Where the words of connectors come out under 8 px high in a picture of the whole diagram or of a layer, the header `X-Superglass-Said`
+says how high they are and what makes them 11 px: `The words of 9 connectors are too small to read in this
+picture (about 5 px high): { "op": "setSettings", "connectorFontSize": 31 } makes them 11 px.` Where the text
+would have to grow to more than three times its size it names a larger picture instead, and past 4096 px a
+picture in parts.
 
 **Video** (`mp4`, `webm`, `gif`): `width`, `height` (default 1920 × 1080), `fps`, `duration` (seconds),
 `quality` (`medium`, `high`, `very-high`), `motion` (what moves: see `VideoMotion` in `src/export/video.ts`).
